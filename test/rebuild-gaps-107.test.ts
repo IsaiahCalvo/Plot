@@ -73,3 +73,25 @@ describe("zone names print without their line voltage (hub job 112 gap 4)", () =
     }
   });
 });
+
+describe("C4000 bundle against the zones it pages (hub job 112 gap 1)", () => {
+  it("warns when a typed B1 holds fewer zones than the amplifiers list", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-112b-"));
+    try {
+      const ok = async (...argv: string[]): Promise<any> => {
+        const reply = await runCommand(root, argv);
+        if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+        return reply.result;
+      };
+      await ok("job", "new", "N", "--name", "N");
+      await ok("device", "add", "N", "--block", "PA");
+      await ok("typical", "edit", "N", "V17", "--patch", JSON.stringify({ parts: [{ key: 40, maker: "Bogen", description: "Nyquist C4000 Software Bundle, 3 Zones", partNumber: "NQ-C4000-B1" }] }));
+      await ok("device", "add", "N", "--block", "AMP", "--zone", "A, B");
+      await ok("device", "add", "N", "--block", "AMP", "--zone", "C, D");
+      const text = JSON.stringify(await ok("check", "N"));
+      expect(text).toContain("NQ-C4000-B1 holds 3 zones, and it pages 4. Use NQ-C4000-B2 (9 zones).");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

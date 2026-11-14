@@ -454,6 +454,16 @@ function withPlan(host: SystemHost, amp: { device: Device; channel: number }): N
   return { ...amp, product, ...(one?.rating !== undefined ? { rating: one.rating } : {}), ...(one ? { bridged: one.bridged } : {}) };
 }
 
+/**
+ * How many zones the job pages: the zones its speakers name, and every zone an amplifier lists, existing-wiring zones
+ * with no new speaker too (Linwood, hub job 112 gap 1: eight zones on old speakers counted none).
+ */
+export function jobZoneCount(host: SystemHost, amps?: (amp: Device) => boolean): number {
+  const keys = new Set(amps ? [] : pagingZones(host).map((z) => z.key));
+  for (const amp of host.devices.filter((d) => isAmplifier(host, d) && (!amps || amps(d)))) for (const name of ampZones(amp)) keys.add(zoneKey(name));
+  return keys.size;
+}
+
 export function pagingZones(host: SystemHost): Zone[] {
   // Nothing in a job is changed in place, so one job's zones hold for as long as the job does.
   let zones = zonesByHost.get(host);

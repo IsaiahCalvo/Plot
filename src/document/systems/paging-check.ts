@@ -3,9 +3,11 @@ import { cableCodesOf, finding, fmt, tagList, typicalCodeOf, typicalOfDevice, ty
 import { isWork } from "../device-status.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
 import { maxRunFt } from "./paging-products.ts";
+import { productNamedIn } from "./products.ts";
+import { homeClosetOf } from "../links/index.ts";
 import { longestOf } from "../set-schedules/paging.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
-import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isPagingSpeaker, isStationSpeaker, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
+import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
  * The paging checks (docs/reference/paging-design.md 5f): amplifier load,
@@ -42,6 +44,7 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
     out.push(finding(P, "warn", "stationzone", `Take ${list} off ${amp.name}'s Zone field: ${idle.length === 1 ? "its" : "their"} classroom stations run from their NQ-E7030 bridge, not an amplifier channel.`, [amp]));
   }
   controllerCheck(out, host, amps);
+  bundleCheck(out, host);
   const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d));
   if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));
   stations(out, host, speakers.filter((d) => isStation(host, d)));
@@ -146,6 +149,22 @@ function lensTieIn(out: SystemFinding[], host: SystemHost, speakers: readonly De
  * A Nyquist amplifier (V18) pages only through a Nyquist system controller, the V17 head end's
  * (bughunt 28). An AMP on a job with no V17 named a head end and a switch the job does not have.
  */
+/** A C4000 bundle typed on a head end that holds fewer zones than the job pages (Linwood, hub job 112 gap 1). */
+function bundleCheck(out: SystemFinding[], host: SystemHost): void {
+  const heads = host.devices.filter((device) => isWork(device) && typicalOfDevice(host, device)?.parts.some((part) => /^NQ-C4000-B\d/i.test(part.partNumber.trim()) && !part.byOthers && part.qty !== 0));
+  // Two schools on one job each run their own controller: count the zones of the amplifiers in each one's closet.
+  const closetOf = (device: Device): string | undefined => ((host as { closets?: unknown }).closets ? homeClosetOf(host as never, device)?.closet?.id : undefined);
+  for (const device of heads) {
+    const row = typicalOfDevice(host, device)!.parts.find((part) => /^NQ-C4000-B\d/i.test(part.partNumber.trim()))!;
+    const here = closetOf(device);
+    const zones = heads.length > 1 && here ? jobZoneCount(host, (amp) => closetOf(amp) === here) : jobZoneCount(host);
+    const bundle = productNamedIn(row.partNumber, (product) => /^NQ-C4000-B\d$/i.test(product.model));
+    if (!bundle?.rating || zones <= bundle.rating) continue;
+    const next = ["NQ-C4000-B1", "NQ-C4000-B2", "NQ-C4000-B3"].map((model) => productNamedIn(model, (product) => product.model === model)).find((product) => (product?.rating ?? 0) >= zones);
+    out.push(finding(P, "warn", "bundle", `${device.name}'s ${bundle.model} holds ${bundle.rating} zones, and it pages ${zones}.${next ? ` Use ${next.model} (${next.rating} zones).` : " Split the zones over two controllers."}`, [device]));
+  }
+}
+
 function controllerCheck(out: SystemFinding[], host: SystemHost, amps: readonly Device[]): void {
   const library = (d: Device) => typicalOfDevice(host, d)?.library?.id;
   if (host.devices.some((d) => isWork(d) && library(d) === "lib-av-v17")) return;

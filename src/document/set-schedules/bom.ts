@@ -5,7 +5,7 @@ import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../dev
 import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
-import { headEndAmpUnused, isAmpProduct, pagingZones } from "../systems/paging-zones.ts";
+import { headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isUnboughtCable } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
@@ -414,7 +414,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
   const controller = [...parts.values()].find((entry) => entry.part.toUpperCase() === "NQ-SYSCTRL" && !entry.byOthers);
   if (controller && ![...parts.values()].some((entry) => /^NQ-C4000-B\d/i.test(entry.part))) {
-    const zones = pagingZones(host as never).length;
+    // Existing-wiring zones an amplifier lists count too (Linwood, hub job 112 gap 1).
+    const zones = jobZoneCount(host as never);
     const bundle = systemProduct(zones <= 3 ? "nq-c4000-b1" : zones <= 9 ? "nq-c4000-b2" : "nq-c4000-b3");
     parts.set("bogen\u0000c4000", { ...controller, part: bundle.model, description: `${bundle.description} (${zones} zone${zones === 1 ? "" : "s"} on the job)`, codes: new Set(controller.codes), ids: new Set(controller.ids), systems: new Set(controller.systems), pole: false });
   }
