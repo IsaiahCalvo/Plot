@@ -1,5 +1,5 @@
 import { closetOwnLabel, sameBuilding } from "../closets.ts";
-import { backboneText, EXISTING_WORDS } from "./riser-draw-backbones.ts";
+import { backboneText, EXISTING_WORDS, WIRELESS_DASH } from "./riser-draw-backbones.ts";
 import type { DrawInput } from "./riser-draw.ts";
 import { pageOfFloor } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
@@ -77,9 +77,11 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
     }
     points.push([b.x + b.w, yb]);
     const trace = { kind: "backbone", id: backbone.id } as const;
-    out.push(roundedPath(points.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend / 2), lw, trace));
+    const run = roundedPath(points.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend / 2), lw, trace);
+    // A wireless link: dashed, and no tick, since no cable runs (riser-wireless.ts).
+    out.push(backbone.wireless ? ({ ...run, dash: [u.x(WIRELESS_DASH[0]), u.x(WIRELESS_DASH[1])] } as RiserItem) : run);
     const tx = a.x + a.w + 4;
-    out.push({ kind: "tick", cx: u.x(tx), cy: u.x(ya), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: lw, trace });
+    if (!backbone.wireless) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(ya), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: lw, trace });
     // The owner's cable says so on a second line, under the run, so the words stay inside the building's box (S21-6).
     const words = backboneText({ ...backbone, existing: undefined }, input);
     // A lane that leaves upward would run through words set by the tick: they start past the lane (South Amboy, look pass nine).

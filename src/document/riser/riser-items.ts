@@ -19,9 +19,9 @@ export type RiserSegment =
   | { readonly kind: "C"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly x: number; readonly y: number };
 
 export type RiserItem =
-  | { readonly kind: "line"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly widthPt: number; readonly trace?: RiserTrace }
+  | { readonly kind: "line"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly widthPt: number; readonly trace?: RiserTrace; /** Dash and gap, inches: a wireless link. */ readonly dash?: readonly [number, number] }
   /** A run with rounded corners, Schneider's branch into a trunk. */
-  | { readonly kind: "path"; readonly x: number; readonly y: number; readonly segments: readonly RiserSegment[]; readonly widthPt: number; readonly trace?: RiserTrace }
+  | { readonly kind: "path"; readonly x: number; readonly y: number; readonly segments: readonly RiserSegment[]; readonly widthPt: number; readonly trace?: RiserTrace; readonly dash?: readonly [number, number] }
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly widthPt: number; readonly dash?: readonly [number, number]; readonly trace?: RiserTrace }
   | {
       readonly kind: "text";

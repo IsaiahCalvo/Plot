@@ -379,7 +379,10 @@ export function riserPages(model: RiserModel, units: Units): RiserPage[] {
   const base = riserKindTitle(model);
   const campus = model.buildings.length > 1;
   // With no backbone between the buildings the campus page would be loose boxes: each building's own page says it all (S27).
-  const pages: RiserPage[] = campus && model.backbones.length > 0 ? [{ kind: "campus", title: "Campus Backbone Riser", zoom: campusZoom(model, units) }] : [];
+  // A radio hop inside one building (a school to its own camera pole) is that building's page's business, not the campus's.
+  const home = new Map(model.closets.map((info) => [info.closet.id, info.closet.building]));
+  const campusRuns = model.backbones.filter((backbone) => !backbone.wireless || !sameBuilding(home.get(backbone.fromClosetId) ?? "", home.get(backbone.toClosetId) ?? ""));
+  const pages: RiserPage[] = campus && campusRuns.length > 0 ? [{ kind: "campus", title: "Campus Backbone Riser", zoom: campusZoom(model, units) }] : [];
   // Buildings of one closet (or none) on a floor or two share Sheets, up to six a Sheet: Hazlet's four schools
   // each printed a 2 in. drawing alone on a Sheet.
   const plains = new Map(model.buildings.map((building) => [building.name, buildingLayout(model, building.name, units.w / units.k)]));

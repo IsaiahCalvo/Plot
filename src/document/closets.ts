@@ -68,6 +68,8 @@ export type Backbone = {
    * "Existing (By Others)", and the Bill of Materials buys none of it.
    */
   readonly existing?: true;
+  /** A radio hop Plot finds from the point-to-point radios homed to each end (riser-wireless.ts), never stored: no cable, drawn dashed. */
+  readonly wireless?: { readonly pairs: readonly (readonly [string, string])[] };
 };
 
 export type ClosetPlan = {

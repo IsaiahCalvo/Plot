@@ -9,6 +9,7 @@ import { BACKBONE_LANE_GAP, U } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 import { buildingName } from "./riser-pages.ts";
 import { addCables, cableCountText, floorNameIn } from "./riser-words.ts";
+import { isWirelessBackbone, wirelessWords } from "./riser-wireless.ts";
 
 /**
  * Backbone cables between closets (IDF to MDF: CAT6 by default, fiber when EDC installs it), drawn as Schneider
@@ -26,6 +27,7 @@ export function onwardText(onward: RiserClosetInfo["onward"], input: Pick<DrawIn
 }
 
 export function backboneText(backbone: Backbone, input: Pick<DrawInput, "cableTypes">): string {
+  if (backbone.wireless) return `Wireless Link: ${wirelessWords(backbone)}`;
   if (backbone.existing) return backbone.cables.length > 0 ? `${cableCountText(backbone.cables, input.cableTypes)}, ${EXISTING_WORDS}` : EXISTING_WORDS;
   return backbone.cables.length > 0 ? cableCountText(backbone.cables, input.cableTypes) : "Cable not set";
 }
@@ -145,6 +147,8 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const name = floorNameIn(model.floorNames, page.building, floor);
     return at >= 0 ? [`To ${name}`, `(See ${input.numbers[at]}`, "for Continuation)"] : [`To ${name}`];
   };
+  // A wireless link takes its own stub and lane beside a closet's wired backbone, so its words and dashes stay its own.
+  const wiredAt = new Set(model.backbones.filter((one) => !isWirelessBackbone(one)).flatMap((one) => [one.fromClosetId, one.toClosetId]));
   for (const backbone of model.backbones) {
     const a = byId.get(backbone.fromClosetId);
     const b = byId.get(backbone.toClosetId);
@@ -155,8 +159,8 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     // Neither end here: draw it only when it runs through this Sheet's floors.
     if (!boxes[0] && !boxes[1] && !(ends.length === 2 && Math.max(a.buildingFloor, b.buildingFloor) > high && Math.min(a.buildingFloor, b.buildingFloor) < low)) continue;
     const pair = [a.id, b.id].sort().join("|");
-    const twin = pairs.get(pair) ?? 0;
-    pairs.set(pair, twin + 1);
+    const twin = isWirelessBackbone(backbone) ? Number(wiredAt.has(a.id) || wiredAt.has(b.id)) : (pairs.get(pair) ?? 0);
+    if (!isWirelessBackbone(backbone)) pairs.set(pair, twin + 1);
     const col = page.columnOf.get((boxes[0] ? a : b).id) ?? 0;
     const lane = laneOf(boxes[0]?.col ?? boxes[1]?.col ?? col, twin);
     lane.ids.add(backbone.id);
@@ -236,6 +240,15 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     if (alone && !runsOn) out.push(line(u.x(lane.x - 1.15), u.x(y + 2.25), u.x(lane.x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace));
     const cables = stub.backbones.reduce((sum, backbone) => addCables(sum, backbone.cables), [] as Backbone["cables"][number][]);
     const to = far.get(closetId);
+    if (stub.backbones.every(isWirelessBackbone)) {
+      // A radio hop: no cable, no tick, no count. Its words under the box name the radios at each end.
+      const said = backboneWordLines(`Wireless Link: ${stub.backbones.map(wirelessWords).join("; ")}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}`, laneOf(box.col).x - 3 - (box.x + 6));
+      const before = rowsUsed.get(closetId) ?? 0;
+      rowsUsed.set(closetId, before + said.length);
+      extraLines.set(closetId, before + said.length - 1);
+      said.forEach((one, k) => out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch * (1 + before + k)), one, { size: u.pt(U.textPt), trace: { ...trace, under: closetId } })));
+      continue;
+    }
     // A copper uplink lands on the owner's existing switch: the owner's IT gives the port (Isaiah, 2026-10-02).
     const copper = cables.length > 0 && cables.every((item) => /^A\d$/i.test(findCableType(input.cableTypes, item.cableTypeId)?.code ?? ""));
     // Door cables going on ride the first backbone only; a twin counts its own cables.
@@ -347,8 +360,14 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     for (const lines of lane.top) notes.push({ x: lane.x, top: true, lines });
     for (const lines of lane.bottom) notes.push({ x: lane.x, top: false, lines });
   }
-  return { items: roundTurns(out, u.x(U.bend)), notes };
+  // A wireless link draws dashed all along (stubs, lanes, the run under the closets).
+  const dash: readonly [number, number] = [u.x(WIRELESS_DASH[0]), u.x(WIRELESS_DASH[1])];
+  const dashed = out.map((item) => (item.kind === "line" && item.trace?.kind === "backbone" && isWirelessBackbone({ id: item.trace.id }) ? { ...item, dash } : item));
+  return { items: roundTurns(dashed, u.x(U.bend)), notes };
 }
+
+/** A wireless link's dash and gap (u): shorter than a closet box's dashes, so the two never read as one. */
+export const WIRELESS_DASH: readonly [number, number] = [2.4, 1.6];
 
 type LineItem = Extract<RiserItem, { kind: "line" }>;
 
@@ -411,7 +430,8 @@ export function roundTurns(items: readonly RiserItem[], r: number): RiserItem[] 
       }
     }
     if (members.length < 2) continue;
-    replace.set(start, roundedPath(chain, r, start.widthPt, start.trace));
+    const path = roundedPath(chain, r, start.widthPt, start.trace);
+    replace.set(start, start.dash ? { ...path, dash: start.dash } as RiserItem : path);
     for (const other of members.slice(1)) replace.set(other, null);
   }
   return items.flatMap((item) => {

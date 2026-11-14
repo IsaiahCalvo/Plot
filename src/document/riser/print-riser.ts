@@ -49,8 +49,13 @@ export function drawRiserSheet(page: PdfPageBuilder, document: RiserHost, sheet:
   page.save().rectIn(view.x, view.y, view.w, view.h, "W n");
   for (const item of riserItemsForSheet(document, sheet)) {
     if (item.kind === "line") {
+      page.save();
+      if (item.dash) page.dashIn(item.dash);
       page.strokeRgb(INK).lineWidthIn(item.widthPt / 72).lineIn(x(item.x1), y(item.y1), x(item.x2), y(item.y2));
+      page.restore();
     } else if (item.kind === "path") {
+      page.save();
+      if (item.dash) page.dashIn(item.dash);
       page.strokeRgb(INK).lineWidthIn(item.widthPt / 72).pathIn(
         { xIn: x(item.x), yIn: y(item.y) },
         item.segments.map((seg) => (seg.kind === "L"
@@ -58,6 +63,7 @@ export function drawRiserSheet(page: PdfPageBuilder, document: RiserHost, sheet:
           : { kind: "C" as const, c1: { xIn: x(seg.x1), yIn: y(seg.y1) }, c2: { xIn: x(seg.x2), yIn: y(seg.y2) }, to: { xIn: x(seg.x), yIn: y(seg.y) } })),
         "S",
       );
+      page.restore();
     } else if (item.kind === "box") {
       page.save();
       if (item.dash) page.dashIn(item.dash);

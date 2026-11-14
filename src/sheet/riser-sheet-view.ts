@@ -58,13 +58,15 @@ function hitSvg(item: RiserItem, attrs: string): string {
   return "";
 }
 
+const dashAttr = (dash: readonly [number, number] | undefined): string => (dash ? ` stroke-dasharray="${r(dash[0])} ${r(dash[1])}"` : "");
+
 export function itemSvg(item: RiserItem): string {
   const attrs = traceAttrs(item.trace);
   switch (item.kind) {
     case "line":
-      return `<line class="rs-line"${attrs}${sw(item.widthPt)} x1="${r(item.x1)}" y1="${r(item.y1)}" x2="${r(item.x2)}" y2="${r(item.y2)}"/>${hitSvg(item, attrs)}`;
+      return `<line class="rs-line"${attrs}${sw(item.widthPt)}${dashAttr(item.dash)} x1="${r(item.x1)}" y1="${r(item.y1)}" x2="${r(item.x2)}" y2="${r(item.y2)}"/>${hitSvg(item, attrs)}`;
     case "path":
-      return `<path class="rs-line"${attrs}${sw(item.widthPt)} d="${pathD(item)}"/>${hitSvg(item, attrs)}`;
+      return `<path class="rs-line"${attrs}${sw(item.widthPt)}${dashAttr(item.dash)} d="${pathD(item)}"/>${hitSvg(item, attrs)}`;
     case "box":
       return `<rect class="rs-box"${attrs}${sw(item.widthPt)}${item.dash ? ` stroke-dasharray="${r(item.dash[0])} ${r(item.dash[1])}"` : ""} x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}"/>`;
     case "tick":

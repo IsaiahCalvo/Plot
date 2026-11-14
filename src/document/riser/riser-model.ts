@@ -24,6 +24,7 @@ import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
+import { wirelessLinks } from "./riser-wireless.ts";
 
 /**
  * The riser as data (riser decisions 2, 6, 7): one group per kind of Device,
@@ -406,7 +407,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // Mic and line inputs with no paging station make a sound system, not a paging one (Elizabeth gym, gap 4).
   const working = (host.devices as readonly Device[]).filter((device) => !isOffJob(device));
   const sound = working.some((device) => MIC_INPUT.test(`${device.name} ${device.description ?? ""} ${deviceField(device, "model")}`)) && !working.some((device) => isStationSpeaker(host, device));
-  return { buildings, closets, groups, backbones: plan.backbones, hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
+  return { buildings, closets, groups, backbones: [...plan.backbones, ...wirelessLinks(host, plan)], hidden: [...hidden], ...(Object.keys(named).length ? { floorNames: named } : {}), ...(sound ? { sound: true } : {}) };
 }
 
 /**

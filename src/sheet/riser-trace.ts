@@ -80,9 +80,11 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabelIn(closet, plan.closets) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}`;
   }
   if (attr === "data-riser-backbone") {
-    const backbone = plan.backbones.find((item) => item.id === value);
+    // A wireless link is found from the radios, not stored: its words say so, and there is nothing to edit.
+    const backbone = plan.backbones.find((item) => item.id === value) ?? buildRiserModel(document).backbones.find((item) => item.id === value);
     const from = backbone && findCloset(plan, backbone.fromClosetId);
     const to = backbone && findCloset(plan, backbone.toClosetId);
+    if (backbone?.wireless && from && to) return `${closetLabelIn(from, plan.closets)} to ${closetLabelIn(to, plan.closets)}: ${backboneText(backbone, document)}. Plot draws it from the point-to-point radios homed to each closet.`;
     return backbone && from && to ? `${closetLabelIn(from, plan.closets)} to ${closetLabelIn(to, plan.closets)}: ${backboneText(backbone, document)}. Double-click to edit it.` : "";
   }
   const closet = findCloset(plan, value);
