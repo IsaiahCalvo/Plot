@@ -105,6 +105,15 @@ export const CAMERAS: Record<string, Product> = {
   "WV-S4576L": cam("i-PRO", "WV-S4576L", "12MP Outdoor 360 degree Fisheye Camera", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.95 W", true),
   // The S25500-F3L is the S25500-V3LN's housing with a fixed 3.2 mm lens: Ø 154 x 105 mm, 802.3af Class 0, 10.6 W (WV-S25500-F3L data sheet R8, 2026-02).
   "WV-S25500-F3L": cam("i-PRO", "WV-S25500-F3L", "Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 10.6 W", true),
+  // Covenant House (hub job 70), from i-PRO's data sheets (read 2026-11-14). The S4576LA is the S4576L with the AI engine:
+  // Ø 154 x 60.3 mm, 802.3af Class 0, 12.95 W (WV-S4576LA Letter R9). The S8563L is the three-head 6MP S85 multi-sensor in the
+  // S8544L's housing: Ø 300 x 90 mm, 802.3at Class 4, 25.4 W (WV-S8563L US R8). The S85702-F3L is the two-head 4K multi-directional
+  // camera: 150 W x 105 H mm on its plate, 802.3at Class 4, 18.9 W (WV-S85702-F3L1 US R9; F3L white, F3L1 black). No drawing of its
+  // own is published here, so it takes the S25500 dome drawing, which is near its size.
+  "WV-S4576LA": cam("i-PRO", "WV-S4576LA", "12MP Outdoor 360 degree Fisheye Camera with AI", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.95 W", true),
+  "WV-S8563L": cam("i-PRO", "WV-S8563L", "3 x 6MP Multi-Sensor Camera", "iproS8544", 11.81, 3.54, "multiSensor", "802.3at Class 4, 25.4 W", true),
+  "WV-S85702-F3L": cam("i-PRO", "WV-S85702-F3L", "2 x 4K Multi-Directional Camera", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
+  "WV-S85702-F3L1": cam("i-PRO", "WV-S85702-F3L1", "2 x 4K Multi-Directional Camera, black", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
   "PNM-9080VQ": cam("Hanwha", "PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera", "hwPNM9080VQ", 12.4, 4.6, "multiSensor", "PoE+ (802.3at)", true),

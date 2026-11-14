@@ -80,8 +80,8 @@ describe("Covenant House gap 6: a wiring file's changed camera model carries int
   });
 
   it("a model Plot does not know still replaces the old model in the key text", () => {
-    const cam = followProducts(n8("i-PRO WV-S8563L")).parts.find((p) => p.id === "CAM")!;
-    expect(cam.keyText).toBe("i-PRO, Indoor Dome Camera, WV-S8563L");
+    const cam = followProducts(n8("i-PRO WV-X9999L")).parts.find((p) => p.id === "CAM")!;
+    expect(cam.keyText).toBe("i-PRO, Indoor Dome Camera, WV-X9999L");
   });
 
   it("leaves order codes and unchanged parts alone", () => {
@@ -90,5 +90,15 @@ describe("Covenant House gap 6: a wiring file's changed camera model carries int
       const spec = entry.wiring;
       if (spec) expect(followProducts(spec)).toBe(spec);
     }
+  });
+});
+
+describe("Covenant House gap 5: the i-PRO models the job named are in the catalog", () => {
+  it("knows the S4576LA, S8563L and S85702-F3L with their power and heads", () => {
+    expect(catalogProduct("WV-S4576LA")?.form).toBe("fisheye");
+    expect(catalogProduct("i-PRO WV-S8563L")?.power).toContain("25.4 W");
+    expect(catalogProduct("WV-S85702-F3L")?.form).toBe("dualLens");
+    expect(lensForModel("i-PRO WV-S8563L")?.sensors).toBe(3);
+    expect(lensForModel("i-PRO WV-S85702-F3L")?.sensors).toBe(2);
   });
 });
