@@ -230,7 +230,9 @@ export function lensPlan(list: readonly LensDevice[], floorOverride?: number): L
   // to move strobes, not a second cabinet EDC's design never drew (job 127 gap 2). Past 100% Plot still adds one.
   const placedExp = new Set(list.filter((x) => x.role === "exp").map((x) => (x.building ?? "").trim().toLowerCase()));
   const needs = (p: LensPower) => p.loads.find((l) => l.totalA > l.model.ratingA + 1e-9 || l.outputAmps.some((a) => a > l.model.outputA + 1e-9))
-    ?? p.loads.find((l) => l.totalA > l.model.ratingA * 0.8 + 1e-9 && !placedExp.has((l.supply.building ?? "").trim().toLowerCase()));
+    // A LENS-2 base runs its strobes on its own two 5 A circuits past 80%, as EDC's designs do (Lavallette, hub job 131
+    // gap 1: ten RECT-37 on one LENS 2, no expansion): a warning there, an expansion only past 100%.
+    ?? p.loads.find((l) => l.totalA > l.model.ratingA * 0.8 + 1e-9 && l.supply.role !== "head2" && !placedExp.has((l.supply.building ?? "").trim().toLowerCase()));
   while (canGrow && (power.orphans.length > 0 || needs(power)) && added.length < MAX_AUTO_EXP) {
     const over = needs(power)?.supply;
     const near = over && over.role !== "exp" ? over : heads.find((h) => (h.building ?? "") === (over?.building ?? "")) ?? heads[0]!;

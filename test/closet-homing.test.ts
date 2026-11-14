@@ -24,8 +24,8 @@ const wallOf = (doc: PlotDocument, closetId: string) => wallFieldPlan(doc as nev
 const count = (gear: ReturnType<typeof wallOf>, code: string) => gear.runs.find((r) => r.code === code)?.count ?? 0;
 
 describe("a LENS expansion homed to another closet (CPC High Point, EXP-1-02 and EXP-1-03)", () => {
-  // 14 strobes need the head end and two expansions: the one on the plan, and one the power math adds.
-  const base = withClosets(job([["block-lens-ip", 1], ["block-exp", 1], ["block-st-e", 14]]), [{ id: "mdf", name: "MDF", floor: 1 }, { id: "idf", name: "IDF", floor: 1 }]);
+  // 20 strobes need the head end and two expansions (past 100% with the one on the plan): the one on the plan, and one the power math adds.
+  const base = withClosets(job([["block-lens-ip", 1], ["block-exp", 1], ["block-st-e", 20]]), [{ id: "mdf", name: "MDF", floor: 1 }, { id: "idf", name: "IDF", floor: 1 }]);
   const doc = home(home(base, base.devices.filter((d) => d.name !== "EXP-1-01").map((d) => d.name), "mdf"), ["EXP-1-01"], "idf");
 
   it("hangs on that closet's wall, where the riser has it, and not beside the head end", () => {
@@ -42,13 +42,13 @@ describe("a LENS expansion homed to another closet (CPC High Point, EXP-1-02 and
     expect(lands("idf")).toBeGreaterThan(0);
     expect(count(wallOf(doc, "idf"), "S1")).toBe(lands("idf"));
     expect(count(wallOf(doc, "mdf"), "S1")).toBe(lands("mdf"));
-    expect(lands("idf") + lands("mdf")).toBe(14);
+    expect(lands("idf") + lands("mdf")).toBe(20);
   });
 
   it("stays beside the head end when it is homed there, as before", () => {
     const one = home(base, base.devices.map((d) => d.name), "mdf");
     expect(wallOf(one, "mdf").wall.map((g) => g.tag)).toEqual(expect.arrayContaining(["LENS-1-01", "EXP-1-01", "EXP-1-02"]));
-    expect(count(wallOf(one, "mdf"), "S1")).toBe(14);
+    expect(count(wallOf(one, "mdf"), "S1")).toBe(20);
   });
 });
 

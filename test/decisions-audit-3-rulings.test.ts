@@ -83,7 +83,10 @@ describe("C6: one LENS expansion count", () => {
   });
 
   it("an EXP on the plan is used first, and Plot's own EXP takes the next number", () => {
-    const doc = job([["block-lens-ip", 1], ["block-exp", 1], ["block-st-e", 14]]);
+    // With an EXP on the plan, past 80% is a warning (hub job 127 gap 2: EDC's one EXP per school ran 13 strobes);
+    // past 100% Plot still adds its own, numbered after the placed one.
+    expect(lensPlan(lensDevices(job([["block-lens-ip", 1], ["block-exp", 1], ["block-st-e", 14]]))).added).toEqual([]);
+    const doc = job([["block-lens-ip", 1], ["block-exp", 1], ["block-st-e", 20]]);
     expect(lensPlan(lensDevices(doc)).added.map((d) => d.name)).toEqual(["EXP-1-02"]);
   });
 });

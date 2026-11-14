@@ -28,7 +28,8 @@ const MIC: PartSpec = {
 };
 const IO: PartSpec = { ...E7010, terminals: [...E7010.terminals, { ...ETH, blockStart: true }], mount: { heightIn: 44, ref: "floor" } };
 const AMP: PartSpec = { ...nqAmp(false), mount: { heightIn: 38, ref: "floor" } };
-const UPS = shelf({ id: "UPS", kind: "ups", label: "UPS", keyText: "1500 VA UPS on a Wall Shelf", productId: "UPS 1500 VA", size: { w: 17, h: 3.5, d: 15 }, byOthers: false }, 18);
+// EDC's own 1500 VA UPS, as its calculators buy it beside a Nyquist head end (Lavallette, hub job 131 gap 4: the row read TBD TBD).
+const UPS = shelf({ id: "UPS", kind: "ups", label: "UPS", keyText: "EDC, 1500 VA UPS on a Wall Shelf, LENSUPS1500", productId: "EDC LENSUPS1500", size: { w: 17, h: 3.5, d: 15 }, byOthers: false }, 18);
 
 const patch = (id: string, port: string, to: string): { cable: CableSpec; line: { cable: string; from: { part: string; lands: string[] }; drops: { part: string; lands: string[] }[] } } => ({
   cable: { id, code: "", tickText: "CAT6 Patch Cord", from: "SW", plugTo: to, inRack: true, conductors: [] },
