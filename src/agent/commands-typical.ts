@@ -377,7 +377,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         const wiring = typicalWiring(typical);
         if (!wiring) throw new Error(`Typical ${typicalCode(typical)} has no wiring drawing, so it draws no parts to swap.`);
         const drawn = drawnPartOf(wiring, arg(args, 2, "the drawn part: its key number, part id or model"));
-        const picked = named ? libraryPartNamed(library.parts ?? [], named, drawn) : libraryTypicalPart(library.typicals, from!, drawn);
+        const picked = named ? libraryPartNamed(library.parts ?? [], named, drawn, library.typicals) : libraryTypicalPart(library.typicals, from!, drawn);
         // Who furnishes it stays the job's word: a swap from B5's maglock brought "(by others)" back onto a part EDC buys (St John's gap 13).
         const { byOthers: _theirs, ...bare } = picked;
         void _theirs;
@@ -488,10 +488,20 @@ function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
   return hit;
 }
 
-function libraryPartNamed(parts: readonly LibraryPart[], name: string, drawn: PartSpec): PartSpec {
+function libraryPartNamed(parts: readonly LibraryPart[], name: string, drawn: PartSpec, typicals: readonly Typical[] = []): PartSpec {
   const want = name.trim().toLowerCase();
   const hit = parts.find((part) => part.id === want || part.name.toLowerCase() === want) ?? parts.find((part) => part.name.toLowerCase().includes(want) || (part.part.productId ?? "").toLowerCase().includes(want));
   if (hit) return hit.part;
+  // A product a library Typical already draws, by its model ("verkada-ad34", "AD34"): Gaming Labs, hub job 90, had no
+  // library part for the AD34 the A13 and A18 wirings draw. Same kind as the drawn part only.
+  const bare = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = bare(name);
+  if (key.length >= 3) {
+    const drawnBy = typicals.flatMap((typical) => typicalWiring(typical)?.parts ?? []).filter((part) => part.kind === drawn.kind && part.productId && !/\be\.g\./i.test(part.productId));
+    const found = drawnBy.find((part) => bare(part.productId!) === key) ?? drawnBy.find((part) => bare(part.productId!).endsWith(key) || key.endsWith(bare(part.productId!)));
+    // replacePart moves the cables' landings to its terminals of the same role.
+    if (found) return found;
+  }
   // A camera or mount Plot's catalog knows draws over the drawn camera or mount: its art, words and size, the drawn part's
   // terminals and place (i-PRO had no library parts, so Wildwood's R11, N9 and P3 rows were typed by hand, hub job 71).
   const product = catalogProduct(name);

@@ -72,3 +72,31 @@ describe("Precision Textiles (hub job 91)", () => {
     expect(generateTypical(DOOR_VERKADA_TD63_NO_REX).report.crossings).toBe(0);
   });
 });
+
+describe("Gaming Labs (hub job 90)", () => {
+  it("swaps A1's reader for the AD34 a library Typical draws, its cables moved to the AD34's own terminals (gap 5)", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-90-"));
+    try {
+      const ok = async (...argv: string[]) => {
+        const reply = await runCommand(root, argv);
+        if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+        return reply.result;
+      };
+      await ok("job", "new", "G", "--name", "G");
+      await ok("closet", "add", "G", "--floor", "1");
+      await ok("device", "add", "G", "--block", "CR", "--sheet", "B01", "--at", "20,20", "--typical", "A1");
+      await ok("typical", "swap-part", "G", "A1", "2", "--part", "verkada-ad34");
+      const doc = parsePlot(readFileSync(path.join(root, "G", "G.plt"), "utf8"));
+      const a1 = doc.typicals.find((typical) => typical.library?.id === "lib-door-a1" || /A1/.test(typical.id))!;
+      const reader = a1.wiring!.parts.find((part) => part.kind === "cardReader")!;
+      expect(reader.productId).toBe("Verkada AD34");
+      const names = new Set(reader.terminals.map((t) => t.name));
+      const landed = a1.wiring!.cables.flatMap((c) => c.conductors.flatMap((k) => k.to.filter((at) => at.part === reader.id).map((at) => at.terminal)));
+      expect(landed.length).toBeGreaterThan(0);
+      for (const terminal of landed) expect(names.has(terminal), terminal).toBe(true);
+      expect((await ok("check", "G", "A1")).pass).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
