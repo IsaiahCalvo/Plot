@@ -76,3 +76,23 @@ describe("hub jobs 110 and 111", () => {
     });
   });
 });
+
+describe("a part count in a new wiring reaches a row typed over (hub job 113 gap 6)", () => {
+  it("takes qty 2 from the file onto a retyped contact row", async () => {
+    await inJob(async (ok) => {
+      await ok("device", "add", "N", "--block", "CR", "--typical", "A5");
+      await ok("typical", "edit", "N", "A5", "--patch", JSON.stringify({ parts: [{ key: 1, maker: "GRI", partNumber: "4460A", description: "Door Contact, Wide Gap" }] }));
+      const file = path.join(tmpdir(), `a5-${process.pid}.json`);
+      await ok("spec", "from", "N", "A5", "--out", file);
+      const { readFileSync, writeFileSync } = await import("node:fs");
+      const raw = JSON.parse(readFileSync(file, "utf8"));
+      const wiring = raw.wiring ?? raw;
+      for (const part of wiring.parts) if (part.kind === "doorContact") part.qty = 2;
+      writeFileSync(file, JSON.stringify(wiring));
+      await ok("typical", "wiring", "N", "A5", "--wiring", file, "--force");
+      const shown = JSON.stringify(await ok("typical", "show", "N", "A5"));
+      expect(shown).toContain("GRI, Door Contact, Wide Gap, 4460A (Qty 2)");
+      rmSync(file, { force: true });
+    });
+  });
+});

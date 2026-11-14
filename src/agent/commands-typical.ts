@@ -127,7 +127,7 @@ export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec, fileWins 
   // alone read as "typed over", so a mount marked by others in the file stayed an EDC part (hub, Rahway W1, 2026-11-12).
   const same = (a: TypicalPart, b: TypicalPart | undefined): boolean => !!b && a.maker === b.maker && a.partNumber === b.partNumber && a.byOthers === b.byOthers;
   return fresh.map((row) => {
-    const own = typical.parts.find((p) => p.key === row.key);
+    let own = typical.parts.find((p) => p.key === row.key);
     if (!own || oldIds.get(row.key) !== newIds.get(row.key)) return row;
     const was = before.find((p) => p.key === row.key);
     // The file changed this part since the last wiring: that is the newer word, over a row typed before it.
@@ -136,6 +136,13 @@ export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec, fileWins 
     const changed = row.byOthers === own.byOthers ? !buys(row, was) : !same(row, was);
     if (changed || (was && row.description !== was.description)) return row;
     if (same(own, was)) return row;
+    // A count the file changed since the last wiring is the newer word, even on a row typed over (Norwood, hub job 113 gap 6:
+    // two contacts on a pair door needed --patch qty 2).
+    if ((row.qty ?? 1) !== (was?.qty ?? 1)) {
+      const { qty: _old, ...bare } = own;
+      void _old;
+      own = { ...bare, ...(row.qty !== undefined ? { qty: row.qty } : {}) };
+    }
     // `spec from` writes each part's by-others state as the row has it, so a file that states another is a change
     // made in the file: C3's lock stayed "(by others)" after the spec said EDC buys it (Manchester Phase 3 gap 4).
     const stated = wiring.parts.find((part) => part.id === newIds.get(row.key))?.byOthers;
