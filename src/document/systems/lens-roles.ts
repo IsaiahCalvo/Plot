@@ -27,7 +27,7 @@ const BY_BLOCK: Readonly<Record<string, LensRole>> = {
 };
 
 const BY_CODE: Readonly<Record<string, LensRole>> = {
-  X1: "ldbIp", X2: "ldbWired", X3: "bb2", X4: "bb4", X5: "strobeInt", X6: "strobeExt", X8: "ats", X10: "ldbWired", X11: "strobeInt",
+  X1: "ldbIp", X2: "ldbWired", X3: "bb2", X4: "bb4", X5: "strobeInt", X6: "strobeExt", X8: "ats", X10: "ldbWired", X11: "strobeInt", X13: "strobeExt", X14: "strobeInt",
 };
 
 export function lensRole(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): LensRole | null {

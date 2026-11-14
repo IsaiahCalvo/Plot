@@ -27,6 +27,8 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   X10: "Wired Lockdown Station on LENS-2",
   X11: "Strobe on LENS-2",
   X12: "PA Tie-In (Viking DNA-510)",
+  X13: "Exterior Strobe on a LENS IP Head-End Relay",
+  X14: "Interior Strobe on the LENS Expansion",
   Z1: "Master Clock Head End (Sapling SMA 3000, 900 MHz)",
   Z2: "Classroom Wireless Clock, 16 in",
   Z3: "Gym Clock with Wire Guard",
