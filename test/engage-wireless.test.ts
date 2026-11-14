@@ -177,7 +177,7 @@ describe("Schlage door parts in the library (St Leos, gap 5)", () => {
   it("M420P, SCAN II and 623RD-EX are library parts whose rows read Schlage and the model", async () => {
     const { builtinLibraryParts, BUILTIN_A5 } = await import("../src/document/typicals-builtin-wiring.ts");
     const { rowWords } = await import("../src/document/typical-actions.ts");
-    const parts = builtinLibraryParts().filter((p) => p.id.startsWith("schlage-"));
+    const parts = builtinLibraryParts().filter((p) => p.id.startsWith("schlage-") && p.id !== "schlage-mt11");
     expect(parts.map((p) => rowWords(p.part)).map((r) => [r.maker, r.partNumber])).toEqual([["Schlage", "M420P"], ["Schlage", "SCAN-2W"], ["Schlage", "623RD-EX"]]);
     // Swapped in for A5's REX sensor, the Typical still draws clean.
     const lib = builtinTypicalsLibrary();

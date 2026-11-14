@@ -454,7 +454,15 @@ function partsAfterSwap(typical: Typical, wiring: TypicalSpec, partId: string): 
 const PART_NOUN = /\b(?:lock|maglock|strike|contact|reader|camera|speaker|horn|strobe|button|sensor|detector|switch|supply|controller|panel|module|keypad|intercom|station|box|enclosure|bracket|mount|jack|outlet|plate|relay|hub|bar|closer|operator|siren|amplifier|antenna|phone|clock|display|transformer|battery|device|input|output)s?$/i;
 
 /** "GRI, Door Position Contact, Surface Mount, 4460A": maker first, model last (it has a digit); else all words. */
-export function rowWords(part: Pick<PartSpec, "keyText" | "label">): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
+export function rowWords(part: Pick<PartSpec, "keyText" | "label"> & Partial<Pick<PartSpec, "productId">>): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
+  const read = rowWordsOf(part);
+  // Words that name no maker or model take them from the part's product ("Verkada ACCX-HUB-GWE"): a hub row printed
+  // TBD maker and part (Norwood, hub job 113 gap 1).
+  const product = !read.maker && !read.partNumber && part.productId ? /^([A-Z][A-Za-z&.-]*) (\S*\d\S*)$/.exec(part.productId.trim()) : null;
+  return product ? { ...read, maker: product[1]!, partNumber: product[2]! } : read;
+}
+
+function rowWordsOf(part: Pick<PartSpec, "keyText" | "label">): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
   // The row's own By others box says it; the words would print it twice.
   const words = (part.keyText ?? part.label).replace(/\s*\(by others\)\s*$/i, "").trim();
   const bits = words.split(",").map((bit) => bit.trim());
