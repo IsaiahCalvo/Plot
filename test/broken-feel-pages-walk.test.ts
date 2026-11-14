@@ -1604,4 +1604,17 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await undoLabel(page)).toMatch(/^Nothing to undo/);
     await page.context().close();
   }, 120_000);
+  it("Esc on Keyboard shortcuts gives the keys back to the button that opened it", async () => {
+    const page = await open();
+    const opener = page.locator("[data-open-shortcuts]:visible").first();
+    await page.keyboard.press("Shift");
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await page.locator("[data-shortcut-sheet]").waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelector("[data-shortcut-sheet]") === null);
+    // The keys fell on the next rail button (Schedules), so Enter there opened another panel.
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-open-shortcuts]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
 });

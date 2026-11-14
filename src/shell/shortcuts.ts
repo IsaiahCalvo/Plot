@@ -124,10 +124,18 @@ export function renderShortcutSheetHtml(): string {
     </div>`;
 }
 
+/** Where the keys were when the sheet opened: they go back there when it shuts (fault 101). */
+let opener: HTMLElement | null = null;
+
 export function closeShortcutSheet(): boolean {
   const open = document.querySelector("[data-shortcut-sheet]");
+  const had = open?.contains(document.activeElement) ?? false;
   open?.remove();
   window.removeEventListener("keydown", onKey, true);
+  // Esc or the X shut the sheet and the keys fell on the next rail button, not the one that opened it.
+  const back = opener;
+  opener = null;
+  if (open && had && back?.isConnected && back.getClientRects().length > 0) back.focus({ preventScroll: true });
   return open !== null;
 }
 
@@ -141,6 +149,8 @@ function onKey(event: KeyboardEvent): void {
 
 export function openShortcutSheet(): void {
   closeShortcutSheet();
+  const from = document.activeElement;
+  opener = from instanceof HTMLElement && from !== document.body ? from : null;
   closePhoneDrawer();
   document.body.insertAdjacentHTML("beforeend", renderShortcutSheetHtml());
   const root = document.querySelector<HTMLElement>("[data-shortcut-sheet]");
