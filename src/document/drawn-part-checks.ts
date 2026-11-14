@@ -4,6 +4,7 @@ import { typicalWiring } from "./typical-gen-input.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import { SYSTEM_PRODUCTS } from "./systems/products.ts";
 import { CAMERAS } from "./typical-gen/camera-catalog.ts";
+import { catalogProduct } from "./typical-gen/presets/camera-swap.ts";
 
 /**
  * A parts row patched by hand (`typical edit --patch`) can name another
@@ -86,5 +87,8 @@ export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; 
 }
 
 export function drawnPartText(clash: DrawnPartClash): string {
-  return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical swap-part ${clash.typical} ${clash.key} --part <library part>), or fix the row.`;
+  // A camera or mount Plot knows draws straight from the catalog: name it, so the fix is one command (Wildwood, Lake Drive, Mountain Lakes).
+  const known = catalogProduct(clash.row) ?? catalogProduct(clash.row.split(/\s+/).pop() ?? "");
+  const part = known ? known.model : "<library part>";
+  return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical swap-part <job> ${clash.typical} ${clash.key} --part ${part}), or fix the row.`;
 }

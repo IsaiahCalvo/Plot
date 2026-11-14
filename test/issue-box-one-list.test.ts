@@ -27,3 +27,11 @@ describe("Existing walls with no layout", () => {
     expect(text).toBe(`3 closets' walls are marked existing and have no layout. G02 lists Police IDF (PD), Fire IDF; G03 lists Grandstand IDF. Their pages print "Existing conditions, field verify" and the equipment to fit. Once a wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`);
   });
 });
+
+describe("A row over another drawn camera", () => {
+  it("names the catalog model to swap to", async () => {
+    const { drawnPartText } = await import("../src/document/drawn-part-checks.ts");
+    expect(drawnPartText({ typical: "R1", key: 1, row: "i-PRO WV-S8544L", drawn: "i-PRO WV-S8543" })).toContain("plot typical swap-part <job> R1 1 --part WV-S8544L");
+    expect(drawnPartText({ typical: "B1", key: 2, row: "Schlage M420P", drawn: "Securitron M62" })).toContain("--part <library part>");
+  });
+});
