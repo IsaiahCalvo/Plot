@@ -1,3 +1,4 @@
+import { categoryFor } from "./block-add.ts";
 import { CableTypeError, requireCableCode, type CableType } from "./cable-types.ts";
 import {
   DeviceLinkError,
@@ -82,7 +83,7 @@ export type TypicalAction =
   /** A new Block for a device kind the Stencil lacks (block-add.ts): name, figure, tag prefix, Category. */
   | { readonly type: "addBlock"; readonly name: string; readonly figure: string; readonly prefix?: string; readonly category?: string; readonly typicalId?: string }
   /** Rename a Block, or give it the words its box prints on the plan (null: back to the name's). */
-  | { readonly type: "editBlock"; readonly blockId: string; readonly name?: string; readonly symbol?: string | null; readonly figure?: string }
+  | { readonly type: "editBlock"; readonly blockId: string; readonly name?: string; readonly symbol?: string | null; readonly figure?: string; readonly category?: string }
   /** Take an unused Block out of the job's Blocks. */
   | { readonly type: "deleteBlock"; readonly blockId: string }
   /** Move placed Devices to another Block, keeping their tags. */
@@ -394,6 +395,13 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
       if (figure !== undefined && !(FIGURE_IDS as readonly string[]).includes(figure)) throw new TypicalActionError(`A figure is one of ${FIGURE_IDS.join(", ")}`);
       const { symbol: _old, ...rest } = current;
       const next: Block = { ...(symbol === undefined ? current : rest), ...(name ? { name } : {}), ...(typeof symbol === "string" ? { symbol } : {}), ...(figure ? { figure: figure as FigureId } : {}) };
+      // --category moves the Block, its Devices and their tags with it, to another Category (found by name, else made).
+      if (action.category !== undefined) {
+        const moved = categoryFor(host.stencil.categories, action.category, current.seriesId);
+        if (!moved.categoryId) throw new TypicalActionError("Name the Category, like Network");
+        const blocks = host.stencil.blocks.map((block) => (block.id === current.id ? { ...next, categoryId: moved.categoryId } : block));
+        return { stencil: { ...host.stencil, categories: moved.categories, blocks } };
+      }
       return { stencil: { ...host.stencil, blocks: host.stencil.blocks.map((block) => (block.id === current.id ? next : block)) } };
     }
     case "deleteBlock": {

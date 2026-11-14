@@ -1,5 +1,5 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
-import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
@@ -101,6 +101,11 @@ export const IPRO_CAMERA_BLOCKS: readonly { readonly blockId: string; readonly m
   { blockId: "block-ip-s8543", model: "WV-S8543", spec: EDC_R10 },
   { blockId: "block-ip-s8544", model: "WV-S8544L", spec: EDC_R3 },
   { blockId: "block-ip-s4576", model: "WV-S4576L", spec: EDC_P4 },
+  { blockId: "block-ip-u31401", model: "WV-U31401-F2L", spec: EDC_N31 },
+  { blockId: "block-ip-u2540", model: "WV-U2540LA", spec: EDC_N32 },
+  { blockId: "block-ip-u85402", model: "WV-U85402-V2L", spec: EDC_R19 },
+  { blockId: "block-ip-u65301", model: "WV-U65301-Z1", spec: EDC_S4 },
+  { blockId: "block-ip-s1536", model: "WV-S1536LA", spec: EDC_Q8 },
 ];
 
 export function iproCameraLibraryId(spec: Pick<TypicalSpec, "code">): string {

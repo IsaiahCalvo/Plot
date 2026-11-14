@@ -14,6 +14,7 @@ import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { closetSpotText } from "../src/document/closet-spot.ts";
 import { edcVisioMarkersOf, joinRuns } from "../src/agent/edc-visio.ts";
 import { setWarnings } from "../src/document/issue-checks.ts";
+import { pageHolds, pageWords } from "../src/document/set-check.ts";
 
 async function inJob(run: (ok: (...argv: string[]) => Promise<any>, root: string) => Promise<void>) {
   const root = mkdtempSync(path.join(tmpdir(), "plot-79-"));
@@ -123,6 +124,23 @@ describe("Perth Amboy Marina and Lake Parsippany FD", () => {
       expect(setWarnings(doc()).some((w) => w.kind === "unplaced")).toBe(false);
       await ok("device", "add", "W", "--block", "CR", "--sheet", "B01", "--at", "5,5");
       expect(setWarnings(doc()).some((w) => w.kind === "unplaced")).toBe(true);
+    });
+  });
+
+  it("reads tag ranges written thru, also inside a longer line (job 88 gap 1)", () => {
+    const page = pageWords(["GW-1-01 thru GW-1-05", "C-1-01 thru C-1-11, NVR-2"]);
+    expect(pageHolds(page, "GW-1-03")).toBe(true);
+    expect(pageHolds(page, "C-1-07")).toBe(true);
+    expect(pageHolds(page, "GW-1-06")).toBe(false);
+  });
+
+  it("moves a placed Block to another Category, its Devices keeping their tags (job 88 gap 2)", async () => {
+    await inJob(async (ok) => {
+      await ok("block", "add", "W", "--name", "GWC", "--figure", "gateway", "--category", "Cameras");
+      await ok("device", "add", "W", "--block", "GWC", "--sheet", "B01", "--at", "5,5");
+      await ok("block", "edit", "W", "GWC", "--category", "Network");
+      expect(JSON.stringify(await ok("block", "find", "W", "GWC"))).toContain('"category":"Network"');
+      expect(JSON.stringify(await ok("device", "list", "W"))).toContain('"device":"GWC-1-01"');
     });
   });
 });

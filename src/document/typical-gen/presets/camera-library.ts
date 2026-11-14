@@ -76,6 +76,12 @@ export const EDC_N8 = swapDevices(RC_P1, "N8", "i-PRO Indoor Dome – Recessed C
 export const EDC_N9 = swapDevices(RC_Q2, "N9", "i-PRO Outdoor Dome – Wall", { CAM: "WV-S25500-V3LN" });
 export const EDC_N10 = swapDevices(COL_N3, "N10", "i-PRO Compact Dome – Exterior Wall", { CAM: "WV-S35402-F2L" });
 export const EDC_N11 = swapDevices(RC_R1, "N11", "Hanwha Indoor Dome – Surface Ceiling", { CAM: "XND-C6083RV" });
+// i-PRO's U line (OneKey Omega, hub job 85): the compact dome on the ceiling, as N7; the outdoor dome on a wall, as N10;
+// the two-sensor dome on the ceiling, as R4; the S1536LA bullet for plates on a wall, as Q2.
+export const EDC_N31 = swapDevices(COL_N2, "N31", "i-PRO WV-U31401 Dome – Surface Ceiling", { CAM: "WV-U31401-F2L" });
+export const EDC_N32 = swapDevices(COL_N3, "N32", "i-PRO WV-U2540LA Outdoor Dome – Exterior Wall", { CAM: "WV-U2540LA" });
+export const EDC_R19 = swapDevices(RC_R1, "R19", "i-PRO WV-U85402-V2L Two-Sensor – Surface Ceiling", { CAM: "WV-U85402-V2L" });
+export const EDC_Q8 = swapDevices(RC_Q2, "Q8", "i-PRO WV-S1536LA License Plate Bullet – Exterior Wall", { CAM: "WV-S1536LA" });
 
 // O: elevator and split cameras.
 export const EDC_O1 = swapDevices(RC_O1, "O1", "Verkada Split Camera – Elevator Cab", { CAM: "CM42-S" }, { S2: "Verkada, Split Camera Main Unit, CM42-S" });
@@ -218,4 +224,4 @@ export const EDC_R15 = onP3Wall(swapDevices(RC_P3, "R15", "Verkada CH52-E Multis
 ], [0.85, 0.9807, 0.9625, 0.5837], { notes: EDC_R12.notes });
 
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];

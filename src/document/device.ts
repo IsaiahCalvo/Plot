@@ -633,6 +633,11 @@ export const IPRO_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])
   ["block-ip-s8543", "WV-S8543", "lib-camera-ip-r10"],
   ["block-ip-s8544", "WV-S8544L", "lib-camera-ip-r3"],
   ["block-ip-s4576", "WV-S4576L", "lib-camera-ip-p4"],
+  ["block-ip-u31401", "WV-U31401-F2L", "lib-camera-ip-n31"],
+  ["block-ip-u2540", "WV-U2540LA", "lib-camera-ip-n32"],
+  ["block-ip-u85402", "WV-U85402-V2L", "lib-camera-ip-r19"],
+  ["block-ip-u65301", "WV-U65301-Z1", "lib-camera-ip-s4"],
+  ["block-ip-s1536", "WV-S1536LA", "lib-camera-ip-q8"],
 ];
 
 /** The Hanwha camera Blocks: id, model, and the library Typical each takes (typicals-builtin-cameras.ts HANWHA_CAMERA_BLOCKS). */

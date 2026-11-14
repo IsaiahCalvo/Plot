@@ -220,5 +220,19 @@ export const EDC_S3: TypicalSpec = {
   notes: { heading: S3_BASE.notes!.heading, paragraphs: [...S3_BASE.notes!.paragraphs, `3. ${CP52_POE}`] },
 };
 
+/**
+ * S4: i-PRO's WV-U65301-Z1 PTZ on its 4-screw wall bracket (OneKey Omega, hub job 85: the library had no i-PRO PTZ),
+ * S2's drawing with i-PRO's parts. The camera fixes to the bracket's plate itself, as on R3, so bubble 2 names that.
+ */
+const S4_BASE = swapDevices(RC_P3, "S4", "i-PRO WV-U65301-Z1 PTZ – Wall Bracket", { CAM: "WV-U65301-Z1", MK2: "WV-QWL506-W" }, { MK1: "i-PRO, Mounting Plate (included with Camera)" });
+export const EDC_S4: TypicalSpec = {
+  ...S4_BASE,
+  sceneStack: EDC_S2.sceneStack!,
+  sceneDrop: EDC_S2.sceneDrop!,
+  scenePaths: EDC_S2.scenePaths!,
+  sceneMove: EDC_S2.sceneMove!,
+  notes: { heading: S4_BASE.notes!.heading, paragraphs: [...S4_BASE.notes!.paragraphs, "3. The camera takes 802.3at (PoE+) for its heater; 802.3af or 12 VDC runs it without."] },
+};
+
 /** Pole, PTZ and LPR typicals in library order. */
-export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17];
+export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4];

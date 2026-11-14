@@ -75,24 +75,26 @@ export type SetCheck = {
 };
 
 /** The words of a page a search would land on, and its tag ranges ("ACP-1-01 to ACP-1-23"). */
-type PageWords = { readonly words: ReadonlySet<string>; readonly ranges: readonly { prefix: string; from: number; to: number }[] };
+export type PageWords = { readonly words: ReadonlySet<string>; readonly ranges: readonly { prefix: string; from: number; to: number }[] };
 
 const TAG_END = /^(.*?)(\d+)$/;
 
-function pageWords(texts: readonly string[]): PageWords {
+export function pageWords(texts: readonly string[]): PageWords {
   const words = new Set<string>();
   const ranges: { prefix: string; from: number; to: number }[] = [];
   for (const text of texts) {
     for (const word of text.split(/[^A-Za-z0-9.\-]+/)) if (word) words.add(word);
-    const range = /^\s*(\S+)\s+to\s+(\S+)\s*$/.exec(text);
-    const a = range ? TAG_END.exec(range[1]!) : null;
-    const b = range ? TAG_END.exec(range[2]!) : null;
-    if (a && b && a[1] === b[1]) ranges.push({ prefix: a[1]!, from: Number(a[2]), to: Number(b[2]) });
+    // "C-1-01 to C-1-11", and the System Diagram's "GW-1-01 thru GW-1-05", also inside a longer line (Haledon, hub job 88).
+    for (const range of text.matchAll(/([^\s,;()]+)\s+(?:to|thru)\s+([^\s,;()]+)/g)) {
+      const a = TAG_END.exec(range[1]!);
+      const b = TAG_END.exec(range[2]!);
+      if (a && b && a[1] === b[1]) ranges.push({ prefix: a[1]!, from: Number(a[2]), to: Number(b[2]) });
+    }
   }
   return { words, ranges };
 }
 
-function pageHolds(page: PageWords | undefined, tag: string): boolean {
+export function pageHolds(page: PageWords | undefined, tag: string): boolean {
   if (!page) return false;
   if (page.words.has(tag)) return true;
   const end = TAG_END.exec(tag);

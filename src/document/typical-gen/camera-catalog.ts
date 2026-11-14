@@ -204,6 +204,8 @@ export const MOUNTS: Record<string, Product> = {
   "ACC-MNT-ANGLE-1": mnt("Verkada", "ACC-MNT-ANGLE-1", "Angle Mount", "vkAngle", "box", 6.14, 3.2),
   "ACC-MNT-CLIP-1": mnt("Verkada", "ACC-MNT-CLIP-1", "Ceiling Tile Clip", "vkClip", "recessed", 4.06, 0.52),
   // i-PRO.
+  // The PTZ's 4-screw wall bracket (WV-U65301-Z1 datasheet's accessory list); drawn with the QWL500's art, no published size read.
+  "WV-QWL506-W": mnt("i-PRO", "WV-QWL506-W", "4-Screw Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
   "WV-QWL500-W": mnt("i-PRO", "WV-QWL500-W", "Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
   // The S85 multi-sensor on a wall or corner: its 4-screw shroud bracket on the QWL501 wall bracket, and on a corner the QCN500 under both
   // (QCN500 operating instructions, method A: WV-QWL501 with its mount bracket; i-PRO's calculator buys all three per camera).
