@@ -4,7 +4,7 @@ import type { SurveyPoint } from "./survey-import.ts";
 
 /**
  * `plot device import --system-surveyor layout.pdf` (Greenwich PD gap 4): a System Surveyor layout export read as
- * Survey points. The export keeps every marker as vectors over the plan picture: a coloured disc per device, its tag
+ * Survey points. The export keeps every marker as vectors over the plan picture: a colored disc per device, its tag
  * above it ("FCAM-002"), the model under the tag ("CM42"), and a see-through cone of the disc's colour for its aim.
  * Each tag becomes a point at its disc's center, its category the model (else the tag's letters), and its heading
  * the way the cone opens, so a whole survey lands with one command once the same page is the Sheet's floor plan.
@@ -38,7 +38,7 @@ function rgb(hex: string): [number, number, number] | null {
 }
 
 /** A marker colour: not white, black or a gray. */
-function coloured(hex: string): boolean {
+function colored(hex: string): boolean {
   const c = rgb(hex);
   return !!c && Math.max(...c) - Math.min(...c) > 40;
 }
@@ -88,7 +88,7 @@ async function pageWords(page: PdfPage, view: PdfViewport): Promise<Word[]> {
 
 /** The points on one page: each tag, at its disc, with the model under it and the way its cone opens. */
 export function markersOf(fills: readonly Fill[], words: readonly Word[]): SystemSurveyorPoint[] {
-  const discs = fills.filter((f) => f.alpha >= 0.99 && coloured(f.color) && width(f) >= 8 && width(f) <= 120 && height(f) / width(f) > 0.7 && height(f) / width(f) < 1.4);
+  const discs = fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && width(f) >= 8 && width(f) <= 120 && height(f) / width(f) > 0.7 && height(f) / width(f) < 1.4);
   const cones = fills.filter((f) => f.alpha < 0.99 && width(f) > 20 && height(f) > 20);
   const tags = words.filter((w) => TAG.test(w.text));
   const used = new Set<Fill>();
@@ -145,7 +145,7 @@ export async function readSystemSurveyorPages(file: string): Promise<SystemSurve
       const points = markersOf(await pageFills(pdfjs, page, view), await pageWords(page, view));
       pages.push({ page: n, width: view.width, height: view.height, points });
     }
-    if (pages.every((p) => p.points.length === 0)) throw new ArgsError(`${file} holds no System Surveyor markers: no tag like FCAM-001 beside a coloured disc. Is it the layout export, not a report?`);
+    if (pages.every((p) => p.points.length === 0)) throw new ArgsError(`${file} holds no System Surveyor markers: no tag like FCAM-001 beside a colored disc. Is it the layout export, not a report?`);
     return pages;
   } finally {
     await pdf.destroy();

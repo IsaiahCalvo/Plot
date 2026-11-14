@@ -140,7 +140,7 @@ export function findCloset(plan: ClosetPlan, closetId: string): Closet | undefin
 
 /** "MDF (1-03)", or "MDF" with no room. */
 export function closetLabel(closet: Closet): string {
-  const room = closet.room.trim();
+  const room = (closet.room ?? "").trim();
   return room && room.toLowerCase() !== closet.name.trim().toLowerCase() ? `${closet.name} (${room})` : closet.name;
 }
 
