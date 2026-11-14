@@ -19,3 +19,15 @@ describe("closet words (Kuhl, hub job 114 gaps 7 and 8)", () => {
     expect(closetText({ name: "Main Building", room: "", building: "Annex" }, all)).toBe("Main Building, Annex");
   });
 });
+
+import { drawnPartClashes } from "../src/document/drawn-part-checks.ts";
+
+describe("an EDC order code over a drawn maker part (hub job 114 gap 4)", () => {
+  it("LENSPAGHEAD2 over a drawn Bogen PCMSYS3 is no clash; a wrong maker part still is", () => {
+    const wiring = { parts: [{ id: "PCM", kind: "amplifier", label: "Head End", productId: "Bogen PCMSYS3", terminals: [] }], cables: [], context: { kind: "net" } };
+    const typical = (number: string, maker: string) => ({ id: "t1", code: "V1", kind: "misc", parts: [{ key: 1, description: "Paging Head End", maker, partNumber: number, byOthers: false }], wiring, drawing: { kind: "none" }, notes: [], operation: { ingress: "", egress: "", fireAlarm: "" }, cableLabelRule: "" });
+    const host = (number: string, maker: string) => ({ typicals: [typical(number, maker)] as never[], devices: [{ typical: { kind: "ref", typicalId: "t1" } }] });
+    expect(drawnPartClashes(host("LENSPAGHEAD2", "Eastern DataComm"))).toEqual([]);
+    expect(drawnPartClashes(host("TPU-250", "Bogen"))).toHaveLength(1);
+  });
+});

@@ -57,6 +57,15 @@ function edcPartFor(row: string, model: string): boolean {
   return false;
 }
 
+/**
+ * EDC's own order code for a maker bundle (the LENS Paging Calculator's LENSPAGHEAD2 over the drawn Bogen
+ * PCMSYS3, Kuhl, hub job 114 gap 4): the row names what EDC orders, the drawing what is inside it, so the
+ * two never disagree.
+ */
+function edcOrderCode(row: { readonly maker: string }, number: string): boolean {
+  return /^LENS[A-Z0-9]+(-[A-Z0-9]+)?$/.test(number) || /^(eastern datacomm|edc)$/i.test(row.maker.trim());
+}
+
 export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; readonly devices: readonly { readonly typical?: unknown }[] }): DrawnPartClash[] {
   const used = new Set(host.devices.flatMap((device) => {
     const ref = device.typical as { kind?: string; typicalId?: string } | undefined;
@@ -79,7 +88,7 @@ export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; 
       // time-delay push button, form Z") draws no one maker's product; nor does a row with no model.
       const model = modelOf(drawn);
       if (!model || /included|in the lock|built.?in|by others|existing/i.test(number)) continue;
-      if (sameProduct(squash(number), model) || edcPartFor(squash(number), model)) continue;
+      if (sameProduct(squash(number), model) || edcPartFor(squash(number), model) || edcOrderCode(row, number.toUpperCase())) continue;
       out.push({ typical: typicalCode(typical), key: key!, row: [row.maker.trim(), number].filter(Boolean).join(" "), drawn });
     }
   }
