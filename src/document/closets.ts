@@ -70,6 +70,8 @@ export type Backbone = {
   readonly existing?: true;
   /** A radio hop Plot finds from the point-to-point radios homed to each end (riser-wireless.ts), never stored: no cable, drawn dashed. */
   readonly wireless?: { readonly pairs: readonly (readonly [string, string])[] };
+  /** A controller's RS-485 to its subpanels in this other closet, found from the subpanel ACP's Panel field (riser-rs485.ts), never stored. */
+  readonly rs485?: { readonly pairs: readonly (readonly [string, string])[] };
 };
 
 export type ClosetPlan = {

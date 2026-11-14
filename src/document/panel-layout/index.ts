@@ -81,6 +81,9 @@ export function partsSignature(build: PanelBuild): string {
     build.supplies.map((s) => s.product.model).join(","),
     build.batteries.map((b) => b.model || `${b.volts}V${b.ah}Ah`).join(","),
     build.pinSig ?? "",
+    // A subpanel enclosure's page names its controller, and a controller's page names its subpanels.
+    build.controller ? `on:${build.controller.tag}` : "",
+    (build.subpanels ?? []).map((one) => one.tag).join(","),
   ].join("|");
 }
 
@@ -161,6 +164,21 @@ export function panelJob(host: PanelHost): PanelJob {
       issued,
     ),
   );
+  // Each controller learns the subpanel enclosures on its RS-485, for its page's notes.
+  // The subpanels' addresses go on after the controller's own MR52s, so none repeats on the one bus.
+  const addressed = (build: PanelBuild) => build.boards.filter((b) => b.product.addressSwitches).length;
+  for (let i = 0; i < builds.length; i += 1) {
+    const head = builds[i]!;
+    const subs = builds.filter((one) => one.controller?.tag === head.panel.tag);
+    if (subs.length === 0) continue;
+    builds[i] = { ...head, subpanels: subs.map((one) => ({ tag: one.panel.tag, room: one.panel.room })) };
+    let next = addressed(head);
+    for (const one of subs) {
+      const at = builds.indexOf(one);
+      builds[at] = { ...one, addressFrom: next };
+      next += addressed(one);
+    }
+  }
   const groups = new Map<string, PanelBuild[]>();
   for (const build of builds) {
     const sig = partsSignature(build);

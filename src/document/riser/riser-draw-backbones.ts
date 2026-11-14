@@ -1,3 +1,4 @@
+import { rs485Count, rs485Words } from "./riser-rs485.ts";
 import { floorAbove, floorBelow } from "../floor-label.ts";
 import { findCableType } from "../cable-types.ts";
 import { closetLabel, closetLabelIn, sameBuilding, type Backbone } from "../closets.ts";
@@ -28,6 +29,7 @@ export function onwardText(onward: RiserClosetInfo["onward"], input: Pick<DrawIn
 
 export function backboneText(backbone: Backbone, input: Pick<DrawInput, "cableTypes">): string {
   if (backbone.wireless) return `Wireless Link: ${wirelessWords(backbone)}`;
+  if (backbone.rs485) return `${backbone.cables.length > 0 ? cableCountText(backbone.cables, input.cableTypes) : rs485Count(backbone)}, ${rs485Words(backbone)}`;
   if (backbone.existing) return backbone.cables.length > 0 ? `${cableCountText(backbone.cables, input.cableTypes)}, ${EXISTING_WORDS}` : EXISTING_WORDS;
   return backbone.cables.length > 0 ? cableCountText(backbone.cables, input.cableTypes) : "Cable not set";
 }
@@ -256,7 +258,10 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const onward = onwardText(onwardOf, input);
     // The owner's cable already in place says so, and an empty one is not "Cable not set" (S21-6).
     const existing = stub.backbones.every((backbone) => backbone.existing);
-    const cableWords = cables.length > 0 ? `${cableCountText(cables, input.cableTypes)}${existing ? `, ${EXISTING_WORDS}` : ""}` : existing ? EXISTING_WORDS : "Cable not set";
+    // A controller's RS-485 to its subpanels says so, and counts 22/1P when the job has no G1 code.
+    const bus = stub.backbones.filter((backbone) => backbone.rs485);
+    const busCount = bus.length > 0 && cables.length === 0 ? bus.map(rs485Count).join(", ") : "";
+    const cableWords = `${cables.length > 0 ? `${cableCountText(cables, input.cableTypes)}${existing ? `, ${EXISTING_WORDS}` : ""}` : busCount || (existing ? EXISTING_WORDS : "Cable not set")}${bus.length > 0 ? `, ${bus.map(rs485Words).join("; ")}` : ""}`;
     const words = `${cableWords}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}${copper && !existing ? ", port by owner IT" : ""}${onward ? `; ${onward}` : ""}`;
     const tx = box.x + box.w + LANE_GAP / 2;
     // One tick per run, at its far end from the main closet (the IDF), as Schneider ticks each run once.
@@ -265,13 +270,13 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     // Door cables going on to their panel ride the same backbone: the tick counts them too, "(1) A1, (1) L".
     const riding = (onwardOf ?? []).reduce((sum, item) => addCables(sum, item.cables), cables);
     if (sends) {
-      const count = riding.length > 0 ? cableCountText(riding, input.cableTypes) : existing ? EXISTING_WORDS : "Cable not set";
+      const count = riding.length > 0 ? cableCountText(riding, input.cableTypes) : busCount || (existing ? EXISTING_WORDS : "Cable not set");
       // The nearest field trunk right of the lane whose span the words would cross.
       const wall = Math.min(...walls.filter((one) => one.col === box.col && one.side === "right" && one.x > lane.x && one.hi >= y - 12 && one.lo <= y).map((one) => one.x));
       // Past the closet's outermost twin lane, so no count crosses a redundant path's line.
       const textX = laneOf(box.col, outerTwin.get(closetId) ?? 0).x + 4;
       const lines = backboneCountLines(count, wall - textX - 3);
-      lines.forEach((one, k) => out.push(text(u.x(textX), u.x(y - 2.5 - (lines.length - 1 - k) * U.linePitch), one, { size: u.pt(U.textPt), trace, bold: riding.length === 0 && !existing })));
+      lines.forEach((one, k) => out.push(text(u.x(textX), u.x(y - 2.5 - (lines.length - 1 - k) * U.linePitch), one, { size: u.pt(U.textPt), trace, bold: riding.length === 0 && !existing && !busCount })));
     }
     if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     // The words take a second line under the closet's name, so the two never meet.

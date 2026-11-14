@@ -33,7 +33,7 @@ export const BOARD_HEAD = ["Location", "Enclosure Name", "Access Control Board N
 
 export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
   return builds.flatMap((b) => {
-    let address = 0;
+    let address = b.addressFrom ?? 0;
     const outputs = new Map<string, number>();
     return b.boards.map((x) => {
       const p = x.product;

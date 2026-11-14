@@ -54,6 +54,9 @@ export function panelSection(document: PlotDocument, device: Device): string {
     const rows = `
       ${row("Model", input({ edit: "device-model", value: deviceField(device, "model"), label: "Model", placeholder: `Blank: Plot picks. ${MODEL_HINT}`, data: who }))}
       ${hint ? row("", `<span class="pp-hint" data-panel-model-hint>${esc(hint)}</span>`, "data-override-note") : ""}
+      ${kept ? "" : row("Controller", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Controller", placeholder: "Blank: its own. An ACP's tag: subpanels on its RS-485", data: `${who} data-acp-controller` }))}
+      ${build?.controller ? row("", `<span class="pp-hint">Subpanels only, on ${esc(build.controller.tag)}'s RS-485 from ${esc(build.controller.room || "its closet")}</span>`, "data-override-note") : ""}
+      ${build?.subpanels?.length ? row("Subpanels", stat(build.subpanels.map((one) => (one.room ? `${one.tag} (${one.room})` : one.tag)).join(", "), "Enclosures in other closets whose MR52s run on this panel's controller over RS-485")) : ""}
       ${what ? row("Builds", stat(what, `What Plot puts in this panel: ${what}`)) : ""}
       ${row("Doors", stat(`${doors} door${doors === 1 ? " lands" : "s land"} here`))}
       ${type ? row("Layout", stat(`Panel Type ${type.letter}${sheet ? ` on ${sheet}` : ""}`, "The panel layout Sheet in Section H")) : ""}
