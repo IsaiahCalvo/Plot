@@ -10,6 +10,7 @@ import { maxRunFt } from "./paging-products.ts";
 import { planScaleOf } from "../pathways.ts";
 import { estimateFeet, squareAcross } from "../set-schedules/route-estimate.ts";
 import { lensRole } from "./lens-roles.ts";
+import { sharedAnswer } from "../set-schedules/device-reads.ts";
 import { productNamedIn, SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
 
 /**
@@ -376,15 +377,53 @@ export function loopLegFeet(host: Pick<SystemHost, "sections">, from: Device, to
 }
 
 export function pagingZones(host: SystemHost): Zone[] {
-  // Nothing in a job is changed in place, so one job's zones hold for as long as the job does. A schedule under a
-  // watch (set-schedules/device-reads.ts) is handed its own copy of the job, so its zones are worked out, and their
-  // reads noted, inside that watch.
+  // Nothing in a job is changed in place, so one job's zones hold for as long as the job does.
   let zones = zonesByHost.get(host);
-  if (!zones) zonesByHost.set(host, (zones = pagingZonesNow(host)));
+  if (!zones) zonesByHost.set(host, (zones = withDevices(sharedZones(host), host)));
   return [...zones];
 }
 
 const zonesByHost = new WeakMap<SystemHost, readonly Zone[]>();
+
+// A Device in a zone, by id: a shared answer holds no Device, since inside a schedule's watch
+// (set-schedules/device-reads.ts) each Device is that watch's own Proxy.
+type PlainSpeaker = Omit<ZoneSpeaker, "device"> & { readonly deviceId: string };
+type PlainZone = Omit<Zone, "speakers" | "amp" | "pastChannels"> & {
+  readonly speakers: readonly PlainSpeaker[];
+  readonly amp?: Omit<NonNullable<Zone["amp"]>, "device"> & { readonly deviceId: string };
+  readonly pastChannelsId?: string;
+  /** The zone's line in loop order (zoneLine), so each watch's copy of the zone need not walk it again. */
+  readonly lineIds: readonly string[];
+};
+
+// Each schedule is worked out over its own copy of the job, so the Zone Schedule, the Cable Schedule, the BOM,
+// the wall layouts and the paging riser each worked the zones out again: five times in a page settle, 45 ms of
+// every Device move on a job of 537 Devices (2026-11-14). Worked out once a job and shared, with its reads noted.
+const sharedZones = sharedAnswer((host: SystemHost): PlainZone[] =>
+  pagingZonesNow(host).map(({ speakers, amp, pastChannels, ...rest }) => ({
+    ...rest,
+    speakers: speakers.map(({ device, ...one }) => ({ ...one, deviceId: device.id })),
+    ...(amp ? { amp: { channel: amp.channel, product: amp.product, deviceId: amp.device.id } } : {}),
+    ...(pastChannels ? { pastChannelsId: pastChannels.id } : {}),
+    lineIds: zoneLine({ speakers, ...(amp ? { amp } : {}) }).map((device) => device.id),
+  })),
+);
+
+function withDevices(plain: readonly PlainZone[], host: SystemHost): Zone[] {
+  if (plain.length === 0) return [];
+  const byId = new Map(host.devices.map((device) => [device.id, device] as const));
+  const of = (id: string): Device => byId.get(id)!;
+  return plain.map(({ speakers, amp, pastChannelsId, lineIds, ...rest }) => {
+    const zone: Zone = {
+      ...rest,
+      speakers: speakers.map(({ deviceId, ...one }) => ({ ...one, device: of(deviceId) })),
+      ...(amp ? { amp: { channel: amp.channel, product: amp.product, device: of(amp.deviceId) } } : {}),
+      ...(pastChannelsId ? { pastChannels: of(pastChannelsId) } : {}),
+    };
+    lines.set(zone.speakers, { amp: zone.amp?.device, line: lineIds.map(of) });
+    return zone;
+  });
+}
 
 function pagingZonesNow(host: SystemHost): Zone[] {
   const runs = runLengths(host);
