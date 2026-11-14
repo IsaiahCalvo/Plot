@@ -360,6 +360,12 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const noRack = closet.setting.rack === "none" && net !== null;
   const offRack = noRack ? net.items.filter((g) => g.kind !== "cableManager" && g.kind !== "pdu").map(({ rackU: _unused, ...rest }) => rest) : [];
   wall.push(...offRack);
+  // A closet whose switches give 802.3bt themselves (a Netgear GSM4212UX set by gear set) needs no injector: the PoE++
+  // cameras land on the switch (First NJ Realty, hub job 122 gap 1: five ACC-POE-90W-NA EDC does not buy).
+  const switchBoxes = [...(net?.items ?? []), ...wall].filter((g) => g.kind === "networkSwitch");
+  if (switchBoxes.length > 0 && switchBoxes.every((g) => POE_PLUS_PLUS_SWITCH.test(`${g.partNumber} ${g.description}`))) {
+    for (let k = wall.length - 1; k >= 0; k -= 1) if (wall[k]!.kind === "poeInjector" && wall[k]!.key.startsWith("poe:") && !wall[k]!.inTypical) wall.splice(k, 1);
+  }
   const rack = noRack ? null : net;
   if (rack?.warning) warnings.push(rack.warning);
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
@@ -391,6 +397,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   if (upsWarning) warnings.push(upsWarning);
   return out;
 }
+
+/** A switch that powers 802.3bt (PoE++) cameras on its own ports, by its words or a model known to. */
+const POE_PLUS_PLUS_SWITCH = /poe\+\+|802\.3bt|\bupoe\b|class ?[5-8]\b|\bGSM4212UX\b|\bGSM4230UP\b|\bGSM4248UX\b/i;
 
 /**
  * The rack's load past its UPS's output (Davion gap 18: three 5.5 A switches,
