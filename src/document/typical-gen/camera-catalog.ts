@@ -89,6 +89,8 @@ export const CAMERAS: Record<string, Product> = {
   "CP52-E": cam("Verkada", "CP52-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (44 W)", true),
   "CP63-E": cam("Verkada", "CP63-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (51 W)", true),
   "CB63-TE": cam("Verkada", "CB63-TE", "Telephoto Bullet Camera (LPR)", "vkCB63TE", 11.85, 3.94, "bullet", "802.3at (23 W)", true),
+  // The CB63-TE with 512 GB on board, as Haledon's ALPR design (job 88) buys it: the same body.
+  "CB63-512TE-HW": cam("Verkada", "CB63-512TE-HW", "Telephoto Bullet Camera (LPR), 512 GB", "vkCB63TE", 11.85, 3.94, "bullet", "802.3at (23 W)", true),
   // i-PRO (EDC).
   "WV-S22500-V3L": cam("i-PRO", "WV-S22500-V3L", "Indoor Dome Camera", "iproS22500", 5.1, 4.04, "dome", "802.3af Class 0, 11.5 W"),
   "WV-S25500-V3LN": cam("i-PRO", "WV-S25500-V3LN", "Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 11.5 W", true),
@@ -186,6 +188,9 @@ export const MOUNTS: Record<string, Product> = {
   // CY53-E on an arm: its own two-camera pendant cap (accessories catalog p.23; ACC-MNT-PEND-1 fits domes and fisheyes, p.16).
   "ACC-MNT-YPEND-1": mnt("Verkada", "ACC-MNT-YPEND-1", "Two-Camera Multisensor Pendant Cap Mount", "vkYPend", "pendant", 10.0, 2.6),
   "ACC-MNT-POLE-1": mnt("Verkada", "ACC-MNT-POLE-1", "Pole Mount", "vkPole", "bracket", 3.1, 7.7),
+  // Bullet camera pole mount: straps for 1.9 to 3.2 in and 3.3 to 6.0 in poles, or threads onto 3/4 in conduit (install guide V1.1,
+  // 2026-06-05). Its size is not published: drawn at the pole mount's.
+  "ACC-CAM-MNT-CBPOLE-1": mnt("Verkada", "ACC-CAM-MNT-CBPOLE-1", "Bullet Camera Pole Mount", "vkPole", "bracket", 3.1, 7.7),
   "ACC-MNT-HREC-1": mnt("Verkada", "ACC-MNT-HREC-1", "Four-Camera Multisensor Recessed Ceiling Mount", "vkHRec", "recessed", 12.8, 4.4),
   // HPEND-1: Ø 262 x 53 mm (accessories catalog p.24).
   "ACC-MNT-HPEND-1": mnt("Verkada", "ACC-MNT-HPEND-1", "Four-Camera Multisensor Pendant Cap Mount", "vkHPend", "pendant", 10.3, 2.08),

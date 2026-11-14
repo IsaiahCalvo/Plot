@@ -128,6 +128,40 @@ export const EDC_Q3 = pole("Q3", "Verkada License Plate Camera – Pole", {
   ],
 });
 
+/**
+ * Q10: the LPR bullet on a pole with no network cable, on a Verkada GC31-E cellular gateway (Haledon ALPR, job 88:
+ * two CB63s per intersection pole, each pole on its own gateway). GC31-E web page: IP66, 2 PoE++ out ports with 60 W
+ * between them, powered by 802.3bt PoE++ (ACC-POE-90W-E outdoor injector, which it can mount on), 54 V DC or 12 to 36 V
+ * DC. So no NEMA box, no surge protector and no copper home run: 120 V at the pole feeds the injector. The pole mount
+ * is the bullet's own ACC-CAM-MNT-CBPOLE-1 (straps 1.9 to 6.0 in, install guide V1.1).
+ */
+const GC31 = { id: "GW", label: "Verkada GC31-E Cellular Gateway (IP66)", key: "Verkada, Outdoor Cellular Gateway, GC31-E" };
+export const EDC_Q10 = pole("Q10", "Verkada License Plate Camera – Pole, Cellular Gateway", {
+  camera: "CB63-TE",
+  mounts: ["ACC-CAM-MNT-CBPOLE-1"],
+  mountHeightIn: 108,
+  views: [{ ...POLE_VIEW, heightDim: true, conduit: ["Outdoor Patch Cable", "Up The Pole"] }],
+  cableCode: "PWR",
+  label: "",
+  home: "To 120VAC Pole Power (by others)",
+  homeCallout: ["120VAC Pole Power", "(by others)"],
+  enclosures: [GC31],
+  chain: [
+    { kind: "converter", label: "PoE++ Injector", connector: "none", key: "Verkada, Outdoor PoE++ Injector, 90 W, ACC-POE-90W-E", ports: ["AC In", "PoE Out"], rank: 20 },
+    { kind: "converter", label: "Cellular Gateway", within: "GW", feed: "Outdoor Patch Cable (by Others)", ports: ["PoE In", "PoE Out"], rank: 21 },
+    { kind: "camera", feed: "Outdoor Patch Cable (3' Length Minimum, by Others)" },
+  ],
+  noteHeading: "LPR Mounting (Verkada):",
+  notes: [
+    "Mount the camera 8 to 10 ft above the ground, upright, not rotated.",
+    "Aim within 30° of the plate, up and down and side to side; 45° is fine in parking lots, 15° on highways.",
+    "Keep plates within 115 ft (35 m); up to three lanes at speeds to 80 mph.",
+    "Do not face east or west along the horizon (sun glare). No overhang in front of the IR.",
+    "One gateway feeds up to two cameras from its two PoE++ ports (60 W between them). Each camera needs a video data license on the gateway.",
+    "Mount the gateway high on the pole, antennas up; check the cell signal in Command before the camera goes up.",
+  ],
+});
+
 const PTZ = { CAM: "CP63-E", MK1: "CP63-CAP", MK2: "ACC-MNT-XLARM-1" };
 const PTZ_KEYS = { MK1: "Verkada, Pendant Cap (included with Camera)" };
 /** CP63-E datasheet p.2: 802.3bt Type 3, 48 W with IR, 51 W extended temperature; p.6: ACC-POE-90W-NA injector. */
@@ -235,4 +269,4 @@ export const EDC_S4: TypicalSpec = {
 };
 
 /** Pole, PTZ and LPR typicals in library order. */
-export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4];
+export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_Q10];
