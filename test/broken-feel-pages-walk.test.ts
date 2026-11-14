@@ -1430,4 +1430,88 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await undoWords()).not.toMatch(/Rotate plan/);
     await page.context().close();
   }, 120_000);
+  it("a burst of arrows on a riser label is one Undo step, as on the plan", async () => {
+    const page = await open();
+    await openSheet(page, "C1");
+    await page.locator(".strip-split").first().focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => /^Undo /.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    await page.waitForTimeout(900);
+    // One Ctrl+Z takes the whole burst back. Each arrow used to be its own step.
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => /^Redo /.test(document.querySelector("[data-history=redo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    expect(await undoLabel(page)).toMatch(/^Nothing to undo/);
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
+  it("with a riser group picked, Enter on the card's Renumber starts Renumber on its plan, not the label's words", async () => {
+    const page = await open();
+    await openSheet(page, "C1");
+    await page.locator(".strip-split").first().focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.locator(".props-panel [data-renumber-start]").focus();
+    await page.keyboard.press("Enter");
+    // Renumber starts on the group's plan. Enter used to open the riser label's words behind the panel,
+    // and a click said "Pick the Devices to renumber first" with three picked.
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== "C1", undefined, { timeout: 5000 });
+    await page.locator("[data-renumber-stack]").waitFor({ timeout: 5000 });
+    expect(await page.locator("[data-renumber-stack]").textContent()).toMatch(/Renumber 3 Devices/);
+    expect(await page.evaluate(() => document.querySelector("[data-text-editor]") === null)).toBe(true);
+    await page.context().close();
+  }, 120_000);
+  it("on a wall layout, a card button keeps its own Enter, a click on a box gives the page the keys, and Tab on a power supply picks what it feeds", async () => {
+    const page = await open();
+    await openSheet(page, "G2");
+    await page.locator(".strip-split").first().focus();
+    const card = (): Promise<string> => page.evaluate(() => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " "));
+    // Tab walks the boxes. A power supply has no Device of its own: Tab onto it picks the Devices it
+    // feeds, as its click does. It used to show the page's card.
+    let fed = "";
+    for (let i = 0; i < 6 && !fed; i += 1) {
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(250);
+      if (/Selection\s*\d+ Devices/.test(await card())) fed = "yes";
+    }
+    expect(fed).toBe("yes");
+    // Enter on the card's More is the More button's. It used to open the box's card.
+    await page.locator(".props-panel .pp-more-btn").first().focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => document.querySelector(".closet-card, [data-closet-card]") === null)).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.matches(".pp-more-btn") ?? false)).toBe(true);
+    // A click on a box takes the keys from a Sheet tab, as on a plan. They stayed on the tab.
+    await page.locator('[data-sheet-tab="G2"]').focus();
+    const box = (await page.locator('[data-desk] rect.ds-hit[data-wall-move][data-pick-device]').first().boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+  it("on a wall layout, Ctrl+Z after Delete on a box brings its Device back picked, as on the plan", async () => {
+    const page = await open();
+    await openSheet(page, "G2");
+    await page.locator(".strip-split").first().focus();
+    const card = (): Promise<string> => page.evaluate(() => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " "));
+    let tag = "";
+    for (let i = 0; i < 6 && !tag; i += 1) {
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(250);
+      tag = /Device\S* Tag\s*(\S+)/.exec(await card())?.[1] ?? "";
+    }
+    expect(tag).not.toBe("");
+    await page.keyboard.press("Delete");
+    // A job out at a revision asks first: leave a gap.
+    await page.waitForFunction(() => document.querySelector(".delete-dialog") !== null || /^Undo Delete/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    if (await page.locator(".delete-dialog").count()) await page.locator(".delete-dialog [data-delete-mode='gap']").click();
+    await page.waitForFunction(() => /^Undo Delete/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    await page.keyboard.press("Control+z");
+    // The box stayed outlined after the Undo, but the card said nothing was picked.
+    await page.waitForFunction((t) => (document.querySelector(".props-panel")?.textContent ?? "").includes(t), tag, { timeout: 5000 });
+    expect(await card()).toMatch(/Device\S* Tag/);
+    await page.context().close();
+  }, 120_000);
 });

@@ -806,6 +806,21 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
   const again = redone && selectionSheetId(after.selection) === sheetId ? selectionItems(after.selection).filter(stands) : [];
   const items = again.length > 0 ? again : keep.length > 0 ? keep : revived;
   if (items.length === 0) {
+    // On a page Plot draws (a wall layout, a riser) a Device pick names the plan the Devices sit on.
+    // A Delete undone there brings them back picked on that plan, as on the plan itself: the box stayed
+    // outlined while the card said nothing was picked (broken-feel audit, fault 97).
+    const away = pickBefore ? selectionSheetId(pickBefore) : null;
+    if (pickBefore && away && away !== sheetId && before.selection.kind === "none") {
+      const placedOn = (doc: PlotDocument, id: string): boolean => doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === away);
+      const broughtBack = selectionItems(pickBefore).filter((item) => item.kind === "device" && placedOn(after, item.id) && !placedOn(before, item.id));
+      if (broughtBack.length > 0) {
+        try {
+          return pick({ document: after, action: { type: "selectItems", sheetId: away, items: broughtBack } });
+        } catch {
+          // Fall through.
+        }
+      }
+    }
     const lost = keep.length === 0 && selectionItems(before.selection).length > 0;
     if (lost || shown) {
       // The step took away what was picked and brought nothing back (he undid a
