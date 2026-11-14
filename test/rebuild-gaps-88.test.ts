@@ -94,7 +94,7 @@ describe("Gaming Labs (hub job 90)", () => {
       const landed = a1.wiring!.cables.flatMap((c) => c.conductors.flatMap((k) => k.to.filter((at) => at.part === reader.id).map((at) => at.terminal)));
       expect(landed.length).toBeGreaterThan(0);
       for (const terminal of landed) expect(names.has(terminal), terminal).toBe(true);
-      expect((await ok("check", "G", "A1")).pass).toBe(true);
+      expect(((await ok("check", "G", "A1")) as { pass: boolean }).pass).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
