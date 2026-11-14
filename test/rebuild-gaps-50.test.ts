@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runCommand } from "../src/agent/commands.ts";
+import { existingCables, wiringDiagram } from "../src/document/typical-gen/wiring.ts";
 import { parsePlot } from "../src/document/model.ts";
 import { accessSchedule } from "../src/document/set-schedules/access.ts";
 import { alarmChecks, intrusionPoints } from "../src/document/systems/intrusion-points.ts";
@@ -18,6 +19,8 @@ import { homeClosetOf } from "../src/document/links/closets.ts";
 import { drawnPartClashes } from "../src/document/drawn-part-checks.ts";
 import { cameraSchedule } from "../src/document/set-schedules/camera.ts";
 import { outwardHeads } from "../src/agent/commands-range.ts";
+import { deviceCoverage, deviceCoverageShape } from "../src/document/range-resolve.ts";
+import { demoSchedule } from "../src/document/set-schedules/demo.ts";
 import { closetNetworkBy } from "../src/document/closet-network.ts";
 
 async function withJob(run: (ok: (...argv: string[]) => Promise<void>, read: () => ReturnType<typeof parsePlot>) => Promise<void>): Promise<void> {
@@ -200,5 +203,85 @@ describe("rebuild gaps 50", () => {
       expect(codes).toEqual(["I13", "I13"]);
       expect(doc.devices.every((d) => !d.cable?.override)).toBe(true);
     });
+  });
+
+  it("a beam aimed at its paired radio stops at it (job 44 gap 2)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("sheet", "plan", "J", "B01", "--file", path.resolve("scripts/demo/demo-floor-plan.pdf"), "--scale", "1/16\" = 1'-0\"");
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "4,5");
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "8,5");
+      await ok("device", "range", "J", "C-1-01", "--kind", "beam", "--reach", "1000", "--angle", "10");
+      await ok("device", "range", "J", "C-1-02", "--kind", "beam", "--reach", "1000", "--angle", "10");
+      await ok("device", "range", "J", "C-1-01", "--aim", "C-1-02");
+      const doc = read();
+      const a0 = doc.devices.find((d) => d.name === "C-1-01")!;
+      const sheet = doc.sections.flatMap((s) => s.sheets).find((sh) => a0.placement.kind === "placed" && sh.id === a0.placement.sheetId)!;
+      const a = doc.devices.find((d) => d.name === "C-1-01")!;
+      const shape = deviceCoverageShape(doc as never, sheet, a)!;
+      expect(shape.tip.xIn).toBeCloseTo(8, 1);
+    });
+  });
+
+  it("a camera on a picture plan with no scale still draws its cone, short (job 62 gap 3)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("sheet", "plan", "J", "B01", "--file", path.resolve("scripts/demo/demo-floor-plan.pdf"));
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "6,5", "--typical", "N1");
+      await ok("device", "aim", "J", "C-1-01", "--deg", "90");
+      const doc = read();
+      const cam = doc.devices[0]!;
+      const sheet = doc.sections.flatMap((s) => s.sheets).find((sh) => cam.placement.kind === "placed" && sh.id === cam.placement.sheetId)!;
+      expect(deviceViewCone(doc as never, sheet, cam)).not.toBeNull();
+    });
+  });
+
+  it("ships the TS12 audio intercom door (A21) and the TS12, CJBOX, MJBOX, YJBOX parts (job 62)", () => {
+    const lib = builtinTypicalsLibrary();
+    const a21 = lib.typicals.find((t) => t.id === "lib-door-a21")!;
+    expect(a21.wiring?.parts.find((p) => p.kind === "intercom")?.productId).toBe("Verkada TS12");
+    expect((lib.parts ?? []).map((p) => p.id)).toEqual(expect.arrayContaining(["verkada-ts12", "verkada-cjbox", "verkada-mjbox", "verkada-yjbox"]));
+  });
+
+  it("M15: a wall or pole radio on a switch's PoE port buys only the radio, and still draws a beam (job 63 gap 1)", () => {
+    const lib = builtinTypicalsLibrary();
+    const m15 = lib.typicals.find((t) => t.family === "M" && t.number === 15)!;
+    expect(m15.wiring?.parts.map((p) => p.id)).toEqual(["RAD"]);
+    expect(m15.parts.length).toBe(1);
+    const block = { id: "b", name: "PTP", categoryId: "misc", figure: "equipment", defaultTypicalId: m15.id } as never;
+    const device = { id: "d", blockId: "b", typical: { kind: "ref", typicalId: m15.id }, placement: { kind: "unplaced" } } as never;
+    expect(deviceCoverage({ typicals: [m15], stencil: { blocks: [block] } } as never, device)?.role).toBe("radio");
+  });
+
+  it("Replace status: EDC's work, marked RP, its old unit on the Demolition List (job 67 gap 1)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("device", "add", "J", "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "N1");
+      await ok("device", "status", "J", "C-1-01", "replace");
+      const doc = read();
+      expect(doc.devices[0]!.status).toBe("replace");
+      expect(demoSchedule(doc as never).groups[0]!.rows.map((r) => r.cells[0])).toEqual(["C-1-01"]);
+      expect(cableRunsOf(doc as never).some((r) => r.device === "C-1-01")).toBe(true);
+    });
+  });
+  it("CP52-E from Verkada's datasheet: catalog, lens, PoE++, library S3 and part; CD53-E on the L-bracket N25 (job 67 gap 2)", () => {
+    expect(lensForProduct("Verkada CP52-E")?.hfovDeg).toEqual([55, 2]);
+    expect(lensForModel("CP52-512E-HW")?.hfovDeg).toEqual([55, 2]);
+    const lib = builtinTypicalsLibrary();
+    const s3 = lib.typicals.find((t) => t.id === "lib-camera-vk-s3")!;
+    expect(s3.parts.map((p) => p.partNumber)).toEqual(expect.arrayContaining(["CP52-E", "ACC-MNT-XLARM-1"]));
+    const n25 = lib.typicals.find((t) => t.id === "lib-camera-vk-n25")!;
+    expect(n25.parts.map((p) => p.partNumber)).toEqual(expect.arrayContaining(["CD53-E", "ACC-MNT-LBRAC-1"]));
+    expect((lib.parts ?? []).map((p) => p.id)).toEqual(expect.arrayContaining(["verkada-cp52-e", "verkada-lbrac"]));
+  });
+  it("A22: a TD63 relaying into an existing panel; existing parts and cables draw dashed and buy nothing (Waldo gap 6)", () => {
+    const lib = builtinTypicalsLibrary();
+    const a22 = lib.typicals.find((t) => t.id === "lib-door-a22")!;
+    expect(a22.parts.filter((p) => p.existing).map((p) => p.key)).toEqual([1, 3, 4]);
+    const spec = a22.wiring!;
+    expect([...existingCables(spec)].sort()).toEqual(["L1", "L2", "L3", "L4"]);
+    const out = wiringDiagram(spec);
+    const dashedRects = out.prims.filter((p) => p.t === "rect" && p.dash && p.tag?.startsWith("device:")).map((p) => p.tag);
+    expect(dashedRects.sort()).toEqual(["device:DC", "device:ES", "device:REX"]);
+    expect(out.prims.some((p) => p.t === "line" && p.tag === "net:A1" && p.dash)).toBe(false);
+    expect(out.prims.some((p) => p.t === "line" && p.tag?.startsWith("net:L4") && p.dash)).toBe(true);
+    expect(out.prims.filter((p) => p.t === "text" && p.s === "(existing)").length).toBe(3);
   });
 });

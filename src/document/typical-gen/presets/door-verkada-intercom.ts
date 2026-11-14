@@ -256,3 +256,95 @@ export const DOOR_VERKADA_TD63: TypicalSpec = {
     { key: "exposed:IC", why: "As A9 (ruled 2026-10-02): the TD63 is the door's own controller, so its relay 1 triggers the lock power supply. The supply sits on the secure side." },
   ],
 };
+
+/**
+ * Verkada TS12-N square audio intercom (no camera, no reader), as Boogie Bakery's audio door (hub job 62).
+ * Datasheet p.2: 5.0 x 5.0 x 2.2 in. Drawn on the TD53's terminal block (PoE, a door relay and inputs).
+ */
+export const VERKADA_TS12: PartSpec = {
+  ...TD53_BASE,
+  label: "Audio Intercom",
+  // TS12 datasheet: PoE 802.3af. Class 3 (12.95 W) taken as its budget; Verkada lists no class.
+  poe: { class: 3, watts: 12.95 },
+  keyText: "Audio Intercom, Verkada TS12-N, surface in a single-gang back box",
+  productId: "Verkada TS12",
+  size: { w: 5.0, h: 5.0, d: 2.2 },
+  mount: { heightIn: 45.5, ref: "floor" },
+};
+
+/** A21: A9 with the TS12-N audio intercom (no camera, no reader) in place of the TD53 (Boogie Bakery, hub job 62). */
+export const DOOR_VERKADA_TS12: TypicalSpec = {
+  ...DOOR_VERKADA_INTERCOM,
+  code: "A21",
+  title: "Door Type A21 Layout and Wiring",
+  parts: DOOR_VERKADA_INTERCOM.parts.map((part) => (part.kind === "intercom" ? VERKADA_TS12 : part)),
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      ...intercomDoorNotes("TD53", "p.20", true).map((line) => line.replace("(TD53 install guide p.20)", "(as Verkada's TD53 install guide p.20 wires it; the TS12 is wired the same way)")),
+      "Audio Intercom: Verkada TS12-N on PoE (A1), 5.0 x 5.0 x 2.2 in. Audio only: no camera and no card reader. A visitor calls, staff answer and release the door.",
+    ],
+  },
+  circuitExceptions: [
+    { key: "exposed:IC", why: "As A9 (ruled 2026-10-02): the intercom is the door's own controller, so its relay 1 triggers the lock power supply. The supply sits on the secure side." },
+  ],
+};
+
+/** The existing panel that keeps running the door (Waldo: an existing ACM8), named on its cables. */
+const TO_EXISTING_PANEL = "To Existing Access Control Panel";
+
+/**
+ * A22: a Verkada TD63 at a door an existing access control panel keeps running (Waldo International School, hub job 59).
+ * The intercom does not control the door: its relay 1 closes the panel's request input over a reused reader pair, and
+ * the panel releases its own lock. The door contact, REX motion sensor, electric strike, their cables and the lock
+ * power stay; only the intercom and its CAT6 are new. The existing parts and cables are drawn dashed.
+ */
+const A22_RELAY: CableSpec = {
+  id: "L1", code: "L1", label: "IC-D-xx-yy", home: `${TO_EXISTING_PANEL} (Request Input)`, existing: true,
+  conductors: [
+    { color: "Red", to: [{ part: "IC", terminal: "Relay 1 NO" }] },
+    { color: "Black", to: [{ part: "IC", terminal: "Relay 1 COM" }] },
+  ],
+};
+const { homePart: _icHome, homeTerminals: _icTerms, ...L3_LOOSE } = IC_L3;
+const A22_CONTACT: CableSpec = { ...L3_LOOSE, home: TO_EXISTING_PANEL, existing: true };
+const A22_REX: CableSpec = {
+  id: "L2", code: "L2", label: "REX-D-xx-yy", home: TO_EXISTING_PANEL, existing: true,
+  conductors: [
+    { color: "White", to: [{ part: "REX", terminal: "Relay 1 NO" }] },
+    { color: "Green", to: [{ part: "REX", terminal: "Relay 1 C" }] },
+    { color: "Red", to: [{ part: "REX", terminal: "Power +" }] },
+    { color: "Black", to: [{ part: "REX", terminal: "Power -" }] },
+  ],
+};
+const A22_STRIKE: CableSpec = { ...IC_L4, home: "To Existing Lock Power Supply", existing: true };
+
+export const DOOR_VERKADA_TD63_EXISTING: TypicalSpec = {
+  code: "A22",
+  title: "Door Type A22 Layout and Wiring",
+  context: DOOR_CTX,
+  parts: [
+    { ...VERKADA_DOOR_CONTACT, existing: true },
+    VERKADA_TD63,
+    { ...verkadaDs160("REX"), existing: true },
+    { ...ELECTRIC_STRIKE, keyText: "Electric Strike", existing: true },
+    junctionBox(),
+  ],
+  cables: [A22_RELAY, IC_A1, A22_REX, A22_STRIKE, A22_CONTACT],
+  deviceOrder: ["IC", "REX", "ES", "DC"],
+  labelLegend: DOOR_A1.labelLegend,
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      "Ingress: Enter a PIN or tap a card at the intercom, or answer the call in Command or the Verkada app. The intercom's relay 1 closes the existing panel's request input, and the panel releases the door as it does today.",
+      "Egress: Unchanged. Free egress at all times by mechanical hardware; the existing REX motion sensor stays on the existing panel.",
+      "Fire Alarm Condition: Unchanged. The existing panel and lock power behave on a fire alarm as they do today.",
+      "Dashed parts and cables are existing and stay. Only the intercom and its CAT6 are new.",
+      "L1: test the reused reader pair, then land Red on Relay 1 NO and Black on Relay 1 COM; at the panel, on the door's request input (field verify which input, and set it in the panel's software).",
+      'Video Intercom: Verkada TD63 on PoE (A1), 4.7 x 10.4 x 1.3 in. Keep the top of the intercom no higher than 48" above the floor, so the keypad and reader stay within ADA reach.',
+    ],
+  },
+  circuitExceptions: [
+    { key: "exposed:IC", why: "The intercom's relay 1 asks the existing panel to open the door; the panel, on the secure side, still controls the lock." },
+  ],
+};

@@ -1,4 +1,4 @@
-import { TEXT, WEIGHT, getBodyFace, pt, textWidth, wrap, type Box, type Prim } from "./geometry.ts";
+import { DASH, TEXT, WEIGHT, getBodyFace, pt, textWidth, wrap, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { PLUG, cableTick, dashedBox, jack, labelBox, labelBoxHeight, plug } from "./symbols.ts";
 import { placeSymbol } from "./symbols/index.ts";
@@ -130,8 +130,37 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
     deviceBoxes.push({ id: d.part.id, box: { ...d.box, y: b.devTop, h } });
     bottom = Math.max(bottom, b.devTop + h + SE.nameGap + 3 * SE.nameLine, d.part.dipSwitch ? b.devTop + h + pt(d.part.dipNote ? DIP_NOTE_Y + 2 : 32) : 0);
   }
+  dashExisting(spec, pen.prims);
   const width = Math.max(plan.width, ...(jbBox ? [jbBox.x + jbBox.w + 0.1] : []));
   return { prims: pen.prims, width, height: bottom, segments: pen.segments, deviceBoxes, junctionBox: jbBox, jbTop: b.jbTop, resistors: pen.resistors, homeBoxes };
+}
+
+/**
+ * The cables already in the wall: one marked existing, or one whose conductors land only on existing parts and
+ * whose home part, if it has one on the drawing, is existing too (an existing strike on an existing lock supply).
+ */
+export function existingCables(spec: TypicalSpec): Set<string> {
+  const parts = new Map(spec.parts.map((part) => [part.id, part]));
+  const out = new Set<string>();
+  for (const c of spec.cables) {
+    const lands = c.conductors.flatMap((k) => k.to.map((t) => t.part));
+    const home = c.homePart ? parts.get(c.homePart) : undefined;
+    const allOld = lands.length > 0 && lands.every((id) => parts.get(id)?.existing === true) && (!home || home.existing === true);
+    if (c.existing || allOld) out.add(c.id);
+  }
+  return out;
+}
+
+/** Schneider draws what stays dashed: every conductor line of an existing cable (Waldo gap 6). */
+function dashExisting(spec: TypicalSpec, prims: Prim[]): void {
+  const old = existingCables(spec);
+  if (!old.size) return;
+  prims.forEach((p, i) => {
+    if (p.t !== "line" || !p.tag?.startsWith("net:")) return;
+    const net = p.tag.slice(4);
+    const id = net.split("#")[0]!.split("~")[0]!;
+    if (old.has(id)) prims[i] = { ...p, dash: DASH };
+  });
 }
 
 export function weightOf(c: CableSpec): number {

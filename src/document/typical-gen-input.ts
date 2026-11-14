@@ -48,7 +48,7 @@ function withKeyedParts(parts: readonly PartSpec[], keys: Map<string, number>, t
     // An intercom's row follows its mount choice (semi-flush or surface box).
     // An existing part keeps its place on the elevation; the key says it stays (River Edge 4).
     const keyText = words ? rowWithMount(words, part) : part.keyText ?? (mine.existing ? part.label : undefined);
-    return { ...part, ...(keyText ? { keyText: mine.existing ? `${keyText} (existing)` : keyText } : {}), byOthers: mine.byOthers && !mine.existing };
+    return { ...part, ...(keyText ? { keyText: mine.existing ? `${keyText} (existing)` : keyText } : {}), byOthers: mine.byOthers && !mine.existing, ...(mine.existing ? { existing: true } : {}) };
   });
 }
 

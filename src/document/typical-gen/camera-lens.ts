@@ -84,6 +84,9 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Verkada CM41-E": fixed(97, 2688),
   // CP63-E datasheet p.2 (32x zoom, 6.5-212 mm); CB63-TE datasheet p.2 (15-50 mm telephoto, LPR).
   "Verkada CP63-E": zoom(64, 2, 3840),
+  // CP52-E-F datasheet p.2 (read 2026-11-14): 28x zoom, 5.2-148.15 mm, horizontal 55° to 2°, 2688 x 1944.
+  "Verkada CP52-E": zoom(55, 2, 2688),
+  "Verkada CP52-E-F": zoom(55, 2, 2688),
   "Verkada CB63-TE": zoom(48, 13, 3840),
   // CR63-E datasheet p.2 (read 2026-11-10): 5.9-13.3 mm, horizontal 109° to 49° before LDC, 3840 x 2160.
   "Verkada CR63-E": zoom(109, 49, 3840),

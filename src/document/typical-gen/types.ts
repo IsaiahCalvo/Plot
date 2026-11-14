@@ -223,6 +223,11 @@ export interface PartSpec {
   productId: string;
   byOthers?: boolean;
   /**
+   * Already on site and kept (the Typical's part row marked existing): the wiring diagram draws its box dashed with
+   * "(existing)" under its name, and a cable that lands only on existing parts dashed too, Schneider's way (Waldo gap 6).
+   */
+  existing?: boolean;
+  /**
    * Most current the part draws from a DC supply, in mA, from its datasheet
    * (Verkada AD34: 250, AD34 datasheet p.2). The circuit checker adds it up
    * against the rating of the port that feeds it (CableSpec.homeRatings).
@@ -422,6 +427,8 @@ export interface CableSpec {
    * The Cable Schedule marks it "(by others)" and the Bill of Materials buys none of it.
    */
   byOthers?: boolean;
+  /** A cable already pulled and reused (an existing reader pair): drawn dashed. A cable landing only on existing parts is drawn so too. */
+  existing?: boolean;
   /** Cable label pattern, e.g. "CR-D-xx-yy". Empty = no label box. */
   label?: string;
   /**
