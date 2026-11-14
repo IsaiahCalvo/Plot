@@ -632,6 +632,8 @@ export type PlotAction =
       readonly title?: string;
       /** Copy the Devices' network facts (IP, switch port, MAC). Default no. */
       readonly copyPatch?: boolean;
+      /** Keep the Devices' typed Location (a second bus laid out like the first, hub job 126 gap 2). Default no. */
+      readonly copyLocation?: boolean;
       /** Copy the revision table and For Record. Default no. */
       readonly copyRevisions?: boolean;
     }
@@ -1929,6 +1931,7 @@ function duplicateSheetOn(input: {
   bringDevices: boolean;
   title?: string;
   copyPatch?: boolean;
+  copyLocation?: boolean;
   copyRevisions?: boolean;
   now?: Date;
 }): PlotDocument {
@@ -1953,6 +1956,7 @@ function duplicateSheetOn(input: {
       buildingFloor,
       bringDevices: input.bringDevices,
       keepPatch: input.copyPatch === true,
+      keepLocation: input.copyLocation === true,
     }),
   );
   const copies = devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === id);
@@ -3095,6 +3099,7 @@ function applyActionCore(input: {
         bringDevices: action.bringDevices,
         title: action.title,
         copyPatch: action.copyPatch,
+        copyLocation: action.copyLocation,
         copyRevisions: action.copyRevisions,
         now: input.now,
       });

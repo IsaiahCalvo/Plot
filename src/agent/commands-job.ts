@@ -216,13 +216,13 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "sheet duplicate",
-    usage: "plot sheet duplicate <job> <sheet> --floor 3 [--no-devices] [--title T]",
-    summary: "Copy a Sheet to another building floor; its Devices come too unless --no-devices. A page Plot draws (a riser, wall layout, schedule page) copies as a plain Sheet of Shapes right after it, and the page itself stays live.",
+    usage: "plot sheet duplicate <job> <sheet> --floor 3 [--no-devices] [--title T] [--keep-patch] [--keep-location]",
+    summary: "Copy a Sheet to another building floor; its Devices come too unless --no-devices. --keep-patch carries each Device's switch, port, IP and the rest; --keep-location its typed Location (a second bus or a twin building laid out the same). A page Plot draws (a riser, wall layout, schedule page) copies as a plain Sheet of Shapes right after it, and the page itself stays live.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (sheet.generated && canDetach(sheet)) return [{ type: "duplicatePage", sheetId: sheet.id }];
-        return [{ type: "duplicateSheet", sheetId: sheet.id, buildingFloor: floorFlag(args) ?? 1, bringDevices: !bool(args, "no-devices"), title: flag(args, "title") }];
+        return [{ type: "duplicateSheet", sheetId: sheet.id, buildingFloor: floorFlag(args) ?? 1, bringDevices: !bool(args, "no-devices"), title: flag(args, "title"), ...(bool(args, "keep-patch") ? { copyPatch: true } : {}), ...(bool(args, "keep-location") ? { copyLocation: true } : {}) }];
       }),
   },
   {

@@ -218,6 +218,8 @@ export function devicesAfterDuplicate(input: {
   bringDevices: boolean;
   /** Carry IP, switch port, MAC and the rest onto the copies. Off by default: floor 2 is not wired like floor 1. */
   keepPatch?: boolean;
+  /** Keep each copy's typed Location. Off by default: a room on floor 1 is not on floor 2. */
+  keepLocation?: boolean;
 }): Device[] {
   if (input.bringDevices !== true) {
     return [...input.devices];
@@ -226,7 +228,7 @@ export function devicesAfterDuplicate(input: {
   // A typed Location is a room on the source floor ("Server Room"); the copy
   // takes its room from the Zones on its own Sheet instead, which stays
   // automatic (critique 8). Model, mount height, door and hardware carry over.
-  const copied = withCopiedPanels(input.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === input.sourceSheetId), copyPlacedDevicesToSheet(input).map((device) => (before.has(device.id) ? device : withDeviceField(device, "location", ""))), before);
+  const copied = withCopiedPanels(input.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === input.sourceSheetId), copyPlacedDevicesToSheet(input).map((device) => (before.has(device.id) || input.keepLocation ? device : withDeviceField(device, "location", ""))), before);
   if (input.keepPatch) {
     return copied;
   }
@@ -249,6 +251,10 @@ function withCopiedPanels(source: readonly Device[], all: Device[], before: Read
   return all.map((device) => {
     const panel = before.has(device.id) ? "" : deviceField(device, "panel").trim();
     const to = panel ? renamed.get(panel.toLowerCase()) : undefined;
-    return to ? withDeviceField(device, "panel", to) : device;
+    const paneled = to ? withDeviceField(device, "panel", to) : device;
+    // A kept switch that was copied too is the copy's: Bus 2's cameras land on Bus 2's kit, not Bus 1's (hub job 126 gap 2).
+    const switchName = before.has(device.id) ? "" : (paneled.patch?.switch ?? "").trim();
+    const toSwitch = switchName ? renamed.get(switchName.toLowerCase()) : undefined;
+    return toSwitch ? { ...paneled, patch: { ...paneled.patch, switch: toSwitch } } : paneled;
   });
 }
