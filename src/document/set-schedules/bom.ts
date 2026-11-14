@@ -563,6 +563,9 @@ export function boxesText(entry: { runs: number; feet: number; measured: number;
     const boxes = Math.ceil(entry.feet / BOX_FT);
     return `; order ${boxes} box${boxes === 1 ? "" : "es"} of ${BOX_FT} ft`;
   }
+  // One short composite run is a 100 ft cut, as EDC's calculator buys it ("Composite AC Cable 100'", South River
+  // trailer, hub job 116 gap 3: 75 ft ordered a 500 ft reel).
+  if (entry.feet <= CUT_STEP_FT) return `; order ${CUT_STEP_FT} ft, cut length`;
   let full = Math.floor(entry.feet / BOX_FT);
   const left = entry.feet - full * BOX_FT;
   const half = left > 0 && left <= HALF_FT ? 1 : 0;
@@ -650,9 +653,13 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     for (const board of build.boards) add("Board", mark(board.product), tag, id);
     // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.
     // A supply in its own box beside the panel, and the batteries it charges, are in that box: LPS-1-01, not ACP-1-01 (look pass 11).
-    for (const supply of build.supplies) if (!supply.inKit) add("Supply", mark(supply.product), supply.enclosureTag ?? tag, id);
+    // An owner-furnished panel's board supply comes with it, but a lock supply Plot adds for the doors is new and EDC's
+    // to buy, with its batteries (South River trailer, hub job 116 gap 2: a new AL175ULX printed "by others").
+    const newBox = new Set(status === "owner" && !othersPanels.has(tag) ? build.supplies.filter((supply) => supply.role === "lock" && supply.enclosureTag).map((supply) => supply.enclosureTag!) : []);
+    const markIn = <P extends Pick<Product, "maker" | "model" | "description" | "orderAs">>(product: P, box: string | undefined): P => (box && newBox.has(box) ? product : mark(product));
+    for (const supply of build.supplies) if (!supply.inKit) add("Supply", markIn(supply.product, supply.enclosureTag), supply.enclosureTag ?? tag, id);
     const boxes = batteryBoxes(build);
-    build.batteries.forEach((battery, at) => add("Battery", mark(battery), boxes[at] ?? tag, id));
+    build.batteries.forEach((battery, at) => add("Battery", markIn(battery, boxes[at]), boxes[at] ?? tag, id));
     for (const other of build.others) add("Part", mark(other), tag, id);
   }
   // New boards on an existing panel's bus are this job's to buy; the panel itself is not listed (panel-layout/index.ts).
@@ -699,7 +706,10 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       if ((box.panelTag !== undefined && (box.panelTag === null ? box.kind !== "lockPower" : built.has(box.panelTag))) || box.deviceId || !(WALL_BOUGHT.has(box.kind) || box.added || recorderNamed(box))) continue;
       // A closet whose network is the owner's lists only its switch: the patch panel, cable manager, PDU and UPS Plot
       // drew for it are the owner's too and nothing EDC buys (Beaufort, hub job 111 gap 3; New Hanover, job 107 gap 5).
-      if (box.byOthers && !box.added && g.closet.setting.network === "others" && OWNERS_NETWORK_GEAR.has(box.kind)) continue;
+      // With no rack either (rack none), the CAT6 lands on the owner's own patch panel: Plot's drawn one is not bought
+      // (South River trailer, hub job 116 gap 4; Norwood, job 113 gap 5).
+      const ownersCloset = g.closet.setting.network === "others" && (box.byOthers || g.closet.setting.rack === "none");
+      if (!box.added && ownersCloset && OWNERS_NETWORK_GEAR.has(box.kind)) continue;
       laidOut.add(g.closet.key);
       const description = box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
       add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, WALL_SYSTEM[box.kind] ?? "", WALL_WORDS[box.kind]);
