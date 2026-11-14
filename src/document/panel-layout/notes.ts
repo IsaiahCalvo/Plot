@@ -53,6 +53,10 @@ export function panelNotes(build: PanelBuild): string[] {
       const at = bus[0]!.board;
       notes.push(`The wireless lock gateways (${bus.map((l) => l.door.name).join(", ")}) share one RS-485 bus on ${at ? `board ${at.position}'s ${at.product.portWord} 1` : "the controller's Reader 1"}, chained in that order, each at its own address. Each takes 12 VDC from ${bus[0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply"}. Land the shield at the panel only.`);
     }
+    // Mountain Lakes HS gap 2: one controller, its MR52s in a second enclosure in another closet.
+    const where = (one: { readonly tag: string; readonly room: string }) => (one.room ? `${one.tag}, in ${one.room}` : one.tag);
+    if (build.controller) notes.push(`This enclosure holds subpanels only. They run on the controller in ${where(build.controller)}, over RS-485: run (1) 22/1P shielded from its controller's RS-485 port. The Board Schedule's addresses go on after the controller's own subpanels, so none repeats on that bus. Land the shield at the controller only.`);
+    if (build.subpanels?.length) notes.push(`The controller also runs the subpanels in ${build.subpanels.map(where).join(" and ")}, over RS-485, on its own 22/1P shielded run. Set the end of line jumper only at the last subpanel on that run.`);
     if (build.family === "mercury") notes.push("Mercury prints no door roles on the inputs. Each door's contact lands on the odd input and its REX on the even one (Reader 1: IN1 and IN2). Set the same in the host software.");
   }
   if (build.boards.some((b) => b.where === "door")) notes.push("Run the cables to the door backplate across the hinge in a cable sleeve.");

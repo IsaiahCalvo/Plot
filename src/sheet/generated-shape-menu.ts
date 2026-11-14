@@ -1,3 +1,4 @@
+import { isRs485Backbone } from "../document/riser/riser-rs485.ts";
 import { byActions, GearError, hideActions, offsetActions } from "../document/wall-fields/gear-actions.ts";
 import { fixedBox } from "../document/wall-fields/gear-edit.ts";
 import type { PlotAction } from "../document/model.ts";
@@ -145,6 +146,8 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
   if (backbone) {
     panelAction.peek()?.({ type: "clearSelection" }, "");
     setRiserShapePick({ kind: "backbone", id: backbone });
+    // A controller's RS-485 to its subpanels comes from the subpanel ACP's Panel field: nothing to edit here.
+    if (isRs485Backbone({ id: backbone })) return [item("riser-backbone", "Set by the subpanel ACP's Panel field", () => {}, { off: true })];
     return [item("riser-backbone", "Edit the backbone…", () => {
       openClosetsPane();
     })];

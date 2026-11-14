@@ -86,6 +86,7 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     const from = backbone && findCloset(plan, backbone.fromClosetId);
     const to = backbone && findCloset(plan, backbone.toClosetId);
     if (backbone?.wireless && from && to) return `${closetLabelIn(from, plan.closets)} to ${closetLabelIn(to, plan.closets)}: ${backboneText(backbone, document)}. Plot draws it from the point-to-point radios homed to each closet.`;
+    if (backbone?.rs485 && from && to) return `${closetLabelIn(from, plan.closets)} to ${closetLabelIn(to, plan.closets)}: ${backboneText(backbone, document)}. Plot draws it from the subpanel ACP's Panel field, which names its controller.`;
     return backbone && from && to ? `${closetLabelIn(from, plan.closets)} to ${closetLabelIn(to, plan.closets)}: ${backboneText(backbone, document)}. Double-click to edit it.` : "";
   }
   const closet = findCloset(plan, value);
