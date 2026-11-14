@@ -25,12 +25,13 @@ export function typicalWiring(typical: Typical): TypicalSpec | null {
 }
 
 /** The keyed list's words for one part: "Axis, Fixed Camera, P3265-LV" or just "Door Contact". */
-function keyWords(part: TypicalPart): string {
+export function keyWords(part: TypicalPart): string {
   const description = part.description.trim();
   if (!description) return "";
   const maker = part.maker.trim();
   // A row whose words already lead with the maker ("Schlage, LE Wireless Mortise Lock") prints it once (Nov 9 audit C6).
-  const led = maker && description.toLowerCase().startsWith(`${maker.toLowerCase()},`);
+  // "Epiphan Pearl Nano" under maker Epiphan too: it printed "Epiphan, Epiphan Pearl ..." (Riverdale, hub job 108 gap 5).
+  const led = maker && new RegExp(`^${maker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[,\\s]`, "i").test(description);
   // Nor the part number twice when the words already end with it ("..., LEB Series").
   const number = part.partNumber.trim();
   const ends = number && description.toLowerCase().endsWith(number.toLowerCase());

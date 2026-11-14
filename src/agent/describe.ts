@@ -1,3 +1,4 @@
+import { keyWords } from "../document/typical-gen-input.ts";
 import { shownPlacement } from "../document/underlay-clip.ts";
 import type { Underlay } from "../document/underlay.ts";
 import { floorLabel } from "../document/floor-label.ts";
@@ -201,7 +202,7 @@ export function typicalView(document: PlotDocument, typical: Typical) {
     heading: typicalHeading(typical),
     kind: typical.kind,
     drawing: typical.drawing.kind,
-    parts: typical.parts.map((part) => `${part.key}. ${[part.maker, part.description, part.partNumber].filter(Boolean).join(", ")}${part.byOthers ? " (by others)" : ""}${part.qty === 0 ? " (not used)" : part.qty && part.qty > 1 ? ` (Qty ${part.qty})` : ""}`),
+    parts: typical.parts.map((part) => `${part.key}. ${keyWords({ ...part, qty: 1 }) || [part.maker, part.partNumber].filter(Boolean).join(", ")}${part.byOthers ? " (by others)" : ""}${part.qty === 0 ? " (not used)" : part.qty && part.qty > 1 ? ` (Qty ${part.qty})` : ""}`),
     operation: typical.operation,
     notes: typical.notes,
     ...(reworded ? { notesAsPrinted: printed } : {}),

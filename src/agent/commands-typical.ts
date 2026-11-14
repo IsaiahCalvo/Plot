@@ -117,6 +117,16 @@ export function keyedParts(spec: TypicalSpec): TypicalPart[] {
  * wiring` put CD43-E back over a hand-typed CD63-E).
  */
 export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec, fileWins = false): TypicalPart[] {
+  const rows = rowsAfterWiringOnly(typical, wiring, fileWins);
+  // Rows he added past the drawn parts (pucks, a tablet, desk mics) are no part of any wiring: they stay, after the
+  // file's own rows (Riverdale, hub job 108 gap 6: a rewire dropped them).
+  const drawn = new Set(typical.wiring ? keyNumbers(typical.wiring).values() : []);
+  const extra = typical.wiring ? typical.parts.filter((part) => !drawn.has(part.key)) : [];
+  let next = Math.max(0, ...rows.map((row) => row.key));
+  return [...rows, ...extra.map((part) => (rows.some((row) => row.key === part.key) ? { ...part, key: ++next } : (next = Math.max(next, part.key), part)))];
+}
+
+function rowsAfterWiringOnly(typical: Typical, wiring: TypicalSpec, fileWins = false): TypicalPart[] {
   const fresh = keyedParts(wiring);
   if (!typical.wiring || fileWins) return fresh;
   const before = keyedParts(typical.wiring);

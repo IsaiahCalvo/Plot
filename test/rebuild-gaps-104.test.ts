@@ -56,3 +56,18 @@ describe("a new wiring carries the default cable and heading (hub jobs 104, 106)
     });
   });
 });
+
+describe("rows added past the drawn parts stay through a rewire (hub job 108 gap 6)", () => {
+  it("keeps a patched tablet row after typical wiring", async () => {
+    await inJob(async (ok, root) => {
+      await ok("device", "add", "N", "--block", "PA", "--typical", "V30");
+      await ok("typical", "edit", "N", "V30", "--patch", JSON.stringify({ parts: [{ key: 40, maker: "Apple", description: "Tablet", partNumber: "iPad A16" }] }));
+      const file = path.join(root, "v30.json");
+      await ok("spec", "from", "N", "V30", "--out", file);
+      const raw = JSON.parse(readFileSync(file, "utf8"));
+      writeFileSync(file, JSON.stringify(raw.wiring ?? raw));
+      await ok("typical", "wiring", "N", "V30", "--wiring", file, "--force");
+      expect(JSON.stringify(await ok("typical", "show", "N", "V30"))).toContain("Apple, Tablet, iPad A16");
+    });
+  });
+});
