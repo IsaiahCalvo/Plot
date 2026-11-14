@@ -279,6 +279,7 @@ import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
+import { voiceLinksOffSwitches } from "./voice-link.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
 import { tagIsAway } from "./closet-tag-floor.ts";
 import { closetSpotsOf, closetsOf, closetTagPoint, equipmentOf } from "./links/types.ts";
@@ -4740,6 +4741,9 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   // One switch, one name: closet switch equipment ties to the Switch Device homed there (land-all.ts).
   const adopted = adoptSwitchDevices(parsed);
   if (adopted !== parsed) Object.assign(parsed, { equipment: adopted.equipment }, linksStep({ ...parsed, equipment: adopted.equipment }, parsed.devices));
+  // A phone link saved on a switch port comes off it (Mt Vernon gap 7): it lands on the 66 block, which Plot does not draw.
+  const unvoiced = voiceLinksOffSwitches(parsed);
+  if (unvoiced) Object.assign(parsed, { cableRuns: unvoiced });
   // A door's Panel field naming no panel prints an empty panel and loses the door's board: clear it (control sweep 3).
   const named = withoutDanglingPanelNames(parsed as never);
   if (named !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = named;
