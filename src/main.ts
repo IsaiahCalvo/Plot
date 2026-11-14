@@ -2037,7 +2037,10 @@ function modeDeskPaint(app: HTMLElement, paint: SplitPaint, key: string): boolea
   const before = lastPaint!;
   const from = before.focus;
   const to = state.focus;
-  if (before.sheetId !== state.selectedSheetId || !isPlainMode(from) || !isPlainMode(to) || bindKey(from) !== before.key) return false;
+  // A tool armed from the Sheet enters the Viewport in the same step (takeDeskTool), so the tool
+  // may differ too: the desk is built again here anyway. That pair rebuilt the whole app (Nov 14).
+  const fromKey = bindKey(from);
+  if (before.sheetId !== state.selectedSheetId || !isPlainMode(from) || !isPlainMode(to) || (fromKey !== before.key && !onlyDeskInputsDiffer(before.key, fromKey))) return false;
   const bars = { from: stripSlot(editBarHtml(from)), to: stripSlot(editBarHtml(to)) };
   const dock = before.skeleton.match(/<div class="dock-slot" data-dock-slot [^>]*>/g);
   if (dock?.length !== 1 || before.skeleton.split(bars.from).length !== 2) return false;
