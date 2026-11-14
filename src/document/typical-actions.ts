@@ -63,6 +63,8 @@ export type TypicalAction =
   | { readonly type: "addTypical"; readonly kind: TypicalKind; readonly family?: string; readonly id?: string; readonly patch?: TypicalPatch }
   /** With `deviceIds`, the copy is also set on those Devices (the rail's library pick): one undo step. */
   | { readonly type: "copyLibraryTypical"; readonly typical: Typical; readonly cableTypes: readonly CableType[]; readonly id?: string; readonly deviceIds?: readonly string[] }
+  /** Several library Typicals at once (the New Typical window's "Add all" for a file that names them): one undo step. */
+  | { readonly type: "copyLibraryTypicals"; readonly typicals: readonly Typical[]; readonly cableTypes: readonly CableType[]; readonly ids?: readonly string[] }
   /** A copy of a job Typical, numbered next in its family, to change for one job (Revit's Duplicate type). */
   | { readonly type: "duplicateTypical"; readonly typicalId: string; readonly id?: string }
   | { readonly type: "editTypical"; readonly typicalId: string; readonly patch: TypicalPatch }
@@ -90,7 +92,7 @@ export type TypicalAction =
   | { readonly type: "setTagFit"; readonly fit: TagFitPick };
 
 export const TYPICAL_ACTION_TYPES: readonly TypicalAction["type"][] = [
-  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "duplicateTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
+  "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "copyLibraryTypicals", "duplicateTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
   "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle", "setTagFit",
   "addBlock", "editBlock", "deleteBlock", "setDeviceBlock",
 ];
@@ -255,6 +257,16 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       // The rail's library pick: copied in and set on the picked Devices, one undo step.
       const value = { kind: "ref" as const, typicalId: typical.id };
       return { ...added, devices: editDevices({ ...host, ...added }, action.deviceIds, (device) => withTypicalChoice(device, value)) };
+    }
+    case "copyLibraryTypicals": {
+      let now: { typicals: readonly Typical[]; cableTypes: readonly CableType[] } = { typicals: host.typicals, cableTypes: host.cableTypes };
+      action.typicals.forEach((source, i) => {
+        const copied = copyLibraryTypical(now, source, action.cableTypes, action.ids?.[i]);
+        const libToJob = new Map(now.typicals.filter((item) => item.library && libraryCodeOf(item) !== typicalCode(item)).map((item) => [libraryCodeOf(item), typicalCode(item)] as const));
+        const typical = libToJob.size ? withTypeRefs([copied.typical], libToJob)[0]! : copied.typical;
+        now = { typicals: [...now.typicals, typical], cableTypes: copied.cableTypes };
+      });
+      return now;
     }
     case "duplicateTypical": {
       const current = requireTypical(host, action.typicalId);

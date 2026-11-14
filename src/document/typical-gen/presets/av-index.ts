@@ -9,6 +9,7 @@ import { NQ_HEAD_V17 } from "./av-nyquist-head.ts";
 import { NQ_AMP_V18 } from "./av-nyquist-amp.ts";
 import { BIDIRECTIONAL_HORN_V19, CABINET_A2T_V26, CABINET_A6T_V25, FOREGROUND_S5T_V27, HIDDEN_SPEAKER_V24, IN_WALL_V23, IP_SPEAKER_V21 } from "./av-library-2.ts";
 import { DROP_IN_V20, METAL_BOX_V22 } from "./av-speakers-2.ts";
+import { HUNG_SPEAKER_V28, MIC_PLATE_V29, SOUND_RACK_V30 } from "./av-gym.ts";
 
 /**
  * The AV / paging typicals, family V (voice and paging), in code order. No
@@ -64,6 +65,10 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   CABINET_A2T_V26,
   // Saddle River's two S5TW (Nov 10 content check).
   FOREGROUND_S5T_V27,
+  // Gym sound (ClickUp job 39, City of Elizabeth, 2026-11-13): JBL AC599 hung speaker, wall mic plate, sound rack.
+  HUNG_SPEAKER_V28,
+  MIC_PLATE_V29,
+  SOUND_RACK_V30,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;
@@ -92,3 +97,6 @@ export const V24 = byCode("V24");
 export const V25 = byCode("V25");
 export const V26 = byCode("V26");
 export const V27 = byCode("V27");
+export const V28 = byCode("V28");
+export const V29 = byCode("V29");
+export const V30 = byCode("V30");

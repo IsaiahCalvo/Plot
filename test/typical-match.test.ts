@@ -1,7 +1,8 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { fileKind, officeWords } from "../src/document/file-words.ts";
-import { rankTypicals, readProducts, readWords, wantFromText, withNearModels } from "../src/document/typical-match.ts";
+import { rankTypicals, readProducts, readWords, typicalsNamedIn, wantFromText, withNearModels } from "../src/document/typical-match.ts";
+import { applyTypicalAction } from "../src/document/typical-actions.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { typicalCode } from "../src/document/typicals.ts";
 
@@ -64,5 +65,26 @@ describe("typical finder", () => {
     expect(fileKind("Spec.VSDX")).toBe("office");
     expect(fileKind("cut.pdf")).toBe("pdf");
     expect(fileKind("photo.jpg")).toBe("picture");
+  });
+
+  it("names every Typical a whole file holds, the fewest that cover its models", () => {
+    const text = "LOBBY: Verkada CD62-E dome on ACC-MNT-PEND-1. DOOR 101: Verkada AD34, Securitron M62 maglock. GYM: JBL AC599 (4). RACK: Shure SLXD4D, QSC Core 8 Flex, QSC CX-Q 2K4";
+    const named = typicalsNamedIn(text, library);
+    expect(named.map((row) => typicalCode(row.typical))).toEqual(["N12", "B5", "V28", "V30"]);
+    // The door's controller and maglock land on one door Typical; the mount rides on its camera's.
+    expect(named[1]!.models).toEqual(["AD34", "M62"]);
+    expect(named[0]!.models).toContain("ACC-MNT-PEND-1");
+    expect(named[0]!.near.map((n) => n.said)).toEqual(["CD62-E"]);
+    // A mount alone starts no Typical.
+    expect(typicalsNamedIn("Verkada ACC-MNT-PEND-1", library)).toEqual([]);
+  });
+
+  it("copies all the named Typicals in one action", () => {
+    const lib = builtinTypicalsLibrary();
+    const picks = ["B5", "V28", "V30"].map((code) => library.find((t) => typicalCode(t) === code)!);
+    const host = { typicals: [], cableTypes: [], devices: [], stencil: { blocks: [] } } as unknown as Parameters<typeof applyTypicalAction>[0];
+    const next = applyTypicalAction(host, { type: "copyLibraryTypicals", typicals: picks, cableTypes: lib.cableTypes, ids: ["t1", "t2", "t3"] });
+    expect(next.typicals!.map((t) => [t.id, typicalCode(t)])).toEqual([["t1", "B5"], ["t2", "V28"], ["t3", "V30"]]);
+    expect(next.cableTypes!.some((c) => c.code === "U6")).toBe(true);
   });
 });

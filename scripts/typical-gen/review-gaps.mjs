@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -105,6 +105,27 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v27-bogen-s5t",
     title: "Paging Type V27 (Bogen S5T foreground speaker on its wall bracket)",
     changed: "New (Saddle River SPK-2-19, SPK-2-29: S5TW). Bogen's 6-7/8 x 9-3/4 x 8-1/8 in foreground speaker on its own bracket, 70 V taps 32/16/8/4/2/1 W, pressure clamp terminals (S5T owner's guide).",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v28",
+    name: "lib-v28-jbl-ac599-hung",
+    title: "Paging Type V28 (JBL AC599 loudspeaker hung from the steel)",
+    changed: "New (ClickUp job 39, City of Elizabeth gym). 15 in two-way, 8 Ω, on its own amplifier channel by 12/2 (U6); hung by two cables from beam clamps, a safety cable from its own clamp, drip loop into the rear input (docs/reference/products/sound-systems.md).",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v29",
+    name: "lib-v29-mic-plate",
+    title: "Paging Type V29 (wall mic input plate)",
+    changed: "New (job 39). Two XLR mic jacks and a line pair (RCA and 3.5 mm) in a two-gang box, each on its own shielded pair (U7) to the sound rack's mixer.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v30",
+    name: "lib-v30-gym-sound-rack",
+    title: "Paging Type V30 (gym sound rack)",
+    changed: "New (job 39). Middle Atlantic EWR-16 with two Shure SLXD4D, Alesis MultiMix 12R, QSC Core 8 Flex, QSC CX-Q 2K4, UD-3 drawer, EB-1 blanks and power; UA820 antennas; four U6 speaker home runs.",
     justified: [NO_SCHNEIDER],
   },
 ];

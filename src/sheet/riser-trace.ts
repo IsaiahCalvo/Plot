@@ -15,7 +15,7 @@ import { floorName, tagRange } from "../document/riser/riser-words.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
 import { camera, repaintApp } from "../shell/contracts.ts";
-import { panelAction } from "../shell/selection-panel.ts";
+import { burstAction, panelAction } from "../shell/selection-panel.ts";
 import { pickDevices, pickedDeviceIds, pickSent, withPicked, type PickSent } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
@@ -537,6 +537,9 @@ function onKey(event: KeyboardEvent): void {
     return;
   }
   if (!current || isEditingText() || isTextEntryTarget(event.target) || event.altKey) return;
+  // The keys are on a button or list outside the page (the right panel, the Delete box): they are its keys.
+  // Enter on the panel's Renumber used to open the label's words, and the arrows nudged it behind the box.
+  if (event.target instanceof Element && event.target !== document.body && !event.target.closest("[data-desk]")) return;
   // An open shape menu takes the keys: its arrows and Enter used to nudge and retype the label under it.
   if (document.querySelector(".canvas-menu")) return;
   const svg = document.querySelector<SVGSVGElement>("[data-desk] svg.riser-sheet");
@@ -623,7 +626,8 @@ function onKey(event: KeyboardEvent): void {
   }
   const was = riserLabelOffsets(current)[picked] ?? { dxIn: 0, dyIn: 0 };
   const clamp = (v: number): number => Math.max(-MAX_IN, Math.min(MAX_IN, v));
-  panelAction.peek()?.({ type: "moveRiserLabel", key: picked, dxIn: clamp(was.dxIn + step.dxIn), dyIn: clamp(was.dyIn + step.dyIn) }, "Nudged the label");
+  // A burst of arrows is one Undo step, as on the plan (Visio's "Undo Nudge"). Each arrow used to be a step.
+  burstAction.peek()?.(`nudge:riser-label:${picked}`, { type: "moveRiserLabel", key: picked, dxIn: clamp(was.dxIn + step.dxIn), dyIn: clamp(was.dyIn + step.dyIn) }, "Nudge", "Nudged the label");
 }
 
 /**
@@ -747,7 +751,7 @@ function nudgeAll(svg: SVGSVGElement, step: { dxIn: number; dyIn: number }): voi
     const was = offsets[key] ?? { dxIn: 0, dyIn: 0 };
     return { key, dxIn: clamp(was.dxIn + step.dxIn), dyIn: clamp(was.dyIn + step.dyIn) };
   });
-  panelAction.peek()?.(moves.length === 1 ? { type: "moveRiserLabel", ...moves[0]! } : { type: "moveRiserLabels", moves }, moves.length === 1 ? "Nudged the label" : `Nudged ${moves.length} labels`);
+  burstAction.peek()?.(`nudge:riser-labels:${keys.join("|")}`, moves.length === 1 ? { type: "moveRiserLabel", ...moves[0]! } : { type: "moveRiserLabels", moves }, "Nudge", moves.length === 1 ? "Nudged the label" : `Nudged ${moves.length} labels`);
 }
 
 /** The right panel's Align and Distribute with riser groups picked (riser-align.ts). */

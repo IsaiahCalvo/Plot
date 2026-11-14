@@ -22,7 +22,7 @@ beforeAll(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("a schedule page made after a revision", () => {
-  it("is not in that revision, though it began under a Sheet that was", async () => {
+  it("joins the newest revision, as risers and other pages Plot makes do (PR #356)", async () => {
     const JOB = "Clocks";
     await ok("job", "new", JOB, "--name", JOB);
     await ok("sheet", "plan", JOB, "B01", "--file", PLAN);
@@ -42,7 +42,8 @@ describe("a schedule page made after a revision", () => {
     }
     const clocks = after.filter((row) => /Clock/.test(row.title));
     expect(clocks.map((row) => row.title)).toContain("Clock Schedule");
-    for (const row of clocks) expect(row.issued, row.title).toEqual([]);
+    // A page Plot makes after a recorded revision goes out in it (Nov 12 rebuilds, PR #356); a Sheet added by hand still waits.
+    for (const row of clocks) expect(row.issued, row.title).toEqual(["0"]);
     // What went out keeps its X: the plan and the paging schedule.
     for (const row of after.filter((one) => one.sheet === "B01" || /Paging Schedule/.test(one.title))) expect(row.issued, row.title).toEqual(["0"]);
   });

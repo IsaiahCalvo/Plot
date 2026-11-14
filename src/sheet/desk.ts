@@ -219,7 +219,7 @@ const workCams = new Map<string, ViewportCam>();
  * as each AutoCAD viewport keeps its own. A view counts once it has rested
  * for a moment, so one wheel spin is one view, not forty.
  */
-type ViewMark = { readonly vp?: ViewportCam; readonly sheet?: { zoom: number; scrollLeft: number; scrollTop: number } };
+type ViewMark = { readonly vp?: ViewportCam; readonly sheet?: { zoom: number; scrollLeft: number; scrollTop: number }; readonly fitted?: boolean };
 const VIEW_KEEP = 10;
 const VIEW_REST_MS = 450;
 const viewBack = new Map<string, ViewMark[]>();
@@ -238,6 +238,9 @@ function settleView(): void {
   const was = viewNow.get(key);
   viewNow.set(key, mark);
   if (!was || sameView(was, mark) || viewRestoring) return;
+  // A fit the page made again as it settled (a strip or panel took its room) is not a view he left: Zoom previous
+  // on a page just opened moved the paper 16 px and called that the previous view (round four, fault 82).
+  if (was.fitted && mark.fitted) return;
   const back = [...(viewBack.get(key) ?? []), was].slice(-VIEW_KEEP);
   viewBack.set(key, back);
 }
@@ -1359,7 +1362,7 @@ export function bindDesk(input: {
   const publish = (): void => {
     noteCenter();
     if (started && desk.isConnected && input.focus !== "titleBlock") {
-      noteView(viewKey(), planMoves() ? { vp: vpCam } : { sheet: { zoom: camera.zoom, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop } });
+      noteView(viewKey(), planMoves() ? { vp: vpCam } : { sheet: { zoom: camera.zoom, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop }, fitted: camera.fitted === true });
     }
     // Zooming in a floor plan's Viewport sets the scale it prints at, so the scale button reads it live.
     if (planMoves() && viewCommits(sheet) && !liveExtraViewport(sheet)) {

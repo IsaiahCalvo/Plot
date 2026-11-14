@@ -175,6 +175,9 @@ function onTileKey(event: KeyboardEvent): void {
   if (best) {
     best.node.focus();
     best.node.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "ArrowUp") {
+    // Up from the top row goes back to the search Down came from (round four, fault 86).
+    tile.closest("[data-left-pane]")?.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
   }
 }
 

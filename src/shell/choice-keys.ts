@@ -30,6 +30,10 @@ export function installChoiceKeys(): void {
       if (!event.isTrusted || !holdsNoText(event.target) || !meantForThePaper(event)) return;
       // Inside a dialog or a menu the field's own surroundings own the key.
       if (event.target.closest(".dialog, [aria-modal='true'], .popover, .canvas-menu")) return;
+      // Undo and Redo on a list in a side panel walk the job from where they are (field-rest.ts in main's
+      // handler), and the list keeps the keys: handed to the desk, the next arrow nudged the plan
+      // (round four, fault 89).
+      if ((event.ctrlKey || event.metaKey) && event.target.closest(".props-panel, .left-panel")) return;
       const desk = document.querySelector<HTMLElement>("[data-desk]");
       if (!desk) return;
       event.preventDefault();

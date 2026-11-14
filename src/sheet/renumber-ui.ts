@@ -4,6 +4,11 @@ import { registerCommand } from "../shell/command-registry.ts";
 import { icon } from "../shell/icons.ts";
 import { currentItems, editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
+import { sheetHost } from "./sheet-manage.ts";
+import { selection } from "../shell/contracts.ts";
+import { pickedDeviceIds } from "../shell/show-on.ts";
+import { panelAction } from "../shell/selection-panel.ts";
+import { drawingNumber } from "../document/sheet.ts";
 
 /**
  * Renumber, as Visio's Number Shapes does it (by position, or in the order
@@ -193,16 +198,29 @@ function onPointer(event: PointerEvent): void {
 }
 
 /** Start on the picked Devices of this Sheet. */
-export function startRenumber(order: RenumberOrder = "rows"): boolean {
+export function startRenumber(order: RenumberOrder = "rows", moved = false): boolean {
   const desk = editDesk();
   if (!desk) return false;
   endRenumber();
-  const ids = currentItems()
-    .filter((item) => item.kind === "device")
-    .map((item) => item.id)
-    .filter((id) => desk.document.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === desk.sheet.id));
+  const picked = [...new Set([...currentItems().filter((item) => item.kind === "device").map((item) => item.id), ...pickedDeviceIds(selection.get() ?? desk.document.selection)])];
+  const ids = picked.filter((id) => desk.document.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === desk.sheet.id));
   if (ids.length === 0) {
-    editHost.peek()?.say("Pick the Devices to renumber first", "error");
+    // A riser group (or a schedule row) picks Devices whose plan is out of sight. Renumber is a walk on
+    // that plan, so go there with them picked. It used to say "Pick the Devices to renumber first".
+    const plans = new Set(picked.flatMap((id) => {
+      const device = desk.document.devices.find((item) => item.id === id);
+      return device?.placement.kind === "placed" ? [device.placement.sheetId] : [];
+    }));
+    const host = sheetHost.peek();
+    if (!moved && plans.size === 1 && host) {
+      const plan = [...plans][0]!;
+      host.open(plan);
+      // The pick on the riser names the riser page: name the plan, so the walk there has its Devices.
+      panelAction.peek()?.({ type: "selectItems", sheetId: plan, items: picked.filter((id) => desk.document.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === plan)).map((id) => ({ kind: "device" as const, id })) }, `Sheet ${drawingNumber(plan)}`);
+      requestAnimationFrame(() => requestAnimationFrame(() => void startRenumber(order, true)));
+      return true;
+    }
+    editHost.peek()?.say(plans.size > 1 ? `These Devices are on ${plans.size} plans. Pick them on one plan to renumber them.` : "Pick the Devices to renumber first", "error");
     return false;
   }
   session = { sheetId: desk.sheet.id, ids, order, clicked: [] };

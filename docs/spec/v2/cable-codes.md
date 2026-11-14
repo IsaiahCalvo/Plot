@@ -47,6 +47,8 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | U3 | Alert contact pair (dry contact) | 18AWG, 2 conductors | Paging, sirens | New (Plot AV) |
 | U4 | Page audio, line level (tip, ring), shielded | 22AWG, 1 pair, shielded | Paging, LENS PA tie-in (X12, V12, V13, V16) | New (Plot AV); shield added 2026-10-02 |
 | U5 | Classroom station (speaker and call switch) | 22AWG, 2 pair, 1 pair shielded (West Penn 25357B) | Paging (V14, NQ-E7030) | New (2026-10-02) |
+| U6 | Loudspeaker line, low impedance (8 Ω) | 12AWG, 2 conductors | Sound systems: hung or wall loudspeakers on their own amplifier channel (V28) | New (2026-11-13, job 39 City of Elizabeth gym) |
+| U7 | Microphone line, balanced (XLR) | 22AWG, 1 pair, shielded | Sound systems: wall mic input plate to the mixer (V29) | New (2026-11-13) |
 | Y1 | Clock 2-wire run (power and time) | 18AWG, 2 conductors, stranded | Clocks (Z7) | New (2026-10-02) |
 | Y2 | Clock 2-wire run, long | 14AWG, 2 conductors, stranded | Clocks | New (2026-10-02) |
 

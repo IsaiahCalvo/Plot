@@ -401,11 +401,30 @@ function onChromeContextMenu(event: MouseEvent): void {
 const PANEL_ROWS = LIST_ROWS;
 
 /**
+ * On a Layer's eye, lock, print or More button, Up and Down go to the same button on the next Layer, as in
+ * AutoCAD's Layer list: the keys sat on Lock Cameras and the arrows did nothing (round four, fault 83).
+ */
+function walkLayerColumn(event: KeyboardEvent): boolean {
+  const toggle = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-left-panel-host] .layer-row .layer-toggle") : null;
+  const row = toggle?.closest<HTMLElement>(".layer-row");
+  const list = row?.parentElement;
+  if (!toggle || !row || !list) return false;
+  const column = [...toggle.attributes].find((attr) => attr.name.startsWith("data-layer-"))?.name;
+  const rows = [...list.querySelectorAll<HTMLElement>(":scope > .layer-row")].filter((el) => el.getClientRects().length > 0);
+  const next = rows[rows.indexOf(row) + (event.key === "ArrowDown" ? 1 : -1)];
+  event.preventDefault();
+  event.stopPropagation();
+  (column ? next?.querySelector<HTMLElement>(`[${column}]`) : null)?.focus();
+  return true;
+}
+
+/**
  * Up and Down step through the rows of a left panel list, as they do in a file list. The keys sat on
  * a row and the arrows did nothing, so a list of forty Typicals took forty Tabs (keys-only walk, fault 45).
  */
 function walkPanelRows(event: KeyboardEvent): boolean {
   if ((event.key !== "ArrowDown" && event.key !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+  if (walkLayerColumn(event)) return true;
   const row = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(PANEL_ROWS) : null;
   const pane = row?.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]");
   if (!row || !pane) return false;
@@ -564,12 +583,16 @@ function bindKeys(): void {
       }
       if (event.key === "Escape") {
         const wasLine = chromeState().commandLine.open;
+        const menu = document.activeElement?.closest(".flyout:not([hidden])");
+        const opener = menu?.parentElement?.querySelector<HTMLElement>(":scope > [data-flyout]");
         if (closeTopChromeLayer()) {
           event.stopPropagation();
           if (wasLine) {
             repaintDockSlot();
           } else {
             applyChromeState();
+            // Esc in a menu: back to the button that opened it, as a menu button does.
+            if (opener?.isConnected) opener.focus({ preventScroll: true });
           }
         }
       }
@@ -688,15 +711,21 @@ export function applyChromeState(root: ParentNode = document): void {
     if (button.closest(".phone-bottom")) button.setAttribute("aria-expanded", String(on));
   });
 
+  // A menu shut while one of its rows held the keys (he chose Zoom extents, Fit width, Minimap...) drops them on the
+  // page body: arrows, Esc and Delete did nothing until a click (round four, fault 81). They go to the desk the
+  // row acted on; Esc gives them back to the menu's own button below.
+  let shutOnKeys = false;
   frame.querySelectorAll<HTMLElement>("[data-flyout]").forEach((button) => {
     const name = button.dataset.flyout;
     const open = name !== undefined && name === state.flyout;
     button.setAttribute("aria-expanded", String(open));
     const popover = button.parentElement?.querySelector<HTMLElement>(":scope > .flyout");
     if (popover) {
+      if (!open && !popover.hidden && popover.contains(document.activeElement)) shutOnKeys = true;
       popover.hidden = !open;
     }
   });
+  if (shutOnKeys && !frame.querySelector(".flyout:not([hidden]) :focus")) focusDeskForKeys(frame.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
   const tabMenu = frame.querySelector<HTMLElement>("[data-tab-menu]");
   if (tabMenu) {
     tabMenu.hidden = tabMenu.dataset.tabMenu !== state.tabMenuSheetId;

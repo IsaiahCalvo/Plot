@@ -137,6 +137,8 @@ const ALL = [
   "cleanUnderlayScan", "restoreUnderlayScan",
   // The same view's picture put in place of the old one, nothing moved: plot sheet plan --swap.
   "swapUnderlayPicture",
+  // Every library Typical a dropped file names, copied in one step (the New Typical window's Add all). plot act only.
+  "copyLibraryTypicals",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

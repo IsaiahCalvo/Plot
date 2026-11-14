@@ -59,7 +59,8 @@ function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-function historyHtml(): string {
+/** The Undo and Redo buttons, as the `history` slot paints them (main.ts repaints the slot alone when a typed step opens). */
+export function historyHtml(): string {
   const facts = historyFacts.peek();
   const canUndo = facts?.canUndo() ?? false;
   const canRedo = facts?.canRedo() ?? false;

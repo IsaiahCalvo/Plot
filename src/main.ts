@@ -158,6 +158,7 @@ import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
+import { inCard } from "./shell/own-keys.ts";
 import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
 import { closetStepsOwed, setClosetStepsLate } from "./shell/page-rail.ts";
 import "./shell/map-dialog.ts";
@@ -290,7 +291,7 @@ import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
-import { syncSnapMenu } from "./shell/zoom-control.ts";
+import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 
@@ -806,6 +807,21 @@ function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: 
   const again = redone && selectionSheetId(after.selection) === sheetId ? selectionItems(after.selection).filter(stands) : [];
   const items = again.length > 0 ? again : keep.length > 0 ? keep : revived;
   if (items.length === 0) {
+    // On a page Plot draws (a wall layout, a riser) a Device pick names the plan the Devices sit on.
+    // A Delete undone there brings them back picked on that plan, as on the plan itself: the box stayed
+    // outlined while the card said nothing was picked (broken-feel audit, fault 97).
+    const away = pickBefore ? selectionSheetId(pickBefore) : null;
+    if (pickBefore && away && away !== sheetId && before.selection.kind === "none") {
+      const placedOn = (doc: PlotDocument, id: string): boolean => doc.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === away);
+      const broughtBack = selectionItems(pickBefore).filter((item) => item.kind === "device" && placedOn(after, item.id) && !placedOn(before, item.id));
+      if (broughtBack.length > 0) {
+        try {
+          return pick({ document: after, action: { type: "selectItems", sheetId: away, items: broughtBack } });
+        } catch {
+          // Fall through.
+        }
+      }
+    }
     const lost = keep.length === 0 && selectionItems(before.selection).length > 0;
     if (lost || shown) {
       // The step took away what was picked and brought nothing back (he undid a
@@ -840,9 +856,13 @@ function typeIntoField(key: string, action: PlotAction, label?: string): void {
     closeFieldSession();
   }
   const before = state.document;
+  const fresh = fieldSession === null;
   state.document = applyTracked({ document: state.document, action, policy: "skip", fieldSession: key });
   const plain = label ?? historyLabel(action);
   fieldSession = { key, label: plain ? nameTheStep(plain, action, before, state.document) : undefined, pick: fieldSession?.pick ?? before.selection };
+  // A step typed where no paint follows (a Note in the Notes panel): the Undo button kept the last paint's
+  // words, "Undo Add note", over an "Edit note" step (round four, fault 87). Its slot alone is painted again.
+  if (fresh) paintSlotOnly("history", historyHtml());
 }
 
 /**
@@ -7337,7 +7357,8 @@ function bindGlobalKeys(): void {
       event.preventDefault();
       return;
     }
-    if (matchesShortcut(event, "delete") && !state.deletePromptId) {
+    // Delete on a card control reached by keys is the card's, not the pick's (inCard, fault 98).
+    if (matchesShortcut(event, "delete") && !state.deletePromptId && !inCard(event)) {
       if (deleteOnPick()) event.preventDefault();
     }
   });

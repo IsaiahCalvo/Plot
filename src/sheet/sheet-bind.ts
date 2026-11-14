@@ -1,4 +1,6 @@
 import type { SectionLetter } from "../document/model.ts";
+import { sheetMoveRefusal } from "../document/sheet-actions.ts";
+import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 import { cancelSheetRename } from "../shell/sheet-rename.ts";
@@ -96,7 +98,18 @@ function onKey(event: KeyboardEvent): void {
     stop();
     const step = matchesShortcut(event, "sheet-earlier") ? -1 : 1;
     const index = Math.max(0, Math.min(where.count - 1, where.index + step));
-    if (index === where.index) return;
+    // At a Section's end, or on a Sheet Plot keeps in place, the key did nothing and said nothing
+    // (round four, fault 90). The menu greys these out and says why; the key says the same.
+    const sheet = findSheet(doc, found.id);
+    const refusal = sheet ? sheetMoveRefusal(sheet) : null;
+    if (refusal) {
+      sheetHost.peek()?.say(refusal);
+      return;
+    }
+    if (index === where.index) {
+      sheetHost.peek()?.say(`${drawingNumber(found.id)} is already the ${step < 0 ? "first" : "last"} Sheet in Section ${where.letter}. Its menu moves it to another Section.`);
+      return;
+    }
     moveSheetTo(found.id, where.letter, index);
     refocus(kind, where.letter, index);
   }

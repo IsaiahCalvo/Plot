@@ -1250,4 +1250,371 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await active()).toBe("desk B3");
     await page.context().close();
   }, 120_000);
+  it("a pick in the bottom strip's Zoom menu leaves the keys on the page, and Zoom previous or to selection always says or does something", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const view = (): Promise<string> => page.evaluate(() => {
+      const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")!;
+      return `${desk.scrollLeft} ${desk.scrollTop} ${document.querySelector("[data-flyout=zoom]")?.textContent?.trim()}`;
+    });
+    const choose = async (selector: string): Promise<void> => {
+      await page.click("[data-flyout='zoom']");
+      await page.click(`.zoom-menu:not([hidden]) ${selector}`);
+      await page.waitForTimeout(400);
+    };
+    const toast = (): Promise<string> => page.evaluate(() => [...document.querySelectorAll(".toast")].map((n) => n.textContent!.trim()).join("|"));
+    await page.waitForTimeout(800);
+    // Zoom previous on a page just opened moved the paper a strip's height and called that a view.
+    const opened = await view();
+    await choose("[data-zoom-previous]");
+    expect(await view()).toBe(opened);
+    expect(await toast()).toContain("No previous view");
+    // Each row closed its menu with the keys in it, and they fell on the page body.
+    for (const row of ["[data-zoom-extents]", "[data-zoom-choice='fit-width']", "[data-minimap-toggle]", "[data-minimap-toggle]"]) {
+      await choose(row);
+      expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.matches("[data-desk]") ?? false)).toBe(true);
+    }
+    // Nothing picked: the line began "Pick", read as a tool's prompt, and showed nothing.
+    await choose("[data-zoom-selection]");
+    expect(await toast()).toContain("Nothing is picked");
+    // Esc in the menu goes back to its button.
+    await page.click("[data-flyout='zoom']");
+    await page.focus(".zoom-menu:not([hidden]) [data-zoom-extents]");
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.flyout)).toBe("zoom");
+    await page.context().close();
+  }, 120_000);
+  it("in the Layers panel by keys: arrows walk a column, Ctrl+Z keeps the keys on the button, a rename from More gives them back to it", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "none");
+    await page.click('[data-left-panel="layers"]');
+    await page.focus('[data-left-pane=layers] [data-layer-id="layer-cameras"] [data-layer-lock]');
+    // Down did nothing on a Layer's buttons.
+    await page.keyboard.press("ArrowDown");
+    expect(await active()).toBe("Lock Doors");
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(300);
+    expect(await active()).toBe("Unlock Doors");
+    // Ctrl+Z walked the lock back and the paint dropped the keys on the plan.
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("Lock Doors");
+    // Rename by keys from More: Enter left the keys on the plan.
+    await page.focus('[data-left-pane=layers] [data-layer-id="layer-doors"] [data-layer-more]');
+    await page.keyboard.press("Enter");
+    await page.locator("[role=menu] [role=menuitem]:visible").filter({ hasText: /^Rename/ }).first().click();
+    await page.waitForSelector("input.layer-name-edit");
+    await page.keyboard.type("Door hardware");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("More for Door hardware");
+    await page.context().close();
+  }, 120_000);
+  it("Down in the Stencil search goes into the hits, the ringed tile first, and Up from the top row comes back", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.evaluate(() => {
+      if (!document.querySelector("[data-left-pane=stencil] .tile")?.getClientRects().length) document.querySelector<HTMLElement>("[data-left-panel=stencil]")!.click();
+    });
+    const search = "[data-left-pane=stencil] [data-stencil-search]";
+    await page.focus(search);
+    await page.keyboard.type("camera");
+    await page.waitForTimeout(300);
+    // Down did nothing: the second hit took a Tab past every fold button.
+    await page.keyboard.press("ArrowDown");
+    expect(await page.evaluate(() => document.activeElement?.matches(".tile.is-top") ?? false)).toBe(true);
+    await page.fill(search, "");
+    await page.focus(search);
+    await page.keyboard.press("ArrowDown");
+    expect(await page.evaluate(() => document.activeElement?.matches(".tile") ?? false)).toBe(true);
+    await page.keyboard.press("ArrowUp");
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-stencil-search]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
+  it("in the Notes panel: the Undo button names a typed note's step, and Ctrl+Z or Add pressed on a panel button keeps the keys there", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.click('[data-left-panel="notes"]');
+    const button = (words: string) => page.locator("[data-left-pane=notes] button:visible").filter({ hasText: new RegExp(`^${words}$`) }).first();
+    const undoWords = (): Promise<string | null> => page.evaluate(() => document.querySelector(".strip-btn[data-history=undo]")!.getAttribute("aria-label"));
+    const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() || document.activeElement?.tagName || "none");
+    await button("Add note").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("[data-left-pane=notes] textarea.nl-text:focus");
+    // The Undo button kept "Undo Add note" over the Edit note step he was typing.
+    await page.keyboard.type("Seal every box");
+    await page.waitForTimeout(300);
+    expect(await undoWords()).toBe("Undo Edit note");
+    await page.keyboard.press("Tab");
+    expect(await active()).toBe("Add note");
+    // Ctrl+Z there walked the note back and dropped the keys on the plan.
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(500);
+    expect(await active()).toBe("Add note");
+    // Add, a note from the library, by Enter: the keys fell on the plan too.
+    await button("Add").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(500);
+    expect(await active()).toBe("Add");
+    await page.context().close();
+  }, 120_000);
+  it("in the Closets panel, Enter in a name, an arrow on a list and Ctrl+Z there leave the keys in the field", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.click('[data-left-panel="closets"]');
+    const active = (): Promise<string> => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "none");
+    // Enter saved the name and dropped the keys on the plan, where the next arrow nudged the pick.
+    const name = page.locator('[data-left-pane=closets] input[aria-label="Closet name"]').nth(1);
+    await name.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.type("A");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("Closet name");
+    // An arrow on the kind list chose a pole enclosure, and the paint took the keys away too.
+    await page.locator("[data-left-pane=closets] select:visible").first().focus();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("What kind of closet");
+    // Ctrl+Z there walked the choice back but handed the keys to the plan.
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(400);
+    expect(await active()).toBe("What kind of closet");
+    await page.context().close();
+  }, 120_000);
+  it("on a Sheets panel row by keys, Alt+Down at a Section's end says why, and Undo of a move keeps the keys on the moved Sheet", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.evaluate(() => {
+      if (!document.querySelector("[data-left-pane=sheets] .sl-row")?.getClientRects().length) document.querySelector<HTMLElement>("[data-left-panel=sheets]")!.click();
+    });
+    const onRow = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.openSheet ?? "none");
+    const toast = (): Promise<string> => page.evaluate(() => [...document.querySelectorAll(".toast")].map((n) => n.textContent!.trim()).join("|"));
+    await page.locator('[data-left-pane=sheets] .sl-row[data-open-sheet="A2"]').focus();
+    await page.keyboard.press("ArrowDown");
+    // A03 is the last A Sheet: the key did nothing and said nothing.
+    await page.keyboard.press("Alt+ArrowDown");
+    await page.waitForTimeout(300);
+    expect(await toast()).toContain("A03 is already the last Sheet in Section A");
+    await page.keyboard.press("ArrowDown");
+    expect(await onRow()).toBe("B1");
+    await page.keyboard.press("Alt+ArrowDown");
+    await page.waitForTimeout(400);
+    // Undo moved B01 back, and the keys stayed on the row's old place, now B02's.
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(400);
+    expect(await onRow()).toBe("B1");
+    await page.context().close();
+  }, 120_000);
+  it("90 degrees left in the card's More, pressed by key, keeps the keys through the turn and its Undo, so Enter turns it again", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() || document.activeElement?.className || "none");
+    const undoWords = (): Promise<string | null> => page.evaluate(() => document.querySelector(".strip-btn[data-history=undo]")!.getAttribute("aria-label"));
+    await page.locator(".pp-more-btn").first().focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#pp-more-page button:visible").filter({ hasText: /^90° left/ }).first().focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    // The turn painted the plan and the keys went to it, so a second Enter did nothing.
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Rotate plan/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.waitForTimeout(400);
+    expect(await active()).toMatch(/^90° left/);
+    // Ctrl+Z there turned it back and dropped the keys on the plan too.
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => !/Rotate plan/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.waitForTimeout(400);
+    expect(await active()).toMatch(/^90° left/);
+    expect(await undoWords()).not.toMatch(/Rotate plan/);
+    await page.context().close();
+  }, 120_000);
+  it("a burst of arrows on a riser label is one Undo step, as on the plan", async () => {
+    const page = await open();
+    await openSheet(page, "C1");
+    await page.locator(".strip-split").first().focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => /^Undo /.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    await page.waitForTimeout(900);
+    // One Ctrl+Z takes the whole burst back. Each arrow used to be its own step.
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => /^Redo /.test(document.querySelector("[data-history=redo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    expect(await undoLabel(page)).toMatch(/^Nothing to undo/);
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-desk]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
+  it("with a riser group picked, Enter on the card's Renumber starts Renumber on its plan, not the label's words", async () => {
+    const page = await open();
+    await openSheet(page, "C1");
+    await page.locator(".strip-split").first().focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.locator(".props-panel [data-renumber-start]").focus();
+    await page.keyboard.press("Enter");
+    // Renumber starts on the group's plan. Enter used to open the riser label's words behind the panel,
+    // and a click said "Pick the Devices to renumber first" with three picked.
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== "C1", undefined, { timeout: 5000 });
+    await page.locator("[data-renumber-stack]").waitFor({ timeout: 5000 });
+    expect(await page.locator("[data-renumber-stack]").textContent()).toMatch(/Renumber 3 Devices/);
+    expect(await page.evaluate(() => document.querySelector("[data-text-editor]") === null)).toBe(true);
+    await page.context().close();
+  }, 120_000);
+  it("on a wall layout, a card button keeps its own Enter, a click on a box gives the page the keys, and Tab on a power supply picks what it feeds", async () => {
+    const page = await open();
+    await openSheet(page, "G2");
+    await page.locator(".strip-split").first().focus();
+    const card = (): Promise<string> => page.evaluate(() => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " "));
+    // Tab walks the boxes. A power supply has no Device of its own: Tab onto it picks the Devices it
+    // feeds, as its click does. It used to show the page's card.
+    let fed = "";
+    for (let i = 0; i < 6 && !fed; i += 1) {
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(250);
+      if (/Selection\s*\d+ Devices/.test(await card())) fed = "yes";
+    }
+    expect(fed).toBe("yes");
+    // Enter on the card's More is the More button's. It used to open the box's card.
+    await page.locator(".props-panel .pp-more-btn").first().focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => document.querySelector(".closet-card, [data-closet-card]") === null)).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.matches(".pp-more-btn") ?? false)).toBe(true);
+    // A click on a box takes the keys from a Sheet tab, as on a plan. They stayed on the tab.
+    await page.locator('[data-sheet-tab="G2"]').focus();
+    const box = (await page.locator('[data-desk] rect.ds-hit[data-wall-move][data-pick-device]').first().boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+  it("on a wall layout, Ctrl+Z after Delete on a box brings its Device back picked, as on the plan", async () => {
+    const page = await open();
+    await openSheet(page, "G2");
+    await page.locator(".strip-split").first().focus();
+    const card = (): Promise<string> => page.evaluate(() => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " "));
+    let tag = "";
+    for (let i = 0; i < 6 && !tag; i += 1) {
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(250);
+      tag = /Device\S* Tag\s*(\S+)/.exec(await card())?.[1] ?? "";
+    }
+    expect(tag).not.toBe("");
+    await page.keyboard.press("Delete");
+    // A job out at a revision asks first: leave a gap.
+    await page.waitForFunction(() => document.querySelector(".delete-dialog") !== null || /^Undo Delete/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    if (await page.locator(".delete-dialog").count()) await page.locator(".delete-dialog [data-delete-mode='gap']").click();
+    await page.waitForFunction(() => /^Undo Delete/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
+    await page.keyboard.press("Control+z");
+    // The box stayed outlined after the Undo, but the card said nothing was picked.
+    await page.waitForFunction((t) => (document.querySelector(".props-panel")?.textContent ?? "").includes(t), tag, { timeout: 5000 });
+    expect(await card()).toMatch(/Device\S* Tag/);
+    await page.context().close();
+  }, 120_000);
+  it("with a Device picked, an arrow or Delete on a card button reached by Tab stays in the card; after a click on it the arrows still nudge", async () => {
+    const page = await open();
+    await openSheet(page, "B2");
+    const frame = (await page.locator("[data-desk] [data-viewport]").first().boundingBox())!;
+    await page.mouse.dblclick(frame.x + 20, frame.y + 20);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.waitForTimeout(700);
+    const mark = await page.evaluate(() => [...document.querySelectorAll("[data-desk]:not(.sp-desk) .device-layer .device-mark")].map((m) => {
+      const r = m.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }).find((p) => p.x > 100 && p.x < 1100 && p.y > 100 && p.y < 780));
+    await page.mouse.click(mark!.x, mark!.y);
+    await page.waitForSelector("[data-desk]:not(.sp-desk) .device-mark.is-selected");
+    const more = page.locator(".props-panel .pp-more-btn:visible").first();
+    // The keys reach it as Tab would: after a key, not a press.
+    await page.keyboard.press("Shift");
+    await more.focus();
+    expect(await page.evaluate(() => document.activeElement?.matches(".pp-more-btn") ?? false)).toBe(true);
+    // The arrow nudged the Device out of sight, and Delete asked to delete it.
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Delete");
+    await page.waitForTimeout(500);
+    expect(await undoLabel(page)).toMatch(/^Nothing to undo/);
+    expect(await page.locator(".delete-dialog").count()).toBe(0);
+    // A click on the button, then an arrow: the pick moves, as in Figma.
+    await page.mouse.click(mark!.x, mark!.y);
+    await more.click();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge", undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+  it("in a Typical, Ctrl+Z after Add part gives the keys back to Add part, and so does Ctrl+Y", async () => {
+    const page = await open();
+    await page.locator('[data-left-panel="typicals"]').click();
+    const row = page.locator("[data-left-panel-host] .ty-row").first();
+    await row.waitFor();
+    await row.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    const add = page.locator("[data-left-panel-host] [data-ty-part-add]");
+    await add.waitFor();
+    const parts = (): Promise<number> => page.locator('[data-left-panel-host] button[aria-label^="Delete part"]').count();
+    const was = await parts();
+    await page.keyboard.press("Shift");
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((n) => document.querySelectorAll('[data-left-panel-host] button[aria-label^="Delete part"]').length === n + 1, was, { timeout: 5000 });
+    const onAdd = (): Promise<boolean> => page.evaluate(() => document.activeElement?.matches("[data-ty-part-add]") ?? false);
+    // The new part's field had the keys; Ctrl+Z took it away and the keys fell on the plan.
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction((n) => document.querySelectorAll('[data-left-panel-host] button[aria-label^="Delete part"]').length === n, was, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    expect(await onAdd()).toBe(true);
+    // Redo reused the Add part node for the new part's Delete, and the keys went with it.
+    await page.keyboard.press("Control+y");
+    await page.waitForFunction((n) => document.querySelectorAll('[data-left-panel-host] button[aria-label^="Delete part"]').length === n + 1, was, { timeout: 5000 });
+    await page.waitForTimeout(300);
+    expect(await onAdd()).toBe(true);
+    expect(await parts()).toBe(was + 1);
+    await page.context().close();
+  }, 120_000);
+  it("the arrows walk the tool dock's buttons, as a toolbar's do, and never nudge the pick", async () => {
+    const page = await open();
+    await openSheet(page, "B2");
+    const frame = (await page.locator("[data-desk] [data-viewport]").first().boundingBox())!;
+    await page.mouse.dblclick(frame.x + 20, frame.y + 20);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.waitForTimeout(700);
+    const mark = await page.evaluate(() => [...document.querySelectorAll("[data-desk]:not(.sp-desk) .device-layer .device-mark")].map((m) => {
+      const r = m.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }).find((p) => p.x > 100 && p.x < 1100 && p.y > 100 && p.y < 780));
+    await page.mouse.click(mark!.x, mark!.y);
+    await page.waitForSelector("[data-desk]:not(.sp-desk) .device-mark.is-selected");
+    const tools = page.locator("[data-dock] .dock-btn:visible");
+    const second = await tools.nth(2).getAttribute("aria-label");
+    await page.keyboard.press("Shift");
+    await tools.nth(1).focus();
+    // The dock says role="toolbar", but an arrow on it did nothing, or nudged the picked Device.
+    await page.keyboard.press("ArrowRight");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(second);
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("End");
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => document.activeElement?.closest("[data-dock]") !== null)).toBe(true);
+    expect(await undoLabel(page)).toMatch(/^Nothing to undo/);
+    await page.context().close();
+  }, 120_000);
+  it("Esc on Keyboard shortcuts gives the keys back to the button that opened it", async () => {
+    const page = await open();
+    const opener = page.locator("[data-open-shortcuts]:visible").first();
+    await page.keyboard.press("Shift");
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await page.locator("[data-shortcut-sheet]").waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelector("[data-shortcut-sheet]") === null);
+    // The keys fell on the next rail button (Schedules), so Enter there opened another panel.
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-open-shortcuts]") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
 });

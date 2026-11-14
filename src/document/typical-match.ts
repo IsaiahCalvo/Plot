@@ -415,6 +415,71 @@ export function withNearModels(typical: Typical, near: readonly NearProduct[]): 
   return { ...typical, subtitle, title, parts };
 }
 
+/** A library Typical a file names, with the models in the file it covers. */
+export type NamedTypical = { readonly typical: Typical; readonly models: readonly string[]; readonly near: readonly NearProduct[] };
+
+/** Parts that hang on a device (a mount, a box): a model of one never starts a Typical of its own. */
+const ACCESSORY = new Set<PartKind>(["junctionBox", "telecomOutlet", "mountKit", "powerTransfer", "battery"]);
+
+/**
+ * Every library Typical a whole file names (a Visio page of a job, a spec's
+ * device list): the fewest Typicals that hold every device model the file
+ * names, each Typical taking as many of the models as it draws (a door's
+ * reader and strike land on one door Typical, a mount rides on its camera's).
+ * Ties go to the Typical the file's own words rank first. Models of mounts and
+ * boxes alone never add a Typical. In the order the file first names them.
+ */
+export function typicalsNamedIn(text: string, typicals: readonly Typical[], limit = 16): NamedTypical[] {
+  const known = knownProducts(typicals);
+  const { exact, near } = readProducts(text, typicals);
+  type Said = { said: string; key: string; nearOf?: NearProduct };
+  const said: Said[] = [...exact.map((p): Said => ({ said: p.model, key: p.key })), ...near.map((n): Said => ({ said: n.said, key: n.near.key, nearOf: n }))];
+  const at = (item: Said) => {
+    const i = text.toLowerCase().indexOf(item.said.toLowerCase());
+    return i < 0 ? Infinity : i;
+  };
+  said.sort((a, b) => at(a) - at(b));
+  const byCode = new Map(typicals.map((t) => [typicalCode(t), t] as const));
+  /** Whether the model is a device (not only a mount or box) in this Typical. */
+  const deviceIn = (key: string, typical: Typical): boolean => {
+    const parts = (typicalWiring(typical)?.parts ?? []).filter((part) => part.productId.split(/[\s,/()]+/).some((piece) => modelKey(piece) === key));
+    return !parts.length || parts.some((part) => !ACCESSORY.has(part.kind));
+  };
+  const leads = said.filter((item) => (known.get(item.key)?.codes ?? []).some((code) => byCode.has(code) && deviceIn(item.key, byCode.get(code)!)));
+  const scores = new Map<TypicalKind, Map<string, number>>();
+  const scoreOf = (typical: Typical): number => {
+    let map = scores.get(typical.kind);
+    if (!map) {
+      map = new Map(rankTypicals(typicals, wantFromText(text, typicals, typical.kind)).map((row) => [typicalCode(row.typical), row.score] as const));
+      scores.set(typical.kind, map);
+    }
+    return map.get(typicalCode(typical)) ?? 0;
+  };
+  const left = new Set(leads.map((item) => item.key));
+  const out: NamedTypical[] = [];
+  while (left.size && out.length < limit) {
+    // The first model still uncovered picks among the Typicals that hold it, so the list keeps the file's order.
+    const first = leads.find((item) => left.has(item.key))!;
+    let best: { typical: Typical; cover: Said[]; score: number } | null = null;
+    for (const code of known.get(first.key)?.codes ?? []) {
+      const typical = byCode.get(code);
+      if (!typical || !deviceIn(first.key, typical)) continue;
+      const cover = said.filter((item) => (known.get(item.key)?.codes ?? []).includes(code));
+      const fresh = cover.filter((item) => left.has(item.key)).length;
+      const score = scoreOf(typical);
+      if (!best || fresh > best.cover.filter((item) => left.has(item.key)).length || (fresh === best.cover.filter((item) => left.has(item.key)).length && score > best.score)) best = { typical, cover, score };
+    }
+    if (!best) {
+      left.delete(first.key);
+      continue;
+    }
+    for (const item of best.cover) left.delete(item.key);
+    if (out.some((row) => row.typical === best!.typical)) continue;
+    out.push({ typical: best.typical, models: best.cover.map((item) => item.said), near: best.cover.flatMap((item) => (item.nearOf ? [item.nearOf] : [])) });
+  }
+  return out;
+}
+
 /** "Door", "Camera": the kind as the window's chips name it. */
 export function kindLabel(kind: TypicalKind): string {
   return TYPICAL_KIND_INFO[kind].label;

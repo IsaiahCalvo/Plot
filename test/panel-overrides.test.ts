@@ -9,6 +9,7 @@ import { onePanel } from "./sample-one-panel.ts";
 import { landingWords, panelJob, powerBudget, type PanelBuild } from "../src/document/panel-layout/index.ts";
 import { terminationTable } from "../src/document/panel-layout/draw-tables.ts";
 import { panelPortKey } from "../src/document/panel-layout/hand.ts";
+import { portFor, swapPorts } from "../src/document/panel-layout/drop-port.ts";
 import { accessSchedule } from "../src/document/set-schedules/access.ts";
 import { refOfDevice, whereShown } from "../src/document/where-shown.ts";
 import { overridesOnSheet, overrideRows } from "../src/document/overrides-list.ts";
@@ -40,6 +41,23 @@ beforeAll(() => {
 }, 180000);
 
 describe("a door's board and port", { timeout: 60000 }, () => {
+  it("says where a door dragged onto a board lands, or why it can't (H page drag)", () => {
+    const doc = sample();
+    const build = acp(doc);
+    const landing = build.landings.find((l) => l.door.lead.name === "CR-1-06")!;
+    expect(portFor(build, landing, "A")).toEqual({ why: "Already on board A" });
+    expect(portFor(build, landing, "B")).toEqual({ why: "Board B is full: drop on a door's row to swap" });
+    expect(portFor(build, landing, "Z")).toEqual({ why: "Board Z is not on ACP-1-01" });
+    // Dropped on another door's row, the two trade ports in one step.
+    const other = build.landings.find((l) => l.door.lead.name === "CR-1-04")!;
+    const swap = swapPorts(build, landing, other);
+    if (!("actions" in swap)) throw new Error(swap.why);
+    const after = swap.actions.reduce((one, action) => act(one, action), doc);
+    const where = Object.fromEntries(ports(after).split(" ").map((p) => p.split(":") as [string, string]));
+    expect([where["CR-1-06"], where["CR-1-04"]]).toEqual(["B2", "A1"]);
+    expect(findings(after)).toEqual([]);
+  });
+
   it("leaves Plot's ports as they were when he picked none", () => {
     expect(ports(sample())).toBe(PLOT);
     expect(findings(sample())).toEqual([]);

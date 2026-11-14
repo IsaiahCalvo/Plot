@@ -23,6 +23,7 @@ import { pickDevices, pickedDeviceIds } from "../shell/show-on.ts";
 import { writeSheetCss } from "./write-sheet-css.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { offerFirstPick } from "./first-pick.ts";
+import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 /**
  * Boxes on the wall layouts Plot draws, moved the way Visio moves a shape
@@ -574,7 +575,9 @@ function devicesOf(keys: readonly string[]): string[] {
   return keys.flatMap((key) => {
     const hit = hitFor(svg, key);
     const own = hit?.getAttribute("data-pick-device");
-    return own ? [own] : [];
+    // A box with no Device of its own (a power supply) stands for the Devices it shows, as its click
+    // picks them (show-on.ts spotPicks). Tab onto it showed the page's card instead.
+    return own ? [own] : (hit?.getAttribute("data-shows") ?? "").split(" ").filter(Boolean);
   });
 }
 
@@ -657,6 +660,7 @@ export function bindWallBoxDrag(): void {
         // Ahead of the frame's own pick (desk-tools.ts), which would flash blue under a box select.
         event.stopPropagation();
         event.preventDefault();
+        focusDeskForKeys(paper.svg.closest<HTMLElement>("[data-desk]"));
         startArea(event, paper.svg, paper.sheetId);
         return;
       }
@@ -668,6 +672,9 @@ export function bindWallBoxDrag(): void {
     const key = hit.getAttribute("data-wall-box") ?? "";
     // On a wall layout a press on a box is the box's, never the Viewport frame's.
     event.stopPropagation();
+    // The page takes the keys, as a press on a plan or a riser does: the box's drag stops the browser's
+    // own focus move, so the keys stayed on a Sheet tab or a card button and Enter there opened the box.
+    focusDeskForKeys(svg.closest<HTMLElement>("[data-desk]"));
     // A right-click picks the box and opens its menu (generated-shape-menu.ts); it never drags.
     if (event.button === 2) {
       pickWallBox(key);
@@ -698,6 +705,8 @@ export function bindWallBoxDrag(): void {
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && cancelDrag) { cancelDrag(); event.preventDefault(); event.stopPropagation(); return; }
     if (typing(event.target) || event.altKey) return;
+    // Keys on a card button or a dialog are that control's: Enter on the card's More opened the box's card.
+    if (event.target instanceof Element && event.target !== document.body && !event.target.closest("[data-desk]")) return;
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "a" && deskSvg() && ["sheet", "viewport"].includes(document.querySelector("[data-desk]")?.getAttribute("data-focus") ?? "")) {
       if (pickAll()) { event.preventDefault(); event.stopPropagation(); }
       return;
