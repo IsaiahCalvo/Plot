@@ -128,6 +128,25 @@ export const QM11_W: PartSpec = {
   terminals: [],
 };
 
+/**
+ * QM11-R BSP wired wall motion sensor (dual technology PIR + X-band): 4.72 x 2.25 x 2.03 in; 12-36 VDC, 0.3 W max;
+ * 2 BSP ports, daisy-chained on Verkada's 2-wire BSP run from a BSP-capable panel or expander, or a QX61 adapter on
+ * a BP/BE; up to 50 ft at 85°; mount 8.2-9.8 ft up (QM11-R install guide V1.0 2026-07-06, pp. 5, 7, 12-13). The
+ * terminal block prints only "BSP"; its screws carry the bus in and out (+, −, +, −, p. 13 drawing); the names here
+ * are Plot's, not printed. Midland Park, hub job 110 gap 4.
+ */
+export const QM11_R: PartSpec = {
+  id: "MS", kind: "rex", label: "Motion Sensor", nameLines: ["Motion Sensor", "(Verkada QM11-R)"],
+  keyText: "Verkada, BSP Wired Wall Motion Sensor, Dual Technology, QM11-R-HW", productId: "Verkada QM11-R", drawMa: 25,
+  size: { w: 2.25, h: 4.72, d: 2.03 }, mount: { heightIn: 108, ref: "floor" }, slot: "wall", face: "both", dimension: true,
+  terminals: [
+    { name: "BSP IN+", text: "+", strip: "BSP", role: "signal" },
+    { name: "BSP IN-", text: "−", role: "signal" },
+    { name: "BSP OUT+", text: "+", role: "signal" },
+    { name: "BSP OUT-", text: "−", role: "signal" },
+  ],
+};
+
 /** BZ32 siren strobe: 7.7 in round, 1.9 in deep; 10-36 VDC, 12 W max, 0.58 A at 36 V (guide p. 5); smart wired on RS-485 (p. 12). */
 export const BZ32: PartSpec = {
   id: "SS", kind: "siren", label: "Siren Strobe", nameLines: ["Siren Strobe", "(Verkada BZ32)"],

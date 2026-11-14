@@ -40,6 +40,17 @@ describe("hub jobs 110 and 111", () => {
     });
   });
 
+  it("renames a heading that names the swapped panel without its order suffix, and offers the QM11-R", async () => {
+    await inJob(async (ok) => {
+      await ok("device", "add", "N", "--block", "BP");
+      await ok("typical", "swap-part", "N", "I1", "1", "--part", "verkada-bp42");
+      const shown = JSON.stringify(await ok("typical", "show", "N", "I1"));
+      expect(shown).toContain("Verkada BP42");
+      expect(shown).not.toContain("Verkada BP52");
+      expect(JSON.stringify(await ok("library", "list"))).toContain("verkada-qm11-r");
+    });
+  });
+
   it("licenses each SV sensor and lists none of the owner's UPS or PDU", async () => {
     await inJob(async (ok) => {
       await ok("block", "add", "N", "--name", "ES", "--figure", "equipment", "--category", "Sensors", "--typical", "M5");

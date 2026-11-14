@@ -440,7 +440,14 @@ export const TYPICAL_COMMANDS: Command[] = [
         // over a CD53-E (hub, Hoboken, 2026-11-12). A heading that does not name it is his words and stays.
         const was = rowWords(drawn).partNumber.trim();
         const now = rowWords(chosen).partNumber.trim();
-        const renamed = (text: string): string => (was && now && was !== now ? text.split(was).join(now) : text);
+        // The heading often names the model without its order suffix: "Verkada BP52" over a BP52-HW swapped for a BP42-HW
+        // (Midland Park, hub job 110 gap 3).
+        const stem = (part: string): string => part.replace(/(-(HW|NA|US|E|W|B|WH|BK))+$/i, "");
+        const renamed = (text: string): string => {
+          if (!was || !now || was === now) return text;
+          const whole = text.split(was).join(now);
+          return whole !== text || stem(was) === was ? whole : text.replace(new RegExp(`\\b${stem(was).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"), stem(now));
+        };
         const heading = { ...(renamed(typical.title) !== typical.title ? { title: renamed(typical.title) } : {}), ...(renamed(typical.subtitle) !== typical.subtitle ? { subtitle: renamed(typical.subtitle) } : {}) };
         return Object.keys(heading).length ? [swap, { type: "editTypical", typicalId: typical.id, patch: heading }] : [swap];
       });

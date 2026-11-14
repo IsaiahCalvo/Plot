@@ -13,7 +13,7 @@ import { RC_Q2 } from "./typical-gen/presets/camera-rock-center.ts";
 import { VERKADA_TD63, VERKADA_TK74, VERKADA_TS12 } from "./typical-gen/presets/door-verkada-intercom.ts";
 import { EDC_N16, EDC_N21, EDC_N22, EDC_R7 } from "./typical-gen/presets/camera-mounts.ts";
 import { VERKADA_SV21, VERKADA_SV23 } from "./typical-gen/presets/sensor-vape.ts";
-import { BP42, BP52 } from "./typical-gen/presets/verkada-alarm-parts.ts";
+import { BP42, BP52, QM11_R } from "./typical-gen/presets/verkada-alarm-parts.ts";
 import { SCHLAGE_623RD_EX, SCHLAGE_M420P, SCHLAGE_SCAN_II } from "./typical-gen/presets/schlage-door-parts.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import type { LibraryPart } from "./typicals-library-parts.ts";
@@ -201,6 +201,8 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "verkada-sv23", name: "Vape and air quality sensor, Verkada SV23", part: VERKADA_SV23, version: 1 },
     { id: "verkada-bp42", name: "Alarm panel, 10 zones, Verkada BP42", part: BP42, version: 1 },
     { id: "verkada-bp52", name: "Alarm panel, 32 zones, Verkada BP52", part: BP52, version: 1 },
+    // Midland Park (hub job 110 gap 4): the calculator's wired motion sensor; I4 drew a BR11.
+    { id: "verkada-qm11-r", name: "Wired motion sensor (BSP), Verkada QM11-R", part: QM11_R, version: 1 },
     // OneKey Omega (hub job 85) and Gaming Labs (job 90): products the copied Typicals kept drawing the old part for.
     { id: "verkada-ad34", name: "Card reader, Verkada AD34 (OSDP)", part: VERKADA_AD34, version: 1 },
     { id: "wilsonpro-859120", name: "Tap, -7 dB, WilsonPro 859120", part: TAP_7DB, version: 1 },
