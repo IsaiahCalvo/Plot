@@ -117,7 +117,7 @@ plot check "Maple School"
 plot typical render "Maple School" A1 --out a1.svg --png a1.png
 ```
 
-Change a Typical's wiring: `plot spec from <job> A1 --out a1.json`, edit the JSON, `plot spec check a1.json`, then `plot typical wiring <job> A1 --wiring a1.json`. One landing: `plot typical terminal <job> A1 --edit '{"op":"land","cable":"L4","conductor":0,"to":{"part":"ML","terminal":"Lock +"}}'`. A wiring file's notes that start "Ingress:", "Egress:" or "Fire Alarm Condition:" become the Typical's operation lines, not notes. One parts row: `plot typical edit <job> A1 --patch '{"parts":[{"key":3,"partNumber":"DS160"}]}'` changes row 3 and leaves the rest (rows with no key replace the whole list). `typical show` gives `notesAsPrinted` when the page words a note with the job's own names (its closet for "the IDF").
+Change a Typical's wiring: `plot spec from <job> A1 --out a1.json`, edit the JSON, `plot spec check a1.json`, then `plot typical wiring <job> A1 --wiring a1.json`. One landing: `plot typical terminal <job> A1 --edit '{"op":"land","cable":"L4","conductor":0,"to":{"part":"ML","terminal":"Lock +"}}'`. A wiring file's notes that start "Ingress:", "Egress:" or "Fire Alarm Condition:" become the Typical's operation lines, not notes. One parts row: `plot typical edit <job> A1 --patch '{"parts":[{"key":3,"partNumber":"DS160"}]}'` changes row 3 and leaves the rest (rows with no key replace the whole list only with `--replace-parts`, or when they are as many as the Typical has; a shorter keyless list is refused so no row drops by accident). `typical show` gives `notesAsPrinted` when the page words a note with the job's own names (its closet for "the IDF").
 
 ### A whole job, start to finish (no app open)
 

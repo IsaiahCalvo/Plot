@@ -63,7 +63,7 @@ describe("operation lines in a wiring file's notes", () => {
 });
 
 describe("typical edit --patch parts", () => {
-  it("changes the keyed rows only, adds a new key, and replaces the list when rows carry no key", async () => {
+  it("changes the keyed rows only, adds a new key, and replaces the list with keyless rows only when asked", async () => {
     const file = path.join(root, "b4.json");
     await ok("spec", "preset", "Door B4", "--out", file);
     const made = await ok("typical", "new", JOB, "--kind", "door", "--wiring", file);
@@ -82,7 +82,20 @@ describe("typical edit --patch parts", () => {
     expect(after).toHaveLength(before.length + 1);
     expect(after.at(-1)).toMatchObject({ key: spare, description: "Door Closer", byOthers: true });
 
-    await ok("typical", "edit", JOB, "B4", "--patch", JSON.stringify({ parts: [{ description: "Only Row", maker: "", partNumber: "", byOthers: false }] }));
+    // One keyless row would replace the whole list: refused, and nothing changes (ClickUp job 59, Waldo, gap 1:
+    // A1 lost its TD63 row and the BOM bought no intercom).
+    const kept = typicalOf(made.job, "B4").parts;
+    const refused = await runCommand(root, ["typical", "edit", JOB, "B4", "--patch", JSON.stringify({ parts: [{ description: "Only Row", maker: "", partNumber: "", byOthers: false }] })]);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.error).toMatch(/would drop .* --replace-parts/);
+    expect(typicalOf(made.job, "B4").parts).toEqual(kept);
+
+    // A key typed as a string is that key.
+    await ok("typical", "edit", JOB, "B4", "--patch", JSON.stringify({ parts: [{ key: String(first.key), partNumber: "TEST-456" }] }));
+    expect(typicalOf(made.job, "B4").parts).toHaveLength(kept.length);
+    expect(typicalOf(made.job, "B4").parts[0]!.partNumber).toBe("TEST-456");
+
+    await ok("typical", "edit", JOB, "B4", "--patch", JSON.stringify({ parts: [{ description: "Only Row", maker: "", partNumber: "", byOthers: false }] }), "--replace-parts");
     expect(typicalOf(made.job, "B4").parts.map((p) => p.description)).toEqual(["Only Row"]);
   });
 });

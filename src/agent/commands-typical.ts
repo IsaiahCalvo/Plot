@@ -1,4 +1,5 @@
 import path from "node:path";
+import { ArgsError } from "./args.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
 import { setWarnings, setWarningText } from "../document/issue-checks.ts";
@@ -116,12 +117,27 @@ export function rowsAfterWiring(typical: Typical, wiring: TypicalSpec, fileWins 
 /** --title, --subtitle, --ingress, --egress, --fireAlarm, --note (repeat), --cable-rule, --default-cable, --pin. */
 /**
  * A --patch parts list read against the Typical's own: rows that all carry a key are changes to those rows
- * (one row sent replaced the whole list and the door contact row went, Manchester Phase 3 gap 2). Rows with no
- * key are a whole new list, as before.
+ * (one row sent replaced the whole list and the door contact row went, Manchester Phase 3 gap 2). A key typed
+ * as "2" is key 2. Rows with no key are a whole new list only when they keep as many rows as the Typical has,
+ * or with --replace-parts: one keyless row silently dropped Waldo's TD63 row, and the BOM bought no intercom
+ * and no license for it (ClickUp job 59 gap 1).
  */
-function partsByKey(have: readonly TypicalPart[], given: readonly TypicalPart[]): readonly TypicalPart[] {
-  const rows = given as readonly Partial<TypicalPart>[];
-  if (rows.length === 0 || !rows.every((row) => typeof row.key === "number")) return given;
+function partsByKey(have: readonly TypicalPart[], given: readonly TypicalPart[], replace = false): readonly TypicalPart[] {
+  const rows = (given as readonly Partial<TypicalPart>[]).map((row) =>
+    typeof (row.key as unknown) === "string" && /^\s*\d+\s*$/.test(row.key as unknown as string) ? { ...row, key: Number(row.key) } : row,
+  );
+  const keyed = rows.filter((row) => typeof row.key === "number");
+  if (replace || rows.length === 0) return rows as readonly TypicalPart[];
+  if (keyed.length > 0 && keyed.length < rows.length) {
+    throw new ArgsError("In --patch, give every parts row a key (to change those rows) or none (to replace the whole list with --replace-parts). Some rows here have a key and some do not.");
+  }
+  if (keyed.length === 0) {
+    if (rows.length >= have.length) return rows as readonly TypicalPart[];
+    const lost = have.filter((_, i) => i >= rows.length).map((row) => `key ${row.key} ${[row.maker, row.partNumber || row.description].filter(Boolean).join(" ")}`.trim());
+    throw new ArgsError(
+      `In --patch, parts rows with no key replace the whole list, and these ${rows.length} would drop ${lost.length} of the Typical's rows (${lost.join("; ")}). Give each row the key it changes (plot typical show lists them), or pass --replace-parts to replace the list.`,
+    );
+  }
   const out = have.map((row) => ({ ...row, ...(rows.find((one) => one.key === row.key) ?? {}) }) as TypicalPart);
   const added = rows.filter((row) => !have.some((one) => one.key === row.key)).map((row) => ({ description: "", maker: "", partNumber: "", byOthers: false, ...row }) as TypicalPart);
   return [...out, ...added];
@@ -252,15 +268,15 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical edit",
-    usage: "plot typical edit <job> <code> [--title --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json]",
-    summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields). --note sets the whole notes list: repeat it once for each note to keep, old ones too (plot typical show lists them). In --patch, parts rows that each carry a key change those rows only and leave the rest (a key the Typical lacks adds a row); rows with no key replace the whole list.",
+    usage: "plot typical edit <job> <code> [--title --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json [--replace-parts]]",
+    summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields). --note sets the whole notes list: repeat it once for each note to keep, old ones too (plot typical show lists them). In --patch, parts rows that each carry a key change those rows only and leave the rest (a key the Typical lacks adds a row); rows with no key replace the whole list only when they are as many as the Typical's rows, or with --replace-parts, so a short keyless list is refused rather than dropping rows.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const patch = patchFrom(args, doc);
         if (patch.parts !== undefined && (!Array.isArray(patch.parts) || patch.parts.some((row) => typeof row !== "object" || row === null || Array.isArray(row))))
           throw new Error('In --patch, each parts row is an object: {"key":1,"maker":"Verkada","description":"Outdoor Dome Camera","partNumber":"CD53-E","byOthers":false}. A row with a key changes that row; give only the fields that change.');
-        return [{ type: "editTypical", typicalId: typical.id, patch: patch.parts ? { ...patch, parts: partsByKey(typical.parts, patch.parts) } : patch }];
+        return [{ type: "editTypical", typicalId: typical.id, patch: patch.parts ? { ...patch, parts: partsByKey(typical.parts, patch.parts, (flag(args, "replace-parts") ?? "false") !== "false") } : patch }];
       }),
   },
   {
