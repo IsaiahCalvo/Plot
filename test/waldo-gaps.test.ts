@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot } from "../src/document/model.ts";
 import { typicalCode } from "../src/document/typicals.ts";
+import { drawnPartClashes } from "../src/document/drawn-part-checks.ts";
 
 /**
  * ClickUp job 59, Waldo International School (Nov 14): two TD63 intercoms on existing doors, each relaying into the
@@ -77,5 +78,9 @@ describe("Waldo: intercoms on existing doors", () => {
     await ok("typical", "swap-part", JOB, "A9", String(key), "--part", "verkada-td63");
     const after = parsePlot(readFileSync(file, "utf8")).typicals.find((t) => typicalCode(t) === "A9")!;
     expect(after.wiring?.parts.find((part) => part.kind === "intercom")?.productId).toBe("Verkada TD63");
+    // The row reads the swapped part's maker and model, not its mount words, and Issue finds no clash.
+    expect(after.parts.find((part) => part.key === key)).toMatchObject({ maker: "Verkada", partNumber: "TD63" });
+    const job = parsePlot(readFileSync(file, "utf8"));
+    expect(drawnPartClashes(job)).toEqual([]);
   });
 });
