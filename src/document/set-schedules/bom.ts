@@ -381,7 +381,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
       // Camera)") is drawn and keyed, but the other row buys it (Wildwood, hub job 71: it printed a TBD row).
-      if (/\(included with\b/i.test(part.description)) continue;
+      // So is an option ordered in another part's number: the AD-400's DPS "(ordered in the trim part number)", or a lock's
+      // built-in DPS (Woodland Park, hub job 118 gap 1; Norwood, job 113 gap 6).
+      if (/\(included with\b|\bordered in the\b|\bno separate part\b|\b(built.?in|included|integral)\b.*\b(dps|door position)|\b(dps|door position)\b.*\b(built.?in(to)?|integral|in the (lock|trim))\b/i.test(part.description) || /\boption$/i.test(part.partNumber.trim())) continue;
       // "Junction Box (See Note 2)" points at a note on the detail Sheet; on this Sheet there is no Note 2 (look pass 11).
       const words = part.description.replace(/\s*\(see note \d+[a-z]?\)/gi, "");
       // A part number that names no part ("TBD", "Model to confirm") is no one part: a receiver, a tablet, desk mics and

@@ -458,8 +458,18 @@ export function rowWords(part: Pick<PartSpec, "keyText" | "label"> & Partial<Pic
   const read = rowWordsOf(part);
   // Words that name no maker or model take them from the part's product ("Verkada ACCX-HUB-GWE"): a hub row printed
   // TBD maker and part (Norwood, hub job 113 gap 1).
-  const product = !read.maker && !read.partNumber && part.productId ? /^([A-Z][A-Za-z&.-]*) (\S*\d\S*)$/.exec(part.productId.trim()) : null;
-  return product ? { ...read, maker: product[1]!, partNumber: product[2]! } : read;
+  const product = part.productId ? /^([A-Z][A-Za-z&.-]*) (\S*\d\S*)$/.exec(part.productId.trim()) : null;
+  if (!product) return read;
+  const lead = new RegExp(`^${product[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},\\s*`, "i");
+  if (!read.maker && !read.partNumber) return { description: read.description.replace(lead, ""), maker: product[1]!, partNumber: product[2]! };
+  // Words that name the product's model but read another part number out of a comma ("ACSI, K-103 REX Switch Kit ...,
+  // wired to the AD-400 RTX" read part "wired to the AD-400 RTX") take the product's maker and model (hub job 118 gap 5).
+  const squash = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const model = squash(product[2]!);
+  if (squash(read.partNumber).includes(model) || model.includes(squash(read.partNumber))) return read;
+  const words = (part.keyText ?? part.label).replace(/\s*\(by others\)\s*$/i, "").trim();
+  if (!squash(words).includes(model)) return read;
+  return { maker: product[1]!, description: words.replace(lead, ""), partNumber: product[2]! };
 }
 
 function rowWordsOf(part: Pick<PartSpec, "keyText" | "label">): Pick<TypicalPart, "description" | "maker" | "partNumber"> {
@@ -481,6 +491,7 @@ function rowWordsOf(part: Pick<PartSpec, "keyText" | "label">): Pick<TypicalPart
     const [, maker, model] = /^(.*) (\S+)$/.exec(bits[inside]!)!;
     return { maker: maker!, description: bits.slice(0, inside).join(", "), partNumber: model! };
   }
-  if (bits.length >= 3 && /\d/.test(bits[bits.length - 1]!)) return { maker: bits[0]!, description: bits.slice(1, -1).join(", "), partNumber: bits[bits.length - 1]! };
+  // A last bit of words ("wired to the AD-400 RTX") is no part number, digit or not (Woodland Park, hub job 118 gap 5).
+  if (bits.length >= 3 && /\d/.test(bits[bits.length - 1]!) && bits[bits.length - 1]!.split(/\s+/).length <= 3) return { maker: bits[0]!, description: bits.slice(1, -1).join(", "), partNumber: bits[bits.length - 1]! };
   return { maker: "", description: words, partNumber: "" };
 }

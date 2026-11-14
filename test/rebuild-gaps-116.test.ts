@@ -33,3 +33,13 @@ describe("a swap takes the old model's notes with it (hub job 116 gap 1)", () =>
     expect((await ok("typical", "show", "J", code)).heading).toMatch(/TD53 Intercom Door/);
   });
 });
+
+import { rowWords } from "../src/document/typical-actions.ts";
+
+describe("key words with a comma after the model (Woodland Park, hub job 118 gap 5)", () => {
+  it("takes the product's model, not the words after the last comma", () => {
+    const row = rowWords({ label: "REX", keyText: "ACSI, K-103 REX Switch Kit for the SARGENT 8810, wired to the AD-400 RTX", productId: "ACSI K-103" });
+    expect([row.maker, row.partNumber]).toEqual(["ACSI", "K-103"]);
+    expect(row.description).toBe("K-103 REX Switch Kit for the SARGENT 8810, wired to the AD-400 RTX");
+  });
+});
