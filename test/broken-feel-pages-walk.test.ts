@@ -1576,4 +1576,32 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await parts()).toBe(was + 1);
     await page.context().close();
   }, 120_000);
+  it("the arrows walk the tool dock's buttons, as a toolbar's do, and never nudge the pick", async () => {
+    const page = await open();
+    await openSheet(page, "B2");
+    const frame = (await page.locator("[data-desk] [data-viewport]").first().boundingBox())!;
+    await page.mouse.dblclick(frame.x + 20, frame.y + 20);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.waitForTimeout(700);
+    const mark = await page.evaluate(() => [...document.querySelectorAll("[data-desk]:not(.sp-desk) .device-layer .device-mark")].map((m) => {
+      const r = m.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }).find((p) => p.x > 100 && p.x < 1100 && p.y > 100 && p.y < 780));
+    await page.mouse.click(mark!.x, mark!.y);
+    await page.waitForSelector("[data-desk]:not(.sp-desk) .device-mark.is-selected");
+    const tools = page.locator("[data-dock] .dock-btn:visible");
+    const second = await tools.nth(2).getAttribute("aria-label");
+    await page.keyboard.press("Shift");
+    await tools.nth(1).focus();
+    // The dock says role="toolbar", but an arrow on it did nothing, or nudged the picked Device.
+    await page.keyboard.press("ArrowRight");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(second);
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("End");
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => document.activeElement?.closest("[data-dock]") !== null)).toBe(true);
+    expect(await undoLabel(page)).toMatch(/^Nothing to undo/);
+    await page.context().close();
+  }, 120_000);
 });

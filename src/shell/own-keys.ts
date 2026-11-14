@@ -22,7 +22,7 @@ export const LIST_ROWS = ".sl-row, .sc-card, .ml-row, .hl-row, .layer-pill";
 export function walksList(event: { key: string; target: unknown }): boolean {
   if (!event.key.startsWith("Arrow")) return false;
   const element = event.target as { closest?: (selector: string) => unknown } | null;
-  return !!element && typeof element.closest === "function" && element.closest(`${LIST_ROWS}, [data-left-panel-host]`) !== null;
+  return !!element && typeof element.closest === "function" && element.closest(`${LIST_ROWS}, [data-left-panel-host], [role="toolbar"]`) !== null;
 }
 
 /** How the keys reached the focused control: by a key (Tab, an arrow) or by a press. */
@@ -45,4 +45,25 @@ export function inCard(event: { key: string; target: unknown }): boolean {
   if (!event.key.startsWith("Arrow") && event.key !== "Delete" && event.key !== "Backspace") return false;
   const element = event.target as { closest?: (selector: string) => unknown } | null;
   return focusedByKey && !!element && typeof element.closest === "function" && element.closest(".props-panel") !== null;
+}
+
+/**
+ * The arrows walk a toolbar's buttons (WAI-ARIA toolbar pattern): Left and Right, Home and End, round
+ * the ends. The tool dock and the selection bar say role="toolbar", but an arrow there did nothing,
+ * or nudged the pick on the plan (broken-feel audit, fault 100). Every button stays a Tab stop.
+ */
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("button") : null;
+    const bar = button?.closest<HTMLElement>('[role="toolbar"]');
+    if (!button || !bar || button.closest('[role="menu"], .fs-pop')) return;
+    const buttons = [...bar.querySelectorAll<HTMLButtonElement>("button")].filter((one) => !one.disabled && one.getClientRects().length > 0 && !one.closest("[hidden], .fs-pop, [role='menu']"));
+    const at = buttons.indexOf(button as HTMLButtonElement);
+    if (at < 0 || buttons.length < 2) return;
+    const to = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (at + (event.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    buttons[to]!.focus();
+  }, true);
 }
