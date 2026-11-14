@@ -367,8 +367,12 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.keyboard.type("9");
     expect(await floor.inputValue()).toBe(`${was}9`);
     await page.keyboard.press("Escape");
-    // It used to do nothing: the 9 stayed, and the next click saved it. (No fixed wait: the slow runner took longer.)
-    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 5000 });
+    // It used to do nothing: the 9 stayed, and the next click saved it. (No fixed wait: the slow runner took longer,
+    // and a full suite on four busy cores took over 5 s twice on Nov 13 and 14, so wait on what Esc does, in its order.)
+    await expect.poll(() => floor.inputValue(), { timeout: 20_000 }).toBe(was);
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 20_000 }).catch(async (error) => {
+      throw new Error(`${error.message}; the keys are on ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 160))}`);
+    });
     await page.waitForTimeout(300);
     expect(await floor.inputValue()).toBe(was);
     expect(await page.evaluate(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label"))).toBe("Nothing to undo");
