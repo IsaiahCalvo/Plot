@@ -192,8 +192,8 @@ export function wrapAvRows(spec: TypicalSpec, left: number, row: (s: TypicalSpec
   const rows = page ? (page.part === 1 ? allRows.slice(0, page.split) : allRows.slice(page.split)) : allRows;
   if (!rows.length) return null;
   // The cable label legend prints once a Page, by the first row with a label box.
-  const labelled = (ids: string[]) => (spec.avLines ?? []).some((l) => !!spec.cables.find((c) => c.id === l.cable)?.label && stopsOf(l).some((s) => ids.includes(s.part)));
-  const legendRow = first + Math.max(0, rows.findIndex(labelled));
+  const labeled = (ids: string[]) => (spec.avLines ?? []).some((l) => !!spec.cables.find((c) => c.id === l.cable)?.label && stopsOf(l).some((s) => ids.includes(s.part)));
+  const legendRow = first + Math.max(0, rows.findIndex(labeled));
   const outs = rows.map((_, r) => row(rowSpec(spec, allRows, first + r, legendRow, page)));
   const inks = outs.map((o) => inkBounds(o.prims));
 

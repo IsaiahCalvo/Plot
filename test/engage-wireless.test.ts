@@ -178,7 +178,7 @@ describe("Schlage door parts in the library (St Leos, gap 5)", () => {
     const { builtinLibraryParts, BUILTIN_A5 } = await import("../src/document/typicals-builtin-wiring.ts");
     const { rowWords } = await import("../src/document/typical-actions.ts");
     const parts = builtinLibraryParts().filter((p) => p.id.startsWith("schlage-"));
-    expect(parts.map((p) => rowWords(p.part)).map((r) => [r.maker, r.partNumber])).toEqual([["Schlage", "M420P"], ["Schlage", "SCAN-2W"], ["Schlage", "623RD-EX"]]);
+    expect(parts.map((p) => rowWords(p.part)).map((r) => [r.maker, r.partNumber])).toEqual([["Schlage", "M420P"], ["Schlage", "SCAN-2W"], ["Schlage", "623RD-EX"], ["Schlage", "MT11"]]);
     // Swapped in for A5's REX sensor, the Typical still draws clean.
     const lib = builtinTypicalsLibrary();
     let doc = applyAction({ document: newProjectDocument({ name: "Swap" }), action: { type: "copyLibraryTypical", typical: BUILTIN_A5, cableTypes: lib.cableTypes, id: "a5" } });
