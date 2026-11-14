@@ -28,10 +28,25 @@ export type KeyPlanView = { readonly vp: PlotViewport; readonly areas: readonly 
 /** The biggest the key view's frame grows, paper inches. */
 export const KEY_VIEW_MAX = { w: 2.4, h: 1.5 };
 
+// Each Sheet loaded from a file holds its own copy of a plan's bytes, so two
+// copies compare letter by letter: megabytes for every Sheet on the floor, on
+// every Sheet switch of a big job. The answer is kept per pair of sources.
+const sameSeen = new WeakMap<object, WeakMap<object, boolean>>();
+
 function sameDrawing(a: Underlay, b: Underlay): boolean {
   const x = a.source;
   const y = b.source;
-  return x.kind === y.kind && x.page === y.page && x.bytesBase64.length === y.bytesBase64.length && x.bytesBase64 === y.bytesBase64;
+  if (x === y) return true;
+  if (x.kind !== y.kind || x.page !== y.page || x.bytesBase64.length !== y.bytesBase64.length) return false;
+  const seen = sameSeen.get(x)?.get(y);
+  if (seen !== undefined) return seen;
+  const same = x.bytesBase64 === y.bytesBase64;
+  for (const [p, q] of [[x, y], [y, x]] as const) {
+    let row = sameSeen.get(p);
+    if (!row) sameSeen.set(p, (row = new WeakMap()));
+    row.set(q, same);
+  }
+  return same;
 }
 
 type UvRect = { u0: number; v0: number; u1: number; v1: number };
