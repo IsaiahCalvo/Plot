@@ -1,3 +1,4 @@
+import { isVoiceLink } from "./voice-link.ts";
 import { findBlock, isIpDevice, type Device } from "./device.ts";
 import { PATCH_SLOT } from "./links/types.ts";
 import { isWork } from "./device-status.ts";
@@ -83,6 +84,8 @@ export function unlandedIn(host: LandHost, closet: Closet): CableRun[] {
     // A panel's own data cable lands as any cable does (unlandedPanels leaves a panel with one alone):
     // a Verkada AC12 at its door runs its CAT6 home to the closet switch (Avon, Hillsdale, S30-2).
     if (!device || !isWork(device) || figureOf(host, device) === "switch") return false;
+    // An analog phone link lands on the 66 block, not a switch port (Mt Vernon gap 7).
+    if (isVoiceLink(device)) return false;
     if (!isDataRun(host, run) && !(isFiberRun(host, run) && figureOf(host, device) === "camera") && !(ownSwitch() && isReusedDataRun(host, run))) return false;
     return homeClosetOf(host, device)?.closet.id === closet.id;
   });
