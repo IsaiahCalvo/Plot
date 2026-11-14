@@ -93,6 +93,10 @@ describe("symbol size, horns and aim", { timeout: 120000 }, () => {
   it("aims Devices with one command and one undo", async () => {
     await ok("device", "aim", JOB, "C-1-01", "C-1-02", "--deg", "450");
     expect(docOf().devices.filter((device) => device.rotationDeg === 90)).toHaveLength(2);
+    // A camera's cone turns with it (Greenwich PD gap 1).
+    const cameras = docOf().devices.filter((device) => device.rotationDeg === 90 && device.view);
+    expect(cameras.length).toBeGreaterThan(0);
+    for (const camera of cameras) expect(camera.view!.headingDeg).toBe(90);
     await ok("undo", JOB);
     expect(docOf().devices.filter((device) => device.rotationDeg === 90)).toHaveLength(0);
   });

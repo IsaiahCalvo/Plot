@@ -1,4 +1,5 @@
 import { typedCableFeet } from "../document/device.ts";
+import { aimOptics } from "../document/view-cone-resolve.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
@@ -340,14 +341,18 @@ export const DEVICE_COMMANDS: Command[] = [
   {
     name: "device aim",
     usage: "plot device aim <job> <device...> --deg 90",
-    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens does; the tag stays level.",
+    summary: "Turn Devices' symbols to aim them, degrees clockwise from up (0 up, 90 right, 180 down, 270 left), one undo step. A horn's mouth and sound arcs point that way, as a camera's lens and view cone do; the tag stays level.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const deg = Number(need(args, "deg", "the aim in degrees, like 90"));
         if (!Number.isFinite(deg)) throw new Error("--deg takes a number of degrees, like 90.");
         const refs = deviceRefs(args);
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like S-1-01");
-        return [{ type: "setDeviceRotation", deviceIds: refs.map((ref) => findDeviceRef(doc, ref).id), rotationDeg: ((Math.round(deg) % 360) + 360) % 360 }];
+        const turn = ((Math.round(deg) % 360) + 360) % 360;
+        const devices = refs.map((ref) => findDeviceRef(doc, ref));
+        // A camera's cone turns with its symbol (Greenwich PD gap 1: 13 cones stayed put until device view --heading).
+        const cones = devices.filter((device) => aimOptics(doc, device).kind !== "none").map((device): PlotAction => ({ type: "setDeviceView", deviceId: device.id, view: { headingDeg: turn } }));
+        return [{ type: "setDeviceRotation", deviceIds: devices.map((device) => device.id), rotationDeg: turn }, ...cones];
       }),
   },
   {
