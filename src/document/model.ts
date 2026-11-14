@@ -643,6 +643,8 @@ export type PlotAction =
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
   | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
+  /** A plan Sheet whose picture is an elevation or a photo (`Sheet.elevation`): no cones, no north or scale asked. */
+  | { readonly type: "setSheetElevation"; readonly sheetId: string; readonly on: boolean }
   /** AutoCAD's Display Locked on the floor plan's main Viewport (`Sheet.viewLocked`). */
   | { readonly type: "setViewLocked"; readonly sheetId: string; readonly on: boolean }
   /**
@@ -721,6 +723,8 @@ export type PlotAction =
   /** `ownTypical`: the drop names its own Typical next, so the Block's library default stays out of the job (bughunt 19). */
   | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number; readonly ownTypical?: boolean }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
+  /** Take placed Devices off their plans and back to the Schedule: a spot the owner designates later (Daybright gap 4). */
+  | { readonly type: "unplaceDevices"; readonly deviceIds: readonly string[] }
   | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode }
   | { readonly type: "addNotes"; readonly sheetId: string; readonly at?: { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number } }
   | { readonly type: "placeSheetTable"; readonly sheetId: string; readonly kind: OpenScheduleKind }
@@ -3114,6 +3118,12 @@ function applyActionCore(input: {
         yIn: action.yIn,
         now: input.now,
       });
+    case "unplaceDevices": {
+      const ids = new Set(action.deviceIds);
+      const missing = action.deviceIds.filter((id) => !document.devices.some((device) => device.id === id));
+      if (missing.length > 0) throw new PlotDocumentError(`No Device ${missing[0]}.`);
+      return withDevices(document, document.devices.map((device) => (ids.has(device.id) && device.placement.kind === "placed" ? { ...device, placement: { kind: "unplaced" as const } } : device)), input.now);
+    }
     case "createUnplacedDevice":
       return createUnplacedDeviceActionOn({
         document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
@@ -3142,6 +3152,13 @@ function applyActionCore(input: {
       if (Boolean(current.notToScale) === action.on) return document;
       const { notToScale: _was, ...rest } = current;
       return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
+    }
+    case "setSheetElevation": {
+      const current = requireSheet(document, action.sheetId);
+      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet can show an elevation or photo.");
+      if (Boolean(current.elevation) === action.on) return document;
+      const { elevation: _was, ...rest } = current;
+      return updateSheet(document, action.sheetId, action.on ? { ...rest, elevation: true } : rest, input.now);
     }
     case "setViewLocked": {
       const current = requireSheet(document, action.sheetId);
@@ -3191,7 +3208,7 @@ function applyActionCore(input: {
       if (!was || was.source.kind !== "image") throw new PlotDocumentError("Clean scan is for a picture plan (a scan or a photo). This Sheet has none.");
       if (!action.bytesBase64) throw new PlotDocumentError("The cleaned picture is empty.");
       const asScanned = was.source.asScanned ?? { mimeType: was.source.mimeType, bytesBase64: was.source.bytesBase64 };
-      const clean = { ground: clampGround(action.clean.ground), speckIn: clampSpeckIn(action.clean.speckIn), darken: clampDarken(action.clean.darken) };
+      const clean = { ground: clampGround(action.clean.ground), speckIn: clampSpeckIn(action.clean.speckIn), darken: clampDarken(action.clean.darken), ...(action.clean.photo === true ? { photo: true } : {}) };
       const underlay = { ...was, source: { ...was.source, mimeType: action.mimeType, bytesBase64: action.bytesBase64, asScanned, clean } };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
@@ -4328,7 +4345,7 @@ function parseScanKept(kind: string, value: Record<string, unknown>): Pick<Under
   const clean = value.clean;
   if (kind !== "image" || !isRecord(kept) || typeof kept.mimeType !== "string" || typeof kept.bytesBase64 !== "string" || !kept.bytesBase64 || !isRecord(clean)) return {};
   const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-  return { asScanned: { mimeType: kept.mimeType, bytesBase64: kept.bytesBase64 }, clean: { ground: clampGround(num(clean.ground) || 1), speckIn: clampSpeckIn(num(clean.speckIn)), darken: clampDarken(num(clean.darken)) } };
+  return { asScanned: { mimeType: kept.mimeType, bytesBase64: kept.bytesBase64 }, clean: { ground: clampGround(num(clean.ground) || 1), speckIn: clampSpeckIn(num(clean.speckIn)), darken: clampDarken(num(clean.darken)), ...(clean.photo === true ? { photo: true } : {}) } };
 }
 
 function parseUnderlayPlacement(value: unknown): UnderlayPlacement {
@@ -4576,6 +4593,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
+    ...(value.elevation === true ? { elevation: true as const } : {}),
     ...(value.viewLocked === true ? { viewLocked: true as const } : {}),
     ...(isRecord(value.keyPlanOwn) && typeof value.keyPlanOwn.widthIn === "number" && typeof value.keyPlanOwn.heightIn === "number" && value.keyPlanOwn.widthIn > 0 && value.keyPlanOwn.heightIn > 0
       ? { keyPlanOwn: { widthIn: value.keyPlanOwn.widthIn, heightIn: value.keyPlanOwn.heightIn, ...(typeof value.keyPlanOwn.shapeId === "string" ? { shapeId: value.keyPlanOwn.shapeId } : {}) } }

@@ -31,6 +31,7 @@ import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-che
 import { drawnPartClashes, drawnPartText, type DrawnPartClash } from "./drawn-part-checks.ts";
 import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
 import { deviceField } from "./device.ts";
+import { SPOT_BY_OWNER } from "./set-check.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
 import { geomBox } from "./shapes.ts";
@@ -166,7 +167,8 @@ export function setWarnings(host: Host): SetWarning[] {
   const off = new Set(layers.filter((layer) => layer.noPrint === true).map((layer) => layer.id));
   const printed = off.size === 0 ? host.devices : host.devices.filter((device) => !off.has(device.layerId));
   const unplaced = host.devices
-    .filter((device) => device.placement.kind === "unplaced")
+    // An unplaced Device whose Location says the owner picks the spot is on purpose (Daybright gap 4), as job check counts it.
+    .filter((device) => device.placement.kind === "unplaced" && !SPOT_BY_OWNER.test(deviceField(device, "location")))
     .map((device) => device.name)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   if (unplaced.length > 0) out.push({ kind: "unplaced", tags: unplaced });

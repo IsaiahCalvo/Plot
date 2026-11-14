@@ -186,7 +186,7 @@ describe("the System Diagram page", () => {
     }
   });
 
-  it("moves a Device he sets to Cell off the LAN bar, and takes Cable or Cell only", () => {
+  it("moves a Device he sets to Cell off the LAN bar, and takes Cable, Cell or Wi-Fi only", () => {
     const before = buildDiagramModel(school as unknown as DiagramHost);
     const camera = { id: before.below.find((node) => node.bar !== false && node.children.length === 0 && node.deviceIds.length > 0)!.deviceIds[0]! };
     expect(flat([...before.below, ...before.apart]).some((node) => node.cell)).toBe(false);
@@ -201,12 +201,12 @@ describe("the System Diagram page", () => {
     expect(parsePlot(serializePlot(set)).devices.find((device) => device.id === camera.id)!.fields?.reach).toBe("Cell");
     const back = act(set, { type: "editScheduleField", deviceId: camera.id, field: "reach", value: "" });
     expect(back.devices.find((device) => device.id === camera.id)!.fields?.reach).toBeUndefined();
-    expect(() => act(school, { type: "editScheduleField", deviceId: camera.id, field: "reach", value: "maybe" })).toThrow(/Cable or Cell/);
+    expect(() => act(school, { type: "editScheduleField", deviceId: camera.id, field: "reach", value: "maybe" })).toThrow(/Cable, Cell or Wi-Fi/);
     // Several picked Devices take it in one step, and one Undo takes it back from all of them.
     const pair = school.devices.slice(0, 2).map((device) => device.id);
     const both = act(school, { type: "setDevicesField", deviceIds: pair, field: "reach", value: "Cell" });
     expect(pair.map((id) => both.devices.find((device) => device.id === id)!.fields?.reach)).toEqual(["Cell", "Cell"]);
-    expect(() => act(school, { type: "setDevicesField", deviceIds: pair, field: "reach", value: "maybe" })).toThrow(/Cable or Cell/);
+    expect(() => act(school, { type: "setDevicesField", deviceIds: pair, field: "reach", value: "maybe" })).toThrow(/Cable, Cell or Wi-Fi/);
   });
 
   it("grows a small job's diagram to fill the sheet, and leaves a full one at SEC-D01's size", () => {

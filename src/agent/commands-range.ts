@@ -94,9 +94,9 @@ function cameraView(document: PlotDocument, ref: string) {
 export const RANGE_COMMANDS: Command[] = [
   {
     name: "device view",
-    usage: "plot device view <job> <camera> [--heading 90] [--heads 0,80,190,270|even] [--angle 60] [--purpose detect|observe|recognize|identify] [--reach 30|none]",
+    usage: "plot device view <job> <camera> [--heading 90] [--heads 0,80,190,270|even] [--outward 45] [--angle 60] [--purpose detect|observe|recognize|identify] [--reach 30|none]",
     summary:
-      "A camera's view cone, as the Device card's View section: heading (0 up, 90 right), each head's own heading on a multisensor (--heads, one per head, in order; even spreads them round the heading again), view angle on a varifocal lens, DORI purpose, and --reach to stop the cone short of the lens's reach, in feet (none: the lens's reach). Walls drawn on the plan stop a cone too. With no flags it shows the view.",
+      "A camera's view cone, as the Device card's View section: heading (0 up, 90 right), each head's own heading on a multisensor (--heads, one per head, in order; even spreads them round the heading again; --outward 45 aims a multisensor on a building corner away from it, its heads spread evenly over the half circle facing that way, like 315,15,75,135), view angle on a varifocal lens, DORI purpose, and --reach to stop the cone short of the lens's reach, in feet (none: the lens's reach). Walls drawn on the plan stop a cone too. With no flags it shows the view.",
     run: (ctx, args) => {
       const ref = arg(args, 1, "the camera, like C-1-01");
       const patch: { -readonly [K in keyof DeviceViewPatch]: DeviceViewPatch[K] } = {};
@@ -119,6 +119,16 @@ export const RANGE_COMMANDS: Command[] = [
           if (list.length !== count || !list.every(Number.isFinite)) throw new ArgsError(`--heads takes ${count} headings in degrees, one per head, like ${Array.from({ length: count }, (_, k) => (360 * k) / count).join(",")}.`);
           patch.headsDeg = list;
         }
+      }
+      const outward = num(args, "outward");
+      if (outward !== undefined) {
+        if (heads !== undefined) throw new ArgsError("Give --heads or --outward, not both.");
+        const document = openJob(ctx.root, arg(args, 0, "the job")).document;
+        const optics = aimOptics(document, findDeviceRef(document, ref));
+        const count = optics.kind === "lens" && optics.lens.layout === "heads" ? (optics.lens.sensors ?? 1) : 1;
+        patch.headingDeg = ((Math.round(outward) % 360) + 360) % 360;
+        // A corner camera sees the half circle away from the walls: its heads from 90 degrees one side to 90 the other (Montgomery DPW gap 5).
+        if (count >= 2) patch.headsDeg = outwardHeads(outward, count);
       }
       const reach = flag(args, "reach");
       if (reach !== undefined) {
@@ -243,3 +253,8 @@ export const RANGE_COMMANDS: Command[] = [
     },
   },
 ];
+
+/** A multisensor's heads spread evenly over the half circle facing `outward`, first to the left: 0 with four heads is 270, 330, 30, 90. */
+export function outwardHeads(outward: number, count: number): number[] {
+  return Array.from({ length: count }, (_, k) => Math.round(((((outward - 90 + (180 * k) / (count - 1)) % 360) + 360) % 360) * 10) / 10);
+}

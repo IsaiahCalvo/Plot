@@ -41,7 +41,8 @@ export function isFloorPlanSheet(sheet: Pick<Sheet, "id" | "kind">): boolean {
 
 /** Degrees clockwise from straight up that north points, or null when the arrow is off. */
 export function northDegOf(sheet: Sheet): number | null {
-  if (!isFloorPlanSheet(sheet) || sheet.north?.hidden) return null;
+  // An elevation or photo of a building front has no north (Harrington Park, hub job 54).
+  if (!isFloorPlanSheet(sheet) || sheet.north?.hidden || sheet.elevation) return null;
   return sheet.north?.deg ?? 0;
 }
 
@@ -193,7 +194,7 @@ export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y:
   const deg = northDegOf(sheet);
   const keys = keyPlanSheets(document, sheet);
   // A plan marked not to scale prints no bar: a bar says the drawing can be measured (`Sheet.notToScale`).
-  const scale = isFloorPlanSheet(sheet) && !sheet.notToScale ? planScaleOf(sheet) : null;
+  const scale = isFloorPlanSheet(sheet) && !sheet.notToScale && !sheet.elevation ? planScaleOf(sheet) : null;
   const own = isFloorPlanSheet(sheet) ? ownKeyPlanOf(sheet) : undefined;
   if (deg === null && keys.length === 0 && scale === null && !own) return null;
   const view = viewportBoxInches(sheet);

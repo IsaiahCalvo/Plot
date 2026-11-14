@@ -46,7 +46,7 @@ describe("a new Project", () => {
       "Verkada CD43": "lib-camera-vk-n1", "Verkada CD53": "lib-camera-vk-n14", "Verkada CD63": "lib-camera-vk-n15", "Verkada CM42": "lib-camera-vk-n7",
       "Verkada CD43-E": "lib-camera-vk-n16", "Verkada CD52-E": "lib-camera-vk-n20", "Verkada CD53-E": "lib-camera-vk-n19", "Verkada CD63-E": "lib-camera-vk-n18",
       "Verkada CM41-E": "lib-camera-vk-n23", "Verkada CB62-E": "lib-camera-vk-q5", "Verkada CH52-E": "lib-camera-vk-r12",
-      "Verkada CB53-E": "lib-camera-vk-q1", "Verkada CB63-E": "lib-camera-vk-q4", "Verkada CH53-E": "lib-camera-vk-r1", "Verkada CH63-E": "lib-camera-vk-r5",
+      "Verkada CB52-E": "lib-camera-vk-q6", "Verkada CB53-E": "lib-camera-vk-q1", "Verkada CB63-E": "lib-camera-vk-q4", "Verkada CH53-E": "lib-camera-vk-r1", "Verkada CH63-E": "lib-camera-vk-r5",
       "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CF83-E": "lib-camera-vk-p1", "Verkada CR63-E": "lib-camera-q9", IC: "lib-door-a9", WAP: "lib-net-w1",
       // School systems (2026-10-02): LENS IP field Devices, paging on a Nyquist head end.
       LDB: "lib-lens-x1", LDS: "lib-lens-x2", "BB (2 Buttons)": "lib-lens-x3", "BB (4 Buttons)": "lib-lens-x4", "ST-I": "lib-lens-x5", "ST-E": "lib-lens-x6", ATS: "lib-lens-x8",

@@ -141,6 +141,10 @@ const ALL = [
   "copyLibraryTypicals",
   // Reused cable listed a row a cable, one row per Device, or not at all: plot schedule existing.
   "setExistingCables",
+  // A placed Device taken back to the Schedule (a spot the owner designates later): plot device unplace.
+  "unplaceDevices",
+  // A plan Sheet whose picture is an elevation or photo: plot sheet elevation.
+  "setSheetElevation",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

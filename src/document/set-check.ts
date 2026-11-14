@@ -115,8 +115,8 @@ function tagChecks(document: PlotDocument, pages: readonly PageWords[], titles: 
   return { devices: placed.length, notOnPlan, onNoOtherPage };
 }
 
-/** A Location that says the spot is not EDC's to pick yet: "Location by owner", "By District", "Owner to locate". */
-const SPOT_BY_OWNER = /\bby (the )?(owner|district|customer|client|others)\b|\b(owner|district|customer) to (locate|pick|place)\b/i;
+/** A Location that says the spot is not EDC's to pick yet: "Location by owner", "By District", "Owner to locate", "Client to designate". */
+export const SPOT_BY_OWNER = /\bby (the )?(owner|district|customer|client|others)\b|\b(owner|district|customer|client|tenant) to (locate|pick|place|designate|decide|choose)\b|\blocation (TBD|to be determined)\b/i;
 
 /** What the job itself says about checks 3, 6 and 7. */
 function countChecks(document: PlotDocument): SetCheck["counts"] {
@@ -148,14 +148,15 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
   // A site Sheet with no plan under it (a pole in a lot, Camden) is blank paper on purpose: nothing to point north on or measure.
   // A plan marked not to scale prints NTS and no bar scale on purpose, with a working scale or none (hub, Hazlet's scanned plans).
   // A plan marked "north not known" (`sheet north --unknown`: the sources give none) is not asked for an arrow it would have to make up.
-  const plans = sheets.filter((sheet) => isFloorPlanSheet(sheet) && sheet.viewport.underlay).flatMap((sheet) => {
+  // An elevation or photo Sheet (Harrington Park's street photo) has no north to point or plan scale to bar.
+  const plans = sheets.filter((sheet) => isFloorPlanSheet(sheet) && sheet.viewport.underlay && !sheet.elevation).flatMap((sheet) => {
     const missing = [...(northDegOf(sheet) === null && !sheet.north?.unknown ? (["north arrow"] as const) : []), ...(planScaleOf(sheet) === null && !sheet.notToScale ? (["bar scale"] as const) : [])];
     return missing.length ? [{ sheet: drawingNumber(sheet.id), missing }] : [];
   });
   const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));
   const camerasWithoutCone = document.devices.flatMap((device) => {
     const sheet = device.placement.kind === "placed" ? byId.get(device.placement.sheetId) : undefined;
-    if (!sheet || !sheet.viewport.underlay || aimOptics(document, device).kind !== "lens") return [];
+    if (!sheet || !sheet.viewport.underlay || sheet.elevation || aimOptics(document, device).kind !== "lens") return [];
     return deviceViewCone(document, sheet, device) ? [] : [device.name];
   });
   const everyRun = cableRunsOf(document);

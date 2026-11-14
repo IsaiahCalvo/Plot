@@ -223,3 +223,36 @@ export const DOOR_VERKADA_TK74: TypicalSpec = {
     { key: "exposed:IC", why: "As A9 (ruled 2026-10-02): the TK74 is the door's own controller, so its relay 1 triggers the lock power supply. The supply sits on the secure side." },
   ],
 };
+
+/**
+ * Verkada TD63 video intercom with reader and keypad, semi-flush in a double-gang box (Harrington Park, hub job 54).
+ * Verkada's intercom table (docs/reference/products/verkada-access.md): 4.7 x 10.4 x 1.3 in, same I/O and accessory
+ * family as the TD53, and the same terminal block (datasheet p.4).
+ */
+export const VERKADA_TD63: PartSpec = withWallMount({
+  ...TD53_BASE,
+  keyText: "Video Intercom with Built-in Card Reader and Keypad, Verkada TD63, semi-flush in a double-gang back box",
+  productId: "Verkada TD63",
+  size: { w: 4.7, h: 10.4, d: 1.3 },
+  // Top of the unit at 48 in AFF (ADA reach, as the TD53): its centre at 42.8 in.
+  mount: { heightIn: 42.8, ref: "floor" },
+}, "semiFlush")!;
+
+/** A20: A9 with the TD63 (reader and PIN keypad) in place of the TD53. */
+export const DOOR_VERKADA_TD63: TypicalSpec = {
+  ...DOOR_VERKADA_INTERCOM,
+  code: "A20",
+  title: "Door Type A20 Layout and Wiring",
+  parts: DOOR_VERKADA_INTERCOM.parts.map((part) => (part.kind === "intercom" ? VERKADA_TD63 : part)),
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      ...intercomDoorNotes("TD53", "p.20", true).map((line) => line.replace("(TD53 install guide p.20)", "(as Verkada's TD53 install guide p.20 wires it; the TD63 has the same inputs and relays)")),
+      'Video Intercom: Verkada TD63 on PoE (A1), 4.7 x 10.4 x 1.3 in. Keep the top of the intercom no higher than 48" above the floor, so the keypad and reader stay within ADA reach.',
+      "Mount it semi-flush in a double-gang back box, or on its surface box.",
+    ],
+  },
+  circuitExceptions: [
+    { key: "exposed:IC", why: "As A9 (ruled 2026-10-02): the TD63 is the door's own controller, so its relay 1 triggers the lock power supply. The supply sits on the secure side." },
+  ],
+};

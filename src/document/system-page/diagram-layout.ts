@@ -268,7 +268,7 @@ function layOut(
     steps.push(steps[level - 1]! + Math.max(80, D.icon + 16 + rows * LEAD + 14) + 80 * (stretch - 1));
   }
   const down = steps.at(-1)! + D.icon / 2 + 10 + leafRows([...model.below, ...model.apart]) * LEAD;
-  const legendRows = [...new Set<LinkKind>([...(cellular ? [] : (["network"] as const)), ...(cellRoots.length > 0 ? (["cell"] as const) : []), ...(model.ties.length > 0 ? (["cable"] as const) : []), ...[...model.below, ...model.apart].flatMap((node) => node.children.flatMap(kindsOf))])];
+  const legendRows = [...new Set<LinkKind>([...(cellular ? [] : (["network"] as const)), ...(cellRoots.length > 0 ? (["cell"] as const) : []), ...(model.ties.length > 0 ? (["cable"] as const) : []), ...[...model.below, ...model.apart].flatMap((node) => (node.link === "wireless" ? kindsOf(node) : node.children.flatMap(kindsOf)))])];
   // The legend grows less than the diagram does (by the root of it), so a grown diagram keeps the sheet's top for itself.
   const q = legend / grow;
   const [legendX, legendY, legendW, legendRow] = [D.legendX * q, D.legendY * q, D.legendW * q, D.legendRow * q];
@@ -329,7 +329,7 @@ function layOut(
     const cx = (barL + barR) / 2 + (index - (model.above.length - 1) / 2) * upPitch;
     const cy = barY - rise;
     at.set(node.key, { cx, cy });
-    if (node.bar !== false) link(node.key, "network", cx, cy + D.icon / 2, cx, barY - D.barH / 2);
+    if (node.bar !== false) link(node.key, node.link === "wireless" ? "wireless" : "network", cx, cy + D.icon / 2, cx, barY - D.barH / 2);
     figure(node.key, node, cx, cy);
     const label = aboveLabels[index]!;
     const rows = [...label.name.map((line) => ({ line, bold: true })), ...label.lines.map((line) => ({ line, bold: false }))];
@@ -343,7 +343,7 @@ function layOut(
     const bottom = cy + D.icon / 2;
     if (!parent) at.set(node.key, { cx, cy });
     if (!parent && node.cell) cellLink(node.key, cx, busY, cx, top);
-    else if (!parent && node.bar !== false && model.below.includes(node)) link(node.key, "network", cx, barY + D.barH / 2, cx, top);
+    else if (!parent && node.bar !== false && model.below.includes(node)) link(node.key, node.link === "wireless" ? "wireless" : "network", cx, barY + D.barH / 2, cx, top);
     figure(node.key, node, cx, cy);
     const rows = [...placed.label.name.map((line) => ({ line, bold: true })), ...placed.label.lines.map((line) => ({ line, bold: false }))];
     rows.forEach((row, at) => (placed.label.side ? text(node.key, cx + 6, bottom + 9 + at * LEAD, row.line, row.bold, "start") : text(node.key, cx, bottom + 9 + at * LEAD, row.line, row.bold)));

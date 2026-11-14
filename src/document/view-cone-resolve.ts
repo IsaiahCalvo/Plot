@@ -4,7 +4,7 @@ import { parseHeightIn } from "./systems/clock-heights.ts";
 import { pageScaleOf } from "./scale.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical } from "./typicals.ts";
-import { lensForProduct, type CameraLens } from "./typical-gen/camera-lens.ts";
+import { lensForModel, lensForProduct, type CameraLens } from "./typical-gen/camera-lens.ts";
 import { resolveHeights } from "./typical-gen/heights.ts";
 import { viewCone, type ConePoint, type ViewCone } from "./view-cone-geometry.ts";
 
@@ -79,6 +79,15 @@ function keyCamera(typical: Typical): string | null {
 export function cameraOptics(document: Doc, device: Device): CameraOptics {
   const typical = deviceTypical(document, device);
   const camera = typical ? typicalCamera(typical) : null;
+  // A Model typed on the Device that Plot has a lens for is the camera bought (bom.ts boughtModel), so it is the cone
+  // too: Luxfer's QNV-C8083R typed on a C drew nothing (job 47 gap 5).
+  const typed = deviceField(device, "model").trim();
+  const onCamera = camera !== null || document.stencil.blocks.find((item) => item.id === device.blockId)?.categoryId === "cameras";
+  const typedLens = typed && onCamera ? lensForModel(typed) : null;
+  if (typedLens) {
+    const typedIn = parseHeightIn(deviceField(device, "mountHeight"));
+    return { kind: "lens", product: typed, lens: typedLens, heightM: typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : camera?.heightM ?? null };
+  }
   if (!camera) return { kind: "none" };
   const lens = lensForProduct(camera.product);
   // A Mount Height he types wins over the drawing's (UI audit 20), so Reach and the cone use the height the cell prints.
@@ -134,6 +143,8 @@ export function coneDrawnShort(wallCount: number, view: Device["view"]): boolean
 /** A placed Device's cone on its Sheet, or null (no lens, no scale, out of reach, not placed). */
 export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): ViewCone | null {
   if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) return null;
+  // A cone on a photo of a building front means nothing (Sheet.elevation, Harrington Park).
+  if (sheet.elevation) return null;
   const optics = aimOptics(document, device);
   if (optics.kind !== "lens") return null;
   // A stand-in lens draws only once he aims it: an old camera nobody aimed shows no cone.

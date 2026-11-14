@@ -158,6 +158,8 @@ export const EDC_N20 = onP3Wall(swapDevices(RC_P3, "N20", "Verkada CD52-E Outdoo
 /** N23: Cape May's outdoor mini dome, on the ceiling as N7 hangs the CM42. */
 export const EDC_N23 = swapDevices(COL_N2, "N23", "Verkada CM41-E Mini Dome – Surface Ceiling", { CAM: "CM41-E" });
 export const EDC_Q5 = swapDevices(RC_Q2, "Q5", "Verkada CB62-E Bullet – Exterior Wall", { CAM: "CB62-E" });
+/** Q6: the older 5MP CB52-E on the wall, as Q5 hangs the CB62-E (Montgomery DPW, hub job 53). */
+export const EDC_Q6 = swapDevices(RC_Q2, "Q6", "Verkada CB52-E Bullet – Exterior Wall", { CAM: "CB52-E" });
 export const EDC_R12 = onP3Wall(swapDevices(RC_P3, "R12", "Verkada CH52-E Multisensor – Exterior Large Arm", { CAM: "CH52-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-XLARM-1" }), ["MK2", "MK1", "CAM"], [
   { items: [83, 84], by: [0.044, -0.162] },
   { items: [81, 82], by: [0.1575, -0.2] },

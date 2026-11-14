@@ -76,6 +76,9 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   // Read 2026-11-03 (CH52-E page and datasheet, CB62-E datasheet, CD53-E page): lens angle before LDC.
   "Verkada CH52-E": heads(4, [89, 37], 2688),
   "Verkada CB62-E": zoom(107, 43, 3840),
+  // CB52-E-F datasheet p.2 (read 2026-11-14; the CB52-E with FIPS firmware): 2.8-8 mm, horizontal 99° to 41° before LDC, 2688 x 1944.
+  "Verkada CB52-E": zoom(99, 41, 2688),
+  "Verkada CB52-E-F": zoom(99, 41, 2688),
   "Verkada CD53-E": zoom(109, 39, 2688),
   "Verkada CD52-E": zoom(105, 38, 2688),
   "Verkada CM41-E": fixed(97, 2688),
@@ -99,12 +102,32 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Hanwha PNM-9080VQ": heads(4, [119.5, 27.9], 1920),
   // The PNM-7000VD takes a lens module per head; Schneider's typical fits the 6 mm SLA-2M6000D.
   "Hanwha PNM-7000VD": heads(2, 50.4, 1920),
+  // Luxfer (hub job 47), read 2026-11-14 on hanwhavision.com product pages and the PNM-7082RVD datasheet.
+  "Hanwha QNV-C8083R": zoom(95, 29, 2592),
+  "Hanwha XNF-8010RV": fisheye(192, 2048),
+  "Hanwha XNF-8010R": fisheye(192, 2048),
+  "Hanwha PNM-7082RVD": heads(2, [107, 56], 1920),
+  "Hanwha PNM-C16083RVQ": heads(4, [100, 53], 2592),
 };
 
 /** The lens for a typical part's `productId` ("Axis P3265-LV"), or null when Plot has none. */
 export function lensForProduct(productId: string | null | undefined): CameraLens | null {
   if (!productId) return null;
   return CAMERA_LENSES[productId.trim()] ?? CAMERA_LENSES[modelOfStorageSku(productId)] ?? null;
+}
+
+/**
+ * The lens for a Model typed on a Device ("QNV-C8083R", "Hanwha QNV-C8083R", "CB52-512E-HW"): the table's row whose
+ * model matches, whatever maker it was typed with, or null. The BOM buys a typed Model, so the cone draws it too.
+ */
+export function lensForModel(model: string | null | undefined): CameraLens | null {
+  const text = (model ?? "").trim();
+  if (!text) return null;
+  const direct = lensForProduct(text);
+  if (direct) return direct;
+  const want = modelOfStorageSku(text.split(/\s+/).pop()!).toUpperCase();
+  const key = Object.keys(CAMERA_LENSES).find((name) => name.split(" ").pop()!.toUpperCase() === want);
+  return key ? CAMERA_LENSES[key]! : null;
 }
 
 /**

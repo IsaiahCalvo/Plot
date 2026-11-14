@@ -3,6 +3,7 @@ import { typicalCode } from "./typicals.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import { SYSTEM_PRODUCTS } from "./systems/products.ts";
+import { CAMERAS } from "./typical-gen/camera-catalog.ts";
 
 /**
  * A parts row patched by hand (`typical edit --patch`) can name another
@@ -31,8 +32,12 @@ function modelOf(drawn: string): string {
   return token ? squash(token) : "";
 }
 
+const KNOWN_CAMERAS = new Set(Object.values(CAMERAS).map((camera) => squash(camera.model)));
+
 /** One product: one code holds the other (an ordering code with options), or they share a 4-character stem with a digit (CD63-E, CD63-512E-HW). */
 function sameProduct(row: string, model: string): boolean {
+  // Two cameras Plot knows apart are two products, stem or not: a CB63-TE row over a drawn CB63-E (Denville gap 3).
+  if (row !== model && KNOWN_CAMERAS.has(row) && KNOWN_CAMERAS.has(model)) return false;
   if (row.includes(model) || model.includes(row)) return true;
   let at = 0;
   while (at < row.length && row[at] === model[at]) at++;
