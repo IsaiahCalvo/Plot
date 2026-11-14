@@ -295,7 +295,10 @@ function withCellular(input: DrawInput, page: BuildingPage, drawn: RiserItem[]):
   const bottom = spans.length ? Math.max(...spans.map(([, b]) => b)) / u.k : top;
   const cloudW = Math.max(widthU("Cellular", true), widthU("Network", true)) + 16;
   const cloudH = 2 * U.linePitch + 12;
-  const h = Math.max(cloudH, groups.length * CELL_ROW_U);
+  // A gateway group that carries cameras is two lines longer per rider set.
+  const rowsOf = (group: (typeof groups)[number]): number => CELL_ROW_U + (group.riders?.length ?? 0) * 2 * U.linePitch;
+  const rowH = groups.map(rowsOf);
+  const h = Math.max(cloudH, rowH.reduce((sum, one) => sum + one, 0));
   const highest = TOP_EDGE_U + 30;
   const floorUnder = floors.filter((y) => y > bottom).sort((a, b) => a - b)[0] ?? u.h / u.k;
   const y0 = top - CELL_GAP_U - h >= highest ? top - CELL_GAP_U - h : bottom + CELL_GAP_U + h <= floorUnder - 8 ? bottom + CELL_GAP_U : highest;
@@ -307,14 +310,22 @@ function withCellular(input: DrawInput, page: BuildingPage, drawn: RiserItem[]):
   const from = left + cloudW;
   const bend = from + 6;
   const xs = from + 18;
+  const total = rowH.reduce((sum, one) => sum + one, 0);
   groups.forEach((group, index) => {
-    const y = cy + (index - (groups.length - 1) / 2) * CELL_ROW_U;
+    const above = rowH.slice(0, index).reduce((sum, one) => sum + one, 0);
+    // The run lands on the group's first line; its riders list under it.
+    const y = cy - total / 2 + above + CELL_ROW_U / 2;
     const points: [number, number][] = Math.abs(y - cy) < 0.5 ? [[from, cy], [xs, y]] : [[from, cy], [bend, cy], [bend, y], [xs, y]];
     const run = roundedPath(points.map(([x, py]) => [u.x(x), u.x(py)] as const), u.x(3), u.pt(U.lineW));
     out.push({ ...run, dash: [u.x(CELL_DASH[0]), u.x(CELL_DASH[1])] } as RiserItem);
     out.push(line(u.x(xs - 1.15), u.x(y + 2.25), u.x(xs + 1.15), u.x(y - 2.25), u.pt(U.lineW)));
     out.push(text(u.x(xs + 4.2), u.x(y + 1.1), group.head, { size: u.pt(U.textPt) }));
     out.push(text(u.x(xs + 4.2), u.x(y + 1.1 + U.linePitch), group.tags, { size: u.pt(U.textPt) }));
+    (group.riders ?? []).forEach((rider, k) => {
+      const ry = y + 1.1 + (2 + 2 * k) * U.linePitch;
+      out.push(text(u.x(xs + 4.2), u.x(ry), rider.head, { size: u.pt(U.textPt) }));
+      out.push(text(u.x(xs + 4.2), u.x(ry + U.linePitch), rider.tags, { size: u.pt(U.textPt) }));
+    });
   });
   return [...drawn, ...out];
 }

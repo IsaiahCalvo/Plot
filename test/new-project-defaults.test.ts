@@ -45,7 +45,7 @@ describe("a new Project", () => {
       // Verkada's cameras (first-use ruling 2026-10-03), each with its own detail.
       "Verkada CD43": "lib-camera-vk-n1", "Verkada CD53": "lib-camera-vk-n14", "Verkada CD63": "lib-camera-vk-n15", "Verkada CM42": "lib-camera-vk-n7",
       "Verkada CD43-E": "lib-camera-vk-n16", "Verkada CD52-E": "lib-camera-vk-n20", "Verkada CD53-E": "lib-camera-vk-n19", "Verkada CD63-E": "lib-camera-vk-n18",
-      "Verkada CM41-E": "lib-camera-vk-n23", "Verkada CB62-E": "lib-camera-vk-q5", "Verkada CH52-E": "lib-camera-vk-r12",
+      "Verkada CM41-E": "lib-camera-vk-n23", "Verkada CB62-E": "lib-camera-vk-q5", "Verkada CB62-TE": "lib-camera-vk-q7", "Verkada CH52-E": "lib-camera-vk-r12",
       "Verkada CB52-E": "lib-camera-vk-q6", "Verkada CB53-E": "lib-camera-vk-q1", "Verkada CB63-E": "lib-camera-vk-q4", "Verkada CH53-E": "lib-camera-vk-r1", "Verkada CH63-E": "lib-camera-vk-r5",
       "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CP52-E": "lib-camera-vk-s3", "Verkada CF83-E": "lib-camera-vk-p1", "Verkada CR63-E": "lib-camera-q9", IC: "lib-door-a9", WAP: "lib-net-w1",
       // School systems (2026-10-02): LENS IP field Devices, paging on a Nyquist head end.
@@ -61,9 +61,19 @@ describe("a new Project", () => {
       // The i-PRO camera line (ClickUp rebuilds, 2026-11-03).
       "i-PRO WV-S15500-V3LN": "lib-camera-ip-q2", "i-PRO WV-S22500-F3L": "lib-camera-ip-n17", "i-PRO WV-S22500-V3L": "lib-camera-ip-n8",
       "i-PRO WV-S25500-V3LN": "lib-camera-ip-n9", "i-PRO WV-S35402-F2L": "lib-camera-ip-n10", "i-PRO WV-S4176A": "lib-camera-ip-p3",
-      "i-PRO WV-S4556L": "lib-camera-ip-p2", "i-PRO WV-S4576L": "lib-camera-ip-p4", "i-PRO WV-S8543": "lib-camera-ip-r10", "i-PRO WV-S8544L": "lib-camera-ip-r3",
+      "i-PRO WV-S4556L": "lib-camera-ip-p2", "i-PRO WV-S8543": "lib-camera-ip-r10", "i-PRO WV-S8544L": "lib-camera-ip-r3",
+      "i-PRO WV-S4576L": "lib-camera-ip-p4",
+      "i-PRO WV-U31401-F2L": "lib-camera-ip-n31", "i-PRO WV-U2540LA": "lib-camera-ip-n32", "i-PRO WV-U85402-V2L": "lib-camera-ip-r19",
+      "i-PRO WV-U65301-Z1": "lib-camera-ip-s4", "i-PRO WV-S1536LA": "lib-camera-ip-q8",
+      // The Hanwha camera line (Luxfer job 47, Lake Parsippany FD job 80).
+      "Hanwha XND-C6083RV": "lib-camera-hw-n11", "Hanwha QNV-C8011R": "lib-camera-hw-n27", "Hanwha QNV-C9011R": "lib-camera-hw-n28",
+      "Hanwha QNV-6082R1": "lib-camera-hw-n29", "Hanwha QNV-C8083R": "lib-camera-hw-n30", "Hanwha QNF-C9010": "lib-camera-hw-p6", "Hanwha PNM-7000VD": "lib-camera-hw-r4",
+      // The wireless lock gateway: Verkada's WH32 hub (Perth Amboy, job 79).
+      GW: "lib-misc-m16",
       // The off-grid camera pole's solar and LTE unit (Camden gap 1).
       SOL: "lib-misc-m11",
+      // A point-to-point radio and a VX52 viewing station (Perth Amboy Marina, job 79).
+      PTP: "lib-misc-m15", VS: "lib-net-j5",
     });
     for (const id of Object.values(EDC_BLOCK_DEFAULTS)) expect(pendingLibraryTypical(id, [])).not.toBeNull();
     // A default waiting for its first Device is not reported as missing.

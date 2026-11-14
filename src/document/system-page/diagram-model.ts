@@ -128,6 +128,8 @@ const AT_DOOR = new Set<PlanSymbolId>(["cardReader", "door", "contact", "rex", "
  * or its Block's name says so.
  */
 export const CELL = /\blte\b|\bcellular\b|\bcell (modem|link|gateway|router)\b|\bgc31\b|\bcr63\b/i;
+/** Verkada's Cellular Gateway, an LTE router whose PoE ports feed the cameras beside it. */
+export const CELL_GATEWAY = /\bgc31\b|\bcell(ular)? (gateway|router)\b/i;
 /** A cell link that only stands by for the wired one. */
 const CELL_BACKUP = /backup|back-up|failover|fail-over|secondary/i;
 const SERVER = /\b(svr|server|nvr|recorder|workstation)\b/i;
@@ -436,8 +438,17 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     const first = group.facts[0]!;
     return (links.get(group)!.onBar ? 0 : 10) + (first.head === "pa" || first.head === "be" ? 2 : first.isHead ? 0 : 5) + (first.existing ? 1 : 0);
   };
+  // Cameras on a cell gateway's PoE ports (Haledon ALPR, job 88: two LPR cameras on each GC31-E) hang from the gateways,
+  // not beside them under the cell cloud.
+  // Its Block name or Model, never its Typical: a camera's Typical (Q10) names the gateway it rides on.
+  const cellGateways = all.filter((group) => group.facts.every((fact) => fact.cell && CELL_GATEWAY.test(`${fact.block?.name ?? ""} ${deviceField(fact.device, "model")}`)));
   for (const group of all) {
     const link = links.get(group)!;
+    const gateway = cellGateways.length > 0 && !cellGateways.includes(group) && group.facts.every((fact) => fact.cell) ? cellGateways[0] : undefined;
+    if (gateway) {
+      hang(gateway, group, "cable");
+      continue;
+    }
     if (link.onBar) {
       roots.push(group);
       continue;

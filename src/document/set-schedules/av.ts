@@ -1,4 +1,4 @@
-import { deviceTapWatts, tapWords } from "../systems/paging-zones.ts";
+import { deviceTapWatts, speakerTap, tapWords } from "../systems/paging-zones.ts";
 import { productNamedIn } from "../systems/products.ts";
 import { floorLabel } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
@@ -87,9 +87,11 @@ function tapText(host: SetScheduleHost, device: Device): string {
   const part = mainPart(host, device);
   if (!part) return "";
   // His tap on this one speaker (Saddle River 6), on the line its Typical says.
+  // The line is the speaker's own Tap, else its zone's (an AMP's "Classrooms @ 25 V"), else its Typical's.
   const own = deviceTapWatts(device);
-  if (own !== null) return `${tapWords(own)} W @ ${/@\s*25\s*V/i.test(part.tapText ?? "") ? 25 : 70} V`;
-  if (part.tapText) return part.tapText.replace(/^Tap:\s*/i, "");
+  const lineV = speakerTap(host as never, device).lineV ?? 70;
+  if (own !== null) return `${tapWords(own)} W @ ${lineV} V`;
+  if (part.tapText) return part.tapText.replace(/^Tap:\s*/i, "").replace(/@\s*(70|25)\s*V/i, `@ ${lineV} V`);
   return part.tapWatts ? `${part.tapWatts} W` : "";
 }
 

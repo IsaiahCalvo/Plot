@@ -142,7 +142,7 @@ export const PANEL_COMMANDS: Command[] = [
   },
   {
     name: "panel set",
-    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|LP1502|MonitorCast|LENS|""] [--room 1-03] [--controller ACP-1-01|none]',
+    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LENS|""] [--room 1-03] [--controller ACP-1-01|none]',
     summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller over RS-485 from another closet, and the riser draws the RS-485 run between the two closets (its Panel field names the controller; none makes it a full panel again).",
     run: (ctx, args) => {
       const result = write(ctx, args, (doc) => panelActions(doc, args));
@@ -154,7 +154,7 @@ export const PANEL_COMMANDS: Command[] = [
   {
     name: "panel assign",
     usage: "plot panel assign <job> <door device...> --panel <ACP>|none  |  plot panel assign <job> --pairs \"D-1-01=AC12-1-01,D-1-02=AC12-1-02\"",
-    summary: "Land doors on an ACP through their Panel field, or none to go back to the nearest ACP. --pairs lands many doors, each on its own panel, in one undo step.",
+    summary: "Land doors on an ACP through their Panel field, or none to go back to the nearest ACP. --pairs lands many doors, each on its own panel, in one undo step. To put a door on one board and port, use plot panel port.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         // Many doors on many panels at once: 23 doors on 23 AC12s took 23 commands (Cape May gap 18).

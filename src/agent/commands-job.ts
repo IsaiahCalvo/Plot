@@ -137,7 +137,11 @@ export const JOB_COMMANDS: Command[] = [
         templateWords: { ok: found.templateWords.length === 0, ...(found.templateWords.length ? { found: found.templateWords } : {}) },
         titleBlock: { ok: found.titleLines.length === 0, ...(found.titleLines.length ? { differ: found.titleLines } : {}) },
         plans: { ok: found.plans.length === 0, ...(found.plans.length ? { missing: found.plans } : {}) },
-        cones: { ok: found.camerasWithoutCone.length === 0, ...(found.camerasWithoutCone.length ? { camerasWithout: found.camerasWithoutCone } : {}) },
+        cones: {
+          ok: found.camerasWithoutCone.length === 0,
+          ...(found.camerasWithoutCone.length ? { camerasWithout: found.camerasWithoutCone } : {}),
+          ...(found.conesNoLens?.length ? { noLensFigures: found.conesNoLens, fixNoLens: "Plot has no lens figures for these models, so their cones wait for an aim: plot device view <job> <camera> --heading <deg> (drawn on a 90° stand-in lens), or add the model to camera-lens.ts." } : {}),
+        },
         cables: {
           ok: found.cables.noLength.length === 0 && found.cables.noEnd.length === 0,
           rows: found.cables.rows,
@@ -176,7 +180,7 @@ export const JOB_COMMANDS: Command[] = [
     summary: "The command-line steps you can undo (newest first) and redo.",
     run: (ctx, args) => journalTimeline(openJob(ctx.root, jobArg(args)).path),
   },
-  { name: "sheet list", usage: "plot sheet list <job>", summary: "Every Sheet with its drawing number, floor and clear Viewport area (inches).", run: (ctx, args) => read(ctx, args, sheetList) },
+  { name: "sheet list", usage: "plot sheet list <job>", summary: "Every Sheet with its drawing number, floor and clear Viewport area (inches). Rename one with plot sheet title <job> <sheet> --field drawingTitle --value \"Site Plan\".", run: (ctx, args) => read(ctx, args, sheetList) },
   {
     name: "sheet add",
     usage: 'plot sheet add <job> --section B [--name "Second Floor"] [--floor 2] [--before B01]',
@@ -237,7 +241,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "sheet title",
     usage: `plot sheet title <job> <sheet> --field ${TITLE_BLOCK_TEXT_FIELDS.join("|")} --value "First Floor Plan"`,
-    summary: `Set a title block field. drawingTitle and projectName are this Sheet's own; ${SET_WIDE_TITLE_FIELDS.join(", ")} read the same on every Sheet, so one edit changes the whole set (unless a Sheet has its own site, see sheet own-site).`,
+    summary: `Set a title block field; --field drawingTitle renames the Sheet (a site-only job's "First Floor Plan" becomes "Site Plan"). drawingTitle and projectName are this Sheet's own; ${SET_WIDE_TITLE_FIELDS.join(", ")} read the same on every Sheet, so one edit changes the whole set (unless a Sheet has its own site, see sheet own-site).`,
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const field = need(args, "field", "the title block field");
@@ -256,7 +260,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "sheet set",
     usage: "plot sheet set <job> <sheet> --in-set on|off",
-    summary: "Put a Sheet in the issued set or take it out. Off keeps it in the job as a draft: it has no Drawing List row, no Sheet N of M place, and Issue leaves it out of the PDF.",
+    summary: "Put a Sheet in the issued set or take it out. Off keeps it in the job as a draft: it has no Drawing List row, no Sheet N of M place, and Issue leaves it out of the PDF. To rename a Sheet, use plot sheet title --field drawingTitle.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const value = need(args, "in-set", "on or off").trim().toLowerCase();

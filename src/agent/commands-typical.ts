@@ -5,7 +5,7 @@ import { parseCableText } from "../document/device-links.ts";
 import { setWarnings, setWarningText } from "../document/issue-checks.ts";
 import { isTypicalKind, nextTypicalNumber, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
-import { keyNumbers } from "../document/typical-gen/parts.ts";
+import { keyedQtyField, keyNumbers } from "../document/typical-gen/parts.ts";
 import type { PartSpec, TypicalSpec } from "../document/typical-gen/types.ts";
 import { typicalGenInput, typicalWiring } from "../document/typical-gen-input.ts";
 import type { LibraryPart } from "../document/typicals-library-parts.ts";
@@ -106,7 +106,7 @@ export function keyedParts(spec: TypicalSpec): TypicalPart[] {
   const keys = keyNumbers(spec);
   return spec.parts.flatMap((part) => {
     const key = keys.get(part.id);
-    return key === undefined ? [] : [{ key, ...rowWords(part), byOthers: part.byOthers ?? false }];
+    return key === undefined ? [] : [{ key, ...rowWords(part), byOthers: part.byOthers ?? false, ...keyedQtyField(spec, part) }];
   });
 }
 
@@ -175,6 +175,9 @@ function partsByKey(have: readonly TypicalPart[], given: readonly TypicalPart[],
 function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   const patch: Record<string, unknown> = {};
   for (const key of ["title", "subtitle"]) if (flag(args, key) !== undefined) patch[key] = flag(args, key);
+  // --title is the words after the code ("Detail"): a whole heading typed in ("Miscellaneous Type M1 Detail") printed the
+  // kind and code twice (hub job 106 gap 4), so they come off.
+  if (typeof patch.title === "string") patch.title = patch.title.replace(/^.*?\bType\s+[A-Z]+\d+[A-Z]?\s*:?\s*/i, "") || patch.title;
   const operation = Object.fromEntries(["ingress", "egress", "fireAlarm"].flatMap((key) => (flag(args, key) === undefined ? [] : [[key, flag(args, key)]])));
   if (Object.keys(operation).length) patch.operation = operation;
   if (args.flags.has("note")) patch.notes = args.flags.get("note");
@@ -205,6 +208,37 @@ export function operationFromNotes(paragraphs: readonly string[]): { operation: 
 }
 
 /**
+ * A Typical's default cable after a new wiring: a cable the old wiring drew and the new one does not is dropped,
+ * a home run only the new one draws comes in, and a count still at the old wiring's number takes the new one. A cable
+ * the wiring never drew (a network drop typed on the Typical) and a count typed by hand stay.
+ */
+function followCable(
+  current: Typical["defaultCable"],
+  was: TypicalPatch["defaultCable"] | undefined,
+  now: TypicalPatch["defaultCable"] | undefined,
+  before: TypicalSpec | null,
+  wiring: TypicalSpec,
+  document: PlotDocument,
+): Typical["defaultCable"] | null {
+  if (!now) return null;
+  if (current.kind !== "list" || now.kind !== "list") return current.kind === "tbd" || current.kind === "blank" || (now.kind === "none" && !before) ? now : null;
+  const idOf = (code: string): string | undefined => document.cableTypes.find((type) => type.code === code)?.id;
+  const ids = (spec: TypicalSpec | null): Set<string> => new Set((spec?.cables ?? []).map((c) => (c.code ? idOf(c.code) : undefined)).filter((id): id is string => Boolean(id)));
+  const oldIds = ids(before);
+  const newIds = ids(wiring);
+  const wasCount = new Map(was?.kind === "list" ? was.items.map((item) => [item.cableTypeId, item.count]) : []);
+  const nowCount = new Map(now.items.map((item) => [item.cableTypeId, item.count]));
+  const items = current.items
+    .filter((item) => !(oldIds.has(item.cableTypeId) && !newIds.has(item.cableTypeId)))
+    .map((item) => {
+      const next = nowCount.get(item.cableTypeId);
+      return next !== undefined && (!before || wasCount.get(item.cableTypeId) === item.count) ? { ...item, count: next } : item;
+    });
+  for (const item of now.items) if (!oldIds.has(item.cableTypeId) && !items.some((had) => had.cableTypeId === item.cableTypeId)) items.push(item);
+  return items.length ? { ...current, items } : now;
+}
+
+/**
  * What a wiring file says that the Typical keeps in its own fields: the notes
  * (numbers and all), the default cable (its home runs' codes the job knows),
  * and the cable label rule (the first home run's label). --note,
@@ -217,7 +251,9 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
     out.notes = split.notes;
     if (Object.keys(split.operation).length) out.operation = split.operation;
   }
-  const known = wiring.cables.filter((c) => c.home).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
+  // A home run the wiring calls optional ("To Network Switch (Optional, By Others)") is no drop EDC pulls: it took a
+  // patch panel port and listed a switch and UPS in each closet (Northern Valley, hub job 106 gap 5).
+  const known = wiring.cables.filter((c) => c.home && !/\boptional\b/i.test(c.home)).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
   if (known.length) out.defaultCable = parseCableText(known.join(", "), document.cableTypes);
   // A wiring with no cable at all (a battery wireless lock, C1) takes none, so its bubble says "--" not TBD (South Amboy gap 15).
   else if (wiring.cables.length === 0) out.defaultCable = { kind: "none" };
@@ -226,7 +262,9 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
   // "Camera Type N4: Verkada Outdoor Dome – Wall Arm" names the detail; without it the Legend's
   // Typicals table and the detail title printed a bare "Detail" (Schneider fidelity audit).
   const named = /^[^:]*\bType\s+[A-Z]+\d+[A-Z]?\s*:\s*(.+)$/i.exec(wiring.title ?? "")?.[1]?.trim();
-  if (named) out.subtitle = named;
+  // The wiring's own subtitle names it first (hub job 106 gap 4: it was dropped for the main parts' labels).
+  if (wiring.subtitle?.trim()) out.subtitle = wiring.subtitle.trim();
+  else if (named) out.subtitle = named;
   // A title with no name after it ("Door Type D2 Layout and Wiring") printed "D2 | Layout and Wiring" on the
   // Legend and the Bill of Materials: name it by its main parts instead, "Card Reader, Roll-Up Door Operator" (bughunt 16).
   else {
@@ -297,7 +335,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical edit",
-    usage: "plot typical edit <job> <code> [--title --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json [--replace-parts]]",
+    usage: "plot typical edit <job> <code> [--title (the words after the code, like Detail) --subtitle --ingress --egress --fireAlarm --note (repeat) --cable-rule --default-cable \"L4\" --pin true|false --patch json [--replace-parts]]",
     summary: "Change a Typical's words, notes, default cable or label rule (the Typicals panel's fields). --note sets the whole notes list: repeat it once for each note to keep, old ones too (plot typical show lists them). In --patch, parts rows that each carry a key change those rows only and leave the rest (a key the Typical lacks adds a row); rows with no key replace the whole list only when they are as many as the Typical's rows, or with --replace-parts, so a short keyless list is refused rather than dropping rows.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
@@ -342,7 +380,22 @@ export const TYPICAL_COMMANDS: Command[] = [
           if (flag(args, "file-notes") || !mine || mine === (old.operation[key] ?? "").trim() || next !== old.operation[key]) lines[key] = next;
         }
         const operation = Object.keys(lines).length ? { operation: lines } : {};
-        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring, Boolean(flag(args, "file-parts"))) }), ...notes, ...operation };
+        // The default cable, the cable label rule and the heading follow the new file unless they were set by hand since
+        // the last wiring: a V30 rack retyped to U8 runs kept "U6,U7,A1" (a stray U6 run and a duplicate tag, hub job 104
+        // gap 3), its heading kept the old speaker's name (gap 2), and placed domes kept "(2)J2" (job 106 gap 6).
+        const before = typicalWiring(typical);
+        const wasWords = before ? wordsFromWiring(before, doc) : {};
+        const nowWords = wordsFromWiring(wiring, doc);
+        const followed: Partial<TypicalPatch> = {};
+        const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+        const cable = followCable(typical.defaultCable, wasWords.defaultCable, nowWords.defaultCable, before, wiring, doc);
+        if (cable && !sameValue(cable, typical.defaultCable)) followed.defaultCable = cable;
+        for (const key of ["cableLabelRule", "subtitle"] as const) {
+          const next = nowWords[key];
+          if (next === undefined || sameValue(next, typical[key])) continue;
+          if (!before || sameValue(typical[key], wasWords[key]) || !typical[key]) (followed as Record<string, unknown>)[key] = next;
+        }
+        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring, Boolean(flag(args, "file-parts"))) }), ...notes, ...operation, ...followed };
         if (Object.keys(patch).length) steps.push({ type: "editTypical", typicalId: typical.id, patch });
         return steps;
       });
@@ -377,7 +430,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         const wiring = typicalWiring(typical);
         if (!wiring) throw new Error(`Typical ${typicalCode(typical)} has no wiring drawing, so it draws no parts to swap.`);
         const drawn = drawnPartOf(wiring, arg(args, 2, "the drawn part: its key number, part id or model"));
-        const picked = named ? libraryPartNamed(library.parts ?? [], named, drawn) : libraryTypicalPart(library.typicals, from!, drawn);
+        const picked = named ? libraryPartNamed(library.parts ?? [], named, drawn, library.typicals) : libraryTypicalPart(library.typicals, from!, drawn);
         // Who furnishes it stays the job's word: a swap from B5's maglock brought "(by others)" back onto a part EDC buys (St John's gap 13).
         const { byOthers: _theirs, ...bare } = picked;
         void _theirs;
@@ -488,10 +541,20 @@ function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
   return hit;
 }
 
-function libraryPartNamed(parts: readonly LibraryPart[], name: string, drawn: PartSpec): PartSpec {
+function libraryPartNamed(parts: readonly LibraryPart[], name: string, drawn: PartSpec, typicals: readonly Typical[] = []): PartSpec {
   const want = name.trim().toLowerCase();
   const hit = parts.find((part) => part.id === want || part.name.toLowerCase() === want) ?? parts.find((part) => part.name.toLowerCase().includes(want) || (part.part.productId ?? "").toLowerCase().includes(want));
   if (hit) return hit.part;
+  // A product a library Typical already draws, by its model ("verkada-ad34", "AD34"): Gaming Labs, hub job 90, had no
+  // library part for the AD34 the A13 and A18 wirings draw. Same kind as the drawn part only.
+  const bare = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = bare(name);
+  if (key.length >= 3) {
+    const drawnBy = typicals.flatMap((typical) => typicalWiring(typical)?.parts ?? []).filter((part) => part.kind === drawn.kind && part.productId && !/\be\.g\./i.test(part.productId));
+    const found = drawnBy.find((part) => bare(part.productId!) === key) ?? drawnBy.find((part) => bare(part.productId!).endsWith(key) || key.endsWith(bare(part.productId!)));
+    // replacePart moves the cables' landings to its terminals of the same role.
+    if (found) return found;
+  }
   // A camera or mount Plot's catalog knows draws over the drawn camera or mount: its art, words and size, the drawn part's
   // terminals and place (i-PRO had no library parts, so Wildwood's R11, N9 and P3 rows were typed by hand, hub job 71).
   const product = catalogProduct(name);

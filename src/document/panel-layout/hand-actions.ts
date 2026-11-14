@@ -59,8 +59,20 @@ export function doorLanding(host: Host, doorId: string) {
   throw new PanelHandError("That door lands on no panel yet. Put an ACP on the plan first.");
 }
 
+/**
+ * An intercom door that is its own controller (TD33, TD53) takes a port only when he pins one: its relay then runs into
+ * the panel (Haledon Municipal, hub job 98 gap 3: D-1-02's TD33 on ACP-1-03 port 2).
+ */
+export function ownControllerDoor(host: Host, doorId: string) {
+  for (const build of panelJob(host).builds) {
+    const door = build.ownController.find((one) => one.id === doorId || one.members.some((member) => member.id === doorId));
+    if (door) return { build, landing: { door, pimBus: undefined, aux: undefined } };
+  }
+  return null;
+}
+
 function setPort(host: Host, action: Extract<PanelHandAction, { type: "setPanelPort" }>): Host {
-  const { build, landing } = doorLanding(host, action.doorId);
+  const { build, landing } = ownControllerDoor(host, action.doorId) ?? doorLanding(host, action.doorId);
   const key = panelPortKey(build.panel.device.id, landing.door.id);
   if (action.board === null) return withOverride(host, key, undefined);
   if (landing.pimBus !== undefined || landing.aux) throw new PanelHandError(`${landing.door.name} has a ${gatewayModel(landing.door)} on the RS-485 chain. Plot places it on the chain, so it takes no port of its own.`);
@@ -80,6 +92,9 @@ function setSupply(host: Host, action: Extract<PanelHandAction, { type: "setPane
   const sfx = tagSuffix(build.panel.tag);
   const want = action.supply.trim().toUpperCase();
   const supply = build.supplies.find((one) => one.tag.toUpperCase() === want || supplyStem(one.tag, sfx).toUpperCase() === want);
+  // A supply he took off ("none") is not in the build: --plot puts it back.
+  const offKey = panelSupplyKey(build.panel.device.id, want);
+  if (!supply && !action.model?.trim() && offKey in overridesOf(host)) return withOverride(host, offKey, undefined, action.by);
   if (!supply) {
     const have = build.supplies.map((one) => supplyStem(one.tag, sfx));
     throw new PanelHandError(have.length ? `${build.panel.tag} has ${listed(have)}. Pick one of them.` : `${build.panel.tag} has no power supply to change.`);
@@ -87,6 +102,7 @@ function setSupply(host: Host, action: Extract<PanelHandAction, { type: "setPane
   const key = panelSupplyKey(build.panel.device.id, supplyStem(supply.tag, sfx));
   const model = action.model?.trim() ?? "";
   if (!model) return withOverride(host, key, undefined);
+  if (/^none$/i.test(model)) return withOverride(host, key, "none", action.by);
   const product = supplyByModel(model);
   if (!product) throw new PanelHandError(`Plot doesn't know the supply ${model}. It knows ${listed([...new Set(SUPPLY_CHOICES.map((one) => one.model))])}.`);
   // His pick of Plot's own model is no change: it follows Plot again.

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { libraryCodeOf } from "../document/typical-numbers.ts";
+import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
 import path from "node:path";
 import { ArgsError } from "./args.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
@@ -37,9 +37,10 @@ export function shownLibrary(root: string): TypicalsLibrary {
  * when the job has the code; an error naming both when neither has it.
  */
 export function libraryCopySteps(root: string, document: PlotDocument, code: string | undefined): PlotAction[] {
-  const want = code?.trim().toUpperCase();
+  const named = code !== undefined && LIBRARY_CODE.test(code);
+  const want = code?.replace(LIBRARY_CODE, "").trim().toUpperCase();
   if (!want || !/^[A-Z]+\d+$/.test(want)) return [];
-  if (document.typicals.some((t) => typicalCode(t).toUpperCase() === want || libraryCodeOf(t).toUpperCase() === want)) return [];
+  if (named ? jobCopyOfLibrary(document.typicals, want) : document.typicals.some((t) => typicalCode(t).toUpperCase() === want || libraryCodeOf(t).toUpperCase() === want)) return [];
   const library = shownLibrary(root);
   const source = library.typicals.find((t) => typicalCode(t).toUpperCase() === want);
   // A code in neither: say so in plain words, not the desk action's "not in this Project" (decisions audit 3).

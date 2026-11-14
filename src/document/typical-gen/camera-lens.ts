@@ -64,6 +64,8 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Verkada CM42": fixed(95, 2592),
   "Verkada CM42-S": fixed(99, 2592),
   "Verkada CF83-E": fisheye(180, 3520),
+  // Kent Place's CF81-E: 12MP on a 4056 x 3040 sensor, 175° across after dewarping (Verkada Fisheye Series data sheet, read 2026-11-14).
+  "Verkada CF81-E": fisheye(175, 3040),
   "Verkada CB53-E": zoom(109, 38, 2688),
   "Verkada CH53-E": heads(4, [105, 39], 2592),
   "Verkada CY53-E": heads(2, [103, 40], 2592),
@@ -76,6 +78,8 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   // Read 2026-11-03 (CH52-E page and datasheet, CB62-E datasheet, CD53-E page): lens angle before LDC.
   "Verkada CH52-E": heads(4, [89, 37], 2688),
   "Verkada CB62-E": zoom(107, 43, 3840),
+  // CB62-TE-F datasheet: 8-20 mm, horizontal 42° to 17° after LDC, 4K (Perth Amboy Marina, hub job 79).
+  "Verkada CB62-TE": zoom(42, 17, 3840),
   // CB52-E-F datasheet p.2 (read 2026-11-14; the CB52-E with FIPS firmware): 2.8-8 mm, horizontal 99° to 41° before LDC, 2688 x 1944.
   "Verkada CB52-E": zoom(99, 41, 2688),
   "Verkada CB52-E-F": zoom(99, 41, 2688),
@@ -88,6 +92,7 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Verkada CP52-E": zoom(55, 2, 2688),
   "Verkada CP52-E-F": zoom(55, 2, 2688),
   "Verkada CB63-TE": zoom(48, 13, 3840),
+  "Verkada CB63-512TE-HW": zoom(48, 13, 3840),
   // CR63-E datasheet p.2 (read 2026-11-10): 5.9-13.3 mm, horizontal 109° to 49° before LDC, 3840 x 2160.
   "Verkada CR63-E": zoom(109, 49, 3840),
   // i-PRO: i-pro.com product pages, 16:9 mode; matches i-PRO's Visio stencil.
@@ -105,9 +110,22 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "i-PRO WV-S4576L": fisheye(183, 2992),
   // Covenant House (hub job 70): the S8563L's three 3.1 mm heads are 108° across at 3328 px; the S85702's two 3.1 mm heads 104° at 3840 px.
   "i-PRO WV-S4576LA": fisheye(183, 2992),
+  // The 2026 4K line (hub job 102), 16:9: S25700-V2LN 4.3-8.6 mm 101° to 52°; S15700-V2LN 104° to 53°; S15701-Z3L 4.5-135 mm
+  // 62° to 2.5°; S8574L four 3.1 mm heads at 108°, all 3840 px.
+  "i-PRO WV-S25700-V2LN": zoom(101, 52, 3840),
+  "i-PRO WV-S15700-V2LN": zoom(104, 53, 3840),
+  "i-PRO WV-S15701-Z3L": zoom(62, 2.5, 3840),
+  "i-PRO WV-S8574L": heads(4, 108, 3840),
   "i-PRO WV-S8563L": heads(3, 108, 3328),
   "i-PRO WV-S85702-F3L": heads(2, 104, 3840),
   "i-PRO WV-S85702-F3L1": heads(2, 104, 3840),
+  // i-PRO datasheets (OneKey Omega, hub job 85): U31401-F2L 128° (16:9, 2688); U2540LA 100°; U85402-V2L two heads,
+  // 100° to 43°; U65301-Z1 10x, 62° to 6.7° (1080p); S1536LA 117° to 37° (2048 x 1536).
+  "i-PRO WV-U31401-F2L": fixed(128, 2688),
+  "i-PRO WV-U2540LA": fixed(100, 2688),
+  "i-PRO WV-U85402-V2L": heads(2, [100, 43], 2688),
+  "i-PRO WV-U65301-Z1": zoom(62, 6.7, 1920),
+  "i-PRO WV-S1536LA": zoom(117, 37, 2048),
   // Hanwha: hanwhavision.com and its datasheets.
   "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),
   "Hanwha PNM-9080VQ": heads(4, [119.5, 27.9], 1920),
@@ -115,6 +133,16 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Hanwha PNM-7000VD": heads(2, 50.4, 1920),
   // Luxfer (hub job 47), read 2026-11-14 on hanwhavision.com product pages and the PNM-7082RVD datasheet.
   "Hanwha QNV-C8083R": zoom(95, 29, 2592),
+  // OneKey Mt Vernon's QNV-C9011R: 3.0 mm fixed, 108° across at 3840 px (hanwhavision.com product page, read 2026-11-14).
+  "Hanwha QNV-C9011R": fixed(108, 3840),
+  // Lake Parsippany FD (hub job 80): QNV-C8011R 3.0 mm, 100° at 2592 px; QNV-6082R1 3.2 to 10 mm, 109° to 33° at 1920 px;
+  // QNF-C9010 185° on a 3008 px circle (hanwhavision.com product pages, read 2026-11-14).
+  "Hanwha QNV-C8011R": fixed(100, 2592),
+  "Hanwha QNV-6082R1": zoom(109, 33, 1920),
+  "Hanwha QNF-C9010": fisheye(185, 3008),
+  // Its 25x PTZ, 5 to 125 mm, 57.42° to 2.71° at 3840 px, and its 4K LPR bullet, 4.5 to 10 mm, 101.4° to 45.5° (same pages).
+  "Hanwha XNP-C9253R": zoom(57.42, 2.71, 3840),
+  "Hanwha PNO-A9081RLP": zoom(101.4, 45.5, 3840),
   "Hanwha XNF-8010RV": fisheye(192, 2048),
   "Hanwha XNF-8010R": fisheye(192, 2048),
   "Hanwha PNM-7082RVD": heads(2, [107, 56], 1920),

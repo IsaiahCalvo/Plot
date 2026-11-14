@@ -5,7 +5,7 @@ import { homeClosetOf } from "../links/index.ts";
 import { fmt, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { closetSwitchWords } from "./closet-switch-name.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
-import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
+import { ampChannelPlan, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
 
 /**
@@ -79,7 +79,10 @@ export function pagingRiser(host: SystemHost): SystemRiser {
   }
   for (const a of amps.filter((x) => !headIds.has(x.id))) {
     const product = ampProduct(a, host);
-    const watts = product?.rating ? `, ${product.channels ?? 2} x ${product.rating} W` : "";
+    // A four-channel NQ-A G2 on three zones reads "1 x 240 W + 2 x 120 W" (hub job 107 gap 1).
+    const plan = ampChannelPlan(host as never, a, product);
+    const groups = [...new Set(plan.map((one) => one.rating))].map((rating) => `${plan.filter((one) => one.rating === rating).length} x ${rating} W`);
+    const watts = product?.rating ? `, ${groups.join(" + ")}` : "";
     const where = (host as { closets?: unknown }).closets ? homeClosetOf(host as never, a)?.closet?.name : undefined;
     boxes.push({ id: `amp-${a.id}`, col: 1, text: `${a.name}${where && where !== closet?.name ? ` (${where})` : ""}: ${deviceField(a, "model") || product?.model || "NQ-A4060-G2"}${watts}` });
     // A Nyquist amplifier is on the network; any other takes the head end's line out.

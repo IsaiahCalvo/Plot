@@ -61,11 +61,15 @@ describe("default Stencil", () => {
     const created = createProject({ name: "Woodland Library" });
     expect(created.stencil.blocks.map((block) => block.name)).toEqual([
       // EDC mostly installs Verkada: its cameras lead (first-use ruling 2026-10-03).
-      ...["CD43", "CD53", "CD63", "CD43-E", "CD52-E", "CD53-E", "CD63-E", "CM42", "CM41-E", "CB53-E", "CB52-E", "CB62-E", "CB63-E", "CH52-E", "CH53-E", "CH63-E", "CY53-E", "CY63-E", "CP63-E", "CP52-E", "CF83-E", "CR63-E"].map((model) => `Verkada ${model}`),
+      ...["CD43", "CD53", "CD63", "CD43-E", "CD52-E", "CD53-E", "CD63-E", "CM42", "CM41-E", "CB53-E", "CB52-E", "CB62-E", "CB62-TE", "CB63-E", "CH52-E", "CH53-E", "CH63-E", "CY53-E", "CY63-E", "CP63-E", "CP52-E", "CF83-E", "CR63-E"].map((model) => `Verkada ${model}`),
       // The i-PRO camera line (ClickUp rebuilds, 2026-11-03).
-      ...["WV-S22500-F3L", "WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S4556L", "WV-S15500-V3LN", "WV-S4176A", "WV-S8543", "WV-S8544L", "WV-S4576L"].map((model) => `i-PRO ${model}`),
+      ...["WV-S22500-F3L", "WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S4556L", "WV-S15500-V3LN", "WV-S4176A", "WV-S8543", "WV-S8544L", "WV-S4576L", "WV-U31401-F2L", "WV-U2540LA", "WV-U85402-V2L", "WV-U65301-Z1", "WV-S1536LA"].map((model) => `i-PRO ${model}`),
+      // Hanwha cameras (jobs 79, 80).
+      ...["XND-C6083RV", "QNV-C8011R", "QNV-C9011R", "QNV-6082R1", "QNV-C8083R", "QNF-C9010", "PNM-7000VD"].map((model) => `Hanwha ${model}`),
       "C",
       "CR",
+      // The wireless lock gateway (jobs 79, 80).
+      "GW",
       "D",
       "DC",
       "MD",
@@ -119,6 +123,8 @@ describe("default Stencil", () => {
       "VS",
       // The solar power and LTE unit on a camera pole (Camden gap 1).
       "SOL",
+      // A point-to-point radio pair (Perth Amboy Marina, hub job 79).
+      "PTP",
     ]);
   });
 
@@ -126,7 +132,7 @@ describe("default Stencil", () => {
     const created = createProject({ name: "Galaxy" });
     const ip = created.stencil.categories.filter((category) => category.ip).map((category) => category.name);
     const dry = created.stencil.categories.filter((category) => !category.ip).map((category) => category.name);
-    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP", "Clocks IP", "Intrusion IP", "Viewing stations", "Solar power"]);
+    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP", "Clocks IP", "Intrusion IP", "Viewing stations", "Solar power", "Point-to-point radios"]);
     expect(dry).toEqual(["Doors", "Motions", "Buttons", "Data outlets", "Furniture", "Paging", "LENS", "Clocks", "Intrusion", "Desk stations"]);
     for (const name of ["C", "IC", "Switch", "WAP", "ACP"]) {
       expect(isIpBlock(created.stencil, findBlock(created.stencil, blockId(created, name))!)).toBe(true);
@@ -142,7 +148,7 @@ describe("default Stencil", () => {
     const d = findBlock(created.stencil, blockId(created, "D"));
     const dc = findBlock(created.stencil, blockId(created, "DC"));
     const cr = findBlock(created.stencil, blockId(created, "CR"));
-    expect(doors?.seriesIds).toEqual(["series-d", "series-dc", "series-cr"]);
+    expect(doors?.seriesIds).toEqual(["series-d", "series-dc", "series-cr", "series-gw"]);
     expect(d?.categoryId).toBe("doors");
     expect(dc?.categoryId).toBe("doors");
     expect(cr?.categoryId).toBe("doors");

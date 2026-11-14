@@ -14,8 +14,8 @@ export type SystemSurveyorPoint = SurveyPoint & { readonly headingDeg?: number }
 export type SystemSurveyorPage = { readonly page: number; readonly width: number; readonly height: number; readonly points: readonly SystemSurveyorPoint[] };
 
 type Box = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
-type Fill = Box & { readonly color: string; readonly alpha: number };
-type Word = { readonly text: string; readonly x: number; readonly y: number };
+export type Fill = Box & { readonly color: string; readonly alpha: number };
+export type Word = { readonly text: string; readonly x: number; readonly y: number };
 
 /** "FCAM-002", "MCAM-001", "AP-12": a System Surveyor tag. */
 const TAG = /^[A-Z]{1,8}-\d{1,4}$/;
@@ -23,10 +23,10 @@ const TAG = /^[A-Z]{1,8}-\d{1,4}$/;
 const MODEL = /^[A-Z0-9][A-Z0-9./-]{1,23}$/i;
 
 type PdfOps = { fnArray: number[]; argsArray: unknown[] };
-type PdfViewport = { width: number; height: number; convertToViewportPoint(x: number, y: number): number[] };
+export type PdfViewport = { width: number; height: number; convertToViewportPoint(x: number, y: number): number[] };
 type PdfTextItem = { str: string; transform: number[]; width: number; height: number };
-type PdfPage = { getViewport(o: { scale: number }): PdfViewport; getOperatorList(): Promise<PdfOps>; getTextContent(): Promise<{ items: unknown[] }> };
-type Pdfjs = { OPS: Record<string, number>; getDocument(o: Record<string, unknown>): { promise: Promise<{ numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> }> } };
+export type PdfPage = { getViewport(o: { scale: number }): PdfViewport; getOperatorList(): Promise<PdfOps>; getTextContent(): Promise<{ items: unknown[] }> };
+export type Pdfjs = { OPS: Record<string, number>; getDocument(o: Record<string, unknown>): { promise: Promise<{ numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> }> } };
 
 const center = (box: Box) => ({ x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 });
 const width = (box: Box) => box.x1 - box.x0;
@@ -44,7 +44,7 @@ function colored(hex: string): boolean {
 }
 
 /** Every filled path on the page, its box in the page's top-left units, its colour and its fill opacity. */
-async function pageFills(pdfjs: Pdfjs, page: PdfPage, view: PdfViewport): Promise<Fill[]> {
+export async function pageFills(pdfjs: Pdfjs, page: PdfPage, view: PdfViewport): Promise<Fill[]> {
   const O = pdfjs.OPS;
   const fills = new Set([O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]);
   const ops = await page.getOperatorList();
@@ -76,7 +76,7 @@ async function pageFills(pdfjs: Pdfjs, page: PdfPage, view: PdfViewport): Promis
   return out;
 }
 
-async function pageWords(page: PdfPage, view: PdfViewport): Promise<Word[]> {
+export async function pageWords(page: PdfPage, view: PdfViewport): Promise<Word[]> {
   const text = await page.getTextContent();
   return (text.items as PdfTextItem[])
     .filter((item) => typeof item.str === "string" && item.str.trim())

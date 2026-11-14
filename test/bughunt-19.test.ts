@@ -142,7 +142,8 @@ describe("bughunt 19: left from bughunt 18", { timeout: 180000 }, () => {
     const cabinets = async () => (await groups(JOB, "bom")).find((g) => g.heading === "Parts")!.rows.find((r) => r.cells["Part Number"] === "MA-EWR-10-17SD")!.cells.Qty;
     expect(await cabinets()).toBe("1");
     await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "19.4,7.3", "--location", "MDF", "--zone", "3, 4");
-    expect(await cabinets()).toBe("2");
+    // The head end's own amplifier is not bought beside the AMPs (hub job 99 gap 1), so its cabinet holds two of them.
+    expect(await cabinets()).toBe("1");
     await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "19.9,7.3", "--location", "MDF", "--zone", "5, 6");
     expect(await cabinets()).toBe("2");
   });

@@ -4,6 +4,7 @@ import { typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { isIntercomDoor } from "../panel-layout/doors.ts";
 import { deviceBuilding } from "../closet-homes.ts";
 
 /**
@@ -107,6 +108,8 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     return pools.get(key)!;
   };
   const job = panelJob(host as unknown as PanelHost);
+  // An exit reader is its door's second reader: the door buys one license (Haledon Municipal, hub job 98 gap 1).
+  const exitReaders = new Set(job.doors.filter((door) => door.exitOf).map((door) => door.id));
   // A PIM400-1501 hub is its own MonitorCast controller, an LP1501 inside with its one door license: its AD-400
   // doors take a license each too (South Amboy's 11, which no panel port holds; Nov 9 audit).
   if (job.builds.some((build) => build.family === "ipro")) {
@@ -129,7 +132,8 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     }
     if (build.family !== "verkada") continue;
     const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
-    for (const landing of build.landings) if (!gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc") onVerkada.add(landing.door.lead.id);
+    // An intercom door pinned to a port (its relay into the panel) is still in the intercom's license (hub job 98 gap 3).
+    for (const landing of build.landings) if (!gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf && !isIntercomDoor(landing.door)) onVerkada.add(landing.door.lead.id);
     for (const lock of build.wireless) onVerkada.add(lock.door.lead.id);
   }
   for (const device of devices) {
@@ -147,7 +151,7 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     for (const license of new Set(found)) add(forTerm(license, years), device, code, system);
     // A door with Verkada hardware EDC buys takes one even with no panel drawn yet; an intercom that is its
     // door's controller (A9) takes one only on a panel's count above.
-    if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom))) add(forTerm(LIC.door, years), device, code, system || "Access Control");
+    if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id))) add(forTerm(LIC.door, years), device, code, system || "Access Control");
   }
   const short = [...pools.values()].filter((pool) => pool.doors.length > pool.included);
   const extra = short.reduce((sum, pool) => sum + pool.doors.length - pool.included, 0);

@@ -1,5 +1,5 @@
 import { cableTypeIdFor } from "./cable-types.ts";
-import { keyNumbers } from "./typical-gen/parts.ts";
+import { keyedQtyField, keyNumbers } from "./typical-gen/parts.ts";
 import { NET_TYPICALS } from "./typical-gen/presets/net-index.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
@@ -54,7 +54,7 @@ function networkTypical(spec: TypicalSpec): Typical {
     title: titleOf(spec),
     subtitle: SUBTITLES[spec.code] ?? "",
     drawing: { kind: "generated", generator: "typical-gen", spec: null },
-    parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p)),
+    parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => ({ ...keyedPart(keys.get(p.id)!, p), ...keyedQtyField(spec, p) })),
     operation: emptyOperation(),
     notes: spec.notes?.paragraphs ?? [],
     defaultCable: codes.length ? { kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: count(code) })) } : { kind: "none" },

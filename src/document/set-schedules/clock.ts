@@ -1,4 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
+import { isWork } from "../device-status.ts";
 import { formatHeight } from "../typical-gen/parts.ts";
 import { CLOCK_HEIGHTS } from "../systems/clock-products.ts";
 import { clockDevices, clockProduct, CLOCK_ROLE_WORDS, faces, isIpClock, type ClockRole } from "../systems/clock-roles.ts";
@@ -59,10 +60,12 @@ export function clockSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  const count = (f: (r: ClockRole) => boolean) => list.filter((x) => f(x.role)).length;
-  const faceCount = (size: string) => list.filter((x) => SIZE[x.role] === size).reduce((s, x) => s + faces(x.role), 0);
-  const drops = list.filter((x) => isIpClock(x.role)).reduce((s, x) => s + faces(x.role), 0) + count((r) => r === "mc");
-  const poe = list.filter((x) => isIpClock(x.role)).reduce((s, x) => s + (poeWattsOf(host, x.device) || 4) * faces(x.role), 0);
+  // The totals are what the job buys and pulls: an existing master clock that stays counts in none (Clinton Twp, hub job 105 gap 8).
+  const work = list.filter((x) => isWork(x.device));
+  const count = (f: (r: ClockRole) => boolean) => work.filter((x) => f(x.role)).length;
+  const faceCount = (size: string) => work.filter((x) => SIZE[x.role] === size).reduce((s, x) => s + faces(x.role), 0);
+  const drops = work.filter((x) => isIpClock(x.role)).reduce((s, x) => s + faces(x.role), 0) + count((r) => r === "mc");
+  const poe = work.filter((x) => isIpClock(x.role)).reduce((s, x) => s + (poeWattsOf(host, x.device) || 4) * faces(x.role), 0);
   const totals: [string, string][] = [
     ["16 in clock faces", String(faceCount("16 in"))], ["12 in clock faces", String(faceCount("12 in"))], ["Digital clocks", String(count((r) => r === "dw"))],
     ["Double mounts", String(count((r) => r === "cw2" || r === "cp2"))], ["Wire guards", String(count((r) => r === "cwg"))], ["Master clocks", String(count((r) => r === "mc"))],

@@ -128,6 +128,40 @@ export const EDC_Q3 = pole("Q3", "Verkada License Plate Camera – Pole", {
   ],
 });
 
+/**
+ * Q10: the LPR bullet on a pole with no network cable, on a Verkada GC31-E cellular gateway (Haledon ALPR, job 88:
+ * two CB63s per intersection pole, each pole on its own gateway). GC31-E web page: IP66, 2 PoE++ out ports with 60 W
+ * between them, powered by 802.3bt PoE++ (ACC-POE-90W-E outdoor injector, which it can mount on), 54 V DC or 12 to 36 V
+ * DC. So no NEMA box, no surge protector and no copper home run: 120 V at the pole feeds the injector. The pole mount
+ * is the bullet's own ACC-CAM-MNT-CBPOLE-1 (straps 1.9 to 6.0 in, install guide V1.1).
+ */
+const GC31 = { id: "GW", label: "Verkada GC31-E Cellular Gateway (IP66)", key: "Verkada, Outdoor Cellular Gateway, GC31-E" };
+export const EDC_Q10 = pole("Q10", "Verkada License Plate Camera – Pole, Cellular Gateway", {
+  camera: "CB63-TE",
+  mounts: ["ACC-CAM-MNT-CBPOLE-1"],
+  mountHeightIn: 108,
+  views: [{ ...POLE_VIEW, heightDim: true, conduit: ["Outdoor Patch Cable", "Up The Pole"] }],
+  cableCode: "PWR",
+  label: "",
+  home: "To 120VAC Pole Power (by others)",
+  homeCallout: ["120VAC Pole Power", "(by others)"],
+  enclosures: [GC31],
+  chain: [
+    { kind: "converter", label: "PoE++ Injector", connector: "none", key: "Verkada, Outdoor PoE++ Injector, 90 W, ACC-POE-90W-E", ports: ["AC In", "PoE Out"], rank: 20 },
+    { kind: "converter", label: "Cellular Gateway", within: "GW", feed: "Outdoor Patch Cable (by Others)", ports: ["PoE In", "PoE Out"], rank: 21 },
+    { kind: "camera", feed: "Outdoor Patch Cable (3' Length Minimum, by Others)" },
+  ],
+  noteHeading: "LPR Mounting (Verkada):",
+  notes: [
+    "Mount the camera 8 to 10 ft above the ground, upright, not rotated.",
+    "Aim within 30° of the plate, up and down and side to side; 45° is fine in parking lots, 15° on highways.",
+    "Keep plates within 115 ft (35 m); up to three lanes at speeds to 80 mph.",
+    "Do not face east or west along the horizon (sun glare). No overhang in front of the IR.",
+    "One gateway feeds up to two cameras from its two PoE++ ports (60 W between them). Each camera needs a video data license on the gateway.",
+    "Mount the gateway high on the pole, antennas up; check the cell signal in Command before the camera goes up.",
+  ],
+});
+
 const PTZ = { CAM: "CP63-E", MK1: "CP63-CAP", MK2: "ACC-MNT-XLARM-1" };
 const PTZ_KEYS = { MK1: "Verkada, Pendant Cap (included with Camera)" };
 /** CP63-E datasheet p.2: 802.3bt Type 3, 48 W with IR, 51 W extended temperature; p.6: ACC-POE-90W-NA injector. */
@@ -159,6 +193,23 @@ export const EDC_S1: TypicalSpec = {
   notes: { heading: S1_BASE.notes!.heading, paragraphs: [...S1_BASE.notes!.paragraphs, PTZ_POE, SHORT_COPPER_POLE] },
   // Under the key list, clear of the elevation (O2's one note line has no room under it).
   sceneNotesAt: [0.4286, 3.75],
+};
+
+/**
+ * R17: the CH63-E multisensor on a pole (Perth Amboy Marina, hub job 79; jobs 74 and 76 too): S1's stack with
+ * the four-camera pendant cap (ACC-MNT-HPEND-1) on the large arm, on the pole mount, as Verkada's mount
+ * matrix pairs them. The CH63-E takes 802.3bt Type 3 power, as the PTZ does.
+ */
+const R17_BASE = swapDevices(COL_O2, "R17", "Verkada CH63-E Multisensor – Pole", { CAM: "CH63-E", MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" });
+const CH_POE = "The camera needs 802.3bt Type 3 power: a 60 W PoE switch port or an 802.3bt injector. Any surge protector on its cable must be rated for 802.3bt.";
+export const EDC_R17: TypicalSpec = {
+  ...R17_BASE,
+  sceneStack: EDC_S1.sceneStack!,
+  sceneDrop: EDC_S1.sceneDrop!,
+  // Bubble 1 on the dome: the CH63-E hangs higher than the PTZ, whose bubble sits under it on S1.
+  sceneMove: EDC_S1.sceneMove!.map((move) => (move.items[0] === 241 ? { ...move, by: [0.221, -0.46] as [number, number] } : move)),
+  notes: { heading: R17_BASE.notes!.heading, paragraphs: [...R17_BASE.notes!.paragraphs, CH_POE, SHORT_COPPER_POLE] },
+  sceneNotesAt: EDC_S1.sceneNotesAt!,
 };
 
 /**
@@ -203,5 +254,19 @@ export const EDC_S3: TypicalSpec = {
   notes: { heading: S3_BASE.notes!.heading, paragraphs: [...S3_BASE.notes!.paragraphs, `3. ${CP52_POE}`] },
 };
 
+/**
+ * S4: i-PRO's WV-U65301-Z1 PTZ on its 4-screw wall bracket (OneKey Omega, hub job 85: the library had no i-PRO PTZ),
+ * S2's drawing with i-PRO's parts. The camera fixes to the bracket's plate itself, as on R3, so bubble 2 names that.
+ */
+const S4_BASE = swapDevices(RC_P3, "S4", "i-PRO WV-U65301-Z1 PTZ – Wall Bracket", { CAM: "WV-U65301-Z1", MK2: "WV-QWL506-W" }, { MK1: "i-PRO, Mounting Plate (included with Camera)" });
+export const EDC_S4: TypicalSpec = {
+  ...S4_BASE,
+  sceneStack: EDC_S2.sceneStack!,
+  sceneDrop: EDC_S2.sceneDrop!,
+  scenePaths: EDC_S2.scenePaths!,
+  sceneMove: EDC_S2.sceneMove!,
+  notes: { heading: S4_BASE.notes!.heading, paragraphs: [...S4_BASE.notes!.paragraphs, "3. The camera takes 802.3at (PoE+) for its heater; 802.3af or 12 VDC runs it without."] },
+};
+
 /** Pole, PTZ and LPR typicals in library order. */
-export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3];
+export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_Q10];

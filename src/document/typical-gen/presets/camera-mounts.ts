@@ -178,4 +178,17 @@ const toSwitch = (spec: TypicalSpec): TypicalSpec => ({
 });
 
 /** The mount Typicals, in library order. */
-export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22, EDC_N25].map(toSwitch);
+/**
+ * R18: the CY53-E on its YJBOX-1 on an inside wall (Hawthorne Library, hub job 84: three wall cameras inside, and
+ * the library had only the exterior corner R8). R7's drawing with the inside words: the wall, the view's caption
+ * and the ceiling over it.
+ */
+export const EDC_R18: TypicalSpec = {
+  ...EDC_R7,
+  code: "R18",
+  title: "Camera Type R18: Verkada CY53-E Dual-Sensor – Interior Wall, Junction Box",
+  sceneDrop: [...EDC_R7.sceneDrop!, 62, 73, 98],
+  sceneCopy: [...EDC_R7.sceneCopy!, { items: [62, 73, 98], by: [0, 0], text: { 62: "Interior Wall", 73: "Wall Mounted – Interior", 98: "Ceiling" } }],
+};
+
+export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22, EDC_N25, EDC_R18].map(toSwitch);

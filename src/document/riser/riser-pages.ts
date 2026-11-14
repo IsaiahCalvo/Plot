@@ -81,7 +81,8 @@ export function riserKindTitle(model: Pick<RiserModel, "hidden"> & { readonly gr
   const real = [...drawn].filter((system) => system !== "network");
   if (model.sound && real.length === 1 && real[0] === "paging") return "Sound System Riser";
   if (real.length === 1) return `${titleCase(RISER_SYSTEM_LABELS[real[0]!])} Riser`;
-  if (real.length === 0 && drawn.has("network")) return "Network Riser";
+  // No system drawn at all (Linde Alpha, hub job 109 gap 5: closets and their fiber backbones only) is a network riser too.
+  if (real.length === 0 && (drawn.has("network") || (model.groups !== undefined && drawn.size === 0))) return "Network Riser";
   const shown = RISER_SYSTEMS.filter((system) => !model.hidden.includes(system));
   return shown.length === 1 ? `${titleCase(RISER_SYSTEM_LABELS[shown[0]!])} Riser` : "Security Systems Riser";
 }

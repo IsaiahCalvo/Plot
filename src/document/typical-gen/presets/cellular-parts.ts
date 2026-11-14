@@ -16,6 +16,9 @@ export const AMP_1300: PartSpec = {
   size: { w: 19, h: 12, d: 2.5 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both",
   terminals: [
     n("OUT1", "OUTSIDE 1"),
+    // Split mode (M7 note 6): a donor per band on OUTSIDE 1 to 3 (Woodbury West End, hub job 103 gap 2).
+    n("OUT2", "OUTSIDE 2"),
+    n("OUT3", "OUTSIDE 3"),
     n("IN", "INSIDE"),
     { name: "ETH", text: "ETHERNET", jack: "rj45", role: "data" },
     { name: "AC", text: "POWER SUPPLY", jack: "cord", role: "mains" },
@@ -60,6 +63,9 @@ const coupler = (id: string, model: string, label: string, keyText: string, port
 /** -10 dB tap 859119: the near dome on TAP, the rest of the run on THRU (Wilson: "2 antennas ... similar power with uneven cable runs"). */
 export const TAP = coupler("TAP", "859119", "Tap, -10 dB", "WilsonPro, Tap, -10 dB, 50 Ohm, 859119", [["IN", "INPUT"], ["TAP", "TAP"], ["THRU", "THRU"]], 118);
 /** 2-way splitter 859105, -3 dB. */
+/** -7 dB tap 859120: EDC's addon designs chain three of them, a dome on each TAP and the last THRU to the far dome (hub job 103). */
+export const TAP_7DB = coupler("TAP", "859120", "Tap, -7 dB", "WilsonPro, Tap, -7 dB, 50 Ohm, 859120", [["IN", "INPUT"], ["TAP", "TAP"], ["THRU", "THRU"]], 118);
+
 export const SPLITTER = coupler("SPL", "859105", "Splitter, 2-Way", "WilsonPro, Splitter, 2-Way, -3 dB, 50 Ohm, 859105", [["IN", "INPUT"], ["OUT1", "OUTPUT 1"], ["OUT2", "OUTPUT 2"]], 118);
 
 /** Dome ceiling antenna 304412, through the tile on its N connector. */

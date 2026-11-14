@@ -48,6 +48,19 @@ function near(a: Device, b: Device): number {
 
 /** The door each piece of hardware belongs to, by Device id. Hardware with no door is left out. */
 export function doorOfHardware(stencil: Stencil, devices: readonly Device[], sheets: readonly Sheet[] = []): Map<string, Device> {
+  return hardwareOfDoors(stencil, devices, sheets).attached;
+}
+
+/** "D-1-05 Exit", "CR-1-05 out", "101A (Egress Reader)": the door an exit reader reads out of, and the words that say so. */
+const EXIT_WORDS = /\s*[-\u2013(]?\s*\b(exit|out|egress)(\s+reader)?\s*\)?\s*$/i;
+
+/**
+ * The door each piece of hardware belongs to, and the exit readers among them: a second reader whose Door field names
+ * another door's Tag or name ("D-1-05 Exit", "CR-1-05") reads out of that door. It is that door's hardware, so the door
+ * prints once and buys one door license, while the reader still takes its own reader port (Haledon Municipal, hub job
+ * 98 gap 1: five in/out doors printed as ten and bought five door licenses too many).
+ */
+export function hardwareOfDoors(stencil: Stencil, devices: readonly Device[], sheets: readonly Sheet[] = []): { attached: Map<string, Device>; exits: Map<string, Device> } {
   const out = claimedByDoors(stencil, devices, sheets);
   // Hardware no Door Block claims still makes a door (door-groups.ts): its
   // first Device leads the row and the rest belong to it.
@@ -56,7 +69,27 @@ export function doorOfHardware(stencil: Stencil, devices: readonly Device[], she
       if (member !== group.lead) out.set(member.id, group.lead);
     }
   }
-  return out;
+  const exits = new Map<string, Device>();
+  const rows = devices.filter((device) => doorRoleOf(stencil, device) !== null && !out.has(device.id));
+  for (const reader of rows) {
+    const named = deviceField(reader, "door").trim().toLowerCase();
+    if (!named || doorRoleOf(stencil, reader) !== "reader") continue;
+    const base = named.replace(EXIT_WORDS, "").trim();
+    const target = rows.find(
+      (other) =>
+        other !== reader &&
+        !exits.has(other.id) &&
+        // Its Tag, the D- point name its Tag gives an unnamed door (CR-1-05 prints D-1-05), or the name it was given.
+        (other.name.toLowerCase() === base ||
+          (!deviceField(other, "door").trim() && other.name.toLowerCase().replace(/^[a-z]+(?=-)/, "d") === base) ||
+          (base !== named && other.buildingFloor === reader.buildingFloor && names(other).includes(base))),
+    );
+    if (!target) continue;
+    exits.set(reader.id, target);
+    for (const [id, lead] of out) if (lead === reader) out.set(id, target);
+    out.set(reader.id, target);
+  }
+  return { attached: out, exits };
 }
 
 function impliedGroups(stencil: Stencil, devices: readonly Device[], claimed: ReadonlyMap<string, Device>, sheets: readonly Sheet[]): DoorGroup[] {
@@ -97,13 +130,16 @@ export function doorHardware(stencil: Stencil, devices: readonly Device[], sheet
   const out = new Map<string, DoorHardware>();
   const byId = new Map(devices.map((device) => [device.id, device]));
   const claimed = claimedByDoors(stencil, devices, sheets);
+  const attached = doorOfHardware(stencil, devices, sheets);
   for (const group of impliedGroups(stencil, devices, claimed, sheets)) {
+    // An exit reader's group is its door's hardware, not a door of its own.
+    if (attached.has(group.lead.id)) continue;
     const role = doorRoleOf(stencil, group.lead);
     const entry: DoorHardware = { reader: [], contact: [], rex: [], name: group.name };
     if (role && role !== "door") entry[role].push(group.lead.name);
     out.set(group.lead.id, entry);
   }
-  for (const [hardwareId, door] of doorOfHardware(stencil, devices, sheets)) {
+  for (const [hardwareId, door] of attached) {
     const device = byId.get(hardwareId);
     const role = device ? doorRoleOf(stencil, device) : null;
     if (!device || !role || role === "door") continue;

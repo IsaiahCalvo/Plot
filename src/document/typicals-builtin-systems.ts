@@ -1,5 +1,5 @@
 import { cableTypeIdFor } from "./cable-types.ts";
-import { keyNumbers } from "./typical-gen/parts.ts";
+import { keyedQtyField, keyNumbers } from "./typical-gen/parts.ts";
 import { LENS_TYPICALS } from "./typical-gen/presets/lens-index.ts";
 import { CLOCK_TYPICALS } from "./typical-gen/presets/clock.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
@@ -40,13 +40,13 @@ const SUBTITLES: Readonly<Record<string, string>> = {
 };
 
 /** "Tomar, LED Strobe, Blue, with Bezel, LENSRECT37B" -> maker, description, part number. */
-function keyedPart(key: number, p: PartSpec, makers?: readonly string[]): TypicalPart {
+function keyedPart(key: number, p: PartSpec, makers?: readonly string[], spec?: TypicalSpec): TypicalPart {
   const words = (p.keyText ?? p.label).split(", ");
   // With a makers list, only those lead a row ("Pipe Mast, 1-1/4\", ..." names no maker).
   const maker = words.length >= 3 && (!makers || makers.includes(words[0]!)) ? words[0]! : "";
   const partNumber = maker ? words[words.length - 1]! : "";
   const description = maker ? words.slice(1, -1).join(", ") : words.join(", ");
-  return { key, description, maker, partNumber, byOthers: !!p.byOthers, ...(p.qty && p.qty >= 2 ? { qty: p.qty } : {}) };
+  return { key, description, maker, partNumber, byOthers: !!p.byOthers, ...(spec ? keyedQtyField(spec, p) : p.qty && p.qty >= 2 ? { qty: p.qty } : {}) };
 }
 
 export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: string, makers?: readonly string[]): Typical {
@@ -66,7 +66,7 @@ export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: st
     title: "Detail",
     subtitle,
     drawing: { kind: "generated", generator: "typical-gen", spec: null },
-    parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p, makers)),
+    parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p, makers, spec)),
     operation: emptyOperation(),
     notes: spec.notes?.paragraphs ?? [],
     defaultCable: codes.length ? { kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) } : { kind: "none" },

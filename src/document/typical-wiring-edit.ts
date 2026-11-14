@@ -119,7 +119,23 @@ function applyCableEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
       const part = findPart(spec, edit.part);
       // The library product's terminals and words; this Typical's place for it.
       const next: PartSpec = { ...structuredClone(edit.with), id: part.id, mount: part.mount, slot: part.slot, face: part.face };
-      return withPart(spec, next);
+      // A landing on a terminal the new part names otherwise (A1's "RS-485:A", the AD34's "RS485-A") moves to the new
+      // part's terminal of the same role, in order, so the cables keep landing (Gaming Labs, hub job 90).
+      const names = new Set(next.terminals.map((t) => t.name));
+      const used = new Set<string>();
+      const moved = new Map<string, string>();
+      const landed = new Set(spec.cables.flatMap((c) => c.conductors.flatMap((k) => k.to.filter((at) => at.part === part.id).map((at) => at.terminal))));
+      for (const old of part.terminals) {
+        if (names.has(old.name) || !landed.has(old.name) || !old.role) continue;
+        const to = next.terminals.find((t) => t.role === old.role && !used.has(t.name) && !landed.has(t.name));
+        if (to) used.add(to.name), moved.set(old.name, to.name);
+      }
+      const replaced = withPart(spec, next);
+      if (moved.size === 0) return replaced;
+      return {
+        ...replaced,
+        cables: replaced.cables.map((c) => ({ ...c, conductors: c.conductors.map((k) => ({ ...k, to: k.to.map((at) => (at.part === part.id && moved.has(at.terminal) ? { ...at, terminal: moved.get(at.terminal)! } : at)) })) })),
+      };
     }
     case "setWallMount": {
       const part = findPart(spec, edit.part);

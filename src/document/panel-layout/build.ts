@@ -155,7 +155,17 @@ export function familyOfDoors(doors: readonly JobDoor[]): PanelFamily {
 export function hasDryLock(door: JobDoor, family: PanelFamily): boolean {
   const spec = door.wiring;
   if (!spec) return family !== "verkada";
-  return spec.cables.some((cable) => isLockCable(spec, cable) && /lock power/i.test(cable.home ?? ""));
+  if (spec.cables.some((cable) => isLockCable(spec, cable) && /lock power/i.test(cable.home ?? ""))) return true;
+  // Mercury, AMAG and i-PRO relays are dry: a lock run a Verkada Typical homes to the controller (B5 copied onto an
+  // MP1502, Linden PAL, hub job 97) still needs a lock supply output. lockRunsToPanel says so on the panel.
+  return family !== "verkada" && lockRunsToPanel(door, family);
+}
+
+/** A door on a dry-relay panel whose Typical homes its lock run to the panel, not to a lock supply. */
+export function lockRunsToPanel(door: JobDoor, family: PanelFamily): boolean {
+  const spec = door.wiring;
+  if (!spec || family === "verkada" || family === "lens") return false;
+  return spec.cables.some((cable) => isLockCable(spec, cable) && !/lock power/i.test(cable.home ?? ""));
 }
 
 /** Reader, lock and other door gear: a door with none of them and a door contact is a monitor point. */
@@ -416,7 +426,8 @@ function mercuryBusBoards(boards: readonly PlacedBoard[]): PlacedBoard[] {
 export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null, issued: ReadonlyMap<string, IssuedPort> | null = null): PanelBuild {
   // A Verkada intercom door is its own controller: it takes no port on this panel, whatever
   // its boards are, so it never turns a Mercury panel into a Verkada one. Alone, it still says Verkada.
-  const intercoms = given.filter(isIntercomDoor);
+  // One he pinned to a port runs its relay into the panel instead, and takes that port (hub job 98 gap 3).
+  const intercoms = given.filter((door) => isIntercomDoor(door) && !hand?.ports.has(door.id));
   const rest = given.filter((door) => !intercoms.includes(door));
   const wired = rest.filter((door) => !door.gateway);
   const family = panel.family ?? familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given);
@@ -497,7 +508,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // A Verkada intercom door (A9) powers its strike from a lock supply its relay switches (intercomDry above):
   // the supply is real and needs an output, on a Verkada panel too, whose doors are wet (bughunt 16).
   const sfx = tagSuffix(panel.tag);
-  const power = supplies(family, panel.tag, dry.length + intercomDry.length, amag?.cabinet ?? null, lsp, kit).map((s): PlacedSupply => {
+  // His "none" takes a supply off (Ringwood Cooper, job 89: the AC12 powers its one reused strike off PoE+, no supply bought).
+  const handNone = (s: PlacedSupply): boolean => /^none$/i.test(hand?.supplies.get(supplyStem(s.tag, sfx)) ?? "");
+  const power = supplies(family, panel.tag, dry.length + intercomDry.length, amag?.cabinet ?? null, lsp, kit).filter((s) => !handNone(s)).map((s): PlacedSupply => {
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;
     if (model && !product) notes.push({ text: `Supply unknown: you picked ${model} for ${s.tag}, and Plot doesn't know it. Plot draws ${s.product.model}.` });
@@ -553,8 +566,11 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     if (onAux(door)) return { door, board: auxBoard!, port: 0, lockOutput: null, dryLock: false, aux: true, pimBus: chain! };
     const got = ports.at.get(door);
     const board = got?.board ?? null;
-    const dryLock = dry.includes(door);
+    // A Verkada board's lock outputs are wet: with its lock supply taken off, the door's lock runs on the board.
+    const dryLock = dry.includes(door) && (lockSupplies.length > 0 || family !== "verkada");
     let lockOutput: Landing["lockOutput"] = null;
+    if (dryLock && lockRunsToPanel(door, family)) notes.push({ door: door.name, text: `Lock run: ${doorWords(door)}'s Typical runs its lock to the access control panel, but ${panel.tag}'s relays are dry and cannot power it. Plot lands it on a lock supply output; set the lock run's home to To Lock Power Supply on the Typical so its drawing says so.` });
+    if (dryLock && lockSupplies.length === 0) notes.push({ door: door.name, text: `No lock supply: ${doorWords(door)} needs a lock output, and ${panel.tag} has no lock power supply. Pick one with plot panel supply.` });
     if (dryLock && lockSupplies.length > 0) {
       lockOutput = lockKept.get(door) ?? nextLock();
       if (!lockOutput) notes.push({ door: door.name, text: `No lock output: ${doorWords(door)} needs a lock output, and ${lockSupplies.map((s) => `${s.tag} (${s.product.model})`).join(" and ")} ${lockSupplies.length > 1 ? "have" : "has"} ${lockSlots.length}, all taken. Pick a supply with more outputs.` });

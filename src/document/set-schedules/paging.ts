@@ -1,7 +1,7 @@
 import { isWork } from "../device-status.ts";
 import { deviceField, type Device } from "../device.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
-import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { ampChannelPlan, ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
 import { bubbleCable, byFloorThenTag, cableCodesOf, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -49,7 +49,7 @@ export function longestOf(host: SetScheduleHost, z: Zone): number | null {
 export function zoneSchedule(host: SetScheduleHost): SetTable {
   const rows = pagingZones(host).map((z) => {
     const longest = longestOf(host, z);
-    const rating = z.amp?.product?.rating;
+    const rating = z.amp?.rating ?? z.amp?.product?.rating;
     // A zone of network speakers only has no 70 V line: no line volts, taps or line length limit, and its cable is
     // the speakers' own data cable. CPC High Point's three Algo speakers read "70 V, 0 W, U1, 9000 ft" (look pass 11).
     const ip = z.speakers.every((s) => s.ip || s.onLine) && z.speakers.some((s) => s.ip);
@@ -88,15 +88,18 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
   const zones = pagingZones(host);
   const rows = ampScheduleDevices(host).sort(byFloorThenTag).flatMap((amp) => {
     const product = ampProduct(amp, host as never);
-    const rating = product?.rating;
     const nyquist = /^NQ-A\d/.test(product?.model ?? "");
     // A TPU or any one-line amplifier has one 70 V output: one row, not a "Spare" second channel it lacks (Specialty Steel gap 1).
-    const channels = Math.max(1, product?.channels ?? 2);
-    return Array.from({ length: channels }, (_, i) => i + 1).map((channel) => {
+    // A four-channel NQ-A G2 on three or four zones runs single channels at half the watts (hub job 107 gap 1).
+    const plan = ampChannelPlan(host as never, amp, product);
+    return plan.map((one, at) => {
+      const channel = at + 1;
+      const rating = one.rating;
       const z = zones.find((x) => x.amp?.device.id === amp.id && x.amp.channel === channel);
+      const mode = nyquist ? (one.bridged ? "Bridged, " : "Single, ") : "";
       return {
         deviceIds: [amp.id],
-        cells: [amp.name, deviceField(amp, "model") || product?.model || "", nyquist ? "Bridged, 70 V" : z?.lineVs.length === 1 ? `${z.lineVs[0]} V` : "70 V", String(channel), rating ? String(rating) : "",
+        cells: [amp.name, deviceField(amp, "model") || product?.model || "", `${mode}${z?.lineVs.length === 1 ? z.lineVs[0] : 70} V`, String(channel), rating ? String(rating) : "",
           z ? [z.number, z.name].filter(Boolean).join(" ") : "Spare", z ? fmt(z.watts) : "", z && rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist || /^NQ-/.test(product?.model ?? "") ? "Nyquist network" : ampInputText(host, amp), ampPowerText(host, amp)],
       };
     });

@@ -20,11 +20,13 @@ import { libraryCopySteps } from "./library.ts";
 import { typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
-import { libraryCodeOf } from "../document/typical-numbers.ts";
+import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
 import { readSystemSurveyorPages, type SystemSurveyorPage } from "./system-surveyor.ts";
+import { readEdcVisioPages } from "./edc-visio.ts";
+import { accessDoors } from "../document/set-schedules/access.ts";
 import { openJob } from "./session.ts";
 import type { Step } from "./session.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
@@ -115,13 +117,17 @@ function fieldActions(document: PlotDocument, deviceId: string, args: Args): Plo
  * code wins when it has one (bughunt 5).
  */
 export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: string): string {
+  if (LIBRARY_CODE.test(text)) {
+    const copy = jobCopyOfLibrary(document.typicals, text);
+    return copy ? typicalCode(copy) : text.replace(LIBRARY_CODE, "");
+  }
   const want = text.trim().toUpperCase();
   if (!want || document.typicals.some((t) => typicalCode(t).toUpperCase() === want)) return text;
   const hit = document.typicals.find((t) => libraryCodeOf(t).toUpperCase() === want);
   return hit ? typicalCode(hit) : text;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again; TBD when nobody knows the length yet: the Length cell prints TBD and Issue says so once), --reach cable|cell|wifi (how it reaches the network: the owner's LAN, an LTE modem straight to the cloud, or its own Wi-Fi gateway at the Device such as a Verkada GW31-E on a pole, which homes it to no closet and pulls no cable; blank follows the model, and the System Diagram draws a cell Device under a cell cloud and a Wi-Fi Device on a dashed wireless link), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again; TBD when nobody knows the length yet: the Length cell prints TBD and Issue says so once), --reach cable|cell|wifi (how it reaches the network: the owner's LAN, an LTE modem straight to the cloud, or its own Wi-Fi gateway at the Device such as a Verkada GW31-E on a pole, which homes it to no closet and pulls no cable; blank follows the model, and the System Diagram draws a cell Device under a cell cloud and a Wi-Fi Device on a dashed wireless link), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library; library:V2 takes the library's V2 even when the job has its own V2), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 /** A BK22 keypad Typical on RS-485 (library I3 and the job's copies), not the PoE one (I13). */
 function rs485Keypad(typical: Typical | undefined): boolean {
@@ -141,6 +147,23 @@ function poeKeypadArgs(typicals: readonly (Typical | undefined)[], args: Args): 
   const next = new Map(args.flags);
   next.delete("cable");
   next.set("typical", ["I13"]);
+  return { ...args, flags: next };
+}
+
+/**
+ * `--door D-1-04`, the door's name as the pages print it, joins that door: the Door field holds a member's tag, so a
+ * printed name no Device or Door field carries is turned into the door's lead tag (CR-1-04). OneKey Omega (hub job
+ * 85 gap 3): the intercom took a second D-1-04 of its own, on its own port, with a third MR52.
+ */
+function printedDoorArgs(document: PlotDocument, args: Args): Args {
+  const given = flag(args, "door")?.trim();
+  if (!given) return args;
+  const want = given.toLowerCase();
+  if (document.devices.some((device) => device.name.trim().toLowerCase() === want || deviceField(device, "door").trim().toLowerCase() === want)) return args;
+  const door = accessDoors(document as never).find((one) => one.door.trim().toLowerCase() === want);
+  if (!door) return args;
+  const next = new Map(args.flags);
+  next.set("door", [door.lead.name]);
   return { ...args, flags: next };
 }
 
@@ -214,17 +237,18 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device import",
-    usage: 'plot device import <job> (--survey points.json | --system-surveyor layout.pdf) --sheet B01 [--page 1] [--map "NDEB=CR:C3,CM42=C:N1"] [--dry-run]',
+    usage: 'plot device import <job> (--survey points.json | --system-surveyor layout.pdf | --edc-visio design.pdf) --sheet B01 [--page 1] [--map "NDEB=CR:C3,CM42=C:N1"] [--dry-run]',
     summary:
-      "Place Survey's points, or a System Surveyor layout's markers, as Devices, one undo step (South Amboy gap 10, Greenwich PD gap 4). --survey reads Survey's \"survey-points\" export: each page's size and each point's x, y (its center from the page's top left, in the page's units), category, tag and location. --system-surveyor reads System Surveyor's layout PDF itself: each tag (FCAM-002) at its colored marker, the model under the tag (CM42) as its category, and the way its cone opens as its aim; place that same PDF page as the Sheet's floor plan first. --sheet names the plan Sheet whose floor plan is that page (--page picks the page, else the floor plan's own); Plot places each point through where the plan sits on the Sheet. --map gives each category a Block and, after a colon, a Typical; a category that names a Block needs no map. The survey's tag is kept as the Device's old tag, so a second import skips points already placed. The reply lists what it placed per Block, each point it skipped with why, and the aims it set.",
+      "Place Survey's points, or a System Surveyor layout's markers, as Devices, one undo step (South Amboy gap 10, Greenwich PD gap 4). --survey reads Survey's \"survey-points\" export: each page's size and each point's x, y (its center from the page's top left, in the page's units), category, tag and location. --system-surveyor reads System Surveyor's layout PDF itself: each tag (FCAM-002) at its colored marker, the model under the tag (CM42) as its category, and the way its cone opens as its aim; place that same PDF page as the Sheet's floor plan first. --edc-visio reads EDC's own Visio design PDF the same way: each tag (INT-2, MS-INT-1) at its nearest colored dot, the legend's model for that color as its category (the tag's letters when the legend gives one color to several models), and its one cone as its aim. --sheet names the plan Sheet whose floor plan is that page (--page picks the page, else the floor plan's own); Plot places each point through where the plan sits on the Sheet. --map gives each category a Block and, after a colon, a Typical; a category that names a Block needs no map. The survey's tag is kept as the Device's old tag, so a second import skips points already placed. The reply lists what it placed per Block, each point it skipped with why, and the aims it set.",
     run: async (ctx, args) => {
       const survey = flag(args, "survey");
-      const ss = flag(args, "system-surveyor");
-      if (!survey && !ss) throw new Error("Give --survey points.json (Survey's export) or --system-surveyor layout.pdf (System Surveyor's layout export).");
-      const pages: readonly SystemSurveyorPage[] = ss ? await readSystemSurveyorPages(ss) : readSurveyPages(survey!);
+      const visio = flag(args, "edc-visio");
+      const ss = flag(args, "system-surveyor") ?? visio;
+      if (!survey && !ss) throw new Error("Give --survey points.json (Survey's export), --system-surveyor layout.pdf (System Surveyor's layout export) or --edc-visio design.pdf (EDC's Visio design as a PDF).");
+      const pages: readonly SystemSurveyorPage[] = visio ? await readEdcVisioPages(visio) : ss ? await readSystemSurveyorPages(ss) : readSurveyPages(survey!);
       const plan = surveyRows(openJob(ctx.root, arg(args, 0, "the job")).document, args, pages);
-      if (plan.rows.length === 0) throw new Error(`No ${ss ? "System Surveyor marker" : "Survey point"} to place: ${plan.skipped.length} skipped (${[...new Set(plan.skipped.map((s) => `${s.category}: ${s.why}`))].join("; ") || "the page has none"}).`);
-      const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => !["survey", "system-surveyor", "sheet", "page", "map"].includes(name))) };
+      if (plan.rows.length === 0) throw new Error(`No ${visio ? "design marker" : ss ? "System Surveyor marker" : "Survey point"} to place: ${plan.skipped.length} skipped (${[...new Set(plan.skipped.map((s) => `${s.category}: ${s.why}`))].join("; ") || "the page has none"}).`);
+      const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => !["survey", "system-surveyor", "edc-visio", "sheet", "page", "map"].includes(name))) };
       const rows = plan.rows.map((row) => ({ positional: base.positional, flags: new Map([...base.flags, ...Object.entries(row).map(([k, v]) => [k, [v]] as [string, string[]])]) }));
       // Each marker's aim, by its tag: the symbol turns and a camera's cone with it, as device aim does.
       const placedTags = new Set(plan.rows.map((row) => row.oldTag?.toLowerCase()).filter(Boolean));
@@ -235,7 +259,7 @@ export const DEVICE_COMMANDS: Command[] = [
           if (deg === undefined || device.placement.kind !== "placed") return [];
           return [{ type: "setDeviceRotation", deviceIds: [device.id], rotationDeg: deg } as PlotAction, ...(aimOptics(next, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: deg } } as PlotAction] : [])];
         });
-      const what = ss ? "System Surveyor marker" : "Survey point";
+      const what = visio ? "design marker" : ss ? "System Surveyor marker" : "Survey point";
       const result = write(ctx, args, () => [...rows.flatMap((row) => addOneSteps(ctx.root, row)), ...(aims.size ? [aim] : [])], `Place ${rows.length} ${what}${rows.length === 1 ? "" : "s"}`);
       return { ...result, placed: plan.blocks, skipped: plan.skipped, ...(aims.size ? { aimed: aims.size } : {}) };
     },
@@ -254,6 +278,7 @@ export const DEVICE_COMMANDS: Command[] = [
         });
         if (still) return { changed: false, note: `${still} is at that spot already. Nothing changed.` };
       }
+      args = printedDoorArgs(read(ctx, args, (doc) => doc), args);
       args = poeKeypadArgs(read(ctx, args, (doc) => deviceRefs(args).map((ref) => typicalOfDevice(doc, findDeviceRef(doc, ref)))), args);
       const result = write(ctx, args, (doc) => {
         const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);

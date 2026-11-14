@@ -50,6 +50,8 @@ const withGround = (spec: TypicalSpec): TypicalSpec => ({
 
 export const CELLULAR_M7: TypicalSpec = withGround({
   code: "M7",
+  // The amplifier names the Device and buys the 460149 kit once; the donor buys on its own row (hub job 103 gap 3).
+  leadPart: "AMP",
   title: "Miscellaneous Type M7 Detail",
   font: "arial",
   context: {

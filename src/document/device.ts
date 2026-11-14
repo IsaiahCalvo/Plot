@@ -607,6 +607,7 @@ export const VERKADA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, strin
   ["block-vk-cb53", "CB53-E", "lib-camera-vk-q1"],
   ["block-vk-cb52", "CB52-E", "lib-camera-vk-q6"],
   ["block-vk-cb62", "CB62-E", "lib-camera-vk-q5"],
+  ["block-vk-cb62te", "CB62-TE", "lib-camera-vk-q7"],
   ["block-vk-cb63", "CB63-E", "lib-camera-vk-q4"],
   ["block-vk-ch52", "CH52-E", "lib-camera-vk-r12"],
   ["block-vk-ch53", "CH53-E", "lib-camera-vk-r1"],
@@ -632,6 +633,22 @@ export const IPRO_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])
   ["block-ip-s8543", "WV-S8543", "lib-camera-ip-r10"],
   ["block-ip-s8544", "WV-S8544L", "lib-camera-ip-r3"],
   ["block-ip-s4576", "WV-S4576L", "lib-camera-ip-p4"],
+  ["block-ip-u31401", "WV-U31401-F2L", "lib-camera-ip-n31"],
+  ["block-ip-u2540", "WV-U2540LA", "lib-camera-ip-n32"],
+  ["block-ip-u85402", "WV-U85402-V2L", "lib-camera-ip-r19"],
+  ["block-ip-u65301", "WV-U65301-Z1", "lib-camera-ip-s4"],
+  ["block-ip-s1536", "WV-S1536LA", "lib-camera-ip-q8"],
+];
+
+/** The Hanwha camera Blocks: id, model, and the library Typical each takes (typicals-builtin-cameras.ts HANWHA_CAMERA_BLOCKS). */
+export const HANWHA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])[] = [
+  ["block-hw-xnd-c6083rv", "XND-C6083RV", "lib-camera-hw-n11"],
+  ["block-hw-qnv-c8011r", "QNV-C8011R", "lib-camera-hw-n27"],
+  ["block-hw-qnv-c9011r", "QNV-C9011R", "lib-camera-hw-n28"],
+  ["block-hw-qnv-6082r1", "QNV-6082R1", "lib-camera-hw-n29"],
+  ["block-hw-qnv-c8083r", "QNV-C8083R", "lib-camera-hw-n30"],
+  ["block-hw-qnf-c9010", "QNF-C9010", "lib-camera-hw-p6"],
+  ["block-hw-pnm-7000vd", "PNM-7000VD", "lib-camera-hw-r4"],
 ];
 
 export function defaultStencil(): Stencil {
@@ -642,7 +659,7 @@ export function defaultStencil(): Stencil {
         id: "doors",
         name: "Doors",
         ip: false,
-        seriesIds: ["series-d", "series-dc", "series-cr"],
+        seriesIds: ["series-d", "series-dc", "series-cr", "series-gw"],
       }),
       defaultCategory({ id: "motions", name: "Motions", ip: false, seriesIds: ["series-md"] }),
       defaultCategory({ id: "buttons", name: "Buttons", ip: false, seriesIds: ["series-pb"] }),
@@ -670,10 +687,13 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "desk-stations", name: "Desk stations", ip: false, seriesIds: ["series-ds"] }),
       defaultCategory({ id: "viewing-stations", name: "Viewing stations", ip: true, seriesIds: ["series-vs"] }),
       defaultCategory({ id: "solar", name: "Solar power", ip: true, seriesIds: ["series-sol"] }),
+      // A point-to-point radio, one end of a wireless link (M15; Perth Amboy Marina, hub job 79, as jobs 44 and 63).
+      defaultCategory({ id: "radios", name: "Point-to-point radios", ip: true, seriesIds: ["series-ptp"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
       defaultSeries("series-cr", "CR"),
+      defaultSeries("series-gw", "GW"),
       defaultSeries("series-d", "D"),
       defaultSeries("series-dc", "DC"),
       defaultSeries("series-md", "MD"),
@@ -682,6 +702,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-ic", "IC"),
       defaultSeries("series-sw", "SW"),
       defaultSeries("series-wap", "WAP"),
+      defaultSeries("series-ptp", "PTP"),
       defaultSeries("series-do", "DO"),
       defaultSeries("series-fn", "FN"),
       defaultSeries("series-spk", "SPK"),
@@ -726,8 +747,11 @@ export function defaultStencil(): Stencil {
       // EDC mostly installs Verkada (2026-10-03): its cameras lead the list, each with its own detail.
       ...VERKADA_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `Verkada ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
       ...IPRO_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `i-PRO ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
+      ...HANWHA_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `Hanwha ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
       defaultBlock({ id: "block-cr", name: "CR", categoryId: "doors", seriesId: "series-cr", figure: "cardReader" }),
+      // A wireless lock gateway or hub (Verkada WH32 for AL54 locks, Type M16; a Schlage GWE job sets M10): Perth Amboy and Plumsted added it by hand.
+      defaultBlock({ id: "block-gw", name: "GW", categoryId: "doors", seriesId: "series-gw", figure: "equipment" }),
       defaultBlock({ id: "block-d", name: "D", categoryId: "doors", seriesId: "series-d", figure: "door" }),
       defaultBlock({ id: "block-dc", name: "DC", categoryId: "doors", seriesId: "series-dc", figure: "contact" }),
       defaultBlock({ id: "block-md", name: "MD", categoryId: "motions", seriesId: "series-md", figure: "motion" }),
@@ -786,6 +810,7 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-vs", name: "VS", categoryId: "viewing-stations", seriesId: "series-vs", figure: "viewingStation" }),
       // A solar power and LTE unit on a camera pole (Gridless Sentry 2, M11): the pole's cameras home to its PoE ports (Camden gaps 1, 6).
       defaultBlock({ id: "block-sol", name: "SOL", categoryId: "solar", seriesId: "series-sol", figure: "equipment" }),
+      defaultBlock({ id: "block-ptp", name: "PTP", categoryId: "radios", seriesId: "series-ptp", figure: "gateway" }),
     ],
   };
 }
@@ -1434,6 +1459,8 @@ const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
   "block-sol": "lib-misc-m11",
   "block-bp": "lib-alarm-i1", "block-be": "lib-alarm-i2", "block-kp": "lib-alarm-i3", "block-ms": "lib-alarm-i4", "block-ss": "lib-alarm-i5", "block-dpc": "lib-alarm-i6",
   "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8", "block-wds": "lib-alarm-i11",
+  "block-gw": "lib-misc-m16",
+  "block-ptp": "lib-misc-m15",
 };
 
 function withBuiltinBlocks(stencil: Stencil): Stencil {
@@ -1454,10 +1481,12 @@ function withBuiltinBlocks(stencil: Stencil): Stencil {
   // A built-in Block a job lacks goes in where the built-in list has it (the Verkada cameras ahead of C).
   builtin.blocks.forEach((block, index) => {
     if (blocks.some((existing) => existing.id === block.id)) return;
+    // A job that made its own Block of that name (PTP, GW: Hopatcong, Avon) keeps it, with no second one beside it.
+    if (blocks.some((existing) => existing.name.trim().toLowerCase() === block.name.toLowerCase())) return;
     const nextId = builtin.blocks.slice(index + 1).find((later) => blocks.some((existing) => existing.id === later.id))?.id;
     const at = nextId ? blocks.findIndex((existing) => existing.id === nextId) : -1;
     // A job from before the Verkada camera Blocks gets them with EDC's default Typicals, as a new job does (block-defaults.ts).
-    const typicalId = [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS].find(([id]) => id === block.id)?.[2] ?? LATER_BLOCK_TYPICALS[block.id];
+    const typicalId = [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS, ...HANWHA_CAMERA_BLOCK_IDS].find(([id]) => id === block.id)?.[2] ?? LATER_BLOCK_TYPICALS[block.id];
     const added = typicalId ? { ...block, defaultTypicalId: typicalId } : block;
     if (at < 0) blocks.push(added);
     else blocks.splice(at, 0, added);

@@ -11,7 +11,7 @@ import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, 
 import { isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { fmt } from "../systems/host.ts";
 import { closetPlanOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
-import { reachIsCell } from "../system-page/diagram-model.ts";
+import { CELL_GATEWAY, reachIsCell } from "../system-page/diagram-model.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
 import { deviceField, findBlock, findCategory, findSeries, type Device } from "../device.ts";
@@ -118,7 +118,15 @@ export type HeadEnd = { readonly id: string; readonly name: string; readonly cod
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 /** One kind of cell-linked Device on a building's riser: "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07". */
-export type RiserCellular = { readonly key: string; readonly building: string; readonly head: string; readonly tags: string; readonly deviceIds: readonly string[] };
+export type RiserCellular = {
+  readonly key: string;
+  readonly building: string;
+  readonly head: string;
+  readonly tags: string;
+  readonly deviceIds: readonly string[];
+  /** What rides on these cell gateways' PoE ports (Haledon, job 88: two LPR cameras per GC31-E): "With Cameras:", tags. */
+  readonly riders?: readonly { readonly head: string; readonly tags: string; readonly deviceIds: readonly string[] }[];
+};
 
 export type RiserModel = {
   readonly buildings: readonly RiserBuilding[];
@@ -649,10 +657,28 @@ function cellularGroups(host: RiserHost, plan: ClosetPlan, hidden: ReadonlySet<R
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
-  return [...buckets.entries()]
+  const sorted = (devices: readonly Device[]): Device[] => [...devices].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  // Its Block name or Model, never its Typical: a camera's Typical (Q10) names the gateway it rides on.
+  const isGateway = (device: Device): boolean => CELL_GATEWAY.test(`${findBlock(host.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`);
+  const entries = [...buckets.entries()];
+  // Cameras on a cell gateway's PoE ports ride on it: they list under the gateways, one cell run, not their own.
+  const gateways = entries.filter(([, bucket]) => bucket.devices.every(isGateway));
+  const riders = new Map<string, { head: string; tags: string; deviceIds: string[] }[]>();
+  const folded = new Set<string>();
+  for (const [key, bucket] of entries) {
+    if (gateways.some(([one]) => one === key)) continue;
+    const gateway = gateways.find(([, one]) => one.building === bucket.building);
+    if (!gateway) continue;
+    const devices = sorted(bucket.devices);
+    riders.set(gateway[0], [...(riders.get(gateway[0]) ?? []), { head: `With ${groupHead(host, devices).replace(/^To\s+/i, "")}`, tags: tagRange(devices), deviceIds: devices.map((device) => device.id) }]);
+    folded.add(key);
+  }
+  return entries
+    .filter(([key]) => !folded.has(key))
     .map(([key, bucket]) => {
-      const devices = [...bucket.devices].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-      return { key, building: bucket.building, head: groupHead(host, devices), tags: tagRange(devices), deviceIds: devices.map((device) => device.id) };
+      const devices = sorted(bucket.devices);
+      const rides = riders.get(key);
+      return { key, building: bucket.building, head: groupHead(host, devices), tags: tagRange(devices), deviceIds: devices.map((device) => device.id), ...(rides ? { riders: rides } : {}) };
     })
     .sort((a, b) => a.head.localeCompare(b.head));
 }

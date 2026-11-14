@@ -1,5 +1,5 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
-import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_Q10 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
@@ -33,6 +33,7 @@ export const VERKADA_CAMERA_BLOCKS: readonly { readonly blockId: string; readonl
   { blockId: "block-vk-cb53", model: "CB53-E", spec: EDC_Q1 },
   { blockId: "block-vk-cb52", model: "CB52-E", spec: EDC_Q6 },
   { blockId: "block-vk-cb62", model: "CB62-E", spec: EDC_Q5 },
+  { blockId: "block-vk-cb62te", model: "CB62-TE", spec: EDC_Q7 },
   { blockId: "block-vk-cb63", model: "CB63-E", spec: EDC_Q4 },
   { blockId: "block-vk-ch52", model: "CH52-E", spec: EDC_R12 },
   { blockId: "block-vk-ch53", model: "CH53-E", spec: EDC_R1 },
@@ -65,7 +66,7 @@ function cameraTypical(spec: TypicalSpec): Typical {
  * the PTZ on a pole (S1). No Block takes them by default; a site job gives
  * them by `--typical N12` or the Device card (bughunt 14).
  */
-const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1];
+const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_R17, EDC_Q10];
 
 /** Older jobs' pendant cap, ACC-MNT-8 (Kent Place): the CD52-E arm and the CH52-E large arm with it. A Device takes one by `--typical`. */
 const OLD_CAP_CAMERAS: readonly TypicalSpec[] = [EDC_N24, EDC_R15];
@@ -100,6 +101,11 @@ export const IPRO_CAMERA_BLOCKS: readonly { readonly blockId: string; readonly m
   { blockId: "block-ip-s8543", model: "WV-S8543", spec: EDC_R10 },
   { blockId: "block-ip-s8544", model: "WV-S8544L", spec: EDC_R3 },
   { blockId: "block-ip-s4576", model: "WV-S4576L", spec: EDC_P4 },
+  { blockId: "block-ip-u31401", model: "WV-U31401-F2L", spec: EDC_N31 },
+  { blockId: "block-ip-u2540", model: "WV-U2540LA", spec: EDC_N32 },
+  { blockId: "block-ip-u85402", model: "WV-U85402-V2L", spec: EDC_R19 },
+  { blockId: "block-ip-u65301", model: "WV-U65301-Z1", spec: EDC_S4 },
+  { blockId: "block-ip-s1536", model: "WV-S1536LA", spec: EDC_Q8 },
 ];
 
 export function iproCameraLibraryId(spec: Pick<TypicalSpec, "code">): string {
@@ -113,7 +119,7 @@ function iproTypical(spec: TypicalSpec): Typical {
   return { ...base, id, library: { id, version: 1 }, parts: keyed };
 }
 
-export const BUILTIN_IPRO_CAMERAS: readonly Typical[] = [...IPRO_CAMERA_BLOCKS.map((item) => item.spec), EDC_R11, EDC_R16, EDC_N26].map(iproTypical);
+export const BUILTIN_IPRO_CAMERAS: readonly Typical[] = [...IPRO_CAMERA_BLOCKS.map((item) => item.spec), EDC_R11, EDC_R16, EDC_N26, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20].map(iproTypical);
 
 /**
  * EDC's Hanwha cameras (Luxfer rebuild, job 47 gap 1): N11, the XND-C6083RV dome on the ceiling, and R4, the
@@ -127,4 +133,22 @@ function hanwhaTypical(spec: TypicalSpec): Typical {
   return { ...base, id, library: { id, version: 1 }, parts: keyed };
 }
 
-export const BUILTIN_HANWHA_CAMERAS: readonly Typical[] = [EDC_N11, EDC_R4].map(hanwhaTypical);
+/** The Hanwha camera Blocks: one per model EDC buys, each taking its library Typical (Lake Parsippany FD, job 80 gap 1). */
+export const HANWHA_CAMERA_BLOCKS: readonly { readonly blockId: string; readonly model: string; readonly spec: TypicalSpec }[] = [
+  { blockId: "block-hw-xnd-c6083rv", model: "XND-C6083RV", spec: EDC_N11 },
+  { blockId: "block-hw-qnv-c8011r", model: "QNV-C8011R", spec: EDC_N27 },
+  { blockId: "block-hw-qnv-c9011r", model: "QNV-C9011R", spec: EDC_N28 },
+  { blockId: "block-hw-qnv-6082r1", model: "QNV-6082R1", spec: EDC_N29 },
+  { blockId: "block-hw-qnv-c8083r", model: "QNV-C8083R", spec: EDC_N30 },
+  { blockId: "block-hw-qnf-c9010", model: "QNF-C9010", spec: EDC_P6 },
+  { blockId: "block-hw-pnm-7000vd", model: "PNM-7000VD", spec: EDC_R4 },
+];
+
+export const BUILTIN_HANWHA_CAMERAS: readonly Typical[] = HANWHA_CAMERA_BLOCKS.map((item) => item.spec).map(hanwhaTypical);
+
+/** N33, a camera the owner furnishes (hub job 101): `device add --block C --typical N33` cables it with no camera bought. */
+export const BUILTIN_OFE_CAMERA: Typical = (() => {
+  const base = cameraTypical(EDC_N33);
+  const id = "lib-camera-ofe-n33";
+  return { ...base, id, library: { id, version: 1 } };
+})();

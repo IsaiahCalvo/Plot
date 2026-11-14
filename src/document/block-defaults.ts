@@ -1,5 +1,5 @@
 import type { CableType } from "./cable-types.ts";
-import { IPRO_CAMERA_BLOCK_IDS, VERKADA_CAMERA_BLOCK_IDS, type Stencil } from "./device.ts";
+import { HANWHA_CAMERA_BLOCK_IDS, IPRO_CAMERA_BLOCK_IDS, VERKADA_CAMERA_BLOCK_IDS, type Stencil } from "./device.ts";
 import { builtinTypicalsLibrary } from "./typicals-builtin.ts";
 import { copyLibraryTypical, libraryIdOf, type TypicalsLibrary } from "./typicals-library.ts";
 import { nextTypicalNumber, typicalCode, type Typical } from "./typicals.ts";
@@ -20,9 +20,11 @@ import { nextTypicalNumber, typicalCode, type Typical } from "./typicals.ts";
 export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-c": "lib-camera-n1",
   // Verkada's cameras (first-use ruling 2026-10-03): each Block its own detail (typicals-builtin-cameras.ts).
-  ...Object.fromEntries([...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS].map(([id, , typicalId]) => [id, typicalId])),
+  ...Object.fromEntries([...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS, ...HANWHA_CAMERA_BLOCK_IDS].map(([id, , typicalId]) => [id, typicalId])),
   "block-cr": "lib-door-a6",
   "block-ic": "lib-door-a9",
+  // A wireless lock gateway: the Verkada WH32 hub for AL54 locks (Perth Amboy, Plumsted); a Schlage job sets M10.
+  "block-gw": "lib-misc-m16",
   "block-wap": "lib-net-w1",
   // A data outlet is a two-jack wall outlet, J1, until he picks another (bughunt 12).
   "block-do": "lib-net-j1",
@@ -63,6 +65,10 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-wds": "lib-alarm-i11",
   // Off-grid camera pole (Camden gap 1): the Gridless Sentry 2.
   "block-sol": "lib-misc-m11",
+  // A point-to-point radio on a wall or pole, on the switch's PoE (Perth Amboy Marina, hub job 79).
+  "block-ptp": "lib-misc-m15",
+  // A VX52 viewing station on its data outlet behind the display (Perth Amboy Marina, hub job 79).
+  "block-vs": "lib-net-j5",
 };
 
 let builtin: TypicalsLibrary | null = null;

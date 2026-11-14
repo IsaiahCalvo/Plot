@@ -76,6 +76,8 @@ export const CAMERAS: Record<string, Product> = {
   // CB52-E (CB52-E-F datasheet, docs.verkada.com, read 2026-11-14): L 10.00 in, Ø 3.35 in, the CB62-E's body; 802.3at with IR.
   "CB52-E": cam("Verkada", "CB52-E", "Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
   "CB62-E": cam("Verkada", "CB62-E", "Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
+  // CB62-TE (CB62-TE-F datasheet, docs.verkada.com, read 2026-11-14): the CB62-E's body, L 10.00 in, Ø 3.35 in, 8-20 mm (Perth Amboy, hub job 79).
+  "CB62-TE": cam("Verkada", "CB62-TE", "Telephoto Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
   // CD52-E (Kent Place): the older 5 MP outdoor dome, 6.1 x 4.5 in, 802.3at (CDW's CD52-E-F page, Verkada's spec, read 2026-11-03).
   "CD52-E": cam("Verkada", "CD52-E", "Outdoor Dome Camera", "vkCD63E", 6.1, 4.5, "dome", "802.3at", true),
   // CM41-E (Cape May): outdoor mini dome, Ø 121 x 72 mm, fixed 2.8 mm, 802.3af (CM41-E page, read 2026-11-03).
@@ -87,6 +89,8 @@ export const CAMERAS: Record<string, Product> = {
   "CP52-E": cam("Verkada", "CP52-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (44 W)", true),
   "CP63-E": cam("Verkada", "CP63-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (51 W)", true),
   "CB63-TE": cam("Verkada", "CB63-TE", "Telephoto Bullet Camera (LPR)", "vkCB63TE", 11.85, 3.94, "bullet", "802.3at (23 W)", true),
+  // The CB63-TE with 512 GB on board, as Haledon's ALPR design (job 88) buys it: the same body.
+  "CB63-512TE-HW": cam("Verkada", "CB63-512TE-HW", "Telephoto Bullet Camera (LPR), 512 GB", "vkCB63TE", 11.85, 3.94, "bullet", "802.3at (23 W)", true),
   // i-PRO (EDC).
   "WV-S22500-V3L": cam("i-PRO", "WV-S22500-V3L", "Indoor Dome Camera", "iproS22500", 5.1, 4.04, "dome", "802.3af Class 0, 11.5 W"),
   "WV-S25500-V3LN": cam("i-PRO", "WV-S25500-V3LN", "Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 11.5 W", true),
@@ -113,10 +117,44 @@ export const CAMERAS: Record<string, Product> = {
   "WV-S4576LA": cam("i-PRO", "WV-S4576LA", "12MP Outdoor 360 degree Fisheye Camera with AI", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.95 W", true),
   "WV-S8563L": cam("i-PRO", "WV-S8563L", "3 x 6MP Multi-Sensor Camera", "iproS8544", 11.81, 3.54, "multiSensor", "802.3at Class 4, 25.4 W", true),
   "WV-S85702-F3L": cam("i-PRO", "WV-S85702-F3L", "2 x 4K Multi-Directional Camera", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
+  // A camera the owner furnishes, model not known (Schweid & Sons, hub job 101: EDC cables and terminates, the owner hangs his
+  // own cameras). Drawn as a plain fixed dome at the Axis P3245-V's size, the most common small dome; nothing is bought for it.
+  OFE: cam("", "OFE", "Camera, Owner Furnished, Model by Owner", "axisP3245V", 5.86, 4.06, "dome", "PoE, per the owner's camera"),
+  // The 2026 i-PRO 4K line (North Plainfield DPW, hub job 102). S25700-V2LN: Ø154 x 105 mm, 802.3af Class 0, 11.5 W (WV-S25700-V2LN
+  // Letter R9, 2026-03): the S25500-V3LN's housing. S15700-V2LN: Ø133 x 383 mm, 802.3af Class 2, 3.8 W (as a reseller's copy of the
+  // data sheet gives it; the X15700-V2L in the same body says 802.3at Class 4, 14 W, so check the PoE budget against the data
+  // sheet). S15701-Z3L: Ø168 x 403 mm with its sunshade in, 802.3at Class 4, 24.8 W (i-pro.com product page, read 2026-11-14); no
+  // drawing of its own here, so it takes the S15500 bullet drawing. S8574L: four 4K heads, Ø300 x 90 mm, 802.3at Class 4, 25.4 W.
+  "WV-S25700-V2LN": cam("i-PRO", "WV-S25700-V2LN", "4K Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 11.5 W", true),
+  "WV-S15700-V2LN": cam("i-PRO", "WV-S15700-V2LN", "4K Outdoor Bullet Camera", "iproS15500", 15.08, 5.24, "bullet", "802.3af Class 2, 3.8 W", true),
+  "WV-S15701-Z3L": cam("i-PRO", "WV-S15701-Z3L", "4K Outdoor Bullet Camera, 30x Zoom", "iproS15500", 15.87, 6.61, "bullet", "802.3at Class 4, 24.8 W", true),
+  "WV-S8574L": cam("i-PRO", "WV-S8574L", "4 x 4K Multi-Sensor Camera", "iproS8544", 11.81, 3.54, "multiSensor", "802.3at Class 4, 25.4 W", true),
+  // i-PRO's U line (OneKey Omega, hub job 85; i-PRO datasheets read 2026-11-14): U31401-F2L Ø104 x 51 mm, 802.3af
+  // Class 2 5.3 W; U2540LA Ø109 x 62 mm, 802.3af; U85402-V2L 250 x 150 x 105 mm, 802.3at; U65301-Z1 Ø165 x 139 mm,
+  // 802.3af/at or 12 VDC; S1536LA Ø133 x 383 mm. Drawn with the nearest i-PRO art of the same shape.
+  "WV-U31401-F2L": cam("i-PRO", "WV-U31401-F2L", "4MP Indoor Compact Dome Camera", "iproS35402", 4.09, 2.0, "miniDome", "802.3af Class 2, 5.3 W"),
+  "WV-U2540LA": cam("i-PRO", "WV-U2540LA", "4MP Outdoor Dome Camera", "iproS35402", 4.29, 2.44, "miniDome", "802.3af", true),
+  "WV-U85402-V2L": cam("i-PRO", "WV-U85402-V2L", "2 x 4MP Multi-Directional Camera", "iproS25500", 5.91, 4.13, "dualLens", "802.3at", true),
+  "WV-U65301-Z1": cam("i-PRO", "WV-U65301-Z1", "2MP 10x PTZ Camera", "vkCP63E", 6.5, 5.47, "ptz", "802.3at (802.3af or 12 VDC)", true),
+  "WV-S1536LA": cam("i-PRO", "WV-S1536LA", "3MP Outdoor Bullet Camera with AI", "iproS15500", 15.09, 5.25, "bullet", "PoE or 12 VDC, 8.5 W", true),
   "WV-S85702-F3L1": cam("i-PRO", "WV-S85702-F3L1", "2 x 4K Multi-Directional Camera, black", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
   "PNM-9080VQ": cam("Hanwha", "PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera", "hwPNM9080VQ", 12.4, 4.6, "multiSensor", "PoE+ (802.3at)", true),
+  // Luxfer (hub job 47), hanwhavision.com product pages (read 2026-11-14). No drawing of their own here, so each takes the
+  // nearest Hanwha (or, for the fisheye, i-PRO) drawing: QNV-C8083R ø140 x 110.2 mm, 802.3af Class 3, 12.95 W; XNF-8010RV
+  // ø146 x 65.8 mm, Class 3, 12.95 W; PNM-7082RVD 215 x 135 x 93.2 mm, 802.3at Class 4, 17 W; PNM-C16083RVQ ø250 x 114.2 mm,
+  // 802.3at Class 4, 25.5 W (802.3bt for IR at full power).
+  "QNV-C8083R": cam("Hanwha", "QNV-C8083R", "5MP Outdoor Dome Camera", "hwXNDC6083RV", 5.51, 4.34, "dome", "802.3af Class 3, 12.95 W", true),
+  "XNF-8010RV": cam("Hanwha", "XNF-8010RV", "6MP Outdoor Fisheye Camera", "iproS4556", 5.75, 2.59, "fisheye", "802.3af Class 3, 12.95 W", true),
+  "PNM-7082RVD": cam("Hanwha", "PNM-7082RVD", "2 x 2MP Multi-Directional Camera", "hwPNM7000VD", 8.46, 3.67, "dualLens", "802.3at Class 4, 17 W", true),
+  "PNM-C16083RVQ": cam("Hanwha", "PNM-C16083RVQ", "4 x 5MP Multi-Sensor Camera", "hwPNM9080VQ", 9.84, 4.5, "multiSensor", "802.3at Class 4, 25.5 W", true),
+  // Lake Parsippany FD (hub job 80), hanwhavision.com product pages (read 2026-11-14): QNV-C8011R ø110 x 77 mm, 802.3af Class 3,
+  // 8.5 W; QNV-6082R1 ø137 x 106.1 mm, Class 3, 7.7 W; QNF-C9010 indoor fisheye ø99 x 52 mm, Class 3, 7.3 W. Nearest drawings.
+  "QNV-C8011R": cam("Hanwha", "QNV-C8011R", "5MP Outdoor Mini Dome Camera", "hwXNDC6083RV", 4.33, 3.03, "miniDome", "802.3af Class 3, 8.5 W", true),
+  "QNV-C9011R": cam("Hanwha", "QNV-C9011R", "4K Outdoor Mini Dome Camera", "hwXNDC6083RV", 4.33, 3.03, "miniDome", "802.3af Class 3, 8.5 W", true),
+  "QNV-6082R1": cam("Hanwha", "QNV-6082R1", "2MP Outdoor Dome Camera", "hwXNDC6083RV", 5.39, 4.18, "dome", "802.3af Class 3, 7.7 W", true),
+  "QNF-C9010": cam("Hanwha", "QNF-C9010", "Indoor Fisheye Camera", "iproS4176A", 3.9, 2.05, "fisheye", "802.3af Class 3, 7.3 W"),
   "PNM-7000VD": cam("Hanwha", "PNM-7000VD", "Multi-Directional Fixed Dome Network Camera", "hwPNM7000VD", 6.3, 3.2, "dualLens", "PoE (802.3af)"),
 };
 
@@ -162,6 +200,9 @@ export const MOUNTS: Record<string, Product> = {
   // CY53-E on an arm: its own two-camera pendant cap (accessories catalog p.23; ACC-MNT-PEND-1 fits domes and fisheyes, p.16).
   "ACC-MNT-YPEND-1": mnt("Verkada", "ACC-MNT-YPEND-1", "Two-Camera Multisensor Pendant Cap Mount", "vkYPend", "pendant", 10.0, 2.6),
   "ACC-MNT-POLE-1": mnt("Verkada", "ACC-MNT-POLE-1", "Pole Mount", "vkPole", "bracket", 3.1, 7.7),
+  // Bullet camera pole mount: straps for 1.9 to 3.2 in and 3.3 to 6.0 in poles, or threads onto 3/4 in conduit (install guide V1.1,
+  // 2026-06-05). Its size is not published: drawn at the pole mount's.
+  "ACC-CAM-MNT-CBPOLE-1": mnt("Verkada", "ACC-CAM-MNT-CBPOLE-1", "Bullet Camera Pole Mount", "vkPole", "bracket", 3.1, 7.7),
   "ACC-MNT-HREC-1": mnt("Verkada", "ACC-MNT-HREC-1", "Four-Camera Multisensor Recessed Ceiling Mount", "vkHRec", "recessed", 12.8, 4.4),
   // HPEND-1: Ø 262 x 53 mm (accessories catalog p.24).
   "ACC-MNT-HPEND-1": mnt("Verkada", "ACC-MNT-HPEND-1", "Four-Camera Multisensor Pendant Cap Mount", "vkHPend", "pendant", 10.3, 2.08),
@@ -180,6 +221,8 @@ export const MOUNTS: Record<string, Product> = {
   "ACC-MNT-ANGLE-1": mnt("Verkada", "ACC-MNT-ANGLE-1", "Angle Mount", "vkAngle", "box", 6.14, 3.2),
   "ACC-MNT-CLIP-1": mnt("Verkada", "ACC-MNT-CLIP-1", "Ceiling Tile Clip", "vkClip", "recessed", 4.06, 0.52),
   // i-PRO.
+  // The PTZ's 4-screw wall bracket (WV-U65301-Z1 datasheet's accessory list); drawn with the QWL500's art, no published size read.
+  "WV-QWL506-W": mnt("i-PRO", "WV-QWL506-W", "4-Screw Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
   "WV-QWL500-W": mnt("i-PRO", "WV-QWL500-W", "Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
   // The S85 multi-sensor on a wall or corner: its 4-screw shroud bracket on the QWL501 wall bracket, and on a corner the QCN500 under both
   // (QCN500 operating instructions, method A: WV-QWL501 with its mount bracket; i-PRO's calculator buys all three per camera).

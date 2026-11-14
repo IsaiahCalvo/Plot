@@ -1,5 +1,5 @@
 import { cableTypeIdFor } from "./cable-types.ts";
-import { keyNumbers } from "./typical-gen/parts.ts";
+import { keyedQtyField, keyNumbers } from "./typical-gen/parts.ts";
 import { AV_TYPICALS } from "./typical-gen/presets/av-index.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
@@ -37,7 +37,7 @@ function avTypical(spec: TypicalSpec): Typical {
     title: titleOf(spec),
     subtitle: spec.subtitle ?? spec.parts.find((p) => keys.get(p.id) === (spec.leadPart ? keys.get(spec.leadPart) : 1))?.label ?? "",
     drawing: { kind: "generated", generator: "typical-gen", spec: null },
-    parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p)),
+    parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => ({ ...keyedPart(keys.get(p.id)!, p), ...keyedQtyField(spec, p) })),
     operation: emptyOperation(),
     notes: spec.notes?.paragraphs ?? [],
     defaultCable: codes.length ? { kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) } : { kind: "none" },

@@ -77,7 +77,8 @@ describe("lens data", () => {
   it("covers every camera Plot lists but the one left blank", () => {
     const keys = Object.values(CAMERAS).map((p) => `${p.maker} ${p.model}`);
     const missing = keys.filter((key) => !CAMERA_LENSES[key]);
-    expect(missing).toEqual(["Axis F1035-E"]);
+    // The owner-furnished camera (N33) has no known lens, so it draws no cone.
+    expect(missing).toEqual(["Axis F1035-E", " OFE"]);
     for (const lens of Object.values(CAMERA_LENSES) as CameraLens[]) expect(lens.hPixels).toBeGreaterThan(0);
   });
 

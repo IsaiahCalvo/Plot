@@ -76,6 +76,22 @@ export const EDC_N8 = swapDevices(RC_P1, "N8", "i-PRO Indoor Dome – Recessed C
 export const EDC_N9 = swapDevices(RC_Q2, "N9", "i-PRO Outdoor Dome – Wall", { CAM: "WV-S25500-V3LN" });
 export const EDC_N10 = swapDevices(COL_N3, "N10", "i-PRO Compact Dome – Exterior Wall", { CAM: "WV-S35402-F2L" });
 export const EDC_N11 = swapDevices(RC_R1, "N11", "Hanwha Indoor Dome – Surface Ceiling", { CAM: "XND-C6083RV" });
+// i-PRO's U line (OneKey Omega, hub job 85): the compact dome on the ceiling, as N7; the outdoor dome on a wall, as N10;
+// the two-sensor dome on the ceiling, as R4; the S1536LA bullet for plates on a wall, as Q2.
+export const EDC_N31 = swapDevices(COL_N2, "N31", "i-PRO WV-U31401 Dome – Surface Ceiling", { CAM: "WV-U31401-F2L" });
+export const EDC_N32 = swapDevices(COL_N3, "N32", "i-PRO WV-U2540LA Outdoor Dome – Exterior Wall", { CAM: "WV-U2540LA" });
+export const EDC_R19 = swapDevices(RC_R1, "R19", "i-PRO WV-U85402-V2L Two-Sensor – Surface Ceiling", { CAM: "WV-U85402-V2L" });
+export const EDC_Q8 = swapDevices(RC_Q2, "Q8", "i-PRO WV-S1536LA License Plate Bullet – Exterior Wall", { CAM: "WV-S1536LA" });
+
+/** Another camera in a library Typical's place: its mounts and scene stay as the base draws them. */
+const recam = (base: TypicalSpec, code: string, title: string, model: string): TypicalSpec => ({ ...swapDevices(base, code, title, { CAM: model }), ...(base.sceneSwap ? { sceneSwap: base.sceneSwap } : {}) });
+
+/**
+ * N33: a camera the owner furnishes, model unknown, on the ceiling: EDC pulls and terminates its cable (Schweid & Sons, hub
+ * job 101 gap 1: Block C drew a CD43 and its mount). The camera is by others, so the Bill of Materials buys none of it.
+ */
+const ofe = swapDevices(COL_N2, "N33", "Owner-Furnished Camera – Ceiling", { CAM: "OFE" }, { CAM: "Camera, Owner Furnished, Model by Owner" });
+export const EDC_N33: TypicalSpec = { ...ofe, parts: ofe.parts.map((part) => (part.id === "CAM" ? { ...part, byOthers: true } : part)) };
 
 // O: elevator and split cameras.
 export const EDC_O1 = swapDevices(RC_O1, "O1", "Verkada Split Camera – Elevator Cab", { CAM: "CM42-S" }, { S2: "Verkada, Split Camera Main Unit, CM42-S" });
@@ -157,6 +173,12 @@ export const EDC_N26 = onP3Wall(armInKit(swapDevices(RC_P3, "N26", "i-PRO Outdoo
 export const EDC_P3 = swapDevices(RC_R1, "P3", "i-PRO 12MP Fisheye – Surface Ceiling", { CAM: "WV-S4176A" });
 export const EDC_P4 = swapDevices(RC_R1, "P4", "i-PRO 12MP Outdoor Fisheye – Surface Ceiling", { CAM: "WV-S4576L" });
 export const EDC_N17 = swapDevices(RC_R1, "N17", "i-PRO Indoor Dome – Surface Ceiling", { CAM: "WV-S22500-F3L" });
+/** Hanwha cameras EDC buys (Luxfer job 47, Lake Parsippany FD job 80), each on the surface ceiling mount; a wall or pole job swaps the mount. */
+export const EDC_N27 = swapDevices(RC_R1, "N27", "Hanwha QNV-C8011R Mini Dome – Surface Ceiling", { CAM: "QNV-C8011R" });
+export const EDC_N28 = swapDevices(RC_R1, "N28", "Hanwha QNV-C9011R Mini Dome – Surface Ceiling", { CAM: "QNV-C9011R" });
+export const EDC_N29 = swapDevices(RC_R1, "N29", "Hanwha QNV-6082R1 Dome – Surface Ceiling", { CAM: "QNV-6082R1" });
+export const EDC_N30 = swapDevices(RC_R1, "N30", "Hanwha QNV-C8083R Dome – Surface Ceiling", { CAM: "QNV-C8083R" });
+export const EDC_P6 = swapDevices(RC_R1, "P6", "Hanwha QNF-C9010 Fisheye – Surface Ceiling", { CAM: "QNF-C9010" });
 export const EDC_R4 = swapDevices(RC_R1, "R4", "Hanwha Multi-Directional – Surface Ceiling", { CAM: "PNM-7000VD" });
 
 // The rest of EDC's Verkada line, one Typical per camera Block (2026-10-03): each is its sibling's detail with the camera swapped.
@@ -186,6 +208,8 @@ export const EDC_N20 = onP3Wall(swapDevices(RC_P3, "N20", "Verkada CD52-E Outdoo
 export const EDC_N23 = swapDevices(COL_N2, "N23", "Verkada CM41-E Mini Dome – Surface Ceiling", { CAM: "CM41-E" });
 export const EDC_Q5 = swapDevices(RC_Q2, "Q5", "Verkada CB62-E Bullet – Exterior Wall", { CAM: "CB62-E" });
 /** Q6: the older 5MP CB52-E on the wall, as Q5 hangs the CB62-E (Montgomery DPW, hub job 53). */
+// The CB62-TE telephoto bullet on the wall, as Q5 (Perth Amboy Marina, hub job 79).
+export const EDC_Q7 = swapDevices(RC_Q2, "Q7", "Verkada CB62-TE Telephoto Bullet – Exterior Wall", { CAM: "CB62-TE" });
 export const EDC_Q6 = swapDevices(RC_Q2, "Q6", "Verkada CB52-E Bullet – Exterior Wall", { CAM: "CB52-E" });
 export const EDC_R12 = onP3Wall(swapDevices(RC_P3, "R12", "Verkada CH52-E Multisensor – Exterior Large Arm", { CAM: "CH52-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-XLARM-1" }), ["MK2", "MK1", "CAM"], [
   { items: [83, 84], by: [0.044, -0.162] },
@@ -210,4 +234,10 @@ export const EDC_R15 = onP3Wall(swapDevices(RC_P3, "R15", "Verkada CH52-E Multis
 ], [0.85, 0.9807, 0.9625, 0.5837], { notes: EDC_R12.notes });
 
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
+// The 2026 i-PRO 4K line (North Plainfield DPW, hub job 102): each in its older sibling's place, mounts and all.
+export const EDC_N34 = recam(EDC_N9, "N34", "i-PRO S25700 4K Dome – Wall", "WV-S25700-V2LN");
+export const EDC_Q11 = recam(EDC_Q2, "Q11", "i-PRO S15700 4K Bullet – Exterior Wall", "WV-S15700-V2LN");
+export const EDC_Q12 = recam(EDC_Q2, "Q12", "i-PRO S15701 30x Bullet – Exterior Wall", "WV-S15701-Z3L");
+export const EDC_R20 = recam(EDC_R10, "R20", "i-PRO S8574L Multi-Sensor – Wall", "WV-S8574L");
+
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];

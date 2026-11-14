@@ -56,7 +56,7 @@ export const BUILTIN_M7: Typical = {
     { key: 6, description: "Telecommunications Ground Bar", maker: "", partNumber: "", byOthers: true },
     { key: 7, description: "Tap, -10 dB, 50 Ohm", maker: "WilsonPro", partNumber: "859119", byOthers: false },
     { key: 8, description: "Splitter, 2-Way, -3 dB, 50 Ohm", maker: "WilsonPro", partNumber: "859105", byOthers: false },
-    { key: 9, description: "Dome Ceiling Antenna, Indoor, 50 Ohm (Qty 3)", maker: "WilsonPro", partNumber: "304412", byOthers: false },
+    { key: 9, description: "Dome Ceiling Antenna, Indoor, 50 Ohm", maker: "WilsonPro", partNumber: "304412", byOthers: false, qty: 3 },
   ],
   operation: emptyOperation(),
   notes: CELLULAR_M7.notes?.paragraphs ?? [],

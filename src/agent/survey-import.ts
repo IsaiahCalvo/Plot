@@ -72,7 +72,11 @@ export function surveyRows(doc: PlotDocument, args: Args, pages: readonly Survey
   const underlay = sheet.viewport.underlay;
   if (!underlay) throw new ArgsError(`${sheetRef.toUpperCase()} has no floor plan. Place the same page Survey marked first: plot sheet plan.`);
   const want = flag(args, "page") !== undefined ? Number(flag(args, "page")) : underlay.source.page;
-  const page = pages.find((p) => p.page === want) ?? (pages.length === 1 && flag(args, "page") === undefined ? pages[0] : undefined);
+  // With no --page, a file whose markers are all on one page uses that page: a design PDF's cover holds none, and the
+  // floor plan placed from its page 2 keeps only that page (Hawthorne Library, hub job 84).
+  const marked = pages.filter((p) => p.points.length > 0);
+  const chosen = pages.find((p) => p.page === want);
+  const page = flag(args, "page") === undefined && (!chosen || chosen.points.length === 0) && marked.length === 1 ? marked[0] : (chosen ?? (pages.length === 1 && flag(args, "page") === undefined ? pages[0] : undefined));
   if (!page) throw new ArgsError(`The Survey file has no page ${want}. It has page${pages.length === 1 ? "" : "s"} ${pages.map((p) => p.page).join(", ")}; pick one with --page.`);
   // The same page, at another resolution, still lines up: only its shape must match.
   const ratio = (a: number, b: number) => Math.abs(Math.log(a / b));

@@ -11,6 +11,22 @@ export function keyNumbers(spec: TypicalSpec): Map<string, number> {
   return keys;
 }
 
+/**
+ * How many of a keyed part the Typical buys: its own qty, else one for it and one for each part keyed as it (`keyAs`:
+ * a pair door's second contact, three WilsonPro donors on one key). The parts list printed one with no count and the
+ * Bill of Materials bought one (Woodbury West End, hub job 103 gap 5).
+ */
+export function keyedQty(spec: TypicalSpec, part: PartSpec): number {
+  if (typeof part.qty === "number" && part.qty >= 2) return part.qty;
+  return 1 + spec.parts.filter((other) => other.keyAs === part.id).length;
+}
+
+/** `{ qty }` for a parts row when it buys more than one, else nothing. */
+export function keyedQtyField(spec: TypicalSpec, part: PartSpec): { qty?: number } {
+  const qty = keyedQty(spec, part);
+  return qty >= 2 ? { qty } : {};
+}
+
 export function partById(spec: TypicalSpec, id: string): PartSpec {
   const p = spec.parts.find((q) => q.id === id);
   if (!p) throw new Error(`Typical ${spec.code}: no part "${id}"`);

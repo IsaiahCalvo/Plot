@@ -42,7 +42,11 @@ export type Zone = {
   readonly speakers: readonly ZoneSpeaker[];
   readonly watts: number;
   readonly lineVs: readonly (70 | 25)[];
-  readonly amp?: { readonly device: Device; readonly channel: number; readonly product: SystemProduct | undefined };
+  readonly amp?: {
+    readonly device: Device; readonly channel: number; readonly product: SystemProduct | undefined;
+    /** This channel's watts as the amplifier runs it (ampChannelPlan): half on a single channel of a four-channel amp. */
+    readonly rating?: number; readonly bridged?: boolean;
+  };
   /** The amplifier that lists this zone past its channels (decisions audit 6): no line, so no amp, and its own warning. */
   readonly pastChannels?: Device;
   readonly gauge: number;
@@ -85,7 +89,23 @@ export function speakerTap(host: SystemHost, device: Device): { watts: number; l
   const words = part?.tapText ?? "";
   const m = /([\d/.]+)\s*W\s*@\s*(70|25)\s*V/i.exec(words);
   const w = m ? m[1]!.split("/").reduce((a, b, i) => (i ? a / Number(b) : Number(b)), 0) : 0;
-  return { watts: deviceTapWatts(device) ?? part?.tapWatts ?? w, lineV: m ? (Number(m[2]) as 70 | 25) : part ? 70 : null };
+  const lineV = tapLineV(device) ?? (part ? zoneLineV(host, device) : null) ?? (m ? (Number(m[2]) as 70 | 25) : part ? 70 : null);
+  return { watts: deviceTapWatts(device) ?? part?.tapWatts ?? w, lineV };
+}
+
+/** The line voltage typed in a speaker's own Tap field ("1 W @ 25 V"), if any. */
+export function tapLineV(device: Device): 70 | 25 | null {
+  const m = /\b(70|25)\s*V\b/i.exec(deviceField(device, "tap"));
+  return m ? (Number(m[1]) as 70 | 25) : null;
+}
+
+/**
+ * The line voltage the amplifier feeding a speaker's zone runs that zone at: its Zone list says "Classrooms @ 25 V"
+ * (Schroth School, hub job 99 gap 3: the 2x2s read 1 W @ 70 V on a 25 V channel, so all 53 taps were typed).
+ */
+export function zoneLineV(host: FeedHost, device: Device): 70 | 25 | null {
+  const amp = zoneFeeds(host).get(device.id);
+  return amp ? ampZoneVolts(amp).get(zoneKey(deviceField(device, "zone"))) ?? null : null;
 }
 
 export function isPagingSpeaker(host: SystemHost, device: Device): boolean {
@@ -122,6 +142,16 @@ function carriesAmp(host: Pick<SystemHost, "stencil"> & { readonly typicals?: Sy
 export function isIdleHeadEnd(host: Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
   if (ampZones(device).length > 0 || isAmplifier(host, device) || !carriesAmp(host, device) || isPagingSpeaker(host as SystemHost, device)) return false;
   return host.devices.some((other) => other !== device && isAmplifier(host, other) && ampZones(other).length > 0);
+}
+
+/**
+ * A head end whose own amplifier the job does not use: its Zone field is blank and an AMP Device is on the job, so the
+ * AMPs are the amplifiers (Schroth School, hub job 99 gap 1: V17's NQ-A4060-G2 was bought beside AMP-1-01's
+ * NQ-A4120-G2). The Bill of Materials buys no amplifier for it, and its cabinet's amplifier space is free.
+ */
+export function headEndAmpUnused(host: Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
+  if (ampZones(device).length > 0 || !carriesAmp(host, device) || isPagingSpeaker(host as SystemHost, device)) return false;
+  return host.devices.some((other) => other !== device && isAmplifier(host, other));
 }
 
 /** "2 Gym" and "2" are zone 2. A zone named in words is its whole words: "First Floor" and "First Aid" are two zones (bughunt 17). */
@@ -230,7 +260,26 @@ export function ampProduct(device: Device, host?: AmpHost): SystemProduct | unde
 
 /** The zones an amplifier's Zone field lists, in channel order: "1, 2" is ["1", "2"]. */
 export function ampZones(device: Device): string[] {
-  return deviceField(device, "zone").split(/[,;]/).map((z) => z.trim()).filter(Boolean);
+  return zoneEntries(device).map((entry) => entry.name);
+}
+
+/** A Zone list entry's line voltage: "Classrooms @ 25 V", "Gym (70 V)". */
+const ZONE_VOLTS = /\s*(?:@\s*|\(\s*)(70|25)\s*V\s*\)?\s*$/i;
+
+function zoneEntries(device: Device): { name: string; volts: 70 | 25 | null }[] {
+  // A zone whose name holds a comma is written in quotes: "Classrooms, Offices and Hallways", Gym (hub job 99 gap 2).
+  const text = deviceField(device, "zone");
+  return [...text.matchAll(/"([^"]*)"([^,;]*)|\u201c([^\u201d]*)\u201d([^,;]*)|([^,;"\u201c]+)/g)].flatMap((m) => {
+    const raw = `${m[1] ?? m[3] ?? m[5] ?? ""}${m[2] ?? m[4] ?? ""}`;
+    const volts = ZONE_VOLTS.exec(raw);
+    const name = raw.replace(ZONE_VOLTS, "").trim();
+    return name ? [{ name, volts: volts ? (Number(volts[1]) as 70 | 25) : null }] : [];
+  });
+}
+
+/** The line voltage an amplifier's Zone list gives each zone, by zone key. */
+export function ampZoneVolts(device: Device): Map<string, 70 | 25> {
+  return new Map(zoneEntries(device).flatMap((entry) => (entry.volts ? [[zoneKey(entry.name), entry.volts] as const] : [])));
 }
 
 /** How many 70 V channels an amplifier's Typical draws (V18: two); 0 when its Typical draws none. */
@@ -250,7 +299,26 @@ export function drawnChannels(host: Pick<SystemHost, "stencil" | "typicals">, de
 /** The channels of an amplifier Plot has figures for, by its typed Model or its Typical's part; 0 when it knows none. */
 export function modelChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
   const product = ampProduct(device, host);
-  return product && SYSTEM_PRODUCTS.get(product.id) === product ? product.channels ?? 0 : 0;
+  return product && SYSTEM_PRODUCTS.get(product.id) === product ? product.unbridged ?? product.channels ?? 0 : 0;
+}
+
+/** One amplifier channel as it runs: its watts and whether it is a bridged pair. */
+export type AmpChannel = { readonly rating: number | undefined; readonly bridged: boolean };
+
+/**
+ * The channels an amplifier runs, in order. An NQ-A G2 four-channel amp feeding two zones runs two bridged pairs;
+ * three zones on a Typical that draws three lines run CH1+CH2 bridged and CH3, CH4 single at half the watts; four
+ * run four single channels (New Hanover, hub job 107 gap 1). Every other amplifier runs `channels` at its rating.
+ */
+export function ampChannelPlan(host: Pick<SystemHost, "stencil" | "typicals">, device: Device, product = ampProduct(device, host)): AmpChannel[] {
+  const base = Math.max(1, product?.channels ?? 2);
+  const rating = product?.rating;
+  if (!product?.unbridged || SYSTEM_PRODUCTS.get(product.id) !== product) return Array.from({ length: base }, () => ({ rating, bridged: /^NQ-A\d/.test(product?.model ?? "") }));
+  const fed = Math.min(ampZones(device).length, ampChannels(host, device) || Infinity, product.unbridged);
+  if (fed <= base) return Array.from({ length: base }, () => ({ rating, bridged: true }));
+  const pairs = product.unbridged - fed;
+  const half = rating === undefined ? undefined : rating / 2;
+  return Array.from({ length: fed }, (_, i) => (i < pairs ? { rating, bridged: true } : { rating: half, bridged: false }));
 }
 
 /**
@@ -380,6 +448,12 @@ export function loopLegFeet(host: Pick<SystemHost, "sections">, from: Device, to
   return scale && sheet ? estimateFeet(squareAcross(a, b, sheet) / scale / 12) : null;
 }
 
+function withPlan(host: SystemHost, amp: { device: Device; channel: number }): NonNullable<Zone["amp"]> {
+  const product = ampProduct(amp.device, host);
+  const one = ampChannelPlan(host, amp.device, product)[amp.channel - 1];
+  return { ...amp, product, ...(one?.rating !== undefined ? { rating: one.rating } : {}), ...(one ? { bridged: one.bridged } : {}) };
+}
+
 export function pagingZones(host: SystemHost): Zone[] {
   // Nothing in a job is changed in place, so one job's zones hold for as long as the job does.
   let zones = zonesByHost.get(host);
@@ -407,7 +481,7 @@ const sharedZones = sharedAnswer((host: SystemHost): PlainZone[] =>
   pagingZonesNow(host).map(({ speakers, amp, pastChannels, ...rest }) => ({
     ...rest,
     speakers: speakers.map(({ device, ...one }) => ({ ...one, deviceId: device.id })),
-    ...(amp ? { amp: { channel: amp.channel, product: amp.product, deviceId: amp.device.id } } : {}),
+    ...(amp ? { amp: { channel: amp.channel, product: amp.product, ...(amp.rating !== undefined ? { rating: amp.rating } : {}), ...(amp.bridged !== undefined ? { bridged: amp.bridged } : {}), deviceId: amp.device.id } } : {}),
     ...(pastChannels ? { pastChannelsId: pastChannels.id } : {}),
     lineIds: zoneLine({ speakers, ...(amp ? { amp } : {}) }).map((device) => device.id),
   })),
@@ -485,7 +559,7 @@ function pagingZonesNow(host: SystemHost): Zone[] {
     const feet = [...own, ...(loop !== undefined ? [loop] : [])];
     return {
       key, number: z.number, name: z.name, speakers: z.speakers, watts, lineVs,
-      ...(amp ? { amp: { ...amp, product: ampProduct(amp.device, host) } } : past.has(key) ? { pastChannels: past.get(key)! } : {}),
+      ...(amp ? { amp: withPlan(host, amp) } : past.has(key) ? { pastChannels: past.get(key)! } : {}),
       gauge, code,
       longestFt: feet.length ? Math.max(...feet) : null,
       maxFt: maxRunFt(watts, gauge, lineVs.length === 1 && lineVs[0] === 25 ? 25 : 70),

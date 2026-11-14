@@ -58,18 +58,63 @@ export interface TypicalOut {
 export interface DetailOptions {
   /** Column width in paper inches. Schneider runs three door columns on ANSI B. */
   width?: number;
+  /** AV wiring: wrap device rows wider than this (paper inches) onto more rows (av-wiring-rows.ts). Set by `fitted`. */
+  avRowW?: number;
+  /** AV wiring: how much a cable crossing between rows weighs against row width when choosing breaks. Set by `fitted`. */
+  avCutCost?: number;
+  /** Elevation typical: the wiring stands beside the views, keys and notes instead of under them. Set by `fitted`. */
+  elevSide?: boolean;
 }
 
 export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}): TypicalOut {
   const face = spec.font ?? "calibri";
   const prev = setBodyFace(face);
   try {
-    const out = build(spec, options);
+    const out = fitted(spec, options);
     out.drawing.face = face;
     return out;
   } finally {
     setBodyFace(prev);
   }
+}
+
+/**
+ * The drawing a lone detail Page holds with its body words at 4.5 pt on 11x17
+ * (paper inches): the Page's Viewport at the 4.5 pt scale (detail-layout.ts
+ * FLOOR_BODY_SCALE, 16.53 x 11.73 in) less its heading. Measured on the rebuilds:
+ * M7 (16.5 x 12.3 in) printed 4.26 pt, job 103's M1 (29.8 x 13.4 in) 2.5 pt.
+ */
+export const PAGE_FIT = { w: 16.4, h: 11.55 } as const;
+const fitOf = (d: { width: number; height: number }) => Math.min(PAGE_FIT.w / d.width, PAGE_FIT.h / d.height);
+/** Row widths tried for a wiring diagram too wide for its Page. */
+const ROW_WIDTHS = [14, 12.5, 11, 9.5, 8, 6.5, 5.5];
+
+/**
+ * A detail with a wide AV wiring diagram that a lone Page would print under
+ * 4.5 pt: its device row wraps onto more rows (and an elevation typical may
+ * set the wiring beside its views), whichever prints largest. A detail that
+ * already fits is drawn exactly as before (ClickUp rebuild jobs 103, 106, 108).
+ */
+function fitted(spec: TypicalSpec, options: DetailOptions): TypicalOut {
+  const base = build(spec, options);
+  const kind = spec.context.kind;
+  if (!spec.avLines || (kind !== "av" && kind !== "elev") || options.avRowW !== undefined || options.width !== undefined) return base;
+  let best = base;
+  let bestFit = fitOf(base.drawing);
+  if (bestFit >= 1) return base;
+  for (const elevSide of kind === "elev" ? [false, true] : [false]) {
+    for (const avRowW of ROW_WIDTHS) {
+      for (const avCutCost of [1.2, 4]) {
+        const out = build(spec, { ...options, avRowW, avCutCost, elevSide });
+        const f = fitOf(out.drawing);
+        if (f > bestFit + 0.005) {
+          best = out;
+          bestFit = f;
+        }
+      }
+    }
+  }
+  return best;
 }
 
 /** AV notes beside the views: their column's width (as under the views) and the gap from the views. */
@@ -93,7 +138,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   // Ceiling sensors (vape and air quality): sensor-detail.ts.
   if (spec.context.kind === "sensor") return sensorTypical(spec, spec.context);
   // Elevations and sections from stencils (intrusion alarm, cellular booster): elev-detail.ts.
-  if (spec.context.kind === "elev") return elevTypical(spec, spec.context);
+  if (spec.context.kind === "elev") return elevTypical(spec, spec.context, options);
   // Column layout measured on SE-011 (A1: SEC-L01 left column, N1: SEC-O01 left half).
   // A camera typical with one view runs in a narrower column (SE-011 SEC-O02: three to a sheet).
   const oneView = spec.context.kind === "ceiling" && (spec.context.views?.length ?? 1) === 1;
@@ -132,7 +177,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     // A head end's wiring runs far wider than its views. Keys and notes then stand beside the views, not
     // under them, so the page is not a tall stack with blank paper each side (Saddle River V02 printed 4.2 pt words).
     const group = av.width + SIDE_NOTES_GAP + SIDE_NOTES_W;
-    const wide = spec.avLines ? bounds(avWiringDiagram(spec).prims).w : 0;
+    const wide = spec.avLines ? bounds(avWiringDiagram(spec, options.avRowW, options.avCutCost).prims).w : 0;
     if (wide >= group) {
       const left = (W - group) / 2;
       prims.push(...shift(av.prims, left, top));
@@ -177,7 +222,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     y = n.lastBaseline;
   }
   y = Math.max(y, viewsBottom);
-  const wiring = spec.avLines ? avWiringDiagram(spec) : spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
+  const wiring = spec.avLines ? avWiringDiagram(spec, options.avRowW, options.avCutCost) : spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
   const wb = bounds(wiring.prims);
   // SE-011 puts the junction box top on one sheet line, 338 pt under the column
   // top (360 pt on the page) on both A1 and N1, whatever the text above; Plot

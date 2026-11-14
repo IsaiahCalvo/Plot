@@ -50,21 +50,26 @@ export function addBlockToStencil(stencil: Stencil, input: AddBlockInput): { ste
     series = [...series, seriesItem];
   }
 
-  let categories = [...stencil.categories];
-  let categoryId: string | null = null;
-  const wanted = input.category?.trim();
-  if (wanted) {
-    const hit = categories.find((c) => c.name.toLowerCase() === wanted.toLowerCase());
-    if (hit) {
-      categoryId = hit.id;
-      if (!hit.seriesIds.includes(seriesItem.id)) categories = categories.map((c) => (c.id === hit.id ? { ...c, seriesIds: [...c.seriesIds, seriesItem!.id] } : c));
-    } else {
-      const made: Category = { id: freeId(slug(wanted), categories), name: wanted, ip: false, defaultSeriesId: seriesItem.id, seriesIds: [seriesItem.id] };
-      categoryId = made.id;
-      categories = [...categories, made];
-    }
-  }
+  const { categories, categoryId } = categoryFor(stencil.categories, input.category, seriesItem.id);
 
   const block: Block = { id: freeId(`block-${slug(name)}`, stencil.blocks), name, categoryId, seriesId: seriesItem.id, ip: null, defaultWidthIn: 12, defaultHeightIn: 12, figure: input.figure };
   return { stencil: { categories, series, blocks: [...stencil.blocks, block] }, block };
+}
+
+/**
+ * The Category named `wanted` (found by name, else made), holding `seriesId`, and the Categories with it. No name
+ * gives no Category. Shared by block add and block edit --category (Haledon, hub job 88 gap 2: a gateway Block made
+ * in Cameras could not move to Network, so its five Devices were deleted and redone, and their tags restarted).
+ */
+export function categoryFor(list: readonly Category[], wanted: string | undefined, seriesId: string): { categories: Category[]; categoryId: string | null } {
+  let categories = [...list];
+  const name = wanted?.trim();
+  if (!name) return { categories, categoryId: null };
+  const hit = categories.find((c) => c.name.toLowerCase() === name.toLowerCase() || c.id === name.toLowerCase());
+  if (hit) {
+    if (!hit.seriesIds.includes(seriesId)) categories = categories.map((c) => (c.id === hit.id ? { ...c, seriesIds: [...c.seriesIds, seriesId] } : c));
+    return { categories, categoryId: hit.id };
+  }
+  const made: Category = { id: freeId(slug(name), categories), name, ip: false, defaultSeriesId: seriesId, seriesIds: [seriesId] };
+  return { categories: [...categories, made], categoryId: made.id };
 }

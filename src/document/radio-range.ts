@@ -40,6 +40,10 @@ export const RADIO_REACH: { readonly [product: string]: RadioReach } = {
   "Assa Abloy AH30": { role: "gateway", kind: "circle", reachFt: Math.round(25 * FT_PER_M), source: "Assa Abloy Aperio AH30 data sheet: 25 m" },
   // airFiber 60 LR tech specs (techspecs.ui.com): 1.6° at 3 dB, 12+ km.
   "Ubiquiti AF60-LR": { role: "radio", kind: "beam", reachFt: Math.round(12_000 * FT_PER_M), angleDeg: 1.6, source: "Ubiquiti tech specs: 1.6° beam, 12 km" },
+  // NanoStation AC data sheet (NS-5AC): 16 dBi, 45° beam (H and V), 15+ km. Perth Amboy Marina, hub job 79: a 1,381 ft
+  // link read as past Plot's 1,000 ft starting figure. Loco5AC: 13 dBi, 45°, 10+ km.
+  "Ubiquiti NS-5AC": { role: "radio", kind: "beam", reachFt: Math.round(15_000 * FT_PER_M), angleDeg: 45, source: "Ubiquiti NanoStation AC data sheet: 45° beam, 15+ km" },
+  "Ubiquiti Loco5AC": { role: "radio", kind: "beam", reachFt: Math.round(10_000 * FT_PER_M), angleDeg: 45, source: "Ubiquiti NanoStation 5AC Loco data sheet: 45° beam, 10+ km" },
 };
 
 /**
@@ -55,7 +59,9 @@ export const GENERIC_REACH: { readonly [role in RadioRole]: RadioReach } = {
 
 export function reachForProduct(product: string | null | undefined): RadioReach | null {
   if (!product) return null;
-  return RADIO_REACH[product.trim()] ?? null;
+  const name = product.trim();
+  // A region suffix on the order code (NS-5AC-US) is the same radio.
+  return RADIO_REACH[name] ?? RADIO_REACH[name.replace(/-(US|EU|CA)$/i, "")] ?? null;
 }
 
 const GATEWAY_WORDS = /\b(gateway|panel interface module|PIM|communication hub|hub)\b/i;

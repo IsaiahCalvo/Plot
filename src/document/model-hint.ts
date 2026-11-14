@@ -1,4 +1,4 @@
-import { deviceField, findBlock, IPRO_CAMERA_BLOCK_IDS, VERKADA_CAMERA_BLOCK_IDS, type Device } from "./device.ts";
+import { deviceField, findBlock, HANWHA_CAMERA_BLOCK_IDS, IPRO_CAMERA_BLOCK_IDS, VERKADA_CAMERA_BLOCK_IDS, type Device } from "./device.ts";
 import type { PlotDocument } from "./model.ts";
 import { builtinTypicalsLibrary } from "./typicals-builtin.ts";
 import { typicalCode } from "./typicals.ts";
@@ -19,7 +19,7 @@ export function verkadaModelHint(document: Pick<PlotDocument, "stencil" | "typic
   // "i-PRO WV-S8543", "WV-S8543" and "S8543" all name i-PRO's (Calvary Old Bridge).
   const exact = (words: string): string => words.toUpperCase().replace(/^(VERKADA|I-?PRO)\s+/, "").replace(/\s+/g, "").replace(/^WV-/, "");
   const bare = (words: string): string => exact(words).replace(/-E$/, "");
-  const blocks = [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS];
+  const blocks = [...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS, ...HANWHA_CAMERA_BLOCK_IDS];
   // An exact name wins: "CD53-E" is the outdoor CD53-E, not the indoor CD53 its bare words also match.
   const match = blocks.find(([, name]) => exact(name) === exact(model)) ?? blocks.find(([, name]) => bare(name) === bare(model));
   if (!match) return null;

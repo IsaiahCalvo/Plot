@@ -5,7 +5,7 @@ import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../dev
 import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
-import { pagingZones } from "../systems/paging-zones.ts";
+import { headEndAmpUnused, isAmpProduct, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isUnboughtCable } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
@@ -27,6 +27,7 @@ import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
+import { lockModelWords } from "../lock-models.ts";
 import { LENS_2_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import type { BomItem } from "../bom-items.ts";
@@ -173,7 +174,8 @@ function byLockModel(devices: readonly Device[], part: Typical["parts"][number])
     const words = typed.split(/\s+/);
     const at = words.findIndex((word) => /\d/.test(word));
     const [maker, partNumber] = at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : [part.maker, typed];
-    return [{ ...part, maker, partNumber }, users];
+    // Its words are the typed lock's, not the Typical's lock (hub job 98 gap 2).
+    return [{ ...part, maker, partNumber, description: lockModelWords(typed, part.description) }, users];
   });
 }
 
@@ -321,7 +323,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const [maker, part] = splitMaker(typedMaker ?? first?.maker ?? "", bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, false) : bucket.model ? maker : "", typical ? tbd(part, false) : bucket.model ? part : "", String(bucket.devices.length * Math.max(1, first?.qty ?? 1)), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(bucket.devices.length * Math.max(1, first?.qty ?? 1)), floorsText(bucket.devices)],
       };
     });
   return { heading: "Devices", rows: bySystem(rows, 1) };
@@ -368,19 +370,24 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
           ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
           : [[part, allUsers] as const],
     );
-    for (const [typed, partUsers] of rows) {
+    for (const [typed, given] of rows) {
       const part = genericBox(typical, typed);
+      // A head end whose amplifier the AMP Devices replace buys none (hub job 99 gap 1).
+      const partUsers = productNamedIn(part.partNumber, isAmpProduct) ? given.filter((device) => !headEndAmpUnused(host as never, device)) : given;
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       const users = boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted;
       // An existing part stays on site: nothing to buy (River Edge 4).
-      if (users.length === 0 || part.existing) continue;
+      if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description)) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
       // Camera)") is drawn and keyed, but the other row buys it (Wildwood, hub job 71: it printed a TBD row).
       if (/\(included with\b/i.test(part.description)) continue;
       // "Junction Box (See Note 2)" points at a note on the detail Sheet; on this Sheet there is no Note 2 (look pass 11).
       const words = part.description.replace(/\s*\(see note \d+[a-z]?\)/gi, "");
-      const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${words}`.toLowerCase();
+      // A part number that names no part ("TBD", "Model to confirm") is no one part: a receiver, a tablet, desk mics and
+      // a handheld all typed TBD made one row of 7 under the receiver's words (Riverdale, hub job 108 gap 4).
+      const named = part.partNumber && !NO_MODEL.test(part.partNumber.trim());
+      const key = named ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `${part.maker}\u0000${part.partNumber}\u0000${words}`.toLowerCase();
       // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
       const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);
       const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: words.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers, pole: poleBoxes.has(part.key) };
@@ -397,7 +404,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   for (const entry of parts.values()) if (entry.pole) entry.qty = poleCount(host, [...entry.ids].map((id) => byId.get(id)!));
   // An amplifier that rides in the head end's cabinet, or shares another amplifier's, buys no cabinet of its own.
   const cabinet = [...parts.values()].find((entry) => entry.part === PAGING_CABINET);
-  if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device)));
+  if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device), (device) => headEndAmpUnused(host as never, device)));
   const desks = devices.filter((device) => isDeskStation(host, device));
   if (desks.length) {
     const block = blockOf(host, desks[0]!)?.name ?? "DS";
@@ -581,6 +588,12 @@ function runsText(entry: { runs: number; feet: number; measured: number; legs?: 
  * closets hold that no plan Device stands for. Counted across the job.
  */
 const NOT_OURS = /by others|\(existing\)/i;
+/**
+ * A key row whose words say the part stays ("Door Contact, existing, reused after test", "Existing REX",
+ * "Lock (existing)"), though it was not marked existing: nothing to buy. Morehead City PD (hub job 87 gap 2) listed
+ * 26 TBD contacts, REXes and locks. "Replaces the existing reader" is a new reader and stays.
+ */
+const EXISTING_ROW = /(?:^|,\s*|\(\s*)existing\b/i;
 /** The wall layout's boxes the BOM buys from it; the rest are panels, heads and Devices counted elsewhere. */
 /** The closet's NVR once it names a model (gear set ... --model): Plot's own stand-in has none, so buys nothing (job 70 gap 8). */
 const recorderNamed = (box: { readonly kind: string; readonly partNumber: string }): boolean => box.kind === "nvr" && box.partNumber.trim() !== "";
@@ -598,13 +611,16 @@ function chargesBatteries(partNumber: string): boolean {
   return /^(AL\d{3}|EFLOW|FPO)/i.test(partNumber.trim());
 }
 
+/** A typed model that names no model: TBD, "Model to confirm", "By District", unknown, a dash. */
+const NO_MODEL = /^(tbd\b.*|t\.b\.d\.?|by .+|unknown|n\/a|-+|(model )?to (be )?confirm(ed)?\b.*|tbc)$/i;
+
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const add = (item: string, product: Pick<Product, "maker" | "model" | "description" | "orderAs">, where: string, deviceId?: string, system: BomSystem = "", plain?: string): void => {
     // A model word that names no model ("TBD", "By District") is not one part: a switch and a patch panel both typed
     // TBD made one row of 4 with the switch's Item and the patch panel's Description (hub, Manchester Phase 3, 2026-11-12).
-    const model = /^(tbd|t\.b\.d\.|by .+|unknown|n\/a|-+)?$/i.test(product.model.trim()) ? `${plain ?? ""}\u0000${product.description}` : product.model;
+    const model = !product.model.trim() || NO_MODEL.test(product.model.trim()) ? `${plain ?? ""}\u0000${product.description}` : product.model;
     const key = `${product.maker}\u0000${model}\u0000${product.description.match(NOT_OURS)?.[0] ?? ""}`.toLowerCase();
     const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.orderAs ?? product.model, qty: 0, where: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
     entry.qty += 1;

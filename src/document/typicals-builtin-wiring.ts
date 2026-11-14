@@ -1,4 +1,7 @@
 import { AL54_LOCK, WH32 } from "./typical-gen/presets/door-wireless-al54.ts";
+import { DOOR_MAGLOCK_SUPPLY, DOOR_MAGLOCK_SUPPLY_PAIR } from "./typical-gen/presets/door-verkada-maglock.ts";
+import { TAP_7DB } from "./typical-gen/presets/cellular-parts.ts";
+import { AIPHONE_IX_RS_W, AIPHONE_IX_SSA, GRI_4400A, SCHLAGE_MT11, UNIFI_U7_LR, VERKADA_AD34, VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
 import { AIPHONE_IX_DV, AIPHONE_IX_SS_2G } from "./typical-gen/presets/door-aiphone.ts";
 import { cableTypeIdFor } from "./cable-types.ts";
 import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
@@ -128,6 +131,41 @@ export const BUILTIN_A5: Typical = {
   wiring: A5_WIRING,
 };
 
+/** B6: a maglock door on a dry-relay panel (Mercury, AMAG, i-PRO), the lock on a lock supply output (Linden PAL, hub job 97). */
+export const BUILTIN_B6: Typical = {
+  id: "lib-door-b6",
+  kind: "door",
+  family: "B",
+  number: 6,
+  title: "Layout and Wiring",
+  subtitle: "Card Reader Door, Maglock on the Lock Power Supply, REX Motion Sensor and Push Button",
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
+  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe", true), part(4, "Request-to-exit Motion Sensor"), part(5, "Request-to-exit Push Button, form Z"), part(6, "Junction Box", true)],
+  operation: {
+    ingress: "Valid card read switches the lock power supply's output and releases the magnetic lock.",
+    egress: "REX motion sensor or push button breaks the magnetic lock's power directly and tells the panel's REX input.",
+    fireAlarm: "The fire alarm drops the lock supply's fail-safe output: the door is free both ways.",
+  },
+  notes: [],
+  defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }] },
+  cableLabelRule: "CR-D-xx-yy",
+  pinned: false,
+  library: { id: "lib-door-b6", version: 1 },
+  wiring: DOOR_MAGLOCK_SUPPLY,
+};
+
+/** B7: B6 on a pair of doors, a maglock on each leaf on one lock supply output (Linden PAL, hub job 97). */
+export const BUILTIN_B7: Typical = {
+  ...BUILTIN_B6,
+  id: "lib-door-b7",
+  number: 7,
+  subtitle: "Pair of Doors, Card Reader, Two Maglocks on the Lock Power Supply, REX Motion Sensor and Push Button",
+  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe, one per leaf", true), part(4, "Request-to-exit Motion Sensor"), part(5, "Request-to-exit Push Button, form Z"), part(6, "Junction Box", true)],
+  operation: { ...BUILTIN_B6.operation, ingress: "Valid card read switches the lock power supply's output and releases both magnetic locks." },
+  library: { id: "lib-door-b7", version: 1 },
+  wiring: DOOR_MAGLOCK_SUPPLY_PAIR,
+};
+
 /** Library parts Plot ships. No OSDP reader: that one is made from the Wiegand reader. */
 export function builtinLibraryParts(): LibraryPart[] {
   const strike = DOOR_STRIKE.parts.find((p) => p.id === "ES")!;
@@ -163,5 +201,14 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "verkada-sv23", name: "Vape and air quality sensor, Verkada SV23", part: VERKADA_SV23, version: 1 },
     { id: "verkada-bp42", name: "Alarm panel, 10 zones, Verkada BP42", part: BP42, version: 1 },
     { id: "verkada-bp52", name: "Alarm panel, 32 zones, Verkada BP52", part: BP52, version: 1 },
+    // OneKey Omega (hub job 85) and Gaming Labs (job 90): products the copied Typicals kept drawing the old part for.
+    { id: "verkada-ad34", name: "Card reader, Verkada AD34 (OSDP)", part: VERKADA_AD34, version: 1 },
+    { id: "wilsonpro-859120", name: "Tap, -7 dB, WilsonPro 859120", part: TAP_7DB, version: 1 },
+    { id: "verkada-ad64", name: "Card reader with keypad, Verkada AD64 (OSDP)", part: VERKADA_AD64, version: 1 },
+    { id: "schlage-mt11", name: "Card reader, mullion, Schlage MT11", part: SCHLAGE_MT11, version: 1 },
+    { id: "gri-4400a", name: "Door contact, industrial wide gap, GRI 4400A", part: GRI_4400A, version: 1 },
+    { id: "aiphone-ix-ssa", name: "Audio door station, Aiphone IX-SSA", part: AIPHONE_IX_SSA, version: 1 },
+    { id: "aiphone-ix-rs-w", name: "Audio room substation, Aiphone IX-RS-W", part: AIPHONE_IX_RS_W, version: 1 },
+    { id: "unifi-u7-lr", name: "Wireless access point, UniFi U7-LR", part: UNIFI_U7_LR, version: 1 },
   ];
 }

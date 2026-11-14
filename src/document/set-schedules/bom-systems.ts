@@ -1,6 +1,6 @@
 import { isDcSignalTypical } from "../dc-signal.ts";
 import type { Device } from "../device.ts";
-import { deviceSystem as riserSystem, systemFromWords } from "../closet-homes.ts";
+import { CELLULAR_WORDS, deviceSystem as riserSystem, systemFromWords } from "../closet-homes.ts";
 import type { RiserSystem } from "../closets.ts";
 import type { Typical, TypicalKind } from "../typicals.ts";
 import { blockOf, typicalOf, type SetRow, type SetScheduleHost } from "./table.ts";
@@ -12,7 +12,7 @@ import { blockOf, typicalOf, type SetRow, type SetScheduleHost } from "./table.t
  * BOM can be filtered or summed by system in Excel. The words are the ones the
  * Typical kinds and Sections already print (typicals.ts).
  */
-export const SYSTEM_ORDER = ["Access Control", "Intercom", "Video", "Intrusion", "Paging", "LENS", "Clocks", "Network"] as const;
+export const SYSTEM_ORDER = ["Access Control", "Intercom", "Video", "Intrusion", "Paging", "LENS", "Clocks", "Network", "Cellular"] as const;
 export type BomSystem = (typeof SYSTEM_ORDER)[number] | "";
 
 const BY_KIND: { readonly [Kind in TypicalKind]: BomSystem } = {
@@ -45,6 +45,7 @@ const BY_CATEGORY: Readonly<Record<string, BomSystem>> = {
   "wireless-locks": "Access Control",
   "desk-stations": "Intercom",
   "viewing-stations": "Video",
+  cellular: "Cellular",
   data: "Network",
 };
 
@@ -62,6 +63,8 @@ export function typicalSystem(typical: Typical | null): BomSystem {
   if (isDcSignalTypical(typical)) return BY_RISER.access ?? "";
   const byKind = BY_KIND[typical.kind] ?? "";
   if (byKind || typical.kind !== "misc") return byKind;
+  // A cellular booster is its own system on the BOM, as WilsonPro's calculator buys it (hub job 106 gap 3).
+  if (CELLULAR_WORDS.test(`${typical.title} ${typical.subtitle ?? ""}`)) return "Cellular";
   const words = systemFromWords(`${typical.title} ${typical.subtitle ?? ""}`);
   return words ? BY_RISER[words] : "";
 }
@@ -69,6 +72,9 @@ export function typicalSystem(typical: Typical | null): BomSystem {
 export function deviceSystem(host: SetScheduleHost, device: Device): BomSystem {
   const known = typicalSystem(typicalOf(host, device)) || BY_CATEGORY[blockOf(host, device)?.categoryId ?? ""];
   if (known) return known;
+  const block = blockOf(host, device);
+  const category = host.stencil.categories.find((one) => one.id === block?.categoryId);
+  if (CELLULAR_WORDS.test(`${category?.name ?? ""} ${block?.name ?? ""}`)) return "Cellular";
   // A Category the job made itself ("Wireless Locks" for Manchester's gateways) reads by its words, as the riser does (Manchester 12).
   const words = riserSystem(host, device);
   return words ? BY_RISER[words] : "";

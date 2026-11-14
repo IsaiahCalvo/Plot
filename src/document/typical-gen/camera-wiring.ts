@@ -81,7 +81,8 @@ export function chainWiring(spec: TypicalSpec): WiringOut {
     );
   }
   const first = laid[0]!;
-  const plugIn = first.kind !== "outlet";
+  // A power home run (connector "none", Q10's 120VAC into the PoE injector) runs straight into the box, no plug.
+  const plugIn = first.kind !== "outlet" && home.connector !== "none";
   const homeEnd = plugIn ? first.box.y - pt(4.5) - PLUG.h : first.box.y;
   pen.seg(home.id, 0, cableTop, 0, homeEnd, WEIGHT.cable);
   if (plugIn) pen.prims.push(...connector(0, homeEnd + PLUG.h / 2, true, home.connector ?? "rj45"));

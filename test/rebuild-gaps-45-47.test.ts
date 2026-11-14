@@ -20,6 +20,12 @@ describe("rebuild gaps 45 to 47", () => {
   it("ships Hanwha N11 and R4 in the library (job 47 gap 1)", () => {
     expect(BUILTIN_HANWHA_CAMERAS.map((t) => [t.id, t.parts[0]?.maker, t.parts[0]?.partNumber])).toEqual([
       ["lib-camera-hw-n11", "Hanwha", "XND-C6083RV"],
+      // Lake Parsippany FD (job 80) and Luxfer's other models, each with its own Block.
+      ["lib-camera-hw-n27", "Hanwha", "QNV-C8011R"],
+      ["lib-camera-hw-n28", "Hanwha", "QNV-C9011R"],
+      ["lib-camera-hw-n29", "Hanwha", "QNV-6082R1"],
+      ["lib-camera-hw-n30", "Hanwha", "QNV-C8083R"],
+      ["lib-camera-hw-p6", "Hanwha", "QNF-C9010"],
       ["lib-camera-hw-r4", "Hanwha", "PNM-7000VD"],
     ]);
     const ids = builtinTypicalsLibrary().typicals.map((t) => t.id);

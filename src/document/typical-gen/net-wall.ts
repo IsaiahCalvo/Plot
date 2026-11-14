@@ -79,7 +79,10 @@ export function netWall(view: NetView, ctx: NetContext, parts: PartSpec[], aff: 
   // Patch cord from the lowest jack out into the room and down.
   const j0: [number, number] = [wallX - 0.45 * E, jy(rows - 1)];
   out.push({ t: "path", segs: [["M", ...j0], ["C", j0[0] - 1.5 * E, j0[1], j0[0] - 1.6 * E, j0[1] + 1.2 * E, j0[0] - 1.6 * E, yBot]], w: WEIGHT.thin, tag: "patchCord" });
-  callouts.push({ lines: [cord, "to User Device (by others)"], target: [j0[0] - 1.58 * E, cy + 3.6 * E], side: -1, end: "tap", dy: pt(4) });
+  // The device the cord feeds: the user's (by others), or one EDC furnishes and keys (J5's VX52 viewing station).
+  const dev = parts.find((p) => p.id === "DEV");
+  const devWords = dev && !dev.byOthers ? `to ${dev.label}` : "to User Device (by others)";
+  callouts.push({ lines: [cord, devWords], target: [j0[0] - 1.58 * E, cy + 3.6 * E], side: -1, end: "tap", dy: pt(4) });
   if (jack) keyed.push({ id: jack.id, x: wallX - 0.45 * E, y: jy(0) - 0.33 * E, dx: -pt(14), dy: -pt(10) });
   if (plate) keyed.push({ id: plate.id, x: wallX - 0.2 * E, y: cy - ph / 2 + 0.2 * E, dx: -pt(14), dy: -pt(8) });
   if (boxP) keyed.push({ id: boxP.id, x: bx + 2.125 * E, y: cy + bh / 2 - 0.3 * E, dx: pt(18), dy: pt(4) });
