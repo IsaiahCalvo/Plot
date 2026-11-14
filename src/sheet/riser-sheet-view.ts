@@ -143,7 +143,7 @@ export function renderRiserSheetSvg(input: { document: PlotDocument; sheet: Shee
   const empty = items.length === 0
     ? `<text class="rs-text" x="${r(box.w / 2)}" y="${r(box.h / 2)}" font-size="0.25" text-anchor="middle">Add a second closet in the Closets panel to draw the riser.</text>`
     : "";
-  return `<svg class="riser-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" style="--rs-hit:${riserHitWidth()}" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
+  return `<svg class="riser-sheet" data-riser-sheet="${esc(input.sheet.id)}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" style="--rs-hit:${riserHitWidth()}" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${closetHits(items)}
       ${items.map(itemSvg).join("")}${[...labelBoxes(items)].map(([key, one]) => labelBoxSvg(key, one)).join("")}${empty}${pickMarkSvg(pickedCloset(items))}
