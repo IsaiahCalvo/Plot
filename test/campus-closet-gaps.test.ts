@@ -135,6 +135,10 @@ describe("S21-3: an AC12 hangs at its door", () => {
     expect(panelAtDoor({ placement: placed, fields: { model: "AC12", location: "MDF (201A)" } } as never)).toBe(false);
     expect(panelAtDoor({ placement: placed, fields: { model: "AC12", location: "Gym, above the door, in the exit sign cage" } } as never)).toBe(true);
     expect(panelAtDoor({ placement: placed, fields: { model: "AC12", location: "Main Office Corridor" } } as never)).toBe(true);
+    // On the schedules only, an AC12 whose Location names its gate or door hangs there too (Adelphi, job 40 gap 7).
+    expect(panelAtDoor({ placement: { kind: "unplaced" }, fields: { model: "AC12", location: "Public Safety / Gate 02, at the gate" } } as never)).toBe(true);
+    expect(panelAtDoor({ placement: { kind: "unplaced" }, fields: { model: "AC12", location: "Main Office Corridor" } } as never)).toBe(false);
+    expect(panelAtDoor({ placement: { kind: "unplaced" }, fields: { model: "AC12", location: "IDF 1, by the door" } } as never)).toBe(false);
   });
 });
 

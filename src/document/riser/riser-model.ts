@@ -27,6 +27,9 @@ import { panelClosetOf } from "../set-schedules/where.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
 import { wirelessLinks } from "./riser-wireless.ts";
+import { closetsOf as wallClosetsOf, homeRunsOf, type WallFieldHost } from "../wall-fields/closets.ts";
+import { closetAccess } from "../gear-model/closet-access.ts";
+import { panelAtDoor } from "../panel-at-door.ts";
 
 /**
  * The riser as data (riser decisions 2, 6, 7): one group per kind of Device,
@@ -109,7 +112,7 @@ export function patched(code: string): boolean {
 }
 
 /** `system`: school-system gear (the LENS cabinet, an AMP), drawn where its runs land. */
-export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead };
+export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 /** One kind of cell-linked Device on a building's riser: "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07". */
@@ -230,6 +233,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // An existing hub that this job's new locks pair to stays on the riser for them (Manchester Phase 3: the riser
   // left out 18 locks and the three existing hubs seven of them talk to).
   const served = new Map<string, number>();
+  const doorsAt = new Map<string, Device[]>();
   const radioLocks = jobDoors(host as never).filter((door) => isWork(door.lead) && isWirelessDoor(door));
   if (radioLocks.length > 0) for (const gateway of pairLocks(radioLocks, jobGateways(host as never), host.sections.flatMap((section) => section.sheets) as never).values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
   for (const device of host.devices) {
@@ -240,7 +244,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // A demolished or later-phase Device leaves the riser; an existing one stays only as a head end, for the new work that lands on it (device-status.ts).
     if (isOffJob(device) || (!isWork(device) && !isHeadEnd(host, device) && !served.has(device.id))) continue;
     const fieldExpander = systemHead(host, device) === "be" && !expanderInCloset(device, home.closet);
-    if (isHeadEnd(host, device) && !fieldExpander) {
+    // An AC12 hangs over its door (panel-at-door.ts): it takes its CAT6 home like a camera, so it is a branch out
+    // to the doors, not a box in the closet (Adelphi C05 drew 13 gate AC12s inside the Panel Room, job 40 gap 7).
+    const atDoor = isHeadEnd(host, device) && panelAtDoor(device);
+    if (isHeadEnd(host, device) && !fieldExpander && !atDoor) {
       const system = systemHead(host, device);
       headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
       // An alarm board whose RS-485 bus comes from a board in another closet: that cable goes on to that closet
@@ -283,6 +290,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     }
     // A contact or REX on a reader door rides the door's composite cable: the reader's group counts it (door-parts.ts).
     if (readerDoorOf(host, device)) continue;
+    // A door on a controller at the door runs its cables a few feet to it, none to the closet: the controller's
+    // branch counts it ("serving (2) doors"), as the Cable Schedule's "to the controller at the door" rows say.
+    const doorPanel = system === "access" && !atDoor ? panelFor(host as unknown as SetScheduleHost, device) : undefined;
+    if (doorPanel && doorPanel.id !== device.id && panelAtDoor(doorPanel)) {
+      doorsAt.set(doorPanel.id, [...(doorsAt.get(doorPanel.id) ?? []), device]);
+      continue;
+    }
     const cableKey = cableSpecText(device.cable, host.cableTypes);
     // PIMs and GWEs share a GW tag series but are not the same gateway: each gets its own group and
     // heading (Avon, Nov 9 audit: "To Schlage GWE Gateways" listed two PIM400s).
@@ -290,7 +304,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const gatewayKey = gear?.role === "gateway" ? gear.product ?? "" : "";
     // A 70 V speaker groups by its zone's loop, not its kind: the zone is one line (paging-design.md 5a).
     const loop = loops.get(device.id);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey, isWork(device) ? "" : "existing", isVoiceLink(device) ? "voice" : ""].join("|");
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : "existing", isVoiceLink(device) ? "voice" : ""].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0 };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
@@ -299,7 +313,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const station = system === "paging" && stationHome && isStationSpeaker(host as never, device as Device) ? stationHome : null;
     // A PIM400-1501 is its own controller on the network: its cable ends in its closet and goes on to no panel.
     const ownController = device.typical?.kind === "ref" && gatewayProductOf(findTypical(host.typicals, device.typical.typicalId)?.wiring)?.ownController === true;
-    const landing = system === "access" ? (ownController ? null : landingCloset(host, device)) : station;
+    const landing = system === "access" ? (ownController || atDoor ? null : landingCloset(host, device)) : station;
     if (landing && landing.id !== home.closet.id) {
       const from = onward.get(home.closet.id) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
       const entry = from.get(landing.id) ?? { cables: [], deviceIds: [] };
@@ -309,6 +323,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     }
     buckets.set(key, bucket);
   }
+  // A closet whose doors take lock power from a supply with no ACP on the plan (an intercom that is its own
+  // controller, its strike on the closet's LPS-1) draws that supply, so L4, E1 and E2 land on it, as the Cable
+  // Schedule and the wall layout say (Harrington Park, job 54 gap 4: three cables ran into the IDF to nothing).
+  for (const [closetId, supplies] of lockSupplies(host, new Set(headEnd.keys()))) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...supplies]);
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
     const loop = loops.get(bucket.devices[0]!.id);
     // On a 70 V loop one Device runs to the closet and every other one is fed from the one before it. A zone that
@@ -320,13 +338,16 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const kind = bucket.devices[0]!.cable?.kind;
     // Analog phone links ride their own branch to the 66 block, named as such (Mt Vernon gap 7).
     const voice = isVoiceLink(bucket.devices[0]!);
-    const named = voice ? `To ${bucket.devices.length === 1 ? "Phone Link" : "Phone Links"} (Typ. of ${bucket.devices.length}):` : groupHead(host, bucket.devices);
+    const n = bucket.devices.length;
+    const named = voice ? `To ${n === 1 ? "Phone Link" : "Phone Links"} (Typ. of ${n}):` : panelAtDoor(bucket.devices[0]!) && isHeadEnd(host, bucket.devices[0]!) ? `To ${n === 1 ? "Door Controller" : "Door Controllers"} (Typ. of ${n}):` : groupHead(host, bucket.devices);
     const head = loop ? zoneHead(loop.zone, bucket.devices) : isWork(bucket.devices[0]!) ? named : named.replace(/^To /, "To Existing ");
     // A zone mixes kinds (horns, speakers, volume controls): each kind's tags run on their own, "HRN-1-01 thru HRN-1-13, SPK-1-01".
     const locks = bucket.devices.reduce((sum, device) => sum + (served.get(device.id) ?? 0), 0);
     const serving = locks > 0 ? `; serving (${locks}) wireless lock${locks === 1 ? "" : "s"}` : "";
     const listed = loop ? [...new Set(bucket.devices.map((d) => d.seriesId))].map((id) => bucket.devices.filter((d) => d.seriesId === id)).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name, undefined, { numeric: true })).map(tagRange).join(", ") : tagRange(bucket.devices);
-    const tags = `${listed}${serving}`;
+    const doors = bucket.devices.flatMap((device) => doorsAt.get(device.id) ?? []);
+    const atDoors = doors.length > 0 ? `; serving (${doors.length}) door${doors.length === 1 ? "" : "s"}` : "";
+    const tags = `${listed}${serving}${atDoors}`;
     const one = homeBound(host, bucket.devices[0]!, specItems(bucket.devices[0]!.cable));
     return {
       key,
@@ -465,7 +486,8 @@ export function panelBound(host: RiserHost, device: Device): readonly CableItem[
 function switchBound(host: RiserHost, deviceId: string): CableItem[] {
   const device = (host.devices as readonly Device[]).find((item) => item.id === deviceId);
   if (!device) return [];
-  const panel = new Set(panelBound(host, device).map((item) => item.cableTypeId));
+  // A controller at its door takes its own CAT6 home to the switch: none of its cables land on a panel.
+  const panel = new Set(isHeadEnd(host, device) && panelAtDoor(device) ? [] : panelBound(host, device).map((item) => item.cableTypeId));
   return homeBound(host, device, specItems(device.cable)).filter((item) => !panel.has(item.cableTypeId) && patched(findCableType(host.cableTypes, item.cableTypeId)?.code ?? ""));
 }
 
@@ -625,4 +647,31 @@ function cellularGroups(host: RiserHost, plan: ClosetPlan, hidden: ReadonlySet<R
       return { key, building: bucket.building, head: groupHead(host, devices), tags: tagRange(devices), deviceIds: devices.map((device) => device.id) };
     })
     .sort((a, b) => a.head.localeCompare(b.head));
+}
+
+/** A door's own runs that land on a lock supply or panel: L, L1 to L9, LW. */
+const DOOR_RUN = /^L(W|\d)?$/;
+
+/**
+ * Lock supplies the wall layout hangs in a closet for doors with no ACP on the plan (closet-access.ts stand-ins),
+ * as head-end boxes "LPS-1". A closet that already holds a head end of its own keeps its panel's drawing.
+ */
+function lockSupplies(host: RiserHost, hasHeads: ReadonlySet<string>): Map<string, HeadEnd[]> {
+  const out = new Map<string, HeadEnd[]>();
+  const wallHost = host as unknown as WallFieldHost;
+  for (const closet of wallClosetsOf(wallHost)) {
+    if (hasHeads.has(closet.key)) continue;
+    const doors = closet.field.filter((device) => !isOffJob(device) && homeRunsOf(wallHost, device).some((run) => DOOR_RUN.test(run.code)));
+    if (doors.length === 0) continue;
+    const standIns = closetAccess(wallHost, closet, doors, []).filter((box) => box.panelTag === null);
+    // Doors with no ACP on the plan at all stand in a whole panel the riser does not draw; only an intercom's lone
+    // supply (no board, no enclosure beside it) is drawn.
+    if (standIns.some((box) => box.equipment.kind !== "lockPower")) continue;
+    const boxes = standIns;
+    if (boxes.length === 0) continue;
+    // The runs that land on it: the doors' home runs that are not data (L4, E1, E2; the A1 goes on to the patch panel).
+    const codes = [...new Set(doors.flatMap((device) => homeBound(host, device, specItems(device.cable)).map((item) => findCableType(host.cableTypes, item.cableTypeId)?.code ?? "")).filter((code) => code && !patched(code)))].join(",");
+    out.set(closet.key, boxes.map((box) => ({ id: `lock-supply:${closet.key}:${box.tag}`, name: box.tag || "LPS", codes, power: true as const })));
+  }
+  return out;
 }
