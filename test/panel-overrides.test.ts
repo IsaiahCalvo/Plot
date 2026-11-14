@@ -143,6 +143,15 @@ describe("a supply's model and the boards", { timeout: 60000 }, () => {
     expect(() => act(doc, { type: "setPanelSupply", panelId: "ACP-1-01", supply: "LPS7", model: "FPO250-M8" })).toThrow("ACP-1-01 has LPS1 and DPS1. Pick one of them.");
   });
 
+  it("takes a supply off with none, and --plot puts it back (Ringwood Cooper, job 89)", () => {
+    const panelId = id(sample(), "ACP-1-01");
+    const doc = act(sample(), { type: "setPanelSupply", panelId, supply: "LPS1", model: "none" });
+    expect(acp(doc).supplies.map((one) => one.tag)).toEqual(["DPS1-1-01"]);
+    expect(acp(doc).batteries.length).toBeLessThan(acp(sample()).batteries.length);
+    const back = act(doc, { type: "setPanelSupply", panelId, supply: "LPS1", model: null });
+    expect(acp(back).supplies.map((one) => one.tag)).toEqual(acp(sample()).supplies.map((one) => one.tag));
+  });
+
   it("adds a board, hides one, takes the added one out, each in one step", () => {
     const panelId = id(sample(), "ACP-1-01");
     let doc = act(sample(), { type: "addPanelBoard", panelId, model: "MR52" });

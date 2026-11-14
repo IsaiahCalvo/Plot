@@ -497,7 +497,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // A Verkada intercom door (A9) powers its strike from a lock supply its relay switches (intercomDry above):
   // the supply is real and needs an output, on a Verkada panel too, whose doors are wet (bughunt 16).
   const sfx = tagSuffix(panel.tag);
-  const power = supplies(family, panel.tag, dry.length + intercomDry.length, amag?.cabinet ?? null, lsp, kit).map((s): PlacedSupply => {
+  // His "none" takes a supply off (Ringwood Cooper, job 89: the AC12 powers its one reused strike off PoE+, no supply bought).
+  const handNone = (s: PlacedSupply): boolean => /^none$/i.test(hand?.supplies.get(supplyStem(s.tag, sfx)) ?? "");
+  const power = supplies(family, panel.tag, dry.length + intercomDry.length, amag?.cabinet ?? null, lsp, kit).filter((s) => !handNone(s)).map((s): PlacedSupply => {
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;
     if (model && !product) notes.push({ text: `Supply unknown: you picked ${model} for ${s.tag}, and Plot doesn't know it. Plot draws ${s.product.model}.` });
@@ -553,7 +555,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     if (onAux(door)) return { door, board: auxBoard!, port: 0, lockOutput: null, dryLock: false, aux: true, pimBus: chain! };
     const got = ports.at.get(door);
     const board = got?.board ?? null;
-    const dryLock = dry.includes(door);
+    // A Verkada board's lock outputs are wet: with its lock supply taken off, the door's lock runs on the board.
+    const dryLock = dry.includes(door) && (lockSupplies.length > 0 || family !== "verkada");
     let lockOutput: Landing["lockOutput"] = null;
     if (dryLock && lockSupplies.length > 0) {
       lockOutput = lockKept.get(door) ?? nextLock();

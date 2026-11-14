@@ -80,6 +80,9 @@ function setSupply(host: Host, action: Extract<PanelHandAction, { type: "setPane
   const sfx = tagSuffix(build.panel.tag);
   const want = action.supply.trim().toUpperCase();
   const supply = build.supplies.find((one) => one.tag.toUpperCase() === want || supplyStem(one.tag, sfx).toUpperCase() === want);
+  // A supply he took off ("none") is not in the build: --plot puts it back.
+  const offKey = panelSupplyKey(build.panel.device.id, want);
+  if (!supply && !action.model?.trim() && offKey in overridesOf(host)) return withOverride(host, offKey, undefined, action.by);
   if (!supply) {
     const have = build.supplies.map((one) => supplyStem(one.tag, sfx));
     throw new PanelHandError(have.length ? `${build.panel.tag} has ${listed(have)}. Pick one of them.` : `${build.panel.tag} has no power supply to change.`);
@@ -87,6 +90,7 @@ function setSupply(host: Host, action: Extract<PanelHandAction, { type: "setPane
   const key = panelSupplyKey(build.panel.device.id, supplyStem(supply.tag, sfx));
   const model = action.model?.trim() ?? "";
   if (!model) return withOverride(host, key, undefined);
+  if (/^none$/i.test(model)) return withOverride(host, key, "none", action.by);
   const product = supplyByModel(model);
   if (!product) throw new PanelHandError(`Plot doesn't know the supply ${model}. It knows ${listed([...new Set(SUPPLY_CHOICES.map((one) => one.model))])}.`);
   // His pick of Plot's own model is no change: it follows Plot again.
