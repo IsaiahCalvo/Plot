@@ -17,7 +17,9 @@ import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
-import { typicalCode } from "../document/typicals.ts";
+import { typicalCode, type Typical } from "../document/typicals.ts";
+import { typicalOfDevice } from "../document/systems/host.ts";
+import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { libraryCodeOf } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
@@ -121,11 +123,39 @@ export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: s
 
 const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again; TBD when nobody knows the length yet: the Length cell prints TBD and Issue says so once), --reach cable|cell|wifi (how it reaches the network: the owner's LAN, an LTE modem straight to the cloud, or its own Wi-Fi gateway at the Device such as a Verkada GW31-E on a pole, which homes it to no closet and pulls no cable; blank follows the model, and the System Diagram draws a cell Device under a cell cloud and a Wi-Fi Device on a dashed wireless link), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
+/** A BK22 keypad Typical on RS-485 (library I3 and the job's copies), not the PoE one (I13). */
+function rs485Keypad(typical: Typical | undefined): boolean {
+  const words = (typical?.parts ?? []).map((part) => `${part.partNumber} ${part.description}`).join(" ");
+  return !!typical && /BK22/i.test(words) && !/\bPoE\b/i.test(`${words} ${typical.title} ${typical.subtitle ?? ""}`);
+}
+
+/**
+ * A BK22 given a CAT6 cable (--cable A1) runs on PoE: it takes Type I13 (Touchscreen Keypad on PoE), whose wiring
+ * lands that cable on the closet switch, in place of the RS-485 Typical and a hand cable nothing lands (Loki 3PL
+ * and Herno, hub jobs 60 and 61: "Not landed" and "No terminal").
+ */
+function poeKeypadArgs(typicals: readonly (Typical | undefined)[], args: Args): Args {
+  const cable = flag(args, "cable");
+  if (flag(args, "typical") !== undefined || cable === undefined || !/^\s*(\(?\d+\)?\s*x?\s*)?A\d+[A-Z]?\s*$/i.test(cable)) return args;
+  if (typicals.length === 0 || !typicals.every(rs485Keypad)) return args;
+  const next = new Map(args.flags);
+  next.delete("cable");
+  next.set("typical", ["I13"]);
+  return { ...args, flags: next };
+}
+
 /** One `device add` row as steps that read the job as it stands then, so a batch's rows see each other. */
-function addOneSteps(root: string, args: Args): Step[] {
+function addOneSteps(root: string, given: Args): Step[] {
   let before = new Set<string>();
+  let args = given;
   return [
-    (doc) => libraryCopySteps(root, doc, flag(args, "typical")),
+    (doc) => {
+      const block = flag(given, "block") ? doc.stencil.blocks.find((one) => one.id === flag(given, "block") || one.name.toLowerCase() === flag(given, "block")!.toLowerCase()) : undefined;
+      const id = block?.defaultTypicalId;
+      const typical = id ? doc.typicals.find((one) => one.id === id) ?? builtinTypicalsLibrary().typicals.find((one) => one.id === id) : undefined;
+      args = poeKeypadArgs([typical], given);
+      return libraryCopySteps(root, doc, flag(args, "typical"));
+    },
     (doc) => {
       const block = findBlockRef(doc, need(args, "block", "the Block to drop, see plot block list"));
       const sheet = flag(args, "sheet");
@@ -224,6 +254,7 @@ export const DEVICE_COMMANDS: Command[] = [
         });
         if (still) return { changed: false, note: `${still} is at that spot already. Nothing changed.` };
       }
+      args = poeKeypadArgs(read(ctx, args, (doc) => deviceRefs(args).map((ref) => typicalOfDevice(doc, findDeviceRef(doc, ref)))), args);
       const result = write(ctx, args, (doc) => {
         const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
         const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];

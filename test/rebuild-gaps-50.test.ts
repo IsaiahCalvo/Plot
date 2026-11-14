@@ -184,4 +184,21 @@ describe("rebuild gaps 50", () => {
     expect(outwardHeads(270, 4)).toEqual([180, 240, 300, 0]);
     expect(outwardHeads(90, 3)).toEqual([0, 90, 180]);
   });
+
+  it("a BK22 given Cat6 takes Type I13 and lands on the switch (jobs 60, 61)", async () => {
+    await withJob(async (ok, read) => {
+      await ok("closet", "add", "J", "--floor", "1");
+      await ok("device", "add", "J", "--block", "KP", "--sheet", "B01", "--at", "9,5", "--cable", "A1");
+      await ok("device", "add", "J", "--block", "KP", "--sheet", "B01", "--at", "12,5");
+      await ok("device", "set", "J", "KP-1-02", "--cable", "A1");
+      const doc = read();
+      const codes = doc.devices.map((d) => {
+        const ref = d.typical as { typicalId?: string } | undefined;
+        const t = doc.typicals.find((one) => one.id === ref?.typicalId);
+        return t ? `${t.family}${t.number}` : "";
+      });
+      expect(codes).toEqual(["I13", "I13"]);
+      expect(doc.devices.every((d) => !d.cable?.override)).toBe(true);
+    });
+  });
 });
