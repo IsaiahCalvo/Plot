@@ -31,6 +31,12 @@ export type SystemProduct = {
   readonly rating?: number;
   /** An amplifier's 70 V lines (channels at the mode Plot uses): 2 on the NQ-A4060-G2 bridged, 1 on a TPU. */
   readonly channels?: number;
+  /**
+   * An amplifier that also runs its channels one by one at half the watts: the NQ-A G2 four-channel amps (4 x 120 W
+   * unbridged, 2 x 240 W bridged, or one bridged pair and two single channels). Its Typical drawing more lines than
+   * `channels` sets the mode (New Hanover, hub job 107 gap 1).
+   */
+  readonly unbridged?: number;
   /** Other names the maker sells it under: finishes (A6TBLK, A6TWHT) and short names (C126WT). */
   readonly aliases?: readonly string[];
   /** Made for outdoors (an all-weather cabinet speaker): the Legend calls it exterior on any Typical. */

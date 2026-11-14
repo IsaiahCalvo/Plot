@@ -1,6 +1,6 @@
 import { FIGURE_IDS } from "../document/device.ts";
 import { typicalCode } from "../document/typicals.ts";
-import { libraryCodeOf } from "../document/typical-numbers.ts";
+import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
 import { FIGURE_WORDS } from "../sheet/block-search.ts";
 import { arg, ArgsError, flag, need } from "./args.ts";
 import { libraryCopySteps } from "./library.ts";
@@ -17,7 +17,11 @@ import { read, write, type Command } from "./command-types.ts";
  */
 
 export function typicalByCode(doc: PlotDocument, want: string) {
-  const code = want.trim().toUpperCase();
+  if (LIBRARY_CODE.test(want)) {
+    const copy = jobCopyOfLibrary(doc.typicals, want);
+    if (copy) return copy;
+  }
+  const code = want.replace(LIBRARY_CODE, "").trim().toUpperCase();
   // A renumbered job's N2 is still found by its library code, N14 (ruling 2026-10-03; bughunt 5).
   const typical = doc.typicals.find((t) => typicalCode(t).toUpperCase() === code) ?? doc.typicals.find((t) => libraryCodeOf(t).toUpperCase() === code);
   if (!typical) throw new ArgsError(`There is no Typical ${want} in this job or the EDC library. The job has: ${doc.typicals.map(typicalCode).join(", ") || "none"}. See plot library list.`);

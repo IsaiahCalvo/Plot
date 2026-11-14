@@ -30,6 +30,15 @@ export function libraryCodeOf(typical: Pick<Typical, "family" | "number" | "libr
   return (id ? libraryCodes().get(id) : undefined) ?? typicalCode(typical);
 }
 
+/** "library:V2" names the EDC library's V2 even when the job has its own V2 (New Hanover, hub job 107 gap 10). */
+export const LIBRARY_CODE = /^\s*library\s*:\s*/i;
+
+/** The job's copy of a library Typical, by its library code; only a Typical that came from the library. */
+export function jobCopyOfLibrary<T extends Pick<Typical, "family" | "number" | "library">>(typicals: readonly T[], code: string): T | undefined {
+  const want = code.replace(LIBRARY_CODE, "").trim().toUpperCase();
+  return typicals.find((t) => t.library?.id && libraryCodes().get(t.library.id)?.toUpperCase() === want);
+}
+
 export type TypicalGap = {
   readonly family: string;
   /** The codes now, in order: ["N1", "N14", "N15"]. */

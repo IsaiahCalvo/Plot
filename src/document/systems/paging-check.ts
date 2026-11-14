@@ -99,9 +99,10 @@ function ampChecks(out: SystemFinding[], zones: readonly Zone[]): void {
   for (const [amp, list] of byAmp) {
     const product = list[0]!.amp!.product;
     // An amplifier whose watts Plot cannot read is not checked against a made-up 120 W channel (Specialty Steel gap 1).
-    const rating = product?.rating;
-    for (const z of rating ? list : []) {
-      const pct = (z.watts / rating!) * 100;
+    for (const z of list) {
+      const rating = z.amp!.rating ?? product?.rating;
+      if (!rating) continue;
+      const pct = (z.watts / rating) * 100;
       const words = `${amp.name} channel ${z.amp!.channel} carries ${fmt(z.watts)} W of speakers on a ${rating} W channel (${fmt(pct, 0)}%).`;
       if (pct > 100) out.push(finding(P, "fail", `amp${z.amp!.channel}`, `${words} Move some speakers or use a bigger amplifier.`, [amp]));
       else if (pct > 80) out.push(finding(P, "warn", `amp${z.amp!.channel}`, `${words} Keep it at 80% or less.`, [amp]));
