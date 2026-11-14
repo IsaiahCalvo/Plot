@@ -2,7 +2,7 @@ import { rs485Links } from "../riser/riser-rs485.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
-import { compareTypicals, partQty, typicalCode, type Typical } from "../typicals.ts";
+import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
 import { headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
@@ -341,6 +341,17 @@ function genericBox(typical: Typical, part: Typical["parts"][number]): Typical["
   return { ...part, description: `Junction Box, 4" Square${outside ? ", Weatherproof" : ""}`, maker: "Generic", partNumber: "Field supplied" };
 }
 
+/**
+ * A relocated camera is the owner's, moved, but its new spot takes new mounts: EDC buys the Typical's mount, bracket
+ * and box rows for it, never the camera, its license or its surge (Sea Girt Library, hub job 120 gap 1: CJBOX 3, LBRAC
+ * 10, SJBOX 11 against the calculator's 8, 16 and 14).
+ */
+const MOUNT_ROW = /\b(mount|bracket|j-?box|junction box|back ?box|arm|adapter|pendant|plate|cap|pole)\b|ACC-MNT-/i;
+function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): boolean {
+  if (statusOf(device) !== "relocate") return true;
+  return blockOf(host, device)?.categoryId === "cameras" && MOUNT_ROW.test(`${part.description} ${part.partNumber}`) && !/surge|license/i.test(part.description);
+}
+
 function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const uses = new Map<string, { typical: Typical; devices: Device[] }>();
   for (const device of devices) {
@@ -376,7 +387,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const partUsers = productNamedIn(part.partNumber, isAmpProduct) ? given.filter((device) => !headEndAmpUnused(host as never, device)) : given;
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
-      const users = boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted;
+      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted).filter((device) => boughtFor(host, typed, device));
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
@@ -831,7 +842,7 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const moved = devices.filter((device) => statusOf(device) === "relocate");
   const bought = devices.filter((device) => statusOf(device) !== "relocate");
   const own = bought.filter((device) => !riding.has(device.id));
-  const plotGroups = [deviceGroup(host, own), partGroup(host, bought), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const plotGroups = [deviceGroup(host, own), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host)].filter((group) => group.rows.length > 0);
   return {
     title: "Device Count and Bill of Materials",
