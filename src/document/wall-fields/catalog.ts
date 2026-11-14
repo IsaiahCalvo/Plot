@@ -151,8 +151,11 @@ export function findGear(text: string): Equipment | undefined {
 /** Wall racks by size, then the floor rack. */
 export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
 
-/** The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, or the existing rack, by others. */
-export type RackChoice = "auto" | "6" | "12" | "18" | "25" | "42" | "existing";
+/**
+ * The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, the existing rack, by others, or none:
+ * a small closet whose switch hangs on the wall or sits on a shelf, with no rack, cable manager or PDU (job 63 gap 3).
+ */
+export type RackChoice = "auto" | "6" | "12" | "18" | "25" | "42" | "existing" | "none";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
 export type SwitchMaker = "aruba" | "meraki";

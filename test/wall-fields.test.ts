@@ -46,6 +46,20 @@ describe("closets and their gear come from the job", () => {
     expect(closetChoicesOf(parsePlot(serializePlot(doc)))).toEqual([{ key, rack: "6" }]);
   });
 
+  it("takes no rack: the switch, panels and UPS hang on the wall, and no rack frame, cable manager or PDU is drawn or bought (job 63 gap 3)", () => {
+    let doc = schoolJob({ doors: 1, cameras: 4, aps: 0 });
+    const key = closetsOf(doc)[0]!.key;
+    doc = act(doc, { type: "setClosetSetting", closetKey: key, rack: "none" });
+    const gear = closetGear(doc, closetsOf(doc)[0]!, 1);
+    expect(gear.rack).toBeNull();
+    const kinds = gear.wall.map((g) => g.kind);
+    expect(kinds).toContain("networkSwitch");
+    expect(kinds).toContain("patchPanel");
+    expect(kinds.filter((k) => k === "rack" || k === "cableManager" || k === "pdu")).toEqual([]);
+    expect(gear.wall.every((g) => !g.rackU)).toBe(true);
+    expect(closetChoicesOf(parsePlot(serializePlot(doc)))).toEqual([{ key, rack: "none" }]);
+  });
+
   it("draws HPE Aruba switches by default, and Cisco Meraki MS130s when he picks Meraki for the closet", () => {
     let doc = schoolJob();
     const key = closetsOf(doc)[0]!.key;

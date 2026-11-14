@@ -332,11 +332,17 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const modelCloset = modelClosets.find((item) => item.id === closet.key);
   const firstSwitchName = modelCloset ? newSwitchName(modelCloset, modelClosets) : undefined;
   const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(closet.setting.rack === "existing" && closet.setting.network === "others" ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
-  if (net?.warning) warnings.push(net.warning);
+  // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
+  // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.
+  const noRack = closet.setting.rack === "none" && net !== null;
+  const offRack = noRack ? net.items.filter((g) => g.kind !== "cableManager" && g.kind !== "pdu").map(({ rackU: _unused, ...rest }) => rest) : [];
+  wall.push(...offRack);
+  const rack = noRack ? null : net;
+  if (rack?.warning) warnings.push(rack.warning);
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
   // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
-  if (net) {
-    const rackTags = new Set(net.items.map((g) => g.tag));
+  if (rack) {
+    const rackTags = new Set(rack.items.map((g) => g.tag));
     const taken = new Set([...rackTags, ...wall.map((g) => g.tag)]);
     wall.forEach((g, k) => {
       if (!g.added || !rackTags.has(g.tag) || edits.get(g.key)?.box?.tag?.trim()) return;
@@ -348,17 +354,17 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       wall[k] = { ...g, tag: `${prefix}-${n}` };
     });
   }
-  if (net?.onWall) wall.unshift(net.frame);
+  if (rack?.onWall) wall.unshift(rack.frame);
   if (closet.implicit) warnings.unshift("No ACP or switch is on the plan, so Plot made one closet for the whole job. Put one in the closet's room to name it.");
   if (net && switches.length > 0 && switches.length < net.items.filter((i) => i.kind === "networkSwitch").length) warnings.push(`The drops need more switches than the ${switches.length} on the plan.`);
   if (lens) lensRuns(host, closet, lens, runs);
   const noChannel = speakerPlan.noChannel.map((d) => ({ deviceId: d.id, tag: d.name }));
   const arriving = closet.implicit ? [] : arrivingOver(host as unknown as RiserHost, closet.key).map((item) => ({ from: modelClosetText(item.from, closetPlanOf(host as never).closets), runs: item.cables.map((cable) => ({ code: host.cableTypes.find((type) => type.id === cable.cableTypeId)?.code ?? "", count: cable.count })).filter((run) => run.code) }));
-  const out = { closet, wall, rack: net, ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
+  const out = { closet, wall, rack, ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
-  const upsWarning = upsOverload(closet.name, [...(net?.items ?? []), ...(net ? wall.filter((g) => g.kind === "ups") : []), ...injectorsOnUps(out)]);
+  const upsWarning = upsOverload(closet.name, [...(rack?.items ?? []), ...(rack ? wall.filter((g) => g.kind === "ups") : offRack), ...injectorsOnUps(out)]);
   if (upsWarning) warnings.push(upsWarning);
   return out;
 }

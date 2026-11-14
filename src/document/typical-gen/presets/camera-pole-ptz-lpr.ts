@@ -185,5 +185,23 @@ export const EDC_S2: TypicalSpec = {
   notes: { heading: S2_BASE.notes!.heading, paragraphs: [...S2_BASE.notes!.paragraphs, `3. ${PTZ_POE}`] },
 };
 
+/** CP52-E-F datasheet p.2: 802.3bt Type 3, 42.3 W with IR, 44 W extended temperature; 802.3at (23.3 W) with IR off. */
+const CP52_POE =
+  "The camera needs 802.3bt power with IR on: a 60 W PoE switch port or Verkada's ACC-POE-90W-NA injector (802.3at is enough with IR off). Any surge protector on its cable must be rated for 802.3bt.";
+
+/**
+ * S3: the older 5MP CP52-E PTZ on the wall arm, S2's drawing with the camera swapped (the CP52-E has the CP63-E's
+ * housing, pendant cap and large arm: CP52-E-F datasheet, read 2026-11-14; Hopatcong PD HQ, hub job 67).
+ */
+const S3_BASE = swapDevices(RC_P3, "S3", "Verkada CP52-E PTZ – Wall Arm", { ...PTZ, CAM: "CP52-E" }, PTZ_KEYS);
+export const EDC_S3: TypicalSpec = {
+  ...S3_BASE,
+  sceneStack: EDC_S2.sceneStack!,
+  sceneDrop: EDC_S2.sceneDrop!,
+  scenePaths: EDC_S2.scenePaths!,
+  sceneMove: EDC_S2.sceneMove!,
+  notes: { heading: S3_BASE.notes!.heading, paragraphs: [...S3_BASE.notes!.paragraphs, `3. ${CP52_POE}`] },
+};
+
 /** Pole, PTZ and LPR typicals in library order. */
-export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2];
+export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3];

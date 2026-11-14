@@ -1,5 +1,5 @@
 import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_Q5, EDC_Q6, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
-import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
+import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
@@ -40,6 +40,7 @@ export const VERKADA_CAMERA_BLOCKS: readonly { readonly blockId: string; readonl
   { blockId: "block-vk-cy53", model: "CY53-E", spec: EDC_R2 },
   { blockId: "block-vk-cy63", model: "CY63-E", spec: EDC_R6 },
   { blockId: "block-vk-cp63", model: "CP63-E", spec: EDC_S2 },
+  { blockId: "block-vk-cp52", model: "CP52-E", spec: EDC_S3 },
   { blockId: "block-vk-cf83", model: "CF83-E", spec: EDC_P1 },
 ];
 

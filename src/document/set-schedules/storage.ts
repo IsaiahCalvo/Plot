@@ -55,6 +55,8 @@ const RATES: Readonly<Record<string, number>> = { "4K@10": 7068, "4K@15": 9486, 
  */
 const VERKADA_HQ: readonly (readonly [RegExp, number])[] = [
   [/^CP63/, 5000],
+  // The 5MP CP52-E: the 5MP line's rate (Verkada's bitrate page lists no CP52).
+  [/^CP52/, 3000],
   [/^CH53-E$/, 4500],
   // The 4K line (CD6x, CB6x, CY63-E, CH63-E, CR63) and both fisheyes.
   [/^(C[DBYHR]6\d|CF8\d)/, 4500],

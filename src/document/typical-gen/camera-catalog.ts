@@ -82,6 +82,9 @@ export const CAMERAS: Record<string, Product> = {
   "CM41-E": cam("Verkada", "CM41-E", "Outdoor Mini Dome Camera", "vkCM41E", 4.78, 2.83, "miniDome", "802.3af", true),
   "CD53-E": cam("Verkada", "CD53-E", "Outdoor Dome Camera", "vkCD43E", 6.1, 4.39, "dome", "802.3at (802.3af without IR)", true),
   // Pole, PTZ and LPR (docs/ui/build-v3/typical-gen/pole-ptz-lpr.md). Sizes and power: CP63-E datasheet p.2-3, CB63-TE datasheet p.2-3.
+  // CP52-E (CP52-E-F datasheet, docs.verkada.com, read 2026-11-14): Ø 10.08 in, H 13.23 in without the pendant cap, the
+  // CP63-E's housing, so its drawing; 802.3bt Type 3, 42.3 W with IR (44 W extended temperature), 802.3at 23.3 W without IR.
+  "CP52-E": cam("Verkada", "CP52-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (44 W)", true),
   "CP63-E": cam("Verkada", "CP63-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (51 W)", true),
   "CB63-TE": cam("Verkada", "CB63-TE", "Telephoto Bullet Camera (LPR)", "vkCB63TE", 11.85, 3.94, "bullet", "802.3at (23 W)", true),
   // i-PRO (EDC).

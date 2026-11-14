@@ -614,6 +614,7 @@ export const VERKADA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, strin
   ["block-vk-cy53", "CY53-E", "lib-camera-vk-r2"],
   ["block-vk-cy63", "CY63-E", "lib-camera-vk-r6"],
   ["block-vk-cp63", "CP63-E", "lib-camera-vk-s2"],
+  ["block-vk-cp52", "CP52-E", "lib-camera-vk-s3"],
   ["block-vk-cf83", "CF83-E", "lib-camera-vk-p1"],
   // Remote LTE camera on Verkada's solar pole kit (Cape May gap 4).
   ["block-vk-cr63", "CR63-E", "lib-camera-q9"],

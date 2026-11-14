@@ -80,7 +80,7 @@ export function rackFor(input: RackInput): RackOut | null {
   // A room that holds only panels (Manchester's Room 120: one Trove, one CAT6 for its controller) gets no
   // rack: no switch, patch panel, PDU or UPS for the panel's own drop, which joins the building network.
   // His rack pick, a switch on the plan, a recorder, fiber or a box he changed still gives the rack.
-  if (input.cat6.length === 0 && old.length === 0 && input.cat6a.length === 0 && input.switches.length === 0 && !input.nvr && !input.fiber && (input.choice ?? "auto") === "auto" && !(input.edits && input.edits.size > 0)) return null;
+  if (input.cat6.length === 0 && old.length === 0 && input.cat6a.length === 0 && input.switches.length === 0 && !input.nvr && !input.fiber && ((input.choice ?? "auto") === "auto" || input.choice === "none") && !(input.edits && input.edits.size > 0)) return null;
   const others = input.byOthers;
   const cabling = input.cablingByOthers === true;
   const panelsTheirs = cabling || input.ownersPanels === true;

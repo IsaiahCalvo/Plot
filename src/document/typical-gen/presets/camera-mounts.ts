@@ -50,6 +50,18 @@ export const EDC_N18 = onP3Wall({ ...N18_BASE, parts: N18_ONE.parts }, ["MK2", "
 });
 
 /**
+ * N25: CD53-E on ACC-MNT-LBRAC-1, as N16 hangs the CD43-E (Hopatcong PD HQ, hub job 67: eight CD53-E on L-brackets).
+ * The CD53-E is the CD43-E's housing (Ø 6.10 x 4.39 in with its plate), so it hangs on the arm without its plate.
+ */
+const N25_BASE = withArt(swapDevices(RC_P3, "N25", "Verkada CD53-E Outdoor Dome – L-Bracket", { CAM: "CD53-E", MK2: "ACC-MNT-LBRAC-1" }), "CAM", "vkCD43Ebare");
+const N25_ONE = p3OneMount(N25_BASE, [0.06, -0.3]);
+export const EDC_N25 = onP3Wall({ ...N25_BASE, parts: N25_ONE.parts }, ["MK2", "CAM"], [{ items: [...P3_ITEMS.bubbleCam], by: [0.31, -0.6] }, N25_ONE.notesUp], onWallFace(7.5, 5.04, 1.24), {
+  sceneDrop: [54, 55, 59, ...N25_ONE.sceneDrop],
+  sceneCopy: N25_ONE.sceneCopy,
+  notes: note(RC_P3, "Mount the camera on the L-bracket without its mount plate."),
+});
+
+/**
  * R7: CY53-E on ACC-MNT-YJBOX-1, Verkada's own wall junction box for it: the
  * box on the wall with its long side level, the camera's base on the box's
  * face 1.8 in off the wall, its lenses facing out (catalog p.22; YJBOX-1
@@ -166,4 +178,4 @@ const toSwitch = (spec: TypicalSpec): TypicalSpec => ({
 });
 
 /** The mount Typicals, in library order. */
-export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22].map(toSwitch);
+export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22, EDC_N25].map(toSwitch);

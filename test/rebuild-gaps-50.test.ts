@@ -260,4 +260,14 @@ describe("rebuild gaps 50", () => {
       expect(cableRunsOf(doc as never).some((r) => r.device === "C-1-01")).toBe(true);
     });
   });
+  it("CP52-E from Verkada's datasheet: catalog, lens, PoE++, library S3 and part; CD53-E on the L-bracket N25 (job 67 gap 2)", () => {
+    expect(lensForProduct("Verkada CP52-E")?.hfovDeg).toEqual([55, 2]);
+    expect(lensForModel("CP52-512E-HW")?.hfovDeg).toEqual([55, 2]);
+    const lib = builtinTypicalsLibrary();
+    const s3 = lib.typicals.find((t) => t.id === "lib-camera-vk-s3")!;
+    expect(s3.parts.map((p) => p.partNumber)).toEqual(expect.arrayContaining(["CP52-E", "ACC-MNT-XLARM-1"]));
+    const n25 = lib.typicals.find((t) => t.id === "lib-camera-vk-n25")!;
+    expect(n25.parts.map((p) => p.partNumber)).toEqual(expect.arrayContaining(["CD53-E", "ACC-MNT-LBRAC-1"]));
+    expect((lib.parts ?? []).map((p) => p.id)).toEqual(expect.arrayContaining(["verkada-cp52-e", "verkada-lbrac"]));
+  });
 });
