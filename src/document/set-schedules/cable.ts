@@ -217,6 +217,9 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   // A Verkada alarm zone or bus run ends on its board's zone, or on the expander before it (Mountainside gap 4).
   const hop = alarmHopOf(host, device);
   if (hop) return `${hop.device.name} ${hop.terminal}`;
+  // A gateway second on its RS-485 chain lands on the one before it (hub job 115 gap 1).
+  const before = gatewayHopOf(host, device);
+  if (before && hopWhere(host, device, before)) return before.name;
   // A LENS strobe lands on its cabinet, the head end or an expansion (decisions audit 3).
   const lens = lensLanding(host, device);
   if (lens) return lens.supply;
@@ -440,6 +443,9 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   const hop = run && run.b.kind !== "open" ? null : alarmHopOf(host, device);
   const alarm = hop ? alarmWhere(host, device, hop) : null;
   if (alarm) return alarm;
+  const before = run && run.b.kind !== "open" ? null : gatewayHopOf(host, device);
+  const chained = before ? hopWhere(host, device, before) : null;
+  if (chained) return chained;
   const closet = landingClosetOf(host, device, run);
   const route = runRoute(host, device, run, closet);
   // A closet nobody has put on a plan yet (a cabling request that names no closet): the length is to be determined.
@@ -559,6 +565,35 @@ function lensInputHead(host: SetScheduleHost, device: Device): Device | null {
 function lensLanding(host: SetScheduleHost, device: Device) {
   if (!isStrobe(lensRole(host, device))) return null;
   return lensLandings(() => lensDevices(host), host.devices).get(device.id) ?? null;
+}
+
+/**
+ * The gateway before this one on its board's RS-485 chain: an Aperio hub, PIM or GWE second to fourth on an AC42's
+ * Door 1 runs from the hub before it, not home to the closet (South River HS, hub job 115 gap 1: 20 hubs measured
+ * as home runs bought 2,625 ft against EDC's 2,000 ft). Null for the first on the chain and for anything else.
+ */
+function gatewayHopOf(host: SetScheduleHost, device: Device): Device | null {
+  const landing = landingOfDevice(host, device);
+  const place = landing?.pimBus;
+  if (!landing?.board || place === undefined || place < 2) return null;
+  const job = panelJob(host as unknown as PanelHost);
+  const prior = job.builds.flatMap((build) => build.landings).find((item) => item.board === landing.board && item.pimBus === place - 1);
+  return prior?.door.members.find((member) => member.placement.kind === "placed") as Device | undefined ?? null;
+}
+
+/** A run from the Device before it on a chain, measured square across on the plan: "HUB-1-01, Corridor 104". */
+function hopWhere(host: SetScheduleHost, device: Device, head: Device): Where | null {
+  const location = deviceField(head, "location").trim();
+  // "Corridor ceiling, HUB-1-01" already names the hub: print it once.
+  const closet = !location ? head.name : location.includes(head.name) ? location : `${head.name}, ${location}`;
+  const a = device.placement;
+  const b = head.placement;
+  const sheet = a.kind === "placed" ? host.sections.flatMap((section) => section.sheets).find((item) => item.id === a.sheetId) : undefined;
+  const scale = sheet ? planScaleOf(sheet) : null;
+  // On another plan the hop cannot be measured: the run keeps its home-run length, which errs long, never blank.
+  if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return null;
+  const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
+  return { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, chained from ${head.name}` };
 }
 
 /** Where Section H lands the door this Device is on: its board, port and lock output. */
