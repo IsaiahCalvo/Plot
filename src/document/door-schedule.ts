@@ -171,14 +171,14 @@ function doorBlockName(device: Device): string {
 
 /**
  * An intercom put on a door whose lock, contact and exit hardware stay (its relay into an existing panel's input,
- * every lock row of its Typical existing or by others): the door is that intercom on every page. Waldo's wall page
+ * every lock row of its Typical existing; a lock by others is new hardware and the door keeps its D- name): the door is that intercom on every page. Waldo's wall page
  * landed "D-1-01, D-1-02" on the existing ACM8, names found on no plan, for IC-1-01 and IC-1-02 (ClickUp job 59 gap 5).
  */
 export function relaysIntoExistingDoor(stencil: Stencil, typicals: readonly Typical[], device: Device): boolean {
   if (findBlock(stencil, device.blockId)?.figure !== "intercom" || device.typical?.kind !== "ref") return false;
   const typical = findTypical(typicals, device.typical.typicalId);
   const locks = (typical?.parts ?? []).filter((part) => /\b(lock|strike|maglock|exit device)\b/i.test(part.description));
-  return locks.length > 0 && locks.every((part) => part.byOthers || (part as { existing?: boolean }).existing === true);
+  return locks.length > 0 && locks.every((part) => (part as { existing?: boolean }).existing === true);
 }
 
 function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>, keeps: (device: Device) => boolean = () => false): Map<string, string> {
