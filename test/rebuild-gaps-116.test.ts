@@ -7,3 +7,29 @@ describe("one short composite run is a 100 ft cut (South River trailer, hub job 
     expect(boxesText({ runs: 3, feet: 300, measured: 3 }, "Composite", true)).toBe("; order 1 reel of 500 ft");
   });
 });
+
+import { runCommand } from "../src/agent/commands.ts";
+import { mkdtempSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+describe("a swap takes the old model's notes with it (hub job 116 gap 1)", () => {
+  it("TD33 notes give way to library A9's TD53 notes", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "g116-"));
+    const ok = async (...argv: string[]): Promise<any> => {
+      const reply = await runCommand(root, argv);
+      if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await ok("job", "new", "J", "--name", "J");
+    await ok("device", "add", "J", "--block", "CR", "--typical", "library:A11");
+    const code = (await ok("typical", "list", "J")).map((t: { typical: string }) => t.typical).find((c: string) => c.startsWith("A"));
+    const before = (await ok("typical", "show", "J", code)).notes.join("\n");
+    expect(before).toMatch(/TD33/);
+    await ok("typical", "swap-part", "J", code, "IC", "--from", "A9");
+    const after = (await ok("typical", "show", "J", code)).notes.join("\n");
+    expect(after).not.toMatch(/TD33/);
+    expect(after).toMatch(/TD53/);
+    expect((await ok("typical", "show", "J", code)).heading).toMatch(/TD53 Intercom Door/);
+  });
+});

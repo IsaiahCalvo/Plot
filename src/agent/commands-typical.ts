@@ -460,13 +460,27 @@ export const TYPICAL_COMMANDS: Command[] = [
         // The heading often names the model without its order suffix: "Verkada BP52" over a BP52-HW swapped for a BP42-HW
         // (Midland Park, hub job 110 gap 3).
         const stem = (part: string): string => part.replace(/(-(HW|NA|US|E|W|B|WH|BK))+$/i, "");
+        // Words the old part's name has and the new one's lacks ("Slim" on a TD33, not on a TD53) leave the heading
+        // where they follow the model (South River trailer, hub job 116 gap 1: "Verkada TD53 Slim Intercom").
+        const wordsOf = (part: PartSpec): Set<string> => new Set(`${part.keyText ?? ""} ${(part.nameLines ?? []).join(" ")} ${part.label ?? ""}`.toLowerCase().split(/[^a-z]+/).filter(Boolean));
+        const oldWords = wordsOf(drawn);
+        const newWords = wordsOf(chosen);
+        const dropped = (word: string): boolean => oldWords.has(word.toLowerCase()) && !newWords.has(word.toLowerCase()) && newWords.size > 0;
         const renamed = (text: string): string => {
           if (!was || !now || was === now) return text;
           const whole = text.split(was).join(now);
-          return whole !== text || stem(was) === was ? whole : text.replace(new RegExp(`\\b${stem(was).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"), stem(now));
+          const swapped = whole !== text || stem(was) === was ? whole : text.replace(new RegExp(`\\b${stem(was).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"), stem(now));
+          if (swapped === text) return text;
+          const model = [now, stem(now)].map((bit) => bit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+          return swapped.replace(new RegExp(`\\b(${model})((?: [A-Z][a-z]+)+)`, "g"), (_all, m: string, tail: string) => `${m}${tail.split(" ").filter((word) => !word || !dropped(word)).join(" ")}`);
         };
         const heading = { ...(renamed(typical.title) !== typical.title ? { title: renamed(typical.title) } : {}), ...(renamed(typical.subtitle) !== typical.subtitle ? { subtitle: renamed(typical.subtitle) } : {}) };
-        return Object.keys(heading).length ? [swap, { type: "editTypical", typicalId: typical.id, patch: heading }] : [swap];
+        // Notes that name the old model leave with it: a TD33 swapped for a TD53 kept "TD33 install guide p.11, pigtail
+        // colors" and "Verkada TD33 on PoE, 11.5 W" (South River trailer, hub job 116 gap 1). With --from, the source
+        // Typical's own notes on the new model take their place; renaming in place would print the old guide's pages.
+        const notes = notesAfterSwap(typical.notes, was, now, stem, from ? library.typicals.find((item) => typicalCode(item).toUpperCase() === from.split(":")[0]!.trim().toUpperCase())?.notes ?? [] : []);
+        const patch = { ...heading, ...(notes ? { notes } : {}) };
+        return Object.keys(patch).length ? [swap, { type: "editTypical", typicalId: typical.id, patch }] : [swap];
       });
     },
   },
@@ -550,6 +564,27 @@ export const TYPICAL_COMMANDS: Command[] = [
       }),
   },
 ];
+
+/**
+ * A Typical's notes after a swap from model `was` to `now`: lines naming the old model (its number or its stem as a
+ * word) go, and the source Typical's lines naming the new model come in at the first one's place. With no source
+ * lines to bring (a bare --part swap) the notes stay as they are. Null when nothing changes.
+ */
+export function notesAfterSwap(notes: readonly string[], was: string, now: string, stem: (part: string) => string, source: readonly string[]): string[] | null {
+  if (!was || !now || was === now) return null;
+  const word = (model: string): RegExp => new RegExp(`\\b(${[model, stem(model)].map((bit) => bit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "i");
+  const old = word(was);
+  const fresh = word(now);
+  const brought = source.filter((line) => fresh.test(line) && !old.test(line) && !notes.includes(line));
+  if (brought.length === 0 || !notes.some((line) => old.test(line))) return null;
+  const out: string[] = [];
+  let placed = false;
+  for (const line of notes) {
+    if (!old.test(line)) { out.push(line); continue; }
+    if (!placed) { out.push(...brought); placed = true; }
+  }
+  return out;
+}
 
 /** The wiring part a swap names: its key number ("1"), its id ("CAM") or a word of its model ("CB53-E"). */
 function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
