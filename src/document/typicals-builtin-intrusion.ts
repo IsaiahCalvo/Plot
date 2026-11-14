@@ -21,6 +21,7 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   I11: "Wireless Door Sensor, Battery (Verkada QC11-W)",
   I12: "Wireless Alarm Panel on PoE+ (Verkada BP32)",
   I13: "Touchscreen Keypad on PoE (Verkada BK22)",
+  I14: "Wired Panic Button on a Verkada AX11 Input",
 };
 
 /**

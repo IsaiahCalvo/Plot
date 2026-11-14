@@ -122,3 +122,12 @@ describe("St John's maglock doors (Types A17, A18)", () => {
     expect(checkTypicalSpec(a18.wiring!, "A18").pass).toBe(true);
   });
 });
+
+describe("Wired panic button on an AX11 input (Type I14)", () => {
+  it("is in the library, buys no AX11 per button, and passes the spec check", () => {
+    const i14 = lib("I14");
+    expect(i14.parts.some((p) => p.partNumber.includes("AX11"))).toBe(false);
+    expect(i14.parts.find((p) => /panic/i.test(p.description))?.byOthers).toBe(true);
+    expect(checkTypicalSpec(i14.wiring!, "I14").pass).toBe(true);
+  });
+});
