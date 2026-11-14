@@ -62,6 +62,12 @@ describe("a new Project", () => {
       "i-PRO WV-S15500-V3LN": "lib-camera-ip-q2", "i-PRO WV-S22500-F3L": "lib-camera-ip-n17", "i-PRO WV-S22500-V3L": "lib-camera-ip-n8",
       "i-PRO WV-S25500-V3LN": "lib-camera-ip-n9", "i-PRO WV-S35402-F2L": "lib-camera-ip-n10", "i-PRO WV-S4176A": "lib-camera-ip-p3",
       "i-PRO WV-S4556L": "lib-camera-ip-p2", "i-PRO WV-S8543": "lib-camera-ip-r10", "i-PRO WV-S8544L": "lib-camera-ip-r3",
+      "i-PRO WV-S4576L": "lib-camera-ip-p4",
+      // The Hanwha camera line (Luxfer job 47, Lake Parsippany FD job 80).
+      "Hanwha XND-C6083RV": "lib-camera-hw-n11", "Hanwha QNV-C8011R": "lib-camera-hw-n27", "Hanwha QNV-C9011R": "lib-camera-hw-n28",
+      "Hanwha QNV-6082R1": "lib-camera-hw-n29", "Hanwha QNV-C8083R": "lib-camera-hw-n30", "Hanwha QNF-C9010": "lib-camera-hw-p6", "Hanwha PNM-7000VD": "lib-camera-hw-r4",
+      // The wireless lock gateway: Verkada's WH32 hub (Perth Amboy, job 79).
+      GW: "lib-misc-m16",
       // The off-grid camera pole's solar and LTE unit (Camden gap 1).
       SOL: "lib-misc-m11",
     });

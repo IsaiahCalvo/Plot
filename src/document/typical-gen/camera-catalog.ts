@@ -125,6 +125,12 @@ export const CAMERAS: Record<string, Product> = {
   "XNF-8010RV": cam("Hanwha", "XNF-8010RV", "6MP Outdoor Fisheye Camera", "iproS4556", 5.75, 2.59, "fisheye", "802.3af Class 3, 12.95 W", true),
   "PNM-7082RVD": cam("Hanwha", "PNM-7082RVD", "2 x 2MP Multi-Directional Camera", "hwPNM7000VD", 8.46, 3.67, "dualLens", "802.3at Class 4, 17 W", true),
   "PNM-C16083RVQ": cam("Hanwha", "PNM-C16083RVQ", "4 x 5MP Multi-Sensor Camera", "hwPNM9080VQ", 9.84, 4.5, "multiSensor", "802.3at Class 4, 25.5 W", true),
+  // Lake Parsippany FD (hub job 80), hanwhavision.com product pages (read 2026-11-14): QNV-C8011R ø110 x 77 mm, 802.3af Class 3,
+  // 8.5 W; QNV-6082R1 ø137 x 106.1 mm, Class 3, 7.7 W; QNF-C9010 indoor fisheye ø99 x 52 mm, Class 3, 7.3 W. Nearest drawings.
+  "QNV-C8011R": cam("Hanwha", "QNV-C8011R", "5MP Outdoor Mini Dome Camera", "hwXNDC6083RV", 4.33, 3.03, "miniDome", "802.3af Class 3, 8.5 W", true),
+  "QNV-C9011R": cam("Hanwha", "QNV-C9011R", "4K Outdoor Mini Dome Camera", "hwXNDC6083RV", 4.33, 3.03, "miniDome", "802.3af Class 3, 8.5 W", true),
+  "QNV-6082R1": cam("Hanwha", "QNV-6082R1", "2MP Outdoor Dome Camera", "hwXNDC6083RV", 5.39, 4.18, "dome", "802.3af Class 3, 7.7 W", true),
+  "QNF-C9010": cam("Hanwha", "QNF-C9010", "Indoor Fisheye Camera", "iproS4176A", 3.9, 2.05, "fisheye", "802.3af Class 3, 7.3 W"),
   "PNM-7000VD": cam("Hanwha", "PNM-7000VD", "Multi-Directional Fixed Dome Network Camera", "hwPNM7000VD", 6.3, 3.2, "dualLens", "PoE (802.3af)"),
 };
 

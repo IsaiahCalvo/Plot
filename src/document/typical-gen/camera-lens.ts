@@ -119,6 +119,11 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "Hanwha QNV-C8083R": zoom(95, 29, 2592),
   // OneKey Mt Vernon's QNV-C9011R: 3.0 mm fixed, 108° across at 3840 px (hanwhavision.com product page, read 2026-11-14).
   "Hanwha QNV-C9011R": fixed(108, 3840),
+  // Lake Parsippany FD (hub job 80): QNV-C8011R 3.0 mm, 100° at 2592 px; QNV-6082R1 3.2 to 10 mm, 109° to 33° at 1920 px;
+  // QNF-C9010 185° on a 3008 px circle (hanwhavision.com product pages, read 2026-11-14).
+  "Hanwha QNV-C8011R": fixed(100, 2592),
+  "Hanwha QNV-6082R1": zoom(109, 33, 1920),
+  "Hanwha QNF-C9010": fisheye(185, 3008),
   // Its 25x PTZ, 5 to 125 mm, 57.42° to 2.71° at 3840 px, and its 4K LPR bullet, 4.5 to 10 mm, 101.4° to 45.5° (same pages).
   "Hanwha XNP-C9253R": zoom(57.42, 2.71, 3840),
   "Hanwha PNO-A9081RLP": zoom(101.4, 45.5, 3840),

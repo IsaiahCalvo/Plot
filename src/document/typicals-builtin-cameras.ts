@@ -1,4 +1,4 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
@@ -127,4 +127,15 @@ function hanwhaTypical(spec: TypicalSpec): Typical {
   return { ...base, id, library: { id, version: 1 }, parts: keyed };
 }
 
-export const BUILTIN_HANWHA_CAMERAS: readonly Typical[] = [EDC_N11, EDC_R4].map(hanwhaTypical);
+/** The Hanwha camera Blocks: one per model EDC buys, each taking its library Typical (Lake Parsippany FD, job 80 gap 1). */
+export const HANWHA_CAMERA_BLOCKS: readonly { readonly blockId: string; readonly model: string; readonly spec: TypicalSpec }[] = [
+  { blockId: "block-hw-xnd-c6083rv", model: "XND-C6083RV", spec: EDC_N11 },
+  { blockId: "block-hw-qnv-c8011r", model: "QNV-C8011R", spec: EDC_N27 },
+  { blockId: "block-hw-qnv-c9011r", model: "QNV-C9011R", spec: EDC_N28 },
+  { blockId: "block-hw-qnv-6082r1", model: "QNV-6082R1", spec: EDC_N29 },
+  { blockId: "block-hw-qnv-c8083r", model: "QNV-C8083R", spec: EDC_N30 },
+  { blockId: "block-hw-qnf-c9010", model: "QNF-C9010", spec: EDC_P6 },
+  { blockId: "block-hw-pnm-7000vd", model: "PNM-7000VD", spec: EDC_R4 },
+];
+
+export const BUILTIN_HANWHA_CAMERAS: readonly Typical[] = HANWHA_CAMERA_BLOCKS.map((item) => item.spec).map(hanwhaTypical);

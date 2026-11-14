@@ -77,6 +77,8 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   BE: "Alarm expander",
   KP: "Alarm keypad",
   WH: "Wireless alarm hub",
+  // The wireless lock gateway draws as equipment, read by its job (Verkada WH32, Schlage GWE).
+  GW: "Wireless lock gateway",
 };
 
 /**

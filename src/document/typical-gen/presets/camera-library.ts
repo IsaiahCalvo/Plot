@@ -157,6 +157,12 @@ export const EDC_N26 = onP3Wall(armInKit(swapDevices(RC_P3, "N26", "i-PRO Outdoo
 export const EDC_P3 = swapDevices(RC_R1, "P3", "i-PRO 12MP Fisheye – Surface Ceiling", { CAM: "WV-S4176A" });
 export const EDC_P4 = swapDevices(RC_R1, "P4", "i-PRO 12MP Outdoor Fisheye – Surface Ceiling", { CAM: "WV-S4576L" });
 export const EDC_N17 = swapDevices(RC_R1, "N17", "i-PRO Indoor Dome – Surface Ceiling", { CAM: "WV-S22500-F3L" });
+/** Hanwha cameras EDC buys (Luxfer job 47, Lake Parsippany FD job 80), each on the surface ceiling mount; a wall or pole job swaps the mount. */
+export const EDC_N27 = swapDevices(RC_R1, "N27", "Hanwha QNV-C8011R Mini Dome – Surface Ceiling", { CAM: "QNV-C8011R" });
+export const EDC_N28 = swapDevices(RC_R1, "N28", "Hanwha QNV-C9011R Mini Dome – Surface Ceiling", { CAM: "QNV-C9011R" });
+export const EDC_N29 = swapDevices(RC_R1, "N29", "Hanwha QNV-6082R1 Dome – Surface Ceiling", { CAM: "QNV-6082R1" });
+export const EDC_N30 = swapDevices(RC_R1, "N30", "Hanwha QNV-C8083R Dome – Surface Ceiling", { CAM: "QNV-C8083R" });
+export const EDC_P6 = swapDevices(RC_R1, "P6", "Hanwha QNF-C9010 Fisheye – Surface Ceiling", { CAM: "QNF-C9010" });
 export const EDC_R4 = swapDevices(RC_R1, "R4", "Hanwha Multi-Directional – Surface Ceiling", { CAM: "PNM-7000VD" });
 
 // The rest of EDC's Verkada line, one Typical per camera Block (2026-10-03): each is its sibling's detail with the camera swapped.
@@ -210,4 +216,4 @@ export const EDC_R15 = onP3Wall(swapDevices(RC_P3, "R15", "Verkada CH52-E Multis
 ], [0.85, 0.9807, 0.9625, 0.5837], { notes: EDC_R12.notes });
 
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
