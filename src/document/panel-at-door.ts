@@ -5,14 +5,21 @@ import { deviceField, type Device } from "./device.ts";
  * controller EDC mounts over the door it runs (above the frame, in an exit sign's cage). Its door's
  * cables run a few feet to it, and the AC12 takes its own CAT6 home run to its closet's switch, like a
  * camera. Plot reads it off the panel's Model field (`panel set --model AC12`, or the Device's Model),
- * on a panel placed on a plan; an AC12 left off the plans stays closet gear, as before.
+ * on a panel placed on a plan. An AC12 left off the plans stays closet gear, unless its Location names its
+ * door or gate ("Gate 02, at the gate"): Adelphi's 13 gate AC12s, on the schedules only, drew inside the
+ * Panel Room on the riser (job 40 gap 7).
  */
 export function panelAtDoor(device: Pick<Device, "placement" | "fields">): boolean {
-  if (device.placement.kind !== "placed" || !/^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(device, "model"))) return false;
+  if (!/^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(device, "model"))) return false;
+  const location = deviceField(device, "location");
   // An AC12 whose Location names a closet ("MDF (201A)") is drawn at its closet and hangs on that wall,
   // with its gateways' cables run home to it (Avon, Nov 9 audit).
-  return !CLOSET_WORDS.test(deviceField(device, "location"));
+  if (CLOSET_WORDS.test(location)) return false;
+  return device.placement.kind === "placed" || DOOR_WORDS.test(location);
 }
+
+/** Location words that name a door, for an AC12 on no plan. */
+const DOOR_WORDS = /\b(?:doors?|gates?|entrances?|entry|vestibule)\b/i;
 
 /** Location words that name a closet, not a door. */
 const CLOSET_WORDS = /\b(?:MDF|IDF|BDF|closet|telecom|TR|head[\s-]?end|server room|data room|comm(?:unications?)? room|equipment room)\b/i;

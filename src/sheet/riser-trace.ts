@@ -1,3 +1,4 @@
+import { bindRiserGlide } from "./riser-glide.ts";
 import { offerFirstPick } from "./first-pick.ts";
 import { applyClosetAction } from "../document/closet-apply.ts";
 import type { ClosetAction } from "../document/closet-actions.ts";
@@ -1217,6 +1218,8 @@ offerFirstPick((back) => {
 });
 
 export function bindRiserTrace(): void {
+  // A change that lays the page out again glides what it moved instead of jumping (riser-glide.ts).
+  bindRiserGlide();
   // Hand-drawn risers and system diagrams pick like Visio pages too (diagram-page.ts).
   bindDiagramPage();
   camera.onChange(() => (hitStale = true));

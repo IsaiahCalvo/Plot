@@ -1,7 +1,7 @@
 import { floorTwo } from "../floor-label.ts";
 import { isSwitchPort } from "../switch-port.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
-import { cableTypeByCode, findCableType, type CableType } from "../cable-types.ts";
+import { cableTypeByCode, findCableType, isExistingCable, type CableType } from "../cable-types.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceById } from "../device-index.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
@@ -115,6 +115,11 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
   return codes.flatMap((code) => {
     let same = wiring.cables.filter((cable) => cable.code === code);
     if (same.length === 0) same = wiring.cables.filter((cable) => sameConductors(host.cableTypes, code, cable.code));
+    // The job's reused copy of a cable under a code of its own (A1X for A1, marked existing) is that cable at the
+    // Device: it lands and is tagged as the Typical's own. Waldo's reused CAT6 took the door's reader tag, and two
+    // cables on one door printed CR-D-01-01 (ClickUp job 59 gap 2).
+    const copyOf = isExistingCable(cableTypeByCode(host.cableTypes, code)) ? /^([A-Z]+\d+)[A-Z]+$/i.exec(code)?.[1] : undefined;
+    if (same.length === 0 && copyOf) same = wiring.cables.filter((cable) => cable.code.toUpperCase() === copyOf.toUpperCase());
     // A data run swapped to another CAT cable (A7 outdoor for a run between buildings, A4 CAT 6A) still lands
     // where the Typical's own Ethernet cable does: one outdoor run needs no copy of the Typical (S17-3).
     if (same.length === 0 && isEthernet(cableTypeByCode(host.cableTypes, code) ?? type)) {

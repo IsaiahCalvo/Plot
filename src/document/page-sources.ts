@@ -5,7 +5,7 @@ import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { closetLabel, closetPlanOf } from "./closets.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import { legendRows, legendSymbolRows } from "./front-data.ts";
-import { isRiserSheet } from "./riser/riser-sheets.ts";
+import { isRiserSheet, riserItemsForSheet } from "./riser/riser-sheets.ts";
 import { diagramModel, isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
 import { isPhotoSheet, photoCardsOnSheet } from "./photo-page/photo-sheets.ts";
 import type { DiagramHost, DiagramNode } from "./system-page/diagram-model.ts";
@@ -156,15 +156,22 @@ function frontSources(doc: PlotDocument, recipe: "cover" | "legend" | "drawingLi
   ], "");
 }
 
-function riserSources(doc: PlotDocument): PageSources {
+/** At most this many closet names in the row; more read as a count, as Backbones does (riser walk, Nov 14: Adelphi's 30 names filled the panel). */
+const NAMED_CLOSETS = 4;
+
+function riserSources(doc: PlotDocument, sheet: Sheet): PageSources {
   const plan = closetPlanOf(doc);
+  // The closets this page draws, not every closet on the job: a campus page draws them all, a building page its own.
+  const drawn = new Set(riserItemsForSheet(doc, sheet).flatMap((item) => (item.kind === "box" && item.trace?.kind === "closet" ? [item.trace.id] : [])));
+  const shown = drawn.size > 0 ? plan.closets.filter((closet) => drawn.has(closet.id)) : plan.closets;
+  const closetWords = shown.length === 0 ? "None yet" : shown.length > NAMED_CLOSETS ? plural(shown.length, "closet") : shown.map(closetLabel).join(", ");
   const model = buildRiserModel(doc);
   const devices = placedCount(doc, new Set(model.groups.flatMap((group) => group.deviceIds)));
   // Radio hops count beside the cabled runs (Paramus poles, job 44): "1 backbone, 2 wireless links".
   const wireless = model.backbones.filter(isWirelessBackbone).length;
   const runs = [plan.backbones.length ? plural(plan.backbones.length, "backbone") : "", wireless ? plural(wireless, "wireless link") : ""].filter(Boolean).join(", ");
   return made("riser", "Plot draws the riser from your closets and Devices.", [
-    { label: "Closets", words: plan.closets.length ? plan.closets.map(closetLabel).join(", ") : "None yet", go: { kind: "pane", pane: "closets" } },
+    { label: "Closets", words: closetWords, go: { kind: "pane", pane: "closets" } },
     { label: "Backbones", words: runs || "None yet", go: { kind: "pane", pane: "closets" } },
     { label: "Devices", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
   ], "Double-click a closet to change it, or a cable run to select its Devices.");
@@ -291,7 +298,7 @@ export function pageSources(doc: PlotDocument, sheet: Sheet): PageSources {
     case "drawingList":
       return frontSources(doc, recipe);
     case "riser":
-      return riserSources(doc);
+      return riserSources(doc, sheet);
     case "systemDiagram":
       return diagramSources(doc);
     case "photos":

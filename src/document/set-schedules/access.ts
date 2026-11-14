@@ -88,7 +88,7 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const own = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.ownController);
   // The intercom doors count too, so a reader door can't take the number an intercom door went out with.
   const leads = [...rows.map((row) => byId.get(row.deviceId)), ...own.map((door) => door.lead)].filter((device, at, all): device is Device => Boolean(device) && all.indexOf(device) === at);
-  const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }));
+  const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }), host.typicals);
   const doors = rows.flatMap((row): AccessDoor[] => {
     const lead = byId.get(row.deviceId);
     if (!lead) return [];

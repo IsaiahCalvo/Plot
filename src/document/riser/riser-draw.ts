@@ -1,7 +1,8 @@
 import type { CableType } from "../cable-types.ts";
 import { countDrop, widthU, type BandColumn, type GroupRow } from "./riser-bands.ts";
 import { drawClosetBox, type BoxAnchors } from "./riser-box.ts";
-import { drawLinks } from "./riser-draw-links.ts";
+import { drawLinks, TOP_EDGE_U } from "./riser-draw-links.ts";
+import { sameBuilding } from "../closets.ts";
 import { BACKBONE_LANE_GAP, U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserSegment } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
@@ -195,7 +196,7 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
     const items = drawStrip(input, page).items;
     // Measured as drawn before he moved any label, so dragging a label never slides the whole riser.
     const moved = Object.keys(input.offsets).length > 0 || Object.keys(input.closetOffsets ?? {}).length > 0;
-    return centeredInBand(items, moved ? drawStrip({ ...input, offsets: {}, closetOffsets: {} }, page).items : items, page.bands.length, page.columns.length, input.u);
+    return withCellular(input, page, centeredInBand(items, moved ? drawStrip({ ...input, offsets: {}, closetOffsets: {} }, page).items : items, page.bands.length, page.columns.length, input.u));
   }
   const { u, model } = input;
   if (page.shared) {
@@ -264,7 +265,73 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
     // so the two lines never read as joined (Sample School C01: the backbone crossed the card readers' run).
     joins.push(direct ? hopped(run, out.filter((item) => !floorMark(item)), u.x(HOP_U)) : run);
   }
-  return [...out, ...joins];
+  return withCellular(input, page, [...out, ...joins]);
+}
+
+/** Cell-linked groups' rows, one under the next (u). */
+const CELL_ROW_U = 18;
+/** Clear room kept between the cell cloud's block and the rest of the riser (u). */
+const CELL_GAP_U = 24;
+/** The cell runs' dashes (u): finer than a wireless link's, as the System Diagram's cell links are. */
+const CELL_DASH: readonly [number, number] = [1.2, 1.2];
+
+/**
+ * Devices that reach the cloud by cell and land in no closet, drawn beside a cell cloud over the riser (or under it
+ * when the room over it is taken): "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07" on a dashed run from a cloud
+ * that says "Cellular Network" (West Milford park, job 57: three pole cameras on GC31-E gateways drew on no riser).
+ */
+function withCellular(input: DrawInput, page: BuildingPage, drawn: RiserItem[]): RiserItem[] {
+  const groups = (input.model.cellular ?? []).filter((group) => sameBuilding(group.building, page.building));
+  if (groups.length === 0) return drawn;
+  // A building split over pages draws them once, on its first.
+  if (input.pages.findIndex((one) => one.kind === "building" && sameBuilding(one.building, page.building)) !== input.pageIndex) return drawn;
+  const { u } = input;
+  const floorMark = floorMarkOf(u);
+  const body = drawn.filter((item) => !floorMark(item));
+  const floors = drawn.filter((item) => item.kind === "line" && floorMark(item)).map((item) => (item.kind === "line" ? item.y1 / u.k : 0));
+  const left = body.length ? Math.min(...body.map((item) => leftOf(item, u))) / u.k : U.floorInset + 20;
+  const spans = body.map(spanY);
+  const top = spans.length ? Math.min(...spans.map(([a]) => a)) / u.k : TOP_EDGE_U + 40;
+  const bottom = spans.length ? Math.max(...spans.map(([, b]) => b)) / u.k : top;
+  const cloudW = Math.max(widthU("Cellular", true), widthU("Network", true)) + 16;
+  const cloudH = 2 * U.linePitch + 12;
+  const h = Math.max(cloudH, groups.length * CELL_ROW_U);
+  const highest = TOP_EDGE_U + 30;
+  const floorUnder = floors.filter((y) => y > bottom).sort((a, b) => a - b)[0] ?? u.h / u.k;
+  const y0 = top - CELL_GAP_U - h >= highest ? top - CELL_GAP_U - h : bottom + CELL_GAP_U + h <= floorUnder - 8 ? bottom + CELL_GAP_U : highest;
+  const cy = y0 + h / 2;
+  const cx = left + cloudW / 2;
+  const out: RiserItem[] = [cloud(u, cx, cy, cloudW / 2, cloudH / 2)];
+  out.push(text(u.x(cx), u.x(cy - 1), "Cellular", { size: u.pt(U.textPt), bold: true, anchor: "middle" }));
+  out.push(text(u.x(cx), u.x(cy - 1 + U.linePitch), "Network", { size: u.pt(U.textPt), bold: true, anchor: "middle" }));
+  const from = left + cloudW;
+  const bend = from + 6;
+  const xs = from + 18;
+  groups.forEach((group, index) => {
+    const y = cy + (index - (groups.length - 1) / 2) * CELL_ROW_U;
+    const points: [number, number][] = Math.abs(y - cy) < 0.5 ? [[from, cy], [xs, y]] : [[from, cy], [bend, cy], [bend, y], [xs, y]];
+    const run = roundedPath(points.map(([x, py]) => [u.x(x), u.x(py)] as const), u.x(3), u.pt(U.lineW));
+    out.push({ ...run, dash: [u.x(CELL_DASH[0]), u.x(CELL_DASH[1])] } as RiserItem);
+    out.push(line(u.x(xs - 1.15), u.x(y + 2.25), u.x(xs + 1.15), u.x(y - 2.25), u.pt(U.lineW)));
+    out.push(text(u.x(xs + 4.2), u.x(y + 1.1), group.head, { size: u.pt(U.textPt) }));
+    out.push(text(u.x(xs + 4.2), u.x(y + 1.1 + U.linePitch), group.tags, { size: u.pt(U.textPt) }));
+  });
+  return [...drawn, ...out];
+}
+
+/** A cloud: bumps round an ellipse, as the System Diagram draws the cell network. */
+function cloud(u: Units, cx: number, cy: number, rx: number, ry: number): RiserItem {
+  const n = 9;
+  const at = (k: number, r = 1): [number, number] => [cx + rx * r * Math.cos((2 * Math.PI * k) / n), cy + ry * r * Math.sin((2 * Math.PI * k) / n)];
+  const [x0, y0] = at(0);
+  const segments: RiserSegment[] = [];
+  for (let k = 0; k < n; k += 1) {
+    const [x1, y1] = at(k + 0.25, 1.32);
+    const [x2, y2] = at(k + 0.75, 1.32);
+    const [x, y] = at(k + 1);
+    segments.push({ kind: "C", x1: u.x(x1), y1: u.x(y1), x2: u.x(x2), y2: u.x(y2), x: u.x(x), y: u.x(y) });
+  }
+  return { kind: "path", x: u.x(x0), y: u.x(y0), segments, widthPt: u.pt(U.lineW) };
 }
 
 /** A floor's line across the Sheet, or its name at the line's right end. */

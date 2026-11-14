@@ -187,7 +187,7 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const level = trunk.side === "right" && trunk.ends.length === 0 && trunk.rows.length === 1 && Math.abs(trunk.rows[0]!.y - y) < 0.5;
   if (count && !level) {
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
-    out.push(...(trunk.side === "right" ? rightFeedLabel(u, tx, y, count, { x: wall, lo: trunk.lo, hi: trunk.hi }, trace, rightFeedRoom(input, page, where, trunk, y)) : leftFeedLabel(u, tx, y, count, box.x, trace)));
+    out.push(...(trunk.side === "right" ? rightFeedLabel(u, tx, y, count, { x: wall, lo: trunk.lo, hi: trunk.hi }, trace, rightFeedRoom(input, page, where, trunk, y, all, tx)) : leftFeedLabel(u, tx, y, count, box.x, trace)));
   }
   return out;
 }
@@ -231,13 +231,17 @@ const CEILING_GAP_U = 1;
  * What bounds a right feed's count besides its own trunk: the floor line over the feed, and the slash of a
  * row whose words hang beside the feed, where a count under the line would run into them.
  */
-export function rightFeedRoom(input: DrawInput, page: BuildingPage, where: Placed, trunk: Trunk, y: number): { ceiling?: number; underTo?: number } {
+export function rightFeedRoom(input: DrawInput, page: BuildingPage, where: Placed, trunk: Trunk, y: number, others: readonly Trunk[] = [], tx = -Infinity): { ceiling?: number; underTo?: number } {
   const band = [...where.bands.values()].find((item) => item.top <= y && y <= item.bottom);
   const geom = page.columns[trunk.col]!;
   const slashes = where.rows
     .filter((row) => row.col === trunk.col && row.side === "right" && row.y < y + 8.4 + 4 * U.linePitch && (row.wordsBottom ?? row.y + 12) > y)
     .map((row) => geom.labelLeft + (row.dx ?? 0) - 4.2 + (input.offsets[row.group.key]?.dxIn ?? 0) / input.u.k);
-  return { ceiling: band?.top, underTo: slashes.length ? Math.min(...slashes) : undefined };
+  // Another trunk running down past the feed, right of the tick, bounds the words under the line too (riser walk,
+  // Nov 14: St Leos's door runs sent to IDF 1 put the Lower Level trunk through "(3) L1, (3) L3, (3) L4").
+  const lanes = others.filter((other) => other !== trunk && other.col === trunk.col && other.side === "right" && other.x > tx + U.codeGap && other.lo < y + 8.4 + 4 * U.linePitch && other.hi > y).map((other) => other.x);
+  const walls = [...slashes, ...lanes];
+  return { ceiling: band?.top, underTo: walls.length ? Math.min(...walls) : undefined };
 }
 
 /**
@@ -262,7 +266,10 @@ export function rightFeedLabel(u: Units, tx: number, y: number, count: string, t
     const bottom = y + U.tickRy;
     const hy = bottom + U.hookUp;
     const under = (bounds.underTo ?? Infinity) - (tx + U.codeGap) - 3;
-    const lines = widthU(count, true) <= under ? [count] : fillLines(count, Math.max(under, room));
+    // Under the line only what stands below bounds the words; the own trunk leaves upward. Narrower than the widest
+    // part, the words take the room before the trunk instead, as before.
+    const widest = Math.max(...count.split(", ").map((part) => widthU(`${part},`, true)));
+    const lines = widthU(count, true) <= under ? [count] : fillLines(count, Number.isFinite(under) && under >= widest ? under : Math.max(under, room));
     return [
       roundedPath([[u.x(tx), u.x(bottom)], [u.x(tx + U.hookUp), u.x(hy)], [u.x(tx + U.hookUp + U.hookOver), u.x(hy)]], 0, u.pt(U.lineW), trace),
       ...lines.map((value, k) => words(value, tx + U.codeGap, y + 8.4 + k * U.linePitch, k < lines.length - 1)),

@@ -131,6 +131,16 @@ export function onSlotPatched(name: string, bind: (root: HTMLElement) => void, o
   binders.set(name, { bind, desk: options.desk === true });
 }
 
+const beforePatch = new Map<string, (parent: Node) => (() => void) | null>();
+
+/**
+ * Read a slot just before it is patched and act on it just after, in the same task, before the browser paints:
+ * the riser glides its boxes from where they were to where the change put them (riser-glide.ts).
+ */
+export function beforeSlotPatch(name: string, look: (parent: Node) => (() => void) | null): void {
+  beforePatch.set(name, look);
+}
+
 /** Swap the named slots' contents under `root`. False when a slot is missing, so the caller paints in full. */
 export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>, names: readonly string[], options: { readonly skipDeskBinders?: boolean } = {}): boolean {
   if (names.length === 0) {
@@ -154,6 +164,7 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
     const range = root.ownerDocument.createRange();
     range.selectNode(start);
     const fresh = range.createContextualFragment(html.get(name) ?? "");
+    const after = beforePatch.get(name)?.(parent) ?? null;
     if (MORPHED.has(name)) {
       morphBetween(start, end, fresh);
     } else {
@@ -162,6 +173,7 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
       }
       parent.insertBefore(fresh, end);
     }
+    after?.();
     const binder = binders.get(name);
     if (binder && parent instanceof HTMLElement && !(binder.desk && options.skipDeskBinders)) {
       if (binder.desk) inDeskScope(root, () => binder.bind(parent));

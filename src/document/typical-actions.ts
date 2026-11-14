@@ -451,6 +451,14 @@ export function rowWords(part: Pick<PartSpec, "keyText" | "label">): Pick<Typica
   // A first bit that names a part ("Magnetic Lock, 1200 lb, Securitron MG600DT") is the words, not a maker (St John's gap 12).
   const wordsFirst = last && bits.length >= 2 && (bits.length === 2 || bits[0]!.split(/\s+/).length >= 3 || /^[A-Z]{2,}\b/.test(last[1]!) || PART_NOUN.test(bits[0]!));
   if (last && wordsFirst) return { maker: last[1]!, description: bits.slice(0, -1).join(", "), partNumber: last[2]! };
+  // "Maker Model" inside, with mount words after it ("Video Intercom Keypad with Built-in Card Reader, Verkada TD63,
+  // semi-flush in a double-gang back box, 1.35 in out from the wall"): a swap to the TD63 read maker "Video Intercom
+  // Keypad..." and part "1.35 in out from the wall", and Issue then said the row disagreed with the drawing (Waldo).
+  const inside = bits.findIndex((bit, at) => at > 0 && at < bits.length - 1 && /^[A-Z][A-Za-z&.-]*(?: [A-Z][A-Za-z&.-]*)? (?=\S*[A-Za-z])(?=\S*\d)\S+$/.test(bit));
+  if (inside > 0) {
+    const [, maker, model] = /^(.*) (\S+)$/.exec(bits[inside]!)!;
+    return { maker: maker!, description: bits.slice(0, inside).join(", "), partNumber: model! };
+  }
   if (bits.length >= 3 && /\d/.test(bits[bits.length - 1]!)) return { maker: bits[0]!, description: bits.slice(1, -1).join(", "), partNumber: bits[bits.length - 1]! };
   return { maker: "", description: words, partNumber: "" };
 }
