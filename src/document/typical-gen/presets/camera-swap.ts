@@ -42,6 +42,7 @@ export function withProduct(part: PartSpec, p: Product, keyText?: string): PartS
  */
 export function catalogProduct(name: string): Product | undefined {
   const want = name.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!want) return undefined;
   const all = [...Object.values(CAMERAS), ...Object.values(MOUNTS)];
   return all.find((p) => p.model.toLowerCase() === want || `${p.maker} ${p.model}`.toLowerCase() === want);
 }

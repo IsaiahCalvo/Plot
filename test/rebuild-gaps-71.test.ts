@@ -5,7 +5,8 @@ import { lensForModel } from "../src/document/typical-gen/camera-lens.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { IPRO_CAMERA_BLOCK_IDS } from "../src/document/device.ts";
 import { typicalCamera } from "../src/document/view-cone-resolve.ts";
-import { EDC_N26, EDC_R16, EDC_P4, EDC_R11 } from "../src/document/typical-gen/presets/camera-library.ts";
+import { followProducts, keyedParts } from "../src/agent/commands-typical.ts";
+import { EDC_N8, EDC_N26, EDC_R16, EDC_P4, EDC_R11 } from "../src/document/typical-gen/presets/camera-library.ts";
 
 describe("Wildwood: i-PRO parts and Typicals", () => {
   it("finds a catalog camera or mount by model, with or without the maker", () => {
@@ -64,5 +65,30 @@ describe("Plumsted: Verkada AL54 wireless locks on a WH32 hub", () => {
     expect(reachForProduct("Verkada WH32")?.reachFt).toBe(150);
     const ids = builtinTypicalsLibrary().typicals.map((t) => t.library?.id);
     expect(ids).toEqual(expect.arrayContaining(["lib-door-c4", "lib-misc-m16"]));
+  });
+});
+
+describe("Covenant House gap 6: a wiring file's changed camera model carries into its rows", () => {
+  const n8 = (productId: string) => ({ ...EDC_N8, parts: EDC_N8.parts.map((p) => (p.id === "CAM" ? { ...p, productId } : p)) });
+
+  it("a catalog model takes its own words, art and rows", () => {
+    const spec = followProducts(n8("i-PRO WV-S8544L"));
+    const cam = spec.parts.find((p) => p.id === "CAM")!;
+    expect(cam.keyText).toContain("WV-S8544L");
+    expect(keyedParts(spec).find((row) => row.partNumber === "WV-S8544L")).toBeTruthy();
+    expect(keyedParts(spec).some((row) => row.partNumber === "WV-S22500-V3L")).toBe(false);
+  });
+
+  it("a model Plot does not know still replaces the old model in the key text", () => {
+    const cam = followProducts(n8("i-PRO WV-S8563L")).parts.find((p) => p.id === "CAM")!;
+    expect(cam.keyText).toBe("i-PRO, Indoor Dome Camera, WV-S8563L");
+  });
+
+  it("leaves order codes and unchanged parts alone", () => {
+    expect(followProducts(EDC_N8)).toBe(EDC_N8);
+    for (const entry of builtinTypicalsLibrary().typicals) {
+      const spec = entry.wiring;
+      if (spec) expect(followProducts(spec)).toBe(spec);
+    }
   });
 });

@@ -27,11 +27,39 @@ import { read, write, type Command } from "./command-types.ts";
 /** A wiring spec from --wiring (file, `-` or JSON), read the way a PLT reads it, and linted. */
 export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
   const raw = readJson(need(args, name, "the wiring as a JSON file"), "The wiring");
-  const spec = parseWiring(raw);
-  if (!spec) throw new Error(notWiringWords(raw));
+  const read = parseWiring(raw);
+  if (!read) throw new Error(notWiringWords(raw));
+  const spec = followProducts(read);
   const problems = lintSpec(spec).errors;
   if (problems.length && !bool(args, "force")) throw new Error(`Fix the wiring first (or pass --force):\n- ${problems.join("\n- ")}`);
   return spec;
+}
+
+/**
+ * A wiring file whose camera or mount productId was changed to another catalog model while its key text still
+ * names the old one: the part takes the new model's words, art and size, so the drawing, its key and the rows all
+ * buy what the productId says. Before, the rows kept the old model and had to be patched by hand (ClickUp jobs 68
+ * and 70, gap 6). Only a key text naming another catalog model is rewritten; an order code ("CR63-512E-HW" for the
+ * CR63-E) or a key text with no catalog model stays as written.
+ */
+export function followProducts(spec: TypicalSpec): TypicalSpec {
+  let changed = false;
+  const parts = spec.parts.map((part) => {
+    const product = part.productId ? catalogProduct(part.productId) : undefined;
+    // A model Plot has no catalog entry for (Covenant's WV-S8563L) still names itself: "Maker Model", a digit in it.
+    const named = /^(\S+) (\S*\d\S*)$/.exec(part.productId?.trim() ?? "");
+    const model = product?.model ?? named?.[2];
+    const maker = product?.maker ?? named?.[1];
+    if (!model || !maker || (part.keyText ?? "").toUpperCase().includes(model.toUpperCase())) return part;
+    const said = rowWords(part).partNumber.trim();
+    const was = said ? catalogProduct(said) : undefined;
+    if (!was || was === product) return part;
+    changed = true;
+    // A catalog model takes its own words ("Multi-Sensor Camera"), not the old model's ("Indoor Dome Camera").
+    if (product) return withProduct(part, product);
+    return { ...part, keyText: (part.keyText ?? "").split(was.model).join(model).replace(new RegExp(`\\b${was.maker}\\b`), maker) };
+  });
+  return changed ? { ...spec, parts } : spec;
 }
 
 /**
