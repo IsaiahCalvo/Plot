@@ -60,6 +60,13 @@ const EXIT_WORDS = /\s*[-\u2013(]?\s*\b(exit|out|egress)(\s+reader)?\s*\)?\s*$/i
  * prints once and buys one door license, while the reader still takes its own reader port (Haledon Municipal, hub job
  * 98 gap 1: five in/out doors printed as ten and bought five door licenses too many).
  */
+/** Paper inches: an in/out reader pair sits at one door on one Sheet (issue-checks DOOR_SPREAD_IN). */
+const PAIR_REACH_IN = 4;
+function sameSpot(a: Device, b: Device): boolean {
+  if (a.placement.kind !== "placed" || b.placement.kind !== "placed") return a.buildingFloor === b.buildingFloor && a.placement.kind === b.placement.kind;
+  return a.placement.sheetId === b.placement.sheetId && Math.hypot(a.placement.xIn - b.placement.xIn, a.placement.yIn - b.placement.yIn) <= PAIR_REACH_IN;
+}
+
 export function hardwareOfDoors(stencil: Stencil, devices: readonly Device[], sheets: readonly Sheet[] = []): { attached: Map<string, Device>; exits: Map<string, Device> } {
   const out = claimedByDoors(stencil, devices, sheets);
   // Hardware no Door Block claims still makes a door (door-groups.ts): its
@@ -70,6 +77,11 @@ export function hardwareOfDoors(stencil: Stencil, devices: readonly Device[], sh
     }
   }
   const exits = new Map<string, Device>();
+  // A second reader grouped onto a door whose lead is a reader too is that door's exit reader (hub job 129 gap 1).
+  for (const [id, lead] of out) {
+    const reader = devices.find((device) => device.id === id);
+    if (reader && doorRoleOf(stencil, reader) === "reader" && doorRoleOf(stencil, lead) === "reader" && sameSpot(reader, lead)) exits.set(id, lead);
+  }
   const rows = devices.filter((device) => doorRoleOf(stencil, device) !== null && !out.has(device.id));
   for (const reader of rows) {
     const named = deviceField(reader, "door").trim().toLowerCase();
@@ -84,10 +96,21 @@ export function hardwareOfDoors(stencil: Stencil, devices: readonly Device[], sh
           (!deviceField(other, "door").trim() && other.name.toLowerCase().replace(/^[a-z]+(?=-)/, "d") === base) ||
           (base !== named && other.buildingFloor === reader.buildingFloor && names(other).includes(base))),
     );
-    if (!target) continue;
-    exits.set(reader.id, target);
-    for (const [id, lead] of out) if (lead === reader) out.set(id, target);
-    out.set(reader.id, target);
+    // Two readers whose Door names the same door: the in/out pair of one door (Hardyston, hub job 129 gaps 1 and 2:
+    // twelve DR doors printed twice and bought twelve door licenses too many). The one whose words say exit or
+    // egress is the exit reader; when neither says, the later Tag.
+    const exitWords = (device: Device) => /\b(exit|egress|out(?:side)?\s+reader)\b/i.test(`${deviceField(device, "location")} ${device.description ?? ""}`);
+    const twin = target ? undefined : rows.find(
+      (other) =>
+        other !== reader && !exits.has(other.id) && doorRoleOf(stencil, other) === "reader" && sameSpot(other, reader) &&
+        deviceField(other, "door").trim().toLowerCase() === named &&
+        (exitWords(reader) && !exitWords(other) || (exitWords(reader) === exitWords(other) && other.name.localeCompare(reader.name, undefined, { numeric: true }) < 0)),
+    );
+    const lead = target ?? twin;
+    if (!lead) continue;
+    exits.set(reader.id, lead);
+    for (const [id, was] of out) if (was === reader) out.set(id, lead);
+    out.set(reader.id, lead);
   }
   return { attached: out, exits };
 }
