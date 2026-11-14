@@ -2,7 +2,7 @@ import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { blockPlainName } from "../block-words.ts";
 import { isHeadEnd } from "../closet-homes.ts";
-import { isExisting, isFuture, isRemoved, isWork, STATUS_WORDS } from "../device-status.ts";
+import { isExisting, isFuture, isRemoved, isReplacement, isWork, STATUS_WORDS } from "../device-status.ts";
 import { blockOf, categoryNameOf, locationOf, sheetOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -25,7 +25,8 @@ const COLUMNS: readonly SetColumn[] = [
 const NUMERIC = new Intl.Collator(undefined, { numeric: true });
 
 export function demoDevices(host: SetScheduleHost): Device[] {
-  return host.devices.filter(isRemoved).slice().sort((a, b) => a.buildingFloor - b.buildingFloor || NUMERIC.compare(a.name, b.name));
+  // A replacement's old unit comes off at the same spot (Hopatcong PD HQ, hub job 67).
+  return host.devices.filter((device) => isRemoved(device) || isReplacement(device)).slice().sort((a, b) => a.buildingFloor - b.buildingFloor || NUMERIC.compare(a.name, b.name));
 }
 
 /** "Wireless Access Point" for the Block named WAP, as the Legend and D01 say it (UI audit 16). */
@@ -42,6 +43,7 @@ function deviceWords(host: SetScheduleHost, device: Device): string {
  * for ACP-1-02 in IDF 1 (bughunt 37).
  */
 function workWords(host: SetScheduleHost, device: Device): string {
+  if (isReplacement(device)) return "Remove the existing unit at this spot and turn it over to the owner. The new Device goes in its place; reuse its cable only where the Cable Schedule says so.";
   if (isHeadEnd(host, device)) return "Remove the Device from the closet. Turn it over to the owner.";
   return "Remove the Device and its cable back to the closet. Turn it over to the owner.";
 }
@@ -71,7 +73,7 @@ export function demoSchedule(host: SetScheduleHost): SetTable {
 export function withStatusRows(host: SetScheduleHost, table: SetTable): SetTable {
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const of = (ids: readonly string[]) => ids.map((id) => byId.get(id)).filter((d): d is Device => !!d);
-  if (!host.devices.some((device) => !isWork(device))) return table;
+  if (!host.devices.some((device) => !isWork(device) || isReplacement(device))) return table;
   // The name the row is known by: a Device's tag, or a door's Point Name on the Access schedule. A zone row is no one Device.
   const at = ["tag", "point"].map((want) => table.columns.findIndex((column) => column.key === want)).find((index) => index >= 0) ?? -1;
   const key = table.columns[at]?.key ?? "";
@@ -85,10 +87,10 @@ export function withStatusRows(host: SetScheduleHost, table: SetTable): SetTable
       .map((row) => {
         const devices = of(row.deviceIds);
         const lead = devices[0];
-        if (!lead || isWork(lead) || at < 0) return row;
-        const word = isExisting(lead) ? "(Existing)" : isFuture(lead) ? "(Future)" : `(${STATUS_WORDS[lead.status ?? "new"]})`;
+        if (!lead || at < 0 || (isWork(lead) && !isReplacement(lead))) return row;
+        const word = isExisting(lead) ? "(Existing)" : isFuture(lead) ? "(Future)" : isReplacement(lead) ? "(Replaces Existing)" : `(${STATUS_WORDS[lead.status ?? "new"]})`;
         const cells = row.cells.map((cell, index) => (index === at ? `${cell} ${word}`.trim() : cell));
-        return { ...row, cells, locked: [...(row.locked ?? []), key] };
+        return isWork(lead) ? { ...row, cells } : { ...row, cells, locked: [...(row.locked ?? []), key] };
       }),
   }));
   return { ...table, groups };

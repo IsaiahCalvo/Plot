@@ -140,6 +140,9 @@ export function coneDrawnShort(wallCount: number, view: Device["view"]): boolean
   return wallCount === 0 && view?.reachFt === undefined;
 }
 
+/** Paper inches per real inch a cone is drawn at on a picture plan with no scale: 1/8" = 1'-0". */
+const NOMINAL_CONE_SCALE = 0.125 / 12;
+
 /** A placed Device's cone on its Sheet, or null (no lens, no scale, out of reach, not placed). */
 export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): ViewCone | null {
   if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) return null;
@@ -150,14 +153,18 @@ export function deviceViewCone(document: Doc, sheet: Sheet, device: Device): Vie
   // A stand-in lens draws only once he aims it: an old camera nobody aimed shows no cone.
   if (optics.assumed && device.view === undefined) return null;
   const walls = planWalls(sheet);
+  // A picture plan with no known scale still shows where each camera looks: its cone at a nominal 1/8" = 1'-0",
+  // drawn short as on a plan with no Walls (Boogie Bakery, hub job 62: an NTS plan printed no camera views).
+  const scale = sheetPlanScale(sheet);
+  const nominal = scale === null && !!sheet.viewport.underlay;
   return viewCone({
     lens: optics.lens,
     view: device.view,
     heightM: optics.heightM,
-    paperInPerWorldIn: sheetPlanScale(sheet),
+    paperInPerWorldIn: nominal ? NOMINAL_CONE_SCALE : scale,
     apex: { xIn: device.placement.xIn, yIn: device.placement.yIn },
     walls,
-    ...(coneDrawnShort(walls.length, device.view) ? { drawMostIn: CONE_DRAW_MOST_IN } : {}),
+    ...(nominal || coneDrawnShort(walls.length, device.view) ? { drawMostIn: CONE_DRAW_MOST_IN } : {}),
     bands: !isLayerHidden(sheet.layerStates, LAYER_DORI),
   });
 }

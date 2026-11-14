@@ -1,4 +1,4 @@
-import { RADIO_M8, RADIO_M9 } from "./typical-gen/presets/radio-ptp.ts";
+import { RADIO_M8, RADIO_M9, RADIO_M15 } from "./typical-gen/presets/radio-ptp.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
 
@@ -21,4 +21,7 @@ export const BUILTIN_M8 = radio(RADIO_M8, "Point-to-Point Radio");
 
 export const BUILTIN_M9 = radio(RADIO_M9, "Point-to-Point Radio, Ubiquiti airFiber 60 LR");
 
-export const BUILTIN_RADIOS: readonly Typical[] = [BUILTIN_M8, BUILTIN_M9];
+/** M15: a wall or pole radio on a switch's PoE port, with no mast, backboard, ground bar or injector (Hopatcong, hub job 63). */
+export const BUILTIN_M15 = radio(RADIO_M15, "Point-to-Point Radio, Wall or Pole, PoE from the Switch");
+
+export const BUILTIN_RADIOS: readonly Typical[] = [BUILTIN_M8, BUILTIN_M9, BUILTIN_M15];

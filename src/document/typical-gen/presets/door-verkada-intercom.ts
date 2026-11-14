@@ -256,3 +256,36 @@ export const DOOR_VERKADA_TD63: TypicalSpec = {
     { key: "exposed:IC", why: "As A9 (ruled 2026-10-02): the TD63 is the door's own controller, so its relay 1 triggers the lock power supply. The supply sits on the secure side." },
   ],
 };
+
+/**
+ * Verkada TS12-N square audio intercom (no camera, no reader), as Boogie Bakery's audio door (hub job 62).
+ * Datasheet p.2: 5.0 x 5.0 x 2.2 in. Drawn on the TD53's terminal block (PoE, a door relay and inputs).
+ */
+export const VERKADA_TS12: PartSpec = {
+  ...TD53_BASE,
+  label: "Audio Intercom",
+  // TS12 datasheet: PoE 802.3af. Class 3 (12.95 W) taken as its budget; Verkada lists no class.
+  poe: { class: 3, watts: 12.95 },
+  keyText: "Audio Intercom, Verkada TS12-N, surface in a single-gang back box",
+  productId: "Verkada TS12",
+  size: { w: 5.0, h: 5.0, d: 2.2 },
+  mount: { heightIn: 45.5, ref: "floor" },
+};
+
+/** A21: A9 with the TS12-N audio intercom (no camera, no reader) in place of the TD53 (Boogie Bakery, hub job 62). */
+export const DOOR_VERKADA_TS12: TypicalSpec = {
+  ...DOOR_VERKADA_INTERCOM,
+  code: "A21",
+  title: "Door Type A21 Layout and Wiring",
+  parts: DOOR_VERKADA_INTERCOM.parts.map((part) => (part.kind === "intercom" ? VERKADA_TS12 : part)),
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      ...intercomDoorNotes("TD53", "p.20", true).map((line) => line.replace("(TD53 install guide p.20)", "(as Verkada's TD53 install guide p.20 wires it; the TS12 is wired the same way)")),
+      "Audio Intercom: Verkada TS12-N on PoE (A1), 5.0 x 5.0 x 2.2 in. Audio only: no camera and no card reader. A visitor calls, staff answer and release the door.",
+    ],
+  },
+  circuitExceptions: [
+    { key: "exposed:IC", why: "As A9 (ruled 2026-10-02): the intercom is the door's own controller, so its relay 1 triggers the lock power supply. The supply sits on the secure side." },
+  ],
+};

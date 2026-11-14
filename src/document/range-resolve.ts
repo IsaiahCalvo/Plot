@@ -15,6 +15,8 @@ import { deviceTypical, sheetPlanScale } from "./view-cone-resolve.ts";
 type Doc = {
   readonly typicals?: readonly Typical[];
   readonly stencil: { readonly blocks: readonly Block[] };
+  /** The job's Devices, when given: a beam aimed at its paired radio stops at it. */
+  readonly devices?: readonly Device[];
 };
 
 export type Coverage = {
@@ -101,7 +103,10 @@ export function deviceCoverageShape(document: Doc, sheet: Sheet, device: Device)
   const perFt = paperInPerFt(sheet);
   if (!coverage || !perFt || !(coverage.reachFt > 0)) return null;
   const apex = { xIn: device.placement.xIn, yIn: device.placement.yIn };
-  const r = coverage.reachFt * perFt;
+  // A beam aimed at its paired radio stops there, not at the radio's full reach off the Sheet (Paramus gap 2).
+  const peer = coverage.kind !== "circle" && device.range?.linkTo ? (document.devices ?? []).find((one: Device) => one.id === device.range!.linkTo) : undefined;
+  const peerFt = peer ? feetBetween(sheet, device, peer) : null;
+  const r = (peerFt !== null && peerFt > 0 ? Math.min(coverage.reachFt, peerFt) : coverage.reachFt) * perFt;
   const { dx, dy } = along(coverage.headingDeg);
   return { coverage, apex, polygon: rangeShape(apex, coverage.headingDeg, coverage.angleDeg, r), tip: { xIn: apex.xIn + dx * r, yIn: apex.yIn + dy * r } };
 }

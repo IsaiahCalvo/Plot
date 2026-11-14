@@ -116,3 +116,49 @@ export const RADIO_M8: TypicalSpec = ptp({
     `4. ${RADIO_NOTE}`,
   ],
 });
+
+/**
+ * M15: a point-to-point radio on a building wall or a pole arm, powered from a PoE port of the switch it uplinks
+ * to (a NetWay in a pole enclosure, or the closet switch), with that switch's own surge protection (Hopatcong
+ * Animal Shelter, hub job 63: M8's roof mast, plywood, ground bar and PoE injector were not on the job).
+ * One outdoor CAT6 (A7) from the switch port to the radio; nothing else to buy at the radio but its bracket.
+ */
+export const RADIO_M15: TypicalSpec = (() => {
+  const base = RADIO_M8;
+  const radio = base.parts.find((part) => part.id === "RAD")!;
+  const onWall: PartSpec = { ...radio, keyText: "Point-to-Point Radio, PoE, on the Maker's Wall or Pole Mount", mount: { heightIn: 168, ref: "floor" } };
+  const cables: CableSpec[] = [
+    { id: "PTP", code: "A7", label: "PTP-yy-zz", home: "To PoE Switch Port (NetWay or Closet Switch)", plugTo: "RAD:ETH", conductors: [] },
+  ];
+  return {
+    ...base,
+    code: "M15",
+    title: "Miscellaneous Type M15 Detail",
+    context: {
+      kind: "elev",
+      ceilingIn: 240,
+      views: [
+        {
+          caption: "Wall or Pole Mounted Point-to-Point Radio", mount: "pole", widthIn: 96, ceilingIn: 240, scale: 1 / 48,
+          parts: ["RAD"],
+          at: { RAD: 48 },
+          runs: [],
+          dims: ["RAD"],
+        },
+      ],
+    } as TypicalSpec["context"],
+    deviceOrder: ["RAD"],
+    parts: [onWall],
+    cables,
+    avLines: [{ cable: "PTP", drops: [{ part: "RAD", lands: ["ETH"] }] }],
+    notes: {
+      heading: "Notes:",
+      paragraphs: [
+        "1. Aim each radio at the other one. Keep the path between them clear of trees and roofs.",
+        "2. Power the radio from a PoE port of the switch it uplinks to (a NetWay in the pole enclosure, or the closet switch). That switch's own surge protection serves the drop: no separate injector or surge protector.",
+        "3. Outdoor cable A7 from the switch port to the radio, with shielded RJ45 plugs. Bond the bracket to the pole or building ground.",
+        "4. Radio and its bracket by the radio's maker. Aim and align each end by the maker's sheet.",
+      ],
+    },
+  };
+})();

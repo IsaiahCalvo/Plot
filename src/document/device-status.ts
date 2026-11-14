@@ -21,9 +21,12 @@
  * mounts, cables and programs it. It is EDC's work like New (cable, the riser,
  * patching, power, its Typical's mounts and parts), prints solid with "OF",
  * and the Bill of Materials lists it without buying the unit (Paramus gap 4).
+ *
+ * Replace: a new Device where an existing one comes off (Hopatcong PD HQ, hub job 67). EDC's work like New in every
+ * count, it prints solid with "RP", and the Demolition List lists the old unit at the same spot to come off.
  */
 
-export const DEVICE_STATUSES = ["new", "existing", "relocate", "remove", "future", "owner"] as const;
+export const DEVICE_STATUSES = ["new", "existing", "relocate", "remove", "future", "owner", "replace"] as const;
 export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
 
 /** The old spot of a relocated Device, in Viewport inches on its own Sheet. */
@@ -42,7 +45,12 @@ export function isDeviceStatus(value: unknown): value is DeviceStatus {
 /** EDC's work: a New, owner-furnished or relocated Device. Cable, parts, the BOM, the riser, patching and power count only these. */
 export function isWork(device: HasStatus): boolean {
   const status = statusOf(device);
-  return status === "new" || status === "relocate" || status === "owner";
+  return status === "new" || status === "relocate" || status === "owner" || status === "replace";
+}
+
+/** A new Device in place of an existing one, which comes off (listed on the Demolition List). */
+export function isReplacement(device: HasStatus): boolean {
+  return statusOf(device) === "replace";
 }
 
 /** The owner supplies the unit and EDC installs it: listed on the BOM, not bought. */
@@ -77,6 +85,7 @@ export const STATUS_WORDS: { readonly [Key in DeviceStatus]: string } = {
   remove: "Remove",
   future: "Future (Phase 2)",
   owner: "Owner furnished, EDC installs",
+  replace: "Replace existing",
 };
 
 /** The one-letter mark on the plan and in the Legend: none for New. */
@@ -87,6 +96,7 @@ export const STATUS_MARK: { readonly [Key in DeviceStatus]: string } = {
   remove: "X",
   future: "F",
   owner: "OF",
+  replace: "RP",
 };
 
 /** What the Legend says each mark means. */
@@ -97,6 +107,7 @@ export const STATUS_LEGEND: { readonly [Key in DeviceStatus]: string } = {
   remove: "Existing to remove",
   future: "Future (Phase 2): shown for reference, not in this contract",
   owner: "Owner furnished, EDC installs",
+  replace: "Replace: new device in place of an existing one, which comes off",
 };
 
 /** A saved status, or none for New, a missing one, or one Plot does not know. */
@@ -118,6 +129,7 @@ export function statusFromWords(text: string): DeviceStatus | null {
   if (/^(relocate|relocated|move|r|existing to relocate)$/.test(t)) return "relocate";
   if (/^(remove|removed|demo|demolish|demolition|x|existing to remove)$/.test(t)) return "remove";
   if (/^(future|fut|f|later|phase ?[2-9]|p[2-9]|future \(phase ?[2-9]\))$/.test(t)) return "future";
+  if (/^(replace|replaced|replacement|rp|swap|replace existing)$/.test(t)) return "replace";
   if (/^(owner|of|ofci|by owner|owner furnished|owner furnished,? edc installs|owner-furnished)$/.test(t)) return "owner";
   return null;
 }
