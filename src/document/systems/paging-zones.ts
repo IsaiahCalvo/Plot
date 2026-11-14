@@ -1,3 +1,4 @@
+import { isDcSignalTypical } from "../dc-signal.ts";
 import { deviceField, type Device } from "../device.ts";
 import { wattsText } from "./tap-text.ts";
 
@@ -53,7 +54,10 @@ export type Zone = {
 const SPEAKER_KINDS = new Set(["speaker", "horn"]);
 
 function mainPart(host: SystemHost, device: Device): PartSpec | undefined {
-  return typicalOfDevice(host, device)?.wiring?.parts.find((p) => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers);
+  const typical = typicalOfDevice(host, device);
+  // A 24 VDC gate horn on a relay is no paging speaker (Covenant House, hub job 70).
+  if (isDcSignalTypical(typical)) return undefined;
+  return typical?.wiring?.parts.find((p) => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers);
 }
 
 /** 0.5 -> "1/2", 0.25 -> "1/4", 0.125 -> "1/8", as Bogen's taps read; others plain. */

@@ -63,7 +63,7 @@ describe("default Stencil", () => {
       // EDC mostly installs Verkada: its cameras lead (first-use ruling 2026-10-03).
       ...["CD43", "CD53", "CD63", "CD43-E", "CD52-E", "CD53-E", "CD63-E", "CM42", "CM41-E", "CB53-E", "CB52-E", "CB62-E", "CB63-E", "CH52-E", "CH53-E", "CH63-E", "CY53-E", "CY63-E", "CP63-E", "CP52-E", "CF83-E", "CR63-E"].map((model) => `Verkada ${model}`),
       // The i-PRO camera line (ClickUp rebuilds, 2026-11-03).
-      ...["WV-S22500-F3L", "WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S4556L", "WV-S15500-V3LN", "WV-S4176A", "WV-S8543", "WV-S8544L"].map((model) => `i-PRO ${model}`),
+      ...["WV-S22500-F3L", "WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S4556L", "WV-S15500-V3LN", "WV-S4176A", "WV-S8543", "WV-S8544L", "WV-S4576L"].map((model) => `i-PRO ${model}`),
       "C",
       "CR",
       "D",

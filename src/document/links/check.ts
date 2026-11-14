@@ -76,10 +76,15 @@ function detailLanded(host: CheckHost, run: CableRun, device: Device | undefined
   if (!code || /^A\d+$/i.test(code)) return false;
   const typical = deviceTypical(host, device);
   if (!typical) return false;
-  // Only on a door whose own Device is the controller: some cable of the detail ends on the Device itself (homePart).
+  const notPanel = (home: string | undefined) => !!home?.trim() && !/\b(access control|panel|controller|acp)\b/i.test(home);
+  const mine = wiringCablesOf(host, run, typical) ?? [];
+  // A door released with no panel at all (Covenant House, hub job 70: strikes on a lock power supply's relay, released
+  // from the front desk): a cable whose detail ends it on the lock power supply has that far end, homePart or not.
+  if (mine.some((cable) => notPanel(cable.home) && /\block power supply\b|\bLPS\b/i.test(cable.home ?? ""))) return true;
+  // Otherwise only on a door whose own Device is the controller: some cable of the detail ends on the Device itself (homePart).
   const wiring = typical.wiring?.cables ?? [];
   if (!wiring.some((cable) => !!(cable as { homePart?: string }).homePart)) return false;
-  return (wiringCablesOf(host, run, typical) ?? []).some((cable) => !!cable.home?.trim() && !/\b(access control|panel|controller|acp)\b/i.test(cable.home));
+  return mine.some((cable) => notPanel(cable.home));
 }
 
 function cableName(host: CheckHost, run: CableRun): string {

@@ -61,13 +61,14 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
   // A door on an existing panel lands there: no stand-in panel for it, and no boxes (River Edge gap 2).
   for (const kept of job.existing) for (const door of kept.doors) landedOn.set(door.id, kept.panel.device.id);
   const leftover: JobDoor[] = [];
+  const panelFree: JobDoor[] = [];
   const gatewayIds = new Set(job.gateways.map((g) => g.id));
   // A wireless lock with no gateway has no port to stand in for: the panel check says "No gateway".
   const noGateway = (door: JobDoor) => !gatewayIds.has(door.id) && isWirelessDoor(door) && !landedOn.has(door.id);
   for (const door of [...ofCloset, ...job.gateways.filter((g) => here.has(g.id) && !ofCloset.includes(g))]) {
     if (noGateway(door)) continue;
     const at = landedOn.get(door.id);
-    if (at === undefined) leftover.push(door);
+    if (at === undefined) (noPanelDoor(door) ? panelFree : leftover).push(door);
     // A door whose AC12 hangs over it lands at the door, not in a closet (S21-3).
     else if (!heads.has(at) && !ownController.has(door.id) && !job.builds.some((b) => b.panel.device.id === at && panelAtDoor(b.panel.device))) {
       const tag = job.builds.find((b) => b.panel.device.id === at)?.panel.tag ?? job.existing.find((kept) => kept.panel.device.id === at)?.panel.tag ?? "";
@@ -91,5 +92,22 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
     }
     out.push(...boxes);
   }
+  // Doors no panel runs still need their lock power: the stand-in's lock supply alone, no ACP or board supply.
+  if (panelFree.length) {
+    const panel: JobPanel = { device: panelFree[0]!.lead, tag: `ACP ${n + 1}`, model: "", family: null, room: closet.name };
+    out.push(...accessBoxes(buildPanel(panel, panelFree), true).filter((box) => box.equipment.kind === "lockPower" && box.equipment.label === "Lock Power"));
+  }
   return out;
+}
+
+/**
+ * A door no access panel runs (Covenant House, hub job 70: rim strikes on a lock power supply's relay, released by
+ * an Aiphone door station or the front desk; gate contacts on the supply's alarm input): no card reader, and no cable
+ * of its detail ends on a panel or controller. It takes no stand-in ACP; its cables end where the detail says.
+ */
+export function noPanelDoor(door: Pick<JobDoor, "wiring">): boolean {
+  const wiring = door.wiring;
+  if (!wiring || wiring.cables.length === 0) return false;
+  if (wiring.parts.some((part) => part.kind === "cardReader")) return false;
+  return wiring.cables.every((cable) => !!cable.home?.trim() && !/\b(access control|panel|controller|acp)\b/i.test(cable.home));
 }

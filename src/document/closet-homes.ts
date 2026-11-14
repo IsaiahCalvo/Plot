@@ -1,3 +1,4 @@
+import { isDcSignalTypical } from "./dc-signal.ts";
 import { closetSpotOnCut } from "./closet-spot-cuts.ts";
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import { closetSpotOn, closetTagPoint, type Closet as LinkCloset } from "./links/types.ts";
@@ -251,13 +252,16 @@ export function systemFromWords(words: string): RiserSystem | null {
 
 export function deviceSystem(host: Pick<HomeHost, "stencil" | "typicals">, device: Device): RiserSystem | null {
   const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
-  const fromKind = typical ? KIND_SYSTEM[typical.kind] : undefined;
+  // A 12/24 VDC horn on a relay (an AV-kind Typical) is no paging: it reads by its Block, else as the access system it signals for.
+  const dcSignal = isDcSignalTypical(typical);
+  const fromKind = typical && !dcSignal ? KIND_SYSTEM[typical.kind] : undefined;
   if (fromKind) return fromKind;
   const block = findBlock(host.stencil, device.blockId);
   const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
   // A Block he made with no Category ("GW" on M4) reads by its Typical's title and subtitle too: "Wireless Lock Gateway" is
   // access, so the riser lists the gateway (bughunt 8). The Category still wins when it names a system.
-  return systemFromWords(`${category?.id ?? ""} ${category?.name ?? ""} ${block?.name ?? ""}`) ?? (typical ? systemFromWords(`${typical.title} ${typical.subtitle ?? ""}`) : null);
+  const read = systemFromWords(`${category?.id ?? ""} ${category?.name ?? ""} ${block?.name ?? ""}`) ?? (typical ? systemFromWords(`${typical.title} ${typical.subtitle ?? ""}`) : null);
+  return dcSignal && (read === null || read === "paging") ? "access" : read;
 }
 
 /**

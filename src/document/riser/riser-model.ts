@@ -20,6 +20,7 @@ import { deviceField, findBlock, findCategory, findSeries, type Device } from ".
 const MIC_INPUT = /^MIC-|\bmic(?:rophone)?s?\b|\bXLR\b/i;
 import { deviceCoverage } from "../range-resolve.ts";
 import { findTypical, typicalCode, type Typical } from "../typicals.ts";
+import { isDcSignalTypical } from "../dc-signal.ts";
 import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateways, pairLocks } from "../panel-layout/wireless.ts";
 import { jobDoors } from "../panel-layout/doors.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
@@ -375,7 +376,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const closets = plan.closets.map((closet): RiserClosetInfo => {
     const mine = groups.filter((group) => group.closetId === closet.id);
     const sum = (side: RiserSide): CableItem[] => mine.filter((group) => group.side === side).reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
-    const left = sum("left");
+    // 24 VDC horns on a relay (Covenant House's gate horns, hub job 70) ride U1 to the lock power supply's output, not to an AMP.
+    const dcDevice = (id: string) => { const d = (host.devices as readonly Device[]).find((x) => x.id === id); return !!d && d.typical?.kind === "ref" && isDcSignalTypical(findTypical(host.typicals, d.typical.typicalId)); };
+    const dcGroups = mine.filter((group) => group.deviceIds.length > 0 && group.deviceIds.every(dcDevice));
+    const dcCables = dcGroups.reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
+    const left = mine.filter((group) => group.side === "left" && !dcGroups.includes(group)).reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
     const heads = headEnd.get(closet.id) ?? [];
     // The AMP on the plan that feeds this closet's speakers, when it sits in another closet (bughunt 2, finding 13).
     const fedBy = mine.filter((group) => group.system === "paging").flatMap((group) => group.deviceIds).map((id) => feeds.get(id)).find((amp) => !!amp && headHome.get(amp.id) !== closet.id);
@@ -385,7 +390,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const bridgeHome = stationBridgeHome(host, headHome, plan.closets);
     // A head end that feeds zones itself (V17 with a Zone field) is the speakers' amplifier box, as an AMP is (bughunt 19).
     const ampHeads = heads.map((head) => (head.system === "pa" && feeders.has(head.id) ? { ...head, system: "amp" as const } : head));
-    const direct = [...directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome), ...intrusionRuns(mine, heads, headEnd, plan.closets, host.cableTypes)];
+    const dcCodes = dcCables.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code && !patched(x.code));
+    const dcRun: DirectRun[] = dcCodes.length ? [{ code: dcCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply (24 VDC)"], here: true }] : [];
+    const direct = [...directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome), ...dcRun, ...intrusionRuns(mine, heads, headEnd, plan.closets, host.cableTypes)];
     const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
     const rack = rackSwitch(host, closet, heads);
     if (rack) drawn.add(rack.head.id);

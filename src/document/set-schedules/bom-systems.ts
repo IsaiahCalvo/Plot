@@ -1,3 +1,4 @@
+import { isDcSignalTypical } from "../dc-signal.ts";
 import type { Device } from "../device.ts";
 import { deviceSystem as riserSystem, systemFromWords } from "../closet-homes.ts";
 import type { RiserSystem } from "../closets.ts";
@@ -57,6 +58,8 @@ const BY_RISER: Readonly<Record<RiserSystem, BomSystem>> = {
  */
 export function typicalSystem(typical: Typical | null): BomSystem {
   if (!typical) return "";
+  // A 24 VDC gate horn on a relay buys under Access Control, not Paging (Covenant House, hub job 70).
+  if (isDcSignalTypical(typical)) return BY_RISER.access ?? "";
   const byKind = BY_KIND[typical.kind] ?? "";
   if (byKind || typical.kind !== "misc") return byKind;
   const words = systemFromWords(`${typical.title} ${typical.subtitle ?? ""}`);

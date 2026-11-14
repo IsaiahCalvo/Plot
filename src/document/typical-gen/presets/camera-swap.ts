@@ -1,5 +1,5 @@
 import { CAMERAS, MOUNTS, type Product } from "../camera-catalog.ts";
-import type { TypicalSpec } from "../types.ts";
+import type { PartSpec, TypicalSpec } from "../types.ts";
 
 /**
  * The one move every EDC library camera typical makes: take a Schneider
@@ -20,16 +20,28 @@ export function swapDevices(base: TypicalSpec, code: string, title: string, swap
   spec.code = code;
   spec.title = `Camera Type ${code}: ${title}`;
   for (const [id, key] of Object.entries(swaps)) {
-    const part = spec.parts.find((p) => p.id === id);
-    if (!part) throw new Error(`${base.code} has no part ${id}`);
-    const p = product(key);
-    part.productId = `${p.maker} ${p.model}`;
-    part.keyText = keys[id] ?? `${p.maker}, ${p.what}, ${p.model}`;
-    part.art = p.art;
-    if (part.kind === "mountKit") part.label = p.what;
-    else part.size = { w: p.size.w, h: part.size.h === part.size.w ? p.size.w : p.size.h, d: part.size.d === part.size.w ? p.size.w : p.size.h };
+    const at = spec.parts.findIndex((p) => p.id === id);
+    if (at < 0) throw new Error(`${base.code} has no part ${id}`);
+    spec.parts[at] = withProduct(spec.parts[at]!, product(key), keys[id]);
   }
   for (const [id, words] of Object.entries(keys)) if (!(id in swaps)) spec.parts.find((p) => p.id === id)!.keyText = words;
   spec.sceneSwap = Object.keys(swaps);
   return spec;
+}
+
+/** `part` drawn as catalog product `p`: its art, key words and size; the part's place and terminals stay. */
+export function withProduct(part: PartSpec, p: Product, keyText?: string): PartSpec {
+  const next: PartSpec = { ...part, productId: `${p.maker} ${p.model}`, keyText: keyText ?? `${p.maker}, ${p.what}, ${p.model}`, art: p.art };
+  if (part.kind === "mountKit") return { ...next, label: p.what };
+  return { ...next, size: { w: p.size.w, h: part.size.h === part.size.w ? p.size.w : p.size.h, d: part.size.d === part.size.w ? p.size.w : p.size.h } };
+}
+
+/**
+ * A camera or mount from the catalog by its model, with or without the maker ("WV-S8544L", "i-PRO WV-S8544L"), so a
+ * Typical can be swapped to any product Plot knows, not only the ones a library part was made for (Wildwood, hub job 71).
+ */
+export function catalogProduct(name: string): Product | undefined {
+  const want = name.trim().toLowerCase().replace(/\s+/g, " ");
+  const all = [...Object.values(CAMERAS), ...Object.values(MOUNTS)];
+  return all.find((p) => p.model.toLowerCase() === want || `${p.maker} ${p.model}`.toLowerCase() === want);
 }
