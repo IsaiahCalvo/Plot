@@ -7,7 +7,7 @@ import { planAvWiring, type AvSlot } from "./av-wiring-layout.ts";
 import { OUTLET, outletAndPatch } from "./av-wiring-draw.ts";
 import { drawEnds, finish, type Bands } from "./av-wiring-ends.ts";
 import { portKey, portsOf, spansOf, type Port, type Span } from "./av-wiring-spans.ts";
-import { JOINS, wrapAvRows, type RowOut } from "./av-wiring-rows.ts";
+import { JOINS, wrapAvRows, type AvPage, type RowOut } from "./av-wiring-rows.ts";
 import type { TypicalSpec } from "./types.ts";
 
 /**
@@ -29,6 +29,8 @@ const LEVEL = pt(9);
 export const FAN = pt(16);
 export const RISER = pt(36);
 const LEFT = pt(70);
+/** Left edge of the first device box (av-wiring-rows.ts measures rows from it). */
+export const AV_LEFT = LEFT;
 const PATCH = pt(81);
 
 /** Enclosure of a device: shared (one rack round several) or its own Junction Box. */
@@ -38,9 +40,15 @@ function groupOf(spec: TypicalSpec, d: AvSlot): string | null {
   return partById(spec, w).role === "enclosure" ? w : `${w}@${d.part.id}`;
 }
 
-export function avWiringDiagram(spec: TypicalSpec, maxRowW = Infinity, cutCost?: number): WiringOut {
+export function avWiringDiagram(spec: TypicalSpec, maxRowW = Infinity, cutCost?: number, page?: AvPage): WiringOut {
   // Wider than `maxRowW` (paper inches): two or more rows, cables between them run round the side (av-wiring-rows.ts).
-  return wrapAvRows(spec, LEFT, avWiringRow, maxRowW, cutCost) ?? avWiringRow(spec);
+  // A split detail whose wiring all prints on its second Page: the first Page says where it is.
+  if (page?.part === 1 && page.split === 0) {
+    const s = `Wiring diagram on ${page.other || "M00"}`;
+    const prims: Prim[] = [{ t: "text", x: 0, y: pt(8), s, size: TEXT.body, bold: true, tag: "continued" }];
+    return { prims, width: textWidth(s, TEXT.body, { bold: true }), height: pt(10), segments: [], deviceBoxes: [], junctionBox: null, resistors: [] };
+  }
+  return wrapAvRows(spec, LEFT, avWiringRow, maxRowW, cutCost, page) ?? avWiringRow(spec);
 }
 
 /** One row of devices with everything over them. */
@@ -60,14 +68,17 @@ function avWiringRow(spec: TypicalSpec): RowOut {
   const inside = (s: Span) => s.kind === "link" && !!group.get(s.from!.part) && group.get(s.from!.part) === group.get(s.to!.part) && !isJb(s.from!.part);
   // An end that goes on to a device in another row: no words or label box here, the run carries on round the side.
   const joinOf = (s: Span) => (s.kind === "home" ? JOINS.get(lines[s.line]!)?.home : s.kind === "open" ? JOINS.get(lines[s.line]!)?.open : undefined);
-  const stub = (s: Span) => !joinOf(s) && !!s.cable.inRack && (s.kind === "home" || s.kind === "open");
+  // An end that runs to the other Page of a split detail rises out of the rack to its words, as a home run does.
+  const pageEnd = (s: Span) => (s.kind === "home" ? !!JOINS.get(lines[s.line]!)?.homeWords : s.kind === "open" && !!JOINS.get(lines[s.line]!)?.openPage);
+  const stub = (s: Span) => !joinOf(s) && !pageEnd(s) && !!s.cable.inRack && (s.kind === "home" || s.kind === "open");
   const tops = spans.filter((s) => (s.kind === "home" || s.kind === "open") && !stub(s));
   const openJoin = (s: Span) => s.kind === "open" && !!joinOf(s);
   const joins: { id: string; x: number; y: number }[] = [];
   const endOf = (s: Span) => (s.kind === "home" ? s.to! : s.from!);
   const topX = (s: Span) => (s.kind === "home" ? port(s, s.to!.part).xIn : port(s, s.from!.part).xOut);
   // A number keeps its unit on its line ("70 V", "24 VDC", "120 VAC").
-  const words = (s: Span) => (joinOf(s) ? [] : wrap((s.words ?? "").replace(/(\d) (V|VDC|VAC|W)\b/g, "$1_$2").replace(/Type (V\d+)/g, "Type_$1"), TEXT.body, HOME_WRAP).map((t) => t.replace(/_/g, " ")));
+  const homeWords = (s: Span) => (s.kind === "home" ? JOINS.get(lines[s.line]!)?.homeWords : undefined);
+  const words = (s: Span) => (joinOf(s) ? [] : wrap((homeWords(s) ?? s.words ?? "").replace(/(\d) (V|VDC|VAC|W)\b/g, "$1_$2").replace(/Type (V\d+)/g, "Type_$1"), TEXT.body, HOME_WRAP).map((t) => t.replace(/_/g, " ")));
   const homeH = Math.max(0.3, ...tops.flatMap(words).map((w) => textWidth(w, TEXT.body) + 0.03));
   const labeled = (s: Span) => s.kind === "link" && !!s.cable.label && !inside(s);
   const labels = [...tops.filter((s) => !openJoin(s)), ...spans.filter(labeled)].map((s) => s.cable.label ?? "").filter(Boolean);

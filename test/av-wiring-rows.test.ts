@@ -45,3 +45,24 @@ describe("wide AV wiring wraps onto rows", () => {
     }
   });
 });
+
+describe("a detail too big for one Page continues on the next", () => {
+  const words = (prims: { t: string; s?: string }[]) => prims.filter((p) => p.t === "text").map((p) => p.s ?? "").join(" | ");
+
+  it("its two halves name each other's Page and draw every device once between them", () => {
+    const one = generateTypical({ ...CELLULAR_M7, sheetPart: { part: 1, other: "M02" } });
+    const two = generateTypical({ ...CELLULAR_M7, sheetPart: { part: 2, other: "M01" } });
+    expect(words(one.drawing.prims)).toMatch(/Wiring (continues on|diagram on) M02/);
+    expect(words(two.drawing.prims)).toContain("Wiring continued from M01");
+    // The first half keeps the views, keys and notes; the second is wiring only.
+    expect(words(one.drawing.prims)).toContain("Notes:");
+    expect(words(two.drawing.prims)).not.toContain("Notes:");
+    const ids = [...one.wiring.deviceBoxes, ...two.wiring.deviceBoxes].map((d) => d.id).sort();
+    expect(ids).toEqual(avWiringDiagram(CELLULAR_M7).deviceBoxes.map((d) => d.id).sort());
+    // A cable that crosses the break ends in words naming the other Page, on both sides.
+    const crossed = /See M0\d/.test(words(one.drawing.prims));
+    if (crossed) expect(words(two.drawing.prims)).toMatch(/From .*See M01|See M01/);
+    expect(fit(one.drawing)).toBeGreaterThanOrEqual(1);
+    expect(fit(two.drawing)).toBeGreaterThanOrEqual(1);
+  });
+});

@@ -35,7 +35,7 @@ export function elevTypical(spec: TypicalSpec, ctx: ElevContext, options: Detail
     vh = Math.max(vh, v.h);
   }
   const viewsW = Math.max(0, vx - GAP);
-  const wiring = spec.avLines ? avWiringDiagram(spec, options.avRowW, options.avCutCost) : wiringDiagram(spec);
+  const wiring = spec.avLines ? avWiringDiagram(spec, options.avRowW, options.avCutCost, options.avPage) : wiringDiagram(spec);
   const wb = bounds(wiring.prims);
   // Side by side (a wrapped wiring diagram too tall to stack under the notes): views, keys and notes
   // in a left column as wide as the views, the wiring to its right, both under the title.

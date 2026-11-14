@@ -960,6 +960,12 @@ export interface TypicalSpec {
    * Bill of Materials' Device row read from it.
    */
   leadPart?: string;
+  /**
+   * Set only by the detail Sheet paging, never saved: this detail is too big for one Page at 4.5 pt, so it
+   * prints over two (detail.ts splitDetail). Part 1 holds the views, keys, notes and the first wiring rows,
+   * part 2 the rest of the wiring; `other` is the other Page's drawing number ("M02"), blank while counting.
+   */
+  sheetPart?: { part: 1 | 2; other: string };
   /** The library subtitle, when the lead part's label does not say what the Device is. */
   subtitle?: string;
   /**

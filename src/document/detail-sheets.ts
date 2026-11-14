@@ -9,6 +9,7 @@ import { refreshPage, type PageWant } from "./recipes/generated.ts";
 import { reconcilePages } from "./recipes/reconcile.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { generatedColumn } from "./typical-drawing.ts";
+import { typicalWiring } from "./typical-gen-input.ts";
 import { artGeneration, artReady } from "./typical-gen/art.ts";
 import { detailSheetScale, FLOOR_BODY_SCALE, MAX_DETAIL_SCALE, SCHNEIDER_BODY_SCALE } from "./detail-layout.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
@@ -59,8 +60,15 @@ export function detailPages(typicals: readonly Typical[], columns: number): Typi
   const pages: Typical[][] = [];
   const wide = new Set<Typical>();
   let page: Typical[] = [];
-  for (const typical of typicals) {
-    if (columns > 1 && needsFullSheet(typical, columns)) {
+  const halves = new Set<Typical>();
+  const all = typicals.flatMap((typical) => {
+    const parts = splitParts(typical);
+    if (parts) parts.forEach((one) => halves.add(one));
+    return parts ?? [typical];
+  });
+  for (const typical of all) {
+    // A detail split over two Pages takes each of them whole.
+    if (halves.has(typical) || (columns > 1 && needsFullSheet(typical, columns))) {
       if (page.length > 0) pages.push(page);
       pages.push([typical]);
       wide.add(typical);
@@ -128,6 +136,56 @@ function pullsUnderFloor(page: readonly Typical[], next: Typical, columns: numbe
   const after = [...page, next];
   return detailSheetScale(after, Math.min(columns, after.length), view.w, view.h) < floor;
 }
+
+/**
+ * A detail too big for a Page of its own at 4.5 pt on 11x17 (a booster or a rack whose wiring runs on
+ * and on: ClickUp rebuild jobs 103, 106, 108) prints over two Pages, its wiring continued on the second,
+ * as Schneider continues a drawing (typical-gen/detail.ts splitDetail). Null when it fits one Page, or
+ * when two would print no larger. Both halves keep the Typical's id, so its Devices point at the first.
+ */
+export function splitParts(typical: Typical): readonly [Typical, Typical] | null {
+  const seen = splitCache.get(typical);
+  if (seen !== undefined) return seen;
+  const result = findSplit(typical);
+  splitCache.set(typical, result);
+  return result;
+}
+
+const splitCache = new WeakMap<Typical, readonly [Typical, Typical] | null>();
+
+function findSplit(typical: Typical): readonly [Typical, Typical] | null {
+  const wiring = typicalWiring(typical);
+  if (typical.drawing.kind !== "generated" || !wiring?.avLines || (wiring.context.kind !== "av" && wiring.context.kind !== "elev") || wiring.sheetPart) return null;
+  const view = (detailView ??= viewportBoxInches(makeDetailSheet("L1", "", "")));
+  const floor = FLOOR_BODY_SCALE * 0.999;
+  const lone = detailSheetScale([typical], 1, view.w, view.h);
+  if (lone >= floor) return null;
+  const one = withSheetPart(typical, 1, "");
+  const two = withSheetPart(typical, 2, "");
+  if (generatedColumn(one)?.ok !== true || generatedColumn(two)?.ok !== true) return null;
+  const split = Math.min(detailSheetScale([one], 1, view.w, view.h), detailSheetScale([two], 1, view.w, view.h));
+  return split > lone * 1.02 ? [one, two] : null;
+}
+
+/** A half of a split detail: its wiring says which, and the second's heading says it goes on. */
+function withSheetPart(typical: Typical, part: 1 | 2, other: string): Typical {
+  const wiring = typicalWiring(typical)!;
+  const subtitle = part === 2 ? `${typical.subtitle.trim() || typical.title.trim()} (Continued)`.trim() : typical.subtitle;
+  return { ...typical, subtitle, wiring: { ...wiring, sheetPart: { part, other } } };
+}
+
+/** The half with the other Page's drawing number in its continuation words, made once per number. */
+function withOtherPage(typical: Typical, other: string): Typical {
+  const part = typical.wiring?.sheetPart;
+  if (!part || part.other === other) return typical;
+  let byNumber = otherCache.get(typical);
+  if (!byNumber) otherCache.set(typical, (byNumber = new Map()));
+  let out = byNumber.get(other);
+  if (!out) byNumber.set(other, (out = { ...typical, wiring: { ...typical.wiring!, sheetPart: { part: part.part, other } } }));
+  return out;
+}
+
+const otherCache = new WeakMap<Typical, Map<string, Typical>>();
 
 /** Below this share of the size it would print across the whole Sheet, a column is too narrow for a drawing. */
 const FULL_SHEET_BELOW = 0.7;
@@ -249,7 +307,19 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
   const keyed = sheet.generated && entry ? new RegExp(`^detail:${entry.kind}:(\\d+)$`).exec(sheet.generated.key) : null;
   const index = keyed ? Number(keyed[1]) - 1 : section?.sheets.filter(isDetailSheet).findIndex((one) => one.id === sheet.id) ?? -1;
   // Their notes as they print: a page they name is this set's page (typical-note-refs.ts), paging's wire words this job's (typical-job-words.ts).
-  return entry && index >= 0 ? (entry.pages[index] ?? []).map((typical) => withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, typical))) : [];
+  if (!entry || index < 0) return [];
+  // A split detail's halves name each other's Page (the next one for the first half, the one before for the second).
+  const pageNumber = (at: number): string => {
+    const keyed = section!.sheets.find((one) => isDetailSheet(one) && one.generated?.key === `detail:${entry.kind}:${at + 1}`);
+    const byPlace = section!.sheets.filter(isDetailSheet)[at];
+    const other = keyed ?? byPlace;
+    return other ? drawingNumber(other.id) : "";
+  };
+  return (entry.pages[index] ?? []).map((typical) => {
+    const part = typical.wiring?.sheetPart;
+    const named = part ? withOtherPage(typical, pageNumber(part.part === 1 ? index + 1 : index - 1)) : typical;
+    return withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, named));
+  });
 }
 
 /** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */
