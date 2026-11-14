@@ -10,6 +10,7 @@ import { diagramModel, isSystemDiagramSheet } from "./system-page/diagram-sheets
 import { isPhotoSheet, photoCardsOnSheet } from "./photo-page/photo-sheets.ts";
 import type { DiagramHost, DiagramNode } from "./system-page/diagram-model.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
+import { isWirelessBackbone } from "./riser/riser-wireless.ts";
 import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } from "./wall-fields/sheets.ts";
 import { closetsOf } from "./wall-fields/closets.ts";
@@ -157,10 +158,14 @@ function frontSources(doc: PlotDocument, recipe: "cover" | "legend" | "drawingLi
 
 function riserSources(doc: PlotDocument): PageSources {
   const plan = closetPlanOf(doc);
-  const devices = placedCount(doc, new Set(buildRiserModel(doc).groups.flatMap((group) => group.deviceIds)));
+  const model = buildRiserModel(doc);
+  const devices = placedCount(doc, new Set(model.groups.flatMap((group) => group.deviceIds)));
+  // Radio hops count beside the cabled runs (Paramus poles, job 44): "1 backbone, 2 wireless links".
+  const wireless = model.backbones.filter(isWirelessBackbone).length;
+  const runs = [plan.backbones.length ? plural(plan.backbones.length, "backbone") : "", wireless ? plural(wireless, "wireless link") : ""].filter(Boolean).join(", ");
   return made("riser", "Plot draws the riser from your closets and Devices.", [
     { label: "Closets", words: plan.closets.length ? plan.closets.map(closetLabel).join(", ") : "None yet", go: { kind: "pane", pane: "closets" } },
-    { label: "Backbones", words: plan.backbones.length ? plural(plan.backbones.length, "backbone") : "None yet", go: { kind: "pane", pane: "closets" } },
+    { label: "Backbones", words: runs || "None yet", go: { kind: "pane", pane: "closets" } },
     { label: "Devices", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
   ], "Double-click a closet to change it, or a cable run to select its Devices.");
 }

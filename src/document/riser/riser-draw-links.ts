@@ -187,7 +187,7 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const level = trunk.side === "right" && trunk.ends.length === 0 && trunk.rows.length === 1 && Math.abs(trunk.rows[0]!.y - y) < 0.5;
   if (count && !level) {
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
-    out.push(...(trunk.side === "right" ? rightFeedLabel(u, tx, y, count, { x: wall, lo: trunk.lo, hi: trunk.hi }, trace) : leftFeedLabel(u, tx, y, count, box.x, trace)));
+    out.push(...(trunk.side === "right" ? rightFeedLabel(u, tx, y, count, { x: wall, lo: trunk.lo, hi: trunk.hi }, trace, rightFeedRoom(input, page, where, trunk, y)) : leftFeedLabel(u, tx, y, count, box.x, trace)));
   }
   return out;
 }
@@ -212,37 +212,74 @@ export function leftFeedLabel(u: Units, tx: number, y: number, count: string, bo
   return [...hooked, ...above];
 }
 
-/**
- * The right feed's count, clear of its own trunk (bughunt 4, item 8: "(5) L,
- * (1) A1, (1) L2 ..." sat across the vertical line). Over the feed when it
- * fits before the trunk or the trunk runs only down; under it when the trunk
- * runs only up; else broken at its commas into lines that fit, stacked up.
- */
-export function rightFeedLabel(u: Units, tx: number, y: number, count: string, trunk: Pick<Trunk, "x" | "lo" | "hi">, trace: RiserTrace): RiserItem[] {
-  const room = trunk.x - (tx + U.codeGap) - 3;
-  const up = trunk.lo < y - 0.5;
-  const down = trunk.hi > y + 0.5;
-  // A count too long for the room before the trunk breaks into lines even when the trunk runs only down:
-  // the clinic's "(1) L1, (2) L3 ... (1) E2" ran across the trunk into the first row's "L1,L3,L4 (Typ.)" (bughunt 15).
-  if (widthU(count, true) <= room || (!up && !down)) return codeLabel(u, tx, y, count, "right", trace);
-  if (!down) {
-    // Mirror the hook under the line: the trunk leaves upward, so below is clear.
-    const bottom = y + U.tickRy;
-    const hy = bottom + U.hookUp;
-    return [
-      roundedPath([[u.x(tx), u.x(bottom)], [u.x(tx + U.hookUp), u.x(hy)], [u.x(tx + U.hookUp + U.hookOver), u.x(hy)]], 0, u.pt(U.lineW), trace),
-      text(u.x(tx + U.codeGap), u.x(y + 8.4), count, { size: u.pt(U.textPt), anchor: "start", trace, bold: true }),
-    ];
-  }
+/** A count broken at its commas into lines no wider than the room (one part a line at the least). */
+function fillLines(count: string, room: number): string[] {
   const lines: string[] = [];
   for (const part of count.split(", ")) {
     const last = lines.at(-1);
     if (last !== undefined && widthU(`${last}, ${part}`, true) <= room) lines[lines.length - 1] = `${last}, ${part}`;
     else lines.push(part);
   }
-  const [first, ...rest] = codeLabel(u, tx, y, lines[lines.length - 1]!, "right", trace);
-  const above = lines.slice(0, -1).map((value, k) => text(u.x(tx + U.codeGap), u.x(y - 5.1 - (lines.length - 1 - k) * U.linePitch), `${value},`, { size: u.pt(U.textPt), anchor: "start", trace, bold: true }));
-  return [first!, ...rest, ...above];
+  return lines;
+}
+
+/** Letters' height over their baseline (u), and the gap kept under a floor line. */
+const CAP_U = 4;
+const CEILING_GAP_U = 1;
+
+/**
+ * What bounds a right feed's count besides its own trunk: the floor line over the feed, and the slash of a
+ * row whose words hang beside the feed, where a count under the line would run into them.
+ */
+export function rightFeedRoom(input: DrawInput, page: BuildingPage, where: Placed, trunk: Trunk, y: number): { ceiling?: number; underTo?: number } {
+  const band = [...where.bands.values()].find((item) => item.top <= y && y <= item.bottom);
+  const geom = page.columns[trunk.col]!;
+  const slashes = where.rows
+    .filter((row) => row.col === trunk.col && row.side === "right" && row.y < y + 8.4 + 4 * U.linePitch && (row.wordsBottom ?? row.y + 12) > y)
+    .map((row) => geom.labelLeft + (row.dx ?? 0) - 4.2 + (input.offsets[row.group.key]?.dxIn ?? 0) / input.u.k);
+  return { ceiling: band?.top, underTo: slashes.length ? Math.min(...slashes) : undefined };
+}
+
+/**
+ * The right feed's count, clear of its own trunk (bughunt 4, item 8: "(5) L,
+ * (1) A1, (1) L2 ..." sat across the vertical line). Over the feed when it
+ * fits before the trunk or the trunk runs only down; under it when the trunk
+ * runs only up; else broken at its commas into lines that fit, stacked up.
+ * Under the line it stops short of a row's slash beside it (St Leos C2: the
+ * count ran into "CR-P1-01"); stacked up, lines that would cross the floor
+ * line over the feed go under it instead (Cape May PD C1: "(18) L1,").
+ */
+export function rightFeedLabel(u: Units, tx: number, y: number, count: string, trunk: Pick<Trunk, "x" | "lo" | "hi">, trace: RiserTrace, bounds: { ceiling?: number; underTo?: number } = {}): RiserItem[] {
+  const room = trunk.x - (tx + U.codeGap) - 3;
+  const up = trunk.lo < y - 0.5;
+  const down = trunk.hi > y + 0.5;
+  const words = (value: string, x: number, at: number, comma: boolean) => text(u.x(x), u.x(at), comma ? `${value},` : value, { size: u.pt(U.textPt), anchor: "start", trace, bold: true });
+  // A count too long for the room before the trunk breaks into lines even when the trunk runs only down:
+  // the clinic's "(1) L1, (2) L3 ... (1) E2" ran across the trunk into the first row's "L1,L3,L4 (Typ.)" (bughunt 15).
+  if (widthU(count, true) <= room || (!up && !down)) return codeLabel(u, tx, y, count, "right", trace);
+  if (!down) {
+    // Mirror the hook under the line: the trunk leaves upward, so below is clear up to a row's slash.
+    const bottom = y + U.tickRy;
+    const hy = bottom + U.hookUp;
+    const under = (bounds.underTo ?? Infinity) - (tx + U.codeGap) - 3;
+    const lines = widthU(count, true) <= under ? [count] : fillLines(count, Math.max(under, room));
+    return [
+      roundedPath([[u.x(tx), u.x(bottom)], [u.x(tx + U.hookUp), u.x(hy)], [u.x(tx + U.hookUp + U.hookOver), u.x(hy)]], 0, u.pt(U.lineW), trace),
+      ...lines.map((value, k) => words(value, tx + U.codeGap, y + 8.4 + k * U.linePitch, k < lines.length - 1)),
+    ];
+  }
+  const lines = fillLines(count, room);
+  let above = lines.length - 1;
+  const ceiling = bounds.ceiling;
+  if (ceiling !== undefined) while (above > 0 && y - 5.1 - above * U.linePitch - CAP_U < ceiling + CEILING_GAP_U) above -= 1;
+  const last = lines.length - 1;
+  const [first, ...rest] = codeLabel(u, tx, y, above < last ? `${lines[above]!},` : lines[above]!, "right", trace);
+  return [
+    first!,
+    ...rest,
+    ...lines.slice(0, above).map((value, k) => words(value, tx + U.codeGap, y - 5.1 - (above - k) * U.linePitch, true)),
+    ...lines.slice(above + 1).map((value, k) => words(value, tx + U.codeGap, y + 8.4 + k * U.linePitch, above + 1 + k < last)),
+  ];
 }
 
 export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): RiserItem[] {
