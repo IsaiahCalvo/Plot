@@ -61,7 +61,7 @@ describe("a new Project", () => {
       // The i-PRO camera line (ClickUp rebuilds, 2026-11-03).
       "i-PRO WV-S15500-V3LN": "lib-camera-ip-q2", "i-PRO WV-S22500-F3L": "lib-camera-ip-n17", "i-PRO WV-S22500-V3L": "lib-camera-ip-n8",
       "i-PRO WV-S25500-V3LN": "lib-camera-ip-n9", "i-PRO WV-S35402-F2L": "lib-camera-ip-n10", "i-PRO WV-S4176A": "lib-camera-ip-p3",
-      "i-PRO WV-S4556L": "lib-camera-ip-p2", "i-PRO WV-S8543": "lib-camera-ip-r10", "i-PRO WV-S8544L": "lib-camera-ip-r3",
+      "i-PRO WV-S4556L": "lib-camera-ip-p2", "i-PRO WV-S4576L": "lib-camera-ip-p4", "i-PRO WV-S8543": "lib-camera-ip-r10", "i-PRO WV-S8544L": "lib-camera-ip-r3",
       // The off-grid camera pole's solar and LTE unit (Camden gap 1).
       SOL: "lib-misc-m11",
     });
