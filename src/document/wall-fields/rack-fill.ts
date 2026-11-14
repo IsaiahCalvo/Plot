@@ -76,7 +76,9 @@ export function rackFor(input: RackInput): RackOut | null {
   const sixA = input.cat6a.map(asDrop);
   const old = (input.reused ?? []).map(asDrop);
   const total = six.length + sixA.length + old.length;
-  if (total === 0) return null;
+  // A closet with only a new fiber backbone still takes its fiber enclosure (Linde Alpha, hub job 109 gap 1: two
+  // outer buildings' 6-strand runs ended in nothing, and the BOM bought no enclosure).
+  if (total === 0 && !input.fiber) return null;
   // A room that holds only panels (Manchester's Room 120: one Trove, one CAT6 for its controller) gets no
   // rack: no switch, patch panel, PDU or UPS for the panel's own drop, which joins the building network.
   // His rack pick, a switch on the plan, a recorder, fiber or a box he changed still gives the rack.

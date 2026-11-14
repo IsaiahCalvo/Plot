@@ -32,7 +32,7 @@ describe("library:V2 names the library's Typical when the job has its own V2 (hu
   it("brings in the library V2 under a free number and sets it on the Device", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "plot-107-"));
     try {
-      const ok = async (...argv: string[]) => {
+      const ok = async (...argv: string[]): Promise<any> => {
         const reply = await runCommand(root, argv);
         if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
         return reply.result;

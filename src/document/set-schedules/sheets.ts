@@ -154,11 +154,15 @@ function setSchedulesInSetNow(host: ScheduleSheetHost & { readonly sections: rea
   const on = new Set<SetScheduleKind>();
   const table = host as unknown as SetScheduleHost;
   // No Device, no row: a new job's every edit before its first Device asks nothing more.
-  if (host.devices.length === 0) {
+  // A job of backbone fiber only still buys its fiber: its closets' backbones go on the Cable Schedule and the Bill
+  // of Materials (Linde Alpha, hub job 109 gap 1: the two N1 runs were bought nowhere).
+  const closets = (host as { closets?: readonly unknown[] }).closets ?? [];
+  const backbone = host.devices.length === 0 && closets.length > 1;
+  if (host.devices.length === 0 && !backbone) {
     for (const kind of onSheets) if (!isScheduleOff(host, kind)) on.add(kind);
     return on;
   }
-  for (const kind of SET_SCHEDULE_KINDS) {
+  for (const kind of backbone ? (["cable", "bom"] as const) : SET_SCHEDULE_KINDS) {
     if (isScheduleOff(host, kind)) continue;
     // Storage and Bandwidth is his to put in (Schedules pane, or plot schedule sheets <job> storage): only a recorder job prints one.
     if (kind === "storage" && !onSheets.has(kind)) continue;
