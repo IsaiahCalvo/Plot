@@ -374,7 +374,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       const users = boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted;
       // An existing part stays on site: nothing to buy (River Edge 4).
-      if (users.length === 0 || part.existing) continue;
+      if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description)) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
       // Camera)") is drawn and keyed, but the other row buys it (Wildwood, hub job 71: it printed a TBD row).
       if (/\(included with\b/i.test(part.description)) continue;
@@ -581,6 +581,12 @@ function runsText(entry: { runs: number; feet: number; measured: number; legs?: 
  * closets hold that no plan Device stands for. Counted across the job.
  */
 const NOT_OURS = /by others|\(existing\)/i;
+/**
+ * A key row whose words say the part stays ("Door Contact, existing, reused after test", "Existing REX",
+ * "Lock (existing)"), though it was not marked existing: nothing to buy. Morehead City PD (hub job 87 gap 2) listed
+ * 26 TBD contacts, REXes and locks. "Replaces the existing reader" is a new reader and stays.
+ */
+const EXISTING_ROW = /(?:^|,\s*|\(\s*)existing\b/i;
 /** The wall layout's boxes the BOM buys from it; the rest are panels, heads and Devices counted elsewhere. */
 /** The closet's NVR once it names a model (gear set ... --model): Plot's own stand-in has none, so buys nothing (job 70 gap 8). */
 const recorderNamed = (box: { readonly kind: string; readonly partNumber: string }): boolean => box.kind === "nvr" && box.partNumber.trim() !== "";

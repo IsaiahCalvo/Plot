@@ -209,6 +209,20 @@ function bomLicenseParts(doc: PlotDocument): string[] {
   return licenseLines(plain as never, bomDevices(plain as never)).map((line) => line.part);
 }
 
+/**
+ * What the license lines buy once the term is set, said in the reply: a term set on a job that then bought
+ * Verkada camera licenses for rows still naming Verkada parts went by without a word (Lake Parsippany FD, job 80
+ * gap 3). Each line names the Typicals it comes from, so a stray one is seen at once.
+ */
+function withBuys<T extends object>(ctx: Parameters<typeof read>[0], args: Parameters<typeof read>[1], result: T): T & { buys: string[] } {
+  if (bool(args, "dry-run")) return { ...result, buys: [] };
+  const buys = read(ctx, args, (doc) => {
+    const { licenseEdits: _edits, ...plain } = doc;
+    return licenseLines(doc as never, bomDevices(plain as never)).map((line) => `${line.qty} x ${line.part}${line.codes.size ? ` (${[...line.codes].sort().join(", ")})` : ""}`);
+  });
+  return { ...result, buys: buys.length ? buys : ["no license: no Device the job buys takes one"] };
+}
+
 export const SCHEDULE_COMMANDS: Command[] = [
   {
     name: "schedule list",
@@ -353,10 +367,10 @@ export const SCHEDULE_COMMANDS: Command[] = [
       }
       if (named === undefined) return read(ctx, args, (doc) => ({ years: licenseYearsOf(doc), listed: !doc.licensesOff, ...(doc.licenseEdits ? { edits: doc.licenseEdits } : {}) }));
       if (/^(none|off)$/i.test(named)) return write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: true }], "Licenses off the Bill of Materials");
-      if (/^on$/i.test(named)) return write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: false }], "Licenses on the Bill of Materials");
+      if (/^on$/i.test(named)) return withBuys(ctx, args, write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: false }], "Licenses on the Bill of Materials"));
       const years = Number(named.replace(/\s*(y|yr|yrs|years?)$/i, ""));
       if (!LICENSE_YEARS.includes(years as LicenseYears)) throw new ArgsError(`Verkada licenses run 1, 3, 5 or 10 years, not "${named}". none leaves licenses off the list.`);
-      return write(ctx, args, () => [{ type: "setLicenseYears", years: years as LicenseYears, off: false }]);
+      return withBuys(ctx, args, write(ctx, args, () => [{ type: "setLicenseYears", years: years as LicenseYears, off: false }]));
     },
   },
   ...SCHEDULE_EXCEL_COMMANDS,

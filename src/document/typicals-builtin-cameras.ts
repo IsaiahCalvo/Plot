@@ -1,5 +1,5 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
-import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
@@ -33,6 +33,7 @@ export const VERKADA_CAMERA_BLOCKS: readonly { readonly blockId: string; readonl
   { blockId: "block-vk-cb53", model: "CB53-E", spec: EDC_Q1 },
   { blockId: "block-vk-cb52", model: "CB52-E", spec: EDC_Q6 },
   { blockId: "block-vk-cb62", model: "CB62-E", spec: EDC_Q5 },
+  { blockId: "block-vk-cb62te", model: "CB62-TE", spec: EDC_Q7 },
   { blockId: "block-vk-cb63", model: "CB63-E", spec: EDC_Q4 },
   { blockId: "block-vk-ch52", model: "CH52-E", spec: EDC_R12 },
   { blockId: "block-vk-ch53", model: "CH53-E", spec: EDC_R1 },
@@ -65,7 +66,7 @@ function cameraTypical(spec: TypicalSpec): Typical {
  * the PTZ on a pole (S1). No Block takes them by default; a site job gives
  * them by `--typical N12` or the Device card (bughunt 14).
  */
-const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1];
+const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_R17];
 
 /** Older jobs' pendant cap, ACC-MNT-8 (Kent Place): the CD52-E arm and the CH52-E large arm with it. A Device takes one by `--typical`. */
 const OLD_CAP_CAMERAS: readonly TypicalSpec[] = [EDC_N24, EDC_R15];

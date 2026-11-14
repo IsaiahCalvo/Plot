@@ -93,3 +93,29 @@ export const NET_J2 = dataOutlet("J2", 4, "A1", "wall");
 export const NET_J3 = dataOutlet("J3", 1, "A1", "ceiling");
 /** One jack on the wall: the commonest drop on a cabling job, and the library had none (hub, Rahway, 2026-11-12). */
 export const NET_J4 = dataOutlet("J4", 1, "A1", "wall");
+
+/**
+ * J5: Verkada's VX52 viewing station on a one-jack wall outlet behind its display (Perth Amboy Marina, hub job 79:
+ * the VS Block had no Typical, so the VX52 went in as a bare parts line). Viewing station datasheet: 3.9 x 3.9 x
+ * 1.4 in, Gigabit Ethernet, HDMI 2.1 to one display, its own power cord (no PoE); the HDMI and power cords come
+ * in its box. The display and its receptacle are by others.
+ */
+export const NET_J5: TypicalSpec = (() => {
+  const base = dataOutlet("J5", 1, "A1", "wall");
+  const parts = base.parts.map((part): PartSpec => part.id !== "DEV" ? part : {
+    ...part, kind: "other", label: "Viewing Station", keyText: "Verkada, Viewing Station, VX52", productId: "Verkada VX52",
+    byOthers: false, keyed: true, size: { w: 3.9, h: 3.9, d: 1.4 },
+  });
+  return {
+    ...base,
+    title: "Network Type J5 Installation and Wiring Detail",
+    parts,
+    notes: {
+      heading: base.notes!.heading,
+      paragraphs: [
+        ...base.notes!.paragraphs,
+        "4. Mount the VX52 behind its display. Its HDMI and power cords come in its box; the display and its receptacle are by others (no PoE).",
+      ],
+    },
+  };
+})();

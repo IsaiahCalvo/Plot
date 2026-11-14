@@ -162,6 +162,23 @@ export const EDC_S1: TypicalSpec = {
 };
 
 /**
+ * R17: the CH63-E multisensor on a pole (Perth Amboy Marina, hub job 79; jobs 74 and 76 too): S1's stack with
+ * the four-camera pendant cap (ACC-MNT-HPEND-1) on the large arm, on the pole mount, as Verkada's mount
+ * matrix pairs them. The CH63-E takes 802.3bt Type 3 power, as the PTZ does.
+ */
+const R17_BASE = swapDevices(COL_O2, "R17", "Verkada CH63-E Multisensor – Pole", { CAM: "CH63-E", MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" });
+const CH_POE = "The camera needs 802.3bt Type 3 power: a 60 W PoE switch port or an 802.3bt injector. Any surge protector on its cable must be rated for 802.3bt.";
+export const EDC_R17: TypicalSpec = {
+  ...R17_BASE,
+  sceneStack: EDC_S1.sceneStack!,
+  sceneDrop: EDC_S1.sceneDrop!,
+  // Bubble 1 on the dome: the CH63-E hangs higher than the PTZ, whose bubble sits under it on S1.
+  sceneMove: EDC_S1.sceneMove!.map((move) => (move.items[0] === 241 ? { ...move, by: [0.221, -0.46] as [number, number] } : move)),
+  notes: { heading: R17_BASE.notes!.heading, paragraphs: [...R17_BASE.notes!.paragraphs, CH_POE, SHORT_COPPER_POLE] },
+  sceneNotesAt: EDC_S1.sceneNotesAt!,
+};
+
+/**
  * S2: PTZ on a wall arm, Rock Center P3 with only the devices swapped. The
  * large arm's plate sits on the stone wall's outer face (x 1.8125 in), the
  * cap on its thread and the camera on the cap, at Verkada's sizes. P3's
@@ -204,4 +221,4 @@ export const EDC_S3: TypicalSpec = {
 };
 
 /** Pole, PTZ and LPR typicals in library order. */
-export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3];
+export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17];

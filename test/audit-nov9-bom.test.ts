@@ -96,8 +96,8 @@ describe("Nov 9 audit: closet and BOM parts", { timeout: 240000 }, () => {
     await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF");
     await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "4,15", "--location", "MDF");
     await ok("panel", "set", JOB, "ACP-1-01", "--model", "MonitorCast MP1502");
-    await ok("block", "add", JOB, "--name", "GW", "--figure", "gateway", "--typical", "M10");
-    await ok("device", "add", JOB, "--block", "GW", "--sheet", "B01", "--at", "6,10");
+    // A new job has its GW Block (jobs 79, 80); this one's gateway is Schlage's M10.
+    await ok("device", "add", JOB, "--block", "GW", "--sheet", "B01", "--at", "6,10", "--typical", "M10");
     for (let n = 0; n < 5; n += 1) await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${8 + n},8`, "--door", String(100 + n), "--typical", "C3");
     // Five wireless doors on one MC-MP1502, which carries two door licenses.
     expect(rows(JOB, "Licenses")).toEqual(["C3 | Access Control | Monitor Cast License per Door, VI/Monitor Cast | i-PRO | IPMC-UL | 3 | 5 Devices"]);

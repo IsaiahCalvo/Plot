@@ -607,6 +607,7 @@ export const VERKADA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, strin
   ["block-vk-cb53", "CB53-E", "lib-camera-vk-q1"],
   ["block-vk-cb52", "CB52-E", "lib-camera-vk-q6"],
   ["block-vk-cb62", "CB62-E", "lib-camera-vk-q5"],
+  ["block-vk-cb62te", "CB62-TE", "lib-camera-vk-q7"],
   ["block-vk-cb63", "CB63-E", "lib-camera-vk-q4"],
   ["block-vk-ch52", "CH52-E", "lib-camera-vk-r12"],
   ["block-vk-ch53", "CH53-E", "lib-camera-vk-r1"],
@@ -681,6 +682,8 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "desk-stations", name: "Desk stations", ip: false, seriesIds: ["series-ds"] }),
       defaultCategory({ id: "viewing-stations", name: "Viewing stations", ip: true, seriesIds: ["series-vs"] }),
       defaultCategory({ id: "solar", name: "Solar power", ip: true, seriesIds: ["series-sol"] }),
+      // A point-to-point radio, one end of a wireless link (M15; Perth Amboy Marina, hub job 79, as jobs 44 and 63).
+      defaultCategory({ id: "radios", name: "Point-to-point radios", ip: true, seriesIds: ["series-ptp"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -694,6 +697,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-ic", "IC"),
       defaultSeries("series-sw", "SW"),
       defaultSeries("series-wap", "WAP"),
+      defaultSeries("series-ptp", "PTP"),
       defaultSeries("series-do", "DO"),
       defaultSeries("series-fn", "FN"),
       defaultSeries("series-spk", "SPK"),
@@ -801,6 +805,7 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-vs", name: "VS", categoryId: "viewing-stations", seriesId: "series-vs", figure: "viewingStation" }),
       // A solar power and LTE unit on a camera pole (Gridless Sentry 2, M11): the pole's cameras home to its PoE ports (Camden gaps 1, 6).
       defaultBlock({ id: "block-sol", name: "SOL", categoryId: "solar", seriesId: "series-sol", figure: "equipment" }),
+      defaultBlock({ id: "block-ptp", name: "PTP", categoryId: "radios", seriesId: "series-ptp", figure: "gateway" }),
     ],
   };
 }
@@ -1450,6 +1455,7 @@ const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
   "block-bp": "lib-alarm-i1", "block-be": "lib-alarm-i2", "block-kp": "lib-alarm-i3", "block-ms": "lib-alarm-i4", "block-ss": "lib-alarm-i5", "block-dpc": "lib-alarm-i6",
   "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8", "block-wds": "lib-alarm-i11",
   "block-gw": "lib-misc-m16",
+  "block-ptp": "lib-misc-m15",
 };
 
 function withBuiltinBlocks(stencil: Stencil): Stencil {
@@ -1470,6 +1476,8 @@ function withBuiltinBlocks(stencil: Stencil): Stencil {
   // A built-in Block a job lacks goes in where the built-in list has it (the Verkada cameras ahead of C).
   builtin.blocks.forEach((block, index) => {
     if (blocks.some((existing) => existing.id === block.id)) return;
+    // A job that made its own Block of that name (PTP, GW: Hopatcong, Avon) keeps it, with no second one beside it.
+    if (blocks.some((existing) => existing.name.trim().toLowerCase() === block.name.toLowerCase())) return;
     const nextId = builtin.blocks.slice(index + 1).find((later) => blocks.some((existing) => existing.id === later.id))?.id;
     const at = nextId ? blocks.findIndex((existing) => existing.id === nextId) : -1;
     // A job from before the Verkada camera Blocks gets them with EDC's default Typicals, as a new job does (block-defaults.ts).

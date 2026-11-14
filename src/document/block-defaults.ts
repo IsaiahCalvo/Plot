@@ -65,6 +65,10 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-wds": "lib-alarm-i11",
   // Off-grid camera pole (Camden gap 1): the Gridless Sentry 2.
   "block-sol": "lib-misc-m11",
+  // A point-to-point radio on a wall or pole, on the switch's PoE (Perth Amboy Marina, hub job 79).
+  "block-ptp": "lib-misc-m15",
+  // A VX52 viewing station on its data outlet behind the display (Perth Amboy Marina, hub job 79).
+  "block-vs": "lib-net-j5",
 };
 
 let builtin: TypicalsLibrary | null = null;

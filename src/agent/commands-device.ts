@@ -25,6 +25,8 @@ import { verkadaModelHint } from "../document/model-hint.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
 import { readSystemSurveyorPages, type SystemSurveyorPage } from "./system-surveyor.ts";
+import { readEdcVisioPages } from "./edc-visio.ts";
+import { accessDoors } from "../document/set-schedules/access.ts";
 import { openJob } from "./session.ts";
 import type { Step } from "./session.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
@@ -144,6 +146,23 @@ function poeKeypadArgs(typicals: readonly (Typical | undefined)[], args: Args): 
   return { ...args, flags: next };
 }
 
+/**
+ * `--door D-1-04`, the door's name as the pages print it, joins that door: the Door field holds a member's tag, so a
+ * printed name no Device or Door field carries is turned into the door's lead tag (CR-1-04). OneKey Omega (hub job
+ * 85 gap 3): the intercom took a second D-1-04 of its own, on its own port, with a third MR52.
+ */
+function printedDoorArgs(document: PlotDocument, args: Args): Args {
+  const given = flag(args, "door")?.trim();
+  if (!given) return args;
+  const want = given.toLowerCase();
+  if (document.devices.some((device) => device.name.trim().toLowerCase() === want || deviceField(device, "door").trim().toLowerCase() === want)) return args;
+  const door = accessDoors(document as never).find((one) => one.door.trim().toLowerCase() === want);
+  if (!door) return args;
+  const next = new Map(args.flags);
+  next.set("door", [door.lead.name]);
+  return { ...args, flags: next };
+}
+
 /** One `device add` row as steps that read the job as it stands then, so a batch's rows see each other. */
 function addOneSteps(root: string, given: Args): Step[] {
   let before = new Set<string>();
@@ -214,17 +233,18 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device import",
-    usage: 'plot device import <job> (--survey points.json | --system-surveyor layout.pdf) --sheet B01 [--page 1] [--map "NDEB=CR:C3,CM42=C:N1"] [--dry-run]',
+    usage: 'plot device import <job> (--survey points.json | --system-surveyor layout.pdf | --edc-visio design.pdf) --sheet B01 [--page 1] [--map "NDEB=CR:C3,CM42=C:N1"] [--dry-run]',
     summary:
-      "Place Survey's points, or a System Surveyor layout's markers, as Devices, one undo step (South Amboy gap 10, Greenwich PD gap 4). --survey reads Survey's \"survey-points\" export: each page's size and each point's x, y (its center from the page's top left, in the page's units), category, tag and location. --system-surveyor reads System Surveyor's layout PDF itself: each tag (FCAM-002) at its colored marker, the model under the tag (CM42) as its category, and the way its cone opens as its aim; place that same PDF page as the Sheet's floor plan first. --sheet names the plan Sheet whose floor plan is that page (--page picks the page, else the floor plan's own); Plot places each point through where the plan sits on the Sheet. --map gives each category a Block and, after a colon, a Typical; a category that names a Block needs no map. The survey's tag is kept as the Device's old tag, so a second import skips points already placed. The reply lists what it placed per Block, each point it skipped with why, and the aims it set.",
+      "Place Survey's points, or a System Surveyor layout's markers, as Devices, one undo step (South Amboy gap 10, Greenwich PD gap 4). --survey reads Survey's \"survey-points\" export: each page's size and each point's x, y (its center from the page's top left, in the page's units), category, tag and location. --system-surveyor reads System Surveyor's layout PDF itself: each tag (FCAM-002) at its colored marker, the model under the tag (CM42) as its category, and the way its cone opens as its aim; place that same PDF page as the Sheet's floor plan first. --edc-visio reads EDC's own Visio design PDF the same way: each tag (INT-2, MS-INT-1) at its nearest coloured dot, the legend's model for that colour as its category (the tag's letters when the legend gives one colour to several models), and its one cone as its aim. --sheet names the plan Sheet whose floor plan is that page (--page picks the page, else the floor plan's own); Plot places each point through where the plan sits on the Sheet. --map gives each category a Block and, after a colon, a Typical; a category that names a Block needs no map. The survey's tag is kept as the Device's old tag, so a second import skips points already placed. The reply lists what it placed per Block, each point it skipped with why, and the aims it set.",
     run: async (ctx, args) => {
       const survey = flag(args, "survey");
-      const ss = flag(args, "system-surveyor");
-      if (!survey && !ss) throw new Error("Give --survey points.json (Survey's export) or --system-surveyor layout.pdf (System Surveyor's layout export).");
-      const pages: readonly SystemSurveyorPage[] = ss ? await readSystemSurveyorPages(ss) : readSurveyPages(survey!);
+      const visio = flag(args, "edc-visio");
+      const ss = flag(args, "system-surveyor") ?? visio;
+      if (!survey && !ss) throw new Error("Give --survey points.json (Survey's export), --system-surveyor layout.pdf (System Surveyor's layout export) or --edc-visio design.pdf (EDC's Visio design as a PDF).");
+      const pages: readonly SystemSurveyorPage[] = visio ? await readEdcVisioPages(visio) : ss ? await readSystemSurveyorPages(ss) : readSurveyPages(survey!);
       const plan = surveyRows(openJob(ctx.root, arg(args, 0, "the job")).document, args, pages);
-      if (plan.rows.length === 0) throw new Error(`No ${ss ? "System Surveyor marker" : "Survey point"} to place: ${plan.skipped.length} skipped (${[...new Set(plan.skipped.map((s) => `${s.category}: ${s.why}`))].join("; ") || "the page has none"}).`);
-      const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => !["survey", "system-surveyor", "sheet", "page", "map"].includes(name))) };
+      if (plan.rows.length === 0) throw new Error(`No ${visio ? "design marker" : ss ? "System Surveyor marker" : "Survey point"} to place: ${plan.skipped.length} skipped (${[...new Set(plan.skipped.map((s) => `${s.category}: ${s.why}`))].join("; ") || "the page has none"}).`);
+      const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => !["survey", "system-surveyor", "edc-visio", "sheet", "page", "map"].includes(name))) };
       const rows = plan.rows.map((row) => ({ positional: base.positional, flags: new Map([...base.flags, ...Object.entries(row).map(([k, v]) => [k, [v]] as [string, string[]])]) }));
       // Each marker's aim, by its tag: the symbol turns and a camera's cone with it, as device aim does.
       const placedTags = new Set(plan.rows.map((row) => row.oldTag?.toLowerCase()).filter(Boolean));
@@ -235,7 +255,7 @@ export const DEVICE_COMMANDS: Command[] = [
           if (deg === undefined || device.placement.kind !== "placed") return [];
           return [{ type: "setDeviceRotation", deviceIds: [device.id], rotationDeg: deg } as PlotAction, ...(aimOptics(next, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: deg } } as PlotAction] : [])];
         });
-      const what = ss ? "System Surveyor marker" : "Survey point";
+      const what = visio ? "design marker" : ss ? "System Surveyor marker" : "Survey point";
       const result = write(ctx, args, () => [...rows.flatMap((row) => addOneSteps(ctx.root, row)), ...(aims.size ? [aim] : [])], `Place ${rows.length} ${what}${rows.length === 1 ? "" : "s"}`);
       return { ...result, placed: plan.blocks, skipped: plan.skipped, ...(aims.size ? { aimed: aims.size } : {}) };
     },
@@ -254,6 +274,7 @@ export const DEVICE_COMMANDS: Command[] = [
         });
         if (still) return { changed: false, note: `${still} is at that spot already. Nothing changed.` };
       }
+      args = printedDoorArgs(read(ctx, args, (doc) => doc), args);
       args = poeKeypadArgs(read(ctx, args, (doc) => deviceRefs(args).map((ref) => typicalOfDevice(doc, findDeviceRef(doc, ref)))), args);
       const result = write(ctx, args, (doc) => {
         const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);

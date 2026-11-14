@@ -78,6 +78,8 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   // Read 2026-11-03 (CH52-E page and datasheet, CB62-E datasheet, CD53-E page): lens angle before LDC.
   "Verkada CH52-E": heads(4, [89, 37], 2688),
   "Verkada CB62-E": zoom(107, 43, 3840),
+  // CB62-TE-F datasheet: 8-20 mm, horizontal 42° to 17° after LDC, 4K (Perth Amboy Marina, hub job 79).
+  "Verkada CB62-TE": zoom(42, 17, 3840),
   // CB52-E-F datasheet p.2 (read 2026-11-14; the CB52-E with FIPS firmware): 2.8-8 mm, horizontal 99° to 41° before LDC, 2688 x 1944.
   "Verkada CB52-E": zoom(99, 41, 2688),
   "Verkada CB52-E-F": zoom(99, 41, 2688),
@@ -110,6 +112,13 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "i-PRO WV-S8563L": heads(3, 108, 3328),
   "i-PRO WV-S85702-F3L": heads(2, 104, 3840),
   "i-PRO WV-S85702-F3L1": heads(2, 104, 3840),
+  // i-PRO datasheets (OneKey Omega, hub job 85): U31401-F2L 128° (16:9, 2688); U2540LA 100°; U85402-V2L two heads,
+  // 100° to 43°; U65301-Z1 10x, 62° to 6.7° (1080p); S1536LA 117° to 37° (2048 x 1536).
+  "i-PRO WV-U31401-F2L": fixed(128, 2688),
+  "i-PRO WV-U2540LA": fixed(100, 2688),
+  "i-PRO WV-U85402-V2L": heads(2, [100, 43], 2688),
+  "i-PRO WV-U65301-Z1": zoom(62, 6.7, 1920),
+  "i-PRO WV-S1536LA": zoom(117, 37, 2048),
   // Hanwha: hanwhavision.com and its datasheets.
   "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),
   "Hanwha PNM-9080VQ": heads(4, [119.5, 27.9], 1920),

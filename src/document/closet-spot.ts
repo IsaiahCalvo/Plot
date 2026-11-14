@@ -34,8 +34,12 @@ export function closetSpotPt(host: { readonly tagSizePt?: number }): number {
 /** "MDF (120)", or "MDF" while the room is blank. */
 export function closetSpotText(closet: Pick<Closet, "name" | "room">): string {
   const room = closet.room.trim();
-  // A closet named for its room prints once: "MDF", not "MDF (MDF)" (job 46 gap 4).
-  return room && room.toLowerCase() !== closet.name.trim().toLowerCase() ? `${closet.name} (${room})` : closet.name;
+  const name = closet.name.trim();
+  // A closet named for its room prints once: "MDF", not "MDF (MDF)" (job 46 gap 4). A room that starts with the
+  // name prints alone: "IDF (per design)", not "IDF (IDF (per design))" (Hawthorne Library, hub job 84 gap 3).
+  if (!room || room.toLowerCase() === name.toLowerCase()) return closet.name;
+  if (name && room.toLowerCase().startsWith(`${name.toLowerCase()} `)) return room;
+  return `${closet.name} (${room})`;
 }
 
 /**

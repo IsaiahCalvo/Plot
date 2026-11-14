@@ -171,7 +171,9 @@ export function setWarnings(host: Host): SetWarning[] {
     .filter((device) => device.placement.kind === "unplaced" && !SPOT_BY_OWNER.test(deviceField(device, "location")))
     .map((device) => device.name)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  if (unplaced.length > 0) out.push({ kind: "unplaced", tags: unplaced });
+  // A job with no Device on any plan (a plan-less job, all on the schedules) is that way on purpose: no warning for
+  // every panel (Morehead City PD, hub job 87 gap 3).
+  if (unplaced.length > 0 && host.devices.some((device) => device.placement.kind === "placed")) out.push({ kind: "unplaced", tags: unplaced });
   const sheets = setSheets(host);
   for (const sheet of sheets) {
     // A plan he draws by hand (walls as lines) is a floor plan too; only bare paper warns.

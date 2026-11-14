@@ -76,6 +76,8 @@ export const CAMERAS: Record<string, Product> = {
   // CB52-E (CB52-E-F datasheet, docs.verkada.com, read 2026-11-14): L 10.00 in, Ø 3.35 in, the CB62-E's body; 802.3at with IR.
   "CB52-E": cam("Verkada", "CB52-E", "Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
   "CB62-E": cam("Verkada", "CB62-E", "Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
+  // CB62-TE (CB62-TE-F datasheet, docs.verkada.com, read 2026-11-14): the CB62-E's body, L 10.00 in, Ø 3.35 in, 8-20 mm (Perth Amboy, hub job 79).
+  "CB62-TE": cam("Verkada", "CB62-TE", "Telephoto Bullet Camera", "vkCB62E", 10.0, 3.35, "bullet", "802.3at (802.3af without IR)", true),
   // CD52-E (Kent Place): the older 5 MP outdoor dome, 6.1 x 4.5 in, 802.3at (CDW's CD52-E-F page, Verkada's spec, read 2026-11-03).
   "CD52-E": cam("Verkada", "CD52-E", "Outdoor Dome Camera", "vkCD63E", 6.1, 4.5, "dome", "802.3at", true),
   // CM41-E (Cape May): outdoor mini dome, Ø 121 x 72 mm, fixed 2.8 mm, 802.3af (CM41-E page, read 2026-11-03).
@@ -113,6 +115,14 @@ export const CAMERAS: Record<string, Product> = {
   "WV-S4576LA": cam("i-PRO", "WV-S4576LA", "12MP Outdoor 360 degree Fisheye Camera with AI", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.95 W", true),
   "WV-S8563L": cam("i-PRO", "WV-S8563L", "3 x 6MP Multi-Sensor Camera", "iproS8544", 11.81, 3.54, "multiSensor", "802.3at Class 4, 25.4 W", true),
   "WV-S85702-F3L": cam("i-PRO", "WV-S85702-F3L", "2 x 4K Multi-Directional Camera", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
+  // i-PRO's U line (OneKey Omega, hub job 85; i-PRO datasheets read 2026-11-14): U31401-F2L Ø104 x 51 mm, 802.3af
+  // Class 2 5.3 W; U2540LA Ø109 x 62 mm, 802.3af; U85402-V2L 250 x 150 x 105 mm, 802.3at; U65301-Z1 Ø165 x 139 mm,
+  // 802.3af/at or 12 VDC; S1536LA Ø133 x 383 mm. Drawn with the nearest i-PRO art of the same shape.
+  "WV-U31401-F2L": cam("i-PRO", "WV-U31401-F2L", "4MP Indoor Compact Dome Camera", "iproS35402", 4.09, 2.0, "miniDome", "802.3af Class 2, 5.3 W"),
+  "WV-U2540LA": cam("i-PRO", "WV-U2540LA", "4MP Outdoor Dome Camera", "iproS35402", 4.29, 2.44, "miniDome", "802.3af", true),
+  "WV-U85402-V2L": cam("i-PRO", "WV-U85402-V2L", "2 x 4MP Multi-Directional Camera", "iproS25500", 5.91, 4.13, "dualLens", "802.3at", true),
+  "WV-U65301-Z1": cam("i-PRO", "WV-U65301-Z1", "2MP 10x PTZ Camera", "vkCP63E", 6.5, 5.47, "ptz", "802.3at (802.3af or 12 VDC)", true),
+  "WV-S1536LA": cam("i-PRO", "WV-S1536LA", "3MP Outdoor Bullet Camera with AI", "iproS15500", 15.09, 5.25, "bullet", "PoE or 12 VDC, 8.5 W", true),
   "WV-S85702-F3L1": cam("i-PRO", "WV-S85702-F3L1", "2 x 4K Multi-Directional Camera, black", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
