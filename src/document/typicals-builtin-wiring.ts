@@ -1,3 +1,4 @@
+import { AL54_LOCK, WH32 } from "./typical-gen/presets/door-wireless-al54.ts";
 import { AIPHONE_IX_DV, AIPHONE_IX_SS_2G } from "./typical-gen/presets/door-aiphone.ts";
 import { cableTypeIdFor } from "./cable-types.ts";
 import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
@@ -148,6 +149,9 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "verkada-td63", name: "Video intercom with keypad, Verkada TD63", part: VERKADA_TD63, version: 1 },
     { id: "aiphone-ix-dv", name: "Video door station, Aiphone IX-DV", part: AIPHONE_IX_DV, version: 1 },
     { id: "aiphone-ix-ss-2g", name: "Audio door station, Aiphone IX-SS-2G", part: AIPHONE_IX_SS_2G, version: 1 },
+    // Plumsted MUA (hub job 75): a C1 retyped AL54 kept drawing the AD-400.
+    { id: "verkada-al54", name: "Wireless lock, Verkada AL54 (vLink)", part: AL54_LOCK, version: 1 },
+    { id: "verkada-wh32", name: "Wireless lock hub, Verkada WH32", part: WH32, version: 1 },
     { id: "verkada-ts12", name: "Audio intercom, Verkada TS12-N", part: VERKADA_TS12, version: 1 },
     { id: "verkada-cjbox", name: "Circle junction box mount, Verkada ACC-MNT-CJBOX-1", part: EDC_N21.parts.find((p) => p.id === "MK")!, version: 1 },
     { id: "verkada-mjbox", name: "Mini junction box mount, Verkada ACC-MNT-MJBOX-1", part: EDC_N22.parts.find((p) => p.id === "MK")!, version: 1 },
