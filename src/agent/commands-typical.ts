@@ -502,7 +502,8 @@ export const TYPICAL_COMMANDS: Command[] = [
         const was = rowWords(drawn).partNumber.trim();
         const now = rowWords(chosen).partNumber.trim();
         // The heading often names the model without its order suffix: "Verkada BP52" over a BP52-HW swapped for a BP42-HW
-        // (Midland Park, hub job 110 gap 3).
+        // (Midland Park, hub job 110 gap 3). Only the bare stem: "CB62-TE" in a heading over a CB62-E row is another model
+        // word, and swapping its stem printed "CB63-TE-TE" (Hillside rec, hub job 130 gap 4).
         const stem = (part: string): string => part.replace(/(-(HW|NA|US|E|W|B|WH|BK))+$/i, "");
         // Words the old part's name has and the new one's lacks ("Slim" on a TD33, not on a TD53) leave the heading
         // where they follow the model (South River trailer, hub job 116 gap 1: "Verkada TD53 Slim Intercom").
@@ -513,7 +514,12 @@ export const TYPICAL_COMMANDS: Command[] = [
         const renamed = (text: string): string => {
           if (!was || !now || was === now) return text;
           const whole = text.split(was).join(now);
-          const swapped = whole !== text || stem(was) === was ? whole : text.replace(new RegExp(`\\b${stem(was).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"), stem(now));
+          const swapped = whole !== text || stem(was) === was ? whole : text.replace(new RegExp(`\\b${stem(was).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![-\\w])`, "g"), stem(now));
+          // "CB52-TE" over a CB52-E row swapped for a CB63-TE: the whole model word takes the new part when the new
+          // part ends in the same suffix.
+          const esc = stem(was).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const suffixed = swapped !== text ? swapped : text.replace(new RegExp(`\\b${esc}((?:-[A-Z0-9]+)+)\\b`, "g"), (all, suffix: string) => (now.toUpperCase().endsWith(suffix.toUpperCase()) ? now : all));
+          if (suffixed !== swapped) return suffixed;
           if (swapped === text) return text;
           const model = [now, stem(now)].map((bit) => bit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
           return swapped.replace(new RegExp(`\\b(${model})((?: [A-Z][a-z]+)+)`, "g"), (_all, m: string, tail: string) => `${m}${tail.split(" ").filter((word) => !word || !dropped(word)).join(" ")}`);
