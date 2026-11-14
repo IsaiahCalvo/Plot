@@ -208,6 +208,37 @@ export function operationFromNotes(paragraphs: readonly string[]): { operation: 
 }
 
 /**
+ * A Typical's default cable after a new wiring: a cable the old wiring drew and the new one does not is dropped,
+ * a home run only the new one draws comes in, and a count still at the old wiring's number takes the new one. A cable
+ * the wiring never drew (a network drop typed on the Typical) and a count typed by hand stay.
+ */
+function followCable(
+  current: Typical["defaultCable"],
+  was: TypicalPatch["defaultCable"] | undefined,
+  now: TypicalPatch["defaultCable"] | undefined,
+  before: TypicalSpec | null,
+  wiring: TypicalSpec,
+  document: PlotDocument,
+): Typical["defaultCable"] | null {
+  if (!now) return null;
+  if (current.kind !== "list" || now.kind !== "list") return current.kind === "tbd" || current.kind === "blank" || (now.kind === "none" && !before) ? now : null;
+  const idOf = (code: string): string | undefined => document.cableTypes.find((type) => type.code === code)?.id;
+  const ids = (spec: TypicalSpec | null): Set<string> => new Set((spec?.cables ?? []).map((c) => (c.code ? idOf(c.code) : undefined)).filter((id): id is string => Boolean(id)));
+  const oldIds = ids(before);
+  const newIds = ids(wiring);
+  const wasCount = new Map(was?.kind === "list" ? was.items.map((item) => [item.cableTypeId, item.count]) : []);
+  const nowCount = new Map(now.items.map((item) => [item.cableTypeId, item.count]));
+  const items = current.items
+    .filter((item) => !(oldIds.has(item.cableTypeId) && !newIds.has(item.cableTypeId)))
+    .map((item) => {
+      const next = nowCount.get(item.cableTypeId);
+      return next !== undefined && (!before || wasCount.get(item.cableTypeId) === item.count) ? { ...item, count: next } : item;
+    });
+  for (const item of now.items) if (!oldIds.has(item.cableTypeId) && !items.some((had) => had.cableTypeId === item.cableTypeId)) items.push(item);
+  return items.length ? { ...current, items } : now;
+}
+
+/**
  * What a wiring file says that the Typical keeps in its own fields: the notes
  * (numbers and all), the default cable (its home runs' codes the job knows),
  * and the cable label rule (the first home run's label). --note,
@@ -220,9 +251,9 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
     out.notes = split.notes;
     if (Object.keys(split.operation).length) out.operation = split.operation;
   }
-  // A home run the wiring calls optional or by others ("To Network Switch (Optional, By Others)") is no drop EDC pulls: it took a
+  // A home run the wiring calls optional ("To Network Switch (Optional, By Others)") is no drop EDC pulls: it took a
   // patch panel port and listed a switch and UPS in each closet (Northern Valley, hub job 106 gap 5).
-  const known = wiring.cables.filter((c) => c.home && !/\boptional\b|\bby others\b/i.test(c.home)).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
+  const known = wiring.cables.filter((c) => c.home && !/\boptional\b/i.test(c.home)).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
   if (known.length) out.defaultCable = parseCableText(known.join(", "), document.cableTypes);
   // A wiring with no cable at all (a battery wireless lock, C1) takes none, so its bubble says "--" not TBD (South Amboy gap 15).
   else if (wiring.cables.length === 0) out.defaultCable = { kind: "none" };
@@ -349,7 +380,22 @@ export const TYPICAL_COMMANDS: Command[] = [
           if (flag(args, "file-notes") || !mine || mine === (old.operation[key] ?? "").trim() || next !== old.operation[key]) lines[key] = next;
         }
         const operation = Object.keys(lines).length ? { operation: lines } : {};
-        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring, Boolean(flag(args, "file-parts"))) }), ...notes, ...operation };
+        // The default cable, the cable label rule and the heading follow the new file unless they were set by hand since
+        // the last wiring: a V30 rack retyped to U8 runs kept "U6,U7,A1" (a stray U6 run and a duplicate tag, hub job 104
+        // gap 3), its heading kept the old speaker's name (gap 2), and placed domes kept "(2)J2" (job 106 gap 6).
+        const before = typicalWiring(typical);
+        const wasWords = before ? wordsFromWiring(before, doc) : {};
+        const nowWords = wordsFromWiring(wiring, doc);
+        const followed: Partial<TypicalPatch> = {};
+        const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+        const cable = followCable(typical.defaultCable, wasWords.defaultCable, nowWords.defaultCable, before, wiring, doc);
+        if (cable && !sameValue(cable, typical.defaultCable)) followed.defaultCable = cable;
+        for (const key of ["cableLabelRule", "subtitle"] as const) {
+          const next = nowWords[key];
+          if (next === undefined || sameValue(next, typical[key])) continue;
+          if (!before || sameValue(typical[key], wasWords[key]) || !typical[key]) (followed as Record<string, unknown>)[key] = next;
+        }
+        const patch: TypicalPatch = { ...(flag(args, "keep-parts") ? {} : { parts: rowsAfterWiring(typical, wiring, Boolean(flag(args, "file-parts"))) }), ...notes, ...operation, ...followed };
         if (Object.keys(patch).length) steps.push({ type: "editTypical", typicalId: typical.id, patch });
         return steps;
       });
