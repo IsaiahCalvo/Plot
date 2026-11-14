@@ -34,7 +34,8 @@ export function closetSpotPt(host: { readonly tagSizePt?: number }): number {
 /** "MDF (120)", or "MDF" while the room is blank. */
 export function closetSpotText(closet: Pick<Closet, "name" | "room">): string {
   const room = closet.room.trim();
-  return room ? `${closet.name} (${room})` : closet.name;
+  // A closet named for its room prints once: "MDF", not "MDF (MDF)" (job 46 gap 4).
+  return room && room.toLowerCase() !== closet.name.trim().toLowerCase() ? `${closet.name} (${room})` : closet.name;
 }
 
 /**

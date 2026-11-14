@@ -14,20 +14,20 @@ import { finding, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemFindi
  * expander), then any of that panel's boards on the floor, then any of them.
  * A typed Panel ("BE-1-02") picks the board.
  */
-export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db" | "wds";
+export type IntrusionRole = "bp" | "be" | "kp" | "ms" | "ss" | "dpc" | "wh" | "db" | "wds" | "wms";
 
 const BY_PREFIX: Readonly<Record<string, IntrusionRole>> = { BP: "bp", BE: "be", KP: "kp", MS: "ms", SS: "ss", DPC: "dpc", WH: "wh", DB: "db", WDS: "wds" };
-const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I11: "wds", I12: "bp", I13: "kp" };
+const BY_CODE: Readonly<Record<string, IntrusionRole>> = { I1: "bp", I2: "be", I3: "kp", I4: "ms", I5: "ss", I6: "dpc", I7: "wh", I8: "db", I11: "wds", I12: "bp", I13: "kp", I15: "wms" };
 
 export const INTRUSION_ROLE_WORDS: Readonly<Record<IntrusionRole, string>> = {
   bp: "Alarm Panel (BP52)", be: "Alarm Expander (BE32)", kp: "Keypad (BK22)", ms: "Motion Sensor (BR11)",
   ss: "Siren Strobe (BZ32)", dpc: "Door Contact (GRI 4460A)", wh: "Wireless Hub (WH52)", db: "Wireless Panic Button (BR33)",
-  wds: "Wireless Door Sensor (QC11-W)",
+  wds: "Wireless Door Sensor (QC11-W)", wms: "Wireless Motion Sensor (QM11-W)",
 };
 
 /** Battery devices that pair with a VLink hub over the air: no cable, no zone. */
 export function isWirelessRole(role: IntrusionRole): boolean {
-  return role === "db" || role === "wds";
+  return role === "db" || role === "wds" || role === "wms";
 }
 
 /**
@@ -36,6 +36,20 @@ export function isWirelessRole(role: IntrusionRole): boolean {
  */
 export function isWirelessPanel(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
   return typicalCodeOf(host, device) === "I12" || /\bBP32/i.test(deviceField(device, "model")) || typicalSays(host, device, /\bBP32/i);
+}
+
+/**
+ * A BP42: the compact wired panel, 10 zones, four RS-485 outputs, and a VLink sub-GHz transceiver of its own, so
+ * wireless sensors pair with it and no WH52 is needed (Verkada BP42 product page, read 2026-11-14; Washington Twp
+ * gap 5, Daybright gap 3).
+ */
+export function isBp42(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return /\bBP42/i.test(deviceField(device, "model")) || typicalSays(host, device, /\bBP42/i);
+}
+
+/** Zones on a wired panel's own board: a BP42 10, a BP52 32. */
+export function panelZones(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
+  return isBp42(host, device) ? BP42_ZONES : ZONES_ON.bp;
 }
 
 /** Whether a Device's Typical buys a part these words fit: a job's copy of a library Typical may carry another number. */
@@ -50,6 +64,8 @@ export function isPoeKeypad(host: Pick<SystemHost, "stencil" | "typicals">, devi
 
 /** Zones each board has: BP52 32, BE32 8. */
 export const ZONES_ON: Readonly<Record<"bp" | "be", number>> = { bp: 32, be: 8 };
+/** BP42 wired zones (Verkada BP42 product page: "10 Wired zones"). */
+export const BP42_ZONES = 10;
 /** Panel zones Type I1 keeps for the fire alarm tie-in: Z1. */
 export const FIRE_ZONES = 1;
 /** Wireless devices one WH52 pairs (B&H WH52-HW listing, Verkada wireless alarms help page). */
@@ -61,10 +77,19 @@ export function intrusionRole(host: Pick<SystemHost, "stencil" | "typicals">, de
   const category = findBlock(host.stencil, device.blockId)?.categoryId ?? "";
   if (category === "intrusion" || category === "intrusion-ip") {
     const role = BY_PREFIX[seriesPrefix(host, device).toUpperCase()];
+    // A motion sensor on the MS Block with a wireless Typical pairs with a hub: it wants no wired zone (job 48 gap 1).
+    if (role === "ms" && isWirelessMotion(host, device)) return "wms";
     if (role) return role;
   }
   if (typicalOfDevice(host, device)?.kind !== "alarm") return null;
-  return BY_CODE[typicalCodeOf(host, device)] ?? (typicalSays(host, device, /QC11-W/i) ? "wds" : null);
+  return BY_CODE[typicalCodeOf(host, device)] ?? (typicalSays(host, device, /QC11-W/i) ? "wds" : isWirelessMotion(host, device) ? "wms" : null);
+}
+
+/** A battery motion sensor: Type I15, a QM11-W on its Typical or Model, or a motion Typical that says wireless and buys no cable. */
+function isWirelessMotion(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  if (typicalCodeOf(host, device) === "I15" || /QM11-W/i.test(deviceField(device, "model")) || typicalSays(host, device, /QM11-W/i)) return true;
+  const typical = typicalOfDevice(host, device);
+  return !!typical?.wiring && typical.wiring.cables.length === 0 && typicalSays(host, device, /wireless.*motion|motion.*wireless/i);
 }
 
 export type IntrusionPoint = {
@@ -91,7 +116,7 @@ export type IntrusionPoint = {
 const byTag = (a: Device, b: Device) => a.name.localeCompare(b.name, undefined, { numeric: true });
 const byFloorTag = (a: Device, b: Device) => a.buildingFloor - b.buildingFloor || byTag(a, b);
 
-type Board = { device: Device; role: "bp" | "be"; panel: string; first: number; used: number };
+type Board = { device: Device; role: "bp" | "be"; panel: string; first: number; used: number; zones?: number };
 
 /** The panel's RS-485 ports in the order expanders take them: 1 and 3 first (Type I1 draws the first chain on 1), then 2 and 4. */
 export const EXPANDER_PORTS = [1, 3, 2, 4] as const;
@@ -135,7 +160,8 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
     const panel = expanderPanel.get(device.id) ?? "";
     const n = counts.get(panel) ?? 0;
     counts.set(panel, n + 1);
-    boards.push({ device, role: "be", panel, first: ZONES_ON.bp + n * ZONES_ON.be + 1, used: 0 });
+    const head = byName.get(panel);
+    boards.push({ device, role: "be", panel, first: (head ? panelZones(host, head) : ZONES_ON.bp) + n * ZONES_ON.be + 1, used: 0 });
     const port = n < EXPANDERS_PER_PANEL ? EXPANDER_PORTS[Math.floor(n / EXPANDERS_PER_CHAIN)]! : 0;
     const typed = typedBoard(device, panels);
     if (!panel || !port) {
@@ -151,7 +177,7 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   // Zone 1 of each panel is the fire alarm tie-in Type I1 draws (the FACP's common alarm relay): no
   // contact or motion takes it (Mountainside gap 17).
   // A BP32 has no wired zones: contacts and motions find a BE32, or no zone.
-  for (const device of panels) if (!isWirelessPanel(host, device)) boards.push({ device, role: "bp", panel: device.name, first: 1, used: FIRE_ZONES });
+  for (const device of panels) if (!isWirelessPanel(host, device)) boards.push({ device, role: "bp", panel: device.name, first: 1, used: FIRE_ZONES, zones: panelZones(host, device) });
   for (const device of panels) if (isWirelessPanel(host, device)) boardPanelOnly.set(device.name.toUpperCase(), device.name);
   const boardPanel = new Map([...boards.map((b): [string, string] => [b.device.name.toUpperCase(), b.panel]), ...boardPanelOnly]);
   const panelOf = (device: Device): string => {
@@ -168,7 +194,7 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
   const busTurn = new Map<string, number>();
   // VLink hubs a wireless sensor pairs with: a WH52, a BP32 panel, a BK22 on PoE (BP32 and BK22 datasheets: 160 sensors each).
   const hubs = all
-    .filter((x) => x.role === "wh" || (x.role === "bp" && isWirelessPanel(host, x.device)) || (x.role === "kp" && isPoeKeypad(host, x.device)))
+    .filter((x) => x.role === "wh" || (x.role === "bp" && (isWirelessPanel(host, x.device) || isBp42(host, x.device))) || (x.role === "kp" && isPoeKeypad(host, x.device)))
     .sort((a, b) => byTag(a.device, b.device));
   for (const { device, role } of field) {
     if (role === "wh") {
@@ -206,7 +232,7 @@ export function intrusionPoints(host: Pick<SystemHost, "stencil" | "typicals" | 
       continue;
     }
     const typed = deviceField(device, "panel").trim().toUpperCase();
-    const free = (b: Board) => b.used < ZONES_ON[b.role];
+    const free = (b: Board) => b.used < (b.zones ?? ZONES_ON[b.role]);
     const own = boards.filter((b) => b.panel === panel && free(b));
     const pick = boards.find((b) => typed && typed.startsWith(b.device.name.toUpperCase()) && free(b))
       ?? nearest(own, device)

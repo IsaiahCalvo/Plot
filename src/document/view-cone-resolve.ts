@@ -101,6 +101,9 @@ export const ASSUMED_CAMERA = "Camera with no model (90° lens assumed)";
  */
 export function aimOptics(document: Doc, device: Device): CameraOptics {
   const optics = cameraOptics(document, device);
+  // A camera Plot has no lens figures for (a Hanwha QNV-C8083R typed on a C) still shows its aim, on the stand-in
+  // lens: 14 aimed Luxfer cameras drew no cone at all (job 47 gap 2).
+  if (optics.kind === "noLens") return { kind: "lens", product: `${optics.product} (90° lens assumed)`, lens: ASSUMED_LENS, heightM: null, assumed: true };
   if (optics.kind !== "none") return optics;
   const block = document.stencil.blocks.find((item) => item.id === device.blockId);
   return block?.categoryId === "cameras" ? { kind: "lens", product: ASSUMED_CAMERA, lens: ASSUMED_LENS, heightM: null, assumed: true } : optics;

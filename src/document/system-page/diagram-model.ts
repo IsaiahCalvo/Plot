@@ -251,6 +251,8 @@ function namesOf(fact: Fact, host: DiagramHost): Names {
   if (fact.id === "equipment" && /^sol\b/i.test(fact.block?.name ?? "")) return ["Solar Power", "Solar Power"];
   if (fact.id === "hub" && fact.system === "access") return ["Wireless Lock Hub", "Wireless Lock Hubs"];
   if (fact.id === "keypad" && fact.system === "intrusion") return ["Alarm Keypad", "Alarm Keypads"];
+  // The alarm's panic button draws the lockdown figure; on the intrusion system it is a panic button (job 46 gap 1).
+  if (fact.id === "lockdown" && fact.system === "intrusion") return ["Panic Button", "Panic Buttons"];
   const known = NAMES[fact.id];
   if (known) return known;
   // His own Block with no symbol of its own reads by its Category ("Duress Buttons"), else the symbol's Legend words.

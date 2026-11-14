@@ -188,3 +188,38 @@ export function intercomDoorNotes(model: string, guide: string, keypad = false):
     "Lock Power Supply: Mount it on the secure side. The intercom's relays are dry (30 VDC at 1 A), so they cannot power the strike themselves.",
   ];
 }
+
+/**
+ * Verkada TK74 touchscreen intercom with built-in reader, on its conduit surface mount (ACC-INT-TK-COND), as
+ * Daybright's four doors (hub job 50). TK74 datasheet (docs.verkada.com, read 2026-11-14): 4.8 x 13.5 x 1.34 in,
+ * PoE+ 802.3at 25.5 W (PoE++ 40 W for the cold range), 3 dry inputs, 2 dry relays (30 VDC at 1 A), 1 RS-485.
+ * Its I/O counts match the TD53's, so it takes the TD53's terminal words and the same access-controller wiring.
+ */
+export const VERKADA_TK74: PartSpec = {
+  ...TD53_BASE,
+  keyText: "Touchscreen Intercom with Built-in Card Reader, Verkada TK74-HW, on its conduit surface mount (ACC-INT-TK-COND)",
+  productId: "Verkada TK74",
+  size: { w: 4.8, h: 13.5, d: 1.34 },
+  poe: { class: 4, watts: 25.5 },
+  // Top of the unit at 48 in AFF (ADA reach, as the TD53): its centre at 41.25 in.
+  mount: { heightIn: 41.25, ref: "floor" },
+};
+
+/** A19: A9 with the TK74 in place of the TD53. */
+export const DOOR_VERKADA_TK74: TypicalSpec = {
+  ...DOOR_VERKADA_INTERCOM,
+  code: "A19",
+  title: "Door Type A19 Layout and Wiring",
+  parts: DOOR_VERKADA_INTERCOM.parts.map((part) => (part.id === VERKADA_TD53.id && part.kind === "intercom" ? VERKADA_TK74 : part)),
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      ...intercomDoorNotes("TD53", "p.20").map((line) => line.replace("(TD53 install guide p.20)", "(as Verkada's TD53 install guide p.20 wires it; the TK74 has the same inputs and relays)")),
+      'Touchscreen Intercom: Verkada TK74 on PoE+ (A1, 802.3at, 25.5 W; 802.3bt for the -40 F range), 4.8 x 13.5 x 1.34 in (TK74 datasheet). Keep the top no higher than 48" above the floor, so the screen and reader stay within ADA reach.',
+      "Mount it on its conduit surface mount (ACC-INT-TK-COND) or side angle mount (ACC-INT-TK-ANGLE), bought separately.",
+    ],
+  },
+  circuitExceptions: [
+    { key: "exposed:IC", why: "As A9 (ruled 2026-10-02): the TK74 is the door's own controller, so its relay 1 triggers the lock power supply. The supply sits on the secure side." },
+  ],
+};

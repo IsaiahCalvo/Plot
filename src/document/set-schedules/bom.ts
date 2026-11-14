@@ -103,7 +103,10 @@ function floorsText(devices: readonly Device[]): string {
   for (const device of devices) floors.set(device.buildingFloor, (floors.get(device.buildingFloor) ?? 0) + 1);
   const parts = [...floors.entries()].sort((a, b) => a[0] - b[0]).map(([floor, count]) => `${floorText(floor)}: ${count}`);
   const unplaced = devices.filter((device) => device.placement.kind === "unplaced").length;
-  return [...parts, ...(unplaced > 0 ? [`${unplaced} not on a plan`] : [])].join(", ");
+  // The unplaced are counted in their floor already: say so in brackets, not as more Devices (job 45 gap 3:
+  // "Floor 1: 1, 1 not on a plan" read as two).
+  const where = parts.join(", ");
+  return unplaced === 0 ? where : `${where} (${unplaced === devices.length ? "" : `${unplaced} `}not on a plan)`;
 }
 
 /** A Switch Device that is its closet's switch follows the closet's one "by others" setting, as G02 and the riser do. */
@@ -212,6 +215,8 @@ function deskIpad(model: string): { maker: string; part: string; description: st
   if (!typed) return DESK_IPAD;
   const known = DESK_IPADS[typed.toUpperCase()];
   if (known) return { maker: DESK_IPAD.maker, part: typed.toUpperCase(), description: known };
+  // Words, not a part ("iPad desk station", "tablet"): the iPad EDC buys, not a part named "iPad desk station" (job 45 gap 2).
+  if (/\s/.test(typed) && /ipad|tablet|desk station/i.test(typed)) return DESK_IPAD;
   return { maker: /^ACCX-TBL/i.test(typed) || /ipad/i.test(typed) ? DESK_IPAD.maker : "", part: typed, description: "Intercom desk station" };
 }
 const DESK_STAND = { maker: "Verkada", part: "ACCX-TBL-STD-1", description: "Stouchi Tablet Stand" };
@@ -313,7 +318,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const [maker, part] = splitMaker(typedMaker ?? first?.maker ?? "", bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, false) : bucket.model ? maker : "", typical ? tbd(part, false) : bucket.model ? part : "", String(bucket.devices.length), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, false) : bucket.model ? maker : "", typical ? tbd(part, false) : bucket.model ? part : "", String(bucket.devices.length * Math.max(1, first?.qty ?? 1)), floorsText(bucket.devices)],
       };
     });
   return { heading: "Devices", rows: bySystem(rows, 1) };
@@ -348,7 +353,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const boxSurged = new Set(boxSurge.flatMap((item) => item.lands.map((land) => land.deviceId)));
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
-    const lead = modelLead(typical)?.row;
+    // The part the Devices row prints (deviceGroup's lead), even one a typed Model never names (a BR33 panic button).
+    const lead = typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1);
     const lock = lockPart(typical);
     // The part that names the Device is bought on its Devices row (maker, part, count): listed again here it counted
     // each camera twice (Greenwich PD gap 2, East Brunswick gap 2).
@@ -654,12 +660,15 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   // layout says (ClickUp rebuilds Cape May 13, Avon 13, Hillsdale 8, Englewood 17). A panel's own boxes come from
   // its build above, and a Device on the plan from the Devices group.
   const laidOut = new Set<string>();
+  // A panel's box is bought with its build; a lock supply drawn for a panel not on the plan yet (panelTag null) has no
+  // build to buy it, so the wall layout does (job 45 gap 1: LPS-1 drawn, never bought).
+  const built = new Set(panelJob(host as unknown as PanelHost).builds.map((build) => build.panel.tag));
   for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {
     if (enclosureClosets.has(g.closet.key)) continue;
     const seen = new Set<string>();
     const boxes = [...g.wall, ...(g.rack ? [g.rack.frame, ...g.rack.items] : [])].filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)));
     for (const box of boxes) {
-      if (box.panelTag !== undefined || box.deviceId || !(WALL_BOUGHT.has(box.kind) || box.added)) continue;
+      if ((box.panelTag !== undefined && (box.panelTag === null ? box.kind !== "lockPower" : built.has(box.panelTag))) || box.deviceId || !(WALL_BOUGHT.has(box.kind) || box.added)) continue;
       laidOut.add(g.closet.key);
       const description = box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
       add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, WALL_SYSTEM[box.kind] ?? "", WALL_WORDS[box.kind]);

@@ -2,7 +2,7 @@ import { cableTypeIdFor } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_STRIKE } from "./typical-gen/presets/door-verkada.ts";
 import { DOOR_VERKADA_MAGLOCK } from "./typical-gen/presets/door-verkada-maglock.ts";
-import { DOOR_VERKADA_INTERCOM } from "./typical-gen/presets/door-verkada-intercom.ts";
+import { DOOR_VERKADA_INTERCOM, DOOR_VERKADA_TK74 } from "./typical-gen/presets/door-verkada-intercom.ts";
 import { DOOR_VERKADA_MANTRAP } from "./typical-gen/presets/door-verkada-mantrap.ts";
 import { DOOR_VERKADA_ROLLUP } from "./typical-gen/presets/door-verkada-rollup.ts";
 import { DOOR_VERKADA_GATE } from "./typical-gen/presets/door-verkada-gate.ts";
@@ -101,6 +101,19 @@ export const BUILTIN_A9 = verkadaDoor(
   // The intercom is the door's controller (ruling 2026-10-02): its PoE home run, the door's own cables
   // to it, and the trigger and sensor power pairs to the lock power supply.
   DOOR_VERKADA_INTERCOM, cables("A1", "L2", "L3", "L4", "E1", "E2"),
+);
+
+/** A9 with a Verkada TK74 touchscreen intercom (Daybright's four intercom doors, hub job 50). */
+export const BUILTIN_A19 = verkadaDoor(
+  "lib-door-a19", "A", 19, "Verkada TK74 Touchscreen Intercom Door, Electric Strike, REX Motion Sensor",
+  [
+    part(1, "Door Contact"),
+    part(2, "Touchscreen Intercom with Built-in Card Reader, on its conduit surface mount (ACC-INT-TK-COND)", "Verkada", "TK74-HW"),
+    part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
+    part(4, "Electric Strike, fail-secure", "", "", true),
+    part(5, "Junction Box", "", "", true),
+  ],
+  DOOR_VERKADA_TK74, cables("A1", "L2", "L3", "L4", "E1", "E2"),
 );
 
 /** EDC's Verkada roll-up door: Galaxy D2's opening with the AD34, the operator on the door relay set to Dry (bughunt 17). */
@@ -279,4 +292,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];

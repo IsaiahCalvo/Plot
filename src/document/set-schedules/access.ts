@@ -152,6 +152,22 @@ export function landingOf(host: SetScheduleHost, door: AccessDoor): Landing | nu
   return null;
 }
 
+/** An intercom door's strike output on a panel's lock supply (bughunt 16), which takes no board port. */
+function intercomLockOf(host: SetScheduleHost, door: AccessDoor): { readonly door: Landing["door"]; readonly supply: NonNullable<Landing["lockOutput"]>["supply"]; readonly output: number } | null {
+  const job = panelJob(host as unknown as PanelHost);
+  for (const build of job.builds) {
+    const hit = (build.intercomLocks ?? []).find((item) => item.door.members.some((member) => member.id === door.lead.id));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** An intercom door's lock output, read as a landing's: "LPS1-1-01 / LU(L4)-Output 1" on the Door Schedule (Daybright gap 1). */
+function intercomLanding(host: SetScheduleHost, door: AccessDoor): Pick<Landing, "door" | "lockOutput"> | null {
+  const hit = intercomLockOf(host, door);
+  return hit ? { door: hit.door, lockOutput: { supply: hit.supply, output: hit.output } } : null;
+}
+
 const READER_CODES = /^(L1|L5|G4)$/i;
 const RETURN = /RTN|GND|−|-$/;
 
@@ -222,7 +238,7 @@ function devicePowerText(landing: Landing | null): string {
 }
 
 /** "LPS1-ACP-1-01 / LU(L4)-Output 3": the lock supply, then the lock cable on its output. */
-function landedLockText(landing: Landing): string {
+function landedLockText(landing: Pick<Landing, "door" | "lockOutput">): string {
   const spec = landing.door.wiring;
   const out = landing.lockOutput;
   if (!spec || !out) return "";
@@ -236,7 +252,7 @@ function boardText(cables: readonly WiringCable[], landing: Landing | null): str
   return landed || cables.filter((cable) => !isLockPower(cable)).map(landing_).join(" / ");
 }
 
-function lockPowerText(cables: readonly WiringCable[], landing: Landing | null): string {
+function lockPowerText(cables: readonly WiringCable[], landing: Pick<Landing, "door" | "lockOutput"> | null): string {
   const landed = landing ? landedLockText(landing) : "";
   if (landed) return landed;
   const power = cables.filter(isLockPower);
@@ -474,7 +490,7 @@ function ownControllerRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
       boardText(cables, null),
-      lockPowerText(cables, null),
+      lockPowerText(cables, intercomLanding(host, door)),
       "",
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(host, door, cables, parts),

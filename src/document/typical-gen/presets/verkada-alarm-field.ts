@@ -1,6 +1,6 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
-import { BK22, BK22_POE, BP32, BR11, BR33, BZ32, EOL_OHMS, GRI_4460A, QC11_W, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
+import { BK22, BK22_POE, BP32, BR11, BR33, BZ32, EOL_OHMS, GRI_4460A, QC11_W, QM11_W, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
 import { backBox, cat6 } from "./av-parts.ts";
 import { junctionBox } from "./door-a1.ts";
 import type { PartSpec } from "../types.ts";
@@ -268,4 +268,19 @@ export const ALARM_I14: TypicalSpec = landed({
   ] },
 });
 
-export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10, ALARM_I11, ALARM_I12, ALARM_I13, ALARM_I14];
+/** The QM11-W: battery, no cable, paired in Command to the site's VLink hub (job 48: a wireless sensor beside a BP32 wanted a wired zone). */
+export const ALARM_I15: TypicalSpec = {
+  ...base("I15"),
+  context: { kind: "av", ...ROOM, ceilingIn: 120, views: [{ mount: "wall", caption: "Corner or Wall Mount - Elevation", widthIn: 36 }] },
+  parts: [QM11_W],
+  cables: [], avLines: [],
+  operation: { heading: "Wireless Motion Sensor", paragraphs: ["The sensor reports motion through the site's VLink hub (the BP32, a BK22 keypad or a WH52) to Verkada Command. Battery: no cable."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Mount in a corner, angled or flat on the wall, about 7'-6\" above the floor. It sees up to 15 m (49 ft) across 85°: aim it so intruders cross its view, away from windows, heaters and vents.",
+    "2. Two AA lithium batteries (Energizer L91), shipped in the sensor, about 5 years.",
+    "3. Pair to the site's panel in Command. Keep it in range of a VLink hub: up to 2,000 ft open field, less indoors; add a WH52 or a BK22 nearer if it reports weak.",
+    "4. Sensor shall be mounted {MS} AFF to center, unless otherwise noted.",
+  ] },
+};
+
+export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10, ALARM_I11, ALARM_I12, ALARM_I13, ALARM_I14, ALARM_I15];
