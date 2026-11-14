@@ -1,4 +1,4 @@
-import { WEIGHT, bounds, getBodyFace, pt, shift, type Box, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, bounds, getBodyFace, pt, shift, type Box, type Prim } from "./geometry.ts";
 import { textBox } from "./collisions.ts";
 import { partById } from "./parts.ts";
 import { avDevices, planAvWiring } from "./av-wiring-layout.ts";
@@ -24,8 +24,26 @@ const GUTTER = pt(12);
 /** Each cable crossing between rows costs as much as this much more row width (inches) when choosing where to break. */
 export const CUT_COST = 1.2;
 
-/** Joined ends of a row's line: the line came from another row (home) or goes on to one (open). */
-export const JOINS = new WeakMap<AvLine, { home?: string; open?: string }>();
+/**
+ * Joined ends of a row's line: the line came from another row (home) or goes on to one (open).
+ * `homeWords` are the words over a home end that comes from the other detail Page.
+ */
+export const JOINS = new WeakMap<AvLine, { home?: string; open?: string; homeWords?: string; openPage?: boolean }>();
+
+/**
+ * A detail too big for one Page (detail.ts splitDetail): rows before `split` print on its first Page with
+ * the views and notes, the rest on the next. A cable between the two ends in words that name the other
+ * Page ("To Tap, -10 dB, See M02"), as Schneider continues a drawing.
+ */
+export interface AvPage {
+  split: number;
+  part: 1 | 2;
+  /** The other Page's drawing number ("M02"); blank while the Pages are still being counted. */
+  other: string;
+}
+
+/** "See M02", or a stand-in of the same length while the Pages are counted. */
+export const seeWords = (other: string) => `See_${other || "M00"}`;
 /** Placeholder end words on a line that goes on to another row (av-wiring.ts prints none for a joined end). */
 export const JOIN_END = "⁠";
 
@@ -79,8 +97,18 @@ export function avRows(spec: TypicalSpec, left: number, maxW: number, cutCost = 
   return null;
 }
 
+/** Cables that cross from a split detail's first Page to its second when its first `split` rows print on the first. */
+export function pageCuts(spec: TypicalSpec, rows: string[][], split: number): number {
+  const rowOf = new Map(rows.flatMap((ids, k) => ids.map((id) => [id, k] as const)));
+  return (spec.avLines ?? []).reduce((sum, l) => {
+    const pages = stopsOf(l).map((st) => ((rowOf.get(st.part) ?? 0) >= split ? 2 : 1));
+    return sum + pages.filter((p, k) => k > 0 && p !== pages[k - 1]).length;
+  }, 0);
+}
+
 /** The Typical cut down to one row's devices and the pieces of each line that land in it. */
-function rowSpec(spec: TypicalSpec, rows: string[][], r: number, legendRow: number): TypicalSpec {
+function rowSpec(spec: TypicalSpec, rows: string[][], r: number, legendRow: number, page?: AvPage): TypicalSpec {
+  const pageOf = (row: number) => (page && row >= page.split ? 2 : 1);
   const rowOf = new Map(rows.flatMap((ids, k) => ids.map((id) => [id, k] as const)));
   const mine = new Set(rows[r]);
   const lines: AvLine[] = [];
@@ -103,14 +131,25 @@ function rowSpec(spec: TypicalSpec, rows: string[][], r: number, legendRow: numb
         sub.outlet = true;
         if (l.outletLabel) sub.outletLabel = l.outletLabel;
       }
-      const join: { home?: string; open?: string } = {};
-      if (!isFirst) join.home = `${li}:${k - 1}`;
+      const join: { home?: string; open?: string; homeWords?: string; openPage?: boolean } = {};
+      const label = (st: Stop) => partById(spec, st.part).label;
+      if (!isFirst) {
+        // From the other Page: words name where it comes from; from another row of this Page: a drawn join.
+        const prev = runs[k - 1]!;
+        if (pageOf(prev.row) !== pageOf(run.row)) join.homeWords = `From ${label(prev.stops[prev.stops.length - 1]!)}, ${seeWords(page!.other)}`;
+        else join.home = `${li}:${k - 1}`;
+      }
       if (!isLast) {
-        join.open = `${li}:${k}`;
+        const next = runs[k + 1]!;
+        const words = pageOf(next.row) !== pageOf(run.row) ? `To ${label(next.stops[0]!)}, ${seeWords(page!.other)}` : undefined;
+        if (!words) join.open = `${li}:${k}`;
         // A line from a device with no drops in this row rises to the top on its own; else it needs end words.
-        if (sub.drops.length || !sub.from) sub.end = JOIN_END;
+        if (words) {
+          sub.end = words;
+          join.openPage = true;
+        } else if (sub.drops.length || !sub.from) sub.end = JOIN_END;
       } else if (l.end) sub.end = l.end;
-      if (join.home || join.open) JOINS.set(sub, join);
+      if (join.home || join.open || join.homeWords || join.openPage) JOINS.set(sub, join);
       lines.push(sub);
     });
   });
@@ -145,13 +184,17 @@ const moveSeg = (s: Segment, dx: number, dy: number): Segment => ({ ...s, x1: s.
  * The wiring diagram on several rows when one row would be too wide; null when it fits on one.
  * `row` draws one row's diagram (av-wiring.ts).
  */
-export function wrapAvRows(spec: TypicalSpec, left: number, row: (s: TypicalSpec) => RowOut, maxW: number, cutCost?: number): WiringOut | null {
-  const rows = avRows(spec, left, maxW, cutCost);
-  if (!rows) return null;
-  // The cable label legend prints once, by the first row with a label box.
+export function wrapAvRows(spec: TypicalSpec, left: number, row: (s: TypicalSpec) => RowOut, maxW: number, cutCost?: number, page?: AvPage): WiringOut | null {
+  const allRows = avRows(spec, left, maxW, cutCost);
+  if (!allRows) return null;
+  // On a detail split over two Pages, only this Page's rows.
+  const first = page?.part === 2 ? page.split : 0;
+  const rows = page ? (page.part === 1 ? allRows.slice(0, page.split) : allRows.slice(page.split)) : allRows;
+  if (!rows.length) return null;
+  // The cable label legend prints once a Page, by the first row with a label box.
   const labelled = (ids: string[]) => (spec.avLines ?? []).some((l) => !!spec.cables.find((c) => c.id === l.cable)?.label && stopsOf(l).some((s) => ids.includes(s.part)));
-  const legendRow = Math.max(0, rows.findIndex(labelled));
-  const outs = rows.map((_, r) => row(rowSpec(spec, rows, r, legendRow)));
+  const legendRow = first + Math.max(0, rows.findIndex(labelled));
+  const outs = rows.map((_, r) => row(rowSpec(spec, allRows, first + r, legendRow, page)));
   const inks = outs.map((o) => inkBounds(o.prims));
 
   // The joins: two ends each, in their rows.
@@ -213,10 +256,17 @@ export function wrapAvRows(spec: TypicalSpec, left: number, row: (s: TypicalSpec
       segments.push({ net, x1, y1, x2, y2 });
     }
   }
+  if (page) {
+    // Where the wiring goes on and comes from, in bold under or over it (Schneider's continuation note).
+    const ink = inkBounds(prims);
+    const other = page.other || "M00";
+    if (page.part === 1) prims.push({ t: "text", x: ink.x, y: ink.y + ink.h + pt(16), s: `Wiring continues on ${other}`, size: TEXT.body, bold: true, tag: "continued" });
+    else prims.push({ t: "text", x: ink.x, y: ink.y - pt(10), s: `Wiring continued from ${other}`, size: TEXT.body, bold: true, tag: "continued" });
+  }
   const all = inkBounds(prims);
   // The diagram's top is its origin, as a one-row diagram's is.
   const dy = -Math.min(0, all.y);
-  const height = Math.max(...outs.map((o, r) => offsets[r]! + o.height)) + dy;
+  const height = Math.max(all.y + all.h, ...outs.map((o, r) => offsets[r]! + o.height)) + dy;
   return {
     prims: dy ? shift(prims, 0, dy) : prims,
     width: Math.max(all.x + all.w, ...outs.map((o) => o.width)),
