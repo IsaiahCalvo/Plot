@@ -3,6 +3,7 @@ import { deviceField, findBlock, numberInTag, ownNumber, type Device, type Stenc
 import { doorGroups, doorScope, type DoorGroup } from "./door-groups.ts";
 import type { Sheet } from "./sheet.ts";
 import type { HeldNumbers } from "./issued-numbers.ts";
+import { findTypical, type Typical } from "./typicals.ts";
 
 /**
  * The Door Schedule lists doors, not every piece of access hardware (spec
@@ -143,8 +144,9 @@ const madeName = (floor: number, n: number): string => `D-${floorLabel(floor)}-$
  * PB-1-01 both printed D-1-01 beside the Door D-1-01, on I01, H02 and the
  * Termination Schedule. Made by Claude 2026-10-07; Isaiah may overrule.
  */
-export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: HeldNumbers = new Map()): Map<string, string> {
-  const base = bookOf(stencil, leads, new Map());
+export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: HeldNumbers = new Map(), typicals: readonly Typical[] = []): Map<string, string> {
+  const keeps = (device: Device): boolean => relaysIntoExistingDoor(stencil, typicals, device);
+  const base = bookOf(stencil, leads, new Map(), keeps);
   if (held.size === 0) return base;
   // A door that still can't have its own number keeps the one it went out with (issued-numbers.ts),
   // so a door added after an issue takes the next free number instead of pushing it up.
@@ -154,7 +156,7 @@ export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: H
     if (n === undefined || n === ownNumber(device) || doorRoleOf(stencil, device) === "door") continue;
     if (base.get(device.id) !== madeName(device.buildingFloor, ownNumber(device))) pins.set(device.id, n);
   }
-  return pins.size > 0 ? bookOf(stencil, leads, pins) : base;
+  return pins.size > 0 ? bookOf(stencil, leads, pins, keeps) : base;
 }
 
 /**
@@ -167,13 +169,25 @@ function doorBlockName(device: Device): string {
   return tag && numberInTag(device) === null && !/^\d+$/.test(tag) ? tag : madeName(device.buildingFloor, ownNumber(device));
 }
 
-function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>): Map<string, string> {
+/**
+ * An intercom put on a door whose lock, contact and exit hardware stay (its relay into an existing panel's input,
+ * every lock row of its Typical existing or by others): the door is that intercom on every page. Waldo's wall page
+ * landed "D-1-01, D-1-02" on the existing ACM8, names found on no plan, for IC-1-01 and IC-1-02 (ClickUp job 59 gap 5).
+ */
+export function relaysIntoExistingDoor(stencil: Stencil, typicals: readonly Typical[], device: Device): boolean {
+  if (findBlock(stencil, device.blockId)?.figure !== "intercom" || device.typical?.kind !== "ref") return false;
+  const typical = findTypical(typicals, device.typical.typicalId);
+  const locks = (typical?.parts ?? []).filter((part) => /\b(lock|strike|maglock|exit device)\b/i.test(part.description));
+  return locks.length > 0 && locks.every((part) => part.byOthers || (part as { existing?: boolean }).existing === true);
+}
+
+function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>, keeps: (device: Device) => boolean = () => false): Map<string, string> {
   const taken = new Set(leads.filter((device) => doorRoleOf(stencil, device) === "door").map(doorBlockName));
   const out = new Map<string, string>();
   for (const device of leads) if (doorRoleOf(stencil, device) === "door") out.set(device.id, doorBlockName(device));
   // A lock that is the door's own Device on the plan (a wireless lock, WL-1-03) keeps its tag as the point
   // name, so the tag on the plan is found in the schedule (look pass six, Nov 10: Avon's 26 were in none).
-  for (const device of leads) if (findBlock(stencil, device.blockId)?.figure === "lock") out.set(device.id, device.name);
+  for (const device of leads) if (findBlock(stencil, device.blockId)?.figure === "lock" || keeps(device)) out.set(device.id, device.name);
   const rest = leads
     .filter((device) => doorRoleOf(stencil, device) !== "door" && !out.has(device.id))
     .slice()

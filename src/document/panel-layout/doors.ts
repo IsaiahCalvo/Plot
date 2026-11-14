@@ -145,7 +145,7 @@ export function jobDoors(host: PanelHost): JobDoor[] {
     if (target) into.set(lead.id, target);
   }
   const leads = all.filter((device) => !into.has(device.id));
-  const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }));
+  const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }), host.typicals);
   return leads
     .map((lead) => {
       const members = [lead, ...host.devices.filter((device) => (attached.get(device.id)?.id === lead.id || into.get(device.id)?.id === lead.id) && device.id !== lead.id)];

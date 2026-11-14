@@ -67,6 +67,23 @@ const TD53_BASE: PartSpec = {
 /** The TD53 as EDC sets it: semi-flush on a double-gang back box, at the A&E drawing's depth (intercom-mount.ts). */
 export const VERKADA_TD53: PartSpec = withWallMount(TD53_BASE, "semiFlush")!;
 
+/**
+ * The TD63 (keypad and reader): TD63 datasheet p.2, 4.7 x 10.4 x 1.3 in; the same relay and input block as the TD53
+ * (datasheet p.4 labels it Relay 1, Relay 2). Power assumed as the TD53's PoE+ until the datasheet is read for it.
+ * Top at 48 in AFF as the TD53, so its centre sits at 42.8 in. For a Typical retyped TD63 that still draws the TD53
+ * (Waldo, ClickUp job 59 gap 3): plot typical swap-part <code> <key> --part verkada-td63.
+ */
+export const VERKADA_TD63: PartSpec = withWallMount(
+  {
+    ...TD53_BASE,
+    keyText: "Video Intercom Keypad with Built-in Card Reader, Verkada TD63, semi-flush in a double-gang back box",
+    productId: "Verkada TD63",
+    size: { w: 4.7, h: 10.4, d: 1.3 },
+    mount: { heightIn: 42.8, ref: "floor" },
+  },
+  "semiFlush",
+)!;
+
 /** A1 (CAT 6) home run from the IDF PoE switch, plugged straight into the intercom's PoE port. */
 export const IC_A1: CableSpec = {
   id: "A1", code: "A1", label: "IC-xx-yy", home: "To PoE Switch (By Others)", plugTo: "IC", conductors: [],

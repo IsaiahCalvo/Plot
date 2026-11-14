@@ -133,7 +133,9 @@ function leadPart(typical: Typical): Typical["parts"][number] | undefined {
   const byKey = (key: number) => typical.parts.find((part) => part.key === key);
   if (typical.kind === "door" && !wiring.leadPart && !wiring.parts.some((part) => part.kind === "cardReader" && keys.has(part.id))) {
     const intercom = wiring.parts.find((part) => part.kind === "intercom" && part.productId);
-    const hit = intercom && typical.parts.find((part) => `${part.maker} ${part.partNumber}`.trim() === intercom.productId);
+    // The intercom's own row by its product, else by its key: a row retyped to another model (Waldo's A9 TD53 row
+    // typed TD63) is still the intercom, and the count read TBD TBD off the existing lock row (ClickUp job 59 gap 4).
+    const hit = intercom && (typical.parts.find((part) => `${part.maker} ${part.partNumber}`.trim() === intercom.productId) ?? (keys.has(intercom.id) ? byKey(keys.get(intercom.id)!) : undefined));
     if (hit) return hit;
   }
   const door = typical.kind === "door" ? wiring.parts.find((part) => part.kind === "cardReader" && keys.has(part.id)) ?? wiring.parts.find((part) => part.kind === "lock" && !part.byOthers && keys.has(part.id)) : undefined;
