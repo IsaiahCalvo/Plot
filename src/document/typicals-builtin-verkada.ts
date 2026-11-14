@@ -3,6 +3,7 @@ import type { CableSpec } from "./device-links.ts";
 import { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_STRIKE } from "./typical-gen/presets/door-verkada.ts";
 import { DOOR_VERKADA_MAGLOCK } from "./typical-gen/presets/door-verkada-maglock.ts";
 import { DOOR_VERKADA_INTERCOM, DOOR_VERKADA_TD63, DOOR_VERKADA_TD63_EXISTING, DOOR_VERKADA_TK74, DOOR_VERKADA_TS12 } from "./typical-gen/presets/door-verkada-intercom.ts";
+import { DOOR_AIPHONE_IX_DV, DOOR_AIPHONE_IX_SS, DOOR_DESK_RELEASE } from "./typical-gen/presets/door-aiphone.ts";
 import { DOOR_VERKADA_MANTRAP } from "./typical-gen/presets/door-verkada-mantrap.ts";
 import { DOOR_VERKADA_ROLLUP } from "./typical-gen/presets/door-verkada-rollup.ts";
 import { DOOR_VERKADA_GATE } from "./typical-gen/presets/door-verkada-gate.ts";
@@ -156,6 +157,38 @@ export const BUILTIN_A22 = verkadaDoor(
     part(5, "Junction Box", "", "", true),
   ],
   DOOR_VERKADA_TD63_EXISTING, cables("A1"),
+);
+
+/** A23: Aiphone IX-DV video door station; its output releases a strike through a lock power supply, no panel (Covenant House, hub job 70). */
+export const BUILTIN_A23 = verkadaDoor(
+  "lib-door-a23", "A", 23, "Aiphone IX-DV Video Door Station, Electric Strike on a Lock Power Supply, No Access Panel",
+  [
+    part(1, "IX Series Video Door Station, surface mount", "Aiphone", "IX-DV"),
+    part(2, "Electric Strike, fail-secure", "", "", true),
+    part(3, "Junction Box", "", "", true),
+  ],
+  DOOR_AIPHONE_IX_DV, cables("A1", "E1", "L4"),
+);
+
+/** A24: the A23 door with the Aiphone IX-SS-2G audio door station. */
+export const BUILTIN_A24 = verkadaDoor(
+  "lib-door-a24", "A", 24, "Aiphone IX-SS-2G Audio Door Station, Electric Strike on a Lock Power Supply, No Access Panel",
+  [
+    part(1, "IX Series Audio Door Station, flush in a 2-gang box", "Aiphone", "IX-SS-2G"),
+    part(2, "Electric Strike, fail-secure", "", "", true),
+    part(3, "Junction Box", "", "", true),
+  ],
+  DOOR_AIPHONE_IX_SS, cables("A1", "E1", "L4"),
+);
+
+/** A25: a strike released from the front desk through a lock power supply, no panel (Covenant House's three corridor doors). */
+export const BUILTIN_A25 = verkadaDoor(
+  "lib-door-a25", "A", 25, "Electric Strike Released from the Front Desk, Lock Power Supply, No Access Panel",
+  [
+    part(1, "Electric Strike, fail-secure, 12/24 VDC from the lock power supply", "", "", true),
+    part(2, "Junction Box", "", "", true),
+  ],
+  DOOR_DESK_RELEASE, cables("L4"),
 );
 
 /** EDC's Verkada roll-up door: Galaxy D2's opening with the AD34, the operator on the door relay set to Dry (bughunt 17). */
@@ -334,4 +367,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];

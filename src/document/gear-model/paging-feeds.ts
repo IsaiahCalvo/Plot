@@ -1,3 +1,4 @@
+import { isDcSignalTypical } from "../dc-signal.ts";
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
@@ -131,7 +132,8 @@ export function pagingPlan(
     return amp ? ampKey(amp) === closet.key : false;
   };
   // The paging adapter (PA) brings a U1 too, but it feeds the line; it is no speaker.
-  local = local.filter((d) => !systemHead(host, d));
+  // A 24 VDC horn on a relay rides a U1 too, but it is no speaker: no amplifier or telephone interface for it (Covenant House, hub job 70).
+  local = local.filter((d) => !systemHead(host, d) && !isDcSignalTypical(typicalOf(d)));
   const leaving = local.filter((d) => feeds.has(d.id) && !fedHere(d));
   // A zone past an AMP's channels is on no channel (decisions audit 6): no box lists its speakers; Issue warns.
   const past = pastChannelFeeds(host);

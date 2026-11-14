@@ -1,4 +1,4 @@
-import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { addableGear, GEAR, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
 import { closetKeyOf } from "../document/wall-fields/closets.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
@@ -157,13 +157,23 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear add",
-    usage: "plot gear add <job> <closet> <catalog id or part number> [--tag FE-2]",
-    summary: "Add a box from the catalog (plot gear catalog): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one.",
+    usage: 'plot gear add <job> <closet> <catalog id or part number> [--tag FE-2] [--model "typed part" --maker --description --units|--size --amps]',
+    summary: "Add a box from the catalog (plot gear catalog): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one. With --model (and --maker, --description, --units or --size, --amps) the new box is that typed part in one step: a second JL684B goes in as SW24 --model JL684B.",
     run: (ctx, args) =>
       write(ctx, args, (document) => {
         const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
         const what = arg(args, 2, "the box to add: a catalog id like FE, or a part number");
-        return guard(() => addBoxActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
+        const add = guard(() => addBoxActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
+        const model = flag(args, "model");
+        if (model === undefined) return add;
+        // Typed in the same step (Covenant House gap 7: a second JL684B went in as SW24 and was retyped after).
+        const after = add.reduce((doc, action) => applyAction({ document: doc, action }), document);
+        const now = gearOfCloset(after, gear.closet.name);
+        const had = new Set(closetBoxes(gear).map((row) => row.item.key));
+        const made = closetBoxes(now).find((row) => !had.has(row.item.key) && !row.hidden);
+        if (!made) return add;
+        const typed = typedFlags(args, model);
+        return [...add, ...(guard(() => modelActions(now, made, typed ?? model, "cli")) as PlotAction[])];
       }, "Add a box"),
   },
   {

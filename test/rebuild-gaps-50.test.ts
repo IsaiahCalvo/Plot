@@ -4,6 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runCommand } from "../src/agent/commands.ts";
+import { isDcSignalTypical } from "../src/document/dc-signal.ts";
+import { noPanelDoor } from "../src/document/gear-model/closet-access.ts";
 import { existingCables, wiringDiagram } from "../src/document/typical-gen/wiring.ts";
 import { parsePlot } from "../src/document/model.ts";
 import { accessSchedule } from "../src/document/set-schedules/access.ts";
@@ -283,5 +285,27 @@ describe("rebuild gaps 50", () => {
     expect(out.prims.some((p) => p.t === "line" && p.tag === "net:A1" && p.dash)).toBe(false);
     expect(out.prims.some((p) => p.t === "line" && p.tag?.startsWith("net:L4") && p.dash)).toBe(true);
     expect(out.prims.filter((p) => p.t === "text" && p.s === "(existing)").length).toBe(3);
+  });
+  it("a 24 VDC gate horn is no paging speaker; a desk-released strike door needs no panel (job 70 gaps 2, 3)", () => {
+    const horn = { kind: "av", title: "Detail", subtitle: "Federal Signal Gate Horn", parts: [{ key: 1, description: "Vibratone Horn, 24 VDC", maker: "Federal Signal", partNumber: "450-024", byOthers: false }],
+      wiring: { parts: [{ id: "HRN", kind: "horn", label: "Gate Horn", productId: "Federal Signal 450-024", terminals: [] }] } } as never;
+    expect(isDcSignalTypical(horn)).toBe(true);
+    const speaker = { kind: "av", title: "Detail", subtitle: "Ceiling Speaker", parts: [{ key: 1, description: "Ceiling Speaker, 70 V", maker: "Bogen", partNumber: "CSD2X2", byOthers: false }],
+      wiring: { parts: [{ id: "SPK", kind: "speaker", label: "Speaker", productId: "Bogen CSD2X2", terminals: [] }] } } as never;
+    expect(isDcSignalTypical(speaker)).toBe(false);
+    const strike = { wiring: { parts: [{ id: "ES", kind: "lock", label: "Strike" }], cables: [{ id: "L4", code: "L4", home: "To Lock Power Supply", conductors: [] }] } } as never;
+    expect(noPanelDoor(strike)).toBe(true);
+    const reader = { wiring: { parts: [{ id: "CR", kind: "cardReader", label: "Reader" }], cables: [{ id: "L1", code: "L1", home: "To Access Control Panel", conductors: [] }] } } as never;
+    expect(noPanelDoor(reader)).toBe(false);
+  });
+  it("Aiphone IX doors with no panel: A23 IX-DV, A24 IX-SS-2G, A25 desk release; parts for swap-part (job 70 gap 1)", () => {
+    const lib = builtinTypicalsLibrary();
+    const a23 = lib.typicals.find((t) => t.id === "lib-door-a23")!;
+    expect(a23.wiring?.parts.find((p) => p.kind === "intercom")?.productId).toBe("Aiphone IX-DV");
+    expect(a23.wiring?.cables.map((c) => c.home)).toEqual(["To Lock Power Supply", "To PoE Switch", "To Lock Power Supply"]);
+    expect(lib.typicals.find((t) => t.id === "lib-door-a24")!.wiring?.parts.find((p) => p.kind === "intercom")?.productId).toBe("Aiphone IX-SS-2G");
+    expect(lib.typicals.find((t) => t.id === "lib-door-a25")!.wiring?.cables.map((c) => c.code)).toEqual(["L4"]);
+    expect((lib.parts ?? []).map((p) => p.id)).toEqual(expect.arrayContaining(["aiphone-ix-dv", "aiphone-ix-ss-2g"]));
+    expect(noPanelDoor({ wiring: a23.wiring } as never)).toBe(true);
   });
 });
