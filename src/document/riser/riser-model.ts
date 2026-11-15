@@ -8,7 +8,7 @@ import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.t
 import { homeBound } from "../door-ends.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
-import { isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { ampZones, isAmplifier, isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { fmt } from "../systems/host.ts";
 import { closetPlanOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
 import { CELL_GATEWAY, reachIsCell } from "../system-page/diagram-model.ts";
@@ -377,6 +377,23 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       overrides: bucket.overrides,
     };
   });
+  // A zone an amplifier lists by name with no new speaker runs on the school's existing 70 V wiring: a branch for
+  // it from the amp's closet, so the riser shows every zone (New Hanover and Linwood, hub jobs 107 gap 2, 112 gap 3).
+  if (!hidden.has("paging")) {
+    const fed = pagingZones(host as never);
+    for (const amp of host.devices as readonly Device[]) {
+      if (!isWork(amp) || !isAmplifier(host as never, amp)) continue;
+      const home = deviceHome(host, amp);
+      if (!home) continue;
+      ampZones(amp).forEach((name, at) => {
+        const channel = at + 1;
+        if (/^\d+$/.test(name.trim()) || fed.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
+        addFloor(home.closet.building, home.closet.buildingFloor);
+        const head = `To Zone ${name}, ${amp.name} Ch ${channel}:`;
+        groups.push({ key: `existing-zone:${amp.id}:${channel}`, building: home.closet.building, floor: home.closet.buildingFloor, system: "paging", side: "left", closetId: home.closet.id, deviceIds: [], label: `${head} existing wiring`, head, tags: "existing wiring", codeText: "Existing 70 V", missing: false, cables: [], cableText: "Existing 70 V", overrides: 0 });
+      });
+    }
+  }
   groups.sort((a, b) => a.floor - b.floor || a.side.localeCompare(b.side) || a.label.localeCompare(b.label, undefined, { numeric: true }));
   const lens = lensHead(host);
   const feeds = zoneFeeds(host);

@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot } from "../src/document/model.ts";
 import { pagingRiser } from "../src/document/systems/paging-riser.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 
 /** ClickUp rebuild job 112 (Linwood: Nyquist head end swap on each school's existing 70 V wiring). */
 const root = mkdtempSync(path.join(tmpdir(), "g112-"));
@@ -56,4 +57,11 @@ describe("rebuild gap 112-3", () => {
     const rows = table.groups.flatMap((g: any) => g.rows).map((r: any) => [r.cells.Name, r.cells["Fed By (Amp, Channel)"], r.cells.Speakers]);
     expect(rows).toEqual([["Gym", "AMP-1-01, Ch 1", "Existing"], ["Outdoor South", "AMP-1-01, Ch 2", "Existing"]]);
   }, 60_000);
+  it("the network riser draws a branch for each existing-wiring zone from the amp's closet", () => {
+    const job = readdirSync(path.join(root, "Z")).find((n) => n.endsWith(".plt"))!;
+    const model = buildRiserModel(parsePlot(readFileSync(path.join(root, "Z", job), "utf8")) as never);
+    expect(model.groups.filter((g) => g.key.startsWith("existing-zone:")).map((g) => [g.head, g.cableText])).toEqual([
+      ["To Zone Gym, AMP-1-01 Ch 1:", "Existing 70 V"], ["To Zone Outdoor South, AMP-1-01 Ch 2:", "Existing 70 V"],
+    ]);
+  });
 });
