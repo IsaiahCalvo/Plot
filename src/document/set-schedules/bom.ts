@@ -393,7 +393,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     // (Somers Point, hub job 148 gap 2: LEBMB-GRW-BD-06-626-A-RH... typed on C1 locks was ignored).
     const typedLock = typical && named && lockPart(typical) === named ? deviceField(device, "lockModel").trim() : "";
     const lockModel = typedLock && !/\b(existing|reused?|re-used|by others|owner|locksmith)\b/i.test(typedLock) ? typedLock : "";
-    const model = lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : typedModel(device));
+    // An ACP reads its first board as the panel layout builds it: a sub-panel run from another's controller is its MR52,
+    // though its Model still says LP1502 (OCVTS Jackson, hub job 168 gap 4).
+    const panelBoard = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id)?.boards[0]?.product.model : undefined;
+    const model = lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : panelBoard ?? typedModel(device));
     const owner = isOwnerFurnished(device) || (!lockModel && Boolean(lead?.row.byOthers ?? named?.byOthers));
     const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}`;
     const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, lock: !!lockModel, devices: [] };

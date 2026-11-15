@@ -72,3 +72,15 @@ describe("rebuild gap 167", () => {
     expect(bom.find((row) => /^E2 /.test(row.Description ?? ""))?.["Part Number"]).toBe("4460A");
   }, 90_000);
 });
+
+describe("rebuild gap 168-4", () => {
+  it("an ACP run as a sub-panel counts as its MR52 on the Devices row", async () => {
+    await ok("job", "new", "J", "--name", "J");
+    await ok("closet", "add", "J", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "J", "--block", "ACP", "--sheet", "B01", "--at", "3,3", "--model", "LP1502");
+    await ok("device", "add", "J", "--block", "ACP", "--sheet", "B01", "--at", "4,3", "--model", "LP1502", "--panel", "ACP-1-01");
+    await ok("device", "add", "J", "--block", "CR", "--sheet", "B01", "--typical", "A1", "--at", "5,5", "--panel", "ACP-1-02");
+    const rows = rowsOf(await ok("schedule", "show", "J", "bom")).filter((row) => row.Item === "ACP");
+    expect(rows.map((row) => `${row["Part Number"]} ${row.Qty}`).sort()).toEqual(["LP1502 1", "MR52 1"]);
+  }, 90_000);
+});
