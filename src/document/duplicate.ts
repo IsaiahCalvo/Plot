@@ -194,6 +194,9 @@ export function cloneSheetForDuplicate(input: {
     },
     viewport: cloneValue(input.source.viewport),
     buildingFloor: input.buildingFloor,
+    // The copy is another floor of the same building and wing, so it keeps both (suite spec KAL-584).
+    ...(input.source.building ? { building: input.source.building } : {}),
+    ...(input.source.wing ? { wing: input.source.wing } : {}),
     notes: clonedNotes.notes,
     sheetTable: input.source.sheetTable ? { ...input.source.sheetTable } : null,
     views: input.source.views.map((view) => ({ ...view, id: newId() })),
