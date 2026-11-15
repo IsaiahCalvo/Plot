@@ -123,7 +123,18 @@ function impliedGroups(stencil: Stencil, devices: readonly Device[], claimed: Re
   return loose.length > 0 ? doorGroups(loose, sheets, (device) => doorRoleOf(stencil, device)) : [];
 }
 
+const claimedKept = new WeakMap<readonly Device[], { stencil: Stencil; sheets: readonly Sheet[]; claimed: ReadonlyMap<string, Device> }>();
+
+/** Each job's claims worked out once: the door schedule, the panels and the riser each asked again (Watchung settle, 2026-11-15). A copy, as callers add to it. */
 function claimedByDoors(stencil: Stencil, devices: readonly Device[], sheets: readonly Sheet[]): Map<string, Device> {
+  const known = claimedKept.get(devices);
+  if (known && known.stencil === stencil && known.sheets === sheets) return new Map(known.claimed);
+  const claimed = claimedByDoorsNow(stencil, devices, sheets);
+  claimedKept.set(devices, { stencil, sheets, claimed });
+  return new Map(claimed);
+}
+
+function claimedByDoorsNow(stencil: Stencil, devices: readonly Device[], sheets: readonly Sheet[]): Map<string, Device> {
   const sheetById = new Map(sheets.map((sheet) => [sheet.id, sheet]));
   const doors = devices.filter((device) => doorRoleOf(stencil, device) === "door");
   const out = new Map<string, Device>();
