@@ -214,6 +214,8 @@ function pickOf(view: GridView, index: number, types: readonly jspreadsheet.Drop
   if (view.cableSource && (column.key === "cable" || (how?.kind === "link" && how.field === "cable"))) return { list: cablePicks(view), raw: true };
   // Patching's Closet: the job's closets, as the plan's "Send to closet" lists them, then Plot's own pick.
   if (column.key === "closet" && view.closetSource?.length) return { list: [...view.closetSource.map((item) => ({ id: item.label, name: item.label })), { id: PLOTS_CLOSET_PICK, name: PLOTS_CLOSET_PICK }], raw: true };
+  // An alarm zone's type, as a Verkada or DMP panel names them (Mantua, hub job 60 gap 6); free text still goes in.
+  if (how?.kind === "field" && how.field === "alarmDelay") return { list: ["Instant", "Entry/Exit Delay", "Exit Only", "Interior Follower", "24 Hour"].map((word) => ({ id: word, name: word })), raw: true };
   if (how?.kind === "field" && how.field === "panel" && view.panelTags?.length) return { list: view.panelTags.map((tag) => ({ id: tag, name: tag })), raw: true };
   if (how?.kind === "panelPort" && how.field === "board" && view.boardsByRow) {
     const letters = [...new Set([...view.boardsByRow.values()].flat())].sort();

@@ -292,6 +292,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
     motion: deviceField(device, "motion"),
     recordDays: deviceField(device, "recordDays"),
     reach: deviceField(device, "reach"),
+    alarmDelay: deviceField(device, "alarmDelay"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
     rex: hardware?.rex.join(", ") ?? "",
@@ -796,6 +797,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   recordDays: "Days",
   reach: "Reaches the network by",
   cableLength: "Cable length (ft)",
+  alarmDelay: "Zone Type",
 };
 
 /** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */

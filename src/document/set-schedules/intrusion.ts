@@ -1,4 +1,4 @@
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import { intrusionPoints, INTRUSION_ROLE_WORDS, isWirelessRole, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -16,6 +16,8 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "device", header: "Device Tag", weight: 0.75, align: "center" },
   { key: "type", header: "Device Type", weight: 1.5 },
   { key: "location", header: "Location", weight: 1.4, edit: { kind: "field", field: "location" } },
+  // Each zone's type as the panel is programmed (Mantua, hub job 60 gap 6): typed per Device, blank on a bus Device.
+  { key: "delay", header: "Zone Type", weight: 0.8, edit: { kind: "field", field: "alarmDelay" }, align: "center" },
   { key: "landsOn", header: "Panel/Expander and Input", weight: 1.3, edit: { kind: "field", field: "panel" }, align: "center" },
   { key: "cable", header: "Cable", weight: 0.5, edit: { kind: "link", field: "cable" }, align: "center" },
   { key: "typical", header: "Typical", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" },
@@ -56,6 +58,7 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
       TAG[p.role],
       p.device.description || INTRUSION_ROLE_WORDS[p.role],
       locationOf(p.device, host),
+      deviceField(p.device, "alarmDelay"),
       landsOn(p),
       bubbleCableText(host, p.device),
       typicalText(host, p.device),
@@ -83,5 +86,8 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
     { heading: `Wireless Devices (${wirelessWords || "Panic Buttons"})`, rows: wireless.map(row) },
     { heading: heads.some(networked) ? "Alarm Panels and Network Devices" : "Alarm Panels", rows: heads.map(row) },
   ].filter((g) => g.rows.length > 0);
-  return { title: "Intrusion Zone Schedule", columns: COLUMNS, groups };
+  // The Zone Type column prints once a zone has a type typed; a job that types none keeps its page as it was.
+  const at = COLUMNS.findIndex((column) => column.key === "delay");
+  if (points.some((p) => deviceField(p.device, "alarmDelay").trim())) return { title: "Intrusion Zone Schedule", columns: COLUMNS, groups };
+  return { title: "Intrusion Zone Schedule", columns: COLUMNS.filter((_, i) => i !== at), groups: groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, cells: r.cells.filter((_, i) => i !== at) })) })) };
 }
