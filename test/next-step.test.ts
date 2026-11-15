@@ -124,7 +124,7 @@ describe("the Next card leads a paging job to its zones and its amplifier", () =
 
   it("asks for a LENS head end when strobes and buttons have none", () => {
     expect(nextStep({ ...done, lensWithNoHead: 4 })).toMatchObject({ kind: "lens", label: "Add a LENS head end for 4 Blocks" });
-    expect(nextStep({ ...done, lensWithNoHead: 1 })?.label).toBe("Add a LENS head end for 1 Device");
+    expect(nextStep({ ...done, lensWithNoHead: 1 })?.label).toBe("Add a LENS head end for 1 Block");
   });
 
   it("comes after the cables and the access panel", () => {
