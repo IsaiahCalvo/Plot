@@ -276,7 +276,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { isDeviceFieldKey, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
+import { isDeviceFieldKey, keptText, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { voiceLinksOffSwitches } from "./voice-link.ts";
@@ -4623,6 +4623,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     viewport: parseViewport(value.viewport),
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
+    ...keptText(value, "wing"),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
     ...(value.elevation === true ? { elevation: true as const } : {}),

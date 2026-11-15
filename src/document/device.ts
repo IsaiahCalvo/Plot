@@ -84,6 +84,8 @@ export type Category = {
   readonly ip: boolean;
   readonly defaultSeriesId: string;
   readonly seriesIds: readonly string[];
+  /** The suite library entry this Category links to (KAL-584). Kept as read; Plot does not set it yet. */
+  readonly libraryEntryId?: string;
 };
 
 export type Block = {
@@ -104,6 +106,8 @@ export type Block = {
    * Absent: the Block's name when it is 2 to 4 capitals, else the figure's own word.
    */
   readonly symbol?: string;
+  /** The suite library entry this Block links to (KAL-584). Kept as read; Plot does not set it yet. */
+  readonly libraryEntryId?: string;
 };
 
 /** A Block symbol's words: 2 to 4 capitals, what a head-end box holds. */
@@ -232,6 +236,13 @@ export type Device = {
    * door)" for a reader moved to an interior door on a plan-less job (South River trailer, hub job 116 gap 5).
    */
   readonly relocatedFrom?: string;
+  /**
+   * The suite's shared id (KAL-584): the same real Device in Walkthru, Plot and Survey. A copy keeps it.
+   * Kept as read; Plot does not set it yet.
+   */
+  readonly suiteId?: string;
+  /** The Wing of the building this Device is in (KAL-584). Kept as read. */
+  readonly wing?: string;
 };
 
 /** A turn in whole degrees, 0 to 359; null when it is not a number. */
@@ -1343,6 +1354,7 @@ function parseCategory(value: unknown): Category {
     ip: value.ip === true,
     defaultSeriesId: requireString(value.defaultSeriesId, "A Category's default Series"),
     seriesIds: value.seriesIds,
+    ...keptText(value, "libraryEntryId"),
   };
 }
 
@@ -1374,6 +1386,7 @@ function parseBlock(value: unknown): Block {
     ...(typeof value.defaultTypicalId === "string" && value.defaultTypicalId ? { defaultTypicalId: value.defaultTypicalId } : {}),
     ...withParsedPin(value.pin),
     ...(typeof value.symbol === "string" && BLOCK_SYMBOL.test(value.symbol) ? { symbol: value.symbol } : {}),
+    ...keptText(value, "libraryEntryId"),
   };
 }
 
@@ -1454,7 +1467,15 @@ function parseDevice(value: unknown): Device {
     ...parseStatus(value.status),
     ...(value.status === "relocate" ? parseMovedFrom(value.movedFrom) : {}),
     ...(value.status === "relocate" && typeof value.relocatedFrom === "string" && value.relocatedFrom.trim() ? { relocatedFrom: value.relocatedFrom.trim() } : {}),
+    ...keptText(value, "suiteId"),
+    ...keptText(value, "wing"),
   };
+}
+
+/** A suite field (KAL-589) kept exactly as the file had it when it is text with something in it; else left out. */
+export function keptText<K extends string>(value: Record<string, unknown>, key: K): { [P in K]?: string } {
+  const item = value[key];
+  return typeof item === "string" && item.trim() ? ({ [key]: item } as { [P in K]?: string }) : {};
 }
 
 function withParsedTagAt(value: unknown): { tagAt?: DeviceTagAt } {

@@ -194,6 +194,8 @@ export function cloneSheetForDuplicate(input: {
     },
     viewport: cloneValue(input.source.viewport),
     buildingFloor: input.buildingFloor,
+    // The suite's Wing (KAL-589) rides along with the page.
+    ...(input.source.wing ? { wing: input.source.wing } : {}),
     notes: clonedNotes.notes,
     sheetTable: input.source.sheetTable ? { ...input.source.sheetTable } : null,
     views: input.source.views.map((view) => ({ ...view, id: newId() })),
