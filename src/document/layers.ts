@@ -254,6 +254,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Built-in Layer names from before the suite words (KAL-592). A job saved with one opens with the new name. */
+const OLD_LAYER_NAMES: Readonly<Record<string, readonly [string, string]>> = {
+  [LAYER_MARKERS]: ["Markers", "Keynotes"],
+  [LAYER_SHAPES]: ["Shapes", "Annotations"],
+  [LAYER_ZONES]: ["Zones", "Locations"],
+};
+
+function renamedLayerName(id: string, name: string): string {
+  const old = OLD_LAYER_NAMES[id];
+  return old && name === old[0] ? old[1] : name;
+}
+
 export function parseLayers(value: unknown): Layer[] {
   if (value === undefined) {
     return defaultLayers();
@@ -267,7 +279,7 @@ export function parseLayers(value: unknown): Layer[] {
     }
     return {
       id: item.id,
-      name: item.name.trim(),
+      name: renamedLayerName(item.id, item.name.trim()),
       ...(isLayerColor(item.color) ? { color: item.color.toLowerCase() } : {}),
       ...(item.noPrint === true ? { noPrint: true as const } : {}),
     };

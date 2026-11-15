@@ -118,7 +118,7 @@ describe("(b) plot patching apply", () => {
     const kept = await ok("device", "set", JOB, "C-1-02", "--description", "Lobby");
     expect(kept.excel).toContain("plot patching apply");
     const result = await ok("patching", "apply", JOB);
-    expect(result.message).toBe("Imported from Excel. Updated 1 Device.");
+    expect(result.message).toBe("Imported from Excel. Updated 1 Block.");
     expect(result.changed).toBe(true);
     expect(ipOf("C-1-01")).toBe("10.9.9.9");
     expect(appliedBackups().some((f) => /Patching Schedule\.xlsx$/.test(f))).toBe(true);
@@ -152,7 +152,7 @@ describe("(b) plot patching apply", () => {
     expect(first.next).toContain("--block TAG=Block");
     expect(appliedBackups()).toEqual([]);
     const added = await ok("patching", "apply", JOB, "--block", "ZZ-1-01=C");
-    expect(added.message).toBe("Imported from Excel. No Device changed, added 1 Unplaced.");
+    expect(added.message).toBe("Imported from Excel. No Block changed, added 1 Unplaced.");
     expect(doc().devices.find((d) => d.name === "ZZ-1-01")?.placement.kind).toBe("unplaced");
   });
 

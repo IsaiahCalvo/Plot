@@ -21,8 +21,14 @@ describe("the cable runs' job key", () => {
 
   it("changes with a Sheet he drew, a Device, or a Sheet added", () => {
     const before = job([plan, schedule], devices);
-    expect(sameJob(jobKeyLessPlotPages(before), jobKeyLessPlotPages(job([{ ...plan }, schedule], devices)))).toBe(false);
+    expect(sameJob(jobKeyLessPlotPages(before), jobKeyLessPlotPages(job([{ ...plan, shapes: [] }, schedule], devices)))).toBe(false);
     expect(sameJob(jobKeyLessPlotPages(before), jobKeyLessPlotPages(job([plan, schedule], [{ id: "d1" }])))).toBe(false);
     expect(sameJob(jobKeyLessPlotPages(before), jobKeyLessPlotPages(job([plan, { id: "B2" }, schedule], devices)))).toBe(false);
+  });
+
+  it("holds when only a drawn Sheet's Notes move (a plan's notes finding their corner on its first visit)", () => {
+    const before = job([{ ...plan, notes: { xIn: 1 } }, schedule], devices);
+    const after = job([{ ...plan, notes: { xIn: 2 } }, schedule], devices);
+    expect(sameJob(jobKeyLessPlotPages(before), jobKeyLessPlotPages(after))).toBe(true);
   });
 });

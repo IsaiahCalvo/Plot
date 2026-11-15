@@ -38,17 +38,17 @@ _Avoid_: building floor.
 
 **PLT**: the self-contained Plot file (`.plt`). It sits in the job folder in the Visio slot. One job folder can hold more than one.
 
-**Project**: one job. Holds many Sheets grouped into Sections.
+**Project**: one job. Holds many Pages grouped into Sections.
 
 **Section**: a lettered group of Sheets, copied from Schneider (A cover, B floor plans, C risers, and so on). v1 authors Section B and Schedules. Other letters exist as empty slots.
 
-**Sheet**: one page with a company title block. It has a number in the printed set (the cover can be page 1, the first floor plan can be page 4) and a separate building floor. Devices inherit this Sheet's building floor, not the printed page number.
+**Page** (code: Sheet): one page with a company title block. It has a number in the printed set (the cover can be page 1, the first floor plan can be page 4) and a separate building floor. Devices inherit this Sheet's building floor, not the printed page number.
 
-**Duplicate Sheet**: ask building floor and bring-devices (default yes, remember). Copies are new Devices at the same spots, renamed from the new floor. Title block, Underlay, Notes, Markers, and Shapes on the copy become independent after the copy.
+**Duplicate Page**: ask building floor and bring-devices (default yes, remember). Copies are new Devices at the same spots, renamed from the new floor. Title block, Underlay, Notes, Markers, and Shapes on the copy become independent after the copy.
 
 **Sheet in Set**: the Sheet's current place in the issued set, written like `3 of 12`. It counts every Eastern DataComm-authored Sheet in that set: covers, keys, legends, plans, typicals, details, and schedules. It does not count transmittals, manufacturer cut sheets, or other outside attachments. It is not a job number. `Drawing Number` (B01) stays the permanent sheet id.
 
-**Template**: the recipe for a kind of Sheet: paper size, one title block, a Viewport, Categories, Blocks, and Series. It is the paper size and company chrome a Sheet is born from. Version 1 is Arch D landscape, 36 by 24 inches, and the Eastern DataComm title block. A Device is what you drop on a job, not what the Template stores.
+**Layout** (code: SheetTemplate): the recipe for a kind of Page: paper size, one title block, a Viewport, Categories, Blocks, and Series. It is the paper size and company chrome a Sheet is born from. Version 1 is Arch D landscape, 36 by 24 inches, and the Eastern DataComm title block. A Device is what you drop on a job, not what the Template stores.
 
 **Title block**: the company frame drawn as SVG on our paper, not on an architect PDF. Fields include Systems Description, Sheet in Set, Drawing Size, Drawing Number, Drawing Scale, project, site, address, drawing title, revisions, and company chrome. EDC's own **Job Number** is optional: typed once on the cover's panel, it prints as one line under the address on every title block and on the cover; left empty, neither shows a label or a blank line (decision 7, ruled again 2026-10-02).
 _Avoid_: project number, proposal number, quote number, contract number, APP column.
@@ -59,9 +59,9 @@ _Avoid_: project number, proposal number, quote number, contract number, APP col
 
 **Move plan**: slide the Viewport's contents inside the frame. Every unlocked Layer moves together, the Underlay and the work on it. A locked Layer stays: Lock plan (the Underlay's Layer lock) keeps the PDF still while the work moves, and locking the work lines a replaced plan up under it.
 
-**Zone**: a named room on the plan, found by one click inside Walls or Zone dividers. Its name is the Location a Device inside it shows on the Schedules.
+**Location** (code: Zone): a named room on the plan, found by one click inside Walls or Zone dividers. Its name is the Location a Device inside it shows on the Schedules.
 
-**Zone divider**: a thin line that bounds Zones the way a Wall's face does, for open areas with no wall between two named spaces. Drawn across a Zone it splits it. It does not print.
+**Location divider**: a thin line that bounds Zones the way a Wall's face does, for open areas with no wall between two named spaces. Drawn across a Zone it splits it. It does not print.
 
 **Placed-Underlay space**: the source file's own units, plus the placement that sits that file in the Viewport.
 
@@ -73,7 +73,7 @@ _Avoid_: project number, proposal number, quote number, contract number, APP col
 
 **Figure**: the drawing on a Block — the geometry inside it. Not a synonym for Block. Not a Shape. Version 1 ships placeholder Figures. Isaiah draws the real symbols later.
 
-**Stencil**: the library of Blocks on the Template, shown in the left rail. Includes a Visio stencil file when we import one.
+**Template** (code: Stencil): the job's Categories, Blocks and Series, shown in the left rail. Includes a Visio stencil file when we import one.
 
 **Category**: a named bucket on the Template (Cameras, Doors). It holds Blocks and as many Series as you make; each Block in the Category is assigned one of those Series. It can be marked IP. IP is a yes-or-no on the Category or a solo Block, not a product catalog.
 
@@ -83,9 +83,9 @@ _Avoid_: project number, proposal number, quote number, contract number, APP col
 
 **Tag grammar**: how a Series names a Device. Ordered pieces: typed text that never changes, and fields bound to the Project, the Sheet, the Device, or the series counter. Not a fixed list of company schemes. v1 default for EDC cameras is `C`, floor, sequence. Cable and Typical sit under the Device name later, the way Schneider does.
 
-**Device**: a numbered drop of a Block. It can sit on a Sheet, or only on the Schedule until placed. Plan and Schedule are the same object.
+**Block, placed** (code: Device): a numbered drop of a Block. On screen it is just a Block. It can sit on a Sheet, or only on the Schedule until placed. Plan and Schedule are the same object.
 
-**Unplaced Device**: a Device that exists on the Schedule with no location in a Viewport. Excel can create these. Excel cannot place or move a Device on the plan.
+**Unplaced Block**: a Device that exists on the Schedule with no location in a Viewport. Excel can create these. Excel cannot place or move a Device on the plan.
 
 **Resize**: drag is this Device. Right-click can resize that Block on this Sheet, or everything on this Sheet by ratio. Title block, Notes, and Underlay do not follow.
 
@@ -112,7 +112,7 @@ _Avoid_: Block geometry. (On screen this is an Annotation; see Suite words above
 
 **Note**: one numbered instruction in that list. The list owns its number and its text.
 
-**Marker**: triangle plus number, optional puff, in the Viewport. Points at a Note. One Note can own many Markers. Change the Note number in the list and every Marker that points at it updates. Retarget one Marker — change that Marker's number — and do not rename the list.
+**Keynote** (code: Marker): triangle plus number, optional puff, in the Viewport. Points at a Note. One Note can own many Markers. Change the Note number in the list and every Marker that points at it updates. Retarget one Marker — change that Marker's number — and do not rename the list.
 
 **Puff**: a Marker halo. Not the Cloud / revision-cloud draw tool.
 
@@ -126,7 +126,7 @@ _Avoid_: Block geometry. (On screen this is an Annotation; see Suite words above
 
 **Layer**: named set on the Project for show, hide, and lock. Each Device, Shape, Note, Marker, or Underlay sits on exactly one Layer. A Sheet can hide or lock a Layer without renaming it. Not a Category. Category numbers Devices. Layer hides or locks them.
 
-**IP Device**: a Device whose Category (or solo Block) is flagged IP. Cameras, intercoms, switches, WAPs, and access control panels are IP. Doors, contacts, motions, and push buttons are not. Only IP Devices get a row on the Patching Schedule.
+**IP Block**: a Device whose Category (or solo Block) is flagged IP. Cameras, intercoms, switches, WAPs, and access control panels are IP. Doors, contacts, motions, and push buttons are not. Only IP Devices get a row on the Patching Schedule.
 
 **Patch**: where a Device lands on the closet side: switch, switch port, patch-panel port, VLAN, IP, subnet mask, gateway, and MAC. Switch, switch port and patch-panel port show where the Device's data Cable lands; typing them moves the Cable. VLAN, IP, mask, gateway and MAC are fields on the Device.
 

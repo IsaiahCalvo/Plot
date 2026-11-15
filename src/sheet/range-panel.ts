@@ -49,7 +49,7 @@ function gearSection(document: PlotDocument, device: Device, coverage: Coverage)
   const rows: string[] = [
     row("Kind", stat(what)),
     ...(coverage.product ? [row("Product", stat(coverage.product))] : []),
-    row("Shape", canEdit() ? selectBox(`data-range-kind ${who}`, kinds, "Coverage shape") : stat(beam ? "Beam" : "Circle")),
+    row("Annotation", canEdit() ? selectBox(`data-range-kind ${who}`, kinds, "Coverage shape") : stat(beam ? "Beam" : "Circle")),
     row("Reach", input({ edit: "range-reach", value: own.reachFt === undefined ? "" : num(own.reachFt), label: "Reach", unit: "ft", numeric: true, placeholder: base ? num(base.reachFt) : "", data: `${who} title="${esc(base ? `Blank uses ${num(base.reachFt)} ft. ${base.source}` : "Reach in feet")}"` })),
   ];
   if (beam) {

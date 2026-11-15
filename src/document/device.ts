@@ -245,6 +245,23 @@ export type Device = {
   readonly wing?: string;
 };
 
+/** The id other Kal Voe apps know this Device by: its suite id, else its own id. */
+export function deviceSuiteId(device: Pick<Device, "id" | "suiteId">): string {
+  return device.suiteId ?? device.id;
+}
+
+/** A suite id, library link or wing read from a file: trimmed text, or nothing when blank or not text. */
+export function suiteText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim().slice(0, 200);
+  return text ? text : undefined;
+}
+
+function withSuiteText<K extends string>(key: K, value: unknown): { [P in K]?: string } {
+  const text = suiteText(value);
+  return (text ? { [key]: text } : {}) as { [P in K]?: string };
+}
+
 /** A turn in whole degrees, 0 to 359; null when it is not a number. */
 export function normalRotation(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
@@ -1271,10 +1288,13 @@ export function copyPlacedDevicesToSheet(input: {
     }
     const series = requireSeries(input.stencil, device.seriesId);
     const sequence = nextSequence(next, device.seriesId, floor, series);
+    // The copy is a new Device on another floor, so it takes no suite id (it is known by its own id) and
+    // follows its new Sheet's wing, the way its typed Location is dropped (duplicate.ts).
+    const { suiteId: _suiteId, wing: _wing, ...kept } = device;
     next = [
       ...next,
       {
-        ...device,
+        ...kept,
         id: newDeviceId(),
         name: formatDeviceName(series, floor, sequence),
         sequence,

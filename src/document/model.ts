@@ -1487,6 +1487,12 @@ function calibrateDrawingScaleOn(input: {
     if (!calibrated.pages.includes(underlay.source.page)) {
       continue;
     }
+    // Two crops of one page that do not meet are two drawings, such as a floor plan and an aerial on one
+    // design page: a Sheet that already has its own scale keeps it. Scaling the aerial on B02 rescaled the
+    // plan on B01 to 1" = 113'-9 7/8" and stretched every run on it, with no word (Rocket Sports gap 1).
+    if (underlay.clip && calibrated.underlay.clip && !clipsMeet(underlay.clip, calibrated.underlay.clip) && underlay.pageScales.some((scale) => scale.page === underlay.source.page)) {
+      continue;
+    }
     // The page is one drawing, so its scale carries to every Sheet that shows it, at that Sheet's own size:
     // a snap resizes this Sheet alone, and a floor cut over Sheets may show its pieces at two sizes. The
     // others took this Sheet's label unresized, and their lengths then read wrong (South Amboy B01 split
@@ -1520,6 +1526,11 @@ function calibrateDrawingScaleOn(input: {
     throw new PlotDocumentError("Drawing Scale must not change the title block");
   }
   return next;
+}
+
+/** Two crops of a page that share some of it (edges that touch count, as a floor cut in two does). */
+function clipsMeet(a: UnderlayClip, b: UnderlayClip): boolean {
+  return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
 }
 
 function pruneDocument(document: PlotDocument): PlotDocument {
@@ -2399,6 +2410,10 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
   // Held (a drag's frame, a quick edit on the plan): no page Plot draws has moved, and the settle that
   // follows runs this with the pages laid out. It was 14 of a held nudge's 19 ms on Hillsdale.
   if (drawnHeld > 0 || issuesWait > 0) return after;
+  // Only Notes or drawing-only Shapes changed (the notes finding their corner on a plan's first visit): no page
+  // Plot draws moved, and asking which Sheet carries the Board Schedule worked every closet's wall out again,
+  // 70 ms of opening a plan Sheet on Watchung (2026-11-15).
+  if (sameExcept(before, after, "sections", "selection", "lastOpenSheetId", "viewportViews", "scheduleView", "project") && samePagesFor(before, after)) return after;
   const keyOf = (sheet: Sheet): string | null => (sheet.generated ? `${sheet.generated.recipe}|${sheet.generated.key}` : null);
   // What a Sheet shows, by key: its own page, and each short schedule that shares it (set-schedules/sheets.ts).
   // A schedule that moves onto a shared Sheet, or back onto its own, takes its revisions along: the Sheet it

@@ -3,6 +3,9 @@ import { tracedWall, wallPhotoOf, type WallPhoto } from "./wall-photo.ts";
 import { TEXT, WEIGHT, pt, setBodyFace, shift, type Prim } from "../typical-gen/geometry.ts";
 import { contentHash, inkBox, type GeneratedColumn } from "../typical-drawing.ts";
 import { closetsOf, type Closet, type WallFieldHost } from "./closets.ts";
+import type { Device } from "../device.ts";
+import { sharedAnswer } from "../set-schedules/device-reads.ts";
+import { jobKey } from "../job-key.ts";
 import { closetGear, type ClosetGear, type GearItem } from "./gear.ts";
 import { wallPrims, sizeText } from "./draw-wall.ts";
 import { rackPrims } from "./draw-rack.ts";
@@ -380,9 +383,78 @@ const planMemo = new WeakMap<WallFieldHost, { gear: ClosetGear[]; entries: WallE
 export function wallFieldPlan(host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
   const known = planMemo.get(host);
   if (known) return known;
-  const plan = wallFieldPlanOf(host);
+  const plan = withClosetDevices(sharedPlan(host), host);
   planMemo.set(host, plan);
   return plan;
+}
+
+// A closet's Devices by id: a shared answer holds no Device, since inside a schedule's watch
+// (set-schedules/device-reads.ts) each Device is that watch's own Proxy.
+type PlainCloset = Omit<Closet, "headEnds" | "field"> & { readonly headEndIds: readonly string[]; readonly fieldIds: readonly string[] };
+type PlainGear = Omit<ClosetGear, "closet"> & { readonly closet: PlainCloset };
+type PlainPlan = { readonly gear: readonly PlainGear[]; readonly entries: readonly (Omit<WallEntry, "gear"> & { readonly at: number })[] };
+
+/**
+ * The plan is worked out once for every schedule that asks on one job: the BOM, the Enclosure Schedule check
+ * and Section G's pages each read it in their own watch, 25 to 28 ms each on Watchung's 537 Devices (2026-11-15).
+ * Keyed on the whole job and every hand change, since where he moved a wall box is part of the plan.
+ */
+const sharedPlan = sharedAnswer(
+  (host: WallFieldHost): PlainPlan => {
+    const plan = wallFieldPlanOf(host);
+    const at = new Map(plan.gear.map((g, i) => [g, i] as const));
+    return {
+      gear: plan.gear.map(({ closet: { headEnds, field, ...closet }, ...rest }) => ({ ...rest, closet: { ...closet, headEndIds: headEnds.map((d) => d.id), fieldIds: field.map((d) => d.id) } })),
+      entries: plan.entries.map(({ gear, ...entry }) => ({ ...entry, at: at.get(gear)! })),
+    };
+  },
+  (host) => {
+    const key = jobKey(host);
+    const at = key.indexOf("sections");
+    if (at >= 0 && at % 2 === 0) key[at + 1] = sectionsLessNotes(key[at + 1] as WallFieldHost["sections"]);
+    return [...key, "overrides", host.overrides];
+  },
+);
+
+let notesKept: { sections: WallFieldHost["sections"]; stands: WallFieldHost["sections"] } | null = null;
+
+/**
+ * The Sections as the wall plan reads them: a change to a Sheet's Notes alone keeps the same key, since no
+ * closet reads them. A plan Sheet's notes find their corner on its first visit, and the page card worked every
+ * closet's wall out again for that, 46 ms of opening a plan Sheet on Watchung (2026-11-15).
+ */
+function sectionsLessNotes(sections: WallFieldHost["sections"]): WallFieldHost["sections"] {
+  if (!sections) return sections;
+  if (notesKept && (notesKept.sections === sections || onlyNotesDiffer(notesKept.sections, sections))) {
+    notesKept = { sections, stands: notesKept.stands };
+    return notesKept.stands;
+  }
+  notesKept = { sections, stands: sections };
+  return sections;
+}
+
+function onlyNotesDiffer(a: WallFieldHost["sections"], b: NonNullable<WallFieldHost["sections"]>): boolean {
+  if (!a || a.length !== b.length) return false;
+  return a.every((sa, i) => {
+    const sb = b[i]!;
+    if (sa === sb) return true;
+    if (sa.sheets.length !== sb.sheets.length || !sameBut(sa, sb, "sheets")) return false;
+    return sa.sheets.every((ha, j) => ha === sb.sheets[j] || sameBut(ha, sb.sheets[j]!, "notes"));
+  });
+}
+
+function sameBut(a: object, b: object, skip: string): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  keys.delete(skip);
+  for (const key of keys) if ((a as Record<string, unknown>)[key] !== (b as Record<string, unknown>)[key]) return false;
+  return true;
+}
+
+function withClosetDevices(plain: PlainPlan, host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
+  const byId = new Map(host.devices.map((device) => [device.id, device] as const));
+  const of = (id: string): Device => byId.get(id)!;
+  const gear = plain.gear.map(({ closet: { headEndIds, fieldIds, ...closet }, ...rest }): ClosetGear => ({ ...rest, closet: { ...closet, headEnds: headEndIds.map(of), field: fieldIds.map(of) } }));
+  return { gear, entries: plain.entries.map(({ at, ...entry }) => ({ ...entry, gear: gear[at]! })) };
 }
 
 function wallFieldPlanOf(host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {

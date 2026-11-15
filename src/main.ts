@@ -5188,10 +5188,10 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
     });
     state.newSheetFloor = buildingFloor;
     render();
-    await persistOpen("Saved building floor");
-    setStatus(`Building floor ${floorLabel(buildingFloor)} on ${state.selectedSheetId}`);
+    await persistOpen("Saved floor");
+    setStatus(`Floor ${floorLabel(buildingFloor)} on ${state.selectedSheetId}`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't set building floor", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't set floor", "error");
   }
   render();
 }
@@ -5199,7 +5199,7 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
 async function placeOpenScheduleOnSheet(): Promise<void> {
   const kind = state.document?.scheduleView;
   if (!state.document || !state.selectedSheetId || !kind) {
-    setStatus("Open a schedule, then put it on the sheet", "error");
+    setStatus("Open a schedule, then put it on the page", "error");
     render();
     return;
   }
@@ -5209,10 +5209,10 @@ async function placeOpenScheduleOnSheet(): Promise<void> {
       action: { type: "placeSheetTable", sheetId: state.selectedSheetId, kind },
     });
     render();
-    await persistOpen("Saved schedule on the sheet");
-    setStatus("Schedule is on the sheet. Drag its title to move it.");
+    await persistOpen("Saved schedule on the page");
+    setStatus("Schedule is on the page. Drag its title to move it.");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't put the schedule on the sheet", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't put the schedule on the page", "error");
   }
   render();
 }
@@ -5481,7 +5481,7 @@ function togglePlaceMarker(): void {
   }
   if (state.pendingMarkerNoteId) {
     state.pendingMarkerNoteId = null;
-    setStatus("Done placing markers");
+    setStatus("Done placing keynotes");
     render();
     return;
   }
@@ -8052,7 +8052,7 @@ function provideSlots(): void {
     if (sheetId !== state.selectedSheetId) openSheet(sheetId);
     state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) } });
     syncSelectedDevice();
-    setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Device" : "Devices"} picked. ${row === "zone" ? "Type the zone in the Zone row" : "Choose in the Typical row"}.`);
+    setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Block" : "Blocks"} picked. ${row === "zone" ? "Type the zone in the Zone row" : "Choose in the Typical row"}.`);
     render();
   });
   checkPrintedNow.provide(() => {
@@ -8109,7 +8109,7 @@ function provideSlots(): void {
     // A moved, swapped or deleted Device is not a new one (second-path walk, 2026-11-10: "1 new Device" for one that moved).
     const kind = fresh.list.some((item) => item.kinds) ? "changed" : "new";
     // One undo step, however many clouds and Sheets.
-    if (!runSheetEdit(actions as PlotAction[], `Cloud ${count === 1 ? `a ${kind} Device` : `${kind} Devices`}`, `${actions.length} ${actions.length === 1 ? "cloud" : "clouds"} drawn around ${count} ${kind} ${count === 1 ? "Device" : "Devices"}, marked revision ${revision.trim()}`)) return;
+    if (!runSheetEdit(actions as PlotAction[], `Cloud ${count === 1 ? `a ${kind} Block` : `${kind} Blocks`}`, `${actions.length} ${actions.length === 1 ? "cloud" : "clouds"} drawn around ${count} ${kind} ${count === 1 ? "Block" : "Blocks"}, marked revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, newClouds: newCloudsOf(state.document), pastClouds: cloudsFromPastIssues(state.document) };
     render();
   });
@@ -8130,7 +8130,7 @@ function provideSlots(): void {
     const actions = allSheets(doc).filter((sheet) => numbers.includes(drawingNumber(sheet.id))).map((sheet): PlotAction => ({ type: "setIssueSheet", number: revision, sheetId: sheet.id, on: true }));
     if (actions.length === 0) return;
     // One undo step, however many Sheets.
-    if (!runSheetEdit(actions, `Put ${numbers.length === 1 ? "a Sheet" : "Sheets"} in revision ${revision}`, `${numbers.join(", ")} ${numbers.length === 1 ? "is" : "are"} now in revision ${revision}`)) return;
+    if (!runSheetEdit(actions, `Put ${numbers.length === 1 ? "a Page" : "Pages"} in revision ${revision}`, `${numbers.join(", ")} ${numbers.length === 1 ? "is" : "are"} now in revision ${revision}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, sets: setWarnings(state.document) };
     render();
   });

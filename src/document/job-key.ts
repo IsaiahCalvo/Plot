@@ -55,5 +55,16 @@ export function jobKeyLessPlotPages(host: object): unknown[] {
     drawnSheets.set(sections, sheets);
   }
   key.splice(at, 2);
-  return [...key, "sheets", ...sheets];
+  return [...key, "sheets", ...sheets.flatMap(partsLessNotes)];
+}
+
+/**
+ * A drawn Sheet's parts but its Notes, which no shared answer reads: a plan's notes find their corner on its
+ * first visit, and keyed on the whole Sheet the Next card worked the cable runs out again for it, 39 ms of
+ * opening a plan Sheet on Watchung (2026-11-15).
+ */
+function partsLessNotes(sheet: unknown): unknown[] {
+  const out: unknown[] = [sheet && typeof sheet === "object" ? "sheet" : sheet];
+  if (sheet && typeof sheet === "object") for (const [name, value] of Object.entries(sheet)) if (name !== "notes") out.push(name, value);
+  return out;
 }

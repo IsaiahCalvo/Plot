@@ -25,10 +25,10 @@ function brokenLayerText(): string {
 
 describe("file error words", () => {
   it("builds one shape of sentence for every damaged part", () => {
-    expect(damaged("A Layer setting on one Sheet")).toBe("A Layer setting on one Sheet is damaged.");
+    expect(damaged("A Layer setting on one Page")).toBe("A Layer setting on one Page is damaged.");
     expect(damaged("A Group", "it holds nothing")).toBe("A Group is damaged: it holds nothing.");
     expect(damagedAll("The Layers")).toBe("The Layers are damaged.");
-    expect(isDamagedPart(damaged("A Zone"))).toBe(true);
+    expect(isDamagedPart(damaged("A Location"))).toBe(true);
     expect(isDamagedPart("Cannot read properties of undefined")).toBe(false);
   });
 

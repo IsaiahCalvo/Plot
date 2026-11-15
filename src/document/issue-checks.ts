@@ -149,6 +149,8 @@ export type SetWarning =
   | { readonly kind: "noView"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly deviceId: string }
   /** Cables whose Cable Schedule row prints a blank To (issue-better.ts). */
   | { readonly kind: "noFarEnd"; readonly tags: readonly string[]; readonly deviceId: string }
+  /** A rack his choice made too small for the gear in it: the Rack Elevation draws units past its top (Rocket Sports gap 2). */
+  | { readonly kind: "rackFull"; readonly closet: string; readonly used: number; readonly holds: number }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
@@ -305,6 +307,7 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host));
   out.push(...wallsNotSurveyed(host));
+  out.push(...racksFull(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -342,6 +345,20 @@ function wallsNotSurveyed(host: Host): SetWarning[] {
   if (out.length < 2) return out;
   const [first, ...rest] = out as Extract<SetWarning, { kind: "wallNotSurveyed" }>[];
   return [{ ...first!, others: rest.map((one) => ({ closet: one.closet, number: one.number })) }];
+}
+
+/** Racks that hold less than the gear in them: the wall's own warning, which never reached the Issue box. */
+function racksFull(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const out: SetWarning[] = [];
+  for (const gear of wallFieldPlan(host as unknown as Parameters<typeof wallFieldPlan>[0]).gear) {
+    const rack = gear.rack;
+    const holds = rack?.frame.units;
+    if (!rack || gear.closet.setting.wall === "existing" || holds === undefined) continue;
+    const used = rack.items.reduce((sum, item) => sum + (item.rackU?.units ?? item.units ?? 0), 0);
+    if (used > holds) out.push({ kind: "rackFull", closet: gear.closet.name, used, holds });
+  }
+  return out;
 }
 
 /** Copper backbones (a CAT cable, A codes) between closets farther apart than a copper channel runs. */
@@ -740,6 +757,8 @@ export function setWarningText(warning: SetWarning): string {
         return `${all.length} closets' walls are marked existing and have no layout. ${pages.slice(0, 3).join("; ")}${pages.length > 3 ? `; and ${pages.length - 3} more pages` : ""}. Their pages print "Existing conditions, field verify" and the equipment to fit. Once a wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
       }
       return `${warning.closet}'s wall is marked existing and has no layout: ${warning.number} prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
+    case "rackFull":
+      return `${warning.closet}'s gear takes ${warning.used}U and its ${warning.holds}U rack holds ${warning.holds}U, so the Rack Elevation runs past the top. Pick a bigger rack: plot closet wall <job> "${warning.closet}" --rack auto (or a size), or hide a box it does not need.`;
     case "copperBackbone":
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
     case "runNoCloset":

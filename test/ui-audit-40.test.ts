@@ -61,7 +61,7 @@ describe("the Cable Types table (UI audit 40)", () => {
     const inSpec = (spec: unknown, id: string): boolean => (spec as { kind?: string; items?: { cableTypeId: string }[] } | null)?.kind === "list" && Boolean((spec as { items: { cableTypeId: string }[] }).items.some((item) => item.cableTypeId === id));
     const solo = school.cableTypes.find((type) => school.devices.filter((d) => inSpec(d.cable, type.id)).length + school.typicals.filter((t) => inSpec(t.defaultCable, type.id)).length === 1);
     if (!solo) return;
-    expect(refusal(school, solo.id)).toMatch(new RegExp(`^1 (Device|Typical) uses cable ${solo.code}\\. Give it another cable first$`));
+    expect(refusal(school, solo.id)).toMatch(new RegExp(`^1 (Block|Typical) uses cable ${solo.code}\\. Give it another cable first$`));
   });
 
   it("an error shows in the tip under its field, never below the fold, and Esc puts back the saved value", () => {

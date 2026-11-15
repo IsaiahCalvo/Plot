@@ -44,7 +44,7 @@ describe("UI audit 15", { timeout: 60000 }, () => {
     const total = patchingRowsOf(sample()).length;
     const words = pages.map((sheet) => pageSources(sample(), sheet).from.find((link) => link.label === "Rows")!.words);
     if (pages.length < 2) {
-      expect(words).toEqual([`${total} Devices`]);
+      expect(words).toEqual([`${total} Blocks`]);
       return;
     }
     const counts = words.map((w) => Number(/^(\d+) of /.exec(w)![1]));
