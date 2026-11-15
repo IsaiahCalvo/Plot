@@ -113,7 +113,7 @@ function constructionSegHtml(tool: DeskTool, circle: CircleConstruction, arc: Ar
 /** Rayon's Once / Loop on every Shape command; L toggles it while the command runs. */
 function repeatSegHtml(): string {
   const repeat = chromeState().drawRepeat;
-  return `<div class="seg" role="group" aria-label="After one Shape">${toggle("data-draw-repeat", "once", "Once", repeat === "once", "L")}${toggle("data-draw-repeat", "loop", "Loop", repeat === "loop", "L")}</div>`;
+  return `<div class="seg" role="group" aria-label="After one Annotation">${toggle("data-draw-repeat", "once", "Once", repeat === "once", "L")}${toggle("data-draw-repeat", "loop", "Loop", repeat === "loop", "L")}</div>`;
 }
 
 function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {

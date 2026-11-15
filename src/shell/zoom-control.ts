@@ -23,7 +23,7 @@ import { POLAR_STEPS } from "../document/tool-settings.ts";
  */
 
 const CHOICE_LABEL: Readonly<Record<string, string>> = {
-  "fit-sheet": "Fit sheet",
+  "fit-sheet": "Fit page",
   "fit-width": "Fit width",
   actual: "100%",
 };
