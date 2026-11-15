@@ -64,6 +64,14 @@ function mainPart(host: SystemHost, device: Device): PartSpec | undefined {
   return typical?.wiring?.parts.find((p) => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers);
 }
 
+/**
+ * A Verkada horn or speaker (V31's BZ11): Command sends its voice-down and alerts to it by name, so it rides no
+ * paging zone and no amplifier (Lacey, Montgomery, hub jobs 68, 69, 83: "Give HN a Zone" on every BZ11).
+ */
+export function isCommandSpeaker(host: SystemHost, device: Device): boolean {
+  return /^Verkada\b/i.test(mainPart(host, device)?.productId ?? "");
+}
+
 /** 0.5 -> "1/2", 0.25 -> "1/4", 0.125 -> "1/8", as Bogen's taps read; others plain. */
 export function tapWords(w: number): string {
   const frac: Record<string, string> = { "0.5": "1/2", "0.25": "1/4", "0.125": "1/8" };

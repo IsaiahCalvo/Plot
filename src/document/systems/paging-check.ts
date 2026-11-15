@@ -7,7 +7,7 @@ import { productNamedIn } from "./products.ts";
 import { homeClosetOf } from "../links/index.ts";
 import { longestOf } from "../set-schedules/paging.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
-import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
+import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
  * The paging checks (docs/reference/paging-design.md 5f): amplifier load,
@@ -45,7 +45,7 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
   }
   controllerCheck(out, host, amps);
   bundleCheck(out, host);
-  const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d));
+  const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d) && !isCommandSpeaker(host, d));
   if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));
   stations(out, host, speakers.filter((d) => isStation(host, d)));
   lensTieIn(out, host, speakers, amps);

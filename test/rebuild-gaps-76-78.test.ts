@@ -34,6 +34,13 @@ describe("rebuild gaps 76-3, 78-2", () => {
     await ok("typical", "swap-part", "School", "B5", "ML", "--part", "locknetics-mg600dt");
     expect((await ok("typical", "show", "School", "B5")).parts.join("\n")).toMatch(/Locknetics.*MG600DT/);
 
+    // Coordinator Nov 15 (jobs 68, 69, 83): a Verkada BZ11 horn (V31) rides no paging zone, so no "Give HN a Zone".
+    await ok("device", "add", "School", "--block", "HRN", "--sheet", "B01", "--at", "5,5", "--typical", "V31");
+    const { parsePlot } = await import("../src/document/model.ts");
+    const { pagingChecks } = await import("../src/document/systems/paging-check.ts");
+    const school = parsePlot(readFileSync(path.join(root, "School", "School.plt"), "utf8"));
+    expect(pagingChecks(school as never).filter((f) => /HRN-\S+ a Zone/.test(f.text))).toEqual([]);
+
     await ok("job", "new", "Fresh", "--name", "Fresh");
     const blocks = (await ok("block", "list", "Fresh")) as { block: string; defaultTypical?: string }[];
     expect(blocks.find((one) => one.block === "SV")?.defaultTypical).toBe("M5");

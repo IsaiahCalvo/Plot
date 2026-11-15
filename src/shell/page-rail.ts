@@ -28,7 +28,7 @@ import { NEXT_STEP_TARGET, nextStep } from "../document/next-step.ts";
 import { deviceField } from "../document/device.ts";
 import { clockDevices, isWireless } from "../document/systems/clock-roles.ts";
 import { isButton, isHead, isStrobe, lensDevices } from "../document/systems/lens-roles.ts";
-import { isAmplifier, isIpSpeaker, isPagingSpeaker, isStationSpeaker } from "../document/systems/paging-zones.ts";
+import { isAmplifier, isIpSpeaker, isPagingSpeaker, isCommandSpeaker, isStationSpeaker } from "../document/systems/paging-zones.ts";
 
 /**
  * The rail with nothing picked (right-rail redesign, 2026-10-07): this page,
@@ -147,7 +147,7 @@ export function pagingSteps(document: PlotDocument, sheetId: string): { speakers
     // The clock check's rule (systems/clock-check.ts): wireless and wired clocks take their time from a master.
     const clocks = clockDevices(document);
     if (!clocks.some((clock) => clock.role === "mc")) made.noMaster = clocks.filter((clock) => isWireless(clock.role) || clock.role === "cl").length;
-    const speakers = document.devices.filter((device) => isWork(device) && isPagingSpeaker(document, device) && !isStationSpeaker(document, device));
+    const speakers = document.devices.filter((device) => isWork(device) && isPagingSpeaker(document, device) && !isStationSpeaker(document, device) && !isCommandSpeaker(document, device));
     for (const device of speakers) {
       if (deviceField(device, "zone").trim() || device.placement.kind !== "placed") continue;
       made.noZone.set(device.placement.sheetId, [...(made.noZone.get(device.placement.sheetId) ?? []), device.id]);

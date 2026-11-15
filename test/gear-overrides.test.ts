@@ -146,6 +146,7 @@ describe("wall layout gear overrides", { timeout: 60000 }, () => {
     const gear = mdf(doc);
     expect(() => modelActions(gear, findBox(gear, "ACP-1-01"), "AC62")).toThrow("ACP-1-01 is a Device on the plan. Change it there.");
     expect(() => hideActions(doc, gear, findBox(gear, "LPS-1-01"), true)).toThrow("LPS-1-01 is part of ACP-1-01, a panel on the plan. Delete or move ACP-1-01 there.");
+    expect(() => modelActions(gear, findBox(gear, "LPS-1-01"), "AL175ULX")).toThrow("plot panel supply <job> ACP-1-01 LPS1 --model");
     expect(() => modelActions(gear, findBox(gear, "RACK-1-01"), "RACK12")).toThrow(/plot closet wall --rack/);
     expect(() => modelActions(gear, findBox(gear, "UPS-1"), "PDU8S")).toThrow(/is a PDU, not a UPS/);
     expect(() => offsetActions(gear, findBox(gear, "UPS-1"), { dxIn: 2, dyIn: 0 })).toThrow(/sits in the rack/);

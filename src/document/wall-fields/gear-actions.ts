@@ -43,10 +43,13 @@ export const boxName = (item: GearItem): string => item.tag || item.label;
 
 const set = (closetKey: string, slot: string, prop: GearProp, value: unknown, by: OverrideBy): OverrideAction => ({ type: "setOverride", key: gearKey(closetKey, slot, prop), value, by });
 
-function why(item: GearItem, gear: ClosetGear): string {
+function why(item: GearItem, gear: ClosetGear, retype = true): string {
   if (fixedBox(item)) {
-    if (item.kind === "rack") return `A rack has no model to type: pick its size in ${gear.closet.name}'s card (plot closet wall --rack). To say who furnishes it, give --by others alone; the Bill of Materials then lists it "by others".`;
+    if (item.kind === "rack") return `A rack has no model to type: pick its size in ${gear.closet.name}'s card (plot closet wall --rack 4|6|12|18|25|42). To say who furnishes it, give --by others alone; the Bill of Materials then lists it "by others".`;
     const name = boxName(item);
+    // A panel's own supply is picked on the panel (Precision Textiles, hub job 91: gear set refused LPS-1-01 with no way on).
+    const supply = /^([LD]PS)/i.exec(name)?.[1]?.toUpperCase();
+    if (retype && item.panelTag && item.panelTag !== name && supply) return `${name} is ${item.panelTag}'s supply. Retype it on the panel: plot panel supply <job> ${item.panelTag} ${supply}1 --model AL175ULX (any model, or none, or --plot).`;
     if (item.panelTag && item.panelTag !== name) return `${name} is part of ${item.panelTag}, a panel on the plan. Change ${item.panelTag} there.`;
     return `${name} is a Device on the plan. Change it there.`;
   }
@@ -140,7 +143,7 @@ export function byActions(gear: ClosetGear, row: BoxRow, value: boolean | null, 
 export function hideActions(host: OverrideHost, gear: ClosetGear, row: BoxRow, hide: boolean, by: OverrideBy = "desk"): OverrideAction[] {
   const { item } = row;
   if (item.added || item.key.startsWith(ADD_SLOT)) return hide ? resetActions(host, gear.closet.key, item.key) : [];
-  if (hide && fixedBox(item)) throw new GearError(why(item, gear).replace(/Change (.+) there\.$/, "Delete or move $1 there."));
+  if (hide && fixedBox(item)) throw new GearError(why(item, gear, false).replace(/Change (.+) there\.$/, "Delete or move $1 there."));
   if (!hide) return row.hidden ? [set(gear.closet.key, item.key, "hidden", undefined, by)] : [];
   return row.hidden ? [] : [set(gear.closet.key, item.key, "hidden", true, by)];
 }
