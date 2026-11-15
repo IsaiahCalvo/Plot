@@ -138,7 +138,7 @@ describe("bughunt 30: the job's Excel after Plot renumbers tags", { timeout: 600
     expect(docOf(job).devices.find((d) => d.id === third)!.name).toBe("C-1-02");
     const reply = await ok("patching", "apply", job);
     // The deleted camera's row is listed, not added back as an Unplaced Device.
-    expect(reply.review).toEqual([{ tag: "C-1-02", why: "You deleted this Device in Plot after Plot wrote this file." }]);
+    expect(reply.review).toEqual([{ tag: "C-1-02", why: "You deleted this Block in Plot after Plot wrote this file." }]);
     const doc = docOf(job);
     expect(doc.devices.find((d) => d.id === third)!.patch.ip).toBe("10.20.0.13");
     expect(doc.devices.map((d) => d.name).sort()).toEqual(["C-1-01", "C-1-02", "C-1-03"]);

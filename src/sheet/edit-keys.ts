@@ -110,7 +110,7 @@ function onKey(event: KeyboardEvent): void {
       armTool.peek()?.("select");
       return;
     }
-    if (!commitTyped() && !s.picking) say("Click on the Sheet to go on, or press Esc");
+    if (!commitTyped() && !s.picking) say("Click on the Page to go on, or press Esc");
     return;
   }
   if (event.key === "Tab" && currentArgs().length > 1) {

@@ -145,7 +145,7 @@ export function chamferCorner(first: LineEnds, second: LineEnds, distanceIn: num
 
 function linePair(sheet: Sheet, firstId: string, secondId: string): { first: Shape; second: Shape; firstEnds: LineEnds; secondEnds: LineEnds } {
   if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) {
-    throw new Error("The Shapes Layer is locked on this Sheet. Unlock it in Layers first.");
+    throw new Error("The Annotations Layer is locked on this Page. Unlock it in Layers first.");
   }
   if (firstId === secondId) {
     throw new Error("Pick two different lines");

@@ -45,7 +45,7 @@ export function selectPrevious(): boolean {
   if (!d) return false;
   const items = previousPick(d.document, d.sheet.id);
   if (items.length === 0) {
-    say("No previous selection on this Sheet");
+    say("No previous selection on this Page");
     return false;
   }
   setPicks(items);

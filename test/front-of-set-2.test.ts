@@ -111,7 +111,7 @@ describe("the Drawing List", () => {
 
   it("refuses a second list Sheet while the list shares the Legend", () => {
     const doc = act(job(1), { type: "setFrontCombine", combine: true });
-    expect(() => act(doc, { type: "addListSheet" })).toThrow(/own Sheet first/);
+    expect(() => act(doc, { type: "addListSheet" })).toThrow(/own Page first/);
   });
 });
 

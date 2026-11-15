@@ -28,7 +28,7 @@ const five: SelectionBarFacts = { count: 5, devices: 5, canMoveSheet: true, hasC
 describe("the bar's verbs off the plan", () => {
   it("gives a pick from a table or a page Plot draws Move to Sheet, Send to closet, Typical and Delete, not Duplicate", () => {
     expect(selectionBarButtons(five).map((b) => b.id)).toEqual(["move-sheet", "closet", "typical", "status", "delete"]);
-    expect(selectionWord(five)).toBe("5 Devices");
+    expect(selectionWord(five)).toBe("5 Blocks");
     expect(selectionBarButtons({ ...five, onPlan: true }).map((b) => b.id)).toEqual(["move-sheet", "duplicate", "closet", "typical", "status", "delete"]);
     // Older callers pass no onPlan: the plan's bar is unchanged.
     const { onPlan: _skip, ...plan } = five;
@@ -38,7 +38,7 @@ describe("the bar's verbs off the plan", () => {
   it("says why a verb is missing, in plain words, on a small info mark", () => {
     expect(missingVerbs(five)).toBe("To duplicate, pick them on the plan.");
     expect(missingVerbs({ ...five, count: 1, devices: 1, oneName: "C-1-01" })).toBe("To duplicate, pick it on the plan.");
-    expect(missingVerbs({ ...five, onPlan: true, canMoveSheet: false, hasClosets: false })).toBe("Move to Sheet shows once the job has a second plan Sheet. Send to closet shows once the job has a closet.");
+    expect(missingVerbs({ ...five, onPlan: true, canMoveSheet: false, hasClosets: false })).toBe("Move to Page shows once the job has a second plan Page. Send to closet shows once the job has a closet.");
     expect(missingVerbs({ ...five, onPlan: true })).toBe("");
     expect(missingVerbs({ count: 2, devices: 0, canMoveSheet: false, hasClosets: false, onPlan: false })).toBe("");
     expect(missingVerbs({ ...five, readOnly: true })).toBe("");

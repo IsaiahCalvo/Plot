@@ -151,7 +151,7 @@ export function typicalDeletedWords(
   const blocks = new Set(document.stencil.blocks.filter((block) => block.defaultTypicalId === typical.id).map((block) => block.id));
   const count = document.devices.filter((device) => blocks.has(device.blockId) && !device.typical?.override).length;
   if (count === 0) return `${code} deleted`;
-  return `${code} deleted. ${count === 1 ? "1 Device that took it from its Block has" : `${count} Devices that took it from their Block have`} no Typical now. Ctrl Z brings it back.`;
+  return `${code} deleted. ${count === 1 ? "1 Block that took it as its default has" : `${count} Blocks that took it as their default have`} no Typical now. Ctrl Z brings it back.`;
 }
 
 /** The Sections with every Sheet's notes swapped to the new codes; the same array when nothing changes. */

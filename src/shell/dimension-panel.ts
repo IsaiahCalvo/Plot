@@ -68,11 +68,11 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
   );
   const length = formatDimensionLength(dimensionLayout(geom).lengthIn, scale, geom.roundIn);
   const unlink = geom.aLink || geom.bLink
-    ? `<button type="button" class="pp-join" data-dim-unlink ${target} title="Let go of the Shapes it is tied to" aria-label="Unlink">${icon("unlock", 14)}</button>`
+    ? `<button type="button" class="pp-join" data-dim-unlink ${target} title="Let go of the Annotations it is tied to" aria-label="Unlink">${icon("unlock", 14)}</button>`
     : "";
   const props = [
     row("Length", `<span class="pp-static num">${esc(length)}</span>`),
-    scale ? "" : `<p class="pp-note">No Drawing Scale on this Sheet, so this reads paper inches.</p>`,
+    scale ? "" : `<p class="pp-note">No Drawing Scale on this Page, so this reads paper inches.</p>`,
     // With nothing to unlink it reads as plain words, as Length does, not as a field.
     row("Linked", unlink ? `<div class="pp-joined"><span class="pp-static">${tieWord(geom)}</span>${unlink}</div>` : `<span class="pp-static">${tieWord(geom)}</span>`),
   ].join("");

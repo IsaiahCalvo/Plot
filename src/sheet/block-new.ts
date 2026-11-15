@@ -69,7 +69,7 @@ function esc(value: string): string {
 
 /** The button at the foot of the Blocks list. */
 export function newBlockButtonHtml(edit: boolean): string {
-  return `<div class="stencil-new"><button type="button" class="p-btn is-ghost" data-block-new ${edit ? "" : "disabled"} title="Add a Block for a device the Stencil does not have">${icon("plus", 14)}New Block</button></div>`;
+  return `<div class="stencil-new"><button type="button" class="p-btn is-ghost" data-block-new ${edit ? "" : "disabled"} title="Add a Block for a device the Template does not have">${icon("plus", 14)}New Block</button></div>`;
 }
 
 export function newBlockDialogHtml(document: PlotDocument): string {
@@ -88,7 +88,7 @@ export function newBlockDialogHtml(document: PlotDocument): string {
           <h2 id="block-new-title">New Block</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-block-new-cancel aria-label="Close">${icon("x", 16)}</button>
         </div>
-        <p class="dialog-sub">For a device the Stencil has no Block for. Its Devices number from the tag prefix, like PA-1-01.</p>
+        <p class="dialog-sub">For a device the Template has no Block for. Its Blocks number from the tag prefix, like PA-1-01.</p>
         <label>Name<input type="text" data-kind="name" name="name" maxlength="40" placeholder="Vape sensor" autocomplete="off" spellcheck="false" /></label>
         <div class="block-new-symbol">
           <label>Plan symbol<select name="figure">${symbols}</select></label>

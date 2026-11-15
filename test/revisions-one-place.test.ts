@@ -78,7 +78,7 @@ describe("a title block reads its rows from the set's issues", () => {
     let doc = act(issuedJob(), { type: "recordIssue", issue: { number: "1", date: "", description: "Moved C-1-01", basis: "", by: "IC", sheetIds: ["B1"] } });
     expect(words(doc, "B2")).toEqual(["Submittal"]);
     expect(words(doc, "B1")).toEqual(["Submittal", "Moved C-1-01"]);
-    expect(() => act(doc, { type: "deleteSheetRevision", sheetId: "B1", slot: 1 })).toThrow("Revision 1 went out on this Sheet alone, so it stays. Every revision goes out on at least one Sheet.");
+    expect(() => act(doc, { type: "deleteSheetRevision", sheetId: "B1", slot: 1 })).toThrow("Revision 1 went out on this Page alone, so it stays. Every revision goes out on at least one Page.");
     doc = act(doc, { type: "setIssueSheet", number: "1", sheetId: "B2", on: true });
     expect(words(doc, "B2")).toEqual(["Submittal", "Moved C-1-01"]);
   });
@@ -231,7 +231,7 @@ describe("plot front revision --edit", () => {
   it("says what is wrong and writes nothing", async () => {
     expect((await fails("front", "revision", JOB, "--edit", "4", "--description", "x")).error).toBe("There is no revision 4 in the Drawing List. It has: 0.");
     expect((await fails("front", "revision", JOB, "--edit", "0")).error).toMatch(/^Say what to change/);
-    expect((await fails("front", "revision", JOB, "--edit", "0", "--leave-out", "A01,A02,A03,B01,B02")).error).toMatch(/went out on this Sheet alone/);
+    expect((await fails("front", "revision", JOB, "--edit", "0", "--leave-out", "A01,A02,A03,B01,B02")).error).toMatch(/went out on this Page alone/);
     expect(words(doc(), "B2")).toEqual(["Submittal"]);
   });
 });

@@ -67,6 +67,6 @@ describe("a plan marked not to scale", () => {
   });
 
   it("is a plan Sheet's mark only", () => {
-    expect(() => act(job(), { type: "setSheetNotToScale", sheetId: "A1", on: true })).toThrow(/Only a plan Sheet/);
+    expect(() => act(job(), { type: "setSheetNotToScale", sheetId: "A1", on: true })).toThrow(/Only a plan Page/);
   });
 });

@@ -6,5 +6,5 @@ import { icon } from "./icons.ts";
  * word to "3/64"…" at 1440; Rayon keeps view controls up by the page tabs.
  */
 export function splitButtonHtml(): string {
-  return `<span class="tab-views-sep" aria-hidden="true"></span><button type="button" class="icon-btn strip-split tab-views" data-split-menu aria-haspopup="menu" aria-label="Views" data-tip="Views: one Sheet, a split, or the whole set" data-tip-side="bottom">${icon("splitColumns")}</button>`;
+  return `<span class="tab-views-sep" aria-hidden="true"></span><button type="button" class="icon-btn strip-split tab-views" data-split-menu aria-haspopup="menu" aria-label="Views" data-tip="Views: one Page, a split, or the whole set" data-tip-side="bottom">${icon("splitColumns")}</button>`;
 }

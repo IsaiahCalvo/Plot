@@ -33,7 +33,7 @@ function cellsOf(kind: OpenScheduleKind, document: PlotDocument): { headers: rea
   }
   const rows = scheduleRowsOf(document, kind);
   return {
-    headers: ["Tag", "Type", "Sheet", "Description"],
+    headers: ["Tag", "Type", "Page", "Description"],
     rows: rows.map((row) => scheduleCells(row)),
   };
 }

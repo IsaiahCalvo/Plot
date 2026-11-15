@@ -27,13 +27,13 @@ describe("the Board Schedule shares the Enclosure Schedule's Sheet", () => {
 
   it("goes back to H01 with --own-sheet, the Panel Type page to H02, and shares again with --share, each as one step", async () => {
     const own = await ok("schedule", "sheets", JOB, "board", "--own-sheet");
-    expect(own.label).toBe("Give the Board Schedule its own Sheet");
+    expect(own.label).toBe("Give the Board Schedule its own Page");
     expect(await pagesIn("H")).toEqual(["H01 boardSchedule", "H02 panelType"]);
     await ok("undo", JOB);
     expect(await pagesIn("H")).toEqual(["H01 panelType"]);
     await ok("redo", JOB);
     const share = await ok("schedule", "sheets", JOB, "board", "--share");
-    expect(share.label).toBe("Let the Board Schedule share a Sheet");
+    expect(share.label).toBe("Let the Board Schedule share a Page");
     expect(await pagesIn("H")).toEqual(["H01 panelType"]);
   });
 

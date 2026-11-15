@@ -959,7 +959,7 @@ export function translateShape(shape: Shape, dxIn: number, dyIn: number): Shape 
 export function copyShapeOn(sheet: Sheet, shapeId: string, dxIn: number, dyIn: number): Sheet {
   const found = sheet.shapes.find((shape) => shape.id === shapeId);
   if (!found) {
-    throw new Error("That Shape is not on this Sheet");
+    throw new Error("That Annotation is not on this Page");
   }
   const copy = translateShape({ ...found, id: crypto.randomUUID() }, dxIn, dyIn);
   return { ...sheet, shapes: [...sheet.shapes, copy] };
@@ -1291,7 +1291,7 @@ export function setShapeEnd(shape: Shape, end: ShapeEnd, point: Point): Shape {
     return { ...shape, geom: setWallEnd(shape.geom, end, requirePoint(point, "Wall end")) };
   }
   if (shape.geom.kind === "divider") {
-    return { ...shape, geom: { ...shape.geom, [end]: requirePoint(point, "Zone divider end") } };
+    return { ...shape, geom: { ...shape.geom, [end]: requirePoint(point, "Location divider end") } };
   }
   if (shape.geom.kind === "matchline") {
     return { ...shape, geom: { ...shape.geom, [end]: requirePoint(point, "Match line end") } };
@@ -1299,14 +1299,14 @@ export function setShapeEnd(shape: Shape, end: ShapeEnd, point: Point): Shape {
   if (shape.geom.kind !== "line" && shape.geom.kind !== "arrow") {
     throw new Error("Only a Line or an Arrow has ends to drag");
   }
-  requirePoint(point, "Shape end");
+  requirePoint(point, "Annotation end");
   return { ...shape, geom: { ...shape.geom, [end]: point } };
 }
 
 function replaceShape(sheet: Sheet, shapeId: string, change: (shape: Shape) => Shape): Sheet {
   const found = sheet.shapes.find((shape) => shape.id === shapeId);
   if (!found) {
-    throw new Error("That Shape is not on this Sheet");
+    throw new Error("That Annotation is not on this Page");
   }
   return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === shapeId ? change(shape) : shape)) };
 }
@@ -1314,18 +1314,18 @@ function replaceShape(sheet: Sheet, shapeId: string, change: (shape: Shape) => S
 export function moveShapesOn(sheet: Sheet, shapeIds: readonly string[], dxIn: number, dyIn: number): Sheet {
   const wanted = new Set(shapeIds);
   if (wanted.size === 0) {
-    throw new Error("Pick a Shape before you move it");
+    throw new Error("Pick an Annotation before you move it");
   }
   for (const id of wanted) {
     if (!sheet.shapes.some((shape) => shape.id === id)) {
-      throw new Error("That Shape is not on this Sheet");
+      throw new Error("That Annotation is not on this Page");
     }
   }
   return { ...sheet, shapes: sheet.shapes.map((shape) => (wanted.has(shape.id) ? translateShape(shape, dxIn, dyIn) : shape)) };
 }
 
 export function resizeShapeOn(sheet: Sheet, shapeId: string, box: Box): Sheet {
-  requireSize(Math.max(box.widthIn, MIN_SHAPE_IN), Math.max(box.heightIn, MIN_SHAPE_IN), "Shape");
+  requireSize(Math.max(box.widthIn, MIN_SHAPE_IN), Math.max(box.heightIn, MIN_SHAPE_IN), "Annotation");
   return replaceShape(sheet, shapeId, (shape) => resizeInFrame(shape, box));
 }
 
@@ -1454,7 +1454,7 @@ export function arcFromConstruction(construction: ArcConstruction, points: reado
 }
 
 export function dropTestShapeOn(sheet: Sheet, xIn: number, yIn: number): Sheet {
-  const point = requireViewportDrop(sheet, xIn, yIn, "Shape");
+  const point = requireViewportDrop(sheet, xIn, yIn, "Annotation");
   const half = TEST_SHAPE_IN / 2;
   const shape: Shape = {
     id: crypto.randomUUID(),
@@ -1471,7 +1471,7 @@ export function dropTestShapeOn(sheet: Sheet, xIn: number, yIn: number): Sheet {
 
 export function deleteShapeOn(sheet: Sheet, shapeId: string): Sheet {
   if (!sheet.shapes.some((shape) => shape.id === shapeId)) {
-    throw new Error("That Shape is not on this Sheet");
+    throw new Error("That Annotation is not on this Page");
   }
   return { ...sheet, shapes: sheet.shapes.filter((shape) => shape.id !== shapeId) };
 }
@@ -1494,11 +1494,11 @@ function parseDash(value: unknown): readonly number[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("A Shape's dash pattern is damaged.");
+    throw new Error("An Annotation's dash pattern is damaged.");
   }
   return value.map((item) => {
     if (typeof item !== "number" || !Number.isFinite(item) || item < 0) {
-      throw new Error("A Shape's dash pattern is damaged.");
+      throw new Error("An Annotation's dash pattern is damaged.");
     }
     return item;
   });
@@ -1551,12 +1551,12 @@ function parseGlue(key: "aGlue" | "bGlue", value: unknown): { aGlue?: LineGlue }
 
 function parseGeom(value: unknown): ShapeGeom {
   if (!isRecord(value) || typeof value.kind !== "string") {
-    throw new Error("A Shape's drawing is damaged.");
+    throw new Error("An Annotation's drawing is damaged.");
   }
   if (value.kind === "line" || value.kind === "arrow") {
-    const a = requirePoint(value.a, "Shape start");
-    const b = requirePoint(value.b, "Shape end");
-    const mid = value.mid == null ? null : requirePoint(value.mid, "Shape bend");
+    const a = requirePoint(value.a, "Annotation start");
+    const b = requirePoint(value.b, "Annotation end");
+    const mid = value.mid == null ? null : requirePoint(value.mid, "Annotation bend");
     if (value.kind === "arrow") {
       return { kind: "arrow", a, b, mid, heads: parseHeads(value.heads), ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
     }
@@ -1687,12 +1687,12 @@ function parseGeom(value: unknown): ShapeGeom {
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);
   }
-  throw new Error("A Shape's drawing is damaged.");
+  throw new Error("An Annotation's drawing is damaged.");
 }
 
 export function parseShape(value: unknown): Shape {
   if (!isRecord(value) || typeof value.id !== "string") {
-    throw new Error("A Shape is damaged.");
+    throw new Error("An Annotation is damaged.");
   }
   if (value.geom !== undefined) {
     return {
@@ -1725,7 +1725,7 @@ export function parseShape(value: unknown): Shape {
     !Number.isFinite(heightIn) ||
     heightIn <= 0
   ) {
-    throw new Error("A Shape is damaged.");
+    throw new Error("An Annotation is damaged.");
   }
   return {
     id: value.id,
@@ -1744,7 +1744,7 @@ export function parseShapes(value: unknown): Shape[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("The Shapes are damaged.");
+    throw new Error("The Annotations are damaged.");
   }
   return value.map(parseShape);
 }

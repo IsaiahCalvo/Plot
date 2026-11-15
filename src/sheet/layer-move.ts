@@ -54,9 +54,9 @@ export function moveToLayer(items: readonly PickItem[], layerId: string): boolea
   const states = desk.sheet.layerStates;
   // A move is routine and shows on the canvas; a move out of sight is news.
   const word = isLayerHidden(states, layerId)
-    ? `Moved to ${layer.name}. That Layer is hidden on this Sheet.`
+    ? `Moved to ${layer.name}. That Layer is hidden on this Page.`
     : isLayerLocked(states, layerId)
-      ? `Moved to ${layer.name}. That Layer is locked on this Sheet.`
+      ? `Moved to ${layer.name}. That Layer is locked on this Page.`
       : items.length === 1 ? `Moved to ${layer.name}` : `Moved ${items.length} to ${layer.name}`;
   return host.run({ type: "moveItemsToLayer", sheetId: desk.sheet.id, items, layerId }, word);
 }

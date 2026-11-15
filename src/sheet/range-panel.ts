@@ -49,13 +49,13 @@ function gearSection(document: PlotDocument, device: Device, coverage: Coverage)
   const rows: string[] = [
     row("Kind", stat(what)),
     ...(coverage.product ? [row("Product", stat(coverage.product))] : []),
-    row("Shape", canEdit() ? selectBox(`data-range-kind ${who}`, kinds, "Coverage shape") : stat(beam ? "Beam" : "Circle")),
+    row("Annotation", canEdit() ? selectBox(`data-range-kind ${who}`, kinds, "Coverage shape") : stat(beam ? "Beam" : "Circle")),
     row("Reach", input({ edit: "range-reach", value: own.reachFt === undefined ? "" : num(own.reachFt), label: "Reach", unit: "ft", numeric: true, placeholder: base ? num(base.reachFt) : "", data: `${who} title="${esc(base ? `Blank uses ${num(base.reachFt)} ft. ${base.source}` : "Reach in feet")}"` })),
   ];
   if (beam) {
     const width = own.angleDeg === undefined ? "" : num(own.angleDeg);
     rows.push(row("Beam width", input({ edit: "range-angle", value: width, label: "Beam width", unit: "°", numeric: true, placeholder: num(coverage.angleDeg), data: who })));
-    rows.push(row("Heading", input({ edit: "range-heading", value: num(coverage.headingDeg), label: "Heading", unit: "°", numeric: true, data: `${who} title="0 points up the sheet, 90 right"` })));
+    rows.push(row("Heading", input({ edit: "range-heading", value: num(coverage.headingDeg), label: "Heading", unit: "°", numeric: true, data: `${who} title="0 points up the page, 90 right"` })));
     rows.push(aimRow(document, device, sheet));
   }
   if (base) rows.push(note(base.source.startsWith("Plot") ? base.source : `From ${base.source}.`));
@@ -73,7 +73,7 @@ function aimRow(document: PlotDocument, device: Device, sheet: Sheet | undefined
   const others = sheet
     ? document.devices.filter((item) => item.id !== device.id && item.placement.kind === "placed" && item.placement.sheetId === sheet.id && deviceCoverage(document, item)?.kind === "beam")
     : [];
-  if (others.length === 0) return row("Aim at", stat("No other radio on this Sheet"));
+  if (others.length === 0) return row("Aim at", stat("No other radio on this Page"));
   const linked = device.range?.linkTo;
   const options = [{ value: "", label: "Pick a radio", on: !others.some((item) => item.id === linked) }, ...others.map((item) => ({ value: item.id, label: item.name, on: item.id === linked }))];
   return row("Aim at", canEdit() ? selectBox(`data-range-aim data-device-id="${esc(device.id)}"`, options, "Aim at") : stat(others.find((item) => item.id === linked)?.name ?? "None"));
@@ -100,7 +100,7 @@ function lockSection(document: PlotDocument, device: Device): string {
     if (coverage && feet !== null && (!near || feet - coverage.reachFt < near.feet - near.reachFt)) near = { name: item.name, feet, reachFt: coverage.reachFt };
   }
   const own = deviceCoverage(document, device);
-  if (!near && !own) return section("coverage", "Coverage", note("No gateway on this Sheet. Place one to check this lock.") + sheetHints(sheet));
+  if (!near && !own) return section("coverage", "Coverage", note("No gateway on this Page. Place one to check this lock.") + sheetHints(sheet));
   const body = near
     ? row("Gateway", stat(`${near.name}, ${ft(near.feet)}`, `It reaches ${ft(near.reachFt)}`)) +
       note(near.feet <= near.reachFt ? `In reach: ${near.name} reaches ${ft(near.reachFt)}.` : `Out of reach. ${near.name} reaches ${ft(near.reachFt)}.`, near.feet <= near.reachFt ? "" : "data-range-warn")

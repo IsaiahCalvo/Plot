@@ -153,7 +153,7 @@ describe("typing Notes", () => {
     await page.keyboard.press("ArrowUp");
     await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label")), { timeout: 10_000 }).toBe("Note 1");
     // Place marker uses the picked note, and stays armed for another.
-    await page.click('.left-panel button:has-text("Place marker")');
+    await page.click('.left-panel button:has-text("Place keynote")');
     const frame = await page.locator("[data-viewport]").boundingBox();
     await page.mouse.click(frame!.x + frame!.width * 0.3, frame!.y + frame!.height * 0.3);
     await page.mouse.click(frame!.x + frame!.width * 0.5, frame!.y + frame!.height * 0.4);

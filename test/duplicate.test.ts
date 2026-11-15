@@ -235,9 +235,9 @@ describe("Duplicate Sheet", () => {
 
   it("rejects an empty or invalid building floor", () => {
     const document = withSheet(1);
-    expect(() => duplicate(document, 0, true)).toThrow(/Type a building floor of 1 or more/);
-    expect(() => duplicate(document, 1.25, true)).toThrow(/Type a building floor of 1 or more/);
-    expect(() => duplicate(document, -12, true)).toThrow(/Type a building floor of 1 or more/);
+    expect(() => duplicate(document, 0, true)).toThrow(/Type a floor of 1 or more/);
+    expect(() => duplicate(document, 1.25, true)).toThrow(/Type a floor of 1 or more/);
+    expect(() => duplicate(document, -12, true)).toThrow(/Type a floor of 1 or more/);
   });
 
   it("duplicates a Sheet with no Devices", () => {

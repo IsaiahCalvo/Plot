@@ -120,7 +120,7 @@ export function addEnlargedPlan(sheet: Sheet, input: Extract<EnlargedPlanOp, { o
 
 function withPlan(sheet: Sheet, id: string, change: (plan: EnlargedPlan) => EnlargedPlan | null): Sheet {
   const plans = sheet.enlargedPlans ?? [];
-  if (!plans.some((plan) => plan.id === id)) throw new EnlargedPlanError("That enlarged plan is not on this Sheet");
+  if (!plans.some((plan) => plan.id === id)) throw new EnlargedPlanError("That enlarged plan is not on this Page");
   const next = plans.flatMap((plan) => {
     if (plan.id !== id) return [plan];
     const changed = change(plan);

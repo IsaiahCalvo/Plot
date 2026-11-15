@@ -63,7 +63,7 @@ function requireSide(value: number, label: string): number {
     throw new Error(`That ${label} is too small to draw`);
   }
   if (value > MAX_SYMBOL_IN) {
-    throw new Error(`That ${label} is wider than the Sheet`);
+    throw new Error(`That ${label} is wider than the Page`);
   }
   return value;
 }
@@ -88,7 +88,7 @@ export function placeSymbolOn(
   }
   const layerId = input.layerId ?? layerForCategory(symbol.category);
   if (isLayerLocked(sheet.layerStates, layerId)) {
-    throw new Error("That Layer is locked on this Sheet");
+    throw new Error("That Layer is locked on this Page");
   }
   const at = requireViewportPoint(sheet, input.at, symbol.name);
   const size = paperSizeOf(symbol, sheet);
@@ -117,10 +117,10 @@ export function placeSymbolOn(
 export function editSymbolOn(sheet: Sheet, input: { shapeId: string; patch: SymbolPatch }): Sheet {
   const found = sheet.shapes.find((shape) => shape.id === input.shapeId);
   if (!found || found.geom.kind !== "symbol") {
-    throw new Error("That symbol is not on this Sheet");
+    throw new Error("That symbol is not on this Page");
   }
   if (isLayerLocked(sheet.layerStates, found.layerId)) {
-    throw new Error("That Layer is locked on this Sheet");
+    throw new Error("That Layer is locked on this Page");
   }
   const geom = found.geom;
   const patch = input.patch;
@@ -144,7 +144,7 @@ export function editSymbolOn(sheet: Sheet, input: { shapeId: string; patch: Symb
   const next: SymbolGeom = { ...geom, ...frame(at, widthIn, heightIn, deg, flipped) };
   const layerId = patch.layerId ?? found.layerId;
   if (patch.layerId && isLayerLocked(sheet.layerStates, patch.layerId)) {
-    throw new Error("That Layer is locked on this Sheet");
+    throw new Error("That Layer is locked on this Page");
   }
   return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === found.id ? { ...shape, layerId, geom: next } : shape)) };
 }

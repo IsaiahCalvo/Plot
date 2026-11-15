@@ -43,7 +43,7 @@ describe("the Made by Plot card", () => {
     expect(all.length).toBeGreaterThan(15);
     for (const one of all) {
       const page = pageSources(doc, one);
-      expect(page.heading, one.id).toBe(one.kind === "plan" ? "Your Sheet" : "Made by Plot");
+      expect(page.heading, one.id).toBe(one.kind === "plan" ? "Your Page" : "Made by Plot");
       expect(page.lead.length, one.id).toBeGreaterThan(10);
     }
   }, 60_000);
@@ -61,7 +61,7 @@ describe("the Made by Plot card", () => {
     const kept = { ...sheet(doc, "G3"), id: "G9", kind: "plan" as const, sheetTable: null };
     const withKept = { ...doc, sections: doc.sections.map((section) => (section.letter === "G" ? { ...section, sheets: [...section.sheets, kept] } : section)) };
     expect(isGeneratedPage(withKept, kept)).toBe(false);
-    expect(pageSources(withKept, kept)).toMatchObject({ heading: "Your Sheet", generated: false, hint: "" });
+    expect(pageSources(withKept, kept)).toMatchObject({ heading: "Your Page", generated: false, hint: "" });
   });
 
   it("names each page's recipe", () => {

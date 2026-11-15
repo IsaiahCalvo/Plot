@@ -49,7 +49,7 @@ describe("plot device add --from checks each row the way the command line checks
 describe("plot device move --sheet", () => {
   it("refuses a Sheet that is not a floor plan", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3");
-    expect((await fails("device", "move", JOB, "C-1-01", "--sheet", "G01")).error).toMatch(/^G01 is not a floor plan\. Move Devices to B01/);
+    expect((await fails("device", "move", JOB, "C-1-01", "--sheet", "G01")).error).toMatch(/^G01 is not a floor plan\. Move Blocks to B01/);
     expect(doc().devices[0]!.placement).toMatchObject({ sheetId: "B1" });
   });
 
@@ -135,7 +135,7 @@ describe("small words and guards", () => {
   }, 30000);
 
   it("the selection bar names the closet it sent to, and the minimap leaves a frozen Sheet alone", () => {
-    expect(readFileSync("src/sheet/selection-bar.ts", "utf8")).toContain("`Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} to ${closetLabelIn(closet, plan.closets)}`");
+    expect(readFileSync("src/sheet/selection-bar.ts", "utf8")).toContain("`Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Blocks`} to ${closetLabelIn(closet, plan.closets)}`");
     const minimap = readFileSync("src/sheet/minimap.ts", "utf8");
     expect(minimap).toMatch(/is-plan-camera/);
     expect(minimap).toMatch(/if \(sheetFrozen\(\)\) return;/);

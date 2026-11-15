@@ -59,7 +59,7 @@ export function unisolateLayers(): boolean {
   const host = editHost.peek();
   if (!desk || !host) return false;
   if (!desk.sheet.layerIsolation) {
-    host.say("No Layers are isolated on this Sheet", "error");
+    host.say("No Layers are isolated on this Page", "error");
     return false;
   }
   return host.run({ type: "unisolateLayers", sheetId: desk.sheet.id }, "Every Layer is back as it was");

@@ -118,7 +118,7 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
         id: `riser-send:${closet.id}`,
         label: closetLabelIn(closet, plan.closets),
         ...(closet.id === home.closetId ? { icon: "check" as const, off: true } : {}),
-        run: () => panelAction.peek()?.({ type: "setHomeCloset", deviceIds: home.deviceIds, closetId: closet.id }, `Sent ${count === 1 ? "1 Device" : `${count} Devices`} to ${closetLabelIn(closet, plan.closets)}`),
+        run: () => panelAction.peek()?.({ type: "setHomeCloset", deviceIds: home.deviceIds, closetId: closet.id }, `Sent ${count === 1 ? "1 Block" : `${count} Blocks`} to ${closetLabelIn(closet, plan.closets)}`),
       }));
       rows.push({ kind: "sub", id: "riser-send", label: "Send to closet", rows: sends });
     }
@@ -164,7 +164,7 @@ function detailRows(hit: SVGElement): Row[] | null {
   const count = devicesUsing(doc, id).length;
   return [
     item("detail-open", "Open in Typicals", () => openDetail(id), { key: keyText("edit-text") }),
-    item("detail-devices", count === 1 ? "Select the Device that uses it" : `Select the ${count} Devices that use it`, () => pickDevicesUsing(id), { off: count === 0 }),
+    item("detail-devices", count === 1 ? "Select the Block that uses it" : `Select the ${count} Blocks that use it`, () => pickDevicesUsing(id), { off: count === 0 }),
   ];
 }
 
@@ -230,13 +230,13 @@ function rowSpotRows(target: Element, at: { x: number; y: number }): Row[] | nul
     }));
   }
   rows.push(rule);
-  rows.push(item("row-copy", many ? `Copy ${ids.length} Devices` : "Copy", () => void pickVerb.peek()?.("copy"), { key: keyText("copy") }));
+  rows.push(item("row-copy", many ? `Copy ${ids.length} Blocks` : "Copy", () => void pickVerb.peek()?.("copy"), { key: keyText("copy") }));
   rows.push(rule);
   rows.push(item("row-delete", "Delete…", () => void pickVerb.peek()?.("delete"), { key: keyText("delete") }));
   return rows;
 }
 
-const PANE_WORDS: Record<string, string> = { sheets: "Open Sheets", typicals: "Open Typicals", closets: "Open Closets", stencil: "Open the Stencil" };
+const PANE_WORDS: Record<string, string> = { sheets: "Open Pages", typicals: "Open Typicals", closets: "Open Closets", stencil: "Open the Template" };
 
 /** What the double-click on a hit does, in the menu's words. */
 function goWords(go: PageGo): string {

@@ -241,8 +241,8 @@ function pickSource(view: GridView, index: number, pick: ColumnPick): jspreadshe
  * only; a type's own values live with the type). Isaiah, 2026-10-21.
  */
 const HEADER_TIPS: Partial<Record<string, string>> = {
-  type: "The model of this one Device. Pick another to change only this row. Its Typical then follows the new Type's, unless you set one.",
-  typical: "The Typical of this one Device. Each Type has its own Typical, set in the Typicals pane. A pick here changes only this row and turns it blue. Pick Same as its Type to go back.",
+  type: "The model of this one Block. Pick another to change only this row. Its Typical then follows the new Type's, unless you set one.",
+  typical: "The Typical of this one Block. Each Type has its own Typical, set in the Typicals pane. A pick here changes only this row and turns it blue. Pick Same as its Type to go back.",
 };
 
 function tipHeaders(host: HTMLElement, view: GridView): void {
@@ -362,7 +362,7 @@ function markRows(state: Live): void {
       const cell = row.querySelector(`td[data-x="${x}"]`);
       const on = state.view.overridden?.has(`${state.ids[y] ?? ""}:${key}`) ?? false;
       cell?.classList.toggle("is-override", on);
-      if (on) cell?.setAttribute("title", handKeys.has(key) ? "You set this. Right-click it and pick Use Plot's port to go back." : key === "typical" ? "Set for this Device only. Pick Same as its Type to go back." : "Set by hand, not the default");
+      if (on) cell?.setAttribute("title", handKeys.has(key) ? "You set this. Right-click it and pick Use Plot's port to go back." : key === "typical" ? "Set for this Block only. Pick Same as its Type to go back." : "Set by hand, not the default");
     });
   }
   paintCursor(state);
@@ -3212,7 +3212,7 @@ function rowsByKey(state: Live, insert: boolean): void {
     else state.handlers.onTableActions?.(state.kind, [{ type: "deleteBomItems", ids }]);
     return;
   }
-  state.handlers.onError(insert ? "Each row here is a Device: add one on the plan." : "Each row here is a Device: delete it on the plan.");
+  state.handlers.onError(insert ? "Each row here is a Block: add one on the plan." : "Each row here is a Block: delete it on the plan.");
 }
 
 /** The table rows a right-click acts on: every picked row when the click is inside the pick, else the row clicked. */

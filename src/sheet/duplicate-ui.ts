@@ -50,10 +50,10 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
     <div class="dialog-backdrop" data-duplicate-dialog>
       <div class="dialog duplicate-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-sheet-title">
         <div class="dialog-head">
-          <h2 id="duplicate-sheet-title">Duplicate Sheet</h2>
+          <h2 id="duplicate-sheet-title">Duplicate Page</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-duplicate-cancel]" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
-        <p class="dialog-sub">Copy this Sheet onto a new one. Tags on the copy use the new floor.</p>
+        <p class="dialog-sub">Copy this Page onto a new one. Tags on the copy use the new floor.</p>
         <form id="duplicate-sheet-form" class="dup-form" novalidate>
           <label class="p-row floor-field"><span class="p-label">Floor</span>
             <input class="p-input" data-duplicate-floor data-kind="floor" type="text" spellcheck="false" autocomplete="off" value="${escapeAttr(prompt.buildingFloor)}" ${prompt.error ? `aria-invalid="true"` : ""} />
@@ -62,10 +62,10 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
             <input class="p-input" data-duplicate-title data-kind="name" type="text" value="${escapeAttr(prompt.title ?? "")}" placeholder="Drawing title on the copy" />
           </label>
           <fieldset class="dup-carry">
-            <legend class="p-label">Copy onto the new Sheet</legend>
+            <legend class="p-label">Copy onto the new Page</legend>
             <label class="p-check bring-devices">
               <input data-duplicate-bring type="checkbox" ${checked} />
-              <span>Devices, renumbered for the new floor</span>
+              <span>Blocks, renumbered for the new floor</span>
             </label>
             <label class="p-check dup-sub" ${prompt.bringDevices ? "" : "hidden"}>
               <input data-duplicate-patch type="checkbox" ${prompt.copyPatch ? "checked" : ""} />

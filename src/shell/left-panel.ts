@@ -36,11 +36,11 @@ function escapeAttr(value: string): string {
 
 const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName; key?: string }[])[] = [
   [
-    { pane: "sheets", label: "Sheets", glyph: "sheet", key: keyText("pane-1") },
+    { pane: "sheets", label: "Pages", glyph: "sheet", key: keyText("pane-1") },
     { pane: "layers", label: "Layers", glyph: "layers", key: keyText("pane-2") },
   ],
   [
-    { pane: "stencil", label: "Stencil", glyph: "block", key: keyText("pane-3") },
+    { pane: "stencil", label: "Template", glyph: "block", key: keyText("pane-3") },
     { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("pane-4") },
     { pane: "typicals", label: "Typicals", glyph: "typical", key: keyText("pane-5") },
     { pane: "closets", label: "Closets and riser", glyph: "network", key: keyText("pane-6") },
@@ -141,7 +141,7 @@ export const UNBUILT_PANE = `<i hidden data-pane-unbuilt></i>`;
 
 /** Each pane's list slot and how to build it; one slot a pane, so opening one fills one. */
 function paneLists(input: LeftPanelInput): Partial<Record<LeftPane, readonly [string, () => string]>> {
-  const noSheet = `<p class="empty-line">Open a Sheet to see what is on it.</p>`;
+  const noSheet = `<p class="empty-line">Open a Page to see what is on it.</p>`;
   return {
     sheets: ["sheets-list", () => renderSheetsListHtml({ document: input.document, selectedSheetId: input.sheet?.id ?? null, busy: input.busy })],
     layers: ["layers-list", () => (input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet)],
@@ -166,7 +166,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   const firstTitled = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)
     ?? input.document.sections.find((section) => section.title.length > 0);
   const addSheet = firstTitled
-    ? `<button type="button" class="icon-btn" data-add-sheet-menu ${input.busy ? "disabled" : ""} ${tipAttrs("Add a Sheet")}>${icon("plus")}</button>`
+    ? `<button type="button" class="icon-btn" data-add-sheet-menu ${input.busy ? "disabled" : ""} ${tipAttrs("Add a Page")}>${icon("plus")}</button>`
     : "";
   // Only the open pane's list is filled.
   const lists = paneLists(input);
@@ -179,7 +179,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   rememberClosetsDocument(input.document, input.sheet);
   // W3's lists carry their own 10px inset, so they mount with no pane padding.
   const panes: readonly { name: LeftPane; html: string }[] = [
-    { name: "sheets", html: `${head("Sheets", addSheet)}<div class="pane-body is-flush">${fill("sheets")}</div>` },
+    { name: "sheets", html: `${head("Pages", addSheet)}<div class="pane-body is-flush">${fill("sheets")}</div>` },
     { name: "layers", html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body is-flush">${fill("layers")}</div>` },
     { name: "stencil", html: input.stencilHtml },
     { name: "schedules", html: `${head("Schedules")}<div class="pane-body is-flush">${fill("schedules")}</div>` },

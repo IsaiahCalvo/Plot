@@ -101,8 +101,8 @@ describe("a double-click on a title block cell that cannot be typed", () => {
   const stamp = (page: Page): Promise<string> => page.evaluate((selector) => document.querySelector(selector)?.textContent?.trim() ?? "", cell("forRecord"));
 
   const CASES = [
-    { name: "sheetInSet", words: /^Plot counts the Sheets in the set/, place: "sheets" },
-    { name: "drawingNumber", words: /^Plot numbers a Sheet when you add it/, place: "sheets" },
+    { name: "sheetInSet", words: /^Plot counts the Pages in the set/, place: "sheets" },
+    { name: "drawingNumber", words: /^Plot numbers a Page when you add it/, place: "sheets" },
     { name: "drawingSize", words: /^The paper is set for the whole job/, place: "window" },
     { name: "drawingScale", words: /^The floor plan's calibration sets the scale/, place: "zoomMenu" },
   ] as const;
@@ -141,7 +141,7 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     await page.locator(cell("drawingNumber")).first().dblclick({ force: true });
     await page.waitForTimeout(700);
     expect(await focusOf(page)).toBe("titleBlock");
-    expect((await tip(page, cell("drawingNumber")))?.words).toMatch(/^Plot numbers a Sheet/);
+    expect((await tip(page, cell("drawingNumber")))?.words).toMatch(/^Plot numbers a Page/);
     expect((await places(page)).sheets).toBe(true);
 
     // The big copy's cells answer too.
@@ -165,7 +165,7 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     await page.locator(head).first().dblclick({ force: true });
     await page.waitForTimeout(500);
     expect(await focusOf(page)).toBe("titleBlock");
-    expect((await tip(page, `${STRIP} .rev-head`))?.words).toBe("Double-click again to stamp this Sheet For Record");
+    expect((await tip(page, `${STRIP} .rev-head`))?.words).toBe("Double-click again to stamp this Page For Record");
     expect(await stamp(page)).toBe("");
 
     await page.locator(head).first().dblclick({ force: true });

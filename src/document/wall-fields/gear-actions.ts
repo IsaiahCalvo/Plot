@@ -51,7 +51,7 @@ function why(item: GearItem, gear: ClosetGear, retype = true): string {
     const supply = /^([LD]PS)/i.exec(name)?.[1]?.toUpperCase();
     if (retype && item.panelTag && item.panelTag !== name && supply) return `${name} is ${item.panelTag}'s supply. Retype it on the panel: plot panel supply <job> ${item.panelTag} ${supply}1 --model AL175ULX (any model, or none, or --plot).`;
     if (item.panelTag && item.panelTag !== name) return `${name} is part of ${item.panelTag}, a panel on the plan. Change ${item.panelTag} there.`;
-    return `${name} is a Device on the plan. Change it there.`;
+    return `${name} is a Block on the plan. Change it there.`;
   }
   return "";
 }

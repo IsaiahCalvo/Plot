@@ -36,8 +36,8 @@ const KINDS: Readonly<Record<string, Kind>> = {
   matchline: { word: "Match line", glyph: "matchline", group: "text" },
   symbol: { word: "Symbol", glyph: "block", group: "symbols" },
   wall: { word: "Wall", glyph: "wall", group: "walls" },
-  zone: { word: "Zone", glyph: "zone", group: "walls" },
-  divider: { word: "Zone divider", glyph: "divider", group: "walls" },
+  zone: { word: "Location", glyph: "zone", group: "walls" },
+  divider: { word: "Location divider", glyph: "divider", group: "walls" },
 };
 
 const GROUPS: readonly [string, string][] = [
@@ -89,14 +89,14 @@ function addedTimes(sheet: Sheet): Map<string, string> {
  * them all back inside (frame-keep.ts).
  */
 function strayName(document: PlotDocument, sheet: Sheet, stray: Stray): string {
-  if (stray.kind === "device") return `Device ${document.devices.find((d) => d.id === stray.id)?.name ?? ""}`.trim();
+  if (stray.kind === "device") return `Block ${document.devices.find((d) => d.id === stray.id)?.name ?? ""}`.trim();
   if (stray.kind === "marker") {
     const marker = sheet.markers.find((m) => m.id === stray.id);
     const n = marker ? markerNumber(sheet.notes, marker) : null;
-    return n === null ? "Marker" : `Marker ${n}`;
+    return n === null ? "Keynote" : `Keynote ${n}`;
   }
   const shape = sheet.shapes.find((s) => s.id === stray.id);
-  return shape ? `${kindOf(shape).word} ${detailOf(shape)}`.trim() : "Shape";
+  return shape ? `${kindOf(shape).word} ${detailOf(shape)}`.trim() : "Annotation";
 }
 
 function strayHtml(document: PlotDocument, sheet: Sheet, strays: readonly Stray[]): string {
@@ -116,7 +116,7 @@ function strayHtml(document: PlotDocument, sheet: Sheet, strays: readonly Stray[
 }
 
 export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sheet | null }): string {
-  if (!input.sheet) return `<p class="empty-line">Open a Sheet to see its markups.</p>`;
+  if (!input.sheet) return `<p class="empty-line">Open a Page to see its markups.</p>`;
   const sheet = input.sheet;
   const strays = outsideFrame(input.document, sheet);
   const strayShapes = new Set(strays.filter((stray) => stray.kind === "shape").map((stray) => stray.id));
@@ -140,7 +140,7 @@ export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sh
     </div>
     ${strayHtml(input.document, sheet, strays)}
     <p class="ml-count" data-markup-count></p>
-    ${sheet.shapes.length ? `<ol class="ml-list">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Sheet yet.</p>`}
+    ${sheet.shapes.length ? `<ol class="ml-list">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Page yet.</p>`}
   </div>`;
 }
 
@@ -161,7 +161,7 @@ export function applyMarkupFilter(root: ParentNode = document): void {
   // on the page, so writing the same words again woke it every frame, for as
   // long as a Sheet with Markups was open (6 to 12 ms a frame, 2026-10-21).
   const count = list.querySelector<HTMLElement>("[data-markup-count]");
-  const said = rows.length === 0 ? "" : shown === rows.length ? `${rows.length} on this Sheet` : `${shown} of ${rows.length} shown`;
+  const said = rows.length === 0 ? "" : shown === rows.length ? `${rows.length} on this Page` : `${shown} of ${rows.length} shown`;
   if (count && count.textContent !== said) count.textContent = said;
 }
 

@@ -305,7 +305,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // The alarm panels and expanders on the plan (Type I1, I2); the panel takes this closet's RS-485 runs. A job with no
   // panel Device still gets one BP52 for its M6 keypads' D3, as before.
   const alarmBoxes = alarmHeads(host, closet);
-  const busLands = unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }));
+  const busLands = unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Location ${n + 1}` }));
   // Each board lists what lands on it, at the zone or port the Intrusion Zone Schedule gives (systems/intrusion-points.ts).
   const points = alarmBoxes.length ? intrusionPoints(host as never) : [];
   // An expander chained off another lands on that one's RS-485 OUT, not on the panel (Mountainside gap 16).

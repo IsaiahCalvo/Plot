@@ -65,7 +65,7 @@ export function moveSheetTo(sheetId: string, letter: SectionLetter, index: numbe
   const doc = host?.document();
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   if (!host || !sheet) return;
-  host.run([{ type: "moveSheet", sheetId, section: letter, index }], `Move Sheet ${drawingNumber(sheetId)}`, `Moved ${sheetTitle(sheet)}`);
+  host.run([{ type: "moveSheet", sheetId, section: letter, index }], `Move Page ${drawingNumber(sheetId)}`, `Moved ${sheetTitle(sheet)}`);
 }
 
 /** Add a Sheet in `letter` on `floor`, placed at `index` (the end when absent), and open it. */
@@ -81,7 +81,7 @@ export function addSheetAt(letter: SectionLetter, floor: number, index?: number,
   const at = Math.min(index ?? plain, plain);
   actions.push({ type: "moveSheet", sheetId: id, section: letter, index: at });
   const number = drawingNumber(id);
-  host.run(actions, `Add Sheet ${number}`, `Added ${number}`, id);
+  host.run(actions, `Add Page ${number}`, `Added ${number}`, id);
 }
 
 /** The floor a new Sheet in a Section most likely is: one above the highest there. */
@@ -100,7 +100,7 @@ export function renameSheet(sheetId: string, anchor: HTMLElement | null): void {
   if (!host || !sheet || !target) return;
   if (!target.dataset.sheetTab) target.dataset.sheetTab = sheetId;
   startSheetRename(target, sheetTitle(sheet), (name) => {
-    host.run([{ type: "editTitleBlockField", sheetId, edit: { field: "drawingTitle", value: name } }], `Rename Sheet ${drawingNumber(sheetId)}`, "Sheet renamed");
+    host.run([{ type: "editTitleBlockField", sheetId, edit: { field: "drawingTitle", value: name } }], `Rename Page ${drawingNumber(sheetId)}`, "Page renamed");
   });
 }
 

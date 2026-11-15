@@ -139,7 +139,7 @@ function row(label: string, value: string, attrs = ""): string {
  * says how they draw instead.
  */
 const FIXED_LOOK: Partial<Record<string, string>> = {
-  divider: "A Zone divider draws as a thin gray dashed line on the Zones Layer. Draw it across a Zone to split the Zone in two.",
+  divider: "A Location divider draws as a thin gray dashed line on the Locations Layer. Draw it across a Location to split the Location in two.",
   pathway: "A Pathway draws in its kind's line. Pick the kind in the command bar as you draw.",
 };
 
@@ -319,7 +319,7 @@ function jobSwapRow(document: PlotDocument, picked: readonly { blockId: string }
   if (all <= picked.length) return "";
   const siblings = document.stencil.blocks.filter((item) => item.categoryId === block.categoryId && item.id !== block.id);
   const options = [{ value: "", label: `Swap all ${all} for…`, on: true }, ...siblings.map((item) => ({ value: item.name, label: blockLabel(document, item), on: false }))];
-  return row("Whole job", selectBox(`data-pp-block-job="${esc(block.id)}" title="Every ${esc(blockLabel(document, block))} on every Sheet changes to the model you choose"`, options, `Swap all ${all} ${blockLabel(document, block)} in the job`));
+  return row("Whole job", selectBox(`data-pp-block-job="${esc(block.id)}" title="Every ${esc(blockLabel(document, block))} on every Page changes to the model you choose"`, options, `Swap all ${all} ${blockLabel(document, block)} in the job`));
 }
 
 /** Several Devices of one typed Category (cameras, doors): one Block field for the pick. */
@@ -345,7 +345,7 @@ function manyBlockRows(document: PlotDocument, devices: readonly Device[]): stri
 function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): string {
   const device = document.devices.find((item) => item.id === deviceId);
   if (!device) {
-    return `<p class="pp-empty">That Device is gone.</p>`;
+    return `<p class="pp-empty">That Block is gone.</p>`;
   }
   const block = document.stencil.blocks.find((item) => item.id === device.blockId);
   const series = document.stencil.series.find((item) => item.id === block?.seriesId);
@@ -360,15 +360,15 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
         siblings.map((item) => ({ value: item.name, label: blockLabel(document, item), on: item.id === block?.id })),
         "Block",
       )
-    : stat(block ? blockLabel(document, block) : "None", "The Block this Device came from");
+    : stat(block ? blockLabel(document, block) : "None", "The Template Block this one came from");
   const who = `data-device-id="${esc(device.id)}"`;
   // Location fills itself from the room (Zone) the Device sits in, shown gray;
   // what he types wins, and clearing it gives the room back (Isaiah, 2026-10-02).
   const room = deviceField(device, "location");
   const auto = zoneRoomsOf(document)[device.id] ?? derivedRooms().get(device.id) ?? "";
-  const place = placed ? "" : row("Placement", `<button type="button" class="pp-btn pp-btn-inline" data-place-unplaced="${esc(device.id)}" title="Or drag it from the Unplaced list onto the plan">Place on this Sheet</button>`);
+  const place = placed ? "" : row("Placement", `<button type="button" class="pp-btn pp-btn-inline" data-place-unplaced="${esc(device.id)}" title="Or drag it from the Unplaced list onto the plan">Place on this Page</button>`);
   const deviceRows = `
-    ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Device's identity. Plot numbers it.">${esc(device.name)}</span>`)}
+    ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Block's identity. Plot numbers it.">${esc(device.name)}</span>`)}
     ${row("Block", blockValue)}
     ${jobSwapRow(document, [device])}
     ${row("Old tag", input({ edit: "device-old-tag", value: deviceField(device, "oldTag"), label: "Old tag", placeholder: "Its tag on the old drawings", data: who }))}
@@ -397,12 +397,12 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
     ${row("Rotation", input({ edit: "device-turn", value: String(device.rotationDeg ?? 0), label: "Rotation, degrees clockwise", unit: "°", numeric: true, data: who }))}
     ${pinPos ? pinPosRow(pinPos.value, pinPos.options, who) : ""}
     ${device.placement.kind === "placed" && canEdit() ? row("Symbol", device.symbolAt
-      ? `<button type="button" class="pp-btn pp-btn-inline" data-symbol-off="reset" data-device-id="${esc(device.id)}" title="Put the symbol back on the Device's real spot">Back on its spot</button>`
-      : `<button type="button" class="pp-btn pp-btn-inline" data-symbol-off="move" data-device-id="${esc(device.id)}" title="Move the symbol clear of a room name. The Device stays where it is: a dot marks its real spot, a leader ties the symbol to it, and cable lengths stay as they are.">Move off its spot</button>`) : ""}
-    ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
+      ? `<button type="button" class="pp-btn pp-btn-inline" data-symbol-off="reset" data-device-id="${esc(device.id)}" title="Put the symbol back on the Block's real spot">Back on its spot</button>`
+      : `<button type="button" class="pp-btn pp-btn-inline" data-symbol-off="move" data-device-id="${esc(device.id)}" title="Move the symbol clear of a room name. The Block stays where it is: a dot marks its real spot, a leader ties the symbol to it, and cable lengths stay as they are.">Move off its spot</button>`) : ""}
+    ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Block the Project symbol size again">Use Project size</button>`) : ""}`
     : "";
   const kindRows = `${row("Category", stat(category?.name ?? "None"))}${row("Series", stat(series?.name ?? "None"))}`;
-  const kindLabel = category?.name ? esc(kindWord(category.name)) : "Device";
+  const kindLabel = category?.name ? esc(kindWord(category.name)) : "Block";
   // An access panel's build comes from its boards, so its Typical and cable wait behind More.
   const panel = isPanelDevice(document.stencil, device);
   const links = deviceLinksSection(document, device);
@@ -416,7 +416,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
   ].join("");
   const names = [panel ? "Typical and cable" : "", modifyRows ? "Position" : "", "Shows on", "Layer", deviceCableSection(document, device) ? "Cable run" : "", networkSection(document, device) ? "Network" : ""].filter(Boolean);
   return `
-    ${section("selection", "Device", deviceRows, `<span class="pp-kind">${kindLabel}</span>`)}
+    ${section("selection", "Block", deviceRows, `<span class="pp-kind">${kindLabel}</span>`)}
     ${spill(viewConeSection(document, device), 1)}
     ${spill(panelSection(document, device), 1)}
     ${spill(rangeSection(document, device), 1)}
@@ -602,7 +602,7 @@ function sizeIn(field: HTMLInputElement | null): number | string {
 function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): string {
   const shape = sheet.shapes.find((item) => item.id === shapeId);
   if (!shape) {
-    return `<p class="pp-empty">That Shape is gone.</p>`;
+    return `<p class="pp-empty">That Annotation is gone.</p>`;
   }
   if (shape.geom.kind === "dimension") {
     return dimensionBodyHtml(document, sheet, shape);
@@ -684,15 +684,15 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const oneKind = [devices, shapeIds.length, other].filter(Boolean).length === 1;
   const sameKindEarly = other === 0 && shapeIds.length === 0 ? oneKindPick(document, items.map((item) => item.id)) : null;
   const rows = [
-    devices && !oneKind ? row("Devices", stat(String(devices))) : "",
-    shapeIds.length && !oneKind ? row("Shapes", stat(String(shapeIds.length))) : "",
+    devices && !oneKind ? row("Blocks", stat(String(devices))) : "",
+    shapeIds.length && !oneKind ? row("Annotations", stat(String(shapeIds.length))) : "",
     other && !oneKind ? row("Other", stat(String(other))) : "",
     layerRow,
     sameKindEarly ? manyBlockRows(document, sameKindEarly) : "",
     other === 0 && shapeIds.length === 0 && devices >= 2 ? pagingRows(document, items.flatMap((item) => document.devices.find((device) => device.id === item.id) ?? [])) : "",
-    devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
+    devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Blocks again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
-  const kindWord = devices ? "Devices" : shapeIds.length ? "Shapes" : "items";
+  const kindWord = devices ? "Blocks" : shapeIds.length ? "Annotations" : "items";
   const count = oneKind ? `<span class="pp-kind">${items.length} ${kindWord}</span>` : `<span class="pp-kind num">${items.length}</span>`;
   const style = shapes.length > 0 ? section("style", "Style", styleRowsHtml(shapes) + borderRow(shapes) + textBackgroundRowHtml(shapes)) : "";
   void document;
@@ -778,7 +778,7 @@ function onFoldClick(event: MouseEvent): void {
   }
   const give = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pp-project-size]") : null;
   if (give?.dataset.deviceId) {
-    panelAction.peek()?.({ type: "useProjectSymbolSize", deviceIds: [give.dataset.deviceId] }, "Device takes the Project symbol size");
+    panelAction.peek()?.({ type: "useProjectSymbolSize", deviceIds: [give.dataset.deviceId] }, "Block takes the Project symbol size");
     return;
   }
   const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pp-fold]") : null;
@@ -1053,7 +1053,7 @@ let panelPinHost: { document: PlotDocument; sheet: Sheet | null } | null = null;
  */
 function pinPosRow(value: string, options: readonly string[], data: string): string {
   if (!canEdit()) return row("Pin Pos", stat(value));
-  return row("Pin Pos", selectBox(`data-pp-pin ${data}`, options.map((name) => ({ value: name, label: name, on: name === value })), "Pin position, the point the Shape turns about"));
+  return row("Pin Pos", selectBox(`data-pp-pin ${data}`, options.map((name) => ({ value: name, label: name, on: name === value })), "Pin position, the point the Annotation turns about"));
 }
 
 function reads(field: HTMLInputElement): number | string {
@@ -1064,13 +1064,13 @@ function reads(field: HTMLInputElement): number | string {
 function positive(field: HTMLInputElement): number | string {
   const value = reads(field);
   if (typeof value === "string") return value;
-  return value > 0 && value < 1000 ? value : value <= 0 ? "Type a size above 0 inches" : "That is bigger than any Sheet";
+  return value > 0 && value < 1000 ? value : value <= 0 ? "Type a size above 0 inches" : "That is bigger than any Page";
 }
 
 function finite(field: HTMLInputElement): number | string {
   const value = reads(field);
   if (typeof value === "string") return value;
-  return Math.abs(value) < 1000 ? value : "That is off the Sheet";
+  return Math.abs(value) < 1000 ? value : "That is off the Page";
 }
 
 function sibling(field: HTMLInputElement, edit: string): HTMLInputElement | null {
@@ -1168,13 +1168,13 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
   } else if (field.dataset.ppBlockMany !== undefined && field.value) {
     const deviceIds = field.dataset.ppBlockMany.split(",").filter(Boolean);
-    send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Block changed on ${deviceIds.length} Devices`);
+    send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Block changed on ${deviceIds.length} Blocks`);
   } else if (field.dataset.ppBlockJob !== undefined && field.value && panelPinHost) {
     const deviceIds = panelPinHost.document.devices.filter((device) => device.blockId === field.dataset.ppBlockJob).map((device) => device.id);
     const target = panelPinHost.document.stencil.blocks.find((block) => block.name === field.value);
     const follows = Boolean(target?.defaultTypicalId) && panelPinHost.document.typicals.some((item) => item.id === target?.defaultTypicalId);
     const byHand = !follows && panelPinHost.document.devices.some((device) => device.blockId === field.dataset.ppBlockJob && device.typical?.override === true);
-    if (deviceIds.length > 0) send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Swapped ${deviceIds.length} Devices for ${field.value} on every Sheet${byHand ? ". They keep the Typical set by hand; check it suits the new model" : ""}`);
+    if (deviceIds.length > 0) send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Swapped ${deviceIds.length} Blocks for ${field.value} on every Page${byHand ? ". They keep the Typical set by hand; check it suits the new model" : ""}`);
   } else if (field.dataset.pathwayKindSelect !== undefined) {
     const edit = pathwaySelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -1307,14 +1307,14 @@ function actionFor(field: PanelField): Edit | string | null {
       const name = field.value.trim();
       const id = field.dataset.sheetId ?? "";
       return name
-        ? { action: { type: "editTitleBlockField", sheetId: id, edit: { field: "drawingTitle", value: name } }, done: "Sheet renamed" }
-        : "A Sheet needs a name";
+        ? { action: { type: "editTitleBlockField", sheetId: id, edit: { field: "drawingTitle", value: name } }, done: "Page renamed" }
+        : "A Page needs a name";
     }
     case "project-symbol": {
       const size = positive(field);
       if (typeof size === "string") return size;
       return size >= 0.08 && size <= 2
-        ? { action: { type: "setSymbolStyle", symbolSizeIn: size }, done: `Symbols are ${num(size)} in on every Sheet` }
+        ? { action: { type: "setSymbolStyle", symbolSizeIn: size }, done: `Symbols are ${num(size)} in on every Page` }
         : "Type a symbol size from 0.08 to 2 in";
     }
     case "project-tag": {
@@ -1344,13 +1344,13 @@ function actionFor(field: PanelField): Edit | string | null {
       const heightIn = h ? positive(h) : "Type a size above 0 inches";
       if (typeof widthIn === "string") return widthIn;
       if (typeof heightIn === "string") return heightIn;
-      return { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Device resized" };
+      return { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Block resized" };
     }
     case "device-turn": {
       const value = finite(field);
       if (typeof value === "string") return "Type the turn in degrees, like 90";
       const rotationDeg = ((Math.round(value) % 360) + 360) % 360;
-      return { action: { type: "setDeviceRotation", deviceIds: [deviceId], rotationDeg }, done: rotationDeg ? `Device turned to ${rotationDeg}°` : "Device upright" };
+      return { action: { type: "setDeviceRotation", deviceIds: [deviceId], rotationDeg }, done: rotationDeg ? `Block turned to ${rotationDeg}°` : "Block upright" };
     }
     case "device-x":
     case "device-y": {
@@ -1364,7 +1364,7 @@ function actionFor(field: PanelField): Edit | string | null {
       if (Math.abs(delta) < 1e-6) return null;
       const dxIn = edit === "device-x" ? delta : 0;
       const dyIn = edit === "device-y" ? delta : 0;
-      return { action: { type: "moveDevices", sheetId, deviceIds: [deviceId], dxIn, dyIn }, done: "Device moved" };
+      return { action: { type: "moveDevices", sheetId, deviceIds: [deviceId], dxIn, dyIn }, done: "Block moved" };
     }
     case "text-turn": {
       const value = finite(field);
@@ -1386,7 +1386,7 @@ function actionFor(field: PanelField): Edit | string | null {
       const delta = value - Number(was);
       const dxIn = edit === "shape-x" ? delta : 0;
       const dyIn = edit === "shape-y" ? delta : 0;
-      return { action: { type: "moveShapes", sheetId, shapeIds: [shapeId], dxIn, dyIn }, done: "Shape moved" };
+      return { action: { type: "moveShapes", sheetId, shapeIds: [shapeId], dxIn, dyIn }, done: "Annotation moved" };
     }
     case "shape-w":
     case "shape-h": {
@@ -1402,7 +1402,7 @@ function actionFor(field: PanelField): Edit | string | null {
         return "Type a size of 0 in or more";
       }
       const box = { xIn: Number(x?.dataset.ppWas ?? 0), yIn: Number(y?.dataset.ppWas ?? 0), widthIn, heightIn };
-      return { action: { type: "resizeShape", sheetId, shapeId, box }, done: "Shape resized" };
+      return { action: { type: "resizeShape", sheetId, shapeId, box }, done: "Annotation resized" };
     }
     default:
       return null;
@@ -1415,20 +1415,20 @@ function actionFor(field: PanelField): Edit | string | null {
  */
 function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string {
   if (!sheet) {
-    return `<p class="pp-empty">Open a Sheet to see its settings.</p><div class="pp-more-row"><button type="button" class="pp-window-btn" data-rail-window="project"><span class="pp-window-label">Project settings</span>${icon("expand", 14)}</button></div>`;
+    return `<p class="pp-empty">Open a Page to see its settings.</p><div class="pp-more-row"><button type="button" class="pp-window-btn" data-rail-window="project"><span class="pp-window-label">Project settings</span>${icon("expand", 14)}</button></div>`;
   }
   return pageRailHtml(document, sheet);
 }
 
 function noteBody(sheet: Sheet): string {
-  return section("selection", "Selection", `${row("Kind", stat("Note"))}${row("Frame", stat(sheet.notes ? "On this Sheet" : "Not placed"))}`, `<span class="pp-kind">Note</span>`);
+  return section("selection", "Selection", `${row("Kind", stat("Note"))}${row("Frame", stat(sheet.notes ? "On this Page" : "Not placed"))}`, `<span class="pp-kind">Note</span>`);
 }
 
 function markerBody(sheet: Sheet, markerId: string): string {
   const marker = sheet.markers.find((item) => item.id === markerId);
   const note = sheet.notes?.notes.find((item) => item.id === marker?.noteId);
-  const rows = `${row("Kind", stat("Marker"))}${row("Note", stat(note ? `${note.number}. ${note.text || "Empty note"}` : "None"))}`;
-  return `${section("selection", "Selection", rows, `<span class="pp-kind">Marker</span>`)}${deleteRow()}`;
+  const rows = `${row("Kind", stat("Keynote"))}${row("Note", stat(note ? `${note.number}. ${note.text || "Empty note"}` : "None"))}`;
+  return `${section("selection", "Selection", rows, `<span class="pp-kind">Keynote</span>`)}${deleteRow()}`;
 }
 
 export function renderSelectionSectionHtml(input: { document: PlotDocument; sheet: Sheet | null; tool: string }): string {

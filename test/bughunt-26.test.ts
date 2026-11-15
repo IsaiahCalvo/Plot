@@ -60,7 +60,7 @@ describe("bughunt 26: bughunt 25's left list", () => {
     const words = setWarnings(docOf(JOB) as never).filter((w) => w.kind === "noPlan").map(setWarningText);
     expect(words).toContain("B02 is empty, so it prints a blank page. Place a floor plan on B02, or take it out of the set.");
     // B01 has a Device: it keeps its own words.
-    expect(words.filter((w) => w.startsWith("B01"))).toEqual(["B01 has a Device and no floor plan, so it prints on blank paper. Place a floor plan on B01, or move the Devices to a Sheet that has one."]);
+    expect(words.filter((w) => w.startsWith("B01"))).toEqual(["B01 has a Block and no floor plan, so it prints on blank paper. Place a floor plan on B01, or move the Blocks to a Page that has one."]);
     await ok("sheet", "set", JOB, "B02", "--in-set", "off");
     expect(setWarnings(docOf(JOB) as never).map(setWarningText).filter((w) => w.startsWith("B02"))).toEqual([]);
   });

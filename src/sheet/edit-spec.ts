@@ -153,20 +153,20 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
     case "divide":
       return "Click the shape to divide";
     case "offset":
-      return s === 0 ? "Click the Shape to offset, or type a distance first" : "Click the side for the copy";
+      return s === 0 ? "Click the Annotation to offset, or type a distance first" : "Click the side for the copy";
     case "fillet":
-      return s === 0 ? "Pick a Line, Arc, Circle or Polyline side" : "Pick the second Shape, or the next side";
+      return s === 0 ? "Pick a Line, Arc, Circle or Polyline side" : "Pick the second Annotation, or the next side";
     case "chamfer":
       return s === 0 ? "Pick a Line or a Polyline side" : "Pick the second Line, or the next side";
     case "ttr":
-      return s === 0 ? "Pick the first Shape the Circle touches" : "Pick the second Shape, or type the radius first";
+      return s === 0 ? "Pick the first Annotation the Circle touches" : "Pick the second Annotation, or type the radius first";
     case "ttt":
-      return s === 0 ? "Pick the first Shape the Circle touches" : s === 1 ? "Pick the second Shape" : "Pick the third Shape";
+      return s === 0 ? "Pick the first Annotation the Circle touches" : s === 1 ? "Pick the second Annotation" : "Pick the third Annotation";
     case "lengthen":
       return "Click near the end to change, or type a value first";
     case "matchprop":
       // AutoCAD's MATCHPROP: "Select source object", then "Select destination object(s)".
-      return s === 0 ? "Click the source Shape" : "Click each Shape to take its properties, Enter to finish";
+      return s === 0 ? "Click the source Annotation" : "Click each Annotation to take its properties, Enter to finish";
     case "zoomwindow":
       // AutoCAD's ZOOM Window: "Specify first corner", then "Specify opposite corner".
       return s === 0 ? "Click or drag the first corner of the area to zoom to" : "Click the opposite corner";
