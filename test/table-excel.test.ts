@@ -114,7 +114,7 @@ describe("a Cable Schedule through Excel and back", () => {
 
   it("refuses a gray cell with why, and types a white one as the grid does", async () => {
     const tag = (await cableRows()).find((row) => row.From === "C-2-01")!["Cable Tag"]!;
-    expect((await fails("schedule", "set", JOB, "cable", "--row", tag, "--col", "Cable Type", "--value", "Cat 6")).error).toBe("Cable Type is Plot's own value, so you can't type in it. Plot reads this from the Cable Type or the Device's Typical.");
+    expect((await fails("schedule", "set", JOB, "cable", "--row", tag, "--col", "Cable Type", "--value", "Cat 6")).error).toBe("Cable Type is Plot's own value, so you can't type in it. Plot reads this from the Cable Type or the Block's Typical.");
     const step = await ok("schedule", "set", JOB, "cable", "--row", tag, "--col", "location", "--value", "Room 210");
     expect(step.label).toContain("C-2-01");
     expect((await cableRows())[2]!.Location).toBe("Room 210");

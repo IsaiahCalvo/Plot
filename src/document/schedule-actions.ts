@@ -86,7 +86,7 @@ export function scheduleAloneOn(document: PlotDocument, kind: string, alone: boo
     const on = !isScheduleOff(marked, kind) && ride === null && (patchingLinesOf(marked).length > 0 || marked.sections.some((section) => section.sheets.some(isPatchingSheet)));
     return settlingPatching(ride?.key ?? null, () => withBoardPages({ ...marked, sections: patchingSections(marked, on) }));
   }
-  if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule, the Board Schedule or the existing walls share a Sheet. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}, ${BOARD_SHARE}, ${WALL_SHARE}.`);
+  if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Only a set schedule, the Board Schedule or the existing walls share a Page. Plot has: ${SET_SCHEDULE_KINDS.join(", ")}, ${BOARD_SHARE}, ${WALL_SHARE}.`);
   if (isScheduleAlone(document, kind) === alone) return document;
   // A schedule that rode Section G's Sheet from another Section changes that Sheet's name too (wall-fields/sheets.ts).
   return withBoardPages({ ...document, schedulesOff: withScheduleAlone(document.schedulesOff, kind, alone) });
@@ -127,7 +127,7 @@ export function tableViewOn(document: PlotDocument, kind: string, view: TableVie
     return { ...rest, ...(tableViews ? { tableViews } : {}) };
   }
   if (isCustomKind(kind)) {
-    if (!customTableOf(document, customIdOf(kind))) throw new ScheduleActionError("That table is gone. It may have been deleted with its Sheet.");
+    if (!customTableOf(document, customIdOf(kind))) throw new ScheduleActionError("That table is gone. It may have been deleted with its Page.");
     const tableViews = withTableView(document.tableViews, kind, view);
     const { tableViews: _old, ...rest } = document;
     // Its later pages follow in the same step (tables/custom-pages.ts).
@@ -204,7 +204,7 @@ export function openSchedules(document: PlotDocument, raw: Record<string, unknow
  */
 function customInSetOn(document: PlotDocument, kind: string, on: boolean): PlotDocument {
   const owner = customTableOf(document, customIdOf(kind));
-  if (!owner) throw new ScheduleActionError("That table is gone. It may have been deleted with its Sheet.");
+  if (!owner) throw new ScheduleActionError("That table is gone. It may have been deleted with its Page.");
   if ((owner.sheet.inSet !== false) === on) return document;
   const { inSet: _was, ...rest } = owner.sheet;
   const sheet: Sheet = on ? rest : { ...rest, inSet: false };

@@ -59,7 +59,7 @@ export const cameraSpec: TableSpec = {
   matchBy: "Tag",
   sheetName: "Camera Schedule",
   count: (document) => plural(scheduleRowsOf(document, "camera").length, "camera"),
-  empty: "No camera Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.",
+  empty: "No camera Blocks yet. Drag a Block onto the Page, or paste rows from Excel.",
   data: (document: PlotDocument) => {
     const rows = scheduleRowsOf(document, "camera");
     const link = linkCells(document);

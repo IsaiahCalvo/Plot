@@ -110,6 +110,6 @@ describe("cable max run", () => {
     expect(length).toBeLessThan(590);
     expect(runsOverOn(extended, sheetOf(extended)).some((over) => over.deviceId === cam.id)).toBe(false);
     const bom = bomSchedule(extended as never).groups.flatMap((group) => group.rows.map((row) => row.cells.join(" | ")));
-    expect(bom.find((row) => row.includes("TPE-P521ES"))).toMatch(/TRENDnet \| TPE-P521ES \| 1 \| 1 Device$/);
+    expect(bom.find((row) => row.includes("TPE-P521ES"))).toMatch(/TRENDnet \| TPE-P521ES \| 1 \| 1 Block$/);
   });
 });

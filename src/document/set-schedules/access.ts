@@ -49,7 +49,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "floor", header: "Floor", weight: 0.5, align: "center" },
   { key: "description", header: "Point Description", weight: 1.5, edit: { kind: "field", field: "location" } },
   { key: "boardName", header: "Access Control Board", weight: 1, align: "center" },
-  { key: "devices", header: "Device List", weight: 1.6 },
+  { key: "devices", header: "Block List", weight: 1.6 },
   { key: "cables", header: "Cables", weight: 0.7, edit: { kind: "link", field: "cable" }, align: "center" },
   { key: "board", header: "Access Control Board Terminations", weight: 3, stack: true },
   { key: "lockPower", header: "Lock Power Terminations", weight: 2, stack: true },
@@ -62,7 +62,7 @@ const COLUMNS: readonly SetColumn[] = [
   // The tag the plan shows at the door (its reader's or lock's bubble), so a plan tag is found in its row: South Amboy's
   // 91 lock doors were listed by door number alone, and a search for CR-1-49 found the plan and nothing else (look pass six).
   { key: "planTag", header: "Plan Tag", weight: 0.8, align: "center" },
-  { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
+  { key: "sheet", header: "Page", weight: 0.5, align: "center" },
 ];
 
 /** Leading columns the printed table merges down a group, as Schneider's merged cells do. */

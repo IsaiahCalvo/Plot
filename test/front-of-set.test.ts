@@ -89,7 +89,7 @@ describe("the front Sheets", () => {
     expect(codes).toEqual(expect.arrayContaining(["L"]));
     expect(typicalIndex(doc)).toEqual([expect.objectContaining({ code: "A1", sheet: "L01" })]);
     const text = words(frontItems(doc, sheetOfKind(doc, "legend")));
-    expect(text).toEqual(expect.arrayContaining(["Symbols", "Abbreviations", "Device Labeling", "Cable Types", "Typicals", "A1", "L01"]));
+    expect(text).toEqual(expect.arrayContaining(["Symbols", "Abbreviations", "Block Labeling", "Cable Types", "Typicals", "A1", "L01"]));
   });
 
   it("lets him hide a placed row and add an unplaced one", () => {
@@ -188,7 +188,7 @@ describe("the Drawing List and issues", () => {
     const bytes = await renderIssuePdf(doc);
     expect(inspectIssuePdf(bytes).pageCount).toBe(5);
     const raw = new TextDecoder("latin1").decode(bytes);
-    for (const word of ["(Hackensack Middle School)", "(Drawing List)", "(Cable Types)", "(Device Labeling)", "(Revision 0)"]) expect(raw).toContain(word);
+    for (const word of ["(Hackensack Middle School)", "(Drawing List)", "(Cable Types)", "(Block Labeling)", "(Revision 0)"]) expect(raw).toContain(word);
     expect(raw).not.toContain("No issue yet");
   });
 });

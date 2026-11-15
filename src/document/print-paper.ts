@@ -38,9 +38,9 @@ export function readPrintPaper(value: string): PrintPaper | null {
   return HALF_NAMES.has(key) ? "half" : ARCH_D_NAMES.has(key) ? "arch-d" : null;
 }
 
-/** "4 Sheets on 11x17", "1 Sheet on Arch D": how the dialog and the status line count a set. */
+/** "4 Pages on 11x17", "1 Page on Arch D": how the dialog and the status line count a set. */
 export function sheetCountOnPaper(count: number, paper: PrintPaper | undefined): string {
-  const sheets = `Sheet${count === 1 ? "" : "s"}`;
+  const sheets = `Page${count === 1 ? "" : "s"}`;
   return paper === "half" ? `${count} ${sheets} on 11x17` : `${count} ${sheets} on Arch D`;
 }
 

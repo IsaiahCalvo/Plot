@@ -1,4 +1,5 @@
 import { mountHeightProblem } from "./systems/clock-heights.ts";
+import { sameHeading } from "./tables/old-headings.ts";
 import { tapProblem } from "./systems/tap-text.ts";
 import { FLOOR_IN_TAG, parseFloor } from "./floor-label.ts";
 import type { Sheet } from "./sheet.ts";
@@ -82,7 +83,7 @@ export function isCustomTableKind(value: unknown): value is CustomTableKind {
 export const SCHEDULE_FIELDS = ["type", "description", ...DEVICE_FIELD_KEYS] as const;
 export type ScheduleField = (typeof SCHEDULE_FIELDS)[number];
 
-export const SCHEDULE_HEADERS = ["Tag", "Type", "Sheet", "Description"] as const;
+export const SCHEDULE_HEADERS = ["Tag", "Type", "Page", "Description"] as const;
 
 /**
  * The columns each Schedule writes and reads, in Excel's order. A Camera row
@@ -96,7 +97,7 @@ export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key
   camera: [
     { key: "tag", header: "Tag" },
     { key: "type", header: "Type" },
-    { key: "sheet", header: "Sheet" },
+    { key: "sheet", header: "Page" },
     { key: "location", header: "Location" },
     { key: "model", header: "Model" },
     { key: "mountHeight", header: "Mount height" },
@@ -107,7 +108,7 @@ export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key
   door: [
     { key: "tag", header: "Tag" },
     { key: "type", header: "Type" },
-    { key: "sheet", header: "Sheet" },
+    { key: "sheet", header: "Page" },
     { key: "door", header: "Door" },
     { key: "hardware", header: "Hardware" },
     { key: "panel", header: "Panel" },
@@ -414,7 +415,7 @@ function resolveBlockForRow(
     if (other) {
       const category = other.categoryId ? findCategory(stencil, other.categoryId) : undefined;
       throw new Error(
-        `${row.tag} is a ${category?.name.replace(/s$/, "") ?? other.name} Device, not a ${kind === "camera" ? "camera" : "door"}`,
+        `${row.tag} is a ${category?.name.replace(/s$/, "") ?? other.name} Block, not a ${kind === "camera" ? "camera" : "door"}`,
       );
     }
     throw new Error(`${row.tag} has a Type Plot doesn't know: ${row.type.trim()}`);
@@ -586,7 +587,7 @@ export function applyScheduleExcelOn(input: {
     if (existing && !deviceMatchesSchedule(stencil, existing, input.kind)) {
       const block = blockOf(stencil, existing);
       const categoryName = block?.categoryId ? findCategory(stencil, block.categoryId)?.name : undefined;
-      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryName?.replace(/s$/, "").toLowerCase() ?? "other"} Device, not a ${kindWord}.` });
+      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryName?.replace(/s$/, "").toLowerCase() ?? "other"} Block, not a ${kindWord}.` });
       continue;
     }
     const picked = input.blocks?.[row.tag];
@@ -689,7 +690,7 @@ export function editScheduleFieldOn(input: {
 }): Device[] {
   const device = input.document.devices.find((item) => item.id === input.deviceId);
   if (!device) {
-    throw new Error("That Device is not in this Project");
+    throw new Error("That Block is not in this Project");
   }
   if (input.field === "tag") {
     return renameDeviceOn(input.document.devices, device, input.value);
@@ -712,7 +713,7 @@ export function editScheduleFieldOn(input: {
       ? "door"
       : null;
   if (!kind) {
-    throw new Error("Edit Type on a camera or door Device");
+    throw new Error("Edit Type on a camera or door Block");
   }
   const block = findBlockByName(input.document.stencil, kind, input.value);
   if (!block) {
@@ -737,13 +738,14 @@ function renameDeviceOn(devices: readonly Device[], device: Device, value: strin
   // C-1-01 and c-1-01 read as one tag to the installer, to Find and to plot (bughunt 5).
   const taken = devices.find((item) => item.id !== device.id && item.name.toLowerCase() === tag.toLowerCase());
   if (taken) {
-    throw new Error(`${taken.name} is already a Device in this Project`);
+    throw new Error(`${taken.name} is already a Block in this Project`);
   }
   return devices.map((item) => (item.id === device.id ? { ...item, name: tag } : item));
 }
 
+/** A column by its heading; an old file's heading reads as its new one ("Sheet" is the Page column). */
 function headerIndex(headers: readonly string[], name: string): number {
-  return headers.findIndex((header) => header.trim().toLowerCase() === name.toLowerCase());
+  return headers.findIndex((header) => sameHeading(header, name));
 }
 
 export function parseScheduleTable(rows: readonly (readonly string[])[]): ScheduleExcelRow[] {
@@ -756,7 +758,7 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
     throw new Error("Plot can't find a Tag column. Keep the header row with the rows.");
   }
   const typeAt = headerIndex(headers, "Type");
-  const sheetAt = headerIndex(headers, "Sheet");
+  const sheetAt = headerIndex(headers, "Page");
   const descriptionAt = headerIndex(headers, "Description");
   // A column the file has is read, blank or not; one it lacks changes nothing.
   const extraAt = DEVICE_FIELD_KEYS.map((key) => [key, headerIndex(headers, FIELD_HEADER[key])] as const).filter(([, at]) => at >= 0);

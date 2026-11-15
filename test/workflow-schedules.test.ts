@@ -50,7 +50,7 @@ describe("a short Excel file changes only the columns it has", () => {
     const camera = result.devices.find((device) => device.id === id)!;
     expect(camera.patch.switch).toBe("SW-IDF120");
     expect(camera.patch.ip).toBe("10.0.0.9");
-    expect(importSummary(result.report)).toBe("Updated 1 Device");
+    expect(importSummary(result.report)).toBe("Updated 1 Block");
   });
 });
 

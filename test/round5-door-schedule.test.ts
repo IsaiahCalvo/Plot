@@ -45,7 +45,7 @@ describe("Door Schedule lists doors", () => {
   it("shows Reader, Contact and REX as read-only grid columns", () => {
     const view = gridViewOf(doors(), "door");
     const titles = view.columns.map((column) => column.title);
-    expect(titles).toEqual(["Tag", "Type", "Sheet", "Door", "Reader", "Contact", "REX", "Location", "Description", "Cable", "Typical", "Cable length", "Pathway"]);
+    expect(titles).toEqual(["Tag", "Type", "Page", "Door", "Reader", "Contact", "REX", "Location", "Description", "Cable", "Typical", "Cable length", "Pathway"]);
     expect(view.columns.filter((column) => column.readOnly).map((column) => column.key)).toEqual(["sheet", "reader", "contact", "rex", "cableLength", "pathway"]);
     expect(view.cells[0]).toContain("CR-1-01");
   });

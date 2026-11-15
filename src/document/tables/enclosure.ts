@@ -10,7 +10,7 @@ import { plural, rowKeys, type ColumnSpec, type TableSpec } from "./spec.ts";
  * and the panels, so nothing here takes typing; each column says why.
  */
 
-const GEAR_WHY = "Plot reads this from the closet's gear on its wall layout (G Sheets). Change the closet or its ACP to change it.";
+const GEAR_WHY = "Plot reads this from the closet's gear on its wall layout (G Pages). Change the closet or its ACP to change it.";
 
 const col = (key: string, header: string, weight: number, why: string, align?: "center"): ColumnSpec => ({ key, header, weight, why, ...(align ? { align } : {}) });
 
@@ -20,8 +20,8 @@ export const ENCLOSURE_COLUMNS: readonly ColumnSpec[] = [
   col("name", "Enclosure Name", 1.1, "Plot names the enclosure from its panel's tag.", "center"),
   col("description", "Description", 2.2, GEAR_WHY),
   col("partNumber", "Enclosure Part Number", 1.4, GEAR_WHY, "center"),
-  col("panelType", "Panel Type", 0.6, "Plot reads this from the panel layouts (H Sheets).", "center"),
-  col("drawing", "Panel Layout Drawing", 0.9, "Plot reads this from the H Sheet that draws this Panel Type.", "center"),
+  col("panelType", "Panel Type", 0.6, "Plot reads this from the panel layouts (H Pages).", "center"),
+  col("drawing", "Panel Layout Drawing", 0.9, "Plot reads this from the H Page that draws this Panel Type.", "center"),
   col("notes", "Notes", 1.6, GEAR_WHY),
 ];
 

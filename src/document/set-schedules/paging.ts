@@ -146,10 +146,10 @@ function ampPowerText(host: SetScheduleHost, amp: Device): string {
 }
 
 const STATION_COLUMNS: readonly SetColumn[] = [
-  col("bridge", "Bridge", 0.5), col("port", "Port", 0.5), { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
+  col("bridge", "Bridge", 0.5), col("port", "Port", 0.5), { key: "tag", header: "Block Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
   { key: "room", header: "Room", weight: 1.3, edit: { kind: "field", field: "location" } }, col("tap", "Tap (25 V)", 0.7), col("call", "Call Switch", 0.8), col("watts", "W", 0.4), col("cable", "Cable", 0.5),
   // Each row names its detail and its plan Sheet (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
-  { key: "typical", header: "Typical", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" }, col("sheet", "Sheet", 0.5),
+  { key: "typical", header: "Typical", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" }, col("sheet", "Page", 0.5),
 ];
 
 export function stationScheduleDevices(host: SetScheduleHost): Device[] {

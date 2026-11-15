@@ -49,7 +49,7 @@ describe("plot schedule", () => {
   it("saves the columns a schedule prints, its order and sort, and lists them back", async () => {
     await ok("schedule", "columns", JOB, "camera", "--print", "Location,Camera Type", "--sort", "Location", "--desc");
     const view = await ok("schedule", "columns", JOB, "camera");
-    expect(view.columns.filter((column: any) => column.prints).map((column: any) => column.column)).toEqual(["Device Name", "Location", "Camera Type"]);
+    expect(view.columns.filter((column: any) => column.prints).map((column: any) => column.column)).toEqual(["Block Name", "Location", "Camera Type"]);
     expect(view.sort).toEqual({ column: "Location", dir: "desc" });
     expect((await fails("schedule", "columns", JOB, "camera", "--print", "Color")).error).toContain('The Camera Schedule has no column "Color".');
     // Patching takes print columns too (slice 12 leftover); Tag always prints.

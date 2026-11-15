@@ -31,11 +31,11 @@ const FT_PER_M = 3.28084;
  * nothing in the model knows them yet.
  */
 const COLUMNS: readonly SetColumn[] = [
-  { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
+  { key: "tag", header: "Block Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
   { key: "floor", header: "Floor", weight: 0.45, align: "center" },
   { key: "location", header: "Location", weight: 1.3, edit: { kind: "field", field: "location" }, align: "center" },
   { key: "type", header: "Camera Type", weight: 1.4, align: "center" },
-  { key: "description", header: "Device Description", weight: 1.3, edit: { kind: "field", field: "description" } },
+  { key: "description", header: "Block Description", weight: 1.3, edit: { kind: "field", field: "description" } },
   { key: "inOut", header: "In/Out", weight: 0.5, align: "center" },
   // SE-011 N01's mounting columns (Isaiah, 2026-10-02): typed, else read off the mount.
   { key: "surface", header: "Surface", weight: 0.6, edit: { kind: "field", field: "surface" }, align: "center" },
@@ -58,7 +58,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "purpose", header: "Purpose", weight: 0.75, align: "center" },
   { key: "reach", header: "Reach", weight: 0.55, align: "center" },
   // VA 28 05 00, 1.6.F.2: each camera row gives its floor plan Sheet and its standard detail (Nov 10). Last, as on the Cable Schedule, so SE-011's column order stands.
-  { key: "sheet", header: "Sheet", weight: 0.45, align: "center" },
+  { key: "sheet", header: "Page", weight: 0.45, align: "center" },
   // No IP column: EDC never assigns camera IPs (Isaiah, 2026-10-02). The
   // Patching Schedule still keeps the IP field for a job that has them.
 ];

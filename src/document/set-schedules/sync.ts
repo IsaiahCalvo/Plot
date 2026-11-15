@@ -63,7 +63,7 @@ function placeIssues(host: SetScheduleHost, device: Device): SyncIssue[] {
   if (device.placement.kind === "unplaced") return [{ deviceId: device.id, tag: device.name, text: `${device.name} is on the schedule but not on any plan.` }];
   const sheet = sheetFloor(host, device);
   if (sheet && sheet.floor >= 1 && sheet.floor !== device.buildingFloor) {
-    return [{ deviceId: device.id, tag: device.name, text: `${device.name} sits on a floor ${floorLabel(sheet.floor)} Sheet, but its tag says floor ${floorLabel(device.buildingFloor)}. Renumber it to give it a floor ${floorLabel(sheet.floor)} tag.` }];
+    return [{ deviceId: device.id, tag: device.name, text: `${device.name} sits on a floor ${floorLabel(sheet.floor)} Page, but its tag says floor ${floorLabel(device.buildingFloor)}. Renumber it to give it a floor ${floorLabel(sheet.floor)} tag.` }];
   }
   return [];
 }
@@ -100,7 +100,7 @@ function duplicateTags(devices: readonly Device[]): SyncIssue[] {
   const out: SyncIssue[] = [];
   for (const device of devices) {
     const key = device.name.trim().toLowerCase();
-    if (seen.has(key)) out.push({ deviceId: device.id, tag: device.name, text: `Two Devices are named ${device.name}.` });
+    if (seen.has(key)) out.push({ deviceId: device.id, tag: device.name, text: `Two Blocks are named ${device.name}.` });
     else seen.set(key, device);
   }
   return out;

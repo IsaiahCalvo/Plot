@@ -38,10 +38,10 @@ describe("a page range names its Sheets (UI audit 39)", () => {
   });
 
   it("names one page, or the first and last, ahead of the count", () => {
-    expect(preview({ kind: "range", from: "3", to: "3" })).toBe("A03: 1 Sheet on 11x17.");
+    expect(preview({ kind: "range", from: "3", to: "3" })).toBe("A03: 1 Page on 11x17.");
     const last = prompt.numbers![prompt.pageCount - 1];
-    expect(preview({ kind: "range", from: "1", to: String(prompt.pageCount) })).toBe(`A01 to ${last}: ${prompt.pageCount} Sheets on 11x17.`);
-    expect(preview({ kind: "all" })).toBe(`${prompt.pageCount} Sheets on 11x17 in one PDF.`);
+    expect(preview({ kind: "range", from: "1", to: String(prompt.pageCount) })).toBe(`A01 to ${last}: ${prompt.pageCount} Pages on 11x17.`);
+    expect(preview({ kind: "all" })).toBe(`${prompt.pageCount} Pages on 11x17 in one PDF.`);
   });
 
   it("says what to type when Issue would refuse the range", () => {

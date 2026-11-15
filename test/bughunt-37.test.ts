@@ -59,8 +59,8 @@ describe("the Demolition List on a renovation", () => {
 
   it("tells the installer to take a panel out of the closet, not to pull its cable back to the closet", () => {
     const rows = demoRows(mark(sample(), "remove", "ACP-1-02", "C-1-12"));
-    expect(rows.find((cells) => cells[0] === "ACP-1-02")![5]).toBe("Remove the Device from the closet. Turn it over to the owner.");
-    expect(rows.find((cells) => cells[0] === "C-1-12")![5]).toBe("Remove the Device and its cable back to the closet. Turn it over to the owner.");
+    expect(rows.find((cells) => cells[0] === "ACP-1-02")![5]).toBe("Remove the Block from the closet. Turn it over to the owner.");
+    expect(rows.find((cells) => cells[0] === "C-1-12")![5]).toBe("Remove the Block and its cable back to the closet. Turn it over to the owner.");
   });
 
   it("says on the Device card that a removed door lands nowhere because you marked it, not that the job has no ACP", () => {

@@ -113,7 +113,7 @@ describe("Print this draft", () => {
     expect(setSheets(doc).map((sheet) => sheet.id)).not.toContain(id);
     expect(draftPdfName("Sample School.plt", id)).toMatch(/^Sample School C\d+ Draft\.pdf$/);
     expect(DRAFT_MARK).toBe("DRAFT — NOT FOR CONSTRUCTION");
-    await expect(renderDraftPdf(doc, "Z9")).rejects.toThrow("That Sheet is not in this job");
+    await expect(renderDraftPdf(doc, "Z9")).rejects.toThrow("That Page is not in this job");
   });
 });
 

@@ -59,7 +59,7 @@ describe("11x17 is the layout size (Isaiah, 2026-10-04)", () => {
     const { printPaper: _gone, ...old } = fresh;
     expect(setPaper(old as PlotDocument)).toBe("arch-d");
     expect(DEFAULT_PRINT_PAPER).toBe("half");
-    expect(sheetCountOnPaper(3, "half")).toBe("3 Sheets on 11x17");
+    expect(sheetCountOnPaper(3, "half")).toBe("3 Pages on 11x17");
     // Cape May, South Amboy (Nov 3): Arch D prints the 11x17 page exactly 2x.
     expect(paperScaleFrom11x17("arch-d")).toBe(2);
   });

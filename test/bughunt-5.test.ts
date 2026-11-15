@@ -103,7 +103,7 @@ describe("bughunt 5: small fixes", () => {
   it("refuses a tag that differs from another only by capitals", () => {
     const doc = newProjectDocument({ name: "Tags" });
     const host = { ...doc, devices: [{ id: "a", name: "C-1-01" }, { id: "b", name: "CR-1-01" }] } as never;
-    expect(() => editScheduleFieldOn({ document: host, deviceId: "b", field: "tag", value: "c-1-01" })).toThrow("C-1-01 is already a Device in this Project");
+    expect(() => editScheduleFieldOn({ document: host, deviceId: "b", field: "tag", value: "c-1-01" })).toThrow("C-1-01 is already a Block in this Project");
     expect(editScheduleFieldOn({ document: host, deviceId: "a", field: "tag", value: "c-1-01" })[0]!.name).toBe("c-1-01");
   });
 

@@ -31,11 +31,11 @@ describe("cable tags from a Typical's label rule", () => {
 describe("the set's schedules, read off the demo job", () => {
   it("lists every camera in SE-011's column order, with its lens and reach", () => {
     const rows = cells(demo(), "camera");
-    expect(rows[0]!.slice(0, 4)).toEqual(["Device Name", "Floor", "Location", "Camera Type"]);
+    expect(rows[0]!.slice(0, 4)).toEqual(["Block Name", "Floor", "Location", "Camera Type"]);
     expect(rows).toHaveLength(12);
     const first = rows[1]!;
     const at = (header: string) => first[rows[0]!.indexOf(header)];
-    expect(at("Device Name")).toBe("C-1-01");
+    expect(at("Block Name")).toBe("C-1-01");
     expect(at("Manufacturer")).toBe("Axis");
     expect(at("Camera Part Number")).toBe("P3265-LV");
     expect(at("Lens (H)")).toBe("36° to 100°");
@@ -84,7 +84,7 @@ describe("the set's schedules, read off the demo job", () => {
     expect(rows[0]!.slice(0, 3)).toEqual(["Termination Location", "Termination Enclosure", "Point Name"]);
     const door = rows.find((row) => row.includes("D-1-01"))!;
     // SE-011's hardware codes, in its order.
-    expect(door[rows[0]!.indexOf("Device List")]).toBe("CR(T1),DC(T1),REX(T1),LU(T1)");
+    expect(door[rows[0]!.indexOf("Block List")]).toBe("CR(T1),DC(T1),REX(T1),LU(T1)");
     expect(door[1]).toBe("ACP-1-01");
     // The port and inputs Section H lands the door on.
     expect(door[rows[0]!.indexOf("Access Control Board Terminations")]).toBe("CR(L1)-Reader 1 / DC(L3)-Reader 1 IN1 / REX(L2)-Reader 1 IN2");
@@ -95,7 +95,7 @@ describe("the set's schedules, read off the demo job", () => {
 
   it("counts Devices, the parts their Typicals call for, and cable runs", () => {
     const table = setScheduleOf(demo(), "bom");
-    expect(table.groups.map((group) => group.heading)).toEqual(["Devices", "Parts", "Head End", "Cables"]);
+    expect(table.groups.map((group) => group.heading)).toEqual(["Blocks", "Parts", "Head End", "Cables"]);
     // A camera is bought once, on its Devices row: Parts lists only what its Typical adds (Greenwich PD gap 2).
     const camera = table.groups[0]!.rows.find((row) => row.cells[4] === "P3265-LV")!;
     expect(camera.cells[5]).toBe("11");
@@ -108,7 +108,7 @@ describe("the set's schedules, read off the demo job", () => {
     const bytes = serializeSetSchedulesBook(demo());
     const sheetjs = await import("xlsx");
     const book = sheetjs.read(bytes, { type: "array" });
-    expect(book.SheetNames).toEqual(["Access Control Point Schedule", "Camera Schedule", "Storage and Bandwidth", "Cable Schedule", "AV and Paging Schedule", "Device Count and BOM", "LENS Device Schedule", "Paging Zone Schedule", "Amplifier Schedule", "Station Schedule", "Clock Schedule", "Intrusion Zone Schedule"]);
+    expect(book.SheetNames).toEqual(["Access Control Point Schedule", "Camera Schedule", "Storage and Bandwidth", "Cable Schedule", "AV and Paging Schedule", "Block Count and BOM", "LENS Block Schedule", "Paging Zone Schedule", "Amplifier Schedule", "Station Schedule", "Clock Schedule", "Intrusion Zone Schedule"]);
     const camera = sheetjs.utils.sheet_to_json<string[]>(book.Sheets["Camera Schedule"]!, { header: 1 });
     expect(camera[1]?.[0]).toBe("C-1-01");
   });

@@ -44,7 +44,7 @@ describe("the screen matches the issued PDF", () => {
   });
 
   it("fits a one-line title block field with room to spare, so the screen does not wrap what the PDF sets on one line", () => {
-    const title = "Device Count and Bill of Materials";
+    const title = "Block Count and Bill of Materials";
     const { scale } = titleFieldFit("drawingTitle", title);
     const style = fittedStyle("drawingTitle", title);
     expect(scale).toBeLessThan(1);

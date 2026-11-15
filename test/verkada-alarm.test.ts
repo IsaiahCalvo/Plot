@@ -72,7 +72,7 @@ describe("intrusion jobs", () => {
     expect([at("KP-1-01").input, at("KP-1-02").input, at("SS-1-01").input]).toEqual(["RS-485 2", "RS-485 4", "RS-485 2"]);
     const table = setScheduleOf(doc as never, "intrusion");
     expect(table.title).toBe("Intrusion Zone Schedule");
-    expect(table.columns.map((c) => c.header)).toEqual(["Zone", "Point Name", "Device Tag", "Device Type", "Location", "Panel/Expander and Input", "Cable", "Typical", "Sheet"]);
+    expect(table.columns.map((c) => c.header)).toEqual(["Zone", "Point Name", "Block Tag", "Block Type", "Location", "Panel/Expander and Input", "Cable", "Typical", "Page"]);
     const first = table.groups[0]!.rows[0]!.cells;
     expect([first[0], first[1], first[5], first[6], first[7]]).toEqual(["33", "DPC-1-01", "BE-1-01 Z1 (auto)", "L3", "I6"]);
     expect(SET_SCHEDULE_INFO.intrusion.section).toBe("S");
@@ -125,7 +125,7 @@ describe("intrusion jobs", () => {
     const bom = setScheduleOf(job([["block-bp", 1], ["block-be", 2]]) as never, "bom");
     // Bought once, on the expanders' Devices row; Parts does not list the lead part again (Greenwich PD gap 2).
     const be = bom.groups.flatMap((g) => g.rows.filter((r) => r.cells[4] === "BE32-HW").map((r) => [g.heading, r.cells[5]]));
-    expect(be).toEqual([["Devices", "2"]]);
+    expect(be).toEqual([["Blocks", "2"]]);
   });
 
   it("has no schedule rows on a job with no alarm Devices", () => {
@@ -149,7 +149,7 @@ describe("intrusion jobs", () => {
     const at = (tag: string) => intrusionPoints(doc).find((p) => p.device.name === tag)!;
     expect([at("DB-1-01").board, at("DB-1-01").input, at("DB-1-02").board]).toEqual(["WH-1-01", "Wireless", "WH-1-02"]);
     const table = setScheduleOf(doc as never, "intrusion");
-    const wireless = table.groups.find((g) => g.heading === "Wireless Devices (Panic Buttons)")!;
+    const wireless = table.groups.find((g) => g.heading === "Wireless Blocks (Panic Buttons)")!;
     expect(wireless.rows.map((r) => [r.cells[1], r.cells[5]])).toEqual([["DB-1-01", "WH-1-01, wireless (auto)"], ["DB-1-02", "WH-1-02, wireless (auto)"]]);
     expect(alarmChecks(doc)).toEqual([]);
     expect(cableRunsOf(doc as never).some((r) => r.device.startsWith("DB"))).toBe(false);

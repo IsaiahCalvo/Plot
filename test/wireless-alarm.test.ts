@@ -65,12 +65,12 @@ describe("wireless alarm job", () => {
   it("schedules the sensors as wireless and the keypad on the network", () => {
     const table = setScheduleOf(job(), "intrusion")!;
     const group = (words: string) => table.groups.find((g) => g.heading.includes(words));
-    const wireless = group("Wireless Devices (Door Sensors)")!;
+    const wireless = group("Wireless Blocks (Door Sensors)")!;
     expect(wireless.rows.map((r) => [r.cells[1], r.cells[2], r.cells[5]])).toEqual([
       ["WDS-1-01", "WDS", "KP-1-01, wireless (auto)"],
       ["WDS-1-02", "WDS", "KP-1-01, wireless (auto)"],
     ]);
-    const heads = group("Alarm Panels and Network Devices")!;
+    const heads = group("Alarm Panels and Network Blocks")!;
     expect(heads.rows.map((r) => [r.cells[1], r.cells[5]])).toEqual([["BP-1-01", "Network (WAN)"], ["KP-1-01", "Network (PoE)"]]);
     expect(table.groups.some((g) => g.heading.startsWith("Zones") || g.heading.startsWith("RS-485"))).toBe(false);
   });

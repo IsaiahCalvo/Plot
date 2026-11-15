@@ -311,7 +311,7 @@ describe("save and edge cases", () => {
     document = applyAction({ document, action: { type: "editScheduleField", deviceId: id, field: "model", value: "M3086" } });
     const rows = await parseScheduleXlsx(serializeScheduleXlsx(document, "camera"));
     expect(rows[0]).toMatchObject({ tag: "C-2-01", location: "Lobby 101", model: "M3086", mountHeight: "" });
-    expect(serializeScheduleTsv(document, "door").split("\n")[0]).toBe("Tag\tType\tSheet\tDoor\tHardware\tPanel\tLocation\tDescription\tCable length\tPathway");
+    expect(serializeScheduleTsv(document, "door").split("\n")[0]).toBe("Tag\tType\tPage\tDoor\tHardware\tPanel\tLocation\tDescription\tCable length\tPathway");
   });
 
   it("creates an Unplaced Device from an unknown camera tag and ignores blank cells on Type", () => {

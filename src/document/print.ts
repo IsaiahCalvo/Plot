@@ -153,10 +153,10 @@ export function parsePrintScope(input: PrintScope | undefined, total: number): P
     throw new IssueError("Type the page range from low to high");
   }
   if (total === 0) {
-    throw new IssueError("This Project has no Sheets to Issue");
+    throw new IssueError("This Project has no Pages to Issue");
   }
   if (from > total || to > total) {
-    throw new IssueError("That page range is past the last Sheet");
+    throw new IssueError("That page range is past the last Page");
   }
   return { kind: "range", from, to };
 }
@@ -164,10 +164,10 @@ export function parsePrintScope(input: PrintScope | undefined, total: number): P
 export function sheetsForIssue(document: PrintDocument, scope?: PrintScope): Sheet[] {
   const sheets = issuedSheets(document);
   // Every Sheet a draft (slice 19): say why there is nothing to print.
-  if (sheets.length === 0 && allSheets(document).some((sheet) => sheet.inSet === false)) throw new IssueError("Every Sheet is a draft. Put one in the set to issue");
+  if (sheets.length === 0 && allSheets(document).some((sheet) => sheet.inSet === false)) throw new IssueError("Every Page is a draft. Put one in the set to issue");
   const parsed = parsePrintScope(scope, sheets.length);
   if (sheets.length === 0) {
-    throw new IssueError("This Project has no Sheets to Issue");
+    throw new IssueError("This Project has no Pages to Issue");
   }
   if (parsed.kind === "all") {
     return sheets;
@@ -404,7 +404,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
     page.textIn({
       xIn: x + layout.cellPaddingIn,
       yIn: patchingBaselineIn(y + headerH, dataH, layout.typePt),
-      text: "No IP Devices",
+      text: "No IP Blocks",
       sizePt: layout.typePt,
       font: "ArialNarrow",
       color: "#444444",
@@ -639,7 +639,7 @@ export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope
  */
 export async function renderDraftPdf(document: PrintDocument, sheetId: string): Promise<Uint8Array> {
   const sheet = allSheets(document).find((item) => item.id === sheetId);
-  if (!sheet) throw new IssueError("That Sheet is not in this job");
+  if (!sheet) throw new IssueError("That Page is not in this job");
   return renderSheetsPdf(document, [sheet], true);
 }
 
@@ -688,7 +688,7 @@ async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[],
 export function validateIssueSet(document: PrintDocument, scope?: PrintScope): PrintScope {
   const sheets = issuedSheets(document);
   if (sheets.length === 0) {
-    throw new IssueError("This Project has no Sheets to Issue");
+    throw new IssueError("This Project has no Pages to Issue");
   }
   return parsePrintScope(scope, sheets.length);
 }

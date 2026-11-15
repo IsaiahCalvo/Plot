@@ -101,7 +101,7 @@ describe("the Cable Schedule", () => {
   it("centers names and codes (Cable Tag, Cable, From, To) and keeps descriptions left", () => {
     const table = cableSchedule({ devices: [], cableTypes: [], typicals: [], sections: [], stencil: { blocks: [] } } as never);
     const align = Object.fromEntries(table.columns.map((column) => [column.header, column.align ?? "left"]));
-    expect([align["Cable Tag"], align["Cable"], align["From"], align["To"], align["Typical"], align["Sheet"]]).toEqual(["center", "center", "center", "center", "center", "center"]);
+    expect([align["Cable Tag"], align["Cable"], align["From"], align["To"], align["Typical"], align["Page"]]).toEqual(["center", "center", "center", "center", "center", "center"]);
     expect([align["Cable Type"], align["Terminations"]]).toEqual(["left", "left"]);
   });
 });

@@ -195,7 +195,7 @@ describe("bughunt 19: a small hotel", { timeout: 240000 }, () => {
   });
 
   it("names the paging head end by its controller on the Bill of Materials", async () => {
-    const devices = (await groups(JOB, "bom")).find((g) => g.heading === "Devices")!.rows.map((r) => r.cells);
+    const devices = (await groups(JOB, "bom")).find((g) => g.heading === "Blocks")!.rows.map((r) => r.cells);
     const head = devices.find((r) => r.Item === "V17")!;
     expect(head.Description).toBe("V17 Nyquist Paging Head End");
     expect(head["Part Number"]).toBe("NQ-SYSCTRL");

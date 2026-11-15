@@ -68,7 +68,7 @@ describe("the Schedules pane and the grid", () => {
     expect(html).toContain('data-open-schedule="enclosure"');
     expect(html).toContain("Enclosure Schedule");
     expect(html).toContain("Board and Power Supply");
-    expect(html).toContain("Device Count and BOM");
+    expect(html).toContain("Block Count and BOM");
   });
 
   it("opens the Enclosure and Board schedules in the grid, gray, saying why, a row finding its panel", () => {

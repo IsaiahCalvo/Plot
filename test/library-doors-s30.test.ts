@@ -39,7 +39,7 @@ describe("library door Typicals A11, A12, A13", { timeout: 120000 }, () => {
   });
 
   it("buy the TD33, the ButterflyMX and a reader with no lock", async () => {
-    const devices = await bom("Devices");
+    const devices = await bom("Blocks");
     expect(devices.find((r) => r.Item === "A11")?.["Part Number"]).toBe("TD33");
     expect(devices.find((r) => r.Item === "A12")?.Manufacturer).toBe("ButterflyMX");
     const a13 = (await bom("Parts")).filter((r) => (r.Item ?? "").split(", ").includes("A13"));

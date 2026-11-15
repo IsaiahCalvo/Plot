@@ -148,7 +148,7 @@ describe("(b) plot patching apply", () => {
     const headers = patchingTableOf(doc())[0]!;
     editExcel((cells) => cells, [headers.map((h, i) => (i === 0 ? "ZZ-1-01" : h.toLowerCase() === "ip" ? "10.2.2.2" : ""))]);
     const first = await ok("patching", "apply", JOB, "--dry-run");
-    expect(first.review).toEqual([{ tag: "ZZ-1-01", why: "No Device has this tag, and Plot can't tell its Block from the prefix." }]);
+    expect(first.review).toEqual([{ tag: "ZZ-1-01", why: "No Block has this tag, and Plot can't tell its symbol from the prefix." }]);
     expect(first.next).toContain("--block TAG=Block");
     expect(appliedBackups()).toEqual([]);
     const added = await ok("patching", "apply", JOB, "--block", "ZZ-1-01=C");

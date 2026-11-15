@@ -60,12 +60,12 @@ export function decideField(base: string, mine: string, excel: string): "same" |
   return "clash";
 }
 
-/** "Updated 9 Devices, added 1 Unplaced, 1 to review." */
-export function importSummary(report: ImportReport): string {
+/** "Updated 9 Blocks, added 1 Unplaced, 1 to review." The command line keeps its own word, "Device" (KAL-592). */
+export function importSummary(report: ImportReport, word: "Block" | "Device" = "Block"): string {
   const parts: string[] = [];
   const updated = report.updated.length;
   if (updated === 0 && report.added.length === 0 && report.skipped.length === 0) return "Nothing changed";
-  parts.push(updated === 0 ? "No Device changed" : `Updated ${updated} Device${updated === 1 ? "" : "s"}`);
+  parts.push(updated === 0 ? `No ${word} changed` : `Updated ${updated} ${word}${updated === 1 ? "" : "s"}`);
   if (report.added.length > 0) {
     parts.push(`added ${report.added.length} Unplaced`);
   }

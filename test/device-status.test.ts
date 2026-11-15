@@ -82,9 +82,9 @@ describe("device status", { timeout: 120000 }, () => {
 
   it("marks existing on the Camera Schedule and lists removals on the Demolition List", async () => {
     const cams = await cells("camera");
-    expect(cams.map((r) => r["Device Name"])).toEqual(["C-1-01 (Existing)", "C-1-02 (Existing)", "C-1-03"]);
+    expect(cams.map((r) => r["Block Name"])).toEqual(["C-1-01 (Existing)", "C-1-02 (Existing)", "C-1-03"]);
     const demo = await cells("demo");
-    expect(demo.map((r) => r["Device Name"])).toEqual(["C-1-04"]);
+    expect(demo.map((r) => r["Block Name"])).toEqual(["C-1-04"]);
   });
 
   it("does not ask to land an existing Device's cable", async () => {
@@ -99,16 +99,16 @@ describe("device status", { timeout: 120000 }, () => {
     expect(await cells("cable")).toEqual([]);
     const shown = (await ok("schedule", "show", JOB, "bom")) as { groups: { heading: string; rows: { cells: Record<string, string> }[] }[]; total?: unknown };
     const headings = shown.groups.map((g) => g.heading);
-    expect(headings).toContain("Future (Phase 2) Devices, not in this contract");
+    expect(headings).toContain("Future (Phase 2) Blocks, not in this contract");
     const own = shown.groups.filter((g) => !g.heading.startsWith("Future") && g.heading !== "Other Items");
     expect(own.flatMap((g) => g.rows).some((r) => /\bCables?\b/.test(r.cells.Item ?? "") || r.cells.Where?.includes("C-1-03"))).toBe(false);
-    const later = shown.groups.find((g) => g.heading.startsWith("Future (Phase 2) Devices"))!;
+    const later = shown.groups.find((g) => g.heading.startsWith("Future (Phase 2) Blocks"))!;
     expect(later.rows.map((r) => r.cells.Qty)).toEqual(["1"]);
     const doc = docOf();
     expect(patchingRowsOf(doc).map((r) => r.tag)).toEqual([]);
     expect(buildRiserModel(doc as never).groups.flatMap((g) => g.deviceIds)).toEqual([]);
     const cams = await cells("camera");
-    expect(cams.map((r) => r["Device Name"])).toContain("C-1-03 (Future)");
+    expect(cams.map((r) => r["Block Name"])).toContain("C-1-03 (Future)");
   });
   it("cables and patches an owner-furnished Device and lists it on the BOM without buying it (Paramus gap 4)", async () => {
     await ok("device", "status", JOB, "C-1-03", "owner");
@@ -116,7 +116,7 @@ describe("device status", { timeout: 120000 }, () => {
     expect((await cells("cable")).map((r) => r.From)).toEqual(["C-1-03"]);
     expect(patchingRowsOf(docOf()).map((r) => r.tag)).toEqual(["C-1-03"]);
     const shown = (await ok("schedule", "show", JOB, "bom")) as { groups: { heading: string; rows: { cells: Record<string, string> }[] }[] };
-    const devices = shown.groups.find((g) => g.heading === "Devices")!;
+    const devices = shown.groups.find((g) => g.heading === "Blocks")!;
     expect(devices.rows.map((r) => r.cells.Description)).toEqual([expect.stringMatching(/\(owner furnished, EDC installs\)$/)]);
     expect(shown.groups.find((g) => g.heading === "Parts")?.rows.some((r) => r.cells["Part Number"] === devices.rows[0]!.cells["Part Number"]) ?? false).toBe(false);
   });
