@@ -34,3 +34,14 @@ describe("rebuild gap 112-6", () => {
     expect(after.every((b: any) => /in the existing rack$/.test(b.description))).toBe(true);
   }, 90_000);
 });
+
+describe("rebuild gap 112-3", () => {
+  it("the Amplifier Schedule names a zone the amp lists with no new speaker, its taps Existing, not Spare", async () => {
+    await run("job", "new", "Z", "--name", "Z");
+    await run("closet", "add", "Z", "--floor", "1", "--name", "Office");
+    await run("device", "add", "Z", "--block", "AMP", "--sheet", "B01", "--at", "5,11", "--closet", "Office", "--zone", "Gym @ 70 V, Outdoor South @ 70 V");
+    const table = await run("schedule", "show", "Z", "amplifier");
+    const rows = table.groups.flatMap((g: any) => g.rows).map((r: any) => [r.cells.Channel, r.cells.Zone, r.cells["Tap W Total"]]);
+    expect(rows).toEqual([["1", "Gym", "Existing"], ["2", "Outdoor South", "Existing"]]);
+  }, 60_000);
+});

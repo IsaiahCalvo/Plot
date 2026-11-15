@@ -1,7 +1,7 @@
 import { isWork } from "../device-status.ts";
 import { deviceField, type Device } from "../device.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
-import { ampChannelPlan, ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
 import { bubbleCable, byFloorThenTag, cableCodesOf, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -97,10 +97,15 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
       const rating = one.rating;
       const z = zones.find((x) => x.amp?.device.id === amp.id && x.amp.channel === channel);
       const mode = nyquist ? (one.bridged ? "Bridged, " : "Single, ") : "";
+      // A zone the amp lists with no new speaker on the plan runs on the school's existing wiring: name it, not
+      // "Spare" (Linwood, hub job 112 gap 3: a head end swap printed every channel Spare).
+      // A bare number ("1, 2") is a zone still to be drawn: it stays Spare.
+      const named = z ? undefined : ampZones(amp)[at];
+      const listed = named && !/^\d+$/.test(named.trim()) ? named : undefined;
       return {
         deviceIds: [amp.id],
         cells: [amp.name, deviceField(amp, "model") || product?.model || "", `${mode}${z?.lineVs.length === 1 ? z.lineVs[0] : 70} V`, String(channel), rating ? String(rating) : "",
-          z ? [z.number, z.name].filter(Boolean).join(" ") : "Spare", z ? fmt(z.watts) : "", z && rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist || /^NQ-/.test(product?.model ?? "") ? "Nyquist network" : ampInputText(host, amp), ampPowerText(host, amp)],
+          z ? [z.number, z.name].filter(Boolean).join(" ") : listed ?? "Spare", z ? fmt(z.watts) : listed ? "Existing" : "", z && rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist || /^NQ-/.test(product?.model ?? "") ? "Nyquist network" : ampInputText(host, amp), ampPowerText(host, amp)],
       };
     });
   });
