@@ -104,3 +104,26 @@ export const UNIFI_U7_LR: PartSpec = {
   internals: [{ kind: "jack", terminals: ["E0"] }],
   art: undefined,
 };
+
+/**
+ * Brivo Smart Readers, tri-technology (mobile, 13.56 MHz, 125 kHz) V2 line (Brivo Smart Readers data sheet,
+ * resources.brivo.com, read 2026-11-15): 100-190 mA at 5-24 VDC, OSDP or Wiegand. Mullion B-BSPM-V2-B 142.2 x 46.1 x
+ * 28.3 mm; single gang B-BSPS-V2-B 142.2 x 84.9 x 28 mm. Lead colours are not published (pigtail B-V2-READER-PIGTAIL):
+ * drawn on the AD34's four OSDP leads (Bethlehem Twp, hub job 128 gap 2, where the reader was typed by hand).
+ */
+export const BRIVO_BSPS: PartSpec = {
+  ...VERKADA_AD34,
+  label: "Card Reader",
+  keyText: "Brivo, Smart Reader, Tri-Technology (Mobile, 13.56 MHz, 125 kHz), OSDP, Single Gang, B-BSPS-V2-B",
+  productId: "Brivo B-BSPS-V2-B",
+  size: { w: 3.34, h: 5.6, d: 1.1 },
+  drawMa: 190,
+};
+
+export const BRIVO_BSPM: PartSpec = {
+  ...BRIVO_BSPS,
+  label: "Card Reader, Mullion",
+  keyText: "Brivo, Smart Reader, Tri-Technology (Mobile, 13.56 MHz, 125 kHz), OSDP, Mullion, B-BSPM-V2-B",
+  productId: "Brivo B-BSPM-V2-B",
+  size: { w: 1.81, h: 5.6, d: 1.11 },
+};
