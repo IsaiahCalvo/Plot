@@ -90,7 +90,8 @@ export function renumberTypicalActions(typicals: readonly Typical[]): { readonly
 const TYPE_REF = /\b(Type|Typical) ([A-Z]{1,3}\d{1,3})\b/g;
 /** "Types C3 and C4": a plural before a list of codes joined by commas and "and". */
 const CODE_IN_LIST = "[A-Z]{1,3}\\d{1,3}";
-const TYPE_LIST = new RegExp(`\\b(?:Types|Typicals) ${CODE_IN_LIST}(?:(?:,\\s*(?:and\\s+|&\\s*)?|\\s+(?:and|&)\\s+)${CODE_IN_LIST})+\\b`, "g");
+// "Types V18 to V20", "Type V18 through V20", "Types V18–V20": a range is a list too (Linwood, hub job 112 gap 8).
+const TYPE_LIST = new RegExp(`\\b(?:Types?|Typicals?) ${CODE_IN_LIST}(?:(?:,\\s*(?:and\\s+|&\\s*)?|\\s+(?:and|&|to|through|thru)\\s+|\\s*[–—-]\\s*)${CODE_IN_LIST})+\\b`, "g");
 const CODE = new RegExp(`\\b${CODE_IN_LIST}\\b`, "g");
 /** A note's live reference to a Typical's detail page: {sheet:typical:M10}. */
 const LIVE_REF = /\{sheet:typical:([A-Z]{1,3}\d{1,3})\}/g;

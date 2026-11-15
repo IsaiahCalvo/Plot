@@ -75,3 +75,14 @@ describe("rebuild gap 122-4: the large arm on a wall buys Verkada's square box",
     expect(box(14)?.partNumber).toBe("");
   });
 });
+
+describe("rebuild gap 112-8: a renumber rewrites a range of codes in the words", () => {
+  it("swaps 'Types V18 to V20', 'through' and a dash", async () => {
+    const { swapCodeRefs } = await import("../src/document/typical-numbers.ts");
+    const codes = new Map([["V18", "V1"], ["V19", "V2"], ["V20", "V3"]]);
+    expect(swapCodeRefs("Types V18 to V20 share the amp.", codes)).toBe("Types V1 to V3 share the amp.");
+    expect(swapCodeRefs("Type V18 through V20.", codes)).toBe("Type V1 through V3.");
+    expect(swapCodeRefs("Types V18–V20", codes)).toBe("Types V1–V3");
+    expect(swapCodeRefs("Type V18 to Zone 1", codes)).toBe("Type V1 to Zone 1");
+  });
+});
