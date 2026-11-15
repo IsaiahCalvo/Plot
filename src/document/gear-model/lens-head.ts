@@ -71,12 +71,16 @@ export function lensWall<C extends ClosetLike>(host: Host, closets: readonly C[]
   const lands = (supply: Device): LensLand[] => (power.loads.find((l) => l.supply.device.id === supply.id)?.strobes ?? []).map((s) => ({ deviceId: s.id, tag: s.name, code: "S1", at: "Strobe output" }));
   const real = (d: Device) => (d.id.startsWith("virtual:") ? {} : { deviceId: d.id });
   const wired = list.filter((x) => x.role === "ldbWired" || x.role === "bb2" || x.role === "bb4" || x.role === "rss").map((x) => ({ deviceId: x.device.id, tag: x.device.name, code: "S2", at: "Input" }));
-  // An expansion on the plan hangs in the closet it is homed to; one the power math added hangs beside the head end.
-  const closetOf = (d: Device) => {
-    const home = d.id.startsWith("virtual:") ? undefined : deviceHome(host as unknown as HomeHost, d)?.closet.id;
-    return closets.find((c) => c.key === home)?.key ?? closet.key;
-  };
-  const boxes: LensBox[] = [{ equipment: head2 ? LENS_2_HEAD : LENS_IP_HEAD, tag: headDevice.name, ...real(headDevice as Device), closetKey: closet.key, lands: [...wired, ...lands(headDevice as Device)] }];
-  for (const x of power.loads.filter((l) => l.supply.role === "exp")) boxes.push({ equipment: LENS_EXP, tag: x.supply.device.name, ...real(x.supply.device), closetKey: closetOf(x.supply.device), lands: lands(x.supply.device) });
+  // Each head end hangs in its own closet, and lands its own site's buttons and strobes: three schools' head ends all
+  // sat in the first school's closet with every expansion (Great Meadows, hub job 163).
+  const homeOf = (d: Device) => (d.id.startsWith("virtual:") ? undefined : deviceHome(host as unknown as HomeHost, d)?.closet.id);
+  const headCloset = (d: Device) => closets.find((c) => c.headEnds.some((h) => h.id === d.id) || c.field.some((f) => f.id === d.id))?.key ?? closets.find((c) => c.key === homeOf(d))?.key ?? closet.key;
+  const realHeads: LensDevice[] = heads.length ? heads : [{ device: headDevice as Device, role: head2 ? "head2" : "headIp" }];
+  const headFor = (x: { readonly site?: string; readonly building?: string }) => (realHeads.length === 1 ? realHeads[0]! : realHeads.find((h) => (h.site ?? "") === (x.site ?? "") && (h.building ?? "") === (x.building ?? "")) ?? realHeads.find((h) => (h.site ?? "") === (x.site ?? "")) ?? realHeads[0]!);
+  // An expansion on the plan hangs in the closet it is homed to; one the power math added hangs beside its head end.
+  const closetOf = (x: LensDevice) => closets.find((c) => c.key === homeOf(x.device))?.key ?? headCloset(headFor(x).device);
+  const wiredAll = list.filter((x) => x.role === "ldbWired" || x.role === "bb2" || x.role === "bb4" || x.role === "rss");
+  const boxes: LensBox[] = realHeads.map((h) => ({ equipment: h.role === "head2" ? LENS_2_HEAD : LENS_IP_HEAD, tag: h.device.name, ...real(h.device), closetKey: headCloset(h.device), lands: [...wired.filter((w) => headFor(wiredAll.find((x) => x.device.id === w.deviceId)!) === h), ...lands(h.device)] }));
+  for (const x of power.loads.filter((l) => l.supply.role === "exp")) boxes.push({ equipment: LENS_EXP, tag: x.supply.device.name, ...real(x.supply.device), closetKey: closetOf(x.supply), lands: lands(x.supply.device) });
   return { closetKey: closet.key, boxes };
 }

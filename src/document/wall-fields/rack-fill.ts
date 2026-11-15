@@ -85,7 +85,10 @@ export function rackFor(input: RackInput): RackOut | null {
   if (input.cat6.length === 0 && old.length === 0 && input.cat6a.length === 0 && input.switches.length === 0 && !input.nvr && !input.fiber && ((input.choice ?? "auto") === "auto" || input.choice === "none") && !(input.edits && input.edits.size > 0)) return null;
   const others = input.byOthers;
   const cabling = input.cablingByOthers === true;
-  const panelsTheirs = cabling || input.ownersPanels === true;
+  // A small site on the owner's network (a LENS head end and its PoE button) lands its few drops in the owner's own rack:
+  // no rack or patch panel of EDC's (Great Meadows, hub job 163 gap 5: a VPM-4 and a 24-port panel per school for two drops).
+  const ownersSmall = others && (input.choice ?? "auto") === "auto" && total <= 4 && !input.fiber && !input.nvr && !(input.edits && input.edits.size > 0);
+  const panelsTheirs = cabling || input.ownersPanels === true || ownersSmall;
   const make = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).
   const panels: GearItem[] = [];
@@ -141,7 +144,7 @@ export function rackFor(input: RackInput): RackOut | null {
   const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
   const picked = small ? GEAR.RACK4! : choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
-  const frameEq = choice === "existing" ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
+  const frameEq = choice === "existing" || ownersSmall ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);
   const warning = units > frameEq.units! ? `The gear takes ${used}U and the ${frameEq.units}U rack holds ${frameEq.units}U. Pick a bigger rack.` : undefined;
   const placed: GearItem[] = [];

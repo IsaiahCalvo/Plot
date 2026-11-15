@@ -107,12 +107,18 @@ function policePath(out: SystemFinding[], heads: readonly LensDevice[], buttons:
 /** Expansions Plot adds are a note, not a must-fix (ruling 2026-10-03, decisions audit 3 C6). */
 function autoExpNote(out: SystemFinding[], power: LensPlan): void {
   if (!power.added.length) return;
-  const head = power.loads.find((l) => l.supply.role !== "exp")?.supply.device;
   const ids = new Set(power.added.map((d) => d.id));
-  const strobes = power.loads.filter((l) => ids.has(l.supply.device.id)).flatMap((l) => l.strobes);
-  const tags = tagList(power.added);
-  const one = power.added.length === 1;
-  out.push(finding(L, "info", "auto-exp", `Plot adds ${tags} beside ${head?.name ?? "the head end"} for ${strobes.length} ${strobes.length === 1 ? "strobe" : "strobes"}: the head end holds only so many at 80%. To place ${one ? "it" : "them"} yourself, put an EXP on the plan.`, [...(head ? [head] : []), ...strobes]));
+  // One line per head end: three schools' expansions all read "beside LENS-1-01" (Great Meadows, hub job 163 gap 3).
+  const where = (supply: { readonly site?: string; readonly building?: string }) => `${supply.site ?? ""}\u0000${supply.building ?? ""}`;
+  const groups = new Map<string, SupplyLoad[]>();
+  for (const load of power.loads) if (ids.has(load.supply.device.id)) groups.set(where(load.supply), [...(groups.get(where(load.supply)) ?? []), load]);
+  for (const [key, loads] of groups) {
+    const head = power.loads.find((l) => l.supply.role !== "exp" && where(l.supply) === key)?.supply.device ?? power.loads.find((l) => l.supply.role !== "exp")?.supply.device;
+    const exps = loads.map((l) => l.supply.device);
+    const strobes = loads.flatMap((l) => l.strobes);
+    const one = exps.length === 1;
+    out.push(finding(L, "info", "auto-exp", `Plot adds ${tagList(exps)} beside ${head?.name ?? "the head end"} for ${strobes.length} ${strobes.length === 1 ? "strobe" : "strobes"}: the head end holds only so many at 80%. To place ${one ? "it" : "them"} yourself, put an EXP on the plan.`, [...(head ? [head] : []), ...strobes]));
+  }
 }
 
 function supplyChecks(out: SystemFinding[], load: SupplyLoad, power: LensPlan): void {

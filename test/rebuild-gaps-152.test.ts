@@ -15,6 +15,8 @@ describe("rebuild gaps 152 to 155", () => {
   it("155-1: four cameras take the switch and panel on a 4-space mount, no UPS; 152-2: closet list shows ports used", async () => {
     await ok("job", "new", "S", "--name", "S");
     await ok("closet", "add", "S", "--floor", "1", "--name", "MDF");
+    // Lebanon's network is EDC's; on the owner's network a small site uses the owner's rack (163-5 below).
+    await ok("closet", "wall", "S", "MDF", "--network", "edc");
     await ok("device", "add", "S", "--block", "CD43", "--sheet", "B01", "--at", "5,5", "--at", "6,5", "--at", "7,5", "--at", "8,5");
     const bom = rowsOf(await ok("schedule", "show", "S", "bom"));
     expect(bom.some((row) => row["Part Number"] === "VPM-4")).toBe(true);

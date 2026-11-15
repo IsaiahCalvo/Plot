@@ -30,3 +30,14 @@ describe("rebuild gaps 162-3 and 162-4", () => {
     expect(parts).not.toContain("AD34");
   }, 90_000);
 });
+
+describe("rebuild gap 163-5", () => {
+  it("a small site on the owner's network uses the owner's rack: no rack or patch panel bought", async () => {
+    await ok("job", "new", "G", "--name", "G");
+    await ok("closet", "add", "G", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "G", "--block", "CD43", "--sheet", "B01", "--at", "5,5", "--at", "6,5");
+    const bom = rowsOf(await ok("schedule", "show", "G", "bom"));
+    expect(bom.some((row) => row.Description === "Existing Rack (by others)")).toBe(true);
+    expect(bom.some((row) => /patch panel|VPM-4/i.test(`${row.Description} ${row["Part Number"]}`))).toBe(false);
+  }, 90_000);
+});
