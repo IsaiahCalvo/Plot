@@ -57,6 +57,9 @@ export function schoolHeads(host: WallFieldHost, closet: Closet): HeadEndBox[] {
   ];
 }
 
+/** V17's own amplifier, an NQ-A4060-G2: 4.0 A (paging-feeds.ts AMP_AC_A). */
+const HEAD_AMP_A = 4;
+
 /**
  * The head end's cabinet holding one more amplifier in the space V17 leaves for it (bughunt 19, the rule the Bill
  * of Materials buys by: bom-cabinets.ts). Saddle River gap 13: G01 hung that amplifier in a cabinet of its own.
@@ -66,6 +69,8 @@ export function pagingCabinetWith(amp: { tag: string; model: string; amps?: numb
   return {
     ...plain,
     description: `${PAGING_CABINET.description}, with amplifier ${amp.tag} (${amp.model}) in its spare space`,
-    ...(amp.amps !== undefined ? { amps: amp.amps } : { power: "On the UPS" }),
+    // The head end's own NQ-A4060-G2 (4.0 A, Bogen's published AC current) draws beside the one riding in its spare
+    // space: G01 read 4 A for the pair (Berkeley Heights, hub job 139 gap 4).
+    ...(amp.amps !== undefined ? { amps: HEAD_AMP_A + amp.amps } : { power: "On the UPS" }),
   };
 }

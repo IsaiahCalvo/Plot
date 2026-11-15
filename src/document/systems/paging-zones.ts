@@ -9,6 +9,7 @@ import { cableTypeByCode } from "../cable-types.ts";
 import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { maxRunFt } from "./paging-products.ts";
 import { planScaleOf } from "../pathways.ts";
+import { closetSpotOn, closetTagPoint, type Closet } from "../links/types.ts";
 import { estimateFeet, squareAcross } from "../set-schedules/route-estimate.ts";
 import { lensRole } from "./lens-roles.ts";
 import { sharedAnswer } from "../set-schedules/device-reads.ts";
@@ -401,7 +402,29 @@ function lensLine(host: Pick<SystemHost, "stencil" | "typicals" | "cableTypes" |
  * reversing any stretch that shortens it (2-opt), as a cabler walks the line. Devices on another plan than the
  * amplifier's, or not placed, follow by floor and tag. IP speakers and classroom stations ride no line.
  */
-export function zoneLine(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly amp?: { readonly device: Device } }): Device[] {
+/** Where a closet's line enters another plan Sheet: its spot there (the riser), by Sheet id. */
+type Entry = (sheetId: string) => { xIn: number; yIn: number } | null;
+
+/**
+ * Each Sheet's closet spot, where a zone's line from an amplifier on another floor comes up the riser (Berkeley
+ * Heights, hub job 139 gap 1). The closet the amp's Location names wins; else any closet spot on that Sheet.
+ */
+export function riserEntries(host: SystemHost, amp: Device | undefined): Entry {
+  const closets = (host as { readonly closets?: readonly (Closet & { readonly name: string })[] }).closets ?? [];
+  const sheets = ((host as { readonly sections?: readonly { readonly sheets: readonly { readonly id: string; readonly shapes: readonly { readonly id: string; readonly geom: { readonly kind: string } }[] }[] }[] }).sections ?? []).flatMap((section) => section.sheets);
+  // The amp's own closet by its Patching switch's closet is not known here; the closet whose name its Location gives wins.
+  const named = amp ? deviceField(amp, "location").trim().toLowerCase() : "";
+  return (sheetId) => {
+    const sheet = sheets.find((one) => one.id === sheetId);
+    if (!sheet) return null;
+    const on = closets.filter((closet) => closetSpotOn(closet, sheetId));
+    const pick = on.find((closet) => named && closet.name.trim().toLowerCase() === named) ?? on[0];
+    const spot = pick ? closetSpotOn(pick, sheetId) : undefined;
+    return spot ? closetTagPoint(sheet.shapes.find((shape) => shape.id === spot.shapeId)) : null;
+  };
+}
+
+export function zoneLine(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly amp?: { readonly device: Device }; readonly entries?: Entry }): Device[] {
   // One zone's line is asked for by its Zone Schedule row, the cable runs' loop and the paging riser, each in the
   // same page settle: worked out once per zone (22 ms of every edit on a job of 537 Devices, 2026-11-10).
   const known = lines.get(zone.speakers);
@@ -413,7 +436,7 @@ export function zoneLine(zone: { readonly speakers: readonly ZoneSpeaker[]; read
 
 const lines = new WeakMap<readonly ZoneSpeaker[], { readonly amp: Device | undefined; readonly line: readonly Device[] }>();
 
-function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly amp?: { readonly device: Device } }): Device[] {
+function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly amp?: { readonly device: Device }; readonly entries?: Entry }): Device[] {
   const byTag = (a: Device, b: Device) => a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence || a.name.localeCompare(b.name);
   const all = zone.speakers.filter((s) => !s.ip && !s.station).map((s) => s.device).sort(byTag);
   const start = zone.amp?.device.placement;
@@ -427,7 +450,7 @@ function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly
     return place.kind === "placed" && place.sheetId === sheetId ? place : null;
   };
   const near = all.filter((d) => at(d));
-  const rest = all.filter((d) => !at(d));
+  const rest = otherSheets(all.filter((d) => !at(d)), placed, zone.entries);
   if (near.length < 2) return [...near, ...rest];
   const gap = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
   const origin = start?.kind === "placed" && start.sheetId === sheetId ? start : at(near[0]!)!;
@@ -442,6 +465,27 @@ function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly
     return [...oldOrder.filter((d) => d !== from), from, ...walkLine(at(from)!, fresh, at, gap), ...rest];
   }
   return [...walkLine(origin, near, at, gap), ...rest];
+}
+
+/**
+ * Speakers on other Sheets than the amplifier's, Sheet by Sheet in floor and tag order, each Sheet's walked nearest
+ * next from where the line comes up the riser there, else from its first speaker by tag. They went in tag order, so
+ * a hall zone placed out of order jumped 275 and 480 ft between speakers (Berkeley Heights, hub job 139 gap 1).
+ */
+function otherSheets(devices: readonly Device[], placed: ReadonlyMap<Device, Device["placement"]>, entries: Entry | undefined): Device[] {
+  const unplaced = devices.filter((d) => placed.get(d)!.kind !== "placed");
+  const sheetIds = [...new Set(devices.flatMap((d) => { const place = placed.get(d)!; return place.kind === "placed" ? [place.sheetId] : []; }))];
+  const gap = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
+  const walked = sheetIds.flatMap((sheetId) => {
+    const at = (d: Device) => {
+      const place = placed.get(d)!;
+      return place.kind === "placed" && place.sheetId === sheetId ? place : null;
+    };
+    const group = devices.filter((d) => at(d));
+    if (group.length < 2) return group;
+    return walkLine(entries?.(sheetId) ?? at(group[0]!)!, group, at, gap);
+  });
+  return [...walked, ...unplaced];
 }
 
 /** Nearest next, then reversing any stretch that shortens the open path from `origin` (2-opt). */
@@ -602,7 +646,7 @@ function pagingZonesNow(host: SystemHost): Zone[] {
     const amp = z.speakers.every((s) => s.station) ? undefined : amps.get(key);
     // The line loops (zoneLine): the farthest speaker is the first one's run home plus every leg after it. IP speakers
     // and stations each run their own cable, so their longest run is their own.
-    const line = zoneLine({ speakers: z.speakers, ...(amp ? { amp } : {}) });
+    const line = zoneLine({ speakers: z.speakers, ...(amp ? { amp } : {}), entries: riserEntries(host, amp?.device) });
     const own = z.speakers.filter((s) => s.ip || s.station).map((s) => runs.get(s.device.id)).filter((f): f is number => f !== undefined);
     const first = line[0] ? runs.get(line[0].id) : undefined;
     const legs = line.slice(1).map((d, i) => loopLegFeet(host, line[i]!, d));

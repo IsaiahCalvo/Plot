@@ -165,7 +165,8 @@ describe("bughunt 17: a two-floor office with a garage and paging", { timeout: 1
   });
 
   it("lands a second-floor speaker's line at its amplifier in the MDF, over the backbone", async () => {
-    const row = (await cells(JOB, "cable")).find((r) => r.From === "SPK-2-01" && r.Cable === "U1")!;
+    // The floor's loop starts at the speaker nearest where the riser comes up (SPK-2-02, Berkeley Heights gap 1).
+    const row = (await cells(JOB, "cable")).find((r) => r.From === "SPK-2-02" && r.Cable === "U1")!;
     const words = Object.values(row).join("|");
     expect(words).toContain("MDF (105)");
     expect(words).toContain("AMP-1-01, Ch 2");
@@ -179,7 +180,7 @@ describe("bughunt 17: a two-floor office with a garage and paging", { timeout: 1
     expect(warned).not.toContain("from an amplifier");
     const rows = await cells(JOB, "cable");
     const of = (from: string) => rows.find((row) => row.From === from && row.Cable === "U1")!;
-    expect(Object.values(of("SPK-2-01"))).toContain("PA-1-01, Ch 2");
+    expect(Object.values(of("SPK-2-02"))).toContain("PA-1-01, Ch 2");
     expect(of("SPK-1-02")["Cable Tag"]).toBe("ZN-01-01");
     expect(of("SPK-2-02")["Cable Tag"]).toBe("ZN-01-02");
     // A speaker's own Typical names the amplifier it hangs on; that never makes the speaker an amplifier.

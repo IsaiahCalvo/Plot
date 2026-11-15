@@ -1,3 +1,5 @@
+import { isWork } from "../device-status.ts";
+import { libraryCodeOf } from "../typical-numbers.ts";
 import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { isCoaxReuseType, isDataType } from "../links/slots.ts";
 import { floorLabel } from "../floor-label.ts";
@@ -60,6 +62,32 @@ function loopedSpeakers(host: WallFieldHost): ReadonlySet<string> {
   }
   loopedKept.set(host.devices, { typicals: host.typicals, ids });
   return ids;
+}
+
+/**
+ * Bogen NQ-E7030 Analog Station Bridge (spec sheet, bogen.com, read 2026-11-15): 17.63 in W x 1.70 in H x 7.32 in D,
+ * rack, wall or shelf mountable; 24 station ports on Phoenix plugs (speaker "S S", call switch "G A"); universal mains
+ * on a 10 A line cord, its current not published.
+ */
+const E7030: Equipment = {
+  id: "NQ-E7030", kind: "pagingHead", label: "Station Bridge", maker: "Bogen", description: "Nyquist Analog Station Bridge, 24 Stations", partNumber: "NQ-E7030",
+  size: { h: 1.7, w: 17.63, d: 7.32 }, units: 1, power: "Line cord, not published",
+};
+
+/** Each bridge the stations (V14) fill: the bridge their Panel field names ("Bridge 2 Port 5"), else 24 a bridge in tag order. */
+function stationBridges(host: WallFieldHost): { number: number; equipment: Equipment; lands: Landing[] }[] {
+  const stations = host.devices.filter((d) => isWork(d) && (() => { const t = typicalOf(host, d); return !!t && libraryCodeOf(t) === "V14"; })())
+    .sort((a, b) => a.buildingFloor - b.buildingFloor || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const out = new Map<number, Landing[]>();
+  let next = 0;
+  for (const d of stations) {
+    const typed = /bridge\s*(\d+)/i.exec(deviceField(d, "panel"));
+    const number = typed ? Number(typed[1]) : Math.floor(next++ / 24) + 1;
+    const port = /port\s*(\d+)/i.exec(deviceField(d, "panel"))?.[1];
+    const code = homeRunsOf(host, d).find((run) => /^U/i.test(run.code))?.code ?? "U5";
+    out.set(number, [...(out.get(number) ?? []), { deviceId: d.id, tag: d.name, code, at: port ? `Port ${port}` : `Port ${(out.get(number)?.length ?? 0) + 1}` }]);
+  }
+  return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([number, lands]) => ({ number, equipment: E7030, lands }));
 }
 
 export type GearItem = Equipment & {
@@ -300,6 +328,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     return words === equipment.description ? equipment : { ...equipment, description: words };
   };
   for (const box of heads) wall.push(item(typedHere(box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
+  // The classroom stations' NQ-E7030 bridges hang beside the Nyquist head end, each with the U5 home runs that land on
+  // it (Berkeley Heights, hub job 139 gap 3: four bought, none on G01). The Bill of Materials buys them by stations.
+  const nyquistHere = heads.find((box) => box.equipment.id === PAGING_CABINET.id);
+  if (nyquistHere) wall.push(...stationBridges(host).map((bridge) => item(bridge.equipment, `bridge:${bridge.number}`, `NQ-E7030-${bridge.number}`, false, bridge.lands)));
   // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02); an
   // expansion homed to another closet hangs there (lens-head.ts).
   const lens = lensPanel ? null : lensWall(host, all);
