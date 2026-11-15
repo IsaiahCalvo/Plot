@@ -65,7 +65,7 @@ export function addRevisionRow(): void {
   } else {
     // The new revision is the newest: the last row of the strip.
     openRevision(at.sheetId, Math.min(at.items.length, 4));
-    if (!send({ type: "addSheetRevision", sheetId: at.sheetId }, "Revision added to every Sheet")) return;
+    if (!send({ type: "addSheetRevision", sheetId: at.sheetId }, "Revision added to every Page")) return;
   }
   afterPaint(() => {
     const field = document.querySelector<HTMLInputElement>('[data-rev-fields] input[data-rev-col="description"]');
@@ -80,7 +80,7 @@ export function deleteRevisionRow(index: number): void {
   if (!at || !item) return;
   openRevision(at.sheetId, null);
   const fromSet = !at.byHand && item.source !== "hand";
-  const done = fromSet ? `Took this Sheet out of revision ${item.row.number}` : "Revision deleted";
+  const done = fromSet ? `Took this Page out of revision ${item.row.number}` : "Revision deleted";
   if (send({ type: "deleteSheetRevision", sheetId: at.sheetId, slot: index }, done)) focusRow(index);
 }
 
@@ -102,20 +102,20 @@ function ownOrSet(from: Element): boolean {
     const index = openRevisionIndex(at.sheetId);
     const item = index === null ? undefined : at.items[index];
     if (index === null || !item) return true;
-    send({ type: "editSheetRevision", sheetId: at.sheetId, slot: index, column: "description", value: item.row.description, thisSheetOnly: true }, `Revision ${item.row.number} is set by hand on this Sheet`);
+    send({ type: "editSheetRevision", sheetId: at.sheetId, slot: index, column: "description", value: item.row.description, thisSheetOnly: true }, `Revision ${item.row.number} is set by hand on this Page`);
     return true;
   }
   const putIn = from.closest<HTMLButtonElement>("[data-rev-put-in]");
   if (putIn && !putIn.disabled) {
     const number = putIn.dataset.revPutIn ?? "";
-    send({ type: "setIssueSheet", number, sheetId: at.sheetId, on: true }, `Put this Sheet in revision ${number}`);
+    send({ type: "setIssueSheet", number, sheetId: at.sheetId, on: true }, `Put this Page in revision ${number}`);
     return true;
   }
   const useSet = from.closest<HTMLButtonElement>("[data-rev-use-set]");
   if (useSet && !useSet.disabled) {
     const number = useSet.dataset.revUseSet ?? "";
     openRevision(at.sheetId, null);
-    send({ type: "useSetRevisions", sheetId: at.sheetId, ...(number ? { number } : {}) }, number ? `Revision ${number} reads the set's row again` : "This Sheet reads the set's revisions");
+    send({ type: "useSetRevisions", sheetId: at.sheetId, ...(number ? { number } : {}) }, number ? `Revision ${number} reads the set's row again` : "This Page reads the set's revisions");
     return true;
   }
   return false;

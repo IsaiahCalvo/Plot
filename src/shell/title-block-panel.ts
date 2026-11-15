@@ -40,14 +40,14 @@ function ownSiteHtml(sheet: Sheet): string {
   const pick = ppKit.selectBox(
     `data-tbp-own-site data-sheet-id="${ppKit.esc(sheet.id)}" ${off}`,
     [
-      { value: "set", label: "Same on every Sheet", on: !sheet.ownSite },
-      { value: "own", label: "This Sheet only", on: Boolean(sheet.ownSite) },
+      { value: "set", label: "Same on every Page", on: !sheet.ownSite },
+      { value: "own", label: "This Page only", on: Boolean(sheet.ownSite) },
     ],
     "Site and address",
   );
   const note = sheet.ownSite
-    ? `<p class="pp-note">This Sheet keeps its own site and address. Typing here changes no other Sheet.</p>`
-    : `<p class="pp-note">You type the site and address once. Every Sheet prints them.</p>`;
+    ? `<p class="pp-note">This Page keeps its own site and address. Typing here changes no other Page.</p>`
+    : `<p class="pp-note">You type the site and address once. Every Page prints them.</p>`;
   return ppKit.row("Site for", pick) + note;
 }
 
@@ -57,7 +57,7 @@ export function ownSiteSelectAction(field: HTMLSelectElement): { action: PlotAct
   const own = field.value === "own";
   return {
     action: { type: "setSheetOwnSite", sheetId: field.dataset.sheetId, own },
-    done: own ? "This Sheet keeps its own site and address" : "This Sheet prints the set's site and address",
+    done: own ? "This Page keeps its own site and address" : "This Page prints the set's site and address",
   };
 }
 
@@ -67,10 +67,10 @@ export function ownSiteSelectAction(field: HTMLSelectElement): { action: PlotAct
  * here or on the cover, it is one number.
  */
 function jobNumberHtml(jobNumber: string): string {
-  const field = ppKit.row("Job no.", ppKit.input({ edit: "front-jobNumber", kind: "name", value: jobNumber, label: "Job number. Prints under the address on every Sheet only when you type one", placeholder: "None" }));
+  const field = ppKit.row("Job no.", ppKit.input({ edit: "front-jobNumber", kind: "name", value: jobNumber, label: "Job number. Prints under the address on every Page only when you type one", placeholder: "None" }));
   const note = jobNumber.trim()
-    ? `<p class="pp-note">Prints under the address on every Sheet. Clear it to leave it off.</p>`
-    : `<p class="pp-note">No job number, so none prints. Type one to print it on every Sheet.</p>`;
+    ? `<p class="pp-note">Prints under the address on every Page. Clear it to leave it off.</p>`
+    : `<p class="pp-note">No job number, so none prints. Type one to print it on every Page.</p>`;
   return field + note;
 }
 

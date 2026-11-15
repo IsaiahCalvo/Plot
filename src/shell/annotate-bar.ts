@@ -98,7 +98,7 @@ export function renderAnnotateStackHtml(input: { tool: AnnotateTool; scaled: boo
         <span class="command-mark" aria-hidden="true">${icon(facts.icon)}</span>
         <span class="command-prompt" data-command-prompt>${annotatePromptHtml(annotatePrompt(input.tool))}</span>
         <span class="command-readout num" data-command-readout></span>
-        <button type="button" class="p-btn" data-annot-keep hidden data-tip="Put this measurement on the Sheet as a Text box">Keep as text</button>
+        <button type="button" class="p-btn" data-annot-keep hidden data-tip="Put this measurement on the Page as a Text box">Keep as text</button>
         <button type="button" class="p-btn is-primary command-done" data-command-done data-tip="Finish" data-tip-key="${keyText("finish")}">Done</button>
       </div>
     </div>`;
