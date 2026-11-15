@@ -42,7 +42,7 @@ function shapeWord(shape: Shape | undefined): string {
   if (shape?.wipeout) return "Wipeout";
   const geom = shape?.geom as { readonly kind: string; readonly closed?: boolean; readonly region?: string; readonly spline?: true } | undefined;
   // A turned Rectangle is kept as its four turned corners, and is still a Rectangle to him.
-  const kind = !geom || !shape ? "shape" : isTurnedRectangle(shape) ? "rectangle" : geom.kind === "polyline" && geom.region === "hatch" ? "hatch" : geom.kind === "polyline" && geom.closed ? "polygon" : geom.kind === "curve" ? (geom.spline ? "spline" : "freehand") : geom.kind;
+  const kind = !geom || !shape ? "annotation" : isTurnedRectangle(shape) ? "rectangle" : geom.kind === "polyline" && geom.region === "hatch" ? "hatch" : geom.kind === "polyline" && geom.closed ? "polygon" : geom.kind === "curve" ? (geom.spline ? "spline" : "freehand") : geom.kind;
   const facts = (TOOL_FACTS as Record<string, { label: string } | undefined>)[kind as DeskTool];
   return facts?.label ?? `${kind.slice(0, 1).toUpperCase()}${kind.slice(1)}`;
 }
@@ -321,11 +321,11 @@ function closetRows(d: EditDesk, ids: readonly string[]): Row[] {
     id: `to-closet:${closet.id}`,
     label: closetLabelIn(closet, plan.closets),
     ...(same === closet.id ? { icon: "check" as const } : {}),
-    run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: closet.id }, `Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} to ${closetLabelIn(closet, plan.closets)}`),
+    run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: closet.id }, `Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Blocks`} to ${closetLabelIn(closet, plan.closets)}`),
   }));
   const byHand = picked.some((x) => x.homeClosetId);
   // No closet: an existing panel in the lobby has no home run (River Edge gap 6).
-  const none: Row = { kind: "item", id: "closet-none", label: "No closet", ...(same === NO_HOME_CLOSET ? { icon: "check" as const } : {}), run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: NO_HOME_CLOSET }, `${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} run to no closet`) };
+  const none: Row = { kind: "item", id: "closet-none", label: "No closet", ...(same === NO_HOME_CLOSET ? { icon: "check" as const } : {}), run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: NO_HOME_CLOSET }, `${picked.length === 1 ? picked[0]!.name : `${picked.length} Blocks`} run to no closet`) };
   const back: Row = { kind: "item", id: "closet-floor-rule", label: "Use floor rule", off: !byHand, run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: null }, "Back to the floor rule") };
   return [...rows, none, { kind: "rule" }, back];
 }
@@ -334,7 +334,7 @@ function closetRows(d: EditDesk, ids: readonly string[]): Row[] {
 function statusRows(d: EditDesk, ids: readonly string[]): Row[] {
   const picked = d.document.devices.filter((x) => ids.includes(x.id));
   const now = new Set(picked.map((x) => statusOf(x)));
-  const who = picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`;
+  const who = picked.length === 1 ? picked[0]!.name : `${picked.length} Blocks`;
   return DEVICE_STATUSES.map((status) => ({
     kind: "item" as const,
     id: `status:${status}`,

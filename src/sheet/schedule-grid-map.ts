@@ -143,7 +143,7 @@ function setGridOf(document: PlotDocument, kind: ReadOnlyScheduleKind): SetGrid 
 
 export function gridOfTable(table: TableData): SetGrid {
   const grouped = Boolean(table.groupHeader);
-  const groupWhy = "Plot groups the rows as the printed Sheets do.";
+  const groupWhy = "Plot groups the rows as the printed Pages do.";
   const columns: GridColumn[] = [
     ...(grouped ? [{ key: "set-0" as const, title: table.groupHeader!, readOnly: true, width: 80, why: groupWhy }] : []),
     ...table.columns.map((column, index) => ({ ...gridColumnOf(column), key: `set-${index + 1}` as const })),

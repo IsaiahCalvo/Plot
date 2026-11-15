@@ -219,7 +219,7 @@ export function unprintableHtml(prompt: Pick<PrintPrompt, "unprintable">): strin
   const rows = [...groups.values()]
     .map((items) => {
       const first = items[0]!;
-      const where = items.length === 1 ? `${first.sheetNumber} ${first.label}` : `${first.label}, on ${items.length} Sheets`;
+      const where = items.length === 1 ? `${first.sheetNumber} ${first.label}` : `${first.label}, on ${items.length} Pages`;
       const verb = first.letters.length === 1 ? "prints" : "print";
       return `<li><span>${escapeAttr(where)}: ${escapeAttr(first.letters.join(" "))} ${verb} as ?.</span> <button type="button" class="p-link" data-print-show="${escapeAttr(first.sheetId)}" data-print-field="${first.field}">Show me</button></li>`;
     })
@@ -272,7 +272,7 @@ export function typicalGapsHtml(prompt: Pick<PrintPrompt, "typicalGaps">): strin
   if (list.length === 0) return "";
   const rows = list.map((gap) => `<li><span>${escapeAttr(typicalGapText(gap))}</span></li>`).join("");
   return `<div class="print-warn is-info" data-print-typical-gaps><p class="p-group">Typical numbers (optional)</p><ul>${rows}</ul>
-    <p class="print-warn-lead">Devices keep their Typicals. Notes copied from the library still say the library's numbers.</p>
+    <p class="print-warn-lead">Blocks keep their Typicals. Keynotes copied from the library still say the library's numbers.</p>
     <button type="button" class="p-btn" data-print-renumber-typicals>Renumber Typicals</button></div>`;
 }
 
@@ -285,7 +285,7 @@ function tbdHtml(prompt: PrintPrompt): string {
     .map((item) => `<li data-print-tbd-typical="${escapeAttr(item.typicalId)}"><span>${escapeAttr(tbdTypicalText(item))}</span></li>`)
     .concat(list.map((item) => `<li><span>${escapeAttr(tbdWarningText(item))}</span> <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.deviceId)}">Show me</button></li>`))
     .join("");
-  const devices = `${list.length} Device${list.length === 1 ? " still says" : "s still say"} TBD`;
+  const devices = `${list.length} Block${list.length === 1 ? " still says" : "s still say"} TBD`;
   const pending = `${typicals.length} Typical${typicals.length === 1 ? "" : "s"} to be issued`;
   const count = list.length === 0 ? pending : typicals.length === 0 ? devices : `${devices}; ${pending}`;
   return `<div class="print-warn is-tbd" role="alert" data-print-tbd-list><p class="p-group">${count}</p><ul class="print-tbd-list">${rows}</ul></div>`;
@@ -322,7 +322,7 @@ export function printedHtml(prompt: Pick<PrintPrompt, "printed">, disabled = "")
     ),
     ...(printed.noSchedule
       ? [
-          `<li><span>${printed.noSchedule.tags.length === 1 ? "1 Device is" : `${printed.noSchedule.tags.length} Devices are`} on a plan and in no schedule: ${escapeAttr(printed.noSchedule.tags.slice(0, 5).join(", "))}${printed.noSchedule.tags.length > 5 ? ` and ${printed.noSchedule.tags.length - 5} more` : ""}.</span> <button type="button" class="p-link" data-print-device="${escapeAttr(printed.noSchedule.deviceId)}">Show me</button></li>`,
+          `<li><span>${printed.noSchedule.tags.length === 1 ? "1 Block is" : `${printed.noSchedule.tags.length} Blocks are`} on a plan and in no schedule: ${escapeAttr(printed.noSchedule.tags.slice(0, 5).join(", "))}${printed.noSchedule.tags.length > 5 ? ` and ${printed.noSchedule.tags.length - 5} more` : ""}.</span> <button type="button" class="p-link" data-print-device="${escapeAttr(printed.noSchedule.deviceId)}">Show me</button></li>`,
         ]
       : []),
   ];
@@ -366,8 +366,8 @@ function setHtml(prompt: PrintPrompt): string {
   // Folded by default, so a long list never pushes the Issue button and its error off a small screen.
   const tags = new Set(facts.flatMap((item) => (item.kind === "specFact" ? item.tags : [])));
   const specs = facts.length
-    ? `<details class="print-warn print-spec" role="alert" data-print-spec-list><summary class="p-group">Device rows: ${facts.length} fact${facts.length === 1 ? "" : "s"} missing on ${tags.size} Device${tags.size === 1 ? "" : "s"}</summary>
-      <p class="print-warn-lead">The spec wants these on every device's row. Give the Device a Typical, or fill the field.</p><ul>${rows(facts)}</ul></details>`
+    ? `<details class="print-warn print-spec" role="alert" data-print-spec-list><summary class="p-group">Block rows:${facts.length} fact${facts.length === 1 ? "" : "s"} missing on ${tags.size} Block${tags.size === 1 ? "" : "s"}</summary>
+      <p class="print-warn-lead">The spec wants these on every block's row. Give the Block a Typical, or fill the field.</p><ul>${rows(facts)}</ul></details>`
     : "";
   const relabel = group(`Cable tags changed since revision ${since}: re-label ${moved.length === 1 ? "this cable" : "these cables"}`, moved, "data-print-tag-changes");
   // UI audit 38: the group holds cable, Typical and plan warnings, not only Sheets, so its head says how many to check.
@@ -415,7 +415,7 @@ export function previewIssueCount(prompt: PrintPrompt): number {
 /** The set's paper, read only: every page prints on the Project panel's Paper pick. */
 function paperHtml(prompt: PrintPrompt): string {
   const paper = prompt.paper ?? "arch-d";
-  const note = paper === "half" ? "" : `<p class="print-paper-note" data-print-paper-note>Arch D prints each 11x17 Sheet larger. The title block gives each plan's true scale on Arch D.</p>`;
+  const note = paper === "half" ? "" : `<p class="print-paper-note" data-print-paper-note>Arch D prints each 11x17 Page larger. The title block gives each plan's true scale on Arch D.</p>`;
   return `<div class="p-row"><span class="p-label">Paper</span>
               <span class="pp-static" data-print-paper="${paper}" title="Change it in the Project panel">${paper === "half" ? "11x17" : "Arch D, 11x17 scaled up"}, from the Project panel</span>
             </div>${note}`;
@@ -436,8 +436,8 @@ const STYLE_FIELDS: readonly { attr: string; key: keyof PrintPrompt; label: stri
 function previewLine(prompt: PrintPrompt): string {
   const count = previewIssueCount(prompt);
   if (prompt.pageCount === 0) {
-    if ((prompt.drafts ?? []).length > 0) return "Every Sheet is a draft. Put one in the set to issue.";
-    return "This Project has no Sheets to Issue.";
+    if ((prompt.drafts ?? []).length > 0) return "Every Page is a draft. Put one in the set to issue.";
+    return "This Project has no Pages to Issue.";
   }
   if (prompt.kind === "range") {
     // UI audit 39: a page number alone does not say which Sheet it is, so the line names them first,
@@ -492,7 +492,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           <h2 id="print-set-title">Issue</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-print-cancel aria-label="Close" ${disabled}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
-        <p class="dialog-sub">One PDF of this Project's Sheets, all on one paper size.</p>
+        <p class="dialog-sub">One PDF of this Project's Pages, all on one paper size.</p>
         <form id="print-set-form" novalidate>
           <div class="print-body">
             <div class="p-row"><span class="p-label" id="print-pages-label">Pages</span>
