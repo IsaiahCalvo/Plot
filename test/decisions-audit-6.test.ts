@@ -79,6 +79,12 @@ describe("fix 1: a zone past an amplifier's channels is on no channel", () => {
     const texts = pagingChecks(doc() as unknown as SystemHost).map((f) => f.text);
     expect(texts).toContain("AMP-1-01 lists 5 zones, but its V18 has 2 channels, so Zone 3, Zone 4 and Zone 5 get no 70 V line. Feed them from another amplifier.");
   });
+
+  it("says to quote a zone name that holds a comma (hub job 112 gap 5)", async () => {
+    await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "8,16", "--zone", "Gym, A Wing Halls, Bathrooms and Media Center");
+    const texts = pagingChecks(doc() as unknown as SystemHost).map((f) => f.text);
+    expect(texts.find((t) => t.startsWith("AMP-1-01 lists 3 zones"))).toContain('put that name in quotes in the Zone field');
+  });
 });
 
 describe("fix 2: a rename onto a name with a backups folder keeps Excel edits not yet applied", () => {

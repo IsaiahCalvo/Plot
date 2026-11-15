@@ -17,6 +17,19 @@ import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmp
 
 const P = "paging";
 
+/**
+ * A comma splits the Zone field, so a zone named "A Wing Halls, Bathrooms and Media Center" reads as two (Linwood, hub
+ * job 112 gap 5). When the field has a comma and no quotes, the too-many-zones warning says how to keep a name whole.
+ */
+function commaHint(amp: Device, extra: readonly string[], zones: readonly Zone[]): string {
+  const raw = deviceField(amp, "zone");
+  if (!raw.includes(",") || /["\u201c\u201d]/.test(raw)) return "";
+  // Only a worded piece no speaker's zone answers to can be half a name; "1, 2, 3" past the channels is just too many.
+  const drawn = new Set(zones.filter((z) => z.speakers.length).flatMap((z) => [z.name, z.number, z.key].map((w) => w.trim().toLowerCase())));
+  if (!extra.some((piece) => /[a-z]/i.test(piece) && !drawn.has(piece.trim().toLowerCase()))) return "";
+  return ' If a zone\'s own name holds a comma, put that name in quotes in the Zone field ("A Wing Halls, Bathrooms and Media Center").';
+}
+
 export function pagingChecks(host: SystemHost): SystemFinding[] {
   const speakers = host.devices.filter((d) => isPagingSpeaker(host, d));
   const amps = host.devices.filter((d) => isAmplifier(host, d));
@@ -34,7 +47,7 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
     const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
     // The amplifier's own model says so when it has fewer channels than its Typical draws.
     const code = channels < drawnChannels(host, amp) ? ampProduct(amp, host)?.model ?? "" : typicalCodeOf(host, amp);
-    out.push(finding(P, "warn", "channels", `${amp.name} lists ${channels + extra.length} zones, but its ${code || "amplifier"} has ${channels} channel${channels === 1 ? "" : "s"}, so ${list} get${extra.length === 1 ? "s" : ""} no 70 V line. Feed ${extra.length === 1 ? "it" : "them"} from another amplifier.`, [amp]));
+    out.push(finding(P, "warn", "channels", `${amp.name} lists ${channels + extra.length} zones, but its ${code || "amplifier"} has ${channels} channel${channels === 1 ? "" : "s"}, so ${list} get${extra.length === 1 ? "s" : ""} no 70 V line. Feed ${extra.length === 1 ? "it" : "them"} from another amplifier.${commaHint(amp, extra, zones)}`, [amp]));
   }
   // An amplifier that lists a zone of classroom stations only: the stations run from their bridge (bughunt 18).
   for (const amp of amps) {
