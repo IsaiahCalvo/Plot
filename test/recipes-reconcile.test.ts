@@ -142,7 +142,7 @@ describe("a note on a wall layout follows its closet", () => {
     await note("G2", "NOTE ON IDF 1");
     await note("G3", "NOTE ON IDF 2");
     const step = await ok("closet", "delete", JOB, "IDF 1");
-    expect(step.changes.kept).toBe("IDF 1 is gone. G02 had your notes, so Plot kept it as a plain Sheet.");
+    expect(step.changes.kept).toBe("IDF 1 is gone. G02 had your notes, so Plot kept it as a plain Page.");
     const after = doc();
     expect(sheet(after, "G2")?.kind).toBe("plan");
     expect(sheet(after, "G2")?.generated).toBeUndefined();
@@ -181,7 +181,7 @@ describe("a title he typed on a page Plot draws", () => {
     await ok("closet", "delete", JOB, "IDF 2");
     await ok("closet", "delete", JOB, "IDF 1");
     const step = await ok("closet", "delete", JOB, "MDF");
-    expect(step.changes.kept).toBe("MDF is gone. C01 had your title, so Plot kept it as a plain Sheet, off the issued set, as it has nothing else to print.");
+    expect(step.changes.kept).toBe("MDF is gone. C01 had your title, so Plot kept it as a plain Page, off the issued set, as it has nothing else to print.");
     expect(sheet(doc(), "C1")).toMatchObject({ kind: "plan", name: "Riser, Main Building" });
   });
 });

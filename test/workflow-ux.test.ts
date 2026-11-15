@@ -26,7 +26,7 @@ describe("a new Sheet takes the set-wide title lines", () => {
     expect(second.titleBlock.systemsDescription).toBe("Security Systems");
     expect(second.titleBlock.site).toBe("Lincoln Middle School");
     expect(second.titleBlock.address).toBe("12 Main St");
-    expect(second.titleBlock.drawingTitle).toBe("Sheet B02");
+    expect(second.titleBlock.drawingTitle).toBe("Page B02");
   });
 
   it("leaves the first Sheet of a job blank", () => {

@@ -19,7 +19,7 @@ describe("Issue names what keeps a set from beating SE-011", () => {
     const found = titleLinesThatDiffer(allSheets(document));
     expect(found).toHaveLength(1);
     const text = setWarningText(found[0]!);
-    expect(text).toContain('Project name reads "Davion" on most Sheets and "Davion Inc." on');
+    expect(text).toContain('Project name reads "Davion" on most Pages and "Davion Inc." on');
     expect(setWarnings(document).some((item) => item.kind === "titleDiffers")).toBe(true);
   });
 

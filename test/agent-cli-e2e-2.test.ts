@@ -52,7 +52,7 @@ describe("plot sheet notes", () => {
     const before = await ok("sheet", "notes", JOB, "B01", "--list");
     const count = before.notes.length;
     const add = await ok("sheet", "notes", JOB, "B01", "--add", "Coordinate the ceiling heights with the architect.");
-    expect(add.label).toBe("Add note");
+    expect(add.label).toBe("Add keynote");
     const n = count + 1;
     await ok("sheet", "notes", JOB, "B01", "--edit", String(n), "--text", "Ask the architect for the ceiling heights.");
     await ok("sheet", "notes", JOB, "B01", "--marker", String(n), "--at", "12,8");
@@ -128,7 +128,7 @@ describe("plot undo and redo", () => {
   it("keep --dry-run a dry run, and refuse it where the command would still write", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5");
     const tried = await ok("undo", JOB, "--dry-run");
-    expect(tried).toMatchObject({ label: "Undo Place Device C-1-01", dryRun: true, changes: { removed: ["Device C-1-01", "Sheet G01", "Sheet O01", "Typical N2"] } });
+    expect(tried).toMatchObject({ label: "Undo Place Block C-1-01", dryRun: true, changes: { removed: ["Device C-1-01", "Sheet G01", "Sheet O01", "Typical N2"] } });
     expect((await ok("device", "list", JOB)).map((d: { device: string }) => d.device)).toEqual(["C-1-01"]);
     expect((await fails("job", "issue", JOB, "--dry-run")).error).toContain("has no --dry-run");
   });

@@ -90,9 +90,9 @@ describe("the same commands through the local API", () => {
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const post = (argv: string[]) => fetch(`${base}/api/agent/run`, { method: "POST", body: JSON.stringify({ argv }) }).then((r) => r.json());
     const reply = await post(["sheet", "add", JOB, "--section", "B", "--name", "Ground Floor"]);
-    expect(reply).toMatchObject({ ok: true, command: "sheet add", result: { label: "Add Sheet B02" } });
+    expect(reply).toMatchObject({ ok: true, command: "sheet add", result: { label: "Add Page B02" } });
     const head = await fetch(`${base}/api/agent/revision?path=${encodeURIComponent("Cage Doors/Cage Doors.plt")}`).then((r) => r.json());
-    expect(head).toEqual({ revision: reply.result.revision, label: "Add Sheet B02" });
+    expect(head).toEqual({ revision: reply.result.revision, label: "Add Page B02" });
     expect(await post(["sheet", "nope", JOB])).toMatchObject({ ok: false, error: expect.stringMatching(/no command "sheet nope"/) });
   });
 });

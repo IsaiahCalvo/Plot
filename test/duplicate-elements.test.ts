@@ -48,8 +48,8 @@ describe("Duplicate Sheet with walls, openings, zones and dimensions", () => {
     expect(kinds(dup.shapes)).toEqual(kinds(src.shapes));
     const srcIds = new Set(src.shapes.map((s) => s.id));
     expect(dup.shapes.every((s) => !srcIds.has(s.id))).toBe(true);
-    expect(dup.name).toBe("Sheet B02");
-    expect(dup.titleBlock.drawingTitle).toBe("Sheet B02");
+    expect(dup.name).toBe("Page B02");
+    expect(dup.titleBlock.drawingTitle).toBe("Page B02");
     const door = dup.shapes.flatMap((s) => (s.geom.kind === "wall" ? (s.geom as WallGeom).openings : []));
     expect(door).toHaveLength(1);
     expect((dup.shapes.find((s) => s.geom.kind === "zone")!.geom as ZoneGeom).name).toBe("Lobby");

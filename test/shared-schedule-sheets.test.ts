@@ -87,8 +87,8 @@ describe("his own Sheet for one schedule", () => {
     expect(inG(doc)).toEqual(["G1 Cable Schedule", "G2 Device Count and Bill of Materials"]);
     doc = step(doc, { type: "setScheduleAlone", kind: "bom", alone: false });
     expect(inG(doc)).toEqual(["G1 Schedules"]);
-    expect(historyLabel({ type: "setScheduleAlone", kind: "bom", alone: true })).toBe("Give the Device Count and Bill of Materials its own Sheet");
-    expect(historyLabel({ type: "setScheduleAlone", kind: "bom", alone: false })).toBe("Let the Device Count and Bill of Materials share a Sheet");
+    expect(historyLabel({ type: "setScheduleAlone", kind: "bom", alone: true })).toBe("Give the Device Count and Bill of Materials its own Page");
+    expect(historyLabel({ type: "setScheduleAlone", kind: "bom", alone: false })).toBe("Let the Device Count and Bill of Materials share a Page");
   });
 
   it("refuses a table that is no set schedule", () => {

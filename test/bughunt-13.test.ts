@@ -43,7 +43,7 @@ describe("bughunt 13", { timeout: 120000 }, () => {
     expect(setWarnings(doc() as never).filter((w) => w.kind === "noteRef")).toEqual([]);
     await ok("sheet", "delete", JOB, "A02");
     const words = setWarnings(doc() as never).filter((w) => w.kind === "noteRef").map(setWarningText);
-    expect(words).toEqual([expect.stringMatching(/^Note \d+ on B01 points at the Legend, and the set has none\. It prints "the Legend" instead\.$/)]);
+    expect(words).toEqual([expect.stringMatching(/^Keynote \d+ on B01 points at the Legend, and the set has none\. It prints "the Legend" instead\.$/)]);
     await ok("undo", JOB);
   });
 
@@ -122,7 +122,7 @@ describe("bughunt 13", { timeout: 120000 }, () => {
   it("warns when a match line points at a draft", async () => {
     await ok("sheet", "set", JOB, "B02", "--in-set", "off");
     const words = setWarnings(doc() as never).filter((w) => w.kind === "matchDraft").map(setWarningText);
-    expect(words).toEqual(["A match line on B01 says SEE B02, and B02 is a draft that is not in the set. Put B02 in the set, or point the line at another Sheet."]);
+    expect(words).toEqual(["A match line on B01 says SEE B02, and B02 is a draft that is not in the set. Put B02 in the set, or point the line at another Page."]);
     await ok("sheet", "set", JOB, "B02", "--in-set", "on");
     expect(setWarnings(doc() as never).filter((w) => w.kind === "matchDraft")).toEqual([]);
   });

@@ -51,7 +51,7 @@ describe("a home run that leaves a cropped plan (Hoboken Jackson St)", () => {
     const drawn = deviceRunOn(sheet([plain]), device)!;
     const whole = deviceRunOn(sheet([cut]), device)!;
     expect(whole.lengthFt! - drawn.lengthFt!).toBe(150);
-    expect(whole.label).toBe("Home run to MDF, 150 ft more off the Sheet");
+    expect(whole.label).toBe("Home run to MDF, 150 ft more off the Page");
     expect(pathwayLabel(plain)).toBe("Home run to MDF");
   });
 

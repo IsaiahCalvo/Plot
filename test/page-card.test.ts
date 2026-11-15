@@ -43,7 +43,7 @@ describe("the Made by Plot card", () => {
     expect(all.length).toBeGreaterThan(15);
     for (const one of all) {
       const page = pageSources(doc, one);
-      expect(page.heading, one.id).toBe(one.kind === "plan" ? "Your Sheet" : "Made by Plot");
+      expect(page.heading, one.id).toBe(one.kind === "plan" ? "Your Page" : "Made by Plot");
       expect(page.lead.length, one.id).toBeGreaterThan(10);
     }
   }, 60_000);
@@ -56,12 +56,12 @@ describe("the Made by Plot card", () => {
     expect(generated).toEqual(expect.arrayContaining(["A1", "A2", "A3", "C1", "G1", "G2", "H1", "I1", "L1", "N1", "O1", "T1"]));
   });
 
-  it("a page Plot kept as a plain Sheet (slice 1) is his: Your Sheet, Duplicate back", () => {
+  it("a page Plot kept as a plain Sheet (slice 1) is his: Your Page, Duplicate back", () => {
     const doc = sample();
     const kept = { ...sheet(doc, "G3"), id: "G9", kind: "plan" as const, sheetTable: null };
     const withKept = { ...doc, sections: doc.sections.map((section) => (section.letter === "G" ? { ...section, sheets: [...section.sheets, kept] } : section)) };
     expect(isGeneratedPage(withKept, kept)).toBe(false);
-    expect(pageSources(withKept, kept)).toMatchObject({ heading: "Your Sheet", generated: false, hint: "" });
+    expect(pageSources(withKept, kept)).toMatchObject({ heading: "Your Page", generated: false, hint: "" });
   });
 
   it("names each page's recipe", () => {

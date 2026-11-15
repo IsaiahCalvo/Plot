@@ -160,7 +160,7 @@ describe("smaller things", () => {
     const d = zoned();
     const zone = findSheet(d, S)!.shapes.find((s) => s.geom.kind === "zone")!;
     const renamed = apply(d, { type: "editWalls", sheetId: S, edit: { op: "zoneName", shapeId: zone.id, name: "Media Center" } });
-    expect(nameTheStep("Change Wall", { type: "editWalls", sheetId: S, edit: { op: "zoneName", shapeId: zone.id, name: "Media Center" } }, d, renamed)).toBe("Rename Zone: Media Center");
+    expect(nameTheStep("Change Wall", { type: "editWalls", sheetId: S, edit: { op: "zoneName", shapeId: zone.id, name: "Media Center" } }, d, renamed)).toBe("Rename Location: Media Center");
     const action = { type: "editPatchingField", deviceId: d.devices[0]!.id, field: "ip", value: "10.0.0.9" } as const;
     expect(nameTheStep("Edit a Patching cell", action, d, apply(d, action))).toBe("Edit C-1-01: IP");
   });

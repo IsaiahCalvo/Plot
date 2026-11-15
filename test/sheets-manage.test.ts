@@ -48,7 +48,7 @@ describe("delete a Sheet", () => {
   it("keeps a stock title with its number: Sheet B03 stays Sheet B03", () => {
     let doc = run(createProject({ name: "Stock" }), { type: "createSheet", section: "B" }, { type: "createSheet", section: "B" }, { type: "createSheet", section: "B" });
     doc = run(doc, { type: "deleteSheet", sheetId: "B1", devices: "unplace" });
-    expect(order(doc)).toEqual(["B02 Sheet B02", "B03 Sheet B03"]);
+    expect(order(doc)).toEqual(["B02 Page B02", "B03 Page B03"]);
   });
 
   it("deletes its Devices when he picks that", () => {
@@ -113,7 +113,7 @@ describe("move a Sheet", () => {
   it("a stock title follows a move across Sections", () => {
     let doc = run(createProject({ name: "Stock" }), { type: "createSheet", section: "B" }, { type: "createSheet", section: "C" });
     doc = run(doc, { type: "moveSheet", sheetId: "B1", section: "C", index: 1 });
-    expect(order(doc, "C")).toEqual(["C01 Sheet C01", "C02 Sheet C02"]);
+    expect(order(doc, "C")).toEqual(["C01 Page C01", "C02 Page C02"]);
   });
 
   it("numbers Patching Schedule Sheets by Section D's rule, and a Sheet moved in keeps its own number", () => {
