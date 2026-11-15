@@ -5,7 +5,7 @@ import { homeClosetOf } from "../links/index.ts";
 import { fmt, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { closetSwitchWords } from "./closet-switch-name.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
-import { ampChannelPlan, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
+import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
 
 /**
@@ -58,6 +58,17 @@ export function pagingRiser(host: SystemHost): SystemRiser {
     if (!ip && z.pastChannels) continue;
     const to = ip ? "switch" : z.amp ? (headIds.has(z.amp.device.id) ? "head" : `amp-${z.amp.device.id}`) : "head";
     links.push({ from: `z-${z.key}`, to, label: ip ? "A1 (CAT6) each" : `${z.code}${z.number ? `-Z${z.number}` : `, ${z.name}`} (${z.gauge}/2)` });
+  }
+  // A zone an amplifier lists by name that has no new speaker on the plan runs on the school's existing 70 V wiring:
+  // its bubble still says which channel feeds it (Linwood and New Hanover, hub jobs 112 gap 3 and 107 gap 2).
+  for (const amp of amps) {
+    ampZones(amp).forEach((name, at) => {
+      const channel = at + 1;
+      if (/^\d+$/.test(name.trim()) || zones.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
+      const id = `z-existing-${amp.id}-${channel}`;
+      boxes.push({ id, col: 0, text: `Zone ${name}: existing wiring, ${amp.name} Ch ${channel}` });
+      links.push({ from: id, to: headIds.has(amp.id) ? "head" : `amp-${amp.id}`, label: "Existing 70 V" });
+    });
   }
   const floors = [...new Set(stations.map((d) => d.buildingFloor))].sort((a, b) => a - b);
   for (const f of floors) {
@@ -118,7 +129,7 @@ export function pagingRiser(host: SystemHost): SystemRiser {
       nyquist || amps.some((a) => (ampProduct(a, host)?.channels ?? 1) > 1)
         ? "Each 70 V zone rides one bridged amplifier channel at 80% or less. 18/2 (U1) by default; 16/2 (U1H) where Bogen's wire loss chart asks for it."
         : "Each 70 V zone rides one amplifier channel at 80% or less, looped speaker to speaker. 18/2 (U1) by default; 16/2 (U1H) where Bogen's wire loss chart asks for it.",
-      ...(zones.length ? [] : ["No zones yet: type a Zone on each speaker (\"3 Halls\") and the zones each amplifier feeds (\"1, 2\")."]),
+      ...(zones.length || boxes.some((b) => b.id.startsWith("z-existing-")) ? [] : ["No zones yet: type a Zone on each speaker (\"3 Halls\") and the zones each amplifier feeds (\"1, 2\")."]),
     ],
   };
 }

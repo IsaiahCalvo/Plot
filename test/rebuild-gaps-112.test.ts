@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
+import { parsePlot } from "../src/document/model.ts";
+import { pagingRiser } from "../src/document/systems/paging-riser.ts";
 
 /** ClickUp rebuild job 112 (Linwood: Nyquist head end swap on each school's existing 70 V wiring). */
 const root = mkdtempSync(path.join(tmpdir(), "g112-"));
@@ -44,4 +46,9 @@ describe("rebuild gap 112-3", () => {
     const rows = table.groups.flatMap((g: any) => g.rows).map((r: any) => [r.cells.Channel, r.cells.Zone, r.cells["Tap W Total"]]);
     expect(rows).toEqual([["1", "Gym", "Existing"], ["2", "Outdoor South", "Existing"]]);
   }, 60_000);
+  it("the paging riser draws a bubble for each existing-wiring zone, on its amp's channel", () => {
+    const job = readdirSync(path.join(root, "Z")).find((n) => n.endsWith(".plt"))!;
+    const riser = pagingRiser(parsePlot(readFileSync(path.join(root, "Z", job), "utf8")) as never);
+    expect(riser.boxes.filter((b) => b.id.startsWith("z-existing-")).map((b) => b.text)).toEqual(["Zone Gym: existing wiring, AMP-1-01 Ch 1", "Zone Outdoor South: existing wiring, AMP-1-01 Ch 2"]);
+  });
 });
