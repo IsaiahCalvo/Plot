@@ -9,3 +9,12 @@ describe("rebuild gap 108-2: AV cable codes", () => {
     expect(byCode.get("K3")?.description).toMatch(/CAT 6.*Shielded/);
   });
 });
+
+describe("rebuild gap 108-2: a job made before K2 shipped", () => {
+  it("names the standard code and how to add it", async () => {
+    const { parseCableText } = await import("../src/document/device-links.ts");
+    const old = defaultCableTypes().filter((type) => type.code !== "K2");
+    expect(() => parseCableText("A1,K2", old)).toThrow(/Plot's standard K2 is HDMI Video.*plot cable add <job> --code K2/);
+    expect(() => parseCableText("ZZ9", old)).toThrow(/^Cable ZZ9 is not in this Project's Cable Types$/);
+  });
+});

@@ -1,5 +1,5 @@
 import type { CableType } from "./cable-types.ts";
-import { cableTypeByCode, findCableType } from "./cable-types.ts";
+import { cableTypeByCode, defaultCableTypes, findCableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import { findTypical, typicalByCode, typicalCode } from "./typicals.ts";
 
@@ -83,13 +83,20 @@ export function parseCableText(text: string, types: readonly CableType[]): Cable
     const code = match?.[3] ?? "";
     const count = Number(match?.[1] ?? match?.[2] ?? 1);
     const type = code ? cableTypeByCode(types, code) : undefined;
-    if (!type) throw new DeviceLinkError(`Cable ${piece} is not in this Project's Cable Types`);
+    if (!type) throw new DeviceLinkError(`Cable ${piece} is not in this Project's Cable Types${standardCableHint(code)}`);
     if (!Number.isInteger(count) || count < 1 || count > 99) throw new DeviceLinkError(`Type a cable count from 1 to 99, like (2)${type.code}`);
     const same = items.findIndex((item) => item.cableTypeId === type.id);
     if (same >= 0) items[same] = { cableTypeId: type.id, count: items[same]!.count + count };
     else items.push({ cableTypeId: type.id, count });
   }
   return items.length > 0 ? { kind: "list", items } : BLANK_CABLE;
+}
+
+/** A job made before a standard code shipped (K2 HDMI, job 108) lacks it: name the standard one and the command that adds it. */
+function standardCableHint(code: string): string {
+  const standard = code ? cableTypeByCode(defaultCableTypes(), code) : undefined;
+  if (!standard) return "";
+  return `. Plot's standard ${standard.code} is ${standard.application}, ${standard.description}: add it with plot cable add <job> --code ${standard.code} --description "${standard.description}" --application "${standard.application}"`;
 }
 
 export function parseTypicalText(text: string, typicals: readonly Typical[]): TypicalSlot {
