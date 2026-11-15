@@ -221,7 +221,7 @@ function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: numbe
   const rows = list.issues.length === 0 ? [["", "", "", "", ""]] : list.issues.map((issue) => [issue.number, issue.date, job, issue.description, issue.basis]);
   const bottom = table(out, { x: at.x, y: at.y + 0.5, columns, rows, sizePt: pt, rowH, headH: rowH * 2 });
   // The hint sits beside the log's title, where the first row will be written.
-  if (list.issues.length === 0) out.push({ kind: "hint", x: at.x + 2.2, y: at.y + 0.5 - CAPTION_UP, text: "No issue yet. Issue the set and revision 0 gets an X for each Sheet.", sizePt: 18 });
+  if (list.issues.length === 0) out.push({ kind: "hint", x: at.x + 2.2, y: at.y + 0.5 - CAPTION_UP, text: "No issue yet. Issue the set and revision 0 gets an X for each Page.", sizePt: 18 });
   const rfiY = bottom + 0.45;
   out.push(text(at.x, rfiY + 0.5 - CAPTION_UP, "Pending RFI Log", pt, true));
   const rfi = [
@@ -243,7 +243,7 @@ export function leftOverWords(rows: DrawingList["rows"], joiner = ", "): string 
   const attached = rows.filter((row) => row.attached).length;
   const sheets = rows.length - attached;
   const parts = [
-    ...(sheets > 0 ? [`${sheets} more Sheet${sheets === 1 ? "" : "s"}`] : []),
+    ...(sheets > 0 ? [`${sheets} more Page${sheets === 1 ? "" : "s"}`] : []),
     ...(attached > 0 ? [`${attached} attached document${attached === 1 ? "" : "s"}`] : []),
   ];
   return parts.join(joiner);
@@ -256,21 +256,21 @@ export function drawingListItems(given: DrawingList, x0: number, w: number, h: n
   const out: FrontItem[] = [];
   const mine = plan.pages[page];
   if (!mine) {
-    out.push({ kind: "hint", x: x0, y: 1, text: "The list fits on the Sheets before this one. Delete this Sheet or leave it blank.", sizePt: 18 });
+    out.push({ kind: "hint", x: x0, y: 1, text: "The list fits on the Pages before this one. Delete this Page or leave it blank.", sizePt: 18 });
     return out;
   }
   let bottom = TOP;
   for (const item of mine.tables) bottom = Math.max(bottom, tableItems(out, list, { ...item, x: x0 + item.x }, plan.size));
   // A list too long for its log to follow says so itself; else the log carries the hint.
   if (list.issues.length === 0 && page === 0 && !plan.pages.some((item) => item.log)) {
-    out.push({ kind: "hint", x: x0, y: bottom + 0.45, text: "No issue yet. Issue the set and revision 0 gets an X for each Sheet.", sizePt: 18 });
+    out.push({ kind: "hint", x: x0, y: bottom + 0.45, text: "No issue yet. Issue the set and revision 0 gets an X for each Page.", sizePt: 18 });
   }
   // The log reads wider than a narrow list, up to the frame's edge.
   if (mine.log) logItems(out, list, { x: x0 + mine.log.x, y: mine.log.y }, Math.min(Math.max(listTableWidth(list), 10), w - mine.log.x));
   const last = page === pages - 1;
   if (last && (plan.unplaced > 0 || !plan.logPlaced)) {
     const what = plan.unplaced > 0 ? `${leftOverWords(list.rows.slice(list.rows.length - plan.unplaced))} and the Revision Log do not fit.` : "The Revision Log does not fit.";
-    const fix = combined ? "Give the Drawing List its own Sheet." : "Add a Drawing List Sheet for the rest.";
+    const fix = combined ? "Give the Drawing List its own Page." : "Add a Drawing List Page for the rest.";
     out.push({ kind: "hint", x: x0, y: h - 0.15, text: `${what} ${fix}`, sizePt: 18 });
   }
   return out;

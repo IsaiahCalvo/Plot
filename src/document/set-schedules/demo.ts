@@ -13,13 +13,13 @@ import { blockOf, categoryNameOf, locationOf, sheetOf, type SetColumn, type SetS
  */
 
 const COLUMNS: readonly SetColumn[] = [
-  { key: "tag", header: "Device Name", weight: 0.9, align: "center" },
+  { key: "tag", header: "Block Name", weight: 0.9, align: "center" },
   { key: "floor", header: "Floor", weight: 0.45, align: "center" },
   { key: "location", header: "Location", weight: 1.3, edit: { kind: "field", field: "location" }, align: "center" },
-  { key: "kind", header: "Device", weight: 1.2, align: "center" },
-  { key: "description", header: "Device Description", weight: 1.8, edit: { kind: "field", field: "description" } },
+  { key: "kind", header: "Block", weight: 1.2, align: "center" },
+  { key: "description", header: "Block Description", weight: 1.8, edit: { kind: "field", field: "description" } },
   { key: "work", header: "Work", weight: 2.2 },
-  { key: "sheet", header: "Sheet", weight: 0.55, align: "center" },
+  { key: "sheet", header: "Page", weight: 0.55, align: "center" },
 ];
 
 const NUMERIC = new Intl.Collator(undefined, { numeric: true });
@@ -43,9 +43,9 @@ function deviceWords(host: SetScheduleHost, device: Device): string {
  * for ACP-1-02 in IDF 1 (bughunt 37).
  */
 function workWords(host: SetScheduleHost, device: Device): string {
-  if (isReplacement(device)) return "Remove the existing unit at this spot and turn it over to the owner. The new Device goes in its place; reuse its cable only where the Cable Schedule says so.";
-  if (isHeadEnd(host, device)) return "Remove the Device from the closet. Turn it over to the owner.";
-  return "Remove the Device and its cable back to the closet. Turn it over to the owner.";
+  if (isReplacement(device)) return "Remove the existing unit at this spot and turn it over to the owner. The new Block goes in its place; reuse its cable only where the Cable Schedule says so.";
+  if (isHeadEnd(host, device)) return "Remove the Block from the closet. Turn it over to the owner.";
+  return "Remove the Block and its cable back to the closet. Turn it over to the owner.";
 }
 
 export function demoSchedule(host: SetScheduleHost): SetTable {

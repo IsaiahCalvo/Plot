@@ -13,8 +13,8 @@ import { bubbleCableText, locationOf, sheetOf, typicalText, type SetColumn, type
 const COLUMNS: readonly SetColumn[] = [
   { key: "zone", header: "Zone", weight: 0.45, align: "center" },
   { key: "tag", header: "Point Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
-  { key: "device", header: "Device Tag", weight: 0.75, align: "center" },
-  { key: "type", header: "Device Type", weight: 1.5 },
+  { key: "device", header: "Block Tag", weight: 0.75, align: "center" },
+  { key: "type", header: "Block Type", weight: 1.5 },
   { key: "location", header: "Location", weight: 1.4, edit: { kind: "field", field: "location" } },
   // Each zone's type as the panel is programmed (Mantua, hub job 60 gap 6): typed per Device, blank on a bus Device.
   { key: "delay", header: "Zone Type", weight: 0.8, edit: { kind: "field", field: "alarmDelay" }, align: "center" },
@@ -22,7 +22,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "cable", header: "Cable", weight: 0.5, edit: { kind: "link", field: "cable" }, align: "center" },
   { key: "typical", header: "Typical", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" },
   // Each row names its plan Sheet, last, as on the Cable Schedule (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
-  { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
+  { key: "sheet", header: "Page", weight: 0.5, align: "center" },
 ];
 
 /** The Device Tag column: the Block's tag prefix, "DPC", "MS". */
@@ -79,12 +79,12 @@ export function intrusionSchedule(host: SetScheduleHost): SetTable {
   const groups = [
     ...(split ? panels : [""]).flatMap((panel) => [
       { heading: `${split ? `${panel}: ` : ""}Zones (Door Contacts and Motion Sensors)`, rows: of(zones, panel).map(row) },
-      { heading: `${split ? `${panel}: ` : ""}RS-485 Devices (Expanders, Keypads and Siren Strobes)`, rows: of(bus, panel).map(row) },
+      { heading: `${split ? `${panel}: ` : ""}RS-485 Blocks (Expanders, Keypads and Siren Strobes)`, rows: of(bus, panel).map(row) },
     ]),
     // A point that found no panel stays on the schedule, never dropped.
     ...(split ? [{ heading: "No Panel", rows: [...zones, ...bus].filter((p) => !panels.includes(p.panel)).map(row) }] : []),
-    { heading: `Wireless Devices (${wirelessWords || "Panic Buttons"})`, rows: wireless.map(row) },
-    { heading: heads.some(networked) ? "Alarm Panels and Network Devices" : "Alarm Panels", rows: heads.map(row) },
+    { heading: `Wireless Blocks (${wirelessWords || "Panic Buttons"})`, rows: wireless.map(row) },
+    { heading: heads.some(networked) ? "Alarm Panels and Network Blocks" : "Alarm Panels", rows: heads.map(row) },
   ].filter((g) => g.rows.length > 0);
   // The Zone Type column prints once a zone has a type typed; a job that types none keeps its page as it was.
   const at = COLUMNS.findIndex((column) => column.key === "delay");

@@ -69,7 +69,7 @@ function layoutMeta(values: TitleBlockPrintValues, rules: TbRect[], texts: TbTex
   rules.push({ x: colW, y: lowerTop, w: PX, h: 2 * cellH });
   rules.push({ x: PX, y: lowerTop + cellH, w: metaW, h: PX });
   const cells = [
-    { col: 0, row: 0, label: "Sheet in Set", value: values.sheetInSet },
+    { col: 0, row: 0, label: "Page in Set", value: values.sheetInSet },
     { col: 0, row: 1, label: "Drawing Number", value: values.drawingNumber },
     { col: 1, row: 0, label: "Drawing Size", value: values.drawingSize },
     { col: 1, row: 1, label: "Drawing Scale", value: values.drawingScale },

@@ -27,7 +27,7 @@ const AV_PARTS: readonly PartKind[] = ["speaker", "horn", "strobe", "siren", "at
 const COLUMNS: readonly SetColumn[] = [
   { key: "location", header: "Location", weight: 1.4, edit: { kind: "field", field: "location" }, align: "center" },
   { key: "floor", header: "Floor", weight: 0.45, align: "center" },
-  { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
+  { key: "tag", header: "Block Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
   { key: "description", header: "Description", weight: 1.9, edit: { kind: "field", field: "description" } },
   { key: "termination", header: "Termination Location", weight: 1.4, align: "center" },
   { key: "board", header: "Termination Board", weight: 1.1, align: "center" },
@@ -42,7 +42,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
   { key: "notes", header: "Notes", weight: 1.2 },
   // Each row names its plan Sheet, last, as on the Cable Schedule (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
-  { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
+  { key: "sheet", header: "Page", weight: 0.5, align: "center" },
 ];
 
 const INTERCOM_CATEGORIES: ReadonlySet<string> = new Set(["intercoms", "desk-stations"]);

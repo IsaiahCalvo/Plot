@@ -57,7 +57,7 @@ export function importDeviceTable(job: OpenJob, id: TableId, rows: readonly (rea
   const { report } = tried;
   return {
     ...step,
-    message: `Imported from Excel. ${importSummary(report)}.`,
+    message: `Imported from Excel. ${importSummary(report, "Device")}.`,
     updated: report.updated,
     added: report.added,
     ...(report.skipped.length ? { review: report.skipped.map((s) => ({ tag: s.tag, why: s.why })) } : {}),

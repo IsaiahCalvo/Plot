@@ -25,7 +25,7 @@ export type PatchingPrintColumn = { readonly key: PatchingPaperKey; readonly hea
  */
 export const PATCHING_REFERENCE_COLUMNS: readonly PatchingPrintColumn[] = [
   { key: "typical", header: "Typical", weight: 0.6 },
-  { key: "sheet", header: "Sheet", weight: 0.6 },
+  { key: "sheet", header: "Page", weight: 0.6 },
 ];
 
 /** The printed columns in Schneider's order, each with its share of the width. */

@@ -46,16 +46,16 @@ export const SET_SCHEDULE_INFO: { readonly [Kind in SetScheduleKind]: SetSchedul
   // Beside the Camera Schedule, for a recorder job (Nov 9 audit D2).
   storage: { title: "Storage and Bandwidth", section: "N", unit: "camera group" },
   cable: { title: "Cable Schedule", section: "G", unit: "cable" },
-  av: { title: "AV and Paging Schedule", section: "K", unit: "Device" },
-  bom: { title: "Device Count and Bill of Materials", section: "G", unit: "line" },
+  av: { title: "AV and Paging Schedule", section: "K", unit: "Block" },
+  bom: { title: "Block Count and Bill of Materials", section: "G", unit: "line" },
   clocks: { title: "Clock Schedule", section: "K", unit: "clock" },
   stations: { title: "Station Schedule", section: "K", unit: "station" },
   amps: { title: "Amplifier Schedule", section: "K", unit: "channel" },
   zones: { title: "Paging Zone Schedule", section: "K", unit: "zone" },
-  lens: { title: "LENS Device Schedule", section: "K", unit: "Device" },
+  lens: { title: "LENS Block Schedule", section: "K", unit: "Block" },
   // In S, before the Intrusion Alarm Details its rows point to (Davion, 2026-11-02).
   intrusion: { title: "Intrusion Zone Schedule", section: "S", unit: "point" },
-  demo: { title: "Demolition List", section: "G", unit: "Device to remove" },
+  demo: { title: "Demolition List", section: "G", unit: "Block to remove" },
 };
 
 export function isSetScheduleKind(value: unknown): value is SetScheduleKind {

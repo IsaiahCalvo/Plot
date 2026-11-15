@@ -32,13 +32,13 @@ export const PATCHING_CLOSET_COLUMN: ColumnSpec = typed("closet", "Closet", 100)
 export const patchingSpec: TableSpec = {
   id: "patching",
   title: "Patching Schedule",
-  unit: "IP Device",
+  unit: "IP Block",
   section: "D",
   source: "devices",
   matchBy: "Tag",
   sheetName: "Patching Schedule",
-  count: (document) => plural(patchingRowsOf(document).length, "IP Device"),
-  empty: "No IP Devices yet. Cameras, intercoms, switches, WAPs and the ACP get a row here.",
+  count: (document) => plural(patchingRowsOf(document).length, "IP Block"),
+  empty: "No IP Blocks yet. Cameras, intercoms, switches, WAPs and the ACP get a row here.",
   data: (document) => {
     const rows = patchingRowsOf(document);
     const columns = rows.some((row) => row.closet) ? [PATCHING_CLOSET_COLUMN, ...PATCHING_COLUMNS] : PATCHING_COLUMNS;

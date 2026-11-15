@@ -98,9 +98,9 @@ export function deviceChains(host: SetScheduleHost): Chains {
   return shared(host);
 }
 
-/** "Devices" (a booster and its antennas, a panel and its bus): what a chain's legs pass through, for "4 runs looped through 26 ...". */
+/** "Blocks" (a booster and its antennas, a panel and its bus): what a chain's legs pass through, for "4 runs looped through 26 ...". */
 export function chainNoun(code: string): string {
-  return COAX.test(code) || BUS.test(code) ? "Devices" : "speakers";
+  return COAX.test(code) || BUS.test(code) ? "Blocks" : "speakers";
 }
 
 /** The Pathway words for a chained leg. */

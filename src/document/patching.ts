@@ -9,6 +9,7 @@ import { createUnplacedFromExcel } from "./schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
+import { sameHeading } from "./tables/old-headings.ts";
 import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.ts";
 import { patchingClosetGroups, type PatchingGroupHost } from "./patching-groups.ts";
 import { refreshPage, type PageWant } from "./recipes/generated.ts";
@@ -680,8 +681,9 @@ function normalizeTag(value: string): string {
   return value.trim();
 }
 
+/** A column by its heading; an old file's heading reads as its new one ("Sheet" is the Page column). */
 function headerIndex(headers: readonly string[], name: string): number {
-  return headers.findIndex((header) => header.trim().toLowerCase() === name.toLowerCase());
+  return headers.findIndex((header) => sameHeading(header, name));
 }
 
 function cellOf(cells: readonly string[], index: number): string {
@@ -738,9 +740,9 @@ export function parsePatchingTable(rows: readonly (readonly string[])[]): Patchi
     vlan: "VLAN", ip: "IP", subnetMask: "Subnet mask", gateway: "Gateway", mac: "MAC",
   };
   const missing = PATCHING_FIELDS.filter((field) => headerIndex(headers, FIELD_HEADERS[field]) < 0);
-  // Plot's own export (it has a Sheet column) heads each closet's rows with a
-  // row that fills only Tag; that row is not a Device.
-  const exported = headerIndex(headers, "Sheet") >= 0;
+  // Plot's own export (it has a Page column, "Sheet" before) heads each closet's
+  // rows with a row that fills only Tag; that row is not a Device.
+  const exported = headerIndex(headers, "Page") >= 0;
   for (const cells of rows.slice(1)) {
     if (exported && isHeadingRow(cells, tagAt)) continue;
     parsed.push({
@@ -770,7 +772,7 @@ export function parsePatchingTsv(text: string): PatchingExcelRow[] {
 }
 
 /** Excel's columns: the printed ones plus the Sheet, so Location can be the room. */
-export const PATCHING_XLSX_HEADERS = ["Tag", "Description", "Sheet", "Location", ...PATCHING_HEADERS.slice(3)] as const;
+export const PATCHING_XLSX_HEADERS = ["Tag", "Description", "Page", "Location", ...PATCHING_HEADERS.slice(3)] as const;
 
 /** A Device tag's shape: letters, then parts joined by dashes ("C-2-09", "SW-MDF"). */
 const TAG_SHAPE = /^[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)+$/;
@@ -981,7 +983,7 @@ function retagPatchingRows(rows: readonly PatchingExcelRow[], devices: readonly 
     }
     const device = byId.get(row.wroteFor);
     if (!device) {
-      skipped.push({ tag: row.tag, reason: "deleted", why: "You deleted this Device in Plot after Plot wrote this file." });
+      skipped.push({ tag: row.tag, reason: "deleted", why: "You deleted this Block in Plot after Plot wrote this file." });
       continue;
     }
     if (device.name !== row.tag) excelTag.set(device.name, row.tag);
@@ -995,7 +997,7 @@ function retagPatchingRows(rows: readonly PatchingExcelRow[], devices: readonly 
  * (bughunt 30, left item 1). Each is listed by what it holds, so he can find it in Excel.
  */
 function untaggedPatchingRows(rows: readonly PatchingExcelRow[]): SkippedRow[] {
-  const why = "This row has no tag, so Plot can't tell which Device it is.";
+  const why = "This row has no tag, so Plot can't tell which Block it is.";
   const order: readonly PatchingField[] = ["ip", "mac", "description", "switch", "switchPort", "patchPanelPort", "vlan", "subnetMask", "gateway"];
   return rows.flatMap((row) => {
     if (normalizeTag(row.tag) !== "") return [];
@@ -1042,7 +1044,7 @@ export function applyPatchingExcelOn(input: {
         ? stencil.blocks.find((item) => item.id === picked && isIpBlock(stencil, item))
         : ipBlockForTag(stencil, row.tag, input.document.devices);
       if (!block) {
-        skipped.push({ tag: row.tag, reason: "unknown-block", why: "No Device has this tag, and Plot can't tell its Block from the prefix." });
+        skipped.push({ tag: row.tag, reason: "unknown-block", why: "No Block has this tag, and Plot can't tell its symbol from the prefix." });
         continue;
       }
       let device: Device = {
@@ -1056,7 +1058,7 @@ export function applyPatchingExcelOn(input: {
       continue;
     }
     if (!hasPatchingRow(stencil, existing)) {
-      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryLabel(stencil, existing).toLowerCase()} Device, which has no network row.` });
+      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryLabel(stencil, existing).toLowerCase()} Block, which has no network row.` });
       continue;
     }
 
@@ -1128,10 +1130,10 @@ export function editPatchingFieldOn(input: {
 }): Device[] {
   const device = input.document.devices.find((item) => item.id === input.deviceId);
   if (!device) {
-    throw new Error("That Device is not in this Project");
+    throw new Error("That Block is not in this Project");
   }
   if (!hasPatchingRow(input.document.stencil, device) && !isLensIpExpansion(input.document.devices, device) && !runsDataLine(input.document, device)) {
-    throw new Error(`${device.name} is not an IP Device`);
+    throw new Error(`${device.name} is not an IP Block`);
   }
   if (input.field === "description") {
     return input.document.devices.map((item) =>
