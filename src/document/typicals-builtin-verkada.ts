@@ -6,7 +6,7 @@ import { DOOR_VERKADA_INTERCOM, DOOR_VERKADA_TD63, DOOR_VERKADA_TD63_EXISTING, D
 import { DOOR_AIPHONE_IX_DV, DOOR_AIPHONE_IX_SS, DOOR_AIPHONE_IXG_DM7, DOOR_DESK_RELEASE } from "./typical-gen/presets/door-aiphone.ts";
 import { DOOR_VERKADA_MANTRAP } from "./typical-gen/presets/door-verkada-mantrap.ts";
 import { DOOR_VERKADA_ROLLUP } from "./typical-gen/presets/door-verkada-rollup.ts";
-import { DOOR_VERKADA_GATE } from "./typical-gen/presets/door-verkada-gate.ts";
+import { DOOR_VERKADA_GATE, DOOR_VERKADA_GATE_TD33 } from "./typical-gen/presets/door-verkada-gate.ts";
 import { DOOR_WIRELESS_PIM } from "./typical-gen/presets/door-wireless-pim.ts";
 import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
 import { DOOR_VERKADA_TD52 } from "./typical-gen/presets/door-verkada-td52.ts";
@@ -260,6 +260,16 @@ export const BUILTIN_D2 = verkadaDoor(
   DOOR_VERKADA_GATE, cables("A7", "E1"),
 );
 
+/** D2 with the slim TD33 at the gate (Bunge Kearny, hub job 83 gap 3): no strike and no lock supply. */
+export const BUILTIN_D3 = verkadaDoor(
+  "lib-door-d3", "D", 3, "Verkada Vehicle Gate, Slim Video Intercom with Card Reader on a Pedestal, Slide Gate Operator",
+  [
+    part(1, "Slim Mullion Video Intercom with Built-in Card Reader, on a gooseneck pedestal (by others)", "Verkada", "TD33"),
+    part(2, "Slide Gate Operator", "", "", true),
+  ],
+  DOOR_VERKADA_GATE_TD33, cables("A7", "E1"),
+);
+
 /** One door of a Verkada man trap on an AC42: the lock fires only while the paired door is shut (Verkada's man trap wiring, bughunt 19). */
 export const BUILTIN_A10 = verkadaDoor(
   "lib-door-a10", "A", 10, "Verkada Man-Trap Door, Electric Strike, Interlock Contact, REX Motion Sensor",
@@ -408,4 +418,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];

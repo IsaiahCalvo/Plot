@@ -17,3 +17,15 @@ describe("rebuild gaps 96", () => {
     expect(a29.wiring!.parts.some((p) => p.kind === "doorContact" || p.id === "REX")).toBe(false);
   });
 });
+
+describe("rebuild gap 83-3", () => {
+  it("library D3 is the TD33 at a gate: its relay on the operator's EXIT and COM, no strike, no lock supply", async () => {
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const d3 = builtinTypicalsLibrary().typicals.find((t) => t.family === "D" && t.number === 3)!;
+    expect(d3.parts.map((row) => row.partNumber)).toEqual(["TD33", ""]);
+    const e1 = d3.wiring!.cables.find((cable) => cable.id === "E1")!;
+    expect(e1.homeTerminals).toEqual({ Red: "EXIT", Black: "COM" });
+    expect(e1.conductors.map((k) => k.to[0]!.terminal)).toEqual(["NO", "COM"]);
+    expect(d3.wiring!.parts.some((part) => /strike|lock|powerSupply/.test(part.kind))).toBe(false);
+  });
+});
