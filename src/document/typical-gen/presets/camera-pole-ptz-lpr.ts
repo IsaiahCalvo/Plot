@@ -268,5 +268,16 @@ export const EDC_S4: TypicalSpec = {
   notes: { heading: S4_BASE.notes!.heading, paragraphs: [...S4_BASE.notes!.paragraphs, "3. The camera takes 802.3at (PoE+) for its heater; 802.3af or 12 VDC runs it without."] },
 };
 
+/** S5: S4 with i-PRO's 4K 30x WV-S66700-Z3 on the same 4-screw wall bracket (OneKey Highland, hub job 133 gap 1). */
+const S5_BASE = swapDevices(RC_P3, "S5", "i-PRO WV-S66700-Z3 4K PTZ – Wall Bracket", { CAM: "WV-S66700-Z3", MK2: "WV-QWL506-W" }, { MK1: "i-PRO, Mounting Plate (included with Camera)" });
+export const EDC_S5: TypicalSpec = {
+  ...S5_BASE,
+  sceneStack: EDC_S2.sceneStack!,
+  sceneDrop: EDC_S2.sceneDrop!,
+  scenePaths: EDC_S2.scenePaths!,
+  sceneMove: EDC_S2.sceneMove!,
+  notes: { heading: S5_BASE.notes!.heading, paragraphs: [...S5_BASE.notes!.paragraphs, "3. The camera takes 802.3bt (PoE++ Class 6, 37.8 W): give it a PoE++ switch port or a 60 W injector."] },
+};
+
 /** Pole, PTZ and LPR typicals in library order. */
-export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_Q10];
+export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_S5, EDC_Q10];

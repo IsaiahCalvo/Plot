@@ -82,6 +82,9 @@ export const EDC_N31 = swapDevices(COL_N2, "N31", "i-PRO WV-U31401 Dome – Surf
 export const EDC_N32 = swapDevices(COL_N3, "N32", "i-PRO WV-U2540LA Outdoor Dome – Exterior Wall", { CAM: "WV-U2540LA" });
 export const EDC_R19 = swapDevices(RC_R1, "R19", "i-PRO WV-U85402-V2L Two-Sensor – Surface Ceiling", { CAM: "WV-U85402-V2L" });
 export const EDC_Q8 = swapDevices(RC_Q2, "Q8", "i-PRO WV-S1536LA License Plate Bullet – Exterior Wall", { CAM: "WV-S1536LA" });
+// OneKey Highland (hub job 133 gap 1): the 4K indoor dome and the 10x LPR bullet.
+export const EDC_N35 = swapDevices(COL_N2, "N35", "i-PRO WV-U22750 4K Dome – Surface Ceiling", { CAM: "WV-U22750-F3L" });
+export const EDC_Q13 = swapDevices(RC_Q2, "Q13", "i-PRO WV-X15302-Z1L License Plate Bullet – Exterior Wall", { CAM: "WV-X15302-Z1L" });
 
 /** Another camera in a library Typical's place: its mounts and scene stay as the base draws them. */
 const recam = (base: TypicalSpec, code: string, title: string, model: string): TypicalSpec => ({ ...swapDevices(base, code, title, { CAM: model }), ...(base.sceneSwap ? { sceneSwap: base.sceneSwap } : {}) });
@@ -240,4 +243,4 @@ export const EDC_Q11 = recam(EDC_Q2, "Q11", "i-PRO S15700 4K Bullet – Exterior
 export const EDC_Q12 = recam(EDC_Q2, "Q12", "i-PRO S15701 30x Bullet – Exterior Wall", "WV-S15701-Z3L");
 export const EDC_R20 = recam(EDC_R10, "R20", "i-PRO S8574L Multi-Sensor – Wall", "WV-S8574L");
 
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];

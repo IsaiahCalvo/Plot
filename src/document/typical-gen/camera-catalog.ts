@@ -137,6 +137,13 @@ export const CAMERAS: Record<string, Product> = {
   "WV-U85402-V2L": cam("i-PRO", "WV-U85402-V2L", "2 x 4MP Multi-Directional Camera", "iproS25500", 5.91, 4.13, "dualLens", "802.3at", true),
   "WV-U65301-Z1": cam("i-PRO", "WV-U65301-Z1", "2MP 10x PTZ Camera", "vkCP63E", 6.5, 5.47, "ptz", "802.3at (802.3af or 12 VDC)", true),
   "WV-S1536LA": cam("i-PRO", "WV-S1536LA", "3MP Outdoor Bullet Camera with AI", "iproS15500", 15.09, 5.25, "bullet", "PoE or 12 VDC, 8.5 W", true),
+  // OneKey Highland (hub job 133 gap 1). U22750-F3L: 4K indoor dome, 3.2 mm, 802.3af Class 0; i-PRO lists it with the
+  // U22350-F3L (Ø109 x 62 mm), so it is drawn at that size. S66700-Z3: 4K 30x PTZ, 4.5-135 mm, Ø167 x 205 mm, 802.3bt
+  // Class 6, 37.8 W (WV-S66700-Z3 Letter R12, 2025-09). X15302-Z1L: 2MP LPR bullet, 4.7-47 mm, Ø168 x 403 mm, 802.3at
+  // Class 4 24.8 W or 12 VDC 15.6 W (WV-X15302-Z1L data sheet); it takes the S15500 bullet drawing.
+  "WV-U22750-F3L": cam("i-PRO", "WV-U22750-F3L", "4K Indoor Dome Camera", "iproS35402", 4.29, 2.44, "miniDome", "802.3af Class 0"),
+  "WV-S66700-Z3": cam("i-PRO", "WV-S66700-Z3", "4K 30x PTZ Camera", "vkCP63E", 6.57, 8.07, "ptz", "802.3bt Class 6, 37.8 W", true),
+  "WV-X15302-Z1L": cam("i-PRO", "WV-X15302-Z1L", "2MP 10x License Plate Bullet Camera", "iproS15500", 15.87, 6.61, "bullet", "802.3at Class 4, 24.8 W (or 12 VDC)", true),
   "WV-S85702-F3L1": cam("i-PRO", "WV-S85702-F3L1", "2 x 4K Multi-Directional Camera, black", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),

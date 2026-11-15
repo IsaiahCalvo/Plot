@@ -1,5 +1,5 @@
-import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20 } from "./typical-gen/presets/camera-library.ts";
-import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_Q10 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
+import { EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_S5, EDC_Q10 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
@@ -143,6 +143,9 @@ export const IPRO_CAMERA_BLOCKS: readonly { readonly blockId: string; readonly m
   { blockId: "block-ip-u85402", model: "WV-U85402-V2L", spec: EDC_R19 },
   { blockId: "block-ip-u65301", model: "WV-U65301-Z1", spec: EDC_S4 },
   { blockId: "block-ip-s1536", model: "WV-S1536LA", spec: EDC_Q8 },
+  { blockId: "block-ip-u22750", model: "WV-U22750-F3L", spec: EDC_N35 },
+  { blockId: "block-ip-s66700", model: "WV-S66700-Z3", spec: EDC_S5 },
+  { blockId: "block-ip-x15302", model: "WV-X15302-Z1L", spec: EDC_Q13 },
 ];
 
 export function iproCameraLibraryId(spec: Pick<TypicalSpec, "code">): string {

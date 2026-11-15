@@ -126,6 +126,10 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "i-PRO WV-U85402-V2L": heads(2, [100, 43], 2688),
   "i-PRO WV-U65301-Z1": zoom(62, 6.7, 1920),
   "i-PRO WV-S1536LA": zoom(117, 37, 2048),
+  // Hub job 133: the U22750-F3L's angle is not published here; 105 deg is the U22350-F3L's at 3.2 mm (16:9), the same body.
+  "i-PRO WV-U22750-F3L": fixed(105, 3840),
+  "i-PRO WV-S66700-Z3": zoom(62, 2.5, 3840),
+  "i-PRO WV-X15302-Z1L": zoom(62, 6.6, 1920),
   // Hanwha: hanwhavision.com and its datasheets.
   "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),
   "Hanwha PNM-9080VQ": heads(4, [119.5, 27.9], 1920),
