@@ -38,7 +38,7 @@ const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
 const LINE: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
   // Pages Plot lays out: zoom and pan stay after Done and never change what prints. A floor plan's
   // strip says its own line (UNLOCKED_LINE / LOCKED_LINE below).
-  viewport: "Zoom and pan here are for working. The Sheet shows what prints.",
+  viewport: "Zoom and pan here are for working. The Page shows what prints.",
   // Read from title-block-expand.ts, which changes it while the big copy is up.
   titleBlock: titleBlockLine(false),
 };
@@ -98,7 +98,7 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
  * Sheet and the print stays put (Isaiah, 2026-11-13).
  */
 const UNLOCKED_LINE = "Zoom and pan set what prints, as in AutoCAD. Lock the view to keep it.";
-const LOCKED_LINE = "View locked: zoom and pan move the Sheet, not the plan. Unlock to change what prints.";
+const LOCKED_LINE = "View locked: zoom and pan move the Page, not the plan. Unlock to change what prints.";
 
 /** The Sheet on the desk's view lock, or null where the Viewport's view never changes what prints. */
 let viewLock: () => { readonly sheetId: string; readonly locked: boolean } | null = () => null;
@@ -117,7 +117,7 @@ function onViewLock(event: MouseEvent): void {
   const lock = viewLock();
   if (!lock) return;
   const on = !lock.locked;
-  panelAction.peek()?.({ type: "setViewLocked", sheetId: lock.sheetId, on }, on ? "View locked. Zoom and pan move the Sheet; what prints stays put." : "View unlocked. Zoom and pan inside set what prints.");
+  panelAction.peek()?.({ type: "setViewLocked", sheetId: lock.sheetId, on }, on ? "View locked. Zoom and pan move the Page; what prints stays put." : "View unlocked. Zoom and pan inside set what prints.");
 }
 
 /** The strip's place in the paint, so a mode switch can swap it as text (mode-paint.ts). */

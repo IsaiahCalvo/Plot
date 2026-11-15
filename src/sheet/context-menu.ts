@@ -162,18 +162,18 @@ function openingLayerRows(focus: { wallId: string; openingId: string }): Row[] {
     // A hidden door can't stay picked: the panel would show a door you can't see.
     item("hide", `Hide the ${name} Layer`, () => {
       setFocusedOpening(null);
-      setLayers([layerId], "hidden", true, "Layer hidden on this Sheet");
+      setLayers([layerId], "hidden", true, "Layer hidden on this Page");
       paintSelectionBar();
     }),
-    item("lock", `${locked ? "Unlock" : "Lock"} the ${name} Layer`, () => setLayers([layerId], "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Sheet")),
+    item("lock", `${locked ? "Unlock" : "Lock"} the ${name} Layer`, () => setLayers([layerId], "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Page")),
   ];
 }
 
 /** Hide, Lock, Isolate, Match and Move to Layer for a pick's own Layers. */
 function layerRows(d: ReturnType<typeof editDesk>, pick: readonly PickItem[], layers: readonly string[], locked: boolean): Row[] {
   return [
-    item("hide", layers.length > 1 ? "Hide their Layers" : "Hide its Layer", () => setLayers(layers, "hidden", true, "Layer hidden on this Sheet")),
-    item("lock", locked ? (layers.length > 1 ? "Unlock their Layers" : "Unlock its Layer") : layers.length > 1 ? "Lock their Layers" : "Lock its Layer", () => setLayers(layers, "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Sheet")),
+    item("hide", layers.length > 1 ? "Hide their Layers" : "Hide its Layer", () => setLayers(layers, "hidden", true, "Layer hidden on this Page")),
+    item("lock", locked ? (layers.length > 1 ? "Unlock their Layers" : "Unlock its Layer") : layers.length > 1 ? "Lock their Layers" : "Lock its Layer", () => setLayers(layers, "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Page")),
     // LAYISO: only the pick's Layers show (the floor plan stays); Unisolate brings the rest back.
     item("isolate", layers.length > 1 ? "Isolate their Layers" : "Isolate its Layer", () => isolatePick(pick)),
     // VP Freeze: in an added view he works in, hide the pick's Layers there only.
@@ -274,7 +274,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     ...(door ? openingLayerRows(door) : layerRows(d, pick, layers, locked)),
     // Bughunt 8: another floor's plan, the same Devices (tag, IP, cable), not a Cut and Paste copy.
     // With no other plan Sheet it is greyed, not a submenu of one dead row.
-    ...(pick.some((p) => p.kind === "device") ? [moveToSheetRows(pick).length > 0 ? { kind: "sub" as const, id: "move-sheet", label: "Move to Sheet", rows: moveToSheetRows(pick) } : { kind: "item" as const, id: "move-sheet", label: "Move to Sheet", off: true, run: () => {} }] : []),
+    ...(pick.some((p) => p.kind === "device") ? [moveToSheetRows(pick).length > 0 ? { kind: "sub" as const, id: "move-sheet", label: "Move to Page", rows: moveToSheetRows(pick) } : { kind: "item" as const, id: "move-sheet", label: "Move to Page", off: true, run: () => {} }] : []),
     rule,
     // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),

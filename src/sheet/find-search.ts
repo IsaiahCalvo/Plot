@@ -89,8 +89,8 @@ export function findInProject(document: PlotDocument, raw: string, limit = 40, r
     for (const sheet of section.sheets) {
       for (const note of sheet.notes?.notes ?? []) {
         const number = `note ${note.number}`;
-        if (norm(note.text).includes(query) || number === query) {
-          hits.push({ kind: "note", sheetId: sheet.id, noteId: note.id, number: note.number, text: note.text, rank: number === query ? 0 : 4 });
+        if (norm(note.text).includes(query) || number === query || `keynote ${note.number}` === query) {
+          hits.push({ kind: "note", sheetId: sheet.id, noteId: note.id, number: note.number, text: note.text, rank: number === query || `keynote ${note.number}` === query ? 0 : 4 });
         }
       }
     }

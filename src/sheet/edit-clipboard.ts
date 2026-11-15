@@ -32,7 +32,7 @@ function pasteMarker(inPlace: boolean, at: Point | null): void {
   const from = markerClip;
   if (!d || !from) return;
   if (!d.sheet.notes?.notes.some((note) => note.id === from.noteId)) {
-    say("The note that Marker pointed at is gone");
+    say("The Keynote that mark pointed at is gone");
     return;
   }
   // A paste at a new spot starts the repeat count again.

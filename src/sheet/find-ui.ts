@@ -35,8 +35,8 @@ function hitHtml(hit: FindHit, index: number): string {
   const on = index === active;
   if (hit.kind === "note") {
     return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
-      <span class="find-tag num">Note ${hit.number}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
-      <span class="find-line">${escapeHtml(hit.text || "Empty note")}</span></li>`;
+      <span class="find-tag num">Keynote ${hit.number}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
+      <span class="find-line">${escapeHtml(hit.text || "Empty keynote")}</span></li>`;
   }
   const line = hit.value ? `${hit.field === "Description" ? "" : `${hit.field} `}${hit.value}` : "No description";
   return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
@@ -52,7 +52,7 @@ function paintHits(): void {
   const query = input.value.trim();
   list.innerHTML = hits.length > 0
     ? hits.map(hitHtml).join("")
-    : query ? `<li class="find-empty">Nothing matches “${escapeHtml(query)}”. Try a tag like C-2-04, a room, or an IP.</li>` : `<li class="find-empty">Type a tag, a room, a description, an IP, or note text.</li>`;
+    : query ? `<li class="find-empty">Nothing matches “${escapeHtml(query)}”. Try a tag like C-2-04, a room, or an IP.</li>` : `<li class="find-empty">Type a tag, a room, a description, an IP, or keynote text.</li>`;
   input.setAttribute("aria-activedescendant", hits.length > 0 ? `find-hit-${active}` : "");
   list.querySelector(`[data-find-hit="${active}"]`)?.scrollIntoView({ block: "nearest" });
 }
@@ -95,7 +95,7 @@ export function openFind(): void {
   host.innerHTML = `
     <div class="find-pop" role="dialog" aria-label="Find" data-find>
       <div class="find-field">${SEARCH_SVG}
-        <input type="search" class="find-input" data-find-input placeholder="Find a tag, room, IP or note" aria-label="Find" role="combobox" aria-expanded="true" aria-controls="find-list" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${escapeHtml(lastQuery)}" />
+        <input type="search" class="find-input" data-find-input placeholder="Find a tag, room, IP or keynote" aria-label="Find" role="combobox" aria-expanded="true" aria-controls="find-list" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${escapeHtml(lastQuery)}" />
         <button type="button" class="p-btn is-icon" data-find-close aria-label="Close Find" title="Close (Esc)">${CLOSE_SVG}</button>
       </div>
       <ul class="find-list" id="find-list" role="listbox" data-find-list></ul>
