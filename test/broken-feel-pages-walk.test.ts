@@ -753,7 +753,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("with the keys alone, Tab on a riser or a detail page picks the first thing, and Esc then Tab moves on", async () => {
     const page = await open();
     for (const [sheet, pickedNow] of [
-      ["C1", () => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? "")],
+      ["C1", () => /(?:Devices?|Blocks?)/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? "")],
       ["L1", () => [...document.adoptedStyleSheets].some((sheet) => [...sheet.cssRules].some((rule) => /ds-hit\[data-open-typical/.test(rule.cssText) && /accent-wash/.test(rule.cssText)))],
     ] as const) {
       await openSheet(page, sheet);
@@ -1440,7 +1440,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.locator(".strip-split").first().focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => /(?:Devices?|Blocks?)/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
     for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowRight");
     await page.waitForFunction(() => /^Undo /.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
     await page.waitForTimeout(900);
@@ -1457,7 +1457,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.locator(".strip-split").first().focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => /(?:Devices?|Blocks?)/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
     await page.locator(".props-panel [data-renumber-start]").focus();
     await page.keyboard.press("Enter");
     // Renumber starts on the group's plan. Enter used to open the riser label's words behind the panel,
@@ -1479,7 +1479,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     for (let i = 0; i < 6 && !fed; i += 1) {
       await page.keyboard.press("Tab");
       await page.waitForTimeout(250);
-      if (/Selection\s*\d+ Devices/.test(await card())) fed = "yes";
+      if (/Selection\s*\d+ (?:Devices|Blocks)/.test(await card())) fed = "yes";
     }
     expect(fed).toBe("yes");
     // Enter on the card's More is the More button's. It used to open the box's card.
