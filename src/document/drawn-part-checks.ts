@@ -50,9 +50,16 @@ function sameProduct(row: string, model: string): boolean {
  * (lens-products.ts). A row with EDC's number over the maker's drawn part is one product (CPC High Point,
  * Nov 9 audit: "X2 lists LENSLD1 but draws SS2400LD-EN").
  */
+/** EDC's number, or its colour twin: LENSRECT37R is the red LENSRECT37B (Elmwood Park, hub job 132 gap 6). */
+export function sameEdcPart(edc: string, row: string): boolean {
+  if (edc === row) return true;
+  const stem = /^(lensrect\d+)[brawg]$/i.exec(edc)?.[1];
+  return !!stem && new RegExp(`^${stem}[brawg]$`, "i").test(row);
+}
+
 function edcPartFor(row: string, model: string): boolean {
   for (const product of SYSTEM_PRODUCTS.values()) {
-    if (product.edcPart && squash(product.edcPart) === row && squash(product.model) === model) return true;
+    if (product.edcPart && sameEdcPart(squash(product.edcPart), row) && squash(product.model) === model) return true;
   }
   return false;
 }

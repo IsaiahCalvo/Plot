@@ -1,6 +1,6 @@
 import { deviceField, type Device } from "../device.ts";
 import { cableCodesOf, finding, fmt, tagList, typicalCodeOf, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
-import { isWork } from "../device-status.ts";
+import { isExisting, isWork } from "../device-status.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
 import { maxRunFt } from "./paging-products.ts";
 import { productNamedIn } from "./products.ts";
@@ -142,6 +142,9 @@ function lensTieIn(out: SystemFinding[], host: SystemHost, speakers: readonly De
   if (tied) return;
   const pa = host.devices.filter((d) => /^PA$/i.test(deviceField(d, "panel")) || typicalCodeOf(host, d) === "V17");
   if (!speakers.length && !amps.length && !pa.length) return;
+  // LENS and the amplifiers both already there: the tie is already made, the job adds to it (Elmwood Park, hub job 132 gap 5).
+  const heads0 = [...amps, ...pa];
+  if (heads.every((h) => isExisting(h.device)) && heads0.length > 0 && heads0.every((d) => isExisting(d))) return;
   out.push(finding(P, "fail", "lens", "Tie LENS into paging as an emergency all-call: Type V15 (Nyquist NQ-E7010 input) or V16 (PCM2000 OVERRIDE). A LENS page on a normal page input does not cut in.", heads.map((h) => h.device)));
 }
 

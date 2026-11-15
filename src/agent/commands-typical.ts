@@ -30,11 +30,18 @@ export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
   const raw = readJson(need(args, name, "the wiring as a JSON file"), "The wiring");
   const read = parseWiring(raw);
   if (!read) throw new Error(notWiringWords(raw));
-  const spec = followProducts(read);
+  // The Typical's own fields `spec from` carries ride beside the wiring, not in it.
+  const { cableLabelRule, defaultCable, ...wiring } = read as TypicalSpec & { cableLabelRule?: unknown; defaultCable?: unknown };
+  const spec = followProducts(wiring as TypicalSpec);
   const problems = lintSpec(spec).errors;
   if (problems.length && !bool(args, "force")) throw new Error(`Fix the wiring first (or pass --force):\n- ${problems.join("\n- ")}`);
+  const own = { ...(typeof cableLabelRule === "string" ? { cableLabelRule } : {}), ...(typeof defaultCable === "string" ? { defaultCable } : {}) };
+  if (Object.keys(own).length) TYPICAL_FIELDS.set(spec, own);
   return spec;
 }
+
+/** A wiring file's Typical fields (its cable label rule and default cable words), as `spec from` wrote them. */
+const TYPICAL_FIELDS = new WeakMap<TypicalSpec, { cableLabelRule?: string; defaultCable?: string }>();
 
 /**
  * A wiring file whose camera or mount productId was changed to another catalog model while its key text still
@@ -335,6 +342,9 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
   else if (wiring.cables.length === 0) out.defaultCable = { kind: "none" };
   const label = wiring.cables.find((c) => c.home && c.label)?.label;
   if (label) out.cableLabelRule = label;
+  const own = TYPICAL_FIELDS.get(wiring);
+  if (own?.cableLabelRule) out.cableLabelRule = own.cableLabelRule;
+  if (own?.defaultCable) out.defaultCable = parseCableText(own.defaultCable, document.cableTypes);
   // "Camera Type N4: Verkada Outdoor Dome – Wall Arm" names the detail; without it the Legend's
   // Typicals table and the detail title printed a bare "Detail" (Schneider fidelity audit).
   // "Door Type D2 Layout and Wiring: Verkada Vehicle Gate ..." names it after the colon too (spec from prints that).

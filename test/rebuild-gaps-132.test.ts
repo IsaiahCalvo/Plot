@@ -77,4 +77,69 @@ describe("rebuild gaps 132", () => {
     const homes = ((await run("device", "list", "E")) as { sheet: string; closet: string }[]).map((d) => `${d.sheet} ${d.closet}`);
     expect(homes).toEqual(["B01 IDF A, Gilbert", "B02 IDF B, Gantner", "B03 IDF C, 16th Ave"]);
   }, 60_000);
+
+  it("gap 6: a spec copy keeps its cable label rule and default cable", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "g132x-"));
+    const run = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await run("job", "new", "E", "--name", "E");
+    await run("typical", "new", "E", "--from-library", "X1");
+    await run("typical", "edit", "E", "X1", "--cable-rule", "STR-xx-yy");
+    const file = path.join(root, "x.json");
+    await run("spec", "from", "E", "X1", "--out", file);
+    await run("typical", "new", "E", "--kind", "lens", "--wiring", file);
+    const copy = await run("typical", "show", "E", "X2");
+    expect(copy.cableLabelRule).toBe("STR-xx-yy");
+    expect(copy.defaultCable).toBe("A1");
+  }, 60_000);
+
+  it("gap 5: no 'Tie LENS into paging' when the LENS head end and the amplifier are both existing", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "g132l-"));
+    const run = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok && a[0] !== "check") throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply;
+    };
+    await run("job", "new", "E", "--name", "E");
+    await run("closet", "add", "E", "--floor", "1", "--name", "IDF");
+    for (const block of ["LENS-2", "AMP", "SPK"]) await run("device", "add", "E", "--block", block);
+    const tie = async () => JSON.stringify(await run("check", "E")).includes("Tie LENS into paging");
+    expect(await tie()).toBe(true);
+    await run("device", "status", "E", "LENS-1-01", "AMP-1-01", "existing");
+    expect(await tie()).toBe(false);
+  }, 60_000);
+
+  it("gap 6: a strobe row made red (LENSRECT37R) prints red on the drawing and the LENS schedule, with no drawn-part warning", async () => {
+    const { mkdtempSync, readFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "g132r-"));
+    const run = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok && a[0] !== "check") throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply;
+    };
+    await run("job", "new", "E", "--name", "E");
+    await run("typical", "new", "E", "--from-library", "X6");
+    await run("typical", "edit", "E", "X6", "--patch", JSON.stringify({ parts: [{ key: 1, description: "LED Strobe, Red, with Bezel", partNumber: "LENSRECT37R" }] }));
+    await run("closet", "add", "E", "--floor", "1", "--name", "IDF");
+    await run("device", "add", "E", "--block", "ST-E", "--typical", "X6");
+    expect(JSON.stringify(await run("check", "E"))).not.toMatch(/LENSRECT37R/);
+    expect(JSON.stringify(await run("schedule", "show", "E", "lens"))).toContain('"EDC Part":"LENSRECT37R"');
+    const svg = path.join(root, "x.svg");
+    await run("typical", "render", "E", "X6", "--out", svg);
+    expect(readFileSync(svg, "utf8")).toContain("RECT-37, Red");
+  }, 60_000);
 });

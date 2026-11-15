@@ -52,7 +52,10 @@ function withKeyedParts(parts: readonly PartSpec[], keys: Map<string, number>, t
     // An intercom's row follows its mount choice (semi-flush or surface box).
     // An existing part keeps its place on the elevation; the key says it stays (River Edge 4).
     const keyText = words ? rowWithMount(words, part) : part.keyText ?? (mine.existing ? part.label : undefined);
-    return { ...part, ...(keyText ? { keyText: mine.existing ? `${keyText} (existing)` : keyText } : {}), byOthers: mine.byOthers && !mine.existing, ...(mine.existing ? { existing: true } : {}) };
+    // A strobe row made red or amber (LENSRECT37R) names its colour on the drawing too, not the preset's blue (Elmwood Park 6).
+    const colour = part.kind === "strobe" ? /\b(Red|Amber|White|Green)\b/i.exec(words)?.[1] ?? (/^LENSRECT\d+R$/i.test(mine.partNumber.trim()) ? "Red" : /^LENSRECT\d+A$/i.test(mine.partNumber.trim()) ? "Amber" : undefined) : undefined;
+    const named = colour && part.nameLines ? { nameLines: part.nameLines.map((line) => line.replace(/\bBlue\b/, colour[0]!.toUpperCase() + colour.slice(1).toLowerCase())) } : {};
+    return { ...part, ...named, ...(keyText ? { keyText: mine.existing ? `${keyText} (existing)` : keyText } : {}), byOthers: mine.byOthers && !mine.existing, ...(mine.existing ? { existing: true } : {}) };
   });
 }
 

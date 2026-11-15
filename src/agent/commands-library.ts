@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import { cableSpecText } from "../document/device-links.ts";
 import { notWiringWords } from "./commands-typical.ts";
 import path from "node:path";
 import { builtinWirings } from "../document/circuit/index.ts";
@@ -132,7 +133,9 @@ export const LIBRARY_COMMANDS: Command[] = [
         });
         // Its subtitle goes with it, so a copy brought in with typical new keeps the name (hub job 136 gap 6: the copy
         // was named by its parts, "Video Intercom, Slide Gate Operator").
-        return { ...spec, parts, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }), ...(typical.subtitle.trim() ? { subtitle: typical.subtitle.trim() } : {}) };
+        // So do its cable label rule and default cable: a red strobe copied from the blue one lost both (hub job 132 gap 6).
+        const cable = cableSpecText(typical.defaultCable, doc.cableTypes);
+        return { ...spec, parts, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }), ...(typical.subtitle.trim() ? { subtitle: typical.subtitle.trim() } : {}), ...(typical.cableLabelRule.trim() ? { cableLabelRule: typical.cableLabelRule.trim() } : {}), ...(cable ? { defaultCable: cable } : {}) };
       })),
   },
   {

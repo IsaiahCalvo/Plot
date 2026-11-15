@@ -1,6 +1,7 @@
 import { floorLabel } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
-import { fmt, runLengths } from "../systems/host.ts";
+import { fmt, runLengths, typicalOfDevice } from "../systems/host.ts";
+import { sameEdcPart } from "../drawn-part-checks.ts";
 import { lensDevices, LENS_ROLE_WORDS, strobeProduct, type LensRole } from "../systems/lens-roles.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { SYSTEM_PRODUCTS } from "../systems/products.ts";
@@ -70,7 +71,7 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
         device.description || LENS_ROLE_WORDS[role],
         product?.maker ?? "",
         deviceField(device, "model") || product?.model || "",
-        product?.edcPart ?? "",
+        rowEdcPart(host, device, product?.edcPart ?? ""),
         landsOn.get(device.id) ?? deviceField(device, "panel"),
         amps,
         bubbleCableText(host, device),
@@ -97,4 +98,12 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
     ],
   })).filter((g) => g.rows.length > 0);
   return { title: "LENS Device Schedule", columns: COLUMNS, groups };
+}
+
+/** The Typical row's colour of EDC's strobe number (LENSRECT37R on a red strobe's row), else the catalog's. */
+function rowEdcPart(host: SetScheduleHost, device: Device, edc: string): string {
+  if (!edc) return edc;
+  const typical = typicalOfDevice(host as never, device);
+  const row = typical?.parts.find((part) => sameEdcPart(edc.toLowerCase(), part.partNumber.trim().toLowerCase()));
+  return row ? row.partNumber.trim() : edc;
 }
