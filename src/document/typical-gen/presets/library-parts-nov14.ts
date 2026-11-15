@@ -4,6 +4,7 @@ import { AIPHONE_IX_DV } from "./door-aiphone.ts";
 import { arubaAp } from "./net-parts.ts";
 import { READER_ONLY } from "./reader-only.ts";
 import { verkadaDs160 } from "./door-verkada-parts.ts";
+import { backBox } from "./av-parts.ts";
 
 /**
  * Library parts the ClickUp rebuilds of Nov 14 drew the wrong product for (OneKey Omega, hub job 85; Gaming Labs, job 90).
@@ -140,4 +141,17 @@ export const BOSCH_DS150I: PartSpec = {
   productId: "Bosch DS150i",
   size: { w: 6.25, h: 1.5, d: 1.5 },
   drawMa: 26,
+};
+
+/**
+ * Aiphone SBX-IDVF surface mount box (SBX-IDVF data sheet, read 2026-11-15): 18-gauge stainless steel, 10-7/16 x
+ * 5-15/16 x 3-5/16 in, for the IX-DVF and IX-SSA (OneKey Omega, hub job 85: the station's back box had no part).
+ * Swapped onto a station Typical's box, EDC buys it.
+ */
+export const AIPHONE_SBX_IDVF: PartSpec = {
+  ...backBox("BOX", "Surface Mount Box", 60, { w: 5.94, h: 10.44, d: 3.31 }),
+  keyText: "Aiphone, Stainless Steel Surface Mount Box for IX-DVF / IX-SSA, SBX-IDVF",
+  productId: "Aiphone SBX-IDVF",
+  byOthers: false,
+  keyed: true,
 };

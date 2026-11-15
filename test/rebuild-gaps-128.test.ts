@@ -15,4 +15,9 @@ describe("rebuild gap 128-2", () => {
     const ds = (builtinTypicalsLibrary().parts ?? []).find((p) => p.id === "bosch-ds150i")!;
     expect([ds.part.productId, ds.part.drawMa]).toEqual(["Bosch DS150i", 26]);
   });
+
+  it("job 85: the Aiphone SBX-IDVF surface box is a library part EDC buys", () => {
+    const box = (builtinTypicalsLibrary().parts ?? []).find((p) => p.id === "aiphone-sbx-idvf")!;
+    expect([box.part.productId, box.part.byOthers, box.part.size.h]).toEqual(["Aiphone SBX-IDVF", false, 10.44]);
+  });
 });
