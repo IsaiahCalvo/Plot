@@ -31,7 +31,7 @@ const zoneAll = (doc: PlotDocument, prefix: string, zone: string) => doc.devices
 
 describe("paging typicals V11 to V27", () => {
   const added = AV_TYPICALS.filter((t) => Number(t.code.slice(1)) >= 11);
-  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30", "V31", "V32"]));
+  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "V29", "V30", "V31", "V32", "V33", "V34"]));
   it.each(added.map((t) => [t.code, t] as const))("%s passes the circuit checker and draws every conductor", (_, spec) => {
     expect(checkCircuit(spec).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
     const t = generateTypical(spec);

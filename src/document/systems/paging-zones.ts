@@ -128,6 +128,13 @@ export function isIpSpeaker(host: SystemHost, device: Device): boolean {
   return /IP|NQ-S18/i.test(typicalOfDevice(host, device)?.subtitle ?? "") || cableCodesOf(host, device).includes("A1");
 }
 
+/** Every paging speaker EDC puts in is an IP speaker (and there is at least one): no 70 V line on the job. */
+export function allIpPaging(host: SystemHost): boolean {
+  if (!host.cableTypes) return false;
+  const speakers = host.devices.filter((device) => isWork(device) && isPagingSpeaker(host, device));
+  return speakers.length > 0 && speakers.every((device) => isIpSpeaker(host, device));
+}
+
 export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
   if (/^AMP$/i.test(seriesPrefix(host, device)) || productNamedIn(deviceField(device, "model"), isAmpProduct)) return true;
   // The school's own PA head end, kept (Hazlet 1): new speakers tie into its zones, so it feeds the zones its Zone field lists.
@@ -159,7 +166,11 @@ export function isIdleHeadEnd(host: Pick<SystemHost, "stencil" | "devices"> & { 
  * NQ-A4120-G2). The Bill of Materials buys no amplifier for it, and its cabinet's amplifier space is free.
  */
 export function headEndAmpUnused(host: Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
-  if (ampZones(device).length > 0 || !carriesAmp(host, device) || isPagingSpeaker(host as SystemHost, device)) return false;
+  if (!carriesAmp(host, device) || isPagingSpeaker(host as SystemHost, device)) return false;
+  // Every speaker on the job is on the network, each with its own amplifier: nothing runs on a 70 V line, so the head
+  // end's amplifier is not bought (Newmark, hub job 142 gap 1).
+  if (allIpPaging(host as SystemHost)) return true;
+  if (ampZones(device).length > 0) return false;
   return host.devices.some((other) => other !== device && isAmplifier(host, other));
 }
 

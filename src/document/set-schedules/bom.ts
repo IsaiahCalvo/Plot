@@ -12,7 +12,7 @@ import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart }
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
-import { headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
+import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isUnboughtCable } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
@@ -487,7 +487,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       if (typed !== genericBox(typical, typed) && typical.parts.some((row) => /^ACC-MNT-\w*JBOX/i.test(row.partNumber.trim()))) continue;
       const part = genericBox(typical, typed);
       // A head end whose amplifier the AMP Devices replace buys none (hub job 99 gap 1).
-      const partUsers = productNamedIn(part.partNumber, isAmpProduct) ? given.filter((device) => !headEndAmpUnused(host as never, device)) : given;
+      // An all-IP job's head end needs no matrix mixer preamp either: no 70 V zone to feed (Newmark, hub job 142 gap 1).
+      const idlePreamp = /^NQ-P0100\b/i.test(part.partNumber.trim()) && allIpPaging(host as never);
+      const partUsers = idlePreamp ? [] : productNamedIn(part.partNumber, isAmpProduct) ? given.filter((device) => !headEndAmpUnused(host as never, device)) : given;
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead));
@@ -968,7 +970,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     ].join(" | ");
     const desk = PAGING_PRODUCTS.find((p) => p.id === "ddu250")!;
     const phone = PAGING_PRODUCTS.find((p) => p.id === "nq-t1100")!;
-    if (!/\bDDU ?250\b/i.test(typedWords)) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, `Office, with ${nyquistHead.name}`, nyquistHead.id, "Paging");
+    // The desk mic plugs into the NQ-P0100, which an all-IP job does not buy (Newmark, hub job 142 gap 1).
+    if (!/\bDDU ?250\b/i.test(typedWords) && !allIpPaging(host as never)) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, `Office, with ${nyquistHead.name}`, nyquistHead.id, "Paging");
     if (stations.length > 0 && !/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, `Office, answers the call-in stations`, nyquistHead.id, "Paging");
   }
   // Each closet's wall layout and rack are what EDC hangs and buys: the switches, patch panels, cable managers,

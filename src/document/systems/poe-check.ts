@@ -13,6 +13,9 @@ import type { Equipment } from "../links/types.ts";
  */
 
 export const DEFAULT_POE_BUDGET_W = 110;
+/** The catalog's biggest PoE switch (wall-fields/catalog.ts SW48BT): HPE Aruba Instant On 1960, 600 W. */
+const BIG_POE_MODEL = "JL809A";
+const BIG_POE_W = 600;
 
 const KNOWN: readonly [RegExp, number][] = [
   [/NQ-S1810/i, 13],
@@ -43,7 +46,10 @@ export function poeChecks(host: SystemHost): SystemFinding[] {
     const budget = Number(wattsIn(named ? deviceField(named, "model") : rack?.words ?? "") ?? DEFAULT_POE_BUDGET_W);
     const pct = (watts / budget) * 100;
     const words = `Switch ${sw} feeds ${fmt(watts)} W of PoE to ${tagList(list)}; its budget is ${fmt(budget, 0)} W${named ? "" : rack && wattsIn(rack.words) ? ` (${rack.model})` : " (Plot's default for a TL-SG1016PE, an estimate)"}.`;
-    if (pct > 100) out.push(finding("paging", "fail", `poe-${sw}`, `${words} Move Devices to another switch.`, list));
+    // A drawn rack switch can take a bigger catalog one in its slot: Newmark (hub job 142 gap 3) fixed 428 W with the
+    // 600 W JL809A, which the warning never named.
+    const bigger = rack?.closet && watts <= BIG_POE_W * 0.8 && rack.model.toUpperCase() !== BIG_POE_MODEL ? ` Or set the 600 W switch in its slot: plot gear set <job> "${rack.closet}" ${sw} --model ${BIG_POE_MODEL}.` : "";
+    if (pct > 100) out.push(finding("paging", "fail", `poe-${sw}`, `${words} Move Devices to another switch.${bigger}`, list));
     else if (pct > 80) out.push(finding("paging", "warn", `poe-${sw}`, `${words} Keep it at 80% or less.`, list));
   }
   return out;
@@ -55,7 +61,7 @@ const wattsIn = (words: string): string | undefined => /(\d+(?:\.\d+)?)\s*W\b/i.
  * A closet switch no Device stands for (SW-MDF, SW-2 on the wall): its own typed Model when it has one, else the
  * switch the closet's rack draws for it (JL675A, 370 W PoE; Kent, shared.md S24-4), as G02 and the parts list name it.
  */
-function rackSwitchWords(host: SystemHost, name: string): { words: string; model: string } | null {
+function rackSwitchWords(host: SystemHost, name: string): { words: string; model: string; closet?: string } | null {
   const doc = host as SystemHost & { readonly equipment?: readonly Equipment[]; readonly overrides?: unknown };
   const item = (doc.equipment ?? []).find((one) => one.kind === "switch" && one.name.toUpperCase() === name.toUpperCase());
   if (!item) return null;
@@ -65,5 +71,5 @@ function rackSwitchWords(host: SystemHost, name: string): { words: string; model
   // Only a switch the closet's rack draws under that tag: a name typed in Patching alone is no rack switch.
   const gear = wallFieldPlan(doc as never).gear.find((one) => one.closet.key === item.closetId);
   const drawn = gear?.rack?.items.find((one) => one.kind === "networkSwitch" && one.tag.toUpperCase() === name.toUpperCase());
-  return drawn ? { words: drawn.description, model: drawn.partNumber } : null;
+  return drawn ? { words: drawn.description, model: drawn.partNumber, closet: gear!.closet.name } : null;
 }
