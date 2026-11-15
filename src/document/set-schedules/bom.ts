@@ -730,10 +730,20 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     }
   }
   // A PoE extender midway on each long run marked for one (Beaufort vape sensors, hub job 111 gap 2: EDC's TRENDnet
-  // TPE-P521ES, bought by bom add). A typed TPE- line stands instead.
+  // TPE-P521ES, bought by bom add). A typed TPE- or TI-BE line stands instead.
   const extended = devices.filter((device) => isWork(device) && hasExtender(device));
-  if (extended.length && ![...typedItems].some((item) => /^TPE-/.test(item))) {
-    parts.set("trendnet\u0000tpe-p521es", { maker: "TRENDnet", part: "TPE-P521ES", description: "PoE+ Extender, Gigabit, 1 in 2 out, midway on a run past 295 ft", qty: extended.length, codes: new Set(extended.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(extended.map((device) => device.id)), systems: new Set<BomSystem>(extended.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  if (extended.length && ![...typedItems].some((item) => /^(TPE-|TI-BE)/.test(item))) {
+    // An 802.3bt camera on its PoE++ injector takes TRENDnet's PoE++ extender: the TPE-P521ES gives PoE+ only, which
+    // cannot carry a CH52-E (Red Bank Marine Park, hub job 166 gap 1). TI-BE200: 802.3bt in, a 60 W PoE++ port out,
+    // IP67 (TRENDnet listing, read 2026-11-15).
+    const bt = extended.filter((device) => needsPoePlusPlus(host as unknown as WallFieldHost, device));
+    const plus = extended.filter((device) => !bt.includes(device));
+    const codesOf = (list: readonly Device[]) => new Set(list.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; }));
+    const add = (key: string, part: string, description: string, list: readonly Device[]) => {
+      if (list.length) parts.set(key, { maker: "TRENDnet", part, description, qty: list.length, codes: codesOf(list), ids: new Set(list.map((device) => device.id)), systems: new Set<BomSystem>(list.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+    };
+    add("trendnet\u0000tpe-p521es", "TPE-P521ES", "PoE+ Extender, Gigabit, 1 in 2 out, midway on a run past 295 ft", plus);
+    add("trendnet\u0000ti-be200", "TI-BE200", "PoE++ Extender, Gigabit, 802.3bt, IP67, midway on a run past 295 ft", bt);
   }
   // Each new LENS head end (LENS IP or LENS-2) takes what EDC's LENS calculator lists with it (Lavallette 131 gap 2, New
   // Hanover 127 gap 7: all by bom add): its 1500a UPS and wall shelf, the non-Mitel phone tie (a lockdown extension),

@@ -70,3 +70,15 @@ describe("rebuild gap 159-3", () => {
     expect(bom.find((row) => row["Part Number"] === "WV-QCN500S-W")?.Qty).toBe("1");
   }, 90_000);
 });
+
+describe("rebuild gap 166-1", () => {
+  it("an extender on an 802.3bt camera run is TRENDnet's PoE++ TI-BE200, a PoE+ camera keeps the TPE-P521ES", async () => {
+    await ok("job", "new", "X", "--name", "X");
+    await ok("closet", "add", "X", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "X", "--block", "CD43", "--sheet", "B01", "--at", "5,5", "--model", "CH63-E", "--extender", "yes");
+    await ok("device", "add", "X", "--block", "CD43", "--sheet", "B01", "--at", "8,5", "--extender", "yes");
+    const bom = rowsOf(await ok("schedule", "show", "X", "bom"));
+    expect(bom.find((row) => row["Part Number"] === "TI-BE200")?.Qty).toBe("1");
+    expect(bom.find((row) => row["Part Number"] === "TPE-P521ES")?.Qty).toBe("1");
+  }, 90_000);
+});
