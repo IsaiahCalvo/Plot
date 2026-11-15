@@ -113,12 +113,22 @@ export function probe<Host extends object, T>(key: string, host: Host, ask: (hos
   }
 }
 
+const UNREAD = Symbol("unread");
+const fieldReads = new Map<string, Read>();
+const fieldRead = (key: string): Read => {
+  let read = fieldReads.get(key);
+  if (read === undefined) fieldReads.set(key, (read = `fields.${key}`));
+  return read;
+};
+
 function watchList<T extends Item>(items: readonly T[], seen: Map<string, Map<Read, unknown>>, on: () => boolean): T[] {
   // The item read last keeps its own list at hand: a schedule reads a Device's parts in a run, and looking
   // the list up by id on every read was a third of a Cable Schedule's time on Watchung's 537 Devices.
   let lastItem: Item | null = null;
   let lastMine: Map<Read, unknown> | null = null;
-  const note = (item: Item, read: Read): void => {
+  // A get already holds the value it read: passing it on spares working it out again (`valueOf`), and the
+  // "fields.x" names are made once each, not on every read (Watchung settle, 2026-11-15).
+  const note = (item: Item, read: Read, value: unknown = UNREAD): void => {
     if (!on()) return;
     let mine = item === lastItem ? lastMine : null;
     if (!mine) {
@@ -127,7 +137,7 @@ function watchList<T extends Item>(items: readonly T[], seen: Map<string, Map<Re
       lastItem = item;
       lastMine = mine;
     }
-    if (!mine.has(read)) mine.set(read, valueOf(item, read));
+    if (!mine.has(read)) mine.set(read, value === UNREAD ? valueOf(item, read) : value);
   };
   const fieldProxies = new Map<object, object>();
   const watchFields = (item: Item, fields: object): object => {
@@ -135,11 +145,12 @@ function watchList<T extends Item>(items: readonly T[], seen: Map<string, Map<Re
     if (!made) {
       made = new Proxy(fields, {
         get: (target, key, receiver) => {
-          if (typeof key === "string") note(item, `fields.${key}`);
-          return Reflect.get(target, key, receiver);
+          const value = Reflect.get(target, key, receiver);
+          if (typeof key === "string") note(item, fieldRead(key), value);
+          return value;
         },
         has: (target, key) => {
-          if (typeof key === "string") note(item, `fields.${key}`);
+          if (typeof key === "string") note(item, fieldRead(key));
           return Reflect.has(target, key);
         },
         ownKeys: (target) => {
@@ -147,7 +158,7 @@ function watchList<T extends Item>(items: readonly T[], seen: Map<string, Map<Re
           return Reflect.ownKeys(target);
         },
         getOwnPropertyDescriptor: (target, key) => {
-          if (typeof key === "string") note(item, `fields.${key}`);
+          if (typeof key === "string") note(item, fieldRead(key));
           return Reflect.getOwnPropertyDescriptor(target, key);
         },
       });
@@ -162,7 +173,7 @@ function watchList<T extends Item>(items: readonly T[], seen: Map<string, Map<Re
           const value = Reflect.get(target, key, receiver);
           if (typeof key !== "string") return value;
           if (key !== "fields") {
-            note(target, key);
+            note(target, key, value);
             return value;
           }
           // A Device's fields are watched key by key: a schedule that reads only Location keeps when Model changes.
