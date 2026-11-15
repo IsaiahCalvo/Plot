@@ -251,3 +251,38 @@ export function closetSpotsInStep<H extends SpotHost>(host: H, before?: SpotHost
   if (sections === host.sections && nextClosets === closets) return host;
   return { ...host, sections, closets: nextClosets };
 }
+
+type XY = { readonly x: number; readonly y: number };
+type PlacedSymbol = { readonly placement: { readonly kind: string; readonly sheetId?: string; readonly xIn?: number; readonly yIn?: number; readonly widthIn?: number; readonly heightIn?: number } };
+
+/**
+ * Where a closet tag centered on `center` should stand its words when a Device's symbol sits under the tag
+ * (Ridgefield, hub job 111 gap 7: six labels landed on sensors and Issue only warned). Null when no symbol is
+ * under it. Else the middle of the nearest clear box of the same size inside the Viewport, tried above, below,
+ * right and left, then the corners, a step further out each round; null when none is clear within 4 in.
+ */
+export function clearClosetLabel(devices: readonly PlacedSymbol[], sheet: Sheet, center: XY, size: { readonly widthIn: number; readonly heightIn: number }): XY | null {
+  const here = devices.flatMap((device) => {
+    const p = device.placement;
+    if (p.kind !== "placed" || p.sheetId !== sheet.id || p.xIn === undefined || p.yIn === undefined) return [];
+    const w = p.widthIn ?? 0.25;
+    const h = p.heightIn ?? 0.25;
+    return [{ x0: p.xIn - w / 2, y0: p.yIn - h / 2, x1: p.xIn + w / 2, y1: p.yIn + h / 2 }];
+  });
+  const hits = (c: XY, pad: number): boolean =>
+    here.some((s) => s.x1 > c.x - size.widthIn / 2 - pad && s.x0 < c.x + size.widthIn / 2 + pad && s.y1 > c.y - size.heightIn / 2 - pad && s.y0 < c.y + size.heightIn / 2 + pad);
+  if (!hits(center, 0)) return null;
+  const view = viewportBoxInches(sheet);
+  const inside = (c: XY): boolean => c.x - size.widthIn / 2 >= 0 && c.y - size.heightIn / 2 >= 0 && c.x + size.widthIn / 2 <= view.w && c.y + size.heightIn / 2 <= view.h;
+  const dirs: readonly XY[] = [{ x: 0, y: -1 }, { x: 0, y: 1 }, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 1, y: -1 }, { x: -1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 }];
+  for (let step = 1; step <= 16; step++) {
+    const reach = step * 0.25;
+    for (const d of dirs) {
+      // Half the box past the spot, then a quarter inch more each round.
+      const c = { x: center.x + d.x * (size.widthIn / 2 + reach), y: center.y + d.y * (size.heightIn / 2 + reach) };
+      if (inside(c) && !hits(c, 0.06)) return c;
+    }
+    if (reach >= 4) break;
+  }
+  return null;
+}

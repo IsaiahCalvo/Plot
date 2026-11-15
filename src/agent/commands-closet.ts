@@ -11,7 +11,7 @@ import { CHOICE_PROPS, choiceResetActions, closetChoiceOf, type ChoiceProp } fro
 import { ArgsError, arg, bool, flag, flags, need, num, floorFlag, type Args } from "./args.ts";
 import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
+import { clearClosetLabel, closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
 import { landAllPlan, landAllPlans } from "../document/land-all.ts";
 import { parsePair } from "./refs.ts";
 
@@ -179,7 +179,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet spot",
     usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only] [--riser]",
-    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot, when a Device sits on the spot: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines. --riser on a plan of another floor of the closet\'s building marks where the riser passes: the tag reads "RISER DOWN TO IDF 1 (108)", routes on that floor end there, and their cables add 14 ft a floor to the closet.',
+    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot; with no --label, a tag set by --at on a Device\'s symbol stands its words on the nearest clear spot with a leader by itself: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines. --riser on a plan of another floor of the closet\'s building marks where the riser passes: the tag reads "RISER DOWN TO IDF 1 (108)", routes on that floor end there, and their cables add 14 ft a floor to the closet.',
     run: (ctx, args) => {
       const place = (doc: PlotDocument): PlotAction[] => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
@@ -219,7 +219,11 @@ export const CLOSET_COMMANDS: Command[] = [
         }
         const center = parsePair(where, "--at");
         const at = { xIn: center.x - size.widthIn / 2, yIn: center.y - size.heightIn / 2 };
-        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only, ...label, ...riserFlag }];
+        // A Device's symbol under the tag: stand the words on the nearest clear spot with a leader (hub job 111 gap 7).
+        // Cables still measure to the spot. --label puts them where he says instead.
+        const clear = words ? null : clearClosetLabel(doc.devices, sheet, center, size);
+        const dodge = clear ? { label: { xIn: clear.x - size.widthIn / 2, yIn: clear.y - size.heightIn / 2 } } : {};
+        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only, ...label, ...dodge, ...riserFlag }];
       };
       return write(ctx, args, place);
     },
