@@ -47,6 +47,9 @@ const LIC = {
   // A VX52 viewing station: one license each (Hardyston, hub job 129 gap 6: EDC's calc buys LIC-VX-5Y-CAP per VX52).
   viewer: { part: "LIC-VX-3Y-CAP", description: "Verkada 3-Year Viewing Station License, Capacity Increase" },
   cellular: { part: "LIC-BX-CEL-3Y-CAP", description: "Verkada 3-Year Cellular Backup License for BP32 or ACC-CEL-LTE-2, Capacity Increase" },
+  // Brivo Access, the cloud service an ACS6100 runs on: one door subscription per reader door (Bethlehem Township, hub job 128
+  // gap 2). Brivo sells it through dealers by quote and publishes no part number, so the row names it in words.
+  brivo: { part: "Brivo Access Door", description: "Brivo Access Cloud Subscription, per Door (term and tier per Brivo quote)", maker: "Brivo" },
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
 
@@ -147,6 +150,16 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc").map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
       for (const lead of leads) if (bought.has(lead.id) && !monitorCast.doors.includes(lead)) monitorCast.doors.push(lead);
       if (bought.has(build.panel.device.id)) for (const board of build.boards) monitorCast.included += BOARD_DOORS[board.product.model.toUpperCase()] ?? 0;
+    }
+    // A Brivo subscription he already typed under Other Items (the rebuild's BAC-STD-DOOR row) stands: no second one.
+    const typedBrivo = ((host as { readonly bomItems?: readonly { readonly description?: string; readonly partNumber?: string }[] }).bomItems ?? []).some((item) => /brivo/i.test(`${item.description ?? ""} ${item.partNumber ?? ""}`) && /subscription|\bBAC-/i.test(`${item.description ?? ""} ${item.partNumber ?? ""}`));
+    if (build.family === "brivo" && !typedBrivo) {
+      for (const landing of build.landings) {
+        const lead = landing.door.lead;
+        if (landing.input || landing.door.typical?.kind === "misc" || landing.door.exitOf || !bought.has(lead.id)) continue;
+        const t = typicalOf(host, lead);
+        add(LIC.brivo, lead, t ? typicalCode(t) : "", "Access Control");
+      }
     }
     if (build.family !== "verkada") continue;
     const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));

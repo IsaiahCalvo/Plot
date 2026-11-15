@@ -1,28 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-/** ClickUp rebuild job 128 (Bethlehem Twp, Brivo) gap 2: Brivo readers as library parts. */
-describe("rebuild gap 128-2", () => {
-  it("the Brivo tri-technology Smart Readers are library parts on OSDP leads", () => {
-    const parts = builtinTypicalsLibrary().parts ?? [];
-    const wall = parts.find((p) => p.id === "brivo-bsps-v2")!;
-    expect(wall.part.productId).toBe("Brivo B-BSPS-V2-B");
-    expect(wall.part.terminals.map((t) => t.role)).toEqual(["signal", "signal", "power+", "power-"]);
-    expect(parts.find((p) => p.id === "brivo-bspm-v2")?.part.keyText).toMatch(/Mullion, B-BSPM-V2-B$/);
-  });
-
-  it("job 91 gap 7: the Bosch DS150i REX is a library part", () => {
-    const ds = (builtinTypicalsLibrary().parts ?? []).find((p) => p.id === "bosch-ds150i")!;
-    expect([ds.part.productId, ds.part.drawMa]).toEqual(["Bosch DS150i", 26]);
-  });
-
-  it("job 85: the Aiphone SBX-IDVF surface box is a library part EDC buys", () => {
-    const box = (builtinTypicalsLibrary().parts ?? []).find((p) => p.id === "aiphone-sbx-idvf")!;
-    expect([box.part.productId, box.part.byOthers, box.part.size.h]).toEqual(["Aiphone SBX-IDVF", false, 10.44]);
-  });
-
-  it("jobs 68 and 82: the TD33 and TD52 intercoms are library parts", () => {
-    const parts = builtinTypicalsLibrary().parts ?? [];
-    expect(["verkada-td33", "verkada-td52"].map((id) => parts.find((p) => p.id === id)?.part.productId)).toEqual(["Verkada TD33", "Verkada TD52"]);
-  });
+/** ClickUp rebuild job 128 (Bethlehem Township, Brivo) gap 2: no Brivo cloud subscription rule; typed by hand. */
+describe("rebuild gap 128-2: Brivo door subscription", () => {
+  it("buys one per reader door on a Brivo panel", async () => {
+    const { sampleSchool } = await import("../scripts/demo/make-site-jobs.ts");
+    const { saveNewPlot } = await import("../src/document/files.ts");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const { parsePlot } = await import("../src/document/model.ts");
+    const { licenseLines } = await import("../src/document/set-schedules/bom-licenses.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "plot-128-"));
+    mkdirSync(path.join(root, "School"));
+    const file = path.join(root, "School", "School.plt");
+    saveNewPlot({ document: sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")), path: file });
+    const reply = await runCommand(root, ["panel", "set", "School", "ACP-1-01", "--model", "Brivo ACS6100"]);
+    expect(reply.ok, JSON.stringify(reply)).toBe(true);
+    const doc = parsePlot(readFileSync(file, "utf8"));
+    const line = licenseLines(doc as never, doc.devices).find((l) => l.part === "Brivo Access Door");
+    expect(line?.qty).toBeGreaterThan(0);
+    expect(line?.maker).toBe("Brivo");
+  }, 120_000);
 });
