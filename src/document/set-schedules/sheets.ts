@@ -766,9 +766,13 @@ function baseTitleOf(host: SetScheduleHost, kind: SetScheduleKind): string {
   return kind === "av" ? avScheduleTitle(host) : SET_SCHEDULE_INFO[kind].title;
 }
 
+/** Titles Plot gave before the suite words (KAL-592): a job saved then still has them, and they are still Plot's. */
+const OLD_TITLES: { readonly [Kind in SetScheduleKind]?: string } = { bom: "Device Count and Bill of Materials", lens: "LENS Device Schedule" };
+
 /** True when a schedule Sheet's title is one Plot gave it, so a new count or kind of rows may change it. */
 function plotTitled(kind: SetScheduleKind, title: string): boolean {
-  return title === SECTION_TITLES[kind] || title.startsWith(SET_SCHEDULE_INFO[kind].title) || (kind === "av" && title.startsWith(INTERCOM_SCHEDULE_TITLE));
+  const old = OLD_TITLES[kind];
+  return title === SECTION_TITLES[kind] || title.startsWith(SET_SCHEDULE_INFO[kind].title) || (old !== undefined && title.startsWith(old)) || (kind === "av" && title.startsWith(INTERCOM_SCHEDULE_TITLE));
 }
 
 /** What a long schedule's last page is named for, after its own name, when more than one table rides under it. */
