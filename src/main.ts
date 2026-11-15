@@ -1227,7 +1227,7 @@ function bindMenuDismiss(): void {
 }
 
 function statusCopy(message: string, kind: "ok" | "error"): string {
-  if (kind === "ok" && message === "Back to Sheets") {
+  if (kind === "ok" && message === "Back to Pages") {
     return "";
   }
   if (kind === "error") {
@@ -1292,7 +1292,7 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (kind === "error") {
     return true;
   }
-  if (message === "Select" || message === "Sheet" || /^Sheet \S+$/.test(message)) {
+  if (message === "Select" || message === "Page" || /^(?:Sheet|Page) \S+$/.test(message)) {
     return false;
   }
   // A tool's own prompt is on its command bar already: Pen's "Drag to draw" and
@@ -1363,7 +1363,7 @@ function turnToSheet(id: string): void {
   // An open Schedule stays up while he moves between Sheets; only its X or
   // Esc closes it.
   writeSession();
-  setStatus(`Sheet ${drawingNumber(id)}`);
+  setStatus(`Page ${drawingNumber(id)}`);
 }
 
 /**
@@ -2396,7 +2396,7 @@ function deleteDialogHtmlNow(): string {
     : [];
   return deleteTargets.length > 0 && state.document
     ? renderDeleteDialogHtml({
-        name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
+        name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Blocks`,
         // A set that went out: the box leads with Leave a gap until he has chosen for this issue.
         mode: state.document.issues?.length && !deleteModeChosen() ? "gap" : state.document.deviceDeleteMode,
         ...(state.document.issues?.length ? { issued: state.document.issues.at(-1)!.number } : {}),
@@ -3592,7 +3592,7 @@ async function confirmPrint(): Promise<void> {
     // A locked page's copy of the job fills its blank Locations the same way (slice 13).
     const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
     await Promise.all([vendorArtReady(), loadArt()]);
-    const bytes = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Sheet ${done + 1} of ${total}…` : "Putting the plans in…"));
+    const bytes = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Putting the plans in…"));
     const inspection = inspectIssuePdf(bytes);
     // The count names Sheets; the Drawing List's Attached PDFs ride at the end of a whole set (slice 19).
     const extra = scope.kind === "all" ? attachedPageCount(state.document.front?.attachments) : 0;
@@ -3831,7 +3831,7 @@ async function placeUnderlay(file: File): Promise<void> {
           const places = `${compared.boxes.length} ${compared.boxes.length === 1 ? "place" : "places"}`;
           const ids = at.map((device) => device.id);
           setStatus(
-            ids.length > 0 ? `The new plan differs in ${places}, marked in red. ${ids.length} ${ids.length === 1 ? "Device sits" : "Devices sit"} where it changed.` : `The new plan differs in ${places}, marked in red. No Device sits where it changed.`,
+            ids.length > 0 ? `The new plan differs in ${places}, marked in red. ${ids.length} ${ids.length === 1 ? "Block sits" : "Blocks sit"} where it changed.` : `The new plan differs in ${places}, marked in red. No Block sits where it changed.`,
             "ok",
             null,
             ids.length > 0 ? { label: ids.length === 1 ? "Pick it" : "Pick them", run: () => { if (!state.document) return; if (sheetId !== state.selectedSheetId) openSheet(sheetId); state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: ids.map((id) => ({ kind: "device" as const, id })) } }); syncSelectedDevice(); render(); } } : null,
@@ -3925,7 +3925,7 @@ function openDuplicatePrompt(): void {
   // A page Plot draws copies at once, with no floor to ask for (sheet-menu.ts).
   if (sheet?.generated && duplicateGeneratedPage(sheet.id)) return;
   if (!state.document || !sheet) {
-    setStatus("Open a Sheet before you duplicate it", "error");
+    setStatus("Open a Page before you duplicate it", "error");
     render();
     return;
   }
@@ -4011,17 +4011,17 @@ async function confirmDuplicate(): Promise<void> {
       created
         ? prompt.bringDevices
           ? `Duplicated ${prompt.sheetId} to ${created.id} · ${copied.map((device) => device.name).join(", ") || "no Devices"}`
-          : `Duplicated ${prompt.sheetId} to ${created.id} without Devices`
-        : "Sheet duplicated",
+          : `Duplicated ${prompt.sheetId} to ${created.id} without Blocks`
+        : "Page duplicated",
     );
   } catch (error) {
     if (state.duplicatePrompt) {
       state.duplicatePrompt = {
         ...state.duplicatePrompt,
-        error: error instanceof Error ? error.message : "Plot can't duplicate that Sheet",
+        error: error instanceof Error ? error.message : "Plot can't duplicate that Page",
       };
     } else {
-      setStatus(error instanceof Error ? error.message : "Plot can't duplicate that Sheet", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't duplicate that Page", "error");
     }
   } finally {
     state.busy = false;
@@ -4052,9 +4052,9 @@ async function addSheet(section: SectionLetter): Promise<void> {
     writeSession();
     render();
     await persistOpen("Saved");
-    setStatus(created ? `Sheet ${drawingNumber(created.id)}` : "Sheet created");
+    setStatus(created ? `Page ${drawingNumber(created.id)}` : "Page created");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't add a Sheet", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't add a Page", "error");
   } finally {
     state.busy = false;
     render();
@@ -4063,7 +4063,7 @@ async function addSheet(section: SectionLetter): Promise<void> {
 
 async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
-    setStatus("Add a Sheet before you drop a Device", "error");
+    setStatus("Add a Page before you drop a Block", "error");
     render();
     return;
   }
@@ -4090,9 +4090,9 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     const hidden = created && sheet ? isLayerHidden(sheet.layerStates, created.layerId) : false;
     const said = created
       ? hidden
-        ? `Dropped ${created.name} · that Layer is hidden on this Sheet`
+        ? `Dropped ${created.name} · that Layer is hidden on this Page`
         : `Dropped ${created.name}`
-      : `Dropped Device (${before + 1})`;
+      : `Dropped Block (${before + 1})`;
     // Paint first, then write, as a move does: the Device shows under the
     // click at once. Waiting on the disk left a slow save (OneDrive, a busy
     // PC) with nothing on the plan, so the next click of the loop landed on a
@@ -4100,14 +4100,14 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     setStatus(said);
     render();
     const painted = paintedState();
-    const saved = await persistOpen("Saved Device");
+    const saved = await persistOpen("Saved Block");
     setStatus(said);
     // BUGHUNT-3, finding 8: the save changes nothing on screen when it lands
     // (same job, same file, same words), so the drop skips a second paint of
     // a 230-Device desk. A failed save, or an edit made meanwhile, still paints.
     if (saved && samePaintedState(painted)) return;
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't drop that Device", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't drop that Block", "error");
   }
   render();
 }
@@ -4139,10 +4139,10 @@ async function createUnplaced(blockId: string): Promise<void> {
     state.pendingBlockId = null;
     state.selectedDeviceId = created?.id ?? null;
     render();
-    await persistOpen("Saved Device");
-    setStatus(created ? `Unplaced ${created.name}` : "Created Unplaced Device");
+    await persistOpen("Saved Block");
+    setStatus(created ? `Unplaced ${created.name}` : "Created Unplaced Block");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't create that Unplaced Device", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't create that Unplaced Block", "error");
   }
   render();
 }
@@ -4281,11 +4281,11 @@ async function showPatchingSheet(): Promise<void> {
       shared.length > 0
         ? `The Patching Schedule prints on ${shared.map(drawingNumber).join(", ")}, under the other short schedules.`
         : added.length === 0
-        ? `Patching Sheet${after.length === 1 ? "" : "s"} ${after.map(drawingNumber).join(", ")} updated`
-        : `Added Sheet${added.length === 1 ? "" : "s"} ${added.map(drawingNumber).join(", ")} ${added.length === 1 ? where.replace("They print", "It prints") : where}`;
+        ? `Patching Page${after.length === 1 ? "" : "s"} ${after.map(drawingNumber).join(", ")} updated`
+        : `Added Page${added.length === 1 ? "" : "s"} ${added.map(drawingNumber).join(", ")} ${added.length === 1 ? where.replace("They print", "It prints") : where}`;
     setStatus(message, "ok", after[0] ?? shared[0] ?? null);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't open that Patching Schedule Sheet", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't open that Patching Schedule Page", "error");
   }
   render();
 }
@@ -4359,7 +4359,7 @@ async function putScheduleOnSheets(): Promise<void> {
     // The Legend prints the Cable Types the set uses: the button only goes there.
     const legend = frontSheetOf(state.document.sections, "legend");
     if (legend) openSheet(legend.id);
-    setStatus(legend ? `Cable Types: Sheet ${drawingNumber(legend.id)}` : "Add the front Sheets first. The Legend prints the Cable Types.", legend ? "ok" : "error", legend?.id ?? null);
+    setStatus(legend ? `Cable Types: Page ${drawingNumber(legend.id)}` : "Add the front Pages first. The Legend prints the Cable Types.", legend ? "ok" : "error", legend?.id ?? null);
     render();
     return;
   }
@@ -4370,7 +4370,7 @@ async function putScheduleOnSheets(): Promise<void> {
     // H01 carries the Board Schedule; the first panel's Termination Schedule is on H02.
     const sheet = panelTableSheet(state.document, kind) ?? (kind === "termination" ? (details[1] ?? details[0]) : details[0]);
     if (sheet) openSheet(sheet.id);
-    setStatus(sheet ? `${spec.title}: Sheet ${drawingNumber(sheet.id)}` : `Plot prints the ${spec.title} once a closet has an ACP.`, sheet ? "ok" : "error", sheet?.id ?? null);
+    setStatus(sheet ? `${spec.title}: Page ${drawingNumber(sheet.id)}` : `Plot prints the ${spec.title} once a closet has an ACP.`, sheet ? "ok" : "error", sheet?.id ?? null);
     render();
     return;
   }
@@ -4394,14 +4394,14 @@ async function putScheduleOnSheets(): Promise<void> {
     setStatus(
       before.length === 0
         ? after.length === 1
-          ? `It prints on Sheet ${list} with the set and updates with every edit.`
-          : `Added Sheets ${list} in Section ${section}. They print with the set and update with every edit.`
+          ? `It prints on Page ${list} with the set and updates with every edit.`
+          : `Added Pages ${list} in Section ${section}. They print with the set and update with every edit.`
         : `${SET_SCHEDULE_INFO[printed].title}: ${after.length === 1 ? "Sheet" : "Sheets"} ${list}`,
       "ok",
       first,
     );
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't put that schedule on Sheets", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't put that schedule on Pages", "error");
   }
   render();
 }
@@ -4716,7 +4716,7 @@ async function applyScheduleRows(
       return next ? JSON.stringify(next.placement) !== JSON.stringify(item.placement) : false;
     });
     if (moved) {
-      throw new Error("Excel must not place or move a Device on the plan");
+      throw new Error("Excel must not place or move a Block on the plan");
     }
     render();
     await persistOpen("Saved Schedule");
@@ -4761,7 +4761,7 @@ async function applyPatchingRows(
       return next ? JSON.stringify(next.placement) !== JSON.stringify(item.placement) : false;
     });
     if (moved) {
-      throw new Error("Excel must not place or move a Device on the plan");
+      throw new Error("Excel must not place or move a Block on the plan");
     }
     render();
     // The job's Excel, applied (clashes settled too): it counts as seen, so this save writes it from the
@@ -4823,7 +4823,7 @@ function showDevice(deviceId: string, zoom = false): void {
   const device = state.document?.devices.find((item) => item.id === deviceId);
   if (!state.document || !device) return;
   if (device.placement.kind !== "placed") {
-    setStatus(`${device.name} is Unplaced. Drag it from the Unplaced well onto a Sheet.`);
+    setStatus(`${device.name} is Unplaced. Drag it from the Unplaced well onto a Page.`);
     render();
     linkScheduleRow(deviceId);
     return;
@@ -4880,13 +4880,13 @@ function pickTableRows(deviceIds: readonly string[]): void {
   });
   const first = placed[0];
   if (!first) {
-    setStatus("Those rows are Unplaced. Drag them from the Unplaced well onto a Sheet.");
+    setStatus("Those rows are Unplaced. Drag them from the Unplaced well onto a Page.");
     render();
     return;
   }
   const on = placed.filter((item) => item.sheetId === first.sheetId).map((item) => item.id);
   const left = deviceIds.length - on.length;
-  if (left > 0) setStatus(`Picked ${on.length} on ${drawingNumber(first.sheetId)}. The other ${left} are on another Sheet or Unplaced.`);
+  if (left > 0) setStatus(`Picked ${on.length} on ${drawingNumber(first.sheetId)}. The other ${left} are on another Page or Unplaced.`);
   if (routeDevicePick(on)) return;
   if (first.sheetId !== state.selectedSheetId) openSheet(first.sheetId);
   state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: first.sheetId, items: on.map((id) => ({ kind: "device" as const, id })) } });
@@ -4993,7 +4993,7 @@ function scopeOfGridEdit(document: PlotDocument, edits: readonly GridEdit[]): st
     return `Only ${tag} changed Type. Its Typical is now ${now}${device.typical?.override ? ", the one you set" : ", its Type's"}.`;
   }
   if (!device.typical?.override) return `${tag} follows its Type's Typical again: ${now}.`;
-  return `Only ${tag} uses ${now}. Other Devices of its Type keep theirs. To change them all, set the Type's Typical in the Typicals pane.`;
+  return `Only ${tag} uses ${now}. Other Blocks of its Type keep theirs. To change them all, set the Type's Typical in the Typicals pane.`;
 }
 
 function commitGridCells(kind: OpenScheduleKind, edits: readonly GridEdit[]): void {
@@ -5167,7 +5167,7 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
     if (words) setStatus(words, "error");
     if (plan.skipped > 0) {
       const rows = `${plan.skipped} row${plan.skipped === 1 ? "" : "s"}`;
-      setStatus(`Pasted. Plot left out ${rows} past the last Device because they had no Tag.`, "error");
+      setStatus(`Pasted. Plot left out ${rows} past the last Block because they had no Tag.`, "error");
     }
   } catch (error) {
     if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
@@ -5272,7 +5272,7 @@ async function moveSheetView(viewId: string, xIn: number, yIn: number, size?: { 
 
 async function addNotes(): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
-    setStatus("Add a Sheet before you add Notes", "error");
+    setStatus("Add a Page before you add Keynotes", "error");
     render();
     return;
   }
@@ -5308,7 +5308,7 @@ async function addNotes(): Promise<void> {
     // repainted the desk under his first click and dropped the caret.
     state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
     openLeftPanel("notes");
-    setStatus("Notes on the Sheet · type note 1, Enter for the next");
+    setStatus("Keynotes on the Page · type keynote 1, Enter for the next");
     render();
     if (first) {
       focusNoteRow(first.id);
@@ -5381,7 +5381,7 @@ async function moveNotes(xIn: number, yIn: number): Promise<void> {
     return;
   }
   try {
-    dragWrite("drag:notes", { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn }, "Move Notes frame");
+    dragWrite("drag:notes", { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn }, "Move Keynotes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");
@@ -5397,7 +5397,7 @@ async function resizeNotes(box: { xIn: number; yIn: number; widthIn: number; hei
     return;
   }
   try {
-    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, ...box }, "Resize Notes frame");
+    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, ...box }, "Resize Keynotes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");
@@ -5470,7 +5470,7 @@ async function selectMarker(markerId: string | null): Promise<void> {
       action: { type: "selectMarker", sheetId: state.selectedSheetId, markerId },
     });
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't select that Marker", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't select that Keynote", "error");
   }
   render();
 }
@@ -5494,7 +5494,7 @@ function togglePlaceMarker(): void {
   const written = picked && !picked.text.trim() ? all.slice(0, all.indexOf(picked)).reverse().find((item) => item.text.trim()) : undefined;
   const note = written ?? picked;
   if (!note) {
-    setStatus("Add Notes before you drop a Marker", "error");
+    setStatus("Add Keynotes before you drop a Keynote symbol", "error");
     render();
     return;
   }
@@ -5527,8 +5527,8 @@ async function setPuff(puff: boolean): Promise<void> {
       },
     });
     render();
-    await persistOpen("Saved Marker");
-    setStatus(puff ? "Puff on that Marker" : "Puff off that Marker");
+    await persistOpen("Saved Keynote");
+    setStatus(puff ? "Puff on that Keynote" : "Puff off that Keynote");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't set puff", "error");
   }
@@ -5537,7 +5537,7 @@ async function setPuff(puff: boolean): Promise<void> {
 
 async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolean): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
-    setStatus("Add a Sheet before you drop a Marker", "error");
+    setStatus("Add a Page before you drop a Keynote symbol", "error");
     render();
     return;
   }
@@ -5556,15 +5556,15 @@ async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolea
     // Place marker stays armed, as Rayon's Loop does: click, click, Esc stops.
     state.selectedDeviceId = null;
     const number = findSheet(state.document, state.selectedSheetId)?.notes?.notes.find((note) => note.id === noteId)?.number;
-    const said = `Marker for note ${number ?? "?"} dropped · click for another · Esc stops`;
+    const said = `Keynote ${number ?? "?"} dropped · click for another · Esc stops`;
     // Paint first, then write, as dropDevice does: the Marker shows at once.
     setStatus(said);
     render();
-    await persistOpen("Saved Marker");
+    await persistOpen("Saved Keynote");
     setStatus(said);
   } catch (error) {
     state.pendingMarkerNoteId = null;
-    setStatus(error instanceof Error ? error.message : "Plot can't drop that Marker", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't drop that Keynote", "error");
   }
   render();
 }
@@ -5591,13 +5591,13 @@ async function retargetSelectedMarker(noteId: string): Promise<void> {
       text: note.text,
     }));
     if (JSON.stringify(before) !== JSON.stringify(after)) {
-      throw new Error("Retargeting a Marker must not rename the list");
+      throw new Error("Retargeting a Keynote must not rename the list");
     }
     render();
-    await persistOpen("Saved Marker");
-    setStatus("The Marker now points at another Note");
+    await persistOpen("Saved Keynote");
+    setStatus("The Keynote symbol now points at another Keynote");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't retarget that Marker", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't retarget that Keynote", "error");
   }
   render();
 }
@@ -5626,8 +5626,8 @@ async function deleteSelectedNote(noteId?: string): Promise<void> {
     await persistOpen("Saved Notes");
     setStatus(
       markerCount > 0
-        ? `Deleted Note ${note.number} and ${markerCount} Marker${markerCount === 1 ? "" : "s"}`
-        : `Deleted Note ${note.number}`,
+        ? `Deleted Keynote ${note.number} and ${markerCount} Keynote symbol${markerCount === 1 ? "" : "s"}`
+        : `Deleted Keynote ${note.number}`,
     );
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't delete that Note", "error");
@@ -5645,10 +5645,10 @@ async function deleteSelectedMarker(): Promise<void> {
       action: { type: "deleteMarker", sheetId: state.selectedSheetId, markerId: state.document.selection.markerId },
     });
     render();
-    await persistOpen("Saved Marker");
-    setStatus("Deleted Marker");
+    await persistOpen("Saved Keynote");
+    setStatus("Deleted Keynote");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't delete that Marker", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't delete that Keynote", "error");
   }
   render();
 }
@@ -5833,7 +5833,7 @@ function sayLockedPick(verb: string): boolean {
   });
   if (layerIds.length === 0) return false;
   const names = doc.layers.filter((layer) => layerIds.includes(layer.id)).map((layer) => layer.name);
-  setStatus(names.length === 1 ? `The ${names[0]} Layer is locked on this Sheet. Unlock it in Layers to ${verb} this.` : `These Layers are locked on this Sheet. Unlock them in Layers to ${verb} this.`, "error");
+  setStatus(names.length === 1 ? `The ${names[0]} Layer is locked on this Page. Unlock it in Layers to ${verb} this.` : `These Layers are locked on this Page. Unlock them in Layers to ${verb} this.`, "error");
   render();
   return true;
 }
@@ -6265,9 +6265,9 @@ function keepStandingRun(): void {
     const pathwayId = commit.type === "drawPathway" ? crypto.randomUUID() : null;
     const action = commit.type === "drawPathway" ? pathwayDrawAction(commit.points, sheetId, pathwayId!) : drawAction(commit, sheetId);
     state.document = applyTracked({ document: state.document, action });
-    saveSoon(pathwayId ? "Saved pathway" : "Saved Shape");
+    saveSoon(pathwayId ? "Saved pathway" : "Saved Annotation");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't draw that Shape", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't draw that Annotation", "error");
   }
 }
 
@@ -6342,7 +6342,7 @@ function toolLabel(tool: DeskTool): string {
     return "Callout · click the tip, then the box · not a Note";
   }
   if (tool === "view") {
-    return "View · drag a window on the Sheet";
+    return "View · drag a window on the Page";
   }
   if (tool === "trim") {
     return "Trim · click the part to throw away";
@@ -6403,7 +6403,7 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     // would leave him typing at nothing.
     if (splitZone) focusZoneName();
     render();
-    await persistOpen(pathwayId ? "Saved pathway" : "Saved Shape");
+    await persistOpen(pathwayId ? "Saved pathway" : "Saved Annotation");
     if (once && state.tool === "select") {
       resetDrawSession();
     }
@@ -6411,13 +6411,13 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
       pathwayId
         ? pathwayDrawnStatus(state.document, state.selectedSheetId, pathwayId)
         : splitZone && splitZone.geom.kind === "zone"
-          ? `Split the Zone. Type a name for ${splitZone.geom.name}`
+          ? `Split the Location. Type a name for ${splitZone.geom.name}`
           : savedShapeStatus(commit as ShapeCommit),
     );
     render();
     return;
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't draw that Shape", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't draw that Annotation", "error");
   }
   render();
 }
@@ -6447,7 +6447,7 @@ async function lineUpCommit(commit: Extract<DrawCommit, { readonly type: "matchP
     state.tool = "select";
     resetDrawSession();
     render();
-    await persistOpen("Saved Shape");
+    await persistOpen("Saved Annotation");
     // The desk opened a fresh Polyline run after the commit; Line up is done.
     resetDrawSession();
     setStatus("Lined up. Check a third corner against the photo.");
@@ -6581,7 +6581,7 @@ function savedShapeStatus(commit: ShapeCommit): string {
     return "Drew a Wall";
   }
   if (commit.type === "drawZoneDivider") {
-    return "Drew a Zone divider";
+    return "Drew a Location divider";
   }
   if (commit.type === "drawMatchLine") {
     return "Drew a match line";
@@ -6670,9 +6670,9 @@ function editShapes(action: PlotAction, policy: CheckpointPolicy = "normal"): vo
       // with the save. Worked in full it was 206 to 269 ms on a job of 143 Devices (2026-11-10).
       render();
     }
-    saveSoon("Saved Shape");
+    saveSoon("Saved Annotation");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't change that Shape", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't change that Annotation", "error");
     render();
   }
 }
@@ -6715,13 +6715,13 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number,
   }
   try {
     // A frame of the corner drag paints the symbol; the release is the one undo step.
-    dragPreview(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn, ...(center ? center : {}) }, "Resize Device");
+    dragPreview(`drag:device-size:${deviceId}`, { type: "resizeDevice", deviceId, widthIn, heightIn, ...(center ? center : {}) }, "Resize Block");
     // The frame, its grips and the tag ride the symbol as it grows (Survey).
     const sheet = selectedSheet();
     // Only its own tag moves under the drag; the others settle on the release.
     if (sheet && state.document) repaintPickFrame(sheet, state.document, new Set([deviceId]));
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't resize that Device", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't resize that Block", "error");
     render();
   }
 }
@@ -6747,7 +6747,7 @@ async function resizeBlock(deviceId: string, widthIn: number, heightIn: number):
     });
     render();
     await persistOpen("Saved size");
-    setStatus(`Resized ${device.name.replace(/-\d+-\d+$/, "") || "Block"} on this Sheet`);
+    setStatus(`Resized ${device.name.replace(/-\d+-\d+$/, "") || "Block"} on this Page`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't resize that Block", "error");
   }
@@ -6765,9 +6765,9 @@ async function resizeRatio(ratio: number): Promise<void> {
     });
     render();
     await persistOpen("Saved size");
-    setStatus(`Resized this Sheet by ${ratio}`);
+    setStatus(`Resized this Page by ${ratio}`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't resize this Sheet", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't resize this Page", "error");
   }
   render();
 }
@@ -6822,7 +6822,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
   if (!id) {
     return;
   }
-  const name = state.document.devices.find((device) => device.id === id)?.name ?? "Device";
+  const name = state.document.devices.find((device) => device.id === id)?.name ?? "Block";
   try {
     state.document = applyTracked({
       document: state.document,
@@ -6835,7 +6835,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
     await persistOpen("Saved");
     setStatus(`Deleted ${name}`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't delete that Device", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't delete that Block", "error");
   }
   render();
 }
@@ -7131,7 +7131,7 @@ function bindNotesList(): void {
     remove: async (noteId) => {
       const sheet = state.selectedSheetId && state.document ? findSheet(state.document, state.selectedSheetId) : undefined;
       if (sheet?.markers.some((marker) => marker.noteId === noteId)) {
-        setStatus("This note has Markers. Delete them first, or use Delete Note.");
+        setStatus("This Keynote has Keynote symbols. Delete them first, or use Delete Keynote.");
         render();
         return false;
       }
@@ -7242,7 +7242,7 @@ function bindGlobalKeys(): void {
     if (event.key === "Escape" && state.liveViewId) {
       event.preventDefault();
       state.liveViewId = null;
-      setStatus("Sheet");
+      setStatus("Page");
       render();
       return;
     }
@@ -7253,7 +7253,7 @@ function bindGlobalKeys(): void {
       state.pendingBlockId = null;
       state.focus = "sheet";
       state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
-      setStatus("Sheet");
+      setStatus("Page");
       render();
       return;
     }
@@ -7941,7 +7941,7 @@ function provideSlots(): void {
   registerFinder((query) => (state.document ? findItemCommands(state.document, query, { showDevice: (id) => showDevice(id, true), showCloset }) : []));
   registerCommand({
     id: "select-all",
-    label: "Select all on this Sheet",
+    label: "Select all on this Page",
     icon: "select",
     key: keyText("select-all"),
     run: () => selectAllOnSheet(),
@@ -7960,7 +7960,7 @@ function provideSlots(): void {
   });
   registerCommand({
     id: "move-to-sheet",
-    label: "Move to Sheet…",
+    label: "Move to Page…",
     icon: "move",
     words: "floor plan another sheet send device keep tag ip",
     run: () => {
@@ -8305,7 +8305,7 @@ function renameSheetTab(sheetId: string | null): void {
   const tab = sheetId ? document.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(sheetId)}"]`) : null;
   if (!sheet || !tab) return;
   startSheetRename(tab, sheet.titleBlock.drawingTitle || sheet.name, (name) => {
-    panelAction.peek()?.({ type: "editTitleBlockField", sheetId: sheet.id, edit: { field: "drawingTitle", value: name } }, "Sheet renamed");
+    panelAction.peek()?.({ type: "editTitleBlockField", sheetId: sheet.id, edit: { field: "drawingTitle", value: name } }, "Page renamed");
   });
 }
 
@@ -8389,7 +8389,7 @@ function runSheetEdit(actions: readonly PlotAction[], label: string, done: strin
       next = after;
     }
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't change the Sheets", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't change the Pages", "error");
     render();
     return false;
   }

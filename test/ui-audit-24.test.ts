@@ -27,7 +27,7 @@ describe("edits draw before the file saves (UI audit 24)", () => {
     expect(late).toEqual([
       '"Saved the issue"',
       '"Saved title block"',
-      '"Saved Device"',
+      '"Saved Block"',
       '"Saved Patching Schedule"',
       '"Saved Notes"',
     ]);

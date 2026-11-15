@@ -121,7 +121,7 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   const tags = renamedTags(before, after);
   const was = allSheets(before).length;
   const now = allSheets(after).length;
-  const pages = now < was && out.removed.some((name) => name.startsWith("Sheet ")) ? `The set has ${now} Sheets now. It had ${was}.` : "";
+  const pages = now < was && out.removed.some((name) => /^(?:Sheet|Page) /.test(name)) ? `The set has ${now} Sheets now. It had ${was}.` : "";
   const moved = movedSchedules(before, after);
   return { ...out, ...(kept ? { kept } : {}), ...(tags.length > 0 ? { tags } : {}), ...(pages ? { pages } : {}), ...(moved.length > 0 ? { moved } : {}) };
 }
