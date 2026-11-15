@@ -105,6 +105,8 @@ export function exitDevice(o: ExitDeviceOptions = {}): PartSpec {
     slot: "latchEdge",
     face: "exit",
     leaf: o.leaf,
+    // A QEL pulls 1.0 A while it retracts, 0.14 A to hold (booklet p.2): size the output and the run for the pull.
+    ...(o.qel ? { drawMa: 1000 } : {}),
     terminals,
     internals,
   };
