@@ -65,7 +65,7 @@ describe("a blank Location on a plan that is a picture (T2)", () => {
     await ok("device", "add", JOB, "--block", "CL", "--sheet", "B01", "--at", "14,8", "--location", "Gym 101");
     const lines = issueWarnings(docOf(JOB)).filter((line) => /blank Location or Room/.test(line));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("2 Devices on B01");
+    expect(lines[0]).toContain("2 Blocks on B01");
     expect(lines[0]).toContain("is a picture");
     const shown = (await ok("schedule", "show", JOB, "clocks")) as { groups?: { rows: { cells: Record<string, string> }[] }[]; rows?: { cells: Record<string, string> }[] };
     const rooms = (shown.groups ?? [shown as { rows: { cells: Record<string, string> }[] }]).flatMap((group) => group.rows.map((row) => row.cells.Room));

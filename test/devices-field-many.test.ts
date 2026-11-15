@@ -22,7 +22,7 @@ describe("one field typed for many Devices", () => {
     expect(zoned.devices.map((device) => deviceField(device, "zone"))).toEqual(["5 Gym", "5 Gym", ""]);
     const tapped = applyAction({ document: zoned, action: { type: "setDevicesField", deviceIds: ids, field: "tap", value: "1/2" } });
     expect(tapped.devices.map((device) => deviceField(device, "tap"))).toEqual(["1/2", "1/2", ""]);
-    expect(nameTheStep("", { type: "setDevicesField", deviceIds: ids, field: "tap", value: "1/2" }, zoned, tapped)).toBe("Set Tap on 2 Devices");
+    expect(nameTheStep("", { type: "setDevicesField", deviceIds: ids, field: "tap", value: "1/2" }, zoned, tapped)).toBe("Set Tap on 2 Blocks");
     const cleared = applyAction({ document: tapped, action: { type: "setDevicesField", deviceIds: ids, field: "tap", value: "" } });
     expect(cleared.devices.map((device) => deviceField(device, "tap"))).toEqual(["", "", ""]);
   });
@@ -31,6 +31,6 @@ describe("one field typed for many Devices", () => {
     const document = job();
     const ids = document.devices.map((device) => device.id);
     expect(() => applyAction({ document, action: { type: "setDevicesField", deviceIds: ids, field: "tap", value: "loud" } })).toThrow(/watts/);
-    expect(() => applyAction({ document, action: { type: "setDevicesField", deviceIds: [], field: "zone", value: "1" } })).toThrow(/Pick the Devices/);
+    expect(() => applyAction({ document, action: { type: "setDevicesField", deviceIds: [], field: "zone", value: "1" } })).toThrow(/Pick the Blocks/);
   });
 });

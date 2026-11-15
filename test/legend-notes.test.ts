@@ -126,7 +126,7 @@ describe("live references in notes", () => {
     expect(resolved.text).toMatch(/^See the ZZ9 detail and A0\d\.$/);
     expect(resolved.bad).toEqual(["{sheet:typical:ZZ9}"]);
     expect(noteRefProblems(doc)).toHaveLength(1);
-    expect(setWarnings(doc).filter((w) => w.kind === "noteRef").map(setWarningText)[0]).toMatch(/Note \d+ on B01 points at \{sheet:typical:ZZ9\}/);
+    expect(setWarnings(doc).filter((w) => w.kind === "noteRef").map(setWarningText)[0]).toMatch(/Keynote \d+ on B01 points at \{sheet:typical:ZZ9\}/);
   });
 
   it("names a Section's range", () => {

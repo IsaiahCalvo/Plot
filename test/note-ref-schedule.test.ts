@@ -40,7 +40,7 @@ describe("a note reference to a schedule", () => {
       if (!reply.ok) throw new Error(reply.error);
       const result = reply.result as { prints?: string; warnings?: string[] };
       expect(result.prints).toBe("Zones per the nothing schedule.");
-      expect(result.warnings?.[0]).toMatch(/finds no Sheet/);
+      expect(result.warnings?.[0]).toMatch(/finds no Page/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

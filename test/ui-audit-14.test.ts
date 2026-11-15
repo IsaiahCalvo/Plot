@@ -31,7 +31,7 @@ describe("UI audit 14", { timeout: 60000 }, () => {
     expect(resolveNoteText(gone, "See {sheet:legend} for symbols.").text).toBe("See the Legend for symbols.");
     const words = setWarnings(gone).filter((w) => w.kind === "noteRef").map(setWarningText);
     expect(words).toHaveLength(1);
-    expect(words[0]).toMatch(/^Note \d+ on B01 points at the Legend, and the set has none\. It prints "the Legend" instead\.$/);
+    expect(words[0]).toMatch(/^Keynote \d+ on B01 points at the Legend, and the set has none\. It prints "the Legend" instead\.$/);
   });
 
   it("still lets general note 3 say \"the riser\" before a job has one", () => {

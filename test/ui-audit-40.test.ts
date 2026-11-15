@@ -54,7 +54,7 @@ describe("the Cable Types table (UI audit 40)", () => {
 
   it("a cable in use says what uses it and what to do", () => {
     const a1 = school.cableTypes.find((type) => type.code === "A1")!;
-    expect(refusal(school, a1.id)).toMatch(/^\d+ Devices and \d+ Typicals use cable A1\. Give them another cable first$/);
+    expect(refusal(school, a1.id)).toMatch(/^\d+ Blocks and \d+ Typicals use cable A1\. Give them another cable first$/);
   });
 
   it("one user reads in the singular", () => {

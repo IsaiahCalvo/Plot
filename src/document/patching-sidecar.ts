@@ -11,13 +11,13 @@ import { readXlsxSheetWith } from "./xlsx.ts";
  */
 
 /**
- * One key per table row, so a reformatted workbook compares by its words. The Sheet column is Plot's
- * own (an apply never reads it): a row he added reads "" there and "Unplaced" once applied.
+ * One key per table row, so a reformatted workbook compares by its words. The Page column (an old file's
+ * "Sheet") is Plot's own (an apply never reads it): a row he added reads "" there and "Unplaced" once applied.
  */
 function rowKeys(rows: readonly (readonly string[])[]): string[] {
   const head = (rows[0] ?? []).map((cell) => cell.trim().toLowerCase());
   return rows.slice(1).flatMap((cells) => {
-    const words = head.flatMap((name, i) => (name === "sheet" ? [] : [`${name}=${(cells[i] ?? "").trim()}`]));
+    const words = head.flatMap((name, i) => (name === "page" || name === "sheet" ? [] : [`${name}=${(cells[i] ?? "").trim()}`]));
     return cells.some((cell) => cell.trim() !== "") ? [words.join("|")] : [];
   });
 }

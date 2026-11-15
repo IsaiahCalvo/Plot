@@ -105,7 +105,7 @@ describe("Fill and outline styles", () => {
     expect(style({ kind: "hatch", scale: 0 })).toThrow("more than 0");
     expect(style({ kind: "hatch", scale: 500 })).toThrow("too big");
     expect(style({ kind: "hatch", pattern: "PLAID" })).toThrow("no hatch called PLAID");
-    expect(() => apply(doc, { type: "setShapeStyle", sheetId: S, shapeIds: idsOf(doc, "line"), style: { fill: { kind: "solid" } } })).toThrow("Only a closed shape");
+    expect(() => apply(doc, { type: "setShapeStyle", sheetId: S, shapeIds: idsOf(doc, "line"), style: { fill: { kind: "solid" } } })).toThrow("Only a closed annotation");
   });
 
   it("a new shape takes the tool's last fill", () => {

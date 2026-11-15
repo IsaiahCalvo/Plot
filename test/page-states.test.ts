@@ -87,7 +87,7 @@ describe("Lock", () => {
   }, 60_000);
 
   it("refuses a page you draw", () => {
-    expect(() => act(school, { type: "lockPages", sheetIds: ["B1"] })).toThrow(/your own Sheet/);
+    expect(() => act(school, { type: "lockPages", sheetIds: ["B1"] })).toThrow(/your own Page/);
   });
 });
 

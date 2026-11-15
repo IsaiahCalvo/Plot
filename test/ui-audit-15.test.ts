@@ -48,7 +48,7 @@ describe("UI audit 15", { timeout: 60000 }, () => {
       return;
     }
     const counts = words.map((w) => Number(/^(\d+) of /.exec(w)![1]));
-    expect(words.every((w) => w.endsWith(` of ${total} Devices`))).toBe(true);
+    expect(words.every((w) => w.endsWith(` of ${total} Blocks`))).toBe(true);
     expect(counts.reduce((a, b) => a + b, 0)).toBe(total);
   });
 

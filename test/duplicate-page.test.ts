@@ -62,6 +62,6 @@ describe("Duplicate a page Plot draws", { timeout: 60_000 }, () => {
   });
 
   it("refuses a Sheet he draws: that one has its own Duplicate…", () => {
-    expect(() => act(school, { type: "duplicatePage", sheetId: "B1" } as PlotAction)).toThrow(/your own Sheet/);
+    expect(() => act(school, { type: "duplicatePage", sheetId: "B1" } as PlotAction)).toThrow(/your own Page/);
   });
 });
