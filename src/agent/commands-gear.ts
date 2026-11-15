@@ -48,7 +48,8 @@ function whyChosen(item: GearItem, gear: ClosetGear): string {
     case "pdu": return "Feeds the rack";
     case "nvr": return "Records the cameras that are not Verkada";
     case "gateway": return "Routes the site's network to the internet";
-    case "poeInjector": return `Feeds ${item.lands[0]?.tag ?? "a camera"} 802.3bt (PoE++) power`;
+    // An existing switch that already gives PoE++ needs none: its words say so and the injectors go (Hillside, hub job 130 gap 6).
+    case "poeInjector": return `Feeds ${item.lands[0]?.tag ?? "a camera"} 802.3bt (PoE++) power${item.inTypical ? "" : ". When the closet's switch already gives PoE++, say so with gear set on the switch (--description \"... 802.3bt (PoE++) ports\") and the injectors go"}`;
     default: return lands ? `${lands} Devices land on it` : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
   }
 }

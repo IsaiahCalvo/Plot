@@ -86,3 +86,17 @@ describe("rebuild gap 112-8: a renumber rewrites a range of codes in the words",
     expect(swapCodeRefs("Type V18 to Zone 1", codes)).toBe("Type V1 to Zone 1");
   });
 });
+
+describe("rebuild gap 130-6: an existing switch that gives PoE++ needs no injectors", () => {
+  it("names the fix on the injector, and a switch whose words say 802.3bt drops it from the wall and the BOM", async () => {
+    await ok("job", "new", "P", "--name", "P");
+    await ok("device", "add", "P", "--block", "C", "--sheet", "B01", "--at", "5,5", "--model", "CH63-E");
+    await ok("closet", "add", "P", "--name", "MDF", "--floor", "1");
+    const boxes = async () => ((await ok("gear", "list", "P")).result as any).closets[0].boxes as any[];
+    const injector = (await boxes()).find((box) => box.kind === "poeInjector");
+    expect(injector.why).toContain("When the closet's switch already gives PoE++, say so with gear set on the switch");
+    await ok("gear", "set", "P", "MDF", "SW-MDF", "--model", "Existing", "--description", "Owner's existing switch, 802.3bt (PoE++) ports", "--by", "others");
+    expect((await boxes()).some((box) => box.kind === "poeInjector")).toBe(false);
+    expect(JSON.stringify((await ok("schedule", "show", "P", "bom")).result)).not.toContain("ACC-POE-60WHS");
+  }, 60_000);
+});

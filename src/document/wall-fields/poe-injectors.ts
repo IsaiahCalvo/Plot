@@ -98,5 +98,5 @@ export function injectedCameras(host: WallFieldHost, closet: Closet): Device[] {
 
 /** Issue's words for an 802.3bt camera whose injector he hid. */
 export function poePlusPlusWarning(device: Device): string {
-  return `${device.name} needs 802.3bt (PoE++) power, more than the closet switch's 802.3at ports give (30 W). Show its PoE injector, or land it on an 802.3bt switch port.`;
+  return `${device.name} needs 802.3bt (PoE++) power, more than the closet switch's 802.3at ports give (30 W). Show its PoE injector, or land it on an 802.3bt switch port (an existing switch that gives PoE++: say so in its words with gear set).`;
 }
