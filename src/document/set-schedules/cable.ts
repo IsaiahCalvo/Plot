@@ -687,7 +687,10 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
   if (head !== "pa" && head !== "amp") return false;
   // Only when a speaker's row does carry it. Watchung's 40 new speakers ride the school's old lines (U9, reused),
   // so the amplifiers' 13 new U1 lines were on the Cable Schedule and nowhere on the BOM (Cable Schedule walk, Nov 10).
-  return ampsWithSpeakerLines(host).has(run.deviceId);
+  if (ampsWithSpeakerLines(host).has(run.deviceId)) return true;
+  // An amplifier with no speaker on the plan on any of its zones feeds the school's existing wiring: its zone lines
+  // are no new cable (New Hanover, hub job 107 gap 6: AMP-1-04's two existing zones counted as 2 runs of 18/2).
+  return !pagingZones(host as never).some((zone) => zone.amp?.device.id === run.deviceId && zone.speakers.length > 0);
 }
 
 const speakerLines = new WeakMap<readonly Device[], { typicals: unknown; cableTypes: unknown; amps: Set<string> }>();

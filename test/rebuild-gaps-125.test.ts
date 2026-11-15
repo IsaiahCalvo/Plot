@@ -34,6 +34,10 @@ describe("rebuild gaps 125 (CLI)", () => {
     // Hub job 111 gap 6: the whole job's Where names each site, not "Floor 1: 5".
     const where = all.groups.flatMap((g: { rows: { cells: Record<string, string> }[] }) => g.rows).find((row: { cells: Record<string, string> }) => row.cells["Part Number"] === "CD53-E")!.cells.Where;
     expect(where).toBe("De Vries Park: 3, DiChiara: 2");
+    // A camera on no plan yet says so, after the sites (Beaufort, hub job 111 re-check: "No site: 6").
+    await run("device", "add", "L", "--block", "Verkada CD53-E");
+    const again = await run("schedule", "show", "L", "bom");
+    expect(again.groups.flatMap((g: { rows: { cells: Record<string, string> }[] }) => g.rows).find((row: { cells: Record<string, string> }) => row.cells["Part Number"] === "CD53-E")!.cells.Where).toBe("De Vries Park: 3, DiChiara: 2, Not on a plan: 1");
     const reply = await runCommand(root, ["schedule", "show", "L", "bom", "--site", "Nowhere"]);
     expect(reply.ok ? "" : reply.error).toMatch(/There is no site "Nowhere"\. This job has: De Vries Park; DiChiara/);
   }, 90_000);

@@ -132,17 +132,20 @@ function floorsText(devices: readonly Device[], host?: SetScheduleHost): string 
 /** "Bath: 6, Chocowinity: 22", and a site's floor beside it when that site has more than one ("Bath, Floor 2: 3"). */
 function sitesText(devices: readonly Device[], host: SetScheduleHost): string {
   const floorsAt = new Map<string, Set<number>>();
+  // A Device on no plan has no site yet: it says so, not "No site" (Beaufort, hub job 111: the field-house sensors).
+  const siteOf = (device: Device): string => deviceSite(host, device) || (device.placement.kind === "placed" ? "Site not named" : "Not on a plan");
   for (const device of host.devices) {
-    const site = deviceSite(host, device) || "No site";
+    const site = siteOf(device);
     floorsAt.set(site, (floorsAt.get(site) ?? new Set()).add(device.buildingFloor));
   }
   const counts = new Map<string, number>();
   for (const device of devices) {
-    const site = deviceSite(host, device) || "No site";
+    const site = siteOf(device);
     const key = (floorsAt.get(site)?.size ?? 0) > 1 ? `${site}, ${floorText(device.buildingFloor)}` : site;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([key, count]) => `${key}: ${count}`).join(", ");
+  const last = (key: string): number => (/^(Not on a plan|Site not named)/.test(key) ? 1 : 0);
+  return [...counts.entries()].sort((a, b) => last(a[0]) - last(b[0]) || a[0].localeCompare(b[0], undefined, { numeric: true })).map(([key, count]) => `${key}: ${count}`).join(", ");
 }
 
 /** A Switch Device that is its closet's switch follows the closet's one "by others" setting, as G02 and the riser do. */

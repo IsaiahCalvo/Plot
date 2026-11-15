@@ -162,9 +162,15 @@ function bundleCheck(out: SystemFinding[], host: SystemHost): void {
     const here = closetOf(device);
     const zones = heads.length > 1 && here ? jobZoneCount(host, (amp) => closetOf(amp) === here) : jobZoneCount(host);
     const bundle = productNamedIn(row.partNumber, (product) => /^NQ-C4000-B\d$/i.test(product.model));
-    if (!bundle?.rating || zones <= bundle.rating) continue;
+    // Zone packs keyed on the head end or typed as Other Items add 3 zones each (Bogen 750-00031E: NQ-C4000PZK).
+    const packRows = typicalOfDevice(host, device)!.parts.filter((part) => /^NQ-C4000PZK$/i.test(part.partNumber.trim()) && part.qty !== 0).reduce((sum, part) => sum + (part.qty ?? 1), 0);
+    const packItems = ((host as { bomItems?: readonly { partNumber?: string; qty?: number }[] }).bomItems ?? []).filter((item) => /^NQ-C4000PZK$/i.test((item.partNumber ?? "").trim())).reduce((sum, item) => sum + Math.max(0, item.qty ?? 0), 0);
+    const packs = packRows + (heads.length > 1 ? 0 : packItems);
+    if (!bundle?.rating || zones <= bundle.rating + 3 * packs) continue;
     const next = ["NQ-C4000-B1", "NQ-C4000-B2", "NQ-C4000-B3"].map((model) => productNamedIn(model, (product) => product.model === model)).find((product) => (product?.rating ?? 0) >= zones);
-    out.push(finding(P, "warn", "bundle", `${device.name}'s ${bundle.model} holds ${bundle.rating} zones, and it pages ${zones}.${next ? ` Use ${next.model} (${next.rating} zones).` : " Split the zones over two controllers."}`, [device]));
+    const more = Math.ceil((zones - bundle.rating - 3 * packs) / 3);
+    const holds = bundle.rating + 3 * packs;
+    out.push(finding(P, "warn", "bundle", `${device.name}'s ${bundle.model}${packs ? ` with ${packs} zone pack${packs === 1 ? "" : "s"}` : ""} holds ${holds} zones, and it pages ${zones}.${next ? ` Use ${next.model} (${next.rating} zones), or add ${more} NQ-C4000PZK zone pack${more === 1 ? "" : "s"} (3 zones each).` : " Split the zones over two controllers."}`, [device]));
   }
 }
 

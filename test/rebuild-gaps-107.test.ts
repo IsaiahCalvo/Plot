@@ -89,7 +89,10 @@ describe("C4000 bundle against the zones it pages (hub job 112 gap 1)", () => {
       await ok("device", "add", "N", "--block", "AMP", "--zone", "A, B");
       await ok("device", "add", "N", "--block", "AMP", "--zone", "C, D");
       const text = JSON.stringify(await ok("check", "N"));
-      expect(text).toContain("NQ-C4000-B1 holds 3 zones, and it pages 4. Use NQ-C4000-B2 (9 zones).");
+      expect(text).toContain("NQ-C4000-B1 holds 3 zones, and it pages 4. Use NQ-C4000-B2 (9 zones), or add 1 NQ-C4000PZK zone pack (3 zones each).");
+      // A zone pack typed as an Other Items line covers the fourth zone (Bogen 750-00031E).
+      await ok("bom", "add", "N", "--description", "Paging Zone License Expansion Pack", "--maker", "Bogen", "--part", "NQ-C4000PZK", "--qty", "1");
+      expect(JSON.stringify(await ok("check", "N"))).not.toContain("NQ-C4000-B1");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
