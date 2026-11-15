@@ -6,7 +6,7 @@ import { cableSpecText } from "./device-links.ts";
 import { boldWidthIn, wrapRegularText } from "./print-text.ts";
 import { generatedColumn, type GeneratedColumn } from "./typical-drawing.ts";
 import { SIDE_GAP_IN, sideBySideScale, splitColumn } from "./detail-bands.ts";
-import { partQty, typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
+import { partQty, typicalHeading, typicalLabel, type Typical, type TypicalImage } from "./typicals.ts";
 
 /**
  * One detail Sheet's drawing, as a list of plain items in Viewport inches:
@@ -99,7 +99,7 @@ function textBlock(typical: Typical, cableTypes: readonly CableType[], widthIn: 
   }
   const op = typical.operation;
   if (op.ingress || op.egress || op.fireAlarm) {
-    add(`${TYPICAL_KIND_INFO[typical.kind].label} Operation`, true, 0.12);
+    add(`${typicalLabel(typical)} Operation`, true, 0.12);
     if (op.ingress) add(`Ingress: ${op.ingress}`);
     if (op.egress) add(`Egress: ${op.egress}`);
     if (op.fireAlarm) add(`Fire Alarm Condition: ${op.fireAlarm}`);

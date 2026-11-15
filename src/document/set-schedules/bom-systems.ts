@@ -2,7 +2,7 @@ import { isDcSignalTypical } from "../dc-signal.ts";
 import type { Device } from "../device.ts";
 import { CELLULAR_WORDS, deviceSystem as riserSystem, systemFromWords } from "../closet-homes.ts";
 import type { RiserSystem } from "../closets.ts";
-import type { Typical, TypicalKind } from "../typicals.ts";
+import { typicalLabel, type Typical, type TypicalKind } from "../typicals.ts";
 import { blockOf, typicalOf, type SetRow, type SetScheduleHost } from "./table.ts";
 
 /**
@@ -12,7 +12,7 @@ import { blockOf, typicalOf, type SetRow, type SetScheduleHost } from "./table.t
  * BOM can be filtered or summed by system in Excel. The words are the ones the
  * Typical kinds and Sections already print (typicals.ts).
  */
-export const SYSTEM_ORDER = ["Access Control", "Intercom", "Video", "Intrusion", "Paging", "LENS", "Clocks", "Network", "Cellular"] as const;
+export const SYSTEM_ORDER = ["Access Control", "Intercom", "Video", "Intrusion", "Paging", "AV", "LENS", "Clocks", "Network", "Cellular"] as const;
 export type BomSystem = (typeof SYSTEM_ORDER)[number] | "";
 
 const BY_KIND: { readonly [Kind in TypicalKind]: BomSystem } = {
@@ -64,6 +64,8 @@ export function typicalSystem(typical: Typical | null): BomSystem {
   if (!typical) return "";
   // A 24 VDC gate horn on a relay buys under Access Control, not Paging (Covenant House, hub job 70).
   if (isDcSignalTypical(typical)) return BY_RISER.access ?? "";
+  // A board room AV cabinet or a PTZ on a matrix (video on its terminals) is AV, not Paging (Riverdale, hub job 108 gap 3).
+  if (typicalLabel(typical) === "AV") return "AV";
   const byKind = BY_KIND[typical.kind] ?? "";
   if (byKind || typical.kind !== "misc") return byKind;
   // A cellular booster is its own system on the BOM, as WilsonPro's calculator buys it (hub job 106 gap 3).
@@ -75,12 +77,16 @@ export function typicalSystem(typical: Typical | null): BomSystem {
   return words ? BY_RISER[words] : "";
 }
 
+/** A Category the job named for AV: "AV", "A/V", "Audio Visual", "Audiovisual". */
+const AV_WORDS = /^(?:AV|A\/V|audio[ -]?visual)\b/i;
+
 export function deviceSystem(host: SetScheduleHost, device: Device): BomSystem {
   const known = typicalSystem(typicalOf(host, device)) || BY_CATEGORY[blockOf(host, device)?.categoryId ?? ""];
   if (known) return known;
   const block = blockOf(host, device);
   const category = host.stencil.categories.find((one) => one.id === block?.categoryId);
   if (CELLULAR_WORDS.test(`${category?.name ?? ""} ${block?.name ?? ""}`)) return "Cellular";
+  if (AV_WORDS.test(category?.name ?? "")) return "AV";
   // A Category the job made itself ("Wireless Locks" for Manchester's gateways) reads by its words, as the riser does (Manchester 12).
   const words = riserSystem(host, device);
   return words ? BY_RISER[words] : "";

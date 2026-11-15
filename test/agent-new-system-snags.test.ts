@@ -55,7 +55,7 @@ describe("snag 7: jack values", () => {
     writeFileSync(file, JSON.stringify(part("speakon")));
     const bad = await run("part", "check", file);
     expect(bad.ok).toBe(false);
-    expect(!bad.ok && bad.error).toMatch(/LINE OUT XLR has jack "speakon".*rj45, rj11, barrel, xlr, 3\.5mm, n, cord/);
+    expect(!bad.ok && bad.error).toMatch(/LINE OUT XLR has jack "speakon".*rj45, rj11, barrel, xlr, 3\.5mm, n, hdmi, cord/);
     expect(unknownJacks([part("speakon")])).toHaveLength(1);
   });
 

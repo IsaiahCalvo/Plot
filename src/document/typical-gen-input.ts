@@ -1,7 +1,7 @@
 import { rowWithMount } from "./typical-gen/intercom-mount.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "./typical-gen/types.ts";
-import { partQty, typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalPart } from "./typicals.ts";
+import { partQty, typicalCode, typicalHeading, typicalLabel, type Typical, type TypicalPart } from "./typicals.ts";
 import { withJobHeights, type JobHeights } from "./mounting-heights.ts";
 
 /**
@@ -140,7 +140,7 @@ function notesOf(typical: Typical, wiringHeading?: string): TypicalSpec["notes"]
     op.fireAlarm && `Fire Alarm Condition: ${op.fireAlarm}`,
   ].filter((line): line is string => Boolean(line));
   const notes = typical.notes.map((note) => note.trim()).filter((note) => note && !/^cable label:/i.test(note));
-  const heading = wiringHeading && / Operation$/.test(wiringHeading) ? wiringHeading : `${TYPICAL_KIND_INFO[typical.kind].label} Operation`;
+  const heading = wiringHeading && / Operation$/.test(wiringHeading) ? wiringHeading : `${typicalLabel(typical)} Operation`;
   if (lines.length > 0) return { heading, paragraphs: [...lines, ...notes] };
   if (notes.length > 0) return { heading: notes.length === 1 ? "Note:" : "Notes:", paragraphs: notes };
   return undefined;

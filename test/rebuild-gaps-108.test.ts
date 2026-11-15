@@ -18,3 +18,17 @@ describe("rebuild gap 108-2: a job made before K2 shipped", () => {
     expect(() => parseCableText("ZZ9", old)).toThrow(/^Cable ZZ9 is not in this Project's Cable Types$/);
   });
 });
+
+describe("rebuild gap 108-3: AV heading and BOM system", () => {
+  it("an AV Typical with video reads AV; a speaker with none stays Paging", async () => {
+    const { typicalHeading } = await import("../src/document/typicals.ts");
+    const { typicalSystem } = await import("../src/document/set-schedules/bom-systems.ts");
+    const base = { id: "t", kind: "av", family: "V", number: 3, title: "", subtitle: "PTZ Camera", parts: [], operation: { ingress: "", egress: "", fireAlarm: "" }, notes: [] };
+    const cam = { ...base, wiring: { parts: [{ id: "CAM", terminals: [{ name: "HDMI OUT", role: "videoOut" }] }], cables: [] } } as never;
+    const spk = { ...base, number: 2, subtitle: "Pendant Speaker", wiring: { parts: [{ id: "SP", terminals: [{ name: "TAP", role: "audioIn" }] }], cables: [] } } as never;
+    expect(typicalHeading(cam)).toBe("AV Type V3 Detail: PTZ Camera");
+    expect(typicalSystem(cam)).toBe("AV");
+    expect(typicalHeading(spk)).toBe("Paging Type V2 Detail: Pendant Speaker");
+    expect(typicalSystem(spk)).toBe("Paging");
+  }, 60_000);
+});

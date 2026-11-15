@@ -195,9 +195,22 @@ export function typicalByCode(typicals: readonly Typical[], code: string): Typic
  * Schneider's column title: "Door Type A1 Layout and Wiring", and 550
  * Madison's subtitle after a colon: "Camera Type N1 Detail: Interior Fixed Dome".
  */
-export function typicalHeading(typical: Pick<Typical, "kind" | "family" | "number" | "title" | "subtitle">): string {
+export function typicalHeading(typical: Pick<Typical, "kind" | "family" | "number" | "title" | "subtitle"> & Partial<Pick<Typical, "wiring">>): string {
   const info = TYPICAL_KIND_INFO[typical.kind];
   const title = typical.title.trim() || info.titleWord;
   const sub = typical.subtitle.trim();
-  return `${info.label} Type ${typicalCode(typical)} ${title}${sub ? `: ${sub}` : ""}`;
+  return `${typicalLabel(typical)} Type ${typicalCode(typical)} ${title}${sub ? `: ${sub}` : ""}`;
+}
+
+/**
+ * The word a Typical's heading and Operation notes open with: its kind's ("Door", "Paging"), except an AV
+ * Typical that carries video (a video terminal, an HDMI jack or HDMI/HDBaseT printed on a terminal) reads
+ * "AV": a board room AV cabinet or a PTZ camera on a matrix is not paging (job 108 gap 3). Speakers and
+ * amplifiers with no video stay Paging.
+ */
+export function typicalLabel(typical: Pick<Typical, "kind"> & Partial<Pick<Typical, "wiring">>): string {
+  const label = TYPICAL_KIND_INFO[typical.kind].label;
+  if (typical.kind !== "av" || !typical.wiring) return label;
+  const video = typical.wiring.parts.some((part) => part.terminals.some((t) => t.role === "videoIn" || t.role === "videoOut" || t.jack === "hdmi" || /\b(HDMI|HDBaseT)\b/i.test(`${t.name} ${t.text ?? ""}`)));
+  return video ? "AV" : label;
 }
