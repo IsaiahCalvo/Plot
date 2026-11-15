@@ -79,7 +79,9 @@ function hasCable(device: Device, typical: Typical | null): boolean {
  * gear in its cabinet (ruling 2026-10-03). A part whose role is "enclosure"
  * (a cabinet, a backboard, a weatherproof box) is the box the device is in.
  */
-const HOUSED = new Set(["lock", "exitDevice", "rack"]);
+// A cellular antenna mounts on its own bracket or through the tile with its own nut, and takes only its coax: no box
+// (Mantua, hub job 117: ANT-1-01/02 asked for a back box and a voltage).
+const HOUSED = new Set(["lock", "exitDevice", "rack", "donorAntenna", "serverAntenna"]);
 
 /** The cables that leave the device for the field: a code, and not a cord or a wire inside a cabinet. */
 function fieldCables(spec: TypicalSpec): TypicalSpec["cables"] {
@@ -149,6 +151,8 @@ function unpowered(spec: TypicalSpec): boolean {
   const passive = (part: TypicalSpec["parts"][number]) =>
     part.kind === "telecomOutlet" ||
     (DRY_KINDS.has(part.kind) && !part.drawMa && part.terminals.every((t) => !!t.role && DRY_ROLES.has(t.role))) ||
+    // A cellular antenna: passive, its coax only (Mantua, hub job 117).
+    ((part.kind === "donorAntenna" || part.kind === "serverAntenna") && !part.drawMa && !part.poe) ||
     // A passive loudspeaker or mic plate: audio terminals only, nothing to power (V28, V29; 2026-11-13).
     (!part.drawMa && !part.poe && part.terminals.every((t) => t.role === "audioIn" || t.role === "audioOut" || t.role === "ground"));
   return parts.length > 0 && parts.every(passive);

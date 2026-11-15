@@ -42,3 +42,18 @@ describe("Bogen drop-in and metal box speaker Typicals", () => {
     expect(missingFacts(doc, doc.devices[0]!)).not.toContain("backBox");
   });
 });
+
+describe("a cellular dome antenna (Mantua, hub job 117)", () => {
+  it("asks for no back box and no voltage: it mounts on its own nut and takes only its coax", () => {
+    const m7 = library.typicals.find((t) => t.family === "M" && t.number === 7)!;
+    const dome = m7.wiring!.parts.find((part) => part.kind === "serverAntenna")!;
+    const typical = { ...m7, id: "ant", wiring: { ...m7.wiring!, parts: [{ ...dome, role: undefined }], cables: [{ id: "IN", code: "J2", home: "From the 2-Way Splitter at the Amplifier", conductors: [] }] } };
+    let doc = applyAction({ document: createProject({ name: "Mantua" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    doc = applyAction({ document: doc, action: { type: "copyLibraryTypical", typical: typical as never, cableTypes: library.cableTypes, id: "ant" } });
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-wap", xIn: 3, yIn: 3 } });
+    doc = applyAction({ document: doc, action: { type: "setDeviceTypical", deviceIds: [doc.devices[0]!.id], value: { kind: "ref", typicalId: "ant" } } });
+    const missing = missingFacts(doc, doc.devices[0]!);
+    expect(missing).not.toContain("backBox");
+    expect(missing).not.toContain("voltage");
+  });
+});
