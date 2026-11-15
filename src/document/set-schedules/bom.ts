@@ -1,4 +1,5 @@
 import { rs485Links } from "../riser/riser-rs485.ts";
+import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
@@ -480,6 +481,39 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       if (typical) entry.codes.add(typicalCode(typical));
     }
     parts.set(`nvt\u0000${part.toLowerCase()}`, entry);
+  }
+  // A Verkada intercom's accessories EDC buys with it (Berje Carteret, hub job 136 gap 5; Hardyston 129: all bom adds):
+  // the IOX security relay on each intercom that drives its door's lock or gate, and the rain hood on a TD53 or TD63
+  // out in the weather (a gate, an entrance, an outdoor detail or Location). A row the Typical keys, or a line typed
+  // under Other Items, stands instead.
+  const typedItems = new Set(((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).map((item) => (item.partNumber ?? "").trim().toUpperCase()));
+  const intercomOf = (device: Device): string | null => {
+    const typical = typicalOf(host, device);
+    const row = typical?.parts.find((part) => /^verkada$/i.test(part.maker.trim()) && /^T[DKS]\d{2}\b/i.test(part.partNumber.trim()) && partQty(part) > 0 && !part.byOthers && !part.existing);
+    return row ? row.partNumber.trim().toUpperCase() : null;
+  };
+  const keys = (device: Device, part: RegExp): boolean => (typicalOf(host, device)?.parts ?? []).some((row) => part.test(row.partNumber));
+  const weather = (device: Device): boolean => {
+    const typical = typicalOf(host, device);
+    return typicalIsOutdoor(typical) || /\b(gate|entrance|entry|exterior|outdoors?|outside|parking|vestibule door)\b/i.test(`${typical?.subtitle ?? ""} ${deviceField(device, "location")}`);
+  };
+  const talk = devices.filter((device) => isWork(device) && intercomOf(device));
+  const extras = [
+    { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => typicalOf(host, device)?.kind === "door" && !keys(device, /^ACC-IOX/i)) },
+    { part: "ACC-INT-HOOD-1", words: "TD53/TD63 Rain Hood", users: talk.filter((device) => /^TD[56]3\b/.test(intercomOf(device)!) && weather(device) && !keys(device, /^ACC-INT-HOOD/i)) },
+  ];
+  for (const extra of extras) {
+    if (extra.users.length === 0 || typedItems.has(extra.part)) continue;
+    const key = `verkada\u0000${extra.part.toLowerCase()}`;
+    const entry = parts.get(key) ?? { maker: "Verkada", part: extra.part, description: extra.words, qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: false, pole: false };
+    entry.qty += extra.users.length;
+    for (const device of extra.users) {
+      entry.ids.add(device.id);
+      entry.systems.add(deviceSystem(host, device));
+      const typical = typicalOf(host, device);
+      if (typical) entry.codes.add(typicalCode(typical));
+    }
+    parts.set(key, entry);
   }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).

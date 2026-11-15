@@ -85,4 +85,23 @@ describe("rebuild gaps 136 (CLI)", () => {
     expect(row).toContain("to the controller at the door");
     expect(row).toMatch(/"Length": ?"15 ft"/);
   }, 60_000);
+
+  it("gap 5: each Verkada intercom that releases a door or gate buys an IOX relay, and one out in the weather a rain hood", async () => {
+    const run = await cli("g136a-");
+    await run("job", "new", "B", "--name", "B");
+    await run("closet", "add", "B", "--floor", "1", "--name", "MDF");
+    for (const code of ["A9", "D2", "A17"]) await run("typical", "new", "B", "--from-library", code);
+    await run("device", "add", "B", "--block", "IC", "--typical", "A9");
+    await run("device", "add", "B", "--block", "IC", "--typical", "D2");
+    await run("device", "add", "B", "--block", "IC", "--typical", "A17", "--location", "Nurse office");
+    const qty = async (part: string) => {
+      const table = await run("schedule", "show", "B", "bom");
+      return (table.groups as { rows: { cells: Record<string, string> }[] }[]).flatMap((g) => g.rows).filter((row) => row.cells["Part Number"] === part).reduce((sum, row) => sum + Number(row.cells.Qty), 0);
+    };
+    expect(await qty("ACC-IOX-RELAY")).toBe(3);
+    expect(await qty("ACC-INT-HOOD-1")).toBe(2);
+    // A line already typed under Other Items stands: no second count.
+    await run("bom", "add", "B", "--item", "Hood", "--part", "ACC-INT-HOOD-1", "--maker", "Verkada", "--description", "Rain Hood", "--qty", "1");
+    expect(await qty("ACC-INT-HOOD-1")).toBe(1);
+  }, 90_000);
 });

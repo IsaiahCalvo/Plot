@@ -327,7 +327,7 @@ function followCable(
  * and the cable label rule (the first home run's label). --note,
  * --default-cable and --cable-rule still win.
  */
-function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<TypicalPatch> {
+function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument, carried = true): Partial<TypicalPatch> {
   const out: Record<string, unknown> = {};
   if (wiring.notes?.paragraphs.length) {
     const split = operationFromNotes(wiring.notes.paragraphs);
@@ -342,7 +342,8 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
   else if (wiring.cables.length === 0) out.defaultCable = { kind: "none" };
   const label = wiring.cables.find((c) => c.home && c.label)?.label;
   if (label) out.cableLabelRule = label;
-  const own = TYPICAL_FIELDS.get(wiring);
+  // A new Typical takes the fields its file carries; a Typical's own new wiring leaves them as the Typical has them.
+  const own = carried ? TYPICAL_FIELDS.get(wiring) : undefined;
   if (own?.cableLabelRule) out.cableLabelRule = own.cableLabelRule;
   if (own?.defaultCable) out.defaultCable = parseCableText(own.defaultCable, document.cableTypes);
   // "Camera Type N4: Verkada Outdoor Dome – Wall Arm" names the detail; without it the Legend's
@@ -480,7 +481,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         // gap 3), its heading kept the old speaker's name (gap 2), and placed domes kept "(2)J2" (job 106 gap 6).
         const before = typicalWiring(typical);
         const wasWords = before ? wordsFromWiring(before, doc) : {};
-        const nowWords = wordsFromWiring(wiring, doc);
+        const nowWords = wordsFromWiring(wiring, doc, false);
         const followed: Partial<TypicalPatch> = {};
         const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
         const cable = followCable(typical.defaultCable, wasWords.defaultCable, nowWords.defaultCable, before, wiring, doc);
