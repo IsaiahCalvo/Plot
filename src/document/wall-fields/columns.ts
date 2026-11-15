@@ -403,8 +403,47 @@ const sharedPlan = sharedAnswer(
       entries: plan.entries.map(({ gear, ...entry }) => ({ ...entry, at: at.get(gear)! })),
     };
   },
-  (host) => [...jobKey(host), "overrides", host.overrides],
+  (host) => {
+    const key = jobKey(host);
+    const at = key.indexOf("sections");
+    if (at >= 0 && at % 2 === 0) key[at + 1] = sectionsLessNotes(key[at + 1] as WallFieldHost["sections"]);
+    return [...key, "overrides", host.overrides];
+  },
 );
+
+let notesKept: { sections: WallFieldHost["sections"]; stands: WallFieldHost["sections"] } | null = null;
+
+/**
+ * The Sections as the wall plan reads them: a change to a Sheet's Notes alone keeps the same key, since no
+ * closet reads them. A plan Sheet's notes find their corner on its first visit, and the page card worked every
+ * closet's wall out again for that, 46 ms of opening a plan Sheet on Watchung (2026-11-15).
+ */
+function sectionsLessNotes(sections: WallFieldHost["sections"]): WallFieldHost["sections"] {
+  if (!sections) return sections;
+  if (notesKept && (notesKept.sections === sections || onlyNotesDiffer(notesKept.sections, sections))) {
+    notesKept = { sections, stands: notesKept.stands };
+    return notesKept.stands;
+  }
+  notesKept = { sections, stands: sections };
+  return sections;
+}
+
+function onlyNotesDiffer(a: WallFieldHost["sections"], b: NonNullable<WallFieldHost["sections"]>): boolean {
+  if (!a || a.length !== b.length) return false;
+  return a.every((sa, i) => {
+    const sb = b[i]!;
+    if (sa === sb) return true;
+    if (sa.sheets.length !== sb.sheets.length || !sameBut(sa, sb, "sheets")) return false;
+    return sa.sheets.every((ha, j) => ha === sb.sheets[j] || sameBut(ha, sb.sheets[j]!, "notes"));
+  });
+}
+
+function sameBut(a: object, b: object, skip: string): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  keys.delete(skip);
+  for (const key of keys) if ((a as Record<string, unknown>)[key] !== (b as Record<string, unknown>)[key]) return false;
+  return true;
+}
 
 function withClosetDevices(plain: PlainPlan, host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
   const byId = new Map(host.devices.map((device) => [device.id, device] as const));
