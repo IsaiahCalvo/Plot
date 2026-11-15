@@ -10,7 +10,7 @@ import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
  * default cables taken from the preset, so they drop into a job like A1.
  */
 
-const MAKERS = ["Verkada", "Bogen Nyquist", "Bogen", "Algo", "Viking", "Grandstream", "TP-Link", "Middle Atlantic", "AtlasIED", "JBL", "Shure", "Alesis", "QSC", "Crown", "Symetrix", "RDL"];
+const MAKERS = ["EDC", "Verkada", "Bogen Nyquist", "Bogen", "Algo", "Viking", "Grandstream", "TP-Link", "Middle Atlantic", "AtlasIED", "JBL", "Shure", "Alesis", "QSC", "Crown", "Symetrix", "RDL"];
 
 /** "Bogen, 8 in Ceiling Speaker, 25/70 V, S86T725PG8WBR" -> maker, description, part number (the key list re-joins them). */
 function keyedPart(key: number, p: PartSpec): TypicalPart {

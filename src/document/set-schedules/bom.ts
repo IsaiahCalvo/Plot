@@ -9,6 +9,7 @@ import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../dev
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus } from "../wall-fields/poe-injectors.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
+import { libraryCodeOf } from "../typical-numbers.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
 import { headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
@@ -937,6 +938,21 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       return !!typical && typicalCode(typical) === "V17";
     });
     for (let n = 1; n <= count; n += 1) add("Station Bridge", { maker: bridge.maker, model: bridge.model, description: bridge.description }, head ? `Bridge ${n} with ${head.name}` : `Bridge ${n}`, undefined, "Paging");
+  }
+  // A V17 head end answers its call-in stations on a Nyquist admin phone, and its note's DDU250 desk mic pages from the
+  // office: EDC's Nyquist calculators buy both (Berkeley Heights, hub job 139 gap 7; Linwood job 112 typed them in).
+  // One typed anywhere (a Device's model, a Typical row in use, Other Items) stands instead.
+  const nyquistHead = host.devices.find((d) => isWork(d) && (() => { const typical = typicalOf(host, d); return !!typical && libraryCodeOf(typical) === "V17"; })());
+  if (nyquistHead) {
+    const typedWords = [
+      ...((host as { readonly bomItems?: readonly { readonly partNumber?: string; readonly description?: string }[] }).bomItems ?? []).map((item) => `${item.partNumber ?? ""} ${item.description ?? ""}`),
+      ...host.devices.map((d) => deviceField(d, "model")),
+      ...[...new Set(host.devices.map((d) => typicalOf(host, d)).filter((t): t is NonNullable<typeof t> => !!t))].flatMap((t) => t.parts.filter((row) => partQty(row) > 0).map((row) => `${row.partNumber} ${row.description}`)),
+    ].join(" | ");
+    const desk = PAGING_PRODUCTS.find((p) => p.id === "ddu250")!;
+    const phone = PAGING_PRODUCTS.find((p) => p.id === "nq-t1100")!;
+    if (!/\bDDU ?250\b/i.test(typedWords)) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, `Office, with ${nyquistHead.name}`, nyquistHead.id, "Paging");
+    if (stations.length > 0 && !/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, `Office, answers the call-in stations`, nyquistHead.id, "Paging");
   }
   // Each closet's wall layout and rack are what EDC hangs and buys: the switches, patch panels, cable managers,
   // UPS, PDU, the rack itself, and any box he added (an AL600 for wireless gateways), each by others or not as the

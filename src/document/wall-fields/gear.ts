@@ -220,12 +220,14 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       // A9's contact and REX end on the intercom at the door, never in the closet (bughunt 17).
       if (endsAtTheDoor(host, device, run.code)) continue;
       // The paging head end's own 70 V lines are its speakers' lines, which the speakers already count (bughunt 19).
-      const head = run.code === "U1" ? systemHead(host as unknown as HomeHost, device) : null;
+      // U1H, the heavy 16/2 line, is the same loop (Berkeley Heights, hub job 139 gap 5: "(50) U1H" for two lines).
+      const speakerLine = /^U1H?$/.test(run.code);
+      const head = speakerLine ? systemHead(host as unknown as HomeHost, device) : null;
       if (head === "pa") continue;
       // So are an amplifier's own (V18): G02 read "(5) U1" for four speakers on AMP-1-01 (bughunt 28).
       // Cable already in the walls (a Cable Type marked existing) comes in with nothing new to pull (Watchung gap 11).
       // A speaker fed from the one before it on its zone's loop brings no cable of its own into the closet.
-      const onLoop = run.code === "U1" && looped(device);
+      const onLoop = speakerLine && looped(device);
       // A reused data run (a camera swapped on its old cable: Clifton's A2, Englewood's A1X) ends on the patch panel
       // already there and takes a port on the switch: the switch counts it, a new panel does not.
       // Only reused speaker wire stays out: it rides the zone's line and brings nothing to the closet.
@@ -244,7 +246,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
         if (!pagingHeadFor(host as unknown as LandHost, device)) for (let k = 0; k < run.count; k += 1) (reused ? (isCoaxReuseType(type) ? coaxData : reusedData) : cat6).push(device);
       }
       else if (run.code === "A4") for (let k = 0; k < run.count; k += 1) cat6a.push(device);
-      else if (run.code === "U1") paging.push(device);
+      else if (speakerLine) paging.push(device);
       // D3 (18/4 shielded) is the alarm bus only on alarm gear: a lock gateway's RS-485 run in D3 lands
       // on its access panel, and made up a BP52 alarm panel for it (Manchester 9).
       else if (run.code === "D3" && alarmGear(host, device)) alarm.push(device);
@@ -289,7 +291,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     else wall.push(item(pairedAmpCabinet(a.equipment, a.tag, b.equipment, b.tag), `head:${a.tag}`, a.tag, false, [...landsOf(a), ...landsOf(b)], a.deviceId));
   }
   for (const [list, sign] of [[speakerPlan.leaving, -1], [speakerPlan.arriving, 1]] as const) {
-    for (const d of list) for (const run of homeRunsOf(host, d)) if (run.code === "U1" && !looped(d)) runs.set("U1", (runs.get("U1") ?? 0) + sign * run.count);
+    for (const d of list) for (const run of homeRunsOf(host, d)) if (/^U1H?$/.test(run.code) && !looped(d)) runs.set(run.code, (runs.get(run.code) ?? 0) + sign * run.count);
   }
   // The paging head end (V17) and the master clock (Z1) homed here hang on the wall too (decisions audit 3).
   // A box's words name its Typical as this job numbers it ("(Type V17)" on a job whose head end is V2, look pass 11).

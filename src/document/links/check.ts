@@ -290,8 +290,14 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     // A replacement speaker on the zone's existing wire (a Cable Type marked existing) rides that line too (Watchung gap 11).
     const reused = (run: CableRun): boolean => !!run.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId));
     const pulled = same.find((run) => !reused(run));
+    // U1 and its heavy 16/2 U1H are one speaker line: a zone set to U1H as the long-line warning asks shares the
+    // zone's tag with the amp's own U1 run (Berkeley Heights, hub job 139 gap 2).
+    const lineOf = (run: CableRun): string => {
+      const code = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId)?.code ?? "" : "";
+      return /^U1H?$/i.test(code) ? "U1" : run.cableTypeId ?? "";
+    };
     const zoneLine = (run: CableRun): boolean =>
-      (reused(run) || (run.cableTypeId === pulled?.cableTypeId && systemLanded(host, run, run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined))) &&
+      (reused(run) || (pulled !== undefined && lineOf(run) === lineOf(pulled) && systemLanded(host, run, run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined))) &&
       run.a.kind === "device" && deviceTypical(host, devices.get(run.a.deviceId)!)?.kind === "av";
     if (same.every(zoneLine)) continue;
     const first = same[0]!;

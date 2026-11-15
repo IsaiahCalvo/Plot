@@ -50,6 +50,8 @@ export function longestOf(host: SetScheduleHost, z: Zone): number | null {
 }
 
 export function zoneSchedule(host: SetScheduleHost): SetTable {
+  const stations = new Set(stationScheduleDevices(host).map((device) => device.id));
+  const runs = cableRunsOf(host);
   const rows = pagingZones(host).map((z) => {
     const longest = longestOf(host, z);
     const rating = z.amp?.rating ?? z.amp?.product?.rating;
@@ -58,6 +60,21 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
     const ip = z.speakers.every((s) => s.ip || s.onLine) && z.speakers.some((s) => s.ip);
     const ipOnly = !z.amp && z.speakers.every((s) => s.ip);
     const own = [...new Set(z.speakers.flatMap((s) => cableCodesOf(host, bubbleCable(host, s.device))))].join(", ");
+    // Classroom stations ride their own home runs to an E7030 bridge, not a speaker line: the zone's cable is theirs
+    // (U5) and no line length limit applies; Longest Run is their longest home run (Berkeley Heights, hub job 139 gap 6).
+    const stationZone = z.speakers.length > 0 && z.speakers.every((s) => stations.has(s.device.id));
+    if (stationZone) {
+      const homeFeet = runs.filter((run) => z.speakers.some((s) => s.device.id === run.deviceId)).map((run) => run.feet ?? 0);
+      const far = homeFeet.length ? Math.max(...homeFeet) : null;
+      return {
+        deviceIds: z.speakers.map((s) => s.device.id),
+        cells: [
+          z.number, z.name, "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
+          z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), fmt(z.watts), rating ? String(rating) : "",
+          rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", own, far ? String(Math.round(far)) : "", "", "Yes",
+        ],
+      };
+    }
     return {
       deviceIds: z.speakers.map((s) => s.device.id),
       cells: [
