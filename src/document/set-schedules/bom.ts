@@ -412,7 +412,15 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
       // Its words name other Typicals as this job numbers them: C1's "(Schlage LE ENGAGE, Type M10)" named a library
       // gateway the job does not hold (Somers Point, hub job 148 gap 2).
-      const named = typical ? `${typicalCode(typical)} ${typical.library ? jobTypeWords(host as never, typical.subtitle || typical.title, "job codes") : typical.subtitle || typical.title}`.trim() : "";
+      let named = typical ? `${typicalCode(typical)} ${typical.library ? jobTypeWords(host as never, typical.subtitle || typical.title, "job codes") : typical.subtitle || typical.title}`.trim() : "";
+      // A typed model names the Device in its words too: S1's "WV-S66700-Z3 4K PTZ" bought as WV-X66700-Z3S (Randolph, hub
+      // job 159 gap 2). The row's part number, with or without i-PRO's "WV-", gives way to the typed one.
+      const own = (first?.partNumber ?? "").trim();
+      if (bucket.model && own && !bucket.lock) {
+        const bare = own.replace(/^WV-/i, "");
+        const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv) => (wv ? bucket.model : bucket.model.replace(/^WV-/i, "")));
+        named = swap(named);
+      }
       const what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).

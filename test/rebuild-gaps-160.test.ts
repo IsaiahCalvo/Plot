@@ -31,3 +31,15 @@ describe("rebuild gap 160-2", () => {
     expect(bom.some((row) => row.Manufacturer === "Axis" && /mount/i.test(row.Description ?? ""))).toBe(false);
   }, 90_000);
 });
+
+describe("rebuild gap 159-2", () => {
+  it("a typed model replaces the drawn model in the Device row's words", async () => {
+    await ok("job", "new", "R", "--name", "R");
+    await ok("closet", "add", "R", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "R", "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "library:S5", "--model", "WV-X66700-Z3S");
+    const bom = rowsOf(await ok("schedule", "show", "R", "bom"));
+    const ptz = bom.find((row) => row["Part Number"] === "WV-X66700-Z3S");
+    expect(ptz?.Description).toMatch(/WV-X66700-Z3S 4K PTZ/);
+    expect(ptz?.Description).not.toMatch(/S66700-Z3 /);
+  }, 90_000);
+});
