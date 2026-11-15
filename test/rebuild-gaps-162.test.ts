@@ -41,3 +41,18 @@ describe("rebuild gap 163-5", () => {
     expect(bom.some((row) => /patch panel|VPM-4/i.test(`${row.Description} ${row["Part Number"]}`))).toBe(false);
   }, 90_000);
 });
+
+describe("rebuild gap 164-2", () => {
+  it("an intercom door with no lock buys no relay, strike, lock supply or lock run", async () => {
+    await ok("job", "new", "M", "--name", "M");
+    await ok("closet", "add", "M", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "M", "--block", "CR", "--sheet", "B01", "--typical", "library:A11", "--at", "5,5", "--hardware", "No lock: door position monitoring only (owner)");
+    const bom = rowsOf(await ok("schedule", "show", "M", "bom"));
+    const parts = bom.map((row) => row["Part Number"]);
+    expect(parts).toContain("TD33");
+    expect(parts).toContain("4460A");
+    for (const gone of ["ACC-IOX-RELAY", "AL600ULACM", "BT126"]) expect(parts).not.toContain(gone);
+    expect(bom.some((row) => /strike/i.test(row.Description ?? "") && row.Item !== "A1" && !/^A\d+ /.test(row.Description ?? ""))).toBe(false);
+    expect(bom.some((row) => row.Item === "L4")).toBe(false);
+  }, 90_000);
+});

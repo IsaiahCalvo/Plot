@@ -413,8 +413,11 @@ export function onOwnGateway(device: Partial<Pick<Device, "fields">>): boolean {
  */
 export function lockPowerAtDoor(device: Partial<Pick<Device, "fields">>): boolean {
   // A takeover door keeps its own lock power too (Pinelands, hub job 161 gap 1: two AL600s for doors already powered).
-  return lockPowerValue(device.fields?.lockPower ?? "") === "At door" || READER_SWAP_ONLY.test((device.fields?.hardware ?? "").trim());
+  return lockPowerValue(device.fields?.lockPower ?? "") === "At door" || READER_SWAP_ONLY.test((device.fields?.hardware ?? "").trim()) || NO_LOCK.test((device.fields?.hardware ?? "").trim());
 }
+
+/** Hardware words of a door with no lock to release: an intercom that only watches a door (Paterson, hub job 164 gap 2). */
+export const NO_LOCK = /\bno (?:electric |electrified )?lock\b|\bmonitor(?:ing)?[- ]only\b|\bdpi only\b|^none$/i;
 
 /** Hardware words of a takeover door that keeps everything but its reader (door-takeover.ts). */
 export const READER_SWAP_ONLY = /\breader (swap|only|replacement)\b|\btake-?over\b|\bexisting (door )?hardware\b|^existing\b.*\breused?\b/i;

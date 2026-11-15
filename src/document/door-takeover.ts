@@ -1,4 +1,4 @@
-import { deviceField, READER_SWAP_ONLY, type Device } from "./device.ts";
+import { deviceField, NO_LOCK, READER_SWAP_ONLY, type Device } from "./device.ts";
 
 /**
  * A takeover door: it keeps its lock, contact, REX, box, power and wiring and takes only a new reader, said on its
@@ -7,4 +7,12 @@ import { deviceField, READER_SWAP_ONLY, type Device } from "./device.ts";
  */
 export function readerSwapOnly(device: Device): boolean {
   return READER_SWAP_ONLY.test(deviceField(device, "hardware").trim());
+}
+
+/**
+ * A door with no lock: an intercom that only shows the door and alerts on its contact, Hardware "No lock" or "Monitor
+ * only" (Paterson, hub job 164 gap 2: two TD33s with no lock bought an IOX relay and an AL600 output each).
+ */
+export function doorHasNoLock(device: Device): boolean {
+  return NO_LOCK.test(deviceField(device, "hardware").trim());
 }

@@ -36,7 +36,7 @@ import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } fr
 import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
-import { readerSwapOnly } from "../door-takeover.ts";
+import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
 import { LENS_2_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { lensDevices } from "../systems/lens-roles.ts";
@@ -502,6 +502,8 @@ function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): bo
   // A takeover door keeps its lock, contact, REX, box and wiring and takes only a new reader: Hardware "Existing, reader
   // swap only" buys none of its Typical's rows (Pinelands, hub job 161 gap 1). The reader is the lead row, never listed here.
   if (readerSwapOnly(device) && !/license/i.test(part.description)) return false;
+  // A door with no lock buys no lock, transfer or release relay (Paterson, hub job 164 gap 2).
+  if (doorHasNoLock(device) && (DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`) || /\brelay\b|ACC-IOX-RELAY/i.test(`${part.description} ${part.partNumber}`))) return false;
   if (/\bby others\b|\blocksmith\b|\bowner\b/i.test(deviceField(device, "hardware")) && DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`)) return false;
   // A replaced camera goes up on the old one's back box: no junction box or box mount (Greenwich Twp, hub job 150 gap 4:
   // 130 JBOX mounts and 7 field boxes on a forklift the calculators buy only arms and brackets for).
@@ -678,7 +680,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   };
   const talk = devices.filter((device) => isWork(device) && intercomOf(device));
   const extras = [
-    { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => typicalOf(host, device)?.kind === "door" && !keys(device, /^ACC-IOX/i)) },
+    { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => typicalOf(host, device)?.kind === "door" && !keys(device, /^ACC-IOX/i) && !doorHasNoLock(device)) },
     { part: "ACC-INT-HOOD-1", words: "TD53/TD63 Rain Hood", users: talk.filter((device) => /^TD[56]3\b/.test(intercomOf(device)!) && weather(device) && !keys(device, /^ACC-INT-HOOD/i)) },
   ];
   for (const extra of extras) {
@@ -839,6 +841,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
     // A takeover door reuses its wiring to the old panel's closet (Pinelands, hub job 161 gap 1).
     if (readerSwapOnly(byId.get(run.deviceId)!)) continue;
+    // A door with no lock pulls no lock power run.
+    if (doorHasNoLock(byId.get(run.deviceId)!) && /^Lock power supply at\b/.test(run.closet)) continue;
     const entry: CableCount = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.systems.add(deviceSystem(host, byId.get(run.deviceId)!));
     entry.ids.add(run.deviceId);
