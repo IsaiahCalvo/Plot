@@ -167,7 +167,7 @@ function switchDeviceByOthers(host: SetScheduleHost, device: Device): boolean {
  * lock that is its own reader (bughunt 27: every door read its door contact,
  * "TBD TBD"); else key 1.
  */
-function leadPart(typical: Typical): Typical["parts"][number] | undefined {
+export function leadPart(typical: Typical): Typical["parts"][number] | undefined {
   const wiring = typical.wiring!;
   const keys = keyNumbers(wiring);
   const byKey = (key: number) => typical.parts.find((part) => part.key === key);
@@ -180,8 +180,22 @@ function leadPart(typical: Typical): Typical["parts"][number] | undefined {
   }
   const door = typical.kind === "door" ? wiring.parts.find((part) => part.kind === "cardReader" && keys.has(part.id)) ?? wiring.parts.find((part) => part.kind === "lock" && !part.byOthers && keys.has(part.id)) : undefined;
   const id = wiring.leadPart ?? door?.id;
+  if (!id && typical.kind !== "door") {
+    // The Device, not the faceplate, jack or box around it: a job's K1 copied before the tenant station became key 1
+    // led its BOM rows with "Leviton 41080-1WP x58" (OneKey Highland, hub job 133).
+    const around = (part: (typeof wiring.parts)[number]) => AROUND_KINDS.has(part.kind) || /\b(face ?plate|wall ?plate|jack|mud ring|back ?box|box)\b/i.test(`${part.label ?? ""} ${part.keyText ?? ""}`);
+    const first = byKey(1);
+    const firstPart = wiring.parts.find((part) => keys.get(part.id) === 1);
+    if (first && firstPart && around(firstPart)) {
+      const device = wiring.parts.filter((part) => keys.has(part.id) && !around(part) && !part.byOthers).sort((a, b) => keys.get(a.id)! - keys.get(b.id)!)[0];
+      if (device) return byKey(keys.get(device.id)!);
+    }
+  }
   return byKey((id ? keys.get(id) : undefined) ?? 1);
 }
+
+/** The parts around a Device, never what its BOM row is named for. */
+const AROUND_KINDS: ReadonlySet<string> = new Set(["telecomOutlet", "junctionBox", "mountKit"]);
 
 const LOCK_KINDS: ReadonlySet<string> = new Set(["lock", "strike", "maglock", "exitDevice"]);
 
