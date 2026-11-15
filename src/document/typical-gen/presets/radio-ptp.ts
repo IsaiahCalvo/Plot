@@ -126,7 +126,9 @@ export const RADIO_M8: TypicalSpec = ptp({
 export const RADIO_M15: TypicalSpec = (() => {
   const base = RADIO_M8;
   const radio = base.parts.find((part) => part.id === "RAD")!;
-  const onWall: PartSpec = { ...radio, keyText: "Point-to-Point Radio, PoE, on the Maker's Wall or Pole Mount", mount: { heightIn: 168, ref: "floor" } };
+  // EDC's wall and pole radio is Ubiquiti's NanoStation AC, NS-5AC-US (Englewood calc-mackay and Perth Amboy, hub job
+  // 79, both patched M15 to it; Bedminster, hub job 141 gap 3 printed TBD, TBD). Its reach comes from radio-range.ts.
+  const onWall: PartSpec = { ...radio, keyText: "Ubiquiti, Point-to-Point Radio, 5 GHz, on its Wall or Pole Mount, NS-5AC-US", productId: "Ubiquiti NS-5AC-US", mount: { heightIn: 168, ref: "floor" } };
   const cables: CableSpec[] = [
     { id: "PTP", code: "A7", label: "PTP-yy-zz", home: "To PoE Switch Port (NetWay or Closet Switch)", plugTo: "RAD:ETH", conductors: [] },
   ];
@@ -155,9 +157,9 @@ export const RADIO_M15: TypicalSpec = (() => {
       heading: "Notes:",
       paragraphs: [
         "1. Aim each radio at the other one. Keep the path between them clear of trees and roofs.",
-        "2. Power the radio from a PoE port of the switch it uplinks to (a NetWay in the pole enclosure, or the closet switch). That switch's own surge protection serves the drop: no separate injector or surge protector.",
+        "2. The NS-5AC takes 24 V passive PoE from the adapter in its box (an 802.3af/at port does not power it): set the adapter beside the switch it uplinks to (a NetWay in the pole enclosure, or the closet switch). That switch's own surge protection serves the drop: no separate surge protector.",
         "3. Outdoor cable A7 from the switch port to the radio, with shielded RJ45 plugs. Bond the bracket to the pole or building ground.",
-        "4. Radio and its bracket by the radio's maker. Aim and align each end by the maker's sheet.",
+        "4. The radio's bracket ships with it. Aim and align each end by Ubiquiti's sheet.",
       ],
     },
   };

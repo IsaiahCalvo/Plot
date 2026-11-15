@@ -51,6 +51,8 @@ export type Closet = {
   readonly contents: readonly string[];
   /** Its place is not known yet (links/types.ts `verify`): its own label on the riser says so. */
   readonly verify?: true;
+  /** A pole enclosure: it takes only the Devices sent to it, never a floor's nearest-closet ones (Bedminster, hub job 141 gap 2). */
+  readonly pole?: true;
 };
 
 export type FloorRule = { readonly building: string; readonly buildingFloor: number; readonly closetId: string };
@@ -117,7 +119,7 @@ export type ClosetSource = {
 
 /** A model-linking Closet as the riser reads it: building blank and the default contents when unset. */
 export function riserCloset(closet: LinkCloset): Closet {
-  return { id: closet.id, name: closet.name, room: closet.room, buildingFloor: closet.buildingFloor, building: closet.building ?? "", contents: closet.contents ?? DEFAULT_CLOSET_CONTENTS, ...(closet.verify ? { verify: true as const } : {}) };
+  return { id: closet.id, name: closet.name, room: closet.room, buildingFloor: closet.buildingFloor, building: closet.building ?? "", contents: closet.contents ?? DEFAULT_CLOSET_CONTENTS, ...(closet.verify ? { verify: true as const } : {}), ...(closet.kind === "pole" ? { pole: true as const } : {}) };
 }
 
 let last: { key: readonly unknown[]; plan: ClosetPlan } | null = null;

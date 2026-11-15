@@ -77,6 +77,14 @@ export function landPoles<H extends LandHost>(before: LandHost, after: H, waitin
   if (poles.length === 0) return after;
   let host: H = after;
   for (const closet of poles) {
+    // A NetWay Plot made whose last cable just left (its Device sent to another closet) goes with it: it sat in the
+    // pole with "0 drops" and the BOM still bought it (Bedminster, hub job 141 gap 1). One he placed or typed stays.
+    for (const sw of poleSwitches(host, closet.id)) {
+      if (sw.deviceId || taken(host, sw.id).size > 0 || taken(before, sw.id).size === 0) continue;
+      host = { ...host, ...applyLinkAction(host as never, { type: "deleteEquipment", equipmentId: sw.id }) };
+    }
+  }
+  for (const closet of poles) {
     const was = new Set(waiting(before, closet).map((run) => run.id));
     const runs = waiting(host, closet).filter((run) => !was.has(run.id));
     if (runs.length === 0) continue;

@@ -55,12 +55,16 @@ export function floorHome(plan: ClosetPlan, building: string, floor: number): De
   const rule = plan.floorRules.find((item) => sameBuilding(item.building, building) && item.buildingFloor === floor);
   const ruled = rule ? plan.closets.find((closet) => closet.id === rule.closetId) : undefined;
   if (ruled) return { closet: ruled, reason: "floor" };
-  const here = plan.closets.filter((closet) => sameBuilding(closet.building, building));
+  // A pole enclosure takes only the Devices sent to it: building radios on a floor with no closet homed to the
+  // nearest pole, and the riser drew the pole linked to itself (Bedminster, hub job 141 gap 2). Poles stay in only
+  // when the job has no other closet.
+  const rooms = plan.closets.some((closet) => !closet.pole) ? plan.closets.filter((closet) => !closet.pole) : plan.closets;
+  const here = rooms.filter((closet) => sameBuilding(closet.building, building));
   const below = here.filter((closet) => closet.buildingFloor <= floor).sort((a, b) => b.buildingFloor - a.buildingFloor || mainFirst(plan, a, b));
   const above = here.filter((closet) => closet.buildingFloor > floor).sort((a, b) => a.buildingFloor - b.buildingFloor || mainFirst(plan, a, b));
   const near = below[0] ?? above[0];
   if (near) return { closet: near, reason: "nearest" };
-  const main = plan.closets.find((closet) => closet.id === plan.mainId) ?? plan.closets[0];
+  const main = rooms.find((closet) => closet.id === plan.mainId) ?? rooms[0];
   return main ? { closet: main, reason: "main" } : null;
 }
 

@@ -52,6 +52,9 @@ const LIC = {
   // gap 2). Brivo sells it through dealers by quote and publishes no part number, so the row names it in words.
   brivo: { part: "Brivo Access Door", description: "Brivo Access Cloud Subscription, per Door (term and tier per Brivo quote)", maker: "Brivo" },
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
+  // A camera added to an existing Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
+  // hub job 141 gap 4: typed by hand as "confirm part"). IPSVC-UL is i-PRO's single camera license and maintenance for Video Insight.
+  videoInsight: { part: "IPSVC-UL", description: "Video Insight Single Camera License and Maintenance, on the existing Video Insight server", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
 
 /** Door licenses a MonitorCast board comes with, by its part (i-PRO's own words on EDC's calcs). */
@@ -198,6 +201,16 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     if (!/command connector|\bCC\d{3}\b/i.test(`${device.description ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")}`)) continue;
     if (!typedLine(forTerm(LIC.camera, years).part)) add(forTerm(LIC.camera, years), device, "CC", "Video");
   }
+  // Cameras that record to a Video Insight server: the job says so on a closet's contents, a gear edit (the NVR's model)
+  // or a Device's words. Each non-Verkada camera EDC buys takes one camera license; a typed line stands.
+  if (videoInsightJob(host) && !typedParts.has(LIC.videoInsight.part)) {
+    for (const device of devices) {
+      if (blockOf(host, device)?.categoryId !== "cameras" || isOwnerFurnished(device) || isExisting(device)) continue;
+      const typical = typicalOf(host, device);
+      if (typical?.parts.some((part) => isVerkada(part.maker)) || /verkada/i.test(deviceField(device, "model"))) continue;
+      add(LIC.videoInsight, device, typical ? typicalCode(typical) : "", "Video");
+    }
+  }
   const short = [...pools.values()].filter((pool) => pool.doors.length > pool.included);
   const extra = short.reduce((sum, pool) => sum + pool.doors.length - pool.included, 0);
   // A line he already typed under Other Items (the rebuilt jobs added IPMC-UL by hand before Plot counted it) stands: no second one.
@@ -224,4 +237,13 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       const known = edit.part ? licenseNamed(edit.part) : undefined;
       return [{ ...line, ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part ? { part: edit.part } : {}), ...(known ? { description: known } : {}) }];
     });
+}
+
+/** The job records to a Video Insight server: a closet's contents, a gear edit or a Device's words name it. */
+function videoInsightJob(host: SetScheduleHost): boolean {
+  const vi = /video\s?insight/i;
+  const h = host as { readonly closets?: readonly { readonly contents?: readonly string[] }[]; readonly overrides?: unknown };
+  if ((h.closets ?? []).some((closet) => (closet.contents ?? []).some((item) => vi.test(item)))) return true;
+  if (h.overrides && vi.test(JSON.stringify(h.overrides))) return true;
+  return host.devices.some((device) => vi.test(`${device.description ?? ""} ${deviceField(device, "model")}`));
 }
