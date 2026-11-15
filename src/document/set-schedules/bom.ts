@@ -1,3 +1,4 @@
+import { chainNoun } from "./device-chain.ts";
 import { deviceSite } from "../closet-homes.ts";
 import { rs485Links } from "../riser/riser-rs485.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
@@ -668,7 +669,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       const riding = backbone.get(code) ?? 0;
       const boxes = boxesText(entry, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
-      return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
+      return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry, code)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
   return { heading: "Cables", rows: bySystem(rows, 1) };
 }
@@ -714,10 +715,10 @@ export function boxesText(entry: { runs: number; feet: number; measured: number;
 }
 
 /** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
-function runsText(entry: { runs: number; feet: number; measured: number; legs?: number; legsOpen?: number }): string {
+function runsText(entry: { runs: number; feet: number; measured: number; legs?: number; legsOpen?: number }, code = ""): string {
   const legs = entry.legs ?? 0;
-  // "8 runs looped through 106 speakers": the zone lines, and every speaker on them.
-  const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}${legs ? ` looped through ${entry.runs + legs} speakers` : ""}`;
+  // "8 runs looped through 106 speakers": the zone lines, and every speaker on them (antennas on a coax trunk, devices on a bus).
+  const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}${legs ? ` looped through ${entry.runs + legs} ${chainNoun(code)}` : ""}`;
   if (entry.measured === 0) return runs;
   const feet = `${entry.feet.toLocaleString("en-US")} ft`;
   const open = entry.runs - entry.measured + (entry.legsOpen ?? 0);

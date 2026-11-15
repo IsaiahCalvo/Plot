@@ -64,4 +64,23 @@ describe("Clinton Twp and Northern Valley (hub jobs 105, 106)", () => {
       expect(JSON.stringify(await ok("typical", "show", "N", code))).not.toContain(`Type ${code} Miscellaneous`);
     });
   });
+
+  it("runs a booster's coax as one trunk antenna to antenna, each leg landed on the one before (job 106 gaps 1-2)", async () => {
+    await inJob(async (ok, root) => {
+      const spec = path.join(root, "m7.json");
+      writeFileSync(spec, JSON.stringify(CELLULAR_M7));
+      const made = await ok("typical", "new", "N", "--kind", "misc", "--wiring", spec);
+      const code = String(made.label).replace(/^Add Typical /, "");
+      await ok("block", "add", "N", "--name", "BDA", "--figure", "equipment", "--category", "Cellular", "--typical", code);
+      await ok("block", "add", "N", "--name", "ANT", "--figure", "equipment", "--category", "Cellular");
+      await ok("device", "add", "N", "--block", "BDA", "--sheet", "B01", "--at", "5,5");
+      await ok("device", "add", "N", "--block", "ANT", "--sheet", "B01", "--at", "8,5", "--at", "11,5", "--at", "14,5", "--cable", "J2");
+      const rows = cellsOf(await ok("schedule", "show", "N", "cable")).filter((row) => row.Cable === "J2" && /^ANT/.test(row.From ?? ""));
+      expect(rows.map((row) => row.To)).toEqual(expect.arrayContaining(["ANT-1-01", "ANT-1-02"]));
+      const bom = cellsOf(await ok("schedule", "show", "N", "bom")).find((row) => row.Item === "J2");
+      expect(bom?.Where).toMatch(/looped through \d+ Devices/);
+      const check = JSON.stringify(await ok("check", "N"));
+      expect(check).not.toMatch(/ANT-1-0\d's [^"]*has no far end/);
+    });
+  });
 });

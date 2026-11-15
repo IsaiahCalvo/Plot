@@ -47,6 +47,7 @@ import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { planScaleOf } from "../pathways.ts";
 import { loopLinks, type LoopLink } from "./paging-loop.ts";
+import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
 import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { speakerHead } from "../links/resolve.ts";
@@ -714,7 +715,9 @@ function ampsWithSpeakerLines(host: SetScheduleHost): Set<string> {
 const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
   const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
   const links = loopLinks(host);
-  return links.size ? runs.map((run) => looped(host, run, links.get(run.deviceId))) : runs;
+  const chains = deviceChains(host).links;
+  if (!links.size && !chains.size) return runs;
+  return runs.map((run) => looped(host, run, links.get(run.deviceId) ?? chains.get(run.deviceId)));
 }, jobKeyLessPlotPages);
 
 /**
@@ -722,12 +725,16 @@ const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
  * amplifier (Specialty Steel gap 3): "To" names that Device, its length is the leg between them. A run he landed
  * or measured himself stays his.
  */
-function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | undefined): CableRun {
-  if (!link || !/^U1/.test(run.code) || run.part) return run;
+function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink | undefined): CableRun {
+  const chain = link && "kind" in link ? link : undefined;
+  if (!link || run.part || (chain ? run.code.toUpperCase() !== chain.code.toUpperCase() : !/^U1/.test(run.code))) return run;
   const linked = run.runId ? linkRunsOf(host, run.deviceId).find((one) => one.id === run.runId) : undefined;
   if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
   const where = deviceField(link.prev, "location").trim();
-  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: `Estimate: 70 V loop from ${link.prev.name}` } : {};
+  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name) : `Estimate: 70 V loop from ${link.prev.name}` } : {};
+  // A Verkada alarm bus run already names the board before it, terminal and all ("BE-1-01 RS-485 OUT", Mountainside gap 4):
+  // it keeps those words and only counts as a leg of the bus.
+  if (chain?.kind === "bus" && run.to.trim()) return { ...run, feed: { to: link.feed, closet: run.closet }, ...measured };
   return { ...run, to: link.prev.name, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
 }
 

@@ -1,6 +1,7 @@
 import { isVoiceLink } from "../voice-link.ts";
 import { closetNameIn } from "../closets.ts";
 import { isWork } from "../device-status.ts";
+import { deviceChains } from "../set-schedules/device-chain.ts";
 import { findCableType, isExistingCable } from "../cable-types.ts";
 import { cableSpecText, sameCable } from "../device-links.ts";
 import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } from "../device.ts";
@@ -60,6 +61,9 @@ function systemLanded(host: CheckHost, run: CableRun, device: Device | undefined
   if (!device || !run.cableTypeId) return false;
   const code = findCableType(host.cableTypes, run.cableTypeId)?.code;
   if (!code || /^A\d+$/i.test(code)) return false;
+  // A coax trunk or alarm bus passes Device to Device from its booster or panel (device-chain.ts): it ends on the
+  // Device before it, or on the head end's own splitter or bus terminals (Northern Valley, hub job 106 gap 2).
+  if (/^(J2|D3)$/i.test(code) && deviceChains(host as never).members.has(device.id)) return true;
   const typical = deviceTypical(host, device);
   return !!typical && SYSTEM_KINDS.includes(typical.kind);
 }
