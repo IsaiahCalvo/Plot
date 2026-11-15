@@ -91,6 +91,21 @@ export function rexPushButton(id = "PB", form: "Z" | "C" = "Z", face: Exclude<Fa
   };
 }
 
+/**
+ * Alarm Controls TS-14: pneumatic time-delay request-to-exit station, single gang, 1.5 in green mushroom, one NO pair
+ * (Blue leads) and one NC pair (Red leads), 2 to 60 s with no power, 2 A at 28 VDC (TS-14 datasheet and installation
+ * instructions). The form Z button B4, B5 and B8 wire: the NC pair breaks the maglock, the NO pair tells REX.
+ */
+export const ALARM_CONTROLS_TS14: PartSpec = (() => {
+  const base = rexPushButton("PB", "Z");
+  return {
+    ...base,
+    keyText: "Alarm Controls, Pneumatic Time Delay Request-to-exit Station, Form Z, TS-14",
+    productId: "Alarm Controls TS-14",
+    terminals: base.terminals.map((t) => ({ ...t, lead: t.name.startsWith("NO") ? "Blue" : "Red" })),
+  };
+})();
+
 /** ADA push-plate actuator for a door operator: terminals as Galaxy SEC-L08 prints them. */
 export function adaActuator(id: string, face: Exclude<Face, "both">): PartSpec {
   return {

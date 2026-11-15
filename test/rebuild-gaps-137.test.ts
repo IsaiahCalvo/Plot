@@ -44,3 +44,31 @@ describe("rebuild gap 137-1: an exit reader lands on its door's panel", () => {
     expect(panelOf("D Exit")).toBe(panelOf("D"));
   }, 60_000);
 });
+
+describe("rebuild gaps 137-3 and 137-4: Verkada pair maglock door, gate with a panic bar, a push button part", () => {
+  it("library B8 puts two maglocks wet on the door relay and two contacts in series on DPI", async () => {
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const b8 = builtinTypicalsLibrary().typicals.find((t) => t.id === "lib-door-b8")!;
+    expect(b8.wiring!.parts.filter((p) => p.kind === "maglock").map((p) => p.id)).toEqual(["ML", "ML2"]);
+    expect(b8.wiring!.cables.find((c) => c.id === "L4")!.homeTerminals).toEqual({ Red: "NC", Black: "COM" });
+    expect(b8.wiring!.cables.find((c) => c.id === "L3")!.conductors.map((k) => k.to[0]!.part)).toEqual(["DC", "DC2"]);
+    expect(b8.parts.find((row) => /Push Button/.test(row.description))).toMatchObject({ maker: "Alarm Controls", partNumber: "TS-14" });
+  });
+
+  it("library A30 is a rim-strike gate whose panic bar RX switch is the REX, no motion sensor", async () => {
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const a30 = builtinTypicalsLibrary().typicals.find((t) => t.id === "lib-door-a30")!;
+    expect(a30.wiring!.parts.some((p) => p.id === "REX" || /motion/i.test(p.label))).toBe(false);
+    expect(a30.wiring!.cables.find((c) => c.id === "L2")!.conductors.flatMap((k) => k.to.map((to) => to.terminal))).toEqual(["RX NO", "RX C"]);
+    expect(a30.wiring!.cables.find((c) => c.id === "L4")!.conductors.map((k) => k.to[0]!.part)).toEqual(["ES", "ES"]);
+  });
+
+  it("the TS-14 push button is a library part, and B5, B6, B7 name it", async () => {
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const lib = builtinTypicalsLibrary();
+    expect(lib.parts?.some((part) => part.id === "alarm-controls-ts-14")).toBe(true);
+    for (const id of ["lib-door-b5", "lib-door-b6", "lib-door-b7"]) {
+      expect(lib.typicals.find((t) => t.id === id)!.parts.find((row) => /Push Button/.test(row.description))?.partNumber).toBe("TS-14");
+    }
+  });
+});

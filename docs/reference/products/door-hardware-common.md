@@ -33,3 +33,18 @@ So a Plot Typical should place the resistor Block on the device side of the cabl
 - Verkada requires shielded cable on every input and lock. Many jobs use a composite door cable (reader + lock + contact + REX in one jacket).
 
 Sources: [HES 9400/9500/9600 installation instructions (copy on Cisco-Eagle)](https://www.cisco-eagle.com/uploads/WireCrafters-Specs/Electric-Strike.pdf), [Bosch DS160 product page](https://commerce.boschsecurity.com/ca/en/DS160-Series-High-Performance-Request-to-exit-Detectors/p/F.01U.364.869), [Securitron M62 (reseller)](https://qualitydoor.com/products/securitron-m62-magnalock), [1078CW-M (reseller)](https://greenwaveelectronics.com/products/utc-interlogix-formerly-ge-security-sentrol-1078cw-m-recessed-steel-door-contact-wire-leads-3-4-diameter-3-4-wide-gap-closed-loop-brown).
+
+## Alarm Controls TS-14 pneumatic time-delay push button
+
+Source: Alarm Controls TS-14 / TS-14N datasheet and the TS-14, TS-21RPN, TS-60 installation instructions (alarmax.com ts14-datasheet.pdf, read 2026-11-15).
+
+| Fact | Value |
+|---|---|
+| Plate | Single gang stainless, 1.5 in green mushroom (TS-14N: 1.75 in wide narrow plate) |
+| Contacts | One normally-open pair and one normally-closed pair (Plot's form Z button) |
+| Leads | Red: N/C contacts. Blue: N/O contacts |
+| Rating | 10 A at 35 VDC (datasheet); 2 A at 28 VDC (installation sheet) |
+| Timer | Pneumatic, 2 to 60 s, no power needed, ±10 % |
+| Depth | 2.25 in behind the plate; mount upright |
+
+Plot uses it as the push button row on B5, B6, B7 and B8 (hub job 137 gap 3) and as library part `alarm-controls-ts-14`.

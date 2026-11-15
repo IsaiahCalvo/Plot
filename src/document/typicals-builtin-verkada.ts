@@ -2,6 +2,7 @@ import { cableTypeIdFor } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_QEL, DOOR_VERKADA_STRIKE } from "./typical-gen/presets/door-verkada.ts";
 import { DOOR_VERKADA_MAGLOCK } from "./typical-gen/presets/door-verkada-maglock.ts";
+import { DOOR_VERKADA_MAGLOCK_PAIR, DOOR_VERKADA_RIM_GATE } from "./typical-gen/presets/door-verkada-pair-gate.ts";
 import { DOOR_VERKADA_INTERCOM, DOOR_VERKADA_TD63, DOOR_VERKADA_TD63_EXISTING, DOOR_VERKADA_TD53_NO_REX, DOOR_VERKADA_TD63_NO_REX, DOOR_VERKADA_TK74, DOOR_VERKADA_TS12 } from "./typical-gen/presets/door-verkada-intercom.ts";
 import { DOOR_AIPHONE_IX_DV, DOOR_AIPHONE_IX_SS, DOOR_AIPHONE_IXG_DM7, DOOR_DESK_RELEASE } from "./typical-gen/presets/door-aiphone.ts";
 import { DOOR_VERKADA_MANTRAP } from "./typical-gen/presets/door-verkada-mantrap.ts";
@@ -32,6 +33,9 @@ function part(key: number, description: string, maker = "", partNumber = "", byO
 const cables = (...codes: string[]): CableSpec => ({ kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) });
 
 const READER = (key: number) => part(key, "Card Reader", "Verkada", "AD34");
+
+/** The maglock doors' form Z push button, Alarm Controls TS-14 (hub job 137 gap 3: it printed TBD maker). */
+const PUSH_BUTTON = (key: number) => part(key, "Request-to-exit Push Button, Pneumatic Time Delay, Form Z", "Alarm Controls", "TS-14");
 
 function verkadaDoor(id: string, family: string, number: number, subtitle: string, parts: TypicalPart[], wiring: TypicalSpec, cable: CableSpec): Typical {
   const [ingress, egress, fireAlarm] = (wiring.notes?.paragraphs ?? []).map((p) => p.replace(/^[^:]+:\s*/, ""));
@@ -90,10 +94,38 @@ export const BUILTIN_B5 = verkadaDoor(
     READER(2),
     part(3, "Magnetic Lock, fail-safe", "Securitron", "M62", true),
     part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
-    part(5, "Request-to-exit Push Button, form Z"),
+    PUSH_BUTTON(5),
     part(6, "Junction Box", "", "", true),
   ],
   DOOR_VERKADA_MAGLOCK, cables("L", "D1", "E1"),
+);
+
+/** B5 on a pair of doors: a maglock and a door contact on each leaf, both locks wet on the one door relay (Guardian Moonachie, hub job 137 gap 3). */
+export const BUILTIN_B8 = verkadaDoor(
+  "lib-door-b8", "B", 8, "Verkada Pair of Doors, Two Maglocks, Two Door Contacts, REX Motion Sensor and Push Button",
+  [
+    { ...part(1, "Door Contact"), qty: 2 },
+    READER(2),
+    { ...part(3, "Magnetic Lock, fail-safe, one per leaf", "Securitron", "M62", true), qty: 2 },
+    part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
+    PUSH_BUTTON(5),
+    part(6, "Junction Box", "", "", true),
+  ],
+  DOOR_VERKADA_MAGLOCK_PAIR, cables("L", "D1", "E1"),
+);
+
+/** A pedestrian gate: rim strike, panic bar whose RX switch is the REX, no motion sensor (Guardian Moonachie, hub job 137 gap 4). */
+export const BUILTIN_A30 = verkadaDoor(
+  "lib-door-a30", "A", 30, "Verkada Pedestrian Gate, Rim Strike, Panic Bar with RX Switch",
+  [
+    part(1, "Door Contact"),
+    READER(2),
+    part(3, "Rim Exit Device (Panic Bar) with RX Switch", "", "", true),
+    part(4, "Electric Strike for Rim Exit Device, fail-secure", "", "", true),
+    part(5, "Electric Power Transfer, 2 Wires", "Von Duprin", "EPT-2"),
+    part(6, "Junction Box", "", "", true),
+  ],
+  DOOR_VERKADA_RIM_GATE, cables("L"),
 );
 
 /** EDC's main-entrance intercom door: the TD53 with its built-in reader is the door's controller, wired to A6's strike, contact and REX (ruling 2026-10-02). */
@@ -418,4 +450,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_A30, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];

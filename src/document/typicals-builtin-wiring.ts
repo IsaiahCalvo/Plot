@@ -1,5 +1,6 @@
 import { AL54_LOCK, WH32 } from "./typical-gen/presets/door-wireless-al54.ts";
 import { DOOR_MAGLOCK_SUPPLY, DOOR_MAGLOCK_SUPPLY_PAIR } from "./typical-gen/presets/door-verkada-maglock.ts";
+import { ALARM_CONTROLS_TS14 } from "./typical-gen/presets/hardware-devices.ts";
 import { TAP_7DB } from "./typical-gen/presets/cellular-parts.ts";
 import { FIELD_AMP, FIELD_BTR, FIELD_DSP, FIELD_MIX, FIELD_RX } from "./typical-gen/presets/av-field.ts";
 import { AIPHONE_IX_RS_W, AIPHONE_IX_SSA, AIPHONE_SBX_IDVF, BOSCH_DS150I, BRIVO_BSPM, BRIVO_BSPS, GRI_4400A, SCHLAGE_MT11, UNIFI_U6_PRO, UNIFI_U7_LR, VERKADA_AD34, VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
@@ -35,6 +36,9 @@ import type { Typical, TypicalPart } from "./typicals.ts";
 function part(key: number, description: string, byOthers = false): TypicalPart {
   return { key, description, maker: "", partNumber: "", byOthers };
 }
+
+/** The maglock doors' form Z push button (hub job 137 gap 3: it printed TBD maker). */
+const PUSH_BUTTON = (key: number): TypicalPart => ({ key, description: "Request-to-exit Push Button, Pneumatic Time Delay, Form Z", maker: "Alarm Controls", partNumber: "TS-14", byOthers: false });
 
 /**
  * A REX motion sensor wired by its relay only, the way SE-011 leaves L2's red
@@ -145,7 +149,7 @@ export const BUILTIN_B6: Typical = {
   title: "Layout and Wiring",
   subtitle: "Card Reader Door, Maglock on the Lock Power Supply, REX Motion Sensor and Push Button",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
-  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe", true), part(4, "Request-to-exit Motion Sensor"), part(5, "Request-to-exit Push Button, form Z"), part(6, "Junction Box", true)],
+  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe", true), part(4, "Request-to-exit Motion Sensor"), PUSH_BUTTON(5), part(6, "Junction Box", true)],
   operation: {
     ingress: "Valid card read switches the lock power supply's output and releases the magnetic lock.",
     egress: "REX motion sensor or push button breaks the magnetic lock's power directly and tells the panel's REX input.",
@@ -165,7 +169,7 @@ export const BUILTIN_B7: Typical = {
   id: "lib-door-b7",
   number: 7,
   subtitle: "Pair of Doors, Card Reader, Two Maglocks on the Lock Power Supply, REX Motion Sensor and Push Button",
-  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe, one per leaf", true), part(4, "Request-to-exit Motion Sensor"), part(5, "Request-to-exit Push Button, form Z"), part(6, "Junction Box", true)],
+  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe, one per leaf", true), part(4, "Request-to-exit Motion Sensor"), PUSH_BUTTON(5), part(6, "Junction Box", true)],
   operation: { ...BUILTIN_B6.operation, ingress: "Valid card read switches the lock power supply's output and releases both magnetic locks." },
   library: { id: "lib-door-b7", version: 1 },
   wiring: DOOR_MAGLOCK_SUPPLY_PAIR,
@@ -182,6 +186,8 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "schlage-m420p", name: "Magnetic lock, Schlage M420P (bond sensor, door position switch)", part: SCHLAGE_M420P, version: 1 },
     { id: "schlage-scan-ii", name: "REX motion sensor, Schlage SCAN II", part: SCHLAGE_SCAN_II, version: 1 },
     { id: "schlage-623rd-ex", name: "Push to exit button, Schlage 623RD-EX", part: SCHLAGE_623RD_EX, version: 1 },
+    // Guardian Moonachie (hub job 137 gap 3): the maglock doors' form Z push button printed TBD maker.
+    { id: "alarm-controls-ts-14", name: "Push button, pneumatic time delay, form Z, Alarm Controls TS-14", part: ALARM_CONTROLS_TS14, version: 1 },
     // The CB62-E as library Typical Q5 draws it, so a Q1 drawn with the CB53-E can take it (YMCA Camp Mason, Nov 9 audit E1).
     { id: "verkada-cb62-e", name: "Bullet camera, Verkada CB62-E", part: EDC_Q5.parts.find((p) => p.id === "CAM")!, version: 1 },
     { id: "verkada-cb52-e", name: "Bullet camera, Verkada CB52-E", part: EDC_Q6.parts.find((p) => p.id === "CAM")!, version: 1 },
