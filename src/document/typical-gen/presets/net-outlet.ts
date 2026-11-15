@@ -141,7 +141,8 @@ export const INTERCOM_K1: TypicalSpec = (() => {
   };
   // The outlet sits behind the station, at its height.
   const raised = (part: PartSpec): PartSpec => ({ ...part, mount: station.mount });
-  const parts = base.parts.flatMap((part) => (part.id === "DEV" ? [station, kit] : part.id === "MR" ? [raised({ ...part, keyText: "Two-Gang Mud Ring, 5/8\" Raise", productId: "Two-gang mud ring, 5/8 in" })] : [raised(part)]));
+  // The station leads: key 1 and the BOM's first row (hub job 133 re-issue: the faceplate led K1's row).
+  const parts = [station, kit, ...base.parts.flatMap((part) => (part.id === "DEV" ? [] : part.id === "MR" ? [raised({ ...part, keyText: "Two-Gang Mud Ring, 5/8\" Raise", productId: "Two-gang mud ring, 5/8 in" })] : [raised(part)]))];
   return {
     ...base,
     title: "Intercom Type K1 Installation and Wiring Detail",

@@ -235,6 +235,9 @@ export const MOUNTS: Record<string, Product> = {
   // (QCN500 operating instructions, method A: WV-QWL501 with its mount bracket; i-PRO's calculator buys all three per camera).
   "WV-QWL501-W": mnt("i-PRO", "WV-QWL501-W", "Wall Mount Bracket", "iproWallQWL501", "arm", 8, 2.8),
   "WV-QSR503-W": mnt("i-PRO", "WV-QSR503-W", "Shroud Mount Bracket", "iproShroudQSR503", "pendant", 11.81, 2),
+  // OneKey Highland (hub job 133) and job 85: i-PRO's 4-screw mount bracket adapters, drawn with the QSR503's art (no size read).
+  "WV-QSR506-W": mnt("i-PRO", "WV-QSR506-W", "4-Screw Mount Bracket", "iproShroudQSR503", "pendant", 11.81, 2),
+  "WV-QSR501-W": mnt("i-PRO", "WV-QSR501-W", "4-Screw Mount Bracket", "iproShroudQSR503", "pendant", 11.81, 2),
   "WV-QCN500-W": mnt("i-PRO", "WV-QCN500-W", "Corner Mount Bracket", "iproCornerQCN", "bracket", 3, 7),
   "WV-QPL500-W": mnt("i-PRO", "WV-QPL500-W", "Pole Mount Bracket", "iproPoleQPL", "bracket", 2.6, 8),
   "WV-QEM500-W": mnt("i-PRO", "WV-QEM500-W", "Embedded Mount Bracket", "iproEmbedQEM", "recessed", 8, 3.8),

@@ -113,5 +113,8 @@ describe("rebuild gap 133-3", () => {
     const bom = await ok("schedule", "show", "H", "bom");
     const parts = bom.groups.flatMap((g: { rows: { cells: Record<string, string> }[] }) => g.rows).map((row: { cells: Record<string, string> }) => row.cells["Part Number"]);
     expect(parts).toEqual(expect.arrayContaining(["IXG-2C7", "IXG-FMK-2C7", "IXG-DM7-HIDA", "SBX-IXGDM7"]));
+    // One mobile app gateway for the system, and the station leads K1's rows.
+    expect(parts.filter((part: string) => part === "IXGW-TGW")).toHaveLength(1);
+    expect(k1.parts[0]!.partNumber).toBe("IXG-2C7");
   }, 60_000);
 });

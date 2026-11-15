@@ -168,6 +168,8 @@ export function missingFacts(host: Host & { readonly stencil: Stencil }, device:
     partNumber: !!deviceField(device, "model").trim() || !!typical?.parts.some((row) => row.partNumber.trim()) || !!wiring?.parts.some((part) => /\S+ \S+/.test(part.productId)),
     voltage:
       !!wiring?.parts.some((part) => part.poe || part.drawMa || part.kind === "powerSupply" || POWERED.has(part.productId)) || VOLTS.test(words) || (!!wiring && unpowered(wiring)) ||
+      // The Device's own words: "Cellular Gateway with 90 W PoE injector", Location "power: 120 V outlet on the pole" (Haledon, hub job 88).
+      VOLTS.test(`${device.description ?? ""} ${deviceField(device, "location")}`) ||
       // A battery lock says so in its notes: "The lock runs on four AA batteries" (Mt Vernon gap 2, an owner's ENGAGE BE467F).
       /\bbatter(y|ies)\b/i.test([...(typical?.notes ?? []), ...(wiring?.notes?.paragraphs ?? [])].join(" ")),
     cable: hasCable(device, typical),

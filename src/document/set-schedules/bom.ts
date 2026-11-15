@@ -549,6 +549,13 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     }
     parts.set(key, entry);
   }
+  // An Aiphone IXG multi-tenant system takes one IXGW-TGW, so door calls reach the tenants' phones (OneKey Highland, hub
+  // job 133: bought by bom add). One per job with IXG tenant stations, unless a Typical keys it or a line is typed.
+  const ixg = devices.filter((device) => isWork(device) && keys(device, /^IXG-(2C7|DM7)/i));
+  if (ixg.some((device) => keys(device, /^IXG-2C7/i)) && !typedItems.has("IXGW-TGW") && !devices.some((device) => keys(device, /^IXGW-TGW/i))) {
+    const entry = { maker: "Aiphone", part: "IXGW-TGW", description: "IXG Series Mobile App and Cellular Gateway, one per system, DIN rail in the head end", qty: 1, codes: new Set<string>(), ids: new Set(ixg.map((device) => device.id)), systems: new Set<BomSystem>(ixg.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
+    parts.set("aiphone\u0000ixgw-tgw", entry);
+  }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
   const controller = [...parts.values()].find((entry) => entry.part.toUpperCase() === "NQ-SYSCTRL" && !entry.byOthers);
