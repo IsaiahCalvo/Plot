@@ -30,5 +30,7 @@ describe("an EDC order code over a drawn maker part (hub job 114 gap 4)", () => 
     const host = (number: string, maker: string) => ({ typicals: [typical(number, maker)] as never[], devices: [{ typical: { kind: "ref", typicalId: "t1" } }] });
     expect(drawnPartClashes(host("LENSPAGHEAD2", "Eastern DataComm"))).toEqual([]);
     expect(drawnPartClashes(host("TPU-250", "Bogen"))).toHaveLength(1);
+    // OneKey Omega (hub job 85): an owner-furnished row names no product, so it never disagrees with the drawing.
+    expect(drawnPartClashes(host("Owner furnished", "Owner furnished"))).toEqual([]);
   });
 });

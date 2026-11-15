@@ -95,7 +95,8 @@ export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; 
       // A stand-in or plain-words part ("Recessed door contact, closed loop (placeholder)", "Pneumatic
       // time-delay push button, form Z") draws no one maker's product; nor does a row with no model.
       const model = modelOf(drawn);
-      if (!model || /included|in the lock|built.?in|by others|existing/i.test(number)) continue;
+      // An owner-furnished row ("Owner furnished", OneKey Omega, hub job 85) or a TBD names no product to match.
+      if (!model || /included|in the lock|built.?in|by others|existing|owner|furnished|\bOFE\b|\bOFCI\b|^TBD$/i.test(number)) continue;
       if (sameProduct(squash(number), model) || edcPartFor(squash(number), model) || edcOrderCode(row, number.toUpperCase())) continue;
       out.push({ typical: typicalCode(typical), key: key!, row: [row.maker.trim(), number].filter(Boolean).join(" "), drawn });
     }
