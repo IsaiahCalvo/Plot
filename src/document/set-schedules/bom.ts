@@ -1,4 +1,5 @@
 import { rs485Links } from "../riser/riser-rs485.ts";
+import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
@@ -449,15 +450,23 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     parts.set("\u0000desk-stand", { maker: DESK_STAND.maker, part: DESK_STAND.part, description: DESK_STAND.description, qty: desks.length, codes: new Set([block]), ids: new Set(desks.map((device) => device.id)), systems: new Set(desks.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
   // A camera on reused coax reaches its closet's coax switch through an NVT EC-Link at the camera: one each, the Plus
-  // (PoE+) for a PoE++ camera, unless its Typical keys one (Collier NYC and Hardyston, hub jobs 135, 129 and 125: all
+  // (PoE+) for a PoE++ camera or one on an EC10 head end, unless its Typical keys one (Collier NYC and Hardyston, hub jobs 135, 129 and 125: all
   // were bom adds). The coax switch itself is the closet's typed switch box.
   const onCoax = devices.filter((device) => {
     if (device.cable?.kind !== "list" || !isWork(device)) return false;
     if (!device.cable.items.some((item) => isCoaxReuseType(host.cableTypes?.find((type) => type.id === item.cableTypeId)))) return false;
     return !(typicalOf(host, device)?.parts ?? []).some((row) => /\bNV-?EC|EC-?Link/i.test(`${row.partNumber} ${row.description}`) && !/junction box|houses/i.test(row.description));
   });
+  const linkClosets = closetsOf(host as never);
+  const ecOnly = new Map<string, boolean>();
+  const onEc = (device: Device): boolean => {
+    const closet = homeClosetOf(host as never, device)?.closet;
+    if (!closet) return false;
+    if (!ecOnly.has(closet.id)) ecOnly.set(closet.id, coaxOnEcHeadEnd(host as never, linkClosets.find((one) => one.id === closet.id) ?? closet));
+    return ecOnly.get(closet.id)!;
+  };
   for (const plus of [false, true]) {
-    const users = onCoax.filter((device) => needsPoePlusPlus(host as never, device) === plus);
+    const users = onCoax.filter((device) => (needsPoePlusPlus(host as never, device) || onEc(device)) === plus);
     if (users.length === 0) continue;
     const part = plus ? "NV-ECLK-PLS" : "NV-ECLK";
     const words = plus ? "EC-Link Plus Ethernet over Coax Adapter (PoE+), at the camera" : "EC-Link Ethernet over Coax Adapter, at the camera";

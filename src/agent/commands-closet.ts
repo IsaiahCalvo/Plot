@@ -228,13 +228,17 @@ export const CLOSET_COMMANDS: Command[] = [
     name: "closet land-all",
     usage: "plot closet land-all <job> [<closet>]",
     summary: 'Land every data cable homed to a closet that has no far end on that closet\'s switch, one free port each in tag order, as the Links pane\'s "Land all" does. A closet with no switch gets a new one, "SW-MDF". With no closet, every closet that has cables waiting.',
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
+    run: (ctx, args) => {
+      let notes: string[] = [];
+      const result = write(ctx, args, (doc) => {
         const ref = args.positional[1];
         const plans = ref === undefined ? landAllPlans(doc) : [landAllPlan(doc, findClosetRef(doc, ref))].flatMap((plan) => plan ?? []);
         if (plans.length === 0) throw new ArgsError(ref === undefined ? "No closet has data cables waiting for a switch port." : `No data cables homed to ${ref} wait for a switch port.`);
+        notes = plans.flatMap((plan) => plan.note ?? []);
         return plans.map((plan) => plan.action as PlotAction);
-      }, "Land all"),
+      }, "Land all");
+      return notes.length ? { ...result, notes } : result;
+    },
   },
   {
     name: "sheet building",

@@ -1,5 +1,5 @@
 import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
-import { isDataType } from "../links/slots.ts";
+import { isCoaxReuseType, isDataType } from "../links/slots.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
 import { pagingZones, zoneLine } from "../systems/paging-zones.ts";
@@ -22,7 +22,7 @@ import { PAGING_CABINET, pagingCabinetWith, schoolHeads } from "../gear-model/sc
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
-import { newSwitchName, pagingHeadFor, type LandHost } from "../land-all.ts";
+import { addedSwitches, newSwitchName, pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetsOf as linkClosetsOf } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
@@ -195,7 +195,7 @@ const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands:
 export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: number, closets?: readonly Closet[]): ClosetGear {
   const warnings: string[] = [];
   const runs = new Map<string, number>();
-  const doors: Device[] = [], cat6: Device[] = [], reusedData: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
+  const doors: Device[] = [], cat6: Device[] = [], reusedData: Device[] = [], coaxData: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
   let fiber = false, nvr = false;
   // Where each alarm Device's own run starts: a zone on an expander out in the building, or an expander
   // chained off the one before it, never reaches this closet (Mountainside gap 16).
@@ -241,7 +241,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
         continue;
       } else if (isCat6) {
         // An amplifier's CAT6 lands on the paging head end's own TL-SG1016PE, not a rack switch port (CLI-E2E-2).
-        if (!pagingHeadFor(host as unknown as LandHost, device)) for (let k = 0; k < run.count; k += 1) (reused ? reusedData : cat6).push(device);
+        if (!pagingHeadFor(host as unknown as LandHost, device)) for (let k = 0; k < run.count; k += 1) (reused ? (isCoaxReuseType(type) ? coaxData : reusedData) : cat6).push(device);
       }
       else if (run.code === "A4") for (let k = 0; k < run.count; k += 1) cat6a.push(device);
       else if (run.code === "U1") paging.push(device);
@@ -342,13 +342,19 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     const camera = closet.field.find((d) => d.id === box.lands[0]?.deviceId);
     if (camera) warnings.push(poePlusPlusWarning(camera));
   }
+  // Reused coax lands on the closet's coax switch (an NVT CLEER he added), not a rack switch port; with none, it counts
+  // on the rack switch as before (Collier, hub job 135 re-check: the JL682A read "Switches 35 drops").
+  const coaxEdits = [...edits].filter(([key, edit]) => key.startsWith("add#") && edit.box && !edit.hidden && edit.model && "partNumber" in edit.model && COAX_SWITCH_WORDS.test(`${edit.model.partNumber} ${edit.model.description ?? ""}`));
+  if (coaxEdits.length === 0) reusedData.push(...coaxData);
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
   const nvrTag = rackNvr ? nvrTagFor(host, closet, all) : undefined;
   // A recorder he hid takes no patch panel or switch port (Wildwood gap 7: NVR-2 hidden, still on PP-1 and SW-IDF 1).
   if (nvrTag && !edits.get("nvr")?.hidden) own.push({ tag: nvrTag });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
-  const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
+  // A coax switch Land all made from a box he added (SW-1, a CLEER) is that box, not the rack's switch.
+  const coaxNames = new Set(addedSwitches(host as unknown as LandHost, { id: closet.key } as never).filter((one) => one.coax).map((one) => one.name.toUpperCase()));
+  const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim() && !coaxNames.has(e.name.trim().toUpperCase())).map((e) => e.name.trim());
   // Before Land all names the closet's switch, the rack already prints the name it will give (SW-MDF), as the
   // Patching Schedule does, so Land all never renames a SW-1 he has read on the wall layout (River Edge gap 18).
   const modelClosets = linkClosetsOf(host as never);
@@ -382,6 +388,19 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       taken.add(`${prefix}-${n}`);
       wall[k] = { ...g, tag: `${prefix}-${n}` };
     });
+  }
+  if (coaxEdits.length) {
+    let left = coaxData;
+    const boxes = [...wall, ...(rack?.items ?? [])].filter((g) => g.kind === "networkSwitch" && COAX_SWITCH_WORDS.test(`${g.partNumber} ${g.description}`));
+    for (const box of boxes) {
+      const here = left.slice(0, Math.max(0, coaxPorts(box) - box.lands.length));
+      left = left.slice(here.length);
+      const landed = { ...box, lands: [...box.lands, ...here.map((d, n) => ({ deviceId: d.id, tag: d.name, code: "", at: d.patch.switchPort.trim() || `Port ${box.lands.length + n + 1}` }))] };
+      const inWall = wall.indexOf(box);
+      if (inWall >= 0) wall[inWall] = landed;
+      else if (rack) (rack.items as GearItem[])[rack.items.indexOf(box)] = landed;
+    }
+    if (left.length) warnings.push(`${left.length} reused coax camera${left.length > 1 ? "s have" : " has"} no port on the coax switch${boxes.length > 1 ? "es" : ""} ${boxes.map((g) => g.tag).join(", ")}: add another coax switch or an EC-Link head-end module.`);
   }
   if (rack?.onWall) wall.unshift(rack.frame);
   if (closet.implicit) warnings.unshift("No ACP or switch is on the plan, so Plot made one closet for the whole job. Put one in the closet's room to name it.");
@@ -476,4 +495,13 @@ function cablingByOthers(host: WallFieldHost, drops: readonly Device[]): boolean
   };
   const codes = drops.flatMap((device) => homeRunsOf(host, device).map((run) => run.code)).filter((code) => /^A\d+$/i.test(code));
   return codes.length > 0 && codes.every(unbought);
+}
+
+const COAX_SWITCH_WORDS = /\bCLR\b|NV-CLR|CLEER|\bcoax\b|\bEoC\b|\bNV-?EC-?10\b/i;
+
+/** A coax switch's port count: "24-port" said, NV-CLR-024's digits, or the catalog box's SW24. */
+function coaxPorts(box: GearItem): number {
+  const text = `${box.partNumber} ${box.description}`;
+  const said = /\b(\d{1,2})[- ]?port\b/i.exec(text)?.[1] ?? /\bNV-CLR-0*(\d{1,2})\b/i.exec(text)?.[1] ?? /\bNV-?EC-?(\d{1,2})\b/i.exec(text)?.[1] ?? /^SW(\d+)$/i.exec(box.id ?? "")?.[1];
+  return Number(said) || 24;
 }

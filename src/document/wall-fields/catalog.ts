@@ -164,12 +164,27 @@ export function standInFor(text: string): Equipment | undefined {
   const part = text.trim().toUpperCase();
   const netgear = /^(?:GSM|XSM|MSM|GS|XS)\d{1,2}(\d{2})/.exec(part);
   // NVT Phybridge CLEER coax/UTP switches: NV-CLR-024-10G is 24 ports (job 135 gap 4).
-  const cleer = /^NV-CLR-0*(\d{1,2})\b/.exec(part);
+  const cleer = /^NV-CLR-0*(\d{1,2})\b/.exec(part) ?? /^NV-?EC-?(\d{1,2})\b/.exec(part);
   const ports = netgear ? Number(netgear[1]) : cleer ? Number(cleer[1]) : Number(/(\d+)[- ]?PORT/.exec(part)?.[1] ?? NaN);
   const isSwitch = netgear || cleer || /^(?:JL\d{3}A|C9[23]\d{2}|CBS\d{3}|SG\d{3}|USW|M4[23]50|MS\d{3}|ICX\d{4}|EX\d{4})/.test(part) || /\bSWITCH\b/.test(part);
   if (!isSwitch) return undefined;
   if (Number.isFinite(ports) && ports > 0) return ports <= 8 ? GEAR.SW8! : ports <= 28 ? GEAR.SW24! : GEAR.SW48!;
   return GEAR.SW24!;
+}
+
+/**
+ * The maker and words a typed switch part prints when he gave none: the BOM row read "PoE Switch, 24P | TBD" for
+ * NV-CLR-024-10G (Collier, hub job 135 re-check). Empty when the prefix names no maker Plot knows.
+ */
+export function standInWords(text: string): { maker?: string; description?: string } {
+  const part = text.trim().toUpperCase();
+  const cleer = /^NV-CLR-0*(\d{1,2})/.exec(part);
+  if (cleer) return { maker: "NVT Phybridge", description: `CLEER ${Number(cleer[1])}-Port EoC PoE+ Switch${/10G/.test(part) ? ", 10G Uplink" : ""}` };
+  const ec = /^NV-?EC-?(\d{1,2})\b/.exec(part);
+  if (ec) return { maker: "NVT Phybridge", description: `EC-Link ${Number(ec[1])}-Port Coax Head-End Switch` };
+  const makers: [RegExp, string][] = [[/^NV-/, "NVT Phybridge"], [/^(?:GSM|XSM|MSM|GS|XS)\d/, "Netgear"], [/^JL\d{3}A/, "HPE Aruba"], [/^(?:C9[23]\d{2}|CBS\d{3}|SG\d{3})/, "Cisco"], [/^MS\d{3}/, "Cisco Meraki"], [/^USW/, "Ubiquiti"], [/^ICX\d{4}/, "Ruckus"], [/^EX\d{4}/, "Juniper"], [/^M4[23]50/, "Netgear"]];
+  const maker = makers.find(([test]) => test.test(part))?.[1];
+  return maker ? { maker } : {};
 }
 
 /** Wall racks by size, then the floor rack. */

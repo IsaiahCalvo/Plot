@@ -1,5 +1,5 @@
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
-import { addableGear, findGear, GEAR, standInFor, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
+import { addableGear, findGear, GEAR, standInFor, standInWords, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
 import { closetKeyOf } from "../document/wall-fields/closets.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import type { ClosetGear, GearItem } from "../document/wall-fields/gear.ts";
@@ -36,7 +36,7 @@ const catalogLine = (eq: Equipment) => ({ id: eq.id, kind: eq.kind, maker: eq.ma
 
 /** Why Plot put the box there, in a few words. */
 function whyChosen(item: GearItem, gear: ClosetGear): string {
-  if (item.added) return "You added it";
+  if (item.added) return item.kind === "networkSwitch" && item.lands.length ? `You added it. Switches ${item.lands.length} drops` : "You added it";
   const lands = item.lands.length;
   switch (item.kind) {
     case "rack": return `Holds ${gear.rack?.items.reduce((s, g) => s + (g.units ?? 0), 0) ?? 0}U of gear`;
@@ -176,7 +176,10 @@ export const GEAR_COMMANDS: Command[] = [
         const made = closetBoxes(now).find((row) => !had.has(row.item.key) && !row.hidden);
         if (!made) return add;
         const typed = typedFlags(args, model);
-        return [...add, ...(guard(() => modelActions(now, made, typed ?? model, "cli")) as PlotAction[])];
+        // A stand-in prints its maker and words, not the box it stands in for (NV-CLR-024-10G read "PoE Switch, 24P | TBD").
+        const words = stand ? standInWords(model) : {};
+        const full = Object.keys(words).length ? { ...words, ...(typed ?? { partNumber: model }) } : typed ?? model;
+        return [...add, ...(guard(() => modelActions(now, made, full, "cli")) as PlotAction[])];
       }, "Add a box"),
   },
   {

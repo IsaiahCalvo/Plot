@@ -74,4 +74,41 @@ describe("rebuild gaps 135 (CLI)", () => {
     expect(drawnPartClashes((await openJob(root, "C")).document as never)).toEqual([]);
     void doc;
   }, 60_000);
+
+  it("re-check: land-all puts every coax camera on the coax switches in turn, none on the CAT6 switch, plan-less too", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "g135c-"));
+    const run = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await run("job", "new", "C", "--name", "C");
+    await run("cable", "add", "C", "--code", "X1", "--description", "Existing RG59 Coax (EC-Link)", "--existing", "yes");
+    await run("closet", "add", "C", "--floor", "1", "--name", "MDF");
+    await run("device", "add", "C", "--block", "C", ...Array.from({ length: 26 }, (_, k) => ["--at", `${k + 1},5`]).flat());
+    const tags = ((await run("device", "list", "C")) as { device: string }[]).map((d) => d.device);
+    await run("device", "set", "C", ...tags, "--cable", "X1");
+    const bomParts = async () => {
+      const { openJob } = await import("../src/agent/session.ts");
+      return bomSchedule((await openJob(root, "C")).document as never).groups.flatMap((g) => g.rows.map((r) => r.cells as unknown as string[])).filter((r) => /NV-ECLK/.test(r[4] ?? "")).map((r) => `${r[4]} ${r[5]}`);
+    };
+    // EC10 head ends alone: every coax camera takes the EC-Link Plus (Lodi, job 125).
+    await run("gear", "add", "C", "MDF", "NV-EC-10");
+    expect(await bomParts()).toEqual(["NV-ECLK-PLS 26"]);
+    await run("gear", "add", "C", "MDF", "NV-CLR-024-10G");
+    expect(await bomParts()).toEqual(["NV-ECLK 26"]);
+    await run("closet", "land-all", "C", "MDF");
+    const by = new Map<string, number>();
+    for (const d of (await run("device", "list", "C")) as { patch: { switch?: string } }[]) by.set(d.patch.switch ?? "", (by.get(d.patch.switch ?? "") ?? 0) + 1);
+    expect(Object.fromEntries(by)).toEqual({ "SW-1": 10, "SW-2": 16 });
+    const gear = (await run("gear", "list", "C", "MDF")).closets[0] as { boxes: { tag: string; kind: string; maker: string; model: string; description: string; why: string }[]; warnings: string[] };
+    const switches = gear.boxes.filter((b) => b.kind === "networkSwitch");
+    expect(switches.find((b) => b.model === "NV-CLR-024-10G")).toMatchObject({ tag: "SW-2", maker: "NVT Phybridge", description: "CLEER 24-Port EoC PoE+ Switch, 10G Uplink", why: "You added it. Switches 16 drops" });
+    expect(switches.find((b) => b.model === "NV-EC-10")).toMatchObject({ tag: "SW-1", why: "You added it. Switches 10 drops" });
+    expect(gear.warnings).toEqual([]);
+  }, 90_000);
 });

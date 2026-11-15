@@ -450,11 +450,11 @@ export const DEVICE_COMMANDS: Command[] = [
   { name: "cable list", usage: "plot cable list <job>", summary: "The job's Cable Types (codes printed in the bubbles and the Legend).", run: (ctx, args) => read(ctx, args, cableTypeList) },
   {
     name: "cable add",
-    usage: 'plot cable add <job> --code L6 --description "18AWG 2C" --application "Lock power" [--installation "Plenum, Indoor"] [--maker M] [--partNumber P] [--existing] [--by others]',
+    usage: 'plot cable add <job> --code L6 --description "18AWG 2C" --application "Lock power" [--installation "Plenum, Indoor"] [--maker M] [--partNumber P] [--existing [yes|no]] [--by others]',
     summary: "Add a Cable Type.",
     run: (ctx, args) =>
       write(ctx, args, [
-        { type: "addCableType", cableType: { code: need(args, "code", "the cable code"), description: flag(args, "description") ?? "", application: flag(args, "application") ?? "", installation: flag(args, "installation") ?? "", maker: flag(args, "maker") ?? "", partNumber: flag(args, "partNumber") ?? "", ...(bool(args, "existing") ? { existing: true } : {}), ...(flag(args, "by") === "others" ? { byOthers: true } : {}) } },
+        { type: "addCableType", cableType: { code: need(args, "code", "the cable code"), description: flag(args, "description") ?? "", application: flag(args, "application") ?? "", installation: flag(args, "installation") ?? "", maker: flag(args, "maker") ?? "", partNumber: flag(args, "partNumber") ?? "", ...(bool(args, "existing") || /^(yes|y)$/i.test(flag(args, "existing") ?? "") ? { existing: true } : {}), ...(flag(args, "by") === "others" ? { byOthers: true } : {}) } },
       ]),
   },
   {
