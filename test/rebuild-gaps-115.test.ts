@@ -29,4 +29,13 @@ describe("a chained gateway runs from the one before it (gap 1)", () => {
     expect(second.Pathway).toContain(`chained from ${first.From}`);
     expect(parseInt(second.Length!, 10)).toBeLessThan(parseInt(first.Length!, 10));
   });
+
+  it("gap 2: the Aperio AH30 hub is a library Typical (M19), a 16-lock gateway on a back box", async () => {
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const { gatewayProductOf } = await import("../src/document/panel-layout/wireless.ts");
+    const m19 = builtinTypicalsLibrary().typicals.find((t) => t.id === "lib-misc-m19")!;
+    expect(m19.parts[0]?.partNumber).toBe("AH30");
+    expect(m19.parts[0]?.description).toMatch(/Single Gang Box/);
+    expect(gatewayProductOf(m19.wiring!)).toMatchObject({ model: "AH30", locks: 16, type: "M19" });
+  });
 });

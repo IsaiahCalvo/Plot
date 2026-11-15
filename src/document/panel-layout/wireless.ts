@@ -63,10 +63,13 @@ const WH32_GATEWAY: GatewayProduct = { model: "WH32", name: "Verkada WH32", type
 /** Verkada's own hubs, a GWE and a PIM400-485 sold under its name (Norwood, hub job 113): the same radios, their own Typicals. */
 const VERKADA_GWE_GATEWAY: GatewayProduct = { ...GWE_GATEWAY, model: "ACCX-HUB-GWE", name: "Verkada ACCX-HUB-GWE", type: "M17" };
 const VERKADA_PIM_GATEWAY: GatewayProduct = { ...PIM400_GATEWAY, model: "ACCX-HUB-PIM", name: "Verkada ACCX-HUB-PIM", type: "M18" };
+/** ASSA ABLOY Aperio AH30 RS-485 hub (Aperio HUB data sheet: 16 locks, 25 m; South River HS, hub job 115). */
+const AH30_GATEWAY: GatewayProduct = { model: "AH30", name: "ASSA ABLOY Aperio AH30", type: "M19", line: null, locks: 16, reachFt: 82, source: "Aperio HUB data sheet" };
 /** Every gateway Plot knows, and the words that name it on a Typical's part. */
 const GATEWAYS: readonly (readonly [RegExp, GatewayProduct])[] = [
   [/ACCX-HUB-GWE/i, VERKADA_GWE_GATEWAY],
   [/ACCX-HUB-PIM/i, VERKADA_PIM_GATEWAY],
+  [/\bAH30\b/i, AH30_GATEWAY],
   [/\bWH32\b/i, WH32_GATEWAY],
   [/PIM400-?1501/i, PIM1501_GATEWAY],
   [/PIM400/i, PIM400_GATEWAY],

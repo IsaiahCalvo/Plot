@@ -18,6 +18,7 @@ import { BUILTIN_INTRUSION } from "./typicals-builtin-intrusion.ts";
 import { DOOR_WIRELESS_C1 } from "./typical-gen/presets/door-wireless-c1.ts";
 import { GATEWAY_M4, GATEWAY_M18 } from "./typical-gen/presets/gateway-pim.ts";
 import { GATEWAY_M10, GATEWAY_M17 } from "./typical-gen/presets/gateway-gwe.ts";
+import { GATEWAY_M19 } from "./typical-gen/presets/gateway-aperio.ts";
 import { DOOR_WIRELESS_C4, GATEWAY_M16 } from "./typical-gen/presets/door-wireless-al54.ts";
 import { GATEWAY_M12 } from "./typical-gen/presets/gateway-pim1501.ts";
 import { SERVER_M13 } from "./typical-gen/presets/server-shelf.ts";
@@ -182,6 +183,8 @@ const BUILTIN_M16: Typical = systemTypical(GATEWAY_M16, "misc", "Wireless Lock G
 /** M17 and M18: Verkada's own ENGAGE and PIM hubs (ACCX-HUB-GWE, ACCX-HUB-PIM) on an AC12's RS-485 bus (Norwood, hub job 113). */
 const BUILTIN_M17: Typical = systemTypical(GATEWAY_M17, "misc", "Wireless Lock Hub (Verkada ACCX-HUB-GWE for ENGAGE Locks)", ["Verkada"]);
 const BUILTIN_M18: Typical = systemTypical(GATEWAY_M18, "misc", "Wireless Lock Hub (Verkada ACCX-HUB-PIM for AD-400 Locks)", ["Verkada"]);
+/** M19: an Aperio AH30 RS-485 hub for Aperio locks on a Verkada AC42 (South River HS, hub job 115). */
+const BUILTIN_M19: Typical = systemTypical(GATEWAY_M19, "misc", "Wireless Lock Hub (ASSA ABLOY Aperio AH30)", ["ASSA ABLOY"]);
 
 /** M12: the AD-400 hub that is its own controller, a Schlage PIM400-1501 on PoE, one CAT6 to the switch. */
 const BUILTIN_M12: Typical = systemTypical(GATEWAY_M12, "misc", "Wireless Lock Hub with Controller (Schlage PIM400-1501, PoE)", ["Schlage"]);
@@ -216,7 +219,7 @@ export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M19, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",
