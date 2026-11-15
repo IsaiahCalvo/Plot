@@ -165,7 +165,8 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     if (build.family !== "verkada") continue;
     const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
     // An intercom door pinned to a port (its relay into the panel) is still in the intercom's license (hub job 98 gap 3).
-    for (const landing of build.landings) if (!gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf && !isIntercomDoor(landing.door)) onVerkada.add(landing.door.lead.id);
+    // A door monitor point on an AUX input takes no door license (hub job 138 gap 1: EDC's calculator bought none).
+    for (const landing of build.landings) if (!landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf && !isIntercomDoor(landing.door)) onVerkada.add(landing.door.lead.id);
     for (const lock of build.wireless) onVerkada.add(lock.door.lead.id);
   }
   // A license line he already typed under Other Items (Hardyston's LIC-VX before Plot counted it) stands: no second one.

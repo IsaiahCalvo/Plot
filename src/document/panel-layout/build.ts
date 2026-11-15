@@ -87,14 +87,28 @@ export interface Landing {
   readonly kept?: true;
   /** The board's 12 V AUX is full, so the motion sensor takes 12 V from AUX2 or its own reader port (rex-power.ts). */
   readonly rexPower?: RexPower;
-  /** A door monitor point (E1): `port` is its input on an MR16IN, not a door port. */
+  /** A door monitor point (E1, E2): `port` is its input on an MR16IN, or a Verkada controller's AUX input, not a door port. */
   readonly input?: true;
 }
 
-/** Where a landing sits on its board: "Door 2", or "AUX" for an M4 gateway on an AC41. */
-export function portText(landing: Pick<Landing, "board" | "port" | "aux">): string {
+/** Where a landing sits on its board: "Door 2", "AUX" for an M4 gateway on an AC41, "AUX IN1" for a monitor point on a Verkada controller. */
+export function portText(landing: Pick<Landing, "board" | "port" | "aux"> & { readonly input?: true }): string {
   if (!landing.board) return "";
+  if (landing.input && landing.board.product.maker === "Verkada") return verkadaInputWord(landing.board.product, landing.port);
   return landing.aux ? "AUX" : `${landing.board.product.portWord} ${landing.port}`;
+}
+
+/**
+ * A Verkada controller's general inputs, where a door monitor point lands (Our Lady Star of the Sea, hub job 138
+ * gap 1: three DPI-only doors each took an AC42 door port and a door license). The AC42, AC43, AC41 and AC62 print
+ * AUX IN1 and AUX IN2, each with its GND; the AC12 one AUX input (catalog.ts, from the install guides).
+ */
+export function verkadaInputs(board: Pick<Board, "model" | "shared">): number {
+  return board.shared.filter((name) => /^AUX( IN\d)?$/.test(name)).length;
+}
+
+export function verkadaInputWord(board: Pick<Board, "model" | "shared">, port: number): string {
+  return board.shared.includes("AUX IN1") ? `AUX IN${port}` : "AUX";
 }
 
 /** A wireless lock on this panel: it lands by radio on its gateway, not on a door port. */
@@ -476,7 +490,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // A subpanel enclosure has no controller of its own, so a gateway there lands on an MR52's reader port.
   const mercuryBus = (family === "mercury" || family === "ipro") && pims > 0 && !sub;
   // Door-ajar points ride MR16IN inputs on a Mercury or i-PRO panel, sixteen to a module, and take no reader port.
-  const monitors = family === "mercury" || family === "ipro" ? doors.filter(isMonitorDoor) : [];
+  // On a Verkada panel they ride the controllers' AUX inputs, two to an AC42 (hub job 138 gap 1).
+  const monitors = family === "mercury" || family === "ipro" || family === "verkada" ? doors.filter(isMonitorDoor) : [];
   // Mercury: each chain of up to 8 gateways shares one controller's Reader 1, so a chain counts as one door
   // when Plot sizes the boards, and each chain gets its own controller.
   const chains = mercuryBus ? Math.ceil(pims / MERCURY_GATEWAYS) : 0;
@@ -577,9 +592,16 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const onAux = (door: JobDoor): boolean => !!auxBoard && !!door.gateway && !onBus.has(door);
   const portDoors = doors.filter((door) => !onBus.has(door) && !onAux(door) && !monitors.includes(door));
   // Each monitor point takes the next free input, module by module; past the last one it has none.
-  const inputSlots = boards.filter(isInputBoard).flatMap((board) => Array.from({ length: MR16IN_INPUTS }, (_, i) => ({ board, port: i + 1 })));
+  const inputSlots = family === "verkada"
+    ? boards.flatMap((board) => Array.from({ length: verkadaInputs(board.product) }, (_, i) => ({ board, port: i + 1 })))
+    : boards.filter(isInputBoard).flatMap((board) => Array.from({ length: MR16IN_INPUTS }, (_, i) => ({ board, port: i + 1 })));
   const inputOf = new Map(monitors.map((door, i) => [door, inputSlots[i] ?? null] as const));
-  for (const [door, slot] of inputOf) if (!slot) notes.push({ door: door.name, text: `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag} has ${inputSlots.length} MR16IN inputs, all taken. Add an MR16IN.` });
+  for (const [door, slot] of inputOf) {
+    if (slot) continue;
+    notes.push({ door: door.name, text: family === "verkada"
+      ? `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag}'s controllers have ${inputSlots.length} AUX inputs, all taken. Land it on a door's spare REX2 input in Command, or wire its contact in series with another monitor point.`
+      : `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag} has ${inputSlots.length} MR16IN inputs, all taken. Add an MR16IN.` });
+  }
   const kept = new Map(fitsIn(boards).map(([id, was]) => [id, { board: was.board, port: was.port }] as const));
   const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept);
   notes.push(...ports.notes);

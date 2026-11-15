@@ -49,3 +49,27 @@ describe("rebuild gap 138-4: a part patched to qty 0 leaves spec from", () => {
     expect(spec.cables.map((cable: any) => cable.id)).toEqual(expect.arrayContaining(["L1", "L3", "L4"]));
   }, 60_000);
 });
+
+describe("rebuild gap 138-1: a DPI-only door on a Verkada panel is a monitor point", () => {
+  it("library E2 lands on the AC42's AUX inputs and takes no door port and no door license", async () => {
+    const { readPlot } = await import("../src/document/plot-store.ts");
+    const { panelJob } = await import("../src/document/panel-layout/index.ts");
+    await ok("job", "new", "M", "--name", "M");
+    await ok("closet", "add", "M", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "M", "--block", "ACP", "--sheet", "B01", "--at", "5,5", "--model", "AC42");
+    await ok("device", "add", "M", "--block", "CR", "--sheet", "B01", "--at", "6,8", "--door", "A", "--typical", "A6");
+    await ok("device", "add", "M", "--block", "CR", "--sheet", "B01", "--at", "7,8", "--door", "B", "--typical", "A6");
+    for (const [x, door] of [["8", "C"], ["9", "D"], ["10", "E"]] as const) await ok("device", "add", "M", "--block", "DC", "--sheet", "B01", "--at", `${x},8`, "--door", door, "--typical", "E2");
+    const doc = readPlot(path.join(root, "M", "M.plt")).document;
+    const build = panelJob(doc).builds[0]!;
+    const inputs = build.landings.filter((landing) => landing.input);
+    expect(inputs.map((landing) => landing.door.name).sort()).toEqual(["C", "D", "E"]);
+    expect(inputs.filter((landing) => landing.board).map((landing) => landing.port)).toEqual([1, 2]);
+    expect(build.landings.filter((landing) => !landing.input).map((landing) => landing.port).sort()).toEqual([1, 2]);
+    expect(JSON.stringify(build.handNotes)).toMatch(/No free input/);
+    const bom = await ok("schedule", "show", "M", "bom");
+    const rows: string[] = bom.groups.flatMap((group: any) => group.rows.map((row: any) => Object.values(row.cells).join(" | ")));
+    const lic = rows.find((row) => /LIC-AC/.test(row));
+    expect(lic).toMatch(/\|\s*2\s*\|/);
+  }, 60_000);
+});

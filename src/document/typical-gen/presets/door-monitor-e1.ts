@@ -1,5 +1,6 @@
 import type { TypicalSpec } from "../types.ts";
 import { DOOR_CONTACT, junctionBox } from "./door-a1.ts";
+import { VERKADA_DOOR_CONTACT, VK_L3 } from "./door-verkada-parts.ts";
 
 /**
  * Door Type E1: a door-ajar (monitor-only) point. No reader and no lock: the door's contact
@@ -34,6 +35,32 @@ export const DOOR_MONITOR_E1: TypicalSpec = {
     paragraphs: [
       "Monitor only: no card reader and no electric lock. The door contact reports door open, held open and forced open to the access control system.",
       "The contact lands on one input of the panel's input monitor module (Mercury MR16IN), supervised with two 1K, 1% end-of-line resistors at the contact.",
+      "Doors that share one point wire their contacts in series on the one input; any door open opens the point.",
+      "Fire Alarm Condition: No lock; a fire alarm changes nothing at this door.",
+    ],
+  },
+};
+
+/**
+ * Door Type E2: E1 on a Verkada panel (Our Lady Star of the Sea, hub job 138 gap 1: "DPI only + 18/4" points took a
+ * door port and a door license each). The contact lands on one of the controller's general inputs, AUX IN1 or AUX IN2
+ * and the GND beside it (AC42 install guide AUX block: IN GND IN GND), set up in Command as an AUX input, normally
+ * closed. No reader and no lock, so no door port and no door license.
+ */
+export const DOOR_MONITOR_E2: TypicalSpec = {
+  ...DOOR_MONITOR_E1,
+  code: "E2",
+  title: "Door Type E2 Layout and Wiring",
+  parts: [
+    { ...VERKADA_DOOR_CONTACT, mount: { heightIn: -0.3, ref: "frameTop" }, elevation: { fromLatchIn: 9 } },
+    junctionBox(),
+  ],
+  cables: [{ ...VK_L3, home: "To Access Control Panel", homeTerminals: { Red: "AUX IN", Black: "GND (AUX IN)" } }],
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      "Monitor only: no card reader and no electric lock. The door contact reports door open and held open to Verkada Command.",
+      "L3: Red to a free AUX IN on the Verkada controller, Black to the GND beside it. Add the input in Command as an AUX input, normally closed, named for the door. It takes no door port and no door license.",
       "Doors that share one point wire their contacts in series on the one input; any door open opens the point.",
       "Fire Alarm Condition: No lock; a fire alarm changes nothing at this door.",
     ],

@@ -135,6 +135,8 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   }
   // A door monitor point (E1) on an MR16IN input: each input is a pair of screws with no polarity, so
   // each wire prints its own screw, as the Mercury board inputs do ("Input 3 (1st)", "Input 3 (2nd)").
+  // On a Verkada controller's AUX input: the signal on IN, the return on the GND beside it (hub job 138 gap 1).
+  if (landing.input && board?.product.maker === "Verkada") return /red|white/i.test(k.color) ? port : `GND (${port})`;
   if (landing.input && board) return `${port} ${/red|white/i.test(k.color) ? "(1st)" : "(2nd)"}`;
   // A Brivo door port prints its own words, whatever board a Mercury or Verkada Typical named (hub job 128).
   const onBrivo = board?.product.maker === "Brivo" ? brivo(cable.code, k.color) : undefined;

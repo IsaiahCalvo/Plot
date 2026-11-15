@@ -23,7 +23,7 @@ import { DOOR_WIRELESS_C4, GATEWAY_M16 } from "./typical-gen/presets/door-wirele
 import { GATEWAY_M12 } from "./typical-gen/presets/gateway-pim1501.ts";
 import { SERVER_M13 } from "./typical-gen/presets/server-shelf.ts";
 import { DOOR_WIRELESS_C3 } from "./typical-gen/presets/door-wireless-le.ts";
-import { DOOR_MONITOR_E1 } from "./typical-gen/presets/door-monitor-e1.ts";
+import { DOOR_MONITOR_E1, DOOR_MONITOR_E2 } from "./typical-gen/presets/door-monitor-e1.ts";
 
 /**
  * The Typicals Plot ships, like the built-in Blocks: Schneider's Rock Center
@@ -215,11 +215,23 @@ const BUILTIN_E1: Typical = {
   wiring: DOOR_MONITOR_E1,
 };
 
+/** E2: E1 on a Verkada panel, the contact on the controller's AUX input: no door port, no door license (hub job 138 gap 1). */
+const BUILTIN_E2: Typical = {
+  ...BUILTIN_E1,
+  id: "lib-door-e2",
+  number: 2,
+  subtitle: "Door Monitor Point, Door Contact on the Verkada Controller's AUX Input",
+  operation: { ...BUILTIN_E1.operation, egress: "Free egress at all times. The door contact reports door open and held open to Verkada Command." },
+  notes: [...(DOOR_MONITOR_E2.notes?.paragraphs.slice(1, 3) ?? []), "Cable Label: xx-Floor Number, yy-Device Number."],
+  library: { id: "lib-door-e2", version: 1 },
+  wiring: DOOR_MONITOR_E2,
+};
+
 export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, BUILTIN_E1, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M19, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, BUILTIN_E1, BUILTIN_E2, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M19, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",
