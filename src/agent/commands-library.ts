@@ -135,7 +135,14 @@ export const LIBRARY_COMMANDS: Command[] = [
         // was named by its parts, "Video Intercom, Slide Gate Operator").
         // So do its cable label rule and default cable: a red strobe copied from the blue one lost both (hub job 132 gap 6).
         const cable = cableSpecText(typical.defaultCable, doc.cableTypes);
-        return { ...spec, parts, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }), ...(typical.subtitle.trim() ? { subtitle: typical.subtitle.trim() } : {}), ...(typical.cableLabelRule.trim() ? { cableLabelRule: typical.cableLabelRule.trim() } : {}), ...(cable ? { defaultCable: cable } : {}) };
+        // Its parts rows' makers and part numbers too, beside the key words each was read with: typical new keeps a
+        // row whose words were not changed (hub job 130 gap 3: every copy lost its BOM part numbers).
+        const rows = spec.parts.flatMap((part) => {
+          const key = keys.get(part.id);
+          const row = typical.parts.find((one) => one.key === key);
+          return key === undefined || !row ? [] : [{ key, words: (part.keyText ?? part.label).trim(), maker: row.maker, partNumber: row.partNumber, description: row.description }];
+        });
+        return { ...spec, parts, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }), ...(typical.subtitle.trim() ? { subtitle: typical.subtitle.trim() } : {}), ...(typical.cableLabelRule.trim() ? { cableLabelRule: typical.cableLabelRule.trim() } : {}), ...(cable ? { defaultCable: cable } : {}), ...(rows.length ? { rows } : {}) };
       })),
   },
   {

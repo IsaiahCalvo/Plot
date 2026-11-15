@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runCommand } from "../src/agent/commands.ts";
@@ -21,4 +21,47 @@ describe("rebuild gap 130-4", () => {
     const q1 = docOf("J").typicals.find((t) => t.family === "Q" && t.number === 1)!;
     expect(q1.subtitle).toBe("Verkada CB63-TE Telephoto Bullet");
   }, 60_000);
+});
+
+describe("rebuild gap 130-1: --edc-visio on Hillside's small symbols", () => {
+  it("takes a 3 pt mark, keeps a dot on a bigger dot as one symbol, and names an intercom in a camera colour by its letters", async () => {
+    const { edcVisioMarkersOf } = await import("../src/agent/edc-visio.ts");
+    const fill = (x0: number, y0: number, w: number, h: number, color: string) => ({ x0, y0, x1: x0 + w, y1: y0 + h, color, alpha: 1 });
+    const fills = [
+      fill(375, 181, 3, 3, "#ea700d"), // C-1-10: a CH63-E's 3 pt mark
+      fill(854, 237, 12, 12, "#ee0000"), fill(862, 246, 6, 6, "#ee0000"), // C-1-17: one CY63-E, two dots
+      fill(400, 300, 6, 6, "#ffff00"), fill(500, 300, 6, 6, "#ffff00"), fill(600, 300, 6, 6, "#ffff00"), // two CD53, one intercom
+    ];
+    const words = [
+      { text: "C-1-10", x: 376, y: 173 }, { text: "C-1-17", x: 857, y: 262 }, { text: "N-1-03", x: 872, y: 218 },
+      { text: "C-1-07", x: 403, y: 315 }, { text: "C-1-08", x: 503, y: 315 }, { text: "IC-1-01", x: 603, y: 315 },
+    ];
+    const points = edcVisioMarkersOf(fills, words);
+    expect(points.map((p) => [p.tag, Math.round(p.x), Math.round(p.y), p.category])).toEqual([
+      ["C-1-07", 403, 303, "C-1"], ["C-1-08", 503, 303, "C-1"], ["C-1-10", 377, 183, "C-1"], ["C-1-17", 860, 243, "C-1"], ["IC-1-01", 603, 303, "IC-1"],
+    ]);
+  });
+});
+
+describe("rebuild gap 130-3: a spec copy keeps its rows' part numbers", () => {
+  it("typical new from spec from keeps a patched row; a part whose words changed takes its new words", async () => {
+    await ok("job", "new", "K", "--name", "K");
+    await ok("device", "add", "K", "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "N1");
+    await ok("typical", "edit", "K", "N1", "--patch", JSON.stringify({ parts: [{ key: 1, maker: "Verkada", partNumber: "CH63-E", description: "Multisensor Camera" }] }));
+    const spec = path.join(root, "n1.json");
+    await ok("spec", "from", "K", "N1", "--out", spec);
+    const file = JSON.parse(readFileSync(spec, "utf8"));
+    expect(file.rows.find((r: { key: number }) => r.key === 1)).toMatchObject({ maker: "Verkada", partNumber: "CH63-E" });
+    await ok("typical", "new", "K", "--kind", "camera", "--wiring", spec);
+    const doc = docOf("K");
+    const copy = doc.typicals.filter((t) => t.family === "N").at(-1)!;
+    expect(copy.parts.find((p) => p.key === 1)).toMatchObject({ maker: "Verkada", partNumber: "CH63-E", description: "Multisensor Camera" });
+    // The same file with key 1's words changed: that row follows the words.
+    const keyed = file.parts.find((p: { keyText?: string; label: string }) => (p.keyText ?? p.label).trim() === file.rows.find((r: { key: number }) => r.key === 1).words);
+    keyed.keyText = "Mount, Axis T91B47";
+    writeFileSync(spec, JSON.stringify(file));
+    await ok("typical", "new", "K", "--kind", "camera", "--wiring", spec);
+    const third = docOf("K").typicals.filter((t) => t.family === "N").at(-1)!;
+    expect(third.parts.find((p) => p.key === 1)?.partNumber).toBe("T91B47");
+  }, 90_000);
 });

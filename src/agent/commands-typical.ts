@@ -31,17 +31,37 @@ export function wiringArg(args: Args, name = "wiring"): TypicalSpec {
   const read = parseWiring(raw);
   if (!read) throw new Error(notWiringWords(raw));
   // The Typical's own fields `spec from` carries ride beside the wiring, not in it.
-  const { cableLabelRule, defaultCable, ...wiring } = read as TypicalSpec & { cableLabelRule?: unknown; defaultCable?: unknown };
+  const { cableLabelRule, defaultCable, rows, ...wiring } = read as TypicalSpec & { cableLabelRule?: unknown; defaultCable?: unknown; rows?: unknown };
   const spec = followProducts(wiring as TypicalSpec);
   const problems = lintSpec(spec).errors;
   if (problems.length && !bool(args, "force")) throw new Error(`Fix the wiring first (or pass --force):\n- ${problems.join("\n- ")}`);
-  const own = { ...(typeof cableLabelRule === "string" ? { cableLabelRule } : {}), ...(typeof defaultCable === "string" ? { defaultCable } : {}) };
+  const carriedRows = Array.isArray(rows) ? rows.filter((row): row is CarriedRow => !!row && typeof row === "object" && Number.isInteger((row as CarriedRow).key) && typeof (row as CarriedRow).words === "string") : [];
+  const own = { ...(typeof cableLabelRule === "string" ? { cableLabelRule } : {}), ...(typeof defaultCable === "string" ? { defaultCable } : {}), ...(carriedRows.length ? { rows: carriedRows } : {}) };
   if (Object.keys(own).length) TYPICAL_FIELDS.set(spec, own);
   return spec;
 }
 
 /** A wiring file's Typical fields (its cable label rule and default cable words), as `spec from` wrote them. */
-const TYPICAL_FIELDS = new WeakMap<TypicalSpec, { cableLabelRule?: string; defaultCable?: string }>();
+const TYPICAL_FIELDS = new WeakMap<TypicalSpec, { cableLabelRule?: string; defaultCable?: string; rows?: CarriedRow[] }>();
+
+/** A parts row as `spec from` wrote it, with the key words it was read beside. */
+type CarriedRow = { key: number; words: string; maker?: string; partNumber?: string; description?: string };
+
+/**
+ * The keyed rows of a new Typical made from a `spec from` copy: a row whose part still reads the words it was copied
+ * beside keeps the copied maker, part number and words (hub job 130 gap 3: every copy lost its part numbers and was
+ * patched again). A part whose words were changed in the file takes the rows its new words give.
+ */
+function carriedParts(wiring: TypicalSpec): TypicalPart[] {
+  const rows = TYPICAL_FIELDS.get(wiring)?.rows ?? [];
+  const keys = keyNumbers(wiring);
+  return keyedParts(wiring).map((row) => {
+    const part = wiring.parts.find((one) => keys.get(one.id) === row.key);
+    const copied = rows.find((one) => one.key === row.key);
+    if (!part || !copied || copied.words.trim() !== (part.keyText ?? part.label).trim()) return row;
+    return { ...row, ...(typeof copied.maker === "string" ? { maker: copied.maker } : {}), ...(typeof copied.partNumber === "string" ? { partNumber: copied.partNumber } : {}), ...(typeof copied.description === "string" ? { description: copied.description } : {}) };
+  });
+}
 
 /**
  * A wiring file whose camera or mount productId was changed to another catalog model while its key text still
@@ -411,7 +431,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         return `Add Typical ${family}${keeps ? Number(own![2]) : nextTypicalNumber(doc.typicals, family)}`;
       });
       const step = write(ctx, args, (doc) => {
-        const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null }, ...wordsFromWiring(wiring, doc) } : {}), ...patchFrom(args, doc) };
+        const patch: TypicalPatch = { ...(wiring ? { parts: carriedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null }, ...wordsFromWiring(wiring, doc) } : {}), ...patchFrom(args, doc) };
         const family = flag(args, "family") ?? wiringFamily(kind, wiring) ?? TYPICAL_KIND_INFO[kind].families[0]!;
         const steps: PlotAction[] = [{ type: "addTypical", kind, family, id, patch }];
         // Keep the wiring's own code (A10) when it is in this family and free in the job; else say it was renumbered.

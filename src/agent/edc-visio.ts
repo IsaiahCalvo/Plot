@@ -73,7 +73,11 @@ function modelOf(models: readonly string[] | undefined, tag: string): string {
 /** The points on one page: each tag at its dot, its model from the legend, and its aim from its one cone. */
 export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Word[]): SystemSurveyorPoint[] {
   const words = joinRuns(rawWords);
-  const dots = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && width(f) >= 6 && width(f) <= 18 && height(f) / width(f) > 0.8 && height(f) / width(f) < 1.25));
+  const round = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && width(f) >= 6 && width(f) <= 18 && height(f) / width(f) > 0.8 && height(f) / width(f) < 1.25));
+  // A dot drawn on a bigger dot of its colour is that one symbol (Hillside's CY63-E: a 6 pt dot on a 12 pt one), so a
+  // second tag nearby cannot take half of it.
+  const touches = (a: Fill, b: Fill) => a.color === b.color && a.x0 <= b.x1 + 2 && b.x0 <= a.x1 + 2 && a.y0 <= b.y1 + 2 && b.y0 <= a.y1 + 2;
+  const dots = round.filter((d) => !round.some((o) => o !== d && touches(d, o) && width(o) * height(o) > width(d) * height(d)));
   const cones = unique(fills.filter((f) => colored(f.color) && Math.max(width(f), height(f)) >= 16));
   // Visio writes some text twice, one copy over the other: one tag per spot.
   const tags = [...new Map(words.filter((w) => TAG.test(w.text)).map((w) => [`${w.text}@${Math.round(w.x / 4)},${Math.round(w.y / 4)}`, w])).values()];
@@ -86,7 +90,7 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
     .sort((a, b) => a.far - b.far);
   const usedTags = new Set<Word>();
   const usedDots = new Set<Fill>();
-  const points: SystemSurveyorPoint[] = [];
+  const points: ({ -readonly [K in keyof SystemSurveyorPoint]: SystemSurveyorPoint[K] } & { color?: string })[] = [];
   for (const { t, d } of pairs) {
     if (usedTags.has(t) || usedDots.has(d)) continue;
     usedTags.add(t);
@@ -98,11 +102,12 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
       const c = center(own[0]!);
       if (Math.hypot(c.x - at.x, c.y - at.y) > 2) headingDeg = Math.round(((Math.atan2(c.x - at.x, -(c.y - at.y)) * 180) / Math.PI + 360) % 360);
     }
-    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), ...(headingDeg !== undefined ? { headingDeg } : {}) });
+    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color, ...(headingDeg !== undefined ? { headingDeg } : {}) });
   }
   // A tag left over sits by a camera drawn as a filled symbol, not a round dot (Collier, hub job 135 gap 1): the nearest
   // coloured fill of symbol size no other tag took. A tag in the notes has none near it and is skipped.
-  const symbols = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && Math.max(width(f), height(f)) >= 4 && Math.max(width(f), height(f)) <= 32 && !usedDots.has(f)));
+  // Hillside (hub job 130 gap 1) draws its CH63-E as a 3 pt orange mark, so 3 pt counts.
+  const symbols = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && Math.max(width(f), height(f)) >= 3 && Math.max(width(f), height(f)) <= 32 && ![...usedDots].some((u) => u === f || touches(f, u))));
   const rest = tags
     .filter((t) => !usedTags.has(t) && !points.some((p) => p.tag === t.text))
     .flatMap((t) => symbols.map((d) => ({ t, d, far: Math.hypot(center(d).x - t.x, center(d).y - t.y) })))
@@ -117,8 +122,17 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
     for (const f of group) symbolUsed.add(f);
     const box = { x0: Math.min(...group.map((f) => f.x0)), y0: Math.min(...group.map((f) => f.y0)), x1: Math.max(...group.map((f) => f.x1)), y1: Math.max(...group.map((f) => f.y1)) };
     const at = center(box);
-    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text) });
+    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color });
   }
+  // A tag whose letters few of its colour's tags share is another kind of device drawn in a camera's colour
+  // (Hillside's IC-1-01 intercom in the CD53's yellow): its category is its letters, so --map can tell it apart.
+  const letters = (tag: string | undefined) => (tag ?? "").replace(/-.*$/, "");
+  for (const p of points) {
+    const same = points.filter((o) => o.color === p.color);
+    const mine = same.filter((o) => letters(o.tag) === letters(p.tag)).length;
+    if (mine * 2 < same.length) p.category = (p.tag ?? "").replace(/-\d+$/, "");
+  }
+  for (const p of points) delete p.color;
   return points.sort((a, b) => (a.tag ?? "").localeCompare(b.tag ?? "", undefined, { numeric: true }));
 }
 
