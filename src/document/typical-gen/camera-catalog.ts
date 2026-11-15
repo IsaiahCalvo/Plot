@@ -143,6 +143,14 @@ export const CAMERAS: Record<string, Product> = {
   // Class 4 24.8 W or 12 VDC 15.6 W (WV-X15302-Z1L data sheet); it takes the S15500 bullet drawing.
   "WV-U22750-F3L": cam("i-PRO", "WV-U22750-F3L", "4K Indoor Dome Camera", "iproS35402", 4.29, 2.44, "miniDome", "802.3af Class 0"),
   "WV-S66700-Z3": cam("i-PRO", "WV-S66700-Z3", "4K 30x PTZ Camera", "vkCP63E", 6.57, 8.07, "ptz", "802.3bt Class 6, 37.8 W", true),
+  // KAL-606 gap 159-1, from i-PRO's data sheets (read 2026-11-15). S2236LA: 2MP indoor dome, 2.9-9 mm, Ø129.5 x 102.5 mm,
+  // 802.3af Class 0, 8.7 W (WV-S2236LA Letter R11), the S22500's body. S2536LNA: 2MP outdoor dome, Ø154 x 105 mm, 802.3af
+  // Class 0, 9.1 W, the S25500's body. S4556LA: the S4556L with the AI engine, Ø154 x 60.3 mm, 802.3af Class 0, 12.5 W.
+  // X66700-Z3S: the salt-resistant 4K 30x PTZ, Ø167 x 205 mm, 802.3bt Class 6, 37.8 W, the S66700-Z3's body.
+  "WV-S2236LA": cam("i-PRO", "WV-S2236LA", "2MP Indoor Dome Camera", "iproS22500", 5.1, 4.04, "dome", "802.3af Class 0, 8.7 W"),
+  "WV-S2536LNA": cam("i-PRO", "WV-S2536LNA", "2MP Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 9.1 W", true),
+  "WV-S4556LA": cam("i-PRO", "WV-S4556LA", "5MP Outdoor 360 degree Fisheye Camera with AI", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.5 W", true),
+  "WV-X66700-Z3S": cam("i-PRO", "WV-X66700-Z3S", "4K 30x PTZ Camera, Salt Resistant", "vkCP63E", 6.57, 8.07, "ptz", "802.3bt Class 6, 37.8 W", true),
   "WV-X15302-Z1L": cam("i-PRO", "WV-X15302-Z1L", "2MP 10x License Plate Bullet Camera", "iproS15500", 15.87, 6.61, "bullet", "802.3at Class 4, 24.8 W (or 12 VDC)", true),
   "WV-S85702-F3L1": cam("i-PRO", "WV-S85702-F3L1", "2 x 4K Multi-Directional Camera, black", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
   // Hanwha.

@@ -294,5 +294,8 @@ export const EDC_S5: TypicalSpec = {
   notes: { heading: S5_BASE.notes!.heading, paragraphs: [...S5_BASE.notes!.paragraphs, "3. The camera takes 802.3bt (PoE++ Class 6, 37.8 W): give it a PoE++ switch port or a 60 W injector."] },
 };
 
+/** S6: S5 with the salt-resistant WV-X66700-Z3S, the same body and power (KAL-606 gap 159-1). */
+export const EDC_S6: TypicalSpec = { ...EDC_S5, ...swapDevices(EDC_S5, "S6", "i-PRO WV-X66700-Z3S 4K PTZ, Salt Resistant – Wall Bracket", { CAM: "WV-X66700-Z3S" }), sceneStack: EDC_S5.sceneStack!, sceneDrop: EDC_S5.sceneDrop!, scenePaths: EDC_S5.scenePaths!, sceneMove: EDC_S5.sceneMove!, notes: EDC_S5.notes! };
+
 /** Pole, PTZ and LPR typicals in library order. */
-export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_S5, EDC_Q10];
+export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_S5, EDC_S6, EDC_Q10];

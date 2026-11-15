@@ -129,6 +129,12 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   // Hub job 133: the U22750-F3L's angle is not published here; 105 deg is the U22350-F3L's at 3.2 mm (16:9), the same body.
   "i-PRO WV-U22750-F3L": fixed(105, 3840),
   "i-PRO WV-S66700-Z3": zoom(62, 2.5, 3840),
+  // KAL-606 gap 159-1 (i-PRO data sheets, 16:9): S2236LA 114° to 36°, S2536LNA 113° to 36°, both 2.9-9 mm at 1920;
+  // S4556LA the S4556L's 186° fisheye; X66700-Z3S the S66700-Z3's 30x lens.
+  "i-PRO WV-S2236LA": zoom(114, 36, 1920),
+  "i-PRO WV-S2536LNA": zoom(113, 36, 1920),
+  "i-PRO WV-S4556LA": fisheye(186, 2192),
+  "i-PRO WV-X66700-Z3S": zoom(62, 2.5, 3840),
   "i-PRO WV-X15302-Z1L": zoom(62, 6.6, 1920),
   // Hanwha: hanwhavision.com and its datasheets.
   "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),
