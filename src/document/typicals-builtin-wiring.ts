@@ -16,6 +16,8 @@ import { EDC_N16, EDC_N21, EDC_N22, EDC_R7 } from "./typical-gen/presets/camera-
 import { VERKADA_SV21, VERKADA_SV23 } from "./typical-gen/presets/sensor-vape.ts";
 import { BP42, BP52, QM11_R } from "./typical-gen/presets/verkada-alarm-parts.ts";
 import { SCHLAGE_623RD_EX, SCHLAGE_M420P, SCHLAGE_SCAN_II } from "./typical-gen/presets/schlage-door-parts.ts";
+import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
+import { VERKADA_TD52 } from "./typical-gen/presets/door-verkada-td52.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import type { LibraryPart } from "./typicals-library-parts.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
@@ -186,6 +188,9 @@ export function builtinLibraryParts(): LibraryPart[] {
     // Daybright (hub job 50) and Washington Twp (job 46): a Typical retyped to these keeps drawing the old part until swapped.
     { id: "verkada-tk74", name: "Touchscreen intercom, Verkada TK74", part: VERKADA_TK74, version: 1 },
     { id: "verkada-td63", name: "Video intercom with keypad, Verkada TD63", part: VERKADA_TD63, version: 1 },
+    // Trenton Cadwalader (hub job 68 gap 2) and St Philip's (job 82 gap 1): a TD33 or TD52 typed over A9's TD53 or A22's TD63.
+    { id: "verkada-td33", name: "Slim mullion video intercom, Verkada TD33", part: DOOR_VERKADA_TD33.parts.find((p) => p.productId === "Verkada TD33")!, version: 1 },
+    { id: "verkada-td52", name: "Video intercom, Verkada TD52", part: VERKADA_TD52, version: 1 },
     { id: "aiphone-ix-dv", name: "Video door station, Aiphone IX-DV", part: AIPHONE_IX_DV, version: 1 },
     { id: "aiphone-ix-ss-2g", name: "Audio door station, Aiphone IX-SS-2G", part: AIPHONE_IX_SS_2G, version: 1 },
     // OneKey Highland (hub job 133 gap 2): the IXG multi-tenant line.

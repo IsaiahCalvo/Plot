@@ -20,4 +20,9 @@ describe("rebuild gap 128-2", () => {
     const box = (builtinTypicalsLibrary().parts ?? []).find((p) => p.id === "aiphone-sbx-idvf")!;
     expect([box.part.productId, box.part.byOthers, box.part.size.h]).toEqual(["Aiphone SBX-IDVF", false, 10.44]);
   });
+
+  it("jobs 68 and 82: the TD33 and TD52 intercoms are library parts", () => {
+    const parts = builtinTypicalsLibrary().parts ?? [];
+    expect(["verkada-td33", "verkada-td52"].map((id) => parts.find((p) => p.id === id)?.part.productId)).toEqual(["Verkada TD33", "Verkada TD52"]);
+  });
 });
