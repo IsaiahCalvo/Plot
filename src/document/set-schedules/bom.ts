@@ -229,11 +229,14 @@ function byLockModel(devices: readonly Device[], part: Typical["parts"][number])
   for (const device of devices) {
     const typed = deviceField(device, "lockModel").trim();
     const same = !typed || typed.toLowerCase() === `${part.maker} ${part.partNumber}`.trim().toLowerCase() || typed.toLowerCase() === part.partNumber.trim().toLowerCase();
-    const key = same ? "" : typed;
+    // The Typical's own lock typed on the door, where its row is by others, is still bought (Guardian, hub job 137 gap 2:
+    // "Securitron M62" on library B5 printed "(by others)").
+    const key = !typed ? "" : same ? (part.byOthers ? `\u0000${typed}` : "") : typed;
     groups.set(key, [...(groups.get(key) ?? []), device]);
   }
   return [...groups.entries()].map(([typed, users]) => {
     if (!typed) return [null, users];
+    if (typed.startsWith("\u0000")) return [{ ...part, description: part.description.replace(/\s*\(by others\)\s*$/i, ""), byOthers: false }, users];
     // "Von Duprin 6400-32D": the words before the first one with a digit are the maker.
     const words = typed.split(/\s+/);
     const at = words.findIndex((word) => /\d/.test(word));
