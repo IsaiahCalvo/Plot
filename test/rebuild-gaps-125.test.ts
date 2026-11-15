@@ -31,6 +31,9 @@ describe("rebuild gaps 125 (CLI)", () => {
     const b = await run("schedule", "show", "L", "bom", "--site", "dichiara");
     expect([qty(all, "CD53-E"), qty(a, "CD53-E"), qty(b, "CD53-E")]).toEqual([5, 3, 2]);
     expect(qty(a, "LIC-CAM-3Y-CAP") + qty(b, "LIC-CAM-3Y-CAP")).toBe(qty(all, "LIC-CAM-3Y-CAP"));
+    // Hub job 111 gap 6: the whole job's Where names each site, not "Floor 1: 5".
+    const where = all.groups.flatMap((g: { rows: { cells: Record<string, string> }[] }) => g.rows).find((row: { cells: Record<string, string> }) => row.cells["Part Number"] === "CD53-E")!.cells.Where;
+    expect(where).toBe("De Vries Park: 3, DiChiara: 2");
     const reply = await runCommand(root, ["schedule", "show", "L", "bom", "--site", "Nowhere"]);
     expect(reply.ok ? "" : reply.error).toMatch(/There is no site "Nowhere"\. This job has: De Vries Park; DiChiara/);
   }, 90_000);

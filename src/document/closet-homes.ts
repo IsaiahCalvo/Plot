@@ -41,6 +41,15 @@ export function deviceBuilding(host: Pick<HomeHost, "sections">, device: Device)
   return "";
 }
 
+/** A Device's site: its plan's building, else that own-site plan's site words (a job built before own-site Sheets named a building). */
+export function deviceSite(host: Pick<HomeHost, "sections">, device: Device): string {
+  const building = deviceBuilding(host, device).trim();
+  if (building || device.placement.kind !== "placed") return building;
+  const sheetId = device.placement.sheetId;
+  const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === sheetId);
+  return sheet?.ownSite ? sheet.titleBlock.site.trim() : "";
+}
+
 /** The Closet a floor's rule or the nearest-closet rule gives (decision 4, levels 1 and 3). */
 export function floorHome(plan: ClosetPlan, building: string, floor: number): DeviceHomeInfo | null {
   const rule = plan.floorRules.find((item) => sameBuilding(item.building, building) && item.buildingFloor === floor);

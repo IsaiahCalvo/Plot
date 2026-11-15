@@ -1,3 +1,4 @@
+import { deviceSite } from "../closet-homes.ts";
 import { rs485Links } from "../riser/riser-rs485.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
@@ -104,7 +105,20 @@ function doorHardwareIds(host: SetScheduleHost): Set<string> {
   return out;
 }
 
-function floorsText(devices: readonly Device[]): string {
+/** The job's sites when it has more than one (each school on its own-site Sheet), else none. */
+const JOB_SITES = new WeakMap<SetScheduleHost, boolean>();
+function manySites(host: SetScheduleHost): boolean {
+  let many = JOB_SITES.get(host);
+  if (many === undefined) {
+    many = new Set(host.devices.map((device) => deviceSite(host, device).toLowerCase()).filter(Boolean)).size > 1;
+    JOB_SITES.set(host, many);
+  }
+  return many;
+}
+
+function floorsText(devices: readonly Device[], host?: SetScheduleHost): string {
+  // A job of several sites says which site, not "Floor 1: 90" for six schools (Beaufort, hub job 111 gap 6).
+  if (host && manySites(host)) return sitesText(devices, host);
   const floors = new Map<number, number>();
   for (const device of devices) floors.set(device.buildingFloor, (floors.get(device.buildingFloor) ?? 0) + 1);
   const parts = [...floors.entries()].sort((a, b) => a[0] - b[0]).map(([floor, count]) => `${floorText(floor)}: ${count}`);
@@ -113,6 +127,22 @@ function floorsText(devices: readonly Device[]): string {
   // "Floor 1: 1, 1 not on a plan" read as two).
   const where = parts.join(", ");
   return unplaced === 0 ? where : `${where} (${unplaced === devices.length ? "" : `${unplaced} `}not on a plan)`;
+}
+
+/** "Bath: 6, Chocowinity: 22", and a site's floor beside it when that site has more than one ("Bath, Floor 2: 3"). */
+function sitesText(devices: readonly Device[], host: SetScheduleHost): string {
+  const floorsAt = new Map<string, Set<number>>();
+  for (const device of host.devices) {
+    const site = deviceSite(host, device) || "No site";
+    floorsAt.set(site, (floorsAt.get(site) ?? new Set()).add(device.buildingFloor));
+  }
+  const counts = new Map<string, number>();
+  for (const device of devices) {
+    const site = deviceSite(host, device) || "No site";
+    const key = (floorsAt.get(site)?.size ?? 0) > 1 ? `${site}, ${floorText(device.buildingFloor)}` : site;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([key, count]) => `${key}: ${count}`).join(", ");
 }
 
 /** A Switch Device that is its closet's switch follows the closet's one "by others" setting, as G02 and the riser do. */
@@ -322,10 +352,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
       if (cabinet) {
         const [cabinetMaker, cabinetPart] = splitMaker(cabinet.maker, bucket.model || cabinet.partNumber, makers);
-        return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), cabinet.description, cabinetMaker, cabinetPart, String(bucket.devices.length), floorsText(bucket.devices)] };
+        return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), cabinet.description, cabinetMaker, cabinetPart, String(bucket.devices.length), floorsText(bucket.devices, host)] };
       }
       if (!typical && bucket.devices.every((device) => isDeskStation(host, device))) {
-        return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${deskIpad(bucket.model).description}`, deskIpad(bucket.model).maker, deskIpad(bucket.model).part, String(bucket.devices.length), floorsText(bucket.devices)] };
+        return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${deskIpad(bucket.model).description}`, deskIpad(bucket.model).maker, deskIpad(bucket.model).part, String(bucket.devices.length), floorsText(bucket.devices, host)] };
       }
       // A typed model Plot knows takes that product's maker, as its parts row does (Specialty Steel's LENSSPKR8 read Bogen).
       const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker : undefined;
@@ -336,7 +366,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const [maker, part] = splitMaker(typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(bucket.devices.length * Math.max(1, first?.qty ?? 1)), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(bucket.devices.length * Math.max(1, first?.qty ?? 1)), floorsText(bucket.devices, host)],
       };
     });
   return { heading: "Devices", rows: bySystem(rows, 1) };

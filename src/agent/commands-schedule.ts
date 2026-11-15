@@ -1,5 +1,5 @@
 import { closetSpotOn } from "../document/links/types.ts";
-import { deviceBuilding } from "../document/closet-homes.ts";
+import { deviceSite } from "../document/closet-homes.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { LICENSE_YEARS, licenseYearsOf, type LicenseYears } from "../document/set-schedules/license-years.ts";
 import { scheduleRowsOf, SCHEDULE_COLUMNS, type ScheduleKind } from "../document/schedule.ts";
@@ -391,13 +391,7 @@ function siteOnly(document: PlotDocument, site: string): PlotDocument {
   const want = site.trim().toLowerCase();
   const sheets = allSheets(document);
   // A Device's site: its plan's building, else that own-site plan's site words (a job built before own-site Sheets named a building).
-  const siteOf = (device: PlotDocument["devices"][number]): string => {
-    const building = deviceBuilding(document as never, device).trim();
-    if (building || device.placement.kind !== "placed") return building;
-    const sheetId = device.placement.sheetId;
-    const sheet = sheets.find((one) => one.id === sheetId);
-    return sheet?.ownSite ? sheet.titleBlock.site.trim() : "";
-  };
+  const siteOf = (device: PlotDocument["devices"][number]): string => deviceSite(document as never, device);
   // A closet's: its building, else the site of the own-site plan it is spotted on.
   const closetSite = (closet: NonNullable<PlotDocument["closets"]>[number]): string => {
     if ((closet.building ?? "").trim()) return closet.building!.trim();
