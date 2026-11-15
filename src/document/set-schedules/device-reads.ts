@@ -236,6 +236,9 @@ export function sharedAnswer<Host extends { readonly devices: readonly Device[];
     }
     let made: { value: T; reads: DeviceReads | null };
     if (now && job !== host) made = watchDeviceReads(job, work);
+    // Asked outside any watch (the settle's own layout), the answer still notes its reads, so the schedules'
+    // watches that ask next share it instead of working it out again (Watchung drag settle, 2026-11-15).
+    else if (!now) made = watchDeviceReads(host, work);
     else made = { value: work(host), reads: null };
     recent = [{ key, ...made }, ...recent.filter((one) => !sameJob(one.key, key))].slice(0, 4);
     return made.value;

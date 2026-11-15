@@ -12,6 +12,7 @@ import { planScaleOf } from "../pathways.ts";
 import { estimateFeet, squareAcross } from "../set-schedules/route-estimate.ts";
 import { lensRole } from "./lens-roles.ts";
 import { sharedAnswer } from "../set-schedules/device-reads.ts";
+import { jobKeyLessPlotPages } from "../job-key.ts";
 import { productNamedIn, SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
 
 /**
@@ -535,6 +536,9 @@ const sharedZones = sharedAnswer((host: SystemHost): PlainZone[] =>
     ...(pastChannels ? { pastChannelsId: pastChannels.id } : {}),
     lineIds: zoneLine({ speakers, ...(amp ? { amp } : {}) }).map((device) => device.id),
   })),
+  // Zones read only the Sheets he drew (a speaker's plan, its site, its run lengths), never a page Plot lays out:
+  // keyed on the whole job, the settle's new schedule pages missed it again, 26 ms a drag on Watchung (2026-11-15).
+  jobKeyLessPlotPages,
 );
 
 function withDevices(plain: readonly PlainZone[], host: SystemHost): Zone[] {
