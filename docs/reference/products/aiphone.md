@@ -50,3 +50,14 @@ The IX-DV's own relay is on the unsecured side. With an RY-IP44 in the closet, t
 ## IX-MV7 master station
 
 The desk station staff answer from and release the door with. It has no wiring at the door, so the BOM buys it as a row, as Covenant House's calculator does.
+
+## IXG multi-tenant series (OneKey Highland, hub job 133)
+
+| Model | What | Power | Size (W x H x D in) | Source |
+|---|---|---|---|---|
+| IXG-DM7-HIDA | Video entrance station, 7 in screen, HID reader (iCLASS, SEOS, Prox, Bluetooth) | PoE 802.3af Class 0, 5.3 W standby, 11.6 W max | 7-3/16 x 13-11/16 x 2 | IXG-DM7-HID Technical Specifications (aiphone.com) |
+| IXG-DM7 relays | Output 1 NO1 COM1 NC1, Form C, 24 VAC/VDC 3 A; output 2 NO2 COM2 NC2, 0.5 A; inputs 1 to 4 dry contact; reader D0/D1 to an access control unit | | | IXG Series Installation Manual p. 24 |
+| SBX-IXGDM7 | Surface mount box for the IXG-DM7 | | not published here | SBX-IXGDM7 Installation Guide |
+| IXG-2C7 | Tenant station, 7 in touchscreen | PoE 802.3af Class 0, 1.9 W standby, 5.9 W max | 8-15/16 x 5-13/16 x 1 | IXG-2C7 Technical Specifications |
+| IXG-FMK-2C7 | Flush mount kit for the IXG-2C7 | | not published here | |
+| IXGW-TGW | Mobile app and cellular (LTE) gateway, DIN rail, 1 LAN port, nano SIM | PoE 802.3af Class 0, 2.8 W standby, 5.8 W max | 8-1/4 x 4-1/4 x 2-3/8 | IXGW-TGW Spec Sheet |
