@@ -161,7 +161,23 @@ export const zoneKey = (text: string): string => {
   return /^\d+$/.test(first) ? first : words;
 };
 
-type FeedHost = Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"] };
+type SiteSections = readonly { readonly sheets: readonly { readonly id: string; readonly ownSite?: true; readonly building?: string; readonly titleBlock?: { readonly site?: string } }[] }[];
+type FeedHost = Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"]; readonly sections?: SiteSections };
+
+/**
+ * The site a Device's zone belongs to: the building of a Sheet with its own site, else "" (one site). Zones of the
+ * same name at two own-site schools are two zones on two amplifiers (Elmwood Park, hub job 132 gap 2: "Classroom"
+ * looped speakers of three schools together).
+ */
+function zoneSite(host: { readonly sections?: SiteSections }, device: Device): string {
+  if (device.placement.kind !== "placed" || !host.sections) return "";
+  const sheetId = device.placement.sheetId;
+  for (const section of host.sections) {
+    const sheet = section.sheets.find((one) => one.id === sheetId);
+    if (sheet) return sheet.ownSite ? `@${((sheet.building ?? "").trim() || sheet.titleBlock?.site?.trim() || sheet.id).toLowerCase()}` : "";
+  }
+  return "";
+}
 
 /**
  * The amplifier on the plan that feeds each zoned Device: its Zone ("1 Halls")
@@ -180,13 +196,13 @@ export function pastChannelFeeds(host: FeedHost): Map<string, Device> {
 }
 
 /** One answer per job: every closet's wall layout and every schedule asks (Watchung: 11 closets, 500 Devices). */
-const feedsMemo = new WeakMap<readonly Device[], { stencil: FeedHost["stencil"]; typicals: FeedHost["typicals"]; feeds: { fed: Map<string, Device>; past: Map<string, Device> } }>();
+const feedsMemo = new WeakMap<readonly Device[], { stencil: FeedHost["stencil"]; typicals: FeedHost["typicals"]; sections: FeedHost["sections"]; feeds: { fed: Map<string, Device>; past: Map<string, Device> } }>();
 
 function feedsOf(host: FeedHost): { fed: Map<string, Device>; past: Map<string, Device> } {
   const known = feedsMemo.get(host.devices);
-  if (known && known.stencil === host.stencil && known.typicals === host.typicals) return known.feeds;
+  if (known && known.stencil === host.stencil && known.typicals === host.typicals && known.sections === host.sections) return known.feeds;
   const feeds = feedsOfNow(host);
-  feedsMemo.set(host.devices, { stencil: host.stencil, typicals: host.typicals, feeds });
+  feedsMemo.set(host.devices, { stencil: host.stencil, typicals: host.typicals, sections: host.sections, feeds });
   return feeds;
 }
 
@@ -195,8 +211,9 @@ function feedsOfNow(host: FeedHost): { fed: Map<string, Device>; past: Map<strin
   const pastAmps = new Map<string, Device>();
   for (const device of host.devices.filter((d) => isAmplifier(host, d))) {
     const channels = (host.typicals ? ampChannels(host as Pick<SystemHost, "stencil" | "typicals">, device) : 0) || Infinity;
+    const site = zoneSite(host, device);
     ampZones(device).forEach((z, i) => {
-      const key = zoneKey(z);
+      const key = zoneKey(z) + site;
       if (i < channels) { if (!amps.has(key)) amps.set(key, device); }
       else if (!pastAmps.has(key)) pastAmps.set(key, device);
     });
@@ -207,7 +224,7 @@ function feedsOfNow(host: FeedHost): { fed: Map<string, Device>; past: Map<strin
   for (const device of host.devices) {
     const zone = deviceField(device, "zone").trim();
     if (!zone || isAmplifier(host, device) || (host.typicals && isStationSpeaker(host as Pick<SystemHost, "stencil" | "typicals">, device))) continue;
-    const key = zoneKey(zone);
+    const key = zoneKey(zone) + zoneSite(host, device);
     const amp = amps.get(key);
     if (amp) fed.set(device.id, amp);
     else if (pastAmps.has(key)) past.set(device.id, pastAmps.get(key)!);
@@ -520,7 +537,7 @@ function pagingZonesNow(host: SystemHost): Zone[] {
     if (!isPagingSpeaker(host, device)) continue;
     const text = deviceField(device, "zone").trim();
     if (!text) continue;
-    const key = zoneKey(text);
+    const key = zoneKey(text) + zoneSite(host, device);
     // "2 Gym" is zone 2, Gym. A zone named in words ("First Floor") has no number: its words are its name (bughunt 17).
     const [first, ...rest] = text.split(/\s+/);
     const numbered = /^\d+$/.test(first!);
@@ -538,7 +555,7 @@ function pagingZonesNow(host: SystemHost): Zone[] {
   for (const device of host.devices) {
     if (isPagingSpeaker(host, device) || isAmplifier(host, device) || carriesAmp(host, device)) continue;
     const text = deviceField(device, "zone").trim();
-    const entry = text ? byKey.get(zoneKey(text)) : undefined;
+    const entry = text ? byKey.get(zoneKey(text) + zoneSite(host, device)) : undefined;
     if (!entry || !cableCodesOf(host, device).some((c) => /^U1/.test(c)) || typicalOfDevice(host, device)?.wiring?.parts.some((p) => p.kind === "pagingInterface" && !p.byOthers)) continue;
     const watts = typicalOfDevice(host, device)?.wiring?.parts.reduce((sum, p) => sum + (p.role !== "remote" && !p.byOthers ? p.tapWatts ?? 0 : 0), 0) ?? 0;
     entry.speakers.push({ device, watts, lineV: null, ip: false, onLine: true });
@@ -549,7 +566,8 @@ function pagingZonesNow(host: SystemHost): Zone[] {
     // A zone past the Typical's channels (V18: two) runs no line, so it is on no channel: "Ch 3" named a channel the
     // amplifier lacks (decisions audit 6). paging-check says so once.
     const channels = ampChannels(host, device) || Infinity;
-    ampZones(device).forEach((z, i) => (i < channels ? amps.set(zoneKey(z), { device, channel: i + 1 }) : past.set(zoneKey(z), device)));
+    const site = zoneSite(host, device);
+    ampZones(device).forEach((z, i) => (i < channels ? amps.set(zoneKey(z) + site, { device, channel: i + 1 }) : past.set(zoneKey(z) + site, device)));
   }
   for (const key of amps.keys()) past.delete(key);
   return [...byKey.entries()].sort((a, b) => a[1].number.localeCompare(b[1].number, undefined, { numeric: true })).map(([key, z]) => {

@@ -163,8 +163,10 @@ export function findGear(text: string): Equipment | undefined {
 export function standInFor(text: string): Equipment | undefined {
   const part = text.trim().toUpperCase();
   const netgear = /^(?:GSM|XSM|MSM|GS|XS)\d{1,2}(\d{2})/.exec(part);
-  const ports = netgear ? Number(netgear[1]) : Number(/(\d+)[- ]?PORT/.exec(part)?.[1] ?? NaN);
-  const isSwitch = netgear || /^(?:JL\d{3}A|C9[23]\d{2}|CBS\d{3}|SG\d{3}|USW|M4[23]50|MS\d{3}|ICX\d{4}|EX\d{4})/.test(part) || /\bSWITCH\b/.test(part);
+  // NVT Phybridge CLEER coax/UTP switches: NV-CLR-024-10G is 24 ports (job 135 gap 4).
+  const cleer = /^NV-CLR-0*(\d{1,2})\b/.exec(part);
+  const ports = netgear ? Number(netgear[1]) : cleer ? Number(cleer[1]) : Number(/(\d+)[- ]?PORT/.exec(part)?.[1] ?? NaN);
+  const isSwitch = netgear || cleer || /^(?:JL\d{3}A|C9[23]\d{2}|CBS\d{3}|SG\d{3}|USW|M4[23]50|MS\d{3}|ICX\d{4}|EX\d{4})/.test(part) || /\bSWITCH\b/.test(part);
   if (!isSwitch) return undefined;
   if (Number.isFinite(ports) && ports > 0) return ports <= 8 ? GEAR.SW8! : ports <= 28 ? GEAR.SW24! : GEAR.SW48!;
   return GEAR.SW24!;

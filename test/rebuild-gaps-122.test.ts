@@ -8,6 +8,8 @@ describe("rebuild gap 122-2: a typed switch part goes in with gear add, and rack
   it("standInFor maps switch families to a catalog switch by port count", async () => {
     const { standInFor } = await import("../src/document/wall-fields/catalog.ts");
     expect(standInFor("GSM4212UX")?.id).toBe("SW24");
+    expect(standInFor("NV-CLR-024-10G")?.id).toBe("SW24");
+    expect(standInFor("NV-CLR-008")?.id).toBe("SW8");
     expect(standInFor("GSM4248UX")?.id).toBe("SW48");
     expect(standInFor("GS108PP")?.id).toBe("SW8");
     expect(standInFor("JL684B")).toBeUndefined();

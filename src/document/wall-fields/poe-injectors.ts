@@ -61,6 +61,25 @@ function keysOwnInjector(host: WallFieldHost, device: Device): boolean {
   return typicalInjector(host, device) !== "";
 }
 
+/** Another maker's injector a Typical keys (TP-Link TL-POE170S): it sits at the camera on local power, not in the closet. */
+const LOCAL_INJECTOR = /\binjector\b|^TL-POE|^POE\d{2,3}/i;
+
+/**
+ * True when the camera is powered where it hangs, so the closet hangs no injector for it: its Typical keys a non-Verkada
+ * injector (local 120 V at the camera), or it runs on an existing coax line through an EC-Link, which carries no
+ * closet PoE++ (Collier NYC, hub job 135 gap 2: two CH53-E on EC-Link Plus with their own injector got two in the MDF).
+ */
+export function poweredAtCamera(host: WallFieldHost, device: Device): boolean {
+  const typical = deviceTypical(host as never, device);
+  if (typical?.parts.some((row) => !INJECTOR_PART.test(row.partNumber.trim()) && (LOCAL_INJECTOR.test(row.partNumber.trim()) || LOCAL_INJECTOR.test(row.description)))) return true;
+  const spec = device.cable?.kind === "list" && device.cable.items.length > 0 ? device.cable : typical?.defaultCable;
+  if (spec?.kind !== "list") return false;
+  return spec.items.some((item) => {
+    const cable = host.cableTypes?.find((type) => type.id === item.cableTypeId);
+    return Boolean(cable?.existing && /coax|rg-?59|rg-?6\b|ec-?link/i.test(`${cable.description} ${cable.application ?? ""}`));
+  });
+}
+
 /**
  * The cameras whose own Typical keys an injector, in tag order. The Typical buys it, and it still hangs in the
  * closet: the wall, the rack's power table and the Terminations show it (YMCA Camp Mason G01, look pass 11: R2's
@@ -74,7 +93,7 @@ export function typicalInjectedCameras(host: WallFieldHost, closet: Closet): Dev
 /** The cameras in this closet that get an injector on its wall, in tag order. */
 export function injectedCameras(host: WallFieldHost, closet: Closet): Device[] {
   if (closet.enclosure) return [];
-  return closet.field.filter((device) => needsPoePlusPlus(host, device) && !keysOwnInjector(host, device)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return closet.field.filter((device) => needsPoePlusPlus(host, device) && !keysOwnInjector(host, device) && !poweredAtCamera(host, device)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
 /** Issue's words for an 802.3bt camera whose injector he hid. */

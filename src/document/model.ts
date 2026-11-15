@@ -1099,10 +1099,23 @@ function editTitleBlockOn(input: {
     sections: input.document.sections.map((section) => ({
       ...section,
       sheets: section.sheets.map((sheet) =>
-        sheet.id === input.sheetId ? { ...sheet, name, titleBlock } : follow(sheet),
+        sheet.id === input.sheetId ? { ...sheet, name, titleBlock, ...ownSiteBuilding(current, Boolean(current.ownSite), field, titleBlock.site) } : follow(sheet),
       ),
     })),
   };
+}
+
+/**
+ * A Sheet with its own site is its own building unless he named one: its closets, paging zones and LENS stay
+ * apart from the other sites' (Elmwood Park, hub job 132 gap 3: the second and third schools homed to the first
+ * school's IDF until `sheet building` on each Sheet). The building follows the site while it read the same.
+ */
+function ownSiteBuilding(sheet: Sheet, own: boolean, field: string, site: string): { building?: string } {
+  if (field !== "site" || !own) return {};
+  const building = (sheet.building ?? "").trim();
+  const name = site.trim();
+  if (!name || (building && building !== sheet.titleBlock.site.trim())) return {};
+  return building === name ? {} : { building: name };
 }
 
 /**
@@ -1114,7 +1127,7 @@ function setSheetOwnSiteOn(document: PlotDocument, sheetId: string, own: boolean
   const current = requireSheet(document, sheetId);
   if (Boolean(current.ownSite) === own) return document;
   const { ownSite: _was, ...rest } = current;
-  if (own) return updateSheet(document, sheetId, { ...rest, ownSite: true }, now);
+  if (own) return updateSheet(document, sheetId, { ...rest, ownSite: true, ...ownSiteBuilding(current, true, "site", current.titleBlock.site) }, now);
   const source = titleSourceSheet({ ...document, sections: document.sections.map((section) => ({ ...section, sheets: section.sheets.filter((sheet) => sheet.id !== sheetId) })) });
   const titleBlock = source ? { ...current.titleBlock, site: source.titleBlock.site, address: source.titleBlock.address } : current.titleBlock;
   return updateSheet(document, sheetId, { ...rest, titleBlock }, now);
@@ -1185,9 +1198,22 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
     if (item.id !== closetId) return item;
     // Shown on a plan, its place is known: the verify in field mark goes (links/types.ts).
     const { moreSpots: _more, verify: _verify, ...rest } = item;
-    return { ...rest, spot: placed[0]!, ...(placed.length > 1 ? { moreSpots: placed.slice(1) } : {}) };
+    // A closet with no building, first shown on a Sheet that has its own site, is in that site's building: the
+    // other schools' Devices stop homing to it (Elmwood Park, hub job 132 gap 3).
+    const sheet = findSheet(doc, sheetId);
+    const site = !(item.building ?? "").trim() && sheet?.ownSite ? (sheet.building ?? "").trim() : "";
+    return { ...rest, ...(site ? { building: site } : {}), spot: placed[0]!, ...(placed.length > 1 ? { moreSpots: placed.slice(1) } : {}) };
   });
-  return { ...doc, closets, selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };
+  // Two closets in two own-site buildings are two sites with their own networks: no backbone between the schools
+  // (Elmwood Park, hub job 132 gap 3), as `riser sites separate` says. Set once; he can turn it off.
+  const ownBuilding = (item: (typeof closets)[number]) => {
+    const on = item.spot ? findSheet(doc, item.spot.sheetId) : undefined;
+    return on?.ownSite && (item.building ?? "").trim() ? (item.building ?? "").trim().toLowerCase() : "";
+  };
+  const sites = new Set(closets.map(ownBuilding).filter(Boolean));
+  const riserData = doc.riser ?? {};
+  const separate = sites.size > 1 && !riserData.separateSites && closets.filter((item) => (item.building ?? "").trim()).every((item) => ownBuilding(item));
+  return { ...doc, closets, ...(separate ? { riser: { ...riserData, separateSites: true as const } } : {}), selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };
 }
 
 function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | undefined, hidden: boolean | undefined, corner: FurnitureCorner | "lower-right" | undefined, shift: { readonly xIn: number; readonly yIn: number } | undefined, now?: Date, unknown?: boolean): PlotDocument {
