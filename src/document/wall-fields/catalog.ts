@@ -60,6 +60,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // EDC's wall rack (Isaiah, 2026-10-02; edc-standard-parts.md section 6): Middle Atlantic EWR, closed and lockable.
   // EWR-12-17SD: 28 x 23.4 x 17.3 in (Middle Atlantic EWR spec sheet). EWR comes in 8 to 16U, so the 6U and 18U
   // picks name no part yet; their sizes follow the EWR's (U x 1.75 in plus 7 in).
+  // A 4-space vertical panel mount for one switch and a patch panel on a small wall (Ladacin, hub job 74 gap 5):
+  // Middle Atlantic VPM-4, 4 RU, 19.3 W x 7 H x 6 in D, 200 lb (Middle Atlantic VPM spec, via Markertek, read 2026-11-15).
+  RACK4: { id: "RACK4", kind: "rack", label: "Wall Rack, 4U", maker: "Middle Atlantic", description: "Vertical Panel Mount Rack, 4 Space", partNumber: "VPM-4", size: { h: 7, w: 19.3, d: 6 }, units: 4 },
   RACK6: { id: "RACK6", kind: "rack", label: "Wall Rack, 6U", maker: "Middle Atlantic", description: "Closed Lockable Wall Rack, 6U", partNumber: "", size: { h: 17.5, w: 23.4, d: 17.3 }, units: 6 },
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
   RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Middle Atlantic", description: "Closed Lockable Wall Rack, 18U", partNumber: "", size: { h: 38.5, w: 23.4, d: 17.3 }, units: 18 },
@@ -198,7 +201,7 @@ export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
  * The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, the existing rack, by others, or none:
  * a small closet whose switch hangs on the wall or sits on a shelf, with no rack, cable manager or PDU (job 63 gap 3).
  */
-export type RackChoice = "auto" | "6" | "12" | "18" | "25" | "42" | "existing" | "none";
+export type RackChoice = "auto" | "4" | "6" | "12" | "18" | "25" | "42" | "existing" | "none";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
 export type SwitchMaker = "aruba" | "meraki";
@@ -216,7 +219,7 @@ export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipm
   return drops <= 18 ? GEAR.SW24M! : GEAR.SW48M!;
 }
 
-export const RACK_BY_CHOICE: Readonly<Record<"6" | "12" | "18" | "25" | "42", Equipment>> = { "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
+export const RACK_BY_CHOICE: Readonly<Record<"4" | "6" | "12" | "18" | "25" | "42", Equipment>> = { "4": GEAR.RACK4!, "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
 
 /** Racks that stand on the floor, not hung on the plywood. */
 export const FLOOR_RACKS: ReadonlySet<string> = new Set(["RACK45", "RACK25F", "RACK42F"]);

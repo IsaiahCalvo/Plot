@@ -21,7 +21,7 @@ export const CHOICE_SLOT = "choice";
 
 export const WALLS: readonly WallKind[] = ["new", "existing"];
 export const NETWORKS: readonly NetworkBy[] = ["edc", "others"];
-export const RACK_CHOICES: readonly RackChoice[] = ["auto", "6", "12", "18", "25", "42", "existing", "none"];
+export const RACK_CHOICES: readonly RackChoice[] = ["auto", "4", "6", "12", "18", "25", "42", "existing", "none"];
 
 export const choiceKey = (closetKey: string, prop: ChoiceProp): string => `wall/${closetKey}/${CHOICE_SLOT}/${prop}`;
 

@@ -135,7 +135,7 @@ export function rackFor(input: RackInput): RackOut | null {
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
   const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
-  const picked = choice === "6" || choice === "12" || choice === "18" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
+  const picked = choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
   const frameEq = choice === "existing" ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);

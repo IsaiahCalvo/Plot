@@ -342,7 +342,7 @@ export const SCHEDULE_COMMANDS: Command[] = [
   {
     name: "schedule licenses",
     usage: "plot schedule licenses <job> [1|3|5|10|none|on] [--count LIC-CAM-3Y-CAP=38] [--part LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP] [--plot LIC-CAM-3Y-CAP]",
-    summary: "The licenses the Bill of Materials buys for the whole job. A number is the Verkada term in years: 3 (EDC's default) buys LIC-CAM-3Y-CAP, 5 buys LIC-CAM-5Y-CAP. none leaves every license line (Verkada's and i-PRO's) off the list, for a job whose estimate carries none; on, or a term, lists them again. With no pick it says the job's. One undo step.",
+    summary: "The licenses the Bill of Materials buys for the whole job. A number is the Verkada term in years: 3 (EDC's default) buys LIC-CAM-3Y-CAP, 5 buys LIC-CAM-5Y-CAP. none leaves every license line (Verkada's and i-PRO's) off the list, for a job whose estimate carries none; on, or a term, lists them again. A system on its own term: --part swaps that one line, as --part LIC-AC-5Y-CAP=LIC-AC-3Y-CAP for 3-year doors on a 5-year job (its words follow). With no pick it says the job's. One undo step.",
     run: (ctx, args) => {
       const named = args.positional[1];
       const edits: Record<string, { qty?: number; part?: string } | null> = {};
