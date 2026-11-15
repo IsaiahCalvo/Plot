@@ -85,7 +85,7 @@ describe("bughunt 20: left from bughunt 19", { timeout: 240000 }, () => {
 
   it("lists the interlock contact on I01's Device List (Left 2)", async () => {
     const rows = await cells("Four", "access");
-    expect(rows.find((r) => r["Point Name"] === "101A")!["Device List"]).toBe("CR(T1),DC(T1),DC2(T1),REX(T1),LU(T1)");
+    expect(rows.find((r) => r["Point Name"] === "101A")!["Block List"]).toBe("CR(T1),DC(T1),DC2(T1),REX(T1),LU(T1)");
   });
 
   it("moves a man-trap pair to a panel with two free ports (Left 3)", async () => {

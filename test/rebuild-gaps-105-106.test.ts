@@ -78,7 +78,7 @@ describe("Clinton Twp and Northern Valley (hub jobs 105, 106)", () => {
       const rows = cellsOf(await ok("schedule", "show", "N", "cable")).filter((row) => row.Cable === "J2" && /^ANT/.test(row.From ?? ""));
       expect(rows.map((row) => row.To)).toEqual(expect.arrayContaining(["ANT-1-01", "ANT-1-02"]));
       const bom = cellsOf(await ok("schedule", "show", "N", "bom")).find((row) => row.Item === "J2");
-      expect(bom?.Where).toMatch(/looped through \d+ Devices/);
+      expect(bom?.Where).toMatch(/looped through \d+ Blocks/);
       const check = JSON.stringify(await ok("check", "N"));
       expect(check).not.toMatch(/ANT-1-0\d's [^"]*has no far end/);
     });

@@ -65,8 +65,8 @@ describe("MonitorCast panels (South Amboy)", () => {
     expect(facts.join(" ")).not.toMatch(/PIM-1-01|DO-1-01/);
     const bom = await cells(JOB, "bom");
     // The lead part is bought once, on the Devices row (Greenwich PD gap 2).
-    expect(bom.find((row) => row.group === "Devices" && row["Part Number"] === "PIM400-1501")?.Qty).toBe("1");
-    expect(bom.find((row) => row.group === "Devices" && row["Part Number"] === "NVR-SFL-1-4TB-V5")?.System).toBe("Access Control");
+    expect(bom.find((row) => row.group === "Blocks" && row["Part Number"] === "PIM400-1501")?.Qty).toBe("1");
+    expect(bom.find((row) => row.group === "Blocks" && row["Part Number"] === "NVR-SFL-1-4TB-V5")?.System).toBe("Access Control");
   });
 
   it("buys a MonitorCast door license for each door past the ones its boards and hubs carry", async () => {
@@ -74,7 +74,7 @@ describe("MonitorCast panels (South Amboy)", () => {
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "22.5,10.5", "--at", "23,11", "--at", "23.5,10", "--typical", "C1");
     const license = (await cells(JOB, "bom")).find((row) => row["Part Number"] === "IPMC-UL");
     expect(license?.Qty).toBe("1");
-    expect(license?.Where).toBe("4 Devices");
+    expect(license?.Where).toBe("4 Blocks");
   });
 });
 
@@ -120,7 +120,7 @@ describe("Typed Models and parts", () => {
 
   it("prints the Model typed on an amplifier on the AV and Paging Schedule, with its own maker", async () => {
     await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "10,8", "--model", "NQ-GA40P3");
-    const row = (await cells(JOB, "av")).find((cell) => cell["Device Name"] === "AMP-1-01")!;
+    const row = (await cells(JOB, "av")).find((cell) => cell["Block Name"] === "AMP-1-01")!;
     expect(row["Model Number"]).toBe("NQ-GA40P3");
     expect(row.Manufacturer).toBe("Bogen");
   });
@@ -128,7 +128,7 @@ describe("Typed Models and parts", () => {
   it("buys the iPad typed on a desk station", async () => {
     await ok("device", "add", JOB, "--block", "DS", "--sheet", "B01", "--at", "12,8", "--model", "ACCX-TBL-2");
     await ok("device", "add", JOB, "--block", "DS", "--sheet", "B01", "--at", "13,8");
-    const rows = (await cells(JOB, "bom")).filter((row) => row.group === "Devices" && row.Item === "DS");
+    const rows = (await cells(JOB, "bom")).filter((row) => row.group === "Blocks" && row.Item === "DS");
     expect(rows.map((row) => [row["Part Number"], row.Qty]).sort()).toEqual([["ACCX-TBL-2", "1"], ["ACCX-TBL-3", "1"]]);
     expect(rows.find((row) => row["Part Number"] === "ACCX-TBL-2")!.Description).toContain("10.9-inch iPad, 64GB");
   });

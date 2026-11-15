@@ -103,7 +103,7 @@ describe("In the set", () => {
   it("says every Sheet is a draft when none is left to issue", async () => {
     const doc = authoredSheets(school).reduce((next, sheet) => run(next, { type: "setSheetInSet", sheetId: sheet.id, inSet: false }), school);
     expect(drawingList(doc).rows).toHaveLength(0);
-    await expect(renderIssuePdf(doc)).rejects.toThrow(/Every Sheet is a draft/);
+    await expect(renderIssuePdf(doc)).rejects.toThrow(/Every Page is a draft/);
   });
 });
 

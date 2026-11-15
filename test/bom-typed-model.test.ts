@@ -15,10 +15,10 @@ describe("Bill of Materials with a Model typed on a Device", () => {
 
   it("buys the typed model for that Device and the Typical's part for the rest", () => {
     const plain = three();
-    const camera = rows(plain, "Devices").find((cells) => cells[5] === "3")!;
+    const camera = rows(plain, "Blocks").find((cells) => cells[5] === "3")!;
     const own = camera[4]!;
     const doc = model(plain, 0, "P3268-LVE");
-    const devices = rows(doc, "Devices").filter((cells) => cells[0] === camera[0]);
+    const devices = rows(doc, "Blocks").filter((cells) => cells[0] === camera[0]);
     expect(devices.map((cells) => [cells[4], cells[5]]).sort()).toEqual([[own, "2"], ["P3268-LVE", "1"]].sort());
     const parts = rows(doc, "Parts").filter((cells) => cells[4] === own || cells[4] === "P3268-LVE");
     // Bought once, on the Devices rows: Parts does not list the camera again (Greenwich PD gap 2).
@@ -27,9 +27,9 @@ describe("Bill of Materials with a Model typed on a Device", () => {
 
   it("keeps one row when the typed model is the Typical's own part number", () => {
     const plain = three();
-    const own = rows(plain, "Devices").find((cells) => cells[5] === "3")![4]!;
+    const own = rows(plain, "Blocks").find((cells) => cells[5] === "3")![4]!;
     const doc = model(plain, 1, own.toLowerCase());
-    expect(rows(doc, "Devices").filter((cells) => cells[4] === own).map((cells) => cells[5])).toEqual(["3"]);
+    expect(rows(doc, "Blocks").filter((cells) => cells[4] === own).map((cells) => cells[5])).toEqual(["3"]);
   });
 });
 
@@ -41,7 +41,7 @@ describe("Bill of Materials typed Model, the rows it never takes (Camden, Somers
     const parts = typical.parts.map((p) => (p.partNumber === "CD63" ? { ...p, partNumber: "CD63-512E-HW" } : p));
     doc = act(doc, { type: "editTypical", typicalId: typical.id, patch: { parts } } as PlotAction);
     doc = model(doc, 0, "CD63-E");
-    expect(rows(doc, "Devices").map((cells) => cells[4])).toContain("CD63-512E-HW");
+    expect(rows(doc, "Blocks").map((cells) => cells[4])).toContain("CD63-512E-HW");
     expect(rows(doc, "Parts").map((cells) => cells[4])).not.toContain("CD63-E");
   });
 
@@ -58,7 +58,7 @@ describe("Bill of Materials typed Model on paging and readers (Nov 9 audit: Kent
     let doc = act(newProjectDocument({ name: "Paging" }), drop("block-spk", 3), drop("block-spk", 5), drop("block-amp", 7));
     doc = model(doc, 0, "CSD2X2VRU");
     doc = model(doc, 2, "NQ-GA40P3");
-    const parts = rows(doc, "Devices").map((cells) => cells[4]);
+    const parts = rows(doc, "Blocks").map((cells) => cells[4]);
     expect(parts).toContain("CSD2X2VRU");
     expect(parts).toContain("NQ-GA40P3");
   });
@@ -66,8 +66,8 @@ describe("Bill of Materials typed Model on paging and readers (Nov 9 audit: Kent
   it("buys a door's typed reader model (AD64), but never an intercom model typed on a door", () => {
     const base = act(newProjectDocument({ name: "Doors" }), drop("block-cr", 3), drop("block-cr", 5));
     const reader = model(base, 0, "AD64");
-    expect(rows(reader, "Devices").map((cells) => cells[4])).toContain("AD64");
+    expect(rows(reader, "Blocks").map((cells) => cells[4])).toContain("AD64");
     const intercom = model(base, 0, "TD53");
-    expect([...rows(intercom, "Devices"), ...rows(intercom, "Parts")].map((cells) => cells[4])).not.toContain("TD53");
+    expect([...rows(intercom, "Blocks"), ...rows(intercom, "Parts")].map((cells) => cells[4])).not.toContain("TD53");
   });
 });

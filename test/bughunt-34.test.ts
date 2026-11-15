@@ -35,7 +35,7 @@ describe("the Legend keeps inside its frame (bughunt 33 left 1 and 2)", () => {
     const items = legendItems(input, 0, W, H);
     expect(bottom(items)).toBeLessThanOrEqual(H);
     const all = texts(items);
-    const head = all.find((item) => item.text === "Device Labeling")!;
+    const head = all.find((item) => item.text === "Block Labeling")!;
     const cable = all.find((item) => item.text === "Cable Type Reference")!;
     expect(cable).toBeDefined();
     // In the third column, right of the abbreviations.
@@ -50,12 +50,12 @@ describe("the Legend keeps inside its frame (bughunt 33 left 1 and 2)", () => {
     expect(bottom(items)).toBeLessThanOrEqual(H);
     const all = texts(items);
     const table = all.some((item) => item.text === "Typicals");
-    expect(table || all.some((item) => /^9 Typicals on the detail Sheets\.$/.test(item.text))).toBe(true);
+    expect(table || all.some((item) => /^9 Typicals on the detail Pages\.$/.test(item.text))).toBe(true);
   });
 
   it("keeps Device Labeling under the abbreviations when it fits", () => {
     const input: LegendInput = { symbols: symbols(12), abbreviations: abbreviations(29), labeling: labeling(8), cables: [], typicals: [] };
-    const head = texts(legendItems(input, 0, W, H)).find((item) => item.text === "Device Labeling")!;
+    const head = texts(legendItems(input, 0, W, H)).find((item) => item.text === "Block Labeling")!;
     expect(head.x).toBeLessThan(W * 0.56);
   });
 
@@ -64,7 +64,7 @@ describe("the Legend keeps inside its frame (bughunt 33 left 1 and 2)", () => {
     const items = legendItems(input, 0, W, H);
     expect(bottom(items)).toBeLessThanOrEqual(H);
     const all = texts(items);
-    expect(all.some((item) => item.text === "Device Status")).toBe(true);
+    expect(all.some((item) => item.text === "Block Status")).toBe(true);
     const names = all.filter((item) => item.text.startsWith("Bullet camera "));
     expect(names).toHaveLength(70);
     // Each keeps its model: the type stays at the tightest one-list size.

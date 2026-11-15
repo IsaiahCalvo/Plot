@@ -93,7 +93,7 @@ describe("a Davion-style job", () => {
     expect(rows.map((_, i) => cell(i, "In/Out"))).toEqual(["Outdoor", "Outdoor", "Outdoor", "Outdoor", "Outdoor", "Indoor"]);
     expect(rows.map((_, i) => cell(i, "Surface"))).toEqual(["Wall", "Wall", "Wall", "Wall", "Wall", "Ceiling"]);
     expect(rows.map((_, i) => cell(i, "Camera Type"))).toEqual(["Fixed", "Dual-sensor", "Dual-sensor", "Multisensor", "Dual-sensor", "Fixed"]);
-    expect(rows.map((_, i) => cell(i, "Device Description"))).toEqual(["Dome Camera", "Dual-Sensor Camera", "Dual-Sensor Camera", "Multisensor Camera", "Dual-Sensor Camera", "Dome Camera"]);
+    expect(rows.map((_, i) => cell(i, "Block Description"))).toEqual(["Dome Camera", "Dual-Sensor Camera", "Dual-Sensor Camera", "Multisensor Camera", "Dual-Sensor Camera", "Dome Camera"]);
     expect(cell(0, "Camera Part Number")).toBe("CD43-E");
   });
 

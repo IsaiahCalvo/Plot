@@ -113,10 +113,10 @@ describe("UI audit 13", { timeout: 60000 }, () => {
   it("fills N01's Description, Surface and Installation for the multisensors from their Typical", () => {
     const table = tableRows(setScheduleOf(sample(), "camera"));
     const col = (name: string) => table[0]!.indexOf(name);
-    const row = table.find((r) => r[col("Device Name")] === "C-1-09")!;
-    expect([row[col("Device Description")], row[col("Surface")], row[col("Installation")], row[col("Wall Type")]]).toEqual(["Multisensor Camera", "Ceiling", "Pendant", "N/A"]);
-    const blank = table.slice(1).filter((r) => /^C-/.test(r[col("Device Name")] ?? "") && ![r[col("Device Description")], r[col("Surface")], r[col("Installation")]].every(Boolean));
-    expect(blank.map((r) => [r[col("Device Name")], r[col("Device Description")], r[col("Surface")], r[col("Installation")]])).toEqual([]);
+    const row = table.find((r) => r[col("Block Name")] === "C-1-09")!;
+    expect([row[col("Block Description")], row[col("Surface")], row[col("Installation")], row[col("Wall Type")]]).toEqual(["Multisensor Camera", "Ceiling", "Pendant", "N/A"]);
+    const blank = table.slice(1).filter((r) => /^C-/.test(r[col("Block Name")] ?? "") && ![r[col("Block Description")], r[col("Surface")], r[col("Installation")]].every(Boolean));
+    expect(blank.map((r) => [r[col("Block Name")], r[col("Block Description")], r[col("Surface")], r[col("Installation")]])).toEqual([]);
   });
 
   it("rounds cable lengths the job's way: up, up unless a tenth over, or nearest, saved in the job", () => {

@@ -109,7 +109,7 @@ describe("Mountainside 6: a double door's two contacts in series on one zone", (
     doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices[0]!.id], value: { kind: "ref", typicalId: "i9" } } as PlotAction);
     // The contact is the Typical's lead part: the Devices row buys it, two per door, and Parts does not again.
     const rows = (heading: string) => bomSchedule(doc).groups.find((g) => g.heading === heading)?.rows.map((r) => r.cells) ?? [];
-    expect(rows("Devices").find((cells) => cells[4] === "4460A")?.[5]).toBe("2");
+    expect(rows("Blocks").find((cells) => cells[4] === "4460A")?.[5]).toBe("2");
     expect(rows("Parts").find((cells) => cells[4] === "4460A")).toBeUndefined();
   });
 });

@@ -50,10 +50,10 @@ describe("Verkada licenses on the Bill of Materials", () => {
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "10,8", "--door", "103", "--typical", "C1");
     const doc = docOf(JOB);
     expect(rows(doc, "Licenses")).toEqual([
-      "A6 | Access Control | Verkada 3-Year Door License, Capacity Increase | Verkada | LIC-AC-3Y-CAP | 2 | 2 Devices",
-      "A9 | Access Control | Verkada 3-Year Intercom License, Capacity Increase | Verkada | LIC-TD-3Y-CAP | 1 | 1 Device",
+      "A6 | Access Control | Verkada 3-Year Door License, Capacity Increase | Verkada | LIC-AC-3Y-CAP | 2 | 2 Blocks",
+      "A9 | Access Control | Verkada 3-Year Intercom License, Capacity Increase | Verkada | LIC-TD-3Y-CAP | 1 | 1 Block",
     ]);
-    expect(rows(doc, "Devices").every((row) => row.split(" | ")[1] === "Access Control")).toBe(true);
+    expect(rows(doc, "Blocks").every((row) => row.split(" | ")[1] === "Access Control")).toBe(true);
     expect(bomSchedule(doc as never).columns.map((column) => column.header)).toEqual(["Item", "System", "Description", "Manufacturer", "Part Number", "Qty", "Where"]);
   });
 });

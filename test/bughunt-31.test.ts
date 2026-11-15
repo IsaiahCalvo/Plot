@@ -25,8 +25,8 @@ describe("bughunt 31: bughunt 30's left list", { timeout: 60000 }, () => {
     const { report } = applyPatchingExcelOn({ document: sample() as never, rows });
     const noTag = report.skipped.filter((s) => s.reason === "no-tag");
     expect(noTag.map((s) => [s.tag, s.why])).toEqual([
-      ["No tag", "This row has no tag, so Plot can't tell which Device it is. Its IP is 10.20.0.50."],
-      ["No tag", "This row has no tag, so Plot can't tell which Device it is. Its Description is Lobby cam."],
+      ["No tag", "This row has no tag, so Plot can't tell which Block it is. Its IP is 10.20.0.50."],
+      ["No tag", "This row has no tag, so Plot can't tell which Block it is. Its Description is Lobby cam."],
     ]);
   });
 

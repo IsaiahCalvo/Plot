@@ -140,13 +140,13 @@ const view = (doc: PlotDocument, kind: string, next: TableView | null): PlotDocu
 
 describe("the Patching Schedule's print columns", { timeout: 60000 }, () => {
   it("prints every column in Schneider's order until he picks", () => {
-    expect(patchingPrintedColumns(sample()).map((column) => column.header)).toEqual(["Tag", "Description", "Location", "Switch", "Switch port", "Patch-panel port", "VLAN", "IP", "Subnet mask", "Gateway", "MAC", "Typical", "Sheet"]); // Typical and Sheet always close the row (look pass six)
+    expect(patchingPrintedColumns(sample()).map((column) => column.header)).toEqual(["Tag", "Description", "Location", "Switch", "Switch port", "Patch-panel port", "VLAN", "IP", "Subnet mask", "Gateway", "MAC", "Typical", "Page"]); // Typical and Sheet always close the row (look pass six)
     expect(patchingTableOf(sample())[0]).toEqual([...PATCHING_XLSX_HEADERS]);
   });
 
   it("prints the columns he picks, in his order, sorted, and Tag always", () => {
     const doc = view(sample(), "patching", { printColumns: ["ip", "switch", "switchPort"], order: ["ip", "switch"], sort: { col: "tag", dir: "desc" } });
-    expect(patchingPrintedColumns(doc).map((column) => column.header)).toEqual(["IP", "Switch", "Tag", "Switch port", "Typical", "Sheet"]);
+    expect(patchingPrintedColumns(doc).map((column) => column.header)).toEqual(["IP", "Switch", "Tag", "Switch port", "Typical", "Page"]);
     // Inside each closet, last to first.
     const lines = patchingPagesOf(doc).flat();
     const runs: string[][] = [[]];
@@ -163,7 +163,7 @@ describe("the Patching Schedule's print columns", { timeout: 60000 }, () => {
   it("writes Excel in the print order, every column kept, the unprinted ones after", () => {
     const doc = view(sample(), "patching", { printColumns: ["tag", "ip", "switch"], order: ["ip", "tag"] });
     const rows = patchingTableOf(doc);
-    expect(rows[0]).toEqual(["IP", "Tag", "Switch", "Description", "Sheet", "Location", "Switch port", "Patch-panel port", "VLAN", "Subnet mask", "Gateway", "MAC"]);
+    expect(rows[0]).toEqual(["IP", "Tag", "Switch", "Description", "Page", "Location", "Switch port", "Patch-panel port", "VLAN", "Subnet mask", "Gateway", "MAC"]);
     // A closet heading stays under Tag, where an import looks for it.
     const band = rows.slice(1).find((row) => row.filter(Boolean).length === 1);
     if (band) expect(band[1]).not.toBe("");

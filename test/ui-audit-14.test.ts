@@ -76,7 +76,7 @@ describe("UI audit 14", { timeout: 60000 }, () => {
     const tiled = { ...sample(), typicals: sample().typicals.map((t) => (t.id === typical.id ? { ...t, notes: [...t.notes, "Hang the pendant from the T-bar grid above the lay-in tile."] } : t)) };
     const cell = (doc: PlotDocument) => {
       const table = tableRows(setScheduleOf(doc, "camera"));
-      return table.find((r) => r[table[0]!.indexOf("Device Name")] === "C-1-09")![table[0]!.indexOf("Ceiling Type")];
+      return table.find((r) => r[table[0]!.indexOf("Block Name")] === "C-1-09")![table[0]!.indexOf("Ceiling Type")];
     };
     expect(cell(sample())).toBe("");
     expect(cell(tiled)).toBe("Acoustical");

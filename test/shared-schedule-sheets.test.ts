@@ -32,7 +32,7 @@ describe("short schedules of one Section share a Sheet", () => {
     const g1 = sheet(doc, "G1");
     expect(g1.generated).toMatchObject({ recipe: "schedule", key: "schedule:cable:1", title: "Schedules" });
     expect(setScheduleKindsOnSheet(g1)).toEqual(["cable", "bom"]);
-    expect(titles(doc, "G1")).toEqual(["Cable Schedule", "Device Count and Bill of Materials"]);
+    expect(titles(doc, "G1")).toEqual(["Cable Schedule", "Block Count and Bill of Materials"]);
     expect(setScheduleSheetsOf(allSheets(doc), "bom").map((one) => one.id)).toEqual(["G1"]);
   });
 
@@ -80,19 +80,19 @@ describe("his own Sheet for one schedule", () => {
   it("splits a schedule onto its own Sheet and lets it share again, each one undo step with its own name", () => {
     let doc = drop(job(), "block-c", 4);
     doc = step(doc, { type: "setScheduleAlone", kind: "bom", alone: true });
-    expect(inG(doc)).toEqual(["G1 Cable Schedule", "G2 Device Count and Bill of Materials"]);
+    expect(inG(doc)).toEqual(["G1 Cable Schedule", "G2 Block Count and Bill of Materials"]);
     expect(isScheduleAlone(doc, "bom")).toBe(true);
     // It stays split through later edits and a save.
     doc = parsePlot(serializePlot(drop(doc, "block-c", 8)));
-    expect(inG(doc)).toEqual(["G1 Cable Schedule", "G2 Device Count and Bill of Materials"]);
+    expect(inG(doc)).toEqual(["G1 Cable Schedule", "G2 Block Count and Bill of Materials"]);
     doc = step(doc, { type: "setScheduleAlone", kind: "bom", alone: false });
     expect(inG(doc)).toEqual(["G1 Schedules"]);
-    expect(historyLabel({ type: "setScheduleAlone", kind: "bom", alone: true })).toBe("Give the Device Count and Bill of Materials its own Sheet");
-    expect(historyLabel({ type: "setScheduleAlone", kind: "bom", alone: false })).toBe("Let the Device Count and Bill of Materials share a Sheet");
+    expect(historyLabel({ type: "setScheduleAlone", kind: "bom", alone: true })).toBe("Give the Block Count and Bill of Materials its own Sheet");
+    expect(historyLabel({ type: "setScheduleAlone", kind: "bom", alone: false })).toBe("Let the Block Count and Bill of Materials share a Sheet");
   });
 
   it("refuses a table that is no set schedule", () => {
-    expect(() => step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "cableTypes", alone: true })).toThrow(/Only a set schedule, the Board Schedule or the existing walls share a Sheet/);
+    expect(() => step(drop(job(), "block-c", 4), { type: "setScheduleAlone", kind: "cableTypes", alone: true })).toThrow(/Only a set schedule, the Board Schedule or the existing walls share a Page/);
   });
 
   it("keeps a Sheet that holds his typed title out of the sharing", () => {
@@ -192,14 +192,14 @@ describe("the Enclosure Schedule leads Section G's shared Sheet", () => {
     // The Board Schedule still sits under it, so the Sheet still names them all.
     expect(inG(doc)[0]).toBe("G1 Schedules");
     doc = step(doc, { type: "setScheduleAlone", kind: "board", alone: true });
-    expect(inG(doc)).toEqual(["G1 Enclosure Schedule", "G2 Wall Layouts and Rack Elevations", "G3 Cable Schedule", "G4 Device Count and Bill of Materials"]);
+    expect(inG(doc)).toEqual(["G1 Enclosure Schedule", "G2 Wall Layouts and Rack Elevations", "G3 Cable Schedule", "G4 Block Count and Bill of Materials"]);
     expect(setScheduleRiders(sheet(doc, "G1"))).toEqual([]);
   });
 
   it("keeps a recorded revision on the shared Sheet when the schedules split off", () => {
     let doc = step(acs(), issue());
     doc = step(doc, { type: "setScheduleAlone", kind: "bom", alone: true });
-    expect(inG(doc)).toEqual(["G1 Schedules", "G2 Wall Layouts and Rack Elevations", "G3 Device Count and Bill of Materials"]);
+    expect(inG(doc)).toEqual(["G1 Schedules", "G2 Wall Layouts and Rack Elevations", "G3 Block Count and Bill of Materials"]);
     expect(doc.issues![0]!.sheetIds.filter((id) => id.startsWith("G"))).toEqual(["G1", "G2", "G3"]);
   });
 });
