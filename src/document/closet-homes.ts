@@ -261,7 +261,8 @@ export function systemFromWords(words: string): RiserSystem | null {
   if (/furniture|chair|table|sofa/.test(text)) return null;
   // A cellular booster's antennas and panels are no system the riser draws: a "Panel Antenna" read as access control
   // (Northern Valley, hub job 106 gap 3).
-  if (CELLULAR_WORDS.test(text)) return null;
+  // A cellular gateway or router (Verkada GC31-E) carries cameras to the cloud, so it stays (Haledon, hub job 88 re-check).
+  if (CELLULAR_WORDS.test(text) && !/gateway|router|modem|\bgc31\b/.test(text)) return null;
   // A solar power and LTE unit on a camera pole powers and carries the cameras (Camden gap 1).
   if (/camera|cctv|video|nvr|lpr|solar|gridless|sentry/.test(text)) return "video";
   if (/intercom|call station|aor/.test(text)) return "intercom";
