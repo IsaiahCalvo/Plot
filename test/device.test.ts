@@ -125,6 +125,8 @@ describe("default Stencil", () => {
       "SOL",
       // A point-to-point radio pair (Perth Amboy Marina, hub job 79).
       "PTP",
+      // A Verkada SV25 vape and air quality sensor (hub job 76).
+      "SV",
     ]);
   });
 
@@ -132,7 +134,7 @@ describe("default Stencil", () => {
     const created = createProject({ name: "Galaxy" });
     const ip = created.stencil.categories.filter((category) => category.ip).map((category) => category.name);
     const dry = created.stencil.categories.filter((category) => !category.ip).map((category) => category.name);
-    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP", "Clocks IP", "Intrusion IP", "Viewing stations", "Solar power", "Point-to-point radios"]);
+    expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs", "LENS IP", "Clocks IP", "Intrusion IP", "Viewing stations", "Solar power", "Point-to-point radios", "Sensors"]);
     expect(dry).toEqual(["Doors", "Motions", "Buttons", "Data outlets", "Furniture", "Paging", "LENS", "Clocks", "Intrusion", "Desk stations"]);
     for (const name of ["C", "IC", "Switch", "WAP", "ACP"]) {
       expect(isIpBlock(created.stencil, findBlock(created.stencil, blockId(created, name))!)).toBe(true);
