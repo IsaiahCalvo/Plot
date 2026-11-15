@@ -41,6 +41,9 @@ describe("rebuild gap 159-2", () => {
     const ptz = bom.find((row) => row["Part Number"] === "WV-X66700-Z3S");
     expect(ptz?.Description).toMatch(/WV-X66700-Z3S 4K PTZ/);
     expect(ptz?.Description).not.toMatch(/S66700-Z3 /);
+    // Note 6: the S PTZ hangs on the S version of its wall mount.
+    expect(bom.map((row) => row["Part Number"])).toContain("WV-QWL506S-W");
+    expect(bom.map((row) => row["Part Number"])).not.toContain("WV-QWL506-W");
   }, 90_000);
 });
 

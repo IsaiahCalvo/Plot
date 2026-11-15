@@ -468,6 +468,19 @@ const MOUNT_ROW = /\b(mount|bracket|j-?box|junction box|back ?box|arm|adapter|pe
 /** Door hardware a locksmith or the door vendor electrifies: the lock and what carries power to it. */
 const DOOR_HARDWARE_ROW = /\b(lock|strike|exit device|panic|latch|power transfer|EPT-\d+|transfer hinge|electrified hinge|door loop)\b/i;
 
+/**
+ * i-PRO's "S" PTZ (WV-X66700-Z3S) hangs on the S version of its mounts: System Surveyor's BOM buys WV-QWL506S-W and
+ * WV-QSR506S-W for it where the Typical draws the plain WV-QWL506-W (Randolph, hub job 159 note 6).
+ */
+function sVariantMounts(part: TypicalPart, users: readonly Device[]): (readonly [TypicalPart, readonly Device[]])[] {
+  const number = part.partNumber.trim();
+  if (!/^WV-Q[A-Z]{2}\d{3}-W$/i.test(number)) return [[part, users]];
+  const sModel = (device: Device): boolean => /^WV-X\w+-Z\d+S$/i.test(deviceField(device, "model").trim());
+  const plain = users.filter((device) => !sModel(device));
+  const s = users.filter(sModel);
+  return [...(plain.length ? [[part, plain] as const] : []), ...(s.length ? [[{ ...part, partNumber: number.replace(/-W$/i, "S-W") }, s] as const] : [])];
+}
+
 function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): boolean {
   // The door's Hardware field says its lock hardware is by others ("By others", "Locksmith"): the lock and the transfer
   // that carries its power come with it, not from EDC (Union Catholic, hub job 147 gap 2 bought 13 EPT-10).
@@ -546,7 +559,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
         ? []
         : typical.parts[at] === lock
           ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
-          : [[part, allUsers] as const],
+          : sVariantMounts(part, allUsers),
     );
     for (const [typed, given] of rows) {
       // A Verkada junction box mount is the camera's box: the stock box beside it is not bought too (Haven at Davidson,
