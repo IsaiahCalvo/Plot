@@ -1,9 +1,10 @@
+import { isWork } from "../device-status.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import { deviceHome, systemHead, type HomeHost } from "../closet-homes.ts";
-import { zoneFeeds, pastChannelFeeds, ampProduct, ampPartOf, deviceTapWatts } from "../systems/paging-zones.ts";
+import { zoneFeeds, pastChannelFeeds, ampProduct, ampPartOf, deviceTapWatts, isAmplifier } from "../systems/paging-zones.ts";
 import { typicalOfDevice, type SystemHost } from "../systems/host.ts";
 
 type AmpHost = Pick<SystemHost, "stencil" | "typicals">;
@@ -71,6 +72,12 @@ export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
   const base = { ...PAGING_AMP, ...(acA !== undefined ? { amps: acA } : {}), id: product.model, label: part?.label ?? PAGING_AMP.label, maker: product.maker, description: product.description, partNumber: product.model, size };
   // A Nyquist rack amplifier hangs in V18's 10U cabinet; an NQ-GA PoE amplifier mounts on its own (Kent Place gap 7).
   if (!/^NQ-A\d/i.test(product.model)) return base;
+  // One its Typical puts in the school's existing rack goes there, with no cabinet (Linwood, hub job 112 gap 6).
+  const typical = host ? typicalOfDevice(host, amp) : undefined;
+  if (typical && /\bexisting\b[^.]*\brack\b/i.test(`${typical.title} ${typical.subtitle}`)) {
+    const { amps: _legacy, ...plain } = base;
+    return { ...plain, ...(acA !== undefined ? { amps: acA } : { power: "Per model" }), units: 2, description: `${product.description}, in the existing rack` };
+  }
   const { w, h, d } = NQ_RACK.size;
   const { amps: _legacyAmps, ...rest } = base;
   return { ...rest, ...(acA !== undefined ? { amps: acA } : { power: "Per model" }), id: `NQ-CAB-${product.model}`, label: "Amplifier Cabinet", description: `${product.description}, in a 10U Wall Cabinet`, size: { h, w, d: d ?? 0 } };
@@ -146,6 +153,12 @@ export function pagingPlan(
   const fed = host.devices.filter((d) => fedHere(d) && homeRunsOf(host, d).some((r) => isU1(r.code)) && homed.has(d.id));
   const arriving = fed.filter((d) => !local.some((l) => l.id === d.id));
   const amps = [...new Set(fed.map((d) => feeds.get(d.id)!))];
+  // An amplifier homed here that feeds no new speaker (a head end swap on the school's existing 70 V wiring) still
+  // hangs here and needs room (Linwood, hub job 112 gap 6: Equipment to fit listed only the head end).
+  for (const amp of host.devices) {
+    if (amps.includes(amp) || !isWork(amp) || !isAmplifier(host as never, amp) || ampKey(amp) !== closet.key) continue;
+    amps.push(amp);
+  }
   for (const amp of amps) {
     const input = ampInterface(amp, host as unknown as AmpHost);
     if (input && !boxes.some((b) => b.equipment.id === input.id)) boxes.unshift({ equipment: input, tag: input === PAGING_INTERFACE ? `UTI-${floorLabel(closet.floor)}-01` : freeTag(`PA-${floorLabel(closet.floor)}`, taken), lands: [] });
