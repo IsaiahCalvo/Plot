@@ -422,6 +422,9 @@ function genericBox(typical: Typical, part: Typical["parts"][number]): Typical["
 const MOUNT_ROW = /\b(mount|bracket|j-?box|junction box|back ?box|arm|adapter|pendant|plate|cap|pole)\b|ACC-MNT-/i;
 function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): boolean {
   if (statusOf(device) !== "relocate") return true;
+  // A relocated door moves its reader: the new door's lock, contact and box are new (South River trailer, hub job 116 gap 5).
+  // The reader itself is the lead row, which partGroup never lists.
+  if (typicalOf(host, device)?.kind === "door") return true;
   return blockOf(host, device)?.categoryId === "cameras" && MOUNT_ROW.test(`${part.description} ${part.partNumber}`) && !/surge|license/i.test(part.description);
 }
 
@@ -972,7 +975,7 @@ function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGr
     .sort((a, b) => a.category.localeCompare(b.category) || a.block.localeCompare(b.block))
     .map((bucket): SetRow => ({
       deviceIds: bucket.devices.map((device) => device.id),
-      cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `Existing ${bucket.category}: move and run new cable`, "", "", String(bucket.devices.length), bucket.devices.map((device) => device.name).join(", ")],
+      cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), bucket.devices.every((device) => typicalOf(host, device)?.kind === "door") ? "Existing Card Reader: move to the new door and run new cable" : `Existing ${bucket.category}: move and run new cable`, "", "", String(bucket.devices.length), bucket.devices.map((device) => (device.relocatedFrom ? `${device.name} from ${device.relocatedFrom}` : device.name)).join(", ")],
     }));
   return { heading: "Relocate", rows };
 }

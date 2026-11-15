@@ -73,7 +73,7 @@ export function demoSchedule(host: SetScheduleHost): SetTable {
 export function withStatusRows(host: SetScheduleHost, table: SetTable): SetTable {
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const of = (ids: readonly string[]) => ids.map((id) => byId.get(id)).filter((d): d is Device => !!d);
-  if (!host.devices.some((device) => !isWork(device) || isReplacement(device))) return table;
+  if (!host.devices.some((device) => !isWork(device) || isReplacement(device) || !!device.relocatedFrom)) return table;
   // The name the row is known by: a Device's tag, or a door's Point Name on the Access schedule. A zone row is no one Device.
   const at = ["tag", "point"].map((want) => table.columns.findIndex((column) => column.key === want)).find((index) => index >= 0) ?? -1;
   const key = table.columns[at]?.key ?? "";
@@ -87,6 +87,8 @@ export function withStatusRows(host: SetScheduleHost, table: SetTable): SetTable
       .map((row) => {
         const devices = of(row.deviceIds);
         const lead = devices[0];
+        // A relocated Device that came from off its plan says from where (South River trailer, hub job 116 gap 5).
+        if (lead && at >= 0 && lead.status === "relocate" && lead.relocatedFrom) return { ...row, cells: row.cells.map((cell, index) => (index === at ? `${cell} (Relocated from ${lead.relocatedFrom})`.trim() : cell)) };
         if (!lead || at < 0 || (isWork(lead) && !isReplacement(lead))) return row;
         const word = isExisting(lead) ? "(Existing)" : isFuture(lead) ? "(Future)" : isReplacement(lead) ? "(Replaces Existing)" : `(${STATUS_WORDS[lead.status ?? "new"]})`;
         const cells = row.cells.map((cell, index) => (index === at ? `${cell} ${word}`.trim() : cell));

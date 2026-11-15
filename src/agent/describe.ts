@@ -148,6 +148,7 @@ export function deviceList(document: PlotDocument, sheetId?: string) {
       description: device.description,
       ...(device.status ? { status: device.status } : {}),
       ...(device.movedFrom ? { movedFrom: [round(device.movedFrom.xIn), round(device.movedFrom.yIn)] } : {}),
+      ...(device.relocatedFrom ? { relocatedFrom: device.relocatedFrom } : {}),
       typical: typicalSlotText(device.typical, document.typicals) || null,
       cable: cableSpecText(device.cable, document.cableTypes) || null,
       fields: device.fields ?? {},

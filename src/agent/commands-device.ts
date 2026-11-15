@@ -352,8 +352,8 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device status",
-    usage: "plot device status <job> <device...> new|existing|relocate|remove|future|owner|replace [--to x,y]",
-    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2). Owner furnished (owner) is EDC's work with the unit not bought (OF). Replace is a new Device where an existing one comes off: EDC's work like New, marked RP, and the old unit goes on the Demolition List.",
+    usage: "plot device status <job> <device...> new|existing|relocate|remove|future|owner|replace [--to x,y] [--from \"IC-1-01 (exterior door)\"]",
+    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot; --from names where it came from when that is not on its plan (another door, another building), printed on the Bill of Materials' Relocate line and the Device's Schedule row. A relocated door Device moves its reader: the door's lock, contact and other parts on the new door are bought. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2). Owner furnished (owner) is EDC's work with the unit not bought (OF). Replace is a new Device where an existing one comes off: EDC's work like New, marked RP, and the old unit goes on the Demolition List.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const words = args.positional.slice(1);
@@ -365,7 +365,9 @@ export const DEVICE_COMMANDS: Command[] = [
         const to = flag(args, "to") === undefined ? undefined : parsePairArg(args, "to", "the new spot, like 12,8");
         if (to && status !== "relocate") throw new Error("--to is the new spot of a relocated Device. Use it with relocate.");
         if (to && ids.length !== 1) throw new Error("--to moves one Device. Relocate the others one at a time.");
-        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}) }];
+        const from = flag(args, "from");
+        if (from !== undefined && status !== "relocate") throw new Error("--from says where a relocated Device came from. Use it with relocate.");
+        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}), ...(from !== undefined ? { from } : {}) }];
       }),
   },
   {

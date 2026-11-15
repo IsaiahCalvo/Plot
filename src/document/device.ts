@@ -227,6 +227,11 @@ export type Device = {
   readonly status?: Exclude<DeviceStatus, "new">;
   /** A relocated Device's old spot, Viewport inches on its Sheet; its placement is the new spot. */
   readonly movedFrom?: MovedFrom;
+  /**
+   * Where a relocated Device came from when that is another Device or spot not on this plan: "IC-1-01 (exterior
+   * door)" for a reader moved to an interior door on a plan-less job (South River trailer, hub job 116 gap 5).
+   */
+  readonly relocatedFrom?: string;
 };
 
 /** A turn in whole degrees, 0 to 359; null when it is not a number. */
@@ -1432,6 +1437,7 @@ function parseDevice(value: unknown): Device {
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),
     ...parseStatus(value.status),
     ...(value.status === "relocate" ? parseMovedFrom(value.movedFrom) : {}),
+    ...(value.status === "relocate" && typeof value.relocatedFrom === "string" && value.relocatedFrom.trim() ? { relocatedFrom: value.relocatedFrom.trim() } : {}),
   };
 }
 

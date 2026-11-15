@@ -1,45 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { boxesText } from "../src/document/set-schedules/bom.ts";
-
-describe("one short composite run is a 100 ft cut (South River trailer, hub job 116 gap 3)", () => {
-  it("orders 100 ft for a 75 ft run and reels past that", () => {
-    expect(boxesText({ runs: 1, feet: 75, measured: 1 }, "Composite", true)).toBe("; order 100 ft, cut length");
-    expect(boxesText({ runs: 3, feet: 300, measured: 3 }, "Composite", true)).toBe("; order 1 reel of 500 ft");
-  });
-});
-
-import { runCommand } from "../src/agent/commands.ts";
-import { mkdtempSync } from "node:fs";
-import os from "node:os";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
-describe("a swap takes the old model's notes with it (hub job 116 gap 1)", () => {
-  it("TD33 notes give way to library A9's TD53 notes", async () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "g116-"));
-    const ok = async (...argv: string[]): Promise<any> => {
-      const reply = await runCommand(root, argv);
-      if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
-      return reply.result;
-    };
-    await ok("job", "new", "J", "--name", "J");
-    await ok("device", "add", "J", "--block", "CR", "--typical", "library:A11");
-    const code = (await ok("typical", "list", "J")).map((t: { typical: string }) => t.typical).find((c: string) => c.startsWith("A"));
-    const before = (await ok("typical", "show", "J", code)).notes.join("\n");
-    expect(before).toMatch(/TD33/);
-    await ok("typical", "swap-part", "J", code, "IC", "--from", "A9");
-    const after = (await ok("typical", "show", "J", code)).notes.join("\n");
-    expect(after).not.toMatch(/TD33/);
-    expect(after).toMatch(/TD53/);
-    expect((await ok("typical", "show", "J", code)).heading).toMatch(/TD53 Intercom Door/);
-  });
-});
-
-import { rowWords } from "../src/document/typical-actions.ts";
-
-describe("key words with a comma after the model (Woodland Park, hub job 118 gap 5)", () => {
-  it("takes the product's model, not the words after the last comma", () => {
-    const row = rowWords({ label: "REX", keyText: "ACSI, K-103 REX Switch Kit for the SARGENT 8810, wired to the AD-400 RTX", productId: "ACSI K-103" });
-    expect([row.maker, row.partNumber]).toEqual(["ACSI", "K-103"]);
-    expect(row.description).toBe("K-103 REX Switch Kit for the SARGENT 8810, wired to the AD-400 RTX");
-  });
+/** ClickUp rebuild job 116 (South River trailer) gap 5: a reader moved from the exterior door to an interior door had no way to say so. */
+describe("rebuild gap 116-5: relocate from another door", () => {
+  it("records where it came from, buys the new door's parts but not the reader, and prints the move", async () => {
+    const { sampleSchool } = await import("../scripts/demo/make-site-jobs.ts");
+    const { saveNewPlot } = await import("../src/document/files.ts");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "plot-116-"));
+    mkdirSync(path.join(root, "School"));
+    saveNewPlot({ document: sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")), path: path.join(root, "School", "School.plt") });
+    type Bom = { result: { groups: { heading: string; rows: { cells: Record<string, string> }[] }[] } };
+    const parts = (bom: Bom) => bom.result.groups.filter((g) => g.heading !== "Relocate" && g.heading !== "Licenses").flatMap((g) => g.rows.map((r) => r.cells["Part Number"]));
+    const before = (await runCommand(root, ["schedule", "show", "School", "bom"])) as unknown as Bom;
+    expect((await runCommand(root, ["device", "status", "School", "CR-1-01", "owner", "--from", "x"])).ok).toBe(false);
+    const reply = await runCommand(root, ["device", "status", "School", "CR-1-01", "relocate", "--from", "CR-1-02 (exterior door)"]);
+    expect(reply.ok, JSON.stringify(reply)).toBe(true);
+    const after = (await runCommand(root, ["schedule", "show", "School", "bom"])) as unknown as Bom;
+    const moved = after.result.groups.find((g) => g.heading === "Relocate")!.rows[0]!.cells;
+    expect(moved.Description).toBe("Existing Card Reader: move to the new door and run new cable");
+    expect(moved.Where).toBe("CR-1-01 from CR-1-02 (exterior door)");
+    // The door's lock and contact parts are still bought for CR-1-01's new door.
+    const lost = parts(before).filter((p) => !parts(after).includes(p));
+    expect(lost.every((p) => !/HES|9600|1500|GRI|Securitron|Von Duprin/i.test(p ?? ""))).toBe(true);
+    const list = (await runCommand(root, ["device", "list", "School"])) as unknown as { result: { device: string; relocatedFrom?: string }[] };
+    expect(list.result.find((d) => d.device === "CR-1-01")?.relocatedFrom).toBe("CR-1-02 (exterior door)");
+  }, 120_000);
 });

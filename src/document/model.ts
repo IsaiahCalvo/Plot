@@ -772,7 +772,7 @@ export type PlotAction =
   /** The pin a new Device of this Block starts with. Null puts it back to Plot's default for the symbol. */
   | { readonly type: "setBlockPin"; readonly blockId: string; readonly pin: DevicePin | null }
   /** Renovation status (device-status.ts). Relocate keeps today's spot as the old one; `to` moves the Device to its new spot. */
-  | { readonly type: "setDeviceStatus"; readonly deviceIds: readonly string[]; readonly status: DeviceStatus; readonly to?: { readonly xIn: number; readonly yIn: number } }
+  | { readonly type: "setDeviceStatus"; readonly deviceIds: readonly string[]; readonly status: DeviceStatus; readonly to?: { readonly xIn: number; readonly yIn: number }; readonly from?: string }
   /**
    * Move a Device's symbol off its real spot, or back (`Device.symbolAt`): `by` moves the symbol from where it is,
    * `to` sets it that far from the spot, `reset` puts it back on the spot. The Device's place never changes.
@@ -3636,7 +3636,8 @@ function applyActionCore(input: {
       // A reader door's contact, REX and motion follow its reader, since its cables carry theirs (bughunt 37): a
       // reader marked Remove took the door's cables off and left DC-1-04 printing as new work. Relocate moves the reader only.
       const parts = action.status === "relocate" ? [] : [...readerDoorParts(document)].filter(([, reader]) => action.deviceIds.includes(reader.id)).map(([id]) => id);
-      const devices = withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to);
+      if (action.from !== undefined && action.status !== "relocate") throw new PlotDocumentError("Where a Device came from goes with relocate.");
+      const devices = action.from === undefined ? withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to) : withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to, action.from);
       return devices === document.devices ? document : withDevices(document, devices, input.now);
     }
     case "setDeviceRotation": {
