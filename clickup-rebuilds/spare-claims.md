@@ -1,0 +1,129 @@
+- Saddle River Day School Paging (86ac9wx7m): taken by thread 'Rebuild Porcelanosa cameras job' (#14 Porcelanosa had no files or description), 2026-11-03 18:27 UTC
+- St. Leos Lincroft AC (86aa6vkw6): taken by thread 'Rebuild Morristown camera job' (#16 Morristown had no files; service notes only), 2026-11-03 18:29 UTC
+- New Hartford Access Control (86a9tpp35): RELEASED (no attachments at all, SOW only; 16 doors over 3 schools, no maps). Checked by thread 'Rebuild Hackley School AC job' (#15 Hackley has only an AC labor calculator: 76 existing doors head-end swap, no plans, door list or Visio), 2026-11-03 18:30 UTC
+- Mountain Side Verkada Alarm (86agrafx8): taken by thread 'Rebuild Curious Children Child Care job' (#17 Curious Children had no attachments; SOW text only), 2026-11-03 18:31 UTC
+- Fort Lee BOE Paging (86adr5fdu): taken by thread 'Rebuild Hackley School AC job' (paging layout floors 1-2 + annex scans), 2026-11-03 18:34 UTC
+- Middletown Twp Parks & Rec Video Surveillance (86a932wzn): RELEASED, no attachments. Checked by thread 'Rebuild Middletown Senior Center job', 2026-11-03 18:41 UTC
+- Calvary Church Old Bridge Camera Add On (86agvk60q, not on the spare list): taken by thread 'Rebuild Middletown Senior Center job' (#18 Senior Center had no attachments), 2026-11-03 18:42 UTC
+- Saint James School KTM Cameras (86ag1cwjw, not on the spare list): taken by thread 'Rebuild Camden Academy cameras job' (#11 Camden had no plans; 2 solar-pole cameras, done), 2026-11-03 18:41 UTC
+- Noor-Ul-Iman School Add-on Camera Solution (86ac72trq, not on the spare list): taken by thread 'Rebuild Noor-Ul-Iman cameras job' (#6 done; second job), 2026-11-03 18:42 UTC
+- CPC High Point School LENS IP (86af1n9xc, not on the spare list): taken by thread 'Rebuild Mountainside alarm job' (second job while the multi-panel alarm fix lands), 2026-11-03 18:47 UTC
+- Checked by thread 'Rebuild Specialty Steel Treating job', no usable files: Bloomfield Animal Shelter (86a96r683) and Jackson Twp Woodlane Park (86a9hcd01) have no attachments; West Milford (86aezb8wk) only a tiny screenshot. 2026-11-03 18:51 UTC
+- Checked by thread 'Rebuild Specialty Steel Treating job': Lebanon Twp KTM Plan Design (86ae15h53) has no attachments. 2026-11-03 18:52 UTC
+- Hazlet Township BOE Paging (86ac9qu79, not on the spare list): taken by thread 'Rebuild Specialty Steel Treating job' (second job, paging), 2026-11-03 18:53 UTC
+- Eastern Christian LPR (86ac19xar, not on the spare list): RELEASED, no attachments (description only: one Verkada LPR camera at 25 Baldwin Dr plus swapping an open 18U wall rack for a closed, deeper one with a new UPS; no plan, calculator or SOW). Checked by thread 'Rebuild River Edge intercom job', 2026-11-03 18:47 UTC
+- Ladacin Networks Schroth School Verkada (86aacxhb7): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 74, 2026-11-14
+- Plumsted MUA cameras, AC and alarms (86ajd0tzz): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 75, 2026-11-14
+- Gamer's Choice (86ajvaefp): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 76, 2026-11-14
+- Manasquan DPW Verkada camera addition (86ahkrf3g): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 77, 2026-11-14
+- Sterling HS Verkada cameras, AC, sensors (86ad12hk6): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 78, 2026-11-14
+- Perth Amboy Marina Verkada cameras (86ae9xacw): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 79, 2026-11-14
+- Lake Parsippany FD (86ad5xvf9): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 80, 2026-11-14
+- Montgomery Twp Community Center, 2 cameras + 1 door (86af9ygk6): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 81, 2026-11-14
+- St Philips & St James Church, cameras + intercom (86ahac4kq): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 82, 2026-11-14
+- BUNGE Global Kearny, Verkada exterior cameras (86ae8jcgn): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 83, 2026-11-14
+- Hawthorne Public Library, Verkada cameras (86acdgabr): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 84, 2026-11-14
+- OneKey 27 unit (86adewpdb): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 85, 2026-11-14
+- Wycoff Library (17tn9e9y5py): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 86, 2026-11-14
+- Morehead City PD Verkada AC (17tn9e9q3u1): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 87, 2026-11-14
+- Haledon Borough ALPR, 6 intersections (17tn9e9jn2a): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 88, 2026-11-14
+- Ringwood access control (17tn9e9kuvx): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 89, 2026-11-14
+- Gaming Labs access control (17tn9e9egz5): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 90, 2026-11-14
+- Precision Textiles access control (17tn9e9h7ne): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 91, 2026-11-14
+- Ocean County MATES 2-door add-on (86ak65qfp): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 92, 2026-11-14 (Dual Insurance 86ak7a2fq skipped: no attachments)
+- Haledon parks 86ak7rw41 and Berkeley Hts YMCA 86akhu40m: no files on the task (local only), skipped Nov 14
+- SFA East Windsor (17tn9e9vx9k): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 93, 2026-11-14
+- Our Lady of Good Counsel Parish (17tn9e9tnfa): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 94, 2026-11-14
+- Precision Textiles back door add-on (17tn9e9uycj): added to job 91 'Precision Textiles' as Rev 1 by thread 'Rebuild 20 ClickUp projects in Plot', 2026-11-14
+- St. Leo Lincroft next phase 17tn9e9e1ry: already rebuilt as job 16 (skip); 86ahdbqhn empty subtask (skip)
+- Whippany Actuation paired door (86akkh7e0): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 95, 2026-11-14
+- Ringwood Ryerson MS 1-door CVR add-on (17tn9e9e1rn): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 96 (built from the task text, no files), 2026-11-14
+- Gill St Bernard's handicap door 86ajwy88g: no design content (skip). OneKey Mt Vernon 86agb3b7q = job 37 site; OneKey Omega 86agaykax = job 85 (skip)
+- City of Linden PAL (17tn9e9vzap): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 97, 2026-11-14
+- Haledon Municipal AC (17tn9e9qv4h): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 98, 2026-11-14
+- Ladacin Networks Paging (86aker2z4): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 99, 2026-11-14
+- Immaculate Conception School Paging (86acumvyu): no design (plans only, see job 31 note), skipped Nov 14
+- Jackson Township Construction Office (86ahy3m92): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 100, 2026-11-14
+- Schweid & Sons Cameras (86aj81tk0): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 101, 2026-11-14
+- North Plainfield DPW camera replacement i-PRO (86ahv6mpa): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 102, 2026-11-14
+- Chatham School District WilsonPro (86aajv9fx): no files, skipped Nov 14
+- Woodbury West End Memorial ES WilsonPro 1330 addon (86akgaxea): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 103, 2026-11-14
+- Crosby HS field sound (86akj62gf): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 104, 2026-11-14
+- Clinton Twp phones (86aketfm7): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 105, 2026-11-14
+- Paramus Public Schools Cameras (86akewrr0): no files or text, skipped Nov 14
+- Northern Valley repeaters (86ak96k1x): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 106, 2026-11-14
+- PA head end Bradley (86ajb1r5j): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 107, 2026-11-14
+- Riverdale AV (17tn9e9grca): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 108, 2026-11-14
+- Linde fiber (17tn9e9eegu): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 109, 2026-11-14
+- Midland Park alarm (17tn9e9f0gg): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 110, 2026-11-14
+- Beaufort sensors (17tn9e9fvdt): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 111, 2026-11-14
+- Linwood Schools paging head ends (86aj7cxxn): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 112, 2026-11-14
+- Norwood Public School AC / lockdown redesign (86ajzwhp7): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 113, 2026-11-14
+- Kuhl Corp revisit paging (86ajxahne): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 114, 2026-11-14
+- South River HS locks (86ajzw4dr): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 115, 2026-11-14
+- South River trailer intercom + door (86ajay4y3): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 116, 2026-11-14
+- Mantua WilsonPro (86ajz7ztr): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 117, 2026-11-14
+- Woodland Park (86ajxah8a): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 118, 2026-11-14
+- GFP (86ajvqp5y): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 119, 2026-11-14
+- Sea Girt (86ajvqd01): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 120, 2026-11-14
+- Fuel One (86ajv70pk): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 121, 2026-11-14
+- First NJ Realty (86ajqtyp2): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 122, 2026-11-14
+- Dual Insurance (86ajnb5aw): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 123, 2026-11-14
+- Clifton surgery (86ajmd972): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 124, 2026-11-14
+- Lodi (86ajdw5uy): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 125, 2026-11-14
+- Demarest buses (86aj22k5w): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 126, 2026-11-14
+- Bradley LENS (86ajb1wqf): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 127, 2026-11-14
+- Bethlehem (86ajf5duc): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 128, 2026-11-14
+- Hardyston (86aj9ma3z): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 129, 2026-11-14
+- Hillside (86ahv3uz0): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 130, 2026-11-14
+- Lavallette (86aj0cgzp): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 131, 2026-11-14
+- Bernardsville (86ah91hbm): skipped Nov 14 (3 door photos only, no design or calc)
+- Elmwood Park (86ahzxmhb): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 132, 2026-11-14
+- OneKey Highland (86ahz5zzb): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 133, 2026-11-14
+- Morristown HS mics (86ahjqyxd): skipped Nov 15 (no attachments, one-line ask to add mics to an existing PCMSYS3)
+- Laundry Capital (86ah8vgk7): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 134, 2026-11-15
+- Collier (86ah0daf7): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 135, 2026-11-15
+- Berje (86ah02r5m): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 136, 2026-11-15
+- Guardian (86agyrnc2): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 137, 2026-11-15
+- OLSS (86age9xej): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 138, 2026-11-15
+- St Joseph (86agdrq05): skipped Nov 15 (no attachments)
+- Berkeley Hts paging (86agde0xf): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 139, 2026-11-15
+- Frankford (86agdcu3v): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 140, 2026-11-15
+- Galloway (86aga0qg5): skipped by thread 'Rebuild 20 ClickUp projects in Plot' 2026-11-15: service takeover of existing systems at 6 schools ("take over all technology listed"), only six floor-plan BMPs, no new scope to design.
+- Bedminster (86ag4f671): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 141, 2026-11-15
+- Newmark (86afy8kmv): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 142, 2026-11-15
+- Daybright (86afpp99r): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 143, 2026-11-15
+- Phillipsburg (86afphwkb): skipped by thread 'Rebuild 20 ClickUp projects in Plot' 2026-11-15: no attachments.
+- YA Group (86afbt1dv): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 144, 2026-11-15
+- Rumson (86af1gzqf): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 145, 2026-11-15
+- Rocket Sports Group (86af1ep0g): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 146, 2026-11-15
+- Union Catholic (86aevuq0b): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 147, 2026-11-15
+- Somers Point (86aeurgv7): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 148, 2026-11-15
+- Minalex (86aek9182): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 149, 2026-11-15
+- Blair Academy (86aeamryv): skipped Nov 15 (no attachments, no text)
+- Taylor Management (86adzz2bq): skipped Nov 15 (no attachments, text only 'working on a map')
+- Village Babies (86adn9g16): skipped Nov 15 (no attachments; files went by email)
+- Carteret Public Schools (86adeyt6x): skipped Nov 15 (no attachments; plans by email)
+- Sequoia (86add75pp): skipped Nov 15 (no attachments)
+- Greenwich Township Schools, Gibbstown (86adg009p, sub 86ahdbqhn): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 150, 2026-11-15
+- Perth Amboy Housing Authority (86adtjcv9): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 151, 2026-11-15
+- Stepping Stone (86aebhyqu): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 152, 2026-11-15
+- St Elizabeth Nursery and Montessori (86af31bej): skipped Nov 15 (only file is last year's paging layout, 12 Bogen speakers; no camera content). File kept in 153-st-elizabeth/orig.
+- Gill St Bernard's (86ae9wzmu): skipped Nov 15 (five CRG proof floor plans only, no door list or marks; doors were in System Surveyor)
+- Spectrum 360 (86ag6yyx9): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 153, 2026-11-15
+- Escher SRO (86aebheyx): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 154, 2026-11-15
+- Lebanon Library (86agem8bx): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 155, 2026-11-15
+- Denville Schools access control (86agjkxmf): taken by thread 'Rebuild 20 ClickUp projects in Plot' as job 156, 2026-11-15
+- Center Square Investment (86ag3mvmu) = job 157 (thread claude/project-thread-6eyjgg, Nov 15)
+- Fredon (86ada1f84) skipped: walkthrough photo zip only, plans not in ClickUp. Byram Lakes ES (86ad5zzfn) = job 158 (thread claude/project-thread-6eyjgg, Nov 15). Intake page 3 unbuilt names (none in README): Byram 86ad5zzfn, Randolph 86acyubdz, Brandywine 86acvz2f8, Carollo 86acnw8q9, Pinelands 86ackd99q, Nyack 86acdkd0p, Great Meadows 86acd8tda, Paterson 86acc34h6, Arbor Terrace 86ac7y9ju, Somerset Hills 86ac3jub0, Monarch 86ac3dbxw, Bitro 86ac1a2wb, Pluckemin 86abyvb16, Meadowbrook 86abv0p3a, Ocean Co Tech 86abfc0qq, Peapack 86ab8ym8f, Black Horse 86ab4kr7z, Haworth 86aanatem, Holy Angels 86aagqucc, Westfield 86aaak8rk, St Mel's 86aa5bt4k, SJP 86aa3ccgr
+- Randolph Twp Schools cameras, Shongum + Fernbrook (86acyubdz) = job 159 (thread claude/project-thread-6eyjgg, Nov 15)
+- Brandywine Princeton cameras (86acvz2f8) = job 160 (thread claude/project-thread-6eyjgg, Nov 15)
+- Carollo (86acnw8q9) skipped: no files. Pinelands Regional HS + JHS access control (86ackd99q) = job 161 (thread claude/project-thread-6eyjgg, Nov 15)
+- Nyack School District access control, 6 sites (86acdkd0p) = job 162 (thread claude/project-thread-6eyjgg, Nov 15)
+- Great Meadows schools LENS (+ paging) layouts (86acd8tda) = job 163 (thread claude/project-thread-6eyjgg, Nov 15)
+- Paterson (86acc34h6) = job 164 (thread claude/project-thread-6eyjgg, Nov 15)
+- Arbor Terrace (86ac7y9ju) = job 165 (thread claude/project-thread-6eyjgg, Nov 15)
+- Somerset Hills (86ac3jub0) skipped: no files in ClickUp (designs only in System Surveyor). Monarch Excavation Marine Park (86ac3dbxw) = job 166 (thread claude/project-thread-6eyjgg, Nov 15)
+- Bitro (86ac1a2wb) skipped: no EDC layout, only 1965 as-built scans; the alarm SOW comment refers to a map not attached. Pluckemin (86abyvb16) skipped: no files. Meadowbrook ES Hillsdale (86abv0p3a) = job 167 (thread claude/project-thread-6eyjgg, Nov 15)
+- Ocean Co Tech (86abfc0qq) = job 168 (thread claude/project-thread-6eyjgg, Nov 15)
+- Peapack (86ab8ym8f) skipped: no files (jack termination quote). Black Horse Pike Timber Creek (86ab4kr7z) = job 169, cellular (thread claude/project-thread-6eyjgg, Nov 15): HALF DONE, stopped on wrap-up; see 169-black-horse-pike/STATUS.md

@@ -1,0 +1,32 @@
+# name(key, sheet, text, baseline start x, y, width, ...) in backdrop pixels; wipe=(x0,y0,x1,y1) or made from the text box
+# B01
+name('436','B01','436',3059,1661,175,cap=66)
+name('435','B01','435',3125,1921,175,cap=66)
+name('Lab434','B01','Lab',3059,2196,134,cap=52)
+name('Guid','B01','Guid.',3458,1472,115,wipe=(3454,1437,3578,1477))
+name('Comp1','B01','Comp.',3626,2010,191,wipe=(3620,1974,3822,2029))
+wipe('442w1','B01',(3759,1603,3906,1663)); name('442','B01','442',3862,1660,120,wipe=None)
+name('443','B01','443',3690,1837,132,wipe=(3706,1780,3857,1842))
+# B02
+wipe('442w2','B02',(3759,1603,3906,1663)); name('442b','B02','442',3862,1660,120,wipe=None)
+name('443b','B02','443',3690,1837,112,wipe=(3706,1780,3857,1842))
+name('Comp2','B02','Comp.',3656,2010,162,wipe=(3618,1974,3822,2029))
+name('256','B02','256',4513,2606,130,rot=14,cap=52,ext=(4,0,0,6))
+name('255','B02','255',4443,2713,100,rot=278,cap=40,m=3)
+name('250','B02','250',5056,2288,57,rot=330,cap=22,m=3,ext=(0,8,0,0))
+name('102','B02','102',6015,1501,169,cap=66)
+name('135','B02','135',5517,1958,90,cap=35)
+name('109','B02','109',5711,2301,170,cap=66)
+name('Library/','B02','Library/',3870,2819,376,wipe=(3864,2754,4252,2848))   # 7 px up and 7 px down so neither Text box covers PIM-1-01's middle
+name('Media Center','B02','Media Center',3728,2941,662,wipe=(3722,2864,4396,2941))
+wipe('113','B02',(4950,3066,5140,3086))
+# second round: names cut at the picture's edge, and more eaten names found on the read
+wipe('Cl','B01',(3968,1852,4036,1908))
+wipe('Lib-cut','B01',(3864,2754,4036,2848)); wipe('Media-cut','B01',(3722,2864,4036,2941))
+name('LibS','B01','Library/',3632,2855,124,wipe=None); name('MediaS','B01','Media Center',3585,2900,218,wipe=None)
+name('Library','B02','Library',4328,2103,390,wipe=(4322,2025,4724,2130))
+wipe('247w','B02',(5274,1838,5380,1869)); name('247','B02','247',5321,1865,92,wipe=None)
+wipe('o.','B02',(4240,2650,4302,2675))
+wipe('T-upper','B02',(3645,2277,3697,2349)); wipe('T-lower','B02',(3645,2389,3666,2389,3666,2433,3680,2433,3680,2459,3645,2459))
+wipe('500-top','B01',(3940,2968,4036,2984))
+name('O185','B03','O.',1453,5590,37,cap=27,m=3)
