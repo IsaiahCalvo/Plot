@@ -52,7 +52,7 @@ export function shortcutGroups(): readonly Group[] {
         keys("zoom-selection"),
         keys("minimap"),
         keys("find"),
-        ["Next, previous Sheet", `${keyText("next-sheet")}, ${keyText("prev-sheet")}`],
+        ["Next, previous Page", `${keyText("next-sheet")}, ${keyText("prev-sheet")}`],
       ],
     },
     {
@@ -60,7 +60,7 @@ export function shortcutGroups(): readonly Group[] {
       rows: [
         ["Work the plan (Viewport mode)", "Double-click plan"],
         ["Work the title block", "Double-click block"],
-        ["Back to the Sheet", keyText("stop")],
+        ["Back to the Page", keyText("stop")],
         ["15° steps while drawing", "Shift"],
       ],
     },
@@ -79,7 +79,7 @@ export function shortcutGroups(): readonly Group[] {
         keys("select-all"),
       ],
     },
-    { title: "Place", rows: [keys("panel-stencil"), ["Pick the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Notes frame", "N ↵"], ["Marker", `${MARKER_KEY} ↵`]] },
+    { title: "Place", rows: [keys("panel-stencil"), ["Pick the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Keynotes frame", "N ↵"], ["Keynote", `${MARKER_KEY} ↵`]] },
     { title: "Panels", rows: [keys("left-panel"), ["Left panels, in order", `${keyText("pane-1")} to ${keyText("pane-9")}`], keys("pane-fold"), keys("card"), keys("panel-layers"), keys("command-line", "Find a setting or command"), keys("snap"), keys("object-track"), keys("polar-track"), keys("ortho")] },
     { title: "File", rows: [keys("save"), keys("issue"), keys("shortcuts", "This sheet")] },
     {

@@ -54,8 +54,8 @@ function coverRows(document: PlotDocument): string {
     front.status === "Custom" ? row("Custom", input({ edit: "front-customStatus", value: front.customStatus, label: `Status word, up to ${STAMP_MAX} letters so it fits the strip`, placeholder: "For Review", data: `maxlength="${STAMP_MAX}"` })) : "",
     coverPictureHtml(document),
     `<p class="pp-note">The picture prints under the title: the site aerial, or a photo of the building.</p>`,
-    `<p class="pp-note">The project name, site, address and Systems come from the title block. Type them once and every Sheet gets them. The date and revision come from the newest issue.</p>`,
-    `<p class="pp-note">The status prints in red on every Sheet's title block.</p>`,
+    `<p class="pp-note">The project name, site, address and Systems come from the title block. Type them once and every Page gets them. The date and revision come from the newest issue.</p>`,
+    `<p class="pp-note">The status prints in red on every Page's title block.</p>`,
   ].join("");
 }
 
@@ -104,7 +104,7 @@ function legendHtml(document: PlotDocument): string {
   }).join("");
   const list = shown.length > 0
     ? `<div class="fp-words-list" role="list" aria-label="Legend rows">${rows}</div>`
-    : `<p class="pp-note">No rows print yet. Place a Device, or press an eye below to show its row.</p>`;
+    : `<p class="pp-note">No rows print yet. Place a Block, or press an eye below to show its row.</p>`;
   const out = left.length > 0 ? `<p class="pp-note fp-sub">Not on the Legend</p><div class="fp-list" role="list" aria-label="Kinds the Legend leaves out">${hidden}</div>` : "";
   return `<p class="pp-note">Each row prints on the Legend as you see it here. Press a symbol to pick Color or Line. Type over a name to change what prints. Drag a row by its grip to move it.</p>${list}${out}`;
 }
@@ -138,7 +138,7 @@ function abbreviationRows(document: PlotDocument): string {
     return `<div class="fp-row fp-abbr fp-item" role="listitem" data-abbr-code="${esc(item.code)}" data-flip-key="abbr-row:${esc(item.code)}"><span class="fp-abbr-code">${esc(item.code)}</span>${meaning}${remove}${grip}</div>`;
   }).join("");
   const hidden = front.abbreviationsHidden.map((code) => `<div class="fp-row fp-abbr fp-item is-hidden" role="listitem"><span class="fp-abbr-code">${esc(code)}</span><span class="fp-count">${esc(abbreviationMeaning(code))}</span>${eyeButton(`data-front-abbr-show="${esc(code)}"`, true, `Show ${code} on the Legend again`, off)}</div>`).join("");
-  const note = `<p class="pp-note">Short codes your sheets print, spelled out on the Legend so a reader knows IDF means Intermediate Distribution Frame. Plot lists the ${used.length} code${used.length === 1 ? "" : "s"} your set uses, ${orderWords}. Drag a row by its grip to move it.</p>`;
+  const note = `<p class="pp-note">Short codes your pages print, spelled out on the Legend so a reader knows IDF means Intermediate Distribution Frame. Plot lists the ${used.length} code${used.length === 1 ? "" : "s"} your set uses, ${orderWords}. Drag a row by its grip to move it.</p>`;
   const sortItem = (value: "az" | "za", label: string): string => `<button type="button" class="seg-item" data-front-abbr-sort="${value}" aria-pressed="${sorted === value}" ${off}>${label}</button>`;
   const sort = used.length > 1 ? `<div class="seg pp-seg fp-abbr-sort" role="group" aria-label="Order of the list">${sortItem("az", "A to Z")}${sortItem("za", "Z to A")}</div>` : "";
   const addButton = canEdit() ? `<button type="button" class="pp-btn" data-front-abbr-add data-autofocus>${icon("plus", 14)}<span>Add an abbreviation</span></button>` : "";
@@ -161,9 +161,9 @@ function listRows(document: PlotDocument): string {
   // An Attached row is not a Sheet: "2 Sheets, 1 attached document do not fit."
   const left = over.words ? `${over.words.replace(/ more /g, " ")} ${over.sheets + over.attached === 1 ? "does" : "do"} not fit on the list.` : "The Revision Log does not fit.";
   const fix = !short ? "" : front.combineLegendAndList
-    ? `<p class="pp-note is-warn">${left} Pick Own Sheet to give the list more room.</p>`
-    : `<p class="pp-note is-warn">${left} Add a Sheet and the list runs on to it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-front-add-list ${canEdit() ? "" : "disabled"}>Add a Drawing List Sheet</button></div>`;
-  return `${list}${row("List", seg("data-front-combine", front.combineLegendAndList, ["Own Sheet", "On Legend"], "Where the Drawing List prints"))}${fix}`;
+    ? `<p class="pp-note is-warn">${left} Pick Own Page to give the list more room.</p>`
+    : `<p class="pp-note is-warn">${left} Add a Page and the list runs on to it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-front-add-list ${canEdit() ? "" : "disabled"}>Add a Drawing List Page</button></div>`;
+  return `${list}${row("List", seg("data-front-combine", front.combineLegendAndList, ["Own Page", "On Legend"], "Where the Drawing List prints"))}${fix}`;
 }
 
 export function frontPanelHtml(document: PlotDocument, sheet: Sheet): string {
@@ -172,7 +172,7 @@ export function frontPanelHtml(document: PlotDocument, sheet: Sheet): string {
   const rfis = section("front-rfi", "Pending RFIs", rfiPanelHtml(document));
   const attached = section("front-attach", "Attached documents", attachPanelHtml(document));
   if (sheet.kind === "drawingList") return `${section("front-list", "Drawing List", listRows(document))}${attached}${rfis}`;
-  const combined = frontOf(document).combineLegendAndList ? section("front-list", "Drawing List", listRows(document)) : section("front-list", "Drawing List", row("List", seg("data-front-combine", false, ["Own Sheet", "On Legend"], "Where the Drawing List prints")));
+  const combined = frontOf(document).combineLegendAndList ? section("front-list", "Drawing List", listRows(document)) : section("front-list", "Drawing List", row("List", seg("data-front-combine", false, ["Own Page", "On Legend"], "Where the Drawing List prints")));
   return `${section("front-legend", "Legend rows", legendHtml(document))}${section("front-cables", "Cable Types", cableTypesPanelHtml(document))}${section("front-abbr", "Abbreviations", abbreviationRows(document))}${combined}${frontOf(document).combineLegendAndList ? `${attached}${rfis}` : ""}`;
 }
 
@@ -218,7 +218,7 @@ export function frontRailParts(document: PlotDocument, sheet: Sheet): { main: st
     ["front-abbr", "Abbreviations", String(abbreviationsFor(document).length)],
   ];
   if (front.combineLegendAndList) lists.push(docs, rfis);
-  const where = front.combineLegendAndList ? listRows(document) : row("List", seg("data-front-combine", false, ["Own Sheet", "On Legend"], "Where the Drawing List prints"));
+  const where = front.combineLegendAndList ? listRows(document) : row("List", seg("data-front-combine", false, ["Own Page", "On Legend"], "Where the Drawing List prints"));
   return { main: `${section("front-lists", "Legend", windowRows(lists))}${section("front-list", "Drawing List", where)}`, more: "", windows: windows.join("") };
 }
 
@@ -235,7 +235,7 @@ export function addFrontHtml(document: PlotDocument): string {
   // A page he detached stands for its front page, so the button only shows when one is truly missing.
   const has = (kind: "cover" | "legend") => Boolean(frontSheetOf(document.sections, kind)) || document.sections.some((section) => section.sheets.some((sheet) => sheet.detachedFrom?.recipe === kind));
   if (has("cover") && has("legend")) return "";
-  return `<div class="pp-actions"><button type="button" class="pp-btn" data-front-create ${canEdit() ? "" : "disabled"} title="Add the Cover, Legend and Drawing List to Section A">Add front Sheets</button></div>`;
+  return `<div class="pp-actions"><button type="button" class="pp-btn" data-front-create ${canEdit() ? "" : "disabled"} title="Add the Cover, Legend and Drawing List to Section A">Add front Pages</button></div>`;
 }
 
 const edit = (value: FrontEdit, done: string): Edit => ({ action: { type: "editFront", edit: value }, done });
@@ -249,8 +249,8 @@ export function frontClickAction(target: Element): Edit | null {
   const data = el.dataset;
   if (data.frontLegendMove) return edit({ field: "legendOrder", blockId: data.frontLegendMove, to: Number(data.to) }, "Row moved on the Legend");
   if (data.frontCreate !== undefined) return { action: { type: "createFrontSheets" }, done: "Added the Cover, Legend and Drawing List" };
-  if (data.frontAddList !== undefined) return { action: { type: "addListSheet" }, done: "Added a Drawing List Sheet" };
-  if (data.frontCombine) return { action: { type: "setFrontCombine", combine: data.frontCombine === "on" }, done: data.frontCombine === "on" ? "The Drawing List prints on the Legend Sheet" : "The Drawing List has its own Sheet" };
+  if (data.frontAddList !== undefined) return { action: { type: "addListSheet" }, done: "Added a Drawing List Page" };
+  if (data.frontCombine) return { action: { type: "setFrontCombine", combine: data.frontCombine === "on" }, done: data.frontCombine === "on" ? "The Drawing List prints on the Legend Page" : "The Drawing List has its own Page" };
   if (data.frontLegend) return edit({ field: "legendRow", blockId: data.frontLegend, shown: data.show === "on" }, data.show === "on" ? "Row shows on the Legend" : "Row hidden on the Legend");
   if (data.frontAbbrShow) return edit({ field: "abbreviationShown", code: data.frontAbbrShow, shown: true }, `${data.frontAbbrShow} prints again`);
   if (data.frontAbbrHide) return edit({ field: "abbreviationShown", code: data.frontAbbrHide, shown: false }, `${data.frontAbbrHide} hidden`);
@@ -320,7 +320,7 @@ export function frontFieldAction(field: HTMLInputElement): Edit | string | null 
   if (key === "jobNumber") {
     const problem = jobNumberProblem(field.value);
     if (problem) return problem;
-    return edit({ field: key, value: field.value }, field.value.trim() ? "Job number changed on every Sheet" : "Job number left off every Sheet");
+    return edit({ field: key, value: field.value }, field.value.trim() ? "Job number changed on every Page" : "Job number left off every Page");
   }
   if (key === "submittalNumber" || key === "basisLine" || key === "customStatus") {
     return edit({ field: key, value: field.value }, field.value.trim() ? "Cover changed" : "Line left off the cover");

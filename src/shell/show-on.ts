@@ -234,7 +234,7 @@ function devicesToPick(document: PlotDocument, ids: readonly string[], openSheet
 export function pickDevices(document: PlotDocument, ids: readonly string[], openSheetId: string, quiet = false): void {
   const action = pickSent(document, ids, openSheetId);
   if (!action) return;
-  const words = quiet ? "" : action.items.length === 1 ? `${document.devices.find((device) => device.id === action.items[0]!.id)?.name ?? ""} on ${drawingNumber(action.sheetId)}` : `${action.items.length} Devices on ${drawingNumber(action.sheetId)}`;
+  const words = quiet ? "" : action.items.length === 1 ? `${document.devices.find((device) => device.id === action.items[0]!.id)?.name ?? ""} on ${drawingNumber(action.sheetId)}` : `${action.items.length} Blocks on ${drawingNumber(action.sheetId)}`;
   panelAction.peek()?.(action, words);
 }
 

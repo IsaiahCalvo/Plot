@@ -27,8 +27,8 @@ function escapeAttr(value: string): string {
 }
 
 const STOPS: readonly { name: PhoneStop; label: string; glyph: IconName }[] = [
-  { name: "sheets", label: "Sheets", glyph: "sheet" },
-  { name: "stencil", label: "Stencil", glyph: "block" },
+  { name: "sheets", label: "Pages", glyph: "sheet" },
+  { name: "stencil", label: "Template", glyph: "block" },
   { name: "tools", label: "Tools", glyph: "pen" },
   { name: "layers", label: "Layers", glyph: "layers" },
   { name: "file", label: "File", glyph: "file" },
@@ -38,12 +38,12 @@ const STOPS: readonly { name: PhoneStop; label: string; glyph: IconName }[] = [
 export const DESK_ONLY: readonly string[] = [
   "Calibrate the Drawing Scale",
   // Walls are the plan itself: typed lengths, corner snaps and joins that a
-  // thumb cannot place, and an Opening or Zone only follows from Walls. On
+  // thumb cannot place, and an Opening or Location only follows from Walls. On
   // site he reads them (tap one for its Properties) and marks up around them.
-  "Draw Walls, Openings and Zones",
+  "Draw Walls, Openings and Locations",
   "Trim",
   "Group and Ungroup",
-  "Duplicate a Sheet",
+  "Duplicate a Page",
   "Import .xlsx",
   "Title block editing",
 ];
@@ -62,8 +62,8 @@ export function renderPhoneBottomBarHtml(): string {
 /** Top-left on the phone: which Sheet this is and whether it is saved. Tap for Sheets. */
 export function renderPhoneChipHtml(sheet: Sheet | null): string {
   const value = saveState.get();
-  return `<button type="button" class="phone-chip" data-phone-stop="sheets" aria-label="Sheets">
-    <b class="num">${escapeAttr(sheet ? drawingNumber(sheet.id) : "No Sheet")}</b>${icon("chev", 12)}
+  return `<button type="button" class="phone-chip" data-phone-stop="sheets" aria-label="Pages">
+    <b class="num">${escapeAttr(sheet ? drawingNumber(sheet.id) : "No Page")}</b>${icon("chev", 12)}
     ${slot("chip-save", `<span class="save-dot ${saveDotClass(value)}" aria-hidden="true"></span><span class="phone-chip-save">${SAVE_WORD[value]}</span>`)}
   </button>`;
 }
@@ -98,7 +98,7 @@ export function renderPhoneToolsHtml(armed: DeskTool): string {
         ${tiles}
         <button type="button" class="phone-tile" data-history="undo">${icon("undo", 20)}<span>Undo</span></button>
         <button type="button" class="phone-tile" data-history="redo">${icon("redo", 20)}<span>Redo</span></button>
-        <button type="button" class="phone-tile" data-zoom-choice="fit-sheet">${icon("search", 20)}<span>Fit Sheet</span></button>
+        <button type="button" class="phone-tile" data-zoom-choice="fit-sheet">${icon("search", 20)}<span>Fit Page</span></button>
       </div>
     </aside>`;
 }
@@ -122,10 +122,10 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openF
       <div class="phone-drawer-body">
         ${row("Issue a PDF", "print", "#print-set", "The whole set, ready to hand over")}
         ${row("Save now", "save", "#save-plot", "Saves the job file now")}
-        ${row("Add a Sheet", "plus", `[data-add-sheet="${escapeAttr(section)}"]`, `A new Sheet in Section ${section}`)}
+        ${row("Add a Page", "plus", `[data-add-sheet="${escapeAttr(section)}"]`, `A new Page in Section ${section}`)}
         <div class="phone-rename" data-rename-slot></div>
         <button type="button" class="phone-row" data-show-pane="history">${icon("history", 20)}<span class="phone-row-text"><b>History</b><span>Every step, to go back or forward</span></span></button>
-        <button type="button" class="phone-row" data-show-pane="markups">${icon("list", 20)}<span class="phone-row-text"><b>Markups</b><span>Everything drawn on this Sheet</span></span></button>
+        <button type="button" class="phone-row" data-show-pane="markups">${icon("list", 20)}<span class="phone-row-text"><b>Markups</b><span>Everything drawn on this Page</span></span></button>
         ${row("New Project", "file", "[data-empty-create]", "Start a new job folder")}
         ${row("Open another job", "folder", "[data-open-another]", "Any job file in the jobs folder")}
         ${row("About Plot", "info", "[data-open-about]", "Credits and licenses")}

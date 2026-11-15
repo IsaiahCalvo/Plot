@@ -22,7 +22,7 @@ let lastWidth = String(DEFAULT_MAP_WIDTH_FT);
 let lastOutline = true;
 
 function dialogHtml(hasUnderlay: boolean): string {
-  const options = [...MAP_SOURCES.map((source) => [source.id, source.label] as const), ["none", "None: keep what is on the Sheet"] as const]
+  const options = [...MAP_SOURCES.map((source) => [source.id, source.label] as const), ["none", "None: keep what is on the Page"] as const]
     .map(([value, label]) => `<option value="${value}" ${value === lastBackground ? "selected" : ""}>${esc(label)}</option>`)
     .join("");
   return `
@@ -32,7 +32,7 @@ function dialogHtml(hasUnderlay: boolean): string {
           <h2 id="map-dialog-title">Map background</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-map-cancel aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
-        <p class="dialog-sub">Put a map of the site under this Sheet, true to scale, and the building's outline on it.</p>
+        <p class="dialog-sub">Put a map of the site under this Page, true to scale, and the building's outline on it.</p>
         <form class="dup-form" data-map-form novalidate>
           <label class="p-row"><span class="p-label">Place</span>
             <input class="p-input" data-map-place data-kind="name" type="text" value="${esc(lastPlace)}" placeholder="Address, or latitude, longitude" autocomplete="off" />
@@ -40,7 +40,7 @@ function dialogHtml(hasUnderlay: boolean): string {
           <label class="p-row"><span class="p-label">Background</span>
             <span class="pp-select"><select data-map-background aria-label="Background">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
           </label>
-          <p class="pp-note" data-map-replace ${hasUnderlay && lastBackground !== "none" ? "" : "hidden"}>The map takes the place of the floor plan or photo on this Sheet. Your lines and Devices stay.</p>
+          <p class="pp-note" data-map-replace ${hasUnderlay && lastBackground !== "none" ? "" : "hidden"}>The map takes the place of the floor plan or photo on this Page. Your lines and Blocks stay.</p>
           <label class="p-row"><span class="p-label">Map width</span>
             <span class="p-field has-unit"><input class="p-input" data-map-width data-kind="feet" type="text" inputmode="decimal" value="${esc(lastWidth)}" aria-label="Map width in feet" /><span class="pp-unit">ft</span></span>
           </label>

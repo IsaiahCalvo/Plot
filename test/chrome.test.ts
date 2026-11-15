@@ -159,7 +159,7 @@ describe("the dock", () => {
     expect(html.match(/class="dock-grp"/g) ?? []).toHaveLength(7);
     expect(html).toMatch(/data-flyout="g-shapes"[^>]*aria-expanded="false"/);
     setChromeState({ flyout: "g-shapes" });
-    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Shapes" >/);
+    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Annotations" >/);
     resetChromeState();
     expect(readStyle("chrome")).toMatch(/\.popover\.dock-menu,\s*\.popover\.strip-menu \{\s*animation-name: plot-pop-up/);
   });
@@ -251,7 +251,7 @@ describe("the bottom-right strip", () => {
     for (const choice of ZOOM_CHOICES) {
       expect(html, String(choice)).toContain(`data-zoom-choice="${choice}"`);
     }
-    expect(html).toContain("Fit sheet");
+    expect(html).toContain("Fit page");
     expect(html).toContain("Fit width");
     expect(html).toMatch(/data-zoom-step="1"/);
     // AutoCAD's ZOOM Window and Previous, by their typed names ZW and ZP.
@@ -346,7 +346,7 @@ describe("the phone", () => {
   it("has five permanent stops and none of them is More", () => {
     resetChromeState();
     const html = renderPhoneBottomBarHtml();
-    for (const label of ["Sheets", "Stencil", "Tools", "Layers", "File"]) {
+    for (const label of ["Pages", "Template", "Tools", "Layers", "File"]) {
       expect(html, label).toContain(`>${label}</span>`);
     }
     expect(html).not.toContain("More</span>");

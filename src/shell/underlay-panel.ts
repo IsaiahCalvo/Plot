@@ -140,7 +140,7 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${weightRow(sheet, off)}
     ${scanRow(sheet, off)}
     ${turnRow(sheet, off)}
-    ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
+    ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Page; your work stays" ${off}>Remove</button></div>`)}`;
   return ppKit.section("underlay-more", "Floor plan", rows) + traceSectionHtml(sheet);
 }
 
@@ -191,7 +191,7 @@ function planScaleNote(sheet: Sheet): string {
   const native = Math.hypot(du, dv) / 72 / scale.worldInches;
   if (!(native > 0) || Math.abs(native / scale.paperInPerWorldIn - 1) < 0.02) return "";
   const own = printedScaleLabel(native);
-  return `<p class="pp-note is-warn">The plan was drawn at ${ppKit.esc(own)}, so its own scale note and bar are wrong on this Sheet. It prints at ${ppKit.esc(scale.label)}, as the title block says.</p>`;
+  return `<p class="pp-note is-warn">The plan was drawn at ${ppKit.esc(own)}, so its own scale note and bar are wrong on this Page. It prints at ${ppKit.esc(scale.label)}, as the title block says.</p>`;
 }
 
 /** Background on picked Text boxes and Callouts, or "" when none is picked. */
@@ -261,7 +261,7 @@ function send(action: PlotAction, done: string): void {
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
   if (from?.closest("[data-underlay-remove]:not(:disabled)")) {
-    send({ type: "removeUnderlay", sheetId: sheetId() }, "Floor plan removed. Your Devices and Shapes stay.");
+    send({ type: "removeUnderlay", sheetId: sheetId() }, "Floor plan removed. Your Blocks and Annotations stay.");
     return;
   }
   if (from?.closest("[data-crop-plan]:not(:disabled)")) {

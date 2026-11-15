@@ -29,15 +29,15 @@ function nameRows(document: PlotDocument): string {
   const count = sheetCount(document);
   return `
     ${row("Name", input({ edit: "project-name", kind: "file-name", value: document.project.name, label: "Project name" }))}
-    ${row("Sheets", stat(count.words, count.why))}`;
+    ${row("Pages", stat(count.words, count.why))}`;
 }
 
 function symbolRows(document: PlotDocument): string {
   const { row, input, selectBox, num, canEdit } = ppKit;
   const off = canEdit() ? "" : "disabled";
   return `
-    ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
-    ${row("Tags", input({ edit: "project-tag", value: num(printedTagPt(document, projectTagPt(document))), label: `How tall Device tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Device tags print on ${tagPaperName(document)}"` }))}
+    ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Block symbol size on paper, every Page", unit: "in", numeric: true }))}
+    ${row("Tags", input({ edit: "project-tag", value: num(printedTagPt(document, projectTagPt(document))), label: `How tall Block tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Block tags print on ${tagPaperName(document)}"` }))}
     ${row("Symbol set", selectBox(`data-pp-symbol-set ${off}`, [
       { value: "edc", label: "EDC color", on: !document.lineSymbols },
       { value: "line", label: "Line", on: Boolean(document.lineSymbols) },
@@ -56,7 +56,7 @@ function paperRows(document: PlotDocument): string {
       { value: "ansiB", label: "11x17", on: document.printPaper === "ansiB" },
       { value: "archD", label: "Arch D (11x17 scaled up)", on: document.printPaper !== "ansiB" },
     ], "Paper size for the whole set"))}
-    <p class="pp-note">One size for the whole set. Sheets are laid out on 11x17. Arch D prints them larger, and the title block gives each plan's true scale on Arch D.</p>`;
+    <p class="pp-note">One size for the whole set. Pages are laid out on 11x17. Arch D prints them larger, and the title block gives each plan's true scale on Arch D.</p>`;
 }
 
 /** The window's sections, also what the find box jumps into. */
@@ -74,6 +74,6 @@ export function projectSectionsHtml(document: PlotDocument): string {
 export function projectWindowHtml(document: PlotDocument): string {
   return railWindowHtml(PROJECT_WINDOW, "Project settings", `<div data-project-window>${projectSectionsHtml(document)}</div>`, {
     wide: true,
-    lead: "These are the same on every Sheet in this job.",
+    lead: "These are the same on every Page in this job.",
   });
 }

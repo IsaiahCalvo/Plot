@@ -32,7 +32,7 @@ export const armTool: Slot<(tool: DeskTool) => void> = createSlot("armTool");
 export const deskFocus: Store<DeskFocus> = createStore<DeskFocus>("sheet");
 
 export const MODE_WORD: Record<DeskFocus, string> = {
-  sheet: "Sheet",
+  sheet: "Page",
   viewport: "Viewport",
   titleBlock: "Title block",
 };

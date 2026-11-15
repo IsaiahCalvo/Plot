@@ -26,7 +26,7 @@ export type MapRequest = {
 function sheetNow(sheetId: string): Sheet {
   const document: PlotDocument | null | undefined = currentDocument.peek()?.();
   const sheet = document ? findSheet(document, sheetId) : undefined;
-  if (!sheet) throw new Error("Open a Sheet first.");
+  if (!sheet) throw new Error("Open a Page first.");
   return sheet;
 }
 

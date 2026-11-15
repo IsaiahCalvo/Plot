@@ -60,7 +60,7 @@ function toolCommands(): Command[] {
     icon: TOOL_FACTS[tool].icon,
     key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
     alias: TOOL_FACTS[tool].alias ?? null,
-    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area" : tool === "divider" ? "dv split room open office zone" : tool === "matchline" ? "ml match line continue next sheet" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : "",
+    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
   }));
@@ -163,8 +163,8 @@ export function allCommands(): Command[] {
     ...nextStepCommand(),
     forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf image import" }),
     forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
-    forward("notes-frame", "Notes frame", "notes", "[data-add-notes]", { key: "N" }),
-    forward("marker", "Marker", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk balloon bubble" }),
+    forward("notes-frame", "Keynotes frame", "notes", "[data-add-notes]", { key: "N", words: "notes frame" }),
+    forward("marker", "Keynote", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk marker balloon bubble" }),
     forward("group", "Group", "group", "[data-group-pick]", { key: keyText("group") }),
     forward("ungroup", "Ungroup", "ungroup", "[data-ungroup-pick]", { key: keyText("ungroup") }),
     forward("delete", "Delete selection", "trash", "[data-delete-selected]", { key: keyText("delete"), words: "remove erase" }),
@@ -172,14 +172,14 @@ export function allCommands(): Command[] {
     forward("save", "Save now", "save", "#save-plot", { key: keyText("save") }),
     forward("new-project", "New Project", "file", "[data-empty-create]", { words: "create job" }),
     forward("open-plt", "Open another job", "folder", "[data-open-another]", { words: "open job file plt" }),
-    forward("add-sheet", "Add a Sheet", "plus", "[data-add-sheet]", { words: "new page" }),
-    forward("duplicate-sheet", "Duplicate this Sheet", "sheet", "[data-duplicate-sheet]", { words: "copy floor" }),
+    forward("add-sheet", "Add a Page", "plus", "[data-add-sheet]", { words: "new page sheet" }),
+    forward("duplicate-sheet", "Duplicate this Page", "sheet", "[data-duplicate-sheet]", { words: "copy floor sheet" }),
     {
-      // Bughunt 23: plan Sheets added out of floor order number P2, P1, 1, 2 ... in one step.
+      // Bughunt 23: plan Pages added out of floor order number P2, P1, 1, 2 ... in one step.
       id: "plans-by-floor",
-      label: "Number plan Sheets by floor",
+      label: "Number plan Pages by floor",
       icon: "sheet",
-      words: "renumber order floors sort parking level roof",
+      words: "renumber order floors sort parking level roof sheets",
       run: () => {
         numberPlansByFloor("B");
       },
@@ -197,18 +197,19 @@ export function allCommands(): Command[] {
       words: "help keys hotkeys shortcut sheet f1",
       run: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     },
-    panel("sheets", "Sheets", "sheet", keyText("pane-1")),
+    panel("sheets", "Pages", "sheet", keyText("pane-1"), "sheets"),
     panel("layers", "Layers", "layers", keyText("pane-2")),
-    panel("stencil", "Stencil", "block", keyText("pane-3")),
+    panel("stencil", "Template", "block", keyText("pane-3"), "stencil"),
     panel("schedules", "Schedules", "table", keyText("pane-4")),
     panel("typicals", "Typicals", "typical", keyText("pane-5"), "edc library detail cable types mounting heights"),
     // What he does there, so Search finds it by the job (bughunt 21): "backbone", "land all", "rack".
     panel("closets", "Closets and riser", "network", keyText("pane-6"), "backbone fiber rack land all send to closet mdf idf building campus"),
     panel("links", "Links", "route", keyText("pane-7")),
-    panel("notes", "Notes", "notes", keyText("pane-8")),
+    panel("notes", "Keynotes", "notes", keyText("pane-8"), "notes markers"),
     panel("markups", "Markups", "list", keyText("pane-9")),
     panel("history", "History", "history"),
-    zoom("Fit sheet", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")),
+    // Keeps the old "zoom:Fit sheet" id; "sheet" still finds it.
+    { ...zoom("Fit page", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")), id: "zoom:Fit sheet", words: "zoom view sheet" },
     zoom("Fit width", () => cameraApi.peek()?.apply("fit-width")),
     zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual"), keyText("zoom-actual")),
     zoom("Zoom in", () => cameraApi.peek()?.step(1), keyText("zoom-in")),

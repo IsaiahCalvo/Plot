@@ -74,23 +74,23 @@ export function renderSheetTabStripHtml(input: {
   const addLetter = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)
     ?? input.document.sections.find((section) => section.title.length > 0);
   const add = addLetter
-    ? `<button type="button" class="tab-add" data-add-sheet="${escapeAttr(addLetter.letter)}" data-add-sheet-menu ${input.busy ? "disabled" : ""} data-tip="Add a Sheet to Section ${escapeAttr(addLetter.letter)}" data-tip-side="bottom" aria-label="Add Sheet">${icon("plus", 14)}</button>`
+    ? `<button type="button" class="tab-add" data-add-sheet="${escapeAttr(addLetter.letter)}" data-add-sheet-menu ${input.busy ? "disabled" : ""} data-tip="Add a Page to Section ${escapeAttr(addLetter.letter)}" data-tip-side="bottom" aria-label="Add Page">${icon("plus", 14)}</button>`
     : "";
   const count = input.document.sections.reduce((sum, section) => sum + section.sheets.length, 0);
   // Sixty Sheets outgrow the strip (critique 5, finding 5). It scrolls with the
   // wheel, fades where it is cut (sheet-strip.ts), and the list button names
   // every Sheet, as Excel's sheet list and Chrome's tab search do.
   // "All 1 Sheets" read wrong on a one-Sheet job (critique 6).
-  const allWord = count === 1 ? "All Sheets" : `All ${count} Sheets`;
+  const allWord = count === 1 ? "All Pages" : `All ${count} Pages`;
   // In a narrow split pane the tabs fold into this one page picker (sheet-strip.ts): the open Sheet's
   // number and name, and a chevron that opens the same list of every Sheet.
   const open = input.document.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === input.selectedSheetId);
   const openName = open ? open.titleBlock.drawingTitle || open.name || "" : "";
-  const picker = `<button type="button" class="tab-picker" data-sheets-menu data-tab-picker aria-haspopup="menu" aria-label="${escapeAttr(open ? `${drawingNumber(open.id)} ${openName}, pick another Sheet` : allWord)}" data-tip="Pick a Sheet" data-tip-side="bottom"><span class="tab-picker-number">${escapeAttr(open ? drawingNumber(open.id) : "Sheets")}</span>${openName ? `<span class="tab-picker-name">${escapeAttr(openName)}</span>` : ""}${icon("chev", 12)}</button>`;
+  const picker = `<button type="button" class="tab-picker" data-sheets-menu data-tab-picker aria-haspopup="menu" aria-label="${escapeAttr(open ? `${drawingNumber(open.id)} ${openName}, pick another Page` : allWord)}" data-tip="Pick a Page" data-tip-side="bottom"><span class="tab-picker-number">${escapeAttr(open ? drawingNumber(open.id) : "Pages")}</span>${openName ? `<span class="tab-picker-name">${escapeAttr(openName)}</span>` : ""}${icon("chev", 12)}</button>`;
   return `
     <div class="sheet-tab-rail" data-sheet-tab-rail>
       ${picker}
-      <div class="sheet-tab-strip" data-sheet-tabs role="tablist" aria-label="Sheets">${slot("sheet-tab-groups", groups)}</div>
+      <div class="sheet-tab-strip" data-sheet-tabs role="tablist" aria-label="Pages">${slot("sheet-tab-groups", groups)}</div>
       <span class="tab-fade is-start" aria-hidden="true"></span>
       <span class="tab-fade is-end" aria-hidden="true"></span>
       ${add}
@@ -118,12 +118,12 @@ export function renderSheetTabMenuHtml(input: { document: PlotDocument; sheetId:
   // kinds of Sheet stays a desk swap rather than a whole repaint (sheet-paint.ts).
   const generated = isGeneratedPage(input.document, sheet);
   return `
-    <div class="popover tab-menu" data-tab-menu="${escapeAttr(sheet.id)}" role="menu" aria-label="Sheet ${escapeAttr(drawingNumber(sheet.id))}" ${open ? "" : "hidden"}>
-      <p class="menu-group">Sheet ${escapeAttr(drawingNumber(sheet.id))}</p>
+    <div class="popover tab-menu" data-tab-menu="${escapeAttr(sheet.id)}" role="menu" aria-label="Page ${escapeAttr(drawingNumber(sheet.id))}" ${open ? "" : "hidden"}>
+      <p class="menu-group">Page ${escapeAttr(drawingNumber(sheet.id))}</p>
       <button type="button" class="menu-item" data-rename-sheet role="menuitem">${icon("text")}<span>Rename</span></button>
       <button type="button" class="menu-item" data-duplicate-sheet role="menuitem" ${generated ? "hidden" : ""}>${icon("copy")}<span>Duplicate…</span></button>
-      <p class="menu-group" ${generated ? "" : "hidden"}>Plot draws this Sheet, so it has no copy.</p>
-      <label class="menu-field"><span>Floor in the building</span>
+      <p class="menu-group" ${generated ? "" : "hidden"}>Plot draws this Page, so it has no copy.</p>
+      <label class="menu-field"><span>Floor</span>
         <input data-building-floor data-kind="floor" type="text" spellcheck="false" autocomplete="off" value="${floorLabel(sheet.buildingFloor)}" />
       </label>
     </div>`;

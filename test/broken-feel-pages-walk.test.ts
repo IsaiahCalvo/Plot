@@ -264,15 +264,15 @@ describe("keys on the pages Plot draws, in the browser", () => {
     const active = (): Promise<string> => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "");
 
     // The Sheet's card: the name commits on the way out, and the paint gave the keys to the desk mid click.
-    const name = page.locator('.props-panel input[aria-label="Sheet name"]');
-    const floor = page.locator('.props-panel input[aria-label="Building floor"]');
+    const name = page.locator('.props-panel input[aria-label="Page name"]');
+    const floor = page.locator('.props-panel input[aria-label="Floor"]');
     await name.click();
     await page.keyboard.press("End");
     await page.keyboard.type(" East");
     await floor.click();
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Nothing to undo");
     await page.waitForTimeout(300);
-    expect(await active()).toBe("Building floor");
+    expect(await active()).toBe("Floor");
     // What he types next goes in the field he clicked, not to the plan (letters arm tools there).
     await page.keyboard.type("2");
     expect(await floor.inputValue()).toMatch(/2$/);
@@ -1138,7 +1138,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("a card field left by a click on a page Plot paints anew gives that page the keys", async () => {
     const page = await open();
     await openSheet(page, "H1");
-    const name = page.locator('.props-panel input[aria-label="Sheet name"]:visible').first();
+    const name = page.locator('.props-panel input[aria-label="Page name"]:visible').first();
     await name.click();
     await page.keyboard.press("End");
     await page.keyboard.type(" Z");
