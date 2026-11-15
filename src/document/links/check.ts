@@ -60,7 +60,15 @@ const SYSTEM_KINDS: readonly TypicalKind[] = ["lens", "av", "clock", "alarm"];
 function systemLanded(host: CheckHost, run: CableRun, device: Device | undefined): boolean {
   if (!device || !run.cableTypeId) return false;
   const code = findCableType(host.cableTypes, run.cableTypeId)?.code;
-  if (!code || /^A\d+$/i.test(code)) return false;
+  if (!code) return false;
+  if (/^A\d+$/i.test(code)) {
+    // A CAT6 run a system's detail ends on its own far device, not a switch: Crosby's Bluetooth wall plate run to the
+    // sound rack (Format-A over CAT6, hub job 104 gap 5). One that goes to a switch or closet still needs its port.
+    const typical = deviceTypical(host, device);
+    if (!typical || !SYSTEM_KINDS.includes(typical.kind)) return false;
+    const mine = wiringCablesOf(host, run, typical) ?? [];
+    return mine.length > 0 && mine.every((cable) => !!cable.home?.trim() && !/\b(switch|network|patch|poe|closet|idf|mdf|rack)\b/i.test(cable.home ?? ""));
+  }
   // A coax trunk or alarm bus passes Device to Device from its booster or panel (device-chain.ts): it ends on the
   // Device before it, or on the head end's own splitter or bus terminals (Northern Valley, hub job 106 gap 2).
   if (/^(J2|D3)$/i.test(code) && deviceChains(host as never).members.has(device.id)) return true;
