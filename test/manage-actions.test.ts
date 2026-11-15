@@ -102,11 +102,11 @@ describe("completeness: a schedule row deletes its Device", () => {
     const target = {} as Parameters<typeof scheduleContextItems>[0]["target"];
     const items = scheduleContextItems({ deviceId: "dev-1", target, onShow: () => undefined, onDelete: (id) => deleted.push(id) });
     const titles = items.map((item) => item.title);
-    expect(titles.slice(0, 2)).toEqual(["Show on plan", "Delete Device…"]);
+    expect(titles.slice(0, 2)).toEqual(["Show on plan", "Delete Block…"]);
     items[1]!.onclick?.();
     expect(deleted).toEqual(["dev-1"]);
     const blank = scheduleContextItems({ deviceId: null, target, onShow: () => undefined, onDelete: () => undefined });
-    expect(blank.map((item) => item.title)).not.toContain("Delete Device…");
+    expect(blank.map((item) => item.title)).not.toContain("Delete Block…");
   });
 });
 

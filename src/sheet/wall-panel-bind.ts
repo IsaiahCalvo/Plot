@@ -57,7 +57,7 @@ function onChange(event: Event): void {
   const wallId = target.dataset.wallId ?? "";
   const openingId = target.dataset.openingId ?? "";
   if (edit === "zone-name") {
-    send({ op: "zoneName", shapeId: wallId, name: text }, "Zone renamed");
+    send({ op: "zoneName", shapeId: wallId, name: text }, "Location renamed");
     return;
   }
   if (edit === "zone-number") {

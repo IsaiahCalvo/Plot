@@ -41,7 +41,7 @@ export function loadNotesLibrary(): Promise<void> {
 async function post(url: string, payload: Record<string, string>): Promise<void> {
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const body = (await response.json()) as { library?: unknown; error?: string };
-  if (!response.ok || !body.library) throw new Error(body.error ?? "Plot can't save the notes library");
+  if (!response.ok || !body.library) throw new Error(body.error ?? "Plot can't save the keynotes library");
   take(body.library);
 }
 

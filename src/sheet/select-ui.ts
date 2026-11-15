@@ -261,8 +261,8 @@ export function renderResizeDialogHtml(input: {
     return `
       <div class="dialog-backdrop" data-resize-dialog>
         <div class="dialog" role="dialog" aria-modal="true">
-          <h2>Resize this Sheet by ratio</h2>
-          <p>Devices and Shapes scale. Title block, Notes, and Underlay stay put.</p>
+          <h2>Resize this Page by ratio</h2>
+          <p>Blocks and Annotations scale. Title block, Keynotes, and Underlay stay put.</p>
           <label>Ratio
             <input data-resize-ratio data-kind="number" value="2" inputmode="decimal" />
           </label>
@@ -276,8 +276,8 @@ export function renderResizeDialogHtml(input: {
   return `
     <div class="dialog-backdrop" data-resize-dialog>
       <div class="dialog" role="dialog" aria-modal="true">
-        <h2>Resize ${escapeAttr(input.blockName ?? "this Block")} on this Sheet</h2>
-        <p>Every drop of that Block on this Sheet changes size. New drops still use the Block default.</p>
+        <h2>Resize ${escapeAttr(input.blockName ?? "this Block")} on this Page</h2>
+        <p>Every drop of that Block on this Page changes size. New drops still use the Block default.</p>
         <div class="resize-fields">
           <label>Width (in)
             <input data-resize-width data-kind="number" value="${input.widthIn ?? 1.1}" inputmode="decimal" />
@@ -300,7 +300,7 @@ export function selectionLabel(document: PlotDocument): string | null {
     return null;
   }
   if (items.length === 1 && items[0]?.kind === "device") {
-    return document.devices.find((device) => device.id === items[0]?.id)?.name ?? "Device";
+    return document.devices.find((device) => device.id === items[0]?.id)?.name ?? "Block";
   }
   return `${items.length} picked`;
 }
@@ -376,10 +376,10 @@ export function paintPickOverlay(
 
 export function pickHint(tool: DeskTool, pendingCorner: boolean): string {
   if (tool === "erase") {
-    return "Erase · Click deletes a Shape or Device · Swipe carves Pen only · Esc returns to Select";
+    return "Erase · Click deletes an Annotation or Block · Swipe carves Pen only · Esc returns to Select";
   }
   if (tool === "trim") {
-    return "Trim · Click the part of a Shape to throw away · Esc returns to Select";
+    return "Trim · Click the part of an Annotation to throw away · Esc returns to Select";
   }
   if (tool === "offset") {
     return "Offset · click a Line, then click the side the copy sits on";

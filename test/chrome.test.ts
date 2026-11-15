@@ -486,7 +486,7 @@ describe("File and the dialogs", () => {
     expect(rightPanel(job)).toContain('data-rail-window-pop="project"');
     expect(empty).not.toContain("data-group-pick");
     expect(renderScheduleHtml({ document: job, kind: "camera", selectedDeviceId: null })).toContain(
-      "No camera Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.",
+      "No camera Blocks yet. Drag a Block onto the Page, or paste rows from Excel.",
     );
   });
 

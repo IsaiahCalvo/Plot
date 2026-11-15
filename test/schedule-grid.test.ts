@@ -124,7 +124,7 @@ describe("Schedule grid undo wiring", () => {
     const actions = actionsForEdits(view, [{ deviceId, key: "tag", value: " C-LOBBY " }]);
     const renamed = commitGridEdits({ document, actions, history });
     expect(renamed.devices.find((device) => device.id === deviceId)?.name).toBe("C-LOBBY");
-    expect(history.undoLabel()).toBe("Rename Device C-LOBBY");
+    expect(history.undoLabel()).toBe("Rename Block C-LOBBY");
     expect(() =>
       commitGridEdits({ document: renamed, history, actions: actionsForEdits(gridViewOf(renamed, "camera"), [{ deviceId, key: "tag", value: "C-1-02" }]) }),
     ).toThrow(/already a Block/);

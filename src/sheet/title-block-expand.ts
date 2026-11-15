@@ -33,13 +33,13 @@ export function isTitleBlockExpanded(): boolean {
 
 /** The Title block strip's line: what the mode means, or, expanded, what the big copy does. */
 export function titleBlockLine(open = expanded): string {
-  return open ? "Type here. The Sheet changes as you type." : "Type in the title block. Done goes back to the Sheet.";
+  return open ? "Type here. The Page changes as you type." : "Type in the title block. Done goes back to the Page.";
 }
 
 /** Expand or Collapse, just before Done on the Title block strip (edit-mode.ts). */
 export function titleBlockExpandToolHtml(open = expanded): string {
   const word = open ? "Collapse" : "Expand";
-  const tip = open ? "Put the title block back on the Sheet" : "Show the title block big and level to type in";
+  const tip = open ? "Put the title block back on the Page" : "Show the title block big and level to type in";
   return `<button type="button" class="mode-tool" data-tb-expand aria-pressed="${open}" data-tip="${tip}">${icon(open ? "collapse" : "expand", 14)}<span>${word}</span></button>`;
 }
 

@@ -13,7 +13,7 @@ describe("Remove in the EDC notes library", () => {
     const html = notesLibraryHtml(findSheet(doc, "B1")!, null);
     const remove = /<button[^>]*data-nl-lib-remove[^>]*>/.exec(html)![0];
     expect(remove).toMatch(/\sdisabled/);
-    expect(remove).toContain("Plot's own notes stay");
+    expect(remove).toContain("Plot's own keynotes stay");
     expect(html).not.toMatch(/<option[^>]*data-mine/);
   });
 });

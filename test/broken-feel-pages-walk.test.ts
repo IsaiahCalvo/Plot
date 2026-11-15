@@ -1343,7 +1343,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     const button = (words: string) => page.locator("[data-left-pane=notes] button:visible").filter({ hasText: new RegExp(`^${words}$`) }).first();
     const undoWords = (): Promise<string | null> => page.evaluate(() => document.querySelector(".strip-btn[data-history=undo]")!.getAttribute("aria-label"));
     const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() || document.activeElement?.tagName || "none");
-    await button("Add note").focus();
+    await button("Add keynote").focus();
     await page.keyboard.press("Enter");
     await page.waitForSelector("[data-left-pane=notes] textarea.nl-text:focus");
     // The Undo button kept "Undo Add note" over the Edit note step he was typing.
@@ -1351,11 +1351,11 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForTimeout(300);
     expect(await undoWords()).toBe("Undo Edit note");
     await page.keyboard.press("Tab");
-    expect(await active()).toBe("Add note");
+    expect(await active()).toBe("Add keynote");
     // Ctrl+Z there walked the note back and dropped the keys on the plan.
     await page.keyboard.press("Control+z");
     await page.waitForTimeout(500);
-    expect(await active()).toBe("Add note");
+    expect(await active()).toBe("Add keynote");
     // Add, a note from the library, by Enter: the keys fell on the plan too.
     await button("Add").focus();
     await page.keyboard.press("Enter");
@@ -1400,7 +1400,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     // A03 is the last A Sheet: the key did nothing and said nothing.
     await page.keyboard.press("Alt+ArrowDown");
     await page.waitForTimeout(300);
-    expect(await toast()).toContain("A03 is already the last Sheet in Section A");
+    expect(await toast()).toContain("A03 is already the last Page in Section A");
     await page.keyboard.press("ArrowDown");
     expect(await onRow()).toBe("B1");
     await page.keyboard.press("Alt+ArrowDown");
@@ -1464,7 +1464,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     // and a click said "Pick the Devices to renumber first" with three picked.
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== "C1", undefined, { timeout: 5000 });
     await page.locator("[data-renumber-stack]").waitFor({ timeout: 5000 });
-    expect(await page.locator("[data-renumber-stack]").textContent()).toMatch(/Renumber 3 Devices/);
+    expect(await page.locator("[data-renumber-stack]").textContent()).toMatch(/Renumber 3 Blocks/);
     expect(await page.evaluate(() => document.querySelector("[data-text-editor]") === null)).toBe(true);
     await page.context().close();
   }, 120_000);

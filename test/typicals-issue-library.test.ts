@@ -36,7 +36,7 @@ describe("Issue warns about every TBD", () => {
       "C-1-02 unplaced: Typical and Cable are TBD.",
     ]);
     const html = renderPrintDialogHtml(printPromptFrom(doc));
-    expect(html).toContain("3 Devices still say TBD");
+    expect(html).toContain("3 Blocks still say TBD");
     expect(html.match(/data-print-tbd="/g)).toHaveLength(3);
   });
 

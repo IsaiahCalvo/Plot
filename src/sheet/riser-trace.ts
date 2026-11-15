@@ -430,7 +430,7 @@ function setDropTarget(d: Drag, id: string | null): void {
   }
   const closet = findCloset(closetPlanOf(current), id);
   const count = dragDeviceIds(d).length;
-  if (closet) editHost.peek()?.say(`Let go to send ${count === 1 ? "this Device" : `these ${count} Devices`} to ${closetLabelIn(closet, closetPlanOf(current).closets)}. Esc keeps them where they are.`);
+  if (closet) editHost.peek()?.say(`Let go to send ${count === 1 ? "this Block" : `these ${count} Blocks`} to ${closetLabelIn(closet, closetPlanOf(current).closets)}. Esc keeps them where they are.`);
 }
 
 function clearDropMark(): void {
@@ -464,7 +464,7 @@ function onLabelUp(event: PointerEvent): void {
     const closet = findCloset(plan, d.target);
     picked = null;
     redrawGroups(d.svg, d.sheetId, dragMoves(d, d.was));
-    panelAction.peek()?.({ type: "setHomeCloset", deviceIds: ids, closetId: d.target }, `Sent ${ids.length === 1 ? "1 Device" : `${ids.length} Devices`} to ${closet ? closetLabelIn(closet, plan.closets) : "that closet"}`);
+    panelAction.peek()?.({ type: "setHomeCloset", deviceIds: ids, closetId: d.target }, `Sent ${ids.length === 1 ? "1 Block" : `${ids.length} Blocks`} to ${closet ? closetLabelIn(closet, plan.closets) : "that closet"}`);
     return;
   }
   // The last frame may not have drawn yet: draw it now, so the commit's repaint matches what he sees.
@@ -561,7 +561,7 @@ function onKey(event: KeyboardEvent): void {
     else if ((event.key === "Delete" || event.key === "Backspace") && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      editHost.peek()?.say(member.part === "label" ? "The label stays while its Devices do. To delete them, click away, then pick the group." : "The symbol stays while its Devices do. To delete them, click away, then pick the group.");
+      editHost.peek()?.say(member.part === "label" ? "The label stays while its Blocks do. To delete them, click away, then pick the group." : "The symbol stays while its Blocks do. To delete them, click away, then pick the group.");
       return;
     } else if (member.part === "symbol" && nudgeDelta(event.key, event)) {
       event.preventDefault();
@@ -669,7 +669,7 @@ function pickKeys(event: KeyboardEvent, svg: SVGSVGElement): boolean {
   if (mod && !event.shiftKey && (key === "c" || key === "x" || key === "d")) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    editHost.peek()?.say("Plot draws the riser from your Devices, so you can't copy a group. To copy the Devices, open their plan.");
+    editHost.peek()?.say("Plot draws the riser from your Blocks, so you can't copy a group. To copy the Blocks, open their plan.");
     return true;
   }
   return false;
@@ -1525,13 +1525,13 @@ function openFloorSource(key: string, name: string): void {
   const floor = Number(key.slice(cut + 1));
   const plan = current.sections.find((section) => section.letter === "B")?.sheets.find((sheet) => sheet.kind === "plan" && sheet.buildingFloor === floor && sameBuilding(sheet.building ?? "", building));
   if (!plan) {
-    editHost.peek()?.say(`Plot names ${name || "this floor"} from its number. A plan Sheet on this floor can give it another name.`);
+    editHost.peek()?.say(`Plot names ${name || "this floor"} from its number. A plan Page on this floor can give it another name.`);
     return;
   }
   document.querySelector<HTMLElement>(`[data-sheet-tabs] [data-open-sheet="${CSS.escape(plan.id)}"], [data-open-sheet="${CSS.escape(plan.id)}"]`)?.click();
   // "1st Floor" is the plan's Floor in words; any other name ("Lower Level") is read from the plan's Sheet name.
   const field = !name || name === floorName(floor) ? "sheet-floor" : "sheet-name";
-  editHost.peek()?.say(`${name || "This floor"} comes from ${drawingNumber(plan.id)}: its ${field === "sheet-floor" ? "Floor" : "Sheet name"}. Change it here to change it on the riser.`);
+  editHost.peek()?.say(`${name || "This floor"} comes from ${drawingNumber(plan.id)}: its ${field === "sheet-floor" ? "Floor" : "Page name"}. Change it here to change it on the riser.`);
   let tries = 0;
   const go = (): void => {
     const el = document.querySelector<HTMLInputElement>(`.pp-body [data-pp-edit="${field}"]`);

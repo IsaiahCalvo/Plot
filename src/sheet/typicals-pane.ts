@@ -34,7 +34,7 @@ function typicalRow(document: PlotDocument, typical: Typical): string {
   const count = usedCount(document, typical.id);
   const sheet = typicalSheetOf(document, typical.id);
   const open = typicalsPaneState.openId === typical.id;
-  const facts = [count ? `${count} Device${count === 1 ? "" : "s"}` : typical.pinned ? "Pinned" : "Not used", sheet].filter(Boolean).join(" · ");
+  const facts = [count ? `${count} Block${count === 1 ? "" : "s"}` : typical.pinned ? "Pinned" : "Not used", sheet].filter(Boolean).join(" · ");
   return `<button type="button" class="sl-row ty-row" data-ty-open="${esc(typical.id)}" aria-pressed="${open}" aria-label="${esc(`${typicalCode(typical)} ${typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label}, ${facts}`)}">
       <span class="ty-code num">${esc(typicalCode(typical))}</span>
       <span class="ty-name" title="${esc(typical.subtitle || typical.title || TYPICAL_KIND_INFO[typical.kind].label)}">${esc(typical.subtitle || typical.title || TYPICAL_KIND_INFO[typical.kind].label)}</span>
@@ -50,7 +50,7 @@ function listHtml(document: PlotDocument): string {
     const rows = document.typicals.filter((typical) => typical.kind === kind).sort(compareTypicals);
     if (rows.length === 0) return "";
     const info = TYPICAL_KIND_INFO[kind];
-    return `<div class="ty-group" role="group" aria-label="${esc(info.label)}"><p class="p-group">${esc(info.label)} · details on the ${esc(info.section)} Sheets</p>${rows.map((typical) => typicalRow(document, typical)).join("")}</div>`;
+    return `<div class="ty-group" role="group" aria-label="${esc(info.label)}"><p class="p-group">${esc(info.label)} · details on the ${esc(info.section)} Pages</p>${rows.map((typical) => typicalRow(document, typical)).join("")}</div>`;
   }).join("");
 }
 
@@ -163,7 +163,7 @@ function tagStyleHtml(document: PlotDocument, edit: boolean): string {
     <p class="ty-hint">Bubbles are ${small ? "small" : "regular"} on every plan. Auto picks small when the plans print smaller than 1/16" = 1'-0" or a plan is crowded.</p>`
     : "";
   return `<div class="pp-row"><span class="pp-label">Tags</span><div class="pp-val"><div class="seg pp-seg" role="group" aria-label="Tag style">${item("auto", "Auto")}${item("name", "Name")}${item("bubble", "Bubble")}</div></div></div>
-    <p class="ty-hint">Plans show ${shown}. Auto shows split bubbles once any Device has a Typical or Cable.</p>${sizeRow}`;
+    <p class="ty-hint">Plans show ${shown}. Auto shows split bubbles once any Block has a Typical or Cable.</p>${sizeRow}`;
 }
 
 /** The pane body: tag style, the job's Typicals, the library, the Cable Types; or the open Typical alone. */

@@ -57,14 +57,14 @@ describe("bughunt 3", () => {
     expect(found.find((item) => item.sheetId === "B2" && item.field === "drawingTitle")?.letters).toEqual(["日", "本"]);
     const html = unprintableHtml({ unprintable: found });
     expect(html).toContain("B02 Drawing Title: 日 本 print as ?.");
-    expect(html).toContain(`Project, on ${found.filter((item) => item.field === "projectName").length} Sheets: ✓ prints as ?.`);
+    expect(html).toContain(`Project, on ${found.filter((item) => item.field === "projectName").length} Pages: ✓ prints as ?.`);
     expect(unprintableHtml({ unprintable: [] })).toBe("");
   });
 
   it("the Delete Sheet question agrees with one Shape", () => {
     const facts = { devices: 0, shapes: 1, notes: 0, markers: 0, views: 0, patching: 0 };
-    expect(sheetHoldsText(facts)).toBe("Its 1 Shape goes with it.");
-    expect(sheetHoldsText({ ...facts, shapes: 2 })).toBe("Its 2 Shapes go with it.");
-    expect(sheetHoldsText({ ...facts, notes: 1 })).toBe("Its 1 Shape and 1 note go with it.");
+    expect(sheetHoldsText(facts)).toBe("Its 1 Annotation goes with it.");
+    expect(sheetHoldsText({ ...facts, shapes: 2 })).toBe("Its 2 Annotations go with it.");
+    expect(sheetHoldsText({ ...facts, notes: 1 })).toBe("Its 1 Annotation and 1 keynote go with it.");
   });
 });

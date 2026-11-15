@@ -42,8 +42,8 @@ export function renderNotesListHtml(input: {
   if (!frame) {
     return `
       <div class="nl" data-notes-list>
-        <p class="nl-empty">This Sheet has no Notes frame yet.</p>
-        <div class="nl-actions"><button type="button" class="p-btn" data-forward="[data-add-notes]">Place Notes frame</button></div>
+        <p class="nl-empty">This Page has no Keynotes frame yet.</p>
+        <div class="nl-actions"><button type="button" class="p-btn" data-forward="[data-add-notes]">Place Keynotes frame</button></div>
       </div>`;
   }
   const pickedId = input.selectedNoteId ?? null;
@@ -57,8 +57,8 @@ export function renderNotesListHtml(input: {
       return `
         <div class="nl-row ${picked ? "is-picked" : ""}" data-note-row="${escapeAttr(note.id)}">
           <span class="nl-num num">${note.number}</span>
-          ${noteFieldHtml(input.refs, note.text, `<textarea class="nl-text" data-kind="text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type note ${note.number}" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>`)}
-          <span class="nl-count num" ${markers ? `title="${markers} marker${markers === 1 ? "" : "s"} point here"` : `aria-hidden="true"`}>${markers || ""}</span>
+          ${noteFieldHtml(input.refs, note.text, `<textarea class="nl-text" data-kind="text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type keynote ${note.number}" aria-label="Keynote ${note.number}">${escapeAttr(note.text)}</textarea>`)}
+          <span class="nl-count num" ${markers ? `title="Placed ${markers} time${markers === 1 ? "" : "s"} on the plan"` : `aria-hidden="true"`}>${markers || ""}</span>
         </div>${notePrintsHtml(input.refs, note.text, input.sheet)}`;
     })
     .join("");
@@ -73,17 +73,17 @@ export function renderNotesListHtml(input: {
     .join("");
   const retarget =
     input.sheet.markers.length > 0 && options
-      ? `<label class="p-row nl-retarget"><span class="p-label" title="The note the picked Marker points to">Marker for</span><span class="pp-select"><select data-retarget-marker aria-label="Point the selected Marker at">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`
+      ? `<label class="p-row nl-retarget"><span class="p-label" title="The numbered keynote the picked one shows">Keynote for</span><span class="pp-select"><select data-retarget-marker aria-label="Point the selected Keynote at">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`
       : "";
   return `
     <div class="nl" data-notes-list>
-      <div class="nl-rows">${rows || `<p class="nl-empty">No notes yet.</p>`}</div>
+      <div class="nl-rows">${rows || `<p class="nl-empty">No keynotes yet.</p>`}</div>
       <div class="nl-actions">
-        <button type="button" class="p-btn" data-nl-add>Add note</button>
-        <button type="button" class="p-btn" data-nl-insert-ref title="Put a page's live number in the note, like {sheet:riser}. Or type { in a note.">Insert page</button>
-        <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Marking note ${pendingNumber} · Esc stops` : pickedNumber ? `Place marker for note ${pickedNumber}` : "Place marker"}</button>
-        <label class="p-check nl-puff" title="Draw a cloud around the marker, to make it stand out on a busy plan"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
-        <button type="button" class="p-btn" data-nl-delete title="Delete this Sheet's Notes frame and its Markers">Delete Notes frame</button>
+        <button type="button" class="p-btn" data-nl-add>Add keynote</button>
+        <button type="button" class="p-btn" data-nl-insert-ref title="Put a page's live number in the keynote, like {sheet:riser}. Or type { in a keynote.">Insert page</button>
+        <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Placing keynote ${pendingNumber} · Esc stops` : pickedNumber ? `Place keynote ${pickedNumber}` : "Place keynote"}</button>
+        <label class="p-check nl-puff" title="Draw a cloud around the keynote, to make it stand out on a busy plan"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
+        <button type="button" class="p-btn" data-nl-delete title="Delete this Page's Keynotes frame and the Keynotes placed on the plan">Delete Keynotes frame</button>
       </div>
       ${retarget}
       ${notesLiveHtml()}
@@ -104,7 +104,7 @@ export function renderNotesToolsHtml(input: {
   menuOpen?: boolean;
 }): string {
   if (!input.sheet.notes) {
-    return `<button type="button" class="secondary" data-add-notes>Notes</button>`;
+    return `<button type="button" class="secondary" data-add-notes>Keynotes</button>`;
   }
   const selection = input.selection;
   const noteId = highlightedNoteId(selection, input.sheet.markers);
@@ -126,19 +126,19 @@ export function renderNotesToolsHtml(input: {
     .join("");
   return `
     <div class="tool-menu notes-menu" data-notes-menu>
-      <button type="button" class="secondary" data-toggle-chrome="notes" aria-expanded="${input.menuOpen ? "true" : "false"}">Notes</button>
+      <button type="button" class="secondary" data-toggle-chrome="notes" aria-expanded="${input.menuOpen ? "true" : "false"}">Keynotes</button>
       <div class="popover notes-popover" ${input.menuOpen ? "" : "hidden"}>
         <div class="notes-tools">
-          <button type="button" class="secondary" data-add-note-item>Add Note</button>
-          <button type="button" class="${pending ? "" : "secondary"}" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Marker"}</button>
+          <button type="button" class="secondary" data-add-note-item>Add Keynote</button>
+          <button type="button" class="${pending ? "" : "secondary"}" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Keynote"}</button>
           <label class="puff-field">
             <input type="checkbox" data-pending-puff ${input.pendingMarkerPuff || selectedMarker?.puff ? "checked" : ""} />
             Puff
           </label>
           ${
             selectedNote
-              ? `<p class="selected-note">Note ${selectedNote.number}</p>
-                 <button type="button" class="secondary" data-delete-note>Delete Note</button>`
+              ? `<p class="selected-note">Keynote ${selectedNote.number}</p>
+                 <button type="button" class="secondary" data-delete-note>Delete Keynote</button>`
               : ""
           }
           ${
@@ -146,7 +146,7 @@ export function renderNotesToolsHtml(input: {
               ? `<label class="retarget-field">Retarget
                    <select data-retarget-marker>${options}</select>
                  </label>
-                 <button type="button" class="secondary" data-delete-marker>Delete Marker</button>`
+                 <button type="button" class="secondary" data-delete-marker>Delete placed Keynote</button>`
               : ""
           }
         </div>
@@ -182,10 +182,10 @@ export function renderNotesFrameHtml(input: {
       return `
         <li class="notes-item ${selected ? "is-selected" : ""}" data-note-id="${escapeAttr(note.id)}">
           <span class="notes-index ${keyed ? "is-keyed" : ""}">
-            <input class="notes-number" data-note-number data-kind="whole" type="text" inputmode="numeric" value="${note.number}" aria-label="Note number" />
+            <input class="notes-number" data-note-number data-kind="whole" type="text" inputmode="numeric" value="${note.number}" aria-label="Keynote number" />
             <span aria-hidden="true">.</span>
           </span>
-          ${noteFieldHtml(undefined, shown, `<textarea class="notes-text" data-kind="text" data-note-text rows="1" aria-label="Note ${note.number}"${raw}>${escapeAttr(shown)}</textarea>`, "notes-field")}
+          ${noteFieldHtml(undefined, shown, `<textarea class="notes-text" data-kind="text" data-note-text rows="1" aria-label="Keynote ${note.number}"${raw}>${escapeAttr(shown)}</textarea>`, "notes-field")}
         </li>`;
     })
     .join("");
@@ -337,10 +337,10 @@ export function notesHint(input: {
   focus: string;
 }): string {
   if (input.pendingMarker) {
-    return "Notes · Click the Viewport to drop a Marker · Esc cancels";
+    return "Keynotes · Click the Viewport to drop a Keynote · Esc cancels";
   }
   if (input.hasNotes && input.focus === "sheet") {
-    return "Sheet · Drag the notes to move them · Drag a side or corner to resize · Place Markers in the Viewport";
+    return "Page · Drag the keynotes to move them · Drag a side or corner to resize · Place Keynotes in the Viewport";
   }
   return "";
 }

@@ -43,8 +43,8 @@ export type SelectionBarAction = "move-sheet" | "duplicate" | "closet" | "typica
 /** What the bar says is picked: "C101", "Line", "3 Devices", "2 Shapes", "4 items". */
 export function selectionWord(facts: SelectionBarFacts): string {
   if (facts.count === 1 && facts.oneName) return facts.oneName;
-  if (facts.devices === facts.count) return facts.count === 1 ? "1 Device" : `${facts.count} Devices`;
-  if (facts.devices === 0) return facts.count === 1 ? "1 Shape" : `${facts.count} Shapes`;
+  if (facts.devices === facts.count) return facts.count === 1 ? "1 Block" : `${facts.count} Blocks`;
+  if (facts.devices === 0) return facts.count === 1 ? "1 Annotation" : `${facts.count} Annotations`;
   return `${facts.count} items`;
 }
 
@@ -54,7 +54,7 @@ type Button = { readonly id: SelectionBarAction; readonly label: string; readonl
 export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
   if (facts.readOnly || facts.count === 0) return [];
   const out: Button[] = [];
-  if (facts.devices > 0 && facts.canMoveSheet) out.push({ id: "move-sheet", label: "Move to Sheet", icon: "sheet", menu: true });
+  if (facts.devices > 0 && facts.canMoveSheet) out.push({ id: "move-sheet", label: "Move to Page", icon: "sheet", menu: true });
   if (facts.onPlan !== false && !facts.opening) out.push({ id: "duplicate", label: "Duplicate", icon: "copy", key: keyText("duplicate") });
   if (facts.devices > 0 && facts.hasClosets) out.push({ id: "closet", label: "Send to closet", icon: "network", menu: true });
   if (facts.devices > 0) out.push({ id: "typical", label: "Typical", icon: "typical", menu: true });
@@ -69,7 +69,7 @@ export function missingVerbs(facts: SelectionBarFacts): string {
   if (facts.readOnly || facts.devices === 0) return "";
   const them = facts.devices === 1 ? "it" : "them";
   const out: string[] = [];
-  if (!facts.canMoveSheet) out.push("Move to Sheet shows once the job has a second plan Sheet.");
+  if (!facts.canMoveSheet) out.push("Move to Page shows once the job has a second plan Page.");
   if (facts.onPlan === false) out.push(`To duplicate, pick ${them} on the plan.`);
   if (!facts.hasClosets) out.push("Send to closet shows once the job has a closet.");
   // After "To duplicate, pick them on the plan." a second "Pick them there" said it twice (UI audit 6).

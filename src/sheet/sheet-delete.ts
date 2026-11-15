@@ -16,9 +16,9 @@ const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n =
 
 export function sheetHoldsText(facts: ReturnType<typeof sheetDeleteFacts>): string {
   const parts = [
-    facts.shapes ? plural(facts.shapes, "Shape") : "",
-    facts.notes ? plural(facts.notes, "note") : "",
-    facts.markers ? plural(facts.markers, "Marker") : "",
+    facts.shapes ? plural(facts.shapes, "Annotation") : "",
+    facts.notes ? plural(facts.notes, "keynote") : "",
+    facts.markers ? plural(facts.markers, "placed Keynote") : "",
     facts.views ? plural(facts.views, "View") : "",
   ].filter(Boolean);
   if (parts.length === 0) return "You drew nothing on it, so nothing else goes.";
@@ -55,20 +55,20 @@ export function openDeleteSheet(sheetId: string): void {
   const number = drawingNumber(sheet.id);
   // Drawing Numbers are permanent: the others keep theirs and this one is left open.
   const others = doc.sections.find((item) => item.letter === where.letter)?.sheets.some((one) => one.id !== sheetId && !isPatchingSheet(one));
-  const shiftLine = patching || !others ? "" : `<p class="dialog-sub sd-shift">The other Sheets keep their numbers, and ${esc(number)} is not given to a new Sheet.</p>`;
-  const title = patching ? "Take the Patching Schedule off the Sheets?" : `Delete ${number}, ${sheetTitle(sheet)}?`;
+  const shiftLine = patching || !others ? "" : `<p class="dialog-sub sd-shift">The other Pages keep their numbers, and ${esc(number)} is not given to a new Page.</p>`;
+  const title = patching ? "Take the Patching Schedule off the Pages?" : `Delete ${number}, ${sheetTitle(sheet)}?`;
   const body = patching
-    ? `<p class="dialog-sub">Its ${plural(facts.patching, "Sheet")} leave the issued set. The rows stay in the Patching Schedule, and Put on Sheets brings the pages back.</p>`
+    ? `<p class="dialog-sub">Its ${plural(facts.patching, "Page")} leave the issued set. The rows stay in the Patching Schedule, and Put on Pages brings the pages back.</p>`
     : `<p class="dialog-sub">${esc(sheetHoldsText(facts))}</p>`;
   const choice = !patching && facts.devices > 0
-    ? `<p class="dialog-sub"><b>${plural(facts.devices, "Device")}</b> ${facts.devices === 1 ? "is" : "are"} on it.</p>
-      <div class="p-seg" role="radiogroup" aria-label="Its Devices">
+    ? `<p class="dialog-sub"><b>${plural(facts.devices, "Block")}</b> ${facts.devices === 1 ? "is" : "are"} on it.</p>
+      <div class="p-seg" role="radiogroup" aria-label="Its Blocks">
         <label class="p-seg-item"><input type="radio" name="sheet-fate" value="unplace" checked /><span>Make them Unplaced</span></label>
         <label class="p-seg-item"><input type="radio" name="sheet-fate" value="delete" /><span>Delete them too</span></label>
       </div>
       <p class="dialog-sub sd-why" data-sheet-fate-why>They keep their tags and schedule rows, and wait in the Unplaced well.</p>`
     : "";
-  const go = patching ? "Take off Sheets" : "Delete Sheet";
+  const go = patching ? "Take off Pages" : "Delete Page";
   const wrap = document.createElement("div");
   wrap.className = "dialog-backdrop";
   wrap.dataset.sheetDelete = sheetId;
@@ -95,7 +95,7 @@ export function openDeleteSheet(sheetId: string): void {
   form.querySelectorAll<HTMLInputElement>("input[name='sheet-fate']").forEach((radio) => {
     radio.addEventListener("change", () => {
       const drop = form.querySelector<HTMLInputElement>("input[value='delete']")!.checked;
-      goButton.textContent = drop ? `Delete Sheet and ${plural(facts.devices, "Device")}` : go;
+      goButton.textContent = drop ? `Delete Page and ${plural(facts.devices, "Block")}` : go;
       const why = form.querySelector<HTMLElement>("[data-sheet-fate-why]");
       if (why) why.textContent = drop ? "They leave the Project and their schedule rows go with them." : "They keep their tags and schedule rows, and wait in the Unplaced well.";
     });
@@ -116,9 +116,9 @@ export function openDeleteSheet(sheetId: string): void {
     const fate: SheetDeviceFate = form.querySelector<HTMLInputElement>("input[value='delete']")?.checked ? "delete" : "unplace";
     wrap.remove();
     const said = patching
-      ? "Took the Patching Schedule off the Sheets"
-      : facts.devices === 0 ? `Deleted ${number}` : fate === "delete" ? `Deleted ${number} and ${plural(facts.devices, "Device")}` : `Deleted ${number} · ${plural(facts.devices, "Device")} now Unplaced`;
-    host.run([{ type: "deleteSheet", sheetId, devices: fate }], patching ? "Take the Patching Schedule off the Sheets" : `Delete Sheet ${number}`, said);
+      ? "Took the Patching Schedule off the Pages"
+      : facts.devices === 0 ? `Deleted ${number}` : fate === "delete" ? `Deleted ${number} and ${plural(facts.devices, "Block")}` : `Deleted ${number} · ${plural(facts.devices, "Block")} now Unplaced`;
+    host.run([{ type: "deleteSheet", sheetId, devices: fate }], patching ? "Take the Patching Schedule off the Pages" : `Delete Page ${number}`, said);
   });
   // The trap (modal-trap.ts) opens on the first field, else on Delete Sheet.
 }

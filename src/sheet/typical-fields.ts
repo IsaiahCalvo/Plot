@@ -114,7 +114,7 @@ export function deviceLinksSection(document: PlotDocument, picked: Device | read
     ${typicalOverride ? row("", `${mark(true)}${reset("typical", `Block's Typical (${defaults.typical || "blank"})`)}`, "data-override-note") : ""}
     ${canEdit() && document.typicals.length === 0 ? row("", `<span class="pp-hint">No Typicals in this job yet. Pick one here and Plot adds it to the job.</span>`, "data-override-note") : ""}
     ${modelHint ? row("", `<span class="pp-hint" data-model-hint>${esc(modelHint)}</span>`, "data-override-note") : ""}
-    ${typicalRef ? row("Detail", stat(`${typicalSlotText(device.typical, document.typicals)} on ${typicalRef}`, "The detail Sheet this Typical prints on")) : ""}
+    ${typicalRef ? row("Detail", stat(`${typicalSlotText(device.typical, document.typicals)} on ${typicalRef}`, "The detail Page this Typical prints on")) : ""}
     ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: cables.size > 1 ? "Mixed" : CABLE_HINT, data: `${who} list="pp-cable-codes" title="${CABLE_HELP}"` }), cableOverride ? `data-override` : "")}
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}
     ${closetRow(document, devices, who)}
@@ -212,20 +212,20 @@ export function linkSelectAction(field: HTMLSelectElement): { action: PlotAction
   if (field.dataset.linkSelect === "closet") {
     if (deviceIds.length === 0 || field.value === "mixed") return null;
     const closetId = field.value === "" ? null : field.value;
-    const who = deviceIds.length === 1 ? "1 Device" : `${deviceIds.length} Devices`;
+    const who = deviceIds.length === 1 ? "1 Block" : `${deviceIds.length} Blocks`;
     const name = field.selectedOptions[0]?.textContent ?? "that closet";
     return { action: { type: "setHomeCloset", deviceIds, closetId }, done: closetId === null ? `${who} back to Plot's pick` : closetId === NO_HOME_CLOSET ? `${who} run to no closet` : `Sent ${who} to ${name}` };
   }
   if (field.dataset.linkSelect === "reach") {
     if (deviceIds.length === 0 || field.value === "mixed") return null;
     const value = reachValue(field.value);
-    const who = deviceIds.length === 1 ? "" : ` on ${deviceIds.length} Devices`;
+    const who = deviceIds.length === 1 ? "" : ` on ${deviceIds.length} Blocks`;
     return { action: { type: "setDevicesField", deviceIds, field: "reach", value }, done: value ? `Reaches the network by ${value.toLowerCase()}${who}` : `Network follows the model again${who}` };
   }
   if (field.dataset.linkSelect === "extender") {
     if (deviceIds.length === 0 || field.value === "mixed") return null;
     const value = extenderValue(field.value);
-    const who = deviceIds.length === 1 ? "" : ` on ${deviceIds.length} Devices`;
+    const who = deviceIds.length === 1 ? "" : ` on ${deviceIds.length} Blocks`;
     return { action: { type: "setDevicesField", deviceIds, field: "extender", value }, done: value ? `PoE extender added${who}` : `PoE extender taken off${who}` };
   }
   if (deviceIds.length === 0 || field.dataset.linkSelect !== "typical" || field.value === "") return null;

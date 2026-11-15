@@ -73,7 +73,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
     lines.length === 0
       ? `
       <rect x="${x}" y="${y + headerH}" width="${width}" height="${dataH}" fill="#fff" stroke="#111" stroke-width="0.012"/>
-      <text x="${x + layout.cellPaddingIn}" y="${patchingBaselineIn(y + headerH, dataH, layout.typePt)}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" fill="#444">No IP Devices</text>`
+      <text x="${x + layout.cellPaddingIn}" y="${patchingBaselineIn(y + headerH, dataH, layout.typePt)}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" fill="#444">No IP Blocks</text>`
       : lines
           .map((line, lineIndex) => {
             const top = y + headerH + lineIndex * dataH;

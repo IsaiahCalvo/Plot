@@ -151,7 +151,7 @@ function pick(at: number): void {
   setValue(field, field.value.slice(0, brace) + item.token + field.value.slice(caret), brace + item.token.length);
   field.focus();
   const number = noteNumber(field);
-  const where = number ? `Note ${number}` : "The note";
+  const where = number ? `Keynote ${number}` : "The keynote";
   const message = item.draft
     ? `${where} now points at ${choiceName(item)}. ${item.prints} is a draft, so it prints plain words until you put it in the set.`
     : `${where} now points at ${choiceName(item)}. It prints ${item.prints}.`;
@@ -200,7 +200,7 @@ async function insertFromButton(button: HTMLElement): Promise<void> {
   const first = pane?.querySelector<HTMLTextAreaElement>("[data-nl-text]") ?? null;
   const chosen = kept ? fieldOf(kept) : (picked ?? first);
   if (!chosen) {
-    showStatus.peek()?.("Add a note first. Then Insert page puts a page in it.", "error");
+    showStatus.peek()?.("Add a keynote first. Then Insert page puts a page in it.", "error");
     return;
   }
   const where = whereOf(chosen);

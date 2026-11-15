@@ -27,8 +27,8 @@ describe("Rayon parity 5: the selection bar", () => {
 
   it("names the pick the way Rayon's bar does, in Plot's words", () => {
     expect(selectionWord({ ...devices, count: 1, devices: 1, oneName: "CR-1-01" })).toBe("CR-1-01");
-    expect(selectionWord(devices)).toBe("3 Devices");
-    expect(selectionWord({ ...devices, count: 2, devices: 0 })).toBe("2 Shapes");
+    expect(selectionWord(devices)).toBe("3 Blocks");
+    expect(selectionWord({ ...devices, count: 2, devices: 0 })).toBe("2 Annotations");
     expect(selectionWord({ ...devices, count: 4, devices: 1 })).toBe("4 items");
     expect(selectionWord({ ...devices, count: 1, devices: 0, oneName: "Line" })).toBe("Line");
   });
@@ -40,7 +40,7 @@ describe("Rayon parity 5: the selection bar", () => {
     expect(html.match(/<svg/g)).toHaveLength(6);
     expect(html).toContain(`data-tip="Duplicate" data-tip-key="${keyText("duplicate")}"`);
     expect(html).toContain(`data-tip="Delete" data-tip-key="${keyText("delete")}"`);
-    expect(html).toContain(`data-tip="Move to Sheet…"`);
+    expect(html).toContain(`data-tip="Move to Page…"`);
     expect(selectionBarHtml({ ...devices, readOnly: true })).not.toContain("sel-bar-rule");
   });
 
