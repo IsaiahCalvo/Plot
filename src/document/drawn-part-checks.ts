@@ -5,6 +5,7 @@ import { keyNumbers } from "./typical-gen/parts.ts";
 import { SYSTEM_PRODUCTS } from "./systems/products.ts";
 import { CAMERAS } from "./typical-gen/camera-catalog.ts";
 import { catalogProduct } from "./typical-gen/presets/camera-swap.ts";
+import { builtinTypicalsLibrary } from "./typicals-builtin.ts";
 
 /**
  * A parts row patched by hand (`typical edit --patch`) can name another
@@ -102,9 +103,27 @@ export function drawnPartClashes(host: { readonly typicals: readonly Typical[]; 
   return out;
 }
 
+/**
+ * The library Typical made for the row's product, when its lead part is that product: a BP32 typed over I1's BP52
+ * is library I12, wired as the BP32 is (Loki 3PL, hub job 60 gap 1: swapping the part alone kept the BP52's battery
+ * and cellular wiring).
+ */
+function libraryTypicalFor(row: string): string {
+  const number = squash(row.split(/\s+/).pop() ?? "");
+  if (!number) return "";
+  const hit = builtinTypicalsLibrary().typicals.find((typical) => {
+    const lead = typical.parts.find((part) => part.key === 1) ?? typical.parts[0];
+    const model = squash(lead?.partNumber ?? "");
+    return !!model && (model === number || model.startsWith(`${number}HW`));
+  });
+  return hit ? typicalCode(hit) : "";
+}
+
 export function drawnPartText(clash: DrawnPartClash): string {
   // A camera or mount Plot knows draws straight from the catalog: name it, so the fix is one command (Wildwood, Lake Drive, Mountain Lakes).
   const known = catalogProduct(clash.row) ?? catalogProduct(clash.row.split(/\s+/).pop() ?? "");
+  const library = known ? "" : libraryTypicalFor(clash.row);
+  if (library && library !== clash.typical) return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Library Typical ${library} is drawn and wired for ${clash.row}: put its Devices on it (plot device set <job> <device> --typical ${library}, which copies it in), or fix the row.`;
   const part = known ? known.model : "<library part>";
   return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical swap-part <job> ${clash.typical} ${clash.key} --part ${part}; for a part the library lacks, --as "${clash.row}" keeps the drawing under its name), or fix the row.`;
 }

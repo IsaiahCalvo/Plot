@@ -168,6 +168,18 @@ export const GRI_4460A: PartSpec = {
   internals: [{ kind: "contactNC", terminals: ["A", "B"] }],
 };
 
+/**
+ * Verkada BR13: wired recessed door contact, normally closed (closed while the magnet is beside it), two wires,
+ * 30 VDC 0.5 A max, -40 to 60 C (Verkada BR13 product page, as SecurityInformed lists it; sold in a 5-pack,
+ * BR13-HW). Size and gap are not published; drawn at a common 3/4 in recessed contact's size.
+ */
+export const BR13: PartSpec = {
+  ...GRI_4460A,
+  nameLines: ["Door Position Contact", "(Verkada BR13)"],
+  keyText: "Verkada, Wired Recessed Door Contact, Normally Closed, BR13-HW", productId: "Verkada BR13",
+  size: { w: 0.75, h: 0.75, d: 1 },
+};
+
 /** The fire alarm panel's common alarm relay, a dry contact by the fire alarm contractor (EDC's EDC-FPI line). */
 export const FACP: PartSpec = {
   id: "FACP", kind: "other", label: "Fire Alarm Control Panel", nameLines: ["Fire Alarm Control Panel", "Common Alarm Relay"],

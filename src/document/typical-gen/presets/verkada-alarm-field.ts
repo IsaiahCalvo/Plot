@@ -1,6 +1,6 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
-import { BK22, BK22_POE, BP32, BR11, BR33, BZ32, EOL_OHMS, GRI_4460A, QC11_W, QM11_W, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
+import { BK22, BK22_POE, BP32, BR11, BR13, BR33, BZ32, EOL_OHMS, GRI_4460A, QC11_W, QM11_W, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
 import { backBox, cat6 } from "./av-parts.ts";
 import { junctionBox } from "./door-a1.ts";
 import type { PartSpec } from "../types.ts";
@@ -283,4 +283,16 @@ export const ALARM_I15: TypicalSpec = {
   ] },
 };
 
-export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10, ALARM_I11, ALARM_I12, ALARM_I13, ALARM_I14, ALARM_I15];
+/** I16: I6 with Verkada's own recessed BR13 in the frame head (Herno, hub job 61 gap 2: 5 BR13 on 3 doors). */
+export const ALARM_I16: TypicalSpec = {
+  ...ALARM_I6,
+  ...base("I16"),
+  parts: [ALARM_I6.parts[0]!, BR13],
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Drill the frame head for the recessed switch and the door's top edge for its magnet, on the latch side, aligned.",
+    `2. 22/2 (L3) to Zn and COM. ${EOL_NOTE("the Red lead")}`,
+    "3. Program the zone Normally Closed in Command (BP52 guide p. 15). Contacts rated 30 VDC 0.5 A.",
+  ] },
+};
+
+export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10, ALARM_I11, ALARM_I12, ALARM_I13, ALARM_I14, ALARM_I15, ALARM_I16];
