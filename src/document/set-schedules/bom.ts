@@ -36,6 +36,7 @@ import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } fr
 import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
+import { readerSwapOnly } from "../door-takeover.ts";
 import { LENS_2_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { lensDevices } from "../systems/lens-roles.ts";
@@ -446,6 +447,9 @@ const DOOR_HARDWARE_ROW = /\b(lock|strike|exit device|panic|latch|power transfer
 function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): boolean {
   // The door's Hardware field says its lock hardware is by others ("By others", "Locksmith"): the lock and the transfer
   // that carries its power come with it, not from EDC (Union Catholic, hub job 147 gap 2 bought 13 EPT-10).
+  // A takeover door keeps its lock, contact, REX, box and wiring and takes only a new reader: Hardware "Existing, reader
+  // swap only" buys none of its Typical's rows (Pinelands, hub job 161 gap 1). The reader is the lead row, never listed here.
+  if (readerSwapOnly(device) && !/license/i.test(part.description)) return false;
   if (/\bby others\b|\blocksmith\b|\bowner\b/i.test(deviceField(device, "hardware")) && DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`)) return false;
   // A replaced camera goes up on the old one's back box: no junction box or box mount (Greenwich Twp, hub job 150 gap 4:
   // 130 JBOX mounts and 7 field boxes on a forklift the calculators buy only arms and brackets for).
@@ -744,7 +748,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   const pulls = new Map<string, { code: string; deviceId: string; parts: Map<string, { count: number; feet: number; measured: number }> }>();
   for (const run of cableRunsOf(host)) {
     // A cable the customer furnishes and pulls is not EDC's to buy (River Edge gap 5).
-    if (!ids.has(run.deviceId) || !run.composite || run.byOthers || ownZoneLine(host, run)) continue;
+    if (!ids.has(run.deviceId) || !run.composite || run.byOthers || ownZoneLine(host, run) || readerSwapOnly(byId.get(run.deviceId)!)) continue;
     // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
     if (isUnboughtCable(cableTypeOf(host, run.code)) || isUnboughtCable(cableTypeOf(host, run.composite))) continue;
     const key = `${run.deviceId}\u0000${run.composite}`;
@@ -777,6 +781,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     if (!ids.has(run.deviceId) || !run.code || run.composite || run.byOthers || ownZoneLine(host, run)) continue;
     // Existing cable the job reuses, or cable another trade furnishes, is not bought (Englewood gap 3, Hillsdale gap 12).
     if (isUnboughtCable(cableTypeOf(host, run.code))) continue;
+    // A takeover door reuses its wiring to the old panel's closet (Pinelands, hub job 161 gap 1).
+    if (readerSwapOnly(byId.get(run.deviceId)!)) continue;
     const entry: CableCount = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
     entry.systems.add(deviceSystem(host, byId.get(run.deviceId)!));
     entry.ids.add(run.deviceId);

@@ -1,3 +1,4 @@
+import { readerSwapOnly } from "../door-takeover.ts";
 import { withCatalogRoles } from "../circuit/catalog.ts";
 import { checkCircuit } from "../circuit/check.ts";
 import { portFeeds } from "../circuit/check-rules.ts";
@@ -230,8 +231,10 @@ export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []
     }
     const net = buildNetlist(landed);
     deriveHomeRoles(net);
+    // A takeover door's REX is the old one on its own power (Pinelands, hub job 161 gap 2).
+    const takeover = landing.door.members.some(readerSwapOnly);
     for (const feed of portFeeds(net, switchStates(net))) {
-      if (!SHARED_AUX.test(feed.port)) continue;
+      if (!SHARED_AUX.test(feed.port) || takeover) continue;
       const key = `${landing.board.position}|${feed.port}`;
       const entry = shared.get(key) ?? { words: `${tag} ${landing.board.product.model} (Position ${landing.board.position})'s ${feed.port}`, mA: feed.mA, fed: [] };
       entry.fed.push(...feed.fed.map((part) => ({ door: landing.door.name, part })));

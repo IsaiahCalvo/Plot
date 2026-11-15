@@ -381,8 +381,12 @@ export function onOwnGateway(device: Partial<Pick<Device, "fields">>): boolean {
  * panel lock output, and its lock run is a few feet at the door.
  */
 export function lockPowerAtDoor(device: Partial<Pick<Device, "fields">>): boolean {
-  return lockPowerValue(device.fields?.lockPower ?? "") === "At door";
+  // A takeover door keeps its own lock power too (Pinelands, hub job 161 gap 1: two AL600s for doors already powered).
+  return lockPowerValue(device.fields?.lockPower ?? "") === "At door" || READER_SWAP_ONLY.test((device.fields?.hardware ?? "").trim());
 }
+
+/** Hardware words of a takeover door that keeps everything but its reader (door-takeover.ts). */
+export const READER_SWAP_ONLY = /\breader (swap|only|replacement)\b|\btake-?over\b|\bexisting (door )?hardware\b|^existing\b.*\breused?\b/i;
 
 export function lockPowerValue(text: string): "At door" | "" {
   return /^\s*(at\s*(the\s*)?door|door|local|yes)\s*$/i.test(text) ? "At door" : "";

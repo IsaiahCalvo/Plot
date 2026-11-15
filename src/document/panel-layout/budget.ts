@@ -1,3 +1,4 @@
+import { readerSwapOnly } from "../door-takeover.ts";
 import { withCatalogRoles } from "../circuit/catalog.ts";
 import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { deviceField } from "../device.ts";
@@ -151,7 +152,8 @@ function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {
 function auxRows(board: PlacedBoard, landings: readonly Landing[]): BudgetRow[] {
   const p = board.product;
   if (!p.auxMa || p.model === "AC41") return [];
-  const mine = landings.filter((l) => l.board === board && l.door.wiring && (l.pimBus ?? 1) === 1);
+  // A takeover door's REX is the old one, on its own existing power (Pinelands, hub job 161 gap 2).
+  const mine = landings.filter((l) => l.board === board && l.door.wiring && (l.pimBus ?? 1) === 1 && !l.door.members.some(readerSwapOnly));
   const row = (name: string, on: readonly Landing[]): BudgetRow[] => {
     const loads = on.flatMap((l) => auxPartsOf(l.door.wiring!).map((part) => loadOf(l.door.name, part)).filter((x): x is Load => x !== null));
     if (loads.length === 0) return [];
