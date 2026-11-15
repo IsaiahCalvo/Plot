@@ -17,9 +17,12 @@ const MAKERS = ["HPE Aruba", "Leviton", "Panduit", "APC"];
 function keyedPart(key: number, p: PartSpec): TypicalPart {
   const words = (p.keyText ?? p.label).split(", ");
   const maker = words.length >= 3 && MAKERS.includes(words[0]!) ? words[0]! : "";
-  const partNumber = maker ? words[words.length - 1]! : "";
+  const last = maker ? words[words.length - 1]! : "";
+  // "(Qty 2)" is the row's count, not part of its number: the row printed "61110-RW6 (Qty 2) (Qty 2)" (hub job 133 note 7).
+  const qty = /\s*\(Qty (\d+)\)$/.exec(last);
+  const partNumber = qty ? last.slice(0, qty.index) : last;
   const description = maker ? words.slice(1, -1).join(", ") : words.join(", ");
-  return { key, description, maker, partNumber, byOthers: !!p.byOthers };
+  return { key, description, maker, partNumber, byOthers: !!p.byOthers, ...(qty && Number(qty[1]) > 1 ? { qty: Number(qty[1]) } : {}) };
 }
 
 const SUBTITLES: Record<string, string> = {

@@ -397,10 +397,11 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const lock = lockPart(typical);
     // The part that names the Device is bought on its Devices row (maker, part, count): listed again here it counted
     // each camera twice (Greenwich PD gap 2, East Brunswick gap 2).
-    const rows = typical.parts.flatMap((part) =>
-      part === lead
+    // A count left in an older library copy's number ("61110-RW6 (Qty 2)") is the row's Qty, not its part number.
+    const rows = typical.parts.map((part) => (/\s\(Qty \d+\)$/i.test(part.partNumber) ? { ...part, partNumber: part.partNumber.replace(/\s*\(Qty \d+\)$/i, "") } : part)).flatMap((part, at) =>
+      typical.parts[at] === lead
         ? []
-        : part === lock
+        : typical.parts[at] === lock
           ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
           : [[part, allUsers] as const],
     );

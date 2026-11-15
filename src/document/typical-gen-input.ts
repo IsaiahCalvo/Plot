@@ -36,7 +36,8 @@ export function keyWords(part: TypicalPart): string {
   // "Epiphan Pearl Nano" under maker Epiphan too: it printed "Epiphan, Epiphan Pearl ..." (Riverdale, hub job 108 gap 5).
   const led = maker && new RegExp(`^${maker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[,\\s]`, "i").test(description);
   // Nor the part number twice when the words already end with it ("..., LEB Series").
-  const number = placeholder(part.partNumber) ? "" : part.partNumber.trim();
+  // A count left in the number ("61110-RW6 (Qty 2)", older library copies) is the row's Qty, said once.
+  const number = placeholder(part.partNumber) ? "" : part.partNumber.trim().replace(/\s*\(Qty \d+\)$/i, "");
   const ends = number && description.toLowerCase().endsWith(number.toLowerCase());
   const words = [led ? "" : maker, description, ends ? "" : number].filter(Boolean).join(", ");
   return partQty(part) === 0 ? `${words} (not used)` : partQty(part) > 1 ? `(${partQty(part)}) ${words}` : words;

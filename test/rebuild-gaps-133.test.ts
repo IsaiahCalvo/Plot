@@ -80,4 +80,14 @@ describe("rebuild gap 133-3", () => {
     const codes = ((await ok("typical", "list", "H")) as { typical: string }[]).map((t) => t.typical).sort();
     expect(codes).toEqual(["J4", "J9"]);
   }, 60_000);
+
+  it("note 7: a library jack row says its count once, and the BOM's part number carries no '(Qty 2)'", async () => {
+    const { keyWords } = await import("../src/document/typical-gen-input.ts");
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const j1 = builtinTypicalsLibrary().typicals.find((t) => t.library?.id === "lib-net-j1" || (t.family === "J" && t.number === 1))!;
+    const jack = j1.parts.find((row) => /61110/.test(row.partNumber))!;
+    expect(jack.partNumber).toBe("61110-RW6");
+    expect(jack.qty).toBe(2);
+    expect(keyWords({ ...jack, partNumber: "61110-RW6 (Qty 2)" })).toBe("(2) Leviton, eXtreme CAT6 QuickPort Jack, 61110-RW6");
+  });
 });
