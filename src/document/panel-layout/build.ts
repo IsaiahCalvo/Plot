@@ -1,3 +1,4 @@
+import { lockPowerAtDoor } from "../device.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import {
@@ -182,6 +183,8 @@ export function hasDryLock(door: JobDoor, family: PanelFamily): boolean {
  * output EDC does not buy).
  */
 export function keepsOwnLockPower(door: JobDoor): boolean {
+  // His "Lock Power: at door": a supply at the door powers it (hub job 138 gap 2).
+  if (door.members.some((member) => lockPowerAtDoor(member))) return true;
   if (!door.typical) return false;
   const locks = partsWithRowWords(door.typical).filter((part) => LOCK_KINDS.has(part.kind));
   return locks.length > 0 && locks.every((part) => part.existing === true);
@@ -496,7 +499,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // when Plot sizes the boards, and each chain gets its own controller.
   const chains = mercuryBus ? Math.ceil(pims / MERCURY_GATEWAYS) : 0;
   const portCount = (mercuryBus ? doors.length - pims + chains : doors.length) - monitors.length;
-  const dry = access ? doors.filter((door) => hasDryLock(door, family)) : [];
+  const dry = access ? doors.filter((door) => hasDryLock(door, family) && !door.members.some((member) => lockPowerAtDoor(member))) : [];
   const intercomDry = access ? intercoms.filter((door) => !!door.wiring && hasDryLock(door, family) && !keepsOwnLockPower(door)) : [];
   // Every door a gateway (or a C2 door, its PIM drawn in) and no lock to power: a Trove1 kit, not a
   // Trove2M2 with a lock supply and a board supply beside it (Manchester HS, gap 5).

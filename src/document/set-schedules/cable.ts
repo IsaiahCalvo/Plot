@@ -6,7 +6,7 @@ import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
-import { cableLengthTbd, deviceField, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
+import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -308,6 +308,11 @@ export const AT_THE_DOOR = "Estimate: at the door";
  * closet (bughunt 16). Null for any other cable.
  */
 function atTheDevice(host: SetScheduleHost, device: Device, home: string | undefined): Where | null {
+  // A lock powered at the door (Lock Power: at door): its power run ends at that supply, a few feet away (hub job 138 gap 2).
+  if (POWER_HOME.test(homeText(home)) && lockPowerAtDoor(device)) {
+    const feet = estimateFeet(0);
+    return { closet: `Lock power supply at ${deviceField(device, "location").trim() || device.name}`, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
+  }
   // D2's relay pair runs to the gate operator beside the intercom's pedestal (bughunt 23): at the gate too.
   if (!/intercom|gate operator/i.test(homeText(home)) || blockOf(host, device)?.categoryId !== "intercoms") return null;
   const location = deviceField(device, "location").trim();

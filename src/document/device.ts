@@ -349,7 +349,7 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * `tap` is one 70 V / 25 V speaker's own tap in watts ("4", "1/2"), over its Typical's (Saddle River 6: an
  * exterior cabinet or a loud room needs more than the Typical's 1 W or 2 W).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender", "lockPower"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
@@ -375,6 +375,23 @@ export function onOwnGateway(device: Partial<Pick<Device, "fields">>): boolean {
  * A PoE extender midway along this Device's cable (Beaufort vape sensors, hub job 111 gap 2): EDC's answer to a run past
  * 295 ft is a TRENDnet TPE-P521ES at the midpoint, which starts a second 100 m channel. "Yes" or blank.
  */
+/**
+ * A door's lock powered from a supply at the door, not from its panel's lock supply (Our Lady Star of the Sea, hub job
+ * 138 gap 2: the gym TD53's strike ran its power home to the AC Closet's AL600 across the yard). Plot then gives it no
+ * panel lock output, and its lock run is a few feet at the door.
+ */
+export function lockPowerAtDoor(device: Partial<Pick<Device, "fields">>): boolean {
+  return lockPowerValue(device.fields?.lockPower ?? "") === "At door";
+}
+
+export function lockPowerValue(text: string): "At door" | "" {
+  return /^\s*(at\s*(the\s*)?door|door|local|yes)\s*$/i.test(text) ? "At door" : "";
+}
+
+export function lockPowerProblem(text: string): string | null {
+  return !text.trim() || lockPowerValue(text) ? null : 'Lock Power is "at door" (a supply at the door powers the lock) or blank (the panel\'s lock supply).';
+}
+
 export function hasExtender(device: Partial<Pick<Device, "fields">>): boolean {
   return extenderValue(device.fields?.extender ?? "") === "Yes";
 }

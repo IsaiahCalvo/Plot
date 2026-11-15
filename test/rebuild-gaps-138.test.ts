@@ -73,3 +73,23 @@ describe("rebuild gap 138-1: a DPI-only door on a Verkada panel is a monitor poi
     expect(lic).toMatch(/\|\s*2\s*\|/);
   }, 60_000);
 });
+
+describe("rebuild gap 138-2: a TD53 strike powered at the door", () => {
+  it("Lock Power at door takes the intercom's strike off the panel's lock supply and runs its power a few feet", async () => {
+    const { readPlot } = await import("../src/document/plot-store.ts");
+    const { panelJob } = await import("../src/document/panel-layout/index.ts");
+    await ok("job", "new", "T", "--name", "T");
+    await ok("closet", "add", "T", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "T", "--block", "ACP", "--sheet", "B01", "--at", "5,5", "--model", "AC42");
+    await ok("device", "add", "T", "--block", "IC", "--sheet", "B01", "--at", "40,30", "--door", "Gym", "--typical", "A9");
+    const file = path.join(root, "T", "T.plt");
+    const locks = () => panelJob(readPlot(file).document).builds.flatMap((build) => build.intercomLocks ?? []);
+    expect(locks().length).toBe(1);
+    await ok("device", "set", "T", "IC-1-01", "--lockPower", "at door");
+    expect(locks().length).toBe(0);
+    const cables = await ok("schedule", "show", "T", "cable");
+    const rows: string[] = cables.groups.flatMap((group: any) => group.rows.map((row: any) => Object.values(row.cells).join(" | ")));
+    expect(rows.some((row) => /Lock power supply at/.test(row))).toBe(true);
+    expect((await run("device", "set", "T", "IC-1-01", "--lockPower", "maybe")).ok).toBe(false);
+  }, 60_000);
+});
