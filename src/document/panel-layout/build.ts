@@ -373,20 +373,31 @@ function amagBuild(count: number): { boards: Board[]; cabinet: AmagCabinet } {
   return { boards: [AMAG_8DBC, AMAG_AC84, AMAG_8DC], cabinet: AMAG_CAB5 };
 }
 
+/**
+ * The batteries an outside lock supply charges: one 12 V on an AMAG supply, two on an Altronix, none on the small
+ * AL175ULX EDC buys for one or two locks (Precision Textiles and job 94, hub jobs 91 and 94: the calculator buys the
+ * AL175ULX alone, and the retype kept the AL600's two BT126).
+ */
+function supplyBatteryCount(product: Pick<PlacedSupply["product"], "maker" | "model">): number {
+  if (/^AL175/i.test(product.model)) return 0;
+  return product.maker === "AMAG" ? 1 : 2;
+}
+const supplyPair = (p: PlacedSupply): Battery[] => Array.from({ length: supplyBatteryCount(p.product) }, () => BATTERY_7AH);
+
 function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: readonly PlacedSupply[]): Battery[] {
   // The Trove1 kit takes one 12 V 6 Ah battery, as EDC's calculator buys it (Manchester HS).
   if (power.length > 0 && power.every((p) => p.inKit)) return power.some((p) => p.product === TROVE2_LOCK_SUPPLY) ? [BATTERY_12AH, BATTERY_12AH] : [BATTERY_6AH];
   // The Trove2 kit's two 12 Ah in series for its 24 VDC, then two 7 Ah on each Altronix supply beside it.
-  if (power.some((p) => p.product === TROVE2_LOCK_SUPPLY)) return [BATTERY_12AH, BATTERY_12AH, ...power.filter((p) => !p.inKit).flatMap(() => [BATTERY_7AH, BATTERY_7AH])];
+  if (power.some((p) => p.product === TROVE2_LOCK_SUPPLY)) return [BATTERY_12AH, BATTERY_12AH, ...power.filter((p) => !p.inKit).flatMap(supplyPair)];
   if (family === "verkada") {
     const own = boards.flatMap((b) => (b.product.model === "AC41" || b.product.model === "AC42" || b.product.model === "AC43" ? [BATTERY_4AH] : b.product.model === "AC62" ? [BATTERY_18AH] : []));
-    return [...own, ...power.flatMap(() => [BATTERY_7AH, BATTERY_7AH])];
+    return [...own, ...power.flatMap(supplyPair)];
   }
   if (family === "lens") return [BATTERY_7AH, BATTERY_7AH];
   // Brivo: the chassis' 14 Ah first, then two 7 Ah for each Altronix lock supply beside it.
-  if (family === "brivo") return [BATTERY_14AH, ...power.filter((p) => !p.inKit).flatMap(() => [BATTERY_7AH, BATTERY_7AH])];
+  if (family === "brivo") return [BATTERY_14AH, ...power.filter((p) => !p.inKit).flatMap(supplyPair)];
   // Columbia SEC-J07: one 12 V battery on each AMAG supply, two on each Altronix supply.
-  return power.flatMap((p) => (p.product.maker === "AMAG" ? [BATTERY_7AH] : [BATTERY_7AH, BATTERY_7AH]));
+  return power.flatMap(supplyPair);
 }
 
 /**
@@ -399,7 +410,8 @@ export function batteryBoxes(build: Pick<PanelBuild, "panel" | "supplies" | "bat
   let end = boxes.length;
   for (const supply of [...build.supplies].reverse()) {
     if (supply.inKit) continue;
-    const n = supply.product.maker === "AMAG" ? 1 : 2;
+    const n = supplyBatteryCount(supply.product);
+    if (n === 0) continue;
     if (end - n < 0 || build.batteries.slice(end - n, end).some((b) => b !== BATTERY_7AH)) break;
     if (supply.enclosureTag) for (let i = end - n; i < end; i += 1) boxes[i] = supply.enclosureTag;
     end -= n;

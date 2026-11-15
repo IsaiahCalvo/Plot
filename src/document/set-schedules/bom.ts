@@ -784,7 +784,8 @@ function enclosureGearOf(host: SetScheduleHost) {
 
 /** A lock supply that charges its own standby batteries: Altronix's AL400/AL600 family, a Trove's eFlow, LifeSafety's FPO. */
 function chargesBatteries(partNumber: string): boolean {
-  return /^(AL\d{3}|EFLOW|FPO)/i.test(partNumber.trim());
+  // The small AL175ULX is bought alone (hub jobs 91 and 94), as panel-layout/build.ts reads it.
+  return /^(AL(?!175)\d{3}|EFLOW|FPO)/i.test(partNumber.trim());
 }
 
 /** A typed model that names no model: TBD, "Model to confirm", "By District", unknown, a dash. */
