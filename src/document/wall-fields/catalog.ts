@@ -113,6 +113,10 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // data sheet: 98 x 98 x 30 mm (3.9 x 3.9 x 1.2 in), 3.83 W max on a 5 V 3 A USB-C adapter, so 0.03 A at 120 VAC.
   // A desk box with no rack ears: it hangs on the plywood with the other wall gear.
   GW: { id: "GW", kind: "gateway", label: "Gateway", maker: "Ubiquiti", description: "UniFi Gateway Lite, 2 GbE, USB-C 5 V 3 A adapter", partNumber: "UXG-Lite", size: { h: 3.9, w: 3.9, d: 1.2 }, amps: 0.03, drops: 1 },
+  // The internet provider's router or modem the site's network hangs off (Loki 3PL, hub job 60 gap 5: the design shows it in
+  // the closet and Plot had no place for it). Always the ISP's, so added by others; drawn at a typical cable/fiber gateway's
+  // size (about 10 x 7 x 2 in) since no model is known. Its one drop is the switch uplink.
+  ISP: { id: "ISP", kind: "gateway", label: "ISP Router", maker: "", description: "Internet Service Provider Router / Modem", partNumber: "By ISP", size: { h: 10, w: 7, d: 2 }, power: "ISP", drops: 1 },
   // i-PRO's tower recorder (Calvary Old Bridge, 2026-11-03: the i-PRO calculator buys an NVR-SFL-1-20TB-V8). i-PRO's
   // SFL-1 data sheet: tower, 13.4 H x 3.6 W x 11.7 D in, 12 lb, one 260 W fixed supply (2.2 A at 120 VAC at most),
   // 2 x 1 GbE, Windows 11 Pro, one 20 TB drive. It stands on a wall shelf, as the UPS on Shelf does.

@@ -165,7 +165,9 @@ export function addActions(host: OverrideHost, gear: ClosetGear, text: string, t
   if (eq.units !== undefined && !gear.rack && gear.closet.setting.rack !== "none") throw new GearError(`${gear.closet.name} has no rack, so a ${eq.label} has nowhere to go. Plot adds a rack once the closet has drops.`);
   const name = tag?.trim();
   if (name && closetBoxes(gear).some((row) => row.item.tag.toLowerCase() === name.toLowerCase())) throw new GearError(`${gear.closet.name} already has a box ${name}. Pick another tag.`);
-  return [set(gear.closet.key, nextAddSlot(host, gear.closet.key), "box", { id: eq.id, ...(name ? { tag: name } : {}) }, by)];
+  const slot = nextAddSlot(host, gear.closet.key);
+  // The ISP's router is always the provider's (hub job 60 gap 5).
+  return [set(gear.closet.key, slot, "box", { id: eq.id, ...(name ? { tag: name } : {}) }, by), ...(eq.id === "ISP" ? [set(gear.closet.key, slot, "byOthers", true, by)] : [])];
 }
 
 /** Put Plot's values back for one box, or every box of the closet. */

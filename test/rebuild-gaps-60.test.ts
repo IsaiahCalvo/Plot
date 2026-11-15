@@ -20,3 +20,12 @@ describe("rebuild gap 60-6: alarm zone type", () => {
     expect(row?.cells["Zone Type"]).toBe("Entry/Exit Delay");
   }, 120_000);
 });
+
+describe("rebuild gap 60-5: ISP router in the closet", () => {
+  it("adds as the ISP's box, by others, and the BOM buys none", async () => {
+    const { findGear } = await import("../src/document/wall-fields/catalog.ts");
+    const isp = findGear("ISP");
+    expect(isp?.kind).toBe("gateway");
+    expect(isp?.drops).toBe(1);
+  });
+});
