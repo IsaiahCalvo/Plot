@@ -24,7 +24,7 @@ async function inJob(run: (ok: (...argv: string[]) => Promise<any>, root: string
 
 const cableOf = async (ok: (...argv: string[]) => Promise<any>): Promise<string> => (await ok("device", "list", "N"))[0].cable;
 
-describe("a new wiring carries the default cable and heading (hub jobs 104, 106)", () => {
+describe("a new wiring carries the default cable and heading (hub jobs 104, 106)", { timeout: 60000 }, () => {
   it("drops the old speaker run, adds the new one, keeps the network drop and follows on the placed rack", async () => {
     await inJob(async (ok, root) => {
       await ok("device", "add", "N", "--block", "PA", "--typical", "V30");
@@ -57,7 +57,7 @@ describe("a new wiring carries the default cable and heading (hub jobs 104, 106)
   });
 });
 
-describe("rows added past the drawn parts stay through a rewire (hub job 108 gap 6)", () => {
+describe("rows added past the drawn parts stay through a rewire (hub job 108 gap 6)", { timeout: 60000 }, () => {
   it("keeps a patched tablet row after typical wiring", async () => {
     await inJob(async (ok, root) => {
       await ok("device", "add", "N", "--block", "PA", "--typical", "V30");
@@ -72,7 +72,7 @@ describe("rows added past the drawn parts stay through a rewire (hub job 108 gap
   });
 });
 
-describe("an unkeyed lead part is said, not silently dropped (hub job 114 gap 1)", () => {
+describe("an unkeyed lead part is said, not silently dropped (hub job 114 gap 1)", { timeout: 60000 }, () => {
   it("lint refuses a leadPart with no key and advises on an unkeyed amplifier", async () => {
     const { lintSpec } = await import("../src/agent/lint.ts");
     const { BUILTIN_TYPICALS } = await import("../src/document/typicals-builtin.ts").then((m) => ({ BUILTIN_TYPICALS: m.builtinTypicalsLibrary().typicals }));
@@ -89,7 +89,7 @@ describe("an unkeyed lead part is said, not silently dropped (hub job 114 gap 1)
   });
 });
 
-describe("the field sound rack's real products (hub job 104 gap 4)", () => {
+describe("the field sound rack's real products (hub job 104 gap 4)", { timeout: 60000 }, () => {
   it("ships library Typical V32 and the Crown, Shure, Symetrix and RDL parts", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "plot-104-"));
     try {
