@@ -6,6 +6,7 @@ import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { isIntercomDoor } from "../panel-layout/doors.ts";
 import { deviceBuilding } from "../closet-homes.ts";
+import { isOwnerFurnished } from "../device-status.ts";
 
 /**
  * Verkada's cloud licenses, which every Verkada camera, door, intercom and
@@ -168,7 +169,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     const system = typicalSystem(typical);
     const verkada = typical.parts.filter((part) => isVerkada(part.maker) && !part.byOthers && partQty(part) > 0);
     const found = verkada.flatMap((part) => partLicense(part.partNumber) ?? []);
-    for (const license of new Set(found)) if (!typedLine(forTerm(license, years).part)) add(forTerm(license, years), device, code, system);
+    // An owner-furnished camera or intercom comes with its own license: the owner buys the unit and its seat (Schweid, hub job 101 gap 2,
+    // a cable-and-terminate job bought five camera licenses). A door's license below still counts, whoever furnishes the reader.
+    if (!isOwnerFurnished(device)) for (const license of new Set(found)) if (!typedLine(forTerm(license, years).part)) add(forTerm(license, years), device, code, system);
     // A door with Verkada hardware EDC buys takes one even with no panel drawn yet; an intercom that is its
     // door's controller (A9) takes one only on a panel's count above.
     if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id))) add(forTerm(LIC.door, years), device, code, system || "Access Control");
