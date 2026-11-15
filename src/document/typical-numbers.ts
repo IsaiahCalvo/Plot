@@ -52,10 +52,38 @@ export function libraryCopyDrifted(typical: Pick<Typical, "library"> & Partial<P
   return mine.size > 0 && ![...theirs].some((n) => mine.has(n));
 }
 
-/** The job's copy of a library Typical, by its library code; only a Typical that came from the library and is still it. */
+/** One Typical's rows and drawn parts as words, to tell a job copy edited from its library entry. */
+function bodyOf(typical: Partial<Pick<Typical, "parts" | "wiring">>): string {
+  const rows = (typical.parts ?? []).map((row) => [row.description, row.maker, row.partNumber, row.qty ?? 1, !!row.byOthers].join("|"));
+  const wiring = typical.wiring ? [...typical.wiring.parts.map((part) => `${part.id}:${part.productId ?? ""}`), ...typical.wiring.cables.map((cable) => `${cable.id}:${cable.conductors.length}`)] : [];
+  return JSON.stringify([rows, wiring]);
+}
+
+/**
+ * A job copy edited away from its library entry: its rows (part, maker, number, count) or its drawn parts and cables
+ * are not the library's (Our Lady Star of the Sea, hub job 138 gap 3: A8 copied as A2 and edited, then
+ * `device set --typical library:A8` landed on the edited A2 and `--from-library A8` refused). A copy of another
+ * library version (his own saved one) is never called edited.
+ */
+export function libraryCopyEdited(typical: Pick<Typical, "library"> & Partial<Pick<Typical, "parts" | "wiring">>): boolean {
+  const id = typical.library?.id;
+  if (!id || !typical.parts) return false;
+  sources ??= new Map(builtinTypicalsLibrary().typicals.map((item) => [item.library?.id ?? item.id, item]));
+  const source = sources.get(id);
+  if (!source || (typical.library?.version ?? 1) !== (source.library?.version ?? 1)) return false;
+  return bodyOf(typical) !== bodyOf(source);
+}
+
+/** The library Typical a code names ("library:A8" or "A8"), from the shipped library. */
+export function builtinOfCode(code: string): Typical | undefined {
+  const want = code.replace(LIBRARY_CODE, "").trim().toUpperCase();
+  return builtinTypicalsLibrary().typicals.find((item) => typicalCode(item).toUpperCase() === want);
+}
+
+/** The job's copy of a library Typical, by its library code; only a Typical that came from the library and is still it, unedited. */
 export function jobCopyOfLibrary<T extends Pick<Typical, "family" | "number" | "library">>(typicals: readonly T[], code: string): T | undefined {
   const want = code.replace(LIBRARY_CODE, "").trim().toUpperCase();
-  return typicals.find((t) => t.library?.id && libraryCodes().get(t.library.id)?.toUpperCase() === want && !libraryCopyDrifted(t as never));
+  return typicals.find((t) => t.library?.id && libraryCodes().get(t.library.id)?.toUpperCase() === want && !libraryCopyDrifted(t as never) && !libraryCopyEdited(t as never));
 }
 
 export type TypicalGap = {

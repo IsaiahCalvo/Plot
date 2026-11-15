@@ -17,10 +17,10 @@ import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
-import { typicalCode, type Typical } from "../document/typicals.ts";
+import { nextTypicalNumber, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
-import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf, libraryCopyDrifted } from "../document/typical-numbers.ts";
+import { builtinOfCode, jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf, libraryCopyDrifted } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
@@ -119,7 +119,12 @@ function fieldActions(document: PlotDocument, deviceId: string, args: Args): Plo
 export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: string): string {
   if (LIBRARY_CODE.test(text)) {
     const copy = jobCopyOfLibrary(document.typicals, text);
-    return copy ? typicalCode(copy) : text.replace(LIBRARY_CODE, "");
+    if (copy) return typicalCode(copy);
+    // A fresh copy comes in: name the code it will take, not an edited copy's library code (hub job 138 gap 3).
+    const source = builtinOfCode(text);
+    if (!source) return text.replace(LIBRARY_CODE, "");
+    const taken = document.typicals.some((t) => t.family === source.family && t.number === source.number);
+    return taken ? `${source.family}${nextTypicalNumber(document.typicals, source.family)}` : typicalCode(source);
   }
   const want = text.trim().toUpperCase();
   if (!want || document.typicals.some((t) => typicalCode(t).toUpperCase() === want)) return text;

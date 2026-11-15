@@ -6,7 +6,7 @@ import { builtinWirings } from "../document/circuit/index.ts";
 import { SENSOR_PRESETS } from "../document/typical-gen/presets/sensor-vape.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { savePartToLibrary } from "../document/typicals-library.ts";
-import { typicalCode, typicalHeading } from "../document/typicals.ts";
+import { partQty, typicalCode, typicalHeading, type Typical } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
 import { keyNumbers } from "../document/typical-gen/parts.ts";
 import type { PartSpec, TypicalSpec } from "../document/typical-gen/types.ts";
@@ -89,6 +89,36 @@ const PRESET_SYNONYMS: { readonly [word: string]: readonly string[] } = {
   pim: ["panel interface module"],
 };
 
+/**
+ * The wiring without the parts whose rows say qty 0 ("not used"), nor the cables that landed only on them, so a copy
+ * made from it draws what the job's Typical buys (Our Lady Star of the Sea, hub job 138 gap 4: an A9 copy with its
+ * REX patched to qty 0 kept the REX and its two cables in spec from, and was edited by hand).
+ */
+function withoutUnused(spec: TypicalSpec, typical: Typical): TypicalSpec {
+  const keys = keyNumbers(spec);
+  const gone = new Set(spec.parts.filter((part) => {
+    const row = typical.parts.find((one) => one.key === keys.get(part.id));
+    return row !== undefined && partQty(row) === 0;
+  }).map((part) => part.id));
+  if (gone.size === 0) return spec;
+  const cables = spec.cables.flatMap((cable) => {
+    const conductors = cable.conductors.map((k) => ({ ...k, to: k.to.filter((to) => !gone.has(to.part)) }));
+    const landed = conductors.some((k) => k.to.length > 0);
+    const touched = cable.conductors.some((k) => k.to.some((to) => gone.has(to.part)));
+    if (touched && !landed) return [];
+    return [touched ? { ...cable, conductors, ...(cable.via ? { via: cable.via.filter((id) => !gone.has(id)) } : {}) } : cable];
+  });
+  const kept = new Set(cables.map((cable) => cable.id));
+  return {
+    ...spec,
+    parts: spec.parts.filter((part) => !gone.has(part.id)),
+    cables,
+    ...(spec.jumpers ? { jumpers: spec.jumpers.filter((j) => !gone.has(j.a.part) && !gone.has(j.b.part)) } : {}),
+    ...(spec.boxSplices ? { boxSplices: spec.boxSplices.filter((splice) => splice.ends.every((end) => kept.has(end.cable))) } : {}),
+    ...(spec.deviceOrder ? { deviceOrder: spec.deviceOrder.filter((id) => !gone.has(id)) } : {}),
+  };
+}
+
 export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "spec presets",
@@ -121,8 +151,9 @@ export const LIBRARY_COMMANDS: Command[] = [
     run: (ctx, args) =>
       emit(args, read(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
-        const spec = typicalWiring(typical);
-        if (!spec) throw new Error(`${typicalCode(typical)} has no wiring yet`);
+        const drawn = typicalWiring(typical);
+        if (!drawn) throw new Error(`${typicalCode(typical)} has no wiring yet`);
+        const spec = withoutUnused(drawn, typical);
         // The job's code and title, not the preset's it was copied from ("Door Type B4 ..." becomes "Door Type B1 ...").
         // Each keyed part says who buys it as the Typical's row does, so the file shows what prints and a change
         // made in it reads as one (Manchester Phase 3 gap 4).
