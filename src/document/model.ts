@@ -1028,10 +1028,10 @@ function createSheetOn(input: {
   try {
     buildingFloor = requireBuildingFloor(input.buildingFloor ?? 1);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Type a building floor number.");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Type a floor number.");
   }
   const id = input.id ?? nextSheetId(document, letter);
-  const drawingTitle = input.name?.trim() ? input.name.trim() : `Sheet ${drawingNumber(id)}`;
+  const drawingTitle = input.name?.trim() ? input.name.trim() : `Page ${drawingNumber(id)}`;
   const sheet: Sheet = {
     id,
     name: drawingTitle,
@@ -1070,7 +1070,7 @@ function editTitleBlockOn(input: {
 }): PlotDocument {
   const current = findSheet(input.document, input.sheetId);
   if (!current) {
-    throw new PlotDocumentError(`Sheet ${input.sheetId} is not in this Project`);
+    throw new PlotDocumentError(`Page ${input.sheetId} is not in this Project`);
   }
   const titleBlock = applyTitleBlockEdit(current.titleBlock, input.edit);
   const name = input.edit.field === "drawingTitle" ? titleBlock.drawingTitle || current.name : current.name;
@@ -1171,7 +1171,7 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   const words = riser ? riserSpotText(closet, target) : closetSpotText(closet);
   const size = closetSpotSize(closet, closetSpotPt(doc), words);
   const spotAt = held ? { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 } : at;
-  if (label && !spotAt) throw new PlotDocumentError("Put the closet's tag on this Sheet first, or give the closet's spot too.");
+  if (label && !spotAt) throw new PlotDocumentError("Put the closet's tag on this Page first, or give the closet's spot too.");
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
   const before = spots.find((spot) => spot.sheetId === sheetId);
   const from = before ? closetTagPoint(requireSheet(document, sheetId).shapes.find((shape) => shape.id === before.shapeId)) : null;
@@ -1266,7 +1266,7 @@ function withPartnerOf(document: PlotDocument, sheetId: string, shapeId: string,
 function requireSheet(document: PlotDocument, sheetId: string): Sheet {
   const current = findSheet(document, sheetId);
   if (!current) {
-    throw new PlotDocumentError(`Sheet ${sheetId} is not in this Project`);
+    throw new PlotDocumentError(`Page ${sheetId} is not in this Project`);
   }
   return current;
 }
@@ -1310,10 +1310,10 @@ function nudgeUnderlayOn(input: {
 }): PlotDocument {
   const current = requireSheet(input.document, input.sheetId);
   if (!current.viewport.underlay) {
-    throw new PlotDocumentError(`Sheet ${input.sheetId} has no Underlay to nudge`);
+    throw new PlotDocumentError(`Page ${input.sheetId} has no Underlay to nudge`);
   }
   if (isLayerLocked(current.layerStates, current.viewport.underlay.layerId)) {
-    throw new PlotDocumentError("The Underlay is locked on this Sheet");
+    throw new PlotDocumentError("The Underlay is locked on this Page");
   }
   let underlay: Underlay;
   try {
@@ -1615,7 +1615,7 @@ function wrapDeviceError<T>(work: () => T): T {
   try {
     return work();
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Device action failed");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Block action failed");
   }
 }
 
@@ -1626,7 +1626,7 @@ function wrapNotesError<T>(work: () => T): T {
     if (error instanceof PlotDocumentError) {
       throw error;
     }
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Notes action failed");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Keynotes action failed");
   }
 }
 
@@ -1718,7 +1718,7 @@ function eraseAtOn(input: {
     }),
   );
   if (!hit) {
-    throw new PlotDocumentError("Erase a Shape or Device");
+    throw new PlotDocumentError("Erase an Annotation or Block");
   }
   wrapSelectError(() =>
     assertUnlocked({ sheet, layers: input.document.layers, layerId: hit.layerId, verb: "erase" }),
@@ -1812,7 +1812,7 @@ function resizeDeviceActionOn(input: {
 }): PlotDocument {
   const device = input.document.devices.find((item) => item.id === input.deviceId);
   if (!device || device.placement.kind !== "placed") {
-    throw new PlotDocumentError("Resize a Device that is on this Sheet");
+    throw new PlotDocumentError("Resize a Block that is on this Page");
   }
   const sheet = requireSheet(input.document, device.placement.sheetId);
   const devices = wrapSelectError(() =>
@@ -1854,7 +1854,7 @@ function resizeBlockActionOn(input: {
     throw new PlotDocumentError("Resize must not move the title block");
   }
   if (JSON.stringify(after.notes) !== beforeNotes) {
-    throw new PlotDocumentError("Resize must not move Notes");
+    throw new PlotDocumentError("Resize must not move Keynotes");
   }
   if (JSON.stringify(after.viewport.underlay?.placement ?? null) !== beforeUnderlay) {
     throw new PlotDocumentError("Resize must not move the Underlay");
@@ -1879,7 +1879,7 @@ function resizeRatioActionOn(input: {
     throw new PlotDocumentError("Resize must not move the title block");
   }
   if (JSON.stringify(result.sheet.notes) !== beforeNotes) {
-    throw new PlotDocumentError("Resize must not move Notes");
+    throw new PlotDocumentError("Resize must not move Keynotes");
   }
   if (JSON.stringify(result.sheet.viewport.underlay?.placement ?? null) !== beforeUnderlay) {
     throw new PlotDocumentError("Resize must not move the Underlay");
@@ -1945,7 +1945,7 @@ function withSheetSelection(
 function sectionLetterOf(document: PlotDocument, sheetId: string): SectionLetter {
   const section = document.sections.find((item) => item.sheets.some((sheet) => sheet.id === sheetId));
   if (!section) {
-    throw new PlotDocumentError(`Sheet ${sheetId} is not in this Project`);
+    throw new PlotDocumentError(`Page ${sheetId} is not in this Project`);
   }
   return section.letter;
 }
@@ -1963,11 +1963,11 @@ function duplicateSheetOn(input: {
 }): PlotDocument {
   const source = requireSheet(input.document, input.sheetId);
   if (isPatchingSheet(source) || source.kind === "detail" || isSetScheduleSheet(source)) {
-    throw new PlotDocumentError("You can duplicate a plan Sheet, not a schedule or detail Sheet");
+    throw new PlotDocumentError("You can duplicate a plan Page, not a schedule or detail Page");
   }
   // Plot draws the riser from the closets, so a copy would vanish at the next step; it used to reply ok and do nothing.
   if (isRiserSheet(source)) {
-    throw new PlotDocumentError("You can duplicate a plan Sheet, not a riser. Plot draws the riser from your closets and Devices.");
+    throw new PlotDocumentError("You can duplicate a plan Page, not a riser. Plot draws the riser from your closets and Blocks.");
   }
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
@@ -2179,10 +2179,10 @@ function trimAtOn(input: { document: PlotDocument; sheet: Sheet; xIn: number; yI
     }),
   );
   if (deviceHit && !shapeHit) {
-    throw new PlotDocumentError("Trim cuts Shapes, not Devices");
+    throw new PlotDocumentError("Trim cuts Annotations, not Blocks");
   }
   if (!shapeHit) {
-    throw new PlotDocumentError("Click the part of a Shape to throw away");
+    throw new PlotDocumentError("Click the part of an Annotation to throw away");
   }
   return trimShapeOn(input.sheet, {
     shapeId: shapeHit.item.id,
@@ -2894,7 +2894,7 @@ function applyActionCore(input: {
       const changed = applyFrontAction(document, action, input.now);
       return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
-      throw new PlotDocumentError(error instanceof FrontActionError ? error.message : "That change to the front Sheets could not be made");
+      throw new PlotDocumentError(error instanceof FrontActionError ? error.message : "That change to the front Pages could not be made");
     }
   }
   if (isLinkAction(action)) {
@@ -3052,7 +3052,7 @@ function applyActionCore(input: {
     }
     case "setDevicePhoto": {
       const device = document.devices.find((item) => item.id === action.deviceId);
-      if (!device) throw new PlotDocumentError("That Device is not on this job");
+      if (!device) throw new PlotDocumentError("That Block is not on this job");
       const had = photoOf(document, device.id);
       if (action.image === null && !had) return document;
       const next = action.image === null ? null : photoFrom(device.id, { kind: "image", ...action.image }, action.note ?? had?.note ?? "");
@@ -3063,7 +3063,7 @@ function applyActionCore(input: {
     }
     case "setDevicePhotoNote": {
       const had = photoOf(document, action.deviceId);
-      if (!had) throw new PlotDocumentError("That Device has no photo yet");
+      if (!had) throw new PlotDocumentError("That Block has no photo yet");
       const note = cleanNote(action.note);
       if (note === had.note) return document;
       return { ...document, photos: withPhoto(document.photos, action.deviceId, { ...had, note }), project: { ...document.project, updatedAt: nowIso(input.now) } };
@@ -3152,7 +3152,7 @@ function applyActionCore(input: {
     case "unplaceDevices": {
       const ids = new Set(action.deviceIds);
       const missing = action.deviceIds.filter((id) => !document.devices.some((device) => device.id === id));
-      if (missing.length > 0) throw new PlotDocumentError(`No Device ${missing[0]}.`);
+      if (missing.length > 0) throw new PlotDocumentError(`No Block ${missing[0]}.`);
       return withDevices(document, document.devices.map((device) => (ids.has(device.id) && device.placement.kind === "placed" ? { ...device, placement: { kind: "unplaced" as const } } : device)), input.now);
     }
     case "createUnplacedDevice":
@@ -3179,14 +3179,14 @@ function applyActionCore(input: {
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
     case "setSheetNotToScale": {
       const current = requireSheet(document, action.sheetId);
-      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet can be marked not to scale.");
+      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Page can be marked not to scale.");
       if (Boolean(current.notToScale) === action.on) return document;
       const { notToScale: _was, ...rest } = current;
       return updateSheet(document, action.sheetId, action.on ? { ...rest, notToScale: true } : rest, input.now);
     }
     case "setSheetElevation": {
       const current = requireSheet(document, action.sheetId);
-      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet can show an elevation or photo.");
+      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Page can show an elevation or photo.");
       if (Boolean(current.elevation) === action.on) return document;
       const { elevation: _was, ...rest } = current;
       return updateSheet(document, action.sheetId, action.on ? { ...rest, elevation: true } : rest, input.now);
@@ -3201,7 +3201,7 @@ function applyActionCore(input: {
       return setPlanViewOn(document, action.sheetId, action, input.now);
     case "setOwnKeyPlan": {
       const current = requireSheet(document, action.sheetId);
-      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Sheet has a key plan.");
+      if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Page has a key plan.");
       const size = action.size;
       if (size && !(size.widthIn >= 0.5 && size.widthIn <= 6 && size.heightIn >= 0.3 && size.heightIn <= 6)) throw new PlotDocumentError("A key plan is 0.5 to 6 inches wide and 0.3 to 6 tall.");
       const { keyPlanOwn: _was, ...rest } = current;
@@ -3228,7 +3228,7 @@ function applyActionCore(input: {
     case "setUnderlayDisplay": {
       const current = requireSheet(document, action.sheetId);
       if (!current.viewport.underlay) {
-        throw new PlotDocumentError(`Sheet ${action.sheetId} has no Underlay`);
+        throw new PlotDocumentError(`Page ${action.sheetId} has no Underlay`);
       }
       const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
@@ -3236,7 +3236,7 @@ function applyActionCore(input: {
     case "cleanUnderlayScan": {
       const current = requireSheet(document, action.sheetId);
       const was = current.viewport.underlay;
-      if (!was || was.source.kind !== "image") throw new PlotDocumentError("Clean scan is for a picture plan (a scan or a photo). This Sheet has none.");
+      if (!was || was.source.kind !== "image") throw new PlotDocumentError("Clean scan is for a picture plan (a scan or a photo). This Page has none.");
       if (!action.bytesBase64) throw new PlotDocumentError("The cleaned picture is empty.");
       const asScanned = was.source.asScanned ?? { mimeType: was.source.mimeType, bytesBase64: was.source.bytesBase64 };
       const clean = { ground: clampGround(action.clean.ground), speckIn: clampSpeckIn(action.clean.speckIn), darken: clampDarken(action.clean.darken), ...(action.clean.photo === true ? { photo: true } : {}) };
@@ -3246,7 +3246,7 @@ function applyActionCore(input: {
     case "swapUnderlayPicture": {
       const current = requireSheet(document, action.sheetId);
       const was = current.viewport.underlay;
-      if (!was || (was.source.kind !== "image" && !(action.fromPdfScan && was.source.kind === "pdf"))) throw new PlotDocumentError("Swap picture is for a picture plan (PNG or JPEG). This Sheet has none.");
+      if (!was || (was.source.kind !== "image" && !(action.fromPdfScan && was.source.kind === "pdf"))) throw new PlotDocumentError("Swap picture is for a picture plan (PNG or JPEG). This Page has none.");
       if (classifyUnderlay({ fileName: action.fileName, mimeType: action.mimeType }) !== "image") throw new PlotDocumentError("Swap picture takes a PNG or JPEG.");
       if (!action.bytesBase64 || !(action.sourceWidth > 0) || !(action.sourceHeight > 0)) throw new PlotDocumentError("The new picture is empty.");
       const shapeOld = was.source.width / was.source.height;
@@ -3335,10 +3335,10 @@ function applyActionCore(input: {
     }
     case "deleteShapes": {
       let sheet = requireSheet(document, action.sheetId);
-      if (action.shapeIds.length === 0) throw new PlotDocumentError("Say which Shapes to delete");
+      if (action.shapeIds.length === 0) throw new PlotDocumentError("Say which Annotations to delete");
       for (const id of action.shapeIds) {
         const shape = sheet.shapes.find((item) => item.id === id);
-        if (!shape) throw new PlotDocumentError("That Shape is not on this Sheet");
+        if (!shape) throw new PlotDocumentError("That Annotation is not on this Page");
         wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: shape.layerId, verb: "erase" }));
         sheet = deleteShapeOn(sheet, id);
       }
@@ -3393,7 +3393,7 @@ function applyActionCore(input: {
         if (pageScales.length === plan.pageScales.length && current.viewport.drawingScale === null) return document;
         return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, drawingScale: null, underlay: { ...plan, pageScales } } }, input.now);
       }
-      if (plan) throw new PlotDocumentError("This Sheet has a floor plan: set its Drawing Scale off two points on it");
+      if (plan) throw new PlotDocumentError("This Page has a floor plan: set its Drawing Scale off two points on it");
       const label = action.label === null ? null : modernScaleLabel(action.label.trim());
       if (label !== null && !(scaleOfLabel(label) ?? 0)) throw new PlotDocumentError(`"${action.label}" is not a Drawing Scale, like 1" = 20'-0"`);
       if (label === current.viewport.drawingScale) return document;
@@ -3459,14 +3459,14 @@ function applyActionCore(input: {
     case "moveNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
-          throw new PlotDocumentError("The Notes Layer is locked on this Sheet");
+          throw new PlotDocumentError("The Keynotes Layer is locked on this Page");
         }
         return { sheet: fitNotesFrame(moveNotesOn(sheet, action.xIn, action.yIn, action.auto === true)) };
       });
     case "resizeNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
-          throw new PlotDocumentError("The Notes Layer is locked on this Sheet");
+          throw new PlotDocumentError("The Keynotes Layer is locked on this Page");
         }
         const at = action.xIn !== undefined && action.yIn !== undefined ? { xIn: action.xIn, yIn: action.yIn } : undefined;
         return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn, at)) };
@@ -3608,7 +3608,7 @@ function applyActionCore(input: {
     }
     case "setDeviceView": {
       const at = document.devices.findIndex((device) => device.id === action.deviceId);
-      if (at < 0) throw new Error("That Device is gone");
+      if (at < 0) throw new Error("That Block is gone");
       const device = document.devices[at]!;
       const view = patchDeviceView(device.view, action.view);
       const { view: _old, ...rest } = device;
@@ -3620,7 +3620,7 @@ function applyActionCore(input: {
     case "aimRadios":
       return withDevices(document, aimRadioPair(document.devices, action.deviceId, action.targetId), input.now);
     case "setDeviceStatus": {
-      if (!isDeviceStatus(action.status)) throw new PlotDocumentError("A Device's status is New, Existing to remain, Existing to relocate or Remove");
+      if (!isDeviceStatus(action.status)) throw new PlotDocumentError("A Block's status is New, Existing to remain, Existing to relocate or Remove");
       // A relocated Device's new spot is on its own plan, like any drop (bughunt 15: --to 999,999 put it off the page).
       if (action.to) {
         for (const device of document.devices.filter((item) => action.deviceIds.includes(item.id))) {
@@ -3636,7 +3636,7 @@ function applyActionCore(input: {
       // A reader door's contact, REX and motion follow its reader, since its cables carry theirs (bughunt 37): a
       // reader marked Remove took the door's cables off and left DC-1-04 printing as new work. Relocate moves the reader only.
       const parts = action.status === "relocate" ? [] : [...readerDoorParts(document)].filter(([, reader]) => action.deviceIds.includes(reader.id)).map(([id]) => id);
-      if (action.from !== undefined && action.status !== "relocate") throw new PlotDocumentError("Where a Device came from goes with relocate.");
+      if (action.from !== undefined && action.status !== "relocate") throw new PlotDocumentError("Where a Block came from goes with relocate.");
       const devices = action.from === undefined ? withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to) : withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to, action.from);
       return devices === document.devices ? document : withDevices(document, devices, input.now);
     }
@@ -3680,7 +3680,7 @@ function applyActionCore(input: {
     case "setDeviceTag": {
       const ids = new Set(action.deviceIds);
       const at = action.at ? parseTagAt(action.at) : undefined;
-      if (action.at && !at) throw new Error("Keep the tag within 6 in of its Device");
+      if (action.at && !at) throw new Error("Keep the tag within 6 in of its Block");
       let changed = false;
       const devices = document.devices.map((device) => {
         if (!ids.has(device.id)) return device;
@@ -3790,7 +3790,7 @@ function applyActionCore(input: {
     }
     case "setMatchLineTarget": {
       if (action.targetSheetId && !findSheet(document, action.targetSheetId)) {
-        throw new PlotDocumentError("That Sheet is not in this Project");
+        throw new PlotDocumentError("That Page is not in this Project");
       }
       const pointed = withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => setMatchLineTargetOn(sheet, action.shapeId, action.targetSheetId)),
@@ -3881,7 +3881,7 @@ function applyActionCore(input: {
         throw new PlotDocumentError("Give the pin as two numbers, like 0.5 and 0.73");
       }
       const shape = requireSheet(document, action.sheetId).shapes.find((item) => item.id === action.shapeId);
-      if (!shape) throw new PlotDocumentError("Plot can't find that Shape");
+      if (!shape) throw new PlotDocumentError("Plot can't find that Annotation");
       if (JSON.stringify(shape.pin ?? null) === JSON.stringify(pin)) return document;
       return withSheetSelection(document, action.sheetId, input.now, (current) => ({
         sheet: { ...current, shapes: current.shapes.map((item) => (item.id === action.shapeId ? withShapePin(item, pin) : item)) },
@@ -4024,7 +4024,7 @@ function applyActionCore(input: {
     }
     case "putScheduleOnSheets": {
       if (!isSetScheduleKind(action.kind)) {
-        throw new PlotDocumentError("Put the access, camera, cable, AV or materials schedule on Sheets");
+        throw new PlotDocumentError("Put the access, camera, cable, AV or materials schedule on Pages");
       }
       return { ...scheduleInSetOn(document, action.kind, true), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
@@ -4129,7 +4129,7 @@ function applyActionCore(input: {
       return withDevices(ready, devices, input.now);
     }
     case "setDevicesBlock": {
-      if (action.deviceIds.length === 0) throw new PlotDocumentError("Pick the Devices to change");
+      if (action.deviceIds.length === 0) throw new PlotDocumentError("Pick the Blocks to change");
       const named = scheduleTypeBlock(document, action.deviceIds[0]!, action.value);
       const ready = named ? readyBlockDefault(document, named.id) : document;
       const swapped = wrapDeviceError(() =>
@@ -4150,8 +4150,8 @@ function applyActionCore(input: {
       return withDevices(ready, devices, input.now);
     }
     case "setDevicesField": {
-      if (action.deviceIds.length === 0) throw new PlotDocumentError("Pick the Devices to change");
-      if (!isDeviceFieldKey(action.field)) throw new PlotDocumentError("That is not a field a Device keeps");
+      if (action.deviceIds.length === 0) throw new PlotDocumentError("Pick the Blocks to change");
+      if (!isDeviceFieldKey(action.field)) throw new PlotDocumentError("That is not a field a Block keeps");
       const devices = wrapDeviceError(() =>
         action.deviceIds.reduce<Device[]>(
           (list, deviceId) => editScheduleFieldOn({ document: { ...document, devices: list }, deviceId, field: action.field, value: action.value }),
@@ -4268,7 +4268,7 @@ function parseDuplicateBringDevices(value: unknown): boolean {
     return true;
   }
   if (value !== true && value !== false) {
-    throw new PlotDocumentError("The Duplicate Sheet setting is damaged.");
+    throw new PlotDocumentError("The Duplicate Page setting is damaged.");
   }
   return value;
 }
@@ -4278,7 +4278,7 @@ function parseLastOpenSheetId(value: unknown): string | null {
     return null;
   }
   if (typeof value !== "string") {
-    throw new PlotDocumentError("The last-open Sheet setting is damaged.");
+    throw new PlotDocumentError("The last-open Page setting is damaged.");
   }
   return value;
 }
@@ -4330,7 +4330,7 @@ function parseTitleBlock(value: unknown, fallback: { projectName: string; drawin
 
 function parseUnderlaySource(value: unknown): UnderlaySource {
   if (!isRecord(value)) {
-    throw new PlotDocumentError("The floor plan file on one Sheet is damaged.");
+    throw new PlotDocumentError("The floor plan file on one Page is damaged.");
   }
   const kind = value.kind;
   if (kind !== "pdf" && kind !== "image") {
@@ -4382,23 +4382,23 @@ function parseScanKept(kind: string, value: Record<string, unknown>): Pick<Under
 
 function parseUnderlayPlacement(value: unknown): UnderlayPlacement {
   if (!isRecord(value)) {
-    throw new PlotDocumentError("The floor plan's place on the Sheet is damaged.");
+    throw new PlotDocumentError("The floor plan's place on the Page is damaged.");
   }
   const xIn = value.xIn;
   const yIn = value.yIn;
   const widthIn = value.widthIn;
   const heightIn = value.heightIn;
   if (typeof xIn !== "number" || !Number.isFinite(xIn)) {
-    throw new PlotDocumentError("The floor plan's place on the Sheet is damaged.");
+    throw new PlotDocumentError("The floor plan's place on the Page is damaged.");
   }
   if (typeof yIn !== "number" || !Number.isFinite(yIn)) {
-    throw new PlotDocumentError("The floor plan's place on the Sheet is damaged.");
+    throw new PlotDocumentError("The floor plan's place on the Page is damaged.");
   }
   if (typeof widthIn !== "number" || !Number.isFinite(widthIn) || widthIn <= 0) {
-    throw new PlotDocumentError("The floor plan's size on the Sheet is damaged.");
+    throw new PlotDocumentError("The floor plan's size on the Page is damaged.");
   }
   if (typeof heightIn !== "number" || !Number.isFinite(heightIn) || heightIn <= 0) {
-    throw new PlotDocumentError("The floor plan's size on the Sheet is damaged.");
+    throw new PlotDocumentError("The floor plan's size on the Page is damaged.");
   }
   return { xIn, yIn, widthIn, heightIn };
 }
@@ -4446,7 +4446,7 @@ function parseUnderlay(value: unknown): Underlay | null {
     return null;
   }
   if (!isRecord(value)) {
-    throw new PlotDocumentError("The floor plan on one Sheet is damaged.");
+    throw new PlotDocumentError("The floor plan on one Page is damaged.");
   }
   const pageScales = Array.isArray(value.pageScales) ? value.pageScales.map(parsePageScale) : [];
   const display = parseUnderlayDisplay(value.display);
@@ -4471,7 +4471,7 @@ function parseViewport(value: unknown): Viewport {
   let drawingScale: string | null = null;
   if (value.drawingScale !== null && value.drawingScale !== undefined) {
     if (typeof value.drawingScale !== "string") {
-      throw new PlotDocumentError("The Drawing Scale on one Sheet is damaged.");
+      throw new PlotDocumentError("The Drawing Scale on one Page is damaged.");
     }
     drawingScale = modernScaleLabel(value.drawingScale);
   }
@@ -4480,7 +4480,7 @@ function parseViewport(value: unknown): Viewport {
 
 function parseNote(value: unknown): Note {
   if (!isRecord(value) || typeof value.id !== "string") {
-    throw new PlotDocumentError("A Note is damaged.");
+    throw new PlotDocumentError("A Keynote is damaged.");
   }
   try {
     return {
@@ -4489,7 +4489,7 @@ function parseNote(value: unknown): Note {
       text: requireNoteText(typeof value.text === "string" ? value.text : ""),
     };
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "A Note is damaged.");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "A Keynote is damaged.");
   }
 }
 
@@ -4498,7 +4498,7 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     return null;
   }
   if (!isRecord(value)) {
-    throw new PlotDocumentError("The Notes on one Sheet are damaged.");
+    throw new PlotDocumentError("The Keynotes on one Page are damaged.");
   }
   const xIn = value.xIn;
   const yIn = value.yIn;
@@ -4516,10 +4516,10 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     !Number.isFinite(heightIn) ||
     heightIn <= 0
   ) {
-    throw new PlotDocumentError("The Notes box on one Sheet is damaged.");
+    throw new PlotDocumentError("The Keynotes box on one Page is damaged.");
   }
   if (!Array.isArray(value.notes)) {
-    throw new PlotDocumentError("The Notes list on one Sheet is damaged.");
+    throw new PlotDocumentError("The Keynotes list on one Page is damaged.");
   }
   return {
     xIn,
@@ -4543,12 +4543,12 @@ function isRiderMark(value: unknown): value is string {
 
 function parseMarker(value: unknown): Marker {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.noteId !== "string") {
-    throw new PlotDocumentError("A Marker is damaged.");
+    throw new PlotDocumentError("A Keynote symbol is damaged.");
   }
   const xIn = value.xIn;
   const yIn = value.yIn;
   if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
-    throw new PlotDocumentError("A Marker's place is damaged.");
+    throw new PlotDocumentError("A Keynote symbol's place is damaged.");
   }
   return {
     id: value.id,
@@ -4594,7 +4594,7 @@ function northField(value: unknown): { north?: Sheet["north"] } {
 
 function parseSheet(value: unknown, projectName: string): Sheet {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.name !== "string") {
-    throw new PlotDocumentError("A Sheet is damaged.");
+    throw new PlotDocumentError("A Page is damaged.");
   }
   const kind = isSheetKind(value.kind) ? value.kind : "plan";
   const templateRecord = isRecord(value.template) ? value.template : null;
@@ -4610,7 +4610,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
   let buildingFloor = 1;
   if (value.buildingFloor !== undefined) {
     if (!isBuildingFloor(value.buildingFloor)) {
-      throw new PlotDocumentError("A Sheet's building floor is damaged.");
+      throw new PlotDocumentError("A Page's floor is damaged.");
     }
     buildingFloor = value.buildingFloor;
   }
@@ -4656,7 +4656,7 @@ function parseSection(value: unknown, projectName: string): Section {
     throw new PlotDocumentError("A Section is damaged.");
   }
   if (!Array.isArray(value.sheets)) {
-    throw new PlotDocumentError(`Section ${value.letter} is damaged: its Sheets are missing.`);
+    throw new PlotDocumentError(`Section ${value.letter} is damaged: its Pages are missing.`);
   }
   return {
     letter: value.letter,
@@ -4721,7 +4721,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   try {
     catalog = parseDeviceCatalog(raw);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "The Devices are damaged.");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "The Blocks are damaged.");
   }
   let layers: Layer[];
   let groups: Group[];
