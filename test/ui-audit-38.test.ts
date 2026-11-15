@@ -75,7 +75,11 @@ describe("the Stencil's search on a phone, and the Category column (UI audit 38)
 
 describe("the Issue dialog's warning groups (UI audit 38)", () => {
   it("heads the set's warnings with how many there are to check, not 'Sheets'", () => {
-    const html = renderPrintDialogHtml(printPromptFrom(school));
+    // The demo issues clean since Schneider's A1 fail words warn no more (hub job 133 gap 6): give one Device a tag
+    // too long to print well, so the set has a warning to head.
+    const placed = school.devices.findIndex((d) => d.placement.kind === "placed");
+    const clash = { ...school, devices: school.devices.map((d, i) => (i === placed ? { ...d, name: "C-1-01-WITH-A-TAG-FAR-TOO-LONG" } : d)) };
+    const html = renderPrintDialogHtml(printPromptFrom(clash));
     const at = html.indexOf("data-print-set-list");
     expect(at).toBeGreaterThan(-1);
     const head = /<p class="p-group">([^<]*)<\/p>/.exec(html.slice(at))![1];

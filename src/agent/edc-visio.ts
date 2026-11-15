@@ -74,7 +74,7 @@ function modelOf(models: readonly string[] | undefined, tag: string): string {
 export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Word[]): SystemSurveyorPoint[] {
   const words = joinRuns(rawWords);
   const round = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && width(f) >= 6 && width(f) <= 18 && height(f) / width(f) > 0.8 && height(f) / width(f) < 1.25));
-  // A dot drawn on a bigger dot of its colour is that one symbol (Hillside's CY63-E: a 6 pt dot on a 12 pt one), so a
+  // A dot drawn on a bigger dot of its color is that one symbol (Hillside's CY63-E: a 6 pt dot on a 12 pt one), so a
   // second tag nearby cannot take half of it.
   const touches = (a: Fill, b: Fill) => a.color === b.color && a.x0 <= b.x1 + 2 && b.x0 <= a.x1 + 2 && a.y0 <= b.y1 + 2 && b.y0 <= a.y1 + 2;
   const dots = round.filter((d) => !round.some((o) => o !== d && touches(d, o) && width(o) * height(o) > width(d) * height(d)));
@@ -105,7 +105,7 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
     points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color, ...(headingDeg !== undefined ? { headingDeg } : {}) });
   }
   // A tag left over sits by a camera drawn as a filled symbol, not a round dot (Collier, hub job 135 gap 1): the nearest
-  // coloured fill of symbol size no other tag took. A tag in the notes has none near it and is skipped.
+  // colored fill of symbol size no other tag took. A tag in the notes has none near it and is skipped.
   // Hillside (hub job 130 gap 1) draws its CH63-E as a 3 pt orange mark, so 3 pt counts.
   const symbols = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && Math.max(width(f), height(f)) >= 3 && Math.max(width(f), height(f)) <= 32 && ![...usedDots].some((u) => u === f || touches(f, u))));
   const rest = tags
@@ -124,7 +124,7 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
     const at = center(box);
     points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color });
   }
-  // A tag whose letters few of its colour's tags share is another kind of device drawn in a camera's colour
+  // A tag whose letters few of its color's tags share is another kind of device drawn in a camera's color
   // (Hillside's IC-1-01 intercom in the CD53's yellow): its category is its letters, so --map can tell it apart.
   const letters = (tag: string | undefined) => (tag ?? "").replace(/-.*$/, "");
   for (const p of points) {

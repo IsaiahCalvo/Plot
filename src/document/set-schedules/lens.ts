@@ -100,7 +100,7 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
   return { title: "LENS Device Schedule", columns: COLUMNS, groups };
 }
 
-/** The Typical row's colour of EDC's strobe number (LENSRECT37R on a red strobe's row), else the catalog's. */
+/** The Typical row's color of EDC's strobe number (LENSRECT37R on a red strobe's row), else the catalog's. */
 function rowEdcPart(host: SetScheduleHost, device: Device, edc: string): string {
   if (!edc) return edc;
   const typical = typicalOfDevice(host as never, device);

@@ -60,7 +60,9 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
   // A Device whose Typical keys its own surge protector (the camera's Ditek, a radio's ETH-SP-G2) brings it: the box
   // adds none on top (Hillside rec, hub job 130 gap 5: six Ditek beside the radios' own surge). A row at qty 0 is a
   // surge he took off on purpose, and still means none.
-  const ownSurge = (device: Device): boolean => (deviceTypical(host as never, device)?.parts ?? []).some((row) => /\bsurge\b|^DTK-|^ETH-SP/i.test(`${row.description} ${row.partNumber}`) || /^(DTK-|ETH-SP)/i.test(row.partNumber.trim()));
+  // The box's own Ditek keyed on a camera's Typical (library N12) is that same surge, drawn here and bought once.
+  const boxDitek = (row: { partNumber: string; qty?: number }): boolean => row.partNumber.trim().toUpperCase() === DITEK_SURGE.partNumber.toUpperCase() && row.qty !== 0;
+  const ownSurge = (device: Device): boolean => (deviceTypical(host as never, device)?.parts ?? []).some((row) => !boxDitek(row) && (/\bsurge\b|^DTK-|^ETH-SP/i.test(`${row.description} ${row.partNumber}`) || /^(DTK-|ETH-SP)/i.test(row.partNumber.trim())));
   const surge = cables.filter((cable) => !ownSurge(cable.device)).map((cable, n) => item(DITEK_SURGE, `surge:${n + 1}`, `SP-${n + 1}`, [{ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: "IN" }]));
   const wall: GearItem[] = [];
   if (closet.enclosure === "pole") {
