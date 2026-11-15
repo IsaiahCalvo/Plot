@@ -24,7 +24,11 @@ export function modelFindings(doc: PlotDocument): readonly ModelFinding[] {
  */
 export function panelLanded(doc: PlotDocument): ReadonlySet<string> {
   const out = new Set<string>();
-  for (const build of panelJob(doc).builds) {
+  const job = panelJob(doc);
+  // A door sent to an existing panel lands on its spare ports, field verified (OCVTS MATES, hub job 92 gap 1): Plot
+  // builds no boards for a panel it does not know, but the cable has its far end all the same.
+  for (const panel of job.existing) for (const door of panel.doors) for (const member of door.members) out.add(member.id);
+  for (const build of job.builds) {
     for (const landing of build.landings) if (landing.board) for (const member of landing.door.members) out.add(member.id);
     for (const door of build.ownController) for (const member of door.members) out.add(member.id);
   }
