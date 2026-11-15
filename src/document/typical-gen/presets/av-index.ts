@@ -1,7 +1,7 @@
 import type { TypicalSpec } from "../types.ts";
 import { HORN_V3, SPEAKER_V1, SPEAKER_V2 } from "./av-speakers.ts";
 import { SIREN_V4, SPEAKER_STROBE_V6, STROBE_V5 } from "./av-alerts.ts";
-import { CALL_SWITCH_V8, IP_SPEAKER_V7 } from "./av-ip.ts";
+import { CALL_SWITCH_V8, IP_CEILING_CALL_V34, IP_SPEAKER_V7, IP_WALL_SPEAKER_V33 } from "./av-ip.ts";
 import { ATTENUATOR_V9, HEAD_END_V10 } from "./av-head.ts";
 import { LENS_NYQUIST_V15, NQ_ZONE_V11, STATION_V14 } from "./av-nyquist.ts";
 import { ALGO_PCM_V12, ALGO_ZONES_V13, LENS2_PCM_V16 } from "./av-legacy.ts";
@@ -74,6 +74,9 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   HORN_BZ11_V31,
   // Field sound rack (Crosby HS, hub job 104 gap 4): SCM800, Prism 4x4, Crown CDi 4|600 on 70 V lines.
   FIELD_SOUND_RACK_V32,
+  // Newmark (hub job 142 gap 2): the Nyquist wall speaker with no call switch, and the ceiling speaker with one.
+  IP_WALL_SPEAKER_V33,
+  IP_CEILING_CALL_V34,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;

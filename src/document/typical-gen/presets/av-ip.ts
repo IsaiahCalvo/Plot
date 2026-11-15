@@ -127,3 +127,56 @@ export const CALL_SWITCH_V8: TypicalSpec = {
     ],
   },
 };
+
+/**
+ * V33: the Nyquist wall speaker alone, no call switch (Newmark, hub job 142 gap 2: the gym's four V8 wall speakers
+ * bought four call switches nobody asked for). V8 keeps the wall speaker with its call switch.
+ */
+export const IP_WALL_SPEAKER_V33: TypicalSpec = {
+  ...CALL_SWITCH_V8,
+  code: "V33",
+  title: "Paging Type V33 Detail",
+  parts: [NQ_WALL, backBox("SBOX", "4\" Square Box", 90)],
+  cables: [cat6("A1", "To PoE Switch (By Others)", "SPK-xx-yy", "SPK")],
+  avLines: [{ cable: "A1", drops: [{ part: "SPK", lands: ["ETHERNET"] }], outlet: true }],
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. Set the speaker's zone in the Nyquist server. No 70 V line and no tap.",
+      "2. Speaker shall be mounted {SPK} AFF to center of device, unless otherwise noted.",
+    ],
+  },
+};
+
+/** The ceiling speaker with its pluggable CAN block, as the wall one prints it (NQ-S1810CT-T1 guide, Figure 3). */
+const NQ_CEILING_CAN: PartSpec = { ...NQ_CEILING, terminals: [RJ45, { name: "5V", role: "source+" }, { name: "CANH", role: "signal" }, { name: "CANL", role: "signal" }, { name: "GND", role: "source-" }] };
+
+/**
+ * V34: the classroom's Nyquist ceiling speaker with its call switch by the door, on the speaker's CAN bus (Newmark,
+ * hub job 142 gap 2: the classrooms took V7 and bought no call switch). Bogen: call switches hang off a speaker by a
+ * short CAN bus, the ceiling speaker's block the same "5V CANH CANL GND" as the wall one's (bogen.md).
+ */
+export const IP_CEILING_CALL_V34: TypicalSpec = {
+  ...IP_SPEAKER_V7,
+  code: "V34",
+  title: "Paging Type V34 Detail",
+  context: {
+    ...IP_SPEAKER_V7.context,
+    views: [
+      { mount: "tile", caption: "Recessed Ceiling Mounted - Lay-In Tile", parts: ["SPK", "CAN", "TB", "WIRE"] },
+      { mount: "wall", caption: "Call Switch - Interior Wall", widthIn: 48, parts: ["CS", "CBOX"] },
+    ],
+  } as TypicalSpec["context"],
+  parts: [NQ_CEILING_CAN, BACK_CAN, TILE_BRIDGE, SUPPORT_RAILS, SUPPORT_WIRES, JB, CALL_SWITCH, backBox("CBOX", "Single Gang Box", 44, { w: 2, h: 3, d: 2.5 })],
+  cables: [...CALL_SWITCH_V8.cables],
+  avLines: [...CALL_SWITCH_V8.avLines!],
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. Set the speaker's zone and its call switch in the Nyquist server. No 70 V line and no tap.",
+      "2. Hang the back can from structure on its own support wires (by others), independent of the ceiling.",
+      "3. Call switch cable U2 from the speaker's CAN block down the wall to the switch: CANH to CH and CANL to CL on one twisted pair; 5V and GND on another. 24 AWG solid copper. Termination switch ON at the last call switch on the bus.",
+      "4. Call switch shall be mounted {CS} AFF to center of device, beside the classroom door, unless otherwise noted.",
+    ],
+  },
+};
