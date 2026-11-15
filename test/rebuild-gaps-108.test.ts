@@ -32,3 +32,15 @@ describe("rebuild gap 108-3: AV heading and BOM system", () => {
     expect(typicalSystem(spk)).toBe("Paging");
   }, 60_000);
 });
+
+describe("rebuild gap 108-8: pendant speaker view", () => {
+  it("draws the structure, one suspension cable, a safety cable and the can, not a tile ceiling", async () => {
+    const { pendantView } = await import("../src/document/typical-gen/av-pendant.ts");
+    const spk = { id: "SPK", kind: "speaker", label: "Pendant Speaker", productId: "JBL Control 65P/T", size: { w: 10.6, h: 17, d: 10.6 }, mount: { heightIn: 0, ref: "floor" }, slot: "ceiling", face: "both", terminals: [] };
+    const out = pendantView({ mount: "pendant", caption: "Pendant" }, { cableCallout: ["U1"] } as never, [spk] as never, new Map([["SPK", 1]]), 0, 0);
+    const tags = new Set(out.prims.map((p) => p.tag));
+    for (const tag of ["structure", "suspensionCable", "safetyCable", "part:SPK", "grille", "fieldCable", "view:pendant"]) expect(tags.has(tag), tag).toBe(true);
+    expect(out.prims.filter((p) => p.tag === "suspensionCable").length).toBe(2);
+    expect(tags.has("tile")).toBe(false);
+  });
+});

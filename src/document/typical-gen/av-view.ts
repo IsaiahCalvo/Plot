@@ -5,6 +5,7 @@ import { wallView } from "./av-wall.ts";
 import { rackView } from "./av-rack.ts";
 import { cabinetView } from "./av-cabinet.ts";
 import { hungView } from "./av-hung.ts";
+import { pendantView } from "./av-pendant.ts";
 import type { AvContext, AvView, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -24,7 +25,7 @@ const GAP = pt(18);
 /** The parts a view shows: its own list, or every part whose slot suits it. */
 export function viewParts(spec: TypicalSpec, view: AvView): PartSpec[] {
   if (view.parts) return view.parts.map((id) => spec.parts.find((p) => p.id === id)).filter((p): p is PartSpec => !!p);
-  const ceiling = view.mount === "tile" || view.mount === "hardLid";
+  const ceiling = view.mount === "tile" || view.mount === "hardLid" || view.mount === "pendant";
   const head = view.mount === "backboard" || view.mount === "rack" || view.mount === "cabinet";
   return spec.parts.filter((p) => p.role !== "remote" && (ceiling ? p.slot === "ceiling" : head ? p.slot === "backboard" : p.slot === "wall"));
 }
@@ -40,6 +41,8 @@ export function avViews(spec: TypicalSpec, ctx: AvContext, aff: Record<string, n
     const parts = viewParts(spec, view);
     const v = view.mount === "hung"
       ? hungView(view, ctx, parts, keys, x, 0)
+      : view.mount === "pendant"
+      ? pendantView(view, ctx, parts, keys, x, 0)
       : view.mount === "cabinet"
       ? cabinetOf(spec, view, parts, keys, x)
       : view.mount === "tile" || view.mount === "hardLid"
