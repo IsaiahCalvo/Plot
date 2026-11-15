@@ -1,5 +1,6 @@
 import { floorLabel } from "../floor-label.ts";
 import { isExisting } from "../device-status.ts";
+import { deviceField } from "../device.ts";
 import type { Drawing } from "../typical-gen/geometry.ts";
 import { FACE, GRID, Ink, widthOf } from "../panel-layout/draw-kit.ts";
 import { SCHEDULE_LEFT_IN11, SCHEDULE_TABLE_TOP_IN11, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT11 } from "../schedule-title.ts";
@@ -41,6 +42,12 @@ export function describeEnclosure(g: Pick<GearItem, "kind" | "label" | "maker" |
   return `Access Control Enclosure (${g.maker} ${g.description})`;
 }
 
+/** An existing panel he typed a model for (an ACM8 kept on a Verkada intercom job, Waldo, hub job 59 gap 8) names it, marked existing. */
+function keptModel(panel: { readonly fields?: unknown } | undefined, kept: boolean): string {
+  const model = kept && panel ? deviceField(panel as never, "model").replace(/\s*\(existing\)\s*$/i, "").trim() : "";
+  return model ? `${model} (existing)` : "";
+}
+
 /** Panel Type letter and its Sheet for a panel tag; empty when the panel has none. */
 export type TypeOf = (panelTag: string) => { letter: string; sheet: string } | null;
 
@@ -71,7 +78,7 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layou
       const kept = panel ? isExisting(panel) : false;
       const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", kept ? "Existing panel, field verify" : "", item.byOthers ? "By others" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
       rows.push({
-        floor: floorLabel(g.closet.floor), location: g.closet.name, name: item.tag, description: describeEnclosure(item), partNumber: item.partNumber,
+        floor: floorLabel(g.closet.floor), location: g.closet.name, name: item.tag, description: describeEnclosure(item), partNumber: item.partNumber || keptModel(panel, kept),
         panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes,
       });
     }
