@@ -83,6 +83,11 @@ const EDC_CABLES: readonly Seed[] = [
   ["J1", "18AWG – RG6/U", "Coax, Cellular Repeater / DAS", "", ""],
   // WilsonPro boosters are 50 ohm with N connectors: 1/2 in plenum coax (heliax) for the donor and indoor runs.
   ["J2", "1/2 in, 50 Ω, Plenum", "Coax, Cellular Booster (Donor and Indoor Runs)", "", ""],
+  // AV (Riverdale board room, job 108 gap 2): K is Schneider's video letter (550 Madison K1 22/1P twisted-pair video, not used here).
+  // K2 an active optical HDMI cable, a fixed length with HDMI plugs at both ends, the run a cord the BOM buys by length.
+  // K3 the HDBaseT run between an extender's transmitter and receiver: shielded CAT6 (HDBaseT Alliance asks shielded, 100 m).
+  ["K2", "HDMI, Active Optical (AOC)", "HDMI Video, Display or Projector Run", "", ""],
+  ["K3", "23AWG – 4P (CAT 6), Shielded", "HDBaseT Extender Run (Transmitter to Receiver)", "", ""],
   // Door composites: L with the 4-conductor RS-485 reader, LW with the 6-conductor Wiegand one.
   // EDC's "banana" cable (Isaiah, 2026-10-02): Prysmian CAROL, riser 4ERS1S by default, plenum 4EPL1S as the alternative.
   ["L", "L1, L2, L3, L4", "Access Control Card Reader Door (OSDP)", "Prysmian", "CAROL 4ERS1S (plenum: 4EPL1S)", "Riser, Indoor"],

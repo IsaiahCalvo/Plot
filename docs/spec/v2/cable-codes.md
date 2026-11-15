@@ -27,6 +27,8 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | G4 | Card reader (OSDP) | 22AWG 1 pair + 18AWG 2 conductors | Access control (SE-011's second reader row) | Schneider (SE-011) |
 | J1 | Coax, RG6/U | 18AWG center, RG6 | Cellular repeater, DAS (75 Ω kits) | Schneider (550 Madison J1, CCTV) |
 | J2 | Coax, 1/2 in plenum (heliax), 50 Ω | N connectors | Cellular booster donor and indoor runs (M7, WilsonPro) | New (2026-10-02) |
+| K2 | HDMI video, active optical (AOC) | HDMI plugs both ends, fixed length | AV: display or projector run from the source or switcher (job 108 Riverdale board room) | New (2026-11-15) |
+| K3 | HDBaseT extender run | 23AWG, 4 pair (CAT 6), shielded | AV: HDBaseT transmitter to receiver, 100 m most | New (2026-11-15) |
 | L | Composite door cable ("banana"): L1, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 12 conductors | Card reader door, RS-485 reader | Schneider (SE-011), lock row fixed |
 | LW | Composite door cable ("banana"): L5, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 14 conductors | Card reader door, Wiegand reader | New |
 | L1 | Card reader (OSDP, RS-485). Remee 725936 | 22AWG 1 pair + 18AWG 2 conductors (4) | Access control | Schneider (SE-011) |
