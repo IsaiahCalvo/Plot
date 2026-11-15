@@ -286,6 +286,27 @@ export const DOOR_VERKADA_TD63_NO_REX: TypicalSpec = {
 };
 
 /**
+ * A29: A26 with the TD53 (no keypad) in place of the TD63: the intercom strike door with no REX and no door contact
+ * (Precision Textiles and job 94, hub jobs 91 and 94: the calculator buys neither, and A9 drew both).
+ */
+export const DOOR_VERKADA_TD53_NO_REX: TypicalSpec = {
+  ...DOOR_VERKADA_TD63_NO_REX,
+  code: "A29",
+  title: "Door Type A29 Layout and Wiring",
+  parts: DOOR_VERKADA_TD63_NO_REX.parts.map((part) => (part.id === "IC" ? VERKADA_TD53 : part)),
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      ...intercomDoorNotes("TD53", "p.20")
+        .filter((line) => !/^L[23]:|^E2:/.test(line))
+        .map((line) => line.replace(/^Egress: .*/, "Egress: Free egress at all times by mechanical hardware. No REX and no door contact: the door reports no forced or held open.")),
+      'Video Intercom: Verkada TD53 on PoE (A1), 4.7 x 9.0 x 1.3 in (TD53 datasheet p.2). Keep the top of the intercom no higher than 48" above the floor, so the call button and reader stay within ADA reach.',
+      "Mount it semi-flush in a double-gang back box, or on the surface box that ships with it (TD53 install guide pp.9-15).",
+    ],
+  },
+};
+
+/**
  * Verkada TS12-N square audio intercom (no camera, no reader), as Boogie Bakery's audio door (hub job 62).
  * Datasheet p.2: 5.0 x 5.0 x 2.2 in. Drawn on the TD53's terminal block (PoE, a door relay and inputs).
  */
