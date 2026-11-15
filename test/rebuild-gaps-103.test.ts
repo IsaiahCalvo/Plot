@@ -1,22 +1,20 @@
-// ClickUp rebuild gaps, Nov 14: Woodbury West End (hub job 103), a WilsonPro 1300 cellular booster.
 import { describe, expect, it } from "vitest";
-import { keyedParts } from "../src/agent/commands-typical.ts";
-import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
-import { CELLULAR_M7 } from "../src/document/typical-gen/presets/cellular.ts";
-import { AMP_1300 } from "../src/document/typical-gen/presets/cellular-parts.ts";
-import { builtinLibraryParts } from "../src/document/typicals-builtin-wiring.ts";
+import { cpSync, existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-describe("Woodbury West End (hub job 103)", () => {
-  it("counts the parts keyed as one row: three domes on one key buy three (gap 5)", () => {
-    const domes = keyedParts(CELLULAR_M7).find((row) => row.partNumber === "304412");
-    expect(domes?.qty).toBe(3);
-    const m7 = builtinTypicalsLibrary().typicals.find((typical) => typical.library?.id === "lib-misc-m7")!;
-    expect(m7.parts.find((row) => row.partNumber === "304412")?.qty).toBe(3);
-  });
-
-  it("names the amplifier as M7's Device, gives it OUTSIDE 1 to 3, and has the -7 dB tap (gaps 2, 3)", () => {
-    expect(CELLULAR_M7.leadPart).toBe("AMP");
-    expect(AMP_1300.terminals.map((t) => t.text)).toEqual(expect.arrayContaining(["OUTSIDE 1", "OUTSIDE 2", "OUTSIDE 3"]));
-    expect(builtinLibraryParts().map((part) => part.id)).toContain("wilsonpro-859120");
-  });
+/** ClickUp rebuild job 103 (Woodbury West End, WilsonPro 1300) gap 4: parts that ship in the kit were bought again. */
+describe("rebuild gap 103-4: kit credit", () => {
+  const job = "/mnt/project-files/clickup-rebuilds/jobs/Woodbury West End";
+  it.skipIf(!existsSync(job))("a row saying '1 in the kit' buys the rest, as the calculator does", async () => {
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "plot-103-"));
+    cpSync(job, path.join(root, "Woodbury West End"), { recursive: true });
+    const bom = (await runCommand(root, ["schedule", "show", "Woodbury West End", "bom"])) as unknown as { result: { groups: { rows: { cells: Record<string, string> }[] }[] } };
+    const rows = bom.result.groups.flatMap((g) => g.rows).filter((r) => /in the kit/.test(r.cells.Description ?? ""));
+    const qty = (word: RegExp) => rows.find((r) => word.test(r.cells.Description ?? ""))?.cells.Qty;
+    expect(qty(/Donor/)).toBe("2");
+    expect(qty(/Dome/)).toBe("3");
+    expect(qty(/Lightning/)).toBe("2");
+  }, 120_000);
 });

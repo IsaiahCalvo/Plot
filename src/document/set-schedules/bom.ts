@@ -496,7 +496,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);
       const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: words.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers, pole: poleBoxes.has(part.key) };
       // A row that counts more than one per Device (two panel pairs on a pole) buys that many each (Camden gap 4).
-      entry.qty += users.length * partQty(part);
+      // "(1 in the kit)": that many come in the lead part's kit, so the row buys the rest (Woodbury, hub job 103 gap 4: the
+      // WilsonPro 460149 kit holds one donor, one dome and one surge, and the calculator buys only the extra ones).
+      const inKit = Number(/\b(\d+) (?:in|come in|ships? in) the kit\b/i.exec(part.description)?.[1] ?? 0);
+      const each = Math.max(0, partQty(part) - inKit);
+      if (each === 0) continue;
+      entry.qty += users.length * each;
       entry.codes.add(typicalCode(typical));
       for (const device of users) entry.systems.add(deviceSystem(host, device));
       users.forEach((device) => entry.ids.add(device.id));
