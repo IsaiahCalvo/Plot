@@ -263,52 +263,52 @@ const LABELS: Record<string, string | null> = {
   setCellNote: "Edit a note",
   useProjectSymbolSize: "Use Project symbol size",
   renameLayer: "Rename Layer",
-  createSheet: "Add Sheet",
-  deleteSheet: "Delete Sheet",
-  moveSheet: "Move Sheet",
-  renumberSheets: "Renumber Sheets",
-  duplicateSheet: "Duplicate Sheet",
-  setSheetBuildingFloor: "Change building floor",
+  createSheet: "Add Page",
+  deleteSheet: "Delete Page",
+  moveSheet: "Move Page",
+  renumberSheets: "Renumber Pages",
+  duplicateSheet: "Duplicate Page",
+  setSheetBuildingFloor: "Change floor",
   setSheetOwnSite: "Change site and address",
   setSheetNotToScale: "Mark plan not to scale",
   setOwnKeyPlan: "Key plan",
   offsetDeviceSymbol: "Move symbol off its spot",
-  setSheetInSet: "Put Sheet in or out of the set",
+  setSheetInSet: "Put Page in or out of the set",
   setNorthArrow: "Turn north arrow",
   placeClosetSpot: "Show closet on plan",
   setRunLength: "Type cable length",
   addGeneralNotes: "Add general notes",
   resizeSheetByRatio: "Resize everything by ratio",
   buildPatchingSchedule: "Build the Patching Schedule",
-  createFrontSheets: "Add the front Sheets",
-  setFrontCombine: "Change the Drawing List Sheet",
-  addListSheet: "Add a Drawing List Sheet",
-  editFront: "Change the front Sheets",
+  createFrontSheets: "Add the front Pages",
+  setFrontCombine: "Change the Drawing List Page",
+  addListSheet: "Add a Drawing List Page",
+  editFront: "Change the front Pages",
   recordIssue: "Record issue",
   editSheetRevision: "Edit revision",
-  deleteSheetRevision: "Take a revision off this Sheet",
+  deleteSheetRevision: "Take a revision off this Page",
   addSheetRevision: "Add revision",
   editIssue: "Edit revision",
-  setIssueSheet: "Change a revision's Sheets",
+  setIssueSheet: "Change a revision's Pages",
   useSetRevisions: "Use the set's revisions",
   deleteIssue: "Delete revision",
 
   // Devices and the Stencil.
-  dropDevice: "Place Device",
-  createUnplacedDevice: "Add Unplaced Device",
-  deleteDevice: "Delete Device",
-  resizeDevice: "Resize Device",
+  dropDevice: "Place Block",
+  createUnplacedDevice: "Add Unplaced Block",
+  deleteDevice: "Delete Block",
+  resizeDevice: "Resize Block",
   setDeviceView: "Change camera view",
   setDeviceRange: "Change coverage",
   aimRadios: "Aim radios",
   setDeviceTag: "Move tag",
-  setDeviceRotation: "Turn Device",
+  setDeviceRotation: "Turn Block",
   setDevicePin: "Move pin",
   setBlockPin: "Set Block pin",
-  setDeviceStatus: "Set Device status",
-  moveDevices: "Move Devices",
-  moveDevicesToSheet: "Move to Sheet",
-  resizeBlockOnSheet: "Resize Block on this Sheet",
+  setDeviceStatus: "Set Block status",
+  moveDevices: "Move Blocks",
+  moveDevicesToSheet: "Move to Page",
+  resizeBlockOnSheet: "Resize Block on this Page",
 
   // Shapes.
   drawView: "Draw View",
@@ -318,11 +318,11 @@ const LABELS: Record<string, string | null> = {
   drawWall: "Draw Wall",
   drawWalls: "Draw Walls",
   editWalls: "Change Wall or opening",
-  drawZone: "Add Zone",
+  drawZone: "Add Location",
   drawHatch: "Hatch",
-  drawZoneDivider: "Zone divider",
+  drawZoneDivider: "Location divider",
   drawMatchLine: "Draw match line",
-  setMatchLineTarget: "Change match line Sheet",
+  setMatchLineTarget: "Change match line Page",
   offsetLine: "Offset",
   filletLines: "Fillet",
   chamferLines: "Chamfer",
@@ -345,16 +345,16 @@ const LABELS: Record<string, string | null> = {
   drawSpline: "Draw Spline",
   drawText: "Add Text box",
   drawCallout: "Add Callout",
-  dropTestShape: "Add Shape",
+  dropTestShape: "Add Annotation",
   editShapeText: "Edit text",
   setShapeStroke: "Change Stroke",
   setCloudRevision: "Change cloud revision",
-  bendShape: "Bend Shape",
-  moveShapes: "Move Shape",
-  resizeShape: "Resize Shape",
-  rotateShape: "Rotate Shape",
+  bendShape: "Bend Annotation",
+  moveShapes: "Move Annotation",
+  resizeShape: "Resize Annotation",
+  rotateShape: "Rotate Annotation",
   setShapePin: "Move pin",
-  setShapeEnd: "Drag Shape end",
+  setShapeEnd: "Drag Annotation end",
   editShapeVertex: "Edit a point",
   eraseAt: "Erase",
   partialErase: "Carve Pen",
@@ -365,17 +365,17 @@ const LABELS: Record<string, string | null> = {
   deleteSelection: "Delete the selection",
 
   // Notes and Markers.
-  addNotes: "Place Notes frame",
-  addNoteItem: "Add note",
-  editNote: "Edit note",
-  deleteNote: "Delete note",
+  addNotes: "Place Keynotes frame",
+  addNoteItem: "Add keynote",
+  editNote: "Edit keynote",
+  deleteNote: "Delete keynote",
   makeNotesLive: "Make page numbers live",
-  moveNotes: "Move Notes frame",
-  resizeNotes: "Resize Notes frame",
-  addMarker: "Place Marker",
-  deleteMarker: "Delete Marker",
-  retargetMarker: "Retarget Marker",
-  setMarkerPuff: "Puff Marker",
+  moveNotes: "Move Keynotes frame",
+  resizeNotes: "Resize Keynotes frame",
+  addMarker: "Place Keynote",
+  deleteMarker: "Delete Keynote",
+  retargetMarker: "Retarget Keynote",
+  setMarkerPuff: "Puff Keynote",
 
   // Layers.
   setSheetLayerHidden: "Show or hide a Layer",
@@ -420,7 +420,7 @@ const LABELS: Record<string, string | null> = {
   applyPatchingExcel: "Import Patching rows",
   editScheduleField: "Edit a schedule cell",
   setDevicesBlock: "Change Block",
-  setDevicesField: "Edit a field on Devices",
+  setDevicesField: "Edit a field on Blocks",
   editPatchingField: "Edit a Patching cell",
 
   // Typicals and Cable Types.
@@ -477,7 +477,7 @@ export function historyLabel(action: PlotAction): string | null {
   if (action.type === "makeNotesLive" && action.undo) return "Put back typed page numbers";
   // Slice 12: the Print control's steps name their schedule.
   if (action.type === "setScheduleInSet") return `${action.on ? "Put" : "Take"} ${printedTitle(action.kind)} ${action.on ? "in" : "off"} the set`;
-  if (action.type === "setScheduleAlone") return action.alone ? `Give the ${printedTitle(action.kind)} its own Sheet` : `Let the ${printedTitle(action.kind)} share a Sheet`;
+  if (action.type === "setScheduleAlone") return action.alone ? `Give the ${printedTitle(action.kind)} its own Page` : `Let the ${printedTitle(action.kind)} share a Page`;
   if (action.type === "setTableView") return `Change what the ${printedTitle(action.kind)} prints`;
   const known = LABELS[action.type];
   if (known !== undefined) {
@@ -582,7 +582,7 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   // A library Typical picked in a Device's Typical row is one step: it read "Add Typical from the library A7".
   if (action.type === "copyLibraryTypical" && action.deviceIds && action.deviceIds.length > 0) {
     const names = before.devices.filter((item) => action.deviceIds!.includes(item.id)).map((item) => item.name);
-    return `Set Typical ${typicalCode(action.typical)} on ${names.length === 1 ? names[0] : `${action.deviceIds.length} Devices`}`;
+    return `Set Typical ${typicalCode(action.typical)} on ${names.length === 1 ? names[0] : `${action.deviceIds.length} Blocks`}`;
   }
   if (action.type === "setDeviceLinkText") {
     const device = before.devices.find((item) => item.id === action.deviceId);
@@ -618,7 +618,7 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     if (edit.op === "moveOpening") return "Move opening";
     if (edit.op === "setOpening") return "Change opening";
     // Review 8: eight "Rename Zone" rows in a row said nothing about which.
-    if (edit.op === "zoneName") return edit.name.trim() ? `Rename Zone: ${edit.name.trim()}` : "Rename Zone";
+    if (edit.op === "zoneName") return edit.name.trim() ? `Rename Location: ${edit.name.trim()}` : "Rename Location";
     return "Change Wall";
   }
   // Bughunt 7: `plot device delete` and `sheet delete` read "Delete Device" and "Delete Sheet" alike.
@@ -647,22 +647,22 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   }
   if (action.type === "setDevicesField") {
     const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
-    const who = names.length === 1 ? names[0]! : `${names.length} Devices`;
+    const who = names.length === 1 ? names[0]! : `${names.length} Blocks`;
     const what = action.field === "zone" ? "Zone" : action.field === "tap" ? "Tap" : action.field;
     return action.value.trim() ? `Set ${what} on ${who}` : `Clear ${what} on ${who}`;
   }
   if (action.type === "setDevicesBlock") {
-    return `Change ${action.deviceIds.length} ${action.deviceIds.length === 1 ? "Device" : "Devices"} to ${action.value}`;
+    return `Change ${action.deviceIds.length} ${action.deviceIds.length === 1 ? "Block" : "Blocks"} to ${action.value}`;
   }
   if (action.type === "setDeviceStatus") {
     const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
-    const who = names.length === 1 ? names[0]! : `${names.length} Devices`;
+    const who = names.length === 1 ? names[0]! : `${names.length} Blocks`;
     return `Mark ${who} ${STATUS_WORDS[action.status] ?? action.status}`;
   }
   if (action.type === "moveDevicesToSheet") {
     const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
     const to = drawingNumber(action.sheetId);
-    return names.length === 1 ? `Move ${names[0]} to ${to}` : `Move ${names.length} Devices to ${to}`;
+    return names.length === 1 ? `Move ${names[0]} to ${to}` : `Move ${names.length} Blocks to ${to}`;
   }
   if (action.type === "deleteSheet") {
     return allSheets(before).some((sheet) => sheet.id === action.sheetId) ? `${label} ${drawingNumber(action.sheetId)}` : label;
