@@ -1,6 +1,7 @@
 import { typicalSheetOf, typicalsInSet, type DetailHost } from "./detail-sheets.ts";
 import { drawingNumber } from "./sheet.ts";
-import { fireAlarmWords, fireWordsAgainst, specLockFail, type LockFail } from "./typical-gen/lock-fail.ts";
+import { fireAlarmWords, fireWordsAgainst, lockFail, type LockFail } from "./typical-gen/lock-fail.ts";
+import { partsWithRowWords } from "./typical-gen-input.ts";
 import { typicalCode } from "./typicals.ts";
 
 /**
@@ -20,7 +21,7 @@ export function lockWordsClashes(host: Pick<DetailHost, "typicals" | "devices" |
   return typicalsInSet(host).flatMap((typical) => {
     if (!typical.wiring) return [];
     const words = typical.operation.fireAlarm || fireAlarmWords(typical.wiring);
-    const fail = specLockFail(typical.wiring, words);
+    const fail = lockFail(partsWithRowWords(typical), typical.wiring.cables, words);
     const against = fireWordsAgainst(words, fail);
     const number = typicalSheetOf(host, typical.id);
     if (!fail || against.length === 0 || !number) return [];

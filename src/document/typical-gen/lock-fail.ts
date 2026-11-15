@@ -76,6 +76,10 @@ export function doorLockFail(parts: readonly PartSpec[], cables: readonly CableS
  */
 export function fireWordsAgainst(words: string, fail: LockFail): string[] {
   if (!fail) return [];
+  // Words that say what each kind does ("fail-safe lock allows free ingress and egress. Fail-secure lock allows free
+  // egress and no ingress.", Schneider's A1) fit either lock: no clash. Every fresh library A1 warned (OneKey Highland,
+  // hub job 133 gap 6).
+  if (/fail[- ]?safe/i.test(words) && /fail[- ]?secure/i.test(words)) return [];
   const other = fail === "Fail Safe" ? /fail[- ]?secure/i : /fail[- ]?safe/i;
   // "For a fail-safe lock, land L4 Red on NC" tells the installer what to do with the other kind of lock;
   // it does not say this one is that kind (bughunt 15: A7 warned on every job).

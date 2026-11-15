@@ -40,13 +40,13 @@ function mainEntryTypedYes(): PlotDocument {
 }
 
 describe("UI audit 13", { timeout: 60000 }, () => {
-  it("names L01's fail-secure sentence for a Fail Safe Typical, and leaves the words as Schneider wrote them", () => {
-    expect(fireWordsAgainst("In the event of fire alarm, fail-safe lock allows free ingress and egress. Fail-secure lock allows free egress and no ingress.", "Fail Safe")).toEqual(["Fail-secure lock allows free egress and no ingress."]);
+  it("names a sentence about the other kind of lock, not words that say what each kind does, and leaves the words as Schneider wrote them", () => {
+    // Schneider's A1 says what each kind does: that fits either lock (hub job 133 gap 6), so it warns no more.
+    expect(fireWordsAgainst("In the event of fire alarm, fail-safe lock allows free ingress and egress. Fail-secure lock allows free egress and no ingress.", "Fail Safe")).toEqual([]);
+    expect(fireWordsAgainst("In the event of fire alarm, fail-secure lock allows free egress and no ingress.", "Fail Safe")).toEqual(["In the event of fire alarm, fail-secure lock allows free egress and no ingress."]);
     expect(fireWordsAgainst("Fail-secure strike stays locked from the entry side; people can always leave from the inside.", "Fail Secure")).toEqual([]);
     const lines = setWarnings(sample()).filter((w) => w.kind === "lockWords").map(setWarningText);
-    expect(lines).toEqual([
-      `L01: A1's wording says fail secure; this Typical is Fail Safe ("Fail-secure lock allows free egress and no ingress."). It prints as written. Change A1's fire alarm words if they are wrong.`,
-    ]);
+    expect(lines).toEqual([]);
     expect(DOOR_A1.notes?.paragraphs.some((p) => p.includes("Fail-secure lock allows free egress and no ingress."))).toBe(true);
   });
 

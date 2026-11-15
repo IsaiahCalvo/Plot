@@ -1,0 +1,32 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { openJob } from "../src/agent/session.ts";
+import { lockWordsClashes } from "../src/document/lock-checks.ts";
+import { lockFail } from "../src/document/typical-gen/lock-fail.ts";
+import { partsWithRowWords } from "../src/document/typical-gen-input.ts";
+
+/** ClickUp rebuild job 133 (OneKey Highland) gap 6, and job 128 (Bethlehem) gap 4. */
+
+describe("rebuild gaps 133 / 128", () => {
+  it("a fresh library A1 does not warn about its fail words; a lock row patched to a fail-secure EL panic reads Fail Secure", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "g133-"));
+    const ok = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await ok("job", "new", "H", "--name", "H");
+    await ok("typical", "new", "H", "--from-library", "A1");
+    await ok("device", "add", "H", "--block", "CR", "--typical", "A1");
+    const fresh = openJob(root, "H").document;
+    expect(lockWordsClashes(fresh as never)).toEqual([]);
+    const patch = path.join(root, "p.json");
+    writeFileSync(patch, JSON.stringify({ parts: [{ key: 3, description: "Electric Latch Retraction Panic, fail-secure", maker: "Von Duprin", partNumber: "EL99", byOthers: true }] }));
+    await ok("typical", "edit", "H", "A1", "--patch", patch);
+    const typical = openJob(root, "H").document.typicals.find((t) => t.family === "A" && t.number === 1)!;
+    expect(lockFail(partsWithRowWords(typical), typical.wiring!.cables, typical.operation.fireAlarm)).toBe("Fail Secure");
+  }, 60_000);
+});

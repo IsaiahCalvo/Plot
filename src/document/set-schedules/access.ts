@@ -1,3 +1,4 @@
+import { partsWithRowWords } from "../typical-gen-input.ts";
 import { isExisting } from "../device-status.ts";
 import { floorLabel, floorText } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
@@ -128,7 +129,8 @@ function firstOf<T>(door: AccessDoor, read: (device: Device) => T | null | undef
 
 function lockParts(host: SetScheduleHost, door: AccessDoor): PartSpec[] {
   return firstOf(door, (device) => {
-    const parts = (typicalOf(host, device)?.wiring?.parts ?? []).filter((part) => LOCK_KINDS.includes(part.kind));
+    const typical = typicalOf(host, device);
+    const parts = (typical?.wiring ? partsWithRowWords(typical) : []).filter((part) => LOCK_KINDS.includes(part.kind));
     return parts.length > 0 ? parts : null;
   }) || [];
 }

@@ -1,3 +1,4 @@
+import { partsWithRowWords } from "../typical-gen-input.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { deviceField } from "../device.ts";
 import { doorLockFail, fireAlarmWords } from "../typical-gen/lock-fail.ts";
@@ -114,7 +115,7 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
       // secure is one rule with I01's Lock Type (typical-gen/lock-fail.ts).
       // What he typed in the door's Unlock on FA wins, as on I01 (UI audit 13).
       const typed = landing.door.members.map((m) => deviceField(m, "fireRelease").trim()).find(Boolean) ?? "";
-      const failSafe = doorLockFail(spec.parts, spec.cables, landing.door.typical?.operation.fireAlarm || fireAlarmWords(spec), typed) === "Fail Safe";
+      const failSafe = doorLockFail(landing.door.typical ? partsWithRowWords(landing.door.typical) : spec.parts, spec.cables, landing.door.typical?.operation.fireAlarm || fireAlarmWords(spec), typed) === "Fail Safe";
       return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? (failSafe ? "NC" : "NO") : "COM"}`;
     }
     return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;

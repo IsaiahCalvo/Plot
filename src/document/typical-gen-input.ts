@@ -53,6 +53,17 @@ function withKeyedParts(parts: readonly PartSpec[], keys: Map<string, number>, t
   });
 }
 
+/**
+ * The wiring's parts with the words of the Typical's rows on them: a lock row patched to a fail-secure EL panic reads
+ * fail secure, though the drawing's part still says "mortise lock" (Bethlehem, hub job 128 gap 4: L01 printed
+ * "fail-safe lock" beside fail-secure words). The lock type reads these.
+ */
+export function partsWithRowWords(typical: Typical): PartSpec[] {
+  const wiring = typicalWiring(typical);
+  if (!wiring) return [];
+  return withKeyedParts(wiring.parts, keyNumbers(wiring), typical);
+}
+
 /** Parts rows past the drawing's own keys, in key order, so the detail's key lists what the Bill of Materials buys. */
 function keyExtrasOf(keys: Map<string, number>, typical: Typical): Pick<TypicalSpec, "keyExtras"> {
   const drawn = new Set(keys.values());
