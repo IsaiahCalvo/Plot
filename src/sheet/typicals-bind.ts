@@ -235,7 +235,7 @@ function commitFieldNow(field: HTMLInputElement | HTMLTextAreaElement, was: stri
       editTypical(field, { notes: value.split("\n") }, "Notes saved", step);
       return;
     case "pinned":
-      editTypical(field, { pinned: field instanceof HTMLInputElement && field.checked }, field instanceof HTMLInputElement && field.checked ? "Pinned to the detail Sheets" : "Unpinned", step);
+      editTypical(field, { pinned: field instanceof HTMLInputElement && field.checked }, field instanceof HTMLInputElement && field.checked ? "Pinned to the detail Pages" : "Unpinned", step);
       return;
     case "defaultCable": {
       try {

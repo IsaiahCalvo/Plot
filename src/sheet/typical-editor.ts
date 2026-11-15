@@ -48,14 +48,14 @@ function drawingHtml(typical: Typical, edit: boolean): string {
   const drawing = typical.drawing;
   if (drawing.kind === "reference") {
     return `${choose}
-      ${row("Sheet", field("ref-sheet", drawing.sheet, "Other firm's sheet, like A-708", edit))}
+      ${row("Page", field("ref-sheet", drawing.sheet, "Other firm's page, like A-708", edit))}
       ${row("Detail", `<div class="pp-pair">${field("ref-detail", drawing.detail, "Detail", edit)}${field("ref-sub", drawing.subDetail, "Sub-detail", edit)}</div>`)}`;
   }
   const picture = drawing.kind === "image"
     ? `<img class="ty-thumb" src="data:${drawing.mimeType};base64,${drawing.bytesBase64}" alt="${esc(`${typicalCode(typical)} drawing`)}" />
        <p class="ty-hint">${esc(drawing.source ? `A picture copied from ${sourceWords(drawing.source)} until Plot draws this one.` : `${drawing.widthPx} by ${drawing.heightPx} px`)}</p>`
     : drawing.kind === "generated"
-      ? `<p class="ty-hint">${typical.wiring ? "Drawn from its parts and wiring. Edit terminals below and the detail Sheet redraws." : "No wiring to draw from yet, so the detail Sheet prints Typical to be issued."}</p>`
+      ? `<p class="ty-hint">${typical.wiring ? "Drawn from its parts and wiring. Edit terminals below and the detail Page redraws." : "No wiring to draw from yet, so the detail Page prints Typical to be issued."}</p>`
       : `<p class="ty-hint">No drawing yet. Import a PNG, JPG or a PDF page and crop it.</p>`;
   const importer = edit
     ? `<label class="p-btn ty-file">${icon("image", 14)}Import picture<input type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf" data-ty-import aria-label="Import a picture or PDF page for this Typical's drawing" /></label>
@@ -104,7 +104,7 @@ function wiringHtml(typical: Typical, edit: boolean): string {
 function blocksHtml(document: PlotDocument, typical: Typical, edit: boolean): string {
   const giving = document.stencil.blocks.filter((block) => block.defaultTypicalId === typical.id);
   const chips = giving.map((block) =>
-    `<span class="ty-chip">${esc(blockLabel(document, block))}<button type="button" class="p-btn is-icon is-small" data-ty-block-clear="${esc(block.id)}" aria-label="${esc(`Stop giving ${typicalCode(typical)} to new ${block.name} Devices`)}" ${edit ? "" : "disabled"}>${icon("x", 12)}</button></span>`,
+    `<span class="ty-chip">${esc(blockLabel(document, block))}<button type="button" class="p-btn is-icon is-small" data-ty-block-clear="${esc(block.id)}" aria-label="${esc(`Stop giving ${typicalCode(typical)} to new ${block.name} Blocks`)}" ${edit ? "" : "disabled"}>${icon("x", 12)}</button></span>`,
   ).join("");
   const others = document.stencil.blocks.filter((block) => block.defaultTypicalId !== typical.id && block.categoryId !== "furniture");
   const options = [`<option value="">Give to a Block…</option>`, ...others.map((block) => `<option value="${esc(block.id)}">${esc(blockLabel(document, block))}</option>`)].join("");
@@ -155,7 +155,7 @@ function detailLink(document: PlotDocument, typical: Typical): string {
   const number = typicalSheetOf(document, typical.id);
   const sheet = number ? allSheets(document).find((item) => drawingNumber(item.id) === number) : undefined;
   if (!number || !sheet) return "";
-  return row("Detail", `<button type="button" class="pp-btn pp-btn-inline" data-ty-detail="${esc(sheet.id)}" title="Open the Sheet this Typical's detail prints on">Show on ${esc(number)}</button>`);
+  return row("Detail", `<button type="button" class="pp-btn pp-btn-inline" data-ty-detail="${esc(sheet.id)}" title="Open the Page this Typical's detail prints on">Show on ${esc(number)}</button>`);
 }
 
 /**
@@ -205,7 +205,7 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
       ${row("Label rule", field("cableLabelRule", typical.cableLabelRule, "Cable label rule", edit, 'placeholder="CR-D-xx-yy"'))}
       ${cableDatalistHtml(document)}
       ${blocksHtml(document, typical, edit)}
-      <label class="p-check ty-pin"><input type="checkbox" data-ty-key="pinned" data-ty-field="pinned" ${typical.pinned ? "checked" : ""} ${edit ? "" : "disabled"} /><span>Print on the detail Sheets even when no Device uses it</span></label>
+      <label class="p-check ty-pin"><input type="checkbox" data-ty-key="pinned" data-ty-field="pinned" ${typical.pinned ? "checked" : ""} ${edit ? "" : "disabled"} /><span>Print on the detail Pages even when no Block uses it</span></label>
       <div class="pp-actions ty-actions">
         <button type="button" class="p-btn" data-ty-duplicate ${edit ? "" : "disabled"} title="${esc(`A copy of ${typicalCode(typical)} with the next free ${typical.family} number, to change for this job`)}">${icon("copy", 14)}Duplicate</button>
         <button type="button" class="p-btn" data-ty-save-library ${edit ? "" : "disabled"}>Save back to library</button>

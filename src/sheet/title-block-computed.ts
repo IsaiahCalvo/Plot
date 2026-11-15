@@ -27,8 +27,8 @@ const sheetsList = (): void => {
 };
 
 const COMPUTED: Readonly<Record<string, Computed>> = {
-  sheetInSet: { words: () => "Plot counts the Sheets in the set: add or take out Sheets in the Sheets list", go: sheetsList, opened: sheetsPane },
-  drawingNumber: { words: () => "Plot numbers a Sheet when you add it: see them all in the Sheets list", go: sheetsList, opened: sheetsPane },
+  sheetInSet: { words: () => "Plot counts the Pages in the set: add or take out Pages in the Pages list", go: sheetsList, opened: sheetsPane },
+  drawingNumber: { words: () => "Plot numbers a Page when you add it: see them all in the Pages list", go: sheetsList, opened: sheetsPane },
   drawingSize: {
     words: () => "The paper is set for the whole job: change it in Project settings",
     go: () => {
@@ -43,7 +43,7 @@ const COMPUTED: Readonly<Record<string, Computed>> = {
       const menu = scaleMenu();
       if (menu?.querySelector("[data-plain-scale]")) return "No floor plan here: pick the scale it prints at in the zoom menu";
       const calibrate = menu?.querySelector<HTMLButtonElement>('[data-forward="[data-calibrate-start]"]');
-      return calibrate && !calibrate.disabled ? "The floor plan's calibration sets the scale: calibrate it from the zoom menu" : "This Sheet has no drawing to scale";
+      return calibrate && !calibrate.disabled ? "The floor plan's calibration sets the scale: calibrate it from the zoom menu" : "This Page has no drawing to scale";
     },
     go: () => {
       const menu = scaleMenu();
@@ -98,5 +98,5 @@ function whenStill(cell: HTMLElement, run: () => void): void {
 
 /** For Record is a stamp, on or off: the tip for a double-click that only entered the mode. */
 export function forRecordWords(on: boolean): string {
-  return on ? "Double-click again to take the For Record stamp off" : "Double-click again to stamp this Sheet For Record";
+  return on ? "Double-click again to take the For Record stamp off" : "Double-click again to stamp this Page For Record";
 }

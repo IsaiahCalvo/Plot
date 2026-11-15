@@ -28,7 +28,7 @@ export function previewPaneHtml(v: EditorView): string {
     `<button type="button" class="p-seg-btn" data-te-view="${id}" data-te-key="view-${id}" aria-pressed="${id === view}">${words}</button>`;
   const picture = v.wholeOpen ? wiringPreviewSvg(v.spec, v.trace ?? null) : devicePreviewSvg(v.spec, v.part);
   const hint = v.wholeOpen
-    ? "The wiring diagram as the detail sheet prints it. Double-click a part for its terminals."
+    ? "The wiring diagram as the detail page prints it. Double-click a part for its terminals."
     : "Drag a terminal along the box to move it. Drag a wire end onto a terminal to land it.";
   return `<div class="te-right">
       <div class="te-pane-head"><div class="p-seg te-views" role="group" aria-label="Picture">${tab("part", esc(v.part.label))}${tab("whole", "Whole wiring diagram")}</div></div>

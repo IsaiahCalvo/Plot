@@ -37,7 +37,7 @@ export const TITLE_STRIP_BOXES = {
 
 export const METADATA_FIELDS = [
   { key: "systemsDescription", label: "Systems Description", editable: true },
-  { key: "sheetInSet", label: "Sheet in Set", editable: false },
+  { key: "sheetInSet", label: "Page in Set", editable: false },
   { key: "drawingSize", label: "Drawing Size", editable: false },
   { key: "drawingNumber", label: "Drawing Number", editable: false },
   { key: "drawingScale", label: "Drawing Scale", editable: false },
@@ -116,7 +116,7 @@ function revisionFieldSpecs(): readonly TitleBlockFieldSpec[] {
  */
 export const STRIP_FIELD_ORDER: readonly TitleBlockFieldSpec[] = [
   { name: "systemsDescription", label: "Systems Description", kind: "text", wraps: true },
-  { name: "sheetInSet", label: "Sheet in Set", kind: "readonly", wraps: false },
+  { name: "sheetInSet", label: "Page in Set", kind: "readonly", wraps: false },
   { name: "drawingNumber", label: "Drawing Number", kind: "readonly", wraps: false },
   { name: "drawingSize", label: "Drawing Size", kind: "readonly", wraps: false },
   { name: "drawingScale", label: "Drawing Scale", kind: "readonly", wraps: false },
