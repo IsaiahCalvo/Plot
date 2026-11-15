@@ -46,7 +46,7 @@ export const FIELD_MIX = shelf({
  * 25.5 W) on its Ethernet port; four mic/line inputs and four line outputs on 3.81 mm terminal blocks.
  */
 export const FIELD_DSP = shelf({
-  id: "DSP", label: "Audio Processor", nameLines: ["Audio Processor", "(Symetrix Prism 4x4)"], keyText: "Symetrix, Prism 4x4 DSP, 80-0200", productId: "Symetrix Prism 4x4",
+  id: "DSP", label: "Audio Processor", nameLines: ["Audio Processor", "(Symetrix Prism 4x4)"], keyText: "Symetrix, Prism 4x4 DSP, 80-0200", productId: "Symetrix 80-0200",
   size: { w: 8.2, h: 1.72, d: 9.38 }, poe: { class: 4, watts: 25.5 },
   terminals: [
     { name: "IN1", text: "1", strip: "INPUTS", role: "audioIn" },

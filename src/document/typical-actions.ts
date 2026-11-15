@@ -7,6 +7,8 @@ import {
   syncDeviceLinks,
   withCableChoice,
   withTypicalChoice,
+  defaultCableFor,
+  sameCable,
   type CableSpec,
   type TypicalSlot,
 } from "./device-links.ts";
@@ -338,11 +340,26 @@ function withoutDefault<T extends { defaultTypicalId?: string }>(block: T): T {
   return rest as T;
 }
 
+/**
+ * A Typical set by hand on a Device whose cable only followed the old Typical, all of it existing cable (Midland Park,
+ * hub job 110: 32 motions moved from I4 to I17 reused existing D4 wiring): the new Typical's own cable would buy and
+ * pull new wire, so the Device keeps the existing cable, set on it, and Plot does not quietly swap it.
+ */
+function withTypicalKeepingExisting(host: TypicalHost, device: Device, value: TypicalSlot | "default"): Device {
+  const next = withTypicalChoice(device, value);
+  if (device.cable?.override === true || value === "default" || value.kind !== "ref") return next;
+  const old = device.cable ?? (device.typical?.kind === "ref" ? defaultCableFor(device.typical, host.typicals) : null);
+  if (!old || old.kind !== "list" || old.items.length === 0) return next;
+  const existing = old.items.every((item) => host.cableTypes.find((type) => type.id === item.cableTypeId)?.existing === true);
+  if (!existing || sameCable(old, defaultCableFor(value, host.typicals))) return next;
+  return withCableChoice(next, { kind: "list", items: old.items });
+}
+
 function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<TypicalHost> {
   switch (action.type) {
     case "setDeviceTypical": {
       if (action.value !== "default" && action.value.kind === "ref") requireTypical(host, action.value.typicalId);
-      return { devices: editDevices(host, action.deviceIds, (device) => withTypicalChoice(device, action.value)) };
+      return { devices: editDevices(host, action.deviceIds, (device) => withTypicalKeepingExisting(host, device, action.value)) };
     }
     case "setDeviceCable":
       if (action.value !== "default" && action.value.kind === "list") {
@@ -357,7 +374,7 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
       const back = /^(default|auto)$/i.test(text);
       if (action.field === "typical") {
         const value = back ? "default" : parseTypicalText(text, host.typicals);
-        return { devices: editDevices(host, [action.deviceId], (device) => withTypicalChoice(device, value)) };
+        return { devices: editDevices(host, [action.deviceId], (device) => withTypicalKeepingExisting(host, device, value)) };
       }
       const value = back ? "default" : parseCableText(text, host.cableTypes);
       return { devices: editDevices(host, [action.deviceId], (device) => withCableChoice(device, value)) };

@@ -107,4 +107,10 @@ describe("the field sound rack's real products (hub job 104 gap 4)", () => {
       rmSync(root, { recursive: true, force: true });
     }
   }, 60_000);
+  it("draws the parts its rows name, so Issue raises no still-draws warning (rebuild re-check)", async () => {
+    const { drawnPartClashes } = await import("../src/document/drawn-part-checks.ts");
+    const { BUILTIN_AV } = await import("../src/document/typicals-builtin-av.ts");
+    const v32 = BUILTIN_AV.find((t) => t.number === 32)!;
+    expect(drawnPartClashes({ typicals: [v32], devices: [{ typical: { kind: "ref", typicalId: v32.id } }] })).toEqual([]);
+  });
 });

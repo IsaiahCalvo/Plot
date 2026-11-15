@@ -104,4 +104,17 @@ describe("a part count in a new wiring reaches a row typed over (hub job 113 gap
     expect(JSON.stringify(spec)).not.toContain("BR11");
     expect(spec.cables[0].conductors.map((c: any) => c.to[0].terminal)).toEqual(["BSP IN+", "BSP IN-"]);
   });
+
+  it("keeps a Device's existing cable when its Typical is swapped (job 110 re-check: I4 to I17 dropped existing D4)", async () => {
+    await inJob(async (ok) => {
+      const cables = async () => Object.fromEntries((await ok("device", "list", "N")).map((r: any) => [r.device, r.cable]));
+      await ok("device", "add", "N", "--block", "MS", "--typical", "I4");
+      await ok("device", "set", "N", "MS-1-01", "--typical", "I17");
+      expect((await cables())["MS-1-01"]).toBe("E2");
+      await ok("cable", "edit", "N", "D4", "--existing", "yes");
+      await ok("device", "add", "N", "--block", "MS", "--typical", "I4");
+      await ok("device", "set", "N", "MS-1-02", "--typical", "I17");
+      expect((await cables())["MS-1-02"]).toBe("D4");
+    });
+  }, 60_000);
 });
