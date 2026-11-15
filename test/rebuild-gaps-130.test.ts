@@ -92,11 +92,11 @@ describe("rebuild gap 130-6: an existing switch that gives PoE++ needs no inject
     await ok("job", "new", "P", "--name", "P");
     await ok("device", "add", "P", "--block", "C", "--sheet", "B01", "--at", "5,5", "--model", "CH63-E");
     await ok("closet", "add", "P", "--name", "MDF", "--floor", "1");
-    const boxes = async () => ((await ok("gear", "list", "P")).result as any).closets[0].boxes as any[];
+    const boxes = async () => ((await ok("gear", "list", "P")) as any).result.closets[0].boxes as any[];
     const injector = (await boxes()).find((box) => box.kind === "poeInjector");
     expect(injector.why).toContain("When the closet's switch already gives PoE++, say so with gear set on the switch");
     await ok("gear", "set", "P", "MDF", "SW-MDF", "--model", "Existing", "--description", "Owner's existing switch, 802.3bt (PoE++) ports", "--by", "others");
     expect((await boxes()).some((box) => box.kind === "poeInjector")).toBe(false);
-    expect(JSON.stringify((await ok("schedule", "show", "P", "bom")).result)).not.toContain("ACC-POE-60WHS");
+    expect(JSON.stringify(((await ok("schedule", "show", "P", "bom")) as any).result)).not.toContain("ACC-POE-60WHS");
   }, 60_000);
 });

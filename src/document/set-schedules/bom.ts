@@ -628,6 +628,26 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   if (extended.length && ![...typedItems].some((item) => /^TPE-/.test(item))) {
     parts.set("trendnet\u0000tpe-p521es", { maker: "TRENDnet", part: "TPE-P521ES", description: "PoE+ Extender, Gigabit, 1 in 2 out, midway on a run past 295 ft", qty: extended.length, codes: new Set(extended.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(extended.map((device) => device.id)), systems: new Set<BomSystem>(extended.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
+  // Each new LENS head end (LENS IP or LENS-2) takes what EDC's LENS calculator lists with it (Lavallette 131 gap 2, New
+  // Hanover 127 gap 7: all by bom add): its 1500a UPS and wall shelf, the non-Mitel phone tie (a lockdown extension),
+  // the paging tie when the job pages, and the access control tie when it has doors. A typed line of the same part stands.
+  const heads = devices.filter((device) => isWork(device) && blockOf(host, device)?.figure === "lensPanel" && lensCabinet(blockOf(host, device)?.name ?? "") !== LENS_EXP);
+  if (heads.length) {
+    const typed = (re: RegExp) => [...typedItems].some((item) => re.test(item)) || [...parts.values()].some((entry) => entry.systems.has("LENS") && re.test(entry.part.toUpperCase()));
+    const pages = devices.some((device) => isWork(device) && deviceSystem(host, device) === "Paging");
+    const doors = devices.some((device) => isWork(device) && blockOf(host, device)?.categoryId === "doors");
+    const lensRows: readonly (readonly [RegExp, string, string, boolean])[] = [
+      [/\bLENSUPS1500/, "LENSUPS1500a", "Uninterruptible Power Supply (1500a), for the LENS head end", true],
+      [/\bLENSUPSSHELF\b/, "LENSUPSshelf", "Wall Mount Shelf for the 1500a UPS", true],
+      [/\bLENSINTTEL/, "LENSINTTEL2", "LENS Non-Mitel Telephone Integration (lockdown extension)", true],
+      [/\bLENSINTPAG/, "LENSINTPAG1", "LENS Paging System Integration", pages],
+      [/\bLENSACI\b/, "LENSACI", "LENS Access Control Integration", doors],
+    ];
+    for (const [re, part, description, wanted] of lensRows) {
+      if (!wanted || typed(re)) continue;
+      parts.set(`edc\u0000${part.toLowerCase()}`, { maker: "Eastern DataComm", part, description, qty: heads.length, codes: new Set<string>(), ids: new Set(heads.map((device) => device.id)), systems: new Set<BomSystem>(heads.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+    }
+  }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
   // The controller may be a part row or the head end's own lead (Lavallette V4, hub job 131 gap 3). A bundle typed under
