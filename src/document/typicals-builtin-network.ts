@@ -11,7 +11,7 @@ import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
  * so it prints on the detail sheet and its bubble shows its code.
  */
 
-const MAKERS = ["HPE Aruba", "Leviton", "Panduit", "APC"];
+const MAKERS = ["HPE Aruba", "Leviton", "Panduit", "APC", "Verkada"];
 
 /** "Leviton, eXtreme CAT6 QuickPort Jack, 61110-RW6 (Qty 2)" -> maker, description, part number. */
 function keyedPart(key: number, p: PartSpec): TypicalPart {

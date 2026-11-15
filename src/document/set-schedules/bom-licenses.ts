@@ -43,6 +43,8 @@ const LIC = {
   // An SV environmental sensor (vape, air quality): one license each (Beaufort, hub job 111 gap 1).
   sensor: { part: "LIC-SV-3Y-CAP", description: "Verkada 3-Year Environmental Sensor License, Capacity Increase" },
   desk: { part: "LIC-TX-3Y-CAP", description: "Verkada 3-Year Desk Station License, Capacity Increase" },
+  // A VX52 viewing station: one license each (Hardyston, hub job 129 gap 6: EDC's calc buys LIC-VX-5Y-CAP per VX52).
+  viewer: { part: "LIC-VX-3Y-CAP", description: "Verkada 3-Year Viewing Station License, Capacity Increase" },
   cellular: { part: "LIC-BX-CEL-3Y-CAP", description: "Verkada 3-Year Cellular Backup License for BP32 or ACC-CEL-LTE-2, Capacity Increase" },
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
@@ -68,6 +70,7 @@ export function partLicense(partNumber: string): License | null {
   if (/^TD\d/.test(part)) return LIC.intercom;
   if (/^BP\d/.test(part)) return LIC.alarms;
   if (/^SV\d/.test(part)) return LIC.sensor;
+  if (/^VX\d/.test(part)) return LIC.viewer;
   if (part === "ACC-CEL-LTE-2") return LIC.cellular;
   return null;
 }
@@ -150,6 +153,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     for (const landing of build.landings) if (!gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf && !isIntercomDoor(landing.door)) onVerkada.add(landing.door.lead.id);
     for (const lock of build.wireless) onVerkada.add(lock.door.lead.id);
   }
+  // A license line he already typed under Other Items (Hardyston's LIC-VX before Plot counted it) stands: no second one.
+  const typedParts = new Set(((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).map((item) => (item.partNumber ?? "").trim().toUpperCase()));
+  const typedLine = (part: string): boolean => part === forTerm(LIC.viewer, years).part && typedParts.has(part);
   for (const device of devices) {
     const typical = typicalOf(host, device);
     if (!typical) {
@@ -162,7 +168,7 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     const system = typicalSystem(typical);
     const verkada = typical.parts.filter((part) => isVerkada(part.maker) && !part.byOthers && partQty(part) > 0);
     const found = verkada.flatMap((part) => partLicense(part.partNumber) ?? []);
-    for (const license of new Set(found)) add(forTerm(license, years), device, code, system);
+    for (const license of new Set(found)) if (!typedLine(forTerm(license, years).part)) add(forTerm(license, years), device, code, system);
     // A door with Verkada hardware EDC buys takes one even with no panel drawn yet; an intercom that is its
     // door's controller (A9) takes one only on a panel's count above.
     if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id))) add(forTerm(LIC.door, years), device, code, system || "Access Control");

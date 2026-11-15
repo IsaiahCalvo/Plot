@@ -24,4 +24,21 @@ describe("rebuild gap 129-1: two readers at one door buy one door license", () =
     const lic = rows.find((r) => /^LIC-AC/.test(r[4] ?? ""));
     expect(lic?.[5]).toBe("2");
   }, 60_000);
+
+  it("gap 6: the VX52 viewing station row names Verkada VX52 and each one buys a viewing station license", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "g129v-"));
+    const run = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await run("job", "new", "V", "--name", "V");
+    await run("closet", "add", "V", "--floor", "1", "--name", "MDF");
+    await run("device", "add", "V", "--block", "VS");
+    await run("device", "add", "V", "--block", "VS");
+    const rows = JSON.stringify(await run("schedule", "show", "V", "bom"));
+    expect(rows).toMatch(/"Manufacturer": ?"Verkada",[^}]*"Part Number": ?"VX52"/);
+    expect(rows).toMatch(/"Part Number": ?"LIC-VX-3Y-CAP",[^}]*"Qty": ?"2"/);
+    rmSync(root, { recursive: true, force: true });
+  }, 60_000);
 });
