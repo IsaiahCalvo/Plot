@@ -77,6 +77,10 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // EDC's pick for a closet with a few PoE drops (Haven at Davidson, hub job 119 gap 2; Beaufort, job 111 gap 3): HPE
   // Aruba Instant On 1930 8G Class4 PoE 2SFP 124W, JL681A (EDC's video calculator). 124 W PoE budget; 1U on its rack kit.
   SW8: rackItem("SW8", "networkSwitch", "PoE Switch, 8P", "HPE Aruba", "Instant On 1930 8G Class4 PoE 2SFP 124W Switch", "JL681A", 1, { amps: 1.5 }),
+  // HPE Instant On 1960 48G 40p Class4 8p Class6 PoE 2XGT 2SFP+ 600W, JL809A (Ladacin, hub job 74 gap 2: typed by hand,
+  // and Plot hung a 90 W injector on every CH63-E). 600 W PoE, 480 W of it on the eight Class 6 (802.3bt) ports, so it
+  // powers PoE++ cameras itself and the closet hangs no injector (gear.ts). 1U; its nameplate amps are not published.
+  SW48BT: rackItem("SW48BT", "networkSwitch", "PoE++ Switch, 48P", "HPE Aruba", "Instant On 1960 48G 40p Class4 8p Class6 PoE 2XGT 2SFP+ 600W Switch", "JL809A", 1),
   SW48: rackItem("SW48", "networkSwitch", "PoE Switch, 48P", "HPE Aruba", "CX 6100 48G Class4 PoE 4SFP+ 370W Switch", "JL675A", 1, { amps: 3.5, art: "vendor:hpe-aruba/JL675A:front" }),
   // Cisco Meraki, when he picks Meraki for a closet: the MS130 line, which replaced the MS120 and MS125 (end of sale
   // 2025-03-28). Meraki MS130 datasheet: 48P 1.73 x 17.32 x 13.4 in, 1U, 803 W max (6.7 A), 740 W PoE; 24P
