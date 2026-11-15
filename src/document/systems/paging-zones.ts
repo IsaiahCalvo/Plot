@@ -292,9 +292,23 @@ export function ampZones(device: Device): string[] {
 /** A Zone list entry's line voltage: "Classrooms @ 25 V", "Gym (70 V)". */
 const ZONE_VOLTS = /\s*(?:@\s*|\(\s*)(70|25)\s*V\s*\)?\s*$/i;
 
-function zoneEntries(device: Device): { name: string; volts: 70 | 25 | null }[] {
-  // A zone whose name holds a comma is written in quotes: "Classrooms, Offices and Hallways", Gym (hub job 99 gap 2).
+type ZoneEntry = { readonly name: string; readonly volts: 70 | 25 | null };
+
+/** Each Zone text read once: every speaker's Zone was read again for each amplifier and each zone, 11 ms of a settle on Watchung. */
+const entriesByText = new Map<string, readonly ZoneEntry[]>();
+
+function zoneEntries(device: Device): readonly ZoneEntry[] {
   const text = deviceField(device, "zone");
+  let known = entriesByText.get(text);
+  if (!known) {
+    if (entriesByText.size > 4000) entriesByText.clear();
+    entriesByText.set(text, (known = Object.freeze(zoneEntriesOf(text))));
+  }
+  return known;
+}
+
+function zoneEntriesOf(text: string): ZoneEntry[] {
+  // A zone whose name holds a comma is written in quotes: "Classrooms, Offices and Hallways", Gym (hub job 99 gap 2).
   return [...text.matchAll(/"([^"]*)"([^,;]*)|\u201c([^\u201d]*)\u201d([^,;]*)|([^,;"\u201c]+)/g)].flatMap((m) => {
     const raw = `${m[1] ?? m[3] ?? m[5] ?? ""}${m[2] ?? m[4] ?? ""}`;
     const volts = ZONE_VOLTS.exec(raw);
