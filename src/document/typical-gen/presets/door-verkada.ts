@@ -1,7 +1,7 @@
 import type { TypicalSpec } from "../types.ts";
 import { DOOR_A1, DOOR_A1_OSDP, junctionBox } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
-import { ELECTRIC_STRIKE, MORTISE_LOCK_REX } from "./hardware-locks.ts";
+import { ELECTRIC_STRIKE, exitDevice, MORTISE_LOCK_REX, powerTransfer } from "./hardware-locks.ts";
 import { controllerTerminations, REX_HOME, sensorPowerNote, SHIELD_NOTE, VERKADA_DOOR_CONTACT, VERKADA_READER, verkadaDs160, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
 
 /**
@@ -125,6 +125,42 @@ export const DOOR_VERKADA_NO_REX: TypicalSpec = {
       controllerTerminations(A8_CABLES),
       SHIELD_NOTE,
       "No REX: Turn off door-forced-open alerts for this door in Command. Without a REX, every free exit opens the door contact with no REX first, and Verkada logs it as forced open.",
+    ],
+  },
+};
+
+/** A28's QEL exit device on the lock's spot, its latch retraction on L4 and its RX switch on L2, both through the EPT-10. */
+const QEL_BAR = { ...exitDevice({ id: "LK", qel: true }), keyText: "Exit Device with Quiet Electric Latch Retraction (QEL) and RX Switch, 24 VDC" };
+const EPT10 = { ...powerTransfer("PTH", 10), keyText: "Von Duprin, Electric Power Transfer, 10 Wires, EPT-10", productId: "Von Duprin EPT-10", byOthers: false, mount: { heightIn: 42, ref: "floor" as const } };
+const A28_CABLES = A7_CABLES.map((cable) => ({
+  ...cable,
+  conductors: cable.conductors.map((k) => ({
+    ...k,
+    to: k.to.map((to) => (to.part !== "LK" ? to : { ...to, terminal: ({ "Lock +": "QEL 1", "Lock -": "QEL 2", "REX NO": "RX NO", "REX C": "RX C" } as Record<string, string>)[to.terminal] ?? to.terminal })),
+  })),
+}));
+
+/**
+ * A28: A7 with a Von Duprin QEL exit device (electric latch retraction) for the lock and a Von Duprin EPT-10 power
+ * transfer for the hinge (Ringwood Ryerson, hub job 96 gaps 1 and 3: A6 was retyped, so the drawing drew a strike and a
+ * DS160, and the EPT-10 went in as a typed BOM row). Von Duprin Electrical Options booklet: QEL 24 VDC, 1.0 A inrush,
+ * 0.14 A holding, not polarized; the RX switch signals the push bar; EPT-10 for three or more wires through the door.
+ */
+export const DOOR_VERKADA_QEL: TypicalSpec = {
+  ...DOOR_VERKADA_MORTISE,
+  code: "A28",
+  title: "Door Type A28 Layout and Wiring",
+  parts: DOOR_VERKADA_MORTISE.parts.map((p) => (p.id === "LK" ? { ...QEL_BAR, mount: p.mount } : p.id === "PTH" ? EPT10 : p)),
+  cables: A28_CABLES,
+  notes: {
+    heading: "Door Operation",
+    paragraphs: [
+      "Ingress: Valid card read on the Verkada reader energizes the controller's door relay, which retracts the exit device's latch.",
+      "Egress: Free egress at all times by the push bar. The exit device's RX switch provides request-to-exit signal to the controller's REX1 input.",
+      "Fire Alarm Condition: Fail-secure: the latch stays out from the entry side; people can always leave from the inside.",
+      controllerTerminations(A28_CABLES),
+      "The QEL takes 24 VDC, 1.0 A inrush and 0.14 A holding: set the door's lock output to 24 V. Where the controller's lock output or a long run cannot give the inrush, a Von Duprin PS914 with 900-2RS (by others) powers the QEL, switched by the door relay.",
+      SHIELD_NOTE,
     ],
   },
 };

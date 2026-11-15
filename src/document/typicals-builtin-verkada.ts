@@ -1,6 +1,6 @@
 import { cableTypeIdFor } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
-import { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_STRIKE } from "./typical-gen/presets/door-verkada.ts";
+import { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_QEL, DOOR_VERKADA_STRIKE } from "./typical-gen/presets/door-verkada.ts";
 import { DOOR_VERKADA_MAGLOCK } from "./typical-gen/presets/door-verkada-maglock.ts";
 import { DOOR_VERKADA_INTERCOM, DOOR_VERKADA_TD63, DOOR_VERKADA_TD63_EXISTING, DOOR_VERKADA_TD63_NO_REX, DOOR_VERKADA_TK74, DOOR_VERKADA_TS12 } from "./typical-gen/presets/door-verkada-intercom.ts";
 import { DOOR_AIPHONE_IX_DV, DOOR_AIPHONE_IX_SS, DOOR_AIPHONE_IXG_DM7, DOOR_DESK_RELEASE } from "./typical-gen/presets/door-aiphone.ts";
@@ -67,6 +67,13 @@ export const BUILTIN_A7 = verkadaDoor(
   "lib-door-a7", "A", 7, "Verkada Door, Electrified Mortise Lock with REX Switch",
   [part(1, "Door Contact"), READER(2), part(3, "Electrified Mortise Lock with REX Switch", "", "", true), part(4, "Electrified Power Transfer Hinge", "", "", true), part(5, "Junction Box", "", "", true)],
   DOOR_VERKADA_MORTISE, cables("L"),
+);
+
+/** A28: the QEL exit device door through an EPT-10 (Ringwood Ryerson, hub job 96). */
+export const BUILTIN_A28 = verkadaDoor(
+  "lib-door-a28", "A", 28, "Verkada Door, Exit Device with Electric Latch Retraction (QEL), EPT-10",
+  [part(1, "Door Contact"), READER(2), part(3, "Exit Device with Quiet Electric Latch Retraction (QEL) and RX Switch, 24 VDC", "Von Duprin", "QEL98/99", true), part(4, "Electric Power Transfer, 10 Wires", "Von Duprin", "EPT-10"), part(5, "Junction Box", "", "", true)],
+  DOOR_VERKADA_QEL, cables("L"),
 );
 
 export const BUILTIN_A8 = verkadaDoor(
@@ -390,4 +397,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
