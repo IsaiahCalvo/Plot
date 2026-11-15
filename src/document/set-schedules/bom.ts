@@ -454,11 +454,17 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const boxSurge = enclosureGearOf(host).flatMap((g) => g.wall.filter((item) => item.kind === "surge"));
   const boxSurgeParts = new Set(boxSurge.map((item) => item.partNumber.trim().toUpperCase()));
   const boxSurged = new Set(boxSurge.flatMap((item) => item.lands.map((land) => land.deviceId)));
+  const leadControllers: { code: string; users: Device[] }[] = [];
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
     // The part the Devices row prints (deviceGroup's lead), even one a typed Model never names (a BR33 panic button).
     const lead = typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1);
     const lock = lockPart(typical);
+    // A Nyquist controller that names the head end is bought on its Devices row, yet it still takes its C4000 bundle below.
+    if (lead && lead.partNumber.trim().toUpperCase() === "NQ-SYSCTRL" && !lead.byOthers && !lead.existing) {
+      const users = allUsers.filter((device) => !isOwnerFurnished(device));
+      if (users.length) leadControllers.push({ code: typicalCode(typical), users });
+    }
     // The part that names the Device is bought on its Devices row (maker, part, count): listed again here it counted
     // each camera twice (Greenwich PD gap 2, East Brunswick gap 2).
     // A count left in an older library copy's number ("61110-RW6 (Qty 2)") is the row's Qty, not its part number.
@@ -617,8 +623,13 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
-  const controller = [...parts.values()].find((entry) => entry.part.toUpperCase() === "NQ-SYSCTRL" && !entry.byOthers);
-  if (controller && ![...parts.values()].some((entry) => /^NQ-C4000-B\d/i.test(entry.part))) {
+  // The controller may be a part row or the head end's own lead (Lavallette V4, hub job 131 gap 3). A bundle typed under
+  // Other Items stands instead.
+  const leadUsers = leadControllers.flatMap((use) => use.users);
+  const controller = [...parts.values()].find((entry) => entry.part.toUpperCase() === "NQ-SYSCTRL" && !entry.byOthers) ??
+    (leadUsers.length ? { maker: "Bogen", part: "NQ-SYSCTRL", description: "", qty: 1, codes: new Set(leadControllers.map((use) => use.code)), ids: new Set(leadUsers.map((device) => device.id)), systems: new Set<BomSystem>(leadUsers.map((device) => deviceSystem(host, device))), byOthers: false, pole: false } : undefined);
+  const typedBundle = ((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).some((item) => /^NQ-C4000-B\d/i.test((item.partNumber ?? "").trim()));
+  if (controller && !typedBundle && ![...parts.values()].some((entry) => /^NQ-C4000-B\d/i.test(entry.part))) {
     // Existing-wiring zones an amplifier lists count too (Linwood, hub job 112 gap 1).
     const zones = jobZoneCount(host as never);
     const bundle = systemProduct(zones <= 3 ? "nq-c4000-b1" : zones <= 9 ? "nq-c4000-b2" : "nq-c4000-b3");

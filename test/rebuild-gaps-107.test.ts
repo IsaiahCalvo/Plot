@@ -98,3 +98,31 @@ describe("C4000 bundle against the zones it pages (hub job 112 gap 1)", () => {
     }
   });
 });
+
+describe("C4000 bundle when the Nyquist controller names the head end (hub job 131 gap 3, 107 gap 7)", () => {
+  it("buys the bundle by zone count once, and a bundle typed under Other Items stands instead", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-131c-"));
+    try {
+      const ok = async (...argv: string[]): Promise<any> => {
+        const reply = await runCommand(root, argv);
+        if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+        return reply.result;
+      };
+      await ok("job", "new", "N", "--name", "N");
+      await ok("device", "add", "N", "--block", "PA");
+      await ok("device", "add", "N", "--block", "AMP", "--zone", "A, B");
+      // The controller is the head end's own Devices row, not a part row under it.
+      const lead = (await ok("typical", "show", "N", "V17")).parts.find((part: any) => part.key === 1);
+      await ok("typical", "edit", "N", "V17", "--patch", JSON.stringify({ parts: [{ key: 1, maker: "Bogen", description: lead?.description ?? "Nyquist System Controller", partNumber: "NQ-SYSCTRL" }] }));
+      const bom = JSON.stringify(await ok("schedule", "show", "N", "bom"));
+      expect(bom.match(/NQ-C4000-B1/g)?.length).toBe(1);
+      expect(bom).toContain("(2 zones on the job)");
+      await ok("bom", "add", "N", "--description", "Nyquist C4000 Software Bundle, 9 Zones", "--maker", "Bogen", "--part", "NQ-C4000-B2", "--qty", "1");
+      const typed = JSON.stringify(await ok("schedule", "show", "N", "bom"));
+      expect(typed).not.toContain("NQ-C4000-B1");
+      expect(typed).toContain("NQ-C4000-B2");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
