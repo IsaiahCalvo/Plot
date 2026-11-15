@@ -59,7 +59,7 @@ function stackHtml(): string {
   const s = session!;
   const seg = (order: RenumberOrder, label: string): string =>
     `<button type="button" class="seg-item" data-renumber-order="${order}" aria-pressed="${s.order === order}" aria-label="${esc(label)}">${esc(label)}</button>`;
-  const count = s.ids.length === 1 ? "1 Device" : `${s.ids.length} Devices`;
+  const count = s.ids.length === 1 ? "1 Block" : `${s.ids.length} Blocks`;
   const left = s.order === "click" ? ` · ${Math.max(0, s.ids.length - s.clicked.length)} left to click` : "";
   return `
     <div class="command-cards"><span class="grow"></span>
@@ -142,7 +142,7 @@ function apply(): void {
   const ids = orderedIds();
   const count = ids.length;
   endRenumber();
-  editHost.peek()?.run({ type: "renumberDevices", deviceIds: ids }, count === 1 ? "Renumbered 1 Device" : `Renumbered ${count} Devices`);
+  editHost.peek()?.run({ type: "renumberDevices", deviceIds: ids }, count === 1 ? "Renumbered 1 Block" : `Renumbered ${count} Blocks`);
 }
 
 function onKey(event: KeyboardEvent): void {
@@ -216,11 +216,11 @@ export function startRenumber(order: RenumberOrder = "rows", moved = false): boo
       const plan = [...plans][0]!;
       host.open(plan);
       // The pick on the riser names the riser page: name the plan, so the walk there has its Devices.
-      panelAction.peek()?.({ type: "selectItems", sheetId: plan, items: picked.filter((id) => desk.document.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === plan)).map((id) => ({ kind: "device" as const, id })) }, `Sheet ${drawingNumber(plan)}`);
+      panelAction.peek()?.({ type: "selectItems", sheetId: plan, items: picked.filter((id) => desk.document.devices.some((device) => device.id === id && device.placement.kind === "placed" && device.placement.sheetId === plan)).map((id) => ({ kind: "device" as const, id })) }, `Page ${drawingNumber(plan)}`);
       requestAnimationFrame(() => requestAnimationFrame(() => void startRenumber(order, true)));
       return true;
     }
-    editHost.peek()?.say(plans.size > 1 ? `These Devices are on ${plans.size} plans. Pick them on one plan to renumber them.` : "Pick the Devices to renumber first", "error");
+    editHost.peek()?.say(plans.size > 1 ? `These Blocks are on ${plans.size} plans. Pick them on one plan to renumber them.` : "Pick the Blocks to renumber first", "error");
     return false;
   }
   session = { sheetId: desk.sheet.id, ids, order, clicked: [] };
@@ -242,7 +242,7 @@ export function startRenumber(order: RenumberOrder = "rows", moved = false): boo
 
 registerCommand({
   id: "renumber",
-  label: "Renumber Devices",
+  label: "Renumber Blocks",
   icon: "renumber",
   words: "number sequence order tags walking",
   run: () => void startRenumber(),

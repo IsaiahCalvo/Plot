@@ -80,7 +80,7 @@ export function startMovePlan(): void {
   const d = editDesk();
   const blocked = movePlanBlocked();
   if (!d || blocked) {
-    editHost.peek()?.say(blocked ?? "Open a Sheet first", "error");
+    editHost.peek()?.say(blocked ?? "Open a Page first", "error");
     return;
   }
   active = { sheetId: d.sheet.id };

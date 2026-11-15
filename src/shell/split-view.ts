@@ -374,7 +374,7 @@ function sheetWords(document: PlotDocument, sheetId: string): string {
 export function contentWords(document: PlotDocument, content: PaneContent): string {
   if (content.kind === "sheet") return sheetWords(document, content.sheetId);
   if (content.kind === "table") return tableSpec(content.table).title;
-  return "Pick a Sheet or a table";
+  return "Pick a Page or a table";
 }
 
 function contentIcon(content: PaneContent): IconName {
@@ -385,9 +385,9 @@ function headHtml(document: PlotDocument, content: PaneContent): string {
   const words = contentWords(document, content);
   return `
     <header class="split-head">
-      <button type="button" class="split-pick" data-split-pick aria-haspopup="menu" title="Show another Sheet or table in this pane">${icon(contentIcon(content))}<span class="split-pick-words">${escapeHtml(words)}</span>${icon("chev", 12)}</button>
+      <button type="button" class="split-pick" data-split-pick aria-haspopup="menu" title="Show another Page or table in this pane">${icon(contentIcon(content))}<span class="split-pick-words">${escapeHtml(words)}</span>${icon("chev", 12)}</button>
       <span class="split-head-fill"></span>
-      ${content.kind === "sheet" ? `<button type="button" class="icon-btn" data-split-work aria-label="Work in this pane" title="Work in this pane (or click the Sheet)">${icon("pencil")}</button>` : ""}
+      ${content.kind === "sheet" ? `<button type="button" class="icon-btn" data-split-work aria-label="Work in this pane" title="Work in this pane (or click the Page)">${icon("pencil")}</button>` : ""}
       <button type="button" class="icon-btn" data-split-close aria-label="Close this pane" title="Close this pane">${icon("x")}</button>
     </header>
     <div class="split-body" data-split-body></div>`;
@@ -414,12 +414,12 @@ function buildView(view: PaneView, index: number, document: PlotDocument, conten
     view.sheet.onPress = (event, deviceId) => pressInPane(index, event, deviceId);
     view.sheet.onCamera = (cam) => followPane(index, cam);
   } else if (tableGone(document, content)) {
-    body.innerHTML = `<div class="split-empty"><p>That table is gone. It went with its Sheet.</p><button type="button" class="btn" data-split-pick>Pick a Sheet or a table</button></div>`;
+    body.innerHTML = `<div class="split-empty"><p>That table is gone. It went with its Page.</p><button type="button" class="btn" data-split-pick>Pick a Page or a table</button></div>`;
   } else if (content.kind === "table" && host) {
     body.classList.add("is-table");
     view.table = mountPaneGrid({ slot: body, document, kind: content.table, handlers: host.gridHandlers });
   } else {
-    body.innerHTML = `<div class="split-empty"><p>This pane is empty.</p><button type="button" class="btn" data-split-pick>Pick a Sheet or a table</button></div>`;
+    body.innerHTML = `<div class="split-empty"><p>This pane is empty.</p><button type="button" class="btn" data-split-pick>Pick a Page or a table</button></div>`;
   }
 }
 

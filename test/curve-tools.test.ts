@@ -33,7 +33,7 @@ describe("Circle tangent to 2 and to 3", () => {
     expect(shapes.menu.map((entry) => (entry.kind === "tool" ? entry.tool : ""))).toEqual(expect.arrayContaining(["ttr", "ttt"]));
     expect(argsFor("ttr", 0, {})).toEqual(["radius"]);
     expect(argsFor("ttt", 0, {})).toEqual([]);
-    expect(editPromptText("ttt", { picking: false, step: 2, picked: 0 })).toBe("Pick the third Shape");
+    expect(editPromptText("ttt", { picking: false, step: 2, picked: 0 })).toBe("Pick the third Annotation");
   });
 });
 

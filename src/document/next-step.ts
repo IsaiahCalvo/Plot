@@ -76,7 +76,7 @@ export function nextStep(host: NextStepHost): NextStep | null {
     return { kind: "scale", label: "Set the scale", why: "Click two points and type the real length between them.", sheetId: unscaled.id };
   }
   if (host.deviceCount === 0) {
-    return { kind: "devices", label: "Place Devices", why: "Drag them from the Stencil onto the plan." };
+    return { kind: "devices", label: "Place Blocks", why: "Drag them from the Template onto the plan." };
   }
   // A door job from blank (2026-11-09): ten "Door" Blocks bring no Typical, so no parts, cable or detail, and the
   // card went on to Issue, which said "7 facts missing" in one folded line.
@@ -126,7 +126,7 @@ export function nextStep(host: NextStepHost): NextStep | null {
   }
   if ((host.lensWithNoHead ?? 0) > 0) {
     const n = host.lensWithNoHead!;
-    return { kind: "lens", label: `Add a LENS head end for ${n} ${n === 1 ? "Device" : "Devices"}`, why: "Strobes and lockdown buttons land on it. Click the plan by its closet to drop one." };
+    return { kind: "lens", label: `Add a LENS head end for ${n} ${n === 1 ? "Block" : "Blocks"}`, why: "Strobes and lockdown buttons land on it. Click the plan by its closet to drop one." };
   }
   // A second new-job walk (2026-11-09) went from the closet straight to Issue: the cover and
   // every title block printed with no site address, where SE-011's cover leads with it.

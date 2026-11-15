@@ -40,7 +40,7 @@ describe("a moved closet tag", () => {
     doc = act(doc, { type: "placeClosetSpot", closetId: mdf!.id, sheetId: "B1", at: { xIn: 4, yIn: 4 } });
     doc = act(doc, { type: "placeClosetSpot", closetId: idf!.id, sheetId: "B1", at: { xIn: 30, yIn: 4 } });
     const moved = act(doc, { type: "placeClosetSpot", closetId: idf!.id, sheetId: "B1", at: { xIn: 8.2, yIn: 4 } });
-    expect(rehomedWords(doc as never, moved as never)).toBe("1 Device now runs to IDF 1");
+    expect(rehomedWords(doc as never, moved as never)).toBe("1 Block now runs to IDF 1");
     const nudged = act(doc, { type: "placeClosetSpot", closetId: idf!.id, sheetId: "B1", at: { xIn: 30.5, yIn: 4 } });
     expect(rehomedWords(doc as never, nudged as never)).toBe("");
   });

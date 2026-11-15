@@ -159,7 +159,7 @@ function legendTableHits(doc: PlotDocument, items: readonly FrontItem[], pageH: 
     const pane = item.text.startsWith("Place Devices") ? "stencil" : item.text.startsWith("Give a Device a cable") ? "typicals" : "";
     if (!pane) continue;
     const size = item.sizePt / 72;
-    out.push(hitRect({ x: item.x, y: item.y - size * 1.05, w: item.text.length * size * 0.5 + 0.2, h: size * 1.5 }, `data-open-left="${pane}"`, pane === "stencil" ? "Double-click for the Stencil" : "Double-click for the Typicals and Cable Types"));
+    out.push(hitRect({ x: item.x, y: item.y - size * 1.05, w: item.text.length * size * 0.5 + 0.2, h: size * 1.5 }, `data-open-left="${pane}"`, pane === "stencil" ? "Double-click for the Template" : "Double-click for the Typicals and Cable Types"));
   }
   const seen = new Set<string>();
   for (const item of items) {
@@ -228,7 +228,7 @@ function listHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[]):
     const row = rowOf(box, boxes);
     // Only the number column starts a row.
     if (Math.abs(row.x - box.x) > 0.002) continue;
-    over.push(hitRect(row, `data-open-page="${esc(target.id)}"`, `${item.text.trim()} ${target.titleBlock.drawingTitle || target.name}: double-click to open the Sheet`));
+    over.push(hitRect(row, `data-open-page="${esc(target.id)}"`, `${item.text.trim()} ${target.titleBlock.drawingTitle || target.name}: double-click to open the Page`));
     const table = tables.find((one) => Math.abs(one.x - row.x) < 0.002);
     if (table) {
       const top = Math.min(table.y, row.y);
@@ -238,7 +238,7 @@ function listHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[]):
   }
   // The head over each table: its caption and its header cells.
   const HEAD_IN = 1.6;
-  for (const table of tables) under.push(hitRect({ x: table.x, y: Math.max(0, table.y - HEAD_IN), w: table.w, h: Math.min(HEAD_IN, table.y) }, `data-open-left="sheets"`, "Drawing List: double-click for the Sheets"));
+  for (const table of tables) under.push(hitRect({ x: table.x, y: Math.max(0, table.y - HEAD_IN), w: table.w, h: Math.min(HEAD_IN, table.y) }, `data-open-left="sheets"`, "Drawing List: double-click for the Pages"));
   const caption = (words: string): TextItem | undefined => texts.find((item) => item.bold && item.text === words);
   const inList = (box: BoxItem): boolean => tables.some((table) => box.x >= table.x - 0.002 && box.x < table.x + table.w && box.y >= table.y - HEAD_IN && box.y < table.y + table.h);
   const below = (from: TextItem, to: TextItem | undefined): Area | null => {

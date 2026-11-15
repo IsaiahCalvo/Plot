@@ -84,7 +84,7 @@ export function paintMinimap(): void {
   const seen = visibleRect(d.desk, fit);
   const frozen = sheetFrozen();
   box.classList.toggle("is-frozen", frozen);
-  box.title = frozen ? "The Sheet stays still in Viewport mode. Press Done, then click here to move around it." : "";
+  box.title = frozen ? "The Page stays still in Viewport mode. Press Done, then click here to move around it." : "";
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
     <rect class="mm-paper" x="${n(fit.ox)}" y="${n(fit.oy)}" width="${n(paper.widthIn * fit.scale)}" height="${n(paper.heightIn * fit.scale)}" rx="1" />
     <path class="mm-lines" d="${shapes}" />${devices}

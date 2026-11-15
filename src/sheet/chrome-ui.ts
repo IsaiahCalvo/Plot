@@ -112,7 +112,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-rail-window="project">${icon("file")}<span>Project settings…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" id="save-plot" ${input.busy ? "disabled" : ""}>${icon("save")}<span>Save now</span><kbd>${keyText("save")}</kbd></button>
-        <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Sheet</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Page</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("file")}<span>New Project…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another job…</span></button>
@@ -191,9 +191,9 @@ export function renderOpenPlotsDialogHtml(input: {
 export function renderEmptyDeskActionsHtml(_kind: "project"): string {
   return `
           <div class="desk-empty" data-empty-desk>
-            <p class="desk-empty-note">This Project has no Sheets yet.</p>
+            <p class="desk-empty-note">This Project has no Pages yet.</p>
             <div class="desk-empty-actions">
-              <button type="button" class="p-btn is-primary" data-add-sheet="B">Add Sheet</button>
+              <button type="button" class="p-btn is-primary" data-add-sheet="B">Add Page</button>
             </div>
           </div>`;
 }

@@ -96,7 +96,7 @@ describe("bughunt 12", { timeout: 60000 }, () => {
     expect(words.indexOf("sheetDeleteRefusal(sheet)")).toBeLessThan(words.indexOf("brings it all back."));
     const sheet = (kind: string) => ({ ...doc().sections[1]!.sheets[0]!, kind }) as never;
     expect(sheetDeleteRefusal(sheet("riser"))).toMatch(/^Plot draws the riser from your closets/);
-    expect(sheetDeleteRefusal(sheet("detail"))).toMatch(/^Plot lays out Detail Sheets/);
+    expect(sheetDeleteRefusal(sheet("detail"))).toMatch(/^Plot lays out Detail Pages/);
     expect(sheetDeleteRefusal(sheet("plan"))).toBeNull();
     expect(sheetHoldsText({ shapes: 0, notes: 0, markers: 0, views: 0 } as never)).toBe("You drew nothing on it, so nothing else goes.");
   });

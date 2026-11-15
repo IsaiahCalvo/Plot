@@ -18,7 +18,7 @@ export function groupCableAction(field: HTMLInputElement | HTMLTextAreaElement):
   const deviceIds = linkDeviceIds(field);
   if (!shown || deviceIds.length === 0) return null;
   const text = field.value.trim();
-  const who = `${deviceIds.length} Devices`;
+  const who = `${deviceIds.length} Blocks`;
   if (/^(default|auto)$/i.test(text)) return { action: { type: "setDeviceCable", deviceIds, value: "default" }, done: `${who} take their Typical's cable` };
   try {
     const value = parseCableText(text, shown.cableTypes);

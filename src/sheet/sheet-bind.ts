@@ -107,7 +107,7 @@ function onKey(event: KeyboardEvent): void {
       return;
     }
     if (index === where.index) {
-      sheetHost.peek()?.say(`${drawingNumber(found.id)} is already the ${step < 0 ? "first" : "last"} Sheet in Section ${where.letter}. Its menu moves it to another Section.`);
+      sheetHost.peek()?.say(`${drawingNumber(found.id)} is already the ${step < 0 ? "first" : "last"} Page in Section ${where.letter}. Its menu moves it to another Section.`);
       return;
     }
     moveSheetTo(found.id, where.letter, index);

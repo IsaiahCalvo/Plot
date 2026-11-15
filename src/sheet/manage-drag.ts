@@ -61,7 +61,7 @@ function markerDown(event: PointerEvent, node: HTMLElement): void {
     if (!from) return;
     const delta = held(last);
     const sheetId = editDesk()?.sheet.id;
-    if (sheetId) send({ type: "moveMarker", sheetId, markerId, ...delta }, "Moved the Marker");
+    if (sheetId) send({ type: "moveMarker", sheetId, markerId, ...delta }, "Moved the Keynote");
   };
   window.addEventListener("pointermove", move, true);
   window.addEventListener("pointerup", up, true);
@@ -112,7 +112,7 @@ function unplacedDown(event: PointerEvent, button: HTMLElement): void {
       return;
     }
     const at = desk.pointFromEvent(last);
-    send({ type: "placeUnplacedDevice", sheetId: desk.sheet.id, deviceId, xIn: at.xIn, yIn: at.yIn }, `Placed ${button.textContent?.trim() ?? "the Device"}`);
+    send({ type: "placeUnplacedDevice", sheetId: desk.sheet.id, deviceId, xIn: at.xIn, yIn: at.yIn }, `Placed ${button.textContent?.trim() ?? "the Block"}`);
   };
   window.addEventListener("pointermove", move, true);
   window.addEventListener("pointerup", up, true);
@@ -157,7 +157,7 @@ function onKeyDown(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopImmediatePropagation();
     copyMarker(marker);
-    if (letter === "x") send({ type: "deleteMarker", sheetId: desk.sheet.id, markerId: marker.id }, "Cut the Marker");
+    if (letter === "x") send({ type: "deleteMarker", sheetId: desk.sheet.id, markerId: marker.id }, "Cut the Keynote");
     return;
   }
   const step = mod ? null : nudgeDelta(event.key, event);
@@ -167,7 +167,7 @@ function onKeyDown(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopImmediatePropagation();
   // One Undo step for a burst of presses, as a Device nudge is.
-  burstAction.peek()?.(`nudge:marker:${selection.markerId}`, { type: "moveMarker", sheetId: desk.sheet.id, markerId: selection.markerId, ...delta }, "Nudge", "Nudged the Marker");
+  burstAction.peek()?.(`nudge:marker:${selection.markerId}`, { type: "moveMarker", sheetId: desk.sheet.id, markerId: selection.markerId, ...delta }, "Nudge", "Nudged the Keynote");
 }
 
 export function bindManageDrags(): void {

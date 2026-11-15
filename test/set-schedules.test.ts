@@ -189,7 +189,7 @@ describe("schedule Sheets", () => {
     document = applyAction({ document, action: { type: "editTitleBlockField", sheetId: "I1", edit: { field: "drawingTitle", value: "Points, Level 1" } } });
     document = applyAction({ document, action: { type: "renameProject", name: "Renamed" } });
     expect(allSheets(document).find((sheet) => sheet.id === "I1")?.titleBlock.drawingTitle).toBe("Points, Level 1");
-    expect(() => applyAction({ document, action: { type: "duplicateSheet", sheetId: "I1", buildingFloor: 1, bringDevices: false } })).toThrow(/not a schedule or detail Sheet/);
+    expect(() => applyAction({ document, action: { type: "duplicateSheet", sheetId: "I1", buildingFloor: 1, bringDevices: false } })).toThrow(/not a schedule or detail Page/);
     document = applyAction({ document, action: { type: "deleteSheet", sheetId: "I1", devices: "unplace" } });
     expect(allSheets(document).some((sheet) => setScheduleKindOfSheet(sheet) === "access")).toBe(false);
   });

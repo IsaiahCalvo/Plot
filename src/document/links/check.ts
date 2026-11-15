@@ -300,12 +300,12 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     const owners = new Set(same.map((run) => (run.a.kind === "device" ? run.a.deviceId : run.id)));
     const ruled = typicals.size === 1 ? [...typicals][0] : null;
     const why = ruled?.cableLabelRule.trim() && owners.size > 1
-      ? ` They come from Type ${typicalCode(ruled)}'s label rule ${ruled.cableLabelRule.trim()}: check its legend says which letters are the floor and which the Device number.`
+      ? ` They come from Type ${typicalCode(ruled)}'s label rule ${ruled.cableLabelRule.trim()}: check its legend says which letters are the floor and which the Block number.`
       : " Give each its own label.";
     out.push(finding("Tag", `ctag:${first.id}`, `${countWord(same.length)} cables share tag ${cableTag(host, first)}.${why}`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
   }
   for (const same of seen.values()) {
-    if (same.length > 1) out.push(finding("Tag", `twice:${same[0]!.id}`, `${same.length} Devices are tagged ${same[0]!.name}.`, { deviceId: same[0]!.id }));
+    if (same.length > 1) out.push(finding("Tag", `twice:${same[0]!.id}`, `${same.length} Blocks are tagged ${same[0]!.name}.`, { deviceId: same[0]!.id }));
   }
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "problem" ? -1 : 1));
 }

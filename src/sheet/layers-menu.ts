@@ -80,7 +80,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   const rows = input.colorsOnly
     ? ""
     : `${item("rename", "Rename", icon("text", 14))}
-      ${item("select", onIt.length > 0 ? `Select everything on it (${onIt.length})` : "Nothing on it on this Sheet", icon("select", 14), onIt.length === 0)}
+      ${item("select", onIt.length > 0 ? `Select everything on it (${onIt.length})` : "Nothing on it on this Page", icon("select", 14), onIt.length === 0)}
       ${item("isolate", "Isolate", icon("layers", 14))}
       ${isolated ? item("unisolate", "Unisolate", icon("eye", 14)) : ""}
       ${vp ? item("view-hide", viewHidden ? `Show in ${layerViewName(desk.sheet, vp)}` : `Hide in ${layerViewName(desk.sheet, vp)} only`, icon(viewHidden ? "viewEye" : "viewEyeOff", 14)) : ""}

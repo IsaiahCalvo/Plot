@@ -101,7 +101,7 @@ function next(): void {
   if (!session) return;
   const items = session.items.length > 0 ? session.items : currentItems();
   if (items.length === 0) {
-    editHost.peek()?.say("Pick at least one Shape or Device first", "error");
+    editHost.peek()?.say("Pick at least one Annotation or Block first", "error");
     return;
   }
   if (session.kind === "isolate") {
@@ -162,7 +162,7 @@ function onPointer(event: PointerEvent): void {
   }
   const layerId = hit ? layerIdsOf([hit])[0] : undefined;
   if (!layerId) {
-    editHost.peek()?.say("Click a Shape or Device on the Layer you want", "error");
+    editHost.peek()?.say("Click an Annotation or Block on the Layer you want", "error");
     return;
   }
   const items = session.items;

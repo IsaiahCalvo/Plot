@@ -786,7 +786,7 @@ export type IssueReaderMeta = {
 
 export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: IssueReaderMeta = {}): Promise<Uint8Array> {
   if (pages.length === 0) {
-    throw new Error("This Project has no Sheets to Issue");
+    throw new Error("This Project has no Pages to Issue");
   }
   const doc = await PDFDocument.create({ updateMetadata: false });
   // A viewer's tab read the file name's path or "Untitled", and Properties was empty (hand-off walk, 2026-11-09).

@@ -54,14 +54,14 @@ describe("the Cable Types table (UI audit 40)", () => {
 
   it("a cable in use says what uses it and what to do", () => {
     const a1 = school.cableTypes.find((type) => type.code === "A1")!;
-    expect(refusal(school, a1.id)).toMatch(/^\d+ Devices and \d+ Typicals use cable A1\. Give them another cable first$/);
+    expect(refusal(school, a1.id)).toMatch(/^\d+ Blocks and \d+ Typicals use cable A1\. Give them another cable first$/);
   });
 
   it("one user reads in the singular", () => {
     const inSpec = (spec: unknown, id: string): boolean => (spec as { kind?: string; items?: { cableTypeId: string }[] } | null)?.kind === "list" && Boolean((spec as { items: { cableTypeId: string }[] }).items.some((item) => item.cableTypeId === id));
     const solo = school.cableTypes.find((type) => school.devices.filter((d) => inSpec(d.cable, type.id)).length + school.typicals.filter((t) => inSpec(t.defaultCable, type.id)).length === 1);
     if (!solo) return;
-    expect(refusal(school, solo.id)).toMatch(new RegExp(`^1 (Device|Typical) uses cable ${solo.code}\\. Give it another cable first$`));
+    expect(refusal(school, solo.id)).toMatch(new RegExp(`^1 (Block|Typical) uses cable ${solo.code}\\. Give it another cable first$`));
   });
 
   it("an error shows in the tip under its field, never below the fold, and Esc puts back the saved value", () => {

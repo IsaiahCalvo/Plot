@@ -110,7 +110,7 @@ export function settle(layout: HandLayout, part: HandPart, view: View, xIn: numb
   const n = part.units ?? 1;
   if (want) {
     const rack = findBox(layout, want.rack);
-    if (!rack || partOf(rack.part)?.role !== "rack") throw new HandGearError(`There is no rack "${want.rack}" on this Sheet.`);
+    if (!rack || partOf(rack.part)?.role !== "rack") throw new HandGearError(`There is no rack "${want.rack}" on this Page.`);
     if (part.role !== "rackGear") throw new HandGearError(`${part.label} does not go in a rack. Put it on the wall.`);
     const units = partOf(rack.part)?.units ?? 0;
     const u = want.u ?? freeU(layout, rack, n, units - n + 1, ignore);

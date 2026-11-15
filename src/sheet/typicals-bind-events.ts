@@ -109,7 +109,7 @@ function onClick(event: MouseEvent): void {
   const tagStyle = hit("[data-ty-tag-style]");
   if (tagStyle) {
     const style = tagStyle.dataset.tyTagStyle as "auto" | "name" | "bubble";
-    send({ type: "setTagStyle", style }, style === "bubble" ? "Tags show split bubbles" : style === "name" ? "Tags show names only" : "Tags follow the Devices");
+    send({ type: "setTagStyle", style }, style === "bubble" ? "Tags show split bubbles" : style === "name" ? "Tags show names only" : "Tags follow the Blocks");
     return;
   }
   const tagFit = hit("[data-ty-tag-fit]");
@@ -173,7 +173,7 @@ function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId:
   }
   const blockClear = hit("[data-ty-block-clear]");
   if (blockClear) {
-    send({ type: "setBlockDefaultTypical", blockId: blockClear.dataset.tyBlockClear ?? "", typicalId: null }, "New Devices of that Block take no Typical");
+    send({ type: "setBlockDefaultTypical", blockId: blockClear.dataset.tyBlockClear ?? "", typicalId: null }, "New drops of that Block take no Typical");
     return;
   }
   if (hit("[data-ty-duplicate]")) {
@@ -206,7 +206,7 @@ function onChange(event: Event): void {
   if (!inPane(field)) return;
   if (field instanceof HTMLSelectElement && field.dataset.tyBlockGive !== undefined) {
     const typical = openTypical();
-    if (typical && field.value) send({ type: "setBlockDefaultTypical", blockId: field.value, typicalId: typical.id }, `New Devices of that Block take ${typical.family}${typical.number}`);
+    if (typical && field.value) send({ type: "setBlockDefaultTypical", blockId: field.value, typicalId: typical.id }, `New drops of that Block take ${typical.family}${typical.number}`);
     return;
   }
   if (field instanceof HTMLInputElement && field.dataset.tyImport !== undefined) {

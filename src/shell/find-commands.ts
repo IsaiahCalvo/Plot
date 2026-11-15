@@ -41,7 +41,7 @@ export function findItemCommands(document: PlotDocument, raw: string, moves: Fin
     const where = device.placement.kind === "placed" ? "" : ", Unplaced";
     found.push({
       score: TAG_SCORE[rank] ?? 45,
-      command: { id: `find:device:${device.id}`, label: `${device.name}${where}`, icon: "block", key: "Device", run: () => moves.showDevice(device.id) },
+      command: { id: `find:device:${device.id}`, label: `${device.name}${where}`, icon: "block", key: "Block", run: () => moves.showDevice(device.id) },
     });
   }
   for (const closet of closetsOf(document)) {

@@ -105,7 +105,7 @@ describe("drawing a divider across a Zone splits it", () => {
     history.checkpoint({ document: lobby, label: "start", policy: "normal" });
     const action: Action = { type: "drawZoneDivider", sheetId: S, a: P(9, 2.1), b: P(9, 7.9) };
     const split = apply(lobby, action);
-    expect(historyLabel(action)).toBe("Zone divider");
+    expect(historyLabel(action)).toBe("Location divider");
     history.checkpoint({ document: split, label: "Zone divider", policy: "normal" });
     const undone = history.undo()!.document;
     expect(zones(undone)).toHaveLength(1);

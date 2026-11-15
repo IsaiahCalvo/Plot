@@ -73,9 +73,9 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   opening: { label: "Opening", icon: "opening", key: "OP" },
   // AutoCAD's HATCH: H, or BH (BHATCH). Click inside a closed area to fill it.
   hatch: { label: "Hatch", icon: "hatch", key: "H", alias: "BH" },
-  zone: { label: "Zone", icon: "zone", key: "Z" },
+  zone: { label: "Location", icon: "zone", key: "Z" },
   // Rayon's Zone divider is DV in both its shortcut sets; typed, then Enter.
-  divider: { label: "Zone divider", icon: "divider", key: "DV" },
+  divider: { label: "Location divider", icon: "divider", key: "DV" },
   // A cable route: home run, conduit, J-hooks or tray. Typed PW, then Enter.
   pathway: { label: "Pathway", icon: "route", key: "PW" },
   // AutoCAD has no match line command; ML is the name drafters say.

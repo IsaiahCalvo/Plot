@@ -91,7 +91,7 @@ function arcsAt(source: Shape, geom: Round, angles: readonly number[]): Shape[] 
   const sweep = geom.kind === "arc" ? sweepCcw(geom.startRad, geom.endRad) : Math.PI * 2;
   const rel = [...new Set(angles.map((a) => normalizeAngle(a - start)))].filter((d) => d > (geom.kind === "arc" ? 1e-6 : -1) && d < sweep - 1e-6).sort((a, b) => a - b);
   const edges = geom.kind === "arc" ? [0, ...rel, sweep] : [...rel, rel[0]! + Math.PI * 2];
-  if (geom.kind === "circle" && rel.length < 2) throw new Error("A Circle needs two cuts. Use Divide, or Break it where two Shapes cross it.");
+  if (geom.kind === "circle" && rel.length < 2) throw new Error("A Circle needs two cuts. Use Divide, or Break it where two Annotations cross it.");
   if (edges.length < 3 && geom.kind === "arc") throw new Error("Pick a point inside the Arc");
   const make = (a: number, b: number): Shape => ({
     ...source,
@@ -107,7 +107,7 @@ function piecesOf(source: Shape, pieces: Point[][], closed: boolean): Shape[] {
 
 export type BreakMode = "point" | "crossings" | "gap";
 
-export const CLOSED_AT_POINT = "Closed Shapes like Circles can't break at one point";
+export const CLOSED_AT_POINT = "Closed Annotations like Circles can't break at one point";
 
 /** Where `point` lands on an Arc, as an angle past its start: off the Arc, the nearer end (AutoCAD uses "the nearest point on the object"). */
 function onArc(geom: Extract<ShapeGeom, { kind: "arc" }>, point: Point): number {
@@ -220,7 +220,7 @@ export function breakShapeOn(sheet: Sheet, input: { shapeId: string; point: Poin
   const shape = requireShape(sheet, input.shapeId);
   if (input.mode === "gap") {
     const made = gapPieces(shape, input.point, input.second ?? input.point);
-    if (made.length === 0) throw new Error("That takes off the whole Shape. Use Erase instead.");
+    if (made.length === 0) throw new Error("That takes off the whole Annotation. Use Erase instead.");
     return { sheet: replaceWith(sheet, [shape.id], made), made };
   }
   // AutoCAD's Break at Point: "Closed objects such as circles cannot be broken at a single point."
@@ -238,7 +238,7 @@ export function breakShapeOn(sheet: Sheet, input: { shapeId: string; point: Poin
     made = piecesOf(shape, cutPath(path, stations), path.closed);
   }
   if (made.length < 1 || (made.length < 2 && !pathOf(geom)?.closed)) {
-    throw new Error(input.mode === "point" ? "Pick a point inside the Shape, not at its end" : "No other Shape crosses it");
+    throw new Error(input.mode === "point" ? "Pick a point inside the Annotation, not at its end" : "No other Annotation crosses it");
   }
   return { sheet: replaceWith(sheet, [shape.id], made), made };
 }
@@ -267,6 +267,6 @@ export function divideShapeOn(sheet: Sheet, input: { shapeId: string; count?: nu
     for (let s = step; s < length - MIN_PIECE_IN; s += step) stations.push(s);
     made = piecesOf(shape, cutPath(path, stations), path.closed);
   }
-  if (made.length < 2) throw new Error("That piece is longer than the Shape");
+  if (made.length < 2) throw new Error("That piece is longer than the Annotation");
   return { sheet: replaceWith(sheet, [shape.id], made), made };
 }

@@ -77,7 +77,7 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
     : "";
   const rows = `
     ${row("Camera", stat(optics.product))}
-    ${row("Heading", input({ edit: "cone-heading", value: num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG), label: "Heading", unit: "°", numeric: true, data: `${who} title="0 points up the sheet, 90 right"` }))}
+    ${row("Heading", input({ edit: "cone-heading", value: num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG), label: "Heading", unit: "°", numeric: true, data: `${who} title="0 points up the page, 90 right"` }))}
     ${headsRow}
     ${zoomRow}
     ${row("Purpose", purposeValue)}

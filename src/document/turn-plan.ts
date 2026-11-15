@@ -28,7 +28,7 @@ export type PlanTurn = 90 | -90;
 /** Why the plan cannot turn, in his words, or null when it can. */
 export function planTurnRefusal(sheet: Sheet): string | null {
   const underlay = sheet.viewport.underlay;
-  if (!underlay) return "This Sheet has no floor plan to rotate. Place one first.";
+  if (!underlay) return "This Page has no floor plan to rotate. Place one first.";
   if (underlay.source.kind !== "pdf") return "Rotate plan turns a PDF floor plan. Turn the picture before you place it.";
   if (isLayerLocked(sheet.layerStates, underlay.layerId)) return "The floor plan's Layer is locked. Unlock it to rotate the plan.";
   return null;

@@ -116,7 +116,7 @@ describe("a match line is a Shape", () => {
     const doc = twoPlans();
     const id = findSheet(doc, "B1")!.shapes.at(-1)!.id;
     expect(lineOf(apply(doc, { type: "setMatchLineTarget", sheetId: "B1", shapeId: id, targetSheetId: null })).targetSheetId).toBeNull();
-    expect(() => apply(doc, { type: "setMatchLineTarget", sheetId: "B1", shapeId: id, targetSheetId: "B1" })).toThrow(/another Sheet/);
+    expect(() => apply(doc, { type: "setMatchLineTarget", sheetId: "B1", shapeId: id, targetSheetId: "B1" })).toThrow(/another Page/);
     expect(() => apply(doc, { type: "setMatchLineTarget", sheetId: "B1", shapeId: id, targetSheetId: "B9" })).toThrow(/not in this Project/);
   });
 

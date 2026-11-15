@@ -73,8 +73,8 @@ function buildingRow(document: PlotDocument, sheet: Sheet): string {
 function sheetRows(document: PlotDocument, sheet: Sheet): string {
   const { row, input, esc } = ppKit;
   const who = `data-sheet-id="${esc(sheet.id)}"`;
-  const name = row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: who }));
-  const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", kind: "floor", value: floorLabel(sheet.buildingFloor), label: "Building floor", data: who }));
+  const name = row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Page name", data: who }));
+  const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", kind: "floor", value: floorLabel(sheet.buildingFloor), label: "Floor", data: who }));
   const scale = sheet.kind === "plan" || sheet.viewport.underlay ? scaleRow(document, sheet) : "";
   return `${name}${floor}${buildingRow(document, sheet)}${scale}`;
 }
@@ -82,7 +82,7 @@ function sheetRows(document: PlotDocument, sheet: Sheet): string {
 /** Duplicate stays a door on the phone, where there are no Sheet tabs to right-click. */
 function duplicateHtml(document: PlotDocument, sheet: Sheet): string {
   if (isGeneratedPage(document, sheet)) return "";
-  return `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor" ${ppKit.canEdit() ? "" : "disabled"}>${icon("copy", 14)}Duplicate Sheet…</button></div>`;
+  return `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Page onto a new floor" ${ppKit.canEdit() ? "" : "disabled"}>${icon("copy", 14)}Duplicate Page…</button></div>`;
 }
 
 /**
@@ -103,7 +103,7 @@ function titleBlockRail(document: PlotDocument, sheet: Sheet): string {
 function kindWordOf(document: PlotDocument, block: Block): string {
   const label = blockLabel(document, block);
   const words = label.replace(/ \([^)]*\)$/, "");
-  return words === label ? `${words} Device` : words.toLowerCase();
+  return words === label ? `${words} Block` : words.toLowerCase();
 }
 
 const noTypicalCache = new WeakMap<PlotDocument, Map<string, { sheetId: string; deviceIds: string[]; kindWord: string }>>();
@@ -314,7 +314,7 @@ export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
   const main = card.generated
     ? `${card.main.replace("<div class=\"pp-body\">", `<div class="pp-body">${sheetRows(document, sheet)}`)}`
     : `${card.main.replace("<div class=\"pp-body\">", `<div class="pp-body">${sheetRows(document, sheet)}${underlayRows}`)}`;
-  const moreBody = `${card.more}${front.more}${ppKit.section("page-more", "This Sheet", forRecordRow(sheet) + duplicateHtml(document, sheet))}${underlayMoreHtml(sheet)}`;
+  const moreBody = `${card.more}${front.more}${ppKit.section("page-more", "This Page", forRecordRow(sheet) + duplicateHtml(document, sheet))}${underlayMoreHtml(sheet)}`;
   const names = [underlay ? "Floor plan, Trace" : "", "For Record", card.generated ? "How it is made" : "Duplicate"].filter(Boolean);
-  return `${nextStepHtml(document, sheet)}${main}${front.main}${moreHtml("page", "More about this Sheet", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
+  return `${nextStepHtml(document, sheet)}${main}${front.main}${moreHtml("page", "More about this Page", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
 }

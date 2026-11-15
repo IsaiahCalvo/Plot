@@ -36,7 +36,7 @@ describe("a model swapped on many Devices in one step", () => {
     const { document } = job();
     const ids = document.devices.slice(0, 2).map((device) => device.id);
     expect(() => applyAction({ document, action: { type: "setDevicesBlock", deviceIds: ids, value: "No such model" } })).toThrow(/doesn't know/);
-    expect(() => applyAction({ document, action: { type: "setDevicesBlock", deviceIds: [], value: "x" } })).toThrow(/Pick the Devices/);
+    expect(() => applyAction({ document, action: { type: "setDevicesBlock", deviceIds: [], value: "x" } })).toThrow(/Pick the Blocks/);
   });
 
   it("keeps a Typical set by hand unless the new Block's default is a Typical of this job", () => {

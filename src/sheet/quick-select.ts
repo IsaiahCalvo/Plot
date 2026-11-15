@@ -28,7 +28,7 @@ function esc(value: string): string {
 }
 
 function kindName(kind: string): string {
-  return kind === "device" ? "Device" : kind[0]!.toUpperCase() + kind.slice(1);
+  return kind === "device" ? "Block" : kind[0]!.toUpperCase() + kind.slice(1);
 }
 
 function things(): Thing[] {
@@ -75,7 +75,7 @@ export function openQuickSelect(): void {
     <div class="dialog qselect" role="dialog" aria-modal="true" aria-labelledby="qselect-title">
       <h2 id="qselect-title">Quick Select</h2>
       <div class="qselect-grid">
-        <label>Apply to<select data-qs="scope"><option value="sheet">Whole Sheet</option>${picked.size ? `<option value="pick">Current pick (${picked.size})</option>` : ""}</select></label>
+        <label>Apply to<select data-qs="scope"><option value="sheet">Whole Page</option>${picked.size ? `<option value="pick">Current pick (${picked.size})</option>` : ""}</select></label>
         <label>Object type<select data-qs="kind"><option value="*">Multiple</option>${kinds.map((k) => `<option value="${esc(k)}">${esc(kindName(k))}</option>`).join("")}</select></label>
         <label>Property<select data-qs="prop"></select></label>
         <label>Operator<select data-qs="op"></select></label>

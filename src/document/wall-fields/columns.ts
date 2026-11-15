@@ -246,7 +246,7 @@ const noChannelRows = (gear: ClosetGear): [string, string][] =>
 
 const termBlock = (items: readonly GearItem[], extra: [string, string][] = []): Make => {
   const rows = [...terminationRows(items), ...extra];
-  const part = (title: string, some: readonly [string, string][]): Make => (y, w) => (some.length ? table(title, ["Box: Devices that land on it", "Runs"], some, null, 0, y, w) : null);
+  const part = (title: string, some: readonly [string, string][]): Make => (y, w) => (some.length ? table(title, ["Box: Blocks that land on it", "Runs"], some, null, 0, y, w) : null);
   return Object.assign(part("Terminations", rows), { rows: rows.length, cut: (at: number): [Make, Make] => [part("Terminations", rows.slice(0, at)), part("Terminations (continued)", rows.slice(at))] });
 };
 

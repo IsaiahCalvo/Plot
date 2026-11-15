@@ -79,8 +79,8 @@ export type CurveFilletInput = { firstId: string; secondId: string; firstAt?: Po
 
 /** Fillet two Shapes when at least one is an Arc or Circle. One undo step: the action that calls it. */
 export function filletCurvesOn(sheet: Sheet, input: CurveFilletInput): Sheet {
-  if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) throw new Error("The Shapes Layer is locked on this Sheet. Unlock it in Layers first.");
-  if (input.firstId === input.secondId) throw new Error("Pick two different Shapes");
+  if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) throw new Error("The Annotations Layer is locked on this Page. Unlock it in Layers first.");
+  if (input.firstId === input.secondId) throw new Error("Pick two different Annotations");
   const first = sheet.shapes.find((shape) => shape.id === input.firstId);
   const second = sheet.shapes.find((shape) => shape.id === input.secondId);
   if (!isFilletCurve(first) || !isFilletCurve(second)) throw new Error("Fillet works on Lines, Arcs and Circles, or two sides of one Polyline");
@@ -95,11 +95,11 @@ export function filletCurvesOn(sheet: Sheet, input: CurveFilletInput): Sheet {
   if (input.radiusIn === 0) {
     // The sharp corner: the crossing nearest his clicks.
     const hits = crossings(o1, o2).sort((a, b) => gap(a, p1) + gap(a, p2) - (gap(b, p1) + gap(b, p2)));
-    if (!hits[0]) throw new Error("Those Shapes never meet");
+    if (!hits[0]) throw new Error("Those Annotations never meet");
     t1 = t2 = hits[0];
   } else {
     fillet = ttr(o1, p1, o2, p2, input.radiusIn);
-    if (!fillet) throw new Error("No arc of that radius touches both Shapes. Type another radius.");
+    if (!fillet) throw new Error("No arc of that radius touches both Annotations. Type another radius.");
     t1 = touchPoint(o1, fillet);
     t2 = touchPoint(o2, fillet);
   }

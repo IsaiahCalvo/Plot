@@ -85,14 +85,14 @@ function columnsHtml(document: PlotDocument, target: string): string {
 function shareHtml(document: PlotDocument, target: string, ids: readonly string[]): string {
   if (target === "patching") {
     // Short, it prints on a Section G schedule Sheet (set-schedules/sheets.ts, `patchingRide`).
-    if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="A short Patching Schedule prints on the Schedules Sheet in G">Share a Sheet with other short schedules</button>`;
+    if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="A short Patching Schedule prints on the Schedules Page in G">Share a Page with other short schedules</button>`;
     const host = allSheets(document).find((one) => carriesPatching(document, one));
     if (!host) return "";
     return `<p class="sc-print-where" data-print-shares>Prints on ${esc(drawingNumber(host.id))} with the other short schedules.</p>
-      <button type="button" class="sc-menu-item" data-print-alone="on">Give it its own Sheet</button>`;
+      <button type="button" class="sc-menu-item" data-print-alone="on">Give it its own Page</button>`;
   }
   if (!isSetScheduleKind(target)) return "";
-  if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="Short schedules print on one Sheet, each under the one above">Share a Sheet with other short schedules</button>`;
+  if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="Short schedules print on one Page, each under the one above">Share a Page with other short schedules</button>`;
   const sheet = allSheets(document).find((one) => one.id === ids[0]);
   const shares = sheet ? setScheduleKindsOnSheet(sheet).filter((kind) => kind !== target) : [];
   // In G the Enclosure Schedule leads the Sheet (wall-fields/sheets.ts).
@@ -101,7 +101,7 @@ function shareHtml(document: PlotDocument, target: string, ids: readonly string[
   if (names.length === 0) return "";
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
   return `<p class="sc-print-where" data-print-shares>Shares ${esc(drawingNumber(sheet!.id))} with the ${esc(list)}.</p>
-      <button type="button" class="sc-menu-item" data-print-alone="on">Give it its own Sheet</button>`;
+      <button type="button" class="sc-menu-item" data-print-alone="on">Give it its own Page</button>`;
 }
 
 export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind): string {
@@ -110,7 +110,7 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
   if (isCustomKind(kind)) {
     const ids = printedSheetIds(document, kind);
     const on = scheduleInSet(document, kind);
-    const where = ids.length === 0 ? "Its Sheet is gone." : on ? `Prints on ${listWords(ids)}. A long table runs on to the next Sheet.` : `Off the set: ${listWords(ids)} stay as drafts. Put it in to print it.`;
+    const where = ids.length === 0 ? "Its Page is gone." : on ? `Prints on ${listWords(ids)}. A long table runs on to the next Page.` : `Off the set: ${listWords(ids)} stay as drafts. Put it in to print it.`;
     body = `<p class="sc-print-where" data-print-where>${esc(where)}</p>
       ${ids.length > 0 ? `<button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to ${esc(drawingNumber(ids[0]!))}</button>` : ""}
       <button type="button" class="sc-menu-item" data-print-set="${on ? "off" : "on"}">${on ? "Take off the set" : "Put in the set"}</button>
@@ -119,12 +119,12 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
     body = `<p class="sc-print-where">Plot always prints the Cable Types the set uses on the Legend.</p>
       <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to the Legend</button>`;
   } else if (kind === "termination") {
-    body = `<p class="sc-print-where">Plot always prints each panel's part of this table on its own H Sheet, beside its drawing.</p>
-      <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to its Sheet</button>`;
+    body = `<p class="sc-print-where">Plot always prints each panel's part of this table on its own H Page, beside its drawing.</p>
+      <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to its Page</button>`;
   } else if (!target) {
     const letter = tableSpec(kind).section;
-    body = `<p class="sc-print-where">Plot always prints this on the ${letter} Sheets, from your ${kind === "board" ? "panels" : "closets"}.</p>
-      <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to its Sheet</button>`;
+    body = `<p class="sc-print-where">Plot always prints this on the ${letter} Pages, from your ${kind === "board" ? "panels" : "closets"}.</p>
+      <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to its Page</button>`;
   } else {
     const ids = printedSheetIds(document, target);
     const title = target === "patching" ? PATCHING_TITLE : printedTitle(target);
@@ -252,7 +252,7 @@ export function bindSchedulePrint(root: ParentNode, handlers: PrintHandlers & { 
     } else if (target && button.dataset.printSet) handlers.onPrintSet?.(target, button.dataset.printSet === "on");
     else if (target && button.dataset.printAlone) {
       const alone = button.dataset.printAlone === "on";
-      editHost.peek()?.run({ type: "setScheduleAlone", kind: target, alone }, alone ? `The ${printedTitle(target)} has its own Sheet. Ctrl+Z puts it back.` : `The ${printedTitle(target)} shares a Sheet when it is short enough to fit.`);
+      editHost.peek()?.run({ type: "setScheduleAlone", kind: target, alone }, alone ? `The ${printedTitle(target)} has its own Page. Ctrl+Z puts it back.` : `The ${printedTitle(target)} shares a Page when it is short enough to fit.`);
     } else if (button.dataset.printUp) send(button.dataset.printUp);
     else if (target && button.matches("[data-print-reset]")) handlers.onPrintView?.(target, null);
   });

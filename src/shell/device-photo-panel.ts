@@ -47,7 +47,7 @@ export function devicePhotoHtml(document: PlotDocument, device: Device): string 
   const who = `data-device-id="${ppKit.esc(device.id)}"`;
   const words = photo ? "Replace photo" : "Add photo";
   const pick = `<label class="pp-btn fp-attach-file" data-device-photo tabindex="-1">${icon("image", 14)}${words}<input type="file" accept="${ACCEPT}" data-device-photo-file ${who} aria-label="${photo ? `Replace the photo of ${ppKit.esc(device.name)}` : `Add a site photo of ${ppKit.esc(device.name)}`}" ${off} /></label>`;
-  const drop = photo ? `<button type="button" class="icon-btn fp-move" data-device-photo-drop ${who} aria-label="Take the photo off ${ppKit.esc(device.name)}" title="Take the photo off this Device" ${off}>${icon("x", 14)}</button>` : "";
+  const drop = photo ? `<button type="button" class="icon-btn fp-move" data-device-photo-drop ${who} aria-label="Take the photo off ${ppKit.esc(device.name)}" title="Take the photo off this Block" ${off}>${icon("x", 14)}</button>` : "";
   const thumb = photo ? `<img class="dp-thumb" src="${ppKit.esc(thumbUrl(photo.image))}" alt="Site photo of ${ppKit.esc(device.name)}" width="${photo.image.widthPx}" height="${photo.image.heightPx}" />` : "";
   const note = photo ? ppKit.row("Photo note", ppKit.input({ edit: "device-photo-note", value: photo.note, label: "Photo note", placeholder: "What to watch for here", data: `${who} maxlength="${PHOTO_NOTE_MAX}"` })) : "";
   return `${ppKit.row("Photo", `<div class="fp-cover-picture">${pick}${drop}</div>`)}${thumb}${note}<p class="pp-note is-warn fp-attach-why" data-photo-why hidden></p>`;
@@ -57,7 +57,7 @@ export function devicePhotoHtml(document: PlotDocument, device: Device): string 
 export function devicePhotoClickAction(target: Element): Edit | null {
   const drop = target.closest<HTMLElement>("[data-device-photo-drop]");
   const deviceId = drop?.dataset.deviceId;
-  return deviceId ? { action: { type: "setDevicePhoto", deviceId, image: null }, done: "The photo is off this Device. Its photo page follows" } : null;
+  return deviceId ? { action: { type: "setDevicePhoto", deviceId, image: null }, done: "The photo is off this Block. Its photo page follows" } : null;
 }
 
 /** The note typed under the photo. */
@@ -75,7 +75,7 @@ export async function putDevicePhoto(deviceId: string, file: File, refused: (why
     return;
   }
   const { kind: _kind, ...image } = picture;
-  panelAction.peek()?.({ type: "setDevicePhoto", deviceId, image }, `${file.name} is this Device's photo. It prints on the Device Photos page`);
+  panelAction.peek()?.({ type: "setDevicePhoto", deviceId, image }, `${file.name} is this Block's photo. It prints on the Device Photos page`);
 }
 
 /** Once: a picked photo goes on its Device, or the row says why not. */

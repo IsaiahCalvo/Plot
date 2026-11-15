@@ -52,7 +52,7 @@ export type DrawStrokeInput = Partial<StrokeStyle>;
 
 function refuseLocked(sheet: Sheet, verb: string): void {
   if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) {
-    throw new Error(`The Shapes Layer is locked on this Sheet. Unlock it in Layers to ${verb}.`);
+    throw new Error(`The Annotations Layer is locked on this Page. Unlock it in Layers to ${verb}.`);
   }
 }
 
@@ -237,7 +237,7 @@ export function drawPictureOn(
   if (Math.abs(a.xIn - b.xIn) < MIN_SEGMENT_IN || Math.abs(a.yIn - b.yIn) < MIN_SEGMENT_IN) throw new Error("A picture needs width and height");
   const mime = input.mimeType.trim().toLowerCase().replace("image/jpg", "image/jpeg");
   if (mime !== "image/jpeg" && mime !== "image/png") throw new Error("A picture is a JPEG or a PNG.");
-  if (!input.bytesBase64 || input.bytesBase64.length > MAX_PICTURE_BYTES_BASE64) throw new Error("That picture is too big for a Sheet. Save it smaller (under about 12 MB) and place it again.");
+  if (!input.bytesBase64 || input.bytesBase64.length > MAX_PICTURE_BYTES_BASE64) throw new Error("That picture is too big for a Page. Save it smaller (under about 12 MB) and place it again.");
   if (!(input.widthPx >= 1 && input.heightPx >= 1)) throw new Error("Plot can't read that picture's size.");
   const shape: Shape = {
     id: input.id ?? crypto.randomUUID(),
@@ -293,7 +293,7 @@ export function bendShapeOn(sheet: Sheet, input: { shapeId: string; mid: Point |
   refuseLocked(sheet, "bend");
   const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
   if (!current) {
-    throw new Error("That Shape is not on this Sheet");
+    throw new Error("That Annotation is not on this Page");
   }
   if (current.geom.kind !== "line" && current.geom.kind !== "arrow") {
     throw new Error("Only a Line or an Arrow bends");
@@ -314,7 +314,7 @@ export function setShapeStrokeOn(
   refuseLocked(sheet, "restyle");
   const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
   if (!current) {
-    throw new Error("That Shape is not on this Sheet");
+    throw new Error("That Annotation is not on this Page");
   }
   const stroke = defaultStroke({ ...current.stroke, ...input.stroke });
   let geom = current.geom;
@@ -423,7 +423,7 @@ export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: 
 export function setCloudRevisionOn(sheet: Sheet, input: { shapeId: string; revision: string }): Sheet {
   refuseLocked(sheet, "restyle");
   const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
-  if (!current) throw new Error("That Shape is not on this Sheet");
+  if (!current) throw new Error("That Annotation is not on this Page");
   if (!drawsCloud(current)) throw new Error("Only a cloud shows a revision number.");
   if (typeof input.revision === "string" && input.revision.trim().length > 4) {
     throw new Error("Type a revision number of 4 characters or fewer, like 2.");
@@ -488,7 +488,7 @@ export function editShapeTextOn(sheet: Sheet, input: { shapeId: string; text: st
   refuseLocked(sheet, "edit");
   const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
   if (!current) {
-    throw new Error("That Shape is not on this Sheet");
+    throw new Error("That Annotation is not on this Page");
   }
   if (current.geom.kind !== "text" && current.geom.kind !== "callout") {
     throw new Error("Only a text box or a Callout has text to edit");

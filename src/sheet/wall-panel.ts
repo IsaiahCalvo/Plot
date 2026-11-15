@@ -98,7 +98,7 @@ function zoneBody(document: PlotDocument, zone: Shape & { readonly geom: ZoneGeo
     ${ppKit.row("Layer", ppKit.layerValue(document, zone.layerId, [{ kind: "shape", id: zone.id }]))}`;
   const props = ppKit.row("Area", ppKit.stat(zoneAreaLabel(zone.geom.points, scale), scale ? "Measured at the inside faces of the walls" : "Calibrate the Drawing Scale to read square feet"));
   return `
-    ${ppKit.section("selection", "Selection", rows, `<span class="pp-kind">Zone</span>`)}
+    ${ppKit.section("selection", "Selection", rows, `<span class="pp-kind">Location</span>`)}
     ${ppKit.section("properties", "Properties", props)}
     ${ppKit.deleteRow()}`;
 }
@@ -116,9 +116,9 @@ export function wallPanelBody(document: PlotDocument, sheet: Sheet, items: reado
     const divider = shapes[0];
     const rows = `
       ${ppKit.row("Layer", ppKit.layerValue(document, divider.layerId, [{ kind: "shape", id: divider.id }]))}
-      ${ppKit.row("Prints", ppKit.stat("No", "A guide for Zones. It doesn't print; the Zones it splits do."))}`;
+      ${ppKit.row("Prints", ppKit.stat("No", "A guide for Locations. It doesn't print; the Locations it splits do."))}`;
     return `
-      ${ppKit.section("selection", "Selection", rows, `<span class="pp-kind">Zone divider</span>`)}
+      ${ppKit.section("selection", "Selection", rows, `<span class="pp-kind">Location divider</span>`)}
       ${ppKit.deleteRow()}`;
   }
   if (shapes.length === 0 || !shapes.every(isWall)) {
@@ -148,7 +148,7 @@ export function wallToolBody(tool: string): string | null {
     return ppKit.section("next", "Next opening", rows);
   }
   if (tool === "zone") {
-    return ppKit.section("next", "Zone", `<p class="pp-empty">Click inside a room closed by walls. Plot finds its outline at the wall faces and shows its area.</p>`);
+    return ppKit.section("next", "Location", `<p class="pp-empty">Click inside a room closed by walls. Plot finds its outline at the wall faces and shows its area.</p>`);
   }
   return null;
 }

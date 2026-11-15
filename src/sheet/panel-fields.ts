@@ -59,7 +59,7 @@ export function panelSection(document: PlotDocument, device: Device): string {
       ${build?.subpanels?.length ? row("Subpanels", stat(build.subpanels.map((one) => (one.room ? `${one.tag} (${one.room})` : one.tag)).join(", "), "Enclosures in other closets whose MR52s run on this panel's controller over RS-485")) : ""}
       ${what ? row("Builds", stat(what, `What Plot puts in this panel: ${what}`)) : ""}
       ${row("Doors", stat(`${doors} door${doors === 1 ? " lands" : "s land"} here`))}
-      ${type ? row("Layout", stat(`Panel Type ${type.letter}${sheet ? ` on ${sheet}` : ""}`, "The panel layout Sheet in Section H")) : ""}
+      ${type ? row("Layout", stat(`Panel Type ${type.letter}${sheet ? ` on ${sheet}` : ""}`, "The panel layout Page in Section H")) : ""}
       ${findings ? row("Checks", stat(`${findings} to fix. See Issue.`, "Panel-side circuit checks")) : ""}
       ${build ? doorPortList(document, build) : ""}
       ${build ? panelHandRows(document, build) : ""}`;

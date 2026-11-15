@@ -61,7 +61,7 @@ describe("Expand on the Title block strip", () => {
   it("starts put away, with the mode's own line", () => {
     expect(isTitleBlockExpanded()).toBe(false);
     expect(titleBlockExpandToolHtml()).toContain('aria-pressed="false"');
-    expect(titleBlockLine()).toBe("Type in the title block. Done goes back to the Sheet.");
+    expect(titleBlockLine()).toBe("Type in the title block. Done goes back to the Page.");
   });
 
   it("hooks the copy's sync to every paint", () => {

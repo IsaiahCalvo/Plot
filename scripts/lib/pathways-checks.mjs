@@ -71,7 +71,7 @@ export async function checkDraw(ctx, page, file) {
   ctx.report("home-run-saved", run?.kind === "homeRun" && run?.toLabel === "IDF-1" && run.points.length === HOME_RUN.length, { kind: run?.kind, points: run?.points.length });
   ctx.report("home-run-serves-three-cameras", cams.every((id) => run?.deviceIds.includes(id)), { served: run?.deviceIds.length });
   const panel = await page.textContent("[data-selection-section]").then((t) => (t ?? "").replace(/\s+/g, " "));
-  ctx.report("home-run-picked-in-panel", /Home run/.test(panel) && /Devices \(3\)/.test(panel), { panel: panel.slice(0, 160) });
+  ctx.report("home-run-picked-in-panel", /Home run/.test(panel) && /Blocks \(3\)/.test(panel), { panel: panel.slice(0, 160) });
   await ctx.shot(page, "home-run-picked");
 
   // Esc while drawing throws the draft away.

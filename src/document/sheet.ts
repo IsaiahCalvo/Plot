@@ -89,6 +89,8 @@ export type Sheet = {
   readonly buildingFloor: number;
   /** The building on a campus job ("Gym"). Absent on a one-building job. */
   readonly building?: string;
+  /** The wing of the building this Sheet shows ("North"). Absent when the building has none. */
+  readonly wing?: string;
   /**
    * True: this Sheet prints its own site and address, not the set's. One set
    * can cover several schools, page after page (Isaiah, 2026-10-02). Absent:
@@ -486,7 +488,7 @@ export function notAFloorPlanMessage(document: PlotLike, sheet: Pick<Sheet, "id"
   const plans = allSheets(document).filter(holdsDevices).map((one) => drawingNumber(one.id));
   const head = `${drawingNumber(sheet.id)} is not a floor plan.`;
   if (plans.length === 0) return `${head} This job has no floor plan yet, so add one first.`;
-  return `${head} ${verb} Devices ${verb === "Move" ? "to" : "on"} ${orList(plans)}.`;
+  return `${head} ${verb} Blocks ${verb === "Move" ? "to" : "on"} ${orList(plans)}.`;
 }
 
 export function findSheet(document: PlotLike, sheetId: string): Sheet | undefined {

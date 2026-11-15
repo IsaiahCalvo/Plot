@@ -11,7 +11,7 @@ import { drawingNumber, viewportBoxInches, type Sheet } from "./sheet.ts";
 
 function refuseLocked(sheet: Sheet): void {
   if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) {
-    throw new Error("The Shapes Layer is locked on this Sheet. Unlock it in Layers to draw.");
+    throw new Error("The Annotations Layer is locked on this Page. Unlock it in Layers to draw.");
   }
 }
 
@@ -28,7 +28,7 @@ export function drawMatchLineOn(sheet: Sheet, input: { a: Point; b: Point; targe
   const NEAR_IN = 0.25;
   const twin = target && sheet.shapes.find((item) => item.geom.kind === "matchline" && item.geom.targetSheetId === target
     && distanceToSegment(a, item.geom.a, item.geom.b) <= NEAR_IN && distanceToSegment(b, item.geom.a, item.geom.b) <= NEAR_IN);
-  if (twin) throw new Error(`This Sheet already has that match line to ${drawingNumber(target)}.`);
+  if (twin) throw new Error(`This Page already has that match line to ${drawingNumber(target)}.`);
   const shape: Shape = {
     id: input.id ?? crypto.randomUUID(),
     layerId: LAYER_SHAPES,
@@ -43,10 +43,10 @@ export function setMatchLineTargetOn(sheet: Sheet, shapeId: string, targetSheetI
   refuseLocked(sheet);
   const found = sheet.shapes.find((shape) => shape.id === shapeId);
   if (found?.geom.kind !== "matchline") {
-    throw new Error("That match line is not on this Sheet");
+    throw new Error("That match line is not on this Page");
   }
   if (targetSheetId === sheet.id) {
-    throw new Error("Pick another Sheet. A match line points to the Sheet that carries on.");
+    throw new Error("Pick another Page. A match line points to the Page that carries on.");
   }
   const target = targetSheetId && targetSheetId.trim() ? targetSheetId.trim() : null;
   return {

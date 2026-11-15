@@ -74,10 +74,10 @@ export function checkRefs(host: CheckHost, runName: (runId: string) => string): 
   for (const d of host.devices) {
     const at = { deviceId: d.id };
     const tag = d.name;
-    if (!blocks.has(d.blockId)) out.push(finding("Missing", `block:${d.id}`, `${tag}'s symbol is not in the Stencil.`, at));
+    if (!blocks.has(d.blockId)) out.push(finding("Missing", `block:${d.id}`, `${tag}'s symbol is not in the Template.`, at));
     if (!series.has(d.seriesId)) out.push(finding("Missing", `series:${d.id}`, `${tag}'s numbering Series is gone.`, at));
     if (!layers.has(d.layerId)) out.push(finding("Missing", `layer:${d.id}`, `${tag} sits on a Layer that is gone.`, at));
-    if (d.placement.kind === "placed" && !host.sheetIds.has(d.placement.sheetId)) out.push(finding("Missing", `sheet:${d.id}`, `${tag} sits on a Sheet that is gone.`, at));
+    if (d.placement.kind === "placed" && !host.sheetIds.has(d.placement.sheetId)) out.push(finding("Missing", `sheet:${d.id}`, `${tag} sits on a Page that is gone.`, at));
     if (d.typical?.kind === "ref" && !typicalIds.has(d.typical.typicalId)) out.push(finding("Missing", `typical:${d.id}`, `${tag} points at a Typical that is not in this job.`, at));
     if (missingCodes(d.cable, typeIds)) out.push(finding("Missing", `cable:${d.id}`, `${tag}'s cable list has a code that is not in Cable Types.`, at));
     if (d.homeClosetId && d.homeClosetId !== NO_HOME_CLOSET && !closetIds.has(d.homeClosetId)) out.push(finding("Missing", `closet:${d.id}`, `${tag} is sent to a closet that is gone.`, at));
@@ -103,13 +103,13 @@ export function checkRefs(host: CheckHost, runName: (runId: string) => string): 
     const gone = (end: RunEnd): boolean =>
       (end.kind === "device" && !deviceIds.has(end.deviceId)) || ((end.kind === "port" || end.kind === "equipment") && !equipmentIds.has(end.equipmentId));
     if (gone(run.a) || gone(run.b)) out.push(finding("Missing", `rend:${run.id}`, `${name} lands on something that is gone.`, at));
-    if (run.pathway?.legs.some((leg) => !host.sheetIds.has(leg.sheetId))) out.push(finding("Missing", `rpath:${run.id}`, `${name}'s pathway is drawn on a Sheet that is gone.`, at));
+    if (run.pathway?.legs.some((leg) => !host.sheetIds.has(leg.sheetId))) out.push(finding("Missing", `rpath:${run.id}`, `${name}'s pathway is drawn on a Page that is gone.`, at));
   }
   for (const item of equipmentOf(host)) {
     const at = { equipmentId: item.id };
     const name = item.name || "Unnamed equipment";
     if (item.closetId && !closetIds.has(item.closetId)) out.push(finding("Missing", `eqcloset:${item.id}`, `${name} sits in a closet that is gone.`, at));
-    if (item.deviceId && !deviceIds.has(item.deviceId)) out.push(finding("Missing", `eqdevice:${item.id}`, `${name} is tied to a Device that is gone.`, at));
+    if (item.deviceId && !deviceIds.has(item.deviceId)) out.push(finding("Missing", `eqdevice:${item.id}`, `${name} is tied to a Block that is gone.`, at));
   }
   for (const rule of floorRulesOf(host)) {
     if (!closetIds.has(rule.closetId)) out.push(finding("Missing", `rule:${rule.buildingFloor}`, `floor ${rule.buildingFloor} is sent to a closet that is gone.`));

@@ -39,7 +39,7 @@ const t = (tool: DeskTool): Entry => ({ kind: "tool", tool });
 const floorPlan: Entry = { kind: "file", label: "Place floor plan", icon: "image" };
 const block: Entry = { kind: "verb", label: "Block", icon: "block", key: keyText("panel-stencil"), attrs: "data-focus-stencil" };
 const notesFrame: Entry = { kind: "verb", label: "Notes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
-const marker: Entry = { kind: "verb", label: "Marker", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
+const marker: Entry = { kind: "verb", label: "Keynote", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
 const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "ruler", attrs: `data-forward="[data-calibrate-start]"` };
 const mapBackground: Entry = { kind: "verb", label: "Map background…", icon: "map", attrs: "data-map-open" };
 const group: Entry = { kind: "verb", label: "Group", icon: "group", key: keyText("group"), attrs: `data-forward="[data-group-pick]"` };
@@ -113,7 +113,7 @@ function proxyActionsHtml(hasUnderlay: boolean): string {
       <input type="file" tabindex="-1" data-underlay-file data-underlay-proxy accept="${FILE_ACCEPT}" />
       <button type="button" tabindex="-1" data-calibrate-start ${hasUnderlay ? "" : "disabled"}>Calibrate Drawing Scale</button>
       <button type="button" tabindex="-1" data-add-notes>Notes frame</button>
-      <button type="button" tabindex="-1" data-place-marker>Marker</button>
+      <button type="button" tabindex="-1" data-place-marker>Keynote</button>
       <button type="button" tabindex="-1" data-group-pick>Group</button>
       <button type="button" tabindex="-1" data-ungroup-pick>Ungroup</button>
       <button type="button" tabindex="-1" data-delete-selected>Delete</button>
