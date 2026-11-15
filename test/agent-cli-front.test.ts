@@ -57,7 +57,7 @@ describe("plot front", () => {
     await ok("front", "revision", JOB, "--description", "First", "--number", "A");
     const before = revision();
     expect((await fails("front", "revision", JOB, "--description", "Again", "--number", "A")).error).toMatch(/Revision A is already in the Drawing List/);
-    expect((await fails("front", "set", JOB, "--status", "Final")).error).toBe('--status is one of Submitted, For Record, As Built, None, Custom, not "Final"');
+    expect((await fails("front", "set", JOB, "--status", "Final")).error).toBe('--status is one of Submitted, For Record, As Built, Budgetary, None, Custom, not "Final"');
     expect((await fails("front", "legend", JOB, "Nope", "show")).error).toMatch(/There is no Block "Nope". This job has: Verkada CD43, Verkada CD53/);
     expect(revision()).toBe(before);
   });

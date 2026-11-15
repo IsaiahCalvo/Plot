@@ -305,9 +305,11 @@ export const ALARM_I17: TypicalSpec = {
   ...base("I17"),
   context: { kind: "av", ...ROOM, ceilingIn: 120, views: [{ mount: "wall", caption: "Corner or Wall Mount - Elevation", widthIn: 36 }], cableCallout: ["18/2 Cable (E2)", "thru J-hooks or 3/4\" conduit"] },
   deviceOrder: ["MS"],
-  parts: [QM11_R],
-  cables: [{ id: "E2", code: "E2", label: "MS-xx-yy", home: "To Alarm Panel BSP Port (or QX61 Adapter)", conductors: [{ color: "Red", to: [{ part: "MS", terminal: "BSP IN+" }] }, { color: "Black", to: [{ part: "MS", terminal: "BSP IN-" }] }] }],
-  avLines: [{ cable: "E2", drops: [{ part: "MS", lands: ["BSP IN+", "BSP IN-"] }], end: "BSP OUT to the Next Sensor" }],
+  // "Surface Mount" in its words: the sensor mounts on its own base, no back box (the spec-fact check reads the words).
+  parts: [{ ...QM11_R, label: "Motion Sensor, Surface Mount" }],
+  cables: [{ id: "E2", code: "E2", label: "MS-xx-yy", home: "From Alarm Panel BSP Port (or QX61 Adapter) or the Last Sensor's BSP OUT", conductors: [{ color: "Red", to: [{ part: "MS", terminal: "BSP IN+" }] }, { color: "Black", to: [{ part: "MS", terminal: "BSP IN-" }] }] }],
+  // One E2 run per sensor, in on BSP IN; BSP OUT carries on to the next sensor's run (drawn on that sensor's Device).
+  avLines: [{ cable: "E2", drops: [{ part: "MS", lands: ["BSP IN+", "BSP IN-"] }] }],
   operation: { heading: "Motion Sensor", paragraphs: ["The BSP run powers the sensor and carries its motion and tamper to the panel. Sensors daisy-chain: BSP in from the panel or the last sensor, BSP out to the next."] },
   notes: { heading: "Notes:", paragraphs: [
     "1. Mount in a corner or flat on the wall, 2.5 to 3.0 m (8'-2\" to 9'-10\") above the floor (guide p. 7). It sees up to 15 m (50 ft) across 85°: aim it so intruders cross its view, away from windows, heaters and vents.",
