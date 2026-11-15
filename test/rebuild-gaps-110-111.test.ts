@@ -95,4 +95,13 @@ describe("a part count in a new wiring reaches a row typed over (hub job 113 gap
       rmSync(file, { force: true });
     });
   });
+
+  it("has a library Typical for the wired QM11-R on the BSP run (job 110 re-check)", async () => {
+    const reply = await runCommand(mkdtempSync(path.join(tmpdir(), "plot-110-")), ["spec", "preset", "Library lib-alarm-i17"]);
+    expect(reply.ok).toBe(true);
+    const spec = (reply as any).result;
+    expect(spec.parts[0].keyText).toContain("QM11-R-HW");
+    expect(JSON.stringify(spec)).not.toContain("BR11");
+    expect(spec.cables[0].conductors.map((c: any) => c.to[0].terminal)).toEqual(["BSP IN+", "BSP IN-"]);
+  });
 });

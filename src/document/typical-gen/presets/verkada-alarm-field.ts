@@ -1,6 +1,6 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
 import { ROOM, landed } from "./lens-kit.ts";
-import { BK22, BK22_POE, BP32, BR11, BR13, BR33, BZ32, EOL_OHMS, GRI_4460A, QC11_W, QM11_W, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
+import { BK22, BK22_POE, BP32, BR11, BR13, BR33, BZ32, EOL_OHMS, GRI_4460A, QC11_W, QM11_R, QM11_W, WH52, be32With, bp52With } from "./verkada-alarm-parts.ts";
 import { backBox, cat6 } from "./av-parts.ts";
 import { junctionBox } from "./door-a1.ts";
 import type { PartSpec } from "../types.ts";
@@ -295,4 +295,26 @@ export const ALARM_I16: TypicalSpec = {
   ] },
 };
 
-export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10, ALARM_I11, ALARM_I12, ALARM_I13, ALARM_I14, ALARM_I15, ALARM_I16];
+/**
+ * I17: the QM11-R wired motion sensor on Verkada's 2-wire BSP run (Midland Park, hub job 110: 32 QM11-R were drawn as a
+ * BR11 on a zone). BSP in from the panel's BSP port (or a QX61 adapter on a BP or BE), BSP out on to the next sensor
+ * (QM11-R install guide V1.0, pp. 5, 12-13). The panel's BSP screw names are not published, so the run ends in words.
+ * 18/2 (E2) is Plot's pick for a daisy chain at 12-36 VDC, 0.3 W a sensor; the guide names no gauge.
+ */
+export const ALARM_I17: TypicalSpec = {
+  ...base("I17"),
+  context: { kind: "av", ...ROOM, ceilingIn: 120, views: [{ mount: "wall", caption: "Corner or Wall Mount - Elevation", widthIn: 36 }], cableCallout: ["18/2 Cable (E2)", "thru J-hooks or 3/4\" conduit"] },
+  deviceOrder: ["MS"],
+  parts: [QM11_R],
+  cables: [{ id: "E2", code: "E2", label: "MS-xx-yy", home: "To Alarm Panel BSP Port (or QX61 Adapter)", conductors: [{ color: "Red", to: [{ part: "MS", terminal: "BSP IN+" }] }, { color: "Black", to: [{ part: "MS", terminal: "BSP IN-" }] }] }],
+  avLines: [{ cable: "E2", drops: [{ part: "MS", lands: ["BSP IN+", "BSP IN-"] }], end: "BSP OUT to the Next Sensor" }],
+  operation: { heading: "Motion Sensor", paragraphs: ["The BSP run powers the sensor and carries its motion and tamper to the panel. Sensors daisy-chain: BSP in from the panel or the last sensor, BSP out to the next."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. Mount in a corner or flat on the wall, 2.5 to 3.0 m (8'-2\" to 9'-10\") above the floor (guide p. 7). It sees up to 15 m (50 ft) across 85°: aim it so intruders cross its view, away from windows, heaters and vents.",
+    "2. 18/2 (E2): Red to BSP +, Black to BSP −, in and out on the sensor's BSP block. Keep polarity the same down the chain.",
+    "3. 12 to 36 VDC, 0.3 W a sensor. Enroll each sensor in Command once the run is powered.",
+    "4. Sensor shall be mounted {MS} AFF to center, unless otherwise noted.",
+  ] },
+};
+
+export const VERKADA_ALARM_FIELD: readonly TypicalSpec[] = [ALARM_I3, ALARM_I4, ALARM_I5, ALARM_I6, ALARM_I7, ALARM_I8, ALARM_I9, ALARM_I10, ALARM_I11, ALARM_I12, ALARM_I13, ALARM_I14, ALARM_I15, ALARM_I16, ALARM_I17];
