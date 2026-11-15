@@ -8,7 +8,8 @@ import { parsePortSnapshot, type PortSnapshot } from "./issued-ports.ts";
  * before the front Sheets has none of this and reads as the defaults.
  */
 
-export const ISSUE_STATUSES = ["Submitted", "For Record", "As Built", "None", "Custom"] as const;
+// Budgetary: a pre-survey estimate set, not for construction (Mantua, hub job 117 gap 5).
+export const ISSUE_STATUSES = ["Submitted", "For Record", "As Built", "Budgetary", "None", "Custom"] as const;
 export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 
 export type Abbreviation = { readonly code: string; readonly meaning: string };

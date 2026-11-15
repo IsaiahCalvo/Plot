@@ -96,7 +96,7 @@ export const FRONT_COMMANDS: Command[] = [
   {
     name: "front set",
     usage: `plot front set <job> [--jobNumber 24-118] [--submittalNumber SE-011] [--basisLine "Up to Bulletin 8"] [--status "${ISSUE_STATUSES.join('"|"')}"] [--customStatus "For Bid"] [--addresses "231 Woodside Ave.; 381 Woodside Ave."]`,
-    summary: "Change the cover's own facts. The status sets the For Record stamp on every Sheet. --addresses: more site addresses the cover prints under the title block's, split at \";\" (a blank value takes them off); an own-site Sheet's address prints there by itself.",
+    summary: "Change the cover's own facts. The status sets the For Record stamp on every Sheet; Budgetary marks a pre-survey estimate set that is not for construction. --addresses: more site addresses the cover prints under the title block's, split at \";\" (a blank value takes them off); an own-site Sheet's address prints there by itself.",
     run: (ctx, args) =>
       write(ctx, args, () => {
         const edits = frontEdits(args);

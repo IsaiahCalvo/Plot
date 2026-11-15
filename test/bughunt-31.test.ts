@@ -52,6 +52,14 @@ describe("bughunt 31: the door set and the Sample School", { timeout: 60000 }, (
 
   it("refuses a status the saved file can't keep", () => {
     const action = { type: "editFront", edit: { field: "status", value: "For Review" } } as unknown as PlotAction;
-    expect(() => applyAction({ document: sample(), action })).toThrow(/Pick a status: Submitted, For Record, As Built, None, Custom\./);
+    expect(() => applyAction({ document: sample(), action })).toThrow(/Pick a status: Submitted, For Record, As Built, Budgetary, None, Custom\./);
+  });
+});
+
+describe("Budgetary set status (Mantua, hub job 117 gap 5)", () => {
+  it("is a status of its own and prints its word", async () => {
+    const { statusWord, frontOf } = await import("../src/document/front-matter.ts");
+    const action = { type: "editFront", edit: { field: "status", value: "Budgetary" } } as unknown as PlotAction;
+    expect(statusWord(frontOf(applyAction({ document: sample(), action })))).toBe("Budgetary");
   });
 });
