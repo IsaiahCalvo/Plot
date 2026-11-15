@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
+import { panelAtDoor } from "../src/document/panel-at-door.ts";
 
 /** ClickUp rebuild job 113 (Norwood: Verkada ENGAGE and PIM hubs on AC12 RS-485 buses). */
 
@@ -30,4 +31,12 @@ describe("rebuild gaps 113 (CLI)", () => {
     const check = await run("job", "check", "N");
     expect(JSON.stringify(check)).not.toMatch(/back box/i);
   }, 90_000);
+
+  it("gap 3: a placed AC12 he sent to a closet by hand hangs in that closet, so its hub doors terminate there", () => {
+    const placed = { kind: "placed", sheetId: "s", xIn: 1, yIn: 1 } as never;
+    const ac12 = { placement: placed, fields: { model: "AC12", location: "Mail Room" } } as never;
+    expect(panelAtDoor(ac12)).toBe(true);
+    expect(panelAtDoor({ ...(ac12 as object), homeClosetId: "c1" } as never)).toBe(false);
+    expect(panelAtDoor({ placement: placed, fields: { model: "AC12", location: "Door 101" }, homeClosetId: "c1" } as never)).toBe(true);
+  });
 });

@@ -60,8 +60,13 @@ const PIM1501_GATEWAY: GatewayProduct = { model: "PIM400-1501", name: "Schlage P
 const GWE_GATEWAY: GatewayProduct = { model: "GWE", name: "Schlage ENGAGE GWE", type: "M10", line: "engage", locks: 5, reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842", mA24: 100 };
 /** Verkada WH32 in hub mode for AL54 locks (AL54 End-to-End Setup Guide: 16 locks a hub, 150 ft; Plumsted, hub job 75). */
 const WH32_GATEWAY: GatewayProduct = { model: "WH32", name: "Verkada WH32", type: "M16", line: "vlink", locks: 16, reachFt: 150, source: "Verkada AL54 End-to-End Setup Guide" };
+/** Verkada's own hubs, a GWE and a PIM400-485 sold under its name (Norwood, hub job 113): the same radios, their own Typicals. */
+const VERKADA_GWE_GATEWAY: GatewayProduct = { ...GWE_GATEWAY, model: "ACCX-HUB-GWE", name: "Verkada ACCX-HUB-GWE", type: "M17" };
+const VERKADA_PIM_GATEWAY: GatewayProduct = { ...PIM400_GATEWAY, model: "ACCX-HUB-PIM", name: "Verkada ACCX-HUB-PIM", type: "M18" };
 /** Every gateway Plot knows, and the words that name it on a Typical's part. */
 const GATEWAYS: readonly (readonly [RegExp, GatewayProduct])[] = [
+  [/ACCX-HUB-GWE/i, VERKADA_GWE_GATEWAY],
+  [/ACCX-HUB-PIM/i, VERKADA_PIM_GATEWAY],
   [/\bWH32\b/i, WH32_GATEWAY],
   [/PIM400-?1501/i, PIM1501_GATEWAY],
   [/PIM400/i, PIM400_GATEWAY],

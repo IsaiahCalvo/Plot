@@ -1,4 +1,4 @@
-import { deviceField, type Device } from "./device.ts";
+import { deviceField, NO_HOME_CLOSET, type Device } from "./device.ts";
 
 /**
  * A panel that hangs at its door, not in a closet (Varisco, S21-3): Verkada's AC12 is a one-door
@@ -9,12 +9,15 @@ import { deviceField, type Device } from "./device.ts";
  * door or gate ("Gate 02, at the gate"): Adelphi's 13 gate AC12s, on the schedules only, drew inside the
  * Panel Room on the riser (job 40 gap 7).
  */
-export function panelAtDoor(device: Pick<Device, "placement" | "fields">): boolean {
+export function panelAtDoor(device: Pick<Device, "placement" | "fields"> & Partial<Pick<Device, "homeClosetId">>): boolean {
   if (!/^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(device, "model"))) return false;
   const location = deviceField(device, "location");
   // An AC12 whose Location names a closet ("MDF (201A)") is drawn at its closet and hangs on that wall,
   // with its gateways' cables run home to it (Avon, Nov 9 audit).
   if (CLOSET_WORDS.test(location)) return false;
+  // One he sent to a closet by hand, with no door in its Location, hangs in that closet: Norwood's hub AC12s
+  // (hub job 113) sat beside the closet's AC42s, Location "Mail Room", and ran an A1 home as if over a door.
+  if (device.homeClosetId && device.homeClosetId !== NO_HOME_CLOSET && !DOOR_WORDS.test(location)) return false;
   return device.placement.kind === "placed" || DOOR_WORDS.test(location);
 }
 
