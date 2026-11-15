@@ -21,9 +21,19 @@ describe("rebuild gap 96-2: lock voltage drop", () => {
       return (reply as { result: { device?: string; devices?: string[] } }).result;
     };
     const name = "CR-1-01";
-    await ok("device", "set", "School", name, "--typical", "A28", "--cableLength", "300");
+    // Exit Device Supply Off: the QEL runs on the main lock supply, so its long L4 warns, once (Frankford gap 1: the
+    // RX switch pair on L2 lands on the exit device too, but powers nothing).
+    await ok("device", "set", "School", name, "--typical", "A28", "--cableLength", "300", "--exitSupply", "Off");
     const far = lockDropChecks(parsePlot(readFileSync(file, "utf8")) as never);
     expect(far.map((f) => f.text).join("\n")).toMatch(/300 ft of 18 AWG to a 1000 mA .*PS914/);
+    expect(far).toHaveLength(1);
+    expect(far[0]!.text).toMatch(/'s L4 runs/);
+    // Frankford gap 2: blank keeps the PS914 at the door, as does naming it, so no long lock run is left to drop.
+    for (const supply of ["", "Von Duprin PS914"]) {
+      await ok("device", "set", "School", name, "--exitSupply", supply);
+      expect(lockDropChecks(parsePlot(readFileSync(file, "utf8")) as never)).toEqual([]);
+    }
+    await ok("device", "set", "School", name, "--exitSupply", "Off");
     await ok("device", "set", "School", name, "--cableLength", "40");
     expect(lockDropChecks(parsePlot(readFileSync(file, "utf8")) as never)).toEqual([]);
   }, 60_000);

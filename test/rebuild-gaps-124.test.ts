@@ -22,7 +22,7 @@ describe("typical edit --replace-parts (Clifton, hub job 124 gaps 1 and 2)", () 
     ] }));
     await ok("typical", "edit", "J", "A8", "--patch", patch, "--replace-parts");
     const rows: string[] = (await ok("typical", "show", "J", "A8")).parts;
-    expect(rows[0]).toMatch(/^1\. Door Contact \(not used\)/);
+    expect(rows[0]).toMatch(/^1\. (GRI, )?Door Contact(, 4460A)? \(not used\)/);
     expect(rows[1]).toMatch(/^2\. .*AD34/);
     expect(rows[2]).toMatch(/^3\. Electric Strike/);
   });

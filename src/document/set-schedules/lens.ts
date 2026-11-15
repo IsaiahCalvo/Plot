@@ -86,7 +86,7 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
     const cells = row(device, "exp").cells.slice();
     cells[1] = "";
     cells[2] = floorLabel(power.floor);
-    cells[3] = "LENS Expansion (Plot adds it; see the wall layout)";
+    cells[3] = "LENS Expansion, added for the strobe load (see the wall layout)";
     for (const i of [7, 9, 10, 11, 12]) cells[i] = "";
     return { deviceIds: [] as string[], cells };
   };

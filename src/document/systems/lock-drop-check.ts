@@ -1,4 +1,7 @@
 import { findCableType } from "../cable-types.ts";
+import { withCatalogRoles } from "../circuit/catalog.ts";
+import { deviceField, lockPowerAtDoor } from "../device.ts";
+import { hasLatchRetraction } from "../panel-layout/budget.ts";
 import { cableRunsOf } from "../set-schedules/cable.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
@@ -41,12 +44,23 @@ export function lockDropChecks(host: SystemHost): SystemFinding[] {
   for (const run of runs) {
     if (run.feet === null || run.byOthers) continue;
     const device = devices.get(run.deviceId);
-    const wiring = device ? typicalOfDevice(host, device)?.wiring : undefined;
-    const cable = wiring?.cables.find((one) => one.code === run.code && one.home);
-    if (!device || !wiring || !cable) continue;
+    const typed = device ? typicalOfDevice(host, device)?.wiring : undefined;
+    const cable = typed?.cables.find((one) => one.code === run.code && one.home);
+    if (!device || !typed || !cable) continue;
+    // A supply at the door powers the lock, so no long lock run is left to drop (Frankford, hub job 140 gap 2): a
+    // latch-retraction exit device keeps its own PS914 unless Exit Device Supply says Off, and Lock Power "at door".
+    if (lockPowerAtDoor(device)) continue;
+    if (hasLatchRetraction(typed) && !/^(off|no|none|main)/i.test(deviceField(device, "exitSupply").trim())) continue;
+    const wiring = withCatalogRoles(typed);
+    // Only the conductors that power the lock count: a QEL's RX switch pair lands on the exit device too
+    // (Frankford gap 1). A terminal's own role says so, else the run's home role for that colour.
     const lock = cable.conductors
-      .flatMap((k) => k.to)
-      .map((to) => wiring.parts.find((part) => part.id === to.part))
+      .flatMap((k) => k.to.map((to) => ({ to, homeRole: cable.homeRoles?.[k.color] })))
+      .map(({ to, homeRole }) => {
+        const part = wiring.parts.find((one) => one.id === to.part);
+        const role = part?.terminals.find((t) => t.name === to.terminal)?.role;
+        return role ? (/^power/.test(role) ? part : undefined) : homeRole && /^source/.test(homeRole) ? part : undefined;
+      })
       .find((part) => part && LOCK_KINDS.has(part.kind) && (part.drawMa ?? 0) >= HIGH_MA);
     if (!lock) continue;
     const volts = lockVolts(lock);

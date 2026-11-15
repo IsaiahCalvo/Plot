@@ -34,6 +34,13 @@ const cables = (...codes: string[]): CableSpec => ({ kind: "list", items: codes.
 
 const READER = (key: number) => part(key, "Card Reader", "Verkada", "AD34");
 
+/**
+ * The door contact EDC buys for a Verkada door: GRI's 4460A, closed loop, which matches the controller's DPI
+ * (normally closed). EDC's calcs name it (Union Catholic, hub job 147 gap 5; Clifton's TD33 door). Frankford (hub job
+ * 140 gap 6) printed TBD, TBD.
+ */
+const DOOR_CONTACT_ROW = part(1, "Door Contact", "GRI", "4460A");
+
 /** The maglock doors' form Z push button, Alarm Controls TS-14 (hub job 137 gap 3: it printed TBD maker). */
 const PUSH_BUTTON = (key: number) => part(key, "Request-to-exit Push Button, Pneumatic Time Delay, Form Z", "Alarm Controls", "TS-14");
 
@@ -63,26 +70,26 @@ function verkadaDoor(id: string, family: string, number: number, subtitle: strin
 
 export const BUILTIN_A6 = verkadaDoor(
   "lib-door-a6", "A", 6, "Verkada Door, Electric Strike, REX Motion Sensor",
-  [part(1, "Door Contact"), READER(2), part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"), part(4, "Electric Strike, fail-secure", "", "", true), part(5, "Junction Box", "", "", true)],
+  [DOOR_CONTACT_ROW, READER(2), part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"), part(4, "Electric Strike, fail-secure", "", "", true), part(5, "Junction Box", "", "", true)],
   DOOR_VERKADA_STRIKE, cables("L"),
 );
 
 export const BUILTIN_A7 = verkadaDoor(
   "lib-door-a7", "A", 7, "Verkada Door, Electrified Mortise Lock with REX Switch",
-  [part(1, "Door Contact"), READER(2), part(3, "Electrified Mortise Lock with REX Switch", "", "", true), part(4, "Electrified Power Transfer Hinge", "", "", true), part(5, "Junction Box", "", "", true)],
+  [DOOR_CONTACT_ROW, READER(2), part(3, "Electrified Mortise Lock with REX Switch", "", "", true), part(4, "Electrified Power Transfer Hinge", "", "", true), part(5, "Junction Box", "", "", true)],
   DOOR_VERKADA_MORTISE, cables("L"),
 );
 
 /** A28: the QEL exit device door through an EPT-10 (Ringwood Ryerson, hub job 96). */
 export const BUILTIN_A28 = verkadaDoor(
   "lib-door-a28", "A", 28, "Verkada Door, Exit Device with Electric Latch Retraction (QEL), EPT-10",
-  [part(1, "Door Contact"), READER(2), part(3, "Exit Device with Quiet Electric Latch Retraction (QEL) and RX Switch, 24 VDC", "Von Duprin", "QEL98/99", true), part(4, "Electric Power Transfer, 10 Wires", "Von Duprin", "EPT-10"), part(5, "Junction Box", "", "", true)],
+  [DOOR_CONTACT_ROW, READER(2), part(3, "Exit Device with Quiet Electric Latch Retraction (QEL) and RX Switch, 24 VDC", "Von Duprin", "QEL98/99", true), part(4, "Electric Power Transfer, 10 Wires", "Von Duprin", "EPT-10"), part(5, "Junction Box", "", "", true)],
   DOOR_VERKADA_QEL, cables("L"),
 );
 
 export const BUILTIN_A8 = verkadaDoor(
   "lib-door-a8", "A", 8, "Verkada Door, Electric Strike, No REX",
-  [part(1, "Door Contact"), READER(2), part(3, "Electric Strike, fail-secure", "", "", true), part(4, "Junction Box", "", "", true)],
+  [DOOR_CONTACT_ROW, READER(2), part(3, "Electric Strike, fail-secure", "", "", true), part(4, "Junction Box", "", "", true)],
   // No REX, so no composite: the three cables the drawing shows.
   DOOR_VERKADA_NO_REX, cables("L1", "L3", "L4"),
 );
@@ -90,7 +97,7 @@ export const BUILTIN_A8 = verkadaDoor(
 export const BUILTIN_B5 = verkadaDoor(
   "lib-door-b5", "B", 5, "Verkada Door, Maglock, REX Motion Sensor and Push Button",
   [
-    part(1, "Door Contact"),
+    DOOR_CONTACT_ROW,
     READER(2),
     part(3, "Magnetic Lock, fail-safe", "Securitron", "M62", true),
     part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
@@ -104,7 +111,7 @@ export const BUILTIN_B5 = verkadaDoor(
 export const BUILTIN_B8 = verkadaDoor(
   "lib-door-b8", "B", 8, "Verkada Pair of Doors, Two Maglocks, Two Door Contacts, REX Motion Sensor and Push Button",
   [
-    { ...part(1, "Door Contact"), qty: 2 },
+    { ...DOOR_CONTACT_ROW, qty: 2 },
     READER(2),
     { ...part(3, "Magnetic Lock, fail-safe, one per leaf", "Securitron", "M62", true), qty: 2 },
     part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
@@ -118,7 +125,7 @@ export const BUILTIN_B8 = verkadaDoor(
 export const BUILTIN_A30 = verkadaDoor(
   "lib-door-a30", "A", 30, "Verkada Pedestrian Gate, Rim Strike, Panic Bar with RX Switch",
   [
-    part(1, "Door Contact"),
+    DOOR_CONTACT_ROW,
     READER(2),
     part(3, "Rim Exit Device (Panic Bar) with RX Switch", "", "", true),
     part(4, "Electric Strike for Rim Exit Device, fail-secure", "", "", true),
@@ -132,7 +139,7 @@ export const BUILTIN_A30 = verkadaDoor(
 export const BUILTIN_A9 = verkadaDoor(
   "lib-door-a9", "A", 9, "Verkada Main-Entrance Intercom Door, Electric Strike, REX Motion Sensor",
   [
-    part(1, "Door Contact"),
+    DOOR_CONTACT_ROW,
     part(2, "Video Intercom with Built-in Card Reader, semi-flush in a double-gang back box", "Verkada", "TD53"),
     part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
     part(4, "Electric Strike, fail-secure", "", "", true),
@@ -147,7 +154,7 @@ export const BUILTIN_A9 = verkadaDoor(
 export const BUILTIN_A19 = verkadaDoor(
   "lib-door-a19", "A", 19, "Verkada TK74 Touchscreen Intercom Door, Electric Strike, REX Motion Sensor",
   [
-    part(1, "Door Contact"),
+    DOOR_CONTACT_ROW,
     part(2, "Touchscreen Intercom with Built-in Card Reader, on its conduit surface mount (ACC-INT-TK-COND)", "Verkada", "TK74-HW"),
     part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
     part(4, "Electric Strike, fail-secure", "", "", true),
@@ -160,7 +167,7 @@ export const BUILTIN_A19 = verkadaDoor(
 export const BUILTIN_A20 = verkadaDoor(
   "lib-door-a20", "A", 20, "Verkada TD63 Intercom Door with Keypad, Electric Strike, REX Motion Sensor",
   [
-    part(1, "Door Contact"),
+    DOOR_CONTACT_ROW,
     part(2, "Video Intercom with Built-in Card Reader and Keypad, semi-flush in a double-gang back box", "Verkada", "TD63"),
     part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
     part(4, "Electric Strike, fail-secure", "", "", true),
@@ -195,7 +202,7 @@ export const BUILTIN_A29 = verkadaDoor(
 export const BUILTIN_A21 = verkadaDoor(
   "lib-door-a21", "A", 21, "Verkada TS12 Audio Intercom Door, Electric Strike, REX Motion Sensor",
   [
-    part(1, "Door Contact"),
+    DOOR_CONTACT_ROW,
     part(2, "Audio-Only Intercom Station, surface in a single-gang back box", "Verkada", "TS12-N"),
     part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
     part(4, "Electric Strike, fail-secure", "", "", true),
@@ -211,7 +218,7 @@ export const BUILTIN_A21 = verkadaDoor(
 export const BUILTIN_A22 = verkadaDoor(
   "lib-door-a22", "A", 22, "Verkada TD63 Intercom Relaying into an Existing Access Panel, Existing Door Hardware",
   [
-    { ...part(1, "Door Contact"), existing: true },
+    { ...DOOR_CONTACT_ROW, existing: true },
     part(2, "Video Intercom with Built-in Card Reader and Keypad, semi-flush in a double-gang back box", "Verkada", "TD63"),
     { ...part(3, "Request-to-exit Motion Sensor"), existing: true },
     { ...part(4, "Electric Strike"), existing: true },
@@ -306,7 +313,7 @@ export const BUILTIN_D3 = verkadaDoor(
 export const BUILTIN_A10 = verkadaDoor(
   "lib-door-a10", "A", 10, "Verkada Man-Trap Door, Electric Strike, Interlock Contact, REX Motion Sensor",
   [
-    part(1, "Door Contact"),
+    DOOR_CONTACT_ROW,
     part(2, "Interlock Door Contact, in the paired door's lock circuit"),
     READER(3),
     part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
@@ -379,7 +386,7 @@ export const BUILTIN_A14: Typical = {
   ...verkadaDoor(
     "lib-door-a14", "A", 14, "Verkada TD52 Intercom Door, Card Reader, Electric Strike, REX Motion Sensor",
     [
-      part(1, "Door Contact"),
+      DOOR_CONTACT_ROW,
       part(2, "Video Intercom, on its flush mount plate", "Verkada", "TD52"),
       READER(3),
       part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
@@ -394,7 +401,7 @@ export const BUILTIN_A14: Typical = {
 /** A6 on a pair of doors: a door contact on each leaf, in series on the one DPI input (Davion's four double doors, Nov 10 content check). */
 export const BUILTIN_A15 = verkadaDoor(
   "lib-door-a15", "A", 15, "Verkada Double Door, Electric Strike, REX Motion Sensor, Two Door Contacts",
-  [{ ...part(1, "Door Contact"), qty: 2 }, READER(2), part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"), part(4, "Electric Strike, fail-secure", "", "", true), part(5, "Junction Box", "", "", true)],
+  [{ ...DOOR_CONTACT_ROW, qty: 2 }, READER(2), part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"), part(4, "Electric Strike, fail-secure", "", "", true), part(5, "Junction Box", "", "", true)],
   DOOR_VERKADA_DOUBLE, cables("L"),
 );
 

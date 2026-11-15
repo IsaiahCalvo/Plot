@@ -52,11 +52,21 @@ export function libraryCopyDrifted(typical: Pick<Typical, "library"> & Partial<P
   return mine.size > 0 && ![...theirs].some((n) => mine.has(n));
 }
 
-/** One Typical's rows and drawn parts as words, to tell a job copy edited from its library entry. */
-function bodyOf(typical: Partial<Pick<Typical, "parts" | "wiring">>): string {
-  const rows = (typical.parts ?? []).map((row) => [row.description, row.maker, row.partNumber, row.qty ?? 1, !!row.byOthers].join("|"));
-  const wiring = typical.wiring ? [...typical.wiring.parts.map((part) => `${part.id}:${part.productId ?? ""}`), ...typical.wiring.cables.map((cable) => `${cable.id}:${cable.conductors.length}`)] : [];
-  return JSON.stringify([rows, wiring]);
+/** One Typical's drawn parts and cables as words, to tell a job copy edited from its library entry. */
+function wiringOf(typical: Partial<Pick<Typical, "wiring">>): string {
+  return JSON.stringify(typical.wiring ? [...typical.wiring.parts.map((part) => `${part.id}:${part.productId ?? ""}`), ...typical.wiring.cables.map((cable) => `${cable.id}:${cable.conductors.length}`)] : []);
+}
+
+type Row = Typical["parts"][number];
+/**
+ * A job row is still the library's when they match, or when the job row left maker and part number blank and the
+ * library has since named them (Frankford, hub job 140 gap 6: the Verkada door contact went from TBD to GRI
+ * 4460A); filling a TBD in the library is no edit of the copy.
+ */
+function sameRow(mine: Row, theirs: Row): boolean {
+  if (mine.description !== theirs.description || (mine.qty ?? 1) !== (theirs.qty ?? 1) || !!mine.byOthers !== !!theirs.byOthers) return false;
+  if (!mine.maker.trim() && !mine.partNumber.trim()) return true;
+  return mine.maker === theirs.maker && mine.partNumber === theirs.partNumber;
 }
 
 /**
@@ -71,7 +81,9 @@ export function libraryCopyEdited(typical: Pick<Typical, "library"> & Partial<Pi
   sources ??= new Map(builtinTypicalsLibrary().typicals.map((item) => [item.library?.id ?? item.id, item]));
   const source = sources.get(id);
   if (!source || (typical.library?.version ?? 1) !== (source.library?.version ?? 1)) return false;
-  return bodyOf(typical) !== bodyOf(source);
+  const mine = typical.parts;
+  if (mine.length !== source.parts.length || mine.some((row, i) => !sameRow(row, source.parts[i]!))) return true;
+  return wiringOf(typical) !== wiringOf(source);
 }
 
 /** The library Typical a code names ("library:A8" or "A8"), from the shipped library. */

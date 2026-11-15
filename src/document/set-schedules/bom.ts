@@ -36,6 +36,8 @@ import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } fr
 import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
 import { LENS_2_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
+import { lensPlan } from "../systems/lens-power.ts";
+import { lensDevices } from "../systems/lens-roles.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import type { BomItem } from "../bom-items.ts";
 import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
@@ -651,6 +653,21 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       if (!wanted || typed(re)) continue;
       parts.set(`edc\u0000${part.toLowerCase()}`, { maker: "Eastern DataComm", part, description, qty: heads.length, codes: new Set<string>(), ids: new Set(heads.map((device) => device.id)), systems: new Set<BomSystem>(heads.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
     }
+  }
+  // An expansion the LENS power math adds (no Device on the plan) is bought too: the wall layout and LENS Device
+  // Schedule list it, so the parts list must (Frankford, hub job 140 gap 3). A typed LENSEXP line stands instead.
+  const lensList = lensDevices(host as never);
+  const lensPower = lensList.length ? lensPlan(lensList) : undefined;
+  const addedExp = lensPower?.added.length ?? 0;
+  const addedIds = new Set(lensPower?.added.map((d) => d.id));
+  const served = (lensPower?.loads ?? []).filter((load) => addedIds.has(load.supply.device.id)).flatMap((load) => load.strobes.map((d) => d.id));
+  if (addedExp && ![...typedItems].some((item) => /\bLENSEXP/.test(item))) {
+    const key = `eastern datacomm\u0000${LENS_EXP.partNumber.toLowerCase()}`;
+    const have = parts.get(key);
+    if (have) {
+      have.qty += addedExp;
+      for (const id of served) have.ids.add(id);
+    } else parts.set(key, { maker: "Eastern DataComm", part: LENS_EXP.partNumber, description: LENS_EXP.description, qty: addedExp, codes: new Set<string>(), ids: new Set(served), systems: new Set<BomSystem>(["LENS"]), byOthers: false, pole: false });
   }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).

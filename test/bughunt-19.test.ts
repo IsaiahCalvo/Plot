@@ -58,8 +58,8 @@ describe("bughunt 19: the man trap (Left 1)", { timeout: 180000 }, () => {
     expect(drawn.report.conflicts ?? []).toEqual([]);
     const lib = library().typicals.find((t) => t.library?.id === "lib-door-a10")!;
     expect(lib.subtitle).toContain("Man-Trap");
-    // No invented part numbers: the reader and the motion sensor are the only parts with one.
-    expect(lib.parts.filter((p) => p.partNumber).map((p) => p.partNumber).sort()).toEqual(["AD34", "DS160"]);
+    // No invented part numbers: the contact (EDC's GRI 4460A, Frankford gap 6), the reader and the motion sensor.
+    expect(lib.parts.filter((p) => p.partNumber).map((p) => p.partNumber).sort()).toEqual(["4460A", "AD34", "DS160"]);
   });
 
   it("wires the lock through the paired door's interlock contact, as Verkada's man trap does", () => {

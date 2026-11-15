@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
-import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, type SystemFinding, type SystemHost } from "./host.ts";
+import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
 import { batteryNeedAh, isVirtual, lensPlan, voltageDrop, type LensPlan, type SupplyLoad } from "./lens-power.ts";
 import { lensWiringFindings } from "./lens-wiring-check.ts";
@@ -30,6 +30,7 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   if (power.chained.length) out.push(finding(L, "fail", "daisy", `Give ${tagList(power.chained)} ${power.chained.length === 1 ? "its own home run" : "their own home runs"}: EDC never daisy-chains strobes. Set Panel to a head end or expansion.`, power.chained));
   if (power.unknown.length) out.push(finding(L, "warn", "panel", `Check the Panel on ${tagList(power.unknown)}: it names no LENS head end or expansion, so Plot lands ${power.unknown.length === 1 ? "it" : "them"} where there is room.`, power.unknown));
   for (const load of power.loads) supplyChecks(out, load, power);
+  strobeTypicals(out, host, power);
   strobeRuns(out, host, strobes);
   for (const s of strobes) {
     const model = deviceField(s, "model");
@@ -58,6 +59,38 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   dupes(out, list);
   out.push(...lensWiringFindings(host));
   return out;
+}
+
+/**
+ * A LENS IP head-end strobe Typical draws the strobe on the head end's relay (X5, X13); an expansion one on the
+ * ACM8 (X14, X6). A strobe Plot lands on the other kind of supply prints the wrong picture (Frankford, hub job 140
+ * gap 5: four of six interior strobes on the expansion kept X5), so name the Typical that matches.
+ */
+const STROBE_SWAP: Readonly<Record<string, { readonly exp: boolean; readonly other: string }>> = {
+  "lib-lens-x5": { exp: false, other: "X14" },
+  "lib-lens-x13": { exp: false, other: "X6" },
+  "lib-lens-x14": { exp: true, other: "X5" },
+  "lib-lens-x6": { exp: true, other: "X13" },
+};
+
+function strobeTypicals(out: SystemFinding[], host: SystemHost, power: LensPlan): void {
+  const wrong = new Map<string, { other: string; onExp: boolean; strobes: Device[] }>();
+  for (const load of power.loads) {
+    if (load.supply.role === "head2") continue;
+    const onExp = load.supply.role === "exp";
+    for (const s of load.strobes) {
+      const typical = typicalOfDevice(host, s);
+      const swap = typical?.library ? STROBE_SWAP[typical.library.id] : undefined;
+      if (!swap || swap.exp === onExp) continue;
+      const group = wrong.get(swap.other) ?? { other: swap.other, onExp, strobes: [] };
+      group.strobes.push(s);
+      wrong.set(swap.other, group);
+    }
+  }
+  for (const group of wrong.values()) {
+    const where = group.onExp ? "the LENS expansion" : "a head-end relay";
+    out.push(finding(L, "warn", `strobe-typical-${group.other}`, `Set ${tagList(group.strobes)} to Type ${group.other} (device set <tag> --typical library:${group.other}): ${group.strobes.length === 1 ? "it lands" : "they land"} on ${where}, but ${group.strobes.length === 1 ? "its" : "their"} Typical draws the other supply.`, group.strobes));
+  }
 }
 
 function policePath(out: SystemFinding[], heads: readonly LensDevice[], buttons: readonly Device[]): void {
