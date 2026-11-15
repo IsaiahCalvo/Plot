@@ -90,4 +90,28 @@ describe("rebuild gap 133-3", () => {
     expect(jack.qty).toBe(2);
     expect(keyWords({ ...jack, partNumber: "61110-RW6 (Qty 2)" })).toBe("(2) Leviton, eXtreme CAT6 QuickPort Jack, 61110-RW6");
   });
+
+  it("gaps 2 and 4: the IXG entrance station door A27 and tenant station K1 come from the library; an intercom Device takes K1 with no Wrong Typical", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "g133b-"));
+    const ok = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await ok("job", "new", "H", "--name", "H");
+    await ok("sheet", "add", "H", "--section", "B");
+    await ok("device", "add", "H", "--block", "IC", "--sheet", "B01", "--at", "5,5", "--typical", "K1");
+    await ok("device", "add", "H", "--block", "CR", "--sheet", "B01", "--at", "8,5", "--typical", "A27");
+    const doc = openJob(root, "H").document;
+    const k1 = doc.typicals.find((t) => t.family === "K" && t.number === 1)!;
+    expect(k1.kind).toBe("intercom");
+    expect(k1.parts.map((p) => p.partNumber)).toEqual(expect.arrayContaining(["IXG-2C7", "IXG-FMK-2C7"]));
+    const a27 = doc.typicals.find((t) => t.family === "A" && t.number === 27)!;
+    expect(a27.parts.map((p) => p.partNumber)).toEqual(expect.arrayContaining(["IXG-DM7-HIDA", "SBX-IXGDM7"]));
+    const check = JSON.stringify(await ok("check", "H"));
+    expect(check).not.toMatch(/Wrong Typical/);
+    const bom = await ok("schedule", "show", "H", "bom");
+    const parts = bom.groups.flatMap((g: { rows: { cells: Record<string, string> }[] }) => g.rows).map((row: { cells: Record<string, string> }) => row.cells["Part Number"]);
+    expect(parts).toEqual(expect.arrayContaining(["IXG-2C7", "IXG-FMK-2C7", "IXG-DM7-HIDA", "SBX-IXGDM7"]));
+  }, 60_000);
 });

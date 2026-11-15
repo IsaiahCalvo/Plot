@@ -19,7 +19,7 @@ const F = 1 / 24;
 const E = 1 / 4;
 type C = Callout & { dy?: number; knee?: number };
 
-export function netWall(view: NetView, ctx: NetContext, parts: PartSpec[], aff: Record<string, number>, keys: Map<string, number>, x0: number, top: number, cord = "CAT6 Patch Cord"): ViewOut {
+export function netWall(view: NetView, ctx: NetContext, parts: PartSpec[], aff: Record<string, number>, keys: Map<string, number>, x0: number, top: number, cord = "CAT6 Patch Cord", device?: PartSpec): ViewOut {
   const out: Prim[] = [];
   const callouts: C[] = [];
   const keyed: { id: string; x: number; y: number; dx?: number; dy?: number }[] = [];
@@ -80,7 +80,8 @@ export function netWall(view: NetView, ctx: NetContext, parts: PartSpec[], aff: 
   const j0: [number, number] = [wallX - 0.45 * E, jy(rows - 1)];
   out.push({ t: "path", segs: [["M", ...j0], ["C", j0[0] - 1.5 * E, j0[1], j0[0] - 1.6 * E, j0[1] + 1.2 * E, j0[0] - 1.6 * E, yBot]], w: WEIGHT.thin, tag: "patchCord" });
   // The device the cord feeds: the user's (by others), or one EDC furnishes and keys (J5's VX52 viewing station).
-  const dev = parts.find((p) => p.id === "DEV");
+  // The device is a remote part, left out of the drawn parts: J5's VX52 read "User Device (by others)".
+  const dev = device ?? parts.find((p) => p.id === "DEV");
   const devWords = dev && !dev.byOthers ? `to ${dev.label}` : "to User Device (by others)";
   callouts.push({ lines: [cord, devWords], target: [j0[0] - 1.58 * E, cy + 3.6 * E], side: -1, end: "tap", dy: pt(4) });
   if (jack) keyed.push({ id: jack.id, x: wallX - 0.45 * E, y: jy(0) - 0.33 * E, dx: -pt(14), dy: -pt(10) });

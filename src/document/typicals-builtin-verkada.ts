@@ -3,7 +3,7 @@ import type { CableSpec } from "./device-links.ts";
 import { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_STRIKE } from "./typical-gen/presets/door-verkada.ts";
 import { DOOR_VERKADA_MAGLOCK } from "./typical-gen/presets/door-verkada-maglock.ts";
 import { DOOR_VERKADA_INTERCOM, DOOR_VERKADA_TD63, DOOR_VERKADA_TD63_EXISTING, DOOR_VERKADA_TD63_NO_REX, DOOR_VERKADA_TK74, DOOR_VERKADA_TS12 } from "./typical-gen/presets/door-verkada-intercom.ts";
-import { DOOR_AIPHONE_IX_DV, DOOR_AIPHONE_IX_SS, DOOR_DESK_RELEASE } from "./typical-gen/presets/door-aiphone.ts";
+import { DOOR_AIPHONE_IX_DV, DOOR_AIPHONE_IX_SS, DOOR_AIPHONE_IXG_DM7, DOOR_DESK_RELEASE } from "./typical-gen/presets/door-aiphone.ts";
 import { DOOR_VERKADA_MANTRAP } from "./typical-gen/presets/door-verkada-mantrap.ts";
 import { DOOR_VERKADA_ROLLUP } from "./typical-gen/presets/door-verkada-rollup.ts";
 import { DOOR_VERKADA_GATE } from "./typical-gen/presets/door-verkada-gate.ts";
@@ -192,6 +192,18 @@ export const BUILTIN_A24 = verkadaDoor(
   DOOR_AIPHONE_IX_SS, cables("A1", "E1", "L4"),
 );
 
+/** A27: Aiphone IXG-DM7-HIDA entrance station with HID reader; its relay releases a strike through a lock power supply (OneKey Highland, hub job 133 gap 2). */
+export const BUILTIN_A27 = verkadaDoor(
+  "lib-door-a27", "A", 27, "Aiphone IXG-DM7-HIDA Entrance Station with HID Reader, Electric Strike on a Lock Power Supply, No Access Panel",
+  [
+    part(1, "IXG Series Video Entrance Station with HID Reader", "Aiphone", "IXG-DM7-HIDA"),
+    part(2, "Surface Mount Box for IXG-DM7", "Aiphone", "SBX-IXGDM7"),
+    part(3, "Electric Strike, fail-secure", "", "", true),
+    part(4, "Junction Box", "", "", true),
+  ],
+  DOOR_AIPHONE_IXG_DM7, cables("A1", "E1", "L4"),
+);
+
 /** A25: a strike released from the front desk through a lock power supply, no panel (Covenant House's three corridor doors). */
 export const BUILTIN_A25 = verkadaDoor(
   "lib-door-a25", "A", 25, "Electric Strike Released from the Front Desk, Lock Power Supply, No Access Panel",
@@ -378,4 +390,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];

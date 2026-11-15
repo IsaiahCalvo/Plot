@@ -1,6 +1,7 @@
 import { cableTypeIdFor } from "./cable-types.ts";
 import { keyedQtyField, keyNumbers } from "./typical-gen/parts.ts";
 import { NET_TYPICALS } from "./typical-gen/presets/net-index.ts";
+import { INTERCOM_K1 } from "./typical-gen/presets/net-outlet.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
 
@@ -11,7 +12,7 @@ import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
  * so it prints on the detail sheet and its bubble shows its code.
  */
 
-const MAKERS = ["HPE Aruba", "Leviton", "Panduit", "APC", "Verkada"];
+const MAKERS = ["HPE Aruba", "Leviton", "Panduit", "APC", "Verkada", "Aiphone"];
 
 /** "Leviton, eXtreme CAT6 QuickPort Jack, 61110-RW6 (Qty 2)" -> maker, description, part number. */
 function keyedPart(key: number, p: PartSpec): TypicalPart {
@@ -69,3 +70,11 @@ function networkTypical(spec: TypicalSpec): Typical {
 }
 
 export const BUILTIN_NETWORK: readonly Typical[] = NET_TYPICALS.map(networkTypical);
+
+/**
+ * K1: Aiphone IXG-2C7 tenant station on a wall outlet, an intercom detail (OneKey Highland, hub job 133 gaps 2 and 4:
+ * an apartment station had no intercom Typical to pick, so a network one printed "Wrong Typical" 58 times).
+ */
+export const BUILTIN_INTERCOM: readonly Typical[] = [
+  { ...networkTypical(INTERCOM_K1), id: "lib-intercom-k1", kind: "intercom", subtitle: "Aiphone IXG-2C7 Tenant Station, Flush, PoE", library: { id: "lib-intercom-k1", version: 1 } },
+];

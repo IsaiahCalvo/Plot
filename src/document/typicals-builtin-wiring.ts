@@ -2,7 +2,8 @@ import { AL54_LOCK, WH32 } from "./typical-gen/presets/door-wireless-al54.ts";
 import { DOOR_MAGLOCK_SUPPLY, DOOR_MAGLOCK_SUPPLY_PAIR } from "./typical-gen/presets/door-verkada-maglock.ts";
 import { TAP_7DB } from "./typical-gen/presets/cellular-parts.ts";
 import { AIPHONE_IX_RS_W, AIPHONE_IX_SSA, GRI_4400A, SCHLAGE_MT11, UNIFI_U7_LR, VERKADA_AD34, VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
-import { AIPHONE_IX_DV, AIPHONE_IX_SS_2G } from "./typical-gen/presets/door-aiphone.ts";
+import { AIPHONE_IX_DV, AIPHONE_IX_SS_2G, AIPHONE_IXG_DM7_HIDA, AIPHONE_IXGW_TGW } from "./typical-gen/presets/door-aiphone.ts";
+import { AIPHONE_IXG_2C7 } from "./typical-gen/presets/net-outlet.ts";
 import { cableTypeIdFor } from "./cable-types.ts";
 import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
 import { DOOR_STRIKE } from "./typical-gen/presets/door-strike.ts";
@@ -187,6 +188,10 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "verkada-td63", name: "Video intercom with keypad, Verkada TD63", part: VERKADA_TD63, version: 1 },
     { id: "aiphone-ix-dv", name: "Video door station, Aiphone IX-DV", part: AIPHONE_IX_DV, version: 1 },
     { id: "aiphone-ix-ss-2g", name: "Audio door station, Aiphone IX-SS-2G", part: AIPHONE_IX_SS_2G, version: 1 },
+    // OneKey Highland (hub job 133 gap 2): the IXG multi-tenant line.
+    { id: "aiphone-ixg-dm7-hida", name: "Video entrance station with HID reader, Aiphone IXG-DM7-HIDA", part: AIPHONE_IXG_DM7_HIDA, version: 1 },
+    { id: "aiphone-ixg-2c7", name: "Tenant station, Aiphone IXG-2C7", part: AIPHONE_IXG_2C7, version: 1 },
+    { id: "aiphone-ixgw-tgw", name: "Mobile app and cellular gateway, Aiphone IXGW-TGW", part: AIPHONE_IXGW_TGW, version: 1 },
     // Plumsted MUA (hub job 75): a C1 retyped AL54 kept drawing the AD-400.
     { id: "verkada-al54", name: "Wireless lock, Verkada AL54 (vLink)", part: AL54_LOCK, version: 1 },
     { id: "verkada-wh32", name: "Wireless lock hub, Verkada WH32", part: WH32, version: 1 },

@@ -138,3 +138,50 @@ export const DOOR_DESK_RELEASE: TypicalSpec = {
     ],
   },
 };
+
+/**
+ * Aiphone IXG multi-tenant series (OneKey Highland, hub job 133 gap 2). Facts: IXG-DM7-HID(A) Technical
+ * Specifications (aiphone.com) and the IXG Series Installation Manual, page 24.
+ *
+ * IXG-DM7-HIDA entrance station with its built-in HID reader: PoE 802.3af Class 0, 11.6 W at most. Relay output 1
+ * prints NO1 COM1 NC1, Form C, 24 VAC/VDC at 3 A; relay output 2 NO2 COM2 NC2 at 0.5 A. 7-3/16 W x 13-11/16 H x 2 D
+ * in. Surface mount on its SBX-IXGDM7 surface box. Inputs 1 to 4 and the reader's D0/D1 output are left off the box
+ * because this door wires none of them.
+ */
+export const AIPHONE_IXG_DM7_HIDA: PartSpec = {
+  ...AIPHONE_IX_DV,
+  label: "Entrance Station",
+  keyText: "IXG Series Video Entrance Station with HID Reader, Aiphone IXG-DM7-HIDA, on its SBX-IXGDM7 surface box",
+  productId: "Aiphone IXG-DM7-HIDA",
+  size: { w: 7.19, h: 13.69, d: 2 },
+  poe: { class: 0, watts: 11.6 },
+  mount: { heightIn: 44, ref: "floor" },
+};
+
+/** A27: the IXG-DM7-HIDA entrance station releasing a strike through a lock power supply, no access panel. */
+export const DOOR_AIPHONE_IXG_DM7: TypicalSpec = (() => {
+  const base = stationDoor("A27", AIPHONE_IXG_DM7_HIDA, "IXG-DM7-HIDA");
+  const paragraphs = base.notes!.paragraphs.map((p) =>
+    p.startsWith("Ingress:") ? "Ingress: A visitor calls a tenant from the entrance station's directory, or shows a card to its HID reader. The tenant station's door release, or a valid card, switches the station's relay output 1, and the lock power supply releases the electric strike."
+      : p.startsWith("E1:") ? "E1: Red NO1, Black COM1, to the lock power supply's trigger input IN and GND. Output 1 is dry, 24 V at 3 A."
+        : p.startsWith("No access control panel") ? "No access control panel runs this door. Program relay output 1 for door release and enroll the cards (IXG Support Tool)."
+          : p.startsWith("Door Station:") ? "Entrance Station: Aiphone IXG-DM7-HIDA on PoE (A1, 802.3af Class 0, 11.6 W), surface mounted on its SBX-IXGDM7 box."
+            : p);
+  const box: PartSpec = {
+    id: "SBX", kind: "mountKit", label: "Surface Box", keyText: "Surface Mount Box for IXG-DM7, Aiphone SBX-IXGDM7", productId: "Aiphone SBX-IXGDM7",
+    keyed: true, role: "remote", size: { w: 7.6, h: 14.1, d: 1.6 }, mount: AIPHONE_IXG_DM7_HIDA.mount, slot: "wallLatch", face: "entry", terminals: [],
+  };
+  const parts = base.parts.flatMap((part) => (part.id === "IC" ? [part, box] : [part]));
+  return { ...base, parts, notes: { ...base.notes!, paragraphs } };
+})();
+
+/**
+ * IXGW-TGW mobile app and cellular gateway: PoE 802.3af Class 0, 5.8 W at most, 8-1/4 W x 4-1/4 H x 2-3/8 D in,
+ * DIN rail, one LAN port and a nano SIM (IXGW-TGW Spec Sheet). It sends door calls to tenants' phones.
+ */
+export const AIPHONE_IXGW_TGW: PartSpec = {
+  id: "GW", kind: "other", label: "Mobile App Gateway",
+  keyText: "IXG Series Mobile App and Cellular Gateway, Aiphone IXGW-TGW, DIN rail", productId: "Aiphone IXGW-TGW",
+  size: { w: 8.25, h: 4.25, d: 2.375 }, poe: { class: 0, watts: 5.8 }, mount: { heightIn: 60, ref: "floor" }, slot: "wall", face: "both",
+  terminals: [{ name: "LAN", jack: "rj45", role: "data" }],
+};

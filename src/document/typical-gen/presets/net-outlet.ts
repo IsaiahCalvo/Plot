@@ -119,3 +119,41 @@ export const NET_J5: TypicalSpec = (() => {
     },
   };
 })();
+
+/**
+ * K1: an Aiphone IXG-2C7 tenant station on a one-jack outlet behind it, flush with the IXG-FMK-2C7 kit (OneKey
+ * Highland, hub job 133 gaps 2 and 4: tenant stations were a data outlet copy, and an intercom Block had no
+ * intercom Typical to pick). It is drawn as the outlet with the station on its patch cord.
+ */
+/** IXG-2C7: 7 in touchscreen, PoE 802.3af Class 0, 5.9 W at most, 8-15/16 W x 5-13/16 H x 1 D in (IXG-2C7 Technical Specifications). */
+export const AIPHONE_IXG_2C7: PartSpec = {
+  id: "DEV", kind: "other", label: "Tenant Station", keyText: "Aiphone, IXG Series Tenant Station, 7 in Touchscreen, IXG-2C7", productId: "Aiphone IXG-2C7",
+  byOthers: false, keyed: true, size: { w: 8.94, h: 5.81, d: 1 }, poe: { class: 0, watts: 5.9 },
+  role: "remote", mount: { heightIn: 48, ref: "floor" }, slot: "wall", face: "both", terminals: [{ name: "RJ45", jack: "rj45", role: "data" }],
+};
+
+export const INTERCOM_K1: TypicalSpec = (() => {
+  const base = dataOutlet("K1", 1, "A1", "wall");
+  const station = AIPHONE_IXG_2C7;
+  const kit: PartSpec = {
+    id: "FMK", kind: "mountKit", label: "Flush Mount Kit", keyText: "Aiphone, Flush Mount Kit for IXG-2C7, IXG-FMK-2C7", productId: "Aiphone IXG-FMK-2C7",
+    keyed: true, size: { w: 9.5, h: 6.4, d: 0.5 }, mount: station.mount, slot: "wall", face: "both", terminals: [],
+  };
+  // The outlet sits behind the station, at its height.
+  const raised = (part: PartSpec): PartSpec => ({ ...part, mount: station.mount });
+  const parts = base.parts.flatMap((part) => (part.id === "DEV" ? [station, kit] : part.id === "MR" ? [raised({ ...part, keyText: "Two-Gang Mud Ring, 5/8\" Raise", productId: "Two-gang mud ring, 5/8 in" })] : [raised(part)]));
+  return {
+    ...base,
+    title: "Intercom Type K1 Installation and Wiring Detail",
+    parts,
+    cables: base.cables.map((cable) => (cable.label === "DO-yy-zz" ? { ...cable, label: "IC-yy-zz" } : cable)),
+    notes: {
+      heading: base.notes!.heading,
+      paragraphs: [
+        "1. Mount the tenant station with its center 48\" AFF unless the architect's elevations say otherwise; the IXG-FMK-2C7 sets it flush on a 2-gang box.",
+        ...base.notes!.paragraphs.slice(1),
+        "4. The station runs on PoE (802.3af Class 0, 5.9 W). Program it with the IXG Support Tool.",
+      ],
+    },
+  };
+})();

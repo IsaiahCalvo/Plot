@@ -40,7 +40,7 @@ export function netViews(spec: TypicalSpec, ctx: NetContext, aff: Record<string,
       view.mount === "rack2" || view.mount === "rack4"
         ? netRack(spec, view, parts, keys, x, 0)
         : view.mount === "outletWall"
-          ? netWall(view, ctx, parts, aff, keys, x, 0, cord)
+          ? netWall(view, ctx, parts, aff, keys, x, 0, cord, spec.parts.find((p) => p.id === "DEV"))
           : view.mount === "outletCeiling"
             ? netCeilingOutlet(view, ctx, parts, keys, x, 0, cord)
             : netSection(view, ctx, parts, keys, x, 0, cord);
