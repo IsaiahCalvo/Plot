@@ -1,7 +1,7 @@
 import { AL54_LOCK, WH32 } from "./typical-gen/presets/door-wireless-al54.ts";
 import { DOOR_MAGLOCK_SUPPLY, DOOR_MAGLOCK_SUPPLY_PAIR } from "./typical-gen/presets/door-verkada-maglock.ts";
 import { TAP_7DB } from "./typical-gen/presets/cellular-parts.ts";
-import { AIPHONE_IX_RS_W, AIPHONE_IX_SSA, BRIVO_BSPM, BRIVO_BSPS, GRI_4400A, SCHLAGE_MT11, UNIFI_U7_LR, VERKADA_AD34, VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
+import { AIPHONE_IX_RS_W, AIPHONE_IX_SSA, BOSCH_DS150I, BRIVO_BSPM, BRIVO_BSPS, GRI_4400A, SCHLAGE_MT11, UNIFI_U7_LR, VERKADA_AD34, VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
 import { AIPHONE_IX_DV, AIPHONE_IX_SS_2G, AIPHONE_IXG_DM7_HIDA, AIPHONE_IXGW_TGW } from "./typical-gen/presets/door-aiphone.ts";
 import { AIPHONE_IXG_2C7 } from "./typical-gen/presets/net-outlet.ts";
 import { cableTypeIdFor } from "./cable-types.ts";
@@ -212,6 +212,8 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "verkada-ad34", name: "Card reader, Verkada AD34 (OSDP)", part: VERKADA_AD34, version: 1 },
     { id: "wilsonpro-859120", name: "Tap, -7 dB, WilsonPro 859120", part: TAP_7DB, version: 1 },
     { id: "verkada-ad64", name: "Card reader with keypad, Verkada AD64 (OSDP)", part: VERKADA_AD64, version: 1 },
+    // Precision Textiles (hub job 91 gap 7): the DS150i REX in place of the DS160.
+    { id: "bosch-ds150i", name: "Request-to-exit motion sensor, Bosch DS150i", part: BOSCH_DS150I, version: 1 },
     // Bethlehem Twp (hub job 128 gap 2): Brivo readers on a Brivo ACS6100.
     { id: "brivo-bsps-v2", name: "Card reader, Brivo Smart Reader tri-technology, single gang B-BSPS-V2-B (OSDP)", part: BRIVO_BSPS, version: 1 },
     { id: "brivo-bspm-v2", name: "Card reader, Brivo Smart Reader tri-technology, mullion B-BSPM-V2-B (OSDP)", part: BRIVO_BSPM, version: 1 },

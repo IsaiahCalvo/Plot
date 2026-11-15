@@ -3,6 +3,7 @@ import { DOOR_CONTACT } from "./door-a1.ts";
 import { AIPHONE_IX_DV } from "./door-aiphone.ts";
 import { arubaAp } from "./net-parts.ts";
 import { READER_ONLY } from "./reader-only.ts";
+import { verkadaDs160 } from "./door-verkada-parts.ts";
 
 /**
  * Library parts the ClickUp rebuilds of Nov 14 drew the wrong product for (OneKey Omega, hub job 85; Gaming Labs, job 90).
@@ -126,4 +127,17 @@ export const BRIVO_BSPM: PartSpec = {
   keyText: "Brivo, Smart Reader, Tri-Technology (Mobile, 13.56 MHz, 125 kHz), OSDP, Mullion, B-BSPM-V2-B",
   productId: "Brivo B-BSPM-V2-B",
   size: { w: 1.81, h: 5.6, d: 1.11 },
+};
+
+/**
+ * Bosch DS150i request-to-exit PIR (DS150i data sheet, read 2026-11-15): 1.5 x 6.25 x 1.5 in, 12 or 24 VAC/VDC,
+ * 26 mA at 12 VDC, two form C relays, latch up to 60 s, no sounder. Terminal words are not on the data sheet: drawn
+ * on the DS160's strip, the line it replaces (Precision Textiles, hub job 91 gap 7: the drawing kept the DS160).
+ */
+export const BOSCH_DS150I: PartSpec = {
+  ...verkadaDs160(),
+  keyText: "Request-to-exit Motion Sensor, Bosch DS150i",
+  productId: "Bosch DS150i",
+  size: { w: 6.25, h: 1.5, d: 1.5 },
+  drawMa: 26,
 };
