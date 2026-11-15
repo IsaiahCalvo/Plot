@@ -5,6 +5,8 @@ import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { ArgsError, arg, flag, need, type Args } from "./args.ts";
 import { AgentRefError, findDeviceRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { homeClosetOf } from "../document/links/index.ts";
+import { NO_HOME_CLOSET } from "../document/device.ts";
 
 /**
  * Panel layouts (Section H): each ACP Device is a panel. Its Model field
@@ -107,6 +109,20 @@ export function panelShow(document: PlotDocument, build: PanelBuild) {
   };
 }
 
+/**
+ * A door with a closet of its own (`--closet MDF`) moves to the closet of the panel it is assigned to: assigned to a
+ * subpanel in IDF 1, its reader cable rode the backbone outdoors from the MDF (OneKey Highland, hub job 133 gap 5).
+ * A door with no closet of its own already follows its panel (closet-homes.ts panelCloset).
+ */
+function followPanelCloset(document: PlotDocument, deviceId: string, tag: string): PlotAction[] {
+  const door = document.devices.find((device) => device.id === deviceId);
+  if (!door?.homeClosetId || door.homeClosetId === NO_HOME_CLOSET || !tag) return [];
+  const panel = document.devices.find((device) => device.name.toLowerCase() === tag.toLowerCase());
+  const at = panel ? homeClosetOf(document as never, panel)?.closet : undefined;
+  if (!at || at.id === door.homeClosetId) return [];
+  return [{ type: "setHomeCloset", deviceIds: [deviceId], closetId: at.id } as PlotAction];
+}
+
 function setField(deviceId: string, field: "model" | "location" | "panel", value: string): PlotAction {
   return { type: "editScheduleField", deviceId, field, value };
 }
@@ -165,14 +181,19 @@ export const PANEL_COMMANDS: Command[] = [
           return items.map((item) => {
             const [door, panel] = item.split("=").map((word) => word?.trim() ?? "");
             if (!door || !panel) throw new ArgsError(`"${item}" is not door=panel, like D-1-01=AC12-1-01`);
-            return setField(findDeviceRef(doc, door).id, "panel", /^none$/i.test(panel) ? "" : panelTagRef(doc, panel));
-          });
+            const id = findDeviceRef(doc, door).id;
+            const tag = /^none$/i.test(panel) ? "" : panelTagRef(doc, panel);
+            return [setField(id, "panel", tag), ...followPanelCloset(doc, id, tag)];
+          }).flat();
         }
         const refs = args.positional.slice(1);
         if (!refs.length) throw new ArgsError("Name at least one door Device by its tag");
         const want = need(args, "panel", "the ACP tag, or none");
         const tag = /^none$/i.test(want) ? "" : panelTagRef(doc, want);
-        return refs.map((ref) => setField(findDeviceRef(doc, ref).id, "panel", tag));
+        return refs.flatMap((ref) => {
+          const id = findDeviceRef(doc, ref).id;
+          return [setField(id, "panel", tag), ...followPanelCloset(doc, id, tag)];
+        });
       }),
   },
 ];

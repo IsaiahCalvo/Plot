@@ -37,3 +37,25 @@ describe("rebuild gap 124-5", () => {
     expect(keyWords({ key: 3, description: "Electric Strike, never electrified", maker: "Existing", partNumber: "Existing", byOthers: false, existing: true } as never)).toBe("Electric Strike, never electrified");
   });
 });
+
+describe("rebuild gap 133-5", () => {
+  it("a door with its own closet moves to the closet of the subpanel it is assigned to", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "g133b-"));
+    const ok = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await ok("job", "new", "H", "--name", "H");
+    await ok("closet", "add", "H", "--floor", "1", "--name", "MDF");
+    await ok("closet", "add", "H", "--floor", "1", "--name", "IDF 1");
+    await ok("device", "add", "H", "--block", "ACP", "--closet", "IDF 1");
+    await ok("device", "add", "H", "--block", "CR", "--closet", "MDF");
+    const list = (await ok("device", "list", "H")) as { device: string; closet: string }[];
+    const acp = list.find((d) => d.device.startsWith("ACP"))!.device;
+    const door = list.find((d) => d.device.startsWith("CR"))!.device;
+    await ok("panel", "assign", "H", door, "--panel", acp);
+    const after = (await ok("device", "list", "H")) as { device: string; closet: string }[];
+    expect(after.find((d) => d.device === door)!.closet).toBe("IDF 1");
+  }, 60_000);
+});
