@@ -328,10 +328,34 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
       }
     }
   }
+  // An exit reader goes on its door's panel: Verkada reads the in and out readers of one door on one controller (Guardian,
+  // hub job 137 gap 1: CR-1-01 on ACP-1-04 and its exit reader CR-1-12 on ACP-1-03). A door Plot places with an exit
+  // reader Plot places looks for a panel with two free ports, as a man-trap pair does.
+  const exitFor = new Map(doors.filter((door) => door.exitOf && auto.includes(door)).map((door) => [door.exitOf!, door] as const));
   for (const door of doors) {
     if (out.has(door.id)) continue;
     const named = door.panelText.toLowerCase();
     let panel = fixedOf(door);
+    const ownDoor = door.exitOf ? out.get(door.exitOf) : undefined;
+    if (!panel && !named && ownDoor && free(ownDoor)) {
+      take(ownDoor);
+      out.set(door.id, ownDoor);
+      continue;
+    }
+    const exit = exitFor.get(door.id);
+    if (!panel && !named && exit && !isIntercomDoor(door)) {
+      const near = natural(door);
+      if (near && !(!isWork(door.lead) && isWork(near.device))) {
+        const spot = roomy(door, near, 2) ?? (free(near) ? near : roomy(door, near, 1) ?? near);
+        take(spot);
+        out.set(door.id, spot);
+        if (free(spot)) {
+          take(spot);
+          out.set(exit.id, spot);
+        }
+        continue;
+      }
+    }
     if (!panel && !named) {
       panel = natural(door);
       // An existing door stays on its old controller: it takes no port on a new panel unless he lands or names it there

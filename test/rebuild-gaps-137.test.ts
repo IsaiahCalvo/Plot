@@ -26,3 +26,21 @@ describe("rebuild gap 137-2: the Typical's own by-others lock typed on the door 
     expect(after).not.toMatch(/by others/i);
   }, 60_000);
 });
+
+describe("rebuild gap 137-1: an exit reader lands on its door's panel", () => {
+  it("a door whose panel has one port left moves with its exit reader to a panel with two", async () => {
+    const { readPlot } = await import("../src/document/plot-store.ts");
+    const { panelJob } = await import("../src/document/panel-layout/index.ts");
+    await ok("job", "new", "X", "--name", "X");
+    await ok("closet", "add", "X", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "X", "--block", "ACP", "--sheet", "B01", "--at", "5,5", "--model", "AC42");
+    await ok("device", "add", "X", "--block", "ACP", "--sheet", "B01", "--at", "30,5", "--model", "AC42");
+    for (const [x, door] of [["6", "A"], ["6.5", "B"], ["7", "C"], ["7.5", "D"]] as const) await ok("device", "add", "X", "--block", "CR", "--sheet", "B01", "--at", `${x},8`, "--door", door);
+    await ok("device", "add", "X", "--block", "CR", "--sheet", "B01", "--at", "7.5,8.3", "--door", "D", "--typical", "A13");
+    const file = path.join(root, "X", "X.plt");
+    const landings = panelJob(readPlot(file).document).builds.flatMap((build) => build.landings.map((landing) => ({ panel: build.panel.tag, door: landing.door.name })));
+    const panelOf = (name: string) => landings.find((landing) => landing.door === name)?.panel;
+    expect(panelOf("D Exit")).toBeDefined();
+    expect(panelOf("D Exit")).toBe(panelOf("D"));
+  }, 60_000);
+});
