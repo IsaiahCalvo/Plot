@@ -1464,7 +1464,7 @@ function calibrateDrawingScaleOn(input: {
       ...snapped.sheet,
       viewport: {
         drawingScale: appliesHere ? calibrated.label : current.viewport.drawingScale,
-        underlay: calibrated.underlay,
+        underlay: { ...calibrated.underlay, pageScales: calibrated.underlay.pageScales.map((scale) => (scale.page === current.viewport.underlay!.source.page ? { ...scale, own: true as const } : scale)) },
       },
     },
     input.now,
@@ -1484,7 +1484,12 @@ function calibrateDrawingScaleOn(input: {
     // Two crops of one page that do not meet are two drawings, such as a floor plan and an aerial on one
     // design page: a Sheet that already has its own scale keeps it. Scaling the aerial on B02 rescaled the
     // plan on B01 to 1" = 113'-9 7/8" and stretched every run on it, with no word (Rocket Sports gap 1).
-    if (underlay.clip && calibrated.underlay.clip && !clipsMeet(underlay.clip, calibrated.underlay.clip) && underlay.pageScales.some((scale) => scale.page === underlay.source.page)) {
+    // Crops that overlap only at their edges are two drawings too, once each has its own scale: a System Surveyor page
+    // with a basement plan at 3/16" beside floor 2 at 1/8", cropped with a margin, lost B03's scale when B04 was set
+    // (Great Meadows and Paterson, hub jobs 163 gap 9 and 164 gap 1). A floor cut in two still shares its scale,
+    // as the second piece never had a scale measured on it.
+    const theirs = underlay.pageScales.find((scale) => scale.page === underlay.source.page);
+    if (underlay.clip && calibrated.underlay.clip && theirs && (!clipsMeet(underlay.clip, calibrated.underlay.clip) || (!clipsShare(underlay.clip, calibrated.underlay.clip) && theirs.own))) {
       continue;
     }
     // The page is one drawing, so its scale carries to every Sheet that shows it, at that Sheet's own size:
@@ -1499,7 +1504,8 @@ function calibrateDrawingScaleOn(input: {
           const paperInPerWorldIn = scale.paperInPerWorldIn * ratio;
           return { ...scale, paperInPerWorldIn, label: formatDrawingScale(paperInPerWorldIn) };
         })).pageScales;
-    const copied = { ...underlay, pageScales: scales };
+    // A carried scale is not this Sheet's own measure, except on pages it did not take.
+    const copied = { ...underlay, pageScales: scales.map((scale) => (calibrated.pages.includes(scale.page) ? withoutOwn(scale) : scale)) };
     const label = scales.find((scale) => scale.page === underlay.source.page)?.label ?? calibrated.label;
     next = updateSheet(
       next,
@@ -1520,6 +1526,21 @@ function calibrateDrawingScaleOn(input: {
     throw new PlotDocumentError("Drawing Scale must not change the title block");
   }
   return next;
+}
+
+function withoutOwn(scale: UnderlayPageScale): UnderlayPageScale {
+  const { own: _own, ...rest } = scale;
+  return rest;
+}
+
+/** Two crops that are mostly the same part of the page: they overlap by half the smaller crop or more. */
+function clipsShare(a: UnderlayClip, b: UnderlayClip): boolean {
+  if (!clipsMeet(a, b)) return false;
+  const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  const area = (c: UnderlayClip) => Math.max(0, c.x1 - c.x0) * Math.max(0, c.y1 - c.y0);
+  const smaller = Math.min(area(a), area(b));
+  return smaller <= 0 || (w * h) / smaller >= 0.5;
 }
 
 /** Two crops of a page that share some of it (edges that touch count, as a floor cut in two does). */
@@ -4453,6 +4474,7 @@ function parsePageScale(value: unknown): UnderlayPageScale {
     worldInches,
     a: parseScaleUv(value.a, "A Drawing Scale's first point"),
     b: parseScaleUv(value.b, "A Drawing Scale's second point"),
+    ...(value.own === true ? { own: true as const } : {}),
   };
 }
 

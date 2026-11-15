@@ -68,6 +68,8 @@ export type UnderlayPageScale = {
   readonly worldInches: number;
   readonly a: ScaleUv;
   readonly b: ScaleUv;
+  /** Measured off two points on this very Sheet, not carried from another Sheet of the page (hub jobs 163, 164). */
+  readonly own?: true;
 };
 
 export type Underlay = {

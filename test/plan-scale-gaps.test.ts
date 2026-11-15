@@ -210,6 +210,24 @@ describe("two crops of one page that do not meet (Rocket Sports gap 1)", () => {
   });
 });
 
+describe("two drawings on one page, cropped with a margin (hub jobs 163 gap 9, 164 gap 1)", () => {
+  it("scaling one keeps the other's own, different scale", async () => {
+    const file = await planPdf(path.join(root(), "plan.pdf"));
+    await ok("sheet", "plan", JOB, "B01", "--file", file, "--scale", `1/16" = 1'-0"`, "--crop", "0,0,1400,1728");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Floor 2", "--floor", "2");
+    const plans = async () => (await ok("sheet", "list", JOB)).filter((s: { kind: string }) => s.kind === "plan");
+    const second = (await plans()).map((s: { sheet: string }) => s.sheet).find((s: string) => s !== "B01" && s !== "B02")!;
+    await ok("sheet", "plan", JOB, second, "--file", file, "--scale", `1/16" = 1'-0"`, "--crop", "1300,0,2592,1728");
+    // Each drawing measured off its own two points: they read differently.
+    await ok("sheet", "scale", JOB, "B01", "--from", "8,8", "--to", "13,8", "--length", "100'");
+    const before = (await plans()).find((s: { sheet: string }) => s.sheet === "B01");
+    await ok("sheet", "scale", JOB, second, "--from", "8,8", "--to", "13,8", "--length", "300'");
+    const after = await plans();
+    expect(after.find((s: { sheet: string }) => s.sheet === "B01").plan.feetPerInch).toBeCloseTo(before.plan.feetPerInch, 3);
+    expect(after.find((s: { sheet: string }) => s.sheet === second).plan.feetPerInch).toBeCloseTo(300 / 5, 1);
+  });
+});
+
 describe("notes on a Sheet the plan fills (Watchung 3)", () => {
   const overlaps = (a: { xIn: number; yIn: number; widthIn: number; heightIn: number }, b: typeof a) =>
     a.xIn < b.xIn + b.widthIn && b.xIn < a.xIn + a.widthIn && a.yIn < b.yIn + b.heightIn && b.yIn < a.yIn + a.heightIn;
