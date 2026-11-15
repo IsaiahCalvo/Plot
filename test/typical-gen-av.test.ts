@@ -64,6 +64,8 @@ describe("AV typicals", () => {
       V25: ["Weatherproof Box"], V26: ["Weatherproof Box"],
       // Gym sound (2026-11-13): the AC599's line lands under its own covered barrier strip; the sound rack.
       V28: ["AC599 Input Cover"], V30: ["Wall Rack"],
+      // The BZ11's conduit ends in a weatherproof box under the horn.
+      V31: ["Weatherproof Box"],
     };
     expect(new Set(texts(spec, "jbLabel"))).toEqual(new Set(want[spec.code] ?? ["Junction Box"]));
     for (const d of t.drawing.prims.filter((p) => p.t === "rect" && p.tag?.startsWith("device:"))) {

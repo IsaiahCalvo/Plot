@@ -222,8 +222,8 @@ export function builtinLibraryParts(): LibraryPart[] {
     // Precision Textiles (hub job 91 gap 7): the DS150i REX in place of the DS160.
     { id: "bosch-ds150i", name: "Request-to-exit motion sensor, Bosch DS150i", part: BOSCH_DS150I, version: 1 },
     // Bethlehem Twp (hub job 128 gap 2): Brivo readers on a Brivo ACS6100.
-    { id: "brivo-bsps-v2", name: "Card reader, Brivo Smart Reader tri-technology, single gang B-BSPS-V2-B (OSDP)", part: BRIVO_BSPS, version: 1 },
-    { id: "brivo-bspm-v2", name: "Card reader, Brivo Smart Reader tri-technology, mullion B-BSPM-V2-B (OSDP)", part: BRIVO_BSPM, version: 1 },
+    { id: "brivo-bsps-v2", name: "Card reader, Brivo Smart Reader tri-technology, single gang B-BSPS-V2-B", part: BRIVO_BSPS, version: 1 },
+    { id: "brivo-bspm-v2", name: "Card reader, Brivo Smart Reader tri-technology, mullion B-BSPM-V2-B", part: BRIVO_BSPM, version: 1 },
     { id: "schlage-mt11", name: "Card reader, mullion, Schlage MT11", part: SCHLAGE_MT11, version: 1 },
     { id: "gri-4400a", name: "Door contact, industrial wide gap, GRI 4400A", part: GRI_4400A, version: 1 },
     { id: "aiphone-ix-ssa", name: "Audio door station, Aiphone IX-SSA", part: AIPHONE_IX_SSA, version: 1 },

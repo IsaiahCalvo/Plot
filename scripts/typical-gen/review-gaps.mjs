@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30", "lib-v31": "V31" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -126,6 +126,13 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v30-gym-sound-rack",
     title: "Paging Type V30 (gym sound rack)",
     changed: "New (job 39). Middle Atlantic EWR-16 with two Shure SLXD4D, Alesis MultiMix 12R, QSC Core 8 Flex, QSC CX-Q 2K4, UD-3 drawer, EB-1 blanks and power; UA820 antennas; four U6 speaker home runs.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v31",
+    name: "lib-v31-verkada-bz11-horn",
+    title: "Paging Type V31 (Verkada BZ11 network horn)",
+    changed: "New (jobs 68, 69, 83). The BZ11 on its bracket on an outside wall, outdoor CAT6 from a weatherproof box through the horn's gland onto its inside RJ45, PoE+ from the closet switch.",
     justified: [NO_SCHNEIDER],
   },
 ];

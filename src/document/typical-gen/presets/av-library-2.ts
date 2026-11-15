@@ -180,3 +180,52 @@ export const FOREGROUND_S5T_V27 = wallSpeaker({
   box: backBox("BOX", "Single Gang Box", 96, { w: 2, h: 3, d: 2.5 }),
   notes: ["Fix the speaker's own bracket to the wall over the box and aim the speaker at the room; Bogen sells a safety cable, CK10, as an option.", "The line lands on the speaker's pressure clamp terminals."],
 });
+
+/**
+ * Verkada BZ11 network horn speaker (BZ11 datasheet: 7.8 H x 10.8 W x 11.3 L in, 4.4 lb, IP66, 115 dB at 1 W / 1 m,
+ * PoE+ 802.3at, 25.5 W; quick start guide: RJ45 inside, through its cable gland, CAT5/6 of 5-6.5 mm, on its own
+ * angle bracket, aimed down so water cannot sit in the horn). Trenton Cadwalader and CHS (hub jobs 68, 69), Bunge
+ * (job 83, six voice-down horns): a Block with no Typical warned no back box, voltage or label.
+ */
+const VERKADA_BZ11: PartSpec = {
+  id: "HRN",
+  kind: "horn",
+  label: "Horn Speaker",
+  keyText: "Verkada, Network Horn Speaker, PoE+ (802.3at), IP66, on its Mount Bracket, BZ11",
+  productId: "Verkada BZ11",
+  stencil: { model: "verkada/horn-bz11", view: "side" },
+  size: { w: 11.3, h: 7.8, d: 10.8 },
+  mount: { heightIn: 144, ref: "floor" },
+  slot: "wall",
+  face: "both",
+  dimension: true,
+  poe: { class: 4, watts: 25.5 },
+  terminals: [RJ45],
+};
+
+export const HORN_BZ11_V31: TypicalSpec = {
+  code: "V31",
+  title: "Paging Type V31 Detail",
+  subtitle: "Network Horn Speaker (Verkada BZ11)",
+  font: "arial",
+  context: {
+    kind: "av",
+    ceilingIn: 108,
+    plenumIn: 24,
+    views: [{ mount: "outdoor", caption: "Wall Mounted - Exterior", widthIn: 48, parts: ["HRN", "BOX"] }],
+    cableCallout: ["Outdoor CAT6 Cable", "thru 3/4\" conduit to the weatherproof box"],
+  },
+  parts: [{ ...VERKADA_BZ11, within: "BOX" }, backBox("BOX", "Weatherproof Box", 132, { w: 2.5, h: 4.5, d: 2.5 }, "weatherBox")],
+  cables: [cat6("A1", "To PoE Switch", "HN-xx-yy", "HRN")],
+  avLines: [{ cable: "A1", drops: [{ part: "HRN", lands: ["ETHERNET"] }] }],
+  labelLegend: AV_LEGEND,
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. PoE+ (802.3at), 25.5 W, from the closet switch. No 70 V line and no tap; Verkada Command sets its audio.",
+      "2. The conduit ends in a weatherproof box under the horn. Run the CAT6 (5 to 6.5 mm jacket) on through the horn's cable gland onto its inside RJ45, and tighten the gland on the jacket.",
+      "3. Mount the bracket with three M5 screws (two masonry screws on concrete) and aim the horn down so water cannot collect in it.",
+      "4. Horn shall be mounted {HRN} AFF to center of device, unless otherwise noted.",
+    ],
+  },
+};
