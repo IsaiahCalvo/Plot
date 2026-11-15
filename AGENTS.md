@@ -1,5 +1,11 @@
 # Plot
 
+## Kal Voe suite rules — read first
+
+This repo is one of three suite apps (Walkthru, Plot, Survey). Read
+`docs/suite/SUITE-RULES.md` before building any ticket: check the ticket isn't
+taken, claim it, start from the newest default branch.
+
 Contractor shop drawing app for Eastern DataComm.
 
 ## Current flow
@@ -10,7 +16,7 @@ v1 tickets are published under [KAL-458](https://linear.app/kal-voe/issue/KAL-45
 
 Version 1 is shipped and every v1 ticket is Done. Current work is the version 2 map, [KAL-494](https://linear.app/kal-voe/issue/KAL-494/plot-version-2-map). Two children are open: Isaiah's real-job test of v1 ([KAL-495](https://linear.app/kal-voe/issue/KAL-495)), and the Visio stencil import grilling ([KAL-496](https://linear.app/kal-voe/issue/KAL-496)). A new session picks up KAL-496: claim it, read the research it names, open Isaiah's real stencil files, then run grilling rounds. Bugs from KAL-495 become fix tickets under KAL-494, one Cloud session each.
 
-`main` is the only branch that matters. On 2026-09-15 every Cloud branch was consolidated into it. The ~50 stale `origin/cursor/*` branches (plus `empty-desk-create-open`, `docs/spec-and-prototype`, `integrate/main-2026-09-15`) are due for deletion on or after 2026-10-07; the GitHub issue "Delete the stale cursor/* remote branches" has the list and commands. If you are working here after that date and they still exist, delete them after re-checking `git merge-base --is-ancestor`. Bugs Isaiah reports get fixed directly, not deferred to a ticket.
+The live branch is `claude/gallant-brahmagupta-12ilw6`; PRs target it. `main` has been stale since 2026-09-30. On 2026-09-15 every Cloud branch was consolidated into `main`. The ~50 stale `origin/cursor/*` branches (plus `empty-desk-create-open`, `docs/spec-and-prototype`, `integrate/main-2026-09-15`) are due for deletion on or after 2026-10-07; the GitHub issue "Delete the stale cursor/* remote branches" has the list and commands. If you are working here after that date and they still exist, delete them after re-checking `git merge-base --is-ancestor`. Bugs Isaiah reports get fixed directly, not deferred to a ticket.
 
 Build path is a Cloud chain, not `/implement`. One ticket per Cloud session. That session builds the slice, then uses the app the way Isaiah would, tries to break it, and looks at it on a desktop window 1440 px wide. When that ticket is proven, this chat starts the next unblocked ticket the same way. Isaiah tests the whole set at the end. Do not pause between tickets for him to click through localhost.
 
