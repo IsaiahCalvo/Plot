@@ -56,3 +56,19 @@ describe("rebuild gap 164-2", () => {
     expect(bom.some((row) => row.Item === "L4")).toBe(false);
   }, 90_000);
 });
+
+describe("rebuild gap 167", () => {
+  it("E2 points land on a Verkada AUX input, then a spare REX2, buy the GRI contact, and raise no wrong landing", async () => {
+    const { readPlot } = await import("../src/document/plot-store.ts");
+    const { issueWarnings } = await import("../src/agent/issue-warnings.ts");
+    await ok("job", "new", "E", "--name", "E");
+    await ok("closet", "add", "E", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "E", "--block", "CR", "--sheet", "B01", "--typical", "A6", "--at", "5,5");
+    await ok("device", "add", "E", "--block", "DC", "--sheet", "B01", "--typical", "library:E2", "--at", "7,5", "--at", "9,5");
+    await ok("device", "add", "E", "--block", "ACP", "--sheet", "B01", "--at", "3,3", "--model", "AC12");
+    const words = issueWarnings(readPlot(path.join(root, "E", "E.plt")).document as never);
+    expect(words.filter((line) => /Wrong landing|No free input/.test(line))).toEqual([]);
+    const bom = rowsOf(await ok("schedule", "show", "E", "bom"));
+    expect(bom.find((row) => /^E2 /.test(row.Description ?? ""))?.["Part Number"]).toBe("4460A");
+  }, 90_000);
+});

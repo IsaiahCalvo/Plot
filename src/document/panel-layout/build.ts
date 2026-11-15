@@ -90,11 +90,14 @@ export interface Landing {
   readonly rexPower?: RexPower;
   /** A door monitor point (E1, E2): `port` is its input on an MR16IN, or a Verkada controller's AUX input, not a door port. */
   readonly input?: true;
+  /** A Verkada monitor point on a door port's spare REX2 input, once the AUX inputs are full (hub job 167 gap 2). */
+  readonly rex2?: true;
 }
 
 /** Where a landing sits on its board: "Door 2", "AUX" for an M4 gateway on an AC41, "AUX IN1" for a monitor point on a Verkada controller. */
-export function portText(landing: Pick<Landing, "board" | "port" | "aux"> & { readonly input?: true }): string {
+export function portText(landing: Pick<Landing, "board" | "port" | "aux"> & { readonly input?: true; readonly rex2?: true }): string {
   if (!landing.board) return "";
+  if (landing.input && landing.rex2) return `${landing.board.product.portWord} ${landing.port} REX2`;
   if (landing.input && landing.board.product.maker === "Verkada") return verkadaInputWord(landing.board.product, landing.port);
   return landing.aux ? "AUX" : `${landing.board.product.portWord} ${landing.port}`;
 }
@@ -598,15 +601,23 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const inputSlots = family === "verkada"
     ? boards.flatMap((board) => Array.from({ length: verkadaInputs(board.product) }, (_, i) => ({ board, port: i + 1 })))
     : boards.filter(isInputBoard).flatMap((board) => Array.from({ length: MR16IN_INPUTS }, (_, i) => ({ board, port: i + 1 })));
-  const inputOf = new Map(monitors.map((door, i) => [door, inputSlots[i] ?? null] as const));
+  const inputOf = new Map<JobDoor, { board: PlacedBoard; port: number; rex2?: true } | null>(monitors.map((door, i) => [door, inputSlots[i] ?? null] as const));
+  const kept = new Map(fitsIn(boards).map(([id, was]) => [id, { board: was.board, port: was.port }] as const));
+  const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept);
+  // Past the AUX inputs, a Verkada monitor point lands on a door port's spare REX2, as EDC wires two DPIs beside a door
+  // on one AC12 (Meadowbrook, hub job 167 gap 2): a door whose Typical lands nothing on REX2, or an empty port.
+  if (family === "verkada") {
+    const usesRex2 = (door: JobDoor) => (door.wiring?.cables ?? []).some((c) => Object.values(c.homeTerminals ?? {}).some((at) => /^REX2\b/.test(at)));
+    const spare = boards.filter((board) => !reservedOn.has(board)).flatMap((board) => Array.from({ length: board.product.doors }, (_, i) => ({ board, port: i + 1, rex2: true as const })))
+      .filter((slot) => ![...ports.at.entries()].some(([door, got]) => got.board === slot.board && got.port === slot.port && usesRex2(door)));
+    for (const [door, slot] of inputOf) if (!slot) inputOf.set(door, spare.shift() ?? null);
+  }
   for (const [door, slot] of inputOf) {
     if (slot) continue;
     notes.push({ door: door.name, text: family === "verkada"
       ? `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag}'s controllers have ${inputSlots.length} AUX inputs, all taken. Land it on a door's spare REX2 input in Command, or wire its contact in series with another monitor point.`
       : `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag} has ${inputSlots.length} MR16IN inputs, all taken. Add an MR16IN.` });
   }
-  const kept = new Map(fitsIn(boards).map(([id, was]) => [id, { board: was.board, port: was.port }] as const));
-  const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept);
   notes.push(...ports.notes);
   for (const door of doors) if ((onBus.has(door) || onAux(door)) && hand?.ports.has(door.id)) notes.push({ door: door.name, text: `Gateway chain: ${doorWords(door)} has a ${gatewayModel(door)} on the RS-485 chain, which Plot places, so your port for it is not used.` });
   // Every PIM on an AC41, a C2 door's or a gateway's, rides the AUX cassette's one RS-485, chained in door
@@ -620,7 +631,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     }
     if (inputOf.has(door)) {
       const slot = inputOf.get(door);
-      return { door, board: slot?.board ?? null, port: slot?.port ?? 0, lockOutput: null, dryLock: false, input: true as const };
+      return { door, board: slot?.board ?? null, port: slot?.port ?? 0, lockOutput: null, dryLock: false, input: true as const, ...(slot?.rex2 ? { rex2: true as const } : {}) };
     }
     const chain = auxPlace.get(door);
     if (onAux(door)) return { door, board: auxBoard!, port: 0, lockOutput: null, dryLock: false, aux: true, pimBus: chain! };

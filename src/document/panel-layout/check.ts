@@ -79,6 +79,9 @@ function landingFindings(landing: Landing, tag: string): PanelFinding[] {
       const at = c.homeTerminals[k.color];
       // A man-trap interlock run (A10) lands on the paired door's relay and lock supply, named as such.
       if (!at || known.has(at) || /paired door/.test(at)) continue;
+      // E2's monitor point names "a free AUX IN" and its GND, not which one: AUX IN1 or IN2 on an AC42 or AC62, AUX on an
+      // AC12 (Meadowbrook, hub job 167 gap 1: every E2 point read as a wrong landing).
+      if (/^(GND \()?AUX IN\)?$/.test(at) && board.shared.some((name) => /^AUX IN\d$|^AUX$/.test(name))) continue;
       const text = `Wrong landing: ${landing.door.name}'s ${c.code} ${k.color} lands on ${at}, and the ${board.maker} ${board.model} ${board.portWord.toLowerCase()} port has no ${at}. Give the door a typical made for ${board.maker} boards.`;
       return [{ panel: tag, door: landing.door.name, kind: "landing", text }];
     }

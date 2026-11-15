@@ -221,6 +221,8 @@ const BUILTIN_E2: Typical = {
   id: "lib-door-e2",
   number: 2,
   subtitle: "Door Monitor Point, Door Contact on the Verkada Controller's AUX Input",
+  // The contact every Verkada door Typical buys (Meadowbrook, hub job 167 gap 3: E2 printed TBD, TBD).
+  parts: [part(1, "Door Contact", "GRI", "4460A"), part(2, "Junction Box", "", "", true)],
   operation: { ...BUILTIN_E1.operation, egress: "Free egress at all times. The door contact reports door open and held open to Verkada Command." },
   notes: [...(DOOR_MONITOR_E2.notes?.paragraphs.slice(1, 3) ?? []), "Cable Label: xx-Floor Number, yy-Device Number."],
   library: { id: "lib-door-e2", version: 1 },

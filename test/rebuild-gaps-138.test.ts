@@ -64,9 +64,11 @@ describe("rebuild gap 138-1: a DPI-only door on a Verkada panel is a monitor poi
     const build = panelJob(doc).builds[0]!;
     const inputs = build.landings.filter((landing) => landing.input);
     expect(inputs.map((landing) => landing.door.name).sort()).toEqual(["C", "D", "E"]);
-    expect(inputs.filter((landing) => landing.board).map((landing) => landing.port)).toEqual([1, 2]);
+    expect(inputs.filter((landing) => landing.board && !landing.rex2).map((landing) => landing.port)).toEqual([1, 2]);
+    // The third point takes a door port's spare REX2 (hub job 167 gap 2), not a fault.
+    expect(inputs.filter((landing) => landing.rex2).length).toBe(1);
     expect(build.landings.filter((landing) => !landing.input).map((landing) => landing.port).sort()).toEqual([1, 2]);
-    expect(JSON.stringify(build.handNotes)).toMatch(/No free input/);
+    expect(JSON.stringify(build.handNotes ?? [])).not.toMatch(/No free input/);
     const bom = await ok("schedule", "show", "M", "bom");
     const rows: string[] = bom.groups.flatMap((group: any) => group.rows.map((row: any) => Object.values(row.cells).join(" | ")));
     const lic = rows.find((row) => /LIC-AC/.test(row));
