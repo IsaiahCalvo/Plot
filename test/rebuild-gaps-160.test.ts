@@ -57,3 +57,16 @@ describe("rebuild gap 159-4", () => {
     expect(parts.some((p) => /^ACC-POE-/.test(p ?? ""))).toBe(false);
   }, 90_000);
 });
+
+describe("rebuild gap 159-3", () => {
+  it("an i-PRO camera whose Surface says corner buys the corner mount, the S PTZ its S version", async () => {
+    await ok("job", "new", "K", "--name", "K");
+    await ok("closet", "add", "K", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "K", "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "library:S5", "--surface", "Building corner");
+    await ok("device", "add", "K", "--block", "C", "--sheet", "B01", "--at", "8,5", "--typical", "library:S5", "--model", "WV-X66700-Z3S", "--location", "NE corner");
+    await ok("device", "add", "K", "--block", "C", "--sheet", "B01", "--at", "11,5", "--typical", "library:S5");
+    const bom = rowsOf(await ok("schedule", "show", "K", "bom"));
+    expect(bom.find((row) => row["Part Number"] === "WV-QCN500-W")?.Qty).toBe("1");
+    expect(bom.find((row) => row["Part Number"] === "WV-QCN500S-W")?.Qty).toBe("1");
+  }, 90_000);
+});

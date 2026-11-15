@@ -481,6 +481,21 @@ function sVariantMounts(part: TypicalPart, users: readonly Device[]): (readonly 
   return [...(plain.length ? [[part, plain] as const] : []), ...(s.length ? [[{ ...part, partNumber: number.replace(/-W$/i, "S-W") }, s] as const] : [])];
 }
 
+/**
+ * An i-PRO camera on a building corner hangs its wall mount on i-PRO's corner mount: System Surveyor buys a WV-QCN500-W
+ * per corner multi-sensor and a WV-QCN500S-W for the S PTZ (Randolph, hub job 159 gap 3). Type "corner" in the Device's
+ * Surface or Location and the row is bought for it, when its Typical hangs on an i-PRO wall mount (WV-QWLnnn).
+ */
+function cornerMounts(typical: Typical, users: readonly Device[]): (readonly [TypicalPart, readonly Device[]])[] {
+  if (!typical.parts.some((row) => /^WV-QWL\d{3}S?-W$/i.test(row.partNumber.trim()))) return [];
+  const corner = users.filter((device) => /\bcorner\b/i.test(`${deviceField(device, "surface")} ${deviceField(device, "location")}`));
+  const sModel = (device: Device): boolean => /^WV-X\w+-Z\d+S$/i.test(deviceField(device, "model").trim());
+  const row = (partNumber: string): TypicalPart => ({ key: 0, description: "Corner Mount Adapter", maker: "i-PRO", partNumber, byOthers: false });
+  const plain = corner.filter((device) => !sModel(device));
+  const s = corner.filter(sModel);
+  return [...(plain.length ? [[row("WV-QCN500-W"), plain] as const] : []), ...(s.length ? [[row("WV-QCN500S-W"), s] as const] : [])];
+}
+
 function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): boolean {
   // The door's Hardware field says its lock hardware is by others ("By others", "Locksmith"): the lock and the transfer
   // that carries its power come with it, not from EDC (Union Catholic, hub job 147 gap 2 bought 13 EPT-10).
@@ -560,7 +575,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
         : typical.parts[at] === lock
           ? byLockModel(allUsers, part).map(([swap, users]) => [swap ?? part, users] as const)
           : sVariantMounts(part, allUsers),
-    );
+    ).concat(cornerMounts(typical, allUsers));
     for (const [typed, given] of rows) {
       // A Verkada junction box mount is the camera's box: the stock box beside it is not bought too (Haven at Davidson,
       // hub job 119 gap 5).
