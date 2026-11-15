@@ -109,7 +109,7 @@ export function openWallPhotoTrace(doc: PlotDocument, closetKey: string, run: Ru
             <label class="p-row"><span class="p-label">The line is</span>
               <span class="pp-select"><select data-wpt-ref aria-label="What the line measures">${REFERENCES.map((r) => `<option value="${r.id}">${esc(r.words)}</option>`).join("")}<option value="typed">A length I measured</option></select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
             </label>
-            <label class="p-row"><span class="p-label">Length</span><input class="p-input" data-wpt-length type="text" inputmode="decimal" aria-label="Length on the wall" placeholder="4'-0&quot; or 48" /></label>
+            <label class="p-row"><span class="p-label">Length</span><input class="p-input" data-wpt-length data-kind="text" type="text" inputmode="decimal" aria-label="Length on the wall" placeholder="4'-0&quot; or 48" /></label>
           </div>
           <p class="pp-note" data-wpt-boxes-none>No existing gear boxed yet.</p>
           <ul class="wpt-list" data-wpt-list></ul>
@@ -196,7 +196,7 @@ export function openWallPhotoTrace(doc: PlotDocument, closetKey: string, run: Ru
 
   const listHtml = (): void => {
     const list = q<HTMLUListElement>("[data-wpt-list]");
-    list.innerHTML = photo.boxes.map((box, index) => `<li class="wpt-row${index === picked ? " is-picked" : ""}"><input class="p-input" data-wpt-name="${index}" type="text" maxlength="${WALL_PHOTO_NAME_MAX}" value="${esc(box.name)}" aria-label="Name of box ${index + 1}" /><button type="button" class="p-btn is-icon" data-wpt-drop="${index}" aria-label="Take off ${esc(box.name)}" title="Take this box off"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>`).join("");
+    list.innerHTML = photo.boxes.map((box, index) => `<li class="wpt-row${index === picked ? " is-picked" : ""}"><input class="p-input" data-wpt-name="${index}" data-kind="name" type="text" maxlength="${WALL_PHOTO_NAME_MAX}" value="${esc(box.name)}" aria-label="Name of box ${index + 1}" /><button type="button" class="p-btn is-icon" data-wpt-drop="${index}" aria-label="Take off ${esc(box.name)}" title="Take this box off"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>`).join("");
     q<HTMLElement>("[data-wpt-boxes-none]").hidden = mode !== "boxes" || photo.boxes.length > 0;
     list.hidden = mode !== "boxes";
   };

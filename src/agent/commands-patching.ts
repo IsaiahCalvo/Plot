@@ -77,7 +77,7 @@ export async function patchingApply(ctx: Ctx, args: Args) {
   }
   return {
     ...step,
-    message: `Imported from Excel. ${importSummary(report, "Device")}.`,
+    message: `Imported from Excel. ${importSummary(report)}.`,
     updated: report.updated,
     added: report.added,
     ...(report.skipped.length ? { review: report.skipped.map((s) => ({ tag: s.tag, why: s.why })) } : {}),

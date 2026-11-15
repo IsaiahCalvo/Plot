@@ -844,23 +844,23 @@ body.is-row-drag .sl-drop-hint {
 }
 
 .wpt-over .wpt-shade {
-  fill: rgb(0 0 0 / 0.35);
+  fill: color-mix(in srgb, var(--ink) 35%, transparent);
 }
 
 .wpt-over .wpt-area {
   fill: none;
-  stroke: #ffd400;
+  stroke: var(--snap-mark);
 }
 
 .wpt-over .wpt-box {
-  fill: rgb(255 120 0 / 0.18);
-  stroke: #ff7800;
+  fill: color-mix(in srgb, var(--sheet-markup) 18%, transparent);
+  stroke: var(--sheet-markup);
   cursor: pointer;
 }
 
 .wpt-over .wpt-box.is-picked {
-  fill: rgb(255 120 0 / 0.32);
-  stroke: #ffffff;
+  fill: color-mix(in srgb, var(--sheet-markup) 32%, transparent);
+  stroke: var(--paper);
 }
 
 .wpt-over .is-drawing {
@@ -868,31 +868,31 @@ body.is-row-drag .sl-drop-hint {
 }
 
 .wpt-over .wpt-edc {
-  fill: rgb(0 102 255 / 0.25);
+  fill: color-mix(in srgb, var(--accent) 25%, transparent);
   stroke: var(--accent);
 }
 
 .wpt-over .wpt-label {
-  fill: #ffffff;
+  fill: var(--paper);
   paint-order: stroke;
-  stroke: rgb(0 0 0 / 0.7);
+  stroke: color-mix(in srgb, var(--ink) 70%, transparent);
   stroke-width: 0.25em;
   font-family: var(--font-ui);
   pointer-events: none;
 }
 
 .wpt-over .wpt-scale {
-  stroke: #ff2d55;
+  stroke: var(--guide);
 }
 
 .wpt-over .wpt-dot {
-  fill: #ff2d55;
-  stroke: #ffffff;
+  fill: var(--guide);
+  stroke: var(--paper);
 }
 
 .wpt-over .wpt-dot.is-pending {
-  fill: #ffffff;
-  stroke: #ff2d55;
+  fill: var(--paper);
+  stroke: var(--guide);
 }
 
 .wpt-side {
