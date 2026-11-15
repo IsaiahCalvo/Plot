@@ -258,7 +258,8 @@ describe("S25-1: gear set and gear hide on a pole enclosure", () => {
 describe("S26-11: Hillsdale's JCT pulls every cable", () => {
   it("the rack's patch panels, fiber box and managers are by others once every drop's cable is", async () => {
     const { wallFieldPlan } = await import("../src/document/wall-fields/columns.ts");
-    let doc = act(newProjectDocument({ name: "Hillsdale" }), drop("block-vk-cd43", 3), drop("block-wap", 4), closet("MDF"), closet("IDF 1"));
+    // Five drops, past the small-site wall mount (hub job 155 gap 1).
+    let doc = act(newProjectDocument({ name: "Hillsdale" }), drop("block-vk-cd43", 3), drop("block-vk-cd43", 5), drop("block-vk-cd43", 6), drop("block-vk-cd43", 7), drop("block-wap", 4), closet("MDF"), closet("IDF 1"));
     const rack = () => wallFieldPlan(doc).gear.find((gear) => gear.closet.name === "MDF")!.rack!.items;
     const cabling = (items: ReturnType<typeof rack>) => items.filter((item) => ["patchPanel", "fiberEnclosure", "cableManager"].includes(item.kind)).map((item) => item.byOthers);
     expect(cabling(rack()).every((by) => by === false)).toBe(true);

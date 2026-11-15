@@ -83,6 +83,8 @@ describe("PoE++ injectors and the Camera Schedule", () => {
       await run("closet", "add", "Vk", "--floor", "1", "--name", "MDF");
       await run("device", "add", "Vk", "--block", "Verkada CH63-E", "--floor", "1", "--typical", "R14");
       await run("device", "add", "Vk", "--block", "Verkada CD53-E", "--floor", "1");
+      // Five drops, so the closet has its rack UPS (four or fewer take the small-site wall mount, hub job 155 gap 1).
+      for (let k = 0; k < 3; k += 1) await run("device", "add", "Vk", "--block", "Verkada CD53-E", "--floor", "1");
       const doc = () => parsePlot(readFileSync(path.join(root, "Vk", "Vk.plt"), "utf8"));
       const gear = () => {
         const d = doc();
@@ -118,7 +120,7 @@ describe("PoE++ injectors and the Camera Schedule", () => {
       const hung = closetGear(own as never, closets[0]!, closets.length, closets).wall.filter((g) => g.kind === "poeInjector" && g.lands[0]?.tag === "C-1-02");
       expect(hung.map((g) => [g.partNumber, g.inTypical])).toEqual([["ACC-POE-60W", true]]);
       const bought = bomSchedule(own as never).groups.flatMap((g) => g.rows).filter((row) => row.cells.includes("ACC-POE-60W") && row.deviceIds?.includes(dome.id));
-      expect(bought.map((row) => row.cells[5])).toEqual(["1"]);
+      expect(bought.map((row) => row.cells[5])).toEqual(["4"]) // the four CD53-E share the edited Typical;
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

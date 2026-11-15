@@ -54,6 +54,7 @@ const LIC = {
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
   // A camera added to an existing Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
   // hub job 141 gap 4: typed by hand as "confirm part"). IPSVC-UL is i-PRO's single camera license and maintenance for Video Insight.
+  arubaAp: { part: "Q9Y60AAE", description: "HPE Aruba Networking Central AP Foundation Subscription, 5 Years, 1 Access Point", maker: "HPE Aruba" },
   videoInsight: { part: "IPSVC-UL", description: "Video Insight Single Camera License and Maintenance, on the existing Video Insight server", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
 
@@ -209,6 +210,18 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       const typical = typicalOf(host, device);
       if (typical?.parts.some((part) => isVerkada(part.maker)) || /verkada/i.test(deviceField(device, "model"))) continue;
       add(LIC.videoInsight, device, typical ? typicalCode(typical) : "", "Video");
+    }
+  }
+  // An HPE Aruba access point runs on Aruba Central: one AP Foundation subscription each, as Verkada gear takes its
+  // license (Escher SRO, hub job 154 gap 2). A typed Central line (any Q9Y5x/Q9Y6x or "Central") stands.
+  const typedCentral = [...typedParts].some((part) => /^Q9Y\d\dAAE$/i.test(part));
+  if (!typedCentral) {
+    for (const device of devices) {
+      if (isOwnerFurnished(device) || isExisting(device)) continue;
+      const typical = typicalOf(host, device);
+      const lead = typical?.parts.find((part) => /\bAP-\d{3}/i.test(part.partNumber) && /aruba/i.test(part.maker));
+      if (!lead && !/\bAP-\d{3}\b/i.test(deviceField(device, "model"))) continue;
+      add(LIC.arubaAp, device, typical ? typicalCode(typical) : "", "Network");
     }
   }
   const short = [...pools.values()].filter((pool) => pool.doors.length > pool.included);

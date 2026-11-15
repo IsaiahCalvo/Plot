@@ -106,12 +106,16 @@ export function rackFor(input: RackInput): RackOut | null {
     const lands = all.slice(s * PORTS_PER_SWITCH, (s + 1) * PORTS_PER_SWITCH).map((d, k) => landing(d, "", d.typedSwitch ?? `Port ${k + 1}`));
     switches.push(make(switchFor(input.switchMaker, lands.length),`sw${s + 1}`, plan?.name ?? input.switchNames?.[s - input.switches.length] ?? (s === 0 && input.firstSwitchName ? input.firstSwitchName : `SW-${s + 1}`), others, lands, plan?.id));
   }
+  // A small site (four drops or fewer on one 8-port switch, no fiber or recorder) takes the switch and its patch panel
+  // on a 4-space wall mount: no cable manager, PDU or UPS (Lebanon Library, hub job 155 gap 1: EDC's calc buys only the
+  // switch for four cameras, where Plot drew a 12U rack with a 2000 VA UPS).
+  const small = (input.choice ?? "auto") === "auto" && total <= 4 && switches.length === 1 && switches[0]!.id === GEAR.SW8!.id && !input.fiber && !input.nvr && !(input.edits && input.edits.size > 0);
   // Top to bottom.
   const top: GearItem[] = [];
   if (input.fiber) top.push(make(GEAR.FE!, "fe", "FE-1", cabling));
   let left = [...panels];
   switches.forEach((sw, s) => {
-    top.push(make(GEAR.HCM!, `hcm${s}`, "", panelsTheirs));
+    if (!small) top.push(make(GEAR.HCM!, `hcm${s}`, "", panelsTheirs));
     if (left.length) top.push(left.shift()!);
     top.push(sw);
     if (left.length) top.push(left.shift()!);
@@ -119,7 +123,7 @@ export function rackFor(input: RackInput): RackOut | null {
   if (left.length) top.push(make(GEAR.HCM!, "hcmx", "", panelsTheirs), ...left);
   left = [];
   if (input.nvr) top.push(make(GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others));
-  let bottom = switches.length ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
+  let bottom = switches.length && !small ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
   const edits = input.edits;
   if (edits && edits.size > 0) {
     const hidden = input.hidden ?? [];
@@ -135,7 +139,7 @@ export function rackFor(input: RackInput): RackOut | null {
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
   const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
-  const picked = choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
+  const picked = small ? GEAR.RACK4! : choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
   const frameEq = choice === "existing" ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);

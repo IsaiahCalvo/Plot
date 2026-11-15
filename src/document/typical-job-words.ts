@@ -84,7 +84,9 @@ const seen = new WeakMap<Typical, { key: string; out: Typical }>();
 /** "(Type V15)" with the space before it: how the library's words name another Typical in passing. */
 const TYPE_IN_PARENS = / ?\(((?:[A-Z][a-z]+ )?(?:Type|Typical)) ([A-Z]{1,3}\d{1,3})\)/g;
 /** The same test, for words that may name none. "(Paging Type V15)" counts (lens-2.ts, X6 note 3). */
-const NAMES_A_TYPE = /\((?:[A-Z][a-z]+ )?Typ/;
+const NAMES_A_TYPE = /\((?:[A-Z][a-z]+ )?Typ|, Type [A-Z]{1,3}\d/;
+/** "(Schlage LE ENGAGE, Type M10)": a code last in other words in parentheses (Somers Point, hub job 148 gap 2). */
+const TYPE_LAST_IN_PARENS = /, (Type|Typical) ([A-Z]{1,3}\d{1,3})\)/g;
 /** Library words written before the rule that a named Typical reads "(Type N13)": the bare code is one too (look pass 11, Englewood O03). */
 const OLD_BARE = /NetWay pole switch \((N\d{1,3})\)/g;
 const OLD_RADIO_NOTE = "This detail names no radio. Type the maker's radio, its mount and its PoE injector, and its beam and reach on the Device.";
@@ -122,11 +124,17 @@ export function jobTypeWords(host: { readonly typicals?: readonly Typical[] }, t
   if (trust === "job codes") text = text.replace(OLD_BARE, "NetWay pole switch (Type $1)").replace(OLD_RADIO_NOTE, RADIO_NOTE);
   if (!NAMES_A_TYPE.test(text)) return text;
   const book = codeBook(host.typicals);
-  return text.replace(TYPE_IN_PARENS, (whole: string, word: string, code: string) => {
-    if (trust === "job codes" && book.codes.has(code)) return whole;
-    const mine = book.byLibrary.get(code);
-    return mine ? `${whole.startsWith(" ") ? " " : ""}(${word} ${mine})` : "";
-  });
+  return text
+    .replace(TYPE_IN_PARENS, (whole: string, word: string, code: string) => {
+      if (trust === "job codes" && book.codes.has(code)) return whole;
+      const mine = book.byLibrary.get(code);
+      return mine ? `${whole.startsWith(" ") ? " " : ""}(${word} ${mine})` : "";
+    })
+    .replace(TYPE_LAST_IN_PARENS, (whole: string, word: string, code: string) => {
+      if (trust === "job codes" && book.codes.has(code)) return whole;
+      const mine = book.byLibrary.get(code);
+      return mine ? `, ${word} ${mine})` : ")";
+    });
 }
 
 const typed = new WeakMap<Typical, { key: string; out: Typical }>();

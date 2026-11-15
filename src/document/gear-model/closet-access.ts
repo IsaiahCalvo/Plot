@@ -90,14 +90,23 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
       if (box.equipment.kind === "lockPower") continue;
       warnings.push(`${box.equipment.partNumber} for ${doorLabel(box.lands.length)} has no ACP on the plan. Put an ACP in ${closet.name} to give it a tag.`);
     }
-    out.push(...boxes);
+    out.push(...boxes.map((box) => withDoorLands(box, doors)));
   }
   // Doors no panel runs still need their lock power: the stand-in's lock supply alone, no ACP or board supply.
   if (panelFree.length) {
     const panel: JobPanel = { device: panelFree[0]!.lead, tag: `ACP ${n + 1}`, model: "", family: null, room: closet.name };
-    out.push(...accessBoxes(buildPanel(panel, panelFree), true).filter((box) => box.equipment.kind === "lockPower" && box.equipment.label === "Lock Power"));
+    out.push(...accessBoxes(buildPanel(panel, panelFree), true).filter((box) => box.equipment.kind === "lockPower" && box.equipment.label === "Lock Power").map((box) => withDoorLands(box, panelFree)));
   }
   return out;
+}
+
+/**
+ * A stand-in's lock supply lists the doors whose locks it powers: an intercom door's strike (a TD53, its own controller)
+ * landed on no port, so the supply showed no doors and Issue could not count them (Spectrum 360, hub job 153 gap 1).
+ */
+function withDoorLands(box: AccessBox, doors: readonly JobDoor[]): AccessBox {
+  if (box.equipment.kind !== "lockPower" || box.lands.length > 0) return box;
+  return { ...box, lands: doors.map((door) => ({ deviceId: door.lead.id, tag: door.name, at: "Lock power" })) };
 }
 
 /**

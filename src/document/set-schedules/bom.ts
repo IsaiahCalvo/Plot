@@ -35,6 +35,7 @@ import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
+import { jobTypeWords } from "../typical-job-words.ts";
 import { LENS_2_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { lensDevices } from "../systems/lens-roles.ts";
@@ -240,15 +241,22 @@ function byLockModel(devices: readonly Device[], part: Typical["parts"][number])
   return [...groups.entries()].map(([typed, users]) => {
     if (!typed) return [null, users];
     if (typed.startsWith("\u0000")) return [{ ...part, description: part.description.replace(/\s*\(by others\)\s*$/i, ""), byOthers: false }, users];
-    // "Von Duprin 6400-32D": the words before the first one with a digit are the maker.
-    const words = typed.split(/\s+/);
-    const at = words.findIndex((word) => /\d/.test(word));
-    const [maker, partNumber] = at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : [part.maker, typed];
+    // "Existing strike, reused" or "By others" typed as the Lock Model names no lock to buy (Somers Point, hub job 148 gap 3).
+    if (/\b(existing|reused?|re-used|reusing)\b/i.test(typed)) return [{ ...part, description: typed, existing: true }, users];
+    if (/\b(by others|owner|locksmith)\b/i.test(typed)) return [{ ...part, description: typed, byOthers: true }, users];
+    const [maker, partNumber] = typedLockParts(typed, part.maker);
     // Its words are the typed lock's, not the Typical's lock (hub job 98 gap 2). A lock typed on the door is the one
     // EDC buys, even where the Typical's row is by others (Berje Carteret, hub job 136 gap 2: HES 5000-501-630 printed
     // "(by others)" though the calculator buys it). An owner-furnished door still lists it unbought.
     return [{ ...part, maker, partNumber, description: lockModelWords(typed, part.description), byOthers: false }, users];
   });
+}
+
+/** "Von Duprin 6400-32D": the words before the first one with a digit are the maker; none, the drawn lock's maker. */
+function typedLockParts(typed: string, drawnMaker: string): [string, string] {
+  const words = typed.split(/\s+/);
+  const at = words.findIndex((word) => /\d/.test(word));
+  return at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : [drawnMaker, typed];
 }
 
 /** The Model typed on the Device, if any: it wins over its Typical's part number, as on the Camera Schedule. */
@@ -353,21 +361,25 @@ function lensCabinet(block: string): Equipment {
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
-  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; devices: Device[] }>();
+  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; lock?: boolean; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
     // A Model typed the same as the Typical's own part number is no different Device.
     // A Device with no Typical yet still buys the Model typed on it (South Amboy's NVR, CPC's Algo 8180).
     const lead = typical ? modelLead(typical) : undefined;
-    const model = typical ? boughtModel(device, lead?.row, lead?.kind) : typedModel(device);
     // The owner's own unit (owner furnished, or its Typical's key row by others) is listed, not bought (Paramus gaps 3, 4).
     // The naming row by others counts even when it is a box no typed Model names (job 127 gap 8: V15's wall cabinet,
     // marked by others for the owner's paging, was still bought).
     const named = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1)) : undefined;
-    const owner = isOwnerFurnished(device) || Boolean(lead?.row.byOthers ?? named?.byOthers);
+    // A wireless lock is the door's Device: the Lock Model typed on it is the lock EDC buys, not the owner's "LE Series"
+    // (Somers Point, hub job 148 gap 2: LEBMB-GRW-BD-06-626-A-RH... typed on C1 locks was ignored).
+    const typedLock = typical && named && lockPart(typical) === named ? deviceField(device, "lockModel").trim() : "";
+    const lockModel = typedLock && !/\b(existing|reused?|re-used|by others|owner|locksmith)\b/i.test(typedLock) ? typedLock : "";
+    const model = lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : typedModel(device));
+    const owner = isOwnerFurnished(device) || (!lockModel && Boolean(lead?.row.byOthers ?? named?.byOthers));
     const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}`;
-    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, devices: [] };
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, lock: !!lockModel, devices: [] };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
@@ -381,7 +393,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const byOthers = !typical && bucket.devices.every((device) => switchDeviceByOthers(host, device));
       // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
-      const named = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : "";
+      // Its words name other Typicals as this job numbers them: C1's "(Schlage LE ENGAGE, Type M10)" named a library
+      // gateway the job does not hold (Somers Point, hub job 148 gap 2).
+      const named = typical ? `${typicalCode(typical)} ${typical.library ? jobTypeWords(host as never, typical.subtitle || typical.title, "job codes") : typical.subtitle || typical.title}`.trim() : "";
       const what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
@@ -399,7 +413,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // no maker unless the words lead with one (Berje Carteret, hub job 136 gap 7 printed Verkada). A bare part number
       // (AD64) is still the row maker's.
       const wordsModel = !typedMaker && /\s/.test(bucket.model.trim());
-      const [maker, part] = splitMaker(typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), bucket.model || (first?.partNumber ?? ""), makers);
+      const [maker, part] = bucket.lock ? typedLockParts(bucket.model, first?.maker ?? "") : splitMaker(typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
         cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).qty), floorsText(bucket.devices, host)],
@@ -433,6 +447,21 @@ function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): bo
   // The door's Hardware field says its lock hardware is by others ("By others", "Locksmith"): the lock and the transfer
   // that carries its power come with it, not from EDC (Union Catholic, hub job 147 gap 2 bought 13 EPT-10).
   if (/\bby others\b|\blocksmith\b|\bowner\b/i.test(deviceField(device, "hardware")) && DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`)) return false;
+  // A replaced camera goes up on the old one's back box: no junction box or box mount (Greenwich Twp, hub job 150 gap 4:
+  // 130 JBOX mounts and 7 field boxes on a forklift the calculators buy only arms and brackets for).
+  if (statusOf(device) === "replace" && blockOf(host, device)?.categoryId === "cameras" && /\bJBOX\b|junction box|back ?box/i.test(`${part.description} ${part.partNumber}`)) return false;
+  // An Aruba AP's Typical draws both of its mounts, the T-rail clip (AP-MNT-B) and the flat box mount (AP-MNT-E): the
+  // ceiling buys one (Escher SRO, hub job 154 gap 1: 29 of each). Hard ceilings take the flat mount; a lay-in grid, or a
+  // ceiling no one has named yet, the T-rail.
+  const apMount = /\bAP-MNT-([BE])\b/i.exec(part.partNumber)?.[1]?.toUpperCase();
+  // An intercom's rain hood is for weather: an indoor entry off a corridor takes none (Center Square, hub job 157 gap 1).
+  if (/^ACC-INT-HOOD/i.test(part.partNumber.trim()) && /\b(interior|indoor|inside|corridor|hallway|suite|lobby)\b/i.test(`${deviceField(device, "location")} ${deviceField(device, "surface")} ${deviceField(device, "wallType")}`) && !/\b(exterior|outdoor|outside)\b/i.test(deviceField(device, "location"))) return false;
+  // An AP swapped to another maker's (a UniFi U7-Pro) takes neither Aruba mount (Rocket Sports, hub job 146 gap 6).
+  if (apMount && typicalOf(host, device)?.parts.some((row) => /access point/i.test(row.description) && row.maker.trim() && !/aruba/i.test(row.maker))) return false;
+  if (apMount) {
+    const hard = /gypsum|drywall|sheetrock|hard|slab|concrete|deck|surface|open|exposed|wall/i.test(`${deviceField(device, "ceilingType")} ${deviceField(device, "surface")}`);
+    if ((apMount === "B") === hard) return false;
+  }
   if (statusOf(device) !== "relocate") return true;
   // A relocated door moves its reader: the new door's lock, contact and box are new (South River trailer, hub job 116 gap 5).
   // The reader itself is the lead row, which partGroup never lists.
@@ -925,7 +954,10 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const byOthers = othersPanels.has(tag) || status === "owner";
     const mark = <P extends Pick<Product, "maker" | "model" | "description" | "orderAs">>(product: P): P => (byOthers ? { ...product, description: `${product.description} (by others)` } : existing ? { ...product, description: `${product.description} (existing)` } : product);
     if (build.enclosure) add("Enclosure", mark(build.enclosure), tag, id);
-    for (const board of build.boards) add("Board", mark(board.product), tag, id);
+    // An AC12 that carries wireless locks on its gateway hubs is no 1-door controller: it serves up to 16 of them
+    // (Somers Point, hub job 148 gap 5; Verkada's calculator: "ACU up to 16 Wireless Doors").
+    const wirelessWords = (product: Product): Product => ((build.wireless.length || build.landings.some((landing) => landing.pimBus !== undefined)) && /^AC12$/i.test(product.model.trim()) ? { ...product, description: `${product.description}, up to 16 Wireless Doors on its Gateway Hubs` } : product);
+    for (const board of build.boards) add("Board", mark(wirelessWords(board.product)), tag, id);
     // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.
     // A supply in its own box beside the panel, and the batteries it charges, are in that box: LPS-1-01, not ACP-1-01 (look pass 11).
     // An owner-furnished panel's board supply comes with it, but a lock supply Plot adds for the doors is new and EDC's
@@ -951,7 +983,10 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   // An 802.3bt camera's PoE++ injector on its closet wall (wall-fields/poe-injectors.ts): bought with the camera it feeds.
   for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {
     if (g.closet.enclosure) continue;
-    for (const box of g.wall) if (box.kind === "poeInjector" && !box.byOthers && !box.inTypical) add("Injector", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.lands[0]?.deviceId);
+    // On the owner's switch it is a field check: EDC's forklift calculators buy none where the switch gives 802.3bt
+    // (Greenwich Twp, hub job 150 gap 2), so the row says when it is needed.
+    const owners = g.closet.setting.network === "others";
+    for (const box of g.wall) if (box.kind === "poeInjector" && !box.byOthers && !box.inTypical) add("Injector", { maker: box.maker, model: box.partNumber, description: owners ? `${box.description}, only where the owner's switch gives no 802.3bt PoE++ (field verify)` : box.description }, `${box.tag} in ${g.closet.name}`, box.lands[0]?.deviceId);
   }
   // Classroom stations need their NQ-E7030 bridges: one per bridge the Station Schedule numbers, 24 stations each (bughunt 18).
   const stations = stationScheduleDevices(host).filter(isWork);
@@ -992,6 +1027,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   // A panel's box is bought with its build; a lock supply drawn for a panel not on the plan yet (panelTag null) has no
   // build to buy it, so the wall layout does (job 45 gap 1: LPS-1 drawn, never bought).
   const built = new Set(panelJob(host as unknown as PanelHost).builds.map((build) => build.panel.tag));
+  const ownerSwitchClosets = new Set<string>();
   for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {
     if (enclosureClosets.has(g.closet.key)) continue;
     const seen = new Set<string>();
@@ -1005,8 +1041,14 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       const ownersCloset = g.closet.setting.network === "others" && (box.byOthers || g.closet.setting.rack === "none");
       if (!box.added && ownersCloset && OWNERS_NETWORK_GEAR.has(box.kind)) continue;
       laidOut.add(g.closet.key);
-      const description = box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
-      add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, WALL_SYSTEM[box.kind] ?? "", WALL_WORDS[box.kind]);
+      // The owner's switch Plot sized for the closet names no model nobody gave: "CX 6100 48G (by others), JL675A" read
+      // as a spec (Greenwich Twp, hub job 150 gap 1; Perth Amboy job 151 gap 2). A model he typed or picked stays.
+      const unnamedOwners = box.kind === "networkSwitch" && box.byOthers && g.closet.setting.network === "others" && !box.added && !box.typed && !box.hand?.includes("model");
+      // Plot does not size the owner's switches either: one line for the closet, not one per 48 ports.
+      if (unnamedOwners && ownerSwitchClosets.has(g.closet.key)) continue;
+      if (unnamedOwners) ownerSwitchClosets.add(g.closet.key);
+      const description = unnamedOwners ? "Network Switch, the owner's existing PoE switch (by others)" : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
+      add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, WALL_SYSTEM[box.kind] ?? "", WALL_WORDS[box.kind]);
       // A lock supply carries two 12 V batteries in series, as a panel's own Altronix supply does (panel-layout/build.ts).
       // A box typed over as something else (River Edge's ButterflyMX plug-in adapter on PS-1) charges no batteries (Nov 9 audit A-2).
       if (box.kind === "lockPower" && !box.byOthers && chargesBatteries(box.partNumber)) for (let n = 0; n < 2; n += 1) add("Battery", { maker: BATTERY_7AH.maker, model: BATTERY_7AH.model, description: BATTERY_7AH.description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, "Access Control");

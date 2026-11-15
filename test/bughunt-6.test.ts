@@ -83,7 +83,8 @@ describe("bughunt 6: deleting the closet's Switch Device", () => {
     expect(sw.map((item) => [item.name, item.deviceId ?? null])).toEqual([["SW-MDF", null]]);
     expect(devicePortView(gone, idOf(gone, "C-1-01")).switch).toBe("SW-MDF");
     // Three drops take the 8-port Instant On (hub job 119 gap 2).
-    expect(bomText(gone)).toContain("SW-MDF|Network|Instant On 1930 8G Class4 PoE 2SFP 124W Switch (by others)");
+    // The owner's switch names no model nobody gave (hub job 150 gap 1).
+    expect(bomText(gone)).toContain("SW-MDF|Network|Network Switch, the owner's existing PoE switch (by others)");
   });
 
   it("hands the switch to the other Switch Device in that closet", () => {

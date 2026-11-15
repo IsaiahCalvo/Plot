@@ -13,7 +13,8 @@ const headEnd = (doc: PlotDocument): string[] => bomSchedule(doc).groups.find((g
 
 function job(): PlotDocument {
   let doc = act(newProjectDocument({ name: "Riverside" }),
-    { type: "dropDevice", sheetId: "B1", blockId: "block-vk-cd43", xIn: 3, yIn: 5 } as PlotAction,
+    // Five drops: four or fewer take the small-site wall mount with no cable manager (hub job 155 gap 1).
+    ...[3, 4, 5, 6, 7].map((xIn) => ({ type: "dropDevice", sheetId: "B1", blockId: "block-vk-cd43", xIn, yIn: 5 }) as PlotAction),
     { type: "addCloset", closet: { buildingFloor: 1, name: "MDF", room: "120" } } as PlotAction);
   doc = act(doc, landAllPlans(doc)[0]!.action as PlotAction);
   return doc;

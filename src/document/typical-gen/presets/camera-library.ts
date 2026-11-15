@@ -39,9 +39,9 @@ function onO2Pole(spec: TypicalSpec, parts: string[], move: NonNullable<TypicalS
 }
 
 // N: domes.
-export const EDC_N1 = swapDevices(CAMERA_N1, "N1", "Verkada Fixed Dome – Recessed or Surface Ceiling", { CAM: "CD43", MK: "ACC-MNT-REC-2" });
-export const EDC_N2 = swapDevices(RC_N3, "N2", "Verkada Fixed Dome – Pendant", { CAM: "CD43" });
-export const EDC_N3 = swapDevices(RC_N2, "N3", "Verkada Fixed Dome – Wall", { CAM: "CD43" });
+export const EDC_N1 = swapDevices(CAMERA_N1, "N1", "Verkada CD43 Fixed Dome – Recessed or Surface Ceiling", { CAM: "CD43", MK: "ACC-MNT-REC-2" });
+export const EDC_N2 = swapDevices(RC_N3, "N2", "Verkada CD43 Fixed Dome – Pendant", { CAM: "CD43" });
+export const EDC_N3 = swapDevices(RC_N2, "N3", "Verkada CD43 Fixed Dome – Wall", { CAM: "CD43" });
 export const EDC_N4 = onP3Wall(swapDevices(RC_P3, "N4", "Verkada Outdoor Dome – Wall Arm", { CAM: "CD63-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-ARM-1" }), ["MK2", "MK1", "CAM"], [
   { items: [57, 58], by: [0.257, -0.45] },
   { items: [81, 82], by: [0.257, -0.233] },

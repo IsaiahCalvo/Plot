@@ -4,6 +4,7 @@ import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { isExistingCable, type CableType } from "../document/cable-types.ts";
 import { addedSwitches } from "../document/land-all.ts";
 import { homeClosetOf } from "../document/links/index.ts";
 import { closetSwitchByOthers } from "../document/closet-network.ts";
@@ -17,7 +18,7 @@ import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
-import { nextTypicalNumber, typicalCode, type Typical } from "../document/typicals.ts";
+import { findTypical, nextTypicalNumber, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { builtinOfCode, jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf, libraryCopyDrifted } from "../document/typical-numbers.ts";
@@ -138,6 +139,38 @@ const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, -
 function rs485Keypad(typical: Typical | undefined): boolean {
   const words = (typical?.parts ?? []).map((part) => `${part.partNumber} ${part.description}`).join(" ");
   return !!typical && /BK22/i.test(words) && !/\bPoE\b/i.test(`${words} ${typical.title} ${typical.subtitle ?? ""}`);
+}
+
+/**
+ * `device status ... replace --reuse-cable`: each Device's cables become their existing, reused twins (A1 to A1X, made
+ * once from A1's words), so a forklift swap on the old wire is one command, not a hand Cable Type and --cable on every
+ * Device (Greenwich Twp, hub job 150 gap 5).
+ */
+function reuseCableActions(doc: PlotDocument, ids: readonly string[]): PlotAction[] {
+  const out: PlotAction[] = [];
+  const made = new Map<string, string>();
+  const twin = (type: CableType): string => {
+    if (isExistingCable(type)) return type.code;
+    const known = made.get(type.id) ?? doc.cableTypes.find((one) => isExistingCable(one) && one.code.toUpperCase() === `${type.code}X`.toUpperCase())?.code;
+    if (known) return known;
+    const code = `${type.code}X`;
+    if (doc.cableTypes.some((one) => one.code.toUpperCase() === code.toUpperCase())) throw new Error(`${code} is already a Cable Type that is not existing cable. Mark it existing (plot cable edit <job> ${code} --existing yes) or give the Devices their cable by hand.`);
+    out.push({ type: "addCableType", cableType: { code, description: type.description, application: `Existing Cable Reused, ${type.application}`, installation: type.installation, maker: "", partNumber: "", existing: true } });
+    made.set(type.id, code);
+    return code;
+  };
+  for (const id of ids) {
+    const device = doc.devices.find((one) => one.id === id)!;
+    const typical = device.typical?.kind === "ref" ? findTypical(doc.typicals, device.typical.typicalId) : undefined;
+    const spec = device.cable ?? typical?.defaultCable ?? null;
+    if (!spec || spec.kind !== "list") continue;
+    const text = spec.items.flatMap((item) => {
+      const type = doc.cableTypes.find((one) => one.id === item.cableTypeId);
+      return type ? [`${item.count > 1 ? `(${item.count})` : ""}${twin(type)}`] : [];
+    }).join(", ");
+    if (text) out.push({ type: "setDeviceLinkText", deviceId: id, field: "cable", text });
+  }
+  return out;
 }
 
 /**
@@ -357,8 +390,8 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device status",
-    usage: "plot device status <job> <device...> new|existing|relocate|remove|future|owner|replace [--to x,y] [--from \"IC-1-01 (exterior door)\"]",
-    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot; --from names where it came from when that is not on its plan (another door, another building), printed on the Bill of Materials' Relocate line and the Device's Schedule row. A relocated door Device moves its reader: the door's lock, contact and other parts on the new door are bought. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2). Owner furnished (owner) is EDC's work with the unit not bought (OF). Replace is a new Device where an existing one comes off: EDC's work like New, marked RP, and the old unit goes on the Demolition List.",
+    usage: "plot device status <job> <device...> new|existing|relocate|remove|future|owner|replace [--to x,y] [--from \"IC-1-01 (exterior door)\"] [--reuse-cable]",
+    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot; --from names where it came from when that is not on its plan (another door, another building), printed on the Bill of Materials' Relocate line and the Device's Schedule row. A relocated door Device moves its reader: the door's lock, contact and other parts on the new door are bought. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2). Owner furnished (owner) is EDC's work with the unit not bought (OF). Replace is a new Device where an existing one comes off: EDC's work like New, marked RP, and the old unit goes on the Demolition List; its old back box stays (no junction box or box mount is bought), and --reuse-cable keeps the old cable too: each of its cables becomes the existing, reused version (A1 to A1X, added when the job has none), off the Bill of Materials.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const words = args.positional.slice(1);
@@ -372,7 +405,9 @@ export const DEVICE_COMMANDS: Command[] = [
         if (to && ids.length !== 1) throw new Error("--to moves one Device. Relocate the others one at a time.");
         const from = flag(args, "from");
         if (from !== undefined && status !== "relocate") throw new Error("--from says where a relocated Device came from. Use it with relocate.");
-        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}), ...(from !== undefined ? { from } : {}) }];
+        const reuse = bool(args, "reuse-cable");
+        if (reuse && status !== "replace") throw new Error("--reuse-cable keeps the old unit's cable for its replacement. Use it with replace.");
+        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}), ...(from !== undefined ? { from } : {}) }, ...(reuse ? reuseCableActions(doc, ids) : [])];
       }),
   },
   {

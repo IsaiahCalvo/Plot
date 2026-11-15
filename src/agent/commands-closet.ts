@@ -3,7 +3,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "../document/mod
 import { closetPlanOf } from "../document/closets.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetNetworkBy } from "../document/closet-network.ts";
-import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
+import { deviceBuilding, deviceHome, type HomeHost } from "../document/closet-homes.ts";
 import { closetSpotsOf, closetTagPoint, isClosetKind, type Closet } from "../document/links/types.ts";
 import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
 import { SWITCH_MAKERS, type RackChoice, type SwitchMaker } from "../document/wall-fields/catalog.ts";
@@ -13,6 +13,7 @@ import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { clearClosetLabel, closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
 import { landAllPlan, landAllPlans } from "../document/land-all.ts";
+import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import { parsePair } from "./refs.ts";
 
 /**
@@ -21,6 +22,19 @@ import { parsePair } from "./refs.ts";
  * model-linking's closet actions, so the riser's names, checks and default
  * backbones apply (closet-apply.ts).
  */
+
+/**
+ * "34 of 48": switch ports the closet's drops take against the ports of the switches Plot drew, so the 48-port pick
+ * shows why (Stepping Stone, hub job 152 gap 2).
+ */
+function switchPortsOf(document: PlotDocument, closetId: string): { switchPorts?: string } {
+  const g = wallFieldPlan(document as never).gear.find((one) => one.closet.key === closetId);
+  const switches = g ? [...g.wall, ...(g.rack?.items ?? [])].filter((item) => item.kind === "networkSwitch") : [];
+  if (!switches.length) return {};
+  const ports = switches.reduce((n, item) => n + Number(/(\d+)\s*P\b/.exec(item.label)?.[1] ?? /\b(\d+)G\b/.exec(item.description)?.[1] ?? 0), 0);
+  const used = switches.reduce((n, item) => n + item.lands.length, 0);
+  return ports ? { switchPorts: `${used} of ${ports} used on ${switches.length} switch${switches.length === 1 ? "" : "es"}` } : {};
+}
 
 export function closetList(document: PlotDocument) {
   const plan = closetPlanOf(document);
@@ -45,6 +59,7 @@ export function closetList(document: PlotDocument) {
       rack: closetChoiceOf(document, closet.id)?.rack ?? "auto",
       network: closetNetworkBy(document, closet.id),
       switches: closetChoiceOf(document, closet.id)?.switchMaker ?? "aruba",
+      ...switchPortsOf(document, closet.id),
       // Which of the four he set by hand; the rest are Plot's (plot override list shows them too).
       yourChoices: CHOICE_PROPS.filter((prop) => closetChoiceOf(document, closet.id)?.[prop === "switches" ? "switchMaker" : prop] !== undefined),
     })),
@@ -260,6 +275,6 @@ export function homeClosetActions(document: PlotDocument, deviceIds: readonly st
   const want = flag(args, "closet");
   if (want === undefined) return [];
   if (bool(args, "closet")) throw new ArgsError('Give --closet a closet, like "IDF 1", none (no closet) or floor (the floor rule)');
-  const closetId = /^none$/i.test(want.trim()) ? NO_HOME_CLOSET : /^(floor|rule|floor rule|auto)$/i.test(want.trim()) ? null : findClosetRef(document, want).id;
+  const closetId = /^none$/i.test(want.trim()) ? NO_HOME_CLOSET : /^(floor|rule|floor rule|auto)$/i.test(want.trim()) ? null : findClosetRef(document, want, { buildings: document.devices.filter((device) => deviceIds.includes(device.id)).map((device) => deviceBuilding(document, device)) }).id;
   return [{ type: "setHomeCloset", deviceIds: [...deviceIds], closetId }];
 }

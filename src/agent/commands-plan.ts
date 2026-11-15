@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { picturePixels } from "./picture-pixels.ts";
 import { pdfPageScan, type PdfScan } from "./pdf-scan-picture.ts";
 import { planPartPng } from "./plan-part.ts";
@@ -164,7 +165,21 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\"" [--dpi 300]] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\"" [--dpi 300]] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --fit (the plan already there, as it is) | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
+
+/** The Sheet's own plan written to a scratch file, so `sheet plan` can place it again as it now is (turned, levelled). */
+function planOnSheetFile(ctx: Ctx, args: Args): string {
+  const sheet = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01"));
+  const plan = sheet.viewport.underlay;
+  if (!plan) throw new ArgsError(`${arg(args, 1, "")} has no floor plan yet. Give --file, the floor plan PDF or image.`);
+  if (plan.source.pageCount > 1) throw new ArgsError(`${arg(args, 1, "")}'s plan is one page of a ${plan.source.pageCount}-page file. Give --file and --page to place it again.`);
+  const dir = mkdtempSync(path.join(tmpdir(), "plot-plan-"));
+  const ext = plan.source.mimeType === "application/pdf" ? ".pdf" : plan.source.mimeType === "image/png" ? ".png" : ".jpg";
+  const base = path.basename(plan.source.fileName, path.extname(plan.source.fileName)) || "plan";
+  const file = path.join(dir, `${base}${ext}`);
+  writeFileSync(file, decodeUnderlayBytes(plan.source.bytesBase64));
+  return file;
+}
 
 /** --crop: the part of the page to keep, points from the page's top left as it shows (after /Rotate), as plan text gives them. */
 function cropArg(args: Args): UnderlayClip | undefined {
@@ -183,12 +198,15 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too; a PNG or JPEG scan takes --printed too, sized by --dpi, its pixels per inch, or the dpi its file states); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --remove takes it off.",
+"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too; a PNG or JPEG scan takes --printed too, sized by --dpi, its pixels per inch, or the dpi its file states); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --fit, --printed or --scale with no --file places the plan already there again as it now is: a plan turned with sheet rotate-plan keeps its turn (the file placed again would put it back as the file is). --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
       const crop = cropArg(args);
       if (bool(args, "uncrop") || (crop && flag(args, "file") === undefined)) return cropOnly(ctx, args, crop);
-      const file = path.resolve(need(args, "file", "the floor plan PDF or image"));
+      // No --file with --fit, --scale or --printed: the plan already on the Sheet is placed again, as it now is. A plan
+      // turned with rotate-plan keeps its turn; placing the original file again put it back sideways (Minalex, hub job 149 gap 1).
+      const again = flag(args, "file") === undefined && (bool(args, "fit") || flag(args, "scale") !== undefined || flag(args, "printed") !== undefined) ? planOnSheetFile(ctx, args) : null;
+      const file = again ?? path.resolve(need(args, "file", "the floor plan PDF or image"));
       if (bool(args, "swap")) return swapPicture(ctx, args, file);
       const page = num(args, "page") ?? 1;
       if (!Number.isInteger(page) || page < 1) throw new ArgsError("--page takes a page number, 1 or more.");
@@ -265,7 +283,12 @@ export const PLAN_COMMANDS: Command[] = [
       const lost = before?.drawingScale && job && !job.drawingScale;
       const note = lost ? `The new plan is another size, so ${drawingNumberOf(arg(args, 1, ""))} has no Drawing Scale now. Set one with plot sheet scale.` : undefined;
       const past = pastAfter(ctx, args, steps);
-      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(note ? { note } : {}), ...(past ? { warning: past } : {}) };
+      // The same file placed again on a Sheet whose plan was turned: the turn is gone, say so.
+      const turnedBack = !again && oldPlan && oldPlan.source.fileName === seen.input.fileName && oldPlan.source.width !== oldPlan.source.height && Math.abs(oldPlan.source.width - seen.input.sourceHeight) < 1 && Math.abs(oldPlan.source.height - seen.input.sourceWidth) < 1
+        ? `${drawingNumberOf(arg(args, 1, ""))}'s plan was turned with sheet rotate-plan; placing ${seen.input.fileName} again put it back as the file is. To re-fit or rescale the turned plan, leave out --file (plot sheet plan <job> <sheet> --fit, or --printed/--scale), or rotate it again.`
+        : undefined;
+      const warning = [past, turnedBack].filter(Boolean).join(" ");
+      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(note ? { note } : {}), ...(warning ? { warning } : {}) };
     },
   },
   {

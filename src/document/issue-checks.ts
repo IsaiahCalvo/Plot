@@ -142,6 +142,8 @@ export type SetWarning =
   | { readonly kind: "closetTagAway"; readonly sheetId: string; readonly away: ClosetTagAway }
   /** A copper (CAT) backbone longer than a copper channel runs, as a second IDF across a warehouse on Plot's default A1 (Davion, ClickUp rebuilds). */
   /** A closet whose wall is marked existing: its G Sheet prints only the equipment to fit, no layout (look pass 2, item 6). A reminder, never a stop. */
+  | { readonly kind: "rackFull"; readonly closet: string; readonly words: string }
+  | { readonly kind: "smallLockSupply"; readonly supplies: readonly { readonly tag: string; readonly closet: string; readonly locks: readonly string[] }[] }
   | { readonly kind: "wallNotSurveyed"; readonly closet: string; readonly number: string; readonly sheetId: string; /** The other closets in the same state: one line for them all (Adelphi's 30 panel rooms were 30 lines). */ readonly others?: readonly { readonly closet: string; readonly number: string }[] }
   /** A set-wide title block line that reads another way on a few Sheets (issue-better.ts): "Davion Inc." on 18 Sheets and "Davion" on 12. */
   | { readonly kind: "titleDiffers"; readonly field: string; readonly label: string; readonly most: string; readonly others: readonly string[]; readonly sheetId: string; readonly numbers: readonly string[] }
@@ -304,7 +306,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host));
-  out.push(...wallsNotSurveyed(host));
+  out.push(...wallsNotSurveyed(host), ...racksTooSmall(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -322,6 +324,28 @@ export function setWarnings(host: Host): SetWarning[] {
     out.push(...camerasWithNoView({ ...host, devices: printed }, sheets), ...cablesWithNoEnd(host as unknown as SetScheduleHost));
   }
   return out;
+}
+
+/**
+ * A rack picked smaller than its gear: the wall layout already knew ("The gear takes 8U and the 6U rack holds 6U") but
+ * Issue said nothing (Stepping Stone, hub job 152 gap 1; Rocket Sports, job 146).
+ */
+function racksTooSmall(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const walls = host as unknown as Parameters<typeof wallFieldPlan>[0];
+  return wallFieldPlan(walls).gear.flatMap((g) => g.warnings.filter((words) => /Pick a bigger rack/.test(words)).map((words) => ({ kind: "rackFull" as const, closet: g.closet.name, words })));
+}
+
+/**
+ * A lock supply Plot hung in a closet for one or two locks: a whole AL600 and two batteries for one TD53 strike (Spectrum
+ * 360, hub job 153 gap 1: three supplies for five strikes). One line for them all, with the at-door choice.
+ */
+function smallLockSupplies(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const walls = host as unknown as Parameters<typeof wallFieldPlan>[0];
+  const supplies = wallFieldPlan(walls).gear.flatMap((g) => g.wall.filter((item) => item.kind === "lockPower" && !item.byOthers && !item.added && !item.hand?.length && !item.panelTag && item.lands.length > 0 && new Set(item.lands.map((land) => land.deviceId)).size <= 2)
+    .map((item) => ({ tag: item.tag, closet: g.closet.name, locks: [...new Set(item.lands.map((land) => land.tag))] })));
+  return supplies.length ? [{ kind: "smallLockSupply", supplies }] : [];
 }
 
 /** Closets whose wall is marked existing and so has no layout drawn: one reminder each, with the G Sheet that lists its equipment. */
@@ -731,6 +755,14 @@ export function setWarningText(warning: SetWarning): string {
       return `The home run to ${warning.closet} on ${warning.number} ends ${warning.feet} ft from ${warning.closet}'s tag, so its cables measure to where the run ends. Drag the run's end to the tag, or move the tag back.`;
     case "closetTagAway":
       return closetTagAwayText(warning.away);
+    case "smallLockSupply": {
+      const one = warning.supplies.length === 1;
+      const each = warning.supplies.slice(0, 4).map((supply) => `${supply.tag} in ${supply.closet} (${supply.locks.join(", ")})`).join("; ");
+      const locks = warning.supplies.flatMap((supply) => supply.locks);
+      return `${one ? "A lock supply powers" : `${warning.supplies.length} lock supplies power`} only one or two locks: ${each}${warning.supplies.length > 4 ? `; and ${warning.supplies.length - 4} more` : ""}. A supply at the door may be the better buy: plot device set <job> ${locks.slice(0, 6).join(" ")} --lockPower "at door".`;
+    }
+    case "rackFull":
+      return `${warning.closet}: ${warning.words.replace(/Pick a bigger rack\.$/, "")}Pick a bigger rack on the closet card (plot closet wall <job> "${warning.closet.replace(/\s*\(.*\)$/, "")}" --rack 12), or take a box out.`;
     case "wallNotSurveyed":
       if (warning.others?.length) {
         const all = [{ closet: warning.closet, number: warning.number }, ...warning.others];

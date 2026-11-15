@@ -79,16 +79,26 @@ export function closetName(closet: Closet): string {
   return withBuilding(closet.name, closet.building ?? "");
 }
 
-/** A Closet by name (MDF, IDF 2), name and building ("IDF 1, Gym"), room, or id. */
-export function findClosetRef(document: PlotDocument, ref: string): Closet {
+/**
+ * A Closet by name (MDF, IDF 2), name and building ("IDF 1, Gym", or a word of the building: "IDF-1, Dawes"), room, or id.
+ * Two closets of one name in two buildings (each school's IDF-1, Somers Point hub job 148 gap 4) take the one in the
+ * building of the Devices the command names (`near`).
+ */
+export function findClosetRef(document: PlotDocument, ref: string, near?: { readonly buildings: readonly string[] }): Closet {
   const want = norm(ref);
   const closets = document.closets ?? [];
   const byId = closets.find((closet) => closet.id === ref.trim());
   if (byId) return byId;
   const full = closets.filter((closet) => norm(closetName(closet)) === want);
-  const named = full.length ? full : closets.filter((closet) => norm(closet.name) === want || (closet.room !== "" && norm(closet.room) === want));
+  const comma = ref.lastIndexOf(",");
+  const [namePart, where] = comma > 0 ? [norm(ref.slice(0, comma)), norm(ref.slice(comma + 1))] : ["", ""];
+  const partial = full.length || !where ? [] : closets.filter((closet) => norm(closet.name) === namePart && norm(closet.building ?? "").includes(where));
+  const named = full.length ? full : partial.length ? partial : closets.filter((closet) => norm(closet.name) === want || (closet.room !== "" && norm(closet.room) === want));
   if (named.length === 1) return named[0]!;
-  if (named.length > 1) throw new AgentRefError(`More than one closet is named "${ref}". Name one: ${named.map(closetName).join("; ")}.`);
+  const buildings = [...new Set((near?.buildings ?? []).map(norm))];
+  const here = buildings.length === 1 ? named.filter((closet) => norm(closet.building ?? "") === buildings[0]) : [];
+  if (here.length === 1) return here[0]!;
+  if (named.length > 1) throw new AgentRefError(`More than one closet is named "${ref}". Name one: ${named.map(closetName).join("; ")}. A word of the building is enough: "${closetName(named[0]!).split(",")[0]}, ${(named[0]!.building ?? "").split(/\s+/)[0]}".`);
   return miss("closet", ref, closets.map(closetName));
 }
 

@@ -9,16 +9,21 @@ import { sharedAnswer } from "./device-reads.ts";
 import { jobKeyLessPlotPages } from "../job-key.ts";
 import type { SetScheduleHost } from "./table.ts";
 import { homeClosetOf } from "./where.ts";
+import { panelJob } from "../panel-layout/index.ts";
+import type { PanelHost } from "../panel-layout/doors.ts";
+import { cableCodesOf } from "../systems/host.ts";
 
 /**
  * Cable that passes from Device to Device instead of one home run each, as a 70 V speaker line does (paging-loop.ts):
  * - a cellular booster's coax trunk, from the booster (BDA) in its closet tap to tap through its antennas
  *   (Northern Valley, hub job 106 gaps 1-2: 87 home runs and 87 "Not landed" warnings; Mantua, job 117 gap 3);
- * - an alarm panel's RS-485 bus (D3), from the panel through its expanders and keypads (Midland Park, job 110 gap 5).
+ * - an alarm panel's RS-485 bus (D3), from the panel through its expanders and keypads (Midland Park, job 110 gap 5);
+ * - a panel's wireless lock gateways, one RS-485 line hub to hub ("GWE-1 -> 2 -> 3 -> 4"), not a home run each
+ *   (Somers Point, hub job 148 gap 1: 53 home runs, 9,760 ft, where EDC's calculator buys 5,500 ft).
  * The first Device on a chain runs home to the head as before; each next one runs from the one before it.
  */
 
-export type ChainKind = "coax" | "bus";
+export type ChainKind = "coax" | "bus" | "gateway";
 
 export type ChainLink = {
   readonly prev: Device;
@@ -91,6 +96,16 @@ const shared = sharedAnswer((host: SetScheduleHost): Chains => {
     const feed = head?.name ?? line[0]!.name;
     line.slice(1).forEach((device, i) => links.set(device.id, { prev: line[i]!, feed, feet: loopLegFeet(host as never, line[i]!, device), code: group.code, kind: group.kind }));
   }
+  // Each panel's gateways, in the order the wall layout puts them on the bus they share (panel-layout Landing.pimBus):
+  // the first lands on the panel and takes its power there, each next one is "(chained)" on its own supply.
+  for (const build of panelJob(host as unknown as PanelHost).builds) {
+    const line = build.landings.filter((landing) => landing.pimBus !== undefined).sort((a, b) => a.pimBus! - b.pimBus!).map((landing) => landing.door.lead).filter((device) => isWork(device) && !links.has(device.id));
+    if (line.length < 2) continue;
+    const code = cableCodesOf(host as never, line[0]!)[0];
+    if (!code) continue;
+    for (const device of line) members.add(device.id);
+    line.slice(1).forEach((device, i) => links.set(device.id, { prev: line[i]!, feed: build.panel.tag, feet: loopLegFeet(host as never, line[i]!, device), code, kind: "gateway" }));
+  }
   return { links, members };
 }, jobKeyLessPlotPages);
 
@@ -100,10 +115,11 @@ export function deviceChains(host: SetScheduleHost): Chains {
 
 /** "Devices" (a booster and its antennas, a panel and its bus): what a chain's legs pass through, for "4 runs looped through 26 ...". */
 export function chainNoun(code: string): string {
-  return COAX.test(code) || BUS.test(code) ? "Devices" : "speakers";
+  // A 70 V speaker line is U1 or U1H; a gateway bus (L6) passes through Devices too.
+  return /^U\d/i.test(code.trim()) || !code.trim() ? "speakers" : "Devices";
 }
 
 /** The Pathway words for a chained leg. */
 export function chainPathway(kind: ChainKind, from: string): string {
-  return kind === "coax" ? `Estimate: coax trunk from ${from}` : `Estimate: RS-485 bus from ${from}`;
+  return kind === "coax" ? `Estimate: coax trunk from ${from}` : kind === "gateway" ? `Estimate: no route drawn, chained from ${from}` : `Estimate: RS-485 bus from ${from}`;
 }
