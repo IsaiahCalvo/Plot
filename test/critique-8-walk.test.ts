@@ -111,7 +111,7 @@ describe("the eighth review's fixes, in the browser", () => {
     else await mark(page, "C-1-03").dblclick({ force: true });
     await page.waitForTimeout(300);
     await mark(page, "C-1-02").click({ force: true, modifiers: ["Shift"] });
-    await expect.poll(() => page.evaluate(() => document.querySelector(".props-panel")?.textContent ?? "")).toMatch(/Selection\s*2\s*Devices/);
+    await expect.poll(() => page.evaluate(() => document.querySelector(".props-panel")?.textContent ?? "")).toMatch(/Selection\s*2\s*Blocks/);
     await page.keyboard.press("Escape");
     // Every dock menu opens clear of the Viewport strip (it hangs under the tab card).
     await page.mouse.dblclick(box.x + box.width * 0.1, box.y + box.height * 0.9);
