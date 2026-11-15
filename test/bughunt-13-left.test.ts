@@ -56,7 +56,7 @@ describe("bughunt 13, Left", () => {
   it("5: a plan Sheet with Devices and no floor plan warns at Issue", () => {
     const doc = panelJobDoc(2);
     const warn = setWarnings(doc).find((w) => w.kind === "noPlan");
-    expect(warn && setWarningText(warn)).toBe("B01 has 3 Devices and no floor plan, so they print on blank paper. Place a floor plan on B01, or move the Devices to a Sheet that has one.");
+    expect(warn && setWarningText(warn)).toBe("B01 has 3 Blocks and no floor plan, so they print on blank paper. Place a floor plan on B01, or move the Blocks to a Page that has one.");
   });
 
   it("5: a site Sheet given a scale with no floor plan (Camden gap 12) does not warn", () => {

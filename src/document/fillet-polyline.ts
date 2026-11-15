@@ -64,7 +64,7 @@ function arcRun(cx: number, cy: number, r: number, from: Point, to: Point): Poin
 export function cornerOnPolyline(sheet: Sheet, input: Corner & { tool: "fillet" | "chamfer"; size: number }): Sheet {
   const word = input.tool === "fillet" ? "Fillet" : "Chamfer";
   if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) {
-    throw new Error("The Shapes Layer is locked on this Sheet. Unlock it in Layers first.");
+    throw new Error("The Annotations Layer is locked on this Page. Unlock it in Layers first.");
   }
   const shape = sheet.shapes.find((candidate) => candidate.id === input.shapeId);
   const line = shape ? outline(shape) : null;

@@ -43,7 +43,7 @@ export function poeChecks(host: SystemHost): SystemFinding[] {
     const budget = Number(wattsIn(named ? deviceField(named, "model") : rack?.words ?? "") ?? DEFAULT_POE_BUDGET_W);
     const pct = (watts / budget) * 100;
     const words = `Switch ${sw} feeds ${fmt(watts)} W of PoE to ${tagList(list)}; its budget is ${fmt(budget, 0)} W${named ? "" : rack && wattsIn(rack.words) ? ` (${rack.model})` : " (Plot's default for a TL-SG1016PE, an estimate)"}.`;
-    if (pct > 100) out.push(finding("paging", "fail", `poe-${sw}`, `${words} Move Devices to another switch.`, list));
+    if (pct > 100) out.push(finding("paging", "fail", `poe-${sw}`, `${words} Move Blocks to another switch.`, list));
     else if (pct > 80) out.push(finding("paging", "warn", `poe-${sw}`, `${words} Keep it at 80% or less.`, list));
   }
   return out;

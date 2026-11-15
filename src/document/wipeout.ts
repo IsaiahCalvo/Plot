@@ -42,8 +42,8 @@ export function makeWipeoutsOn(sheet: Sheet, shapeIds: readonly string[], colors
   const wanted = new Set(shapeIds);
   if (wanted.size === 0) throw new Error("Pick a Rectangle, a closed Polyline or a Circle to make a Wipeout.");
   const found = sheet.shapes.filter((shape) => wanted.has(shape.id));
-  if (found.length !== wanted.size) throw new Error("A Shape to make a Wipeout of is gone.");
-  if (found.some((shape) => isLayerLocked(sheet.layerStates, shape.layerId))) throw new Error("A Shape's Layer is locked on this Sheet. Unlock it in Layers to make a Wipeout.");
+  if (found.length !== wanted.size) throw new Error("An Annotation to make a Wipeout of is gone.");
+  if (found.some((shape) => isLayerLocked(sheet.layerStates, shape.layerId))) throw new Error("An Annotation's Layer is locked on this Page. Unlock it in Layers to make a Wipeout.");
   const bad = found.find((shape) => !canWipeout(shape));
   if (bad) throw new Error("A Wipeout is a Rectangle, a closed Polyline or a Circle.");
   const colorOf = (id: string): string => cleanColor(typeof colors === "string" ? colors : (colors[id] ?? WIPEOUT_PAPER));

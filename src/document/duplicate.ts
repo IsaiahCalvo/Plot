@@ -176,9 +176,9 @@ export function cloneSheetForDuplicate(input: {
 }): Sheet {
   const clonedNotes = cloneNotes(input.source.notes);
   // A name he typed comes along; the default one follows the new id, so B2
-  // is not called "Sheet B1".
-  const stock = [`Sheet ${input.source.id}`, `Sheet ${drawingNumber(input.source.id)}`];
-  const own = (value: string): string => (stock.includes(value) ? `Sheet ${drawingNumber(input.id)}` : value);
+  // is not called "Page B1". Files from before the suite words call it "Sheet B1".
+  const stock = ["Page", "Sheet"].flatMap((word) => [`${word} ${input.source.id}`, `${word} ${drawingNumber(input.source.id)}`]);
+  const own = (value: string): string => (stock.includes(value) ? `Page ${drawingNumber(input.id)}` : value);
   const titleBlock = cloneValue(input.source.titleBlock);
   return {
     id: input.id,

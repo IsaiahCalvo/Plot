@@ -46,7 +46,7 @@ export function isDimensionAction(action: { readonly type: string }): action is 
 
 function refuseLocked(sheet: Sheet): void {
   if (isLayerLocked(sheet.layerStates, LAYER_DIMENSIONS)) {
-    throw new Error("The Dimensions Layer is locked on this Sheet. Unlock it in Layers first.");
+    throw new Error("The Dimensions Layer is locked on this Page. Unlock it in Layers first.");
   }
 }
 
@@ -83,7 +83,7 @@ export function drawDimensionOn(sheet: Sheet, input: Extract<DimensionAction, { 
   };
   const id = typeof input.id === "string" && input.id ? input.id : crypto.randomUUID();
   if (sheet.shapes.some((item) => item.id === id)) {
-    throw new Error("That Dimension is already on this Sheet");
+    throw new Error("That Dimension is already on this Page");
   }
   const shape: Shape = {
     id,
@@ -107,7 +107,7 @@ export function setDimensionStyleOn(sheet: Sheet, input: Extract<DimensionAction
     return { ...shape, geom: { ...shape.geom, ...cleanStyle(input.style, shape.geom), offsetIn } };
   });
   if (!found) {
-    throw new Error("That Dimension is not on this Sheet");
+    throw new Error("That Dimension is not on this Page");
   }
   return { ...sheet, shapes };
 }
@@ -116,7 +116,7 @@ export function unlinkDimensionOn(sheet: Sheet, shapeId: string): Sheet {
   refuseLocked(sheet);
   const shape = sheet.shapes.find((item) => item.id === shapeId);
   if (!shape || shape.geom.kind !== "dimension") {
-    throw new Error("That Dimension is not on this Sheet");
+    throw new Error("That Dimension is not on this Page");
   }
   const geom = { ...shape.geom, aLink: null, bLink: null };
   return { ...sheet, shapes: sheet.shapes.map((item) => (item.id === shapeId ? { ...item, geom } : item)) };

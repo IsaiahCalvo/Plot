@@ -39,8 +39,8 @@ describe("file error words", () => {
     } catch (error) {
       caught = error;
     }
-    expect((caught as Error).message).toBe("A Layer setting on one Sheet is damaged.");
-    expect(openFailure("Lobby.plt", caught)).toBe("Plot can't open Lobby.plt. A Layer setting on one Sheet is damaged.");
+    expect((caught as Error).message).toBe("A Layer setting on one Page is damaged.");
+    expect(openFailure("Lobby.plt", caught)).toBe("Plot can't open Lobby.plt. A Layer setting on one Page is damaged.");
   });
 
   it("keeps a code error out of the first sentence", () => {
@@ -59,7 +59,7 @@ describe("file error words", () => {
     const file = path.join(folder, "Lobby.plt");
     writePlot({ document: doc(), path: file, create: true });
     writeFileSync(file, brokenLayerText());
-    expect(inspectPlot(file).damage).toBe(`Plot can't open Lobby.plt. A Layer setting on one Sheet is damaged. ${NO_BACKUP_ADVICE}`);
+    expect(inspectPlot(file).damage).toBe(`Plot can't open Lobby.plt. A Layer setting on one Page is damaged. ${NO_BACKUP_ADVICE}`);
     let caught: unknown = null;
     try {
       readPlot(file);
@@ -67,8 +67,8 @@ describe("file error words", () => {
       caught = error;
     }
     expect(caught).toBeInstanceOf(PlotDamaged);
-    expect((caught as PlotDamaged).message).toBe("Plot can't open Lobby.plt. A Layer setting on one Sheet is damaged.");
-    expect((caught as PlotDamaged).detail).toBe("A Layer setting on one Sheet is damaged.");
+    expect((caught as PlotDamaged).message).toBe("Plot can't open Lobby.plt. A Layer setting on one Page is damaged.");
+    expect((caught as PlotDamaged).detail).toBe("A Layer setting on one Page is damaged.");
   });
 });
 

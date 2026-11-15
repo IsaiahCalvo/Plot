@@ -342,5 +342,5 @@ export function rehomedWords(before: HomeHost, after: HomeHost): string {
     if (!home || !was.has(device.id) || was.get(device.id) === home.closet.id) continue;
     to.set(home.closet.name, (to.get(home.closet.name) ?? 0) + 1);
   }
-  return [...to].map(([name, count]) => `${count} ${count === 1 ? "Device now runs" : "Devices now run"} to ${name}`).join(", ");
+  return [...to].map(([name, count]) => `${count} ${count === 1 ? "Block now runs" : "Blocks now run"} to ${name}`).join(", ");
 }

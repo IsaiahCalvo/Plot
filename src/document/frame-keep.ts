@@ -176,7 +176,7 @@ export function outsideFrame(document: PlotDocument, sheet: Sheet): Stray[] {
 /** Pull every stray on the Sheet back inside the frame, each on its own. Locked Layers stay put. */
 export function pullInsideFrame(document: PlotDocument, sheetId: string): PlotDocument {
   const sheet = findSheet(document, sheetId);
-  if (!sheet) throw new Error("That Sheet is not in this Project");
+  if (!sheet) throw new Error("That Page is not in this Project");
   const strays = new Set(outsideFrame(document, sheet).map((stray) => `${stray.kind}:${stray.id}`));
   if (strays.size === 0) throw new Error("Everything already sits inside the Viewport");
   const layerOf = (piece: Piece): string | undefined =>

@@ -20,7 +20,7 @@ import { livePhotos, type DevicePhoto } from "./photos.ts";
 export const PHOTO_SECTION = "P";
 export const PHOTO_SECTION_TITLE = "Photos";
 export const PHOTO_RECIPE = "photos";
-export const PHOTO_TITLE = "Device Photos";
+export const PHOTO_TITLE = "Block Photos";
 
 type SectionLike = { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] };
 export type PhotoHost = {

@@ -39,7 +39,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 describe("plot command layer: job, sheets and devices", () => {
   it("adds a Device with its facts as one named step, and reads it back by tag", async () => {
     const step = await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,8", "--location", "Lobby", "--ip", "10.0.0.5");
-    expect(step.label).toBe("Place Device C-1-01, then 2 more edits");
+    expect(step.label).toBe("Place Block C-1-01, then 2 more edits");
     // The camera's Block brings its default Typical N2 in, and its detail Sheet; its schedules print by themselves (slice 12).
     // The Cable Schedule, the parts list and the Camera Schedule are short, so they share G01.
     // The one-row Patching Schedule rides G01 too, so there is no D01.
@@ -80,7 +80,7 @@ describe("plot command layer: job, sheets and devices", () => {
 
   it("applies any desk action by JSON, and rejects an unknown one", async () => {
     const step = await ok("act", JOB, "--action", JSON.stringify({ type: "createSheet", section: "B", name: "Second Floor", buildingFloor: 2 }));
-    expect(step.label).toBe("Add Sheet B02");
+    expect(step.label).toBe("Add Page B02");
     expect((await fails("act", JOB, "--action", '{"type":"teleport"}')).error).toMatch(/no action "teleport"/);
   });
 

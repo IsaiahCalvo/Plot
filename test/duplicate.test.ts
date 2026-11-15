@@ -235,9 +235,19 @@ describe("Duplicate Sheet", () => {
 
   it("rejects an empty or invalid building floor", () => {
     const document = withSheet(1);
-    expect(() => duplicate(document, 0, true)).toThrow(/Type a building floor of 1 or more/);
-    expect(() => duplicate(document, 1.25, true)).toThrow(/Type a building floor of 1 or more/);
-    expect(() => duplicate(document, -12, true)).toThrow(/Type a building floor of 1 or more/);
+    expect(() => duplicate(document, 0, true)).toThrow(/Type a floor of 1 or more/);
+    expect(() => duplicate(document, 1.25, true)).toThrow(/Type a floor of 1 or more/);
+    expect(() => duplicate(document, -12, true)).toThrow(/Type a floor of 1 or more/);
+  });
+
+  it("names a new Page Page B01, and gives a copy the new number whether its source says Page or Sheet (KAL-592)", () => {
+    const fresh = withSheet(1);
+    expect(findSheet(fresh, "B1")!.name).toBe("Page B01");
+    expect(findSheet(duplicate(fresh, 2, false), "B2")!.name).toBe("Page B02");
+    const old = { ...fresh, sections: fresh.sections.map((section) => ({ ...section, sheets: section.sheets.map((sheet) => ({ ...sheet, name: "Sheet B01", titleBlock: { ...sheet.titleBlock, drawingTitle: "Sheet B01" } })) })) };
+    const copy = findSheet(duplicate(old, 2, false), "B2")!;
+    expect(copy.name).toBe("Page B02");
+    expect(copy.titleBlock.drawingTitle).toBe("Page B02");
   });
 
   it("duplicates a Sheet with no Devices", () => {

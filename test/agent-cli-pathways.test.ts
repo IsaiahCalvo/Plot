@@ -21,7 +21,7 @@ describe("plot pathway", () => {
     expect(step.continues).toMatch(/^Goes on [\d.]+ ft along B01\/1/);
     const run = (await ok("pathway", "list", JOB, "--sheet", "B02"))[0];
     expect(run.to).toBe("MDF (cont. on B01)");
-    expect(Number(run.label.match(/(\d+(?:\.\d+)?) ft more off the Sheet/)![1])).toBeCloseTo(trunk.lengthFt, 0);
+    expect(Number(run.label.match(/(\d+(?:\.\d+)?) ft more off the Page/)![1])).toBeCloseTo(trunk.lengthFt, 0);
     expect((await fails("pathway", "edit", JOB, "B02/1", "--continues", "B01/1", "--beyond", "20")).error).toMatch(/not both/);
     await ok("undo", JOB);
     await ok("undo", JOB);

@@ -82,7 +82,7 @@ export function pathwayLabel(pathway: Pick<Pathway, "kind" | "size" | "toLabel" 
   const word = PATHWAY_WORD[pathway.kind];
   if (pathway.kind === "homeRun") {
     const to = pathway.toLabel?.trim();
-    const beyond = pathway.beyondFt ? `, ${pathway.beyondFt} ft more off the Sheet` : "";
+    const beyond = pathway.beyondFt ? `, ${pathway.beyondFt} ft more off the Page` : "";
     return `${to ? `${word} to ${to}` : word}${beyond}`;
   }
   if (pathway.kind === "jHooks") {

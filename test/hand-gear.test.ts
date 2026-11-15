@@ -100,7 +100,7 @@ describe("Hand wall layouts", () => {
     const { doc, id } = ownerRack();
     expect(() => run(doc, { type: "addHandBox", sheetId: id, part: { partNumber: " " }, xIn: 0, yIn: 0 })).toThrow("Type the part number.");
     expect(() => run(doc, { type: "addHandBox", sheetId: id, part: { id: "NOPE" }, xIn: 0, yIn: 0 })).toThrow(/Plot has no part "NOPE"/);
-    expect(() => run(doc, { type: "editHandBox", sheetId: id, box: "SW-1", tag: "ups-1" })).toThrow("ups-1 is already on this Sheet. Pick another tag.");
+    expect(() => run(doc, { type: "editHandBox", sheetId: id, box: "SW-1", tag: "ups-1" })).toThrow("ups-1 is already on this Page. Pick another tag.");
     expect(() => run(doc, { type: "addHandBox", sheetId: id, part: { id: "AC42" }, xIn: 0, yIn: 0, rack: "RACK-1" })).toThrow(/does not go in a rack/);
   });
 

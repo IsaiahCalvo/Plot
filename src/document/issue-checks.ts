@@ -590,7 +590,7 @@ export function setWarningText(warning: SetWarning): string {
   switch (warning.kind) {
     case "unplaced": {
       const n = warning.tags.length;
-      return `${n === 1 ? "1 Device is" : `${n} Devices are`} Unplaced, so no plan shows ${n === 1 ? "it" : "them"}: ${listed(warning.tags)}.`;
+      return `${n === 1 ? "1 Block is" : `${n} Blocks are`} Unplaced, so no plan shows ${n === 1 ? "it" : "them"}: ${listed(warning.tags)}.`;
     }
     case "noScale":
       return `${warning.number} has a floor plan but no Drawing Scale, so it prints NTS.`;
@@ -598,17 +598,17 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number}'s floor plan says ${warning.off.printed}, which makes the line you set the scale on about ${warning.off.byPrinted}, not ${warning.off.typed}. Set the scale again.`;
     case "noRooms": {
       const n = warning.tags.length;
-      return `${n === 1 ? "1 Device" : `${n} Devices`} on ${warning.number} ${n === 1 ? "prints" : "print"} a blank Location or Room on the schedules: ${listed(warning.tags)}. ${warning.number}'s floor plan is a picture, so Plot cannot read room names off it. Draw room Zones on ${warning.number}, or type each Location.`;
+      return `${n === 1 ? "1 Block" : `${n} Blocks`} on ${warning.number} ${n === 1 ? "prints" : "print"} a blank Location or Room on the schedules: ${listed(warning.tags)}. ${warning.number}'s floor plan is a picture, so Plot cannot read room names off it. Draw Locations on ${warning.number}, or type each Location.`;
     }
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
     case "listShort":
-      if (warning.words) return `The Drawing List has no room for ${warning.words.replace(/ more /g, " ")}. Add a Drawing List Sheet.`;
-      return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
+      if (warning.words) return `The Drawing List has no room for ${warning.words.replace(/ more /g, " ")}. Add a Drawing List Page.`;
+      return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Page${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Page.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Page.";
     case "devicesUnderNotes":
-      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Notes list on ${warning.number}, so the notes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Device${warning.tags.length === 1 ? "" : "s"}.`;
+      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Keynotes list on ${warning.number}, so the keynotes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Block${warning.tags.length === 1 ? "" : "s"}.`;
     case "devicesUnderText":
-      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the words "${warning.words}" on ${warning.number}, so the symbol and the words print through each other. Move the Text box off the Device${warning.tags.length === 1 ? "" : "s"}.`;
+      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the words "${warning.words}" on ${warning.number}, so the symbol and the words print through each other. Move the Text box off the Block${warning.tags.length === 1 ? "" : "s"}.`;
     case "doorPanelNoCable":
       return `${warning.tag} is an AC12 at its door, but no cable takes it home: give it its CAT6, plot device set <job> ${warning.tag} --cable A1, and land it on the closet's switch.`;
     case "notesOverPicture":
@@ -618,10 +618,10 @@ export function setWarningText(warning: SetWarning): string {
     case "noPlan": {
       if (warning.count === 0) return `${warning.number} is empty, so it prints a blank page. Place a floor plan on ${warning.number}, or take it out of the set.`;
       const one = warning.count === 1;
-      return `${warning.number} has ${one ? "a Device" : `${warning.count} Devices`} and no floor plan, so ${one ? "it prints" : "they print"} on blank paper. Place a floor plan on ${warning.number}, or move the Devices to a Sheet that has one.`;
+      return `${warning.number} has ${one ? "a Block" : `${warning.count} Blocks`} and no floor plan, so ${one ? "it prints" : "they print"} on blank paper. Place a floor plan on ${warning.number}, or move the Blocks to a Page that has one.`;
     }
     case "matchDraft":
-      return `A match line on ${warning.number} says SEE ${warning.target}, and ${warning.target} is a draft that is not in the set. Put ${warning.target} in the set, or point the line at another Sheet.`;
+      return `A match line on ${warning.number} says SEE ${warning.target}, and ${warning.target} is a draft that is not in the set. Put ${warning.target} in the set, or point the line at another Page.`;
     case "system":
       return systemFindingText(warning.finding);
     case "runTooLong":
@@ -702,7 +702,7 @@ export function setWarningText(warning: SetWarning): string {
     case "titleDiffers": {
       const n = warning.numbers.length;
       const other = warning.others.length === 1 ? (warning.others[0] ? `"${warning.others[0]}"` : "blank") : "something else";
-      return `${warning.label} reads ${warning.most ? `"${warning.most}"` : "blank"} on most Sheets and ${other} on ${n === 1 ? warning.numbers[0] : listed(warning.numbers)}. Type it once more on any Sheet and the whole set takes it.`;
+      return `${warning.label} reads ${warning.most ? `"${warning.most}"` : "blank"} on most Pages and ${other} on ${n === 1 ? warning.numbers[0] : listed(warning.numbers)}. Type it once more on any Page and the whole set takes it.`;
     }
     case "noView": {
       const one = warning.tags.length === 1;

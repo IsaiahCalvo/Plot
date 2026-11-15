@@ -20,7 +20,7 @@ function pagesOf(host: NoteRefHost, letter: string): string {
   const narrowed = letter === "N" ? { ...host, sections: host.sections.map((section) => (section.letter === "N" ? { ...section, sheets: section.sheets.filter((sheet) => sheet.sheetTable?.kind !== "storage") } : section)) } : host;
   const hit = resolveRef(narrowed, "sheets", letter);
   // "Sheet N01", not a bare "N01": beside a detail headed "Camera Type N16" it read as a Typical the job lacks (hub, Clifton, 2026-11-12).
-  return hit.ok ? `${/[ ,]/.test(hit.text) ? "Sheets" : "Sheet"} ${hit.text}` : PLAIN[letter] ?? `the ${letter} Sheets`;
+  return hit.ok ? `${/[ ,]/.test(hit.text) ? "Pages" : "Page"} ${hit.text}` : PLAIN[letter] ?? `the ${letter} Pages`;
 }
 
 export function liveNoteText(host: NoteRefHost, text: string): string {

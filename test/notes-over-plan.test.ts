@@ -50,7 +50,7 @@ describe("notes over a plan", () => {
     expect(found).toBeTruthy();
     const added = doc.devices[doc.devices.length - 1]!;
     expect(found!.kind === "devicesUnderNotes" && found!.tags).toContain(added.name);
-    expect(setWarningText(found!)).toMatch(/under the Notes list on B01, so the notes print over/);
+    expect(setWarningText(found!)).toMatch(/under the Keynotes list on B01, so the keynotes print over/);
     expect(before.some((w) => w.kind === "devicesUnderNotes" && w.tags.includes(added.name))).toBe(false);
   });
 

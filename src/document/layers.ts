@@ -109,14 +109,14 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_CLOCKS, name: "Clocks" },
     { id: LAYER_INTRUSION, name: "Intrusion" },
     { id: LAYER_FURNITURE, name: "Furniture" },
-    { id: LAYER_NOTES, name: "Notes" },
-    { id: LAYER_MARKERS, name: "Markers" },
+    { id: LAYER_NOTES, name: "Keynotes" },
+    { id: LAYER_MARKERS, name: "Keynote symbols" },
     { id: LAYER_UNDERLAY, name: "Underlay" },
-    { id: LAYER_SHAPES, name: "Shapes" },
+    { id: LAYER_SHAPES, name: "Annotations" },
     { id: LAYER_DIMENSIONS, name: "Dimensions" },
     { id: LAYER_WALLS, name: "Walls" },
     { id: LAYER_OPENINGS, name: "Openings" },
-    { id: LAYER_ZONES, name: "Zones" },
+    { id: LAYER_ZONES, name: "Locations" },
     { id: LAYER_VIEW_CONES, name: "View cones" },
     { id: LAYER_COVERAGE, name: "Coverage" },
     { id: LAYER_DORI, name: "DORI bands" },
@@ -298,11 +298,11 @@ export function parseSheetLayerStates(value: unknown): SheetLayerState[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("The Layer settings on one Sheet are damaged.");
+    throw new Error("The Layer settings on one Page are damaged.");
   }
   return value.map((item) => {
     if (!isRecord(item) || typeof item.layerId !== "string") {
-      throw new Error("A Layer setting on one Sheet is damaged.");
+      throw new Error("A Layer setting on one Page is damaged.");
     }
     return {
       layerId: item.layerId,

@@ -36,11 +36,11 @@ function withStroke(stroke: StrokeStyle, edit: NonNullable<ShapeStyleEdit["strok
 export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: ShapeStyleEdit): Sheet {
   const ids = new Set(shapeIds);
   const targets = sheet.shapes.filter((shape) => ids.has(shape.id));
-  if (targets.length === 0) throw new Error("Pick a shape to style.");
+  if (targets.length === 0) throw new Error("Pick an annotation to style.");
   if (!edit.fill && !edit.stroke) throw new Error("Say what to change: the fill or the outline.");
-  if (targets.some((shape) => isLayerLocked(sheet.layerStates, shape.layerId))) throw new Error("That shape is on a locked Layer. Unlock it first.");
+  if (targets.some((shape) => isLayerLocked(sheet.layerStates, shape.layerId))) throw new Error("That annotation is on a locked Layer. Unlock it first.");
   if (edit.fill && !targets.some(canFill)) {
-    throw new Error("Only a closed shape takes a fill: a wall, rectangle, circle, cloud or polygon.");
+    throw new Error("Only a closed annotation takes a fill: a wall, rectangle, circle, cloud or polygon.");
   }
   const changed = new Map<string, Shape>();
   for (const shape of targets) {

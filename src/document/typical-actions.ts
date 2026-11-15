@@ -183,7 +183,7 @@ function cableUsed(host: TypicalHost, cableTypeId: string): { devices: number; t
 /** Why a cable in use can't go, naming what uses it (UI audit 40): "38 Devices and 3 Typicals use cable A1. …" */
 function cableInUseWords(code: string, used: { devices: number; typicals: number }): string {
   const one = (n: number, noun: string): string => (n === 0 ? "" : `${n} ${noun}${n === 1 ? "" : "s"}`);
-  const who = [one(used.devices, "Device"), one(used.typicals, "Typical")].filter(Boolean).join(" and ");
+  const who = [one(used.devices, "Block"), one(used.typicals, "Typical")].filter(Boolean).join(" and ");
   const single = used.devices + used.typicals === 1;
   return `${who} ${single ? "uses" : "use"} cable ${code}. Give ${single ? "it" : "them"} another cable first`;
 }
@@ -202,7 +202,7 @@ export function syncAllDeviceLinks(host: TypicalHost): readonly Device[] {
 
 function editDevices(host: TypicalHost, ids: readonly string[], work: (device: Device) => Device): readonly Device[] {
   const wanted = new Set(ids);
-  if (wanted.size === 0 || !host.devices.some((device) => wanted.has(device.id))) throw new TypicalActionError("Pick a Device first");
+  if (wanted.size === 0 || !host.devices.some((device) => wanted.has(device.id))) throw new TypicalActionError("Pick a Block first");
   return host.devices.map((device) => (wanted.has(device.id) ? work(device) : device));
 }
 
@@ -322,7 +322,7 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       const current = requireTypical(host, action.typicalId);
       const pinnedOn = usedBy(host, current.id);
       if (pinnedOn.length > 0) {
-        throw new TypicalActionError(`${typicalCode(current)} is set on ${pinnedOn.length === 1 ? pinnedOn[0]!.name : `${pinnedOn.length} Devices`}; give ${pinnedOn.length === 1 ? "it" : "them"} another Typical first`);
+        throw new TypicalActionError(`${typicalCode(current)} is set on ${pinnedOn.length === 1 ? pinnedOn[0]!.name : `${pinnedOn.length} Blocks`}; give ${pinnedOn.length === 1 ? "it" : "them"} another Typical first`);
       }
       // A Block that defaulted to it gives no default now; its Devices go blank with it.
       const stencil = host.stencil.blocks.some((block) => block.defaultTypicalId === current.id)
@@ -380,7 +380,7 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
       return { devices: editDevices(host, [action.deviceId], (device) => withCableChoice(device, value)) };
     }
     case "setBlockDefaultTypical": {
-      if (!host.stencil.blocks.some((block) => block.id === action.blockId)) throw new TypicalActionError("That Block is not in this Stencil");
+      if (!host.stencil.blocks.some((block) => block.id === action.blockId)) throw new TypicalActionError("That Block is not in this Template");
       if (action.typicalId) requireTypical(host, action.typicalId);
       const blocks = host.stencil.blocks.map((block) =>
         block.id !== action.blockId ? block : action.typicalId ? { ...block, defaultTypicalId: action.typicalId } : withoutDefault(block),
@@ -431,14 +431,14 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
       const current = host.stencil.blocks.find((block) => block.id === action.blockId);
       if (!current) throw new TypicalActionError("That Block is not in this job");
       const users = host.devices.filter((device) => device.blockId === current.id);
-      if (users.length) throw new TypicalActionError(`${users.length === 1 ? users[0]!.name : `${users.length} Devices`} ${users.length === 1 ? "is a" : "are"} ${current.name}; move ${users.length === 1 ? "it" : "them"} to another Block first`);
+      if (users.length) throw new TypicalActionError(`${users.length === 1 ? users[0]!.name : `${users.length} Blocks`} ${users.length === 1 ? "is a" : "are"} ${current.name}; swap ${users.length === 1 ? "it" : "them"} for another Block first`);
       return { stencil: { ...host.stencil, blocks: host.stencil.blocks.filter((block) => block.id !== current.id) } };
     }
     case "setDeviceBlock": {
       const target = host.stencil.blocks.find((block) => block.id === action.blockId);
       if (!target) throw new TypicalActionError("That Block is not in this job");
       const ids = new Set(action.deviceIds);
-      if (!host.devices.some((device) => ids.has(device.id))) throw new TypicalActionError("Those Devices are gone");
+      if (!host.devices.some((device) => ids.has(device.id))) throw new TypicalActionError("Those Blocks are gone");
       // The tag stays: a Device moved to the right Block is the same Device on the drawings.
       return { devices: host.devices.map((device) => (ids.has(device.id) && device.blockId !== target.id ? { ...device, blockId: target.id } : device)) };
     }

@@ -61,7 +61,7 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
           return building ? { ...titled, building } : titled;
         }),
       }));
-      if (!found) throw new ClosetError("That Sheet is gone");
+      if (!found) throw new ClosetError("That Page is gone");
       // A closet whose tag is on this plan and names no building is in this one: Cape May's HQ closets printed as
       // "Main Building" while B01-B03 said Police Department (S27). A site plan shows several buildings, so it names none.
       // Its first tag only: a second tag on another building's plan marks where cables leave for it (two building walk,

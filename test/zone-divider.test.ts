@@ -5,7 +5,7 @@ import { withDeviceField } from "../src/document/device.ts";
 import { ringArea, zoneNameAt, type ZoneGeom } from "../src/document/zones.ts";
 
 /**
- * Rayon's Zone divider (DV) as Plot's fourth Elements tool: a line that bounds
+ * Rayon's Location divider (DV) as Plot's fourth Elements tool: a line that bounds
  * Zones like a Wall's face, splits a Zone it crosses, and moves a Device's
  * Location to the piece it now sits in. src/document/zone-divide.ts.
  */
@@ -33,7 +33,7 @@ function dividers(doc: Doc) {
   return findSheet(doc, S)!.shapes.filter((s) => s.geom.kind === "divider");
 }
 
-describe("Zone divider bounds Zones like a Wall", () => {
+describe("Location divider bounds Zones like a Wall", () => {
   it("makes a Zone from one click inside walls plus a divider", () => {
     // Wall face to wall face at x = 5: the open office's west end is its own room.
     const doc = apply(openOffice(), { type: "drawZoneDivider", sheetId: S, a: P(5, 2.1), b: P(5, 7.9) });
@@ -99,14 +99,14 @@ describe("drawing a divider across a Zone splits it", () => {
     expect(zoneNameAt(findSheet(split, S)!.shapes, P(4, 5))).toBe("Open Office");
   });
 
-  it("is one undo step, split included, and named Zone divider", () => {
+  it("is one undo step, split included, and named Location divider", () => {
     const lobby = apply(openOffice(), { type: "drawZone", sheetId: S, at: P(5, 5), name: "Lobby" });
     const history = createHistory();
     history.checkpoint({ document: lobby, label: "start", policy: "normal" });
     const action: Action = { type: "drawZoneDivider", sheetId: S, a: P(9, 2.1), b: P(9, 7.9) };
     const split = apply(lobby, action);
-    expect(historyLabel(action)).toBe("Zone divider");
-    history.checkpoint({ document: split, label: "Zone divider", policy: "normal" });
+    expect(historyLabel(action)).toBe("Location divider");
+    history.checkpoint({ document: split, label: "Location divider", policy: "normal" });
     const undone = history.undo()!.document;
     expect(zones(undone)).toHaveLength(1);
     expect(dividers(undone)).toHaveLength(0);

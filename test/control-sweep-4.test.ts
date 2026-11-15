@@ -64,8 +64,8 @@ describe("control sweep 4", () => {
   it("says which Sheets Plot keeps in place, so their tab menu greys out the moves it would refuse", () => {
     const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
     const sheet = (id: string) => findSheet(doc, id)!;
-    expect(sheetMoveRefusal(sheet("G4"))).toMatch(/schedule's Sheets stay together/);
-    expect(sheetMoveRefusal(sheet("C1"))).toMatch(/Riser Sheets/);
+    expect(sheetMoveRefusal(sheet("G4"))).toMatch(/schedule's Pages stay together/);
+    expect(sheetMoveRefusal(sheet("C1"))).toMatch(/Riser Pages/);
     expect(sheetMoveRefusal(sheet("B1"))).toBeNull();
     expect(sheetMoveRefusal(sheet("A2"))).toBeNull();
   }, 60000);
