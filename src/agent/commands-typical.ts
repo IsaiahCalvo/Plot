@@ -233,12 +233,26 @@ function partsByKey(have: readonly TypicalPart[], given: readonly TypicalPart[],
   return [...out, ...added];
 }
 
+/** Heading words a title may be ("Detail", "Layout and Wiring", "Installation and Wiring Detail"), not a name. */
+const HEADING_WORDS = /^(?:(?:layout|installation|mounting|elevation|riser)(?:\s+and\s+\w+)*(?:\s+detail)?|detail|details|wiring(?:\s+detail)?|elevation)$/i;
+function isNameNotHeadingWord(text: string): boolean {
+  const words = text.trim();
+  return words !== "" && !HEADING_WORDS.test(words) && (/,/.test(words) || words.split(/\s+/).length > 3);
+}
+
 function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   const patch: Record<string, unknown> = {};
   for (const key of ["title", "subtitle"]) if (flag(args, key) !== undefined) patch[key] = flag(args, key);
   // --title is the words after the code ("Detail"): a whole heading typed in ("Miscellaneous Type M1 Detail") printed the
   // kind and code twice (hub job 106 gap 4), so they come off.
   if (typeof patch.title === "string") patch.title = patch.title.replace(/^.*?\bType\s+[A-Z]+\d+[A-Z]?\s*:?\s*/i, "") || patch.title;
+  // A name typed as --title ("Verkada Vehicle Gate, Video Intercom ...") is the subtitle: the title is the heading word
+  // after the code. It printed "Door Type D3 Verkada Vehicle Gate ...: Video Intercom" with no "Layout and Wiring"
+  // (hub job 136 gap 6, job 120 gap 5).
+  if (typeof patch.title === "string" && patch.subtitle === undefined && isNameNotHeadingWord(patch.title)) {
+    patch.subtitle = patch.title;
+    delete patch.title;
+  }
   const operation = Object.fromEntries(["ingress", "egress", "fireAlarm"].flatMap((key) => (flag(args, key) === undefined ? [] : [[key, flag(args, key)]])));
   if (Object.keys(operation).length) patch.operation = operation;
   if (args.flags.has("note")) patch.notes = args.flags.get("note");
@@ -322,7 +336,15 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
   if (label) out.cableLabelRule = label;
   // "Camera Type N4: Verkada Outdoor Dome – Wall Arm" names the detail; without it the Legend's
   // Typicals table and the detail title printed a bare "Detail" (Schneider fidelity audit).
-  const named = /^[^:]*\bType\s+[A-Z]+\d+[A-Z]?\s*:\s*(.+)$/i.exec(wiring.title ?? "")?.[1]?.trim();
+  // "Door Type D2 Layout and Wiring: Verkada Vehicle Gate ..." names it after the colon too (spec from prints that).
+  const named = /^[^:]*\bType\s+[A-Z]+\d+[A-Z]?(?:\s+[^:]*)?:\s*(.+)$/i.exec(wiring.title ?? "")?.[1]?.trim();
+  // A heading whose words before the colon (or with no colon) are a name, not "Layout and Wiring": that name is the
+  // subtitle (a spec copy of a Typical whose name went in as its title, hub job 136 gap 6).
+  const before = /^[^:]*?\bType\s+[A-Z]+\d+[A-Z]?\s+([^:]+?)\s*(?::|$)/i.exec(wiring.title ?? "")?.[1]?.trim() ?? "";
+  if (!wiring.subtitle?.trim() && before && isNameNotHeadingWord(before)) {
+    out.subtitle = before;
+    return out as Partial<TypicalPatch>;
+  }
   // The wiring's own subtitle names it first (hub job 106 gap 4: it was dropped for the main parts' labels).
   if (wiring.subtitle?.trim()) out.subtitle = wiring.subtitle.trim();
   else if (named) out.subtitle = named;

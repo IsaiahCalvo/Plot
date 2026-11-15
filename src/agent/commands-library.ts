@@ -130,7 +130,9 @@ export const LIBRARY_COMMANDS: Command[] = [
           const row = typical.parts.find((one) => one.key === keys.get(part.id));
           return row ? { ...part, byOthers: row.byOthers && !row.existing } : part;
         });
-        return { ...spec, parts, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }) };
+        // Its subtitle goes with it, so a copy brought in with typical new keeps the name (hub job 136 gap 6: the copy
+        // was named by its parts, "Video Intercom, Slide Gate Operator").
+        return { ...spec, parts, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }), ...(typical.subtitle.trim() ? { subtitle: typical.subtitle.trim() } : {}) };
       })),
   },
   {
