@@ -132,6 +132,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   POE90: { id: "POE90", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "Indoor 90 W PoE++ Injector, 802.3bt", partNumber: "ACC-POE-90W-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.75 },
   POE60: { id: "POE60", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, 802.3bt Type 3", partNumber: "ACC-POE-60W", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
   POE60HS: { id: "POE60HS", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, High Surge Protection, 802.3bt", partNumber: "ACC-POE-60WHS-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
+  // i-PRO's own 60 W injector for its 802.3bt cameras (the WV-S66700-Z3 PTZ, Class 6, 37.8 W): 65 x 36 x 163 mm, 100 to
+  // 240 VAC, 60 W (WJ-PU201P technical details, read 2026-11-15). EDC's System Surveyor BOMs buy it per i-PRO PTZ (Randolph, hub job 159 gap 4).
+  POEIPRO: { id: "POEIPRO", kind: "poeInjector", label: "PoE++ Injector", maker: "i-PRO", description: "60 W PoE++ Camera Power Unit, 802.3bt", partNumber: "WJ-PU201P", size: { h: 6.42, w: 2.56, d: 1.42 }, amps: 0.5 },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };

@@ -43,3 +43,14 @@ describe("rebuild gap 159-2", () => {
     expect(ptz?.Description).not.toMatch(/S66700-Z3 /);
   }, 90_000);
 });
+
+describe("rebuild gap 159-4", () => {
+  it("an i-PRO 802.3bt PTZ takes i-PRO's WJ-PU201P, not a Verkada injector", async () => {
+    await ok("job", "new", "I", "--name", "I");
+    await ok("closet", "add", "I", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "I", "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "library:S5");
+    const parts = rowsOf(await ok("schedule", "show", "I", "bom")).map((row) => row["Part Number"]);
+    expect(parts).toContain("WJ-PU201P");
+    expect(parts.some((p) => /^ACC-POE-/.test(p ?? ""))).toBe(false);
+  }, 90_000);
+});

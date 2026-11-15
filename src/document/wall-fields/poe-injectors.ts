@@ -25,7 +25,7 @@ function cameraModel(host: WallFieldHost, device: Device): string {
   const typical = deviceTypical(host as never, device);
   const product = typical ? typicalCamera(typical)?.product ?? "" : "";
   // A row that carries the order SKU (CH63-2TBE-HW) is still a CH63-E.
-  return modelOfStorageSku(product.replace(/^Verkada\s+/i, "").trim());
+  return modelOfStorageSku(product.replace(/^(?:Verkada|i-PRO)\s+/i, "").trim());
 }
 
 /** True when the camera needs 802.3bt power (its catalog power names it). */
@@ -41,6 +41,8 @@ export function needsPoePlusPlus(host: WallFieldHost, device: Device): boolean {
  */
 export function injectorFor(host: WallFieldHost, device: Device): Equipment {
   const camera = CAMERAS[cameraModel(host, device)];
+  // An i-PRO camera takes i-PRO's own power unit, not Verkada's (Randolph, hub job 159 gap 4).
+  if (camera?.maker === "i-PRO") return GEAR.POEIPRO!;
   if (!camera || !/type 3/i.test(camera.power ?? "")) return GEAR.POE90!;
   // A PTZ (CP63-E, CP52-E) takes the plain 60 W, as EDC's Hardyston calculator buys six for six CP63s (hub job 129 gap 4).
   if (camera.form === "ptz") return GEAR.POE60!;
