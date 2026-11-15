@@ -1288,9 +1288,9 @@ export function copyPlacedDevicesToSheet(input: {
     }
     const series = requireSeries(input.stencil, device.seriesId);
     const sequence = nextSequence(next, device.seriesId, floor, series);
-    // The copy is a new Device on another floor, so it takes no suite id (it is known by its own id) and
-    // follows its new Sheet's wing, the way its typed Location is dropped (duplicate.ts).
-    const { suiteId: _suiteId, wing: _wing, ...kept } = device;
+    // The copy keeps its suite id: the suite rule (docs/suite/SUITE-RULES.md, "One device, one shared id") and
+    // KAL-589's check say every copy and duplicate keeps it. Its Wing follows the copied Page, which keeps the same Wing.
+    const kept = device;
     next = [
       ...next,
       {
