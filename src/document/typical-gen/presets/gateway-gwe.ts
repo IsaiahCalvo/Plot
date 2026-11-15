@@ -90,3 +90,40 @@ export const GATEWAY_M10: TypicalSpec = {
     ],
   },
 };
+
+/**
+ * M17: Verkada's own ENGAGE hub, the ACCX-HUB-GWE (a Schlage GWE sold and set up by Verkada), on an AC12's or
+ * AC42's RS-485 hub bus (Norwood, hub job 113 gaps 1-2). Verkada "Third-Party Wireless Locks" wiring page: one reader
+ * port powers one device, never daisy-chain power from a door port; the RS-485 data runs as one line hub to hub,
+ * Belden 9841/9842, shield at the panel only. So the first hub takes its 12 VDC from the reader port and each next
+ * one from a supply in the closet (the AL175ULX Plot buys for a panel with two or more hubs).
+ */
+export const VERKADA_HUB_GWE: PartSpec = {
+  ...GWE,
+  label: "Wireless Lock Hub (ENGAGE)",
+  keyText: "Verkada, Wireless Lock Hub for Allegion / Schlage ENGAGE Locks, RS-485, 12 VDC 330 mA, on a Single Gang Box, ACCX-HUB-GWE",
+  productId: "Verkada ACCX-HUB-GWE",
+};
+
+export const GATEWAY_M17: TypicalSpec = {
+  ...GATEWAY_M10,
+  code: "M17",
+  title: "Miscellaneous Type M17 Detail",
+  context: {
+    ...GATEWAY_M10.context,
+    views: GATEWAY_M10.context.kind === "elev" ? GATEWAY_M10.context.views.map((view) => ({ ...view, caption: "Wireless Lock Hub - Wall Elevation" })) : [],
+  } as TypicalSpec["context"],
+  parts: [VERKADA_HUB_GWE],
+  cables: [{ ...GWE_L6, homeRatings: { Red: { port: "reader port", mA: 330 } } }],
+  labelLegend: ["Cable Label:", "xx-Floor Number", "yy-Hub Number"],
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. Panel Terminations: L6 White A and Green B to the Verkada AC12 Reader 1 (or AC42 Door 1) RS-485 A and B; every hub on the panel chains onto that one bus, hub to hub, no T-taps. Land the shield at the panel only.",
+      "2. Power: the first hub's Red + and Black − land on the reader port's 12 VDC. Each next hub takes 12 VDC from the closet's power supply (Altronix AL175ULX), never from the same door port. Tie the RS-485 ground to every supply's negative.",
+      "3. Mount the hub high on the wall or on the ceiling on a single gang box, antenna upright, at least 1 in from any metal and never on a metal surface.",
+      "4. Each lock it serves (Type C3) stays within about 30 ft through normal walls (50 ft line of sight) and on the same floor. One hub serves up to 5 locks.",
+      "5. The hub draws 330 mA at 12 VDC. Use one power source only.",
+    ],
+  },
+};

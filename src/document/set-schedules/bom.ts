@@ -556,6 +556,31 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const entry = { maker: "Aiphone", part: "IXGW-TGW", description: "IXG Series Mobile App and Cellular Gateway, one per system, DIN rail in the head end", qty: 1, codes: new Set<string>(), ids: new Set(ixg.map((device) => device.id)), systems: new Set<BomSystem>(ixg.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
     parts.set("aiphone\u0000ixgw-tgw", entry);
   }
+  // Verkada's wireless lock hubs chain on one RS-485 bus a panel, but a door port powers one device only (Verkada
+  // "Third-Party Wireless Locks": never daisy-chain power from a door port). So a panel with two or more hubs buys an
+  // Altronix AL175ULX for the hubs past the first, one per 1.75 A they draw (Norwood, hub job 113 gap 2: bought by bom
+  // add). Grouped by the hub's Panel field, else its home closet. A typed AL175 line or a keyed supply stands instead.
+  const hubs = devices.filter((device) => isWork(device) && keys(device, /^ACCX-HUB-/i));
+  if (hubs.length > 1 && ![...typedItems].some((item) => /^AL175/.test(item))) {
+    const groups = new Map<string, Device[]>();
+    for (const device of hubs) {
+      const key = deviceField(device, "panel").trim().toUpperCase() || `closet:${homeClosetOf(host as never, device)?.closet?.id ?? ""}`;
+      groups.set(key, [...(groups.get(key) ?? []), device]);
+    }
+    const drawOf = (device: Device): number => ((typicalOf(host, device) ? typicalWiring(typicalOf(host, device)!) : null)?.parts ?? []).reduce((sum, part) => sum + (part.drawMa ?? 0), 0) || 330;
+    let qty = 0;
+    const users: Device[] = [];
+    for (const group of groups.values()) {
+      if (group.length < 2) continue;
+      const amps = group.slice(1).reduce((sum, device) => sum + drawOf(device), 0) / 1000;
+      qty += Math.ceil(amps / 1.75);
+      users.push(...group);
+    }
+    if (qty > 0) {
+      const entry = { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, for the Wireless Lock Hubs past the first on each panel's RS-485 bus", qty, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
+      parts.set("altronix\u0000al175ulx-hubs", entry);
+    }
+  }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).
   const controller = [...parts.values()].find((entry) => entry.part.toUpperCase() === "NQ-SYSCTRL" && !entry.byOthers);

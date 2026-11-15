@@ -55,3 +55,29 @@ export const GATEWAY_M4: TypicalSpec = {
     ],
   },
 };
+
+/**
+ * M18: Verkada's own PIM hub, the ACCX-HUB-PIM (a Schlage PIM400-485 sold by Verkada), on an AC12's RS-485 bus
+ * (Norwood, hub job 113 gaps 1-2). Power as M17: the first hub on the reader port, the next from the closet supply.
+ */
+export const GATEWAY_M18: TypicalSpec = {
+  ...GATEWAY_M4,
+  code: "M18",
+  title: "Miscellaneous Type M18 Detail",
+  context: {
+    ...GATEWAY_M4.context,
+    views: GATEWAY_M4.context.kind === "elev" ? GATEWAY_M4.context.views.map((view) => ({ ...view, caption: "Wireless Lock Hub - Wall Elevation" })) : [],
+  } as TypicalSpec["context"],
+  parts: [{ ...PIM, label: "Wireless Lock Hub (PIM)", keyText: "Verkada, Wireless Lock Hub for Schlage AD-400 Locks, Surface Mount, NEMA 4 Enclosure, 12 VDC 250 mA, ACCX-HUB-PIM", productId: "Verkada ACCX-HUB-PIM" }],
+  labelLegend: ["Cable Label:", "xx-Floor Number", "yy-Hub Number"],
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. Panel Terminations: L6 White A and Green B to the Verkada AC12 Reader 1 (or AC42 Door 1) RS-485 A and B; every hub on the panel chains onto that one bus, hub to hub, no T-taps. Land the shield at the panel only.",
+      "2. Power: the first hub's Red + and Black − land on the reader port's 12 VDC. Each next hub takes 12 VDC from the closet's power supply (Altronix AL175ULX), never from the same door port.",
+      "3. Mount the hub upright with the antenna up, near the panel, with four #6 screws through its NEMA 4 enclosure, 1 in clear of metal. Wires in through the bottom.",
+      "4. Each lock it serves (Type C1 or C2) stays within 200 ft through normal walls and on the same floor. One hub serves up to 16 locks.",
+      "5. Install both 2|4 wire jumpers (2-wire RS-485). The hub draws 250 mA at 12 VDC.",
+    ],
+  },
+};
