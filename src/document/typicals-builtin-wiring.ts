@@ -1,6 +1,7 @@
 import { AL54_LOCK, WH32 } from "./typical-gen/presets/door-wireless-al54.ts";
 import { DOOR_MAGLOCK_SUPPLY, DOOR_MAGLOCK_SUPPLY_PAIR } from "./typical-gen/presets/door-verkada-maglock.ts";
 import { TAP_7DB } from "./typical-gen/presets/cellular-parts.ts";
+import { FIELD_AMP, FIELD_BTR, FIELD_DSP, FIELD_MIX, FIELD_RX } from "./typical-gen/presets/av-field.ts";
 import { AIPHONE_IX_RS_W, AIPHONE_IX_SSA, AIPHONE_SBX_IDVF, BOSCH_DS150I, BRIVO_BSPM, BRIVO_BSPS, GRI_4400A, SCHLAGE_MT11, UNIFI_U6_PRO, UNIFI_U7_LR, VERKADA_AD34, VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
 import { AIPHONE_IX_DV, AIPHONE_IX_SS_2G, AIPHONE_IXG_DM7_HIDA, AIPHONE_IXGW_TGW } from "./typical-gen/presets/door-aiphone.ts";
 import { AIPHONE_IXG_2C7 } from "./typical-gen/presets/net-outlet.ts";
@@ -234,5 +235,11 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "aiphone-ix-rs-w", name: "Audio room substation, Aiphone IX-RS-W", part: AIPHONE_IX_RS_W, version: 1 },
     { id: "unifi-u7-lr", name: "Wireless access point, UniFi U7-LR", part: UNIFI_U7_LR, version: 1 },
     { id: "unifi-u6-pro", name: "Wireless access point, UniFi U6-Pro", part: UNIFI_U6_PRO, version: 1 },
+    // Crosby HS field sound (hub job 104 gap 4): the rack's real products, also in library Typical V32.
+    { id: "crown-cdi-4-600", name: "Amplifier, 4 x 600 W, 70 V, Crown CDi 4|600", part: FIELD_AMP, version: 1 },
+    { id: "shure-scm800", name: "Mic mixer, 8 channels, Shure SCM800", part: FIELD_MIX, version: 1 },
+    { id: "shure-slxd24d-sm58", name: "Dual wireless mic system, two SM58 handhelds, Shure SLXD24D/SM58", part: FIELD_RX, version: 1 },
+    { id: "symetrix-prism-4x4", name: "Audio processor, PoE+, Symetrix Prism 4x4", part: FIELD_DSP, version: 1 },
+    { id: "rdl-tx-tpr2a", name: "Format-A stereo receiver, RDL TX-TPR2A", part: FIELD_BTR, version: 1 },
   ];
 }

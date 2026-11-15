@@ -66,6 +66,8 @@ describe("AV typicals", () => {
       V28: ["AC599 Input Cover"], V30: ["Wall Rack"],
       // The BZ11's conduit ends in a weatherproof box under the horn.
       V31: ["Weatherproof Box"],
+      // Field sound rack (hub job 104 gap 4).
+      V32: ["Enclosed Rack"],
     };
     expect(new Set(texts(spec, "jbLabel"))).toEqual(new Set(want[spec.code] ?? ["Junction Box"]));
     for (const d of t.drawing.prims.filter((p) => p.t === "rect" && p.tag?.startsWith("device:"))) {
@@ -94,7 +96,7 @@ describe("AV typicals", () => {
     const codes = AV_TYPICALS.map((t) => t.code);
     expect(new Set(codes).size).toBe(codes.length);
     for (const c of codes) expect(c[0]).not.toMatch(/[A-IKLMN-RS]/);
-    for (const spec of AV_TYPICALS) for (const c of spec.cables) expect(c.code).toMatch(/^(U\d|A1|)$/);
+    for (const spec of AV_TYPICALS) for (const c of spec.cables) expect(c.code).toMatch(/^(U\d+H?|A1|)$/);
   });
 });
 

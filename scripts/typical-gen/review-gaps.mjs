@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30", "lib-v31": "V31" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30", "lib-v31": "V31", "lib-v32": "V32" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 

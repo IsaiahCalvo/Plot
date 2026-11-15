@@ -22,3 +22,11 @@ Typicals: V28 hung loudspeaker, V29 wall mic input plate, V30 sound rack
 | Middle Atlantic EWR-16 | 16U wall rack | job drawing; size drawn 20 x 32 x 17.5 in, **not checked against the maker's sheet** |
 | Middle Atlantic UD-3, EB-1 | 3U drawer, 1U blank | job drawing |
 | Wall mic plate | (2) mic jacks, (1) set of audio inputs, (1) stereo jack, run to the mixer | job drawing; maker **not named** |
+| Crown CDi 4\|600 | 19 x 3.5 x 12.25 in (plus 1.3 in front panel), 16.3 lb; four channels, 600 W each at 8 Ω, 4 Ω, 70 V and 100 V (300 W at 2 Ω and 16 Ω); 15 A IEC inlet, 100-240 V; network control | jblpro.com/en-US/products/cdi-4-600 (read 2026-11-15) |
+| Crown CDi 4\|600 | Input and output connector types and printed words | **not published** on the product page; V32 draws Phoenix inputs A-D and outputs A+/A− to D+/D− |
+| Shure SCM800 | 19 x 1.75 x 12.5 in; 120 VAC 200 mA; eight mic/line inputs and the main output on removable block terminals (RKC800 kit turns them to XLR); aux input on two phono jacks; per-channel inserts; link for up to four units | Shure SCM800 spec sheet (canford.co.uk copy) |
+| Shure SCM800 | Printed words on the rear blocks | **not published** in the spec sheet; V32 says INPUTS 1-5, AUX IN, MAIN OUT |
+| Symetrix Prism 4x4 | Half rack, 8.2 x 1.72 x 9.38 in (3 in rear clearance); PoE+ 802.3at class 4, 25.5 W; four mic/line inputs and four line outputs on 3.81 mm blocks; ARC on RJ45; logic outputs, control inputs; Dante port only with the card (80-0114) | composer-docs.symetrix.co Prism 4x4 hardware |
+| RDL TX-TPR2A | Format-A receiver, 3.0 x 1.6 x 1.2 in; RJ45 INPUT (pairs B, C, bridging, LOOP OUT); balanced +4 dBu and unbalanced −10 dBV outputs on a block; 24 VDC at 30 mA, local jack or over the cable; PS-24AS supply recommended | rdlnet.com/product/tx-tpr2a |
+| RDL PS-24AS | 24 VDC plug-in supply | rdlnet.com (named as the TX-TPR2A's supply); size drawn 2.5 x 2 x 3 in, **not published** where read |
+| Middle Atlantic ERK-1820 | 18U enclosed rack, 20 in deep | job drawing; outside size drawn 22 x 36 x 23 in, **not checked against the maker's sheet** |

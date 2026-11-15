@@ -10,6 +10,7 @@ import { NQ_AMP_V18 } from "./av-nyquist-amp.ts";
 import { BIDIRECTIONAL_HORN_V19, CABINET_A2T_V26, CABINET_A6T_V25, FOREGROUND_S5T_V27, HIDDEN_SPEAKER_V24, HORN_BZ11_V31, IN_WALL_V23, IP_SPEAKER_V21 } from "./av-library-2.ts";
 import { DROP_IN_V20, METAL_BOX_V22 } from "./av-speakers-2.ts";
 import { HUNG_SPEAKER_V28, MIC_PLATE_V29, SOUND_RACK_V30 } from "./av-gym.ts";
+import { FIELD_SOUND_RACK_V32 } from "./av-field.ts";
 
 /**
  * The AV / paging typicals, family V (voice and paging), in code order. No
@@ -71,6 +72,8 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   SOUND_RACK_V30,
   // Verkada BZ11 network horn (Trenton, hub jobs 68 and 69; Bunge, job 83).
   HORN_BZ11_V31,
+  // Field sound rack (Crosby HS, hub job 104 gap 4): SCM800, Prism 4x4, Crown CDi 4|600 on 70 V lines.
+  FIELD_SOUND_RACK_V32,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;

@@ -88,3 +88,23 @@ describe("an unkeyed lead part is said, not silently dropped (hub job 114 gap 1)
     expect(lintSpec(spec).errors.join(" ")).toContain(`leadPart ${amp.id} is not keyed`);
   });
 });
+
+describe("the field sound rack's real products (hub job 104 gap 4)", () => {
+  it("ships library Typical V32 and the Crown, Shure, Symetrix and RDL parts", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-104-"));
+    try {
+      const preset = await runCommand(root, ["spec", "preset", "Library lib-av-v32"]);
+      expect(preset.ok).toBe(true);
+      const keys = (preset as any).result.parts.map((p: any) => p.keyText ?? "").join("|");
+      for (const word of ["CDi 4|600", "SCM800", "80-0200", "TX-TPR2A", "PS-24AS", "SLXD24D/SM58"]) expect(keys).toContain(word);
+      const file = path.join(root, "v32.json");
+      writeFileSync(file, JSON.stringify((preset as any).result));
+      const check = await runCommand(root, ["spec", "check", file]);
+      expect((check as any).result.pass).toBe(true);
+      const lib = JSON.stringify((await runCommand(root, ["library", "list"])) as any);
+      for (const id of ["crown-cdi-4-600", "shure-scm800", "symetrix-prism-4x4", "rdl-tx-tpr2a", "shure-slxd24d-sm58"]) expect(lib).toContain(id);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
