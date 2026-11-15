@@ -51,7 +51,7 @@ describe("the EDC library's Search field (UI audit 27)", () => {
 
 describe("the Notes pane's page-number hint (UI audit 27)", () => {
   it("sits under Page numbers in notes, not under the EDC notes library", () => {
-    expect(notesLiveHtml()).toContain("Type { in a note, or press Insert page");
-    expect(readFileSync("src/sheet/notes-library-pane.ts", "utf8")).not.toContain("Type { in a note");
+    expect(notesLiveHtml()).toContain("Type { in a keynote, or press Insert page");
+    expect(readFileSync("src/sheet/notes-library-pane.ts", "utf8")).not.toContain("Type { in a keynote");
   });
 });

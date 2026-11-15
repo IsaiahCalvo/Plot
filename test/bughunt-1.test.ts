@@ -90,7 +90,7 @@ describe("checker words agree with one Device", () => {
     let doc = applyAction({ document: createProject({ name: "Issue" }), action: { type: "createSheet", section: "B" } });
     doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-wap", xIn: 8, yIn: 4 } });
     doc = applyAction({ document: doc, action: { type: "setDeviceLinkText", deviceId: doc.devices[0]!.id, field: "typical", text: "TBD" } });
-    expect(renderPrintDialogHtml(printPromptFrom(doc))).toContain("1 Device still says TBD");
+    expect(renderPrintDialogHtml(printPromptFrom(doc))).toContain("1 Block still says TBD");
   });
 });
 

@@ -11,7 +11,7 @@ describe("Issue box checks", () => {
     const html = renderPrintDialogHtml({ ...printPromptFrom(doc), revNumber: "1" } as never);
     const checks = html.indexOf("data-print-checks");
     expect(checks).toBeGreaterThan(0);
-    expect(html.indexOf("1 Device still says TBD")).toBeGreaterThan(checks);
+    expect(html.indexOf("1 Block still says TBD")).toBeGreaterThan(checks);
     const rev = html.indexOf("data-print-rev-number");
     if (rev > 0) expect(rev).toBeLessThan(checks);
     // Nothing to warn about outside the list.

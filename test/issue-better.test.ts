@@ -38,7 +38,7 @@ describe("Issue names what keeps a set from beating SE-011", () => {
     const html = printedHtml({ printed: { state: "done", small: [{ sheetId: "B03", number: "B03", count: 12, pt: 4.1, sample: "SPK-1-01" }], noSchedule: { tags: ["WL-G-01", "WL-G-02"], deviceId: "d1" } } });
     expect(html).toContain("Printed set: 2 things to check");
     expect(html).toContain('data-print-sheet="B03"');
-    expect(html).toContain("2 Devices are on a plan and in no schedule: WL-G-01, WL-G-02.");
+    expect(html).toContain("2 Blocks are on a plan and in no schedule: WL-G-01, WL-G-02.");
     expect(html).toContain('data-print-device="d1"');
   });
 });

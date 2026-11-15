@@ -43,7 +43,7 @@ describe("bughunt 13, Left", () => {
 
   it("1: Move to Sheet onto another floor says the tag and closet stay, and offers Renumber", () => {
     expect(moveToSheetWords(["C-1-03"], [1], "B03", 2)).toEqual({ text: "Moved C-1-03 to B03 (floor 2). It keeps its floor 1 tag and closet until you renumber it.", renumber: true });
-    expect(moveToSheetWords(["C-1-03", "C-1-04"], [1, 1], "B03", 2).text).toBe("Moved 2 Devices to B03 (floor 2). They keep their floor 1 tags and closets until you renumber them.");
+    expect(moveToSheetWords(["C-1-03", "C-1-04"], [1, 1], "B03", 2).text).toBe("Moved 2 Blocks to B03 (floor 2). They keep their floor 1 tags and closets until you renumber them.");
     expect(moveToSheetWords(["C-1-03"], [1], "B04", 1)).toEqual({ text: "Moved C-1-03 to B04. Its tag, IP and cable stay.", renumber: false });
   });
 

@@ -135,7 +135,7 @@ describe("small words and guards", () => {
   }, 30000);
 
   it("the selection bar names the closet it sent to, and the minimap leaves a frozen Sheet alone", () => {
-    expect(readFileSync("src/sheet/selection-bar.ts", "utf8")).toContain("`Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} to ${closetLabelIn(closet, plan.closets)}`");
+    expect(readFileSync("src/sheet/selection-bar.ts", "utf8")).toContain("`Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Blocks`} to ${closetLabelIn(closet, plan.closets)}`");
     const minimap = readFileSync("src/sheet/minimap.ts", "utf8");
     expect(minimap).toMatch(/is-plan-camera/);
     expect(minimap).toMatch(/if \(sheetFrozen\(\)\) return;/);
