@@ -1,3 +1,5 @@
+import { closetSpotOn } from "../document/links/types.ts";
+import { deviceBuilding } from "../document/closet-homes.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { LICENSE_YEARS, licenseYearsOf, type LicenseYears } from "../document/set-schedules/license-years.ts";
 import { scheduleRowsOf, SCHEDULE_COLUMNS, type ScheduleKind } from "../document/schedule.ts";
@@ -232,9 +234,12 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   {
     name: "schedule show",
-    usage: "plot schedule show <job> <schedule>",
-    summary: "One table's rows as Plot builds them, keyed by column header, with the Devices each row reads and what is out of step. camera is the printed Camera Schedule (N Sheets).",
-    run: (ctx, args) => read(ctx, args, (doc) => scheduleShow(doc, findScheduleRef(arg(args, 1, `the schedule: ${NAMES.join(", ")}`)))),
+    usage: 'plot schedule show <job> <schedule> [--site "De Vries Park"]',
+    summary: "One table's rows as Plot builds them, keyed by column header, with the Devices each row reads and what is out of step. camera is the printed Camera Schedule (N Sheets). --site counts one building or own-site plan alone (its Devices and its closets' gear), to price each site on its own.",
+    run: (ctx, args) => read(ctx, args, (doc) => {
+      const site = flag(args, "site");
+      return scheduleShow(site === undefined ? doc : siteOnly(doc, site), findScheduleRef(arg(args, 1, `the schedule: ${NAMES.join(", ")}`)));
+    }),
   },
   {
     name: "schedule sheets",
@@ -376,3 +381,34 @@ export const SCHEDULE_COMMANDS: Command[] = [
   ...SCHEDULE_EXCEL_COMMANDS,
   ...BOM_COMMANDS,
 ];
+
+/**
+ * The job cut to one building: its Devices and its closets (Lodi Housing, hub job 125 gap 2: EDC prices each of
+ * three sites on its own calculator, while the issued BOM totals them). A Device on no plan has no building and
+ * is left out. Other Items stay out too: they name no site.
+ */
+function siteOnly(document: PlotDocument, site: string): PlotDocument {
+  const want = site.trim().toLowerCase();
+  const sheets = allSheets(document);
+  // A Device's site: its plan's building, else that own-site plan's site words (a job built before own-site Sheets named a building).
+  const siteOf = (device: PlotDocument["devices"][number]): string => {
+    const building = deviceBuilding(document as never, device).trim();
+    if (building || device.placement.kind !== "placed") return building;
+    const sheetId = device.placement.sheetId;
+    const sheet = sheets.find((one) => one.id === sheetId);
+    return sheet?.ownSite ? sheet.titleBlock.site.trim() : "";
+  };
+  // A closet's: its building, else the site of the own-site plan it is spotted on.
+  const closetSite = (closet: NonNullable<PlotDocument["closets"]>[number]): string => {
+    if ((closet.building ?? "").trim()) return closet.building!.trim();
+    const sheet = sheets.find((one) => one.ownSite && closetSpotOn(closet, one.id));
+    return sheet ? sheet.titleBlock.site.trim() : "";
+  };
+  const buildings = [...new Set([...document.devices.map(siteOf), ...(document.closets ?? []).map(closetSite)].filter(Boolean))];
+  if (!buildings.some((name) => name.toLowerCase() === want)) throw new ArgsError(`There is no site "${site}". This job has: ${buildings.join("; ") || "none (name each plan's building with sheet building, or its own site)"}.`);
+  const devices = document.devices.filter((device) => siteOf(device).toLowerCase() === want);
+  const closets = (document.closets ?? []).filter((closet) => closetSite(closet).toLowerCase() === want);
+  const kept = new Set(closets.map((closet) => closet.id));
+  const equipment = (document.equipment ?? []).filter((item) => !item.closetId || kept.has(item.closetId));
+  return { ...document, devices, closets, equipment, bomItems: [] } as PlotDocument;
+}
