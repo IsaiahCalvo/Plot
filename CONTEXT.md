@@ -4,6 +4,36 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 ## Language
 
+## Suite words on screen (KAL-592, 2026-11-15)
+
+Plot's screen, Schedules, exports and printed set use the Kal Voe suite words. The code, the saved `.plt` and the agent command line keep the old names below until the rename audit (KAL-574), so the entries further down still use them. Read each old entry under its new screen word.
+
+**Page**: what the screen calls a Sheet. "Add Page", "Duplicate Page", "Page in Set", "Patching Page".
+_Avoid_: Sheet (on screen).
+
+**Layout**: what the screen calls a Sheet's Template, the paper size and title block a Page is born from.
+_Avoid_: Template (for the paper and title block).
+
+**Template**: what the screen calls the Stencil, the job's Categories and Blocks in the left panel.
+_Avoid_: Stencil.
+
+**Block**: on screen, anything dropped on a Page, the AutoCAD way: what the code calls a Device, and the library entry it is dropped from. A Block with a Category gets a Tag; furniture with no Category does not.
+_Avoid_: Device (on screen).
+
+**Annotation**: what the screen calls a Shape: line, arrow, Cloud, Callout, text box and the rest.
+_Avoid_: Shape.
+
+**Location**: what the screen calls a Zone, a named room found inside Walls. "Location divider" for a Zone divider. Paging zones, intrusion zones and other system zones keep "zone".
+_Avoid_: Zone (for a room).
+
+**Keynote**: what the screen calls a Marker and the numbered Note it points at; the Notes frame is "Keynotes". General Notes stay General Notes.
+_Avoid_: Marker, Note (for these).
+
+**Floor**: what the screen calls a building floor.
+_Avoid_: building floor.
+
+**Wing**, **suite id**, **library entry**: suite fields Plot keeps on open and save (KAL-589): `Sheet.wing`, `Device.wing`, `Device.suiteId`, `Category.libraryEntryId`, `Block.libraryEntryId`. Plot does not set them yet; another suite app may.
+
 **Plot**: this application. A job file is a PLT.
 
 **PLT**: the self-contained Plot file (`.plt`). It sits in the job folder in the Visio slot. One job folder can hold more than one.
@@ -130,4 +160,4 @@ _Avoid_: passwords, licenses, BACnet, servers, Github as a column name (that is 
 **Issue**: printing the Project to one PDF of our Sheets, whole set or a page range. Every page is Arch D. Floor plans and Patching Schedule Sheets share that size. No mixed page sizes. The Patching Schedule also writes Excel.
 _Avoid_: export (that is not a second format), mixed page sizes, letter paper.
 
-_Avoid_: drawing (too vague), annotation (that is Survey), pin (that is Walkthrough), takeoff (that is measuring), element (say Device), type (say Category), folder (say Category), figure for a line or circle (that is a Shape), legend (say Key).
+_Avoid_: drawing (too vague), pin (that is Walkthru's Node), takeoff (that is measuring), element (say Block), type (say Category), folder (say Category), figure for a line or circle (that is an Annotation), legend (say Key).
