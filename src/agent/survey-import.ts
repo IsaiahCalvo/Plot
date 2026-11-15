@@ -84,7 +84,9 @@ export function surveyRows(doc: PlotDocument, args: Args, pages: readonly Survey
     throw new ArgsError(`Survey's page ${page.page} is ${page.width} x ${page.height}, another shape than ${sheetRef.toUpperCase()}'s floor plan (${underlay.source.width} x ${underlay.source.height}). Place the page Survey marked on ${sheetRef.toUpperCase()}.`);
   }
   const map = parseCategoryMap(flag(args, "map"));
-  const have = new Set(doc.devices.map((d) => deviceField(d, "oldTag").trim().toLowerCase()).filter(Boolean));
+  // Old tags count per Sheet: three schools' layouts each tag SPK-001, and a second school's markers were skipped as
+  // "already on the job" (Elmwood Park, hub job 132 gap 1).
+  const have = new Set(doc.devices.filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheet.id).map((d) => deviceField(d, "oldTag").trim().toLowerCase()).filter(Boolean));
   const clip = underlay.clip;
   const rows: Record<string, string>[] = [];
   const skipped: SurveySkip[] = [];
@@ -93,11 +95,19 @@ export function surveyRows(doc: PlotDocument, args: Args, pages: readonly Survey
     const tag = point.tag ?? "";
     const named = map.get(point.category.toLowerCase());
     let block: string;
+    let model: string | undefined;
     try {
       block = findBlockRef(doc, named?.block ?? point.category).name;
     } catch {
-      skipped.push({ tag, category: point.category, why: named ? `no Block ${named.block}` : "no Block of that name: give --map" });
-      continue;
+      // A model Plot has no Block for takes its nearest Block, typed as itself: CB52-TE on CB52-E, CD62-E on CD63-E,
+      // CD42-E-F on CD43-E (Sea Girt and Fuel One, hub jobs 120 gap 2 and 121 gap 5).
+      const near = named ? undefined : nearestBlock(doc, point.category);
+      if (!near) {
+        skipped.push({ tag, category: point.category, why: named ? `no Block ${named.block}` : "no Block of that name: give --map" });
+        continue;
+      }
+      block = near;
+      model = point.category.trim().toUpperCase();
     }
     if (tag && have.has(tag.toLowerCase())) {
       skipped.push({ tag, category: point.category, why: "already on the job (its old tag)" });
@@ -117,9 +127,32 @@ export function surveyRows(doc: PlotDocument, args: Args, pages: readonly Survey
       at: `${at.xIn.toFixed(3)},${at.yIn.toFixed(3)}`,
       ...(tag ? { oldTag: tag } : {}),
       ...(named?.typical ? { typical: named.typical } : {}),
+      ...(model ? { model } : {}),
       ...(point.location ? { location: point.location } : {}),
     });
     blocks[block] = (blocks[block] ?? 0) + 1;
   }
   return { rows, skipped, blocks };
+}
+
+/**
+ * The Block nearest a camera model Plot has none for: the same model without its FIPS "-F", its telephoto "-TE" as the
+ * plain "-E", then the next generation of the same form ("CD62-E" to "CD63-E", "CD42-E" to "CD43-E").
+ */
+function nearestBlock(doc: PlotDocument, category: string): string | undefined {
+  const model = category.trim().toUpperCase();
+  const m = /^([A-Z]{2})(\d)(\d)(-.*)?$/.exec(model);
+  if (!m) return undefined;
+  const [, form, gen, size, rest = ""] = m;
+  const bare = rest.replace(/-F$/, "");
+  const tries = [`${form}${gen}${size}${bare}`, `${form}${gen}${size}${bare.replace(/-TE$/, "-E")}`, `${form}${gen}${Number(size) + 1}${bare.replace(/-TE$/, "-E")}`];
+  for (const name of tries) {
+    if (name === model) continue;
+    try {
+      return findBlockRef(doc, name).name;
+    } catch {
+      // next
+    }
+  }
+  return undefined;
 }

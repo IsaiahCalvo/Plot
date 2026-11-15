@@ -74,4 +74,18 @@ describe("plot device import --survey", () => {
     await ok("device", "import", JOB, "--survey", file, "--sheet", "B01", "--map", "Camera=Verkada CD63,Solar=SOL", "--dry-run");
     expect(((await ok("device", "list", JOB)) as unknown[]).length).toBe(before);
   });
+
+  it("places a model Plot has no Block for on its nearest Block, typed as itself (hub jobs 120 gap 2, 121 gap 5)", async () => {
+    const file = pointsFile("older.json", { ...SURVEY, pages: [{ page: 1, width: 2400, height: 1600, points: [
+      { x: 500, y: 500, tag: "OLD-1", category: "CB52-TE" },
+      { x: 700, y: 500, tag: "OLD-2", category: "CD62-E" },
+      { x: 900, y: 500, tag: "OLD-3", category: "CD42-E-F" },
+    ] }] });
+    await ok("device", "import", JOB, "--survey", file, "--sheet", "B01");
+    const devices = (await ok("device", "list", JOB)) as { block: string; fields: Record<string, string> }[];
+    const got = (tag: string) => devices.find((d) => d.fields.oldTag === tag)!;
+    expect([got("OLD-1").block, got("OLD-1").fields.model]).toEqual(["Verkada CB52-E", "CB52-TE"]);
+    expect([got("OLD-2").block, got("OLD-2").fields.model]).toEqual(["Verkada CD63-E", "CD62-E"]);
+    expect([got("OLD-3").block, got("OLD-3").fields.model]).toEqual(["Verkada CD43-E", "CD42-E-F"]);
+  });
 });
