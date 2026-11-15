@@ -34,7 +34,7 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
       const had = new Set(allSheets(before).map((sheet) => sheet.id));
       const made = allSheets(next).filter((sheet) => !had.has(sheet.id)).map((sheet) => drawingNumber(sheet.id));
       const title = tableSpec(action.kind).title;
-      return made.length ? `Put the ${title} on ${made.join(", ")}` : `Put the ${title} on Sheets`;
+      return made.length ? `Put the ${title} on ${made.join(", ")}` : `Put the ${title} on Pages`;
     }
     case "lockPages": {
       const revision = action.revision?.trim();

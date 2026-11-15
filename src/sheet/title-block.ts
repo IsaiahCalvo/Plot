@@ -161,7 +161,7 @@ export function paperSvg(input: { sheet: Sheet; document: PlotDocument; focus: D
   const viewport = viewportBoxInches(input.sheet);
   const emptyLabel = "";
   return `
-    <svg class="paper-svg" viewBox="0 0 ${paper.widthIn} ${paper.heightIn}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Sheet ${esc(input.sheet.id)}">
+    <svg class="paper-svg" viewBox="0 0 ${paper.widthIn} ${paper.heightIn}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Page ${esc(input.sheet.id)}">
       <rect x="0" y="0" width="${paper.widthIn}" height="${paper.heightIn}" fill="#fff"/>
       <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" rx="${VIEWPORT_RADIUS_IN}" ry="${VIEWPORT_RADIUS_IN}" fill="#fff" stroke="none"/>
       ${emptyLabel}

@@ -9,7 +9,7 @@ import type { FoundCommand } from "./find-commands.ts";
 import { toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
 import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
 import { sheetHost } from "../sheet/sheet-manage.ts";
-import { armMidBetween, armSnapOverride, MID_BETWEEN, SNAP_OVERRIDES } from "../sheet/snap-override.ts";
+import { armFrom, armMidBetween, armPointFilter, armSnapOverride, armTempTrack, armTracking, FROM_POINT, MID_BETWEEN, POINT_FILTERS, SNAP_OVERRIDES, TEMP_TRACK, TRACKING } from "../sheet/snap-override.ts";
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
 
 /**
@@ -116,6 +116,38 @@ export function allCommands(): Command[] {
       words: "osnap object snap override",
       run: () => armSnapOverride(o.kind),
     })),
+    ...POINT_FILTERS.map((f): Command => ({
+      id: `snap-override:filter-${f.axis}`,
+      label: f.label,
+      icon: "magnet",
+      alias: f.alias,
+      words: "osnap point filter coordinate filter",
+      run: () => armPointFilter(f.axis),
+    })),
+    {
+      id: "snap-override:tracking",
+      label: TRACKING.label,
+      icon: "magnet",
+      alias: TRACKING.alias,
+      words: "track tracking ortho temporary points",
+      run: armTracking,
+    },
+    {
+      id: "snap-override:tt",
+      label: TEMP_TRACK.label,
+      icon: "magnet",
+      alias: TEMP_TRACK.alias,
+      words: "osnap tracking temporary otrack",
+      run: armTempTrack,
+    },
+    {
+      id: "snap-override:from",
+      label: FROM_POINT.label,
+      icon: "magnet",
+      alias: FROM_POINT.alias,
+      words: "osnap offset base point",
+      run: armFrom,
+    },
     ...[MID_BETWEEN.alias, MID_BETWEEN.alt].map((alias): Command => ({
       id: `snap-override:${alias.toLowerCase()}`,
       label: alias === MID_BETWEEN.alias ? MID_BETWEEN.label : `${MID_BETWEEN.label} (${alias})`,
@@ -132,7 +164,7 @@ export function allCommands(): Command[] {
     forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf image import" }),
     forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
     forward("notes-frame", "Notes frame", "notes", "[data-add-notes]", { key: "N" }),
-    forward("marker", "Marker", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk balloon bubble" }),
+    forward("marker", "Keynote", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk balloon bubble marker" }),
     forward("group", "Group", "group", "[data-group-pick]", { key: keyText("group") }),
     forward("ungroup", "Ungroup", "ungroup", "[data-ungroup-pick]", { key: keyText("ungroup") }),
     forward("delete", "Delete selection", "trash", "[data-delete-selected]", { key: keyText("delete"), words: "remove erase" }),
@@ -140,14 +172,14 @@ export function allCommands(): Command[] {
     forward("save", "Save now", "save", "#save-plot", { key: keyText("save") }),
     forward("new-project", "New Project", "file", "[data-empty-create]", { words: "create job" }),
     forward("open-plt", "Open another job", "folder", "[data-open-another]", { words: "open job file plt" }),
-    forward("add-sheet", "Add a Sheet", "plus", "[data-add-sheet]", { words: "new page" }),
-    forward("duplicate-sheet", "Duplicate this Sheet", "sheet", "[data-duplicate-sheet]", { words: "copy floor" }),
+    forward("add-sheet", "Add a Page", "plus", "[data-add-sheet]", { words: "new page sheet" }),
+    forward("duplicate-sheet", "Duplicate this Page", "sheet", "[data-duplicate-sheet]", { words: "copy floor sheet" }),
     {
       // Bughunt 23: plan Sheets added out of floor order number P2, P1, 1, 2 ... in one step.
       id: "plans-by-floor",
-      label: "Number plan Sheets by floor",
+      label: "Number plan Pages by floor",
       icon: "sheet",
-      words: "renumber order floors sort parking level roof",
+      words: "renumber order floors sort parking level roof sheets",
       run: () => {
         numberPlansByFloor("B");
       },
@@ -165,9 +197,9 @@ export function allCommands(): Command[] {
       words: "help keys hotkeys shortcut sheet f1",
       run: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     },
-    panel("sheets", "Sheets", "sheet", keyText("pane-1")),
+    panel("sheets", "Pages", "sheet", keyText("pane-1"), "sheets"),
     panel("layers", "Layers", "layers", keyText("pane-2")),
-    panel("stencil", "Stencil", "block", keyText("pane-3")),
+    panel("stencil", "Template", "block", keyText("pane-3"), "stencil blocks"),
     panel("schedules", "Schedules", "table", keyText("pane-4")),
     panel("typicals", "Typicals", "typical", keyText("pane-5"), "edc library detail cable types mounting heights"),
     // What he does there, so Search finds it by the job (bughunt 21): "backbone", "land all", "rack".

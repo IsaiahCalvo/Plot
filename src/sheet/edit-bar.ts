@@ -26,7 +26,7 @@ function pillHtml(key: ArgKey, scaled: boolean): string {
   const facts = ARGS[key];
   // A bare number is feet on a scaled Sheet; the empty field says so, since 0.5 read as six inches surprised him.
   const ghost = facts.fallback || (facts.unit === "length" && scaled ? `feet, or 6"` : "");
-  return `<label class="arg-pill ${active ? "is-active" : ""}" data-edit-pill="${key}"><span class="arg-label">${facts.label}</span><input data-edit-arg="${key}" data-kind="${facts.unit === "°" ? "degrees" : facts.unit === "×" ? "number" : facts.unit === "%" ? "percent" : facts.unit === "" ? "whole" : "length"}" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(value)}" placeholder="${escapeHtml(ghost)}" aria-label="${facts.label}" /><span class="arg-unit">${escapeHtml(unitOf(key, scaled))}</span></label>`;
+  return `<label class="arg-pill ${active ? "is-active" : ""}" data-edit-pill="${key}"><span class="arg-label">${facts.label}</span><input data-edit-arg="${key}" data-kind="${key === "distance" ? "point" : facts.unit === "°" ? "degrees" : facts.unit === "×" ? "number" : facts.unit === "%" ? "percent" : facts.unit === "" ? "whole" : "length"}" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(value)}" placeholder="${escapeHtml(ghost)}" aria-label="${facts.label}" /><span class="arg-unit">${escapeHtml(unitOf(key, scaled))}</span></label>`;
 }
 
 export function editArgsCardHtml(scaled: boolean): string {

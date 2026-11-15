@@ -38,7 +38,7 @@ export function diagramOpenFor(host: DiagramHost, group: string): Opened | null 
   if (group === "legend") return { say: "Plot draws this legend from the kinds of line on the page." };
   if (group === "wan" || group === "firewall" || group === "cell") {
     const cloud = model.cloud.join(", ");
-    return { say: group === "cell" ? `Plot draws the cell network because a Device reaches ${cloud || "its cloud"} by cell. Set that on the Device.` : `Plot draws the WAN and the firewall because the job's products report to ${cloud || "a cloud service"}.` };
+    return { say: group === "cell" ? `Plot draws the cell network because a Block reaches ${cloud || "its cloud"} by cell. Set that on the Block.` : `Plot draws the WAN and the firewall because the job's products report to ${cloud || "a cloud service"}.` };
   }
   if (group === "lan") {
     return {
@@ -53,7 +53,7 @@ export function diagramOpenFor(host: DiagramHost, group: string): Opened | null 
   const mine = devices.filter((device) => node.deviceIds.includes(device.id));
   const placed = mine.filter((device) => device.placement.kind === "placed" && device.placement.sheetId);
   if (placed.length === 0) {
-    return { say: mine.length > 0 ? `${node.name}: ${mine.length === 1 ? mine[0]!.name + " is" : `${mine.length} Devices are`} not on a plan yet.` : `Plot draws ${node.name} because a Typical in this job lands a cable there.` };
+    return { say: mine.length > 0 ? `${node.name}: ${mine.length === 1 ? mine[0]!.name + " is" : `${mine.length} Blocks are`} not on a plan yet.` : `Plot draws ${node.name} because a Typical in this job lands a cable there.` };
   }
   // The plan that holds most of them, with those picked: the Devices are what set the group.
   const count = new Map<string, number>();
@@ -61,7 +61,7 @@ export function diagramOpenFor(host: DiagramHost, group: string): Opened | null 
   const sheetId = [...count.entries()].sort((a, b) => b[1] - a[1])[0]![0];
   const ids = placed.filter((device) => device.placement.sheetId === sheetId).map((device) => device.id);
   const rest = mine.length - ids.length;
-  const say = `${node.name}: ${ids.length === 1 ? placed.find((device) => device.id === ids[0])!.name : `${ids.length} Devices`} on ${drawingNumber(sheetId)}${rest > 0 ? `, ${rest} more on other Sheets` : ""}`;
+  const say = `${node.name}: ${ids.length === 1 ? placed.find((device) => device.id === ids[0])!.name : `${ids.length} Blocks`} on ${drawingNumber(sheetId)}${rest > 0 ? `, ${rest} more on other Pages` : ""}`;
   return {
     say,
     said: true,

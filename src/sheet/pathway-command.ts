@@ -74,7 +74,7 @@ export function pathwayDrawnStatus(document: PlotDocument, sheetId: string, id: 
   const pathway = findSheet(document, sheetId)?.pathways?.find((item) => item.id === id);
   if (!pathway) return "Drew a pathway";
   const count = pathway.deviceIds.length;
-  const serves = count === 0 ? "It serves no Devices yet" : `It serves ${count} Device${count === 1 ? "" : "s"}`;
+  const serves = count === 0 ? "It serves no Blocks yet" : `It serves ${count} Block${count === 1 ? "" : "s"}`;
   return `Drew a pathway: ${pathwayLabel(pathway)}. ${serves}.`;
 }
 

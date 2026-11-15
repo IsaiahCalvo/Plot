@@ -66,6 +66,6 @@ describe("a Text box's colour, weight and turn", () => {
     let doc = act(newProjectDocument({ name: "Names" }), draw({}), draw({ origin: { xIn: 6, yIn: 3 }, text: "HALL" }));
     doc = act(doc, { type: "deleteShapes", sheetId: "B1", shapeIds: [texts(doc)[0]!.id] } as PlotAction);
     expect(texts(doc).map((shape) => (shape.geom as TextGeom).text)).toEqual(["HALL"]);
-    expect(() => act(doc, { type: "deleteShapes", sheetId: "B1", shapeIds: ["nope"] } as PlotAction)).toThrow(/not on this Sheet/);
+    expect(() => act(doc, { type: "deleteShapes", sheetId: "B1", shapeIds: ["nope"] } as PlotAction)).toThrow(/not on this Page/);
   });
 });

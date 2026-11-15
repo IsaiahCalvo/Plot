@@ -60,7 +60,7 @@ export function refuseLockedPicks(sheet: Sheet, layers: readonly Layer[], picks:
 export function requireShape(sheet: Sheet, shapeId: string): Shape {
   const found = sheet.shapes.find((shape) => shape.id === shapeId);
   if (!found) {
-    throw new Error("That Shape is not on this Sheet");
+    throw new Error("That Annotation is not on this Page");
   }
   return found;
 }

@@ -90,7 +90,7 @@ export function tableImportSteps(document: PlotDocument, id: TableId, edits: rea
  */
 function importCustomRows(input: Parameters<typeof importTableRows>[0]): TableImportOutcome {
   const found = customTableOf(input.document, customIdOf(input.id));
-  if (!found) throw new Error("That table is gone. It may have been deleted with its Sheet.");
+  if (!found) throw new Error("That table is gone. It may have been deleted with its Page.");
   const copy = input.document.scheduleCopies.tables?.[input.id];
   let plan;
   try {

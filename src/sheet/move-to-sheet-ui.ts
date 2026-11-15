@@ -51,12 +51,12 @@ export function moveToSheetWords(names: readonly string[], floors: readonly numb
   const one = names.length === 1;
   const old = [...new Set(floors.filter((f) => f !== toFloor))];
   if (toFloor === null || !isBuildingFloor(toFloor) || old.length === 0) {
-    return { text: one ? `Moved ${names[0]} to ${to}. Its tag, IP and cable stay.` : `Moved ${names.length} Devices to ${to}. Their tags, IPs and cables stay.`, renumber: false };
+    return { text: one ? `Moved ${names[0]} to ${to}. Its tag, IP and cable stay.` : `Moved ${names.length} Blocks to ${to}. Their tags, IPs and cables stay.`, renumber: false };
   }
   const from = old.length === 1 ? `floor ${floorLabel(old[0]!)}` : "old floor's";
   const text = one
     ? `Moved ${names[0]} to ${to} (${floorText(toFloor).toLowerCase()}). It keeps its ${from} tag and closet until you renumber it.`
-    : `Moved ${names.length} Devices to ${to} (${floorText(toFloor).toLowerCase()}). They keep their ${from} tags and closets until you renumber them.`;
+    : `Moved ${names.length} Blocks to ${to} (${floorText(toFloor).toLowerCase()}). They keep their ${from} tags and closets until you renumber them.`;
   return { text, renumber: true };
 }
 
@@ -67,6 +67,6 @@ export function moveDevicesToSheet(deviceIds: readonly string[], sheetId: string
   const sheet = allSheets(d.document).find((one) => one.id === sheetId);
   const words = moveToSheetWords(moving.map((device) => device.name), moving.map((device) => device.buildingFloor), drawingNumber(sheetId), sheet?.buildingFloor ?? null);
   const ids = moving.map((device) => device.id);
-  const renumber = { label: "Renumber now", run: () => void editHost.peek()?.run({ type: "renumberDevices", deviceIds: ids }, ids.length === 1 ? "Renumbered 1 Device" : `Renumbered ${ids.length} Devices`) };
+  const renumber = { label: "Renumber now", run: () => void editHost.peek()?.run({ type: "renumberDevices", deviceIds: ids }, ids.length === 1 ? "Renumbered 1 Block" : `Renumbered ${ids.length} Blocks`) };
   return send({ type: "moveDevicesToSheet", sheetId, deviceIds }, words.text, false, words.renumber ? renumber : undefined);
 }

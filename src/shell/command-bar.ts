@@ -1,4 +1,5 @@
 import { commandPrompt, currentDrawSession, isDrawTool, type DeskTool } from "../sheet/draw-ui.ts";
+import { fromBase, trackingActive } from "../sheet/snap-override.ts";
 import { chromeState } from "./chrome-state.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
 import { icon } from "./icons.ts";
@@ -112,7 +113,7 @@ function constructionSegHtml(tool: DeskTool, circle: CircleConstruction, arc: Ar
 /** Rayon's Once / Loop on every Shape command; L toggles it while the command runs. */
 function repeatSegHtml(): string {
   const repeat = chromeState().drawRepeat;
-  return `<div class="seg" role="group" aria-label="After one Shape">${toggle("data-draw-repeat", "once", "Once", repeat === "once", "L")}${toggle("data-draw-repeat", "loop", "Loop", repeat === "loop", "L")}</div>`;
+  return `<div class="seg" role="group" aria-label="After one Annotation">${toggle("data-draw-repeat", "once", "Once", repeat === "once", "L")}${toggle("data-draw-repeat", "loop", "Loop", repeat === "loop", "L")}</div>`;
 }
 
 function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {
@@ -164,7 +165,8 @@ export function paintCommandPrompt(root: ParentNode, tool: DeskTool, pending: nu
   if (fields) {
     const number = root.querySelector("[data-command-number]");
     // On a tracking guide a length can be typed before the first point (direct distance entry).
-    fields.hidden = number ? pending < 2 : pending < 1 && along(lastTrack()) === null;
+    // After FROM's base point, the offset is typed here even before the first point.
+    fields.hidden = number ? pending < 2 : pending < 1 && along(lastTrack()) === null && fromBase() === null && !trackingActive();
   }
   const label = root.querySelector("[data-command-number-label]");
   if (label) {

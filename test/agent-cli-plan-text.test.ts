@@ -121,7 +121,7 @@ describe("plot schedule import --file x.csv", () => {
     const csv = path.join(root, "ports.csv");
     writeFileSync(csv, "﻿Tag,Switch,Switch port\nC-1-05,SW-1-01,31\n");
     const reply = await ok("schedule", "import", JOB, "patching", "--file", csv);
-    expect(reply.message).toMatch(/Updated 1 Device/);
+    expect(reply.message).toMatch(/Updated 1 Block/);
     const device = (await ok("device", "list", JOB)).find((d: { device: string }) => d.device === "C-1-05");
     expect(device.patch.switchPort).toBe("31");
     await ok("undo", JOB);

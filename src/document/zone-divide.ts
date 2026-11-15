@@ -46,12 +46,12 @@ export function drawZoneDividerOn(
   input: { a: Point; b: Point; id?: string; zoneIds?: readonly string[] },
 ): DividerResult {
   if (isLayerLocked(sheet.layerStates, LAYER_ZONES)) {
-    throw new Error("The Zones Layer is locked on this Sheet");
+    throw new Error("The Locations Layer is locked on this Page");
   }
-  const a = requireViewportPoint(sheet, input.a, "Zone divider start");
-  const b = requireViewportPoint(sheet, input.b, "Zone divider end");
+  const a = requireViewportPoint(sheet, input.a, "Location divider start");
+  const b = requireViewportPoint(sheet, input.b, "Location divider end");
   if (distance(a, b) < MIN_SEGMENT_IN) {
-    throw new Error("Draw the Zone divider longer");
+    throw new Error("Draw the Location divider longer");
   }
   const divider: Shape = {
     id: input.id ?? crypto.randomUUID(),

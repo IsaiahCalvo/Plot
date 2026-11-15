@@ -346,7 +346,7 @@ describe("the phone", () => {
   it("has five permanent stops and none of them is More", () => {
     resetChromeState();
     const html = renderPhoneBottomBarHtml();
-    for (const label of ["Sheets", "Stencil", "Tools", "Layers", "File"]) {
+    for (const label of ["Pages", "Template", "Tools", "Layers", "File"]) {
       expect(html, label).toContain(`>${label}</span>`);
     }
     expect(html).not.toContain("More</span>");
@@ -472,13 +472,13 @@ describe("File and the dialogs", () => {
 
   it("puts Add Sheet on a Project with no Sheets", () => {
     const html = renderEmptyDeskActionsHtml("project");
-    expect(html).toContain(">Add Sheet<");
+    expect(html).toContain(">Add Page<");
     expect(html).toContain('data-add-sheet="B"');
   });
 
   it("says each empty state in the spec's own words", () => {
     const job = jobWithSheet();
-    expect(renderEmptyDeskActionsHtml("project")).toContain("This Project has no Sheets yet.");
+    expect(renderEmptyDeskActionsHtml("project")).toContain("This Project has no Pages yet.");
     // Nothing selected shows this page only (right-rail redesign); the Project is in its own window.
     const empty = renderSelectionSectionHtml({ document: job, sheet: sheetB1(job), tool: "select" });
     expect(empty).not.toContain('data-pp-sect="project"');
@@ -486,7 +486,7 @@ describe("File and the dialogs", () => {
     expect(rightPanel(job)).toContain('data-rail-window-pop="project"');
     expect(empty).not.toContain("data-group-pick");
     expect(renderScheduleHtml({ document: job, kind: "camera", selectedDeviceId: null })).toContain(
-      "No camera Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.",
+      "No camera Blocks yet. Drag a Block onto the Page, or paste rows from Excel.",
     );
   });
 

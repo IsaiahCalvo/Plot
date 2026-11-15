@@ -42,7 +42,7 @@ export function renderNotesListHtml(input: {
   if (!frame) {
     return `
       <div class="nl" data-notes-list>
-        <p class="nl-empty">This Sheet has no Notes frame yet.</p>
+        <p class="nl-empty">This Page has no Notes frame yet.</p>
         <div class="nl-actions"><button type="button" class="p-btn" data-forward="[data-add-notes]">Place Notes frame</button></div>
       </div>`;
   }
@@ -73,7 +73,7 @@ export function renderNotesListHtml(input: {
     .join("");
   const retarget =
     input.sheet.markers.length > 0 && options
-      ? `<label class="p-row nl-retarget"><span class="p-label" title="The note the picked Marker points to">Marker for</span><span class="pp-select"><select data-retarget-marker aria-label="Point the selected Marker at">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`
+      ? `<label class="p-row nl-retarget"><span class="p-label" title="The note the picked Keynote points to">Keynote for</span><span class="pp-select"><select data-retarget-marker aria-label="Point the selected Keynote at">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`
       : "";
   return `
     <div class="nl" data-notes-list>
@@ -81,9 +81,9 @@ export function renderNotesListHtml(input: {
       <div class="nl-actions">
         <button type="button" class="p-btn" data-nl-add>Add note</button>
         <button type="button" class="p-btn" data-nl-insert-ref title="Put a page's live number in the note, like {sheet:riser}. Or type { in a note.">Insert page</button>
-        <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Marking note ${pendingNumber} · Esc stops` : pickedNumber ? `Place marker for note ${pickedNumber}` : "Place marker"}</button>
+        <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Marking note ${pendingNumber} · Esc stops` : pickedNumber ? `Place keynote for note ${pickedNumber}` : "Place marker"}</button>
         <label class="p-check nl-puff" title="Draw a cloud around the marker, to make it stand out on a busy plan"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
-        <button type="button" class="p-btn" data-nl-delete title="Delete this Sheet's Notes frame and its Markers">Delete Notes frame</button>
+        <button type="button" class="p-btn" data-nl-delete title="Delete this Page's Notes frame and its Keynotes">Delete Notes frame</button>
       </div>
       ${retarget}
       ${notesLiveHtml()}
@@ -130,7 +130,7 @@ export function renderNotesToolsHtml(input: {
       <div class="popover notes-popover" ${input.menuOpen ? "" : "hidden"}>
         <div class="notes-tools">
           <button type="button" class="secondary" data-add-note-item>Add Note</button>
-          <button type="button" class="${pending ? "" : "secondary"}" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Marker"}</button>
+          <button type="button" class="${pending ? "" : "secondary"}" data-place-marker aria-pressed="${pending ? "true" : "false"}">${pending ? "Click the Viewport" : "Place Keynote"}</button>
           <label class="puff-field">
             <input type="checkbox" data-pending-puff ${input.pendingMarkerPuff || selectedMarker?.puff ? "checked" : ""} />
             Puff
@@ -146,7 +146,7 @@ export function renderNotesToolsHtml(input: {
               ? `<label class="retarget-field">Retarget
                    <select data-retarget-marker>${options}</select>
                  </label>
-                 <button type="button" class="secondary" data-delete-marker>Delete Marker</button>`
+                 <button type="button" class="secondary" data-delete-marker>Delete Keynote</button>`
               : ""
           }
         </div>
@@ -337,10 +337,10 @@ export function notesHint(input: {
   focus: string;
 }): string {
   if (input.pendingMarker) {
-    return "Notes · Click the Viewport to drop a Marker · Esc cancels";
+    return "Notes · Click the Viewport to drop a Keynote · Esc cancels";
   }
   if (input.hasNotes && input.focus === "sheet") {
-    return "Sheet · Drag the notes to move them · Drag a side or corner to resize · Place Markers in the Viewport";
+    return "Page · Drag the notes to move them · Drag a side or corner to resize · Place Keynotes in the Viewport";
   }
   return "";
 }

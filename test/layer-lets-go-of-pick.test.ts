@@ -30,7 +30,7 @@ describe("a hidden Layer lets go of its pick; a locked Layer does not move", () 
   it("lock keeps the pick, to read its card, and refuses the move", () => {
     const locked = act(picked, { type: "setSheetLayerLocked", sheetId: home, layerId: first.layerId, locked: true });
     expect(selectedDeviceIds(locked.selection)).toEqual([first.id]);
-    expect(() => act(locked, { type: "moveDevices", sheetId: home, deviceIds: [first.id], dxIn: 0.25, dyIn: 0 })).toThrow(/Layer is locked on this Sheet/);
+    expect(() => act(locked, { type: "moveDevices", sheetId: home, deviceIds: [first.id], dxIn: 0.25, dyIn: 0 })).toThrow(/Layer is locked on this Page/);
     // Unlocked again, it moves.
     const open = act(locked, { type: "setSheetLayerLocked", sheetId: home, layerId: first.layerId, locked: false });
     expect(act(open, { type: "moveDevices", sheetId: home, deviceIds: [first.id], dxIn: 0.25, dyIn: 0 })).not.toBe(open);

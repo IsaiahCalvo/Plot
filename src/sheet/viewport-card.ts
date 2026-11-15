@@ -103,7 +103,7 @@ export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport)
     )
       .map(([value, label]) => `<option value="${value}"${(vp.callout ?? "") === value ? " selected" : ""}>${label}</option>`)
       .join("")}</select></label>
-    <label>Shape<select data-view-shape title="The outline of the view">${shapeOptions(vp)}</select></label>
+    <label>Annotation<select data-view-shape title="The outline of the view">${shapeOptions(vp)}</select></label>
     <div class="viewport-card-buttons">
       <button type="button" class="viewport-card-button${vp.locked ? " is-on" : ""}" data-viewport-lock aria-pressed="${vp.locked}" title="${vp.locked ? "Unlock the scale" : "Lock the scale"}">${icon(vp.locked ? "lock" : "unlock", 14)}<span>${vp.locked ? "Locked" : "Lock"}</span></button>
       <button type="button" class="viewport-card-button" data-viewport-pan${locked} title="Drag inside the view to slide the plan">${icon("move", 14)}<span>Pan</span></button>

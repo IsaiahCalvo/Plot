@@ -123,5 +123,5 @@ export function keptWords(before: PlotDocument, after: PlotDocument): string | n
   const what = kept.some((item) => item.work === "notes") ? "your notes" : one ? "your title" : "your titles";
   const why = gone.length === 0 ? `Plot no longer draws ${pages}. ${one ? "It" : "They"} had ${what}` : `${pages} had ${what}`;
   const draft = kept.every((item) => item.work === "title") ? `, off the issued set, as ${one ? "it has" : "they have"} nothing else to print` : "";
-  return `${lead}${why}, so Plot kept ${one ? "it as a plain Sheet" : "them as plain Sheets"}${draft}.`;
+  return `${lead}${why}, so Plot kept ${one ? "it as a plain Page" : "them as plain Pages"}${draft}.`;
 }

@@ -176,6 +176,40 @@ describe("one floor over two Sheets at two sizes (South Amboy, Nov 10)", () => {
   });
 });
 
+describe("two crops of one page that do not meet (Rocket Sports gap 1)", () => {
+  it("scaling the second crop leaves the first its own scale", async () => {
+    const file = await planPdf(path.join(root(), "plan.pdf"));
+    await ok("sheet", "plan", JOB, "B01", "--file", file, "--scale", `1/16" = 1'-0"`, "--crop", "0,0,1200,1728");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Site Plan", "--floor", "1");
+    const plans = async () => (await ok("sheet", "list", JOB)).filter((s: { kind: string }) => s.kind === "plan");
+    const site = (await plans()).map((s: { sheet: string }) => s.sheet).find((s: string) => s !== "B01" && s !== "B02")!;
+    await ok("sheet", "plan", JOB, site, "--file", file, "--scale", `1/16" = 1'-0"`, "--crop", "1400,0,2592,1728");
+    const before = (await plans()).find((s: { sheet: string }) => s.sheet === "B01");
+    // The aerial reads at about a third of the plan's scale.
+    await ok("sheet", "scale", JOB, site, "--from", "8,8", "--to", "13,8", "--length", "300'");
+    const after = await plans();
+    const plan = after.find((s: { sheet: string }) => s.sheet === "B01");
+    const aerial = after.find((s: { sheet: string }) => s.sheet === site);
+    expect(aerial.plan.feetPerInch).toBeCloseTo(300 / 5, 1);
+    expect(plan.plan.drawingScale).toBe(before.plan.drawingScale);
+    expect(plan.plan.feetPerInch).toBeCloseTo(before.plan.feetPerInch, 3);
+  });
+
+  it("crops that share part of the page still take one scale", async () => {
+    const file = await planPdf(path.join(root(), "plan.pdf"));
+    await ok("sheet", "plan", JOB, "B01", "--file", file, "--scale", `1/16" = 1'-0"`, "--crop", "0,0,1400,1728");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "First Floor East", "--floor", "1");
+    const plans = async () => (await ok("sheet", "list", JOB)).filter((s: { kind: string }) => s.kind === "plan");
+    const east = (await plans()).map((s: { sheet: string }) => s.sheet).find((s: string) => s !== "B01" && s !== "B02")!;
+    await ok("sheet", "plan", JOB, east, "--file", file, "--scale", `1/16" = 1'-0"`, "--crop", "1300,0,2592,1728");
+    await ok("sheet", "scale", JOB, east, "--from", "8,8", "--to", "13,8", "--length", "300'");
+    const after = await plans();
+    const west = after.find((s: { sheet: string }) => s.sheet === "B01");
+    const cut = after.find((s: { sheet: string }) => s.sheet === east);
+    expect(west.plan.feetPerInch).toBeCloseTo(cut.plan.feetPerInch, 3);
+  });
+});
+
 describe("notes on a Sheet the plan fills (Watchung 3)", () => {
   const overlaps = (a: { xIn: number; yIn: number; widthIn: number; heightIn: number }, b: typeof a) =>
     a.xIn < b.xIn + b.widthIn && b.xIn < a.xIn + a.widthIn && a.yIn < b.yIn + b.heightIn && b.yIn < a.yIn + a.heightIn;

@@ -264,15 +264,15 @@ describe("keys on the pages Plot draws, in the browser", () => {
     const active = (): Promise<string> => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "");
 
     // The Sheet's card: the name commits on the way out, and the paint gave the keys to the desk mid click.
-    const name = page.locator('.props-panel input[aria-label="Sheet name"]');
-    const floor = page.locator('.props-panel input[aria-label="Building floor"]');
+    const name = page.locator('.props-panel input[aria-label="Page name"]');
+    const floor = page.locator('.props-panel input[aria-label="Floor"]');
     await name.click();
     await page.keyboard.press("End");
     await page.keyboard.type(" East");
     await floor.click();
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Nothing to undo");
     await page.waitForTimeout(300);
-    expect(await active()).toBe("Building floor");
+    expect(await active()).toBe("Floor");
     // What he types next goes in the field he clicked, not to the plan (letters arm tools there).
     await page.keyboard.type("2");
     expect(await floor.inputValue()).toMatch(/2$/);
@@ -668,10 +668,10 @@ describe("keys on the pages Plot draws, in the browser", () => {
     // Typed long, so the field's words differ from the rounded number the card shows.
     await page.keyboard.type(`${(Number(was) + 2).toFixed(2)}0001`);
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => /Move Device/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.waitForFunction(() => /Move Block/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
     for (const way of ["undo", "redo", "undo"] as const) {
       await page.locator(`.strip-btn[data-history=${way}]`).click();
-      await page.waitForFunction((moved) => /Move Device/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? "") === moved, way === "redo", { timeout: 5000 }).catch(async () => { throw new Error(way + " label: " + (await page.evaluate(() => [...document.querySelectorAll("[data-history]")].map((b) => b.className + "=" + b.getAttribute("aria-label")).join(" | ")))); });
+      await page.waitForFunction((moved) => /Move Block/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? "") === moved, way === "redo", { timeout: 5000 }).catch(async () => { throw new Error(way + " label: " + (await page.evaluate(() => [...document.querySelectorAll("[data-history]")].map((b) => b.className + "=" + b.getAttribute("aria-label")).join(" | ")))); });
       await page.waitForTimeout(400);
       // More closed at the press, so the card he was working in went away.
       expect(await page.locator('[data-pp-edit="device-x"]:visible').count(), way).toBeGreaterThan(0);
@@ -753,7 +753,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("with the keys alone, Tab on a riser or a detail page picks the first thing, and Esc then Tab moves on", async () => {
     const page = await open();
     for (const [sheet, pickedNow] of [
-      ["C1", () => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? "")],
+      ["C1", () => /Blocks?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? "")],
       ["L1", () => [...document.adoptedStyleSheets].some((sheet) => [...sheet.cssRules].some((rule) => /ds-hit\[data-open-typical/.test(rule.cssText) && /accent-wash/.test(rule.cssText)))],
     ] as const) {
       await openSheet(page, sheet);
@@ -1138,7 +1138,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("a card field left by a click on a page Plot paints anew gives that page the keys", async () => {
     const page = await open();
     await openSheet(page, "H1");
-    const name = page.locator('.props-panel input[aria-label="Sheet name"]:visible').first();
+    const name = page.locator('.props-panel input[aria-label="Page name"]:visible').first();
     await name.click();
     await page.keyboard.press("End");
     await page.keyboard.type(" Z");
@@ -1155,7 +1155,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("a closet's card keeps the keys through a choice, and Ctrl+Z inside it takes the choice back and shows it", async () => {
     const page = await open();
     await openSheet(page, "G2");
-    await page.locator(".props-panel button:visible, .props-panel a:visible").filter({ hasText: "Devices home here" }).first().click();
+    await page.locator(".props-panel button:visible, .props-panel a:visible").filter({ hasText: "Blocks home here" }).first().click();
     const wall = page.locator(".closet-card [data-closet-wall]");
     await wall.focus();
     await page.keyboard.press("ArrowDown");
@@ -1400,7 +1400,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     // A03 is the last A Sheet: the key did nothing and said nothing.
     await page.keyboard.press("Alt+ArrowDown");
     await page.waitForTimeout(300);
-    expect(await toast()).toContain("A03 is already the last Sheet in Section A");
+    expect(await toast()).toContain("A03 is already the last Page in Section A");
     await page.keyboard.press("ArrowDown");
     expect(await onRow()).toBe("B1");
     await page.keyboard.press("Alt+ArrowDown");
@@ -1440,7 +1440,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.locator(".strip-split").first().focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => /Blocks?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
     for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowRight");
     await page.waitForFunction(() => /^Undo /.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
     await page.waitForTimeout(900);
@@ -1457,14 +1457,14 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.locator(".strip-split").first().focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => /Devices?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => /Blocks?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
     await page.locator(".props-panel [data-renumber-start]").focus();
     await page.keyboard.press("Enter");
     // Renumber starts on the group's plan. Enter used to open the riser label's words behind the panel,
     // and a click said "Pick the Devices to renumber first" with three picked.
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId !== "C1", undefined, { timeout: 5000 });
     await page.locator("[data-renumber-stack]").waitFor({ timeout: 5000 });
-    expect(await page.locator("[data-renumber-stack]").textContent()).toMatch(/Renumber 3 Devices/);
+    expect(await page.locator("[data-renumber-stack]").textContent()).toMatch(/Renumber 3 Blocks/);
     expect(await page.evaluate(() => document.querySelector("[data-text-editor]") === null)).toBe(true);
     await page.context().close();
   }, 120_000);
@@ -1479,7 +1479,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     for (let i = 0; i < 6 && !fed; i += 1) {
       await page.keyboard.press("Tab");
       await page.waitForTimeout(250);
-      if (/Selection\s*\d+ Devices/.test(await card())) fed = "yes";
+      if (/Selection\s*\d+ Blocks/.test(await card())) fed = "yes";
     }
     expect(fed).toBe("yes");
     // Enter on the card's More is the More button's. It used to open the box's card.
@@ -1504,7 +1504,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     for (let i = 0; i < 6 && !tag; i += 1) {
       await page.keyboard.press("Tab");
       await page.waitForTimeout(250);
-      tag = /Device\S* Tag\s*(\S+)/.exec(await card())?.[1] ?? "";
+      tag = /Block\S* Tag\s*(\S+)/.exec(await card())?.[1] ?? "";
     }
     expect(tag).not.toBe("");
     await page.keyboard.press("Delete");
@@ -1515,7 +1515,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.keyboard.press("Control+z");
     // The box stayed outlined after the Undo, but the card said nothing was picked.
     await page.waitForFunction((t) => (document.querySelector(".props-panel")?.textContent ?? "").includes(t), tag, { timeout: 5000 });
-    expect(await card()).toMatch(/Device\S* Tag/);
+    expect(await card()).toMatch(/Block\S* Tag/);
     await page.context().close();
   }, 120_000);
   it("with a Device picked, an arrow or Delete on a card button reached by Tab stays in the card; after a click on it the arrows still nudge", async () => {

@@ -47,7 +47,7 @@ const TOUCH_ASK = "A tangent Circle touches Lines, Polyline sides, Arcs and Circ
 
 function drawTangentCircleOn(sheet: Sheet, action: Extract<CurveAction, { type: "drawTangentCircle" }>): Sheet {
   const ttrMode = action.picks.length === 2;
-  if (!ttrMode && action.picks.length !== 3) throw new Error("Pick two Shapes and type a radius, or pick three Shapes");
+  if (!ttrMode && action.picks.length !== 3) throw new Error("Pick two Annotations and type a radius, or pick three Annotations");
   const targets = action.picks.map((pick) => {
     const shape = sheet.shapes.find((candidate) => candidate.id === pick.shapeId);
     const target = shape ? tangentTarget(shape, pick.at) : null;

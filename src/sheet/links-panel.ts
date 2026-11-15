@@ -75,7 +75,7 @@ export function linksSummary(doc: PlotDocument): string {
   const switchDevices = doc.devices.filter((device) => !tied.has(device.id) && findBlock(doc.stencil, device.blockId)?.figure === "switch").length;
   const switches = equipment.filter((item) => item.kind === "switch").length + switchDevices;
   const closets = doc.closets?.length ?? 0;
-  const parts = [plural(doc.devices.length, "Device"), `${plural(cables.length, "cable")} (${landed} landed)`, plural(switches, "switch", "switches")];
+  const parts = [plural(doc.devices.length, "Block"), `${plural(cables.length, "cable")} (${landed} landed)`, plural(switches, "switch", "switches")];
   if (closets > 0) parts.push(plural(closets, "closet"));
   return `${parts.join(", ")}.`;
 }
@@ -128,7 +128,7 @@ function buildLinksList(doc: PlotDocument): string {
   const row = (item: ModelFinding): string => rowHtml(item, doc, targets);
   const problems = found.filter((item) => item.level === "problem");
   const notes = found.filter((item) => item.level === "note");
-  const ok = `<li class="lk-ok">${icon("check", 14)}<span>Every link checks out: each Device, Typical, cable and port points at something real.</span></li>`;
+  const ok = `<li class="lk-ok">${icon("check", 14)}<span>Every link checks out: each Block, Typical, cable and port points at something real.</span></li>`;
   const head = problems.length === 0 ? "No problems" : plural(problems.length, "problem");
   const noteList = notes.length > 0
     ? `<p class="lk-group">${plural(notes.length, "note")}</p><ul class="lk-list">${notes.map(row).join("")}</ul>`

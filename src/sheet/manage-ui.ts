@@ -106,7 +106,7 @@ function removeRows(target: Element, sheet: string): MenuRow[] | null {
   }
   if (target.closest("[data-sheet-table]")) {
     pick({ kind: "table" });
-    return [{ label: "Remove from the Sheet", key: keyText("delete"), run: () => send({ type: "removeSheetTable", sheetId: sheet }, "Took the schedule off the Sheet") }];
+    return [{ label: "Remove from the Page", key: keyText("delete"), run: () => send({ type: "removeSheetTable", sheetId: sheet }, "Took the schedule off the Page") }];
   }
   if (target.closest("[data-notes-frame]") && !isTextEntryTarget(target)) {
     pick({ kind: "notes" });
@@ -120,7 +120,7 @@ function removeRows(target: Element, sheet: string): MenuRow[] | null {
   const row = cell ? Number(cell.dataset.tbRevRow ?? /^revision-(\d+)-/.exec(cell.dataset.field ?? "")?.[1]) : NaN;
   if (cell && Number.isInteger(row)) {
     // The rows are read from the set's issues (slice 14): a row from the set takes this Sheet out of that revision.
-    return [{ label: `Take revision row ${row + 1} off this Sheet`, run: () => send({ type: "deleteSheetRevision", sheetId: sheet, slot: row }, "Took the revision off this Sheet; the rows below moved up") }];
+    return [{ label: `Take revision row ${row + 1} off this Page`, run: () => send({ type: "deleteSheetRevision", sheetId: sheet, slot: row }, "Took the revision off this Page; the rows below moved up") }];
   }
   // The title block had no menu at all. AutoCAD's menu on a title block offers its attribute
   // editor and Visio's offers Edit Text: here that is Title block mode, the double-click's own act.
@@ -136,7 +136,7 @@ function removeRows(target: Element, sheet: string): MenuRow[] | null {
 function deleteNotes(sheet: string): void {
   const notes = editDesk()?.sheet.notes?.notes.length ?? 0;
   const markers = editDesk()?.sheet.markers.length ?? 0;
-  send({ type: "removeNotes", sheetId: sheet }, `Deleted the Notes frame, ${notes} note${notes === 1 ? "" : "s"}${markers ? ` and ${markers} Marker${markers === 1 ? "" : "s"}` : ""}`);
+  send({ type: "removeNotes", sheetId: sheet }, `Deleted the Notes frame, ${notes} note${notes === 1 ? "" : "s"}${markers ? ` and ${markers} Keynote${markers === 1 ? "" : "s"}` : ""}`);
   pick(null);
 }
 
@@ -161,15 +161,15 @@ function markerRows(target: Element, sheet: string): MenuRow[] | null {
     { label: "Duplicate", key: keyText("duplicate"), run: () => duplicateMarker(sheet, markerId) },
     { label: marker.puff ? "Remove the puff" : "Add a puff", run: () => send({ type: "setMarkerPuff", sheetId: sheet, markerId, puff: !marker.puff }, marker.puff ? "Puff off" : "Puff on") },
     "rule",
-    { label: "Delete", key: keyText("delete"), run: () => send({ type: "deleteMarker", sheetId: sheet, markerId }, "Deleted Marker") },
+    { label: "Delete", key: keyText("delete"), run: () => send({ type: "deleteMarker", sheetId: sheet, markerId }, "Deleted Keynote") },
   ];
 }
 
 /** Ctrl+D on a Marker: a copy of it, pointing at the same note, a quarter inch off. */
 export function duplicateMarker(sheet: string, markerId: string): void {
   const id = crypto.randomUUID();
-  send({ type: "duplicateMarker", sheetId: sheet, markerId, dxIn: 0.25, dyIn: 0.25, id }, "Duplicated the Marker");
-  send({ type: "selectMarker", sheetId: sheet, markerId: id }, "Duplicated the Marker");
+  send({ type: "duplicateMarker", sheetId: sheet, markerId, dxIn: 0.25, dyIn: 0.25, id }, "Duplicated the Keynote");
+  send({ type: "selectMarker", sheetId: sheet, markerId: id }, "Duplicated the Keynote");
 }
 
 function unplacedRows(target: Element, sheet: string): MenuRow[] | null {
@@ -191,7 +191,7 @@ export function placeUnplacedAtMiddle(sheet: string, deviceId: string): void {
   const x = (Math.max(box.left, 0) + Math.min(box.right, window.innerWidth)) / 2;
   const y = (Math.max(box.top, 0) + Math.min(box.bottom, window.innerHeight)) / 2;
   const at = desk.pointFromEvent({ clientX: x, clientY: y } as PointerEvent);
-  const name = desk.document.devices.find((device) => device.id === deviceId)?.name ?? "the Device";
+  const name = desk.document.devices.find((device) => device.id === deviceId)?.name ?? "the Block";
   send({ type: "placeUnplacedDevice", sheetId: sheet, deviceId, xIn: at.xIn, yIn: at.yIn }, `Placed ${name}`);
 }
 
@@ -234,7 +234,7 @@ function onKeyDown(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopImmediatePropagation();
   if (picked.kind === "view") send({ type: "deleteView", sheetId: sheet, viewId: picked.id }, "Deleted the View");
-  else if (picked.kind === "table") send({ type: "removeSheetTable", sheetId: sheet }, "Took the schedule off the Sheet");
+  else if (picked.kind === "table") send({ type: "removeSheetTable", sheetId: sheet }, "Took the schedule off the Page");
   else deleteNotes(sheet);
   pick(null);
 }

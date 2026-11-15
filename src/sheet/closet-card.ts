@@ -58,7 +58,7 @@ function cardHtml(key: string): string | null {
     : `<p class="closet-card-sub">Nothing to check.</p>`;
   return `
     <p class="popover-head" tabindex="-1" data-closet-head>${esc(closet.name)}</p>
-    <p class="closet-card-sub">${floorText(closet.floor)}. ${count === 1 ? "1 Device homes" : `${count} Devices home`} here.</p>
+    <p class="closet-card-sub">${floorText(closet.floor)}. ${count === 1 ? "1 Block homes" : `${count} Blocks home`} here.</p>
     ${field("wall", "Wall", sel("wall", "data-closet-wall", "Wall", `${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}`))}
     ${field("rack", "Rack", sel("rack", "data-closet-rack", "Rack", `${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("25", rack, "25U floor cabinet")}${opt("42", rack, "42U floor cabinet")}${opt("existing", rack, "Existing rack, by others")}${opt("none", rack, "No rack: the gear hangs on the wall")}`))}
     ${field("switches", "Switches", sel("switches", "data-closet-switches", "Switches", `${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}`))}

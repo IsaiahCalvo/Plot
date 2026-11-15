@@ -36,7 +36,7 @@ describe("Devices added since the last issue get a revision cloud", () => {
     expect(list[0]!.boxes).toHaveLength(2);
     // The Device near the left edge keeps its cloud on the page.
     expect(Math.min(...list[0]!.boxes.map((box) => box.a.xIn))).toBe(0);
-    expect(newDeviceCloudsText(list, "0")).toBe(`3 Devices on ${list[0]!.number} are new since revision 0 and have no revision cloud.`);
+    expect(newDeviceCloudsText(list, "0")).toBe(`3 Blocks on ${list[0]!.number} are new since revision 0 and have no revision cloud.`);
     const actions = newDeviceCloudActions(list, " 1 ");
     expect(actions.map((action) => action.revision)).toEqual(["1", "1"]);
     const clouded = actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
@@ -69,7 +69,7 @@ describe("Devices added since the last issue get a revision cloud", () => {
     expect(list[0]!.boxes).toHaveLength(2);
     // The deleted one's cloud is around where it sat (3, 2).
     expect(list[0]!.boxes.some((box) => box.a.xIn < 3 && box.b.xIn > 3 && box.a.yIn < 2 && box.b.yIn > 2)).toBe(true);
-    expect(newDeviceCloudsText(list, "0")).toBe(`2 Devices on ${list[0]!.number} (1 moved, 1 deleted) have no revision cloud since revision 0.`);
+    expect(newDeviceCloudsText(list, "0")).toBe(`2 Blocks on ${list[0]!.number} (1 moved, 1 deleted) have no revision cloud since revision 0.`);
     const clouded = newDeviceCloudActions(list, "1").reduce((doc, action) => applyAction({ document: doc, action }), document);
     expect(uncloudedNewDevices(clouded)).toEqual([]);
     // The next issue starts from where things are now, and the older issue gives up its marks.

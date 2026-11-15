@@ -91,10 +91,10 @@ export function pathwayPanelBody(document: PlotDocument, sheet: Sheet, items: re
   const overs = runsOverOn(document, sheet).filter((over) => pathway.deviceIds.includes(over.deviceId));
   const deviceRows = served.length
     ? served.map((device) => deviceRow(sheet, pathway, device, roundingOf(document), overs.find((over) => over.deviceId === device.id))).join("") + overNotes(overs)
-    : note("It serves no Devices. Draw it through a Device, or click one while you draw.");
+    : note("It serves no Blocks. Draw it through a Block, or click one while you draw.");
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Pathway</span>`)}
-    ${section("pathway-devices", `Devices (${served.length})`, deviceRows)}
+    ${section("pathway-devices", `Blocks (${served.length})`, deviceRows)}
     ${deleteRow()}`;
 }
 
@@ -157,7 +157,7 @@ export function pathwayClickAction(target: Element): Edit | null {
   const unlink = target.closest<HTMLElement>("[data-pathway-unlink]");
   if (unlink?.dataset.pathwayId) {
     const deviceIds = (unlink.dataset.pathwayKeep ?? "").split(",").filter(Boolean);
-    return { action: { type: "editPathway", sheetId, pathwayId: unlink.dataset.pathwayId, patch: { deviceIds } }, done: "Device removed from the pathway" };
+    return { action: { type: "editPathway", sheetId, pathwayId: unlink.dataset.pathwayId, patch: { deviceIds } }, done: "Block removed from the pathway" };
   }
   const pick = target.closest<HTMLElement>("[data-pathway-pick]")?.dataset.pathwayPick;
   if (pick) return { action: { type: "selectItems", sheetId, items: [{ kind: "pathway", id: pick }] }, done: "Pathway picked" };

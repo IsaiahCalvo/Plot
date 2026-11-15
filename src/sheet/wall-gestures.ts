@@ -114,7 +114,7 @@ function onToolDown(event: PointerEvent): void {
   event.stopPropagation();
   if (c.tool === "zone") {
     const id = crypto.randomUUID();
-    send({ type: "drawZone", sheetId: c.sheet.id, at: point, id }, "Added a Zone");
+    send({ type: "drawZone", sheetId: c.sheet.id, at: point, id }, "Added a Location");
     if (chromeState().drawRepeat === "once" && ctx?.sheet.shapes.some((shape) => shape.id === id)) {
       armTool.peek()?.("select");
       selectItems.peek()?.([{ kind: "shape", id }]);

@@ -142,7 +142,6 @@ export type SetWarning =
   | { readonly kind: "closetTagAway"; readonly sheetId: string; readonly away: ClosetTagAway }
   /** A copper (CAT) backbone longer than a copper channel runs, as a second IDF across a warehouse on Plot's default A1 (Davion, ClickUp rebuilds). */
   /** A closet whose wall is marked existing: its G Sheet prints only the equipment to fit, no layout (look pass 2, item 6). A reminder, never a stop. */
-  | { readonly kind: "rackFull"; readonly closet: string; readonly words: string }
   | { readonly kind: "smallLockSupply"; readonly supplies: readonly { readonly tag: string; readonly closet: string; readonly locks: readonly string[] }[] }
   | { readonly kind: "wallNotSurveyed"; readonly closet: string; readonly number: string; readonly sheetId: string; /** The other closets in the same state: one line for them all (Adelphi's 30 panel rooms were 30 lines). */ readonly others?: readonly { readonly closet: string; readonly number: string }[] }
   /** A set-wide title block line that reads another way on a few Sheets (issue-better.ts): "Davion Inc." on 18 Sheets and "Davion" on 12. */
@@ -151,6 +150,8 @@ export type SetWarning =
   | { readonly kind: "noView"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly deviceId: string }
   /** Cables whose Cable Schedule row prints a blank To (issue-better.ts). */
   | { readonly kind: "noFarEnd"; readonly tags: readonly string[]; readonly deviceId: string }
+  /** A rack his choice made too small for the gear in it: the Rack Elevation draws units past its top (Rocket Sports gap 2). */
+  | { readonly kind: "rackFull"; readonly closet: string; readonly used: number; readonly holds: number }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
@@ -306,7 +307,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host));
-  out.push(...wallsNotSurveyed(host), ...racksTooSmall(host), ...smallLockSupplies(host));
+  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -324,16 +325,6 @@ export function setWarnings(host: Host): SetWarning[] {
     out.push(...camerasWithNoView({ ...host, devices: printed }, sheets), ...cablesWithNoEnd(host as unknown as SetScheduleHost));
   }
   return out;
-}
-
-/**
- * A rack picked smaller than its gear: the wall layout already knew ("The gear takes 8U and the 6U rack holds 6U") but
- * Issue said nothing (Stepping Stone, hub job 152 gap 1; Rocket Sports, job 146).
- */
-function racksTooSmall(host: Host): SetWarning[] {
-  if (!host.sections || !host.stencil) return [];
-  const walls = host as unknown as Parameters<typeof wallFieldPlan>[0];
-  return wallFieldPlan(walls).gear.flatMap((g) => g.warnings.filter((words) => /Pick a bigger rack/.test(words)).map((words) => ({ kind: "rackFull" as const, closet: g.closet.name, words })));
 }
 
 /**
@@ -365,6 +356,20 @@ function wallsNotSurveyed(host: Host): SetWarning[] {
   if (out.length < 2) return out;
   const [first, ...rest] = out as Extract<SetWarning, { kind: "wallNotSurveyed" }>[];
   return [{ ...first!, others: rest.map((one) => ({ closet: one.closet, number: one.number })) }];
+}
+
+/** Racks that hold less than the gear in them: the wall's own warning, which never reached the Issue box. */
+function racksFull(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const out: SetWarning[] = [];
+  for (const gear of wallFieldPlan(host as unknown as Parameters<typeof wallFieldPlan>[0]).gear) {
+    const rack = gear.rack;
+    const holds = rack?.frame.units;
+    if (!rack || gear.closet.setting.wall === "existing" || holds === undefined) continue;
+    const used = rack.items.reduce((sum, item) => sum + (item.rackU?.units ?? item.units ?? 0), 0);
+    if (used > holds) out.push({ kind: "rackFull", closet: gear.closet.name, used, holds });
+  }
+  return out;
 }
 
 /** Copper backbones (a CAT cable, A codes) between closets farther apart than a copper channel runs. */
@@ -614,7 +619,7 @@ export function setWarningText(warning: SetWarning): string {
   switch (warning.kind) {
     case "unplaced": {
       const n = warning.tags.length;
-      return `${n === 1 ? "1 Device is" : `${n} Devices are`} Unplaced, so no plan shows ${n === 1 ? "it" : "them"}: ${listed(warning.tags)}.`;
+      return `${n === 1 ? "1 Block is" : `${n} Blocks are`} Unplaced, so no plan shows ${n === 1 ? "it" : "them"}: ${listed(warning.tags)}.`;
     }
     case "noScale":
       return `${warning.number} has a floor plan but no Drawing Scale, so it prints NTS.`;
@@ -622,17 +627,17 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number}'s floor plan says ${warning.off.printed}, which makes the line you set the scale on about ${warning.off.byPrinted}, not ${warning.off.typed}. Set the scale again.`;
     case "noRooms": {
       const n = warning.tags.length;
-      return `${n === 1 ? "1 Device" : `${n} Devices`} on ${warning.number} ${n === 1 ? "prints" : "print"} a blank Location or Room on the schedules: ${listed(warning.tags)}. ${warning.number}'s floor plan is a picture, so Plot cannot read room names off it. Draw room Zones on ${warning.number}, or type each Location.`;
+      return `${n === 1 ? "1 Block" : `${n} Blocks`} on ${warning.number} ${n === 1 ? "prints" : "print"} a blank Location or Room on the schedules: ${listed(warning.tags)}. ${warning.number}'s floor plan is a picture, so Plot cannot read room names off it. Draw room Locations on ${warning.number}, or type each Location.`;
     }
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
     case "listShort":
-      if (warning.words) return `The Drawing List has no room for ${warning.words.replace(/ more /g, " ")}. Add a Drawing List Sheet.`;
-      return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
+      if (warning.words) return `The Drawing List has no room for ${warning.words.replace(/ more /g, " ")}. Add a Drawing List Page.`;
+      return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Page${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Page.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Page.";
     case "devicesUnderNotes":
-      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Notes list on ${warning.number}, so the notes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Device${warning.tags.length === 1 ? "" : "s"}.`;
+      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Notes list on ${warning.number}, so the notes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Block${warning.tags.length === 1 ? "" : "s"}.`;
     case "devicesUnderText":
-      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the words "${warning.words}" on ${warning.number}, so the symbol and the words print through each other. Move the Text box off the Device${warning.tags.length === 1 ? "" : "s"}.`;
+      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the words "${warning.words}" on ${warning.number}, so the symbol and the words print through each other. Move the Text box off the Block${warning.tags.length === 1 ? "" : "s"}.`;
     case "doorPanelNoCable":
       return `${warning.tag} is an AC12 at its door, but no cable takes it home: give it its CAT6, plot device set <job> ${warning.tag} --cable A1, and land it on the closet's switch.`;
     case "notesOverPicture":
@@ -642,10 +647,10 @@ export function setWarningText(warning: SetWarning): string {
     case "noPlan": {
       if (warning.count === 0) return `${warning.number} is empty, so it prints a blank page. Place a floor plan on ${warning.number}, or take it out of the set.`;
       const one = warning.count === 1;
-      return `${warning.number} has ${one ? "a Device" : `${warning.count} Devices`} and no floor plan, so ${one ? "it prints" : "they print"} on blank paper. Place a floor plan on ${warning.number}, or move the Devices to a Sheet that has one.`;
+      return `${warning.number} has ${one ? "a Block" : `${warning.count} Blocks`} and no floor plan, so ${one ? "it prints" : "they print"} on blank paper. Place a floor plan on ${warning.number}, or move the Blocks to a Page that has one.`;
     }
     case "matchDraft":
-      return `A match line on ${warning.number} says SEE ${warning.target}, and ${warning.target} is a draft that is not in the set. Put ${warning.target} in the set, or point the line at another Sheet.`;
+      return `A match line on ${warning.number} says SEE ${warning.target}, and ${warning.target} is a draft that is not in the set. Put ${warning.target} in the set, or point the line at another Page.`;
     case "system":
       return systemFindingText(warning.finding);
     case "runTooLong":
@@ -726,7 +731,7 @@ export function setWarningText(warning: SetWarning): string {
     case "titleDiffers": {
       const n = warning.numbers.length;
       const other = warning.others.length === 1 ? (warning.others[0] ? `"${warning.others[0]}"` : "blank") : "something else";
-      return `${warning.label} reads ${warning.most ? `"${warning.most}"` : "blank"} on most Sheets and ${other} on ${n === 1 ? warning.numbers[0] : listed(warning.numbers)}. Type it once more on any Sheet and the whole set takes it.`;
+      return `${warning.label} reads ${warning.most ? `"${warning.most}"` : "blank"} on most Pages and ${other} on ${n === 1 ? warning.numbers[0] : listed(warning.numbers)}. Type it once more on any Page and the whole set takes it.`;
     }
     case "noView": {
       const one = warning.tags.length === 1;
@@ -761,8 +766,6 @@ export function setWarningText(warning: SetWarning): string {
       const locks = warning.supplies.flatMap((supply) => supply.locks);
       return `${one ? "A lock supply powers" : `${warning.supplies.length} lock supplies power`} only one or two locks: ${each}${warning.supplies.length > 4 ? `; and ${warning.supplies.length - 4} more` : ""}. A supply at the door may be the better buy: plot device set <job> ${locks.slice(0, 6).join(" ")} --lockPower "at door".`;
     }
-    case "rackFull":
-      return `${warning.closet}: ${warning.words.replace(/Pick a bigger rack\.$/, "")}Pick a bigger rack on the closet card (plot closet wall <job> "${warning.closet.replace(/\s*\(.*\)$/, "")}" --rack 12), or take a box out.`;
     case "wallNotSurveyed":
       if (warning.others?.length) {
         const all = [{ closet: warning.closet, number: warning.number }, ...warning.others];
@@ -771,6 +774,8 @@ export function setWarningText(warning: SetWarning): string {
         return `${all.length} closets' walls are marked existing and have no layout. ${pages.slice(0, 3).join("; ")}${pages.length > 3 ? `; and ${pages.length - 3} more pages` : ""}. Their pages print "Existing conditions, field verify" and the equipment to fit. Once a wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
       }
       return `${warning.closet}'s wall is marked existing and has no layout: ${warning.number} prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
+    case "rackFull":
+      return `${warning.closet}'s gear takes ${warning.used}U and its ${warning.holds}U rack holds ${warning.holds}U, so the Rack Elevation runs past the top. Pick a bigger rack: plot closet wall <job> "${warning.closet}" --rack auto (or a size), or hide a box it does not need.`;
     case "copperBackbone":
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
     case "runNoCloset":

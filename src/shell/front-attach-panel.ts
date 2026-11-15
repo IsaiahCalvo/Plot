@@ -46,8 +46,8 @@ export function attachPanelHtml(document: PlotDocument): string {
   shownDocument = document;
   const list = attachmentsOf(frontOf(document));
   const note = list.length === 0
-    ? `<p class="pp-note">List an outside document, like the maker's cut sheets. It prints as Attached on the Drawing List, off the Sheet count.</p>`
-    : `<p class="pp-note">${list.length} ${list.length === 1 ? "document prints" : "documents print"} as Attached on the Drawing List, off the Sheet count.</p>`;
+    ? `<p class="pp-note">List an outside document, like the maker's cut sheets. It prints as Attached on the Drawing List, off the Page count.</p>`
+    : `<p class="pp-note">${list.length} ${list.length === 1 ? "document prints" : "documents print"} as Attached on the Drawing List, off the Page count.</p>`;
   const name = ppKit.input({ edit: "front-attach-title", value: "", label: "New attachment: its name. Enter adds it", placeholder: "Manufacturer cut sheets", data: `data-attach-index="${list.length}" data-attach-new maxlength="${ATTACHMENT_TITLE_MAX}"` });
   const add = `<div class="fp-attach" data-front-attach="${list.length}">${ppKit.row("New", name)}<div class="pp-actions">${fileButton(list.length, true, false)}</div><p class="pp-note is-warn fp-attach-why" data-attach-why hidden></p></div>`;
   return `${note}${list.map(rowHtml).join("")}${add}`;

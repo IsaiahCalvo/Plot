@@ -60,7 +60,7 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
     case "createFrontSheets":
       return { sections: markFrontPages(withFrontSheets(document.sections, document.project.name, front.combineLegendAndList), front.combineLegendAndList) };
     case "addListSheet":
-      if (front.combineLegendAndList) throw new FrontActionError("The Drawing List is on the Legend. Give it its own Sheet first");
+      if (front.combineLegendAndList) throw new FrontActionError("The Drawing List is on the Legend. Give it its own Page first");
       return { sections: markFrontPages(withListSheet(document.sections, document.project.name), false) };
     case "setFrontCombine": {
       if (action.combine === front.combineLegendAndList) return {};
@@ -142,7 +142,7 @@ type RowEdit = Extract<FrontEdit, { field: "legendWords" | "legendOrder" }>;
 /** His words or his place for one Legend row, as the overrides store after (legend-overrides.ts). */
 function legendRowChange(document: Host, edit: RowEdit, now: Date): Overrides | undefined {
   const row = legendRows(document).find((item) => item.blockId === edit.blockId);
-  if (!row) throw new FrontActionError("That symbol is not in the Stencil");
+  if (!row) throw new FrontActionError("That symbol is not in the Template");
   const by = edit.by ?? "desk";
   if (edit.field === "legendWords") {
     let words: string | undefined;

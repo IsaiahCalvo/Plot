@@ -111,7 +111,7 @@ function openDevice(id: string, context: Context): void {
   const device = doc.devices.find((one) => one.id === id);
   if (!device) return;
   if (device.placement.kind !== "placed" || !findSheet(doc, device.placement.sheetId)) {
-    panelAction.peek()?.({ type: "selectItems", sheetId: context.sheet.id, items: [] }, `${device.name} is not on a Sheet yet`);
+    panelAction.peek()?.({ type: "selectItems", sheetId: context.sheet.id, items: [] }, `${device.name} is not on a Page yet`);
     return;
   }
   const sheetId = device.placement.sheetId;

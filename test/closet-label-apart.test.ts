@@ -90,7 +90,7 @@ describe("a closet's words apart from its spot", () => {
 
   it("asks for a spot when the Sheet has no tag yet", () => {
     const doc = start();
-    expect(() => act(doc, { type: "placeClosetSpot", closetId: idf(doc).id, sheetId: "B1", label: { xIn: 12, yIn: 3 } } as PlotAction)).toThrow(/tag on this Sheet first/);
+    expect(() => act(doc, { type: "placeClosetSpot", closetId: idf(doc).id, sheetId: "B1", label: { xIn: 12, yIn: 3 } } as PlotAction)).toThrow(/tag on this Page first/);
   });
 
   // Hub, Nov 12 (St Leos B06, Avon B03): the leader ran straight through walls and rooms.

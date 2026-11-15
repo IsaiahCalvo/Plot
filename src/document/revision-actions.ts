@@ -95,7 +95,7 @@ function mapSheets<S extends Section>(sections: readonly S[], change: (sheet: Sh
 
 function sheetOf<S extends Section>(host: RevisionHost<S>, sheetId: string): Sheet {
   const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
-  if (!sheet) throw new RevisionError(`Sheet ${sheetId} is not in this job.`);
+  if (!sheet) throw new RevisionError(`Page ${sheetId} is not in this job.`);
   return sheet;
 }
 
@@ -126,7 +126,7 @@ export function recordIssueChange<S extends Section>(host: RevisionHost<S>, reco
   if ((host.issues ?? []).some((issue) => issue.number === number)) throw new RevisionError(`Revision ${number} is already in the Drawing List. Use ${nextIssueNumber(host)}.`);
   const set = setSheets(host).map((sheet) => sheet.id);
   const sheetIds = record.sheetIds ? set.filter((sheetId) => record.sheetIds!.includes(sheetId)) : set;
-  if (sheetIds.length === 0) throw new RevisionError("Pick at least one Sheet for this issue");
+  if (sheetIds.length === 0) throw new RevisionError("Pick at least one Page for this issue");
   const issue: SetIssue = { id: id ?? `issue-${number}-${now.getTime()}`, number, date: record.date.trim() || revisionDate(now), description: record.description.trim() || blankIssueWords(host, number), basis: record.basis.trim(), by: record.by.trim(), sheetIds };
   // The title blocks read the row from the issue; only a Sheet set by hand keeps a copy.
   const listed = new Set(sheetIds);
@@ -163,7 +163,7 @@ function editIssueChange<S extends Section>(host: RevisionHost<S>, issue: SetIss
 function setIssueSheetChange<S extends Section>(host: RevisionHost<S>, issue: SetIssue, sheet: Sheet, on: boolean): RevisionChange<S> {
   const has = issue.sheetIds.includes(sheet.id);
   if (has === on) return {};
-  if (!on && issue.sheetIds.length === 1) throw new RevisionError(`Revision ${issue.number} went out on this Sheet alone, so it stays. Every revision goes out on at least one Sheet.`);
+  if (!on && issue.sheetIds.length === 1) throw new RevisionError(`Revision ${issue.number} went out on this Page alone, so it stays. Every revision goes out on at least one Page.`);
   const order = authoredSheets(host).map((item) => item.id);
   const wanted = new Set(on ? [...issue.sheetIds, sheet.id] : issue.sheetIds.filter((sheetId) => sheetId !== sheet.id));
   const sheetIds = [...order.filter((sheetId) => wanted.has(sheetId)), ...issue.sheetIds.filter((sheetId) => wanted.has(sheetId) && !order.includes(sheetId))];
@@ -225,7 +225,7 @@ export function revisionStepName<S extends Section>(action: { readonly type: str
   }
 }
 
-const FULL = `This Sheet has ${REVISION_ROW_COUNT} rows of its own already. Use the set's row for one of them first.`;
+const FULL = `This Page has ${REVISION_ROW_COUNT} rows of its own already. Use the set's row for one of them first.`;
 
 export function applyRevisionAction<S extends Section>(host: RevisionHost<S>, action: RevisionAction, now: Date): RevisionChange<S> {
   switch (action.type) {

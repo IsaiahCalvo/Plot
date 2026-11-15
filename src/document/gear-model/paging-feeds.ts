@@ -121,6 +121,21 @@ function freeTag(head: string, taken: ReadonlySet<string>): string {
 /** A Nyquist amplifier takes its audio over the network; only a legacy TPU needs the UTI1 telephone interface. */
 const isNyquistAmp = (model: string) => /^NQ-/i.test(model);
 
+/**
+ * The job's zoned Devices and its working amplifiers, once per job: each closet's wall walked all of the job's
+ * Devices for both, 11 closets x 537 Devices on Watchung for every drag settle (2026-11-15).
+ */
+const zonedMemo = new WeakMap<readonly Device[], { typicals: unknown; feeds: unknown; zoned: Device[]; amps: Device[] }>();
+
+function zonedAndAmps(host: WallFieldHost, feeds: ReadonlyMap<string, Device>): { zoned: Device[]; amps: Device[] } {
+  const known = zonedMemo.get(host.devices);
+  if (known && known.typicals === host.typicals && known.feeds === feeds) return known;
+  const zoned = host.devices.filter((d) => feeds.has(d.id));
+  const amps = host.devices.filter((d) => isWork(d) && isAmplifier(host as never, d));
+  zonedMemo.set(host.devices, { typicals: host.typicals, feeds, zoned, amps });
+  return { zoned, amps };
+}
+
 export function pagingPlan(
   host: WallFieldHost,
   closet: Closet,
@@ -151,13 +166,14 @@ export function pagingPlan(
   const taken = new Set(host.devices.map((d) => d.name));
   const boxes = headEnds({ floor: closet.floor, speakers: speakers(own), taken }, warnings);
   const homed = new Set(closets.flatMap((c) => c.field.map((d) => d.id)));
-  const fed = host.devices.filter((d) => fedHere(d) && homeRunsOf(host, d).some((r) => isU1(r.code)) && homed.has(d.id));
+  const job = zonedAndAmps(host, feeds);
+  const fed = job.zoned.filter((d) => fedHere(d) && homeRunsOf(host, d).some((r) => isU1(r.code)) && homed.has(d.id));
   const arriving = fed.filter((d) => !local.some((l) => l.id === d.id));
   const amps = [...new Set(fed.map((d) => feeds.get(d.id)!))];
   // An amplifier homed here that feeds no new speaker (a head end swap on the school's existing 70 V wiring) still
   // hangs here and needs room (Linwood, hub job 112 gap 6: Equipment to fit listed only the head end).
-  for (const amp of host.devices) {
-    if (amps.includes(amp) || !isWork(amp) || !isAmplifier(host as never, amp) || ampKey(amp) !== closet.key) continue;
+  for (const amp of job.amps) {
+    if (amps.includes(amp) || ampKey(amp) !== closet.key) continue;
     amps.push(amp);
   }
   for (const amp of amps) {

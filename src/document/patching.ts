@@ -984,7 +984,7 @@ function retagPatchingRows(rows: readonly PatchingExcelRow[], devices: readonly 
     }
     const device = byId.get(row.wroteFor);
     if (!device) {
-      skipped.push({ tag: row.tag, reason: "deleted", why: "You deleted this Device in Plot after Plot wrote this file." });
+      skipped.push({ tag: row.tag, reason: "deleted", why: "You deleted this Block in Plot after Plot wrote this file." });
       continue;
     }
     if (device.name !== row.tag) excelTag.set(device.name, row.tag);
@@ -998,7 +998,7 @@ function retagPatchingRows(rows: readonly PatchingExcelRow[], devices: readonly 
  * (bughunt 30, left item 1). Each is listed by what it holds, so he can find it in Excel.
  */
 function untaggedPatchingRows(rows: readonly PatchingExcelRow[]): SkippedRow[] {
-  const why = "This row has no tag, so Plot can't tell which Device it is.";
+  const why = "This row has no tag, so Plot can't tell which Block it is.";
   const order: readonly PatchingField[] = ["ip", "mac", "description", "switch", "switchPort", "patchPanelPort", "vlan", "subnetMask", "gateway"];
   return rows.flatMap((row) => {
     if (normalizeTag(row.tag) !== "") return [];
@@ -1045,7 +1045,7 @@ export function applyPatchingExcelOn(input: {
         ? stencil.blocks.find((item) => item.id === picked && isIpBlock(stencil, item))
         : ipBlockForTag(stencil, row.tag, input.document.devices);
       if (!block) {
-        skipped.push({ tag: row.tag, reason: "unknown-block", why: "No Device has this tag, and Plot can't tell its Block from the prefix." });
+        skipped.push({ tag: row.tag, reason: "unknown-block", why: "No Block has this tag, and Plot can't tell which Block it is from the prefix." });
         continue;
       }
       let device: Device = {
@@ -1059,7 +1059,7 @@ export function applyPatchingExcelOn(input: {
       continue;
     }
     if (!hasPatchingRow(stencil, existing)) {
-      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryLabel(stencil, existing).toLowerCase()} Device, which has no network row.` });
+      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryLabel(stencil, existing).toLowerCase()} Block, which has no network row.` });
       continue;
     }
 
@@ -1131,10 +1131,10 @@ export function editPatchingFieldOn(input: {
 }): Device[] {
   const device = input.document.devices.find((item) => item.id === input.deviceId);
   if (!device) {
-    throw new Error("That Device is not in this Project");
+    throw new Error("That Block is not in this Project");
   }
   if (!hasPatchingRow(input.document.stencil, device) && !isLensIpExpansion(input.document.devices, device) && !runsDataLine(input.document, device)) {
-    throw new Error(`${device.name} is not an IP Device`);
+    throw new Error(`${device.name} is not an IP Block`);
   }
   if (input.field === "description") {
     return input.document.devices.map((item) =>

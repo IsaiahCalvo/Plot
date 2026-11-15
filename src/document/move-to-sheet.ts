@@ -18,13 +18,13 @@ export function moveDevicesToSheetOn(input: {
 }): Device[] {
   const ids = new Set(input.deviceIds);
   const moving = input.devices.filter((device) => ids.has(device.id));
-  if (moving.length === 0) throw new Error("Pick the Devices to move first");
-  if (moving.length !== ids.size) throw new Error("A Device you picked is gone");
-  if (input.at && moving.length !== 1) throw new Error("A spot is for one Device. To move several, leave the spot out.");
+  if (moving.length === 0) throw new Error("Pick the Blocks to move first");
+  if (moving.length !== ids.size) throw new Error("A Block you picked is gone");
+  if (input.at && moving.length !== 1) throw new Error("A spot is for one Block. To move several, leave the spot out.");
   const unplaced = moving.find((device) => device.placement.kind !== "placed");
-  if (unplaced) throw new Error(`${unplaced.name} is not on a Sheet yet. Place it first.`);
+  if (unplaced) throw new Error(`${unplaced.name} is not on a Page yet. Place it first.`);
   if (moving.every((device) => device.placement.kind === "placed" && device.placement.sheetId === input.sheet.id)) {
-    throw new Error(`${moving.length === 1 ? `${moving[0]!.name} is` : "Those Devices are"} already on ${drawingNumber(input.sheet.id)}.`);
+    throw new Error(`${moving.length === 1 ? `${moving[0]!.name} is` : "Those Blocks are"} already on ${drawingNumber(input.sheet.id)}.`);
   }
   const box = viewportBoxInches(input.sheet);
   const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max);

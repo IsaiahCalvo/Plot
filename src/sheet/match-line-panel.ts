@@ -33,10 +33,10 @@ function targetSelect(document: PlotDocument, sheetId: string, current: string |
   const choices = targetChoices(document, sheetId);
   const gone = current && !choices.some((sheet) => sheet.id === current);
   const options = [
-    { value: "", label: gone ? "None (that Sheet is gone)" : "None", on: !current || Boolean(gone) },
+    { value: "", label: gone ? "None (that Page is gone)" : "None", on: !current || Boolean(gone) },
     ...choices.map((sheet) => ({ value: sheet.id, label: `${drawingNumber(sheet.id)} · ${sheetTitle(sheet)}`, on: sheet.id === current })),
   ];
-  return ppKit.selectBox(`${attrs} ${ppKit.canEdit() ? "" : "disabled"}`, options, "Sheet the plan carries on to");
+  return ppKit.selectBox(`${attrs} ${ppKit.canEdit() ? "" : "disabled"}`, options, "Page the plan carries on to");
 }
 
 function gotoButton(target: string | null, document: PlotDocument): string {
@@ -52,7 +52,7 @@ export function matchLinePanelBody(document: PlotDocument, sheet: Sheet, items: 
   const line = shape as Shape & { readonly geom: MatchLineGeom };
   const target = line.geom.targetSheetId;
   const rows = `
-    ${ppKit.row("See Sheet", targetSelect(document, sheet.id, target, `data-match-target="${ppKit.esc(line.id)}"`))}
+    ${ppKit.row("See Page", targetSelect(document, sheet.id, target, `data-match-target="${ppKit.esc(line.id)}"`))}
     ${ppKit.row("Layer", ppKit.layerValue(document, line.layerId, [{ kind: "shape", id: line.id }]))}`;
   return `
     ${ppKit.section("selection", "Selection", rows, `<span class="pp-kind">Match line</span>`)}
@@ -65,8 +65,8 @@ export function matchLineToolBody(document: PlotDocument, sheet: Sheet | null): 
   installMatchLineListeners();
   if (!sheet) return "";
   const rows = `
-    ${ppKit.row("See Sheet", targetSelect(document, sheet.id, nextMatchTarget(document, sheet.id), "data-match-next"))}
-    <p class="pp-empty">Click two points where this plan stops. The label names the Sheet that picks up.</p>`;
+    ${ppKit.row("See Page", targetSelect(document, sheet.id, nextMatchTarget(document, sheet.id), "data-match-next"))}
+    <p class="pp-empty">Click two points where this plan stops. The label names the Page that picks up.</p>`;
   return ppKit.section("next", "Next match line", rows);
 }
 
@@ -84,7 +84,7 @@ function onChange(event: Event): void {
   const shapeId = field.dataset.matchTarget;
   if (!shapeId) return;
   const targetSheetId = field.value || null;
-  const said = targetSheetId ? `Match line points to ${drawingNumber(targetSheetId)}` : "Match line points to no Sheet";
+  const said = targetSheetId ? `Match line points to ${drawingNumber(targetSheetId)}` : "Match line points to no Page";
   panelAction.peek()?.({ type: "setMatchLineTarget", sheetId: sheetIdNow(), shapeId, targetSheetId }, said);
 }
 

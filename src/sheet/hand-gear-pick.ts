@@ -97,7 +97,7 @@ function cardHtml(document: PlotDocument, sheet: HandSheet, box: HandBox): strin
     <p class="hand-card-sub">${esc(placeWords(sheet.handLayout, box))}${inside ? `. Holds ${inside} ${inside === 1 ? "box" : "boxes"}` : ""}</p>
     <label class="menu-field"><span>Tag</span><input data-hand-tag data-kind="name" type="text" maxlength="40" value="${esc(box.tag)}" placeholder="No tag" /></label>
     <label class="hand-card-check"><input data-hand-others type="checkbox" ${box.byOthers ? "checked" : ""} /><span>Furnished by others</span></label>
-    ${others.length ? `<label class="menu-field"><span>Move to</span><span class="pp-select"><select data-hand-to aria-label="Move to another layout"><option value="">Pick a Sheet</option>${others.map((one) => `<option value="${esc(one.id)}">${esc(`${drawingNumber(one.id)} · ${one.titleBlock.drawingTitle || one.name}`)}</option>`).join("")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>` : ""}
+    ${others.length ? `<label class="menu-field"><span>Move to</span><span class="pp-select"><select data-hand-to aria-label="Move to another layout"><option value="">Pick a Page</option>${others.map((one) => `<option value="${esc(one.id)}">${esc(`${drawingNumber(one.id)} · ${one.titleBlock.drawingTitle || one.name}`)}</option>`).join("")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>` : ""}
     <p class="sheet-add-error" data-hand-error role="alert" hidden></p>
     <div class="sheet-add-actions"><button type="button" class="p-btn" data-hand-delete>Delete</button><button type="button" class="p-btn" data-hand-close>Done</button></div>`;
 }

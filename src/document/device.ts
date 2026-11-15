@@ -84,6 +84,8 @@ export type Category = {
   readonly ip: boolean;
   readonly defaultSeriesId: string;
   readonly seriesIds: readonly string[];
+  /** The company library entry this Category stands for (suite spec KAL-584). Absent: not linked yet. */
+  readonly libraryEntryId?: string;
 };
 
 export type Block = {
@@ -104,6 +106,11 @@ export type Block = {
    * Absent: the Block's name when it is 2 to 4 capitals, else the figure's own word.
    */
   readonly symbol?: string;
+  /**
+   * The company library entry this Block stands for: a Category or a Category Type (suite spec KAL-584).
+   * Absent: not linked, so the Block follows its Category's link, or none.
+   */
+  readonly libraryEntryId?: string;
 };
 
 /** A Block symbol's words: 2 to 4 capitals, what a head-end box holds. */
@@ -232,7 +239,31 @@ export type Device = {
    * door)" for a reader moved to an interior door on a plan-less job (South River trailer, hub job 116 gap 5).
    */
   readonly relocatedFrom?: string;
+  /**
+   * The id this Device shares with its copies in Walkthru and Survey (suite spec KAL-584). Absent means
+   * Plot made it, so it is the Device's own id (`deviceSuiteId`). An imported Device keeps the id it came with.
+   */
+  readonly suiteId?: string;
+  /** The wing this Device sits in, typed over its Sheet's. Absent follows the Sheet. */
+  readonly wing?: string;
 };
+
+/** The id other Kal Voe apps know this Device by: its suite id, else its own id. */
+export function deviceSuiteId(device: Pick<Device, "id" | "suiteId">): string {
+  return device.suiteId ?? device.id;
+}
+
+/** A suite id, library link or wing read from a file: trimmed text, or nothing when blank or not text. */
+export function suiteText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim().slice(0, 200);
+  return text ? text : undefined;
+}
+
+function withSuiteText<K extends string>(key: K, value: unknown): { [P in K]?: string } {
+  const text = suiteText(value);
+  return (text ? { [key]: text } : {}) as { [P in K]?: string };
+}
 
 /** A turn in whole degrees, 0 to 359; null when it is not a number. */
 export function normalRotation(value: unknown): number | null {
@@ -887,7 +918,7 @@ export function findBlock(stencil: Stencil, blockId: string): Block | undefined 
 export function requireCategory(stencil: Stencil, categoryId: string): Category {
   const category = findCategory(stencil, categoryId);
   if (!category) {
-    throw new Error(`Category ${categoryId} is not in this Stencil`);
+    throw new Error(`Category ${categoryId} is not in this Template`);
   }
   return category;
 }
@@ -895,7 +926,7 @@ export function requireCategory(stencil: Stencil, categoryId: string): Category 
 export function requireSeries(stencil: Stencil, seriesId: string): Series {
   const series = findSeries(stencil, seriesId);
   if (!series) {
-    throw new Error(`Series ${seriesId} is not in this Stencil`);
+    throw new Error(`Series ${seriesId} is not in this Template`);
   }
   return series;
 }
@@ -903,7 +934,7 @@ export function requireSeries(stencil: Stencil, seriesId: string): Series {
 export function requireBlock(stencil: Stencil, blockId: string): Block {
   const block = findBlock(stencil, blockId);
   if (!block) {
-    throw new Error(`Block ${blockId} is not in this Stencil`);
+    throw new Error(`Block ${blockId} is not in this Template`);
   }
   return block;
 }
@@ -1079,10 +1110,10 @@ export function requireBuildingFloor(value: number | string): number {
 
 export function requireViewportPoint(sheet: Sheet, xIn: number, yIn: number): { xIn: number; yIn: number } {
   if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
-    throw new Error("Drop the Device in the Viewport");
+    throw new Error("Drop the Block in the Viewport");
   }
   if (offCanvas(sheet, xIn, yIn)) {
-    throw new Error("Drop the Device in the Viewport");
+    throw new Error("Drop the Block in the Viewport");
   }
   return { xIn, yIn };
 }
@@ -1099,7 +1130,7 @@ export function moveDevicesOn(input: {
   dyIn: number;
 }): Device[] {
   if (!Number.isFinite(input.dxIn) || !Number.isFinite(input.dyIn)) {
-    throw new Error("Move the Devices by a real distance");
+    throw new Error("Move the Blocks by a real distance");
   }
   // No clamp here: the document holds the moved set inside the frame as one,
   // symbol and all (frame-keep.ts), so a pick keeps its layout at the edge.
@@ -1203,7 +1234,7 @@ export function deleteDeviceOn(input: {
 }): { devices: Device[]; mode: DeviceDeleteMode } {
   const current = input.devices.find((device) => device.id === input.deviceId);
   if (!current) {
-    throw new Error("That Device is not in this Project");
+    throw new Error("That Block is not in this Project");
   }
   const remaining = input.devices.filter((device) => device.id !== input.deviceId);
   if (input.mode === "gap") {
@@ -1281,10 +1312,13 @@ export function copyPlacedDevicesToSheet(input: {
     }
     const series = requireSeries(input.stencil, device.seriesId);
     const sequence = nextSequence(next, device.seriesId, floor, series);
+    // The copy is a new Device on another floor, so it takes no suite id (it is known by its own id) and
+    // follows its new Sheet's wing, the way its typed Location is dropped (duplicate.ts).
+    const { suiteId: _suiteId, wing: _wing, ...kept } = device;
     next = [
       ...next,
       {
-        ...device,
+        ...kept,
         id: newDeviceId(),
         name: formatDeviceName(series, floor, sequence),
         sequence,
@@ -1364,6 +1398,7 @@ function parseCategory(value: unknown): Category {
     ip: value.ip === true,
     defaultSeriesId: requireString(value.defaultSeriesId, "A Category's default Series"),
     seriesIds: value.seriesIds,
+    ...withSuiteText("libraryEntryId", value.libraryEntryId),
   };
 }
 
@@ -1395,29 +1430,30 @@ function parseBlock(value: unknown): Block {
     ...(typeof value.defaultTypicalId === "string" && value.defaultTypicalId ? { defaultTypicalId: value.defaultTypicalId } : {}),
     ...withParsedPin(value.pin),
     ...(typeof value.symbol === "string" && BLOCK_SYMBOL.test(value.symbol) ? { symbol: value.symbol } : {}),
+    ...withSuiteText("libraryEntryId", value.libraryEntryId),
   };
 }
 
 function parsePlacement(value: unknown): DevicePlacement {
   if (!isRecord(value) || typeof value.kind !== "string") {
-    throw new Error("A Device's place on the plan is damaged.");
+    throw new Error("A Block's place on the plan is damaged.");
   }
   if (value.kind === "unplaced") {
     return { kind: "unplaced" };
   }
   if (value.kind !== "placed") {
-    throw new Error("A Device's place on the plan is damaged.");
+    throw new Error("A Block's place on the plan is damaged.");
   }
-  const widthIn = requireNumber(value.widthIn, "A Device's width");
-  const heightIn = requireNumber(value.heightIn, "A Device's height");
+  const widthIn = requireNumber(value.widthIn, "A Block's width");
+  const heightIn = requireNumber(value.heightIn, "A Block's height");
   if (widthIn <= 0 || heightIn <= 0) {
-    throw new Error("A Device's size is damaged: it is 0 or less.");
+    throw new Error("A Block's size is damaged: it is 0 or less.");
   }
   return {
     kind: "placed",
-    sheetId: requireString(value.sheetId, "A Device's Sheet"),
-    xIn: requireNumber(value.xIn, "A Device's place"),
-    yIn: requireNumber(value.yIn, "A Device's place"),
+    sheetId: requireString(value.sheetId, "A Block's Page"),
+    xIn: requireNumber(value.xIn, "A Block's place"),
+    yIn: requireNumber(value.yIn, "A Block's place"),
     widthIn,
     heightIn,
   };
@@ -1428,7 +1464,7 @@ function parseDevicePatch(value: unknown): DevicePatch {
     return emptyDevicePatch();
   }
   if (!isRecord(value)) {
-    throw new Error("A Device's patch details are damaged.");
+    throw new Error("A Block's patch details are damaged.");
   }
   return {
     switch: typeof value.switch === "string" ? value.switch : "",
@@ -1444,19 +1480,19 @@ function parseDevicePatch(value: unknown): DevicePatch {
 
 function parseDevice(value: unknown): Device {
   if (!isRecord(value)) {
-    throw new Error("A Device is damaged.");
+    throw new Error("A Block is damaged.");
   }
-  const sequence = requireNumber(value.sequence, "A Device's number");
+  const sequence = requireNumber(value.sequence, "A Block's number");
   if (!Number.isInteger(sequence) || sequence < 1) {
-    throw new Error("A Device's number is damaged.");
+    throw new Error("A Block's number is damaged.");
   }
   return {
-    id: requireString(value.id, "A Device's id"),
-    blockId: requireString(value.blockId, "A Device's Block"),
-    seriesId: requireString(value.seriesId, "A Device's Series"),
-    name: requireString(value.name, "A Device's name"),
+    id: requireString(value.id, "A Block's id"),
+    blockId: requireString(value.blockId, "A placed Block's Template Block"),
+    seriesId: requireString(value.seriesId, "A Block's Series"),
+    name: requireString(value.name, "A Block's name"),
     sequence,
-    buildingFloor: requireBuildingFloor(requireNumber(value.buildingFloor, "A Device's building floor")),
+    buildingFloor: requireBuildingFloor(requireNumber(value.buildingFloor, "A Block's floor")),
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
     ...withSymbolAt(parsePlacement(value.placement), value),
     description: typeof value.description === "string" ? value.description : "",
@@ -1475,6 +1511,8 @@ function parseDevice(value: unknown): Device {
     ...parseStatus(value.status),
     ...(value.status === "relocate" ? parseMovedFrom(value.movedFrom) : {}),
     ...(value.status === "relocate" && typeof value.relocatedFrom === "string" && value.relocatedFrom.trim() ? { relocatedFrom: value.relocatedFrom.trim() } : {}),
+    ...withSuiteText("suiteId", value.suiteId),
+    ...withSuiteText("wing", value.wing),
   };
 }
 
@@ -1549,10 +1587,10 @@ function parseStencil(value: unknown): Stencil {
     return defaultStencil();
   }
   if (!isRecord(value)) {
-    throw new Error("The Stencil is damaged.");
+    throw new Error("The Template is damaged.");
   }
   if (!Array.isArray(value.categories) || !Array.isArray(value.series) || !Array.isArray(value.blocks)) {
-    throw new Error("The Stencil is damaged.");
+    throw new Error("The Template is damaged.");
   }
   return {
     categories: value.categories.map(parseCategory),
@@ -1565,7 +1603,7 @@ export function parseDeviceCatalog(raw: Record<string, unknown>): DeviceCatalog 
   const stencil = withBuiltinBlocks(parseStencil(raw.stencil));
   const devices = raw.devices === undefined ? [] : Array.isArray(raw.devices) ? raw.devices.map(parseDevice) : null;
   if (!devices) {
-    throw new Error("The Devices are damaged.");
+    throw new Error("The Blocks are damaged.");
   }
   const assigned = devices.map((device) => {
     if (device.layerId === LAYER_SHAPES) {
@@ -1581,7 +1619,7 @@ export function parseDeviceCatalog(raw: Record<string, unknown>): DeviceCatalog 
   });
   const mode = raw.deviceDeleteMode;
   if (mode !== undefined && mode !== "resequence" && mode !== "gap") {
-    throw new Error("The Device delete setting is damaged.");
+    throw new Error("The Block delete setting is damaged.");
   }
   return {
     stencil,

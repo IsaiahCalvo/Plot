@@ -14,14 +14,14 @@ let busy = false;
 /** Why the plan on the open Sheet cannot turn, or null. */
 export function turnPlanBlocked(): string | null {
   const d = editDesk();
-  return d ? planTurnRefusal(d.sheet) : "Open a Sheet first";
+  return d ? planTurnRefusal(d.sheet) : "Open a Page first";
 }
 
 export async function turnPlan(deg: PlanTurn): Promise<void> {
   const d = editDesk();
   const blocked = turnPlanBlocked();
   if (!d || blocked) {
-    editHost.peek()?.say(blocked ?? "Open a Sheet first", "error");
+    editHost.peek()?.say(blocked ?? "Open a Page first", "error");
     return;
   }
   if (busy) return;

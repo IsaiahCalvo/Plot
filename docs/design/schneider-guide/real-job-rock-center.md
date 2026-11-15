@@ -31,6 +31,6 @@ Tests: `test/schneider-compare.test.ts`, and two cases in `test/print-underlay-p
 | I01 Point schedule | 6.74 pt like Schneider; doors without a number in their tag (D-5-SA1) print a made number (D-5-31) | D-5-SA1 |
 | K01 | Titled "AV and Paging Schedule" though the job has only intercoms | "Intercom Schedule" |
 | N01 | Installation Detail prints N1(O01) | N1 |
-| G02/G03 Wall layouts | Drawing uses about half the page height | Drawing fills the page |
+| G02/G03 Wall layouts | Plywood prints 3.25 x 6.51 in (4.88 pt per inch) | 3.43 x 6.86 in (5.14 pt per inch); within 5%, and a larger wall would shrink the key and tables under it, so it stays |
 
 The rest (G01, H01, H02, L, O) compare as the guide's page files already record.

@@ -49,7 +49,7 @@ describe("every thing on the System Diagram answers a double-click", () => {
     const model = buildDiagramModel(demo as never);
     const node = [...model.above, ...model.below].find((one) => one.deviceIds.length > 1)!;
     const opened = diagramOpenFor(demo as never, node.key)!;
-    expect(opened.say).toMatch(new RegExp(`^${node.name}: \\d+ Devices on B\\d+`));
+    expect(opened.say).toMatch(new RegExp(`^${node.name}: \\d+ Blocks on B\\d+`));
     expect(opened.open).toBeTypeOf("function");
   });
 

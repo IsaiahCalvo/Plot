@@ -41,7 +41,7 @@ export function isolateLayersOn(sheet: Sheet, layers: readonly Layer[], keep: re
  */
 export function unisolateLayersOn(sheet: Sheet, layers: readonly Layer[]): Sheet {
   const iso = sheet.layerIsolation;
-  if (!iso) throw new Error("No Layers are isolated on this Sheet");
+  if (!iso) throw new Error("No Layers are isolated on this Page");
   const known = new Set(layers.map((layer) => layer.id));
   let states: SheetLayerState[] = iso.before.filter((state) => known.has(state.layerId));
   for (const layer of layers) {

@@ -110,13 +110,13 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_INTRUSION, name: "Intrusion" },
     { id: LAYER_FURNITURE, name: "Furniture" },
     { id: LAYER_NOTES, name: "Notes" },
-    { id: LAYER_MARKERS, name: "Markers" },
+    { id: LAYER_MARKERS, name: "Keynotes" },
     { id: LAYER_UNDERLAY, name: "Underlay" },
-    { id: LAYER_SHAPES, name: "Shapes" },
+    { id: LAYER_SHAPES, name: "Annotations" },
     { id: LAYER_DIMENSIONS, name: "Dimensions" },
     { id: LAYER_WALLS, name: "Walls" },
     { id: LAYER_OPENINGS, name: "Openings" },
-    { id: LAYER_ZONES, name: "Zones" },
+    { id: LAYER_ZONES, name: "Locations" },
     { id: LAYER_VIEW_CONES, name: "View cones" },
     { id: LAYER_COVERAGE, name: "Coverage" },
     { id: LAYER_DORI, name: "DORI bands" },
@@ -254,6 +254,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Built-in Layer names from before the suite words (KAL-592). A job saved with one opens with the new name. */
+const OLD_LAYER_NAMES: Readonly<Record<string, readonly [string, string]>> = {
+  [LAYER_MARKERS]: ["Markers", "Keynotes"],
+  [LAYER_SHAPES]: ["Shapes", "Annotations"],
+  [LAYER_ZONES]: ["Zones", "Locations"],
+};
+
+function renamedLayerName(id: string, name: string): string {
+  const old = OLD_LAYER_NAMES[id];
+  return old && name === old[0] ? old[1] : name;
+}
+
 export function parseLayers(value: unknown): Layer[] {
   if (value === undefined) {
     return defaultLayers();
@@ -267,7 +279,7 @@ export function parseLayers(value: unknown): Layer[] {
     }
     return {
       id: item.id,
-      name: item.name.trim(),
+      name: renamedLayerName(item.id, item.name.trim()),
       ...(isLayerColor(item.color) ? { color: item.color.toLowerCase() } : {}),
       ...(item.noPrint === true ? { noPrint: true as const } : {}),
     };
@@ -298,11 +310,11 @@ export function parseSheetLayerStates(value: unknown): SheetLayerState[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("The Layer settings on one Sheet are damaged.");
+    throw new Error("The Layer settings on one Page are damaged.");
   }
   return value.map((item) => {
     if (!isRecord(item) || typeof item.layerId !== "string") {
-      throw new Error("A Layer setting on one Sheet is damaged.");
+      throw new Error("A Layer setting on one Page is damaged.");
     }
     return {
       layerId: item.layerId,

@@ -24,7 +24,8 @@ import { currentArgs, editSession, endEdit, flipMode, setArg, setMode } from "./
  * `main.ts`, which puts the desk back to Select.
  */
 
-const TYPED = /^[0-9.\-'"]$/;
+// Digits and lengths, and a typed point's , < @ # (x,y  @x,y  distance<angle).
+const TYPED = /^[0-9.\-'",<@#]$/;
 
 function cancel(): void {
   endEdit();
@@ -109,7 +110,7 @@ function onKey(event: KeyboardEvent): void {
       armTool.peek()?.("select");
       return;
     }
-    if (!commitTyped() && !s.picking) say("Click on the Sheet to go on, or press Esc");
+    if (!commitTyped() && !s.picking) say("Click on the Page to go on, or press Esc");
     return;
   }
   if (event.key === "Tab" && currentArgs().length > 1) {

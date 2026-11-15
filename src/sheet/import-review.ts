@@ -36,7 +36,7 @@ export function renderImportReviewHtml(input: {
   const added = report.added.length === 0 ? "" : `
     <section class="ir-group">
       <h3>Added as Unplaced <span class="num">${report.added.length}</span></h3>
-      <p class="ir-note">New tags in Excel. They sit in the Unplaced well until you drop them on a Sheet.</p>
+      <p class="ir-note">New tags in Excel. They sit in the Unplaced well until you drop them on a Page.</p>
       <ul class="ir-rows">${report.added.map((row) => `<li><b class="num">${escapeHtml(row.tag)}</b><span>${escapeHtml(row.block)}</span></li>`).join("")}</ul>
     </section>`;
   const skipped = report.skipped.length === 0 ? "" : `

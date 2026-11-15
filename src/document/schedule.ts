@@ -417,7 +417,7 @@ function resolveBlockForRow(
     if (other) {
       const category = other.categoryId ? findCategory(stencil, other.categoryId) : undefined;
       throw new Error(
-        `${row.tag} is a ${category?.name.replace(/s$/, "") ?? other.name} Device, not a ${kind === "camera" ? "camera" : "door"}`,
+        `${row.tag} is a ${category?.name.replace(/s$/, "") ?? other.name} Block, not a ${kind === "camera" ? "camera" : "door"}`,
       );
     }
     throw new Error(`${row.tag} has a Type Plot doesn't know: ${row.type.trim()}`);
@@ -589,7 +589,7 @@ export function applyScheduleExcelOn(input: {
     if (existing && !deviceMatchesSchedule(stencil, existing, input.kind)) {
       const block = blockOf(stencil, existing);
       const categoryName = block?.categoryId ? findCategory(stencil, block.categoryId)?.name : undefined;
-      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryName?.replace(/s$/, "").toLowerCase() ?? "other"} Device, not a ${kindWord}.` });
+      skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryName?.replace(/s$/, "").toLowerCase() ?? "other"} Block, not a ${kindWord}.` });
       continue;
     }
     const picked = input.blocks?.[row.tag];
@@ -692,7 +692,7 @@ export function editScheduleFieldOn(input: {
 }): Device[] {
   const device = input.document.devices.find((item) => item.id === input.deviceId);
   if (!device) {
-    throw new Error("That Device is not in this Project");
+    throw new Error("That Block is not in this Project");
   }
   if (input.field === "tag") {
     return renameDeviceOn(input.document.devices, device, input.value);
@@ -715,7 +715,7 @@ export function editScheduleFieldOn(input: {
       ? "door"
       : null;
   if (!kind) {
-    throw new Error("Edit Type on a camera or door Device");
+    throw new Error("Edit Type on a camera or door Block");
   }
   const block = findBlockByName(input.document.stencil, kind, input.value);
   if (!block) {
@@ -740,7 +740,7 @@ function renameDeviceOn(devices: readonly Device[], device: Device, value: strin
   // C-1-01 and c-1-01 read as one tag to the installer, to Find and to plot (bughunt 5).
   const taken = devices.find((item) => item.id !== device.id && item.name.toLowerCase() === tag.toLowerCase());
   if (taken) {
-    throw new Error(`${taken.name} is already a Device in this Project`);
+    throw new Error(`${taken.name} is already a Block in this Project`);
   }
   return devices.map((item) => (item.id === device.id ? { ...item, name: tag } : item));
 }

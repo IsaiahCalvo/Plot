@@ -87,10 +87,10 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
       if (action.closetId) requireCloset(plan, action.closetId);
       return { ...action, building: cleanText(action.building ?? "", "building name", 40) };
     case "setHomeCloset": {
-      if (action.deviceIds.length === 0) throw new ClosetError("Select the Devices to send first");
+      if (action.deviceIds.length === 0) throw new ClosetError("Select the Blocks to send first");
       const known = new Set(host.devices.map((device) => device.id));
       const ids = [...new Set(action.deviceIds.filter((id) => known.has(id)))];
-      if (ids.length === 0) throw new ClosetError("Those Devices are gone");
+      if (ids.length === 0) throw new ClosetError("Those Blocks are gone");
       if (action.closetId && action.closetId !== NO_HOME_CLOSET) requireCloset(plan, action.closetId);
       return { ...action, deviceIds: ids };
     }

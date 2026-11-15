@@ -414,7 +414,7 @@ export type DeviceCable = {
 
 export function endText(doc: LinkLists, end: RunEnd): string {
   if (end.kind === "open") return "not landed";
-  if (end.kind === "device") return "a Device";
+  if (end.kind === "device") return "a Block";
   const eq = findEquipment(doc, end.equipmentId);
   const name = eq?.name || (eq ? "unnamed equipment" : "missing equipment");
   if (end.kind === "equipment") return end.terminal ? `${name} ${end.terminal}` : name;

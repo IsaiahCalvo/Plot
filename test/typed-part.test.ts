@@ -67,7 +67,7 @@ describe("a typed part number", () => {
     expect(() => modelActions(gear, row, { partNumber: "X", widthIn: 10 })).toThrow("UPS-1 sits in the rack, so give its size in rack units, not inches.");
     expect(() => modelActions(gear, row, { partNumber: "X".repeat(81) })).toThrow(/80 characters or fewer/);
     expect(() => modelActions(gear, row, { partNumber: "X", description: "Y".repeat(61) })).toThrow(/description to 60/);
-    expect(() => modelActions(gear, findBox(gear, "ACP-1-01"), { partNumber: "X" })).toThrow(/Device on the plan/);
+    expect(() => modelActions(gear, findBox(gear, "ACP-1-01"), { partNumber: "X" })).toThrow(/Block on the plan/);
   });
 
   it("takes a wall box's width and height in inches, from 1 to 96", () => {

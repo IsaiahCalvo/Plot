@@ -68,7 +68,7 @@ describe("a closet deleted with notes on its wall layout", () => {
     expect(sheet(doc(), "G5")?.name).toBe("Wall Layouts and Rack Elevations 4 of 4");
     await note("G5", "HAND NOTE ON G05");
     const step = await ok("closet", "delete", JOB, "IDF 3");
-    expect(step.changes.kept).toBe("IDF 3 is gone. G05 had your notes, so Plot kept it as a plain Sheet.");
+    expect(step.changes.kept).toBe("IDF 3 is gone. G05 had your notes, so Plot kept it as a plain Page.");
     expect(step.changes.removed).not.toContain("Sheet G05");
     const kept = sheet(doc(), "G5")!;
     expect(kept.kind).toBe("plan");
@@ -88,7 +88,7 @@ describe("a closet deleted with notes on its wall layout", () => {
     expect(sheet(doc(), "G5")?.kind).toBe("detail");
     expect(sheet(doc(), "G5")?.shapes).toHaveLength(1);
     const redone = await ok("redo", JOB);
-    expect(redone.changes.kept).toBe("IDF 3 is gone. G05 had your notes, so Plot kept it as a plain Sheet.");
+    expect(redone.changes.kept).toBe("IDF 3 is gone. G05 had your notes, so Plot kept it as a plain Page.");
     expect(sheet(doc(), "G5")?.kind).toBe("plan");
   });
 
@@ -110,7 +110,7 @@ describe("a closet deleted with notes on its wall layout", () => {
     expect(sheet(after, "G5")?.kind).toBe("plan");
     expect(sheet(after, "G5")?.titleBlock.drawingTitle).toBe("IDF 3 Existing Rack");
     expect(sheet(after, "G5")?.inSet).toBe(false);
-    expect(keptWords(typed, after)).toBe("IDF 3 is gone. G05 had your title, so Plot kept it as a plain Sheet, off the issued set, as it has nothing else to print.");
+    expect(keptWords(typed, after)).toBe("IDF 3 is gone. G05 had your title, so Plot kept it as a plain Page, off the issued set, as it has nothing else to print.");
   });
 
   it("a later closet takes the next number, not the kept page's", async () => {
@@ -128,7 +128,7 @@ describe("a panel deleted with notes on its panel layout", () => {
     await note("H2", "HAND NOTE ON H02");
     const step = await ok("device", "delete", JOB, "ACP-1-02");
     expect(step.changes.removed).toEqual(["Device ACP-1-02"]);
-    expect(step.changes.kept).toBe("ACP-1-02 is gone. H02 had your notes, so Plot kept it as a plain Sheet.");
+    expect(step.changes.kept).toBe("ACP-1-02 is gone. H02 had your notes, so Plot kept it as a plain Page.");
     expect(sheet(doc(), "H2")?.kind).toBe("plan");
     expect(sheet(doc(), "H2")?.shapes).toHaveLength(1);
     // A panel added again draws on H03, and H02 still prints at its number.
@@ -145,7 +145,7 @@ describe("a panel deleted with notes on its panel layout", () => {
     const closet = before.closets!.find((one) => one.name === "IDF 3")!;
     const once = applyAction({ document: before, action: { type: "deleteCloset", closetId: closet.id } });
     const after = applyAction({ document: once, action: { type: "deleteDevice", deviceId: acp.id } });
-    expect(keptWords(before, after)).toBe("IDF 3 is gone. G05 and H02 had your notes, so Plot kept them as plain Sheets.");
+    expect(keptWords(before, after)).toBe("IDF 3 is gone. G05 and H02 had your notes, so Plot kept them as plain Pages.");
   });
 });
 
@@ -182,7 +182,7 @@ describe("what still goes, and the riser", () => {
     const was = { ...before, sections: before.sections.map((section) => ({ ...section, sheets: section.sheets.map((one) => (one.id === "G5" ? { ...g5, markers: [{}] } : one)) })) } as unknown as PlotDocument;
     const closet = was.closets!.find((one) => one.name === "IDF 3")!;
     const after = applyAction({ document: was, action: { type: "deleteCloset", closetId: closet.id } });
-    const words = "IDF 3 is gone. G05 had your notes, so Plot kept it as a plain Sheet.";
+    const words = "IDF 3 is gone. G05 had your notes, so Plot kept it as a plain Page.";
     expect(keptStepWords(was, was, after)).toBe(words);
     // Undo: the step back shows no toast.
     expect(keptStepWords(after, null, was)).toBeNull();

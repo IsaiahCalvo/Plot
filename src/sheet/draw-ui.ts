@@ -250,7 +250,7 @@ function escapeAttr(value: string): string {
 const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
   line: "Line",
   wall: "Wall",
-  divider: "Zone divider",
+  divider: "Location divider",
   matchline: "Match line",
   arrow: "Arrow",
   polyline: "Polyline",
@@ -424,9 +424,9 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return pending ? "Set the end, on the far wall" : "Set the first point, on a wall";
   }
   if (tool === "pathway") {
-    if (pathwayDraft.shape === "freehand") return "Drag the route by hand from the Device to the closet";
+    if (pathwayDraft.shape === "freehand") return "Drag the route by hand from the Block to the closet";
     if (pathwayDraft.shape === "arc" && pending) return currentDrawSession()?.arcThrough ? "Set the end of the arc" : "Set a point the arc passes through, double-click to finish";
-    return pending ? "Set the next point or click a Device, double-click to finish" : "Set the first point or click a Device";
+    return pending ? "Set the next point or click a Block, double-click to finish" : "Set the first point or click a Block";
   }
   if (tool === "matchline") {
     return pending ? "Set the other end" : "Set the first point, where this plan stops";
@@ -523,12 +523,23 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
  * with y up, from the last point: a two-point tool finishes there; a run (Polyline, Polygon, Wall,
  * Arc...) takes it as its next point and keeps going. "placed" when the run took it.
  */
-export function placeTypedPoint(dx: number, dy: number): DrawCommit | "placed" | null {
+export function placeTypedPoint(dx: number, dy: number, from: Point | null = null): DrawCommit | "placed" | null {
   const live = session;
   const last = live?.points[live.points.length - 1];
-  if (!live || !last) return null;
-  const next = { xIn: last.xIn + dx, yIn: last.yIn - dy };
-  if (samePoint(next, last, 1e-9)) return null;
+  const origin = from ?? last;
+  if (!live || !origin) return null;
+  const next = { xIn: origin.xIn + dx, yIn: origin.yIn - dy };
+  if (last && samePoint(next, last, 1e-9)) return null;
+  if (!last) {
+    // FROM placed the first point: a press tool waits for its second, as after a click.
+    if (isDragOutTool(live.tool) && neededPoints(live) === 2) {
+      live.points = [next];
+      live.cursor = next;
+      return "placed";
+    }
+    const first = addDrawPoint(next);
+    return first && first !== "pending" && first !== "close-polygon" ? first : "placed";
+  }
   if (neededPoints(live) === 2) {
     live.points = [live.points[0]!, next];
     live.cursor = next;
@@ -536,6 +547,22 @@ export function placeTypedPoint(dx: number, dy: number): DrawCommit | "placed" |
   }
   const done = addDrawPoint(next);
   return done && done !== "pending" && done !== "close-polygon" ? done : "placed";
+}
+
+/**
+ * FROM's offset typed as a bare distance: `distanceIn` from its base point `from`, toward the pointer
+ * (or at `angleDeg`, up the page from the right), placed as a typed point would be.
+ */
+export function placeFromDistance(from: Point, distanceIn: number, angleDeg: number | null): DrawCommit | "placed" | null {
+  const cursor = session?.cursor ?? null;
+  if (!(distanceIn > 0)) return null;
+  const rad =
+    angleDeg != null && !Number.isNaN(angleDeg)
+      ? (angleDeg * Math.PI) / 180
+      : cursor && !samePoint(cursor, from)
+        ? Math.atan2(-(cursor.yIn - from.yIn), cursor.xIn - from.xIn)
+        : 0;
+  return placeTypedPoint(Math.cos(rad) * distanceIn, Math.sin(rad) * distanceIn, from);
 }
 
 /**
@@ -574,18 +601,18 @@ function typedWallCorner(live: DrawSession, distanceIn: number, angleDeg: number
 export function drawHint(tool: DeskTool, pending: number): string {
   if (tool === "pathway") {
     return pending
-      ? "Pathway · Click the next point · Click a Device to link it · Enter or double-click finishes · Esc cancels"
-      : "Pathway · Click points from the Devices to the closet · Shift for Ortho";
+      ? "Pathway · Click the next point · Click a Block to link it · Enter or double-click finishes · Esc cancels"
+      : "Pathway · Click points from the Blocks to the closet · Shift for Ortho";
   }
   if (tool === "matchline") {
     return pending
       ? "Match line · Click the other end · Shift for Ortho · Esc cancels"
-      : "Match line · Click two points where this plan stops and the next Sheet picks up";
+      : "Match line · Click two points where this plan stops and the next Page picks up";
   }
   if (tool === "divider") {
     return pending
-      ? "Zone divider · Click on the far wall · Shift for Ortho · Esc cancels"
-      : "Zone divider · Click on a wall, then across the room to another wall";
+      ? "Location divider · Click on the far wall · Shift for Ortho · Esc cancels"
+      : "Location divider · Click on a wall, then across the room to another wall";
   }
   if (tool === "line") {
     return pending ? "Line · Click the other end · Shift for Ortho · Esc cancels" : "Line · Click two points · Shift for Ortho · Esc cancels";
@@ -649,7 +676,7 @@ export function drawHint(tool: DeskTool, pending: number): string {
         : "Callout · Click the tip, then the text box · Not a Note";
   }
   if (tool === "view") {
-    return pending ? "View · drag the other corner · Esc cancels" : "View · drag a window on the Sheet";
+    return pending ? "View · drag the other corner · Esc cancels" : "View · drag a window on the Page";
   }
   return "";
 }

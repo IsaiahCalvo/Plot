@@ -1,6 +1,6 @@
 import { offCanvas } from "../document/sheet.ts";
 import { isDiagramPage } from "../document/diagram-page.ts";
-import { midActive, overrideRefuses, spendSnapOverride, throughMid } from "./snap-override.ts";
+import { clickTaken, midActive, overrideRefuses, spendSnapOverride, throughFrom, throughMid } from "./snap-override.ts";
 import {
   MARQUEE_DRAG_PX,
   movedFarEnough,
@@ -392,8 +392,8 @@ export function bindUnderlay(input: {
       host.innerHTML = `
         <div class="dialog-backdrop" data-resize-dialog>
           <div class="dialog" role="dialog" aria-modal="true">
-            <h2>Resize this Sheet by ratio</h2>
-            <p>Devices and Shapes scale. Title block, Notes, and Underlay stay put.</p>
+            <h2>Resize this Page by ratio</h2>
+            <p>Blocks and Annotations scale. Title block, Notes, and Underlay stay put.</p>
             <label>Ratio <input data-resize-ratio data-kind="number" value="2" inputmode="decimal" /></label>
             <div class="dialog-actions">
               <button type="button" class="secondary" data-resize-cancel>Cancel</button>
@@ -405,8 +405,8 @@ export function bindUnderlay(input: {
       host.innerHTML = `
         <div class="dialog-backdrop" data-resize-dialog>
           <div class="dialog" role="dialog" aria-modal="true">
-            <h2>Resize this Block on this Sheet</h2>
-            <p>Every drop of that Block on this Sheet changes size. New drops still use the Block default.</p>
+            <h2>Resize this Block on this Page</h2>
+            <p>Every drop of that Block on this Page changes size. New drops still use the Block default.</p>
             <div class="resize-fields">
               <label>Width (in) <input data-resize-width data-kind="number" value="2" inputmode="decimal" /></label>
               <label>Height (in) <input data-resize-height data-kind="number" value="2" inputmode="decimal" /></label>
@@ -752,10 +752,14 @@ export function bindUnderlay(input: {
       event.stopPropagation();
       // A single snap (END, MID...) that found nothing of its kind leaves the point unplaced.
       if (overrideRefuses(resolved.snap)) return;
-      // M2P takes two clicks for one point: their midpoint.
-      const at = throughMid(resolved.point);
+      // TT's point, FROM's base and M2P's first point are clicks that place nothing yet.
+      const via = throughFrom(resolved.point);
+      const at = via ? throughMid(via) : null;
       spendSnapOverride();
-      if (!at) return;
+      if (!at) {
+        refreshDraw();
+        return;
+      }
       commitDraw(addDrawPoint(at));
       return;
     }
@@ -1237,6 +1241,17 @@ export function bindDrawGestures(input: {
       event.stopPropagation();
       return;
     }
+    if (clickTaken()) {
+      // TT's point, or FROM's base point (then the offset is typed in the Distance field).
+      event.preventDefault();
+      event.stopPropagation();
+      throughFrom(hit.point);
+      spendSnapOverride();
+      repaint();
+      return;
+    }
+    // A click with FROM's base already down cancels FROM, as an absolute point does in AutoCAD.
+    throughFrom(hit.point);
     if (midActive()) {
       // M2P (Mid Between 2 Points): two clicks make this one point, placed as a click, never a drag.
       event.preventDefault();
