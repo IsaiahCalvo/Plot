@@ -107,8 +107,8 @@ export function wallShareHtml(document: PlotDocument, recipe: string): string {
   const rides = wallRide(document) !== null;
   if (!rides && !alone) return "";
   const off = canEdit() ? "" : "disabled";
-  const note = rides ? "The existing walls' equipment lists print under the schedules here. Untick to give them their own Sheet." : "The existing walls have their own Sheet. Tick to print them here when there is room.";
-  return `<label class="p-check pc-check" title="${esc(note)}"><input type="checkbox" data-pc-wall-share ${rides ? "checked" : ""} ${off} /><span>Existing walls on this Sheet</span></label><p class="pp-note">${esc(note)}</p>`;
+  const note = rides ? "The existing walls' equipment lists print under the schedules here. Untick to give them their own Page." : "The existing walls have their own Page. Tick to print them here when there is room.";
+  return `<label class="p-check pc-check" title="${esc(note)}"><input type="checkbox" data-pc-wall-share ${rides ? "checked" : ""} ${off} /><span>Existing walls on this Page</span></label><p class="pp-note">${esc(note)}</p>`;
 }
 
 /**
@@ -130,8 +130,8 @@ export function boardShareHtml(document: PlotDocument, sheet: Sheet, recipe: str
   if (!rides && !alone) return "";
   if (recipe === "boardSchedule" && !alone) return "";
   const off = canEdit() ? "" : "disabled";
-  const words = recipe === "enclosureSchedule" ? "Board Schedule on this Sheet" : "Share the Enclosure Schedule's Sheet";
-  const note = rides ? "The board and power supply tables print under the Enclosure Schedule. Untick to give them their own Sheet in H." : "The board and power supply tables have their own Sheet in H. Tick to print them under the Enclosure Schedule when both fit.";
+  const words = recipe === "enclosureSchedule" ? "Board Schedule on this Page" : "Share the Enclosure Schedule's Page";
+  const note = rides ? "The board and power supply tables print under the Enclosure Schedule. Untick to give them their own Page in H." : "The board and power supply tables have their own Page in H. Tick to print them under the Enclosure Schedule when both fit.";
   return `<label class="p-check pc-check" title="${esc(note)}"><input type="checkbox" data-pc-board-share ${rides ? "checked" : ""} ${off} /><span>${words}</span></label><p class="pp-note">${esc(note)}</p>`;
 }
 
@@ -147,7 +147,7 @@ export function inSetHtml(sheet: Sheet): string {
   const box = `<label class="p-check pc-check pc-in-set"><input type="checkbox" data-pc-in-set="${esc(sheet.id)}" ${on ? "checked" : ""} ${off} /><span>In the set</span></label>`;
   const note = on
     ? `<p class="pp-note pc-in-set-note">It is in the page count and the Drawing List, and Issue prints it.</p>`
-    : `<p class="pp-note pc-in-set-note is-draft" data-pc-draft>Draft — not in the set. It stays here, but Issue leaves it out and the Drawing List skips it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-pc-print-draft="${esc(sheet.id)}" ${plotBusy.get() ? "disabled" : ""} title="One PDF of this Sheet, marked DRAFT — NOT FOR CONSTRUCTION. The set stays as it is.">${icon("print", 14)}Print this draft</button></div>`;
+    : `<p class="pp-note pc-in-set-note is-draft" data-pc-draft>Draft — not in the set. It stays here, but Issue leaves it out and the Drawing List skips it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-pc-print-draft="${esc(sheet.id)}" ${plotBusy.get() ? "disabled" : ""} title="One PDF of this Page, marked DRAFT — NOT FOR CONSTRUCTION. The set stays as it is.">${icon("print", 14)}Print this draft</button></div>`;
   return `${box}${note}`;
 }
 
@@ -327,19 +327,19 @@ export function installPageCard(): void {
       const layerId = field.dataset.pcLayerShow;
       const cones = layerId === LAYER_VIEW_CONES;
       const words = cones ? "Camera views" : layerId === LAYER_DORI ? "DORI bands" : layerId === LAYER_PLAN_LEGEND ? "Legend" : "Gateway reach";
-      panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Sheet. ${layerId === LAYER_PLAN_LEGEND ? (field.checked ? "It prints" : "It does not print") : field.checked ? "They print" : "They do not print"}.`);
+      panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Page. ${layerId === LAYER_PLAN_LEGEND ? (field.checked ? "It prints" : "It does not print") : field.checked ? "They print" : "They do not print"}.`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcNts) {
       const on = field.checked;
       panelAction.peek()?.({ type: "setSheetNotToScale", sheetId: field.dataset.pcNts, on }, on ? "This plan prints NTS. Its lengths are marked approximate." : "This plan prints its scale again");
     } else if (field instanceof HTMLInputElement && field.hasAttribute("data-pc-wall-share")) {
       const share = field.checked;
-      panelAction.peek()?.({ type: "setScheduleAlone", kind: WALL_SHARE, alone: !share }, share ? "The existing walls print on the Enclosure Schedule's Sheet when there is room" : "The existing walls have their own Sheet");
+      panelAction.peek()?.({ type: "setScheduleAlone", kind: WALL_SHARE, alone: !share }, share ? "The existing walls print on the Enclosure Schedule's Page when there is room" : "The existing walls have their own Page");
     } else if (field instanceof HTMLInputElement && field.hasAttribute("data-pc-board-share")) {
       const share = field.checked;
-      panelAction.peek()?.({ type: "setScheduleAlone", kind: BOARD_SHARE, alone: !share }, share ? "The Board Schedule prints under the Enclosure Schedule when both fit" : "The Board Schedule has its own Sheet in H");
+      panelAction.peek()?.({ type: "setScheduleAlone", kind: BOARD_SHARE, alone: !share }, share ? "The Board Schedule prints under the Enclosure Schedule when both fit" : "The Board Schedule has its own Page in H");
     } else if (field instanceof HTMLInputElement && field.dataset.pcInSet) {
       const on = field.checked;
-      panelAction.peek()?.({ type: "setSheetInSet", sheetId: field.dataset.pcInSet, inSet: on }, on ? "This Sheet is in the set again" : "This Sheet is a draft now. Issue leaves it out.");
+      panelAction.peek()?.({ type: "setSheetInSet", sheetId: field.dataset.pcInSet, inSet: on }, on ? "This Page is in the set again" : "This Page is a draft now. Issue leaves it out.");
     } else if (field instanceof HTMLSelectElement && field.hasAttribute("data-pc-rounding")) {
       const rounding = CABLE_ROUNDINGS.find((value) => value === field.value) ?? "up";
       panelAction.peek()?.({ type: "setCableRounding", rounding }, `Cable lengths round ${CABLE_ROUNDING_WORDS[rounding].toLowerCase()}`);
