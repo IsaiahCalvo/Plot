@@ -57,7 +57,7 @@ export function wallsOf(sheet: Sheet): (Shape & { readonly geom: WallGeom })[] {
 
 function refuseLocked(sheet: Sheet, layerId: string, what: string): void {
   if (isLayerLocked(sheet.layerStates, layerId)) {
-    throw new Error(`The ${what} Layer is locked on this Sheet`);
+    throw new Error(`The ${what} Layer is locked on this Page`);
   }
 }
 
@@ -100,7 +100,7 @@ function dropUndefinedFill(shape: Shape): Shape {
 function changeWall(sheet: Sheet, shapeId: string, change: (geom: WallGeom) => WallGeom): Sheet {
   const found = sheet.shapes.find((shape) => shape.id === shapeId);
   if (!isWall(found)) {
-    throw new Error("That Wall is not on this Sheet");
+    throw new Error("That Wall is not on this Page");
   }
   return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === shapeId && isWall(shape) ? { ...shape, geom: change(shape.geom) } : shape)) };
 }
@@ -186,9 +186,9 @@ export function applyWallEdit(sheet: Sheet, edit: WallEdit): Sheet {
     return editOpenings(sheet, edit);
   }
   if (edit.op === "zoneNumber") {
-    refuseLocked(sheet, LAYER_ZONES, "Zones");
+    refuseLocked(sheet, LAYER_ZONES, "Locations");
     if (sheet.shapes.find((shape) => shape.id === edit.shapeId)?.geom.kind !== "zone") {
-      throw new Error("That Zone is not on this Sheet");
+      throw new Error("That Location is not on this Page");
     }
     const number = cleanZoneNumber(edit.number);
     return {
@@ -201,9 +201,9 @@ export function applyWallEdit(sheet: Sheet, edit: WallEdit): Sheet {
     };
   }
   if (edit.op === "zoneName") {
-    refuseLocked(sheet, LAYER_ZONES, "Zones");
+    refuseLocked(sheet, LAYER_ZONES, "Locations");
     if (sheet.shapes.find((shape) => shape.id === edit.shapeId)?.geom.kind !== "zone") {
-      throw new Error("That Zone is not on this Sheet");
+      throw new Error("That Location is not on this Page");
     }
     const name = cleanZoneName(edit.name);
     return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === edit.shapeId && shape.geom.kind === "zone" ? { ...shape, geom: { ...shape.geom, name } } : shape)) };
@@ -290,12 +290,12 @@ export function stretchJoinedWalls(before: Sheet, after: Sheet, movedIds: readon
  * loop's inside faces, so the area is the floor, not the wall center lines.
  */
 export function drawZoneOn(sheet: Sheet, input: { at: Point; name?: string; id?: string }): Sheet {
-  refuseLocked(sheet, LAYER_ZONES, "Zones");
-  const at = requireViewportPoint(sheet, input.at, "Zone");
+  refuseLocked(sheet, LAYER_ZONES, "Locations");
+  const at = requireViewportPoint(sheet, input.at, "Location");
   const rooms = roomsOn(sheet);
   const inside = rooms.filter((ring) => pointInRing(at, ring));
   if (inside.length === 0) {
-    throw new Error("Click inside a room closed by Walls or Zone dividers");
+    throw new Error("Click inside a room closed by Walls or Location dividers");
   }
   // The innermost loop is the room he clicked, not a bigger one around it.
   const ring = inside.reduce((best, next) => (ringSpan(next) < ringSpan(best) ? next : best));

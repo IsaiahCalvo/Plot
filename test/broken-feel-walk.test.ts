@@ -385,7 +385,7 @@ describe("nothing feels broken, in the browser", () => {
     const locked = (await seen(page)).undo;
     expect(locked).toMatch(/^Undo Lock /);
     await page.keyboard.press("ArrowRight");
-    await page.waitForFunction(() => /Layer is locked on this Sheet/.test(document.querySelector(".toast")?.textContent ?? ""));
+    await page.waitForFunction(() => /Layer is locked on this Page/.test(document.querySelector(".toast")?.textContent ?? ""));
     expect((await seen(page)).undo).toBe(locked);
     // Delete says the same before it asks anything.
     await page.keyboard.press("Delete");

@@ -129,7 +129,7 @@ export function withShapeFill(sheet: Sheet, shapeIds: readonly string[], fill: P
     throw new Error("Pick a Polygon to fill");
   }
   if (targets.some((shape) => isLayerLocked(sheet.layerStates, shape.layerId))) {
-    throw new Error("That Shape is on a locked Layer");
+    throw new Error("That Annotation is on a locked Layer");
   }
   const next = fill === "none" ? undefined : parsePolylineFill(fill);
   return {

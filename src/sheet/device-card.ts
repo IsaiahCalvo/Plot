@@ -221,8 +221,8 @@ export function armPhoneMove(pick: readonly PickItem[]): void {
   dismissed = keyOf(selectionStore.get());
   showing = null;
   unmount();
-  const name = wiring?.document()?.devices.find((device) => device.id === ids[0])?.name ?? "the Device";
-  editHost.peek()?.say(ids.length === 1 ? `Drag ${name} to its new place` : `Drag one of the ${ids.length} Devices to move them`);
+  const name = wiring?.document()?.devices.find((device) => device.id === ids[0])?.name ?? "the Block";
+  editHost.peek()?.say(ids.length === 1 ? `Drag ${name} to its new place` : `Drag one of the ${ids.length} Blocks to move them`);
 }
 
 function bindCard(card: HTMLElement): void {

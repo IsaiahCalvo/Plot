@@ -21,7 +21,7 @@ export const SYSTEM_DIAGRAM_SECTION = "C";
 export const SYSTEM_DIAGRAM_TITLE = "System Diagram";
 export const NETWORK_LABEL = "Network";
 export const EMPTY_NOTE =
-  "This job has no Devices yet. Type a product in each box. Move, copy or delete boxes and lines with the draw tools.";
+  "This job has no Blocks yet. Type a product in each box. Move, copy or delete boxes and lines with the draw tools.";
 export const EMPTY_BOXES: readonly { readonly label: string; readonly side: Side }[] = [
   { label: "Server", side: "above" },
   { label: "Workstation", side: "above" },
@@ -59,7 +59,7 @@ export function productLabel(host: SystemDiagramHost, device: Device): string {
   const subtitle = typical?.subtitle.trim();
   if (subtitle) return subtitle;
   const block = host.stencil.blocks.find((item) => item.id === device.blockId);
-  return categoryName(host.stencil, block) || block?.name || "Device";
+  return categoryName(host.stencil, block) || block?.name || "Block";
 }
 
 function sideOf(host: SystemDiagramHost, device: Device, label: string): Side {

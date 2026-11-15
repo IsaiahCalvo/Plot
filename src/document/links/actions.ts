@@ -86,7 +86,7 @@ function openEndsAt(runs: readonly CableRun[], equipmentId: string): CableRun[] 
 }
 
 function checkEnd(host: LinkHost, end: RunEnd): RunEnd {
-  if (end.kind === "device") need(host.devices, end.deviceId, "Device");
+  if (end.kind === "device") need(host.devices, end.deviceId, "Block");
   if (end.kind === "port" || end.kind === "equipment") need(equipmentOf(host), end.equipmentId, "equipment");
   if (end.kind === "port") return { ...end, port: end.port.trim() };
   return end;
@@ -154,7 +154,7 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       return { cableRuns: [...runsOf(host), { ...action.run, id: action.run.id ?? newId("run"), a: checkEnd(host, action.run.a), b: checkEnd(host, action.run.b) }] };
     case "deleteRun": {
       const run = need(runsOf(host), action.runId, "cable");
-      if (run.slot) throw new LinkError("This cable comes from the Device's cable list; change the list instead");
+      if (run.slot) throw new LinkError("This cable comes from the Block's cable list; change the list instead");
       return { cableRuns: runsOf(host).filter((item) => item.id !== action.runId) };
     }
     case "setRunEnd":
@@ -164,7 +164,7 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       let list = equipment;
       let target: Equipment;
       if ("deviceId" in action.on) {
-        const device = need(host.devices, action.on.deviceId, "Device");
+        const device = need(host.devices, action.on.deviceId, "Block");
         const mine = equipment.find((item) => item.deviceId === device.id);
         target = mine ?? { id: newId("eq"), kind: action.on.asKind ?? "panel", name: device.name, closetId: null, deviceId: device.id };
         if (!mine) list = [...equipment, target];
@@ -197,7 +197,7 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       // The same switch the cables just landed on: a new switch is made once, never twice.
       const made = main ? { target: main } : (() => { const one = landTarget({ ...host, equipment }, action.on); equipment = one.list; return one; })();
       const ports = new Map(action.panels.map((panel) => [panel.deviceId, panel.port.trim()]));
-      for (const deviceId of ports.keys()) need(host.devices, deviceId, "Device");
+      for (const deviceId of ports.keys()) need(host.devices, deviceId, "Block");
       const taken = new Set(cableRuns.map((run) => run.id));
       const panelRuns = [...ports].filter(([deviceId]) => !cableRuns.some((run) => run.slot === PATCH_SLOT && run.a.kind === "device" && run.a.deviceId === deviceId)).map(([deviceId, port]): CableRun => {
         let id = `run:${deviceId}:${PATCH_SLOT}`;
@@ -260,7 +260,7 @@ function landTarget(host: LinkHost, on: LandTarget): { target: Equipment; list: 
   const equipment = equipmentOf(host);
   if ("equipmentId" in on) return { target: need(equipment, on.equipmentId, "equipment"), list: equipment };
   if ("deviceId" in on) {
-    const device = need(host.devices, on.deviceId, "Device");
+    const device = need(host.devices, on.deviceId, "Block");
     const mine = equipment.find((item) => item.deviceId === device.id);
     if (mine) return { target: mine, list: equipment };
     // A Switch Device in a pole is its NetWay: four ports and its model (UI audit 18).

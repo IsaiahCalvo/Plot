@@ -33,15 +33,15 @@ export function resizeDeviceOn(input: {
 }): Device[] {
   const current = input.devices.find((device) => device.id === input.deviceId);
   if (!current) {
-    throw new Error("That Device is not in this Project");
+    throw new Error("That Block is not in this Project");
   }
   if (current.placement.kind !== "placed" || current.placement.sheetId !== input.sheet.id) {
-    throw new Error("Resize a Device that is on this Sheet");
+    throw new Error("Resize a Block that is on this Page");
   }
   if (isLayerLocked(input.sheet.layerStates, current.layerId)) {
-    throw new Error("That Layer is locked on this Sheet");
+    throw new Error("That Layer is locked on this Page");
   }
-  const size = requireSize(input.widthIn, input.heightIn, "Device");
+  const size = requireSize(input.widthIn, input.heightIn, "Block");
   return input.devices.map((device) => {
     if (device.id !== current.id || device.placement.kind !== "placed") {
       return device;
@@ -66,12 +66,12 @@ export function resizeBlockOnSheetOn(input: {
     }
     found = true;
     if (isLayerLocked(input.sheet.layerStates, device.layerId)) {
-      throw new Error("That Layer is locked on this Sheet");
+      throw new Error("That Layer is locked on this Page");
     }
     return { ...device, sizeOverride: true as const, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
   });
   if (!found) {
-    throw new Error("That Block has no drop on this Sheet");
+    throw new Error("That Block has no drop on this Page");
   }
   return next;
 }
@@ -87,16 +87,16 @@ export function resizeSheetByRatioOn(input: {
       return device;
     }
     if (isLayerLocked(input.sheet.layerStates, device.layerId)) {
-      throw new Error("That Layer is locked on this Sheet");
+      throw new Error("That Layer is locked on this Page");
     }
     const widthIn = device.placement.widthIn * ratio;
     const heightIn = device.placement.heightIn * ratio;
-    const size = requireSize(widthIn, heightIn, "Device");
+    const size = requireSize(widthIn, heightIn, "Block");
     return { ...device, sizeOverride: true as const, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
   });
   const shapes: Shape[] = input.sheet.shapes.map((shape) => {
     if (isLayerLocked(input.sheet.layerStates, shape.layerId)) {
-      throw new Error("That Layer is locked on this Sheet");
+      throw new Error("That Layer is locked on this Page");
     }
     return scaleShape(shape, ratio);
   });

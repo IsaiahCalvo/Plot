@@ -25,11 +25,11 @@ export async function checkElementsFace(ctx, page) {
   const faces = await page.$$eval('[data-dock-group="g-elements"] .dock-grid [data-desk-tool]', (els) => els.map((el) => el.getAttribute("data-desk-tool")));
   const tip = await page.getAttribute('[data-dock-group="g-elements"] .dock-grid [data-desk-tool="divider"]', "data-tip").catch(() => null);
   const key = await page.getAttribute('[data-dock-group="g-elements"] .dock-grid [data-desk-tool="divider"]', "data-tip-key").catch(() => null);
-  ctx.report("elements-four-faces", faces.join(",") === "wall,opening,zone,divider" && tip === "Zone divider" && /DV/.test(key ?? ""), { faces, tip, key });
+  ctx.report("elements-four-faces", faces.join(",") === "wall,opening,zone,divider" && tip === "Location divider" && /DV/.test(key ?? ""), { faces, tip, key });
   await page.click('[data-flyout="g-elements"]');
   await page.waitForTimeout(200);
   const menu = await page.textContent('[data-dock-group="g-elements"] .dock-menu').catch(() => "");
-  ctx.report("elements-menu-has-divider", /Zone divider/.test(menu ?? "") && /DV/.test(menu ?? ""), { menu: (menu ?? "").replace(/\s+/g, " ").trim() });
+  ctx.report("elements-menu-has-divider", /Location divider/.test(menu ?? "") && /DV/.test(menu ?? ""), { menu: (menu ?? "").replace(/\s+/g, " ").trim() });
   await ctx.shot(page, "elements-menu");
   await page.keyboard.press("Escape");
 }

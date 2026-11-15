@@ -126,6 +126,6 @@ describe("words", () => {
     await ok("device", "delete", JOB, "C-1-01");
     expect((await ok("undo", JOB, "--dry-run")).label).toBe("Undo Delete C-1-01");
     await ok("sheet", "delete", JOB, "B02");
-    expect((await ok("undo", JOB, "--dry-run")).label).toBe("Undo Delete Sheet B02");
+    expect((await ok("undo", JOB, "--dry-run")).label).toBe("Undo Delete Page B02");
   });
 });

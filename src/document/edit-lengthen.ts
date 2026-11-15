@@ -69,7 +69,7 @@ export function lengthenedGeom(shape: Shape, click: Point, mode: LengthenMode, v
     return atEnd ? { ...geom, endRad: normalizeAngle(geom.startRad + next) } : { ...geom, startRad: normalizeAngle(geom.endRad - next) };
   }
   if (geom.kind === "line" || geom.kind === "arrow") throw new Error("Straighten that bent Line before you lengthen it");
-  if (geom.kind === "polyline" || geom.kind === "rectangle" || geom.kind === "circle") throw new Error("Lengthen leaves closed Shapes alone");
+  if (geom.kind === "polyline" || geom.kind === "rectangle" || geom.kind === "circle") throw new Error("Lengthen leaves closed Annotations alone");
   throw new Error("Lengthen works on a Line, an Arrow, an open Polyline, or an Arc");
 }
 

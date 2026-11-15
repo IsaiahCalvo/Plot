@@ -14,7 +14,7 @@ function labelFor(actions: readonly GridEditAction[], before: PlotDocument, next
   const first = actions[0];
   if (actions.length === 1 && first) {
     if (first.type === "editScheduleField" && first.field === "tag") {
-      return `Rename Device ${first.value}`;
+      return `Rename Block ${first.value}`;
     }
     // "Edit C-1-02: Description", not "Edit a schedule cell" (round 7 review).
     return nameTheStep(historyLabel(first) ?? "Edit a schedule cell", first, before, next);

@@ -34,7 +34,7 @@ describe("a key plan picture of his own", () => {
 
   it("is refused off a plan Sheet and at a silly size", () => {
     const doc = newProjectDocument({ name: "Franklin" });
-    expect(() => act(doc, { type: "setOwnKeyPlan", sheetId: "A1", size: { widthIn: 2, heightIn: 1 } } as PlotAction)).toThrow(/Only a plan Sheet/);
+    expect(() => act(doc, { type: "setOwnKeyPlan", sheetId: "A1", size: { widthIn: 2, heightIn: 1 } } as PlotAction)).toThrow(/Only a plan Page/);
     expect(() => act(doc, { type: "setOwnKeyPlan", sheetId: "B1", size: { widthIn: 20, heightIn: 1 } } as PlotAction)).toThrow(/0\.5 to 6/);
   });
 });

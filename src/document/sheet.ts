@@ -488,7 +488,7 @@ export function notAFloorPlanMessage(document: PlotLike, sheet: Pick<Sheet, "id"
   const plans = allSheets(document).filter(holdsDevices).map((one) => drawingNumber(one.id));
   const head = `${drawingNumber(sheet.id)} is not a floor plan.`;
   if (plans.length === 0) return `${head} This job has no floor plan yet, so add one first.`;
-  return `${head} ${verb} Devices ${verb === "Move" ? "to" : "on"} ${orList(plans)}.`;
+  return `${head} ${verb} Blocks ${verb === "Move" ? "to" : "on"} ${orList(plans)}.`;
 }
 
 export function findSheet(document: PlotLike, sheetId: string): Sheet | undefined {

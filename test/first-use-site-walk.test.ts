@@ -32,7 +32,7 @@ describe("a closet's tag, once set down on the plan", () => {
     const sheet = allSheets(doc).find((item) => item.id === "B1")!;
     const html = renderSelectionSectionHtml({ document: doc, sheet, tool: "select" });
     expect(html).toContain('class="pp-next"');
-    expect(html.indexOf('class="pp-next"')).toBeLessThan(html.indexOf(">Device<"));
+    expect(html.indexOf('class="pp-next"')).toBeLessThan(html.indexOf(">Block<"));
   });
 });
 

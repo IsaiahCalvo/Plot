@@ -134,7 +134,7 @@ function frontSources(doc: PlotDocument, recipe: "cover" | "legend" | "drawingLi
   if (recipe === "cover") {
     return made(recipe, "Plot fills the cover from the job.", [
       { label: "Project", words: doc.project.name || "No name yet", go: { kind: "field", field: "tb:projectName" } },
-      { label: "Site", words: "Title block, on every Sheet", go: { kind: "field", field: "tb:site" } },
+      { label: "Site", words: "Title block, on every Page", go: { kind: "field", field: "tb:site" } },
       { label: "Submittal", words: "Cover settings below", go: { kind: "field", field: "front-submittalNumber" } },
       { label: "Date", words: (doc.issues ?? []).length > 0 ? "The newest issue" : "Today, until you issue the set" },
     ], "Double-click a line on the page to change it.");
@@ -150,8 +150,8 @@ function frontSources(doc: PlotDocument, recipe: "cover" | "legend" | "drawingLi
   // Drafts (Sheet.inSet false, slice 19) have no row, so the count is the set's.
   const sheets = doc.sections.reduce((sum, section) => sum + section.sheets.filter((sheet) => sheet.inSet !== false).length, 0);
   const drafts = doc.sections.reduce((sum, section) => sum + section.sheets.filter((sheet) => sheet.inSet === false).length, 0);
-  return made(recipe, "Plot lists every Sheet in the set.", [
-    { label: "Sheets", words: drafts ? `${plural(sheets, "Sheet")}, ${plural(drafts, "draft")}` : plural(sheets, "Sheet"), go: { kind: "pane", pane: "sheets" } },
+  return made(recipe, "Plot lists every Page in the set.", [
+    { label: "Pages", words: drafts ? `${plural(sheets, "Page")}, ${plural(drafts, "draft")}` : plural(sheets, "Page"), go: { kind: "pane", pane: "sheets" } },
     { label: "Revisions", words: (doc.issues ?? []).length > 0 ? plural((doc.issues ?? []).length, "issue") : "None yet" },
   ], "");
 }
@@ -170,11 +170,11 @@ function riserSources(doc: PlotDocument, sheet: Sheet): PageSources {
   // Radio hops count beside the cabled runs (Paramus poles, job 44): "1 backbone, 2 wireless links".
   const wireless = model.backbones.filter(isWirelessBackbone).length;
   const runs = [plan.backbones.length ? plural(plan.backbones.length, "backbone") : "", wireless ? plural(wireless, "wireless link") : ""].filter(Boolean).join(", ");
-  return made("riser", "Plot draws the riser from your closets and Devices.", [
+  return made("riser", "Plot draws the riser from your closets and Blocks.", [
     { label: "Closets", words: closetWords, go: { kind: "pane", pane: "closets" } },
     { label: "Backbones", words: runs || "None yet", go: { kind: "pane", pane: "closets" } },
-    { label: "Devices", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
-  ], "Double-click a closet to change it, or a cable run to select its Devices.");
+    { label: "Blocks", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
+  ], "Double-click a closet to change it, or a cable run to select its Blocks.");
 }
 
 function diagramSources(doc: PlotDocument): PageSources {
@@ -183,11 +183,11 @@ function diagramSources(doc: PlotDocument): PageSources {
   const all = [...model.above, ...model.below, ...model.apart];
   const devices = placedCount(doc, new Set(ids(all)));
   const count = (nodes: readonly DiagramNode[]): number => nodes.reduce((sum, node) => sum + 1 + count(node.children), 0);
-  return made("systemDiagram", "Plot draws the system diagram from the Devices on the job.", [
-    { label: "Devices", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
-    { label: "Groups", words: plural(count(all), "kind of Device") },
+  return made("systemDiagram", "Plot draws the system diagram from the Blocks on the job.", [
+    { label: "Blocks", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
+    { label: "Groups", words: plural(count(all), "kind of Block") },
     { label: "Network", words: model.byOthers ? "By others" : "On this job", go: { kind: "pane", pane: "closets" } },
-  ], "To move the symbols yourself, use Detach: the page becomes Shapes you can drag.");
+  ], "To move the symbols yourself, use Detach: the page becomes Annotations you can drag.");
 }
 
 /** The Patching Schedule's table to open, on the Sheet it rides (set-schedules/sheets.ts, `patchingRide`). */
@@ -209,9 +209,9 @@ function wallSources(doc: PlotDocument, sheet: Sheet, recipe: "wallLayout" | "en
   const closets = closetsOf(doc);
   const from: PageLink[] = keys.map((key) => {
     const closet = closets.find((one) => one.key === key);
-    return { label: closet?.name ?? "Closet", words: closet ? `${plural(closet.field.length, "Device")} home here` : "", go: { kind: "closet", key } };
+    return { label: closet?.name ?? "Closet", words: closet ? `${plural(closet.field.length, "Block")} home here` : "", go: { kind: "closet", key } };
   });
-  return made(recipe, "Plot lays out each closet from the Devices that home there.", from, "Double-click a closet to change its wall, rack and gear.");
+  return made(recipe, "Plot lays out each closet from the Blocks that home there.", from, "Double-click a closet to change its wall, rack and gear.");
 }
 
 function panelSources(doc: PlotDocument, sheet: Sheet): PageSources {
@@ -225,15 +225,15 @@ function panelSources(doc: PlotDocument, sheet: Sheet): PageSources {
   const from: PageLink[] = builds.map((build) => ({ label: "Panel", words: `${build.panel.tag}, ${plural(build.landings.length, "door")}`, go: { kind: "device", id: build.panel.device.id } }));
   const typicals = [...new Map(builds.flatMap((build) => build.landings.flatMap((landing) => (landing.door.typical ? [[landing.door.typical.id, landing.door.typical] as const] : [])))).values()];
   for (const typical of typicals) from.push({ label: "Typical", words: `${typicalCode(typical)} ${typicalWords(typical)}`.trim(), go: { kind: "typical", id: typical.id } });
-  return made("panelType", "Plot builds the panel from the doors that land on it.", from, "Double-click a board or a door's row to open that Device.");
+  return made("panelType", "Plot builds the panel from the doors that land on it.", from, "Double-click a board or a door's row to open that Block.");
 }
 
 function detailSources(doc: PlotDocument, sheet: Sheet): PageSources {
   const from: PageLink[] = typicalsOnDetailSheet(doc, sheet).map((typical) => {
     const used = doc.devices.filter((device) => device.placement.kind === "placed" && deviceTypical(doc, device)?.id === typical.id).length;
-    return { label: typicalCode(typical), words: `${typicalWords(typical)}${used ? `, ${plural(used, "Device")}` : ""}`, go: { kind: "typical", id: typical.id } };
+    return { label: typicalCode(typical), words: `${typicalWords(typical)}${used ? `, ${plural(used, "Block")}` : ""}`, go: { kind: "typical", id: typical.id } };
   });
-  return made("details", "Plot draws each Typical your Devices use.", from, "Double-click a detail to open its Typical.");
+  return made("details", "Plot draws each Typical your Blocks use.", from, "Double-click a detail to open its Typical.");
 }
 
 function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "patching"): PageSources {
@@ -247,11 +247,11 @@ function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "
   const here = pages < 2 ? rows : kind
     ? (setScheduleLayout(doc, kind).pages[Math.max(0, setSchedulePageOf(doc.sections, sheet))]?.lines ?? []).filter((line) => line.kind === "row").length
     : rowsOnPatchingSheet(doc, patchingPageIndex(sheet)).length;
-  const total = plural(rows, kind ? SET_SCHEDULE_INFO[kind].unit : "Device");
+  const total = plural(rows, kind ? SET_SCHEDULE_INFO[kind].unit : "Block");
   const words = pages < 2 ? total : `${here} of ${total}`;
   // The short schedules that share this Sheet (set-schedules/sheets.ts), each with its own table to open.
   const riders: PageLink[] = [...setScheduleRiders(sheet).map((rider): PageLink => ({ label: "Table", words: SET_SCHEDULE_INFO[rider].title, go: { kind: "schedule", schedule: rider as OpenScheduleKind } })), ...patchingLink(doc, sheet)];
-  return made(recipe, riders.length > 0 ? "Plot fills these tables from your Devices. Short ones share a Sheet." : "Plot fills the table from your Devices.", [
+  return made(recipe, riders.length > 0 ? "Plot fills these tables from your Blocks. Short ones share a Page." : "Plot fills the table from your Blocks.", [
     { label: "Rows", words },
     { label: "Table", words: title, go: { kind: "schedule", schedule } },
     ...riders,
@@ -267,7 +267,7 @@ function sheetSources(doc: PlotDocument, sheet: Sheet): PageSources {
       recipe: "sheet",
       generated: false,
       heading: "Your table",
-      lead: `${page}You type or paste its rows. Plot prints them in the schedule style and adds a Sheet when they run long.`,
+      lead: `${page}You type or paste its rows. Plot prints them in the schedule style and adds a Page when they run long.`,
       from: [
         { label: "Rows", words: plural(custom.table.rows.length, "row") },
         { label: "Table", words: `Open ${custom.table.title}`, go: { kind: "schedule", schedule: customKind(custom.table.id) } },
@@ -276,15 +276,15 @@ function sheetSources(doc: PlotDocument, sheet: Sheet): PageSources {
     };
   }
   if (!holdsDevices(sheet)) {
-    return { recipe: sheet.kind === "plan" ? "plan" : "sheet", generated: false, heading: "Your Sheet", lead: "You draw this Sheet. Plot keeps what you put on it.", from: [], hint: "" };
+    return { recipe: sheet.kind === "plan" ? "plan" : "sheet", generated: false, heading: "Your Page", lead: "You draw this Page. Plot keeps what you put on it.", from: [], hint: "" };
   }
   const here = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length;
   return {
     recipe: "plan",
     generated: false,
-    heading: "Your Sheet",
-    lead: "You draw this plan. Plot reads its Devices into the riser, schedules and details.",
-    from: [{ label: "Devices", words: here ? `${here} on this Sheet` : "None yet" }],
+    heading: "Your Page",
+    lead: "You draw this plan. Plot reads its Blocks into the riser, schedules and details.",
+    from: [{ label: "Blocks", words: here ? `${here} on this Page` : "None yet" }],
     hint: "Double-click the plan to work in it.",
   };
 }
@@ -302,9 +302,9 @@ export function pageSources(doc: PlotDocument, sheet: Sheet): PageSources {
     case "systemDiagram":
       return diagramSources(doc);
     case "photos":
-      return made("photos", "Plot lays out this page from the photos on the Devices.", [
-        { label: "Photos", words: plural(photoCardsOnSheet(doc, sheet).length, "Device photo") },
-      ], "Double-click a photo to pick its Device. Its photo and note are in the panel on the right.");
+      return made("photos", "Plot lays out this page from the photos on the Blocks.", [
+        { label: "Photos", words: plural(photoCardsOnSheet(doc, sheet).length, "Block photo") },
+      ], "Double-click a photo to pick its Block. Its photo and note are in the panel on the right.");
     case "wallLayout":
     case "enclosureSchedule":
       return wallSources(doc, sheet, recipe);

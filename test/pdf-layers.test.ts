@@ -97,7 +97,7 @@ describe("each Plot Layer is a layer in the issued PDF", () => {
   it("names one PDF layer per Layer the Sheet draws on, all on, in the job's order", async () => {
     const read = await readPdf(await renderIssuePdf(richPlan()));
     const names = read.layers.map((layer) => layer.name);
-    for (const name of ["Cameras", "WAPs", "Notes", "Markers", "Shapes", "Dimensions", "Walls", "Openings", "Zones", "Pathways"]) expect(names).toContain(name);
+    for (const name of ["Cameras", "WAPs", "Notes", "Keynotes", "Annotations", "Dimensions", "Walls", "Openings", "Locations", "Pathways"]) expect(names).toContain(name);
     expect(read.layers.every((layer) => layer.on)).toBe(true);
     // The Layers panel's order: Cameras before WAPs before Notes before Walls.
     expect(names.indexOf("Cameras")).toBeLessThan(names.indexOf("WAPs"));
@@ -108,12 +108,12 @@ describe("each Plot Layer is a layer in the issued PDF", () => {
   it("puts each word in its own Layer's PDF layer, and the title block in none", async () => {
     const read = await readPdf(await renderIssuePdf(richPlan()));
     expect(layerOf(read, 0, "C-1-01")).toEqual(["Cameras"]);
-    expect(layerOf(read, 0, "Library 103")).toEqual(["Zones"]);
+    expect(layerOf(read, 0, "Library 103")).toEqual(["Locations"]);
     expect(layerOf(read, 0, "IDF-1")).toEqual(["Pathways"]);
     expect(layerOf(read, 0, "Verify mounting height.")).toEqual(["Notes"]);
     // A keyed note: its number in the Marker's oval on the plan, and again beside the note in the list.
     const numbers = read.words[0]!.filter((word) => /^\d+$/.test(word.text.trim())).map((word) => word.layer);
-    expect(numbers).toContain("Markers");
+    expect(numbers).toContain("Keynotes");
     expect(numbers).toContain("Notes");
     // The title block and frame stay on whatever a reader switches off.
     expect(layerOf(read, 0, "Layers").length).toBeGreaterThan(0);

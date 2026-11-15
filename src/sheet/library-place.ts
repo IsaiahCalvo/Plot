@@ -128,7 +128,7 @@ function place(symbolId: string, clientX: number, clientY: number): boolean {
   const sheet = c ? sheetOnDesk(c.document) : undefined;
   const symbol = librarySymbol(symbolId);
   if (!c || !viewport || !sheet || !symbol) {
-    c?.onRejected("Open a Sheet to place a symbol");
+    c?.onRejected("Open a Page to place a symbol");
     return false;
   }
   // The one screen-to-plan mapping, both cameras and a turned view's turn.

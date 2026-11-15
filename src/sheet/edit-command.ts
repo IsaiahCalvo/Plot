@@ -213,7 +213,7 @@ export function finishPicking(): void {
   if (!s || !s.picking) return;
   const items = currentItems();
   if (items.length === 0) {
-    say("Pick at least one Shape or Device first");
+    say("Pick at least one Annotation or Block first");
     return;
   }
   s.picking = false;

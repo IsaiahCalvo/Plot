@@ -102,7 +102,7 @@ describe("the model checker", () => {
     expect(words).toContain("Missing: C-1-01 points at a Typical that is not in this job.");
     expect(words).toContain("Missing: C-1-01 is sent to a closet that is gone.");
     expect(words.some((text) => /^Missing: cable .* lands on something that is gone\.$/.test(text))).toBe(true);
-    expect(words.some((text) => /^Missing: cable .*'s pathway is drawn on a Sheet that is gone\.$/.test(text))).toBe(true);
+    expect(words.some((text) => /^Missing: cable .*'s pathway is drawn on a Page that is gone\.$/.test(text))).toBe(true);
   });
 
   it("deleting a closet opens nothing and leaves no id behind", () => {
@@ -121,7 +121,7 @@ describe("the model checker", () => {
     const raw = JSON.parse(serializePlot(doc)) as Record<string, any>;
     raw.devices[1].name = "C-1-01";
     doc = parsePlot(JSON.stringify(raw));
-    expect(texts(doc)).toContain("Tag: 2 Devices are tagged C-1-01.");
+    expect(texts(doc)).toContain("Tag: 2 Blocks are tagged C-1-01.");
     expect(texts(doc)).toContain("Tag: C-1-01 is typed by hand; its Series and floor would give C-1-02.");
   });
 });

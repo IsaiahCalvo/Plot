@@ -88,7 +88,7 @@ function riserFacts(doc: PlotDocument): (item: string, prop: string, kind?: stri
     const group = groups.get(item);
     const sheetIds = drawn.filter((one) => one.labels.has(item)).map((one) => one.id);
     const what = prop === "words" ? "Retyped label" : "Moved label";
-    if (!group) return { words: `${what}: a group of Devices no longer on the riser`, used: false, sheetIds };
+    if (!group) return { words: `${what}: a group of Blocks no longer on the riser`, used: false, sheetIds };
     const where = names.get(group.closetId);
     return { words: `${what}: ${where ? `${where}, ` : ""}${shortHead(group.words?.split("\n")[0] ?? group.head)}`, used: sheetIds.length > 0, sheetIds };
   };
@@ -102,7 +102,7 @@ function legendFacts(doc: PlotDocument): (blockId: string, prop: string, value: 
     const hidden = value === true;
     if (!row) {
       const what = prop === "words" ? "Reworded" : prop === "order" ? "Moved" : hidden ? "Hid" : "Added";
-      return { words: `${what} a Legend row for a symbol no longer in the Stencil`, used: false, sheetIds: [] };
+      return { words: `${what} a Legend row for a symbol no longer in the Template`, used: false, sheetIds: [] };
     }
     const name = `${row.code && row.code !== row.plotName ? `${row.code} ` : ""}${row.plotName}`;
     const sheetIds = sheet ? [sheet.id] : [];

@@ -81,7 +81,7 @@ function newSheet(host: Host, action: Extract<HandGearAction, { type: "addHandLa
 
 function sheetOf(host: Host, id: string): Sheet & { handLayout: HandLayout } {
   const sheet = host.sections.flatMap((s) => s.sheets).find((s) => s.id === id);
-  if (!sheet) throw new HandGearError(`There is no Sheet ${id}.`);
+  if (!sheet) throw new HandGearError(`There is no Page ${id}.`);
   if (!sheet.handLayout) throw new HandGearError(`${id} is not a layout you draw yourself.`);
   return sheet as Sheet & { handLayout: HandLayout };
 }
@@ -94,7 +94,7 @@ const cleanTag = (tag: string) => tag.replace(/\s+/g, " ").trim().slice(0, 40);
 
 function boxOf(layout: HandLayout, ref: string): HandBox {
   const box = findBox(layout, ref);
-  if (!box) throw new HandGearError(`There is no box "${ref}" on this Sheet.`);
+  if (!box) throw new HandGearError(`There is no box "${ref}" on this Page.`);
   return box;
 }
 
@@ -171,7 +171,7 @@ function editBox(host: Host, a: Extract<HandGearAction, { type: "editHandBox" }>
   let next: HandBox = box;
   if (a.tag !== undefined) {
     const tag = cleanTag(a.tag);
-    if (tag && layout.boxes.some((b) => b.id !== box.id && b.tag.toLowerCase() === tag.toLowerCase())) throw new HandGearError(`${tag} is already on this Sheet. Pick another tag.`);
+    if (tag && layout.boxes.some((b) => b.id !== box.id && b.tag.toLowerCase() === tag.toLowerCase())) throw new HandGearError(`${tag} is already on this Page. Pick another tag.`);
     next = { ...next, tag };
   }
   if (a.byOthers !== undefined) {

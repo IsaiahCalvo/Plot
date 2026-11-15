@@ -102,11 +102,11 @@ describe("completeness: a schedule row deletes its Device", () => {
     const target = {} as Parameters<typeof scheduleContextItems>[0]["target"];
     const items = scheduleContextItems({ deviceId: "dev-1", target, onShow: () => undefined, onDelete: (id) => deleted.push(id) });
     const titles = items.map((item) => item.title);
-    expect(titles.slice(0, 2)).toEqual(["Show on plan", "Delete Device…"]);
+    expect(titles.slice(0, 2)).toEqual(["Show on plan", "Delete Block…"]);
     items[1]!.onclick?.();
     expect(deleted).toEqual(["dev-1"]);
     const blank = scheduleContextItems({ deviceId: null, target, onShow: () => undefined, onDelete: () => undefined });
-    expect(blank.map((item) => item.title)).not.toContain("Delete Device…");
+    expect(blank.map((item) => item.title)).not.toContain("Delete Block…");
   });
 });
 
@@ -139,6 +139,6 @@ describe("completeness: an Unplaced Device goes onto the plan", () => {
     expect(placed.name).toBe(device.name);
     expect(placed.placement).toMatchObject({ kind: "placed", sheetId: "B1", xIn: 5, yIn: 4, widthIn: 0.375, heightIn: 0.375 });
     expect(undone.devices.find((item) => item.id === device.id)!.placement.kind).toBe("unplaced");
-    expect(() => run(after, { type: "placeUnplacedDevice", sheetId: "B1", deviceId: device.id, xIn: 5, yIn: 4 })).toThrow(/already on a Sheet/);
+    expect(() => run(after, { type: "placeUnplacedDevice", sheetId: "B1", deviceId: device.id, xIn: 5, yIn: 4 })).toThrow(/already on a Page/);
   });
 });

@@ -364,7 +364,7 @@ describe("Trim", () => {
         document,
         action: { type: "trimAt", sheetId: "B1", xIn: 10, yIn: 8 },
       }),
-    ).toThrow(/Device/);
+    ).toThrow(/Block/);
     const onlyLine = applyAction({
       document: withSheet(),
       action: { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 4 }, b: { xIn: 8, yIn: 4 } },

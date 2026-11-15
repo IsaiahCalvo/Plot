@@ -52,7 +52,7 @@ export class SheetActionError extends Error {
 
 function sectionOf(host: SheetHost, sheetId: string): SectionLike {
   const section = host.sections.find((item) => item.sheets.some((sheet) => sheet.id === sheetId));
-  if (!section) throw new SheetActionError(`Sheet ${sheetId} is not in this Project`);
+  if (!section) throw new SheetActionError(`Page ${sheetId} is not in this Project`);
   return section;
 }
 
@@ -194,10 +194,10 @@ function dropMatchTargets(sheet: Sheet, gone: ReadonlySet<string>): Sheet {
  * "Delete C01?" question, so it never asks and then refuses (bughunt 12).
  */
 export function sheetDeleteRefusal(sheet: Sheet): string | null {
-  if (isRiserSheet(sheet)) return "Plot draws the riser from your closets and the Devices placed on the plans. It goes only when the job has no closet or no placed Device.";
-  if (isSystemDiagramSheet(sheet)) return "Plot draws the System Diagram from the Devices on the job. To leave it out of the set, turn off Sheet in Set. To draw your own, use Detach.";
-  if (isPhotoSheet(sheet)) return "Plot lays out the photo Sheets from the Devices' photos. To drop one, take the photos off its Devices. To leave it out of the set, turn off Sheet in Set.";
-  if (isDetailSheet(sheet)) return "Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.";
+  if (isRiserSheet(sheet)) return "Plot draws the riser from your closets and the Blocks placed on the plans. It goes only when the job has no closet or no placed Block.";
+  if (isSystemDiagramSheet(sheet)) return "Plot draws the System Diagram from the Blocks on the job. To leave it out of the set, turn off Sheet in Set. To draw your own, use Detach.";
+  if (isPhotoSheet(sheet)) return "Plot lays out the photo Pages from the Blocks' photos. To drop one, take the photos off its Blocks. To leave it out of the set, turn off Sheet in Set.";
+  if (isDetailSheet(sheet)) return "Plot lays out Detail Pages from the Typicals in use. To drop one, unpin its Typical or take it off its Blocks.";
   return null;
 }
 
@@ -258,12 +258,12 @@ export function clampMoveIndex(host: Pick<SheetHost, "sections">, sheetId: strin
  * sentence (control sweep 4: they were offered, then always refused).
  */
 export function sheetMoveRefusal(sheet: Sheet): string | null {
-  if (isPatchingSheet(sheet)) return `Plot numbers the Patching Schedule's Sheets in Section ${PATCHING_SECTION}, after your own Sheets`;
-  if (isRiserSheet(sheet)) return "Riser Sheets stay in floor order at the start of Section C";
-  if (isSystemDiagramSheet(sheet)) return "The System Diagram stays after the riser Sheets in Section C";
-  if (isPhotoSheet(sheet)) return "Photo Sheets stay in Sheet and tag order in Section P";
-  if (isDetailSheet(sheet)) return "Detail Sheets stay in code order at the end of their Section";
-  if (isSetScheduleSheet(sheet)) return "A schedule's Sheets stay together in their Section, ahead of the detail Sheets";
+  if (isPatchingSheet(sheet)) return `Plot numbers the Patching Schedule's Pages in Section ${PATCHING_SECTION}, after your own Pages`;
+  if (isRiserSheet(sheet)) return "Riser Pages stay in floor order at the start of Section C";
+  if (isSystemDiagramSheet(sheet)) return "The System Diagram stays after the riser Pages in Section C";
+  if (isPhotoSheet(sheet)) return "Photo Pages stay in Page and tag order in Section P";
+  if (isDetailSheet(sheet)) return "Detail Pages stay in code order at the end of their Section";
+  if (isSetScheduleSheet(sheet)) return "A schedule's Pages stay together in their Section, ahead of the detail Pages";
   return null;
 }
 

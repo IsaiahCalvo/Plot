@@ -93,8 +93,8 @@ export function renderStencilHtml(input: {
     })
     .join("");
   return `
-    <aside class="rail rail-left" data-stencil data-stencil-view="${libraryView.tab}" aria-label="Stencil">
-      <div class="panel-head stencil-head"><h2 class="sr-only">Stencil</h2>${stencilTabsHtml()}<span class="grow"></span>${paneCloseHtml()}</div>
+    <aside class="rail rail-left" data-stencil data-stencil-view="${libraryView.tab}" aria-label="Template">
+      <div class="panel-head stencil-head"><h2 class="sr-only">Template</h2>${stencilTabsHtml()}<span class="grow"></span>${paneCloseHtml()}</div>
       ${renderLibraryPaneHtml()}
       <div class="search-row">
         <label class="search p-search">${icon("search", 14)}<span class="sr-only">Search Blocks</span>
@@ -148,7 +148,7 @@ function categoryHtml(document: PlotDocument, category: Category, pendingBlockId
     return "";
   }
   const hits = blocks.filter((block) => matches(document, block, category)).length;
-  const ip = category.ip ? `<span class="ip-badge" title="IP Devices get a row on the Patching Schedule">IP</span>` : "";
+  const ip = category.ip ? `<span class="ip-badge" title="IP Blocks get a row on the Patching Schedule">IP</span>` : "";
   if (mini) {
     return `
     <div class="cat is-mini" data-cat="${escapeAttr(category.id)}" ${hits === 0 ? "hidden" : ""}>
@@ -230,7 +230,7 @@ function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string 
   const ip = isIpBlock(document.stencil, block);
   const category = categoryOfBlock(document.stencil, block);
   const words = tileWords(document, block);
-  const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Device`;
+  const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Block`;
   return `
     <button type="button" class="tile${extra ? " is-more" : ""}" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}"${rank !== undefined && rank >= 0 ? ` data-rank="${rank}"` : ""} aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
       <span class="tile-fig">${figureSvg(block.figure)}</span>
@@ -264,7 +264,7 @@ export function renderDeleteDialogHtml(input: {
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-delete-cancel]" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         ${input.landed ? `<p class="dialog-sub" data-delete-landed>${escapeAttr(input.landed)}</p>` : ""}
-        <p class="dialog-sub">Renumber the tags after ${/^\d+ Devices$/.test(input.name) ? "them" : "it"}, or leave a gap in the numbers. Plot remembers your choice.</p>
+        <p class="dialog-sub">Renumber the tags after ${/^\d+ Blocks$/.test(input.name) ? "them" : "it"}, or leave a gap in the numbers. Plot remembers your choice.</p>
         ${input.issued ? `<p class="dialog-sub" data-delete-issued>Revision ${escapeAttr(input.issued)} is out with these tags. Renumber changes tags the installer already has.</p>` : ""}
         <div class="dialog-actions">
           <button type="button" class="secondary" data-delete-cancel>Cancel</button>
@@ -638,11 +638,11 @@ function startBlockDrag(input: {
       return;
     }
     if (target === "title-block") {
-      input.onDropRejected("Drop the Device in the Viewport, not on the title block");
+      input.onDropRejected("Drop the Block in the Viewport, not on the title block");
       return;
     }
     if (target === "notes") {
-      input.onDropRejected("Drop the Device in the Viewport, not on Notes");
+      input.onDropRejected("Drop the Block in the Viewport, not on Notes");
       return;
     }
     if (target !== "viewport" || !viewport) {
@@ -650,12 +650,12 @@ function startBlockDrag(input: {
         input.onPickBlock(input.pendingBlockId === input.blockId ? null : input.blockId);
         return;
       }
-      input.onDropRejected("Drop the Device in the Viewport");
+      input.onDropRejected("Drop the Block in the Viewport");
       return;
     }
     const sheet = sheetOnDesk(input.document);
     if (!sheet) {
-      input.onDropRejected("Drop the Device in the Viewport");
+      input.onDropRejected("Drop the Block in the Viewport");
       return;
     }
     // The one screen-to-plan mapping, both cameras and a turned view's turn.

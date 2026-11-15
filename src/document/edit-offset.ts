@@ -103,9 +103,9 @@ function offsetGeom(shape: Shape, through: Point, distanceIn: number | null): Sh
 
 export function offsetShapeOn(sheet: Sheet, input: { shapeId: string; through: Point; distanceIn?: number | null }): { sheet: Sheet; made: Shape } {
   const shape = sheet.shapes.find((item) => item.id === input.shapeId);
-  if (!shape) throw new Error("That Shape is not on this Sheet");
+  if (!shape) throw new Error("That Annotation is not on this Page");
   if (!canOffset(shape)) throw new Error("Offset works on a Line, a Wall, a Polyline, a Rectangle, a Circle, or an Arc");
-  if (isLayerLocked(sheet.layerStates, shape.layerId)) throw new Error("That Shape's Layer is locked on this Sheet. Unlock it in Layers to offset it.");
+  if (isLayerLocked(sheet.layerStates, shape.layerId)) throw new Error("That Annotation's Layer is locked on this Page. Unlock it in Layers to offset it.");
   const through = requireViewportPoint(sheet, input.through, "Offset");
   const typed = input.distanceIn ?? null;
   if (typed !== null && !(typed > 0 && Number.isFinite(typed))) throw new Error("Type an offset above 0");

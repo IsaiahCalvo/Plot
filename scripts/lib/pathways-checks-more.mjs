@@ -11,7 +11,7 @@ export async function checkEdit(ctx, page, file) {
   // A press on the route's long run between C-1-01 and C-1-03 picks it.
   await clickAt(page, vp, 20, 15.1);
   let text = await panelText(page);
-  ctx.report("pick-shows-pathway", /Pathway/.test(text) && /Devices \(3\)/.test(text) && /C-1-01/.test(text), { text: text.slice(0, 220) });
+  ctx.report("pick-shows-pathway", /Pathway/.test(text) && /Blocks \(3\)/.test(text) && /C-1-01/.test(text), { text: text.slice(0, 220) });
   await ctx.shot(page, "pathway-panel");
 
   // Drag the closet end to a new spot: one undo step puts it back.

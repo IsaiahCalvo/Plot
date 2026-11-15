@@ -220,7 +220,7 @@ function lengthenClick(d: EditDesk, shape: Shape, point: Point): void {
   const scale = scaleOf(d.sheet);
   const length = lengthOf(shape.geom);
   if (length === null) {
-    say(shape.geom.kind === "polyline" || shape.geom.kind === "rectangle" || shape.geom.kind === "circle" ? "Lengthen leaves closed Shapes alone" : "Click a Line, an open Polyline or an Arc", "error");
+    say(shape.geom.kind === "polyline" || shape.geom.kind === "rectangle" || shape.geom.kind === "circle" ? "Lengthen leaves closed Annotations alone" : "Click a Line, an open Polyline or an Arc", "error");
     return;
   }
   const mode = modeOf("lengthen") === "percent" ? "percent" : modeOf("lengthen") === "total" ? "total" : "delta";
@@ -269,7 +269,7 @@ function breakClick(d: EditDesk, shape: Shape | null, point: Point): void {
     repaint();
     return;
   }
-  sendVerb({ verb: "break", shapeId: picked, point: s.clicks?.[0] ?? point, second: point, mode: "gap" }, "Broke the Shape", false);
+  sendVerb({ verb: "break", shapeId: picked, point: s.clicks?.[0] ?? point, second: point, mode: "gap" }, "Broke the Annotation", false);
 }
 
 /**
@@ -314,7 +314,7 @@ export function breakKey(key: string): boolean {
   if (!s || !d || s.tool !== "break" || modeOf("break") !== "gap" || !s.shapes[0]) return false;
   if (key === "@") {
     const first = s.clicks?.[0];
-    if (first) sendVerb({ verb: "break", shapeId: s.shapes[0], point: first, second: first, mode: "gap" }, "Split the Shape", false);
+    if (first) sendVerb({ verb: "break", shapeId: s.shapes[0], point: first, second: first, mode: "gap" }, "Split the Annotation", false);
     return true;
   }
   if (key === "f" || key === "F") {
@@ -379,7 +379,7 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
   }
   const whole = (tool === "fillet" || tool === "chamfer") && modeOf("corners") === "polyline";
   if (!shape) {
-    say(tool === "offset" ? OFFSET_ASK : whole ? WHOLE_ASK : tool === "fillet" ? FILLET_ASK : tool === "chamfer" ? CORNER_ASK : "Click a Shape");
+    say(tool === "offset" ? OFFSET_ASK : whole ? WHOLE_ASK : tool === "fillet" ? FILLET_ASK : tool === "chamfer" ? CORNER_ASK : "Click an Annotation");
     return;
   }
   if (whole) {
@@ -423,7 +423,7 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
     return;
   }
   if (tool === "extend") sendVerb({ verb: "extend", shapeId: shape.id, point }, "Extended", false);
-  else if (tool === "break") sendVerb({ verb: "break", shapeId: shape.id, point, mode: modeOf("break") === "crossings" ? "crossings" : "point" }, "Split the Shape", false);
+  else if (tool === "break") sendVerb({ verb: "break", shapeId: shape.id, point, mode: modeOf("break") === "crossings" ? "crossings" : "point" }, "Split the Annotation", false);
   else if (tool === "divide") {
     const byLength = modeOf("divide") === "length";
     const size = byLength ? lengthArg("length", scale) : null;

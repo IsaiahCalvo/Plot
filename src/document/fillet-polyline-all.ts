@@ -53,7 +53,7 @@ export type PolylineCornersInput = { shapeId: string; tool: "fillet" | "chamfer"
 /** Every corner of the Polyline filleted (radius) or chamfered (distance). Throws when no corner has room. */
 export function allCornersOnPolyline(sheet: Sheet, input: PolylineCornersInput): Sheet {
   const word = input.tool === "fillet" ? "radius" : "distance";
-  if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) throw new Error("The Shapes Layer is locked on this Sheet. Unlock it in Layers first.");
+  if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) throw new Error("The Annotations Layer is locked on this Page. Unlock it in Layers first.");
   const shape = sheet.shapes.find((candidate) => candidate.id === input.shapeId);
   const line = shape ? outline(shape) : null;
   if (!shape || !line) throw new Error("Click a Polyline or a Rectangle");

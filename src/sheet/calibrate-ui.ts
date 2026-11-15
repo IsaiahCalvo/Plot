@@ -181,8 +181,8 @@ export function calibrateHint(sheet: Sheet): string {
   const session = calibrateSessionFor(sheet.id);
   if (!session) {
     return sheet.viewport.underlay
-      ? "Viewport · Drag the Underlay to nudge · Calibrate Drawing Scale · Esc returns to the Sheet"
-      : "Viewport · Drop a PDF or image · Esc returns to the Sheet";
+      ? "Viewport · Drag the Underlay to nudge · Calibrate Drawing Scale · Esc returns to the Page"
+      : "Viewport · Drop a PDF or image · Esc returns to the Page";
   }
   if (session.step === "a") {
     return "Calibrate · Click the first point on the Underlay · Esc cancels";

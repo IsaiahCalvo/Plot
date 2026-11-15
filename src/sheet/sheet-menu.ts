@@ -81,7 +81,7 @@ export function duplicateGeneratedPage(sheetId: string): boolean {
   }
   const id = nextFreeSheetId(doc.sections, where.letter);
   const from = drawingNumber(sheet.id);
-  host.run([{ type: "duplicatePage", sheetId: sheet.id }], `Duplicate ${from}`, `Copied ${from} to ${drawingNumber(id)} as Shapes you can move. ${from} stays live.`, id);
+  host.run([{ type: "duplicatePage", sheetId: sheet.id }], `Duplicate ${from}`, `Copied ${from} to ${drawingNumber(id)} as Annotations you can move. ${from} stays live.`, id);
   return true;
 }
 
@@ -105,13 +105,13 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   menu.className = "popover sheet-menu";
   menu.dataset.sheetMenu = input.sheetId;
   menu.setAttribute("role", "menu");
-  menu.setAttribute("aria-label", `Sheet ${drawingNumber(sheet.id)}`);
+  menu.setAttribute("aria-label", `Page ${drawingNumber(sheet.id)}`);
   menu.innerHTML = `
     <p class="popover-head"><b class="num">${esc(drawingNumber(sheet.id))}</b> ${esc(sheetTitle(sheet))}</p>
     ${menuButton("open", "Open", icon("sheet", 14), sheet.id === host.current())}
     ${menuButton("rename", "Rename", icon("text", 14), false, keyText("rename-sheet"))}
     ${sheet.generated ? menuButton("duplicate", "Duplicate", icon("copy", 14), !canDetach(sheet)) : menuButton("duplicate", "Duplicate…", icon("copy", 14), patching)}
-    ${menuButton("add", `Add Sheet after ${drawingNumber(sheet.id)}`, icon("plus", 14), patching)}
+    ${menuButton("add", `Add Page after ${drawingNumber(sheet.id)}`, icon("plus", 14), patching)}
     <div class="menu-rule" role="separator"></div>
     ${menuButton("up", "Move earlier", icon("chev", 14), Boolean(fixed) || where.index === 0, keyText("sheet-earlier"))}
     ${menuButton("down", "Move later", icon("chev", 14), Boolean(fixed) || where.index >= where.count - 1, keyText("sheet-later"))}
@@ -121,7 +121,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     <div class="menu-rule" role="separator"></div>
     ${inSetItem(sheet)}
     ${isAuthoredSheetKind(sheet.kind) && !isInSet(sheet) ? `${menuButton("print-draft", "Print this draft", icon("print", 14), plotBusy.get())}<div class="menu-rule" role="separator"></div>` : ""}
-    ${menuButton("delete", patching ? "Take the Patching Schedule off the Sheets…" : "Delete…", icon("trash", 14), false, keyText("delete"))}`;
+    ${menuButton("delete", patching ? "Take the Patching Schedule off the Pages…" : "Delete…", icon("trash", 14), false, keyText("delete"))}`;
   const done = mountMenu(menu, input.x, input.y, input.anchor);
   menu.querySelector<HTMLSelectElement>("[data-sheet-section]")?.addEventListener("change", (event) => {
     const letter = (event.target as HTMLSelectElement).value as SectionLetter;
@@ -137,7 +137,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   floor?.addEventListener("change", () => {
     const value = parseFloor(floor.value);
     if (value === null || value === sheet.buildingFloor) return;
-    host.run([{ type: "setSheetBuildingFloor", sheetId: sheet.id, buildingFloor: value }], "Change building floor", floorText(value));
+    host.run([{ type: "setSheetBuildingFloor", sheetId: sheet.id, buildingFloor: value }], "Change floor", floorText(value));
   });
   menu.addEventListener("click", (event) => {
     const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sheet-item]") : null;
@@ -200,11 +200,11 @@ export function openSectionMenu(input: { letter: SectionLetter; x: number; y: nu
   const why = changes === 0 ? `<p class="popover-head sm-why">The numbers already follow the order.</p>` : "";
   // Bughunt 23: plan Sheets added out of order (B01 the first floor, B02 Level P2) number by floor in one step.
   const plans = section.sheets.filter((sheet) => holdsDevices(sheet)).length;
-  const byFloor = plans > 1 ? menuButton("by-floor", "Number plan Sheets by floor", icon("sheet", 14), !plansOutOfFloorOrder(doc.sections, input.letter)) : "";
+  const byFloor = plans > 1 ? menuButton("by-floor", "Number plan Pages by floor", icon("sheet", 14), !plansOutOfFloorOrder(doc.sections, input.letter)) : "";
   menu.innerHTML = `
     <p class="popover-head"><b class="num">${esc(input.letter)}</b> ${esc(section.title || `Section ${input.letter}`)}</p>
-    ${menuButton("add", "Add Sheet", icon("plus", 14), false)}
-    ${menuButton("renumber", "Renumber Sheets in this Section", icon("sheet", 14), changes === 0)}${why}${byFloor}`;
+    ${menuButton("add", "Add Page", icon("plus", 14), false)}
+    ${menuButton("renumber", "Renumber Pages in this Section", icon("sheet", 14), changes === 0)}${why}${byFloor}`;
   const done = mountMenu(menu, input.x, input.y, input.anchor);
   menu.addEventListener("click", (event) => {
     const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sheet-item]") : null;
@@ -212,7 +212,7 @@ export function openSectionMenu(input: { letter: SectionLetter; x: number; y: nu
     done();
     if (item.dataset.sheetItem === "add") addSheetAt(input.letter, nextFloor(doc, input.letter));
     if (item.dataset.sheetItem === "renumber") {
-      host.run([{ type: "renumberSheets", section: input.letter }], `Renumber Sheets in ${input.letter}`, `Renumbered Section ${input.letter} by position`);
+      host.run([{ type: "renumberSheets", section: input.letter }], `Renumber Pages in ${input.letter}`, `Renumbered Section ${input.letter} by position`);
     }
     if (item.dataset.sheetItem === "by-floor") numberPlansByFloor(input.letter);
   });
@@ -223,6 +223,6 @@ export function numberPlansByFloor(letter: SectionLetter = "B"): boolean {
   const host = sheetHost.peek();
   const doc = host?.document();
   if (!host || !doc || !plansOutOfFloorOrder(doc.sections, letter)) return false;
-  host.run([{ type: "renumberSheets", section: letter, byFloor: true }], "Number plan Sheets by floor", `Numbered Section ${letter}'s plan Sheets by floor`);
+  host.run([{ type: "renumberSheets", section: letter, byFloor: true }], "Number plan Pages by floor", `Numbered Section ${letter}'s plan Pages by floor`);
   return true;
 }

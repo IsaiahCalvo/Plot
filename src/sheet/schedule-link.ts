@@ -65,7 +65,7 @@ export function scheduleContextItems(input: {
     const id = input.deviceId;
     items.push({ title: "Show on plan", shortcut: keyText("zoom-selection"), onclick: () => input.onShow(id) });
     // A row is a Device: deleting the row deletes the Device, on the plan too.
-    if (input.onDelete) items.push({ title: "Delete Device…", onclick: () => input.onDelete?.(id) });
+    if (input.onDelete) items.push({ title: "Delete Block…", onclick: () => input.onDelete?.(id) });
     items.push({ type: "line", title: "" });
   }
   items.push(

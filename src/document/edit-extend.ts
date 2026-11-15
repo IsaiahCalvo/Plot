@@ -88,7 +88,7 @@ export function extendShapeOn(sheet: Sheet, input: { shapeId: string; point: Poi
   const shape = requireShape(sheet, input.shapeId);
   const geom = extendedGeom(shape, input.point, boundaries(sheet, shape.id));
   if (!geom) {
-    throw new Error("Nothing to extend to. Extend stops at another Shape.");
+    throw new Error("Nothing to extend to. Extend stops at another Annotation.");
   }
   return { ...sheet, shapes: sheet.shapes.map((item) => (item.id === shape.id ? { ...item, geom } : item)) };
 }

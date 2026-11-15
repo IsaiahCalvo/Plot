@@ -257,7 +257,7 @@ describe("bughunt 23: No port, Excel Mount Height and the floor rule's words (bu
   it("says each Device goes to its nearest closet where a floor has two (bughunt 21 Left 1)", () => {
     const doc = docOf(JOB);
     const html = floorsHtml(doc, buildRiserModel(doc as unknown as RiserHost), true);
-    expect(html).toContain("Each Device to its nearest closet");
+    expect(html).toContain("Each Block to its nearest closet");
     expect(html).not.toContain("Nearest (");
   });
 });

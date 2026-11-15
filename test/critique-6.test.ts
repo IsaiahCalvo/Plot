@@ -79,9 +79,9 @@ describe("History names what a step made or changed", () => {
     let document = doc();
     let label: string;
     [label, document] = step(document, { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 3, yIn: 3 });
-    expect(label).toBe("Place Device C-1-01");
+    expect(label).toBe("Place Block C-1-01");
     [label, document] = step(document, { type: "createSheet", section: "B", buildingFloor: 2 });
-    expect(label).toBe("Add Sheet B02");
+    expect(label).toBe("Add Page B02");
     [label] = step(document, { type: "editTitleBlockField", sheetId: "B1", edit: { field: "site", value: "North Campus" } });
     expect(label).toBe("Edit the title block: Site");
     const camera = document.devices[0]!;

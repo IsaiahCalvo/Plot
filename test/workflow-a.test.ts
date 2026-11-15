@@ -26,7 +26,7 @@ describe("Notes list rows", () => {
     const html = renderNotesListHtml({ sheet, pendingMarkerNoteId: null, pendingMarkerPuff: false, selectedNoteId: second.id });
     expect(html.match(/<textarea class="nl-text" [^>]*data-nl-text=/g)).toHaveLength(2);
     expect(html).toContain(">Door contacts in head</textarea>");
-    expect(html).toContain("Place marker for note 2");
+    expect(html).toContain("Place keynote for note 2");
     const armed = renderNotesListHtml({ sheet, pendingMarkerNoteId: second.id, pendingMarkerPuff: false, selectedNoteId: second.id });
     expect(armed).toContain("Marking note 2 · Esc stops");
   });
@@ -40,7 +40,7 @@ describe("Notes list rows", () => {
     const blank = sheet.notes!.notes.at(-1)!;
     expect(blank.text).toBe("");
     const html = renderNotesListHtml({ sheet, pendingMarkerNoteId: null, pendingMarkerPuff: false, selectedNoteId: blank.id });
-    expect(html).toContain(`Place marker for note ${sheet.notes!.notes.at(-2)!.number}`);
+    expect(html).toContain(`Place keynote for note ${sheet.notes!.notes.at(-2)!.number}`);
   });
 });
 
