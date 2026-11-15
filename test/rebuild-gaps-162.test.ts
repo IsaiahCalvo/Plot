@@ -1,0 +1,32 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { runCommand } from "../src/agent/commands.ts";
+import { BUILTIN_A31 } from "../src/document/typicals-builtin-verkada.ts";
+
+/** ClickUp rebuild job 162 (Nyack: Isonas to Verkada, AD64 keypad doors on an A6 copy made by hand). */
+let root = "";
+beforeAll(() => { root = mkdtempSync(path.join(tmpdir(), "plot-162-")); });
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+const ok = async (...argv: string[]): Promise<any> => { const r = await runCommand(root, argv) as any; expect(r.ok, JSON.stringify(r)).toBe(true); return r.result; };
+const rowsOf = (table: any): Record<string, string>[] => table.groups.flatMap((group: any) => group.rows.map((row: any) => row.cells));
+
+describe("rebuild gaps 162-3 and 162-4", () => {
+  it("library A31 is A6 with the AD64 keypad reader on its mount plate", () => {
+    const reader = BUILTIN_A31.wiring!.parts.find((p) => p.kind === "cardReader")!;
+    expect(reader.productId).toBe("Verkada AD64");
+    expect(reader.mount).toEqual({ heightIn: 42, ref: "floor" });
+    expect(BUILTIN_A31.parts.find((p) => p.key === 2)).toMatchObject({ maker: "Verkada", partNumber: "AD64" });
+    expect(BUILTIN_A31.parts[1]!.description).toMatch(/Mounting Backplate/);
+  });
+
+  it("a door on A31 buys the AD64, not the AD34", async () => {
+    await ok("job", "new", "N", "--name", "N");
+    await ok("closet", "add", "N", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "N", "--block", "CR", "--sheet", "B01", "--typical", "A31", "--at", "5,5");
+    const parts = rowsOf(await ok("schedule", "show", "N", "bom")).map((row) => row["Part Number"]);
+    expect(parts).toContain("AD64");
+    expect(parts).not.toContain("AD34");
+  }, 90_000);
+});

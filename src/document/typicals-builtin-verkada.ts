@@ -17,6 +17,7 @@ import { DOOR_VERKADA_MAGLOCK_PB } from "./typical-gen/presets/door-verkada-magl
 import { DOOR_VERKADA_DOUBLE } from "./typical-gen/presets/door-verkada-double.ts";
 import { DOOR_BUTTERFLYMX } from "./typical-gen/presets/door-butterflymx.ts";
 import { READER_ONLY } from "./typical-gen/presets/reader-only.ts";
+import { VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
 
@@ -72,6 +73,24 @@ export const BUILTIN_A6 = verkadaDoor(
   "lib-door-a6", "A", 6, "Verkada Door, Electric Strike, REX Motion Sensor",
   [DOOR_CONTACT_ROW, READER(2), part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"), part(4, "Electric Strike, fail-secure", "", "", true), part(5, "Junction Box", "", "", true)],
   DOOR_VERKADA_STRIKE, cables("L"),
+);
+
+/**
+ * A31: A6 with the Verkada AD64 keypad reader (Nyack, hub job 162 gaps 3 and 4: the job made it by hand from A6 with
+ * typical swap-part). The AD64 ships on its own mount plate (datasheet: 81 x 131.5 x 22.5 mm with mount plate), the
+ * design's "AD64 + Backplate", so the plate is no line of its own.
+ */
+const A31_SPEC: TypicalSpec = {
+  ...DOOR_VERKADA_STRIKE,
+  code: "A31",
+  title: "Door Type A31 Layout and Wiring",
+  parts: DOOR_VERKADA_STRIKE.parts.map((p) => (p.kind === "cardReader" ? { ...p, label: VERKADA_AD64.label, keyText: VERKADA_AD64.keyText, productId: VERKADA_AD64.productId, size: VERKADA_AD64.size, drawMa: VERKADA_AD64.drawMa } : p)),
+};
+
+export const BUILTIN_A31 = verkadaDoor(
+  "lib-door-a31", "A", 31, "Verkada Door, AD64 Keypad Reader, Electric Strike, REX Motion Sensor",
+  [DOOR_CONTACT_ROW, part(2, "Card Reader with Keypad, on its Mounting Backplate", "Verkada", "AD64"), part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"), part(4, "Electric Strike, fail-secure", "", "", true), part(5, "Junction Box", "", "", true)],
+  A31_SPEC, cables("L"),
 );
 
 export const BUILTIN_A7 = verkadaDoor(
@@ -458,4 +477,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_A30, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_A30, BUILTIN_A31, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];
