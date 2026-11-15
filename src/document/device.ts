@@ -692,6 +692,8 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "solar", name: "Solar power", ip: true, seriesIds: ["series-sol"] }),
       // A point-to-point radio, one end of a wireless link (M15; Perth Amboy Marina, hub job 79, as jobs 44 and 63).
       defaultCategory({ id: "radios", name: "Point-to-point radios", ip: true, seriesIds: ["series-ptp"] }),
+      // A PoE vape and air quality sensor on a restroom ceiling (Verkada SV23, M5; jobs 78, 129 added it by hand).
+      defaultCategory({ id: "sensors", name: "Sensors", ip: true, seriesIds: ["series-sv"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -745,6 +747,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-ds", "DS"),
       defaultSeries("series-vs", "VS"),
       defaultSeries("series-sol", "SOL"),
+      defaultSeries("series-sv", "SV"),
     ],
     blocks: [
       // EDC mostly installs Verkada (2026-10-03): its cameras lead the list, each with its own detail.
@@ -814,6 +817,7 @@ export function defaultStencil(): Stencil {
       // A solar power and LTE unit on a camera pole (Gridless Sentry 2, M11): the pole's cameras home to its PoE ports (Camden gaps 1, 6).
       defaultBlock({ id: "block-sol", name: "SOL", categoryId: "solar", seriesId: "series-sol", figure: "equipment" }),
       defaultBlock({ id: "block-ptp", name: "PTP", categoryId: "radios", seriesId: "series-ptp", figure: "gateway" }),
+      defaultBlock({ id: "block-sv", name: "SV", categoryId: "sensors", seriesId: "series-sv", figure: "airSensor" }),
     ],
   };
 }

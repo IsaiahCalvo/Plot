@@ -1,7 +1,7 @@
 import type { TypicalSpec } from "../types.ts";
 
 /**
- * A17: a Verkada TD53 intercom as the door's own controller, holding a Securitron MG600DT maglock through a
+ * A17: a Verkada TD53 intercom as the door's own controller, holding a Locknetics (Allegion) MG600DT maglock through a
  * lock power supply, with a DS161 REX motion sensor and a pneumatic push button that each break the magnet's
  * power. L3 lands on the maglock's built-in door status sensor, so no separate contact is bought
  * (St John's Tenafly, hub job 38, gap 9: the job's Type A1, promoted).
@@ -119,12 +119,12 @@ export const DOOR_VERKADA_TD53_MAGLOCK: TypicalSpec = {
       "id": "ML",
       "kind": "maglock",
       "label": "Magnetic Lock",
-      "keyText": "Securitron, Magnetic Lock, 600 lb, fail-safe, built-in door status sensor, MG600DT",
-      "productId": "Securitron MG600DT",
+      "keyText": "Locknetics, Magnetic Lock, 600 lb, fail-safe, built-in door status sensor, MG600DT",
+      "productId": "Locknetics MG600DT",
       "size": {
-        "w": 10.5,
-        "h": 2.9,
-        "d": 1.6
+        "w": 9.88,
+        "h": 1.88,
+        "d": 1.04
       },
       "mount": {
         "heightIn": -1.5,

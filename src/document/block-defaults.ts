@@ -69,6 +69,8 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-ptp": "lib-misc-m15",
   // A VX52 viewing station on its data outlet behind the display (Perth Amboy Marina, hub job 79).
   "block-vs": "lib-net-j5",
+  // A Verkada SV23 vape sensor on the ceiling; an SV25 is a part swap (hub jobs 78, 129).
+  "block-sv": "lib-misc-m5",
 };
 
 let builtin: TypicalsLibrary | null = null;

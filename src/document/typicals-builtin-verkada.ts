@@ -379,7 +379,7 @@ export const BUILTIN_A16: Typical = {
 /** Cables by code, a code given twice counted twice (A17: the REX's and the push button's E1). */
 const counted = (...codes: string[]): CableSpec => ({ kind: "list", items: [...new Set(codes)].map((code) => ({ cableTypeId: cableTypeIdFor(code), count: codes.filter((one) => one === code).length })) });
 
-const MG600DT = (key: number) => part(key, "Magnetic Lock, 600 lb, Fail-safe, Built-in Door Status Sensor", "Securitron", "MG600DT");
+const MG600DT = (key: number) => part(key, "Magnetic Lock, 600 lb, Fail-safe, Built-in Door Status Sensor", "Locknetics", "MG600DT");
 const PNEUMATIC_PB = (key: number) => part(key, "Request-to-exit Push Button, Pneumatic Time Delay, Form Z");
 
 /**

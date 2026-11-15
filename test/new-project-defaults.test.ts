@@ -73,7 +73,7 @@ describe("a new Project", () => {
       // The off-grid camera pole's solar and LTE unit (Camden gap 1).
       SOL: "lib-misc-m11",
       // A point-to-point radio and a VX52 viewing station (Perth Amboy Marina, job 79).
-      PTP: "lib-misc-m15", VS: "lib-net-j5",
+      PTP: "lib-misc-m15", VS: "lib-net-j5", SV: "lib-misc-m5",
     });
     for (const id of Object.values(EDC_BLOCK_DEFAULTS)) expect(pendingLibraryTypical(id, [])).not.toBeNull();
     // A default waiting for its first Device is not reported as missing.

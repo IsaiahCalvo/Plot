@@ -108,6 +108,17 @@ export const UNIFI_U7_LR: PartSpec = {
 };
 
 /**
+ * UniFi U6-Pro Wi-Fi 6 access point (techspecs.ui.com U6-Pro, read 2026-11-15): Ø7.8 x 1.4 in (197 x 35 mm), 580 g,
+ * PoE 44-57 V, 13 W max, one GbE RJ45. Lacey Twp (hub job 76 gap 3): W1 drew an Aruba AP-635 for the design's four U6-Pros.
+ */
+export const UNIFI_U6_PRO: PartSpec = {
+  ...UNIFI_U7_LR,
+  keyText: "Ubiquiti UniFi, Wi-Fi 6 Access Point, U6-Pro",
+  productId: "Ubiquiti U6-Pro",
+  size: { w: 7.8, h: 1.4, d: 7.8 },
+};
+
+/**
  * Brivo Smart Readers, tri-technology (mobile, 13.56 MHz, 125 kHz) V2 line (Brivo Smart Readers data sheet,
  * resources.brivo.com, read 2026-11-15): 100-190 mA at 5-24 VDC, OSDP or Wiegand. Mullion B-BSPM-V2-B 142.2 x 46.1 x
  * 28.3 mm; single gang B-BSPS-V2-B 142.2 x 84.9 x 28 mm. Lead colours are not published (pigtail B-V2-READER-PIGTAIL):

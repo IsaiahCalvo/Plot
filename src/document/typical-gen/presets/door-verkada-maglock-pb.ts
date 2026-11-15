@@ -1,7 +1,7 @@
 import type { TypicalSpec } from "../types.ts";
 
 /**
- * A18: a Verkada AD34 reader door with a Securitron MG600DT maglock and a pneumatic push button, no REX motion
+ * A18: a Verkada AD34 reader door with a Locknetics (Allegion) MG600DT maglock and a pneumatic push button, no REX motion
  * sensor. The push button's NC contact breaks the magnet's power and its NO tells the AC43's REX1; L3 lands on
  * the maglock's built-in door status sensor (St John's Tenafly, hub job 38, gap 9: the job's Type B1, promoted).
  */
@@ -68,12 +68,12 @@ export const DOOR_VERKADA_MAGLOCK_PB: TypicalSpec = {
       "id": "ML",
       "kind": "maglock",
       "label": "Magnetic Lock",
-      "keyText": "Securitron, Magnetic Lock, 600 lb, fail-safe, built-in door status sensor, MG600DT",
-      "productId": "Securitron MG600DT",
+      "keyText": "Locknetics, Magnetic Lock, 600 lb, fail-safe, built-in door status sensor, MG600DT",
+      "productId": "Locknetics MG600DT",
       "size": {
-        "w": 10.5,
-        "h": 2.9,
-        "d": 1.6
+        "w": 9.88,
+        "h": 1.88,
+        "d": 1.04
       },
       "mount": {
         "heightIn": -1.5,
@@ -458,3 +458,10 @@ export const DOOR_VERKADA_MAGLOCK_PB: TypicalSpec = {
   },
   "circuitExceptions": []
 };
+
+/**
+ * The MG600DT on its own, for the parts library and `typical swap-part` (Lacey Twp, hub job 76 gap 3: B1 drew an M62).
+ * Locknetics MG Series data sheet 113789: 600 lb, 12/24 VDC field set, 0.5 A at 12 V and 0.26 A at 24 V,
+ * 9 7/8 x 1 7/8 x 1 1/16 in, DT: door status sensor (SPDT) and a 0-90 s timer.
+ */
+export const LOCKNETICS_MG600DT = DOOR_VERKADA_MAGLOCK_PB.parts.find((part) => part.id === "ML")!;

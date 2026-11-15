@@ -104,6 +104,18 @@ export const VERKADA_SV21: PartSpec = {
   productId: "Verkada SV21",
 };
 
+/**
+ * Verkada SV25: the SV23 with noise (20-120 dB SPL), light and pressure added; same 6.69 x 6.67 x 1.88 in, 568 g,
+ * PoE 802.3af at 4 W, same mount plate and install (SV25 product page, read 2026-11-15). A school's restroom
+ * sensor when the design wants sound alerts (hub jobs 78, 129: M5 drew an SV23 and there was no SV25 to swap).
+ */
+export const VERKADA_SV25: PartSpec = {
+  ...VERKADA_SV23,
+  label: "Vape, Air Quality and Sound Sensor",
+  keyText: "Verkada, Air Quality, Vape and Sound Sensor with Mount Plate, SV25-HW",
+  productId: "Verkada SV25",
+};
+
 /** M14: the SV21 on the ceiling, grid and hard lid, as M5 draws the SV23 (Daybright's MDF, hub job 50). */
 export const SENSOR_AIR_M14: TypicalSpec = {
   ...SENSOR_VAPE_M5,

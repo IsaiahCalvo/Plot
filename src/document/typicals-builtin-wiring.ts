@@ -1,7 +1,7 @@
 import { AL54_LOCK, WH32 } from "./typical-gen/presets/door-wireless-al54.ts";
 import { DOOR_MAGLOCK_SUPPLY, DOOR_MAGLOCK_SUPPLY_PAIR } from "./typical-gen/presets/door-verkada-maglock.ts";
 import { TAP_7DB } from "./typical-gen/presets/cellular-parts.ts";
-import { AIPHONE_IX_RS_W, AIPHONE_IX_SSA, AIPHONE_SBX_IDVF, BOSCH_DS150I, BRIVO_BSPM, BRIVO_BSPS, GRI_4400A, SCHLAGE_MT11, UNIFI_U7_LR, VERKADA_AD34, VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
+import { AIPHONE_IX_RS_W, AIPHONE_IX_SSA, AIPHONE_SBX_IDVF, BOSCH_DS150I, BRIVO_BSPM, BRIVO_BSPS, GRI_4400A, SCHLAGE_MT11, UNIFI_U6_PRO, UNIFI_U7_LR, VERKADA_AD34, VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
 import { AIPHONE_IX_DV, AIPHONE_IX_SS_2G, AIPHONE_IXG_DM7_HIDA, AIPHONE_IXGW_TGW } from "./typical-gen/presets/door-aiphone.ts";
 import { AIPHONE_IXG_2C7 } from "./typical-gen/presets/net-outlet.ts";
 import { cableTypeIdFor } from "./cable-types.ts";
@@ -13,7 +13,8 @@ import { swapDevices } from "./typical-gen/presets/camera-swap.ts";
 import { RC_Q2 } from "./typical-gen/presets/camera-rock-center.ts";
 import { VERKADA_TD63, VERKADA_TK74, VERKADA_TS12 } from "./typical-gen/presets/door-verkada-intercom.ts";
 import { EDC_N16, EDC_N21, EDC_N22, EDC_R7 } from "./typical-gen/presets/camera-mounts.ts";
-import { VERKADA_SV21, VERKADA_SV23 } from "./typical-gen/presets/sensor-vape.ts";
+import { VERKADA_SV21, VERKADA_SV23, VERKADA_SV25 } from "./typical-gen/presets/sensor-vape.ts";
+import { LOCKNETICS_MG600DT } from "./typical-gen/presets/door-verkada-maglock-pb.ts";
 import { BP42, BP52, QM11_R } from "./typical-gen/presets/verkada-alarm-parts.ts";
 import { SCHLAGE_623RD_EX, SCHLAGE_M420P, SCHLAGE_SCAN_II } from "./typical-gen/presets/schlage-door-parts.ts";
 import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
@@ -209,6 +210,9 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "verkada-cb63-te", name: "Telephoto bullet camera (LPR), Verkada CB63-TE", part: swapDevices(RC_Q2, "Q1", "", { CAM: "CB63-TE" }).parts.find((p) => p.id === "CAM")!, version: 1 },
     { id: "verkada-sv21", name: "Air quality sensor, Verkada SV21", part: VERKADA_SV21, version: 1 },
     { id: "verkada-sv23", name: "Vape and air quality sensor, Verkada SV23", part: VERKADA_SV23, version: 1 },
+    { id: "verkada-sv25", name: "Vape, air quality and sound sensor, Verkada SV25", part: VERKADA_SV25, version: 1 },
+    // Lacey Twp (hub job 76 gap 3): B1 drew an M62 for the design's MG600DT.
+    { id: "locknetics-mg600dt", name: "Maglock, 600 lb, door status, Locknetics MG600DT", part: LOCKNETICS_MG600DT, version: 1 },
     { id: "verkada-bp42", name: "Alarm panel, 10 zones, Verkada BP42", part: BP42, version: 1 },
     { id: "verkada-bp52", name: "Alarm panel, 32 zones, Verkada BP52", part: BP52, version: 1 },
     // Midland Park (hub job 110 gap 4): the calculator's wired motion sensor; I4 drew a BR11.
@@ -229,5 +233,6 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "aiphone-ix-ssa", name: "Audio door station, Aiphone IX-SSA", part: AIPHONE_IX_SSA, version: 1 },
     { id: "aiphone-ix-rs-w", name: "Audio room substation, Aiphone IX-RS-W", part: AIPHONE_IX_RS_W, version: 1 },
     { id: "unifi-u7-lr", name: "Wireless access point, UniFi U7-LR", part: UNIFI_U7_LR, version: 1 },
+    { id: "unifi-u6-pro", name: "Wireless access point, UniFi U6-Pro", part: UNIFI_U6_PRO, version: 1 },
   ];
 }
