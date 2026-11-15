@@ -331,7 +331,8 @@ function wallsNotSurveyed(host: Host): SetWarning[] {
   const sheets = (host.sections as readonly { readonly letter?: string; readonly sheets: readonly Sheet[] }[]).find((section) => section.letter === WALL_FIELD_SECTION)?.sheets ?? [];
   const out: SetWarning[] = [];
   for (const entry of wallFieldPlan(walls).entries) {
-    if (entry.kind !== "existing") continue;
+    // A wall he traced from its photo is drawn to scale (KAL-499): nothing to remind him of.
+    if (entry.kind !== "existing" || entry.photo) continue;
     const key = entry.gear.closet.key;
     const sheet = sheets.find((one) => isInSet(one) && wallClosetKeysOnSheet(walls, one).includes(key));
     // A page he keeps as a draft goes to no customer: nothing to remind him of.

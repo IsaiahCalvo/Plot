@@ -48,7 +48,7 @@ function rowOf(list: readonly Attachment[], args: Args): number {
 const step = (index: number, attachment: Attachment | null): PlotAction => ({ type: "editFront", edit: { field: "attachment", index, attachment } });
 
 /** The cover's picture from a PNG or JPEG file (Calvary gap 15). */
-function pictureOf(file: string): TypicalImage {
+export function pictureOf(file: string): TypicalImage {
   const full = path.resolve(file);
   if (!existsSync(full)) throw new ArgsError(`There is no file at ${full}`);
   const bytes = new Uint8Array(readFileSync(full));

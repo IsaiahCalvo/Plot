@@ -11,6 +11,14 @@ import { CHOICE_WORDS } from "../document/wall-fields/gear-words.ts";
 import type { PlotAction } from "../document/model.ts";
 import { isRedoKeyEvent, isUndoKeyEvent } from "../document/history.ts";
 import { historyStep } from "../shell/contracts.ts";
+import { coverPictureFromFile } from "../shell/front-picture-panel.ts";
+import { itemsToFit } from "../document/wall-fields/draw-existing.ts";
+import { feetInches, fitOnWall, tracedWall, wallPhotoFrom, wallPhotoOf } from "../document/wall-fields/wall-photo.ts";
+import { openWallPhotoTrace, wallPhotoAction } from "./wall-photo-trace.ts";
+
+/** A wall photo's longest side as kept: enough to trace a panel's edge, small enough to ride in the job. */
+const WALL_PHOTO_MAX_PX = 2000;
+const WALL_PHOTO_KEEP_BYTES = 900_000;
 
 /**
  * Double-click a closet's column on a G Sheet: a small card with the two
@@ -63,10 +71,26 @@ function cardHtml(key: string): string | null {
     ${field("rack", "Rack", sel("rack", "data-closet-rack", "Rack", `${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("25", rack, "25U floor cabinet")}${opt("42", rack, "42U floor cabinet")}${opt("existing", rack, "Existing rack, by others")}${opt("none", rack, "No rack: the gear hangs on the wall")}`))}
     ${field("switches", "Switches", sel("switches", "data-closet-switches", "Switches", `${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}`))}
     ${field("network", "Rack, switches, UPS and PDU", sel("network", "data-closet-network", "Who furnishes the network gear", `${opt("edc", net, "By EDC")}${opt("others", net, "By others")}`))}
+    ${wall === "existing" ? wallPhotoHtml(doc, key, gear) : ""}
     ${checks}
     ${equipmentHtml(gear)}
     <p class="closet-card-sub ce-say" role="status" data-ce-say></p>
     <div class="sheet-add-actions"><button type="button" class="p-btn is-primary" data-closet-done>Done</button></div>`;
+}
+
+/** An existing wall's photo row (KAL-499): add one, trace it, or take it off, and what fits. */
+function wallPhotoHtml(doc: NonNullable<ReturnType<NonNullable<ReturnType<typeof sheetHost.peek>>["document"]>>, key: string, gear: ReturnType<typeof closetGear>): string {
+  const photo = wallPhotoOf(doc, key);
+  const pick = `<label class="pp-btn fp-attach-file cc-photo-pick">${photo ? "Replace photo" : "Add wall photo"}<input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" data-closet-photo-file aria-label="${photo ? "Replace the wall photo" : "Add a photo of the existing wall"}" /></label>`;
+  if (!photo) return `<div class="menu-field cc-field cc-photo"><span class="cc-label">Wall photo</span><div class="cc-photo-row">${pick}</div><p class="closet-card-sub">Take it square on, with a plywood sheet or a door in view. Plot draws the wall to scale and fits EDC's boxes.</p></div>`;
+  const wallIn = tracedWall(photo);
+  const items = itemsToFit(gear.wall, gear.rack);
+  const fit = wallIn ? fitOnWall(wallIn, items.map((g) => ({ id: g.key, w: g.size.w, h: g.size.h }))) : null;
+  const misfit = fit ? fit.misfit.map((id) => items.find((g) => g.key === id)).map((g) => g?.tag || g?.label) : [];
+  const state = !wallIn ? "Not to scale yet. Trace it to set the scale."
+    : `About ${feetInches(wallIn.wIn)} wide, ${photo.boxes.length === 1 ? "1 existing box" : `${photo.boxes.length} existing boxes`}. ${misfit.length ? `Does not fit: ${misfit.join(", ")}.` : items.length ? "EDC's boxes fit." : ""}`;
+  const thumb = `<img class="cc-photo-thumb" src="data:${photo.image.mimeType};base64,${photo.image.bytesBase64}" alt="Photo of the existing wall" width="${photo.image.widthPx}" height="${photo.image.heightPx}" />`;
+  return `<div class="menu-field cc-field cc-photo"><span class="cc-label">Wall photo</span>${thumb}<div class="cc-photo-row"><button type="button" class="pp-btn" data-closet-photo-trace>Trace…</button>${pick}<button type="button" class="pp-btn" data-closet-photo-drop>Remove</button></div><p class="closet-card-sub${misfit.length ? " is-warn" : ""}" data-closet-photo-state>${esc(state)}</p></div>`;
 }
 
 /**
@@ -137,6 +161,36 @@ export function openClosetCard(key: string, at: { x: number; y: number }, boxKey
       host.run(actions, "Use Plot's choice", `${CHOICE_WORDS[prop].name}: Plot's choice is back`);
       redraw();
     }));
+    card.querySelector<HTMLInputElement>("[data-closet-photo-file]")?.addEventListener("change", (event) => {
+      const field = event.target as HTMLInputElement;
+      const file = field.files?.[0];
+      if (!file) return;
+      void coverPictureFromFile(file, { maxSidePx: WALL_PHOTO_MAX_PX, keepBytes: WALL_PHOTO_KEEP_BYTES }).then((picture) => {
+        if (typeof picture === "string") {
+          const say = card.querySelector<HTMLElement>("[data-ce-say]");
+          if (say) say.textContent = picture.replace("picture", "photo");
+          return;
+        }
+        const doc = sheetHost.peek()?.document();
+        if (!doc) return;
+        // A new photo starts clean: the old scale and boxes were in the old picture's pixels.
+        const photo = wallPhotoFrom({ closetKey: key, image: picture, boxes: [] });
+        if (!photo) return;
+        close();
+        openWallPhotoTrace(doc, key, (actions, label, words) => host.run(actions, label, words), photo);
+      });
+    });
+    card.querySelector("[data-closet-photo-trace]")?.addEventListener("click", () => {
+      const doc = sheetHost.peek()?.document();
+      if (!doc) return;
+      close();
+      openWallPhotoTrace(doc, key, (actions, label, words) => host.run(actions, label, words));
+    });
+    card.querySelector("[data-closet-photo-drop]")?.addEventListener("click", () => {
+      host.run([wallPhotoAction(key, null)], "Remove wall photo", "The wall photo is off. The wall prints as a list again");
+      redraw();
+      card.querySelector<HTMLElement>("[data-closet-photo-file]")?.focus({ preventScroll: true });
+    });
     card.querySelector("[data-closet-done]")?.addEventListener("click", close);
     bindEquipment(card, () => sheetHost.peek()?.document() ?? null, () => {
       const doc = sheetHost.peek()?.document();

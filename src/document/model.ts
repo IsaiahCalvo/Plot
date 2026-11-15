@@ -314,6 +314,8 @@ import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } 
 import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
 import { DIAGRAM_RECIPE, withDiagramSheets, withoutDiagramPage } from "./system-page/diagram-sheets.ts";
 import { withPhotoSheets } from "./photo-page/photo-sheets.ts";
+import { choiceClosetKey } from "./wall-fields/closet-choices.ts";
+import { parseWallPhotos, wallPhotoFrom, wallPhotoOf, withWallPhoto, type WallPhoto, type WallPhotoBox, type WallPhotoScale } from "./wall-fields/wall-photo.ts";
 import { cleanNote, parsePhotos, photoFrom, photoOf, withPhoto, type DevicePhoto } from "./photo-page/photos.ts";
 import { keepHandWork } from "./generated-keep.ts";
 import { parseDetachedFrom, parseGenerated } from "./recipes/generated.ts";
@@ -562,6 +564,8 @@ export type PlotDocument = {
   readonly front?: FrontMatter;
   /** A site photo per Device, printed on the photo pages (photo-page/photos.ts). Missing reads as none. */
   readonly photos?: readonly DevicePhoto[];
+  /** A traced photo per existing closet wall, by closet key (wall-fields/wall-photo.ts, KAL-499). Missing reads as none. */
+  readonly wallPhotos?: readonly WallPhoto[];
   /** The set's issues, oldest first: the Drawing List's X columns. Missing reads as none. */
   readonly issues?: readonly SetIssue[];
   /** The riser's own data: the main Closet, backbones, hidden systems (closets.ts). The Closets themselves are model-linking's. */
@@ -615,6 +619,8 @@ export type PlotAction =
   /** A Device's site photo: a picture sets or replaces it (the note stays unless one comes with it), null takes it off. */
   | { readonly type: "setDevicePhoto"; readonly deviceId: string; readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string } | null; readonly note?: string }
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
+  /** An existing closet wall's photo as he traced it (KAL-499): the picture, its scale, the wall EDC may use and the boxes already on it, all in photo pixels. Null takes it off. */
+  | { readonly type: "setWallPhoto"; readonly closetKey: string; readonly photo: { readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string }; readonly scale?: WallPhotoScale; readonly area?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }; readonly boxes: readonly WallPhotoBox[] } | null }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
   | { readonly type: "setExistingCables"; readonly rows: "each" | "device" | "off" }
@@ -2595,7 +2601,7 @@ function patchingRideSettled(after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && sameButPlaces(after.overrides, before.overrides))) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.wallPhotos === before.wallPhotos && sameButPlaces(after.overrides, before.overrides))) return after;
   return ridingAhead(after, () => {
     const walled = withWallFieldSheets(after);
     if (walled === after.sections) return after;
@@ -3060,6 +3066,17 @@ function applyActionCore(input: {
       const photos = withPhoto(document.photos, device.id, next);
       const { photos: _old, ...rest } = document;
       return { ...rest, ...(photos.length ? { photos } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
+    case "setWallPhoto": {
+      // Kept under the key the closet's choices use: a closet of the job by its id, else its room words lowercased.
+      const closetKey = choiceClosetKey(document, action.closetKey).key;
+      const had = wallPhotoOf(document, closetKey);
+      if (action.photo === null && !had) return document;
+      const next = action.photo === null ? null : wallPhotoFrom({ ...action.photo, closetKey, image: { kind: "image", ...action.photo.image } });
+      if (action.photo !== null && !next) throw new PlotDocumentError("Plot can't read that picture. Use a JPEG or a PNG.");
+      const wallPhotos = withWallPhoto(document.wallPhotos, closetKey, next);
+      const { wallPhotos: _old, ...rest } = document;
+      return { ...rest, ...(wallPhotos.length ? { wallPhotos } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setDevicePhotoNote": {
       const had = photoOf(document, action.deviceId);
@@ -4767,6 +4784,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...parseViewportViews(raw.viewportViews),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
     ...parsePhotos(raw.photos),
+    ...parseWallPhotos(raw.wallPhotos),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
