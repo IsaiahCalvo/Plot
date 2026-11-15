@@ -15,6 +15,11 @@ import type { Typical } from "../typicals.ts";
  * Devices replace holds two of them, its amplifier's space and the spare.
  */
 
+/** A Typical that puts its amplifier in the school's existing rack (Linwood, hub job 112 gap 6): no cabinet for it. */
+export function inExistingRack(typical: Pick<Typical, "title" | "subtitle"> | null | undefined): boolean {
+  return !!typical && /\bexisting\b[^.]*\brack\b/i.test(`${typical.title} ${typical.subtitle}`);
+}
+
 /** The 10U cabinet both V17 and V18 list. */
 export const PAGING_CABINET = "MA-EWR-10-17SD";
 
@@ -37,6 +42,8 @@ export function sharedAmpCabinets(host: Host, devices: readonly Device[], typica
   for (const device of devices) {
     const which = code(device);
     if (which !== "V17" && which !== "V18") continue;
+    // In the existing rack: it buys no cabinet, so it shares none (Rumson, hub job 145 gap 1).
+    if (inExistingRack(typicalOf(device))) continue;
     const closet = closetOf(device) ?? "";
     if (which === "V17") heads.set(closet, (heads.get(closet) ?? 0) + SPARE_IN_HEAD + (ampUnused(device) ? 1 : 0));
     else if (closet) amps.set(closet, (amps.get(closet) ?? 0) + 1);

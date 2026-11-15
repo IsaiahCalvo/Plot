@@ -27,7 +27,7 @@ import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { WallFieldHost } from "../wall-fields/closets.ts";
 import { PAGING_PRODUCTS } from "../systems/paging-products.ts";
 import { stationPorts, stationScheduleDevices } from "./paging.ts";
-import { PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
+import { inExistingRack, PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
 import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
@@ -492,7 +492,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const partUsers = idlePreamp ? [] : productNamedIn(part.partNumber, isAmpProduct) ? given.filter((device) => !headEndAmpUnused(host as never, device)) : given;
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
-      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? mounted.filter((device) => !boxSurged.has(device.id)) : mounted).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead));
+      // The paging cabinet of an amplifier its Typical puts in the existing rack is not bought (Rumson, hub job 145 gap 1).
+      const racked = part.partNumber.trim().toUpperCase() === PAGING_CABINET && inExistingRack(typical) ? [] : mounted;
+      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? racked.filter((device) => !boxSurged.has(device.id)) : racked).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead));
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
@@ -972,7 +974,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const phone = PAGING_PRODUCTS.find((p) => p.id === "nq-t1100")!;
     // The desk mic plugs into the NQ-P0100, which an all-IP job does not buy (Newmark, hub job 142 gap 1).
     if (!/\bDDU ?250\b/i.test(typedWords) && !allIpPaging(host as never)) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, `Office, with ${nyquistHead.name}`, nyquistHead.id, "Paging");
-    if (stations.length > 0 && !/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, `Office, answers the call-in stations`, nyquistHead.id, "Paging");
+    // With or without call-in stations: Linwood (hub job 112) and Rumson (job 145 gap 6), both head end swaps on existing
+    // wiring with no stations, buy the admin phone too.
+    if (!/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, stations.length > 0 ? `Office, answers the call-in stations` : `Office, pages and answers calls`, nyquistHead.id, "Paging");
   }
   // Each closet's wall layout and rack are what EDC hangs and buys: the switches, patch panels, cable managers,
   // UPS, PDU, the rack itself, and any box he added (an AL600 for wireless gateways), each by others or not as the

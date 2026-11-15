@@ -184,6 +184,15 @@ export function deviceTerminals(host: ResolveHost, run: CableRun, typical: Typic
   );
 }
 
+/**
+ * A zone's leading number is its zone number when it reads like one ("3 Halls", "12"). A wing or room number ("300
+ * Classrooms", "500") is a name: that zone counts by its channel like any worded zone, so one job's tags follow one rule
+ * (Rumson, hub job 145 gap 3 printed ZN-01-300 beside ZN-02-01).
+ */
+function zoneNumberWord(zone: string): boolean {
+  return /^\d{1,2}$/.test(zone);
+}
+
 function two(value: number): string {
   return String(Math.max(0, value)).padStart(2, "0");
 }
@@ -198,7 +207,7 @@ function zoneChannelLabel(device: Device, label: string | undefined): string | u
   if (!channel) return label;
   const zones = deviceField(device, "zone").split(/[,;]/).map((z) => z.trim().split(/\s+/)[0] ?? "").filter(Boolean);
   const zone = zones[Number(channel[2]) - 1] ?? "";
-  return /^\d+$/.test(zone) ? `${channel[1]}${two(Number(zone))}` : label;
+  return zoneNumberWord(zone) ? `${channel[1]}${two(Number(zone))}` : label;
 }
 
 /**
@@ -337,7 +346,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const zone = zoneWords.split(/\s+/)[0] ?? "";
     const fedBy = zoneAmp(host.devices, zoneWords);
     // A zone named in words ("First Floor") takes its channel on its amplifier as its number (bughunt 17).
-    const zoneNo = /^\d+$/.test(zone) ? zone : fedBy ? String(fedBy.channel) : "";
+    const zoneNo = zoneNumberWord(zone) ? zone : fedBy ? String(fedBy.channel) : "";
     // A PIM run takes the floor's PIM number, shared by C2 doors and M4 gateways (pim-number.ts).
     // Any other takes the Device's tag number: its own, unless another Device's tag has it (tag-number.ts).
     // A zone line's yy is its amplifier's number across every amplifier on the job (bughunt 18), so a head end and an AMP both numbered 1 never share ZN-01-01.

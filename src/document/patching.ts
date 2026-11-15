@@ -396,8 +396,11 @@ function rowViewOf(device: Device, closet: string, document: PatchingRowsHost): 
   const stencil = document.stencil;
   const block = stencil ? findBlock(stencil, device.blockId) : undefined;
   const series = block && stencil ? stencil.series.find((item) => item.id === block.seriesId)?.name ?? "" : "";
-  const blockName = block ? paperName(document, device, blockPlainName(block, series)) : "";
   const found = stencil && device.typical?.kind !== "tbd" ? deviceTypical(document as Parameters<typeof deviceTypical>[0], device) : null;
+  // A paging head end is named by its lead part, as the AV schedule names it ("System Controller"), not the PA Block's
+  // stock words "Paging adapter" (Rumson, hub job 145 gap 4).
+  const lead = series === "PA" && found?.wiring?.leadPart ? found.wiring.parts.find((part) => part.id === found.wiring!.leadPart)?.label : undefined;
+  const blockName = lead ?? (block ? paperName(document, device, blockPlainName(block, series)) : "");
   const typical = device.typical?.kind === "tbd" ? "TBD" : found ? typicalCode(found) : "";
   return {
     deviceId: device.id,

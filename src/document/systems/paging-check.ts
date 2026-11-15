@@ -7,6 +7,7 @@ import { productNamedIn } from "./products.ts";
 import { homeClosetOf } from "../links/index.ts";
 import { longestOf } from "../set-schedules/paging.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
+import { ampEquipment } from "../gear-model/paging-feeds.ts";
 import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
@@ -38,6 +39,7 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
   const zones = pagingZones(host);
   for (const z of zones) zoneChecks(out, z, loopFeet(host, z));
   ampChecks(out, zones);
+  upsLoad(out, host, amps);
   // A zone past the amplifier's channels runs no line (the line count stops at the channels), so say so.
   for (const amp of amps) {
     const channels = ampChannels(host, amp);
@@ -194,4 +196,18 @@ function controllerCheck(out: SystemFinding[], host: SystemHost, amps: readonly 
   if (nyquist.length === 0) return;
   const one = nyquist.length === 1;
   out.push(finding(P, "warn", "controller", `${tagList(nyquist)} ${one ? "needs" : "need"} a Nyquist system controller to page, and the job has none. Add a PA head end (Type V17), or give ${one ? "it" : "them"} the Typical of the amplifier you use.`, nyquist));
+}
+
+/** The head end's LENSUPS1500 (1500 VA): at 80 % and 120 V it carries about 10 A. */
+const HEAD_UPS_A = (1500 * 0.8) / 120;
+
+/**
+ * Amplifiers whose Typical says to plug into the UPS draw on the head end's 1500 VA one (Rumson, hub job 145 gap 5: six
+ * NQ-A4060-G2 at 4 A each in the existing rack, V2 note 4 "into a UPS receptacle", and nothing warned).
+ */
+function upsLoad(out: SystemFinding[], host: SystemHost, amps: readonly Device[]): void {
+  const onUps = amps.filter((amp) => isWork(amp) && (typicalOfDevice(host, amp)?.notes ?? []).some((note) => /\binto (a|the) UPS\b/i.test(note)));
+  const amperes = onUps.reduce((sum, amp) => sum + (ampEquipment(amp, host as never).amps ?? 0), 0);
+  if (amperes <= HEAD_UPS_A) return;
+  out.push(finding(P, "warn", "ups", `${tagList(onUps)} plug into the UPS and draw ${fmt(amperes)} A; the head end's 1500 VA UPS carries about ${fmt(HEAD_UPS_A, 0)} A at 80%. Add a UPS sized for the amplifiers (\`plot gear add\` in their closet), or plug them into building power and change their note.`, onUps));
 }

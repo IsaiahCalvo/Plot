@@ -1,3 +1,4 @@
+import { inExistingRack } from "../set-schedules/bom-cabinets.ts";
 import { isWork } from "../device-status.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { floorLabel } from "../floor-label.ts";
@@ -74,7 +75,7 @@ export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
   if (!/^NQ-A\d/i.test(product.model)) return base;
   // One its Typical puts in the school's existing rack goes there, with no cabinet (Linwood, hub job 112 gap 6).
   const typical = host ? typicalOfDevice(host, amp) : undefined;
-  if (typical && /\bexisting\b[^.]*\brack\b/i.test(`${typical.title} ${typical.subtitle}`)) {
+  if (inExistingRack(typical)) {
     const { amps: _legacy, ...plain } = base;
     return { ...plain, ...(acA !== undefined ? { amps: acA } : { power: "Per model" }), units: 2, description: `${product.description}, in the existing rack` };
   }
