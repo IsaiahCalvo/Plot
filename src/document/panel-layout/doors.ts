@@ -1,4 +1,5 @@
 import { floorsApart } from "../floor-label.ts";
+import { isWork } from "../device-status.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "../device.ts";
 import { doorHardware, doorNameBook, doorPointName, doorRoleOf, hardwareOfDoors, isDoorScheduleRow } from "../door-schedule.ts";
@@ -309,6 +310,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   const traps = new Map<JobPanel, JobDoor[]>();
   for (const door of auto.filter(isManTrapDoor)) {
     const panel = natural(door);
+    if (panel && !isWork(door.lead) && isWork(panel.device)) continue;
     if (panel) traps.set(panel, [...(traps.get(panel) ?? []), door]);
   }
   for (const [panel, list] of traps) {
@@ -332,6 +334,9 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     let panel = fixedOf(door);
     if (!panel && !named) {
       panel = natural(door);
+      // An existing door stays on its old controller: it takes no port on a new panel unless he lands or names it there
+      // (Whippany Actuation, hub job 95: five existing doors filled the new AC43, so the one new door could not land).
+      if (panel && !isWork(door.lead) && isWork(panel.device)) continue;
       if (panel && !isIntercomDoor(door)) {
         if (!free(panel)) panel = roomy(door, panel, 1) ?? panel;
         take(panel);
