@@ -1155,7 +1155,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("a closet's card keeps the keys through a choice, and Ctrl+Z inside it takes the choice back and shows it", async () => {
     const page = await open();
     await openSheet(page, "G2");
-    await page.locator(".props-panel button:visible, .props-panel a:visible").filter({ hasText: "Devices home here" }).first().click();
+    await page.locator(".props-panel button:visible, .props-panel a:visible").filter({ hasText: "Blocks home here" }).first().click();
     const wall = page.locator(".closet-card [data-closet-wall]");
     await wall.focus();
     await page.keyboard.press("ArrowDown");

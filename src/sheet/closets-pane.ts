@@ -39,9 +39,9 @@ export function closetOptions(closets: readonly Closet[], selected: string | nul
 function statusHtml(document: PlotDocument): string {
   const plan = closetPlanOf(document);
   const risers = document.sections.flatMap((section) => section.sheets).filter(isRiserSheet).map((sheet) => drawingNumber(sheet.id));
-  if (plan.closets.length === 0) return `<p class="ty-hint">Add the main closet (MDF) first, then each IDF. Once Devices are placed, Plot draws the riser on the C Sheets.</p>`;
-  if (risers.length === 0) return `<p class="ty-hint">Place a Device and Plot draws the riser for this closet.</p>`;
-  return `<p class="ty-hint">Plot draws the riser on ${esc(risers.join(", "))} from the Devices. It changes when they do.</p>`;
+  if (plan.closets.length === 0) return `<p class="ty-hint">Add the main closet (MDF) first, then each IDF. Once Blocks are placed, Plot draws the riser on the C Pages.</p>`;
+  if (risers.length === 0) return `<p class="ty-hint">Place a Block and Plot draws the riser for this closet.</p>`;
+  return `<p class="ty-hint">Plot draws the riser on ${esc(risers.join(", "))} from the Blocks. It changes when they do.</p>`;
 }
 
 function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): string {
@@ -138,7 +138,7 @@ function closetCard(document: PlotDocument, closet: Closet, edit: boolean, count
   const main = plan.mainId === closet.id;
   const who = `data-cl-closet="${esc(closet.id)}"`;
   const count = counts.get(closet.id) ?? { all: 0, hand: 0 };
-  const facts = `${count.all} Device${count.all === 1 ? "" : "s"} run here${count.hand ? `, ${count.hand} sent by hand` : ""}`;
+  const facts = `${count.all} Block${count.all === 1 ? "" : "s"} run here${count.hand ? `, ${count.hand} sent by hand` : ""}`;
   return `<div class="clo-card" role="group" aria-label="${esc(closetLabel(closet))}">
       <div class="clo-row clo-head">
         ${input(`${closet.id}-name`, closet.name, "Closet name", `${who} data-cl-field="name"`, edit)}
