@@ -12,7 +12,8 @@ import { pageFills, pageWords, type Fill, type Pdfjs, type SystemSurveyorPage, t
  */
 
 /** "INT-2", "MS-INT-1", "INT-FE-18", "EXT-3": an EDC design tag. */
-const TAG = /^[A-Z][A-Z0-9]{0,4}(?:-[A-Z][A-Z0-9]{0,4})*-\d{1,3}$/;
+// "C-1-01", "C-EL-04": a floor number between the dashes too (Collier, hub job 135 gap 1).
+const TAG = /^[A-Z][A-Z0-9]{0,4}(?:-[A-Z0-9]{1,5})*-\d{1,3}$/;
 /** A model inside a legend line: "CM42", "CD43-E", "CF83", "WV-S8544L", "QNV-C8011R". */
 const MODEL = /\b([A-Z]{2}\d{2}(?:-[A-Z]{1,2})?|[A-Z]{2,3}-[A-Z]?\d{3,5}[A-Z0-9-]*)\b/;
 
@@ -98,6 +99,25 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
       if (Math.hypot(c.x - at.x, c.y - at.y) > 2) headingDeg = Math.round(((Math.atan2(c.x - at.x, -(c.y - at.y)) * 180) / Math.PI + 360) % 360);
     }
     points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), ...(headingDeg !== undefined ? { headingDeg } : {}) });
+  }
+  // A tag left over sits by a camera drawn as a filled symbol, not a round dot (Collier, hub job 135 gap 1): the nearest
+  // coloured fill of symbol size no other tag took. A tag in the notes has none near it and is skipped.
+  const symbols = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && Math.max(width(f), height(f)) >= 4 && Math.max(width(f), height(f)) <= 32 && !usedDots.has(f)));
+  const rest = tags
+    .filter((t) => !usedTags.has(t) && !points.some((p) => p.tag === t.text))
+    .flatMap((t) => symbols.map((d) => ({ t, d, far: Math.hypot(center(d).x - t.x, center(d).y - t.y) })))
+    .filter((p) => p.far <= 60)
+    .sort((a, b) => a.far - b.far);
+  const symbolUsed = new Set<Fill>();
+  for (const { t, d } of rest) {
+    if (usedTags.has(t) || symbolUsed.has(d) || points.some((p) => p.tag === t.text)) continue;
+    usedTags.add(t);
+    // One camera's symbol is often several fills (body and lens): every fill touching this one is that camera's.
+    const group = symbols.filter((f) => f.color === d.color && f.x0 <= d.x1 + 2 && d.x0 <= f.x1 + 2 && f.y0 <= d.y1 + 2 && d.y0 <= f.y1 + 2);
+    for (const f of group) symbolUsed.add(f);
+    const box = { x0: Math.min(...group.map((f) => f.x0)), y0: Math.min(...group.map((f) => f.y0)), x1: Math.max(...group.map((f) => f.x1)), y1: Math.max(...group.map((f) => f.y1)) };
+    const at = center(box);
+    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text) });
   }
   return points.sort((a, b) => (a.tag ?? "").localeCompare(b.tag ?? "", undefined, { numeric: true }));
 }

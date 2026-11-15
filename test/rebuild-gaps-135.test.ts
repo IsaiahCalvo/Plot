@@ -111,4 +111,13 @@ describe("rebuild gaps 135 (CLI)", () => {
     expect(switches.find((b) => b.model === "NV-EC-10")).toMatchObject({ tag: "SW-1", why: "You added it. Switches 10 drops" });
     expect(gear.warnings).toEqual([]);
   }, 90_000);
+
+  it("gap 1: --edc-visio reads C-1-01 tags beside filled camera symbols, not only round dots", async () => {
+    const { edcVisioMarkersOf } = await import("../src/agent/edc-visio.ts");
+    const fill = (x0: number, y0: number, w: number, h: number, color = "#ffff00") => ({ x0, y0, x1: x0 + w, y1: y0 + h, color, alpha: 1 });
+    const fills = [fill(100, 100, 8, 16), fill(108, 104, 6, 6), fill(300, 200, 16, 8, "#92d050"), fill(600, 50, 6, 6)];
+    const words = [{ text: "C-1-01", x: 112, y: 130 }, { text: "C-EL-04", x: 310, y: 222 }, { text: "C-C-09", x: 900, y: 700 }];
+    const points = edcVisioMarkersOf(fills, words);
+    expect(points.map((p) => [p.tag, Math.round(p.x), Math.round(p.y)])).toEqual([["C-1-01", 111, 107], ["C-EL-04", 308, 204]]);
+  });
 });
