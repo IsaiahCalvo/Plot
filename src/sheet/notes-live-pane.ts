@@ -43,7 +43,7 @@ function madeHtml(made: readonly Made[], undone: boolean): string {
   const notes = new Set(made.map((item) => `${item.find.sheetId}/${item.find.noteId}`)).size;
   const head = undone
     ? `<p class="nl-live-say">You put back ${plural(made.length, "typed page number", "typed page numbers")}.</p>`
-    : `<p class="nl-live-say">Plot made ${plural(made.length, "page number", "page numbers")} in ${plural(notes, "note", "notes")} live, so they follow a renumber:</p>`;
+    : `<p class="nl-live-say">Plot made ${plural(made.length, "page number", "page numbers")} in ${plural(notes, "keynote", "keynotes")} live, so they follow a renumber:</p>`;
   const list = `<ul class="nl-live-list">${made.map((item) => `<li>${esc(liveMadeWords(item.find, item.choice))}</li>`).join("")}</ul>`;
   const undo = undone ? "" : `<button type="button" class="p-btn" data-nl-live-undo>Undo</button>`;
   return `${head}${list}${undo}`;
@@ -56,7 +56,7 @@ function askHtml(ask: readonly LiveFind[]): string {
       const options = find.choices.map((item) => `<option value="${esc(item.token)}">${esc(item.label)} (${esc(item.prints)})</option>`).join("");
       return `<div class="nl-live-ask" data-nl-live-ask="${at}">
         <p class="nl-live-say">${esc(liveAskWords(find))}</p>
-        <div class="nl-lib-row"><span class="pp-select nl-lib-pick"><select data-nl-live-choice aria-label="The page note ${find.number} means">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></div>
+        <div class="nl-lib-row"><span class="pp-select nl-lib-pick"><select data-nl-live-choice aria-label="The page keynote ${find.number} means">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></div>
         <div class="nl-lib-row"><button type="button" class="p-btn" data-nl-live-pick>Make live</button><button type="button" class="p-btn" data-nl-live-leave>Leave it</button></div>
       </div>`;
     })
@@ -73,8 +73,8 @@ export function notesLiveHtml(): string {
     : `<p class="nl-hint">Turns a typed page number like "See C01" into a live one that follows a renumber, when Plot is sure which page it means.</p>`;
   return `
     <div class="nl-live" data-notes-live>
-      <p class="nl-lib-head">Page numbers in notes</p>
-      <p class="nl-hint">Type { in a note, or press Insert page, to pick a page. The note prints that page's number, even after the Sheets renumber.</p>
+      <p class="nl-lib-head">Page numbers in keynotes</p>
+      <p class="nl-hint">Type { in a keynote, or press Insert page, to pick a page. The keynote prints that page's number, even after the Pages renumber.</p>
       <div class="nl-lib-row"><button type="button" class="p-btn" data-nl-live-run>Make page numbers live</button></div>
       <div role="status">${body}</div>
     </div>`;
@@ -109,7 +109,7 @@ function onUndo(): void {
     if (noteTextOf(doc, item.find.sheetId, item.find.noteId) === item.after) byNote.set(`${item.find.sheetId}/${item.find.noteId}`, { sheetId: item.find.sheetId, noteId: item.find.noteId, text: item.before });
   }
   report.undone = true;
-  if (byNote.size === 0) return showStatus.peek()?.("Those notes changed since. Use Ctrl+Z or type the numbers back.", "error");
+  if (byNote.size === 0) return showStatus.peek()?.("Those keynotes changed since. Use Ctrl+Z or type the numbers back.", "error");
   send({ type: "makeNotesLive", edits: [...byNote.values()], undo: true }, `Put back ${plural(report.made.length, "typed page number", "typed page numbers")}`);
 }
 
@@ -122,7 +122,7 @@ function onPick(at: number, token: string): void {
   const choice = find.choices.find((item) => item.token === token);
   if (!now || !choice) {
     report.ask.splice(at, 1);
-    return showStatus.peek()?.("That note changed since. Press Make page numbers live again.", "error");
+    return showStatus.peek()?.("That keynote changed since. Press Make page numbers live again.", "error");
   }
   const before = noteTextOf(doc, find.sheetId, find.noteId) ?? "";
   const edits = liveEdits(doc, [{ find: now, token }]);
@@ -143,7 +143,7 @@ function onClick(event: MouseEvent): void {
   if (target.closest("[data-nl-live-pick]")) return onPick(at, row.querySelector<HTMLSelectElement>("[data-nl-live-choice]")?.value ?? "");
   if (target.closest("[data-nl-live-leave]")) {
     const find = report.ask.splice(at, 1)[0];
-    showStatus.peek()?.(find ? `Note ${find.number} keeps ${find.typed} as typed.` : "", "ok");
+    showStatus.peek()?.(find ? `Keynote ${find.number} keeps ${find.typed} as typed.` : "", "ok");
   }
 }
 
@@ -155,11 +155,11 @@ export function makeLiveOnOpen(doc: PlotDocument, input: { save: () => void; say
   report = null;
   const next = runMakeLive(doc, "open");
   if (next.made.length > 0) {
-    send({ type: "makeNotesLive", edits: makeLivePlan(doc).edits }, `Made ${plural(next.made.length, "typed page number", "typed page numbers")} in your notes live, so they follow a renumber. The Notes pane lists them, with Undo.`);
+    send({ type: "makeNotesLive", edits: makeLivePlan(doc).edits }, `Made ${plural(next.made.length, "typed page number", "typed page numbers")} in your keynotes live, so they follow a renumber. The Keynotes pane lists them, with Undo.`);
     return;
   }
   input.save();
-  if (next.ask.length > 0) input.say(`${plural(next.ask.length, "typed page number", "typed page numbers")} in your notes could mean more than one page. The Notes pane asks which.`);
+  if (next.ask.length > 0) input.say(`${plural(next.ask.length, "typed page number", "typed page numbers")} in your keynotes could mean more than one page. The Keynotes pane asks which.`);
   else report = null;
 }
 
