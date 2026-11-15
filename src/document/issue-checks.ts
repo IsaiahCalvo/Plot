@@ -625,7 +625,7 @@ export function setWarningText(warning: SetWarning): string {
     case "system":
       return systemFindingText(warning.finding);
     case "runTooLong":
-      return `${runOverText(warning.over, true)} Move the closet end or pick a cable that goes farther.`;
+      return `${runOverText(warning.over, true)} ${warning.over.ethernet ? `Move the closet end, or put a PoE extender midway: select ${warning.over.tag} and set Extender (under Typical and cable) to PoE extender midway; the BOM buys a TRENDnet TPE-P521ES.` : "Move the closet end or pick a cable that goes farther."}`;
     case "estimateTooLong":
       return estimateOverText(warning.over);
     case "indoorOutside":

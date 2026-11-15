@@ -98,7 +98,7 @@ describe("bughunt 21: an industrial plant", { timeout: 240000 }, () => {
     const over = estimatesOver(tight as never);
     expect(over.length).toBeGreaterThan(0);
     const warning = setWarnings(tight).find((w) => w.kind === "estimateTooLong")!;
-    expect(setWarningText(warning)).toMatch(/^[A-Z]+-\d{2}-\d{2} \([A-Z]+-1-\d{2}\) on B01 is about \d+ ft by Plot's estimate\. CAT 6 stops at 6 ft\. Draw its route to measure it, or send /);
+    expect(setWarningText(warning)).toMatch(/^[A-Z]+-\d{2}-\d{2} \([A-Z]+-1-\d{2}\) on B01 is about \d+ ft by Plot's estimate\. CAT 6 stops at 6 ft\. Draw its route to measure it, (or )?send /);
   });
 
   it("reads a warehouse dome as open to structure, on the surface, with no tile mount (6)", async () => {

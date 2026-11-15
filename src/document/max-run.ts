@@ -1,5 +1,5 @@
 import { gaugeText, type CableType } from "./cable-types.ts";
-import type { Device } from "./device.ts";
+import { hasExtender, type Device } from "./device.ts";
 import { distance, type Point } from "./geom.ts";
 import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
 import { bubbleCodes, cableRunsOf } from "./set-schedules/cable.ts";
@@ -81,17 +81,32 @@ export type RunOver = {
   readonly lengthFt: number;
   readonly maxFt: number;
   readonly overFt: number;
+  /** Ethernet with no extender yet, so the warning can offer one. */
+  readonly ethernet?: true;
 };
 
 type Host = SetScheduleHost;
 
+/**
+ * The limit once a PoE extender sits midway (Device field `extender`): Ethernet gets a second 100 m channel from the
+ * extender on, so the run may go twice as far. Other cables keep their own limit.
+ */
+function withExtender(device: Pick<Device, "fields">, type: Pick<CableType, "description" | "application"> & { readonly maxRunFt?: number }, maxFt: number | null): number | null {
+  return maxFt !== null && hasExtender(device) && isEthernet(type) ? maxFt * 2 : maxFt;
+}
+
+/** CAT 5e, 6 or 6A carrying data: the cable a PoE extender lengthens. */
+export function isEthernet(type: Pick<CableType, "description" | "application">): boolean {
+  return /^CAT (5e|6|6A)$/.test(gaugeText(type)) && /ethernet|data/i.test(type.application);
+}
+
 /** The tightest limit among the Device's cables, with the code that sets it. */
-export function deviceMaxRun(host: Host, device: Device): { code: string; words: string; maxFt: number } | null {
-  let best: { code: string; words: string; maxFt: number } | null = null;
+export function deviceMaxRun(host: Host, device: Device): { code: string; words: string; maxFt: number; ethernet?: true } | null {
+  let best: { code: string; words: string; maxFt: number; ethernet?: true } | null = null;
   for (const { code } of bubbleCodes(host, device)) {
     const type = cableTypeOf(host, code);
-    const maxFt = type ? cableMaxRunFt(type) : null;
-    if (type && maxFt !== null && (!best || maxFt < best.maxFt)) best = { code, words: cableLimitWords(type), maxFt };
+    const maxFt = type ? withExtender(device, type, cableMaxRunFt(type)) : null;
+    if (type && maxFt !== null && (!best || maxFt < best.maxFt)) best = { code, words: hasExtender(device) && isEthernet(type) ? `${cableLimitWords(type)} with a PoE extender midway` : cableLimitWords(type), maxFt, ...(isEthernet(type) && !hasExtender(device) ? { ethernet: true as const } : {}) };
   }
   return best;
 }
@@ -139,7 +154,7 @@ function overOn(host: Host, sheet: Sheet): RunOver[] {
     printed ??= scheduleFeet(host);
     const lengthFt = printed.get(device.id)?.get(limit.code) ?? run.lengthFt;
     if (lengthFt <= limit.maxFt) return [];
-    return [{ deviceId: device.id, tag: device.name, sheetId: sheet.id, pathwayId: run.pathwayId, code: limit.code, cableWords: limit.words, lengthFt, maxFt: limit.maxFt, overFt: lengthFt - limit.maxFt }];
+    return [{ deviceId: device.id, tag: device.name, sheetId: sheet.id, pathwayId: run.pathwayId, code: limit.code, cableWords: limit.words, lengthFt, maxFt: limit.maxFt, overFt: lengthFt - limit.maxFt, ...(limit.ethernet ? { ethernet: true as const } : {}) }];
   });
 }
 
@@ -191,7 +206,7 @@ function pointsAfter(points: readonly Point[], alongIn: number): Point[] {
 }
 
 /** A cable with no drawn route whose estimated length is past its cable's limit (bughunt 21). */
-export type EstimateOver = { readonly deviceId: string; readonly tag: string; readonly cableTag: string; readonly sheetId: string; readonly cableWords: string; readonly lengthFt: number; readonly maxFt: number; readonly door?: true };
+export type EstimateOver = { readonly deviceId: string; readonly tag: string; readonly cableTag: string; readonly sheetId: string; readonly cableWords: string; readonly lengthFt: number; readonly maxFt: number; readonly door?: true; readonly ethernet?: true };
 
 /**
  * Plot's estimate prints on the Cable Schedule as a length; when it is past the limit (a WAP across a
@@ -202,15 +217,15 @@ export function estimatesOver(host: Host): EstimateOver[] {
     // Every estimate, not only "no route drawn": one along a home run that does not serve the Device is no drawn route either (bughunt 35).
     if (row.feet === null || !/^Estimate:/i.test(row.pathway)) return [];
     const type = cableTypeOf(host, row.code);
-    const maxFt = type ? cableMaxRunFt(type) : null;
     const device = host.devices.find((item) => item.id === row.deviceId);
+    const maxFt = type ? withExtender(device ?? {}, type, cableMaxRunFt(type)) : null;
     if (!type || maxFt === null || row.feet <= maxFt || device?.placement.kind !== "placed") return [];
-    return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type), lengthFt: row.feet, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}) }];
+    return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type), lengthFt: row.feet, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}), ...(isEthernet(type) && !hasExtender(device) ? { ethernet: true as const } : {}) }];
   });
 }
 
 /** "W-01-02 (WAP-1-02) on B01 is about 365 ft by Plot's estimate. CAT 6 stops at 295 ft. ..." */
 export function estimateOverText(over: EstimateOver): string {
-  const fix = over.door ? `Land ${over.tag} on a panel nearer the door, or draw its route to measure it.` : `Draw its route to measure it, or send ${over.tag} to a nearer closet.`;
+  const fix = over.door ? `Land ${over.tag} on a panel nearer the door, or draw its route to measure it.` : over.ethernet ? `Draw its route to measure it, send ${over.tag} to a nearer closet, or select it and set Extender to PoE extender midway.` : `Draw its route to measure it, or send ${over.tag} to a nearer closet.`;
   return `${over.cableTag} (${over.tag}) on ${drawingNumber(over.sheetId)} is about ${over.lengthFt} ft by Plot's estimate. ${over.cableWords} stops at ${over.maxFt} ft. ${fix}`;
 }

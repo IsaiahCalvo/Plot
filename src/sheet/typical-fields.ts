@@ -1,5 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { deviceField, NO_HOME_CLOSET, reachValue, type Device } from "../document/device.ts";
+import { deviceField, extenderValue, hasExtender, NO_HOME_CLOSET, reachValue, type Device } from "../document/device.ts";
+import { deviceMaxRun } from "../document/max-run.ts";
+import type { SetScheduleHost } from "../document/set-schedules/table.ts";
 import { closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import { deviceHome, placedFloorHome, type HomeHost } from "../document/closet-homes.ts";
 import { modelReach, type DiagramHost } from "../document/system-page/diagram-model.ts";
@@ -117,6 +119,7 @@ export function deviceLinksSection(document: PlotDocument, picked: Device | read
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}
     ${closetRow(document, devices, who)}
     ${reachRow(document, devices, who)}
+    ${extenderRow(document, devices, who)}
     ${cableDatalistHtml(document)}`;
   // A group's count shows once, in the Selection head (UI audit 26).
   return section("links", "Typical and cable", rows);
@@ -172,6 +175,22 @@ function reachRow(document: PlotDocument, devices: readonly Device[], who: strin
   return row("Network", selectBox(`data-link-select="reach" ${who} title="Reaches the network by cable (the owner's network) or by cell (an LTE modem straight to the cloud). The System Diagram draws it that way."`, options, "Reaches the network by"), set ? "data-override" : "");
 }
 
+/** A PoE extender midway on a long CAT6 run (hub job 111 gap 2). Only on Devices whose cable is Ethernet, or one already set. */
+function extenderRow(document: PlotDocument, devices: readonly Device[], who: string): string {
+  const { row, selectBox, stat, canEdit } = ppKit;
+  const host = document as unknown as SetScheduleHost;
+  if (!devices.some((device) => hasExtender(device) || deviceMaxRun(host, device)?.ethernet)) return "";
+  const sets = new Set(devices.map((device) => hasExtender(device)));
+  const set = sets.size === 1 ? [...sets][0]! : null;
+  if (!canEdit()) return row("Extender", stat(set === null ? "Mixed" : set ? "PoE extender midway" : "None", "PoE extender"));
+  const options = [
+    ...(set === null ? [{ value: "mixed", label: "Mixed", on: true }] : []),
+    { value: "", label: "None", on: set === false },
+    { value: "Yes", label: "PoE extender midway", on: set === true },
+  ];
+  return row("Extender", selectBox(`data-link-select="extender" ${who} title="A PoE extender midway lets a CAT6 run go 590 ft, not 295. The BOM buys a TRENDnet TPE-P521ES for each one."`, options, "PoE extender"), set ? "data-override" : "");
+}
+
 /** The Devices a field or button acts on: one, or a group's list. */
 export function linkDeviceIds(field: HTMLElement): string[] {
   const ids = field.dataset.deviceIds?.split(",").filter(Boolean) ?? [];
@@ -202,6 +221,12 @@ export function linkSelectAction(field: HTMLSelectElement): { action: PlotAction
     const value = reachValue(field.value);
     const who = deviceIds.length === 1 ? "" : ` on ${deviceIds.length} Devices`;
     return { action: { type: "setDevicesField", deviceIds, field: "reach", value }, done: value ? `Reaches the network by ${value.toLowerCase()}${who}` : `Network follows the model again${who}` };
+  }
+  if (field.dataset.linkSelect === "extender") {
+    if (deviceIds.length === 0 || field.value === "mixed") return null;
+    const value = extenderValue(field.value);
+    const who = deviceIds.length === 1 ? "" : ` on ${deviceIds.length} Devices`;
+    return { action: { type: "setDevicesField", deviceIds, field: "extender", value }, done: value ? `PoE extender added${who}` : `PoE extender taken off${who}` };
   }
   if (deviceIds.length === 0 || field.dataset.linkSelect !== "typical" || field.value === "") return null;
   const value = field.value;

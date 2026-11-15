@@ -6,6 +6,7 @@ import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
+import { hasExtender } from "../device.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus } from "../wall-fields/poe-injectors.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
@@ -620,6 +621,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const entry = { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, for the Wireless Lock Hubs past the first on each panel's RS-485 bus", qty, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
       parts.set("altronix\u0000al175ulx-hubs", entry);
     }
+  }
+  // A PoE extender midway on each long run marked for one (Beaufort vape sensors, hub job 111 gap 2: EDC's TRENDnet
+  // TPE-P521ES, bought by bom add). A typed TPE- line stands instead.
+  const extended = devices.filter((device) => isWork(device) && hasExtender(device));
+  if (extended.length && ![...typedItems].some((item) => /^TPE-/.test(item))) {
+    parts.set("trendnet\u0000tpe-p521es", { maker: "TRENDnet", part: "TPE-P521ES", description: "PoE+ Extender, Gigabit, 1 in 2 out, midway on a run past 295 ft", qty: extended.length, codes: new Set(extended.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(extended.map((device) => device.id)), systems: new Set<BomSystem>(extended.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).

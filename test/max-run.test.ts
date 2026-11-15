@@ -7,6 +7,7 @@ import { cableMaxRunFt, deviceMaxRun, ETHERNET_MAX_RUN_FT, overSection, runOverT
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { deviceRunOn, planScaleOf, polylineLengthIn } from "../src/document/pathways.ts";
 import { allSheets } from "../src/document/sheet.ts";
+import { bomSchedule } from "../src/document/set-schedules/bom.ts";
 
 const demo = (): PlotDocument => parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
 const sheetOf = (document: PlotDocument, id = "B1") => allSheets(document).find((sheet) => sheet.id === id)!;
@@ -96,5 +97,19 @@ describe("cable max run", () => {
     const warnings = setWarnings(document).filter((w) => w.kind === "runTooLong");
     expect(warnings.length).toBeGreaterThan(0);
     expect(setWarningText(warnings[0]!)).toMatch(/runs \d+ ft\. CAT 6 stops at 295 ft, so it is \d+ ft over\. Move the closet end/);
+  });
+
+  it("offers a PoE extender, and one midway lets the run go 590 ft and is bought on the BOM (hub job 111 gap 2)", () => {
+    const document = withRoute();
+    const cam = device(document, "C-1-03");
+    const warning = setWarnings(document).find((w) => w.kind === "runTooLong" && w.over.deviceId === cam.id)!;
+    expect(setWarningText(warning)).toContain("put a PoE extender midway: select C-1-03 and set Extender (under Typical and cable) to PoE extender midway; the BOM buys a TRENDnet TPE-P521ES.");
+    const extended = applyAction({ document, action: { type: "setDevicesField", deviceIds: [cam.id], field: "extender", value: "Yes" } });
+    expect(deviceMaxRun(extended, device(extended, "C-1-03"))).toMatchObject({ maxFt: 590, words: "CAT 6 with a PoE extender midway" });
+    const length = deviceRunOn(sheetOf(extended), device(extended, "C-1-03"))!.lengthFt!;
+    expect(length).toBeLessThan(590);
+    expect(runsOverOn(extended, sheetOf(extended)).some((over) => over.deviceId === cam.id)).toBe(false);
+    const bom = bomSchedule(extended as never).groups.flatMap((group) => group.rows.map((row) => row.cells.join(" | ")));
+    expect(bom.find((row) => row.includes("TPE-P521ES"))).toMatch(/TRENDnet \| TPE-P521ES \| 1 \| 1 Device$/);
   });
 });

@@ -110,3 +110,15 @@ describe("Search finds a Device by its tag and a closet by its name", () => {
     expect(findItemCommands(school, "c", moves)).toEqual([]);
   });
 });
+
+describe("PoE extender picker (hub job 111 gap 2)", () => {
+  it("shows on a CAT6 camera, sets the field, and is gone on a Device with no Ethernet", () => {
+    const cam = byTag(school, "C-1-21");
+    const html = deviceLinksSection(school, cam);
+    expect(html).toContain('data-link-select="extender"');
+    const made = linkSelectAction(field({ linkSelect: "extender", deviceId: cam.id }, "Yes"))!;
+    expect(made.action).toEqual({ type: "setDevicesField", deviceIds: [cam.id], field: "extender", value: "Yes" });
+    const doc = applyAction({ document: school, action: made.action });
+    expect(deviceLinksSection(doc, byTag(doc, "C-1-21"))).toMatch(/<option value="Yes"[^>]*selected/);
+  });
+});
