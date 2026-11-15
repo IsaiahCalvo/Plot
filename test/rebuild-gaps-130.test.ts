@@ -65,3 +65,13 @@ describe("rebuild gap 130-3: a spec copy keeps its rows' part numbers", () => {
     expect(third.parts.find((p) => p.key === 1)?.partNumber).toBe("T91B47");
   }, 90_000);
 });
+
+describe("rebuild gap 122-4: the large arm on a wall buys Verkada's square box", () => {
+  it("R9 keys ACC-MNT-SJBOX-1; the corner R14 keeps its unbought box", async () => {
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const lib = builtinTypicalsLibrary().typicals;
+    const box = (n: number) => lib.find((t) => t.family === "R" && t.number === n)!.parts.find((p) => /junction box|SJBOX/i.test(`${p.description} ${p.partNumber}`));
+    expect(box(9)).toMatchObject({ maker: "Verkada", partNumber: "ACC-MNT-SJBOX-1", byOthers: false });
+    expect(box(14)?.partNumber).toBe("");
+  });
+});

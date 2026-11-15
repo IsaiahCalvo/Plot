@@ -60,7 +60,7 @@ export const PLAIN_SEC_N = "The N details show each way to mount the camera.";
  */
 const SJBOX_ROW = { description: "Square Junction Box Mount", maker: "Verkada", partNumber: "ACC-MNT-SJBOX-1" };
 const MJBOX_ROW = { description: "Mini Junction Box Mount", maker: "Verkada", partNumber: "ACC-MNT-MJBOX-1" };
-const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW; readonly noDitek?: true; readonly boxIs?: typeof SJBOX_ROW }>> = {
+const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW; readonly noDitek?: true; readonly boxIs?: typeof SJBOX_ROW; readonly anyBoxIs?: typeof SJBOX_ROW }>> = {
   Q1: { add: SJBOX_ROW, noDitek: true },
   Q4: { add: SJBOX_ROW, noDitek: true },
   Q5: { add: SJBOX_ROW, noDitek: true },
@@ -70,6 +70,9 @@ const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW;
   N18: { add: SJBOX_ROW },
   N25: { add: SJBOX_ROW },
   N7: { add: MJBOX_ROW },
+  // The large arm on a wall stands on Verkada's square box, as EDC buys it (First NJ Realty, hub job 122 gap 4); on a
+  // corner (R13, R14) the corner mount takes the arm and no box is bought.
+  R9: { anyBoxIs: SJBOX_ROW },
 };
 
 function withEdcMounts(code: string, parts: Typical["parts"]): Typical["parts"] {
@@ -79,6 +82,7 @@ function withEdcMounts(code: string, parts: Typical["parts"]): Typical["parts"] 
     if (rule.noDitek && /ditek/i.test(`${row.maker} ${row.description}`)) return { ...row, qty: 0 };
     // The CM42's box by others is its own Verkada mini box, EDC's to buy.
     if (rule.boxIs && /junction box/i.test(row.description) && row.byOthers) return { ...row, ...rule.boxIs, byOthers: false };
+    if (rule.anyBoxIs && /junction box/i.test(row.description) && !row.partNumber.trim()) return { ...row, ...rule.anyBoxIs, byOthers: false };
     return row;
   });
   if (rule.add && !rows.some((row) => row.partNumber === rule.add!.partNumber)) rows = [...rows, { key: Math.max(0, ...rows.map((row) => row.key)) + 1, ...rule.add, byOthers: false }];
