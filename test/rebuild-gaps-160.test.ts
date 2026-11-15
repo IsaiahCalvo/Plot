@@ -82,3 +82,15 @@ describe("rebuild gap 166-1", () => {
     expect(bom.find((row) => row["Part Number"] === "TPE-P521ES")?.Qty).toBe("1");
   }, 90_000);
 });
+
+describe("rebuild gap 166-3", () => {
+  it("a 4-space rack picked for a one-switch closet holds the switch and panel only", async () => {
+    await ok("job", "new", "V", "--name", "V");
+    await ok("closet", "add", "V", "--floor", "1", "--name", "MDF");
+    await ok("closet", "wall", "V", "MDF", "--network", "edc", "--rack", "4");
+    await ok("device", "add", "V", "--block", "CD43", "--sheet", "B01", ...Array.from({ length: 9 }, (_, k) => ["--at", `${2 + k},5`]).flat());
+    const bom = rowsOf(await ok("schedule", "show", "V", "bom"));
+    expect(bom.some((row) => row["Part Number"] === "VPM-4")).toBe(true);
+    expect(bom.some((row) => /UPS|PDU|Cable Manager/.test(`${row.Item} ${row.Description}`))).toBe(false);
+  }, 90_000);
+});

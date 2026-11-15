@@ -112,7 +112,9 @@ export function rackFor(input: RackInput): RackOut | null {
   // A small site (four drops or fewer on one 8-port switch, no fiber or recorder) takes the switch and its patch panel
   // on a 4-space wall mount: no cable manager, PDU or UPS (Lebanon Library, hub job 155 gap 1: EDC's calc buys only the
   // switch for four cameras, where Plot drew a 12U rack with a 2000 VA UPS).
-  const small = (input.choice ?? "auto") === "auto" && total <= 4 && switches.length === 1 && switches[0]!.id === GEAR.SW8!.id && !input.fiber && !input.nvr && !(input.edits && input.edits.size > 0);
+  // His 4-space pick on a one-switch closet is the same small fill: the switch and its panel, no manager, PDU or UPS
+  // (Red Bank Marine Park, hub job 166 gap 3: Plot filled 7U and warned the 4U rack was too small).
+  const small = (((input.choice ?? "auto") === "auto" && total <= 4 && switches[0]?.id === GEAR.SW8!.id) || input.choice === "4") && switches.length === 1 && !input.fiber && !input.nvr && !(input.edits && input.edits.size > 0);
   // Top to bottom.
   const top: GearItem[] = [];
   if (input.fiber) top.push(make(GEAR.FE!, "fe", "FE-1", cabling));
