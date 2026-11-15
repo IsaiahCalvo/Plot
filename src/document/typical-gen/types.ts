@@ -99,7 +99,7 @@ export type TerminalKind = "screw" | "spring" | "plain";
 export const TERMINAL_KINDS: readonly TerminalKind[] = ["screw", "spring", "plain"];
 
 /** Every jack a terminal can be (Terminal.jack). */
-export const JACK_KINDS = ["rj45", "rj11", "barrel", "xlr", "3.5mm", "n", "cord"] as const;
+export const JACK_KINDS = ["rj45", "rj11", "barrel", "xlr", "3.5mm", "n", "hdmi", "cord"] as const;
 export type JackKind = (typeof JACK_KINDS)[number];
 
 export interface Terminal {
@@ -162,6 +162,9 @@ export interface Terminal {
  * audioOut / audioIn: which way audio flows. audioOut drives (a line out, an
  * amplifier's 70 V output); audioIn listens (a line in, an amplifier's TEL
  * BAL input, a speaker's tap). Control inputs such as MUSIC MUTE stay signal.
+ * videoOut / videoIn: which way video flows (an HDMI out, a camera's HDMI, an
+ * HDBaseT transmitter's input), so a diagram tells an HDMI line from an audio
+ * pair (job 108 gap 1).
  */
 export type TerminalRole =
   | "source+"
@@ -179,9 +182,11 @@ export type TerminalRole =
   | "battery+"
   | "battery-"
   | "audioOut"
-  | "audioIn";
+  | "audioIn"
+  | "videoOut"
+  | "videoIn";
 
-export const TERMINAL_ROLES: readonly TerminalRole[] = ["source+", "source-", "power+", "power-", "power~", "mains", "signal", "data", "relayC", "relayNO", "relayNC", "ground", "battery+", "battery-", "audioOut", "audioIn"];
+export const TERMINAL_ROLES: readonly TerminalRole[] = ["source+", "source-", "power+", "power-", "power~", "mains", "signal", "data", "relayC", "relayNO", "relayNC", "ground", "battery+", "battery-", "audioOut", "audioIn", "videoOut", "videoIn"];
 
 /**
  * Wiring the maker puts inside a part at the factory: a link from one of its

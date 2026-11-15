@@ -154,7 +154,7 @@ function unpowered(spec: TypicalSpec): boolean {
     // A cellular antenna: passive, its coax only (Mantua, hub job 117).
     ((part.kind === "donorAntenna" || part.kind === "serverAntenna") && !part.drawMa && !part.poe) ||
     // A passive loudspeaker or mic plate: audio terminals only, nothing to power (V28, V29; 2026-11-13).
-    (!part.drawMa && !part.poe && part.terminals.every((t) => t.role === "audioIn" || t.role === "audioOut" || t.role === "ground"));
+    (!part.drawMa && !part.poe && part.terminals.every((t) => t.role === "audioIn" || t.role === "audioOut" || t.role === "videoIn" || t.role === "videoOut" || t.role === "ground"));
   return parts.length > 0 && parts.every(passive);
 }
 

@@ -55,3 +55,22 @@ describe("audio direction", () => {
     ]);
   });
 });
+
+/** Video direction (videoOut / videoIn), Riverdale board room (job 108 gap 1): a PTZ camera's HDMI into the matrix, the matrix out to the display. */
+describe("video direction", () => {
+  const CAM = { ...part("CAM", "other", "PTZ Camera", [["HDMI OUT", "videoOut"]]), terminals: [{ name: "HDMI OUT", role: "videoOut" as const, jack: "hdmi" as const }] };
+  const MX = part("MX", "other", "Matrix", [["HDMI 4", "videoIn"], ["HDMI OUT", "videoOut"], ["LINE IN", "audioIn"]]);
+  const vspec = (...jumpers: Jumper[]): TypicalSpec => ({ ...spec(...jumpers), parts: [...spec().parts, CAM, MX] });
+  it("lints the roles and the HDMI jack", () => {
+    expect(lintPart(CAM).errors).toEqual([]);
+  });
+  it("passes the camera into the matrix input", () => {
+    expect(audio(vspec(j("CAM.HDMI OUT", "MX.HDMI 4")))).toEqual([]);
+  });
+  it("catches two video outputs tied and video landed on an audio input", () => {
+    expect(audio(vspec(j("CAM.HDMI OUT", "MX.HDMI OUT")))).toEqual([
+      "Video wiring: the PTZ Camera's HDMI OUT runs into the Matrix's HDMI OUT. Two outputs drive each other. Land an output on an input.",
+    ]);
+    expect(audio(vspec(j("CAM.HDMI OUT", "MX.LINE IN")))[0]).toMatch(/^Video wiring: .* which is not a video input/);
+  });
+});
