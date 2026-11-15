@@ -53,7 +53,7 @@ export function addSheetView(sheet: Sheet, a: Point, b: Point): Sheet {
 export function setSheetViewZoom(sheet: Sheet, viewId: string, zoom: number): Sheet {
   const current = sheet.views.find((view) => view.id === viewId);
   if (!current) {
-    throw new SheetViewError("That View is not on this Sheet");
+    throw new SheetViewError("That View is not on this Page");
   }
   const next = clampSheetView(sheet.template.paper, { ...current, zoom });
   return {
@@ -77,7 +77,7 @@ export function underlayOriginInView(input: {
 export function moveSheetView(sheet: Sheet, viewId: string, xIn: number, yIn: number, size?: { widthIn?: number; heightIn?: number }): Sheet {
   const current = sheet.views.find((view) => view.id === viewId);
   if (!current) {
-    throw new SheetViewError("That View is not on this Sheet");
+    throw new SheetViewError("That View is not on this Page");
   }
   const next = clampSheetView(sheet.template.paper, { ...current, xIn, yIn, widthIn: size?.widthIn ?? current.widthIn, heightIn: size?.heightIn ?? current.heightIn });
   return {
@@ -91,7 +91,7 @@ export function parseSheetViews(value: unknown): SheetView[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new SheetViewError("The saved Views on one Sheet are damaged.");
+    throw new SheetViewError("The saved Views on one Page are damaged.");
   }
   return value.map((item) => {
     if (typeof item !== "object" || item === null) {

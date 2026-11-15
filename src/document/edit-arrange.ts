@@ -80,7 +80,7 @@ export type ArrangeTo = "front" | "forward" | "backward" | "back";
 /** Draw order of Shapes. Devices always draw over Shapes, so only Shapes reorder. */
 export function arrangeShapes(sheet: Sheet, shapeIds: readonly string[], to: ArrangeTo): Sheet {
   const wanted = new Set(shapeIds);
-  if (wanted.size === 0) throw new Error("Arrange moves Shapes. Pick a Shape.");
+  if (wanted.size === 0) throw new Error("Arrange moves Annotations. Pick an Annotation.");
   const order = [...sheet.shapes];
   if (to === "front" || to === "back") {
     const moving = order.filter((s) => wanted.has(s.id));

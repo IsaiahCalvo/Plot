@@ -175,7 +175,7 @@ export function vertexAnchor(spec: VertexSpec, index: number): Point | null {
 
 function requireIndex(spec: VertexSpec, index: number): void {
   if (!Number.isInteger(index) || index < 0 || index >= spec.points.length) {
-    throw new Error("That point is not on this Shape");
+    throw new Error("That point is not on this Annotation");
   }
 }
 
@@ -224,7 +224,7 @@ function withPoints(geom: ShapeGeom, points: readonly Point[]): ShapeGeom {
 export function applyVertexOp(geom: ShapeGeom, op: VertexOp): ShapeGeom {
   const spec = vertexSpec(geom);
   if (!spec) {
-    throw new Error("That Shape has no points to edit");
+    throw new Error("That Annotation has no points to edit");
   }
   const points = [...spec.points];
   if (op.op === "move") {
@@ -234,24 +234,24 @@ export function applyVertexOp(geom: ShapeGeom, op: VertexOp): ShapeGeom {
   }
   if (op.op === "insert") {
     if (!spec.canInsert) {
-      throw new Error("That Shape takes no new points");
+      throw new Error("That Annotation takes no new points");
     }
     const sides = spec.closed ? points.length : points.length - 1;
     if (!Number.isInteger(op.after) || op.after < 0 || op.after >= sides) {
-      throw new Error("That side is not on this Shape");
+      throw new Error("That side is not on this Annotation");
     }
     points.splice(op.after + 1, 0, requirePoint(op.point));
     return withPoints(geom, points);
   }
   if (op.op === "clear") {
     if (!canClearVertices(spec)) {
-      throw new Error("That Shape has no bends to take out");
+      throw new Error("That Annotation has no bends to take out");
     }
     return withPoints(geom, [points[0]!, points[points.length - 1]!]);
   }
   requireIndex(spec, op.index);
   if (points.length <= spec.min) {
-    throw new Error(spec.min >= 3 ? `A closed Shape keeps at least ${spec.min} corners` : "That Shape keeps its ends");
+    throw new Error(spec.min >= 3 ? `A closed Annotation keeps at least ${spec.min} corners` : "That Annotation keeps its ends");
   }
   points.splice(op.index, 1);
   return withPoints(geom, points);
@@ -264,7 +264,7 @@ export function editShapeVertex(shape: Shape, op: VertexOp): Shape {
 export function editShapeVertexOn(sheet: Sheet, shapeId: string, op: VertexOp): Sheet {
   const found = sheet.shapes.find((shape) => shape.id === shapeId);
   if (!found) {
-    throw new Error("That Shape is not on this Sheet");
+    throw new Error("That Annotation is not on this Page");
   }
   return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === shapeId ? editShapeVertex(shape, op) : shape)) };
 }

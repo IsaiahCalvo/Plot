@@ -63,7 +63,7 @@ export function renumberPlan(input: {
   const groups = new Map<string, Device[]>();
   for (const id of new Set(input.deviceIds)) {
     const device = byId.get(id);
-    if (!device) throw new Error("That Device is not in this Project");
+    if (!device) throw new Error("That Block is not in this Project");
     const key = `${device.seriesId}\u0000${floorOf(device, input.sheetFloors)}`;
     groups.set(key, [...(groups.get(key) ?? []), device]);
   }
@@ -96,7 +96,7 @@ export function renumberDevicesOn(input: {
   deviceIds: readonly string[];
   sheetFloors?: SheetFloors;
 }): Device[] {
-  if (input.deviceIds.length === 0) throw new Error("Pick the Devices to renumber");
+  if (input.deviceIds.length === 0) throw new Error("Pick the Blocks to renumber");
   const plan = renumberPlan(input);
   const next = input.devices.map((device) => {
     const hit = plan.get(device.id);

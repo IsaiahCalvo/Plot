@@ -21,12 +21,12 @@ export type ManageAction =
 export const MANAGE_ACTION_LABELS: Readonly<Record<ManageAction["type"], string>> = {
   removeUnderlay: "Remove the Underlay",
   deleteView: "Delete View",
-  removeSheetTable: "Remove the schedule from the Sheet",
-  removeNotes: "Delete the Notes frame",
-  moveMarker: "Move Marker",
-  duplicateMarker: "Duplicate Marker",
+  removeSheetTable: "Remove the schedule from the Page",
+  removeNotes: "Delete the Keynotes frame",
+  moveMarker: "Move Keynote",
+  duplicateMarker: "Duplicate Keynote",
   deleteRevisionRow: "Delete a revision row",
-  placeUnplacedDevice: "Place Device",
+  placeUnplacedDevice: "Place Block",
 };
 
 export class ManageError extends Error {
@@ -38,24 +38,24 @@ export function applyManageSheetAction(sheet: Sheet, action: Exclude<ManageActio
   switch (action.type) {
     case "removeUnderlay":
       if (!sheet.viewport.underlay) {
-        throw new ManageError("This Sheet has no Underlay");
+        throw new ManageError("This Page has no Underlay");
       }
       // The Drawing Scale came from the plan he took away; the Viewport keeps it
       // so Devices and Shapes do not change size under him (Replace re-places).
       return { ...sheet, viewport: { ...sheet.viewport, underlay: null } };
     case "deleteView":
       if (!sheet.views.some((view) => view.id === action.viewId)) {
-        throw new ManageError("That View is not on this Sheet");
+        throw new ManageError("That View is not on this Page");
       }
       return { ...sheet, views: sheet.views.filter((view) => view.id !== action.viewId) };
     case "removeSheetTable":
       if (!sheet.sheetTable) {
-        throw new ManageError("This Sheet has no schedule on it");
+        throw new ManageError("This Page has no schedule on it");
       }
       return { ...sheet, sheetTable: null };
     case "removeNotes":
       if (!sheet.notes) {
-        throw new ManageError("This Sheet has no Notes frame");
+        throw new ManageError("This Page has no Keynotes frame");
       }
       // A Marker points at a note; with the list gone, its Markers go too.
       return { ...sheet, notes: null, markers: [] };
@@ -64,7 +64,7 @@ export function applyManageSheetAction(sheet: Sheet, action: Exclude<ManageActio
     case "duplicateMarker": {
       const source = sheet.markers.find((marker) => marker.id === action.markerId);
       if (!source) {
-        throw new ManageError("That Marker is not on this Sheet");
+        throw new ManageError("That Keynote symbol is not on this Page");
       }
       const copy = { ...source, id: action.id ?? crypto.randomUUID(), ...inViewport(sheet, source.xIn + action.dxIn, source.yIn + action.dyIn) };
       return { ...sheet, markers: [...sheet.markers, copy] };
@@ -103,10 +103,10 @@ export function placeUnplacedDeviceOn(input: {
 }): Device[] {
   const device = input.devices.find((item) => item.id === input.deviceId);
   if (!device) {
-    throw new ManageError("That Device is not in this Project");
+    throw new ManageError("That Block is not in this Project");
   }
   if (device.placement.kind !== "unplaced") {
-    throw new ManageError(`${device.name} is already on a Sheet`);
+    throw new ManageError(`${device.name} is already on a Page`);
   }
   const point = requireViewportPoint(input.sheet, input.xIn, input.yIn);
   const size = dropSizeInches(requireBlock(input.stencil, device.blockId), input.sheet, input.symbolSizeIn);

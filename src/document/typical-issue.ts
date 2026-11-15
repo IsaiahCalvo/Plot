@@ -52,7 +52,7 @@ export type TbdTypical = { readonly typicalId: string; readonly code: string; re
 export function tbdTypicals(host: Host & { readonly sections: DetailHost["sections"] }): TbdTypical[] {
   return typicalsInSet(host)
     .filter((typical) => !typicalHasForm(typical))
-    .map((typical) => ({ typicalId: typical.id, code: typicalCode(typical), sheet: typicalSheetOf(host, typical.id) ?? "no Sheet" }));
+    .map((typical) => ({ typicalId: typical.id, code: typicalCode(typical), sheet: typicalSheetOf(host, typical.id) ?? "no Page" }));
 }
 
 export function tbdTypicalText(item: TbdTypical): string {

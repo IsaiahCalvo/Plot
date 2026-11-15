@@ -159,12 +159,12 @@ export function newDeviceCloudsText(list: readonly NewDeviceClouds[], last: stri
     const where = list.map((item, index) => {
       const kinds = item.kinds ?? { new: item.count };
       const said = ORDER.filter((kind) => kinds[kind]).map((kind) => `${kinds[kind]} ${kind}`).join(", ");
-      return `${index === 0 ? `${item.count} ${item.count === 1 ? "Device" : "Devices"}` : item.count} on ${item.number} (${said})`;
+      return `${index === 0 ? `${item.count} ${item.count === 1 ? "Block" : "Blocks"}` : item.count} on ${item.number} (${said})`;
     });
     const words = where.length > 1 ? `${where.slice(0, -1).join(", ")} and ${where.at(-1)}` : where[0]!;
     return `${words} ${total === 1 ? "has" : "have"} no revision cloud since revision ${last}.`;
   }
-  const where = list.map((item, index) => `${index === 0 ? `${item.count} ${item.count === 1 ? "Device" : "Devices"}` : item.count} on ${item.number}`);
+  const where = list.map((item, index) => `${index === 0 ? `${item.count} ${item.count === 1 ? "Block" : "Blocks"}` : item.count} on ${item.number}`);
   const words = where.length > 1 ? `${where.slice(0, -1).join(", ")} and ${where.at(-1)}` : where[0]!;
   return `${words} ${total === 1 ? "is" : "are"} new since revision ${last} and ${total === 1 ? "has" : "have"} no revision cloud.`;
 }

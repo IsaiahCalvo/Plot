@@ -63,7 +63,7 @@ type PlacedLike = Parameters<typeof devicesNearRoute>[1][number];
 
 function refuseLocked(sheet: Sheet): void {
   if (isLayerLocked(sheet.layerStates, LAYER_PATHWAYS)) {
-    throw new Error("The Pathways Layer is locked on this Sheet. Unlock it in Layers first.");
+    throw new Error("The Pathways Layer is locked on this Page. Unlock it in Layers first.");
   }
 }
 
@@ -96,7 +96,7 @@ function cleanSpacing(value: number | undefined): number | undefined {
 
 function cleanBeyond(value: number | null | undefined): number | undefined {
   if (value === undefined || value === null) return undefined;
-  if (!Number.isFinite(value) || value <= 0 || value > 5000) throw new Error("Type the feet the run goes on off the Sheet, from 1 to 5,000");
+  if (!Number.isFinite(value) || value <= 0 || value > 5000) throw new Error("Type the feet the run goes on off the Page, from 1 to 5,000");
   return Math.round(value);
 }
 
@@ -147,7 +147,7 @@ export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
     beyondFt: cleanBeyond(action.beyondFt),
     deviceIds: [...clicked, ...passed],
   });
-  if ((sheet.pathways ?? []).some((item) => item.id === pathway.id)) throw new Error("That pathway is already on this Sheet");
+  if ((sheet.pathways ?? []).some((item) => item.id === pathway.id)) throw new Error("That pathway is already on this Page");
   return { ...sheet, pathways: [...(sheet.pathways ?? []), pathway] };
 }
 

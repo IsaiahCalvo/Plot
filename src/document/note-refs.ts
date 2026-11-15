@@ -188,7 +188,7 @@ export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: st
     const letter = what.trim().toUpperCase();
     const all = host.sections.find((section) => section.letter.toUpperCase() === letter)?.sheets ?? [];
     const sheets = all.filter(isInSet);
-    if (sheets.length === 0) return { text: `the ${letter} Sheets`, ok: false, ...(all.length > 0 ? { draft: drawingNumber(all[0]!.id) } : {}) };
+    if (sheets.length === 0) return { text: `the ${letter} Pages`, ok: false, ...(all.length > 0 ? { draft: drawingNumber(all[0]!.id) } : {}) };
     const first = drawingNumber(sheets[0]!.id);
     const last = drawingNumber(sheets[sheets.length - 1]!.id);
     return { text: first === last ? first : `${first} through ${last}`, ok: true };
@@ -235,8 +235,8 @@ export function yourPageIn(host: NoteRefHost, token: string): string | undefined
 export function badRefWords(host: NoteRefHost, token: string): string {
   const yours = yourPageIn(host, token);
   return yours
-    ? `${token} names ${yours}, a page you draw. A note follows only pages Plot draws, so it prints plain words. Type ${yours} as plain words.`
-    : `${token} finds no Sheet in this set. It prints plain words.`;
+    ? `${token} names ${yours}, a page you draw. A keynote follows only pages Plot draws, so it prints plain words. Type ${yours} as plain words.`
+    : `${token} finds no Page in this set. It prints plain words.`;
 }
 
 /** What a reference to a draft says, by writing-rules.md. */
@@ -271,13 +271,13 @@ export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
 
 /** What a problem says, by writing-rules.md. */
 export function noteRefProblemWords(problem: NoteRefProblem): string {
-  if (problem.draft) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.draft}, a draft that is not in the set. It prints plain words instead.`;
+  if (problem.draft) return `Keynote ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.draft}, a draft that is not in the set. It prints plain words instead.`;
   // "the set has no such Sheet" was wrong for {sheet:B04} when B04 is his own plan (bughunt 13).
-  if (problem.yours) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, a page you draw. A note follows only pages Plot draws, so it prints "the drawing". Type ${problem.yours} as plain words.`;
+  if (problem.yours) return `Keynote ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, a page you draw. A keynote follows only pages Plot draws, so it prints "the drawing". Type ${problem.yours} as plain words.`;
   const named = /^\{sheet:(legend|cover|list|drawing list)\}$/i.exec(problem.token);
   if (named) {
     const words = plainWords(named[1]!);
-    return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${words}, and the set has none. It prints "${words}" instead.`;
+    return `Keynote ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${words}, and the set has none. It prints "${words}" instead.`;
   }
-  return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, and the set has no such Sheet. It prints plain words instead.`;
+  return `Keynote ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, and the set has no such Page. It prints plain words instead.`;
 }

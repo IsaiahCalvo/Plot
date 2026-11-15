@@ -135,7 +135,7 @@ export function cleanRing(ring: readonly Point[]): Point[] {
 /** Lay a hatch region inside the closed area around `at`, on the Shapes Layer. Throws plain words when there is none. */
 export function drawHatchOn(sheet: Sheet, input: { at: Point; id?: string; fill?: FillStyle }): Sheet {
   if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) {
-    throw new Error("The Shapes Layer is locked on this Sheet. Unlock it in Layers to hatch.");
+    throw new Error("The Annotations Layer is locked on this Page. Unlock it in Layers to hatch.");
   }
   const at = requireViewportPoint(sheet, input.at, "Hatch");
   const fill = input.fill ? cleanFillStyle(input.fill) : DEFAULT_REGION_FILL;

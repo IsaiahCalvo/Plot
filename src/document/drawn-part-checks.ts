@@ -124,7 +124,7 @@ export function drawnPartText(clash: DrawnPartClash): string {
   // A camera or mount Plot knows draws straight from the catalog: name it, so the fix is one command (Wildwood, Lake Drive, Mountain Lakes).
   const known = catalogProduct(clash.row) ?? catalogProduct(clash.row.split(/\s+/).pop() ?? "");
   const library = known ? "" : libraryTypicalFor(clash.row);
-  if (library && library !== clash.typical) return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Library Typical ${library} is drawn and wired for ${clash.row}: put its Devices on it (plot device set <job> <device> --typical ${library}, which copies it in), or fix the row.`;
+  if (library && library !== clash.typical) return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Library Typical ${library} is drawn and wired for ${clash.row}: put its Blocks on it (plot device set <job> <device> --typical ${library}, which copies it in), or fix the row.`;
   const part = known ? known.model : "<library part>";
   return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical swap-part <job> ${clash.typical} ${clash.key} --part ${part}; for a part the library lacks, --as "${clash.row}" keeps the drawing under its name), or fix the row.`;
 }

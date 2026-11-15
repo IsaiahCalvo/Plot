@@ -108,7 +108,7 @@ function onSheet(host: LayerHost, sheetId: string, fn: (sheet: Sheet) => Sheet):
     found = true;
     return fn(sheet);
   });
-  if (!found) throw new Error("That Sheet is not in this Project");
+  if (!found) throw new Error("That Page is not in this Project");
   return { sections };
 }
 
@@ -180,7 +180,7 @@ function moveItems(host: LayerHost, sheetId: string, items: readonly PickItem[],
       notes: notes && sheet.notes ? { ...sheet.notes, layerId } : sheet.notes,
     };
   });
-  if (!found) throw new Error("That Sheet is not in this Project");
+  if (!found) throw new Error("That Page is not in this Project");
   return {
     sections,
     devices: host.devices.map((device) => (devices.has(device.id) ? { ...device, layerId } : device)),

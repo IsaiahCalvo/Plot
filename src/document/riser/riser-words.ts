@@ -53,7 +53,7 @@ export function singularWord(plural: string): string {
 
 /** "Cameras" for series C; else the Category's name, which is already plural. */
 export function groupWord(seriesPrefix: string, categoryName: string): string {
-  return PLURALS[seriesPrefix.toUpperCase()] ?? (categoryName.trim() || seriesPrefix || "Devices");
+  return PLURALS[seriesPrefix.toUpperCase()] ?? (categoryName.trim() || seriesPrefix || "Blocks");
 }
 
 export type TaggedDevice = { readonly name: string; readonly sequence: number };

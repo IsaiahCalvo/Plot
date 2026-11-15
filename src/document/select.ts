@@ -412,7 +412,7 @@ export function assertUnlocked(input: { sheet: Sheet; layers: readonly Layer[]; 
     return;
   }
   const name = input.layers.find((layer) => layer.id === input.layerId)?.name;
-  throw new Error(name ? `The ${name} Layer is locked on this Sheet` : "That Layer is locked on this Sheet");
+  throw new Error(name ? `The ${name} Layer is locked on this Page` : "That Layer is locked on this Page");
 }
 
 export function groupSelectionOn(input: { selection: PlotSelection; groups: readonly Group[] }): Group[] {

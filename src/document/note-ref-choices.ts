@@ -94,7 +94,7 @@ export function refChoices(host: NoteRefHost): RefChoice[] {
   for (const section of host.sections) {
     if (section.sheets.length === 0) continue;
     const title = (section as { title?: string }).title ?? "";
-    out.push(choice(host, { token: `{sheets:${section.letter}}`, label: `${section.letter} Sheets`, group: "Sections", names: [], detail: title }));
+    out.push(choice(host, { token: `{sheets:${section.letter}}`, label: `${section.letter} Pages`, group: "Sections", names: [], detail: title }));
   }
   const seen = new Set<string>();
   return out.filter((item): item is RefChoice => !!item && !seen.has(item.token) && !!seen.add(item.token));

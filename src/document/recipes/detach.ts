@@ -101,8 +101,8 @@ export type Detached = { readonly sheet: Sheet; readonly groups: readonly Group[
 
 /** The page as a plain Sheet with its drawing as Shapes, his own Shapes on top, and one Group per item of two or more Shapes. */
 export function detachPage(document: PlotDocument, sheet: Sheet, newId: () => string = () => crypto.randomUUID()): Detached {
-  if (!sheet.generated) throw new PageStateError(`${sheet.id} is already your own Sheet.`);
-  if (!canDetach(sheet)) throw new PageStateError("This page has no Shape form yet. Lock it to keep it as it is.");
+  if (!sheet.generated) throw new PageStateError(`${sheet.id} is already your own Page.`);
+  if (!canDetach(sheet)) throw new PageStateError("This page has no Annotation form yet. Lock it to keep it as it is.");
   const marks = pageMarks(document, sheet);
   const drawn = marks.map((mark) => shapeOfMark(mark, newId()));
   const items = new Map<string, string[]>();
@@ -121,8 +121,8 @@ export function detachPage(document: PlotDocument, sheet: Sheet, newId: () => st
 export function applyDuplicatePage(document: PlotDocument, sheetId: string, newSheetId: (letter: string) => string, newId: () => string = () => crypto.randomUUID()): PlotDocument {
   const section = document.sections.find((one) => one.sheets.some((sheet) => sheet.id === sheetId));
   const sheet = section?.sheets.find((one) => one.id === sheetId);
-  if (!section || !sheet) throw new PageStateError(`There is no Sheet ${sheetId}.`);
-  if (!sheet.generated) throw new PageStateError(`${sheet.id} is your own Sheet: duplicate it from its tab's Duplicate….`);
+  if (!section || !sheet) throw new PageStateError(`There is no Page ${sheetId}.`);
+  if (!sheet.generated) throw new PageStateError(`${sheet.id} is your own Page: duplicate it from its tab's Duplicate….`);
   if (!canDetach(sheet)) throw new PageStateError("Plot can't copy this page yet. Lock it to keep it as it is.");
   const id = newSheetId(section.letter);
   const { sheet: drawn, groups } = detachPage(document, sheet, newId);
@@ -149,7 +149,7 @@ export function applyDuplicatePage(document: PlotDocument, sheetId: string, newS
 export function applyDetach(document: PlotDocument, action: DetachAction): PlotDocument {
   if (action.type === "duplicatePage") return applyDuplicatePage(document, action.sheetId, (letter) => nextFreeSheetId(document.sections, letter));
   const sheet = document.sections.flatMap((section) => section.sheets).find((one) => one.id === action.sheetId);
-  if (!sheet) throw new PageStateError(`There is no Sheet ${action.sheetId}.`);
+  if (!sheet) throw new PageStateError(`There is no Page ${action.sheetId}.`);
   const { sheet: plain, groups } = detachPage(document, sheet);
   const sections = document.sections.map((section) => (section.sheets.includes(sheet) ? { ...section, sheets: section.sheets.map((one) => (one === sheet ? plain : one)) } : section));
   return { ...document, sections, groups: [...document.groups.filter((group) => group.sheetId !== sheet.id), ...groups] };

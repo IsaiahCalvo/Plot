@@ -140,7 +140,7 @@ export function withTypeRefs(typicals: readonly Typical[], codes: ReadonlyMap<st
 /**
  * The toast after Delete on a Typical. Devices that took it from their Block
  * lose it with no question asked, so say how many (bughunt 5):
- * "A1 deleted. 12 Devices that took it from their Block have no Typical now. Ctrl Z brings it back."
+ * "A1 deleted. 12 Blocks that took it from their library symbol have no Typical now. Ctrl Z brings it back."
  */
 export function typicalDeletedWords(
   document: { readonly devices: readonly { readonly blockId: string; readonly typical?: { readonly override?: boolean } | null }[]; readonly stencil: { readonly blocks: readonly { readonly id: string; readonly defaultTypicalId?: string }[] } } | null,
@@ -151,7 +151,7 @@ export function typicalDeletedWords(
   const blocks = new Set(document.stencil.blocks.filter((block) => block.defaultTypicalId === typical.id).map((block) => block.id));
   const count = document.devices.filter((device) => blocks.has(device.blockId) && !device.typical?.override).length;
   if (count === 0) return `${code} deleted`;
-  return `${code} deleted. ${count === 1 ? "1 Device that took it from its Block has" : `${count} Devices that took it from their Block have`} no Typical now. Ctrl Z brings it back.`;
+  return `${code} deleted. ${count === 1 ? "1 Block that took it from its library symbol has" : `${count} Blocks that took it from their library symbol have`} no Typical now. Ctrl Z brings it back.`;
 }
 
 /** The Sections with every Sheet's notes swapped to the new codes; the same array when nothing changes. */

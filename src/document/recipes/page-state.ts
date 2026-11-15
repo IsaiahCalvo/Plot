@@ -137,7 +137,7 @@ function sheetsNamed(document: PlotDocument, ids: readonly string[]): Sheet[] {
   const all = document.sections.flatMap((section) => section.sheets);
   return ids.map((id) => {
     const sheet = all.find((one) => one.id === id);
-    if (!sheet) throw new PageStateError(`There is no Sheet ${id}.`);
+    if (!sheet) throw new PageStateError(`There is no Page ${id}.`);
     return sheet;
   });
 }
@@ -147,7 +147,7 @@ export function applyPageStateAction(document: PlotDocument, action: PageStateAc
   if (action.sheetIds.length === 0) throw new PageStateError("Pick a page first.");
   const picked = sheetsNamed(document, action.sheetIds);
   const plain = picked.find((sheet) => !canLock(sheet));
-  if (plain) throw new PageStateError(`${plain.id} is your own Sheet. Only pages Plot draws lock.`);
+  if (plain) throw new PageStateError(`${plain.id} is your own Page. Only pages Plot draws lock.`);
   const ids = new Set(picked.map((sheet) => sheet.id));
   if (action.type === "updatePages") {
     const changed = mapSheets(document, (sheet) => {

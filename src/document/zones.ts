@@ -95,7 +95,7 @@ export type DividerGeom = {
 };
 
 export function parseDividerGeom(value: Record<string, unknown>): DividerGeom {
-  return { kind: "divider", a: requirePoint(value.a, "Zone divider start"), b: requirePoint(value.b, "Zone divider end") };
+  return { kind: "divider", a: requirePoint(value.a, "Location divider start"), b: requirePoint(value.b, "Location divider end") };
 }
 
 /**
@@ -146,12 +146,12 @@ export function zoneRoomLabel(zone: Pick<ZoneGeom, "name" | "number">): string {
 
 export function parseZoneGeom(value: Record<string, unknown>): ZoneGeom {
   if (!Array.isArray(value.points) || value.points.length < 3 || value.points.length > MAX_POLY_POINTS) {
-    throw new Error("A Zone is damaged.");
+    throw new Error("A Location is damaged.");
   }
   const number = cleanZoneNumber(value.number);
   return {
     kind: "zone",
-    points: value.points.map((point, index) => requirePoint(point, `Zone point ${index + 1}`)),
+    points: value.points.map((point, index) => requirePoint(point, `Location point ${index + 1}`)),
     name: typeof value.name === "string" ? cleanZoneName(value.name) : "",
     ...(number ? { number } : {}),
   };

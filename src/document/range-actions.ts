@@ -10,7 +10,7 @@ import { patchDeviceRange, type DeviceRangePatch } from "./range.ts";
 
 export function withDeviceRange(devices: readonly Device[], deviceId: string, patch: DeviceRangePatch): Device[] {
   const at = devices.findIndex((device) => device.id === deviceId);
-  if (at < 0) throw new Error("That Device is gone");
+  if (at < 0) throw new Error("That Block is gone");
   const device = devices[at]!;
   const range = patchDeviceRange(device.range, patch);
   const { range: _old, ...rest } = device;
@@ -29,7 +29,7 @@ export function aimRadioPair(devices: readonly Device[], deviceId: string, targe
   const b = devices.find((device) => device.id === targetId);
   if (!a || !b) throw new Error("That radio is gone");
   if (a.placement.kind !== "placed" || b.placement.kind !== "placed") throw new Error("Place both radios on a plan first.");
-  if (a.placement.sheetId !== b.placement.sheetId) throw new Error("Put both radios on one Sheet to aim them.");
+  if (a.placement.sheetId !== b.placement.sheetId) throw new Error("Put both radios on one Page to aim them.");
   const pa = { xIn: a.placement.xIn, yIn: a.placement.yIn };
   const pb = { xIn: b.placement.xIn, yIn: b.placement.yIn };
   if (Math.hypot(pa.xIn - pb.xIn, pa.yIn - pb.yIn) < 1e-6) throw new Error("The two radios sit on one spot. Move one first.");

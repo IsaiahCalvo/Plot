@@ -27,7 +27,7 @@ export function matchedShape(source: Shape, target: Shape): Shape {
 export function matchPropsOn(sheet: Sheet, input: { shapeId: string; sourceId: string }): Sheet {
   const target = requireShape(sheet, input.shapeId);
   const source = requireShape(sheet, input.sourceId);
-  if (source.id === target.id) throw new Error("Pick another Shape to take these properties");
+  if (source.id === target.id) throw new Error("Pick another Annotation to take these properties");
   if (isLayerLocked(sheet.layerStates, source.layerId)) throw new Error("That Layer is locked. Unlock it first.");
   return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === target.id ? matchedShape(source, target) : shape)) };
 }

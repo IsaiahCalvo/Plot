@@ -29,7 +29,7 @@ export function generalNoteTexts(_document?: PlotLike): string[] {
 
 /** The Sheet with a Notes frame of general notes in the upper right of its drawing area. */
 export function withGeneralNotes(document: PlotLike, sheet: Sheet): Sheet {
-  if (sheet.notes) throw new NotesError("This Sheet already has Notes");
+  if (sheet.notes) throw new NotesError("This Page already has Keynotes");
   const area = viewportBoxInches(sheet);
   const at = { xIn: area.x + area.w - GENERAL_NOTES_WIDTH_IN - 0.25, yIn: area.y + 0.25, widthIn: GENERAL_NOTES_WIDTH_IN, heightIn: 1.6 };
   const [first, ...rest] = generalNoteTexts(document);
