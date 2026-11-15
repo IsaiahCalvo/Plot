@@ -90,7 +90,7 @@ _Avoid_: project number, proposal number, quote number, contract number, APP col
 **Resize**: drag is this Device. Right-click can resize that Block on this Sheet, or everything on this Sheet by ratio. Title block, Notes, and Underlay do not follow.
 
 **Shape**: a drawn thing on the Sheet that is not a Device: line, polyline, polygon, rectangle, circle, arc, arrow, Callout, pen stroke, freehand curve, Cloud, text box. No tag. Not on the Schedule. Lives in the Viewport with Underlay, Devices, and Markers.
-_Avoid_: annotation, Block geometry.
+_Avoid_: Block geometry. (On screen this is an Annotation; see Suite words above.)
 
 **Pen**: ink in the Viewport. A Shape. Partial erase carves it. Entire-object erase and Delete still remove it.
 
