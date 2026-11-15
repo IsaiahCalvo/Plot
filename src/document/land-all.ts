@@ -2,7 +2,7 @@ import { isVoiceLink } from "./voice-link.ts";
 import { findBlock, isIpDevice, type Device } from "./device.ts";
 import { PATCH_SLOT } from "./links/types.ts";
 import { isWork } from "./device-status.ts";
-import { closetsOf, equipmentOf, hasPatchText, homeClosetOf, isDataCode, isReusedDataType, portCountOf, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
+import { closetsOf, equipmentOf, hasPatchText, homeClosetOf, isCoaxReuseType, isDataCode, isReusedDataType, portCountOf, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
 import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
 import { closetSwitchByOthers } from "./closet-network.ts";
@@ -237,7 +237,12 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
   }
   const equipment = sw?.kind === "equipment" ? sw.equipment : null;
   const fiber = runs.filter((run) => isFiberRun(host, run));
-  const copper = runs.filter((run) => !fiber.includes(run));
+  // Reused coax lands on the closet's coax switch (NVT CLEER) when it has one, not the CAT6 switch (hub job 135).
+  const coax = runs.filter((run) => !fiber.includes(run) && isCoaxReuseType(run.cableTypeId ? host.cableTypes.find((type) => type.id === run.cableTypeId) : undefined));
+  const coaxSwitch = coaxSwitchIn(host, closet, coax.length);
+  const coaxLands = coaxSwitch ? coaxSwitch.ports.map((port, index) => ({ runId: coax[index]!.id, port, on: coaxSwitch.on })) : [];
+  const coaxDone = new Set(coaxLands.map((land) => land.runId));
+  const copper = runs.filter((run) => !fiber.includes(run) && !coaxDone.has(run.id));
   const on: LandTarget = sw?.kind === "equipment"
     ? { equipmentId: sw.equipment.id }
     : sw?.kind === "device"
@@ -248,7 +253,7 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
   const slots = freePorts(host, equipment, need).map((port) => ({ port, on }));
   if (slots.length < need) for (const next of moreSwitches(host, closet, sw, need - slots.length, "newSwitch" in on ? on.newSwitch.name : undefined)) slots.push(...next.ports.map((port) => ({ port, on: next.on })));
   const copperSlots = slots.slice(0, copper.length);
-  const ports: { runId: string; port: string; on?: LandTarget }[] = [...copperSlots.map((slot, index) => ({ runId: copper[index]!.id, port: slot.port, ...(slot.on !== on ? { on: slot.on } : {}) })), ...freeSfpPorts(host, equipment, fiber.length).map((port, index) => ({ runId: fiber[index]!.id, port }))];
+  const ports: { runId: string; port: string; on?: LandTarget }[] = [...copperSlots.map((slot, index) => ({ runId: copper[index]!.id, port: slot.port, ...(slot.on !== on ? { on: slot.on } : {}) })), ...freeSfpPorts(host, equipment, fiber.length).map((port, index) => ({ runId: fiber[index]!.id, port })), ...coaxLands];
   // Panels' ports are on one switch: the one the first panel's port is on.
   const rest = slots.slice(copper.length);
   const panelOn = rest[0]?.on ?? on;
@@ -260,6 +265,41 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
   // "SW-MDF and SW-2", "SW-MDF, SW-2 and SW-3".
   const switchName = names.length > 0 ? names.slice(0, -1).join(", ") + (names.length > 1 ? " and " : "") + names.at(-1)! : sw?.name ?? newSwitchName(closet, closetsOf(host));
   return { closet, switchName, isNew: !sw, count: lands.length + panelPorts.length, action: { type: "landRuns", on: panelOn, lands, ...(panelPorts.length > 0 ? { panels: panelPorts } : {}) } };
+}
+
+const COAX_SWITCH = /\bCLR\b|NV-CLR|CLEER|\bcoax\b/i;
+
+/** Tags of the wall-layout switch boxes typed as a coax switch. */
+function coaxBoxTags(host: LandHost, closet: Closet): Set<string> {
+  const store = (host as { overrides?: Record<string, { value?: unknown }> }).overrides ?? {};
+  const typed = new Set<string>();
+  const prefix = `wall/${closet.id}/add#`;
+  for (const [key, item] of Object.entries(store)) {
+    if (!key.startsWith(prefix) || !key.endsWith("/model")) continue;
+    const words = item.value as { description?: string; partNumber?: string } | undefined;
+    if (!COAX_SWITCH.test(`${words?.description ?? ""} ${words?.partNumber ?? ""}`)) continue;
+    const box = store[key.replace(/\/model$/, "/box")]?.value as { tag?: string } | undefined;
+    if (box?.tag?.trim()) typed.add(box.tag.trim().toUpperCase());
+  }
+  return typed;
+}
+
+/**
+ * The closet's coax switch (NVT CLEER) and its free ports: a switch whose model says so, or a box added on the wall
+ * layout typed as one (`gear add MDF NV-CLR-024-10G`), which takes its first ports as a new switch under its tag.
+ */
+function coaxSwitchIn(host: LandHost, closet: Closet, count: number): { on: LandTarget; ports: string[] } | null {
+  if (count === 0) return null;
+  const typed = coaxBoxTags(host, closet);
+  const item = equipmentOf(host).find((one) => one.kind === "switch" && one.closetId === closet.id && (COAX_SWITCH.test(`${one.maker ?? ""} ${one.model ?? ""}`) || typed.has(one.name.trim().toUpperCase())));
+  if (item) {
+    const ports = freePorts(host, item, count);
+    return ports.length ? { on: { equipmentId: item.id }, ports } : null;
+  }
+  const added = addedSwitches(host, closet).find((one) => typed.has(one.name.toUpperCase()));
+  if (!added) return null;
+  const ports = Array.from({ length: Math.min(added.ports, count) }, (_, index) => String(index + 1));
+  return { on: { newSwitch: { name: added.name, closetId: closet.id, portCount: added.ports, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } }, ports };
 }
 
 /** The name a land target goes by in Land all's reply. */
@@ -285,8 +325,11 @@ function moreSwitches(host: LandHost, closet: Closet, first: ClosetSwitch | null
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const out: { on: LandTarget; ports: string[] }[] = [];
   let left = count;
+  let tags: Set<string> | undefined;
+  const coaxTagsOf = (): Set<string> => (tags ??= coaxBoxTags(host, closet));
   for (const item of others) {
     if (left <= 0) break;
+    if (coaxTagsOf().has(item.name.trim().toUpperCase()) || COAX_SWITCH.test(`${item.maker ?? ""} ${item.model ?? ""}`)) continue;
     const ports = freePorts(host, item, left);
     if (ports.length === 0) continue;
     out.push({ on: { equipmentId: item.id }, ports });
@@ -296,9 +339,11 @@ function moreSwitches(host: LandHost, closet: Closet, first: ClosetSwitch | null
   const taken = new Set([...equipmentOf(host).map((item) => item.name.trim().toUpperCase()), ...host.devices.map((device) => device.name.trim().toUpperCase()), (newFirst ?? "").trim().toUpperCase()]);
   // Switches he added to the closet's wall layout (`gear add SW24`) come first, under the tags the rack gives them
   // (SW-1, SW-2) and at their own size: St John's IDF drew two more JL684B that no cable could reach (gap 1).
+  const coaxTags = coaxTagsOf();
   for (const added of addedSwitches(host, closet)) {
     if (left <= 0) break;
-    if (taken.has(added.name.toUpperCase())) continue;
+    // A coax switch takes only reused coax (coaxSwitchIn), never CAT6 runs.
+    if (taken.has(added.name.toUpperCase()) || coaxTags.has(added.name.toUpperCase())) continue;
     const ports = Array.from({ length: Math.min(added.ports, left) }, (_, index) => String(index + 1));
     out.push({ on: { newSwitch: { name: added.name, closetId: closet.id, portCount: added.ports, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } }, ports });
     taken.add(added.name.toUpperCase());
@@ -327,8 +372,11 @@ export function addedSwitches(host: LandHost, closet: Closet): { name: string; p
     .sort((a, b) => a.n - b.n);
   return boxes.map(({ n, box }, index) => {
     const typed = store[`${prefix}${n}/model`]?.value as { description?: string; partNumber?: string } | undefined;
-    const words = typed ? /\b(8|10|12|16|24|28|48|52)G\b|\b(\d{1,2})[- ]?port\b/i.exec(`${typed.description ?? ""} ${typed.partNumber ?? ""}`) : null;
-    const ports = Number(words?.[1] ?? words?.[2]) || Number(/^SW(\d+)$/i.exec(box.id ?? "")?.[1]) || 48;
+    const text = `${typed?.description ?? ""} ${typed?.partNumber ?? ""}`;
+    // "24-Port" said outright wins: NV-CLR-024-10G's "10G" is its uplink speed, not ten ports (hub job 135).
+    const said = typed ? /\b(\d{1,2})[- ]?port\b/i.exec(text)?.[1] ?? /\bNV-CLR-0*(\d{1,2})\b/i.exec(text)?.[1] : undefined;
+    const words = typed && !said ? /\b(8|10|12|16|24|28|48|52)G\b/i.exec(text) : null;
+    const ports = Number(said ?? words?.[1]) || Number(/^SW(\d+)$/i.exec(box.id ?? "")?.[1]) || 48;
     return { name: box.tag?.trim() || `SW-${index + 1}`, ports };
   });
 }

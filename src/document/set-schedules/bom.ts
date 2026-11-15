@@ -2,6 +2,8 @@ import { rs485Links } from "../riser/riser-rs485.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
+import { isCoaxReuseType } from "../links/slots.ts";
+import { needsPoePlusPlus } from "../wall-fields/poe-injectors.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
@@ -445,6 +447,29 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   if (desks.length) {
     const block = blockOf(host, desks[0]!)?.name ?? "DS";
     parts.set("\u0000desk-stand", { maker: DESK_STAND.maker, part: DESK_STAND.part, description: DESK_STAND.description, qty: desks.length, codes: new Set([block]), ids: new Set(desks.map((device) => device.id)), systems: new Set(desks.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
+  // A camera on reused coax reaches its closet's coax switch through an NVT EC-Link at the camera: one each, the Plus
+  // (PoE+) for a PoE++ camera, unless its Typical keys one (Collier NYC and Hardyston, hub jobs 135, 129 and 125: all
+  // were bom adds). The coax switch itself is the closet's typed switch box.
+  const onCoax = devices.filter((device) => {
+    if (device.cable?.kind !== "list" || !isWork(device)) return false;
+    if (!device.cable.items.some((item) => isCoaxReuseType(host.cableTypes?.find((type) => type.id === item.cableTypeId)))) return false;
+    return !(typicalOf(host, device)?.parts ?? []).some((row) => /\bNV-?EC|EC-?Link/i.test(`${row.partNumber} ${row.description}`) && !/junction box|houses/i.test(row.description));
+  });
+  for (const plus of [false, true]) {
+    const users = onCoax.filter((device) => needsPoePlusPlus(host as never, device) === plus);
+    if (users.length === 0) continue;
+    const part = plus ? "NV-ECLK-PLS" : "NV-ECLK";
+    const words = plus ? "EC-Link Plus Ethernet over Coax Adapter (PoE+), at the camera" : "EC-Link Ethernet over Coax Adapter, at the camera";
+    const entry = parts.get(`nvt\u0000${part.toLowerCase()}`) ?? { maker: "NVT", part, description: words, qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: false, pole: false };
+    entry.qty += users.length;
+    for (const device of users) {
+      entry.ids.add(device.id);
+      entry.systems.add(deviceSystem(host, device));
+      const typical = typicalOf(host, device);
+      if (typical) entry.codes.add(typicalCode(typical));
+    }
+    parts.set(`nvt\u0000${part.toLowerCase()}`, entry);
   }
   // A Nyquist system controller is bought with the C4000 software bundle its zone count needs: B1 up to 3 zones, B2 up
   // to 9, B3 up to 24 (paging-design.md 4a; V17 note 1). Watchung's 13 zones bought none (gap 10).

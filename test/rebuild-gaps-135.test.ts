@@ -3,6 +3,8 @@ import { applyAction, type PlotAction, type PlotDocument } from "../src/document
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
 import { injectedCameras } from "../src/document/wall-fields/poe-injectors.ts";
+import { bomSchedule } from "../src/document/set-schedules/bom.ts";
+import { isDataType } from "../src/document/links/slots.ts";
 
 /** ClickUp rebuild job 135 (Collier NYC: Verkada cameras on existing RG59 coax through NVT EC-Link). */
 
@@ -31,5 +33,14 @@ describe("rebuild gaps 135", () => {
   it("gap 4: an NVT CLEER coax switch part stands in as a catalog switch", async () => {
     const { standInFor } = await import("../src/document/wall-fields/catalog.ts");
     expect(standInFor("NV-CLR-024-10G")?.id).toBe("SW24");
+  });
+
+  it("gap 3: existing coax is the camera's data cable, and each coax camera buys an EC-Link (Plus for PoE++)", () => {
+    const doc = roof(true);
+    expect(isDataType(doc.cableTypes!.find((type) => type.code === "X1"))).toBe(true);
+    const rows = bomSchedule(doc as never).groups.flatMap((g) => g.rows.map((r) => r.cells as unknown as string[]));
+    expect(rows.find((r) => r[4] === "NV-ECLK-PLS")?.[5]).toBe("1");
+    expect(rows.some((r) => r[4] === "NV-ECLK")).toBe(false);
+    expect(bomSchedule(roof(false) as never).groups.flatMap((g) => g.rows.map((r) => r.cells as unknown as string[])).some((r) => /NV-ECLK/.test(r[4] ?? ""))).toBe(false);
   });
 });

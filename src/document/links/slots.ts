@@ -25,12 +25,21 @@ export function isDataCode(code: string | undefined): boolean {
  * Data cable the job reuses, under a code of its own ("A1X", a copy of A1 marked existing: Englewood). It is no
  * plain A-number, yet it is the Device's data cable all the same: its far end is the patch.
  */
-export function isReusedDataType(type: Pick<CableType, "code" | "existing"> | undefined): boolean {
-  return isExistingCable(type) && /^A\d+[A-Z]+$/i.test(type?.code ?? "");
+export function isReusedDataType(type: Pick<CableType, "code" | "existing"> & { readonly description?: string; readonly application?: string } | undefined): boolean {
+  return isExistingCable(type) && (/^A\d+[A-Z]+$/i.test(type?.code ?? "") || isCoaxReuseType(type));
+}
+
+/**
+ * Existing coax a camera reuses through an Ethernet-over-coax adapter (NVT EC-Link at the camera, the coax switch's
+ * port in the closet): Collier NYC and Hardyston (hub jobs 125, 129, 135). It is the camera's data cable, so it takes
+ * a switch port; it needs no patch panel.
+ */
+export function isCoaxReuseType(type: Pick<CableType, "existing"> & { readonly description?: string; readonly application?: string } | undefined): boolean {
+  return isExistingCable(type) && /\bcoax|\bRG-?59\b|\bRG-?6\b|\bEC-?Link\b|\bsiamese\b/i.test(`${type?.description ?? ""} ${type?.application ?? ""}`);
 }
 
 /** A Device's data cable: a plain A-number, or the job's reused copy of one. */
-export function isDataType(type: Pick<CableType, "code" | "existing"> | undefined): boolean {
+export function isDataType(type: Pick<CableType, "code" | "existing"> & { readonly description?: string; readonly application?: string } | undefined): boolean {
   return isDataCode(type?.code) || isReusedDataType(type);
 }
 
