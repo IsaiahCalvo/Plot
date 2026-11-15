@@ -501,19 +501,22 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical swap-part",
-    usage: "plot typical swap-part <job> <code> <drawn part: key number, part id or model> (--part <library part id or name, or a camera or mount model Plot knows> | --from <library Typical code>[:<part id>])",
-    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows, and so does a heading that names the old part's number. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn. --part with a camera or mount model Plot's catalog knows (WV-S8544L, PWM40W) draws that product over the drawn camera or mount, its terminals and place kept.",
+    usage: "plot typical swap-part <job> <code> <drawn part: key number, part id or model> (--part <library part id or name, or a camera or mount model Plot knows> | --from <library Typical code>[:<part id>] | --as \"<maker> <part number>\")",
+    summary: "Swap one part the wiring draws for a library part (the desk's Use a library part), keeping its place; its keyed row follows, and so does a heading that names the old part's number. --from Q5 takes the matching part (same id, else same kind) from library Typical Q5's wiring, so any library camera can be drawn. --part with a camera or mount model Plot's catalog knows (WV-S8544L, PWM40W) draws that product over the drawn camera or mount, its terminals and place kept. --as \"Carlon E987NJ\" keeps the drawn part's art and terminals and names it as a part the library lacks, so the drawing and its row agree.",
     run: (ctx, args) => {
       const library = shownLibrary(ctx.root);
       const named = flag(args, "part");
       const from = flag(args, "from");
-      if (!named === !from) throw new Error("Say which library part to draw: --part <library part id or name>, or --from <library Typical code> (Q5, or Q5:CAM).");
+      const as = flag(args, "as")?.trim();
+      if ([named, from, as].filter(Boolean).length !== 1) throw new Error("Say which part to draw: --part <library part id or name>, --from <library Typical code> (Q5, or Q5:CAM), or --as \"<maker> <part number>\" to keep the drawing and name it as another product.");
       return write(ctx, args, (doc) => {
         const typical = findTypicalRef(doc, arg(args, 1, "the Typical code"));
         const wiring = typicalWiring(typical);
         if (!wiring) throw new Error(`Typical ${typicalCode(typical)} has no wiring drawing, so it draws no parts to swap.`);
         const drawn = drawnPartOf(wiring, arg(args, 2, "the drawn part: its key number, part id or model"));
-        const picked = named ? libraryPartNamed(library.parts ?? [], named, drawn, library.typicals) : libraryTypicalPart(library.typicals, from!, drawn);
+        // A product the library lacks (an Assa XMS2, a Carlon box, Aiphone JP): the drawn part keeps its art and terminals
+        // under the typed name, so Issue stops saying the drawing still draws the old part (hub jobs 123, 126, 128, 135).
+        const picked = as ? typedAs(typical, wiring, drawn, as) : named ? libraryPartNamed(library.parts ?? [], named, drawn, library.typicals) : libraryTypicalPart(library.typicals, from!, drawn);
         // Who furnishes it stays the job's word: a swap from B5's maglock brought "(by others)" back onto a part EDC buys (St John's gap 13).
         const { byOthers: _theirs, ...bare } = picked;
         void _theirs;
@@ -670,6 +673,21 @@ function drawnPartOf(wiring: TypicalSpec, ref: string): PartSpec {
     wiring.parts.find((part) => squash(want).length > 2 && squash(`${part.productId ?? ""} ${part.keyText ?? ""}`).includes(squash(want)));
   if (!hit) throw new Error(`The wiring draws no part "${ref}". It draws: ${wiring.parts.map((part) => `${keys.get(part.id) ?? "-"} ${part.id} (${part.productId ?? part.label})`).join(", ")}.`);
   return hit;
+}
+
+/**
+ * The drawn part named as a product the library lacks: "Carlon E987NJ" is maker Carlon, part E987NJ. Its row's own
+ * words stay when the row already names that part (he typed it there first); else the drawn part's words, renamed.
+ */
+function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: string): PartSpec {
+  const words = as.split(/\s+/);
+  const at = words.findIndex((word) => /\d/.test(word));
+  const [maker, partNumber] = at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : ["", as];
+  const row = typical.parts.find((item) => item.key === keyNumbers(wiring).get(drawn.id));
+  const same = row && row.partNumber.trim().toUpperCase() === partNumber.toUpperCase();
+  const description = same ? row.description.trim() : rowWords(drawn).description.trim();
+  const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");
+  return { ...drawn, productId: as, keyText };
 }
 
 function libraryPartNamed(parts: readonly LibraryPart[], name: string, drawn: PartSpec, typicals: readonly Typical[] = []): PartSpec {

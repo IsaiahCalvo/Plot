@@ -99,5 +99,5 @@ export function drawnPartText(clash: DrawnPartClash): string {
   // A camera or mount Plot knows draws straight from the catalog: name it, so the fix is one command (Wildwood, Lake Drive, Mountain Lakes).
   const known = catalogProduct(clash.row) ?? catalogProduct(clash.row.split(/\s+/).pop() ?? "");
   const part = known ? known.model : "<library part>";
-  return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical swap-part <job> ${clash.typical} ${clash.key} --part ${part}), or fix the row.`;
+  return `Typical ${clash.typical} key ${clash.key} lists ${clash.row}, but its wiring drawing still draws ${clash.drawn}. Swap the drawn part (Use a library part, or plot typical swap-part <job> ${clash.typical} ${clash.key} --part ${part}; for a part the library lacks, --as "${clash.row}" keeps the drawing under its name), or fix the row.`;
 }

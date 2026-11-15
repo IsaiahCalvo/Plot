@@ -44,3 +44,34 @@ describe("rebuild gaps 135", () => {
     expect(bomSchedule(roof(false) as never).groups.flatMap((g) => g.rows.map((r) => r.cells as unknown as string[])).some((r) => /NV-ECLK/.test(r[4] ?? ""))).toBe(false);
   });
 });
+
+describe("rebuild gaps 135 (CLI)", () => {
+  it("gap 5: swap-part --as keeps the drawn box and names it as the typed part, so the drawing and row agree", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const { drawnPartClashes } = await import("../src/document/drawn-part-checks.ts");
+    const { openJob } = await import("../src/agent/session.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "g135-"));
+    const run = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await run("job", "new", "C", "--name", "C");
+    await run("typical", "new", "C", "--from-library", "N16");
+    const code = ((await run("typical", "list", "C")) as { typical: string }[])[0]!.typical;
+    const shown = await run("typical", "show", "C", code);
+    const box = (shown.wiring.parts as { id: string; kind: string; product: string }[]).find((p) => /ACC-MNT/i.test(p.product));
+    expect(box, JSON.stringify(shown.wiring.parts)).toBeDefined();
+    await run("typical", "swap-part", "C", code, box!.id, "--as", "Carlon E987NJ");
+    const after = await run("typical", "show", "C", code);
+    expect((after.parts as string[]).some((row) => /^\d+\. Carlon, .*E987NJ$/.test(row))).toBe(true);
+    expect((after.wiring.parts as { product: string }[]).some((p) => p.product === "Carlon E987NJ")).toBe(true);
+    const doc = (await openJob(root, "C")).document;
+    await run("device", "add", "C", "--block", "C", "--typical", code);
+    expect(drawnPartClashes((await openJob(root, "C")).document as never)).toEqual([]);
+    void doc;
+  }, 60_000);
+});
