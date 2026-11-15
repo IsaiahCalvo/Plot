@@ -23,4 +23,10 @@ describe("rebuild gap 74-2", () => {
     const all = [...mdf.wall, ...(mdf.rack?.items ?? [])];
     expect(all.find((g) => g.tag === "SW-9")?.partNumber).toBe("JL809A");
   }, 60_000);
+
+  it("gap 3: library R21 is the CY63-E on a pole with the YPEND cap, large arm and pole mount", async () => {
+    const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
+    const r21 = builtinTypicalsLibrary().typicals.find((t) => t.family === "R" && t.number === 21)!;
+    expect(r21.parts.map((row) => row.partNumber)).toEqual(["CY63-E", "ACC-MNT-YPEND-1", "ACC-MNT-XLARM-1", "ACC-MNT-POLE-1"]);
+  });
 });

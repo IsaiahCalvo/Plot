@@ -213,6 +213,21 @@ export const EDC_R17: TypicalSpec = {
 };
 
 /**
+ * R21: the CY63-E dual-sensor on a pole (Ladacin Schroth, hub job 74 gap 3: the calculator buys the pole mount, the
+ * large arm and the YPEND cap): R17's stack with the two-camera pendant cap (ACC-MNT-YPEND-1), as Verkada's mount
+ * matrix pairs them.
+ */
+const R21_BASE = swapDevices(COL_O2, "R21", "Verkada CY63-E – Pole", { CAM: "CY63-E", MK1: "ACC-MNT-YPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-YPEND-1" });
+export const EDC_R21: TypicalSpec = {
+  ...R21_BASE,
+  sceneStack: EDC_R17.sceneStack!,
+  sceneDrop: EDC_R17.sceneDrop!,
+  sceneMove: EDC_R17.sceneMove!,
+  notes: { heading: R21_BASE.notes!.heading, paragraphs: [...R21_BASE.notes!.paragraphs, SHORT_COPPER_POLE] },
+  sceneNotesAt: EDC_R17.sceneNotesAt!,
+};
+
+/**
  * S2: PTZ on a wall arm, Rock Center P3 with only the devices swapped. The
  * large arm's plate sits on the stone wall's outer face (x 1.8125 in), the
  * cap on its thread and the camera on the cap, at Verkada's sizes. P3's
