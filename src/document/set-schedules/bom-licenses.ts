@@ -6,7 +6,8 @@ import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { isIntercomDoor } from "../panel-layout/doors.ts";
 import { deviceBuilding } from "../closet-homes.ts";
-import { isOwnerFurnished } from "../device-status.ts";
+import { isExisting, isOwnerFurnished } from "../device-status.ts";
+import { deviceField } from "../device.ts";
 
 /**
  * Verkada's cloud licenses, which every Verkada camera, door, intercom and
@@ -188,6 +189,13 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     // A door with Verkada hardware EDC buys takes one even with no panel drawn yet; an intercom that is its
     // door's controller (A9) takes one only on a panel's count above.
     if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id))) add(forTerm(LIC.door, years), device, code, system || "Access Control");
+  }
+  // An existing camera kept on a Verkada Command Connector takes a camera license a channel (Hopatcong PD, hub job 67 gap 3:
+  // 27 cameras stay on a CC500). Read off an Existing camera Device whose words say Command Connector or name a CC model.
+  for (const device of host.devices) {
+    if (!isExisting(device) || blockOf(host, device)?.categoryId !== "cameras") continue;
+    if (!/command connector|\bCC\d{3}\b/i.test(`${device.description ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")}`)) continue;
+    if (!typedLine(forTerm(LIC.camera, years).part)) add(forTerm(LIC.camera, years), device, "CC", "Video");
   }
   const short = [...pools.values()].filter((pool) => pool.doors.length > pool.included);
   const extra = short.reduce((sum, pool) => sum + pool.doors.length - pool.included, 0);
