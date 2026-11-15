@@ -52,6 +52,26 @@ describe("PIMs on an AC41 share the AUX cassette's RS-485", () => {
   });
 });
 
+describe("a chained hub's 12 VDC supply is named (hub job 115 gap 4)", () => {
+  it("an owner-furnished hub keeps its supply, a new Verkada hub takes the AL175ULX the BOM buys", async () => {
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B02", "--at", "20,5", "--model", "AC41");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B02", "--at", "6,5", "--door", "201");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B02", "--at", "8,5", "--door", "203", "--typical", "C2");
+    await ok("device", "add", JOB, "--block", "GW", "--sheet", "B02", "--at", "12,8");
+    await ok("device", "status", JOB, "GW-2-01", "owner");
+    expect((await cableRows()).find((cells) => cells.From === "GW-2-01")?.Terminations ?? "").toContain("Existing 12 VDC supply +");
+  });
+
+  it("a second new Verkada hub on an AC42's bus takes the AL175ULX the BOM buys", async () => {
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B02", "--at", "20,5", "--model", "AC42");
+    await ok("device", "add", JOB, "--block", "GW", "--sheet", "B02", "--at", "12,8", "--typical", "M17");
+    await ok("device", "add", JOB, "--block", "GW", "--sheet", "B02", "--at", "14,8", "--typical", "M17");
+    const terms = (await cableRows()).filter((cells) => /^GW-/.test(cells.From ?? "")).map((cells) => cells.Terminations).join("\n");
+    expect(terms).toContain("AL175ULX 12 VDC supply +");
+    expect(JSON.stringify(await ok("schedule", "show", JOB, "bom"))).toContain("AL175ULX");
+  });
+});
+
 describe("a pasted camera", () => {
   it("lands on its own closet's switch, at the next free port, on another floor", async () => {
     await ok("device", "add", JOB, "--block", "Switch", "--sheet", "B01", "--at", "30,4", "--closet", "MDF");

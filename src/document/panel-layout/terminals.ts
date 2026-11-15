@@ -1,6 +1,7 @@
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { deviceField } from "../device.ts";
+import { isExisting, isOwnerFurnished } from "../device-status.ts";
 import { doorLockFail, fireAlarmWords } from "../typical-gen/lock-fail.ts";
 import type { CableSpec, Conductor, TypicalSpec } from "../typical-gen/types.ts";
 import { portText, type Landing } from "./build.ts";
@@ -88,17 +89,29 @@ export function onBoard(named: string, model: string | undefined): string {
  *   the 12V port for the unused reader to power the REX device").
  * - A PIM400-485's L6 lands on the AUX cassette: AUX +, −, A, B.
  */
-function onAc41(named: string, port: string, pim: boolean, chained = false): string {
+function onAc41(named: string, port: string, pim: boolean, chained = false, supply = "Separate 12 VDC supply"): string {
   const both = /^12V([+-]) \(AUX; AC12: 12V Out [+-]\)$/.exec(named);
   if (both) return `${port} Wiegand ${both[1]}`;
   // A second PIM on the AUX bus chains its A and B and takes power from its own supply, as on the AC42's Door 1.
   if (pim && chained && /^[AB]$/.test(named)) return `AUX ${named} (chained)`;
-  if (pim && chained && /^[+-]$/.test(named)) return `Separate 12 VDC supply ${named}`;
+  if (pim && chained && /^[+-]$/.test(named)) return `${supply} ${named}`;
   if (pim && /^[AB+-]$/.test(named)) return `AUX ${named}`;
   return `${port} ${named.replace("REX1", "REX")}`;
 }
 
 const PIM_PART = /PIM400/i;
+
+/**
+ * The supply a chained gateway past the first takes its 12 VDC from (Verkada: "Each hub must be powered individually").
+ * An existing or owner-furnished hub keeps the supply it has (South River, hub job 115 gap 4: four reused AL600s); a
+ * new Verkada hub takes the Altronix AL175ULX the BOM buys for it (bom.ts); anything else a supply Plot does not name.
+ */
+function hubSupply(spec: TypicalSpec, landing: Landing): string {
+  const members = landing.door.members.length ? landing.door.members : [landing.door.lead];
+  if (members.every((m) => isExisting(m) || isOwnerFurnished(m))) return "Existing 12 VDC supply";
+  if (spec.parts.some((p) => /\bACCX-HUB-/i.test(`${p.productId ?? ""} ${p.keyText ?? ""}`))) return "AL175ULX 12 VDC supply";
+  return "Separate 12 VDC supply";
+}
 
 /** "−" for a printed minus, as the sheets write it. */
 const sign = (s: string): string => s.replace(/-(?=$| \()/, "−");
@@ -129,7 +142,7 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   const named = cable.homeTerminals?.[k.color];
   if (named && board?.product.model === "AC41") {
     const pim = k.to.some((t) => spec.parts.some((p) => p.id === t.part && PIM_PART.test(`${p.productId ?? ""} ${p.keyText ?? ""}`)));
-    return sign(onAc41(named, port, pim, (landing.pimBus ?? 1) > 1));
+    return sign(onAc41(named, port, pim, (landing.pimBus ?? 1) > 1, hubSupply(spec, landing)));
   }
   // A gateway on a Mercury controller's Reader 1 bus: its data pair lands on (or chains onto) the port, and
   // every gateway takes 12 VDC from the board supply, since four GWEs (1.32 A) are past any reader port.
@@ -139,7 +152,7 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   }
   // A second to fourth PIM on Door 1 chains its A and B onto the same RS-485 and takes its power from its
   // own supply: Verkada says "Each hub must be powered individually" (build.ts pimBusBoard).
-  if (named && (landing.pimBus ?? 1) > 1) return /^[AB]$/.test(named) ? `${port} ${named} (chained)` : /^[+-]$/.test(named) ? `Separate 12 VDC supply ${sign(named)}` : `${port} ${sign(named)}`;
+  if (named && (landing.pimBus ?? 1) > 1) return /^[AB]$/.test(named) ? `${port} ${named} (chained)` : /^[+-]$/.test(named) ? `${hubSupply(spec, landing)} ${sign(named)}` : `${port} ${sign(named)}`;
   // The board's 12 V AUX is full: this door's sensor takes AUX2 (AC62) or its own reader + and − (rex-power.ts).
   const aux12 = named && landing.rexPower ? /^12V([+-]) \(AUX/.exec(named) : null;
   if (aux12) return landing.rexPower === "aux2" ? sign(`12V${aux12[1]} (AUX2)`) : `${port} ${sign(aux12[1]!)}`;

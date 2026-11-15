@@ -4,9 +4,8 @@ import { rs485Links } from "../riser/riser-rs485.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
-import { deviceField, type Device } from "../device.ts";
+import { deviceField, hasExtender, type Device } from "../device.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
-import { hasExtender } from "../device.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus } from "../wall-fields/poe-injectors.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
@@ -600,8 +599,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // Verkada's wireless lock hubs chain on one RS-485 bus a panel, but a door port powers one device only (Verkada
   // "Third-Party Wireless Locks": never daisy-chain power from a door port). So a panel with two or more hubs buys an
   // Altronix AL175ULX for the hubs past the first, one per 1.75 A they draw (Norwood, hub job 113 gap 2: bought by bom
-  // add). Grouped by the hub's Panel field, else its home closet. A typed AL175 line or a keyed supply stands instead.
-  const hubs = devices.filter((device) => isWork(device) && keys(device, /^ACCX-HUB-/i));
+  // add). Grouped by the hub's Panel field, else its home closet. A typed AL175 line or a keyed supply stands instead; an
+  // owner-furnished hub keeps the supply it has (South River, hub job 115 gap 4).
+  const hubs = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && keys(device, /^ACCX-HUB-/i));
   if (hubs.length > 1 && ![...typedItems].some((item) => /^AL175/.test(item))) {
     const groups = new Map<string, Device[]>();
     for (const device of hubs) {
