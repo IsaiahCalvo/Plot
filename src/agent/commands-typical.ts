@@ -19,6 +19,7 @@ import { lintSpec, pictureAdvice } from "./lint.ts";
 import { readSavedLibrary, shownLibrary, writeSavedLibrary } from "./library.ts";
 import { findTypicalRef } from "./refs.ts";
 import { renumberTypicalActions } from "../document/typical-numbers.ts";
+import { libraryCopyDrifted } from "../document/typical-numbers.ts";
 import { renderTypical } from "./render.ts";
 import { openJob } from "./session.ts";
 import { catalogProduct, withProduct } from "../document/typical-gen/presets/camera-swap.ts";
@@ -380,7 +381,8 @@ export const TYPICAL_COMMANDS: Command[] = [
         const source = library.typicals.find((t) => t.id === from || t.library?.id === from || typicalCode(t).toUpperCase() === from.toUpperCase());
         if (!source) throw new Error(`The library has no Typical "${from}". It has: ${library.typicals.map(typicalCode).join(", ")}`);
         return write(ctx, args, (doc) => {
-          const have = doc.typicals.find((t) => libraryIdOf(t) === libraryIdOf(source));
+          // A copy patched into another product is no longer this one: a fresh copy comes in beside it (hub job 133 gap 3).
+          const have = doc.typicals.find((t) => libraryIdOf(t) === libraryIdOf(source) && !libraryCopyDrifted(t));
           if (have) throw new Error(`This job has library Typical ${typicalCode(source)} already, as ${typicalCode(have)}. Edit ${typicalCode(have)} instead.`);
           return [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }];
         });

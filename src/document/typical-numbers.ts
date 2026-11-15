@@ -33,10 +33,29 @@ export function libraryCodeOf(typical: Pick<Typical, "family" | "number" | "libr
 /** "library:V2" names the EDC library's V2 even when the job has its own V2 (New Hanover, hub job 107 gap 10). */
 export const LIBRARY_CODE = /^\s*library\s*:\s*/i;
 
-/** The job's copy of a library Typical, by its library code; only a Typical that came from the library. */
+let sources: ReadonlyMap<string, Typical> | null = null;
+
+/**
+ * A job copy patched into another product is that library Typical no more: none of the library entry's model part
+ * numbers is left on it (OneKey Highland, hub job 133 gap 3: J4 patched into the IXG tenant station and recoded J9
+ * kept answering for J4, so `device set --typical J4` landed on J9 and `--from-library J4` refused).
+ */
+export function libraryCopyDrifted(typical: Pick<Typical, "library"> & Partial<Pick<Typical, "parts">>): boolean {
+  const id = typical.library?.id;
+  if (!id || !typical.parts) return false;
+  sources ??= new Map(builtinTypicalsLibrary().typicals.map((item) => [item.library?.id ?? item.id, item]));
+  const source = sources.get(id);
+  const models = (rows: readonly { readonly partNumber: string }[]): Set<string> => new Set(rows.map((row) => row.partNumber.trim().toUpperCase()).filter((n) => /\d/.test(n)));
+  const theirs = source ? models(source.parts) : new Set<string>();
+  if (theirs.size === 0) return false;
+  const mine = models(typical.parts);
+  return mine.size > 0 && ![...theirs].some((n) => mine.has(n));
+}
+
+/** The job's copy of a library Typical, by its library code; only a Typical that came from the library and is still it. */
 export function jobCopyOfLibrary<T extends Pick<Typical, "family" | "number" | "library">>(typicals: readonly T[], code: string): T | undefined {
   const want = code.replace(LIBRARY_CODE, "").trim().toUpperCase();
-  return typicals.find((t) => t.library?.id && libraryCodes().get(t.library.id)?.toUpperCase() === want);
+  return typicals.find((t) => t.library?.id && libraryCodes().get(t.library.id)?.toUpperCase() === want && !libraryCopyDrifted(t as never));
 }
 
 export type TypicalGap = {

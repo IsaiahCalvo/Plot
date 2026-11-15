@@ -20,7 +20,7 @@ import { libraryCopySteps } from "./library.ts";
 import { typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
-import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
+import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf, libraryCopyDrifted } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
@@ -123,7 +123,7 @@ export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: s
   }
   const want = text.trim().toUpperCase();
   if (!want || document.typicals.some((t) => typicalCode(t).toUpperCase() === want)) return text;
-  const hit = document.typicals.find((t) => libraryCodeOf(t).toUpperCase() === want);
+  const hit = document.typicals.find((t) => libraryCodeOf(t).toUpperCase() === want && !libraryCopyDrifted(t));
   return hit ? typicalCode(hit) : text;
 }
 

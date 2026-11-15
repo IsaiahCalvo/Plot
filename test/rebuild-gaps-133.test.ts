@@ -59,3 +59,25 @@ describe("rebuild gap 133-5", () => {
     expect(after.find((d) => d.device === door)!.closet).toBe("IDF 1");
   }, 60_000);
 });
+
+describe("rebuild gap 133-3", () => {
+  it("a library copy patched into another product and recoded no longer answers for its library code", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "g133c-"));
+    const ok = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await ok("job", "new", "H", "--name", "H");
+    await ok("typical", "new", "H", "--from-library", "J4");
+    const shown = await ok("typical", "show", "H", "J4");
+    const patch = path.join(root, "p.json");
+    const rows = (shown.parts as string[]).map((_row, i) => ({ key: i + 1, description: "Tenant Station", maker: "Aiphone", partNumber: i === 0 ? "IXG-2C7" : `IXG-X${i}`, byOthers: false }));
+    writeFileSync(patch, JSON.stringify({ parts: rows }));
+    await ok("typical", "edit", "H", "J4", "--patch", patch);
+    await ok("typical", "code", "H", "J4", "--to", "J9");
+    await ok("typical", "new", "H", "--from-library", "J4");
+    const codes = ((await ok("typical", "list", "H")) as { typical: string }[]).map((t) => t.typical).sort();
+    expect(codes).toEqual(["J4", "J9"]);
+  }, 60_000);
+});
