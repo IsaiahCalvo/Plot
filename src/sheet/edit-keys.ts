@@ -24,7 +24,8 @@ import { currentArgs, editSession, endEdit, flipMode, setArg, setMode } from "./
  * `main.ts`, which puts the desk back to Select.
  */
 
-const TYPED = /^[0-9.\-'"]$/;
+// Digits and lengths, and a typed point's , < @ # (x,y  @x,y  distance<angle).
+const TYPED = /^[0-9.\-'",<@#]$/;
 
 function cancel(): void {
   endEdit();

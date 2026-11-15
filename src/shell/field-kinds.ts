@@ -61,7 +61,8 @@ const KINDS: Readonly<Record<FieldKind, KindFacts>> = {
   height: { char: /[\d\s.'"\-/a-z,]/i, partial: /^[\d\s.'"\-/a-z,]*$/i, words: [...LENGTH_WORDS, ...HEIGHT_WORDS], say: "Type a height, like 10 ft or 10'-0\", a place like Above ceiling, or Field verify" },
   // A speaker's tap in watts: 1, 1/2, 2.5 W, 5 W @ 70 V (tap-text.ts reads it on commit).
   tap: { char: /[\d\s./@a-z]/i, partial: /^[\d\s./@a-z]*$/i, words: ["w", "watt", "watts", "v"], say: "Type the tap in watts, like 1 or 1/2" },
-  point: { char: /[\d\s.'"\-/a-z,@<#+]/i, partial: /^[\d\s.'"\-/a-z,@<#+]*$/i, words: LENGTH_WORDS, say: "Type a length like 12'-6\", or a point like 4,2" },
+  // .x and .y are AutoCAD's point filters at a point prompt (snap-override.ts typedPointFilter).
+  point: { char: /[\d\s.'"\-/a-z,@<#+]/i, partial: /^[\d\s.'"\-/a-z,@<#+]*$/i, words: [...LENGTH_WORDS, "x", "y"], say: "Type a length like 12'-6\", or a point like 4,2" },
   hex: { char: /[0-9a-f#]/i, partial: /^#?[0-9a-f]{0,8}$/i, say: "A hex code uses 0 to 9 and A to F" },
   floor: { char: /[a-z\d\s-]/i, partial: /^[a-z\d\s-]*$/i, say: "Type a floor like 2, P1, M1 or R" },
   prefix: { char: /[a-z\d]/i, partial: /^(?:[a-z][a-z\d]*)?$/i, say: "Letters and numbers only, a letter first" },

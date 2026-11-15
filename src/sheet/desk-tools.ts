@@ -1,6 +1,6 @@
 import { offCanvas } from "../document/sheet.ts";
 import { isDiagramPage } from "../document/diagram-page.ts";
-import { midActive, overrideRefuses, spendSnapOverride, throughMid } from "./snap-override.ts";
+import { clickTaken, midActive, overrideRefuses, spendSnapOverride, throughFrom, throughMid } from "./snap-override.ts";
 import {
   MARQUEE_DRAG_PX,
   movedFarEnough,
@@ -752,10 +752,14 @@ export function bindUnderlay(input: {
       event.stopPropagation();
       // A single snap (END, MID...) that found nothing of its kind leaves the point unplaced.
       if (overrideRefuses(resolved.snap)) return;
-      // M2P takes two clicks for one point: their midpoint.
-      const at = throughMid(resolved.point);
+      // TT's point, FROM's base and M2P's first point are clicks that place nothing yet.
+      const via = throughFrom(resolved.point);
+      const at = via ? throughMid(via) : null;
       spendSnapOverride();
-      if (!at) return;
+      if (!at) {
+        refreshDraw();
+        return;
+      }
       commitDraw(addDrawPoint(at));
       return;
     }
@@ -1237,6 +1241,17 @@ export function bindDrawGestures(input: {
       event.stopPropagation();
       return;
     }
+    if (clickTaken()) {
+      // TT's point, or FROM's base point (then the offset is typed in the Distance field).
+      event.preventDefault();
+      event.stopPropagation();
+      throughFrom(hit.point);
+      spendSnapOverride();
+      repaint();
+      return;
+    }
+    // A click with FROM's base already down cancels FROM, as an absolute point does in AutoCAD.
+    throughFrom(hit.point);
     if (midActive()) {
       // M2P (Mid Between 2 Points): two clicks make this one point, placed as a click, never a drag.
       event.preventDefault();

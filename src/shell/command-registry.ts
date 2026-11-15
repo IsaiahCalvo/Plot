@@ -9,7 +9,7 @@ import type { FoundCommand } from "./find-commands.ts";
 import { toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
 import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
 import { sheetHost } from "../sheet/sheet-manage.ts";
-import { armMidBetween, armSnapOverride, MID_BETWEEN, SNAP_OVERRIDES } from "../sheet/snap-override.ts";
+import { armFrom, armMidBetween, armPointFilter, armSnapOverride, armTempTrack, armTracking, FROM_POINT, MID_BETWEEN, POINT_FILTERS, SNAP_OVERRIDES, TEMP_TRACK, TRACKING } from "../sheet/snap-override.ts";
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
 
 /**
@@ -116,6 +116,38 @@ export function allCommands(): Command[] {
       words: "osnap object snap override",
       run: () => armSnapOverride(o.kind),
     })),
+    ...POINT_FILTERS.map((f): Command => ({
+      id: `snap-override:filter-${f.axis}`,
+      label: f.label,
+      icon: "magnet",
+      alias: f.alias,
+      words: "osnap point filter coordinate filter",
+      run: () => armPointFilter(f.axis),
+    })),
+    {
+      id: "snap-override:tracking",
+      label: TRACKING.label,
+      icon: "magnet",
+      alias: TRACKING.alias,
+      words: "track tracking ortho temporary points",
+      run: armTracking,
+    },
+    {
+      id: "snap-override:tt",
+      label: TEMP_TRACK.label,
+      icon: "magnet",
+      alias: TEMP_TRACK.alias,
+      words: "osnap tracking temporary otrack",
+      run: armTempTrack,
+    },
+    {
+      id: "snap-override:from",
+      label: FROM_POINT.label,
+      icon: "magnet",
+      alias: FROM_POINT.alias,
+      words: "osnap offset base point",
+      run: armFrom,
+    },
     ...[MID_BETWEEN.alias, MID_BETWEEN.alt].map((alias): Command => ({
       id: `snap-override:${alias.toLowerCase()}`,
       label: alias === MID_BETWEEN.alias ? MID_BETWEEN.label : `${MID_BETWEEN.label} (${alias})`,

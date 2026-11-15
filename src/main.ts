@@ -1,5 +1,6 @@
 import { frontOf } from "./document/front-matter.ts";
 import { rehomedWords } from "./document/closet-homes.ts";
+import { pointPromptActive } from "./sheet/snap-override.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
@@ -137,7 +138,7 @@ import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportB
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
-import { cameraFor, bindDesk, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, enterTracking, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, stripSlot, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
@@ -6963,6 +6964,12 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     pill.value += event.key;
     return true;
   }
+  // A point filter (.x, .y) at a point prompt with no value field showing: the command line takes it.
+  if (event.key === "." && pointPromptActive()) {
+    event.preventDefault();
+    openCommandLine(event.key);
+    return true;
+  }
   const key = event.key.toLowerCase();
   if (!/^[a-z]$/.test(key) || event.shiftKey) {
     return false;
@@ -7344,6 +7351,11 @@ function bindGlobalKeys(): void {
         runCommand(command);
         return;
       }
+    }
+    if (event.key === "Enter" && isDrawTool(state.tool) && enterTracking()) {
+      // Enter ends TRACKING, never the draw.
+      event.preventDefault();
+      return;
     }
     if (event.key === "Enter" && isDrawTool(state.tool)) {
       event.preventDefault();
