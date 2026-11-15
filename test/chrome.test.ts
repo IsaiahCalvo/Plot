@@ -472,13 +472,13 @@ describe("File and the dialogs", () => {
 
   it("puts Add Sheet on a Project with no Sheets", () => {
     const html = renderEmptyDeskActionsHtml("project");
-    expect(html).toContain(">Add Sheet<");
+    expect(html).toContain(">Add Page<");
     expect(html).toContain('data-add-sheet="B"');
   });
 
   it("says each empty state in the spec's own words", () => {
     const job = jobWithSheet();
-    expect(renderEmptyDeskActionsHtml("project")).toContain("This Project has no Sheets yet.");
+    expect(renderEmptyDeskActionsHtml("project")).toContain("This Project has no Pages yet.");
     // Nothing selected shows this page only (right-rail redesign); the Project is in its own window.
     const empty = renderSelectionSectionHtml({ document: job, sheet: sheetB1(job), tool: "select" });
     expect(empty).not.toContain('data-pp-sect="project"');

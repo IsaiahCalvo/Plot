@@ -106,10 +106,10 @@ export function noteCardHtml(sheetId: string, number: number, text: string): str
     <aside class="device-card is-note" data-device-card="note" role="dialog" aria-labelledby="device-card-title">
       <span class="phone-grab" aria-hidden="true"></span>
       <header class="dc-head">
-        <div><h2 class="num" id="device-card-title">Note ${number}</h2><p class="dc-sub num">${esc(sheetId)}</p></div>
+        <div><h2 class="num" id="device-card-title">Keynote ${number}</h2><p class="dc-sub num">${esc(sheetId)}</p></div>
         <button type="button" class="p-btn is-icon" data-dc-close aria-label="Close">${CLOSE_SVG}</button>
       </header>
-      <p class="dc-note">${text ? esc(text) : `<span class="dc-blank">This note is empty.</span>`}</p>
+      <p class="dc-note">${text ? esc(text) : `<span class="dc-blank">This keynote is empty.</span>`}</p>
     </aside>`;
 }
 
@@ -221,8 +221,8 @@ export function armPhoneMove(pick: readonly PickItem[]): void {
   dismissed = keyOf(selectionStore.get());
   showing = null;
   unmount();
-  const name = wiring?.document()?.devices.find((device) => device.id === ids[0])?.name ?? "the Device";
-  editHost.peek()?.say(ids.length === 1 ? `Drag ${name} to its new place` : `Drag one of the ${ids.length} Devices to move them`);
+  const name = wiring?.document()?.devices.find((device) => device.id === ids[0])?.name ?? "the Block";
+  editHost.peek()?.say(ids.length === 1 ? `Drag ${name} to its new place` : `Drag one of the ${ids.length} Blocks to move them`);
 }
 
 function bindCard(card: HTMLElement): void {

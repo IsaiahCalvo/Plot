@@ -54,7 +54,7 @@ export function feetInches(inches: number): string {
 export function stencilTabsHtml(): string {
   const tab = (id: StencilTab, label: string): string =>
     `<button type="button" class="stencil-tab" role="tab" data-stencil-tab="${id}" aria-selected="${libraryView.tab === id}">${label}</button>`;
-  return `<div class="stencil-tabs" role="tablist" aria-label="Stencil">${tab("blocks", "Blocks")}${tab("libraries", "Libraries")}</div>`;
+  return `<div class="stencil-tabs" role="tablist" aria-label="Template">${tab("blocks", "Blocks")}${tab("libraries", "Libraries")}</div>`;
 }
 
 /** N9: what a door or window card does on a Wall, said on the card. */
