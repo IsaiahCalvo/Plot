@@ -218,3 +218,29 @@ describe("Saddle River 12 and 13: Legend rows by typed speaker model, amplifiers
     expect(gear.rack).toBeNull();
   });
 });
+
+describe("add-on speakers loop from the nearest existing speaker (hub job 132 gap 4)", () => {
+  it("the first new speaker's line comes from the drawn existing speaker, not home to the amplifier", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "plot-132-"));
+    try {
+      const ok = async (...argv: string[]): Promise<any> => { const r = await runCommand(root, argv); if (!r.ok) throw new Error(`${argv.join(" ")}: ${r.error}`); return r.result; };
+      await ok("job", "new", "E", "--name", "E");
+      await ok("device", "add", "E", "--block", "AMP", "--sheet", "B01", "--at", "1,1", "--zone", "Hall");
+      await ok("device", "add", "E", "--block", "SPK", "--sheet", "B01", "--at", "10,8", "--zone", "Hall");
+      await ok("device", "add", "E", "--block", "SPK", "--sheet", "B01", "--at", "2,2", "--zone", "Hall");
+      await ok("device", "add", "E", "--block", "SPK", "--sheet", "B01", "--at", "3,2", "--zone", "Hall");
+      // The speaker at 10,8, far from the amplifier, is the old line's end; 2,2 and 3,2 are the add-ons near the amplifier.
+      await ok("device", "status", "E", "SPK-1-01", "existing");
+      const cable = JSON.stringify(await ok("schedule", "show", "E", "cable"));
+      expect(cable).toMatch(/"From":"SPK-1-03"[^}]*"To":"SPK-1-01"/);
+      expect(cable).toMatch(/"From":"SPK-1-02"[^}]*"To":"SPK-1-03"/);
+      expect(cable).not.toContain('"devices":["SPK-1-01"]');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});

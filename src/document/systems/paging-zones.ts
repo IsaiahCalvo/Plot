@@ -431,9 +431,24 @@ function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly
   if (near.length < 2) return [...near, ...rest];
   const gap = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
   const origin = start?.kind === "placed" && start.sheetId === sheetId ? start : at(near[0]!)!;
+  // Add-on speakers on a zone whose existing speakers are drawn go on from the existing speaker nearest them, as a
+  // cabler extends the old line, not on a new run from the closet (Elmwood Park, hub job 132 gap 4). The existing
+  // line is already there and buys nothing, so its order matters only to the drop check.
+  const old = near.filter((d) => !isWork(d));
+  const fresh = near.filter((d) => isWork(d));
+  if (old.length && fresh.length) {
+    const oldOrder = walkLine(origin, old, at, gap);
+    const from = oldOrder.reduce((best, d) => (Math.min(...fresh.map((f) => gap(at(d)!, at(f)!))) < Math.min(...fresh.map((f) => gap(at(best)!, at(f)!))) ? d : best), oldOrder[0]!);
+    return [...oldOrder.filter((d) => d !== from), from, ...walkLine(at(from)!, fresh, at, gap), ...rest];
+  }
+  return [...walkLine(origin, near, at, gap), ...rest];
+}
+
+/** Nearest next, then reversing any stretch that shortens the open path from `origin` (2-opt). */
+function walkLine(origin: { xIn: number; yIn: number }, devices: readonly Device[], at: (d: Device) => { xIn: number; yIn: number } | null, gap: (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => number): Device[] {
   const order: Device[] = [];
-  const left = [...near];
-  let here = origin as { xIn: number; yIn: number };
+  const left = [...devices];
+  let here = origin;
   while (left.length) {
     let best = 0;
     left.forEach((d, i) => { if (gap(here, at(d)!) < gap(here, at(left[best]!)!)) best = i; });
@@ -456,7 +471,7 @@ function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly
       }
     }
   }
-  return [...order, ...rest];
+  return order;
 }
 
 /**
