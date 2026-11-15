@@ -426,7 +426,13 @@ function genericBox(typical: Typical, part: Typical["parts"][number]): Typical["
  * 10, SJBOX 11 against the calculator's 8, 16 and 14).
  */
 const MOUNT_ROW = /\b(mount|bracket|j-?box|junction box|back ?box|arm|adapter|pendant|plate|cap|pole)\b|ACC-MNT-/i;
+/** Door hardware a locksmith or the door vendor electrifies: the lock and what carries power to it. */
+const DOOR_HARDWARE_ROW = /\b(lock|strike|exit device|panic|latch|power transfer|EPT-\d+|transfer hinge|electrified hinge|door loop)\b/i;
+
 function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): boolean {
+  // The door's Hardware field says its lock hardware is by others ("By others", "Locksmith"): the lock and the transfer
+  // that carries its power come with it, not from EDC (Union Catholic, hub job 147 gap 2 bought 13 EPT-10).
+  if (/\bby others\b|\blocksmith\b|\bowner\b/i.test(deviceField(device, "hardware")) && DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`)) return false;
   if (statusOf(device) !== "relocate") return true;
   // A relocated door moves its reader: the new door's lock, contact and box are new (South River trailer, hub job 116 gap 5).
   // The reader itself is the lead row, which partGroup never lists.
