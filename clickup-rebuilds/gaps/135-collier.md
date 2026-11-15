@@ -1,0 +1,27 @@
+# Job 135 Collier NYC (86ah0daf7) - gaps
+
+Built Nov 15 on lead build f961f056. Folder 135-collier, job "Collier NYC".
+Source: EDC Visio design PDF (cellar, first, second, roof) + Verkada calculator. 35 Verkada cameras, 25 of them on existing RG59 coax through NVT EC-Link adapters, CLEER24-10G coax switch + Aruba JL682A in a cellar MDF. 18 Pages, `job check` passes. Every calc line matches except one CD53-E: the roof page tags 6 roof cameras where the calc counts 7 (Plot BOM 6 CD53-E / 29 camera licenses vs calc 7 / 30).
+
+All gaps below still happen on f961f056.
+
+1. **`device import --edc-visio` found almost none of the cameras on these EDC Visio pages.** The pages draw cameras as filled symbols with a tag word beside them; spots had to come from a script (fill centre nearest each tag word). Fix: when the marker search finds few hits, fall back to "nearest coloured fill to each tag word" and skip tag words inside the notes box.
+2. FIXED (ece55dc1: no closet injector for a camera on existing coax/EC-Link or whose Typical keys its own local injector). **A PoE++ camera on an existing coax/EC-Link run still gets a PoE++ injector in the MDF.** C-R-02 and C-R-04 (CH53-E) are fed by a local 120 V injector at the camera (in their Typical) and an EC-Link Plus, but Plot added two ACC-POE-60WHS-NA injectors in the MDF; I hid them. Fix: no head-end injector when the cable is existing coax, or when the Typical already has a PoE injector part.
+3. FIXED IN PART (ac99a4ed: an existing Cable Type described as coax / RG59 / EC-Link is the camera's data cable: it takes a switch port and no patch panel; `closet land-all` lands it on the closet's coax switch, a switch whose model or typed box says CLR / CLEER / coax, e.g. `gear add MDF NV-CLR-024-10G`, and keeps CAT6 off it; the BOM buys one NVT NV-ECLK per coax camera, NV-ECLK-PLS for a PoE++ one, unless the Typical keys one. Drop the bom-add EC-Links. Not done: the head-end EC10 module and PACE / eBridge extenders.) **No EC-Link / coax-over-Ethernet gear.** Plot has no NVT EC-Link adapters, no CLEER coax switch and no media converter, and does not count one adapter per coax camera. All were `bom add` / a retyped SW24 box. Fix: a coax-reuse cable kind that adds one adapter per camera (Plus for PoE++ cameras) and a coax switch box in the closet sized to the count.
+4. FIXED (ece55dc1: `gear add MDF NV-CLR-024-10G` goes in as SW24 typed that part; other switch families already did). **`gear add` only takes catalog ids.** A typed switch needs `gear add MDF SW24 --model "NV-CLR-024-10G" ...` (it works), but asking for the part number directly is refused. Fix: accept a typed part number like `gear set` does.
+5. FIXED (d635e3f9: `typical swap-part <job> <code> <key> --as "<maker> <part>"` keeps the drawn part's art and terminals under the typed name, so the row and drawing agree and Issue stops warning; the warning now names this fix.) **Typed junction box on a Typical warns "still draws ACC-MNT-CJBOX-1".** Replacing N3's Verkada junction box row with a Carlon E987NJ gives an issue warning; the drawn part can only be swapped to a library part. Fix: let a typed row keep the drawing of the part it replaced (same kind: junction box) without a warning.
+
+## Re-check Nov 15 on lead d635e3f9
+Job updated: EC-Link bom adds removed, CLEER re-added with `gear add MDF NV-CLR-024-10G`, `typical swap-part N3 2 --as "Carlon E987NJ"`. 18 Pages, check passes.
+- 2 FIXED: no MDF injectors for the coax CH53-Es.
+- 3 FIXED (mostly): the BOM buys 23 NV-ECLK + 2 NV-ECLK-PLS, one per coax camera. NEW: `closet land-all` put only 11 of the 25 coax cameras on the CLEER (ports 1-11) and 14 on the 24-port JL682A CAT6 switch, which then reads "Switches 35 drops" with no overflow warning. Clearing the ports and landing again does the same. I moved 13 by hand to CLEER ports 12-24; C-2-02 is left for the NV-EC-10.
+- 4 PARTLY: `gear add NV-CLR-024-10G` works, but the BOM row prints "PoE Switch, 24P | TBD" (no maker, a bare description). On Hardyston the same part prints "CLEER24 10G 24-port EoC PoE+ switch | Phybridge".
+- 5 FIXED with `--as`.
+
+## Fixes on 2f69ddf5 (lead thread)
+- 3 FIXED: `closet land-all` fills the closet's coax switches in turn (the CLEER, then an NV-EC-10 head end) and never puts coax on the CAT6 switch; an untagged added CLEER is found under the name it lands as (SW-1). Coax past the last coax port stays unlanded and the reply's `notes` say so. `gear list` counts coax drops on the coax switch ("You added it. Switches 24 drops"), not on the JL682A, and warns when the coax switches run out of ports. Clear C-2-02's hand port and land again, or `gear add MDF NV-EC-10` first.
+- 4 FIXED: `gear add MDF NV-CLR-024-10G` types the box "NVT Phybridge / CLEER 24-Port EoC PoE+ Switch, 10G Uplink" (re-add the box, or `gear set ... --maker --description`, for the one already there). `gear add MDF NV-EC-10` works too.
+
+## Confirmed Nov 15 on lead abf68504 (rebuild thread)
+- Confirmed: 24 coax cameras on the CLEER (SW-1) and C-2-02 on the NV-EC-10 (SW-2); no coax on the JL682A. Both boxes print with maker and words; the EC-10 bom add was removed. Check passes.
+- 1 FIXED (93d32ed7): `device import --edc-visio` takes tags with a floor number ("C-1-01", "C-EL-04") and, for a tag with no round dot near it, the nearest coloured camera symbol (its touching fills grouped). On design.pdf it now finds 34 of 35 (8 cellar, 18 first, 2 second, 6 roof) within a few points of work/rows.py's spots; EDC's page prints C-C-09 twice and no C-C-08, so that one stays by hand.
