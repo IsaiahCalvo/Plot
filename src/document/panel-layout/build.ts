@@ -1,4 +1,5 @@
 import { isLockCable } from "../typical-gen/lock-home.ts";
+import { partsWithRowWords } from "../typical-gen-input.ts";
 import {
   ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
@@ -160,6 +161,19 @@ export function hasDryLock(door: JobDoor, family: PanelFamily): boolean {
   // MP1502, Linden PAL, hub job 97) still needs a lock supply output. lockRunsToPanel says so on the panel.
   return family !== "verkada" && lockRunsToPanel(door, family);
 }
+
+/**
+ * An intercom door whose lock rows are all marked existing (a parts row's `existing` in `typical edit --patch`): the old lock keeps
+ * its old power, and the intercom's relay only switches it (Berje, hub job 136 gap 3: AC-3's TD53 took an AL600
+ * output EDC does not buy).
+ */
+export function keepsOwnLockPower(door: JobDoor): boolean {
+  if (!door.typical) return false;
+  const locks = partsWithRowWords(door.typical).filter((part) => LOCK_KINDS.has(part.kind));
+  return locks.length > 0 && locks.every((part) => part.existing === true);
+}
+
+const LOCK_KINDS = new Set(["lock", "strike", "maglock", "exitDevice"]);
 
 /** A door on a dry-relay panel whose Typical homes its lock run to the panel, not to a lock supply. */
 export function lockRunsToPanel(door: JobDoor, family: PanelFamily): boolean {
@@ -456,7 +470,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const chains = mercuryBus ? Math.ceil(pims / MERCURY_GATEWAYS) : 0;
   const portCount = (mercuryBus ? doors.length - pims + chains : doors.length) - monitors.length;
   const dry = access ? doors.filter((door) => hasDryLock(door, family)) : [];
-  const intercomDry = access ? intercoms.filter((door) => !!door.wiring && hasDryLock(door, family)) : [];
+  const intercomDry = access ? intercoms.filter((door) => !!door.wiring && hasDryLock(door, family) && !keepsOwnLockPower(door)) : [];
   // Every door a gateway (or a C2 door, its PIM drawn in) and no lock to power: a Trove1 kit, not a
   // Trove2M2 with a lock supply and a board supply beside it (Manchester HS, gap 5).
   // Door-ajar points alone (South Amboy Elementary: LP1501 and MR16IN in a Trove1) draw no lock power either.
@@ -589,7 +603,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // Each intercom door's strike takes the next lock output after the panel's own doors.
   const intercomLocks = intercomDry.flatMap((door) => {
     const slot = nextLock();
-    if (!slot) notes.push({ door: door.name, text: `No lock output: ${doorWords(door)} needs a lock output, and ${lockSupplies.map((s) => `${s.tag} (${s.product.model})`).join(" and ")} ${lockSupplies.length > 1 ? "have" : "has"} ${lockSlots.length}, all taken. Pick a supply with more outputs.` });
+    // With every lock supply taken off (panel supply ... --model none) there is no supply to name (Berje gap 3 re-check).
+    if (!slot && lockSupplies.length === 0) notes.push({ door: door.name, text: `No lock supply: ${doorWords(door)} needs a lock output for its intercom's strike, and ${panel.tag} has no lock power supply. Pick one with plot panel supply, or mark the Typical's lock row existing (typical edit <code> --patch '{"parts":[{"key":N,"existing":true}]}') when the old lock keeps its own power.` });
+    else if (!slot) notes.push({ door: door.name, text: `No lock output: ${doorWords(door)} needs a lock output, and ${lockSupplies.map((s) => `${s.tag} (${s.product.model})`).join(" and ")} ${lockSupplies.length > 1 ? "have" : "has"} ${lockSlots.length}, all taken. Pick a supply with more outputs.` });
     return slot ? [{ door, supply: slot.supply, output: slot.output }] : [];
   });
   // Plot never draws a full 12 V AUX: a sensor past its rating moves to AUX2 or its own reader port.

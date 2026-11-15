@@ -385,7 +385,10 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   if (run && runClosetOf(host, run)) return null;
   if (deviceSystem(host as unknown as HomeHost, device) !== "access" && landingOfDevice(host, device) === null) return null;
   const panel = panelFor(host, device);
-  if (!panel || !panelAtDoor(panel) || panel.placement.kind !== "placed" || panel.placement.sheetId !== device.placement.sheetId) return null;
+  if (!panel || panel.placement.kind !== "placed" || panel.placement.sheetId !== device.placement.sheetId) return null;
+  // A gateway landed on an AC12 placed on its plan runs to the AC12's spot, even one whose Location names a room:
+  // the WH32 hub over the IDF Room door read 310 ft to the MDF beside AC12-2 a foot away (Berje, hub job 136 gap 1).
+  if (!panelAtDoor(panel) && !(isAc12(panel) && landingOfDevice(host, device)?.door.gateway)) return null;
   const sheetId = device.placement.sheetId;
   const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
   const scale = sheet ? planScaleOf(sheet) : null;
@@ -885,3 +888,5 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
     groups: groups.map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, cells: row.cells.filter(keep) })) })),
   };
 }
+
+const isAc12 = (panel: Device): boolean => /^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(panel, "model"));

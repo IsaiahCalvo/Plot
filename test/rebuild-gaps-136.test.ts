@@ -43,4 +43,46 @@ describe("rebuild gaps 136 (CLI)", () => {
       "Door Type D3 Layout and Wiring: Verkada Vehicle Gate, Video Intercom with Keypad, Slide Gate Operator",
     ]);
   }, 60_000);
+
+  const cli = async (prefix: string) => {
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), prefix));
+    return async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+  };
+
+  it("gap 3 re-check: an intercom door whose strike row is existing keeps its own power and takes no lock supply", async () => {
+    const run = await cli("g136l-");
+    await run("job", "new", "B", "--name", "B");
+    await run("typical", "new", "B", "--from-library", "A9");
+    await run("closet", "add", "B", "--floor", "1", "--name", "MDF");
+    await run("device", "add", "B", "--block", "ACP", "--model", "AC42");
+    await run("device", "add", "B", "--block", "IC", "--typical", "A9", "--panel", "ACP-1-01");
+    expect((await run("panel", "show", "B", "ACP-1-01")).supplies.map((s: { model: string }) => s.model)).toEqual(["AL600ULACM"]);
+    await run("typical", "edit", "B", "A9", "--patch", JSON.stringify({ parts: [{ key: 4, existing: true }] }));
+    const after = await run("panel", "show", "B", "ACP-1-01");
+    expect(after.supplies).toEqual([]);
+    expect(after.findings).toEqual([]);
+  }, 60_000);
+
+  it("gap 1 re-check: a WH32 hub landed on an AC12 placed beside it runs to the AC12, though its Location names a room", async () => {
+    const run = await cli("g136g-");
+    await run("job", "new", "B", "--name", "B");
+    await run("typical", "new", "B", "--from-library", "M16");
+    await run("closet", "add", "B", "--floor", "1", "--name", "MDF");
+    await run("closet", "spot", "B", "MDF", "--sheet", "B01", "--at", "30,20");
+    await run("sheet", "scale", "B", "B01", "--scale", "1/8\" = 1'-0\"");
+    await run("device", "add", "B", "--block", "ACP", "--sheet", "B01", "--at", "10,11", "--model", "AC12", "--location", "IDF Room, AC12 for the hub");
+    await run("device", "add", "B", "--block", "GW", "--sheet", "B01", "--at", "10,10.5", "--typical", "M16", "--panel", "ACP-1-01", "--location", "Above IDF Room door");
+    const rows = JSON.stringify(await run("schedule", "show", "B", "cable"));
+    const row = /"From": ?"GW-1-01"[^}]*/.exec(rows)?.[0] ?? "";
+    expect(row).toContain("to the controller at the door");
+    expect(row).toMatch(/"Length": ?"15 ft"/);
+  }, 60_000);
 });

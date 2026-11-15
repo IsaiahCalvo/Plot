@@ -29,7 +29,14 @@ export function deviceBuilding(host: Pick<HomeHost, "sections">, device: Device)
   const sheetId = device.placement.sheetId;
   for (const section of host.sections) {
     const sheet = section.sheets.find((item) => item.id === sheetId);
-    if (sheet) return sheet.building ?? "";
+    if (!sheet) continue;
+    const named = (sheet.building ?? "").trim();
+    if (named || !sheet.ownSite) return sheet.building ?? "";
+    // An own-site Sheet left blank is the building of the closets spotted on it: with each school's IDF typed its
+    // building and the Sheets blank, every Device homed to the first school's IDF (Elmwood Park, hub job 132 re-check).
+    const closets = ((host as { readonly closets?: readonly LinkCloset[] }).closets ?? []).filter((closet) => closetSpotOn(closet, sheetId));
+    const buildings = [...new Set(closets.map((closet) => (closet.building ?? "").trim()).filter(Boolean))];
+    return buildings.length === 1 ? buildings[0]! : sheet.building ?? "";
   }
   return "";
 }

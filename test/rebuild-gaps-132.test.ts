@@ -51,4 +51,30 @@ describe("rebuild gaps 132", () => {
       expect(sheetOf(amp!.id)).toBe(sheetOf(spk.id));
     }
   });
+
+  it("re-check: own-site Sheets left blank take the building of the closet spotted on them", async () => {
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "g132s-"));
+    const run = async (...a: string[]): Promise<any> => {
+      const reply = await runCommand(root, a);
+      if (!reply.ok) throw new Error(`${a.join(" ")}: ${reply.error}`);
+      return reply.result;
+    };
+    await run("job", "new", "E", "--name", "E");
+    await run("sheet", "add", "E", "--section", "B");
+    await run("sheet", "add", "E", "--section", "B");
+    const schools = [["B01", "IDF A", "Gilbert"], ["B02", "IDF B", "Gantner"], ["B03", "IDF C", "16th Ave"]] as const;
+    for (const [sheet, closet, building] of schools) {
+      await run("sheet", "own-site", "E", sheet);
+      await run("closet", "add", "E", "--floor", "1", "--name", closet);
+      await run("closet", "spot", "E", closet, "--sheet", sheet, "--at", "2,2");
+      await run("closet", "edit", "E", closet, "--building", building);
+      await run("device", "add", "E", "--block", "C", "--sheet", sheet, "--at", "10,10");
+    }
+    const homes = ((await run("device", "list", "E")) as { sheet: string; closet: string }[]).map((d) => `${d.sheet} ${d.closet}`);
+    expect(homes).toEqual(["B01 IDF A, Gilbert", "B02 IDF B, Gantner", "B03 IDF C, 16th Ave"]);
+  }, 60_000);
 });
