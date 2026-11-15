@@ -28,12 +28,15 @@ export function typicalWiring(typical: Typical): TypicalSpec | null {
 export function keyWords(part: TypicalPart): string {
   const description = part.description.trim();
   if (!description) return "";
-  const maker = part.maker.trim();
+  // "Existing" typed as maker or part number says the part stays; it names no maker or model: the row printed
+  // "Existing, Electric Strike ..., Existing" (Clifton, hub job 124 gap 5).
+  const placeholder = (text: string): boolean => /^(existing|n\/?a|-+)$/i.test(text.trim());
+  const maker = placeholder(part.maker) ? "" : part.maker.trim();
   // A row whose words already lead with the maker ("Schlage, LE Wireless Mortise Lock") prints it once (Nov 9 audit C6).
   // "Epiphan Pearl Nano" under maker Epiphan too: it printed "Epiphan, Epiphan Pearl ..." (Riverdale, hub job 108 gap 5).
   const led = maker && new RegExp(`^${maker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[,\\s]`, "i").test(description);
   // Nor the part number twice when the words already end with it ("..., LEB Series").
-  const number = part.partNumber.trim();
+  const number = placeholder(part.partNumber) ? "" : part.partNumber.trim();
   const ends = number && description.toLowerCase().endsWith(number.toLowerCase());
   const words = [led ? "" : maker, description, ends ? "" : number].filter(Boolean).join(", ");
   return partQty(part) === 0 ? `${words} (not used)` : partQty(part) > 1 ? `(${partQty(part)}) ${words}` : words;

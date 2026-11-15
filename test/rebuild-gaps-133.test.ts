@@ -30,3 +30,10 @@ describe("rebuild gaps 133 / 128", () => {
     expect(lockFail(partsWithRowWords(typical), typical.wiring!.cables, typical.operation.fireAlarm)).toBe("Fail Secure");
   }, 60_000);
 });
+
+describe("rebuild gap 124-5", () => {
+  it("an existing row typed with maker and part 'Existing' prints its words once, not 'Existing, ..., Existing'", async () => {
+    const { keyWords } = await import("../src/document/typical-gen-input.ts");
+    expect(keyWords({ key: 3, description: "Electric Strike, never electrified", maker: "Existing", partNumber: "Existing", byOthers: false, existing: true } as never)).toBe("Electric Strike, never electrified");
+  });
+});
