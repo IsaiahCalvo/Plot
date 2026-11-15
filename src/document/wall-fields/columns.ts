@@ -1,6 +1,9 @@
 import { TEXT, WEIGHT, pt, setBodyFace, shift, type Prim } from "../typical-gen/geometry.ts";
 import { contentHash, inkBox, type GeneratedColumn } from "../typical-drawing.ts";
 import { closetsOf, type Closet, type WallFieldHost } from "./closets.ts";
+import type { Device } from "../device.ts";
+import { sharedAnswer } from "../set-schedules/device-reads.ts";
+import { jobKey } from "../job-key.ts";
 import { closetGear, type ClosetGear, type GearItem } from "./gear.ts";
 import { wallPrims, sizeText } from "./draw-wall.ts";
 import { rackPrims } from "./draw-rack.ts";
@@ -375,9 +378,39 @@ const planMemo = new WeakMap<WallFieldHost, { gear: ClosetGear[]; entries: WallE
 export function wallFieldPlan(host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
   const known = planMemo.get(host);
   if (known) return known;
-  const plan = wallFieldPlanOf(host);
+  const plan = withClosetDevices(sharedPlan(host), host);
   planMemo.set(host, plan);
   return plan;
+}
+
+// A closet's Devices by id: a shared answer holds no Device, since inside a schedule's watch
+// (set-schedules/device-reads.ts) each Device is that watch's own Proxy.
+type PlainCloset = Omit<Closet, "headEnds" | "field"> & { readonly headEndIds: readonly string[]; readonly fieldIds: readonly string[] };
+type PlainGear = Omit<ClosetGear, "closet"> & { readonly closet: PlainCloset };
+type PlainPlan = { readonly gear: readonly PlainGear[]; readonly entries: readonly (Omit<WallEntry, "gear"> & { readonly at: number })[] };
+
+/**
+ * The plan is worked out once for every schedule that asks on one job: the BOM, the Enclosure Schedule check
+ * and Section G's pages each read it in their own watch, 25 to 28 ms each on Watchung's 537 Devices (2026-11-15).
+ * Keyed on the whole job and every hand change, since where he moved a wall box is part of the plan.
+ */
+const sharedPlan = sharedAnswer(
+  (host: WallFieldHost): PlainPlan => {
+    const plan = wallFieldPlanOf(host);
+    const at = new Map(plan.gear.map((g, i) => [g, i] as const));
+    return {
+      gear: plan.gear.map(({ closet: { headEnds, field, ...closet }, ...rest }) => ({ ...rest, closet: { ...closet, headEndIds: headEnds.map((d) => d.id), fieldIds: field.map((d) => d.id) } })),
+      entries: plan.entries.map(({ gear, ...entry }) => ({ ...entry, at: at.get(gear)! })),
+    };
+  },
+  (host) => [...jobKey(host), "overrides", host.overrides],
+);
+
+function withClosetDevices(plain: PlainPlan, host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
+  const byId = new Map(host.devices.map((device) => [device.id, device] as const));
+  const of = (id: string): Device => byId.get(id)!;
+  const gear = plain.gear.map(({ closet: { headEndIds, fieldIds, ...closet }, ...rest }): ClosetGear => ({ ...rest, closet: { ...closet, headEnds: headEndIds.map(of), field: fieldIds.map(of) } }));
+  return { gear, entries: plain.entries.map(({ at, ...entry }) => ({ ...entry, gear: gear[at]! })) };
 }
 
 function wallFieldPlanOf(host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
