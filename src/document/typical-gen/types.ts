@@ -816,8 +816,8 @@ export interface AvContext {
 }
 
 export interface AvView {
-  /** tile: lay-in ceiling with tile bridge; hardLid: drywall with back can on rails; wall / outdoor: wall elevation; backboard: head-end; cabinet: a head-end cabinet from the front with its boards (av-cabinet.ts); hung: a loudspeaker hung from open steel (av-hung.ts); pendant: a pendant speaker on its hanging kit under an open ceiling (av-pendant.ts). */
-  mount: "tile" | "hardLid" | "wall" | "outdoor" | "backboard" | "rack" | "cabinet" | "hung" | "pendant";
+  /** tile: lay-in ceiling with tile bridge; hardLid: drywall with back can on rails; wall / outdoor: wall elevation; backboard: head-end; cabinet: a head-end cabinet from the front with its boards (av-cabinet.ts); hung: a loudspeaker hung from open steel (av-hung.ts); pendant: a pendant speaker on its hanging kit under an open ceiling (av-pendant.ts); pole: a speaker on a U-bracket banded to a pole (av-pole.ts). */
+  mount: "tile" | "hardLid" | "wall" | "outdoor" | "backboard" | "rack" | "cabinet" | "hung" | "pendant" | "pole";
   caption: string;
   /** Parts drawn in this view, by id. Omitted: every part whose slot suits the view. */
   parts?: string[];

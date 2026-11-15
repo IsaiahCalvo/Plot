@@ -44,3 +44,15 @@ describe("rebuild gap 108-8: pendant speaker view", () => {
     expect(tags.has("tile")).toBe(false);
   });
 });
+
+describe("rebuild gap 104-1: pole speaker view", () => {
+  it("draws the pole, bands, bracket, speaker, box and grade", async () => {
+    const { poleView } = await import("../src/document/typical-gen/av-pole.ts");
+    const spk = { id: "SPK", kind: "speaker", label: "Exterior Speaker", productId: "JBL AWC129", size: { w: 15.4, h: 22.1, d: 14.6 }, mount: { heightIn: 360, ref: "floor" }, slot: "wall", face: "both", terminals: [] };
+    const box = { ...spk, id: "BOX", kind: "mountKit", label: "Weatherproof Box", size: { w: 2.5, h: 4.5, d: 2.5 } };
+    const out = poleView({ mount: "pole", caption: "Pole" }, { cableCallout: ["16/2"] } as never, [spk, box] as never, new Map([["SPK", 1]]), 0, 0);
+    const tags = new Set(out.prims.map((p) => p.tag));
+    for (const tag of ["pole", "band", "bracket", "part:SPK", "part:BOX", "grade", "fieldCable", "view:pole"]) expect(tags.has(tag), tag).toBe(true);
+    expect(tags.has("ceiling")).toBe(false);
+  });
+});

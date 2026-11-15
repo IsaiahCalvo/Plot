@@ -6,6 +6,7 @@ import { rackView } from "./av-rack.ts";
 import { cabinetView } from "./av-cabinet.ts";
 import { hungView } from "./av-hung.ts";
 import { pendantView } from "./av-pendant.ts";
+import { poleView } from "./av-pole.ts";
 import type { AvContext, AvView, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -43,6 +44,8 @@ export function avViews(spec: TypicalSpec, ctx: AvContext, aff: Record<string, n
       ? hungView(view, ctx, parts, keys, x, 0)
       : view.mount === "pendant"
       ? pendantView(view, ctx, parts, keys, x, 0)
+      : view.mount === "pole"
+      ? poleView(view, ctx, parts, keys, x, 0)
       : view.mount === "cabinet"
       ? cabinetOf(spec, view, parts, keys, x)
       : view.mount === "tile" || view.mount === "hardLid"
