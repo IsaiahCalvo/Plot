@@ -7,6 +7,7 @@ import type { OverrideHost } from "../overrides.ts";
 import { closetEdits } from "./gear-overrides.ts";
 import { addedItems } from "./gear-edit.ts";
 import { NETWAY_PORTS, poleSwitches } from "../pole-switch.ts";
+import { deviceTypical } from "../view-cone-resolve.ts";
 
 /**
  * What a pole or outdoor enclosure holds (bughunt 14, left 2), from the
@@ -56,7 +57,11 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
   const switches = closet.headEnds.filter((d) => isSwitchDevice(host.stencil, d));
   const base = switches[0]?.name ?? `SW-${closet.name.split(" (")[0]}`;
   const warnings: string[] = [];
-  const surge = cables.map((cable, n) => item(DITEK_SURGE, `surge:${n + 1}`, `SP-${n + 1}`, [{ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: "IN" }]));
+  // A Device whose Typical keys its own surge protector (the camera's Ditek, a radio's ETH-SP-G2) brings it: the box
+  // adds none on top (Hillside rec, hub job 130 gap 5: six Ditek beside the radios' own surge). A row at qty 0 is a
+  // surge he took off on purpose, and still means none.
+  const ownSurge = (device: Device): boolean => (deviceTypical(host as never, device)?.parts ?? []).some((row) => /\bsurge\b|^DTK-|^ETH-SP/i.test(`${row.description} ${row.partNumber}`) || /^(DTK-|ETH-SP)/i.test(row.partNumber.trim()));
+  const surge = cables.filter((cable) => !ownSurge(cable.device)).map((cable, n) => item(DITEK_SURGE, `surge:${n + 1}`, `SP-${n + 1}`, [{ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: "IN" }]));
   const wall: GearItem[] = [];
   if (closet.enclosure === "pole") {
     // Each NetWay draws the cameras landed on its PoE ports (pole-switch.ts); a camera not landed yet takes the next free port.

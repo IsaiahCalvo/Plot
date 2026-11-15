@@ -57,6 +57,9 @@ const BY_RISER: Readonly<Record<RiserSystem, BomSystem>> = {
  * A Miscellaneous Typical reads by its own words, as the riser does: "Solar Camera Pole" is Video
  * (Camden gap 9, where the Gridless gear printed no System).
  */
+/** Point-to-point and point-to-multipoint radios: Ubiquiti airMAX, NanoStation, LiteAP, LOCO and Wave; Cambium; Siklu. */
+const RADIO_WORDS = /\b(radio|airmax|nanostation|nanobeam|liteap|litebeam|loco5ac|lap-120|powerbeam|airfiber|cambium|siklu|point-to-(?:multi)?point|ptmp|ptp)\b/i;
+
 export function typicalSystem(typical: Typical | null): BomSystem {
   if (!typical) return "";
   // A 24 VDC gate horn on a relay buys under Access Control, not Paging (Covenant House, hub job 70).
@@ -65,6 +68,9 @@ export function typicalSystem(typical: Typical | null): BomSystem {
   if (byKind || typical.kind !== "misc") return byKind;
   // A cellular booster is its own system on the BOM, as WilsonPro's calculator buys it (hub job 106 gap 3).
   if (CELLULAR_WORDS.test(`${typical.title} ${typical.subtitle ?? ""}`)) return "Cellular";
+  // A wireless bridge radio carries the network, whatever it feeds (Hillside rec, hub job 130 gap 8: Ubiquiti radios
+  // printed under Access Control on a video job).
+  if (RADIO_WORDS.test(`${typical.title} ${typical.subtitle ?? ""} ${typical.parts.map((p) => p.partNumber).join(" ")}`)) return "Network";
   const words = systemFromWords(`${typical.title} ${typical.subtitle ?? ""}`);
   return words ? BY_RISER[words] : "";
 }
