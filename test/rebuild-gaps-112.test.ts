@@ -51,4 +51,9 @@ describe("rebuild gap 112-3", () => {
     const riser = pagingRiser(parsePlot(readFileSync(path.join(root, "Z", job), "utf8")) as never);
     expect(riser.boxes.filter((b) => b.id.startsWith("z-existing-")).map((b) => b.text)).toEqual(["Zone Gym: existing wiring, AMP-1-01 Ch 1", "Zone Outdoor South: existing wiring, AMP-1-01 Ch 2"]);
   });
+  it("the Paging Zone Schedule lists each existing-wiring zone an amp names", async () => {
+    const table = await run("schedule", "show", "Z", "paging zone");
+    const rows = table.groups.flatMap((g: any) => g.rows).map((r: any) => [r.cells.Name, r.cells["Fed By (Amp, Channel)"], r.cells.Speakers]);
+    expect(rows).toEqual([["Gym", "AMP-1-01, Ch 1", "Existing"], ["Outdoor South", "AMP-1-01, Ch 2", "Existing"]]);
+  }, 60_000);
 });

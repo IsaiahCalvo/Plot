@@ -20,7 +20,10 @@ const ZONE_COLUMNS: readonly SetColumn[] = [
 ];
 
 export function zoneScheduleDevices(host: SetScheduleHost): Device[] {
-  return pagingZones(host).flatMap((z) => z.speakers.map((s) => s.device));
+  const speakers = pagingZones(host).flatMap((z) => z.speakers.map((s) => s.device));
+  // An amp's existing-wiring zone has a row of its own, the amp's (zoneSchedule).
+  const existing = zoneSchedule(host).groups.flatMap((g) => g.rows).filter((row) => row.cells.includes("Existing")).flatMap((row) => host.devices.filter((d) => row.deviceIds.includes(d.id)));
+  return [...new Set([...speakers, ...existing])];
 }
 
 /**
@@ -64,7 +67,19 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   });
-  const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + Number(r.cells[5]), 0)), fmt(rows.reduce((s, r) => s + Number(r.cells[6]), 0)), "", "", "", "", "", ""];
+  // A zone an amp lists by name with no new speaker runs on the school's existing wiring: a row for it, its
+  // speakers and taps "Existing" (Linwood, hub job 112 gap 3: the schedule was empty on a head end swap).
+  const zones = pagingZones(host);
+  for (const amp of ampScheduleDevices(host).sort(byFloorThenTag)) {
+    const plan = ampChannelPlan(host as never, amp, ampProduct(amp, host as never));
+    ampZones(amp).forEach((name, at) => {
+      const channel = at + 1;
+      if (/^\d+$/.test(name.trim()) || zones.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
+      const rating = plan[at]?.rating;
+      rows.push({ deviceIds: [amp.id], cells: ["", name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "Yes"] });
+    });
+  }
+  const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + (Number(r.cells[5]) || 0), 0)), fmt(rows.reduce((s, r) => s + (Number(r.cells[6]) || 0), 0)), "", "", "", "", "", ""];
   // Zones named by letters carry no number (Hazlet's BS, MR, CR; Kent Place): the Zone column printed empty
   // beside Name (look pass 10). With no number on any zone it is left out, as the AV list leaves out its own.
   if (rows.length > 0 && rows.every((row) => !row.cells[0])) {
