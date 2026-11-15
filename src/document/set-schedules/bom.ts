@@ -335,6 +335,22 @@ function modelLead(typical: Typical): { row: Typical["parts"][number]; kind: str
  */
 const NO_MODEL_KINDS = new Set<string>(["doorContact", "rex", "lock", "strike", "maglock", "exitDevice", "pushButton", "mountKit", "junctionBox", "powerTransfer", "telecomOutlet", "powerSupply", "surgeProtector", "mediaConverter", "glassBreak", "doorOperator", "actuator"]);
 
+/**
+ * Makers by their model numbers' shape, for a camera model typed on a Typical drawn for another maker (Brandywine,
+ * hub job 160 gap 2: EN-CDUM-008a typed on the generic C Block printed "Axis" and bought 38 Axis TP3202 mount kits).
+ */
+const MODEL_MAKERS: readonly (readonly [RegExp, string])[] = [
+  [/^EN-[A-Z]{2,6}-/i, "Eagle Eye Networks"],
+  [/^(?:WV|DG|WJ)-/i, "i-PRO"],
+  [/^(?:XN[A-Z]|QN[A-Z]|PN[A-Z]|TN[A-Z]|ANV|HCV)-/i, "Hanwha Vision"],
+  [/^C[A-Z]\d{2}(?:-|$)/i, "Verkada"],
+  [/^[MPQF]\d{4}(?:-|$)/i, "Axis"],
+];
+export function makerOfModel(model: string): string | undefined {
+  const typed = model.trim();
+  return MODEL_MAKERS.find(([shape]) => shape.test(typed))?.[1];
+}
+
 /** Reader models: Verkada AD31-AD64, HID R10/RP40/RK40/RPK40 and Signo, i-PRO MTB15, or words that say reader or keypad. */
 const READER_MODEL = /\b(?:AD\d{2}|RP?K?\d{2}|Signo|MTB\d+|reader|keypad)\b/i;
 
@@ -409,7 +425,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
         return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${deskIpad(bucket.model).description}`, deskIpad(bucket.model).maker, deskIpad(bucket.model).part, String(bucket.devices.length), floorsText(bucket.devices, host)] };
       }
       // A typed model Plot knows takes that product's maker, as its parts row does (Specialty Steel's LENSSPKR8 read Bogen).
-      const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker : undefined;
+      const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker ?? makerOfModel(bucket.model) : undefined;
       // Words typed for the model ("Existing long-range vehicle tag reader") name another product, not the row's maker's:
       // no maker unless the words lead with one (Berje Carteret, hub job 136 gap 7 printed Verkada). A bare part number
       // (AD64) is still the row maker's.
@@ -466,6 +482,10 @@ function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): bo
     const hard = /gypsum|drywall|sheetrock|hard|slab|concrete|deck|surface|open|exposed|wall/i.test(`${deviceField(device, "ceilingType")} ${deviceField(device, "surface")}`);
     if ((apMount === "B") === hard) return false;
   }
+  // A camera model typed from another maker (an Eagle Eye dome on the generic Axis C Block) takes none of the drawn
+  // maker's mounts: its own mount is the installer's to pick (hub job 160 gap 2).
+  const typedMaker = makerOfModel(deviceField(device, "model"));
+  if (typedMaker && part.maker.trim() && MOUNT_ROW.test(`${part.description} ${part.partNumber}`) && blockOf(host, device)?.categoryId === "cameras" && !part.maker.toLowerCase().startsWith(typedMaker.toLowerCase().split(" ")[0]!)) return false;
   if (statusOf(device) !== "relocate") return true;
   // A relocated door moves its reader: the new door's lock, contact and box are new (South River trailer, hub job 116 gap 5).
   // The reader itself is the lead row, which partGroup never lists.
