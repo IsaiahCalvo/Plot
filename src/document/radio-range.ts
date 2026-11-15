@@ -74,7 +74,8 @@ const LOCK_WORDS = /\bwireless\s+(?:[\w-]+\s+){0,2}lock(?!s?\s+(?:gateway|hub|co
 /** What a key row is to coverage: a gateway, a radio, a wireless lock, or nothing. */
 export function partRole(description: string): RadioRole | "lock" | null {
   if (LOCK_WORDS.test(description)) return "lock";
-  if (GATEWAY_WORDS.test(description)) return "gateway";
+  // A cellular gateway (Verkada GC31-E, Q10) talks LTE to the cloud: no Device pairs with it by radio, so no reach.
+  if (GATEWAY_WORDS.test(description)) return /\b(?:cellular|LTE)\b/i.test(description) ? null : "gateway";
   if (RADIO_WORDS.test(description)) return "radio";
   return null;
 }

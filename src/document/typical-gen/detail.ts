@@ -3,7 +3,9 @@ import { resolveHeights, type Conflict, type Move } from "./heights.ts";
 import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
 import { avViews } from "./av-view.ts";
-import { avWiringDiagram } from "./av-wiring.ts";
+import { AV_LEFT, avWiringDiagram } from "./av-wiring.ts";
+import { avRows, pageCuts, type AvPage } from "./av-wiring-rows.ts";
+import { avDevices } from "./av-wiring-layout.ts";
 import { keyList, notesBlock } from "./annotate.ts";
 import { formatHeight } from "./parts.ts";
 import { wiringDiagram, type WiringOut } from "./wiring.ts";
@@ -58,13 +60,21 @@ export interface TypicalOut {
 export interface DetailOptions {
   /** Column width in paper inches. Schneider runs three door columns on ANSI B. */
   width?: number;
+  /** AV wiring: wrap device rows wider than this (paper inches) onto more rows (av-wiring-rows.ts). Set by `fitted`. */
+  avRowW?: number;
+  /** AV wiring: how much a cable crossing between rows weighs against row width when choosing breaks. Set by `fitted`. */
+  avCutCost?: number;
+  /** AV wiring of a detail split over two Pages: which rows this Page draws. Set by `splitDetail`. */
+  avPage?: AvPage;
+  /** Elevation typical: the wiring stands beside the views, keys and notes instead of under them. Set by `fitted`. */
+  elevSide?: boolean;
 }
 
 export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}): TypicalOut {
   const face = spec.font ?? "calibri";
   const prev = setBodyFace(face);
   try {
-    const out = build(spec, options);
+    const out = fitted(spec, options);
     out.drawing.face = face;
     return out;
   } finally {
@@ -72,9 +82,120 @@ export function generateTypical(spec: TypicalSpec, options: DetailOptions = {}):
   }
 }
 
+/**
+ * The drawing a lone detail Page holds with its body words at 4.5 pt on 11x17
+ * (paper inches): the Page's Viewport at the 4.5 pt scale (detail-layout.ts
+ * FLOOR_BODY_SCALE, 16.53 x 11.73 in) less its heading. Measured on the rebuilds:
+ * M7 (16.5 x 12.3 in) printed 4.26 pt, job 103's M1 (29.8 x 13.4 in) 2.5 pt.
+ */
+export const PAGE_FIT = { w: 16.4, h: 11.55 } as const;
+const fitOf = (d: { width: number; height: number }) => Math.min(PAGE_FIT.w / d.width, PAGE_FIT.h / d.height);
+/** Row widths tried for a wiring diagram too wide for its Page. */
+const ROW_WIDTHS = [14, 12.5, 11, 9.5, 8, 6.5, 5.5];
+
+/**
+ * A detail with a wide AV wiring diagram that a lone Page would print under
+ * 4.5 pt: its device row wraps onto more rows (and an elevation typical may
+ * set the wiring beside its views), whichever prints largest. A detail that
+ * already fits is drawn exactly as before (ClickUp rebuild jobs 103, 106, 108).
+ */
+function fitted(spec: TypicalSpec, options: DetailOptions): TypicalOut {
+  if (spec.sheetPart && options.avPage === undefined) return splitDetail(spec, spec.sheetPart, options);
+  const base = build(spec, options);
+  const kind = spec.context.kind;
+  if (!spec.avLines || (kind !== "av" && kind !== "elev") || options.avRowW !== undefined || options.width !== undefined) return base;
+  let best = base;
+  let bestFit = fitOf(base.drawing);
+  if (bestFit >= 1) return base;
+  for (const elevSide of kind === "elev" ? [false, true] : [false]) {
+    for (const avRowW of ROW_WIDTHS) {
+      for (const avCutCost of [1.2, 4]) {
+        const out = build(spec, { ...options, avRowW, avCutCost, elevSide });
+        const f = fitOf(out.drawing);
+        if (f > bestFit + 0.005) {
+          best = out;
+          bestFit = f;
+        }
+      }
+    }
+  }
+  return best;
+}
+
 /** AV notes beside the views: their column's width (as under the views) and the gap from the views. */
 const SIDE_NOTES_W = pt(420);
 const SIDE_NOTES_GAP = pt(36);
+
+/** A split detail's rows and break, worked out once per Typical (both Pages ask). */
+const splits = new Map<string, { avRowW: number; avCutCost: number; elevSide: boolean; split: number } | null>();
+
+/**
+ * A detail too big for one Page at 4.5 pt prints over two (the detail Sheet paging asks, detail-sheets.ts):
+ * its views, keys, notes and first wiring rows on one, the rest of its wiring rows on the next, each cable
+ * that crosses ending in words that name the other Page. The rows and the break are the ones whose larger
+ * Page prints largest; they are chosen with a stand-in Page number so both Pages pick the same.
+ */
+function splitDetail(spec: TypicalSpec, part: NonNullable<TypicalSpec["sheetPart"]>, options: DetailOptions): TypicalOut {
+  const kind = spec.context.kind;
+  const plain: TypicalSpec = { ...spec };
+  delete plain.sheetPart;
+  if (!spec.avLines || (kind !== "av" && kind !== "elev")) return fitted(plain, options);
+  const key = contentKey(plain);
+  let pick = splits.get(key);
+  if (pick === undefined) {
+    const found: { f: number; cuts: number; at: { avRowW: number; avCutCost: number; elevSide: boolean; split: number } }[] = [];
+    for (const elevSide of kind === "elev" ? [false, true] : [false]) {
+      for (const avRowW of ROW_WIDTHS) {
+        for (const avCutCost of [1.2, 4]) {
+          const rows = avRows(plain, AV_LEFT, avRowW, avCutCost) ?? [avDevices(plain).map((p) => p.id)];
+          // Break 0: the first Page keeps the views, keys and notes, the whole wiring goes on the second.
+          for (let split = 0; split < rows.length; split++) {
+            const one = build(plain, { ...options, avRowW, avCutCost, elevSide, avPage: { split, part: 1, other: "" } });
+            const two = wiringPage(plain, avRowW, avCutCost, { split, part: 2, other: "" });
+            found.push({ f: Math.min(fitOf(one.drawing), fitOf(two.drawing)), cuts: pageCuts(plain, rows, split), at: { avRowW, avCutCost, elevSide, split } });
+          }
+        }
+      }
+    }
+    // Among layouts that keep 4.5 pt, the one with the fewest cables crossing between the Pages (the whole
+    // wiring on the second Page when it fits there); when none does, the largest print.
+    const top = Math.max(0, ...found.map((c) => c.f));
+    const near = found.filter((c) => c.f >= Math.min(1, top * 0.97) && c.f > 0);
+    near.sort((a, b) => a.cuts - b.cuts || b.f - a.f);
+    pick = near[0]?.at ?? null;
+    splits.set(key, pick);
+    if (splits.size > 64) splits.delete(splits.keys().next().value!);
+  }
+  if (!pick) return fitted(plain, options);
+  const page: AvPage = { split: pick.split, part: part.part, other: part.other };
+  return part.part === 1 ? build(plain, { ...options, avRowW: pick.avRowW, avCutCost: pick.avCutCost, elevSide: pick.elevSide, avPage: page }) : wiringPage(plain, pick.avRowW, pick.avCutCost, page);
+}
+
+const contentKey = (spec: TypicalSpec): string => {
+  const text = JSON.stringify(spec);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return `${(h >>> 0).toString(16)}-${text.length}`;
+};
+
+/** The second Page of a split detail: the rest of its wiring rows under the title. */
+function wiringPage(spec: TypicalSpec, avRowW: number, avCutCost: number, page: AvPage): TypicalOut {
+  const heights = resolveHeights(spec);
+  const wiring = avWiringDiagram(spec, avRowW, avCutCost, page);
+  const wb = bounds(wiring.prims);
+  const W = Math.max(4.6, wb.w + pt(48));
+  const titleLines = wrap(spec.title, TEXT.title, W - pt(16), { font: "arial", bold: true });
+  const prims: Prim[] = titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));
+  const top = pt(30) + (titleLines.length - 1) * pt(11.95);
+  const dy = top - wb.y;
+  prims.push(...shift(wiring.prims, (W - wb.w) / 2 - wb.x, dy));
+  return {
+    drawing: { width: W, height: dy + wiring.height, prims },
+    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: [] },
+    wiring,
+    aff: heights.aff,
+  };
+}
 
 function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   if (spec.scene && SCENES[spec.scene]) {
@@ -93,7 +214,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   // Ceiling sensors (vape and air quality): sensor-detail.ts.
   if (spec.context.kind === "sensor") return sensorTypical(spec, spec.context);
   // Elevations and sections from stencils (intrusion alarm, cellular booster): elev-detail.ts.
-  if (spec.context.kind === "elev") return elevTypical(spec, spec.context);
+  if (spec.context.kind === "elev") return elevTypical(spec, spec.context, options);
   // Column layout measured on SE-011 (A1: SEC-L01 left column, N1: SEC-O01 left half).
   // A camera typical with one view runs in a narrower column (SE-011 SEC-O02: three to a sheet).
   const oneView = spec.context.kind === "ceiling" && (spec.context.views?.length ?? 1) === 1;
@@ -132,7 +253,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     // A head end's wiring runs far wider than its views. Keys and notes then stand beside the views, not
     // under them, so the page is not a tall stack with blank paper each side (Saddle River V02 printed 4.2 pt words).
     const group = av.width + SIDE_NOTES_GAP + SIDE_NOTES_W;
-    const wide = spec.avLines ? bounds(avWiringDiagram(spec).prims).w : 0;
+    const wide = spec.avLines ? bounds(avWiringDiagram(spec, options.avRowW, options.avCutCost, options.avPage).prims).w : 0;
     if (wide >= group) {
       const left = (W - group) / 2;
       prims.push(...shift(av.prims, left, top));
@@ -177,7 +298,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     y = n.lastBaseline;
   }
   y = Math.max(y, viewsBottom);
-  const wiring = spec.avLines ? avWiringDiagram(spec) : spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
+  const wiring = spec.avLines ? avWiringDiagram(spec, options.avRowW, options.avCutCost, options.avPage) : spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
   const wb = bounds(wiring.prims);
   // SE-011 puts the junction box top on one sheet line, 338 pt under the column
   // top (360 pt on the page) on both A1 and N1, whatever the text above; Plot

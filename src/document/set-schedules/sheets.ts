@@ -806,7 +806,16 @@ export function withRiders(sheet: Sheet, kinds: readonly SetScheduleKind[], patc
   const now = sheet.alsoSchedules ?? [];
   if (now.length === riders.length && now.every((kind, index) => kind === riders[index])) return sheet;
   const { alsoSchedules: _was, ...rest } = sheet;
-  return riders.length > 0 ? { ...rest, alsoSchedules: riders } : rest;
+  if (riders.length === 0) return rest;
+  // The key sits where parseSheet puts it (after sheetTable), so a saved job reads back to the very same bytes and a
+  // command-line undo finds the revision it saved (bughunt 16, after hub job 109's backbone schedules).
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rest)) {
+    out[key] = value;
+    if (key === "sheetTable") out.alsoSchedules = riders;
+  }
+  if (!("alsoSchedules" in out)) out.alsoSchedules = riders;
+  return out as unknown as Sheet;
 }
 
 /** The schedule pages these kinds want, by what they show: "schedule:cable:2" is the Cable Schedule's second page. */

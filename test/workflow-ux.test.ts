@@ -42,7 +42,8 @@ describe("Issue lists gaps in the set", () => {
     document = applyAction({ document, action: { type: "createUnplacedDevice", blockId } });
     const warnings = setWarnings(document);
     const texts = warnings.map(setWarningText);
-    expect(texts.some((text) => /1 Device is Unplaced, so no plan shows it: /.test(text))).toBe(true);
+    // No Device is on a plan yet, so the job reads as plan-less on purpose and Unplaced does not warn (hub job 87 gap 3).
+    expect(texts.some((text) => /Unplaced, so no plan shows/.test(text))).toBe(false);
     // The first Device fills a blank Systems Description with its system (Hazlet walk T1).
     expect(texts.some((text) => text.startsWith("Systems Description is blank"))).toBe(false);
     expect(findSheet(document, "B1")!.titleBlock.systemsDescription).not.toBe("");

@@ -88,7 +88,8 @@ export function checkRefs(host: CheckHost, runName: (runId: string) => string): 
     if (missingCodes(t.defaultCable, typeIds)) out.push(finding("Missing", `tcable:${t.id}`, `${name}'s cable list has a code that is not in Cable Types.`, at));
     // PC is a patch cord: it plugs in at the Device and is never a pulled cable on the legend.
     // GND is a surge protector's ground wire (#10 AWG to the ground bar), not a cable type either (first-use ruling 2026-10-03).
-    const unknown = [...new Set((typicalWiring(t)?.cables ?? []).map((cable) => cable.code).filter((code) => code && code !== PATCH_CORD_CODE && code !== "GND" && !codes.has(code)))];
+    // PWR is line power by others (120 VAC at a pole, Q10's cellular gateway): EDC pulls no cable for it.
+    const unknown = [...new Set((typicalWiring(t)?.cables ?? []).map((cable) => cable.code).filter((code) => code && code !== PATCH_CORD_CODE && code !== "GND" && code !== "PWR" && !codes.has(code)))];
     if (unknown.length > 0) out.push(finding("Missing", `twiring:${t.id}`, `${name}'s wiring uses ${unknown.join(", ")}, which ${unknown.length === 1 ? "is" : "are"} not in Cable Types.`, at));
   }
   for (const block of host.stencil.blocks) {

@@ -7,6 +7,7 @@ import { planAvWiring, type AvSlot } from "./av-wiring-layout.ts";
 import { OUTLET, outletAndPatch } from "./av-wiring-draw.ts";
 import { drawEnds, finish, type Bands } from "./av-wiring-ends.ts";
 import { portKey, portsOf, spansOf, type Port, type Span } from "./av-wiring-spans.ts";
+import { JOINS, wrapAvRows, type AvPage, type RowOut } from "./av-wiring-rows.ts";
 import type { TypicalSpec } from "./types.ts";
 
 /**
@@ -28,6 +29,8 @@ const LEVEL = pt(9);
 export const FAN = pt(16);
 export const RISER = pt(36);
 const LEFT = pt(70);
+/** Left edge of the first device box (av-wiring-rows.ts measures rows from it). */
+export const AV_LEFT = LEFT;
 const PATCH = pt(81);
 
 /** Enclosure of a device: shared (one rack round several) or its own Junction Box. */
@@ -37,7 +40,19 @@ function groupOf(spec: TypicalSpec, d: AvSlot): string | null {
   return partById(spec, w).role === "enclosure" ? w : `${w}@${d.part.id}`;
 }
 
-export function avWiringDiagram(spec: TypicalSpec): WiringOut {
+export function avWiringDiagram(spec: TypicalSpec, maxRowW = Infinity, cutCost?: number, page?: AvPage): WiringOut {
+  // Wider than `maxRowW` (paper inches): two or more rows, cables between them run round the side (av-wiring-rows.ts).
+  // A split detail whose wiring all prints on its second Page: the first Page says where it is.
+  if (page?.part === 1 && page.split === 0) {
+    const s = `Wiring diagram on ${page.other || "M00"}`;
+    const prims: Prim[] = [{ t: "text", x: 0, y: pt(8), s, size: TEXT.body, bold: true, tag: "continued" }];
+    return { prims, width: textWidth(s, TEXT.body, { bold: true }), height: pt(10), segments: [], deviceBoxes: [], junctionBox: null, resistors: [] };
+  }
+  return wrapAvRows(spec, LEFT, avWiringRow, maxRowW, cutCost, page) ?? avWiringRow(spec);
+}
+
+/** One row of devices with everything over them. */
+function avWiringRow(spec: TypicalSpec): RowOut {
   const plan = planAvWiring(spec, LEFT);
   const spans = spansOf(spec);
   const ports = portsOf(spec, plan, spans);
@@ -51,15 +66,22 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
   const looped = (id: string) => [...ports].some(([k, p]) => k.endsWith(`:${id}`) && p.xIn !== p.xOut);
   const opens = (id: string) => isJb(id) && (leadDevice(id) || looped(id));
   const inside = (s: Span) => s.kind === "link" && !!group.get(s.from!.part) && group.get(s.from!.part) === group.get(s.to!.part) && !isJb(s.from!.part);
-  const stub = (s: Span) => !!s.cable.inRack && (s.kind === "home" || s.kind === "open");
+  // An end that goes on to a device in another row: no words or label box here, the run carries on round the side.
+  const joinOf = (s: Span) => (s.kind === "home" ? JOINS.get(lines[s.line]!)?.home : s.kind === "open" ? JOINS.get(lines[s.line]!)?.open : undefined);
+  // An end that runs to the other Page of a split detail rises out of the rack to its words, as a home run does.
+  const pageEnd = (s: Span) => (s.kind === "home" ? !!JOINS.get(lines[s.line]!)?.homeWords : s.kind === "open" && !!JOINS.get(lines[s.line]!)?.openPage);
+  const stub = (s: Span) => !joinOf(s) && !pageEnd(s) && !!s.cable.inRack && (s.kind === "home" || s.kind === "open");
   const tops = spans.filter((s) => (s.kind === "home" || s.kind === "open") && !stub(s));
+  const openJoin = (s: Span) => s.kind === "open" && !!joinOf(s);
+  const joins: { id: string; x: number; y: number }[] = [];
   const endOf = (s: Span) => (s.kind === "home" ? s.to! : s.from!);
   const topX = (s: Span) => (s.kind === "home" ? port(s, s.to!.part).xIn : port(s, s.from!.part).xOut);
   // A number keeps its unit on its line ("70 V", "24 VDC", "120 VAC").
-  const words = (s: Span) => wrap((s.words ?? "").replace(/(\d) (V|VDC|VAC|W)\b/g, "$1_$2").replace(/Type (V\d+)/g, "Type_$1"), TEXT.body, HOME_WRAP).map((t) => t.replace(/_/g, " "));
+  const homeWords = (s: Span) => (s.kind === "home" ? JOINS.get(lines[s.line]!)?.homeWords : undefined);
+  const words = (s: Span) => (joinOf(s) ? [] : wrap((homeWords(s) ?? s.words ?? "").replace(/(\d) (V|VDC|VAC|W)\b/g, "$1_$2").replace(/Type (V\d+)/g, "Type_$1"), TEXT.body, HOME_WRAP).map((t) => t.replace(/_/g, " ")));
   const homeH = Math.max(0.3, ...tops.flatMap(words).map((w) => textWidth(w, TEXT.body) + 0.03));
   const labeled = (s: Span) => s.kind === "link" && !!s.cable.label && !inside(s);
-  const labels = [...tops, ...spans.filter(labeled)].map((s) => s.cable.label ?? "").filter(Boolean);
+  const labels = [...tops.filter((s) => !openJoin(s)), ...spans.filter(labeled)].map((s) => s.cable.label ?? "").filter(Boolean);
   const labelH = labels.length ? labelBoxHeight(labels) : 0;
   // Bands, top down: words, label boxes, links between boxes, the boxes.
   const cableTop = homeH + SE.homeTextGap;
@@ -100,7 +122,7 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
   [...outer].sort((a, c) => width(a) - width(c)).forEach((s, k) => level.set(s, encTop - pt(8) - k * LEVEL));
   [...inner].sort((a, c) => width(a) - width(c)).forEach((s, k) => level.set(s, encTop + pt(24) + (inner.length - 1 - k) * LEVEL));
   for (const [s, k] of kOf) level.set(s, labelTop - pt(3) - k * LEVEL);
-  const labelXs = [...tops.filter((s) => s.cable.label).map(topX), ...spans.filter(labeled).map((s) => port(s, s.to!.part).xIn)];
+  const labelXs = [...tops.filter((s) => s.cable.label && !openJoin(s)).map(topX), ...spans.filter(labeled).map((s) => port(s, s.to!.part).xIn)];
   const plugTop = devTop - pt(4.5) - PLUG.h;
   /** Where a cable meets a device: the fan's start, the plug's top, or the box top for a fixed cord. */
   const meet = (s: Span, p: Port, part: string) => (p.jack ? (p.jack === "cord" ? devTop : plugTop) : opens(part) ? b.leadCab : b.cab);
@@ -141,7 +163,9 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
       const st = endOf(s);
       const p = port(s, st.part);
       words(s).forEach((t, k) => pen.prims.push({ t: "text", x: x + SE.homeTextDx + k * SE.homeLine, y: b.cableTop - SE.homeTextGap, s: t, size: TEXT.body, rot: -90, tag: "home" }));
-      if (s.cable.label) labelPrims.push(...labelBox(x, b.labelTop, s.cable.label, labelH).prims);
+      if (s.cable.label && !openJoin(s)) labelPrims.push(...labelBox(x, b.labelTop, s.cable.label, labelH).prims);
+      const id = joinOf(s);
+      if (id) joins.push({ id, x, y: b.cableTop });
       const line = lines[s.line]!;
       const outlet = s.kind === "home" && !!line.outlet;
       pen.seg(s.id, x, b.cableTop, x, outlet ? outletTop : meet(s, p, st.part), w);
@@ -174,5 +198,5 @@ export function avWiringDiagram(spec: TypicalSpec): WiringOut {
     }
   }
   drawEnds(spec, plan, spans, ports, b, pen, plugTop, opens, leadDevice);
-  return finish(spec, plan, spans, ports, b, pen, labelPrims, labelTop + labelH, labelXs, group);
+  return { ...finish(spec, plan, spans, ports, b, pen, labelPrims, labelTop + labelH, labelXs, group), joins };
 }

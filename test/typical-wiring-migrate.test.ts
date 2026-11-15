@@ -36,7 +36,8 @@ describe("library parts", () => {
   it("ships the Wiegand reader and no OSDP reader", () => {
     const names = (builtinTypicalsLibrary().parts ?? []).map((p) => p.name);
     expect(names).toContain("Wiegand reader, HID Signo terminal strip");
-    expect(names.some((n) => /osdp/i.test(n))).toBe(false);
+    // No generic OSDP reader; Verkada's own readers (AD34, AD64) speak only OSDP and come as themselves (jobs 85, 90).
+    expect(names.filter((n) => /osdp/i.test(n) && !/verkada/i.test(n))).toEqual([]);
   });
 
   it("saves a part under a name, reads it back, and a second save is version 2", () => {
