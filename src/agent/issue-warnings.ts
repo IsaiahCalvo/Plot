@@ -31,7 +31,8 @@ export function issueWarnings(document: PlotDocument): string[] {
   for (const item of tbdWarnings(document)) out.push(tbdWarningText(item));
   for (const item of modelProblems(document)) out.push(item.text);
   for (const item of setWarnings(document)) out.push(setWarningText(item));
-  for (const item of panelJob(document).findings) out.push(`${item.panel}: ${item.text}`);
+  // A finding that belongs to no panel yet (a wireless lock with no gateway) has no name to lead with (Daybright, hub job 143 gap 4).
+  for (const item of panelJob(document).findings) out.push(item.panel ? `${item.panel}: ${item.text}` : item.text);
   for (const gap of typicalGaps(document.typicals)) out.push(`${typicalGapText(gap)} Run plot typical renumber to do it.`);
   return out;
 }

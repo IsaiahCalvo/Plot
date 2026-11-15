@@ -429,7 +429,8 @@ export const BUILTIN_A16: Typical = {
 const counted = (...codes: string[]): CableSpec => ({ kind: "list", items: [...new Set(codes)].map((code) => ({ cableTypeId: cableTypeIdFor(code), count: codes.filter((one) => one === code).length })) });
 
 const MG600DT = (key: number) => part(key, "Magnetic Lock, 600 lb, Fail-safe, Built-in Door Status Sensor", "Locknetics", "MG600DT");
-const PNEUMATIC_PB = (key: number) => part(key, "Request-to-exit Push Button, Pneumatic Time Delay, Form Z");
+// The same form Z pneumatic button B5 to B8 buy: Alarm Controls TS-14 (Daybright, hub job 143 gap 3 printed TBD, TBD).
+const PNEUMATIC_PB = (key: number) => PUSH_BUTTON(key);
 
 /**
  * A TD53 intercom door with a maglock (St John's Tenafly, hub job 38, gap 9): the intercom's relay 1 triggers the

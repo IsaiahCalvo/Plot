@@ -68,7 +68,9 @@ describe("rebuild gaps 136 (CLI)", () => {
     await run("typical", "edit", "B", "A9", "--patch", JSON.stringify({ parts: [{ key: 4, existing: true }] }));
     const after = await run("panel", "show", "B", "ACP-1-01");
     expect(after.supplies).toEqual([]);
-    expect(after.findings).toEqual([]);
+    // The AC42 now carries nothing: the intercom is its door's controller and powers its own strike (hub job 143 gap 2).
+    expect(after.findings).toHaveLength(1);
+    expect(JSON.stringify(after.findings)).toMatch(/Nothing lands on this AC42/);
   }, 60_000);
 
   it("gap 1 re-check: a WH32 hub landed on an AC12 placed beside it runs to the AC12, though its Location names a room", async () => {

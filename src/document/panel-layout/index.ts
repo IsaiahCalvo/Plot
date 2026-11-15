@@ -1,3 +1,4 @@
+import { deviceField } from "../device.ts";
 import { placeFreeOverrides } from "../overrides.ts";
 import { homeClosetOf } from "../links/closets.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
@@ -233,6 +234,13 @@ export function panelJob(host: PanelHost): PanelJob {
     const hint = panelModelHint(build);
     return hint ? [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Model unknown: ${hint} Fix ${build.panel.tag}'s Model, or clear it to let Plot pick.` }] : [];
   });
+  // A Verkada controller typed in that nothing lands on: the Device Count counts it, the Head End buys none (Daybright,
+  // hub job 143 gap 2: Office B's ACP was typed AC12 only for a TD53 door's lock power). Say what to do.
+  const idle: PanelFinding[] = builds.flatMap((build) => {
+    const model = deviceField(build.panel.device, "model").trim();
+    if (build.family !== "verkada" || !model || build.landings.length > 0 || build.wireless.length > 0) return [];
+    return [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Nothing lands on this ${model}: no door, input or gateway is on it, so the Head End buys no controller. Clear its Model (panel set --model "") to keep a lock power supply only, or land doors on it.` }];
+  });
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {
     const panel = landed.get(door.id);
@@ -264,7 +272,7 @@ export function panelJob(host: PanelHost): PanelJob {
       return gateway && ownControllers.includes(gateway) ? [{ door, gateway }] : [];
     }),
     get findings() {
-      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...torn, ...away, ...mixed, ...builds.flatMap((build) => checkPanel(build, builds))];
+      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...idle, ...torn, ...away, ...mixed, ...builds.flatMap((build) => checkPanel(build, builds))];
       return findings;
     },
   };
