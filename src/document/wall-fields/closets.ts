@@ -103,6 +103,8 @@ export function homeRunsOf(host: Pick<WallFieldHost, "stencil" | "cableTypes">, 
   if (cable?.kind === "list" && cable.items.length > 0) {
     return cable.items.map((item) => ({ code: host.cableTypes.find((type) => type.id === item.cableTypeId)?.code ?? "", count: item.count })).filter((run) => run.code);
   }
+  // An AC12 at its door takes its own CAT6 home like a camera (Berje Carteret, hub job 136 gap 4: none until --cable A1).
+  if (cable?.kind !== "none" && panelAtDoor(device)) return [{ code: "A1", count: 1 }];
   return isIpDevice(host.stencil, device) ? [{ code: "A1", count: 1 }] : [];
 }
 

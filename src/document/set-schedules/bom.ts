@@ -158,7 +158,7 @@ export function lockPart(typical: Typical): Typical["parts"][number] | undefined
 /**
  * The doors by the lock each buys: its Typical's row, or the Lock Model typed
  * on the door ("HES 9400-630": maker, then part number). One door type then covers doors whose strikes differ
- * (St Leos, gap S30-15). Who furnishes it stays as the row says.
+ * (St Leos, gap S30-15). A typed lock is bought (job 136 gap 2).
  */
 function byLockModel(devices: readonly Device[], part: Typical["parts"][number]): [Typical["parts"][number] | null, Device[]][] {
   const groups = new Map<string, Device[]>();
@@ -174,8 +174,10 @@ function byLockModel(devices: readonly Device[], part: Typical["parts"][number])
     const words = typed.split(/\s+/);
     const at = words.findIndex((word) => /\d/.test(word));
     const [maker, partNumber] = at > 0 ? [words.slice(0, at).join(" "), words.slice(at).join(" ")] : [part.maker, typed];
-    // Its words are the typed lock's, not the Typical's lock (hub job 98 gap 2).
-    return [{ ...part, maker, partNumber, description: lockModelWords(typed, part.description) }, users];
+    // Its words are the typed lock's, not the Typical's lock (hub job 98 gap 2). A lock typed on the door is the one
+    // EDC buys, even where the Typical's row is by others (Berje Carteret, hub job 136 gap 2: HES 5000-501-630 printed
+    // "(by others)" though the calculator buys it). An owner-furnished door still lists it unbought.
+    return [{ ...part, maker, partNumber, description: lockModelWords(typed, part.description), byOthers: false }, users];
   });
 }
 
@@ -323,7 +325,11 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       }
       // A typed model Plot knows takes that product's maker, as its parts row does (Specialty Steel's LENSSPKR8 read Bogen).
       const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker : undefined;
-      const [maker, part] = splitMaker(typedMaker ?? first?.maker ?? "", bucket.model || (first?.partNumber ?? ""), makers);
+      // Words typed for the model ("Existing long-range vehicle tag reader") name another product, not the row's maker's:
+      // no maker unless the words lead with one (Berje Carteret, hub job 136 gap 7 printed Verkada). A bare part number
+      // (AD64) is still the row maker's.
+      const wordsModel = !typedMaker && /\s/.test(bucket.model.trim());
+      const [maker, part] = splitMaker(typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
         cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(bucket.devices.length * Math.max(1, first?.qty ?? 1)), floorsText(bucket.devices)],

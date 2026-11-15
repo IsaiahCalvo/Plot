@@ -53,9 +53,10 @@ describe("a door's own Lock Model", { timeout: 120000 }, () => {
   it("buys the typed lock for that door and the Typical's for the rest", async () => {
     await ok("device", "set", JOB, "CR-1-03", "--lockModel", "Von Duprin 6400-32D");
     const strikes = (await bom("Parts")).filter((r) => r.Item === "A8" && /strike/i.test(r.Description ?? ""));
+    // The typed lock is bought (job 136 gap 2), so it sorts ahead of the Typical's by-others strike.
     expect(strikes.map((r) => [r.Manufacturer, r["Part Number"], r.Qty])).toEqual([
-      ["", "", "1"],
       ["Von Duprin", "6400-32D", "1"],
+      ["", "", "1"],
     ]);
   });
 });
