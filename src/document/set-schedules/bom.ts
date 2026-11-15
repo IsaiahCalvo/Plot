@@ -167,6 +167,18 @@ function switchDeviceByOthers(host: SetScheduleHost, device: Device): boolean {
  * lock that is its own reader (bughunt 27: every door read its door contact,
  * "TBD TBD"); else key 1.
  */
+/**
+ * Parts sold only in packs: Verkada's wired contacts come five to a box (BR12-HW, BR13-HW: "5 Pack" on every
+ * distributor's listing; Herno, hub job 61 gap 4: Plot bought 5 BR13-HW where the calculator buys one pack).
+ */
+const PACKS: readonly { readonly maker: RegExp; readonly part: RegExp; readonly size: number }[] = [{ maker: /^verkada$/i, part: /^BR1[23](-HW)?$/i, size: 5 }];
+
+/** How many to buy of a part sold in packs, and the words that say so; the count as it is for anything else. */
+export function packed(maker: string, part: string, count: number): { readonly qty: number; readonly words: string } {
+  const pack = PACKS.find((one) => one.maker.test(maker.trim()) && one.part.test(part.trim()));
+  return pack ? { qty: Math.ceil(count / pack.size), words: ` (${pack.size}-pack, ${count} used)` } : { qty: count, words: "" };
+}
+
 export function leadPart(typical: Typical): Typical["parts"][number] | undefined {
   const wiring = typical.wiring!;
   const keys = keyNumbers(wiring);
@@ -384,7 +396,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const [maker, part] = splitMaker(typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), bucket.model || (first?.partNumber ?? ""), makers);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), what, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(bucket.devices.length * Math.max(1, first?.qty ?? 1)), floorsText(bucket.devices, host)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).qty), floorsText(bucket.devices, host)],
       };
     });
   return { heading: "Devices", rows: bySystem(rows, 1) };
@@ -609,7 +621,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
       // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
-      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : entry.description, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
+      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
     }));
   return { heading: "Parts", rows: bySystem(rows, 1) };
 }
