@@ -514,7 +514,7 @@ function annotationWords(sheet: Sheet, devices: readonly Device[], planText: rea
     const oval = markerOval(marker.xIn, marker.yIn);
     out.push({ text: markerText(printedMarkerNumber(sheet.notes, marker)), own: true, x0: oval.cx - oval.rx, y0: oval.cy - oval.ry, x1: oval.cx + oval.rx, y1: oval.cy + oval.ry });
   }
-  if (sheet.pathways?.length && !isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) {
+  if (sheet.pathways?.some((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId))) {
     for (const drawing of pathwayScene(sheet, devices, undefined, planText)) {
       for (const label of drawing.labels) {
         const h = label.sizePt / 72;
