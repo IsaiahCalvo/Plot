@@ -50,6 +50,8 @@ export type CheckHost = LinkLists & {
   readonly sheetIds: ReadonlySet<string>;
   /** Door hardware the panel layout lands on a board port (Section H): its cables are landed, not open. */
   readonly panelLanded?: ReadonlySet<string>;
+  /** The Sheets, so a tag is checked inside its Building (tag-buildings.ts). */
+  readonly sections?: readonly { readonly sheets: readonly { readonly id: string; readonly building?: string }[] }[];
 };
 
 export function finding(label: FindingLabel, key: string, sentence: string, extra: Partial<ModelFinding> = {}): ModelFinding {

@@ -2,6 +2,7 @@ import { deviceField, type Device } from "../device.ts";
 import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
 import { batteryNeedAh, isVirtual, lensPlan, voltageDrop, type LensPlan, type SupplyLoad } from "./lens-power.ts";
+import { sameTagGroups } from "../tag-buildings.ts";
 import { lensWiringFindings } from "./lens-wiring-check.ts";
 import { ETHERNET_MAX_RUN_FT } from "../max-run.ts";
 
@@ -56,7 +57,7 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   for (const h of heads.filter((x) => x.role === "head2")) out.push(finding(L, "info", "pbx", `${h.device.name}: the phone code trigger needs two analog station ports (Trig1, Trig2) and jumper J3 on ENA.`, [h.device]));
   const wired = list.filter((x) => x.role === "ldbWired" || isStrobe(x.role)).map((x) => x.device);
   if (wired.length) out.push(finding(L, "info", "unsupervised", "Wired lockdown stations and strobe runs are not supervised: LENS is not a listed fire or mass notification panel. The page says so in its notes.", wired));
-  dupes(out, list);
+  dupes(out, list, host.sections);
   out.push(...lensWiringFindings(host));
   return out;
 }
@@ -180,8 +181,7 @@ function networkRuns(out: SystemFinding[], host: SystemHost, list: readonly Lens
   }
 }
 
-function dupes(out: SystemFinding[], list: readonly LensDevice[]): void {
-  const seen = new Map<string, Device[]>();
-  for (const { device } of list) seen.set(device.name.toUpperCase(), [...(seen.get(device.name.toUpperCase()) ?? []), device]);
-  for (const [, devices] of seen) if (devices.length > 1) out.push(finding(L, "warn", "tag", `Give each Block its own tag: ${devices.length} LENS Blocks are ${devices[0]!.name}.`, devices));
+function dupes(out: SystemFinding[], list: readonly LensDevice[], sections?: SystemHost["sections"]): void {
+  // Inside one Building only: two schools may each have LDS-1-01 (blind test 04, KAL-672).
+  for (const { building, devices } of sameTagGroups(list.map((x) => x.device), sections)) out.push(finding(L, "warn", "tag", `Give each Block its own tag: ${devices.length} LENS Blocks${building ? ` in ${building}` : ""} are ${devices[0]!.name}.`, devices));
 }
