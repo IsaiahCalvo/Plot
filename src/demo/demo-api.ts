@@ -5,6 +5,7 @@
  * on first visit (or after `?reset`), and Issue also shows the PDF on screen
  * because the host may block downloads.
  */
+import { APPEARANCE_KEY } from "../shell/appearance.ts";
 import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-library-api.ts";
 import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../document/notes-library.ts";
 import { parsePlot, type PlotDocument } from "../document/model.ts";
@@ -486,8 +487,8 @@ function resetIfAsked(): void {
   backups.clear();
   try {
     for (const name of [STORE_KEY, REVS_KEY, BACKUPS_KEY, LIBRARY_KEY, NOTES_KEY, TOOLS_KEY]) localStorage.removeItem(name);
-    // The app's own keeps (the whole set view, recent colors) start over too; the seed edition stays.
-    for (const name of Object.keys(localStorage)) if (name.startsWith("plot.") && !name.endsWith(".seed-edition")) localStorage.removeItem(name);
+    // The app's own keeps (the whole set view, recent colors) start over too; the seed edition and Appearance stay.
+    for (const name of Object.keys(localStorage)) if (name.startsWith("plot.") && !name.endsWith(".seed-edition") && name !== APPEARANCE_KEY) localStorage.removeItem(name);
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
     // Nothing kept, nothing to clear.
