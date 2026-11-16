@@ -67,6 +67,11 @@
   width: 300px;
 }
 
+/* The tab strip's list of every Page: "G05 · Cable Schedule 2 of 2, Intercom Schedule" shows whole. */
+.canvas-menu.is-wide.sheet-list-menu {
+  width: 360px;
+}
+
 .canvas-menu {
   position: fixed;
   z-index: 400;

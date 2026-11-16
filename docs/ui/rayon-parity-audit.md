@@ -123,6 +123,7 @@ Rechecked on the Sample School at 1440 x 900. Most of the list above is built: W
 | Offset ignored a Shape picked first and asked for it again. Rayon: "Select the objects. Then set offset distance." | **Done.** One Shape Offset can copy, picked first, goes straight to "Click the side for the copy". |
 | An edit command's Distance pill cut its hint to "feet, or", so you could not tell a bare number means feet. | **Done.** The pill with the feet hint is 184 px wide and shows `feet, or 6"` whole. |
 | Typing a length (Line, Polyline, Arrow, Polygon, Pathway) left the rubber band on the pointer: "10" still showed 69'-11" until Enter. | **Done.** While you type, the preview and its pill show the typed length (and a typed angle) toward the pointer; the next point follows the pointer again. |
+| The page tabs' list of every Page was 180 px wide and cut names: "C01 · Security Systems…", "G02 · Wall Layouts and…". | **Done.** The list is 360 px wide, drops from under the list button, and shows every name whole. |
 
 ## Sources
 

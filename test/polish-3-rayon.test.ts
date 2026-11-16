@@ -88,3 +88,13 @@ describe("A typed length shows on the rubber band before Enter", () => {
     }
   });
 });
+
+describe("The list of every Page shows whole names", () => {
+  it("opens the tab strip's list as the wide menu", async () => {
+    const { readFileSync } = await import("node:fs");
+    const strip = readFileSync(new URL("../src/shell/sheet-strip.ts", import.meta.url), "utf8");
+    expect(strip).toMatch(/openMenuAt\(Math\.max\(8, box\.right - 360\), box\.bottom \+ 4, rows, false, "sheet-list-menu"\)/);
+    const css = readFileSync(new URL("../src/styles/edit.css", import.meta.url), "utf8");
+    expect(Number(/\.canvas-menu\.is-wide\.sheet-list-menu \{\s*width: (\d+)px/.exec(css)?.[1])).toBeGreaterThanOrEqual(360);
+  });
+});

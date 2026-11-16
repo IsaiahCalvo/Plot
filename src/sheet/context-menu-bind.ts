@@ -203,13 +203,14 @@ function vertexUnder(event: MouseEvent, at: Point, hit: PickItem | null): Vertex
  * right-click opens this one too, so the card shows one menu in Plot's dress,
  * never the grid's own under it (critique 5, finding 7).
  */
-export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean, wide = false): void {
+/** `wide` widens the menu for long labels; a string also names the menu's own class, set before it is placed. */
+export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean, wide: boolean | string = false): void {
   close();
   const was = document.activeElement;
   keysWere = was instanceof HTMLElement && was !== document.body ? was : document.querySelector<HTMLElement>("[data-desk]");
   rows = list;
   const menu = document.createElement("div");
-  menu.className = wide ? "canvas-menu is-wide" : "canvas-menu";
+  menu.className = wide ? `canvas-menu is-wide${typeof wide === "string" ? ` ${wide}` : ""}` : "canvas-menu";
   menu.setAttribute("role", "menu");
   menu.dataset.canvasMenu = "";
   menu.innerHTML = rowsHtml(rows);
