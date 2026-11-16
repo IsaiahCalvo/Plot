@@ -15,3 +15,7 @@
 
 2. Fixed in 090baec1: a camera model typed on a Typical drawn for another maker takes its maker from the model's shape (EN- Eagle Eye Networks, WV-/DG-/WJ- i-PRO, XN?-/QN?-/PN? Hanwha, CDnn Verkada, Mnnnn/Pnnnn Axis). The drawn maker's mount rows are not bought for it. Re-run on a copy of this job: "N1 Interior Fixed Mini-Dome, Eagle Eye Networks, EN-CDUM-008a, 38" and no TP3202.
 1. OPEN: Eagle Eye head end (CMVR EN-BR520, EN-SW28g/SW20g switches, PR1 cloud licence) is not in Plot yet.
+
+## FIXED (KAL-606 thread, Nov 16)
+
+1. Fixed (KAL-606, branch claude/kal-606-rebuild-gaps-2): closet `--switches eagleeye` buys EN-SW28G/SW20G/SW10G by drops (24 ports a switch); a job with Eagle Eye cameras records to the CMVR 520 (EN-BR520); each Eagle Eye camera buys one EN-PR1-D30-36 (60 on a 5-year job). Test: rebuild-gaps-160-eagle-eye.

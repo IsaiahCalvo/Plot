@@ -14,3 +14,7 @@
 
 4. Fixed in 78f9919d: the ACP Devices row reads the board the panel layout builds, so a sub-panel counts as its MR52. Re-run on a copy of this job: "ACP LP1502 2" and "ACP MR52 1".
 1, 2, 3, 5: OPEN.
+
+## FIXED (KAL-606 thread, Nov 16)
+
+1, 2. Fixed (KAL-606): library A33, dry-relay panel door with Schlage MT11, GRI 4400A, rim exit device RX through an EPT-2 and an HES 9500 on the lock supply, no REX motion. 3, 5 still open (design calls).

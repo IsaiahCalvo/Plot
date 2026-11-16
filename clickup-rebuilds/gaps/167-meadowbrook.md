@@ -16,3 +16,7 @@
 2. Fixed in ab6d8d92: once the AUX inputs are full, a monitor point lands on the spare REX2 of a door port whose Typical uses no REX2 (or an empty port), printed "Door 1 REX2". Re-run on a copy of this job: no "No free input", no "No port" and no "Not landed" left; only the AC42 AUX overload (item 4).
 3. Fixed in ab6d8d92: library E2 buys GRI 4460A.
 4. OPEN (pair door with rim exits, QD mullion, HES 9500, no REX).
+
+## FIXED (KAL-606 thread, Nov 16)
+
+4. Fixed (KAL-606): library A32, Verkada pair of doors with rim exit devices, removable mullion, HES 9500, both RX switches on REX1 through two EPT-2s, no REX motion. Test: rebuild-gaps-167-168-rim.

@@ -9,3 +9,7 @@
 3. GAP A relocated camera whose old cable is pulled back or extended (EDC's note) has no option: `--reuse-cable` only works with replace, so the BOM line reads "move and run new cable".
 4. GAP Licence count: the calc buys 16 PR1 licences (7 new + 9 existing domes moved onto Eagle Eye). Plot has no licence line for existing cameras going onto the new recorder, and the relocated multi-sensor makes 17 cameras against EDC's 16. Not clear from the files whether the multi-sensor gets a licence.
 5. NOTE The marketing plans are not to scale, and the blue studio fills are close to the MDF legend blue (129 false MDF hits). The red, purple and orange camera colours were clean.
+
+## FIXED (KAL-606 thread, Nov 16)
+
+1. Fixed with 160-1 (Eagle Eye switches, CMVR, PR1). 4. Partly: an existing camera whose words say Eagle Eye, CMVR or bridge buys a PR1 too. Whether the relocated multi-sensor takes one is still open (design call).

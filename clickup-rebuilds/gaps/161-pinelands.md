@@ -15,3 +15,7 @@
 ## FIXED (lead engineer thread, branch claude/project-thread-bud67g, PR #398)
 - 1, 2 FIXED 43fd0016: Hardware "Existing, reused", "reader swap only" or "takeover" buys only the reader and license (no REX, contact, box, cable or lock supply), and its old REX does not load the AUX. This job: no Overload, L 3 runs.
 - 3 OPEN (TD33 angle mount, card box).
+
+## FIXED (KAL-606 thread, Nov 16)
+
+3. Partly fixed (KAL-606): each TD33 buys one ACC-INT-ANGLE-4. The card box (ACC-EV3-1) is still open.

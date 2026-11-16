@@ -16,3 +16,7 @@
 
 1. Fixed in 13c9a186 (see 163 item 9).
 2. Fixed in dc1dcd63: Hardware "No lock", "Monitor only", "DPI only" or "None" marks a door with no lock. It buys no strike, transfer or ACC-IOX-RELAY, takes no AL600 output and pulls no lock power run. Re-run on a copy of this job: one ACC-IOX-RELAY (the TD53) and the AL600 for the TD53's strike only.
+
+## FIXED (KAL-606 thread, Nov 16)
+
+4. Fixed (KAL-606): CY63-E on YJBOX-1 (R22) and the corner set (R23); TD33 buys ACC-INT-ANGLE-4. Still open: TD53 COND-2 conduit mount, CF83 wall angle, CH63-E corner pendant.

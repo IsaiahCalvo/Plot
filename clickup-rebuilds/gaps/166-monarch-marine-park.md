@@ -14,3 +14,7 @@
 
 1. Fixed in 723b84d2: an extender on a camera that needs 802.3bt is TRENDnet's TI-BE200 (802.3bt in, a 60 W PoE++ port out, IP67). Re-run on a copy of this job: TI-BE200 3 (the CH52-E runs) and TPE-P521ES 1 (the CD63-E).
 3. Fixed in 5b69309f: `closet wall <job> <closet> --rack 4` on a one-switch closet now holds the switch and its patch panel only (no cable manager, PDU or UPS), so it fits a VPM-4 with no warning. Re-run on a copy of this job with --rack 4: VPM-4, the panel, the JL677A. No VPM-3 in the catalog yet. Switch-only (no patch panel) is not a choice yet.
+
+## FIXED (KAL-606 thread, Nov 16)
+
+4. Fixed (KAL-606): CD63-E on CJBOX-1 (N38) and on ARM-1 with the ACC-MNT-8 cap (N39). 2 still open (CH52-E pole cap not checked).
