@@ -21,6 +21,10 @@
   grid-template-columns: var(--w-rail-strip) auto minmax(0, 1fr) var(--w-right-rail);
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "rail panel desk right";
+  /* A phone held sideways puts its notch and round corners over the side
+     rails. The frame steps in by what the phone reports; a desk reports 0. */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   background: var(--chrome);
   color: var(--ink);
   font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
@@ -30,6 +34,12 @@
 .region {
   min-width: 0;
   min-height: 0;
+}
+
+/* Sideways, the phone's home bar lies along the bottom edge. The upright
+   phone frame adds this to its own bottom bar instead. */
+#app .desk-stack[data-app-frame]:not(.is-phone) {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* The rail and the panel are grid items of their own. */
