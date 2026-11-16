@@ -428,7 +428,8 @@ export function closetsToVerify(host: SetScheduleHost): SetWarning[] {
   if (marked.length === 0) return [];
   const waiting = cableRunsOf(host).filter((run) => run.tbd);
   return marked.flatMap((closet): SetWarning[] => {
-    const cables = waiting.filter((run) => namesCloset(run.closet, closet)).length;
+    // A speaker looped from the one before it names that speaker as its end: count it by the closet its line feeds from.
+    const cables = waiting.filter((run) => namesCloset(run.feed?.closet ?? run.closet, closet)).length;
     return cables > 0 ? [{ kind: "closetToVerify", closet: closet.name, closetId: closet.id, cables }] : [];
   });
 }
@@ -453,17 +454,21 @@ export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetW
       continue;
     }
     if (run.tbd) {
+      // A leg looped from the Device before it names that Device as its end; the closet is the one its line feeds from
+      // (NWR7, blind test 05: Issue said a placed speaker "is on no plan yet").
+      const closet = run.feed?.closet ?? run.closet;
       // A closet marked verify in field has its own warning.
-      if (toVerify.some((closet) => namesCloset(run.closet, closet))) continue;
+      if (toVerify.some((one) => namesCloset(closet, one))) continue;
       placeless.tags.push(run.tag);
       placeless.sheets.add(sheetId);
-      if (run.closet) placeless.closets.add(run.closet);
+      if (closet) placeless.closets.add(closet);
       placeless.deviceId ??= run.deviceId;
       continue;
     }
     const entry = bySheet.get(sheetId) ?? { tags: [], closets: new Set<string>(), deviceId: run.deviceId };
     entry.tags.push(run.tag);
-    if (run.closet) entry.closets.add(run.closet);
+    const end = run.feed?.closet ?? run.closet;
+    if (end) entry.closets.add(end);
     bySheet.set(sheetId, entry);
   }
   // A Sheet with no Drawing Scale measures nothing, whatever it shows (bughunt 20: B01 had both closet tags).

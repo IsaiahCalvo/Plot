@@ -46,7 +46,7 @@ import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { planScaleOf } from "../pathways.ts";
-import { loopLinks, type LoopLink } from "./paging-loop.ts";
+import { loopLinks, loopRunNumbers, type LoopLink } from "./paging-loop.ts";
 import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
 import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
@@ -754,9 +754,20 @@ const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
   const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
   const links = loopLinks(host);
   const chains = deviceChains(host).links;
-  if (!links.size && !chains.size) return runs;
-  return runs.map((run) => looped(host, run, links.get(run.deviceId) ?? chains.get(run.deviceId)));
+  const later = loopRunNumbers(host);
+  if (!links.size && !chains.size && !later.size) return runs;
+  return runs.map((run) => looped(host, laterRun(host, run, later.get(run.deviceId)), links.get(run.deviceId) ?? chains.get(run.deviceId)));
 }, jobKeyLessPlotPages);
+
+/**
+ * A zone's second home run (its line into another floor or building) reads "ZN-01-01B", the third "C": one tag
+ * for each home run, and the speakers looped off it carry it too (NWR7, blind test 05). A tag he typed stays his.
+ */
+function laterRun(host: SetScheduleHost, run: CableRun, at: number | undefined): CableRun {
+  if (!at || run.part || !/^U1/.test(run.code) || !/^ZN-/i.test(run.tag)) return run;
+  if (run.runId && linkRunsOf(host, run.deviceId).find((one) => one.id === run.runId)?.label) return run;
+  return { ...run, tag: `${run.tag}${String.fromCharCode(65 + Math.min(at, 25))}` };
+}
 
 /**
  * A speaker's 70 V line after the first on its zone's loop runs from the Device before it, not home to the
