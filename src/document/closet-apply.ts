@@ -141,7 +141,8 @@ export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H):
   const fresh = closets.filter((closet) => !old.has(closet.id) && closet.id !== mainId && !backbones.some((item) => item.fromClosetId === closet.id) && homeOf(closet) && homeOf(closet)!.id !== closet.id);
   if (main && fresh.length > 0) {
     cableTypes = withFiberCodes(cableTypes);
-    backbones = [...backbones, ...fresh.map((closet) => { const to = homeOf(closet)!; return { id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: to.id, cables: defaultBackboneCables(cableTypes, sameBuilding(to.building ?? "", closet.building ?? "")) }; })];
+    // Plot's pick follows the backbone rule (backbone-rule.ts): an existing wall is on the owner's network already.
+    backbones = [...backbones, ...fresh.map((closet): Backbone => { const to = homeOf(closet)!; return { id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: to.id, cables: defaultBackboneCables(cableTypes, sameBuilding(to.building ?? "", closet.building ?? "")), pick: true, ...(backboneRuleExisting(after as never, closet.id) ? { existing: true as const } : {}) }; })];
   }
   const next: RiserData = { ...riser, ...(mainId ? { mainClosetId: mainId } : {}), backbones };
   if (!mainId) delete (next as { mainClosetId?: string }).mainClosetId;
@@ -185,6 +186,7 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
 }
 
 import { applyBackboneAction } from "./closet-backbone.ts";
+import { backboneRuleExisting } from "./backbone-rule.ts";
 
 
 function labelKey(action: Extract<ClosetAction, { type: "moveRiserLabel" | "setRiserLabelWords" }>): string {

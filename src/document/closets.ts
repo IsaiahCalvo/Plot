@@ -71,6 +71,11 @@ export type Backbone = {
    * "Existing (By Others)", and the Bill of Materials buys none of it.
    */
   readonly existing?: true;
+  /**
+   * Plot's pick, made when the closet was added (backbone-rule.ts): it follows the rule (new or Existing (By Others),
+   * by the closet's wall) until he changes the backbone, and Issue and `closet list` say which rule picked it.
+   */
+  readonly pick?: true;
   /** A radio hop Plot finds from the point-to-point radios homed to each end (riser-wireless.ts), never stored: no cable, drawn dashed. */
   readonly wireless?: { readonly pairs: readonly (readonly [string, string])[] };
   /** A controller's RS-485 to its subpanels in this other closet, found from the subpanel ACP's Panel field (riser-rs485.ts), never stored. */

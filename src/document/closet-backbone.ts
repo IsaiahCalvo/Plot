@@ -35,7 +35,8 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
       const cables = action.cables === undefined ? old.cables : requireCables(host.cableTypes, action.cables);
       // A typed length: feet, 1 to 5,000; null clears it (bughunt 17).
       if (typeof action.lengthFt === "number" && !(Number.isFinite(action.lengthFt) && action.lengthFt > 0 && action.lengthFt <= 5000)) throw new ClosetError("Type the backbone's length in feet, from 1 to 5,000");
-      const { lengthFt: _was, existing: _existing, ...rest } = old;
+      // Any change of his makes the backbone his: it no longer follows Plot's rule (backbone-rule.ts).
+      const { lengthFt: _was, existing: _existing, pick: _pick, ...rest } = old;
       const existing = action.existing ?? old.existing === true;
       // A backbone sent to another closet drops the old length: it measured the old run.
       const moved = fromClosetId !== old.fromClosetId || toClosetId !== old.toClosetId;

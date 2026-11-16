@@ -43,6 +43,8 @@ import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetsOf } from "./links/types.ts";
 import { backboneFeet, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
+import { backboneRuleWords } from "./backbone-rule.ts";
+import { closetNetworkBy } from "./closet-network.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
 import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
 import { camerasWithNoView, cablesWithNoEnd, titleLinesThatDiffer } from "./issue-better.ts";
@@ -153,6 +155,12 @@ export type SetWarning =
   /** A rack his choice made too small for the gear in it: the Rack Elevation draws units past its top (Rocket Sports gap 2). */
   | { readonly kind: "rackFull"; readonly closet: string; readonly used: number; readonly holds: number }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
+  /**
+   * New backbones still on Plot's pick from a closet on the owner's network (backbone-rule.ts): EDC's jobs went both
+   * ways (Kent Place's IDF FH bought fiber; Alpine and Manchester phase 3 bought none), so Issue says which rule picked
+   * each one. `closet edit --backbone new|existing|none` makes it his and the line goes.
+   */
+  | { readonly kind: "backbonePicked"; readonly picks: readonly { readonly closet: string; readonly words: string }[] }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
@@ -306,7 +314,7 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const move of portsMovedSinceIssue(host as never)) out.push({ kind: "portMoved", deviceId: move.deviceId, move });
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
-  out.push(...copperBackbones(host));
+  out.push(...copperBackbones(host), ...backbonesPicked(host));
   out.push(...wallsNotSurveyed(host), ...racksFull(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
@@ -371,6 +379,18 @@ function racksFull(host: Host): SetWarning[] {
     if (used > holds) out.push({ kind: "rackFull", closet: gear.closet.name, used, holds });
   }
   return out;
+}
+
+/** New backbones Plot picked from a closet whose network is the owner's: one line for them all. */
+function backbonesPicked(host: Host): SetWarning[] {
+  const plan = closetPlanOf(host as never);
+  const picks = plan.backbones.flatMap((line) => {
+    if (!line.pick || line.existing || closetNetworkBy(host as never, line.fromClosetId) !== "others") return [];
+    const closet = (host as { closets?: readonly { id: string; name: string }[] }).closets?.find((item) => item.id === line.fromClosetId);
+    const words = backboneRuleWords(host as never, line);
+    return closet && words ? [{ closet: closet.name, words }] : [];
+  });
+  return picks.length ? [{ kind: "backbonePicked", picks }] : [];
 }
 
 /** Copper backbones (a CAT cable, A codes) between closets farther apart than a copper channel runs. */
@@ -777,6 +797,11 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.closet}'s wall is marked existing and has no layout: ${warning.number} prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
     case "rackFull":
       return `${warning.closet}'s gear takes ${warning.used}U and its ${warning.holds}U rack holds ${warning.holds}U, so the Rack Elevation runs past the top. Pick a bigger rack: plot closet wall <job> "${warning.closet}" --rack auto (or a size), or hide a box it does not need.`;
+    case "backbonePicked": {
+      const first = warning.picks[0]!;
+      const more = warning.picks.length > 1 ? ` The same for ${listed(warning.picks.slice(1).map((pick) => pick.closet))}.` : "";
+      return `Plot picked a new backbone: ${first.words}.${more} The owner's network may already link them. If so: plot closet edit <job> "${first.closet}" --backbone existing (or none). To keep it new: --backbone new.`;
+    }
     case "copperBackbone":
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
     case "runNoCloset":

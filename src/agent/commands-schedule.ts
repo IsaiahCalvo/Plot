@@ -363,13 +363,22 @@ export const SCHEDULE_COMMANDS: Command[] = [
       }
       for (const part of flags(args, "plot")) edits[part] = null;
       if (Object.keys(edits).length > 0) {
-        return write(ctx, args, (doc) => {
-          // The part must be one the list has now (or one already edited), so a slip in the name is caught.
-          const known = new Set([...bomLicenseParts(doc), ...Object.keys(doc.licenseEdits ?? {})]);
+        // A term in the same call (`schedule licenses <job> 5 --part LIC-AC-5Y-CAP=LIC-AC-3Y-CAP`) applies first, so the
+        // parts named are the ones that term lists. It used to check them against the old term's list and refuse.
+        const term = named === undefined || /^(none|off|on)$/i.test(named) ? undefined : Number(named.replace(/\s*(y|yr|yrs|years?)$/i, ""));
+        if (term !== undefined && !LICENSE_YEARS.includes(term as LicenseYears)) throw new ArgsError(`Verkada licenses run 1, 3, 5 or 10 years, not "${named}". none leaves licenses off the list.`);
+        if (named !== undefined && /^(none|off)$/i.test(named)) throw new ArgsError("none takes every license line off the list, so --count, --part and --plot have nothing to change. Give one or the other.");
+        const result = write(ctx, args, (doc) => {
+          const years = (term as LicenseYears | undefined) ?? licenseYearsOf(doc);
+          const atTerm = { ...doc, ...(years === 3 ? {} : { licenseYears: years }), licensesOff: undefined } as PlotDocument;
+          if (years === 3) delete (atTerm as { licenseYears?: LicenseYears }).licenseYears;
+          // The part must be one the list has at that term (or one already edited), so a slip in the name is caught.
+          const known = new Set([...bomLicenseParts(atTerm), ...Object.keys(doc.licenseEdits ?? {})]);
           const stray = Object.keys(edits).filter((part) => !known.has(part));
           if (stray.length) throw new ArgsError(`The Bill of Materials lists no license ${stray.join(", ")}. It lists: ${[...known].join(", ") || "none"}.`);
-          return [{ type: "setLicenseYears", years: licenseYearsOf(doc), edits }];
+          return [{ type: "setLicenseYears", years, ...(named !== undefined ? { off: false } : {}), edits }];
         }, "Set license lines");
+        return named === undefined ? result : withBuys(ctx, args, result);
       }
       if (named === undefined) return read(ctx, args, (doc) => ({ years: licenseYearsOf(doc), listed: !doc.licensesOff, ...(doc.licenseEdits ? { edits: doc.licenseEdits } : {}) }));
       if (/^(none|off)$/i.test(named)) return write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: true }], "Licenses off the Bill of Materials");
