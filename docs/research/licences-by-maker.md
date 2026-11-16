@@ -53,7 +53,10 @@ Verkada SKUs: [LIC-AX-3Y](https://www.bhphotovideo.com/c/product/1844880-REG/ver
 
 ### Eagle Eye
 
-- Rule kept: one PR1 licence per camera EDC buys, plus each existing camera moved onto the CMVR (Brandywine gap 1, Arbor Terrace gap 4). This comes from EDC's calcs. I did not read an Eagle Eye licensing page, so the maker's own wording is **not checked**.
+- Eagle Eye: "All subscriptions are priced per camera." PR1 is "Camera with preview stream cloud recording only"; D30 keeps 30 days. The last number of the SKU is the billing term in months: 1, 12, 36 or 60 ("HD1-D30-12: A 1MP camera with 30 days of retention billed every 12 months") ([AN045, Cloud VMS Subscriptions Explained](https://een.com/wp-content/uploads/2024/10/EE-AN045-Eagle-Eye-Cloud-VMS-Subscriptions-Explained.pdf)).
+- Rule kept: one PR1 licence per camera EDC buys, plus each existing camera moved onto the CMVR (Brandywine gap 1, Arbor Terrace gap 4).
+- **Fixed:** a 10-year job used to print EN-PR1-D30-120, a SKU Eagle Eye does not sell. It now buys the 60-month line and says "5 Years, Eagle Eye's longest term". A 1-year job buys EN-PR1-D30-12.
+- The bridge or CMVR is "required for most installations"; AN045 names no subscription for it.
 
 ### Hanwha, Axis, Avigilon, Brivo
 
@@ -108,4 +111,4 @@ Schneider: the Schneider sets in the repo draw every IDF's backbone to the MDF o
 2. The new closet's wall is existing: its backbone to the main closet is the owner's, drawn "Existing (By Others)", and nothing is bought.
 3. The wall is new: a new backbone, one CAT6 (A1) in one building, 6-strand OM3 fiber (N1) between buildings.
 
-The backbone stays on Plot's pick and follows the wall until you change it (`closet edit --backbone existing|none|new`, or `riser backbone edit`). `closet add` says which rule picked it. `closet list` shows it per closet. `job check` lists every pick. Issue warns once about new backbones Plot picked for closets on the owner's network, since EDC's jobs went both ways there (Kent Place bought fiber; Alpine and Manchester bought none).
+The backbone stays on Plot's pick and follows the wall until you change it (`closet edit --backbone existing|none|new`, or `riser backbone edit`). `closet add` says which rule picked it. `closet list` shows it per closet. `job check` lists every pick. Issue does not warn about picks: with the owner's network as the default, it would fire on most new two-closet jobs.

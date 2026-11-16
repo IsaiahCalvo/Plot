@@ -54,8 +54,9 @@ const LIC = {
   // A camera added to an existing Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
   // hub job 141 gap 4: typed by hand as "confirm part"). IPSVC-UL is i-PRO's single camera license and maintenance for Video Insight.
   arubaAp: { part: "Q9Y60AAE", description: "HPE Aruba Networking Central AP Foundation Subscription, 5 Years, 1 Access Point", maker: "HPE Aruba" },
-  // Eagle Eye Cloud VMS, one PR1 30-day licence per camera (Brandywine, hub job 160 gap 1: 38 domes buy 38). Eagle Eye's
-  // SKU names the term in months, so a 3-year job buys EN-PR1-D30-36 and a 5-year one EN-PR1-D30-60.
+  // Eagle Eye Cloud VMS, one PR1 30-day licence per camera (Brandywine, hub job 160 gap 1: 38 domes buy 38). Eagle Eye:
+  // "All subscriptions are priced per camera"; PR1 records the preview stream to the cloud, D30 keeps 30 days (AN045, een.com).
+  // The SKU names the term in months, so a 3-year job buys EN-PR1-D30-36 and a 5-year one EN-PR1-D30-60.
   eagleEye: { part: "EN-PR1-D30-36", description: "Eagle Eye Cloud VMS PR1, 30-Day Cloud Retention, per Camera, 3 Years", maker: "Eagle Eye Networks" },
   // Verkada's license list (help.verkada.com/command/licensing/manage-your-licenses, read 2026-11-16): "One access IO
   // controller license per controller" (AX11), and alarms take "one license per device" for the BZ11 horn speaker.
@@ -75,7 +76,14 @@ const BOARD_DOORS: Readonly<Record<string, number>> = { "MC-MP1502": 2, "MC-LP15
 /** A license at the job's term: LIC-CAM-3Y-CAP becomes LIC-CAM-5Y-CAP, "3-Year" "5-Year". */
 function forTerm(license: License, years: LicenseYears): License {
   if (years === 3) return license;
-  if (license.part.startsWith("EN-PR1-")) return { ...license, part: license.part.replace(/-36$/, `-${years * 12}`), description: license.description.replace(/\b3 Years\b/, `${years} Years`) };
+  // Eagle Eye bills a camera subscription for 1, 12, 36 or 60 months, the last number of the SKU ("HD1-D30-12: ... billed
+  // every 12 months"; "All subscriptions are priced per camera": Eagle Eye AN045, Cloud VMS Subscriptions Explained,
+  // een.com, read 2026-11-16). A 10-year job takes the longest Eagle Eye sells, 60 months, and says so.
+  if (license.part.startsWith("EN-PR1-")) {
+    const months = Math.min(years * 12, 60);
+    const words = years * 12 > 60 ? "5 Years, Eagle Eye's longest term" : `${years} Year${years === 1 ? "" : "s"}`;
+    return { ...license, part: license.part.replace(/-36$/, `-${months}`), description: license.description.replace(/\b3 Years\b/, words) };
+  }
   return { part: license.part.replace(/-3Y-/, `-${years}Y-`), description: license.description.replace(/\b3-Year\b/, `${years}-Year`) };
 }
 

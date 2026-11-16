@@ -28,6 +28,16 @@ describe("Verkada licenses by part", () => {
   });
 });
 
+describe("Eagle Eye bills 1, 12, 36 or 60 months (AN045)", () => {
+  it("a 1-year job buys the 12-month PR1, a 10-year job the 60-month one, its longest", async () => {
+    await inJob(async (ok) => {
+      await ok("device", "add", "R", "--block", "C", "--sheet", "B01", "--model", "EN-CDUM-008a", "--at", "5,5");
+      expect((await ok("schedule", "licenses", "R", "1")).buys).toEqual(["1 x EN-PR1-D30-12 (N2)"]);
+      expect((await ok("schedule", "licenses", "R", "10")).buys).toEqual(["1 x EN-PR1-D30-60 (N2)"]);
+    });
+  }, 60_000);
+});
+
 describe("schedule licenses: a term and a line edit in one call", () => {
   it("sets the term first, then swaps the line at that term", async () => {
     await inJob(async (ok) => {
@@ -79,14 +89,16 @@ describe("a new closet's backbone follows its wall, and Plot says which rule pic
     });
   }, 60_000);
 
-  it("Issue names a picked new backbone on the owner's network once, and job check lists the picks", async () => {
+  it("job check lists the picks; Issue stays quiet about them", async () => {
     await inJob(async (ok) => {
       await ok("closet", "add", "R", "--floor", "1", "--name", "MDF");
       await ok("closet", "add", "R", "--floor", "2", "--name", "IDF 2");
-      const warnings = JSON.stringify(await ok("job", "issue", "R"));
-      expect(warnings).toMatch(/Plot picked a new backbone: IDF 2 is a new closet/);
+      expect(JSON.stringify(await ok("job", "issue", "R"))).not.toMatch(/IDF 2 is a new closet/);
+      const check = await ok("job", "check", "R");
+      expect(check.checks.backbones.ok).toBe(true);
+      expect(check.checks.backbones.picked).toEqual(["IDF 2 is a new closet in MDF's building, so EDC pulls one new CAT6 (A1) to MDF"]);
       await ok("closet", "edit", "R", "IDF 2", "--backbone", "new");
-      expect(JSON.stringify(await ok("job", "issue", "R"))).not.toMatch(/Plot picked a new backbone/);
+      expect((await ok("job", "check", "R")).checks.backbones.picked).toBeUndefined();
     });
   }, 120_000);
 });
