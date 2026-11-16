@@ -28,3 +28,7 @@
 ## FIXED (KAL-606 hand-fix thread, Nov 16)
 
 6. Fixed: each building numbers its own tags from 01 (KAL-632, 8bebe6e4), and each own-site Sheet now counts as its own school even when it was saved with no building typed, so each school starts at ST-E-1-01. Test: test/rebuild-gaps-163-tags.test.ts.
+
+## FIXED (KAL-606 hand-fix thread, round 2)
+
+9. Fixed the cases 13c9a186 left open: a Sheet whose scale was placed from the printed one (sheet plan --printed --scale), not measured off two points, still lost it when the Sheet beside it on the same page was scaled, and so did a whole-page Sheet beside a crop. Now another Sheet of the same page keeps its scale when, before the step, it read the page at a different real size than this Sheet (a 3/16" basement beside a 1/8" floor), or when it shows the whole page with a measured scale and this Sheet shows a crop. A floor cut in two still shares one scale. Either way the sheet scale reply now names every other Sheet of that page it changed, and says which kept their own. Test: test/rebuild-gaps-163-scale.test.ts.

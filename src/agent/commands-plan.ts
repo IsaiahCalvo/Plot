@@ -7,7 +7,7 @@ import { planPartPng } from "./plan-part.ts";
 import { ownKeyPlanBox } from "../document/plan-furniture.ts";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
-import { formatPhysicalScale, modernScaleLabel, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
+import { formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { planMeasure } from "./plan-tone.ts";
 import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_ERASE_TOLERANCE, DEFAULT_SPECK_IN, encodeScanPng, hexColor, parseErase, flattenPhoto, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
@@ -560,7 +560,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet scale",
     usage: SCALE_USAGE,
     summary:
-      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. A scale is always written as it prints, not per Viewport inch: Viewport inches (what --at, --from and --to count) are about 2.18 to a printed inch on 11x17, so 1\" = 40'-0\" is 18.33 ft per Viewport inch, and the reply's feetPerInch is that Viewport figure. --scale none clears it (cones and measured lengths on that Sheet go with it). For a plan that is not drawn to scale use --nts instead: the Sheet keeps its working scale for cones and lengths, prints NTS with no bar scale, and the Cable Schedule marks its lengths approximate (±21 ft); --nts off undoes it.",
+      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. Other Sheets that show the same page take the scale too, unless one reads as another drawing there (another scale before this step, or a measured whole page beside a crop): the reply names each Sheet it changed or left alone. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. A scale is always written as it prints, not per Viewport inch: Viewport inches (what --at, --from and --to count) are about 2.18 to a printed inch on 11x17, so 1\" = 40'-0\" is 18.33 ft per Viewport inch, and the reply's feetPerInch is that Viewport figure. --scale none clears it (cones and measured lengths on that Sheet go with it). For a plan that is not drawn to scale use --nts instead: the Sheet keeps its working scale for cones and lengths, prints NTS with no bar scale, and the Cable Schedule marks its lengths approximate (±21 ft); --nts off undoes it.",
     run: (ctx, args) => {
       const nts = flag(args, "nts");
       if (nts !== undefined) {
@@ -600,9 +600,11 @@ export const PLAN_COMMANDS: Command[] = [
         if (!sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has no floor plan. Place one first (plot sheet plan), or give the Sheet a scale with no plan: --scale "1\" = 20'-0\"".`);
         return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap } : {}) }];
       };
+      const was = openJob(ctx.root, arg(args, 0, "the job")).document;
       const result = write(ctx, args, steps, "Set Drawing Scale");
-      const past = pastAfter(ctx, args, steps);
-      return { ...result, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
+      const shared = samePageWords(was, docAfter(ctx, args, steps), arg(args, 1, ""));
+      const warning = [pastAfter(ctx, args, steps), shared.changed].filter(Boolean).join(" ");
+      return { ...result, plan: planAfter(ctx, args, steps), ...(warning ? { warning } : {}), ...(shared.kept ? { note: shared.kept } : {}) };
     },
   },
 ];
@@ -792,6 +794,36 @@ async function keyPictureFile(given: string): Promise<{ mimeType: string; bytesB
   const pixels = await picturePixels(mimeType, bytes);
   if (!pixels) throw new ArgsError(`Plot can't read ${path.basename(file)}.`);
   return { mimeType, bytesBase64: encodeUnderlayBytes(bytes), widthPx: pixels.width, heightPx: pixels.height };
+}
+
+/**
+ * sheet scale: what happened to the other Sheets that show the same PDF page. A scale that carried over changed
+ * them with no word, and one that showed another drawing on that page lost its own (hub jobs 163 gap 9, 164 gap 1).
+ */
+function samePageWords(before: PlotDocument, after: PlotDocument, ref: string): { changed?: string; kept?: string } {
+  const target = findSheetRef(after, ref);
+  const src = target.viewport.underlay;
+  if (!src) return {};
+  const others = allSheets(after).filter((sheet) => sheet.id !== target.id && sheet.viewport.underlay && sameUnderlaySource(sheet.viewport.underlay.source, src.source) && sheet.viewport.underlay.source.page === src.source.page);
+  const was = new Map(allSheets(before).map((sheet) => [sheet.id, sheet.viewport.drawingScale]));
+  const changed = others.filter((sheet) => sheet.viewport.drawingScale !== was.get(sheet.id));
+  // Real inches per page point, so a Sheet that shows the page at another size but the same scale is not "kept".
+  const perPoint = (sheet: Sheet): number | null => {
+    const underlay = sheet.viewport.underlay!;
+    const scale = pageScaleOf(underlay);
+    return scale ? underlay.placement.widthIn / scale.paperInPerWorldIn : null;
+  };
+  const mine = perPoint(target);
+  const kept = others.filter((sheet) => {
+    const theirs = perPoint(sheet);
+    return sheet.viewport.drawingScale === was.get(sheet.id) && theirs !== null && mine !== null && Math.abs(theirs / mine - 1) > 0.01;
+  });
+  const name = (sheets: readonly Sheet[]) => sheets.map((sheet) => drawingNumber(sheet.id)).join(", ");
+  const me = drawingNumber(target.id);
+  return {
+    ...(changed.length ? { changed: `This also changed the scale of ${name(changed)}, which ${changed.length === 1 ? "shows" : "show"} the same PDF page as ${me}: ${changed.map((sheet) => `${drawingNumber(sheet.id)} was ${was.get(sheet.id) ?? "not scaled"}, now ${sheet.viewport.drawingScale}`).join("; ")}. If ${changed.length === 1 ? "it shows" : "they show"} another drawing on that page, set ${changed.length === 1 ? "its" : "each"} scale again from two points on ${changed.length === 1 ? "it" : "each one"}.` } : {}),
+    ...(kept.length ? { kept: `${name(kept)} ${kept.length === 1 ? "shows" : "show"} the same PDF page as ${me} but kept ${kept.length === 1 ? "its" : "their"} own scale, as ${kept.length === 1 ? "it reads as another drawing" : "they read as other drawings"} on that page. To give ${kept.length === 1 ? "it" : "them"} this scale too, run sheet scale on ${kept.length === 1 ? "it" : "each one"}.` } : {}),
+  };
 }
 
 function pastAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]): string | null {
