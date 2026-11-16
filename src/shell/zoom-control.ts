@@ -162,6 +162,11 @@ function plainScaleHtml(current: string | null): string {
   return `<p class="menu-note">No floor plan: pick the scale it prints at.</p>${rows}${clear}`;
 }
 
+/**
+ * The zoom menu. Minimap, the one row with a tick, sat 17 px in from every
+ * other label and read as a sub-item of "Zoom to 400%". The plain rows now keep
+ * the tick's room (chrome.css), and a rule sets the toggle apart (polish 3).
+ */
 export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?: boolean; plainScale?: { readonly current: string | null } } = {}): string {
   const open = chromeState().flyout === "zoom";
   const rows = ZOOM_CHOICES.map((choice) => {
@@ -184,6 +189,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <button type="button" class="menu-item" role="menuitem" data-zoom-window><span>Zoom window</span><kbd>${ZOOM_WINDOW_ALIAS} ↵</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-zoom-previous><span>Zoom previous</span><kbd>${ZOOM_PREVIOUS_ALIAS} ↵</kbd></button>
         ${rows}
+        <div class="menu-rule"></div>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${icon("check", 14)}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
         <div class="menu-rule"></div>
         <p class="menu-group">${slot("scale-menu", `Drawing Scale · ${escapeHtml(scale)}`)}</p>

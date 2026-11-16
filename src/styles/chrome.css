@@ -1406,6 +1406,12 @@ label.dock-btn {
   padding-left: 25px;
 }
 
+/* The zoom menu has one check row, Minimap. Its plain rows keep the check's
+   room too, so every label lines up, as Rayon's checked menus do (polish 3). */
+#app .zoom-menu .menu-item:not(.is-check):not(:has(> .ic)) {
+  padding-left: 25px;
+}
+
 .menu-item.is-check .ic {
   position: absolute;
   left: 6px;

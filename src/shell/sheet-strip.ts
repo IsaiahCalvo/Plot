@@ -174,9 +174,10 @@ function openSheetList(button: HTMLElement): void {
   }
   const box = button.getBoundingClientRect();
   button.setAttribute("aria-expanded", "true");
-  openMenuAt(box.left, box.bottom + 4, rows, false);
+  // Wide, as the Typical list is: a Page's whole name shows, not "C01 · Security Systems…" (polish 3).
+  // Its right edge under the button's, so it drops down below the strip's end (edit.css: 360 wide).
+  openMenuAt(Math.max(8, box.right - 360), box.bottom + 4, rows, false, "sheet-list-menu");
   const menu = document.querySelector<HTMLElement>("[data-canvas-menu]");
-  menu?.classList.add("sheet-list-menu");
   // Start the list at the open Sheet.
   menu?.querySelector<HTMLElement>(".menu-item .ic")?.closest<HTMLElement>(".menu-item")?.scrollIntoView({ block: "center" });
   menu?.querySelector<HTMLElement>(".menu-item .ic")?.closest<HTMLElement>(".menu-item")?.focus({ preventScroll: true });

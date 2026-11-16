@@ -147,11 +147,11 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
       return "Click near the end to extend";
     case "break":
       // AutoCAD's BREAK: the click that picks the object is the first break point.
-      if (input.mode === "point") return "Click the annotation where it breaks";
-      if (input.mode === "crossings") return "Click the annotation to break where others cross it";
-      return s === 0 ? "Click the annotation at the first break point" : "Click the second break point · F for a new first point, @ for no gap";
+      if (input.mode === "point") return "Click the Annotation where it breaks";
+      if (input.mode === "crossings") return "Click the Annotation to break where others cross it";
+      return s === 0 ? "Click the Annotation at the first break point" : "Click the second break point · F for a new first point, @ for no gap";
     case "divide":
-      return "Click the annotation to divide";
+      return "Click the Annotation to divide";
     case "offset":
       return s === 0 ? "Click the Annotation to offset, or type a distance first" : "Click the side for the copy";
     case "fillet":
