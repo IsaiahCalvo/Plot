@@ -42,6 +42,8 @@ export type Equipment = {
   readonly drops?: number;
   /** A UPS's output rating, VA, from the maker's sheet. Its load at 120 VAC stays under VA / 120 amps. */
   readonly outputVa?: number;
+  /** A patch panel's ports, when not Plot's 24 (PORTS_PER_PANEL). */
+  readonly ports?: number;
 };
 
 const U = 1.75;
@@ -84,6 +86,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   RACK42F: { id: "RACK42F", kind: "rack", label: "Floor Cabinet, 42U", maker: "Tripp Lite", description: "SmartRack 42U Standard-Depth Rack Enclosure Cabinet", partNumber: "SR42UB", size: { h: 78.5, w: 23.62, d: 43.12 }, units: 42 },
   RACK45: { id: "RACK45", kind: "rack", label: "Two-Post Rack", maker: "Panduit", description: "Two-Post Rack 45RU, 19\" EIA", partNumber: "R2P", size: { h: 84, w: 20.3, d: 3 }, units: 45 },
   PP6: rackItem("PP6", "patchPanel", "Patch Panel, 24P, CAT6", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6 Jacks", "CPP24FMWBLY + CJ688TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
+  // The 48-port panel Gamers Choice (hub job 76 gap 5) bought: Leviton 69586-U48, "Cat 6 Flat Patch Panel, 48-Port, 2RU,
+  // Black. Cable Management bar included." (leviton.com product page, read 2026-11-16). Typed on a panel, it lands 48 drops.
+  PP48: rackItem("PP48", "patchPanel", "Patch Panel, 48P, CAT6", "Leviton", "Cat 6 Flat Patch Panel, 48-Port, 2RU, with Cable Management Bar", "69586-U48", 2, { ports: 48 }),
   PP6A: rackItem("PP6A", "patchPanel", "Patch Panel, 24P, CAT6A", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6A Jacks", "CPP24FMWBLY + CJ6X88TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
   // The 24-port of the same line (Noor-Ul-Iman gap 9: eight cameras got a 48-port). HPE's CX 6100 data sheet:
   // JL677A, 24 PoE Class 4 + 4 SFP+, 1U, the same 370 W PoE budget as the JL675A, so the same amps are drawn.
@@ -134,6 +139,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // A gateway in the rack: the UniFi Dream Machine Pro EDC designs put in the MDF rack (Rocket, job 146 gap 4; Gamers Choice,
   // job 76 gap 5 bought its UDM-SE as a hand line). Ubiquiti's data sheet: 1U, 442.4 x 43.7 x 285.6 mm, 33 W max (0.28 A at 120 VAC).
   GWR: rackItem("GWR", "gateway", "Gateway, Rack", "Ubiquiti", "UniFi Dream Machine Pro, 1U Rack Gateway", "UDM-Pro", 1, { amps: 0.28, drops: 1 }),
+  // The UniFi Dream Machine SE Gamers Choice (hub job 76 gap 5) bought as a hand BOM line. Ubiquiti tech specs (read
+  // 2026-11-16): rack mount 1U, 442.4 x 43.7 x 285.6 mm, 50 W excluding PoE, 180 W PoE budget, internal 240 W supply (2.0 A at 120 VAC).
+  GWRSE: rackItem("GWRSE", "gateway", "Gateway, Rack", "Ubiquiti", "UniFi Dream Machine SE, 1U Rack Gateway, 8 PoE Ports, 180W PoE", "UDM-SE", 1, { amps: 2, drops: 1, size: { h: 1.72, w: 17.42, d: 11.24 } }),
   // The internet provider's router or modem the site's network hangs off (Loki 3PL, hub job 60 gap 5: the design shows it in
   // the closet and Plot had no place for it). Always the ISP's, so added by others; drawn at a typical cable/fiber gateway's
   // size (about 10 x 7 x 2 in) since no model is known. Its one drop is the switch uplink.

@@ -1,8 +1,10 @@
-import { writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { JOB, useJob } from "./agent-cli-kit.ts";
+import { tmpdir } from "node:os";
+import { runCommand } from "../src/agent/commands.ts";
 
 /** KAL-622, second round: the closet catalog, paging, booster coax and the --fit trap. */
 
@@ -30,4 +32,26 @@ describe("sheet plan --fit on a scaled Sheet", () => {
     expect(again.warning).toContain(`--fit kept B01's Drawing Scale (3/32" = 1'-0")`);
     expect(again.warning).toContain(`${again.plan.box.w} x ${again.plan.box.h} in`);
   });
+});
+
+/** Gamers Choice, hub job 76 gap 5: the typed 48-port panel still landed 24 drops, and the UDM-SE had no box. */
+describe("closet catalog: Leviton 48-port panel and UniFi UDM-SE", () => {
+  it("lands 30 drops on one typed 69586-U48 and adds the UDM-SE in the rack", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "plot-76-"));
+    try {
+      const run = async (...argv: string[]) => { const r: any = await runCommand(dir, argv); expect(r.ok, JSON.stringify(r)).toBe(true); return r.result; };
+      const boxes = async () => (await run("gear", "list", "T", "MDF")).closets[0].boxes as { tag: string; model: string; why: string; where: string }[];
+      await run("job", "new", "T", "--name", "T");
+      await run("closet", "add", "T", "--floor", "1", "--name", "MDF");
+      await run("closet", "wall", "T", "MDF", "--network", "edc");
+      for (let i = 0; i < 30; i += 1) await run("device", "add", "T", "--block", "C", "--sheet", "B01", "--at", `${2 + (i % 10)},${2 + Math.floor(i / 10)}`);
+      expect((await boxes()).filter((b) => b.tag.startsWith("PP-")).length).toBe(2);
+      await run("gear", "set", "T", "MDF", "PP-1", "--model", "69586-U48");
+      const panels = (await boxes()).filter((b) => b.tag.startsWith("PP-"));
+      expect(panels.map((b) => b.model)).toEqual(["69586-U48"]);
+      expect(panels[0]!.why).toMatch(/^Lands 3\d drops$/);
+      await run("gear", "add", "T", "MDF", "UDM-SE");
+      expect((await boxes()).find((b) => b.model === "UDM-SE")?.where).toBe("rack");
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }, 300_000);
 });
