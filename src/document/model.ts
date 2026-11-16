@@ -1301,6 +1301,22 @@ function placeUnderlayOn(input: {
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't place the Underlay");
   }
+  // A plan with no scale placed again at its printed scale (same page, now with placeAt): the scale he said yes to
+  // wins over keeping the old fit, and everything drawn on the plan rides to where the page lands. It used to keep
+  // the fitted, unscaled plan and say nothing.
+  if (old && !old.pageScales.length && underlay.pageScales.length && input.source.keepScale !== true
+    && sameUnderlaySize(old.source, underlay.source) && !isLayerLocked(current.layerStates, old.layerId)) {
+    let doc = input.document;
+    const k = underlay.placement.widthIn / old.placement.widthIn;
+    if (Math.abs(k - 1) > 1e-6) doc = resizePlanOn(doc, input.sheetId, { k, pivot: { xIn: old.placement.xIn, yIn: old.placement.yIn } }, input.now);
+    const rode = requireSheet(doc, input.sheetId).viewport.underlay!.placement;
+    const dx = underlay.placement.xIn - rode.xIn;
+    const dy = underlay.placement.yIn - rode.yIn;
+    if (Math.hypot(dx, dy) > 1e-6) doc = movePlanOn(doc, input.sheetId, dx, dy, input.now);
+    const after = requireSheet(doc, input.sheetId);
+    const look = old.display ? { display: old.display } : {};
+    return updateSheet(doc, input.sheetId, { ...after, viewport: { drawingScale: underlay.pageScales[0]!.label, underlay: { ...underlay, ...look, layerId: old.layerId } } }, input.now);
+  }
   // Replacing a plan with a page of the same size keeps its Drawing Scale (audit 6).
   const carried = current.viewport.underlay ? carryUnderlayScale(current.viewport.underlay, underlay, input.source.keepScale) : null;
   return updateSheet(

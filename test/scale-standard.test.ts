@@ -50,6 +50,23 @@ describe("placing a PDF at a standard scale", () => {
     expect(sheet.viewport.underlay!.pageScales[0]!.paperInPerWorldIn).toBeCloseTo((1 / 16 / 12) * K, 12);
   });
 
+  it("a fitted plan placed again at its printed scale takes the scale, and its Devices ride along", () => {
+    const pdf = btoa("%PDF-1.4 stub");
+    const base = { type: "placeUnderlay" as const, sheetId: "B1", fileName: "plan.pdf", mimeType: "application/pdf", bytesBase64: pdf, sourceWidth: 3024, sourceHeight: 2160 };
+    let document = applyAction({ document: withSheet(), action: base });
+    const was = B(document).viewport.underlay!.placement;
+    expect(B(document).viewport.drawingScale).toBeNull();
+    document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: was.xIn + was.widthIn / 2, yIn: was.yIn + was.heightIn / 4 } as never });
+    document = applyAction({ document, action: { ...base, placeAt: { native: 1 / 48, target: (1 / 16 / 12) * K, label: `1/16" = 1'-0"` } } });
+    const sheet = B(document);
+    const now = sheet.viewport.underlay!.placement;
+    expect(sheet.viewport.drawingScale).toBe(`1/16" = 1'-0"`);
+    expect(now.widthIn).toBeCloseTo(10.5 * K, 6);
+    const device = document.devices.find((one) => one.placement)!;
+    expect(device.placement!.xIn).toBeCloseTo(now.xIn + now.widthIn / 2, 6);
+    expect(device.placement!.yIn).toBeCloseTo(now.yIn + now.heightIn / 4, 6);
+  });
+
   it("prints NTS for a plan with no scale, and None on a Schedule Sheet, as Schneider's schedules do", () => {
     expect(titleBlockScaleLabel(B(withSheet()))).toBe("NTS");
     let document = applyAction({ document: withSheet(), action: { type: "createUnplacedDevice", blockId: "block-c", buildingFloor: 1 } });
