@@ -22,3 +22,7 @@
 ## FIXED (KAL-606 hand-fix thread, Nov 16)
 
 2. Fixed in 2276f3c7: library R25, the CH52-E on a pole with the ACC-MNT-8 pendant cap, the large arm and the pole mount, as the SOW buys (R17's drawing, no HPEND-1). Use `--typical R25` on EMS-001 to 004. Test: test/rebuild-gaps-166-pole.test.ts.
+
+## FIXED (KAL-606 hand-fix thread, round 2)
+
+3. Fixed: `closet wall <job> <closet> --rack 3` picks Middle Atlantic's VPM-3 (3 spaces, 19.3 x 5.25 x 6 in), and a one-switch closet on it holds only the switch and its patch panel (no cable manager, PDU or UPS), with no "too small" warning, as the 4-space pick does. The Closet panel offers "3U vertical panel mount" too. Re-run this job with `--rack 3`: VPM-3, the panel (by others with cabling by others), one switch. Still open: Plot buys the CX 6100 24-port (JL677A), not the SOW's Instant On 1930 24-port. Test: test/rebuild-gaps-166-vpm3.test.ts.

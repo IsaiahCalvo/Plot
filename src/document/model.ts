@@ -282,6 +282,7 @@ import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { isDeviceFieldKey, keptText, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
+import { withDroppedStrobeMatched } from "./systems/lens-strobe-typicals.ts";
 import { voiceLinksOffSwitches } from "./voice-link.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
 import { tagIsAway } from "./closet-tag-floor.ts";
@@ -1515,7 +1516,7 @@ function calibrateDrawingScaleOn(input: {
     // (Great Meadows and Paterson, hub jobs 163 gap 9 and 164 gap 1). A floor cut in two still shares its scale,
     // as the second piece never had a scale measured on it.
     const theirs = underlay.pageScales.find((scale) => scale.page === underlay.source.page);
-    if (underlay.clip && calibrated.underlay.clip && theirs && (!clipsMeet(underlay.clip, calibrated.underlay.clip) || (!clipsShare(underlay.clip, calibrated.underlay.clip) && theirs.own))) {
+    if (theirs && keepsOwnScale({ underlay, theirs, mine: current.viewport.underlay, calibrated: calibrated.underlay })) {
       continue;
     }
     // The page is one drawing, so its scale carries to every Sheet that shows it, at that Sheet's own size:
@@ -1552,6 +1553,20 @@ function calibrateDrawingScaleOn(input: {
     throw new PlotDocumentError("Drawing Scale must not change the title block");
   }
   return next;
+}
+
+/**
+ * Another Sheet of the same PDF page keeps the scale it has when it shows another drawing on that page.
+ * The tell: before this step the two Sheets read the page at different real sizes (a 3/16" basement beside a 1/8"
+ * floor, both placed at their printed scales), or one shows the whole page and has a scale measured on it while the
+ * other shows a crop. Great Meadows B03 and Paterson B01 still lost theirs this way (hub jobs 163 gap 9, 164 gap 1).
+ */
+function keepsOwnScale(input: { underlay: Underlay; theirs: UnderlayPageScale; mine: Underlay; calibrated: Underlay }): boolean {
+  const { underlay, theirs, mine, calibrated } = input;
+  const before = mine.pageScales.find((scale) => scale.page === underlay.source.page);
+  if (before && Math.abs((underlay.placement.widthIn / theirs.paperInPerWorldIn) / (mine.placement.widthIn / before.paperInPerWorldIn) - 1) > 0.05) return true;
+  if (!underlay.clip || !calibrated.clip) return Boolean(theirs.own) && Boolean(underlay.clip) !== Boolean(calibrated.clip);
+  return !clipsMeet(underlay.clip, calibrated.clip) || (!clipsShare(underlay.clip, calibrated.clip) && Boolean(theirs.own));
 }
 
 function withoutOwn(scale: UnderlayPageScale): UnderlayPageScale {
@@ -3221,14 +3236,14 @@ function applyActionCore(input: {
         now: input.now,
       });
     case "dropDevice":
-      return dropDeviceActionOn({
+      return withDroppedStrobeMatched(document, dropDeviceActionOn({
         document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         sheetId: action.sheetId,
         blockId: action.blockId,
         xIn: action.xIn,
         yIn: action.yIn,
         now: input.now,
-      });
+      }));
     case "unplaceDevices": {
       const ids = new Set(action.deviceIds);
       const missing = action.deviceIds.filter((id) => !document.devices.some((device) => device.id === id));

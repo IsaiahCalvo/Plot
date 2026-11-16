@@ -9,6 +9,8 @@ import { backBox } from "./av-parts.ts";
  * - STI Stopper lockdown station: push contact (C, NO) and an LED pair.
  * - CyberData 011049 SIP/PoE panic button, 4.53 in square, under an STI cover.
  * - Saginaw SCE-8N604LP (8 x 6 x 4 in) and SCE-10N804LP (10 x 8 x 4 in) button boxes.
+ *   EDC's parts: LENSBE3 is "3 buttons plus Reset" (the 4-button box), so LENSBE1, one button plus
+ *   Reset, is the 2-button box (Great Meadows legend, hub job 163 gap 1; Lavallette's calculator BE1, job 131).
  * Heights are Plot's defaults (no code sets them): buttons and boxes 48 in AFF
  * to center (the reach limit), interior strobes 8'-0", exterior strobes 10'-0"
  * over the entrance.
@@ -73,7 +75,7 @@ export function buttonBox(four: boolean): PartSpec {
   return {
     id: "BB", kind: "pushButton", label: four ? "Button Box (4 Buttons)" : "Button Box (2 Buttons)",
     nameLines: [four ? "Button Box: Evacuate, Shelter in Place," : "Button Box: Strobes On, Reset", four ? "Strobes On, Reset (Saginaw SCE-10N804LP)" : "(Saginaw SCE-8N604LP)"],
-    keyText: four ? "Saginaw, NEMA 1 Box with 4 Momentary Buttons, SCE-10N804LP (LENSBE3)" : "Saginaw, NEMA 1 Box with 2 Momentary Buttons, SCE-8N604LP",
+    keyText: four ? "Saginaw, NEMA 1 Box with 4 Momentary Buttons, SCE-10N804LP (LENSBE3)" : "Saginaw, NEMA 1 Box with 2 Momentary Buttons, SCE-8N604LP (LENSBE1)",
     productId: four ? "Saginaw SCE-10N804LP" : "Saginaw SCE-8N604LP",
     size: four ? { w: 10, h: 8, d: 4 } : { w: 8, h: 6, d: 4 }, mount: { heightIn: 48, ref: "floor" }, slot: "wall", face: "both", operable: true, dimension: true,
     terminals: buttons.flatMap((b, i): Terminal[] => [

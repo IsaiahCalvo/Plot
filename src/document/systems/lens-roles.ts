@@ -60,22 +60,23 @@ export function strobeProduct(device: Device): SystemProduct {
   return SYSTEM_PRODUCTS.get(/rect-?16/i.test(deviceField(device, "model")) ? "rect16" : "rect37")!;
 }
 
-/** building: its plan Sheet's building ("" unplaced or one-building job), so strobes land in their own building. */
 /**
  * building: the Sheet's building, else its own site for a Sheet with its own site (job 127: two schools on
  * own-site Sheets shared one strobe pool). site: the own-site Sheet's site, "" on a Sheet of the set's site.
+ * place: the words that name it, the own-site Sheet's site as typed, else the building.
  */
-export type LensDevice = { readonly device: Device; readonly role: LensRole; readonly building?: string; readonly site?: string };
+export type LensDevice = { readonly device: Device; readonly role: LensRole; readonly building?: string; readonly site?: string; readonly place?: string };
 
 type LensSheet = { readonly id: string; readonly building?: string; readonly ownSite?: true; readonly titleBlock?: { readonly site?: string } };
 
 /** Every LENS Device in the job with its role, building and site. */
 export function lensDevices(host: Pick<SystemHost, "stencil" | "typicals" | "devices"> & { readonly sections?: readonly { readonly sheets: readonly LensSheet[] }[] }): LensDevice[] {
-  const sheetOf = new Map<string, { building: string; site: string }>();
+  const sheetOf = new Map<string, { building: string; site: string; place: string }>();
   for (const section of host.sections ?? []) {
     for (const sheet of section.sheets) {
       const site = sheet.ownSite ? `site:${(sheet.titleBlock?.site ?? "").trim().toLowerCase() || sheet.id}` : "";
-      sheetOf.set(sheet.id, { building: (sheet.building ?? "").trim() || site, site });
+      const place = (sheet.ownSite ? (sheet.titleBlock?.site ?? "").trim() : "") || (sheet.building ?? "").trim();
+      sheetOf.set(sheet.id, { building: (sheet.building ?? "").trim() || site, site, place });
     }
   }
   const out: LensDevice[] = [];
@@ -83,7 +84,7 @@ export function lensDevices(host: Pick<SystemHost, "stencil" | "typicals" | "dev
     const role = lensRole(host, device);
     if (!role) continue;
     const at = device.placement.kind === "placed" ? sheetOf.get(device.placement.sheetId) : undefined;
-    out.push({ device, role, building: at?.building ?? "", site: at?.site ?? "" });
+    out.push({ device, role, building: at?.building ?? "", site: at?.site ?? "", ...(at?.place ? { place: at.place } : {}) });
   }
   return out;
 }

@@ -16,3 +16,7 @@
 - 1 FIXED 868b0be7: ACC-INT-HOOD is not bought when the Location, Surface or Wall Type says interior, corridor, suite, hallway or lobby.
 - 2 FIXED 868b0be7 (job 150 gap 1).
 - 3, 4 OPEN.
+
+## FIXED (KAL-606 hand-fix thread, round 2)
+
+3. Already works, now pinned by a test: a Wipeout blanks part of a PDF floor plan. Draw a box over the owner's legend with `plot shape wipeout <job> B01 --box x,y,w,h` (Viewport inches), or WIPEOUT on the desk. On a PDF plan it fills paper white with no outline, sits on the Wipeouts Layer right over the plan on the desk, and prints right after the plan, under everything Plot draws. No cleaned copy of the PDF is needed. Test: test/rebuild-gaps-157-blank.test.ts.

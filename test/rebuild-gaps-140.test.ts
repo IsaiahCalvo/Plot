@@ -30,8 +30,9 @@ describe("rebuild gaps 140-3 to 140-6: the added expansion, strobe Typicals, the
     expect(lens.map((row) => Object.values(row).join("|")).join("\n")).not.toMatch(/\bPlot\b/);
     const file = path.join(root, "F", "F.plt");
     const said = lensChecks(readPlot(file).document as never).map((f) => f.text).join("\n");
-    expect(said).toMatch(/Set ST-I-1-03, ST-I-1-04, ST-I-1-05 and ST-I-1-06 to Type X14/);
-    await ok("device", "set", "F", "ST-I-1-03", "ST-I-1-04", "ST-I-1-05", "ST-I-1-06", "--typical", "library:X14");
-    expect(lensChecks(readPlot(file).document as never).map((f) => f.text).join("\n")).not.toMatch(/to Type X14/);
+    // The four on the expansion took X14 when dropped (job 163 gap 4), so job check asks for no swap.
+    expect(said).not.toMatch(/to Type X14/);
+    const types = Object.fromEntries(((await ok("device", "list", "F")) as any[]).filter((d) => /^ST-I/.test(d.device)).map((d) => [d.device, d.typical]));
+    expect(types).toEqual({ "ST-I-1-01": "X5", "ST-I-1-02": "X5", "ST-I-1-03": "X14", "ST-I-1-04": "X14", "ST-I-1-05": "X14", "ST-I-1-06": "X14" });
   }, 90_000);
 });
