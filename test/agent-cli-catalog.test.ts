@@ -37,7 +37,7 @@ const ALL = [
   "resizeBlockOnSheet", "resizeDevice", "resizeNotes", "resizeShape", "resizeSheetByRatio", "retargetMarker", "rotateShape", "scaleShape",
   "selectCrossing", "selectItems", "selectLasso", "selectMarker", "selectNote", "selectWindow", "setBlockDefaultTypical", "setClosetSetting",
   "setDeviceCable", "setDeviceLinkText", "setDeviceTag", "setDeviceTypical", "setDeviceView", "setDimensionStyle", "setFloorRule", "setFrontCombine",
-  "setHomeCloset", "setLastOpenSheet", "setLayerColor", "setMainCloset", "setMarkerPuff", "setMatchLineTarget", "setPatchingTableStyle",
+  "setHomeCloset", "setRiserStatuses", "setLastOpenSheet", "setLayerColor", "setMainCloset", "setMarkerPuff", "setMatchLineTarget", "setPatchingTableStyle",
   "setRiserSystems", "setSeparateSites", "setRunEnd", "setRunLabel", "setRunLength", "setRunPathway", "setShapeEnd", "setShapeStroke", "setSheetBuilding", "setSheetBuildingFloor",
   "setSheetLayerHidden", "setSheetLayerLocked", "setSheetViewZoom", "setSymbolStyle", "setTagStyle", "setTagFit", "setTextBackground", "levelPlan", "setTextLook", "deleteShapes", "setTextSize", "setTypicalCode",
   "setTypicalWiring", "setUnderlayDisplay", "trimAt", "trimShape", "ungroupSelection", "unlinkDimension", "useProjectSymbolSize",
@@ -159,7 +159,7 @@ type FirstWave = LinkAction["type"] | ClosetAction["type"] | ClosetSettingAction
 export const FIRST_WAVE = {
   addCloset: "closet add", editCloset: "closet edit", deleteCloset: "closet delete", setFloorRule: "closet floor-rule", setHomeCloset: "device set",
   setClosetSetting: "closet wall", setSheetBuilding: "sheet building",
-  setMainCloset: "riser main", addBackbone: "riser backbone add", editBackbone: "riser backbone edit", deleteBackbone: "riser backbone remove", setRiserSystems: "riser systems", setSeparateSites: "riser sites",
+  setMainCloset: "riser main", addBackbone: "riser backbone add", editBackbone: "riser backbone edit", deleteBackbone: "riser backbone remove", setRiserSystems: "riser systems", setRiserStatuses: "riser statuses", setSeparateSites: "riser sites",
   addEquipment: "act", editEquipment: "act", deleteEquipment: "act", addRun: "act", deleteRun: "act", setRunEnd: "act", landRun: "act", landRuns: "act", setRunPathway: "act", setRunLabel: "act", setRunLength: "device cable-length",
   createFrontSheets: "front add", setFrontCombine: "front combine", editFront: "front set", recordIssue: "front revision",
   drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",

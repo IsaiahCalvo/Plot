@@ -63,6 +63,8 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
       const closet = (before.closets ?? []).find((item) => item.id === action.closetId);
       return closet?.name.trim() ? `Send ${floor} to ${closet.name.trim()}` : null;
     }
+    case "setRiserStatuses":
+      return "Change which Devices the riser shows";
     case "setRiserSystems": {
       const was = new Set<RiserSystem>(before.riser?.hiddenSystems ?? []);
       const now = new Set<RiserSystem>(action.hidden);

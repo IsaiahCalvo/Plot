@@ -14,6 +14,7 @@ import {
 } from "./closets.ts";
 import type { CableItem } from "./device-links.ts";
 import type { Device } from "./device.ts";
+import type { DeviceStatus } from "./device-status.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
@@ -32,6 +33,8 @@ export type ClosetAction =
   | { readonly type: "editBackbone"; readonly backboneId: string; readonly fromClosetId?: string; readonly toClosetId?: string; readonly cables?: readonly CableItem[]; readonly lengthFt?: number | null; readonly existing?: boolean }
   | { readonly type: "deleteBackbone"; readonly backboneId: string }
   | { readonly type: "setRiserSystems"; readonly hidden: readonly RiserSystem[] }
+  /** The Device statuses the riser shows (closets.ts RISER_STATUS_DEFAULT when he has not picked). */
+  | { readonly type: "setRiserStatuses"; readonly shown: readonly DeviceStatus[] }
   | { readonly type: "setSeparateSites"; readonly on: boolean }
   | { readonly type: "setSheetBuilding"; readonly sheetId: string; readonly building: string }
   /** Move a group's label on the riser, in inches off where Plot puts it; 0, 0 puts it back. */
@@ -47,7 +50,7 @@ export type ClosetAction =
   /** Put every dragged riser label back where Plot puts it. */
   | { readonly type: "resetRiserLabels" };
 
-const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setSeparateSites", "setSheetBuilding", "moveRiserLabel", "moveRiserLabels", "setRiserLabelWords", "moveRiserCloset", "placeRiserCloset", "resetRiserLabels"]);
+const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setRiserStatuses", "setSeparateSites", "setSheetBuilding", "moveRiserLabel", "moveRiserLabels", "setRiserLabelWords", "moveRiserCloset", "placeRiserCloset", "resetRiserLabels"]);
 
 export function isClosetAction(action: { readonly type: string }): action is ClosetAction {
   return TYPES.has(action.type);

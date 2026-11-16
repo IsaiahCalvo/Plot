@@ -68,7 +68,7 @@ describe("device status", { timeout: 120000 }, () => {
     expect(d.placement.kind === "placed" && [d.placement.xIn, d.placement.yIn]).toEqual([14, 12]);
   });
 
-  it("leaves existing and demolished Devices off cable, BOM, patching and the riser", async () => {
+  it("leaves existing and demolished Devices off cable, BOM and patching; the riser shows existing ones as existing", async () => {
     await ok("device", "status", JOB, "C-1-04", "remove");
     const cable = await cells("cable");
     expect(cable.map((r) => r.From)).toEqual(["C-1-03"]);
@@ -76,8 +76,10 @@ describe("device status", { timeout: 120000 }, () => {
     expect(bom.find((r) => r.Qty && /camera/i.test(r.Description ?? ""))?.Qty ?? bom.find((r) => r.Item !== "Total" && r.Qty === "1")?.Qty).toBe("1");
     const doc = docOf();
     expect(patchingRowsOf(doc).map((r) => r.tag)).toEqual(["C-1-03"]);
+    // The riser shows Existing by default (Isaiah, 2026-11-16; closets.ts RISER_STATUS_DEFAULT), never a removed one.
     const riser = buildRiserModel(doc as never);
-    expect(riser.groups.flatMap((g) => g.deviceIds)).toEqual([byName("C-1-03").id]);
+    expect(riser.groups.flatMap((g) => g.deviceIds).sort()).toEqual([byName("C-1-01").id, byName("C-1-02").id, byName("C-1-03").id].sort());
+    expect(riser.groups.find((g) => g.deviceIds.includes(byName("C-1-01").id))!.head).toMatch(/^To Existing /);
   });
 
   it("marks existing on the Camera Schedule and lists removals on the Demolition List", async () => {
@@ -106,7 +108,7 @@ describe("device status", { timeout: 120000 }, () => {
     expect(later.rows.map((r) => r.cells.Qty)).toEqual(["1"]);
     const doc = docOf();
     expect(patchingRowsOf(doc).map((r) => r.tag)).toEqual([]);
-    expect(buildRiserModel(doc as never).groups.flatMap((g) => g.deviceIds)).toEqual([]);
+    expect(buildRiserModel(doc as never).groups.flatMap((g) => g.deviceIds)).not.toContain(byName("C-1-03").id);
     const cams = await cells("camera");
     expect(cams.map((r) => r["Block Name"])).toContain("C-1-03 (Future)");
   });

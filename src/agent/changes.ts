@@ -113,7 +113,7 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   if (differs(before.stencil, after.stencil)) out.changed.push("Stencil");
   if (differs(before.mountingHeights, after.mountingHeights)) out.changed.push("Mounting heights");
   if (differs(before.front, after.front)) out.changed.push("Front of the set");
-  if (before.riser?.mainClosetId !== after.riser?.mainClosetId || differs(before.riser?.hiddenSystems, after.riser?.hiddenSystems)) out.changed.push("Riser");
+  if (before.riser?.mainClosetId !== after.riser?.mainClosetId || differs(before.riser?.hiddenSystems, after.riser?.hiddenSystems) || differs(before.riser?.statuses, after.riser?.statuses)) out.changed.push("Riser");
   if (differs(before.closetFloorRules, after.closetFloorRules)) out.changed.push("Closet floor rules");
   if (differs(before.overrides, after.overrides)) out.changed.push("Your changes to pages Plot draws");
   if (before.project.name !== after.project.name) out.changed.push(`Project name (now ${after.project.name})`);

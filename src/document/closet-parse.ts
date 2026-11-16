@@ -1,4 +1,4 @@
-import { isRiserSystem, type Backbone, type RiserData } from "./closets.ts";
+import { isRiserSystem, parseRiserStatuses, type Backbone, type RiserData } from "./closets.ts";
 import type { CableItem } from "./device-links.ts";
 
 /**
@@ -40,5 +40,6 @@ export function parseRiserData(value: unknown, closetIds: ReadonlySet<string>, c
   });
   const hiddenSystems = [...new Set(list(value.hiddenSystems).filter(isRiserSystem))];
   // A PLT from before kept the dragged labels here as `labelOffsets`; they move to the overrides store (overrides.ts).
-  return { ...(mainClosetId ? { mainClosetId } : {}), backbones, hiddenSystems, ...(value.separateSites === true ? { separateSites: true as const } : {}) };
+  const statuses = parseRiserStatuses(value.statuses);
+  return { ...(mainClosetId ? { mainClosetId } : {}), backbones, hiddenSystems, ...(statuses ? { statuses } : {}), ...(value.separateSites === true ? { separateSites: true as const } : {}) };
 }

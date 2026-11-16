@@ -1,9 +1,10 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { cableSpecText, parseCableText, type CableItem } from "../document/device-links.ts";
-import { closetPlanOf, isRiserSystem, RISER_SYSTEMS, type Backbone, type RiserSystem } from "../document/closets.ts";
+import { closetPlanOf, isRiserSystem, riserStatusesOf, RISER_STATUS_DEFAULT, RISER_SYSTEMS, type Backbone, type RiserSystem } from "../document/closets.ts";
 import { buildRiserModel, type RiserHost } from "../document/riser/riser-model.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { DEVICE_STATUSES, statusFromWords, type DeviceStatus } from "../document/device-status.ts";
 import { ArgsError, arg, flag, flags, need, num, type Args } from "./args.ts";
 import { AgentRefError, closetName, findClosetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -39,6 +40,7 @@ export function riserView(document: PlotDocument) {
     main: plan.mainId ? name(plan.mainId) : null,
     sheets: allSheets(document).filter(isRiserSheet).map((sheet) => ({ sheet: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
     hidden: plan.hiddenSystems,
+    statuses: riserStatusesOf(document),
     sites: document.riser?.separateSites ? "separate" : "campus",
     systems: RISER_SYSTEMS,
     buildings: model.buildings,
@@ -154,6 +156,26 @@ export const RISER_COMMANDS: Command[] = [
         const shown = show.includes("all") ? new Set<string>(RISER_SYSTEMS) : new Set(show);
         const hidden = new Set<RiserSystem>([...plan.hiddenSystems.filter((s) => !shown.has(s)), ...(hide as RiserSystem[])]);
         return [{ type: "setRiserSystems", hidden: RISER_SYSTEMS.filter((s) => hidden.has(s)) }];
+      }),
+  },
+  {
+    name: "riser statuses",
+    usage: "plot riser statuses <job> (--show existing,remove | --hide existing | --show default) [--include remove] [--exclude future]",
+    summary: `Pick which Devices the riser shows by status: ${DEVICE_STATUSES.join(", ")}. By default it shows ${RISER_STATUS_DEFAULT.join(", ")}; an existing Device draws as "To Existing ...". Head ends, and existing hubs new locks talk to, stay. --show default puts Plot's pick back. --include and --exclude are the same as --show and --hide.`,
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const show = [...flags(args, "show"), ...flags(args, "include")];
+        const hide = [...flags(args, "hide"), ...flags(args, "exclude")];
+        if (!show.length && !hide.length) throw new ArgsError("Say --show existing,remove, --hide existing or --show default");
+        const read = (word: string): DeviceStatus => {
+          const status = statusFromWords(word);
+          if (!status) throw new ArgsError(`"${word}" is not a status. Use: ${DEVICE_STATUSES.join(", ")}, all or default`);
+          return status;
+        };
+        const start = show.includes("default") ? RISER_STATUS_DEFAULT : show.includes("all") ? DEVICE_STATUSES : riserStatusesOf(doc);
+        const shown = new Set<DeviceStatus>([...start, ...show.filter((w) => w !== "default" && w !== "all").map(read)]);
+        for (const status of hide.includes("all") ? DEVICE_STATUSES : hide.map(read)) shown.delete(status);
+        return [{ type: "setRiserStatuses", shown: DEVICE_STATUSES.filter((status) => shown.has(status)) }];
       }),
   },
 ];

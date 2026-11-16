@@ -3,7 +3,7 @@ import { doorPortList } from "../sheet/panel-fields.ts";
 import { planScaleOf } from "../document/plan-furniture.ts";
 import { LICENSE_YEARS, licenseYearsOf } from "../document/set-schedules/license-years.ts";
 import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
-import { closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
+import { closetLabelIn, closetPlanOf, riserStatusesOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, panelPageOf, type PageGo, type PageLink } from "../document/page-sources.ts";
 import { BOARD_SHARE, boardRideOf } from "../document/panel-sheets.ts";
 import { WALL_SHARE, wallRide, wallRideOffered } from "../document/wall-fields/sheets.ts";
@@ -11,6 +11,7 @@ import { isScheduleAlone } from "../document/schedule-placement.ts";
 import { overridesOnSheet } from "../document/overrides-list.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { icon } from "./icons.ts";
+import { DEVICE_STATUSES, statusOf, STATUS_WORDS, type DeviceStatus } from "../document/device-status.ts";
 import { riserSystemsOnJob } from "../document/riser/riser-model.ts";
 import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
@@ -55,7 +56,26 @@ function riserSettings(document: PlotDocument): string {
   const onJob = new Set(riserSystemsOnJob(document));
   const boxes = RISER_SYSTEMS.filter((system) => onJob.has(system) || hidden.has(system)).map((system) => `<label class="p-check pc-check"><input type="checkbox" data-pc-system="${system}" ${hidden.has(system) ? "" : "checked"} ${off} /><span>${esc(RISER_SYSTEM_LABELS[system])}</span></label>`).join("");
   const labels = `<p class="pp-note">Drag a label on the riser to move it. Plot keeps it there.</p>`;
-  return `${main}<p class="pp-note">The riser shows these systems:</p><div class="pc-checks" role="group" aria-label="Systems the riser shows">${boxes}</div>${labels}`;
+  return `${main}<p class="pp-note">The riser shows these systems:</p><div class="pc-checks" role="group" aria-label="Systems the riser shows">${boxes}</div>${statusBoxes(document, off)}${labels}`;
+}
+
+/**
+ * Which Devices the riser shows by status (Isaiah, 2026-11-16: "a toggle or a checklist of what we want to include
+ * on the riser"). Only the statuses this job has, so each box changes the page; the others he picked ride along.
+ */
+function statusBoxes(document: PlotDocument, off: string): string {
+  const onJob = new Set(document.devices.map((device) => statusOf(device)));
+  if (onJob.size < 2 && onJob.has("new")) return "";
+  const shown = new Set(riserStatusesOf(document));
+  const keep = [...shown].filter((status) => !onJob.has(status)).join(",");
+  const boxes = DEVICE_STATUSES.filter((status) => onJob.has(status)).map((status) => `<label class="p-check pc-check"><input type="checkbox" data-pc-status="${status}" ${shown.has(status) ? "checked" : ""} ${off} /><span>${esc(STATUS_WORDS[status])}</span></label>`).join("");
+  return `<p class="pp-note">And these Devices:</p><div class="pc-checks" role="group" aria-label="Devices the riser shows" data-pc-status-keep="${keep}">${boxes}</div>`;
+}
+
+function riserStatusesNow(): DeviceStatus[] {
+  const boxes = [...window.document.querySelectorAll<HTMLInputElement>("[data-page-card] [data-pc-status]")];
+  const keep = (window.document.querySelector<HTMLElement>("[data-page-card] [data-pc-status-keep]")?.dataset.pcStatusKeep ?? "").split(",");
+  return DEVICE_STATUSES.filter((status) => keep.includes(status) || boxes.some((box) => box.dataset.pcStatus === status && box.checked));
 }
 
 /**
@@ -348,6 +368,8 @@ export function installPageCard(): void {
       panelAction.peek()?.({ type: "setLicenseYears", years }, `Buy ${years}-year Verkada licenses`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcSystem) {
       panelAction.peek()?.({ type: "setRiserSystems", hidden: riserSystemsNow() }, "Riser systems changed");
+    } else if (field instanceof HTMLInputElement && field.dataset.pcStatus) {
+      panelAction.peek()?.({ type: "setRiserStatuses", shown: riserStatusesNow() }, "Riser changed");
     }
   });
 }
