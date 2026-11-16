@@ -2,7 +2,7 @@ import { floorLabel } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { fmt, runLengths, typicalOfDevice } from "../systems/host.ts";
 import { sameEdcPart } from "../drawn-part-checks.ts";
-import { lensDevices, LENS_ROLE_WORDS, strobeProduct, type LensRole } from "../systems/lens-roles.ts";
+import { isLens3, lensDevices, LENS_ROLE_WORDS, strobeProduct, type LensRole } from "../systems/lens-roles.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { SYSTEM_PRODUCTS } from "../systems/products.ts";
 import { bubbleCableText, byFloorThenTag, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
@@ -59,7 +59,8 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
     for (const s of load.strobes) landsOn.set(s.id, deviceField(s, "panel").trim() ? load.supply.device.name : `${load.supply.device.name} (auto)`);
   }
   const row = (device: Device, role: LensRole) => {
-    const product = role === "strobeExt" || role === "strobeInt" ? strobeProduct(device) : SYSTEM_PRODUCTS.get(PRODUCT[role]);
+    const lens3 = role === "head2" && isLens3(device);
+    const product = role === "strobeExt" || role === "strobeInt" ? strobeProduct(device) : SYSTEM_PRODUCTS.get(lens3 ? "lens-3" : PRODUCT[role]);
     const amps = supplyText.get(device.id) ?? (product?.steadyA ? fmt(product.steadyA, 2) : "");
     const feet = runs.get(device.id);
     return {
@@ -68,7 +69,7 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
         device.name,
         locationOf(device, host),
         floorLabel(device.buildingFloor),
-        device.description || LENS_ROLE_WORDS[role],
+        device.description || (lens3 ? "LENS-3 Controller and Wireless Base Station" : LENS_ROLE_WORDS[role]),
         product?.maker ?? "",
         deviceField(device, "model") || product?.model || "",
         rowEdcPart(host, device, product?.edcPart ?? ""),

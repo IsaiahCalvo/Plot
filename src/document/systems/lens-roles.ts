@@ -15,6 +15,8 @@ export type LensRole = "headIp" | "head2" | "exp" | "ldbIp" | "ldbWired" | "stro
 const BY_BLOCK: Readonly<Record<string, LensRole>> = {
   "block-lens-ip": "headIp",
   "block-lens-2": "head2",
+  // LENS-3 is the LENS-2 board with the wireless base station (lens-design.md 7): the same strobe circuits and 66 block.
+  "block-lens-3": "head2",
   "block-exp": "exp",
   "block-ldb": "ldbIp",
   "block-ldb-wired": "ldbWired",
@@ -43,10 +45,20 @@ export function lensRole(host: Pick<SystemHost, "stencil" | "typicals">, device:
   if (prefix === "LDS") return "ldbWired";
   if (prefix === "RSS") return "rss";
   const code = typicalCodeOf(host, device);
-  if (prefix === "LENS") return /lens-?2/i.test(model) || ["X10", "X11", "X12"].includes(code) ? "head2" : "headIp";
+  if (prefix === "LENS") return /lens-?[23]|lensbase[23]/i.test(model) || ["X10", "X11", "X12"].includes(code) ? "head2" : "headIp";
   if (prefix === "LDB") return code === "X2" || code === "X10" || /stopper|wired|ss2/i.test(model) ? "ldbWired" : "ldbIp";
   if (prefix === "BB") return code === "X4" || /4|lensbe3|sce-10/i.test(model) ? "bb4" : "bb2";
   return BY_CODE[code] ?? null;
+}
+
+/** A LENS-3 head end: its Block, or LENS-3 or LENSBASE3A typed for its model (Amity Orange, blind test 04). */
+export function isLens3(device: Pick<Device, "blockId" | "fields">): boolean {
+  return device.blockId === "block-lens-3" || /\blens-?3\b|lensbase3/i.test(deviceField(device, "model"));
+}
+
+/** The head end's own words: LENS-3 prints as itself, never as the LENS-2 board it is built on. */
+export function headName(device: Pick<Device, "blockId" | "fields">, role: LensRole): string {
+  return isLens3(device) ? "LENS-3" : role === "head2" ? "LENS-2" : "LENS IP";
 }
 
 export const isHead = (role: LensRole | null): role is "headIp" | "head2" => role === "headIp" || role === "head2";

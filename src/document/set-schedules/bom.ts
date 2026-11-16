@@ -28,6 +28,7 @@ import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { WallFieldHost } from "../wall-fields/closets.ts";
 import { PAGING_PRODUCTS } from "../systems/paging-products.ts";
+import { LENS3_BLOCK_PARTS } from "../systems/lens-products.ts";
 import { stationPorts, stationScheduleDevices } from "./paging.ts";
 import { inExistingRack, PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
@@ -39,9 +40,9 @@ import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
-import { LENS_2_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
+import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
-import { lensDevices } from "../systems/lens-roles.ts";
+import { isLens3, lensDevices } from "../systems/lens-roles.ts";
 import { GEAR, type Equipment } from "../wall-fields/catalog.ts";
 import type { BomItem } from "../bom-items.ts";
 import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
@@ -381,7 +382,7 @@ function boughtModel(device: Device, row: Typical["parts"][number] | undefined, 
 
 /** The LENS cabinet a Block with the LENS panel figure stands for: an expansion, a LENS-2, else the LENS IP head end. */
 function lensCabinet(block: string): Equipment {
-  return /^EXP\b/i.test(block) ? LENS_EXP : /LENS-?2/i.test(block) ? LENS_2_HEAD : LENS_IP_HEAD;
+  return /^EXP\b/i.test(block) ? LENS_EXP : /LENS-?3/i.test(block) ? LENS_3_HEAD : /LENS-?2/i.test(block) ? LENS_2_HEAD : LENS_IP_HEAD;
 }
 
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
@@ -440,6 +441,15 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       if (cabinet) {
         const [cabinetMaker, cabinetPart] = splitMaker(cabinet.maker, bucket.model || cabinet.partNumber, makers);
         return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), cabinet.description, cabinetMaker, cabinetPart, String(bucket.devices.length), floorsText(bucket.devices, host)] };
+      }
+      // A LENS-3 wireless part has no Typical (no maker publishes its terminals): its Block names EDC's part, or the
+      // parts to pick from when the quote sells more than one (Amity Orange, blind test 04: they printed "Equipment").
+      const lens3 = !typical ? LENS3_BLOCK_PARTS[bucket.devices[0]?.blockId ?? ""] : undefined;
+      const picked = lens3 && bucket.model ? lens3.find((id) => systemProduct(id).model.toUpperCase() === bucket.model.trim().toUpperCase()) : undefined;
+      if (lens3 && (!bucket.model || picked)) {
+        const own = picked ? systemProduct(picked) : lens3.length === 1 ? systemProduct(lens3[0]!) : null;
+        const words = own ? own.description : `${systemProduct(lens3[0]!).description.replace(/^LENS-3 (Indoor |Small )?/, "LENS-3 ")}, model to pick: ${lens3.map((id) => systemProduct(id).model).join(", ")}`;
+        return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), words, own?.maker ?? "", own?.model ?? "", String(bucket.devices.length), floorsText(bucket.devices, host)] };
       }
       if (!typical && bucket.devices.every((device) => isDeskStation(host, device))) {
         return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${deskIpad(bucket.model).description}`, deskIpad(bucket.model).maker, deskIpad(bucket.model).part, String(bucket.devices.length), floorsText(bucket.devices, host)] };
@@ -775,10 +785,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const typed = (re: RegExp) => [...typedItems].some((item) => re.test(item)) || [...parts.values()].some((entry) => entry.systems.has("LENS") && re.test(entry.part.toUpperCase()));
     const pages = devices.some((device) => isWork(device) && deviceSystem(host, device) === "Paging");
     const doors = devices.some((device) => isWork(device) && blockOf(host, device)?.categoryId === "doors");
+    // A LENS-3 head end's phone tie is LENSINTTEL3 (Amity's LENS-3 quote, 2025-05-27; its LENS-2 quote sells LENSINTTEL2).
+    const tel = heads.every((device) => isLens3(device)) ? "LENSINTTEL3" : "LENSINTTEL2";
     const lensRows: readonly (readonly [RegExp, string, string, boolean])[] = [
       [/\bLENSUPS1500/, "LENSUPS1500a", "Uninterruptible Power Supply (1500a), for the LENS head end", true],
       [/\bLENSUPSSHELF\b/, "LENSUPSshelf", "Wall Mount Shelf for the 1500a UPS", true],
-      [/\bLENSINTTEL/, "LENSINTTEL2", "LENS Non-Mitel Telephone Integration (lockdown extension)", true],
+      [/\bLENSINTTEL/, tel, "LENS Non-Mitel Telephone Integration (lockdown extension)", true],
       [/\bLENSINTPAG/, "LENSINTPAG1", "LENS Paging System Integration", pages],
       [/\bLENSACI\b/, "LENSACI", "LENS Access Control Integration", doors],
     ];

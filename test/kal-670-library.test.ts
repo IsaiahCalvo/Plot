@@ -9,6 +9,12 @@ import { applyAction, type PlotAction, type PlotDocument } from "../src/document
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { bomSchedule } from "../src/document/set-schedules/bom.ts";
 import { edcSoldAs, productNamedIn } from "../src/document/systems/products.ts";
+import { lensDevices } from "../src/document/systems/lens-roles.ts";
+import { lensRiser } from "../src/document/systems/lens-riser.ts";
+import { lensWall } from "../src/document/gear-model/lens-head.ts";
+import { closetsOf } from "../src/document/wall-fields/closets.ts";
+import { setScheduleOf } from "../src/document/set-schedules/index.ts";
+import { blockPlainName } from "../src/document/block-words.ts";
 
 const act = (document: PlotDocument, ...actions: PlotAction[]): PlotDocument => actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
 const drop = (blockId: string, xIn: number): PlotAction => ({ type: "dropDevice", sheetId: "B1", blockId, xIn, yIn: 5 }) as PlotAction;
@@ -73,5 +79,45 @@ describe("LENSSPKR2 is Bogen's S86T725PG8WVR (blind test 05)", () => {
     expect(row[2]).toContain("EDC LENSSPKR2");
     expect(row[3]).toBe("Bogen");
     expect(row[5]).toBe("2");
+  });
+});
+
+describe("LENS-3 (blind test 04, Amity Orange)", () => {
+  const orange = (): PlotDocument => {
+    let doc = act(newProjectDocument({ name: "Orange" }), drop("block-lens-3", 2), drop("block-st-i", 4), drop("block-lens3-wr", 6), drop("block-lens3-wr", 7), drop("block-lens3-horn", 8), drop("block-lens3-solar", 9), drop("block-lens3-ant", 10));
+    doc = model(doc, 3, "LENSWRO1");
+    return doc;
+  };
+
+  it("is the LENS-2 board with the wireless base station: same strobe circuits, its own name", () => {
+    const doc = orange();
+    expect(lensDevices(doc).find((x) => x.device.blockId === "block-lens-3")?.role).toBe("head2");
+    const riser = lensRiser(doc);
+    expect(riser.title).toBe("LENS-3 Riser");
+    expect(riser.boxes.find((b) => b.id === "head")?.text).toContain("LENS-3 Controller");
+    const wall = lensWall(doc as never, closetsOf(doc as never))!;
+    expect(wall.boxes[0]!.equipment.partNumber).toBe("LENSBASE3A");
+    const head = setScheduleOf(doc as never, "lens").groups[0]!.rows[0]!.cells;
+    expect(head.slice(3, 7)).toEqual(["LENS-3 Controller and Wireless Base Station", "Eastern DataComm", "LENS-3", "LENSBASE3A"]);
+  });
+
+  it("buys each wireless part by EDC's number, and names the choices where the quote sells more than one", () => {
+    const rows = blockRows(orange());
+    const part = (block: string) => rows.filter((cells) => cells[0] === block).map((cells) => [cells[2], cells[4]]);
+    expect(part("LENS-3")).toEqual([["LENS-3 Controller Cabinet with Wireless Notification Base Station", "LENSBASE3A"]]);
+    expect(part("WHN")).toEqual([["LENS-3 Wireless Horn Speaker (Indoor/Outdoor)", "LENSHORN1"]]);
+    expect(part("ANT")).toEqual([["LENS-3 Large Antenna Assembly", "LENSANTEXT"]]);
+    expect(part("WR")).toContainEqual(["LENS-3 Outdoor RF Receiver", "LENSWRO1"]);
+    expect(part("WR")).toContainEqual(["LENS-3 RF Receiver, model to pick: LENSWRI1, LENSWRO1, LENSWRPAG", ""]);
+    expect(part("SPC")).toEqual([["LENS-3 Solar Panel Charger, model to pick: LENSSP1, LENSSP3", ""]]);
+    const parts = bomSchedule(orange()).groups.flatMap((group) => group.rows.map((row) => row.cells[4]));
+    expect(parts).toContain("LENSINTTEL3");
+    expect(parts).not.toContain("LENSINTTEL2");
+  });
+
+  it("reads each wireless Block by its job on the Legend", () => {
+    const blocks = defaultStencil().blocks;
+    const word = (id: string) => { const block = blocks.find((b) => b.id === id)!; return blockPlainName(block, block.name); };
+    expect([word("block-lens3-wr"), word("block-lens3-horn"), word("block-lens3-solar"), word("block-lens3-ant")]).toEqual(["LENS-3 RF Receiver", "LENS-3 Wireless Horn", "LENS-3 Solar Panel Charger", "LENS-3 Antenna"]);
   });
 });

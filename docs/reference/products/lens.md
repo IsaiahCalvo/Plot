@@ -113,3 +113,25 @@ Plot: paging product `lensspkr2`. A speaker Device typed LENSSPKR2 (or BOG-S86T7
 ## LENSSPKR8 and LENSSPKR12
 
 NWR7's meeting notes (ClickUp, 2025-06-11) list "Wall Speakers ... LENSSPKR8" and "Outdoor Horns ... LENSSPKR12". That matches the calculator's LENSSPKR8 above. Neither source names a maker part for either, so LENSSPKR8 stays EDC's own stock in Plot and LENSSPKR12 is not added.
+
+## LENS-3 (KAL-670, Amity Orange)
+
+Sources: Amity Regional SD 5 LENS and PA System Solution Summary (2025-05-27), the Orange LENS-3 System Surveyor report (2025-06-24) and NWR7's meeting notes (ClickUp, 2025-06-11). Every part is sold by EDC's own number. No maker, model, size, current draw or terminal is published for any of them.
+
+| EDC part | Quote words | Plot |
+|---|---|---|
+| LENSBASE3A | LENS 3 Bundle: controller with customer configuration, wireless notification base station, Stopper station with cable run, lockdown plus 3 custom announcements, ATS signboard and integrator | Block LENS-3 (tag LENS), product `lens-3`. Built on the LENS-2 board (lens-design.md 7), so it takes the LENS-2 strobe circuits, X10 and X11. Wall layout box at the LENS-2 cabinet's size: the base station's size is not published |
+| LENSANTEXT | LENS-3 Large Antenna Assembly | Block ANT |
+| LENSWRI1 | Indoor RF Receiver | Block WR, Model LENSWRI1 |
+| LENSWRO1 | Outdoor RF Receiver ("LENS 3 Wireless Receiver (Pole)" on the survey) | Block WR, Model LENSWRO1 |
+| LENSWRPAG | Indoor RF Receiver for LENS 3 Paging Int. | Block WR, Model LENSWRPAG |
+| LENSSP1, LENSSP3 | Small and Large Solar Panel Charger ("LENS 3 Pole Solar Panel") | Block SPC, Model picks one |
+| LENSHORN1 | Wireless Horn Speaker (Indoor/Outdoor) ("LENS 3 Wireless Horn") | Block WHN |
+| LENSINTTEL3 | Non-Mitel Integration (the LENS-2 quote sells LENSINTTEL2) | Bought with a LENS-3 head end |
+
+Left out, for want of a source: Typicals for the receiver, horn, solar panel and antenna (no terminals, cable or mounting published), the radio's maker (lens-design.md calls Visiplex likely, from one call note, not a document), and the base station's own wiring.
+
+## Amity paging extras (left out)
+
+- Bell controller: Amity's paging quote sells LENSBELLWM, "ASAPLING Wall Mount Bell Controller". It names Sapling but no model, so Plot adds no part for it.
+- VoIP phone: LENSNQPHONB is Bogen NQ-T1000, "Nyquist VoIP Phone - LCD Display". Not added here: no Bogen document for the NQ-T1000 was read.
