@@ -619,12 +619,45 @@ function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
   // On its own Wi-Fi gateway at the pole: no cable home, so no row (Denville, hub job 55).
   if (onOwnGateway(device)) return [];
   // Sent to no closet, a cable still to choose is no cable: no TBD row (Cape May gap 17).
-  const runs = device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device);
+  const runs = insideCoaxRuns(host, device, device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device));
   // Sent to no closet (a solar camera with its own power and LTE): no cable to choose, so no TBD row (Cape May gap 17).
   if (runs.length > 0 || device.cable?.kind === "none" || device.homeClosetId === NO_HOME_CLOSET || !(CABLED.has(blockOf(host, device)?.categoryId ?? "") || typicalOf(host, device))) return runs;
   // No cable and no Typical yet: the row carries the Device's own tag and says TBD for both.
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device) || "TBD", ...whereOf(host, device, null) };
   return [{ ...base, code: "TBD", composite: "", tag: device.name, to: "", terminations: "", fromWiring: false }];
+}
+
+/**
+ * A booster with no antenna Devices on the plan (a plan-less add-on: Woodbury West End, hub job 103 gap 6, 3 donor and 7
+ * indoor runs collapsed into one J2 row with no far end): its Typical's own coax runs, donor to surge to amplifier and
+ * amplifier through its taps and splitters to each dome, each get a row in place of that one. Each run keeps the tag of
+ * its group (DN or IN, the label on the group's first run) and names both ends. Their length is the installer's to
+ * measure, so no row prints a length. A booster whose antennas are Devices keeps its trunk (device-chain.ts).
+ */
+function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[]): CableRun[] {
+  const typical = typicalOf(host, device);
+  const wiring = typical?.wiring;
+  const coax = (wiring?.cables ?? []).filter((cable) => /^J2$/i.test(cable.code) && cable.from && cable.plugTo);
+  const at = runs.findIndex((run) => /^J2$/i.test(run.code));
+  if (!wiring || coax.length < 2 || at < 0) return runs;
+  if ([...deviceChains(host).links.values()].some((link) => link.kind === "coax" && link.feed === device.name)) return runs;
+  const rule = typical?.cableLabelRule ?? "";
+  const names = new Map<string, string>();
+  const labelOfPart = (id: string): string => wiring.parts.find((part) => part.id === id)?.label ?? id;
+  for (const part of wiring.parts) {
+    const same = wiring.parts.filter((one) => one.label === part.label);
+    names.set(part.id, same.length > 1 ? `${part.label} ${same.indexOf(part) + 1}` : part.label);
+  }
+  const first = runs[at]!;
+  let label = "";
+  const inside = coax.map((cable): CableRun => {
+    label = cable.label ?? label;
+    const tag = label ? cableTag(labelOf({ ...cable, label }, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf({ ...cable, label }, rule, device))) : first.tag;
+    const from = names.get(cable.from!) ?? labelOfPart(cable.from!);
+    const to = names.get(cable.plugTo!) ?? labelOfPart(cable.plugTo!);
+    return { ...first, code: cable.code, composite: "", tag, to, terminations: `${from} to ${to}`, fromWiring: true, length: "", feet: null, pathway: "Inside the booster's Typical: field measure", runId: undefined, part: undefined, tbd: undefined, asked: undefined };
+  });
+  return [...runs.slice(0, at), ...inside, ...runs.slice(at + 1).filter((run) => !/^J2$/i.test(run.code))];
 }
 
 function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {

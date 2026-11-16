@@ -50,7 +50,7 @@ describe("KAL-627: closet racks and gear", () => {
       await ok("closet", "add", "K", "--floor", "1", "--name", "MDF");
       await ok("device", "add", "K", "--block", "C", "--sheet", "B01", "--at", "5,5");
       const rack = async () => (await bomRows(ok, "K")).find((r: any) => /rack/i.test(r.Description ?? "") && r.Manufacturer !== "");
-      for (const [choice, part] of [["8", "EWR-8-17SD"], ["12", "EWR-12-17SD"], ["18", "DWR-18-17PD"], ["18f", "SR18UB"]] as const) {
+      for (const [choice, part] of [["8", "EWR-8-17SD"], ["12", "EWR-12-17SD"], ["18", "SRW18USDP"], ["18f", "SR18UB"]] as const) {
         await ok("closet", "wall", "K", "MDF", "--rack", choice);
         expect((await rack())?.["Part Number"], choice).toBe(part);
       }

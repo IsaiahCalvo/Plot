@@ -38,17 +38,25 @@ describe("G02's wall words at Schneider's 6 pt", () => {
     expect(pt11Of(TEXT.body * wall.scale)).toBeCloseTo(6, 2);
   });
 
-  it("sets the key on the left and the tables beside it, in order, under the wall", () => {
-    const { cols } = wallItems("G2");
-    const prims = cols[0]!.column.drawing.prims;
+  it("sets the key and the tables beside the wall, in order, clear of the rack", () => {
+    // Since the 18U rack is the SRW18USDP (35.61 in, job 76), the ACP fits under it and the MDF wall is one plywood:
+    // too narrow for the tables side by side under it, so G02 prints them beside the drawing (look pass 5).
+    const { cols, items } = wallItems("G2");
+    const wall = items.find((i) => i.typicalId === cols[0]!.id)!;
+    expect(wall.column.box.w).toBeCloseTo(cols[0]!.beside!.box.w, 6);
+    expect(wall.column.box.h).toBeCloseTo(cols[0]!.beside!.box.h, 6);
+    const prims = wall.column.drawing.prims;
+    const gear = prims.flatMap((p) => (p.t === "rect" && p.tag?.startsWith("gear:") ? [p.x + p.w] : []));
+    expect(gear.length).toBeGreaterThan(0);
+    const right = Math.max(...gear);
     const key = textOf(prims, "keyHead")[0]!;
     const titles = textOf(prims, "tableTitle");
     expect(titles.map((t) => t.s)).toEqual(["Current (120 VAC)", "Terminations"]);
-    // The key heads the left column; the current table starts level with it on the right, the terminations under that.
-    expect(titles[0]!.x).toBeGreaterThan(key.x + 2);
-    expect(titles[0]!.y).toBeCloseTo(key.y, 6);
-    expect(titles[1]!.x).toBeCloseTo(titles[0]!.x, 6);
-    expect(titles[1]!.y).toBeGreaterThan(titles[0]!.y);
+    for (const t of [key, ...titles]) expect(t.x).toBeGreaterThan(right);
+    expect(titles[1]!.y > titles[0]!.y || titles[1]!.x > titles[0]!.x).toBe(true);
+    // The wall with its tables ends before the rack begins.
+    const rack = items.find((i) => i.typicalId === cols[1]!.id)!;
+    expect(wall.x + wall.column.box.w * wall.scale).toBeLessThan(rack.x);
   });
 
   it("keeps a rack's key and table one under the other", () => {

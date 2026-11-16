@@ -120,12 +120,13 @@ describe("wall layout gear overrides", { timeout: 60000 }, () => {
     expect(doc.overrides).toBeUndefined();
     const lps = () => packWall(mdf(doc).wall).placed.find((p) => p.item.tag === "LPS-1-01")!;
     const before = lps();
-    doc = run(doc, offsetActions(mdf(doc), findBox(mdf(doc), "LPS-1-01"), { dxIn: 6, dyIn: 10 }));
-    expect([lps().x - before.x, lps().y - before.y]).toEqual([6, 10]);
+    // 4 in right: the LPS sits 5.27 in from the plywood's edge since the 18U rack shrank to the SRW18USDP and the ACP fits under it.
+    doc = run(doc, offsetActions(mdf(doc), findBox(mdf(doc), "LPS-1-01"), { dxIn: 4, dyIn: 10 }));
+    expect([lps().x - before.x, lps().y - before.y]).toEqual([4, 10]);
     doc = run(doc, byActions(mdf(doc), findBox(mdf(doc), "LPS-1-01"), true));
     const row = enclosureScheduleRows(doc).find((one) => one.name === "LPS-1-01")!;
     expect(row.notes).toBe("By others");
-    expect(overridesOnSheet(doc, sheet(doc, "G1")).map((one) => one.words)).toEqual(["Moved LPS-1-01 in MDF (120) 6 in right, 10 in down", "By others: LPS-1-01 in MDF (120)"]);
+    expect(overridesOnSheet(doc, sheet(doc, "G1")).map((one) => one.words)).toEqual(["Moved LPS-1-01 in MDF (120) 4 in right, 10 in down", "By others: LPS-1-01 in MDF (120)"]);
     // Setting Plot's own value drops the change.
     doc = run(doc, offsetActions(mdf(doc), findBox(mdf(doc), "LPS-1-01"), { dxIn: 0, dyIn: 0 }));
     doc = run(doc, byActions(mdf(doc), findBox(mdf(doc), "LPS-1-01"), false));
