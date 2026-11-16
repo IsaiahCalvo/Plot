@@ -75,7 +75,7 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // enclosure, lockable perforated front door, hinged back. 35.61 H x 23.5 W x 25.98 D in, 250 lb (Tripp Lite SRW18USDP
   // data sheet, read 2026-11-16). No EDC job bought Middle Atlantic's DWR-18. 18U wall racks on EDC jobs: Rocket 146,
   // Center Square 157, Gamers Choice 76.
-  RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Tripp Lite", description: "SmartRack 18U UPS-Depth Wall-Mount Rack Enclosure Cabinet, Lockable Perforated Door, Hinged Back", partNumber: "SRW18USDP", size: { h: 35.61, w: 23.5, d: 25.98 }, units: 18 },
+  RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Tripp Lite", description: "SmartRack Wall-Mount Rack, 18U, UPS Depth, Perforated Door", partNumber: "SRW18USDP", size: { h: 35.61, w: 23.5, d: 25.98 }, units: 18 },
   RACK40: { id: "RACK40", kind: "rack", label: "Wall Rack, 40U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 40U", partNumber: "11792-712", size: { h: 78.1, w: 21.7, d: 12.2 }, units: 40 },
   // Floor-standing cabinets for a closet whose gear wants a full enclosure (St John's gap 7: the design buys a
   // Tripp Lite SR25UB in each closet). Sizes from Tripp Lite's SmartRack data sheets, H x W x D in inches.
