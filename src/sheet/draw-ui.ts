@@ -470,6 +470,44 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
  * Place the next point from a typed distance. Angle matches the status readout:
  * 0 is to the right, and positive degrees go up the page.
  */
+/** The point a typed length (and angle, else toward the pointer) puts from `origin`. Angle counts up from east. */
+export function typedSpanPoint(origin: Point, cursor: Point | null | undefined, distanceIn: number, angleDeg: number | null): Point {
+  const rad =
+    angleDeg == null || Number.isNaN(angleDeg)
+      ? cursor
+        ? Math.atan2(-(cursor.yIn - origin.yIn), cursor.xIn - origin.xIn)
+        : 0
+      : (angleDeg * Math.PI) / 180;
+  return { xIn: origin.xIn + Math.cos(rad) * distanceIn, yIn: origin.yIn - Math.sin(rad) * distanceIn };
+}
+
+/**
+ * A length typed in the command bar before Enter. Rayon and AutoCAD's dynamic
+ * input draw the rubber band at the typed length while you type; Plot drew it
+ * to the pointer, so "10" showed 36'-4" until Enter (polish 3). Held for the
+ * run's current point only: placing a point or a new run lets it go.
+ */
+let typedLock: { span: number; angle: number | null; count: number; start: Point } | null = null;
+const TYPED_LOCK_TOOLS: ReadonlySet<string> = new Set(["line", "arrow", "polyline", "polygon", "divider", "matchline", "pathway"]);
+
+export function setTypedPreview(distanceIn: number | null, angleDeg: number | null): void {
+  const start = session?.points[0];
+  typedLock = session && start && distanceIn !== null && distanceIn > 0 && TYPED_LOCK_TOOLS.has(session.tool)
+    ? { span: distanceIn, angle: angleDeg !== null && Number.isFinite(angleDeg) ? angleDeg : null, count: session.points.length, start }
+    : null;
+}
+
+/** The preview's last point at the typed length, when a length is typed for this point. */
+export function lockTypedSpan(live: DrawSession, pts: Point[]): Point[] {
+  const lock = typedLock;
+  const start = live.points[0];
+  if (!lock || !start || !live.cursor || live.arcThrough || !TYPED_LOCK_TOOLS.has(live.tool)) return pts;
+  if (live.points.length !== lock.count || !samePoint(start, lock.start, 1e-9) || pts.length !== live.points.length + 1) return pts;
+  const origin = live.points[live.points.length - 1]!;
+  // The same point Enter places (commitTypedSpan): toward the pointer itself.
+  return [...pts.slice(0, -1), typedSpanPoint(origin, live.cursor, lock.span, lock.angle)];
+}
+
 export function commitTypedSpan(distanceIn: number, angleDeg: number | null): DrawCommit | null {
   // On a tracking guide, the length runs along it from where the guide starts:
   // AutoCAD's direct distance entry. From a picked-up point it places the point
@@ -497,17 +535,7 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
   if (!origin) {
     return null;
   }
-  const cursor = session.cursor;
-  const rad =
-    angleDeg == null || Number.isNaN(angleDeg)
-      ? cursor
-        ? Math.atan2(-(cursor.yIn - origin.yIn), cursor.xIn - origin.xIn)
-        : 0
-      : (angleDeg * Math.PI) / 180;
-  const next = {
-    xIn: origin.xIn + Math.cos(rad) * distanceIn,
-    yIn: origin.yIn - Math.sin(rad) * distanceIn,
-  };
+  const next = typedSpanPoint(origin, session.cursor, distanceIn, angleDeg);
   if (neededPoints(session) !== 2) {
     // A run (Polyline, Polygon, Arc...) takes the typed point as its next one and keeps going.
     const done = addDrawPoint(next);
@@ -1169,7 +1197,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   if (!live) {
     return;
   }
-  const pts = previewPoints(live);
+  const pts = lockTypedSpan(live, previewPoints(live));
   const stroke = defaultStroke(live.stroke);
   if (live.tool === "pathway") {
     // The kind's real look, so the route reads before it is placed.

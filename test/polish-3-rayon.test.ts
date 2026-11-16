@@ -58,3 +58,33 @@ describe("An edit command's length pill shows its whole hint", () => {
     expect(width).toBeGreaterThanOrEqual(180);
   });
 });
+
+describe("A typed length shows on the rubber band before Enter", () => {
+  it("draws the preview at the typed length toward the pointer, then lets go at the next point", async () => {
+    const { addDrawPoint, currentDrawSession, ensureDrawSession, lockTypedSpan, resetDrawSession, setTypedPreview } = await import("../src/sheet/draw-ui.ts");
+    const { defaultStroke } = await import("../src/document/shapes.ts");
+    const p = (xIn: number, yIn: number) => ({ xIn, yIn });
+    try {
+      ensureDrawSession({ sheetId: "B1", tool: "polyline", circle: "radius", arc: "3point", stroke: defaultStroke() });
+      addDrawPoint(p(1, 1));
+      const live = currentDrawSession()!;
+      live.cursor = p(5, 1);
+      expect(lockTypedSpan(live, [p(1, 1), p(5, 1)])).toEqual([p(1, 1), p(5, 1)]);
+      setTypedPreview(2, null);
+      expect(lockTypedSpan(live, [p(1, 1), p(5, 1)]).at(-1)).toEqual(p(3, 1));
+      // A typed angle wins over the pointer: 90° is straight up the page.
+      setTypedPreview(2, 90);
+      const up = lockTypedSpan(live, [p(1, 1), p(5, 1)]).at(-1)!;
+      expect(up.xIn).toBeCloseTo(1, 9);
+      expect(up.yIn).toBeCloseTo(-1, 9);
+      // The next point is drawn to the pointer again.
+      addDrawPoint(p(3, 1));
+      live.cursor = p(3, 4);
+      expect(lockTypedSpan(live, [p(1, 1), p(3, 1), p(3, 4)]).at(-1)).toEqual(p(3, 4));
+      setTypedPreview(null, null);
+    } finally {
+      setTypedPreview(null, null);
+      resetDrawSession();
+    }
+  });
+});
