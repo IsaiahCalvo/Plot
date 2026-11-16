@@ -31,7 +31,7 @@ describe("UI audit 14", { timeout: 60000 }, () => {
     expect(resolveNoteText(gone, "See {sheet:legend} for symbols.").text).toBe("See the Legend for symbols.");
     const words = setWarnings(gone).filter((w) => w.kind === "noteRef").map(setWarningText);
     expect(words).toHaveLength(1);
-    expect(words[0]).toMatch(/^Note \d+ on B01 points at the Legend, and the set has none\. It prints "the Legend" instead\.$/);
+    expect(words[0]).toMatch(/^Keynote \d+ on B01 points at the Legend, and the set has none\. It prints "the Legend" instead\.$/);
   });
 
   it("still lets general note 3 say \"the riser\" before a job has one", () => {
@@ -76,7 +76,7 @@ describe("UI audit 14", { timeout: 60000 }, () => {
     const tiled = { ...sample(), typicals: sample().typicals.map((t) => (t.id === typical.id ? { ...t, notes: [...t.notes, "Hang the pendant from the T-bar grid above the lay-in tile."] } : t)) };
     const cell = (doc: PlotDocument) => {
       const table = tableRows(setScheduleOf(doc, "camera"));
-      return table.find((r) => r[table[0]!.indexOf("Device Name")] === "C-1-09")![table[0]!.indexOf("Ceiling Type")];
+      return table.find((r) => r[table[0]!.indexOf("Block Name")] === "C-1-09")![table[0]!.indexOf("Ceiling Type")];
     };
     expect(cell(sample())).toBe("");
     expect(cell(tiled)).toBe("Acoustical");

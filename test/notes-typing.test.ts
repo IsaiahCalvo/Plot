@@ -75,10 +75,10 @@ async function openSheetWithNotes(page: Page): Promise<void> {
   await page.fill("#job-folder", `notes-${Date.now()}`);
   await page.click("#create");
   await page.waitForSelector("[data-desk='sheet']");
-  await page.click('[aria-label="Notes"] >> visible=true');
+  await page.click('[aria-label="Keynotes"] >> visible=true');
   // A new floor plan starts with the general notes: delete them, as he would, for a fresh list.
   await page.click("[data-nl-delete]");
-  await page.click('button:has-text("Place Notes frame")');
+  await page.click('button:has-text("Place Keynotes frame")');
   await page.waitForSelector(".left-panel [data-nl-text]");
 }
 
@@ -149,9 +149,9 @@ describe("typing Notes", () => {
     await page.waitForFunction(() => document.querySelectorAll(".left-panel [data-nl-text]").length === 3);
     await page.keyboard.press("Backspace");
     await page.waitForFunction(() => document.querySelectorAll(".left-panel [data-nl-text]").length === 2);
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label")), { timeout: 10_000 }).toBe("Note 2");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label")), { timeout: 10_000 }).toBe("Keynote 2");
     await page.keyboard.press("ArrowUp");
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label")), { timeout: 10_000 }).toBe("Note 1");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label")), { timeout: 10_000 }).toBe("Keynote 1");
     // Place marker uses the picked note, and stays armed for another.
     await page.click('.left-panel button:has-text("Place keynote")');
     const frame = await page.locator("[data-viewport]").boundingBox();

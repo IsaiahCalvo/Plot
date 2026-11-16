@@ -63,7 +63,7 @@ describe("Notes frame", () => {
 
   it("rejects a second Notes frame on the same Sheet", () => {
     const document = addNotes(withSheet());
-    expect(() => applyAction({ document, action: { type: "addNotes", sheetId: "B1" } })).toThrow(/already has Notes/);
+    expect(() => applyAction({ document, action: { type: "addNotes", sheetId: "B1" } })).toThrow(/already has Keynotes/);
   });
 
   it("moves and resizes on the paper without touching the Underlay or title block", () => {

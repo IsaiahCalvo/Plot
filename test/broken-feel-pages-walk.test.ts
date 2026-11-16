@@ -668,10 +668,10 @@ describe("keys on the pages Plot draws, in the browser", () => {
     // Typed long, so the field's words differ from the rounded number the card shows.
     await page.keyboard.type(`${(Number(was) + 2).toFixed(2)}0001`);
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => /Move Block/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
+    await page.waitForFunction(() => /Move (?:Device|Block)/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? ""));
     for (const way of ["undo", "redo", "undo"] as const) {
       await page.locator(`.strip-btn[data-history=${way}]`).click();
-      await page.waitForFunction((moved) => /Move Block/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? "") === moved, way === "redo", { timeout: 5000 }).catch(async () => { throw new Error(way + " label: " + (await page.evaluate(() => [...document.querySelectorAll("[data-history]")].map((b) => b.className + "=" + b.getAttribute("aria-label")).join(" | ")))); });
+      await page.waitForFunction((moved) => /Move (?:Device|Block)/.test(document.querySelector(".strip-btn[data-history=undo]")?.getAttribute("aria-label") ?? "") === moved, way === "redo", { timeout: 5000 }).catch(async () => { throw new Error(way + " label: " + (await page.evaluate(() => [...document.querySelectorAll("[data-history]")].map((b) => b.className + "=" + b.getAttribute("aria-label")).join(" | ")))); });
       await page.waitForTimeout(400);
       // More closed at the press, so the card he was working in went away.
       expect(await page.locator('[data-pp-edit="device-x"]:visible').count(), way).toBeGreaterThan(0);
@@ -753,7 +753,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("with the keys alone, Tab on a riser or a detail page picks the first thing, and Esc then Tab moves on", async () => {
     const page = await open();
     for (const [sheet, pickedNow] of [
-      ["C1", () => /Blocks?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? "")],
+      ["C1", () => /(?:Devices?|Blocks?)/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? "")],
       ["L1", () => [...document.adoptedStyleSheets].some((sheet) => [...sheet.cssRules].some((rule) => /ds-hit\[data-open-typical/.test(rule.cssText) && /accent-wash/.test(rule.cssText)))],
     ] as const) {
       await openSheet(page, sheet);
@@ -1343,19 +1343,19 @@ describe("keys on the pages Plot draws, in the browser", () => {
     const button = (words: string) => page.locator("[data-left-pane=notes] button:visible").filter({ hasText: new RegExp(`^${words}$`) }).first();
     const undoWords = (): Promise<string | null> => page.evaluate(() => document.querySelector(".strip-btn[data-history=undo]")!.getAttribute("aria-label"));
     const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() || document.activeElement?.tagName || "none");
-    await button("Add note").focus();
+    await button("Add keynote").focus();
     await page.keyboard.press("Enter");
     await page.waitForSelector("[data-left-pane=notes] textarea.nl-text:focus");
     // The Undo button kept "Undo Add note" over the Edit note step he was typing.
     await page.keyboard.type("Seal every box");
     await page.waitForTimeout(300);
-    expect(await undoWords()).toBe("Undo Edit note");
+    expect(await undoWords()).toBe("Undo Edit keynote");
     await page.keyboard.press("Tab");
-    expect(await active()).toBe("Add note");
+    expect(await active()).toBe("Add keynote");
     // Ctrl+Z there walked the note back and dropped the keys on the plan.
     await page.keyboard.press("Control+z");
     await page.waitForTimeout(500);
-    expect(await active()).toBe("Add note");
+    expect(await active()).toBe("Add keynote");
     // Add, a note from the library, by Enter: the keys fell on the plan too.
     await button("Add").focus();
     await page.keyboard.press("Enter");
@@ -1440,7 +1440,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.locator(".strip-split").first().focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => /Blocks?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => /(?:Devices?|Blocks?)/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
     for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowRight");
     await page.waitForFunction(() => /^Undo /.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""), undefined, { timeout: 5000 });
     await page.waitForTimeout(900);
@@ -1457,7 +1457,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.locator(".strip-split").first().focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => /Blocks?/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
+    await page.waitForFunction(() => /(?:Devices?|Blocks?)/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
     await page.locator(".props-panel [data-renumber-start]").focus();
     await page.keyboard.press("Enter");
     // Renumber starts on the group's plan. Enter used to open the riser label's words behind the panel,
@@ -1479,7 +1479,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     for (let i = 0; i < 6 && !fed; i += 1) {
       await page.keyboard.press("Tab");
       await page.waitForTimeout(250);
-      if (/Selection\s*\d+ Blocks/.test(await card())) fed = "yes";
+      if (/Selection\s*\d+ (?:Devices|Blocks)/.test(await card())) fed = "yes";
     }
     expect(fed).toBe("yes");
     // Enter on the card's More is the More button's. It used to open the box's card.
@@ -1504,7 +1504,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     for (let i = 0; i < 6 && !tag; i += 1) {
       await page.keyboard.press("Tab");
       await page.waitForTimeout(250);
-      tag = /Block\S* Tag\s*(\S+)/.exec(await card())?.[1] ?? "";
+      tag = /(?:Device|Block)\S* Tag\s*(\S+)/.exec(await card())?.[1] ?? "";
     }
     expect(tag).not.toBe("");
     await page.keyboard.press("Delete");
@@ -1515,7 +1515,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.keyboard.press("Control+z");
     // The box stayed outlined after the Undo, but the card said nothing was picked.
     await page.waitForFunction((t) => (document.querySelector(".props-panel")?.textContent ?? "").includes(t), tag, { timeout: 5000 });
-    expect(await card()).toMatch(/Block\S* Tag/);
+    expect(await card()).toMatch(/(?:Device|Block)\S* Tag/);
     await page.context().close();
   }, 120_000);
   it("with a Device picked, an arrow or Delete on a card button reached by Tab stays in the card; after a click on it the arrows still nudge", async () => {

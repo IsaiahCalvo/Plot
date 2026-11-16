@@ -160,10 +160,10 @@ function openSheetList(button: HTMLElement): void {
     if (section && letter !== section) rows.push({ kind: "rule" });
     section = letter;
     const id = tab.dataset.sheetTab ?? "";
-    // The title only when it says more than "Sheet B03".
+    // The title only when it says more than "Page B03" (or the old "Sheet B03").
     const number = tab.textContent?.trim() ?? id;
     const tip = tab.dataset.tip ?? "";
-    const title = tip && tip !== number && tip !== `Sheet ${number}` ? ` · ${tip}` : "";
+    const title = tip && tip !== number && tip !== `Page ${number}` && tip !== `Sheet ${number}` ? ` · ${tip}` : "";
     rows.push({
       kind: "item",
       id: `sheet-${id}`,

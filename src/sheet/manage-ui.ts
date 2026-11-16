@@ -111,9 +111,9 @@ function removeRows(target: Element, sheet: string): MenuRow[] | null {
   if (target.closest("[data-notes-frame]") && !isTextEntryTarget(target)) {
     pick({ kind: "notes" });
     return [
-      { label: "Add a note", run: () => send({ type: "addNoteItem", sheetId: sheet }, "Added a note") },
+      { label: "Add a keynote", run: () => send({ type: "addNoteItem", sheetId: sheet }, "Added a keynote") },
       "rule",
-      { label: "Delete Notes frame", key: keyText("delete"), run: () => deleteNotes(sheet) },
+      { label: "Delete Keynotes frame", key: keyText("delete"), run: () => deleteNotes(sheet) },
     ];
   }
   const cell = target.closest<HTMLElement>("[data-field^='revision-'], [data-tb-rev-row]");
@@ -136,7 +136,7 @@ function removeRows(target: Element, sheet: string): MenuRow[] | null {
 function deleteNotes(sheet: string): void {
   const notes = editDesk()?.sheet.notes?.notes.length ?? 0;
   const markers = editDesk()?.sheet.markers.length ?? 0;
-  send({ type: "removeNotes", sheetId: sheet }, `Deleted the Notes frame, ${notes} note${notes === 1 ? "" : "s"}${markers ? ` and ${markers} Keynote${markers === 1 ? "" : "s"}` : ""}`);
+  send({ type: "removeNotes", sheetId: sheet }, `Deleted the Keynotes frame, ${notes} keynote${notes === 1 ? "" : "s"}${markers ? ` and ${markers} placed Keynote${markers === 1 ? "" : "s"}` : ""}`);
   pick(null);
 }
 
@@ -225,7 +225,7 @@ function onKeyDown(event: KeyboardEvent): void {
     const to = { sheetId: sheet, xIn: box.xIn + step.dxIn, yIn: box.yIn + step.dyIn };
     // One Undo step for a burst of presses, as a Device nudge is.
     const burst = burstAction.peek();
-    if (picked.kind === "notes") burst?.("nudge:notes", { type: "moveNotes", ...to }, "Nudge", "Moved the Notes frame");
+    if (picked.kind === "notes") burst?.("nudge:notes", { type: "moveNotes", ...to }, "Nudge", "Moved the Keynotes frame");
     else if (picked.kind === "table") burst?.("nudge:table", { type: "moveSheetTable", ...to }, "Nudge", "Moved the schedule");
     else burst?.(`nudge:view:${picked.id}`, { type: "moveSheetView", ...to, viewId: picked.id }, "Nudge", "Moved the View");
     return;

@@ -115,7 +115,7 @@ describe("cable EDC does not buy", { timeout: 120000 }, () => {
     expect(perDevice).not.toMatch(/\(existing, reused\)/);
     await ok("schedule", "existing", JOB, "off");
     const off = JSON.stringify(await ok("schedule", "show", JOB, "cable"));
-    expect(off).toMatch(/Existing cable, reused: \d+ cables? at \d+ Devices?, not listed/);
+    expect(off).toMatch(/Existing cable, reused: \d+ cables? at \d+ Blocks?, not listed/);
     expect(docOf().existingCables).toBe("off");
     await ok("schedule", "existing", JOB, "each");
     expect(docOf().existingCables).toBeUndefined();

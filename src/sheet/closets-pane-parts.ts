@@ -85,7 +85,7 @@ export function sheetsHtml(document: PlotDocument, edit: boolean): string {
     </div>`);
   return `<details class="ty-section p-disclosure clo-section">
       <summary>Buildings on a campus</summary>
-      <p class="ty-hint">Name the building each plan is in. Plot then draws one riser per building and a backbone sheet between them.</p>
+      <p class="ty-hint">Name the building each plan is in. Plot then draws one riser per building and a backbone page between them.</p>
       ${rows.join("")}
     </details>`;
 }

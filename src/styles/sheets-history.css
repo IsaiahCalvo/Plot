@@ -768,3 +768,172 @@ body.is-row-drag .sl-drop-hint {
 .ce-table tr.is-asked > * {
   background: var(--accent-wash);
 }
+
+/* An existing wall's photo on the closet card (closet-card.ts, KAL-499). */
+.closet-card .cc-photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.closet-card .cc-photo-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 140px;
+  object-fit: contain;
+  border-radius: var(--r-small);
+  background: var(--hairline);
+}
+
+.closet-card .closet-card-sub.is-warn {
+  color: var(--warn);
+}
+
+/* Trace the wall from its photo (wall-photo-trace.ts, KAL-499): the photo with an SVG over it in photo pixels. */
+.dialog.wpt {
+  width: min(1100px, 94vw);
+  max-width: min(1100px, 94vw);
+  max-height: 88vh;
+}
+
+.wpt-backdrop {
+  padding-top: 4vh;
+}
+
+.wpt-steps {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.wpt-steps [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.wpt-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+
+.wpt-stage {
+  position: relative;
+  align-self: start;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.wpt-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 62vh;
+  object-fit: contain;
+}
+
+.wpt-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wpt-over .wpt-shade {
+  fill: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.wpt-over .wpt-area {
+  fill: none;
+  stroke: var(--snap-mark);
+}
+
+.wpt-over .wpt-box {
+  fill: color-mix(in srgb, var(--sheet-markup) 18%, transparent);
+  stroke: var(--sheet-markup);
+  cursor: pointer;
+}
+
+.wpt-over .wpt-box.is-picked {
+  fill: color-mix(in srgb, var(--sheet-markup) 32%, transparent);
+  stroke: var(--paper);
+}
+
+.wpt-over .is-drawing {
+  stroke-dasharray: 6 4;
+}
+
+.wpt-over .wpt-edc {
+  fill: color-mix(in srgb, var(--accent) 25%, transparent);
+  stroke: var(--accent);
+}
+
+.wpt-over .wpt-label {
+  fill: var(--paper);
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--ink) 70%, transparent);
+  stroke-width: 0.25em;
+  font-family: var(--font-ui);
+  pointer-events: none;
+}
+
+.wpt-over .wpt-scale {
+  stroke: var(--guide);
+}
+
+.wpt-over .wpt-dot {
+  fill: var(--guide);
+  stroke: var(--paper);
+}
+
+.wpt-over .wpt-dot.is-pending {
+  fill: var(--paper);
+  stroke: var(--guide);
+}
+
+.wpt-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.wpt-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wpt-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px;
+  border-radius: var(--r-small);
+}
+
+.wpt-row.is-picked {
+  background: var(--accent-wash);
+}
+
+.wpt-row .p-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wpt [data-wpt-say]:empty {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .wpt-body {
+    grid-template-columns: 1fr;
+  }
+}

@@ -276,7 +276,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { isDeviceFieldKey, suiteText, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
+import { isDeviceFieldKey, keptText, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { voiceLinksOffSwitches } from "./voice-link.ts";
@@ -314,6 +314,8 @@ import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } 
 import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
 import { DIAGRAM_RECIPE, withDiagramSheets, withoutDiagramPage } from "./system-page/diagram-sheets.ts";
 import { withPhotoSheets } from "./photo-page/photo-sheets.ts";
+import { choiceClosetKey } from "./wall-fields/closet-choices.ts";
+import { parseWallPhotos, wallPhotoFrom, wallPhotoOf, withWallPhoto, type WallPhoto, type WallPhotoBox, type WallPhotoScale } from "./wall-fields/wall-photo.ts";
 import { cleanNote, parsePhotos, photoFrom, photoOf, withPhoto, type DevicePhoto } from "./photo-page/photos.ts";
 import { keepHandWork } from "./generated-keep.ts";
 import { parseDetachedFrom, parseGenerated } from "./recipes/generated.ts";
@@ -562,6 +564,8 @@ export type PlotDocument = {
   readonly front?: FrontMatter;
   /** A site photo per Device, printed on the photo pages (photo-page/photos.ts). Missing reads as none. */
   readonly photos?: readonly DevicePhoto[];
+  /** A traced photo per existing closet wall, by closet key (wall-fields/wall-photo.ts, KAL-499). Missing reads as none. */
+  readonly wallPhotos?: readonly WallPhoto[];
   /** The set's issues, oldest first: the Drawing List's X columns. Missing reads as none. */
   readonly issues?: readonly SetIssue[];
   /** The riser's own data: the main Closet, backbones, hidden systems (closets.ts). The Closets themselves are model-linking's. */
@@ -615,6 +619,8 @@ export type PlotAction =
   /** A Device's site photo: a picture sets or replaces it (the note stays unless one comes with it), null takes it off. */
   | { readonly type: "setDevicePhoto"; readonly deviceId: string; readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string } | null; readonly note?: string }
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
+  /** An existing closet wall's photo as he traced it (KAL-499): the picture, its scale, the wall EDC may use and the boxes already on it, all in photo pixels. Null takes it off. */
+  | { readonly type: "setWallPhoto"; readonly closetKey: string; readonly photo: { readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string }; readonly scale?: WallPhotoScale; readonly area?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }; readonly boxes: readonly WallPhotoBox[] } | null }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
   | { readonly type: "setExistingCables"; readonly rows: "each" | "device" | "off" }
@@ -1031,7 +1037,7 @@ function createSheetOn(input: {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Type a floor number.");
   }
   const id = input.id ?? nextSheetId(document, letter);
-  const drawingTitle = input.name?.trim() ? input.name.trim() : `Sheet ${drawingNumber(id)}`;
+  const drawingTitle = input.name?.trim() ? input.name.trim() : `Page ${drawingNumber(id)}`;
   const sheet: Sheet = {
     id,
     name: drawingTitle,
@@ -1658,7 +1664,7 @@ function wrapNotesError<T>(work: () => T): T {
     if (error instanceof PlotDocumentError) {
       throw error;
     }
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Notes action failed");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Keynotes action failed");
   }
 }
 
@@ -1886,7 +1892,7 @@ function resizeBlockActionOn(input: {
     throw new PlotDocumentError("Resize must not move the title block");
   }
   if (JSON.stringify(after.notes) !== beforeNotes) {
-    throw new PlotDocumentError("Resize must not move Notes");
+    throw new PlotDocumentError("Resize must not move Keynotes");
   }
   if (JSON.stringify(after.viewport.underlay?.placement ?? null) !== beforeUnderlay) {
     throw new PlotDocumentError("Resize must not move the Underlay");
@@ -1911,7 +1917,7 @@ function resizeRatioActionOn(input: {
     throw new PlotDocumentError("Resize must not move the title block");
   }
   if (JSON.stringify(result.sheet.notes) !== beforeNotes) {
-    throw new PlotDocumentError("Resize must not move Notes");
+    throw new PlotDocumentError("Resize must not move Keynotes");
   }
   if (JSON.stringify(result.sheet.viewport.underlay?.placement ?? null) !== beforeUnderlay) {
     throw new PlotDocumentError("Resize must not move the Underlay");
@@ -2631,7 +2637,7 @@ function patchingRideSettled(after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && sameButPlaces(after.overrides, before.overrides))) return after;
+  if (pagesHeld > 0 || after === before || (after.devices === before.devices && after.typicals === before.typicals && samePagesFor(before, after) && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.wallPhotos === before.wallPhotos && sameButPlaces(after.overrides, before.overrides))) return after;
   return ridingAhead(after, () => {
     const walled = withWallFieldSheets(after);
     if (walled === after.sections) return after;
@@ -3097,6 +3103,17 @@ function applyActionCore(input: {
       const { photos: _old, ...rest } = document;
       return { ...rest, ...(photos.length ? { photos } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
+    case "setWallPhoto": {
+      // Kept under the key the closet's choices use: a closet of the job by its id, else its room words lowercased.
+      const closetKey = choiceClosetKey(document, action.closetKey).key;
+      const had = wallPhotoOf(document, closetKey);
+      if (action.photo === null && !had) return document;
+      const next = action.photo === null ? null : wallPhotoFrom({ ...action.photo, closetKey, image: { kind: "image", ...action.photo.image } });
+      if (action.photo !== null && !next) throw new PlotDocumentError("Plot can't read that picture. Use a JPEG or a PNG.");
+      const wallPhotos = withWallPhoto(document.wallPhotos, closetKey, next);
+      const { wallPhotos: _old, ...rest } = document;
+      return { ...rest, ...(wallPhotos.length ? { wallPhotos } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setDevicePhotoNote": {
       const had = photoOf(document, action.deviceId);
       if (!had) throw new PlotDocumentError("That Block has no photo yet");
@@ -3495,14 +3512,14 @@ function applyActionCore(input: {
     case "moveNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
-          throw new PlotDocumentError("The Notes Layer is locked on this Page");
+          throw new PlotDocumentError("The Keynotes Layer is locked on this Page");
         }
         return { sheet: fitNotesFrame(moveNotesOn(sheet, action.xIn, action.yIn, action.auto === true)) };
       });
     case "resizeNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
-          throw new PlotDocumentError("The Notes Layer is locked on this Page");
+          throw new PlotDocumentError("The Keynotes Layer is locked on this Page");
         }
         const at = action.xIn !== undefined && action.yIn !== undefined ? { xIn: action.xIn, yIn: action.yIn } : undefined;
         return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn, at)) };
@@ -4517,7 +4534,7 @@ function parseViewport(value: unknown): Viewport {
 
 function parseNote(value: unknown): Note {
   if (!isRecord(value) || typeof value.id !== "string") {
-    throw new PlotDocumentError("A Note is damaged.");
+    throw new PlotDocumentError("A Keynote is damaged.");
   }
   try {
     return {
@@ -4526,7 +4543,7 @@ function parseNote(value: unknown): Note {
       text: requireNoteText(typeof value.text === "string" ? value.text : ""),
     };
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "A Note is damaged.");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "A Keynote is damaged.");
   }
 }
 
@@ -4535,7 +4552,7 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     return null;
   }
   if (!isRecord(value)) {
-    throw new PlotDocumentError("The Notes on one Page are damaged.");
+    throw new PlotDocumentError("The Keynotes on one Page are damaged.");
   }
   const xIn = value.xIn;
   const yIn = value.yIn;
@@ -4553,10 +4570,10 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     !Number.isFinite(heightIn) ||
     heightIn <= 0
   ) {
-    throw new PlotDocumentError("The Notes box on one Page is damaged.");
+    throw new PlotDocumentError("The Keynotes box on one Page is damaged.");
   }
   if (!Array.isArray(value.notes)) {
-    throw new PlotDocumentError("The Notes list on one Page is damaged.");
+    throw new PlotDocumentError("The Keynotes list on one Page is damaged.");
   }
   return {
     xIn,
@@ -4580,12 +4597,12 @@ function isRiderMark(value: unknown): value is string {
 
 function parseMarker(value: unknown): Marker {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.noteId !== "string") {
-    throw new PlotDocumentError("A Keynote is damaged.");
+    throw new PlotDocumentError("A Keynote symbol is damaged.");
   }
   const xIn = value.xIn;
   const yIn = value.yIn;
   if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
-    throw new PlotDocumentError("A Keynote's place is damaged.");
+    throw new PlotDocumentError("A Keynote symbol's place is damaged.");
   }
   return {
     id: value.id,
@@ -4660,7 +4677,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     viewport: parseViewport(value.viewport),
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
-    ...(suiteText(value.wing) ? { wing: suiteText(value.wing)! } : {}),
+    ...keptText(value, "wing"),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
     ...(value.elevation === true ? { elevation: true as const } : {}),
@@ -4804,6 +4821,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...parseViewportViews(raw.viewportViews),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
     ...parsePhotos(raw.photos),
+    ...parseWallPhotos(raw.wallPhotos),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),

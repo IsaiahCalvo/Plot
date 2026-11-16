@@ -47,7 +47,7 @@ const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName;
     { pane: "links", label: "Links", glyph: "route", key: keyText("pane-7") },
   ],
   [
-    { pane: "notes", label: "Notes", glyph: "notes", key: keyText("pane-8") },
+    { pane: "notes", label: "Keynotes", glyph: "notes", key: keyText("pane-8") },
     { pane: "markups", label: "Markups", glyph: "list", key: keyText("pane-9") },
     { pane: "history", label: "History", glyph: "history" },
   ],
@@ -81,7 +81,7 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
 export function phonePaneTabsHtml(): string {
   const stop = chromeState().phoneStop;
   const pane = chromeState().leftPanel;
-  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Notes"], ["schedules", "Schedules"], ["links", "Links"]];
+  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Keynotes"], ["schedules", "Schedules"], ["links", "Links"]];
   return `<div class="phone-pane-tabs seg" role="tablist" aria-label="Show">${tabs
     .map(([id, label]) => {
       const on = id === "props" ? stop === "props" : stop === "layers" && pane === id;
@@ -186,7 +186,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     { name: "typicals", html: `${head("Typicals")}<div class="pane-body is-flush">${fill("typicals")}</div>` },
     { name: "closets", html: `${head("Closets")}<div class="pane-body is-flush">${fill("closets")}</div>` },
     { name: "links", html: `${head("Links")}<div class="pane-body is-flush">${fill("links")}</div>` },
-    { name: "notes", html: `${head("Notes")}<div class="pane-body is-flush">${fill("notes")}</div>` },
+    { name: "notes", html: `${head("Keynotes")}<div class="pane-body is-flush">${fill("notes")}</div>` },
     { name: "markups", html: `${head("Markups")}<div class="pane-body is-flush">${fill("markups")}</div>` },
     { name: "history", html: `${head("History", slot("history-head", historyHeadHtml()))}<div class="pane-body is-flush">${fill("history")}</div>` },
   ];

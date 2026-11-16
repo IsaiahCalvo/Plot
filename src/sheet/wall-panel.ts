@@ -93,7 +93,7 @@ function wallsBody(document: PlotDocument, walls: readonly (Shape & { readonly g
 function zoneBody(document: PlotDocument, zone: Shape & { readonly geom: ZoneGeom }, scale: number | null): string {
   const who = `data-wall-id="${ppKit.esc(zone.id)}"`;
   const rows = `
-    ${ppKit.row("Name", field("zone-name", zone.geom.name, "Zone name", "", `${who} placeholder="Name this room"`))}
+    ${ppKit.row("Name", field("zone-name", zone.geom.name, "Location name", "", `${who} placeholder="Name this room"`))}
     ${ppKit.row("Number", field("zone-number", zone.geom.number ?? "", "Room number", "", `${who} maxlength="${ZONE_NUMBER_MAX}" placeholder="Such as 104"`))}
     ${ppKit.row("Layer", ppKit.layerValue(document, zone.layerId, [{ kind: "shape", id: zone.id }]))}`;
   const props = ppKit.row("Area", ppKit.stat(zoneAreaLabel(zone.geom.points, scale), scale ? "Measured at the inside faces of the walls" : "Calibrate the Drawing Scale to read square feet"));

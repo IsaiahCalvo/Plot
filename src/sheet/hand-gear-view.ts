@@ -49,7 +49,7 @@ export function renderHandLayoutSheetSvg(input: { document: PlotDocument; sheet:
   const area = handArea(layout, view);
   ensurePaperFontsOnScreen();
   const empty = layout.boxes.length === 0
-    ? `<text class="hand-empty" x="${r(area.x + 0.4)}" y="${r(area.y + 0.6)}" font-size="0.3">Drag ${layout.kind === "wall" ? "plywood, a rack and boxes" : "an enclosure, boards and supplies"} from the Equipment Stencil on the left. Each lands at its real size.</text>`
+    ? `<text class="hand-empty" x="${r(area.x + 0.4)}" y="${r(area.y + 0.6)}" font-size="0.3">Drag ${layout.kind === "wall" ? "plywood, a rack and boxes" : "an enclosure, boards and supplies"} from the Equipment Template on the left. Each lands at its real size.</text>`
     : "";
   scheduleHandSync();
   return `<svg class="detail-sheet hand-sheet" data-hand-sheet="${esc(sheet.id)}" data-hand-kind="${layout.kind}" viewBox="0 0 ${r(view.w)} ${r(view.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(sheet.titleBlock.drawingTitle || HAND_TITLE[layout.kind])}">

@@ -74,17 +74,17 @@ function requireFinite(value: number, label: string): number {
 
 export function requireNoteNumber(value: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
-    throw new NotesError("Type a note number of 1 or more");
+    throw new NotesError("Type a keynote number of 1 or more");
   }
   return value;
 }
 
 export function requireNoteText(value: string): string {
   if (typeof value !== "string") {
-    throw new NotesError("Type the note as text.");
+    throw new NotesError("Type the keynote as text.");
   }
   if (value.length > NOTE_TEXT_MAX) {
-    throw new NotesError(`That note is too long. Keep it to ${NOTE_TEXT_MAX} characters.`);
+    throw new NotesError(`That keynote is too long. Keep it to ${NOTE_TEXT_MAX} characters.`);
   }
   return value;
 }
@@ -120,7 +120,7 @@ export function findNote(frame: NotesFrame | null | undefined, noteId: string): 
 export function requireNote(frame: NotesFrame | null | undefined, noteId: string): Note {
   const note = findNote(frame, noteId);
   if (!note) {
-    throw new NotesError("That Note is not on this Page");
+    throw new NotesError("That Keynote is not on this Page");
   }
   return note;
 }
@@ -132,7 +132,7 @@ export function findMarker(markers: readonly Marker[], markerId: string): Marker
 export function requireMarker(markers: readonly Marker[], markerId: string): Marker {
   const marker = findMarker(markers, markerId);
   if (!marker) {
-    throw new NotesError("That Keynote is not on this Page");
+    throw new NotesError("That Keynote symbol is not on this Page");
   }
   return marker;
 }
@@ -204,10 +204,10 @@ export function requireNotesOnPaper(
   sheet: Sheet,
   box: { xIn: number; yIn: number; widthIn: number; heightIn: number },
 ): { xIn: number; yIn: number; widthIn: number; heightIn: number } {
-  requireFinite(box.xIn, "Notes X");
-  requireFinite(box.yIn, "Notes Y");
-  requireFinite(box.widthIn, "Notes width");
-  requireFinite(box.heightIn, "Notes height");
+  requireFinite(box.xIn, "Keynotes X");
+  requireFinite(box.yIn, "Keynotes Y");
+  requireFinite(box.widthIn, "Keynotes width");
+  requireFinite(box.heightIn, "Keynotes height");
   return clampNotesBox(sheet.template.paper, box);
 }
 
@@ -230,7 +230,7 @@ export function requireViewportMarkerPoint(sheet: Sheet, xIn: number, yIn: numbe
  */
 export function addNotesOn(sheet: Sheet, at?: { xIn: number; yIn: number; widthIn: number; heightIn: number }): Sheet {
   if (sheet.notes) {
-    throw new NotesError("This Page already has Notes");
+    throw new NotesError("This Page already has Keynotes");
   }
   const frame = emptyNotesFrame(sheet.template.paper);
   if (!at || ![at.xIn, at.yIn, at.widthIn, at.heightIn].every(Number.isFinite)) {
@@ -246,7 +246,7 @@ export function addNotesOn(sheet: Sheet, at?: { xIn: number; yIn: number; widthI
 
 export function addNoteItemOn(sheet: Sheet, text = ""): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("Add Notes to this Page first");
+    throw new NotesError("Add Keynotes to this Page first");
   }
   const note: Note = {
     id: newId(),
@@ -258,7 +258,7 @@ export function addNoteItemOn(sheet: Sheet, text = ""): Sheet {
 
 export function editNoteOn(sheet: Sheet, input: { noteId: string; number?: number; text?: string }): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Page has no Notes");
+    throw new NotesError("This Page has no Keynotes");
   }
   requireNote(sheet.notes, input.noteId);
   return {
@@ -281,7 +281,7 @@ export function editNoteOn(sheet: Sheet, input: { noteId: string; number?: numbe
 
 export function deleteNoteOn(sheet: Sheet, noteId: string): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Page has no Notes");
+    throw new NotesError("This Page has no Keynotes");
   }
   const gone = requireNote(sheet.notes, noteId);
   const left = sheet.notes.notes.filter((note) => note.id !== noteId);
@@ -298,7 +298,7 @@ export function deleteNoteOn(sheet: Sheet, noteId: string): Sheet {
 
 export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number, auto = false): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Page has no Notes to move");
+    throw new NotesError("This Page has no Keynotes to move");
   }
   if (auto && sheet.notes.placed === true) {
     // He put it there; Plot does not move it again.
@@ -319,7 +319,7 @@ export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number, auto = false
  */
 export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number, at?: { xIn: number; yIn: number }): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Page has no Notes to resize");
+    throw new NotesError("This Page has no Keynotes to resize");
   }
   const box = requireNotesOnPaper(sheet, {
     xIn: at?.xIn ?? sheet.notes.xIn,
@@ -336,7 +336,7 @@ export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number, a
 
 export function addMarkerOn(sheet: Sheet, input: { noteId: string; xIn: number; yIn: number; puff?: boolean }): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("Add Notes before you drop a Keynote");
+    throw new NotesError("Add Keynotes before you drop a Keynote");
   }
   requireNote(sheet.notes, input.noteId);
   const point = requireViewportMarkerPoint(sheet, input.xIn, input.yIn);
@@ -353,7 +353,7 @@ export function addMarkerOn(sheet: Sheet, input: { noteId: string; xIn: number; 
 
 export function retargetMarkerOn(sheet: Sheet, markerId: string, noteId: string): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Page has no Notes");
+    throw new NotesError("This Page has no Keynotes");
   }
   requireMarker(sheet.markers, markerId);
   requireNote(sheet.notes, noteId);
@@ -392,7 +392,7 @@ export function selectNoteOn(
     };
   }
   if (!sheet.notes) {
-    throw new NotesError("This Page has no Notes");
+    throw new NotesError("This Page has no Keynotes");
   }
   requireNote(sheet.notes, noteId);
   return { sheet, selection: { kind: "note", sheetId: sheet.id, noteId } };

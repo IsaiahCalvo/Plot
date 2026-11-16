@@ -26,7 +26,7 @@ export const CABLE_TYPE_COLUMNS: readonly ColumnSpec[] = [
   cell("installation", "Installation", 1.1, "installation"),
   cell("maker", "Manufacturer", 1.1, "maker"),
   cell("partNumber", "Part No.", 1.1, "partNumber"),
-  { key: "legend", header: "On Legend", weight: 0.7, align: "center", why: "Plot prints a Cable Type on the Legend once a Device or a Typical in the set uses it." },
+  { key: "legend", header: "On Legend", weight: 0.7, align: "center", why: "Plot prints a Cable Type on the Legend once a Block or a Typical in the set uses it." },
 ];
 
 export const cableTypesSpec: TableSpec = {

@@ -145,6 +145,8 @@ const ALL = [
   "unplaceDevices",
   // A plan Sheet whose picture is an elevation or photo: plot sheet elevation.
   "setSheetElevation",
+  // An existing closet wall traced from its photo (KAL-499): plot closet photo.
+  "setWallPhoto",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

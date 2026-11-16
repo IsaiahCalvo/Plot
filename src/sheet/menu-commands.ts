@@ -110,7 +110,7 @@ const SPECS: Spec[] = [
   { row: "move-plan", label: "Move plan", icon: "move", words: "floor plan underlay shift nudge architect background" },
   { row: "plan-lock", label: label("plan-lock", "Lock plan"), icon: "layers", words: "floor plan underlay lock unlock freeze" },
   { row: "zoom-selection", label: "Zoom to selection", icon: "search", key: keyText("zoom-selection"), words: "zoom view fit pick" },
-  { row: "resize-block", label: "Resize this Block…", icon: "scale", words: "size device symbol" },
+  { row: "resize-block", label: "Resize this Block…", icon: "scale", words: "size device block symbol" },
   { row: "tag-back", label: label("tag-back", "Put tag back"), icon: "marker", words: "tag label leader reset" },
 ];
 

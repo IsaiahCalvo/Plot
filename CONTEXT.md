@@ -4,22 +4,35 @@ Shop drawing app for Eastern DataComm. You author contractor sheets. You import 
 
 ## Language
 
-**Suite words (2026-11-15, KAL-592).** Plot's screen uses the words Walkthru and Survey use. Code, file keys and stored values keep the old names (`Sheet`, `Device`, `Shape`, `Zone`, `Marker`, `Stencil`), so old `.plt` files open unchanged. Printed paper keeps the trade words it prints today (Sheet in Set, Device Name, Device Photos, Schneider wording).
+## Suite words on screen (KAL-592, 2026-11-15)
 
-| Screen word | Old screen word (avoid) | Code name |
-| --- | --- | --- |
-| Page | Sheet | `Sheet` |
-| Block (anything dropped; one with a Category gets a Tag) | Device | `Device` (placed), `Block` (in the Template) |
-| Annotation | Shape | `Shape` |
-| Location (a named room) | Zone | `ZoneGeom` |
-| Keynote | Marker | `Marker` |
-| Floor | Building floor | `buildingFloor` |
-| Template (the job's Categories, Blocks and Series) | Stencil | `Stencil` |
-| Layout (paper size and title block) | Template | `SheetTemplate` |
+Plot's screen, Schedules, exports and printed set use the Kal Voe suite words. The code, the saved `.plt` and the agent command line keep the old names below until the rename audit (KAL-574), so the entries further down still use them. Read each old entry under its new screen word.
 
-Paging and intrusion zones keep the word Zone: they are a speaker or alarm zone, not a room.
+**Page**: what the screen calls a Sheet. "Add Page", "Duplicate Page", "Page in Set", "Patching Page".
+_Avoid_: Sheet (on screen).
 
-**Suite fields.** Each Block carries a suite id shared with Walkthru and Survey (`Device.suiteId`; absent means its own id). Categories and Blocks may link to a company library entry (`libraryEntryId`). A Page and a placed Block may name a Wing. Plot keeps all of these on open and save.
+**Layout**: what the screen calls a Sheet's Template, the paper size and title block a Page is born from.
+_Avoid_: Template (for the paper and title block).
+
+**Template**: what the screen calls the Stencil, the job's Categories and Blocks in the left panel.
+_Avoid_: Stencil.
+
+**Block**: on screen, anything dropped on a Page, the AutoCAD way: what the code calls a Device, and the library entry it is dropped from. A Block with a Category gets a Tag; furniture with no Category does not.
+_Avoid_: Device (on screen).
+
+**Annotation**: what the screen calls a Shape: line, arrow, Cloud, Callout, text box and the rest.
+_Avoid_: Shape.
+
+**Location**: what the screen calls a Zone, a named room found inside Walls. "Location divider" for a Zone divider. Paging zones, intrusion zones and other system zones keep "zone".
+_Avoid_: Zone (for a room).
+
+**Keynote**: what the screen calls a Marker and the numbered Note it points at; the Notes frame is "Keynotes". General Notes stay General Notes.
+_Avoid_: Marker, Note (for these).
+
+**Floor**: what the screen calls a building floor.
+_Avoid_: building floor.
+
+**Wing**, **suite id**, **library entry**: suite fields Plot keeps on open and save (KAL-589): `Sheet.wing`, `Device.wing`, `Device.suiteId`, `Category.libraryEntryId`, `Block.libraryEntryId`. Plot does not set them yet; another suite app may.
 
 **Plot**: this application. A job file is a PLT.
 
@@ -76,8 +89,8 @@ _Avoid_: project number, proposal number, quote number, contract number, APP col
 
 **Resize**: drag is this Device. Right-click can resize that Block on this Sheet, or everything on this Sheet by ratio. Title block, Notes, and Underlay do not follow.
 
-**Annotation** (code: Shape): a drawn thing on the Page that is not a Block: line, polyline, polygon, rectangle, circle, arc, arrow, Callout, pen stroke, freehand curve, Cloud, text box. No tag. Not on the Schedule. Lives in the Viewport with Underlay, Devices, and Markers.
-_Avoid_: Shape, Block geometry.
+**Shape**: a drawn thing on the Sheet that is not a Device: line, polyline, polygon, rectangle, circle, arc, arrow, Callout, pen stroke, freehand curve, Cloud, text box. No tag. Not on the Schedule. Lives in the Viewport with Underlay, Devices, and Markers.
+_Avoid_: Block geometry. (On screen this is an Annotation; see Suite words above.)
 
 **Pen**: ink in the Viewport. A Shape. Partial erase carves it. Entire-object erase and Delete still remove it.
 
@@ -147,4 +160,4 @@ _Avoid_: passwords, licenses, BACnet, servers, Github as a column name (that is 
 **Issue**: printing the Project to one PDF of our Sheets, whole set or a page range. Every page is Arch D. Floor plans and Patching Schedule Sheets share that size. No mixed page sizes. The Patching Schedule also writes Excel.
 _Avoid_: export (that is not a second format), mixed page sizes, letter paper.
 
-_Avoid_: drawing (too vague), Sheet (say Page), Device (say Block), Shape (say Annotation), Zone for a room (say Location), Marker (say Keynote), Stencil (say Template), pin (that is Walkthru), takeoff (that is measuring), element (say Block), type (say Category), folder (say Category), figure for a line or circle (that is an Annotation), legend (say Key).
+_Avoid_: drawing (too vague), pin (that is Walkthru's Node), takeoff (that is measuring), element (say Block), type (say Category), folder (say Category), figure for a line or circle (that is an Annotation), legend (say Key).

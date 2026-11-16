@@ -73,7 +73,7 @@ describe("Nov 9 audit: closet and BOM parts", { timeout: 240000 }, () => {
     await ok("device", "add", JOB, "--block", "BP", "--sheet", "B01", "--at", "8,8", "--typical", "I1");
     const line = has(JOB, "Licenses", /LIC-BX-MA-3Y-CAP/);
     expect(line.length).toBe(1);
-    expect(line[0]!.split(" | ").slice(5)).toEqual(["1", "2 Devices"]);
+    expect(line[0]!.split(" | ").slice(5)).toEqual(["1", "2 Blocks"]);
   });
 
   it("buys no batteries for a lock supply typed over as a plug-in adapter", async () => {
@@ -99,7 +99,7 @@ describe("Nov 9 audit: closet and BOM parts", { timeout: 240000 }, () => {
     await ok("device", "add", JOB, "--block", "GW", "--sheet", "B01", "--at", "6,10", "--typical", "M10");
     for (let n = 0; n < 5; n += 1) await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${8 + n},8`, "--door", String(100 + n), "--typical", "C3");
     // Five wireless doors on one MC-MP1502, which carries two door licenses.
-    expect(rows(JOB, "Licenses")).toEqual(["C3 | Access Control | Monitor Cast License per Door, VI/Monitor Cast | i-PRO | IPMC-UL | 3 | 5 Devices"]);
+    expect(rows(JOB, "Licenses")).toEqual(["C3 | Access Control | Monitor Cast License per Door, VI/Monitor Cast | i-PRO | IPMC-UL | 3 | 5 Blocks"]);
     await ok("bom", "add", JOB, "--description", "Monitor Cast door license", "--maker", "i-PRO", "--part", "IPMC-UL", "--qty", "3");
     expect(rows(JOB, "Licenses")).toEqual([]);
   });

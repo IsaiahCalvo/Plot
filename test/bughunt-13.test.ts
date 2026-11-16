@@ -43,7 +43,7 @@ describe("bughunt 13", { timeout: 120000 }, () => {
     expect(setWarnings(doc() as never).filter((w) => w.kind === "noteRef")).toEqual([]);
     await ok("sheet", "delete", JOB, "A02");
     const words = setWarnings(doc() as never).filter((w) => w.kind === "noteRef").map(setWarningText);
-    expect(words).toEqual([expect.stringMatching(/^Note \d+ on B01 points at the Legend, and the set has none\. It prints "the Legend" instead\.$/)]);
+    expect(words).toEqual([expect.stringMatching(/^Keynote \d+ on B01 points at the Legend, and the set has none\. It prints "the Legend" instead\.$/)]);
     await ok("undo", JOB);
   });
 

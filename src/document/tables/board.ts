@@ -13,7 +13,7 @@ import { plural, rowKeys, type ColumnSpec, type TableRow, type TableSpec } from 
  * kind of board has no word for stays blank.
  */
 
-const PANEL_WHY = "Plot works this out from the panel and the doors that land on it (H Sheets). Change the panel's Model or its doors to change it.";
+const PANEL_WHY = "Plot works this out from the panel and the doors that land on it (H Pages). Change the panel's Model or its doors to change it.";
 
 const col = (key: string, header: string, weight: number, why = PANEL_WHY): ColumnSpec => ({ key, header, weight, why });
 

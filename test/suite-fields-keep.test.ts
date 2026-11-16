@@ -77,17 +77,15 @@ describe("suite fields survive open and save", () => {
 });
 
 describe("Duplicate Page and suite ids", () => {
-  it("keeps every source Device's suite id and gives each copy its own", () => {
+  it("keeps every source Device's suite id, and each copy keeps it too", () => {
     const opened = parsePlot(withSuiteFields(job()));
     const doc = apply(opened, { type: "duplicateSheet", sheetId: "B1", buildingFloor: 2, bringDevices: true });
     const source = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === "B1");
     const copies = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === "B2");
     expect(source.map((device) => device.suiteId)).toContain("walkthru-node-7");
     expect(copies).toHaveLength(2);
-    // A copy on floor 2 is another real camera, so two Devices never share one suite id.
-    const ids = doc.devices.map(deviceSuiteId);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(copies.every((device) => device.suiteId === undefined && device.wing === undefined)).toBe(true);
+    // Every copy keeps its suite id (docs/suite/SUITE-RULES.md, "One device, one shared id"; KAL-589).
+    expect(copies.map((device) => device.suiteId)).toContain("walkthru-node-7");
   });
 
   it("carries the Page's building and wing to the copy", () => {

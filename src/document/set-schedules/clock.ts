@@ -22,7 +22,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "height", header: "Height AFF", weight: 0.7, edit: { kind: "field", field: "mountHeight" }, align: "center" },
   col("guard", "Guard", 0.45), col("power", "Power", 0.8), col("cable", "Cable", 0.6), { key: "feeds", header: "Feeds From", weight: 0.9, edit: { kind: "field", field: "panel" }, align: "center" },  // Each row names its detail and its plan Sheet (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
   { key: "typical", header: "Typical", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" },
-  { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
+  { key: "sheet", header: "Page", weight: 0.5, align: "center" },
 ];
 
 const SIZE: Partial<Record<ClockRole, string>> = { cw: "16 in", cwg: "16 in", cw2: "12 in", cp: "12 in", cp2: "12 in", cl: "12 in", dw: "4 in digits" };

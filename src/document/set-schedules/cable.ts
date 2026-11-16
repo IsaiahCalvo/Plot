@@ -761,7 +761,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "pathway", header: "Pathway", weight: 1.3 },
   { key: "length", header: "Length", weight: 0.6, edit: { kind: "runLength" }, align: "center" },
   { key: "typical", header: "Typical", weight: 0.6, align: "center" },
-  { key: "sheet", header: "Sheet", weight: 0.6, align: "center" },
+  { key: "sheet", header: "Page", weight: 0.6, align: "center" },
 ];
 
 export function cableTypeText(host: SetScheduleHost, code: string): string {
@@ -887,7 +887,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
     });
   const groups = groupByFloor(devices, rowsOf);
   if (hidden) {
-    groups.push({ heading: "Existing Cable", rows: [{ deviceIds: [...hiddenDevices], cells: ["", "", `Existing cable, reused: ${hidden} cable${hidden === 1 ? "" : "s"} at ${hiddenDevices.size} Device${hiddenDevices.size === 1 ? "" : "s"}, not listed. Test each before cutover; lengths to be verified in field.`, "", "", "", "", "", "", "", "", ""], locked: ["tag", "location", "length"] }] });
+    groups.push({ heading: "Existing Cable", rows: [{ deviceIds: [...hiddenDevices], cells: ["", "", `Existing cable, reused: ${hidden} cable${hidden === 1 ? "" : "s"} at ${hiddenDevices.size} Block${hiddenDevices.size === 1 ? "" : "s"}, not listed. Test each before cutover; lengths to be verified in field.`, "", "", "", "", "", "", "", "", ""], locked: ["tag", "location", "length"] }] });
   }
   const backbones = backboneRows(host);
   if (backbones.length) groups.push({ heading: BACKBONE_HEADING, rows: backbones });

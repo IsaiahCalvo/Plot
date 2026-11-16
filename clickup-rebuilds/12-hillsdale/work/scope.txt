@@ -1,0 +1,874 @@
+Eastern DataComm    George G. White Middle School  ·  Access control scope 
+October 1, 2026          Page 1 
+George G. White Middle School 
+Access control scope 
+Hillsdale School District  ·  120 Magnolia Avenue, Hillsdale, NJ 07642 
+October 1, 2026 
+This scope covers the access-control system shown on drawings AC.1.F, AC.2.F, and AC.3.F. It includes 
+90 openings. Opening NIC is included as a wireless exit on the first floor, labeled as shown on the 
+architectural drawings. 
+Twenty additional wireless openings are shown on the plans for a later phase. Fifteen are on the first floor 
+and five are on the second floor. Those openings are outside this scope. 
+Openings 
+Each of the 90 openings includes one 10-year door license. Nineteen openings are hardwired. Seventy-
+one are wireless: 63 wireless locks and 8 wireless exits. 
+ 
+1st floor 
+2nd floor 
+3rd floor 
+Total 
+Hardwired doors 
+13 
+4 
+2 
+19 
+Wireless locks 
+26 
+26 
+11 
+63 
+Wireless exits 
+8 
+0 
+0 
+8 
+Door licenses 
+47 
+30 
+13 
+90 
+PIM400 modules 
+9 
+7 
+3 
+19 
+The eight wireless exits are 027A, 027B, B110A, B110B, B110C, B112, B113, and NIC. 
+Equipment by IDF 
+Each floor has one IDF. The controllers and power supply for that floor are located at that IDF. The PIM400 
+modules for the wireless doors on that floor are located at the same IDF. 
+IDF 
+Drawing 
+Controllers 
+Power 
+PIM400 modules 
+IDF 1 
+AC.1.F 
+1 AC62, 4 AC12 
+1 AL600ULACM 
+PIM400-1 through PIM400-9 
+IDF 2 
+AC.2.F 
+1 AC43, 3 AC12 
+1 AL600ULACM 
+PIM400-10 through PIM400-16 
+IDF 3 
+AC.3.F 
+1 AC43, 1 AC12 
+1 AL600ULACM 
+PIM400-17 through PIM400-19 
+IDF 1 also includes three TD53 intercoms and three intercom licenses. Each intercom is the reader at the 
+door where it is installed and is linked to the door it controls. INCM-1 is at opening 032C, INCM-2 is at the 
+110A/110B entry, and INCM-3 is at opening B106A. 
+Eastern DataComm furnishes 
+• 
+90 door licenses, LIC-AC-10Y-CAP: 47 at IDF 1, 30 at IDF 2, and 13 at IDF 3. 
+• 
+Door controllers: one AC62 and four AC12 controllers at IDF 1, one AC43 and three AC12 
+controllers at IDF 2, and one AC43 and one AC12 controller at IDF 3. The AC62 includes an 18AH 
+battery. Each AC43 includes a 4AH battery. 
+• 
+Three AL600ULACM power supplies, one at each IDF. 
+• 
+Three TD53 door intercoms at IDF 1, each with a trim plate, a rain hood, and a 10-year intercom 
+license (LIC-TD-10Y-CAP). Each intercom is the reader at the door where it is installed and is 
+linked to the door it controls. 
+• 
+Two TX intercom stations. Each station is an 11-inch iPad, a desk stand, and a 10-year desk station 
+license (LIC-TX-10Y-CAP). The USB-C charger is in the iPad box. The stations are installed where 
+requested and operate on the building Wi-Fi network. 
+Eastern DataComm    George G. White Middle School  ·  Access control scope 
+October 1, 2026          Page 2 
+• 
+Installation equipment for mounting and terminating the access-control devices. 
+• 
+200 encrypted cards and 50 fobs. 
+Eastern DataComm installs and configures 
+• 
+A door position switch at each of the 19 hardwired openings. Wiring for the switch is not included. 
+• 
+Cable drops and the final terminations at the door. Conduit and wiremold are not included. 
+• 
+The three TD53 intercoms, mounted at the openings listed above. 
+• 
+The two TX intercom stations, placed where requested and connected to the building Wi-Fi 
+network. 
+• 
+Connection of the 19 PIM400 modules at the IDFs. Wiring to the PIM400 modules is not included. 
+• 
+System configuration, onboarding of the wireless locks, testing, and training. 
+Furnished by the door contractor 
+The door contractor furnishes the card readers, the wireless locks, and the door hardware. At openings 
+032C, the 110A/110B entry, and B106A, the TD53 intercom is the reader for that door. 
+Not included 
+• 
+The 19 PIM400 modules. 
+• 
+Wiring, conduit, and wiremold. 
+• 
+Door hardware, card readers, and wireless locks. 
+• 
+Troubleshooting or replacement of door hardware that Eastern DataComm did not furnish. 
+• 
+The 20 wireless openings shown for a later phase. 
+Door schedule and PIM locations 
+The door schedule and the PIM400 locations follow on the next pages. Hardwired openings connect to the 
+controller at the IDF on that floor. Each wireless opening is listed with the PIM400 that serves it. 
+Eastern DataComm    George G. White Middle School  ·  Access control scope 
+October 1, 2026          Page 3 
+Door schedule 
+Ninety openings in this scope. A DPI entry means Eastern DataComm furnishes and installs the door position switch at that hardwired opening. 
+Opening 
+Floor 
+Type 
+PIM400 
+IDF 
+DPI 
+Drawing 
+026 
+1st 
+Wireless lock 
+PIM400-8 
+IDF 1 
+— 
+AC.1.F 
+027A 
+1st 
+Wireless exit 
+PIM400-9 
+IDF 1 
+— 
+AC.1.F 
+027B 
+1st 
+Wireless exit 
+PIM400-9 
+IDF 1 
+— 
+AC.1.F 
+029 
+1st 
+Wireless lock 
+PIM400-9 
+IDF 1 
+— 
+AC.1.F 
+032A 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+032B 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+032C 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+034B 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+101 
+1st 
+Wireless lock 
+PIM400-1 
+IDF 1 
+— 
+AC.1.F 
+101A 
+1st 
+Wireless lock 
+PIM400-1 
+IDF 1 
+— 
+AC.1.F 
+102 
+1st 
+Wireless lock 
+PIM400-1 
+IDF 1 
+— 
+AC.1.F 
+104 
+1st 
+Wireless lock 
+PIM400-4 
+IDF 1 
+— 
+AC.1.F 
+105 
+1st 
+Wireless lock 
+PIM400-4 
+IDF 1 
+— 
+AC.1.F 
+106 
+1st 
+Wireless lock 
+PIM400-4 
+IDF 1 
+— 
+AC.1.F 
+107 
+1st 
+Wireless lock 
+PIM400-5 
+IDF 1 
+— 
+AC.1.F 
+109 
+1st 
+Wireless lock 
+PIM400-5 
+IDF 1 
+— 
+AC.1.F 
+110A 
+1st 
+Wireless lock 
+PIM400-5 
+IDF 1 
+— 
+AC.1.F 
+110B 
+1st 
+Wireless lock 
+PIM400-5 
+IDF 1 
+— 
+AC.1.F 
+110C 
+1st 
+Wireless lock 
+PIM400-5 
+IDF 1 
+— 
+AC.1.F 
+111 
+1st 
+Wireless lock 
+PIM400-6 
+IDF 1 
+— 
+AC.1.F 
+112 
+1st 
+Wireless lock 
+PIM400-6 
+IDF 1 
+— 
+AC.1.F 
+113 
+1st 
+Wireless lock 
+PIM400-6 
+IDF 1 
+— 
+AC.1.F 
+114 
+1st 
+Wireless lock 
+PIM400-3 
+IDF 1 
+— 
+AC.1.F 
+115 
+1st 
+Wireless lock 
+PIM400-3 
+IDF 1 
+— 
+AC.1.F 
+120 
+1st 
+Wireless lock 
+PIM400-1 
+IDF 1 
+— 
+AC.1.F 
+121 
+1st 
+Wireless lock 
+PIM400-2 
+IDF 1 
+— 
+AC.1.F 
+122 
+1st 
+Wireless lock 
+PIM400-3 
+IDF 1 
+— 
+AC.1.F 
+B100 
+1st 
+Wireless lock 
+PIM400-7 
+IDF 1 
+— 
+AC.1.F 
+B101 
+1st 
+Wireless lock 
+PIM400-7 
+IDF 1 
+— 
+AC.1.F 
+B102 
+1st 
+Wireless lock 
+PIM400-7 
+IDF 1 
+— 
+AC.1.F 
+Eastern DataComm    George G. White Middle School  ·  Access control scope 
+October 1, 2026          Page 4 
+Opening 
+Floor 
+Type 
+PIM400 
+IDF 
+DPI 
+Drawing 
+B106A 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+B109 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+B110A 
+1st 
+Wireless exit 
+PIM400-8 
+IDF 1 
+— 
+AC.1.F 
+B110B 
+1st 
+Wireless exit 
+PIM400-8 
+IDF 1 
+— 
+AC.1.F 
+B110C 
+1st 
+Wireless exit 
+PIM400-9 
+IDF 1 
+— 
+AC.1.F 
+B110D 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+B111 
+1st 
+Wireless lock 
+PIM400-9 
+IDF 1 
+— 
+AC.1.F 
+B112 
+1st 
+Wireless exit 
+PIM400-9 
+IDF 1 
+— 
+AC.1.F 
+B113 
+1st 
+Wireless exit 
+PIM400-9 
+IDF 1 
+— 
+AC.1.F 
+B115 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+B116 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+B117 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+BT1 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+FT-2 
+1st 
+Wireless lock 
+PIM400-1 
+IDF 1 
+— 
+AC.1.F 
+GT1 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+NIC 
+1st 
+Wireless exit 
+PIM400-2 
+IDF 1 
+— 
+AC.1.F 
+SA-1A 
+1st 
+Hardwired 
+— 
+IDF 1 
+Yes 
+AC.1.F 
+201 
+2nd 
+Wireless lock 
+PIM400-10 
+IDF 2 
+— 
+AC.2.F 
+201A 
+2nd 
+Hardwired 
+— 
+IDF 2 
+Yes 
+AC.2.F 
+202 
+2nd 
+Wireless lock 
+PIM400-10 
+IDF 2 
+— 
+AC.2.F 
+203 
+2nd 
+Wireless lock 
+PIM400-10 
+IDF 2 
+— 
+AC.2.F 
+204 
+2nd 
+Wireless lock 
+PIM400-11 
+IDF 2 
+— 
+AC.2.F 
+204A 
+2nd 
+Wireless lock 
+PIM400-11 
+IDF 2 
+— 
+AC.2.F 
+205 
+2nd 
+Wireless lock 
+PIM400-11 
+IDF 2 
+— 
+AC.2.F 
+206 
+2nd 
+Wireless lock 
+PIM400-11 
+IDF 2 
+— 
+AC.2.F 
+207 
+2nd 
+Wireless lock 
+PIM400-12 
+IDF 2 
+— 
+AC.2.F 
+208 
+2nd 
+Wireless lock 
+PIM400-12 
+IDF 2 
+— 
+AC.2.F 
+209 
+2nd 
+Wireless lock 
+PIM400-12 
+IDF 2 
+— 
+AC.2.F 
+209A 
+2nd 
+Wireless lock 
+PIM400-13 
+IDF 2 
+— 
+AC.2.F 
+210 
+2nd 
+Wireless lock 
+PIM400-12 
+IDF 2 
+— 
+AC.2.F 
+211 
+2nd 
+Wireless lock 
+PIM400-13 
+IDF 2 
+— 
+AC.2.F 
+212 
+2nd 
+Wireless lock 
+PIM400-13 
+IDF 2 
+— 
+AC.2.F 
+212A 
+2nd 
+Wireless lock 
+PIM400-13 
+IDF 2 
+— 
+AC.2.F 
+213 
+2nd 
+Wireless lock 
+PIM400-13 
+IDF 2 
+— 
+AC.2.F 
+Eastern DataComm    George G. White Middle School  ·  Access control scope 
+October 1, 2026          Page 5 
+Opening 
+Floor 
+Type 
+PIM400 
+IDF 
+DPI 
+Drawing 
+214 
+2nd 
+Wireless lock 
+PIM400-14 
+IDF 2 
+— 
+AC.2.F 
+215 
+2nd 
+Wireless lock 
+PIM400-15 
+IDF 2 
+— 
+AC.2.F 
+216A 
+2nd 
+Wireless lock 
+PIM400-14 
+IDF 2 
+— 
+AC.2.F 
+216C 
+2nd 
+Wireless lock 
+PIM400-10 
+IDF 2 
+— 
+AC.2.F 
+B200A 
+2nd 
+Wireless lock 
+PIM400-15 
+IDF 2 
+— 
+AC.2.F 
+B200B 
+2nd 
+Wireless lock 
+PIM400-15 
+IDF 2 
+— 
+AC.2.F 
+B202A 
+2nd 
+Wireless lock 
+PIM400-16 
+IDF 2 
+— 
+AC.2.F 
+B202B 
+2nd 
+Wireless lock 
+PIM400-16 
+IDF 2 
+— 
+AC.2.F 
+B203 
+2nd 
+Wireless lock 
+PIM400-16 
+IDF 2 
+— 
+AC.2.F 
+B204 
+2nd 
+Hardwired 
+— 
+IDF 2 
+Yes 
+AC.2.F 
+B205 
+2nd 
+Hardwired 
+— 
+IDF 2 
+Yes 
+AC.2.F 
+FT-3 
+2nd 
+Wireless lock 
+PIM400-10 
+IDF 2 
+— 
+AC.2.F 
+SE-2A 
+2nd 
+Hardwired 
+— 
+IDF 2 
+Yes 
+AC.2.F 
+300 
+3rd 
+Wireless lock 
+PIM400-17 
+IDF 3 
+— 
+AC.3.F 
+301 
+3rd 
+Wireless lock 
+PIM400-17 
+IDF 3 
+— 
+AC.3.F 
+302 
+3rd 
+Wireless lock 
+PIM400-17 
+IDF 3 
+— 
+AC.3.F 
+303 
+3rd 
+Wireless lock 
+PIM400-18 
+IDF 3 
+— 
+AC.3.F 
+304 
+3rd 
+Wireless lock 
+PIM400-18 
+IDF 3 
+— 
+AC.3.F 
+305 
+3rd 
+Wireless lock 
+PIM400-18 
+IDF 3 
+— 
+AC.3.F 
+309 
+3rd 
+Wireless lock 
+PIM400-17 
+IDF 3 
+— 
+AC.3.F 
+310 
+3rd 
+Wireless lock 
+PIM400-19 
+IDF 3 
+— 
+AC.3.F 
+313 
+3rd 
+Wireless lock 
+PIM400-19 
+IDF 3 
+— 
+AC.3.F 
+314 
+3rd 
+Wireless lock 
+PIM400-19 
+IDF 3 
+— 
+AC.3.F 
+315 
+3rd 
+Wireless lock 
+PIM400-19 
+IDF 3 
+— 
+AC.3.F 
+BT-3 
+3rd 
+Hardwired 
+— 
+IDF 3 
+Yes 
+AC.3.F 
+GT-3 
+3rd 
+Hardwired 
+— 
+IDF 3 
+Yes 
+AC.3.F 
+PIM400 locations 
+PIM400-1 through PIM400-9 are at IDF 1. PIM400-10 through PIM400-16 are at IDF 2. PIM400-17 through PIM400-19 are at IDF 3. The openings 
+below are the wireless doors served by each module. 
+PIM400 
+Floor 
+IDF 
+Openings served 
+PIM400-1 
+1st 
+IDF 1 
+101, 101A, 102, 120, FT-2 
+PIM400-2 
+1st 
+IDF 1 
+121, NIC 
+Eastern DataComm    George G. White Middle School  ·  Access control scope 
+October 1, 2026          Page 6 
+PIM400 
+Floor 
+IDF 
+Openings served 
+PIM400-3 
+1st 
+IDF 1 
+114, 115, 122 
+PIM400-4 
+1st 
+IDF 1 
+104, 105, 106 
+PIM400-5 
+1st 
+IDF 1 
+107, 109, 110A, 110B, 110C 
+PIM400-6 
+1st 
+IDF 1 
+111, 112, 113 
+PIM400-7 
+1st 
+IDF 1 
+B100, B101, B102 
+PIM400-8 
+1st 
+IDF 1 
+026, B110A, B110B 
+PIM400-9 
+1st 
+IDF 1 
+027A, 027B, 029, B110C, B111, B112, B113 
+PIM400-10 
+2nd 
+IDF 2 
+201, 202, 203, 216C, FT-3 
+PIM400-11 
+2nd 
+IDF 2 
+204, 204A, 205, 206 
+PIM400-12 
+2nd 
+IDF 2 
+207, 208, 209, 210 
+PIM400-13 
+2nd 
+IDF 2 
+209A, 211, 212, 212A, 213 
+PIM400-14 
+2nd 
+IDF 2 
+214, 216A 
+PIM400-15 
+2nd 
+IDF 2 
+215, B200A, B200B 
+PIM400-16 
+2nd 
+IDF 2 
+B202A, B202B, B203 
+PIM400-17 
+3rd 
+IDF 3 
+300, 301, 302, 309 
+PIM400-18 
+3rd 
+IDF 3 
+303, 304, 305 
+PIM400-19 
+3rd 
+IDF 3 
+310, 313, 314, 315 
+ 

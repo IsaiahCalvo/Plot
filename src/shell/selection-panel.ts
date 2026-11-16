@@ -360,7 +360,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
         siblings.map((item) => ({ value: item.name, label: blockLabel(document, item), on: item.id === block?.id })),
         "Block",
       )
-    : stat(block ? blockLabel(document, block) : "None", "The Template Block this one came from");
+    : stat(block ? blockLabel(document, block) : "None", "The library Block this one came from");
   const who = `data-device-id="${esc(device.id)}"`;
   // Location fills itself from the room (Zone) the Device sits in, shown gray;
   // what he types wins, and clearing it gives the room back (Isaiah, 2026-10-02).
@@ -1053,7 +1053,7 @@ let panelPinHost: { document: PlotDocument; sheet: Sheet | null } | null = null;
  */
 function pinPosRow(value: string, options: readonly string[], data: string): string {
   if (!canEdit()) return row("Pin Pos", stat(value));
-  return row("Pin Pos", selectBox(`data-pp-pin ${data}`, options.map((name) => ({ value: name, label: name, on: name === value })), "Pin position, the point the Annotation turns about"));
+  return row("Pin Pos", selectBox(`data-pp-pin ${data}`, options.map((name) => ({ value: name, label: name, on: name === value })), "Pin position, the point it turns about"));
 }
 
 function reads(field: HTMLInputElement): number | string {
@@ -1168,7 +1168,7 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
   } else if (field.dataset.ppBlockMany !== undefined && field.value) {
     const deviceIds = field.dataset.ppBlockMany.split(",").filter(Boolean);
-    send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Block changed on ${deviceIds.length} Blocks`);
+    send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Swapped ${deviceIds.length} Blocks for ${field.value}`);
   } else if (field.dataset.ppBlockJob !== undefined && field.value && panelPinHost) {
     const deviceIds = panelPinHost.document.devices.filter((device) => device.blockId === field.dataset.ppBlockJob).map((device) => device.id);
     const target = panelPinHost.document.stencil.blocks.find((block) => block.name === field.value);
@@ -1421,13 +1421,13 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
 }
 
 function noteBody(sheet: Sheet): string {
-  return section("selection", "Selection", `${row("Kind", stat("Note"))}${row("Frame", stat(sheet.notes ? "On this Page" : "Not placed"))}`, `<span class="pp-kind">Note</span>`);
+  return section("selection", "Selection", `${row("Kind", stat("Keynotes"))}${row("Frame", stat(sheet.notes ? "On this Page" : "Not placed"))}`, `<span class="pp-kind">Keynotes</span>`);
 }
 
 function markerBody(sheet: Sheet, markerId: string): string {
   const marker = sheet.markers.find((item) => item.id === markerId);
   const note = sheet.notes?.notes.find((item) => item.id === marker?.noteId);
-  const rows = `${row("Kind", stat("Keynote"))}${row("Note", stat(note ? `${note.number}. ${note.text || "Empty note"}` : "None"))}`;
+  const rows = `${row("Kind", stat("Keynote"))}${row("Keynote", stat(note ? `${note.number}. ${note.text || "Empty keynote"}` : "None"))}`;
   return `${section("selection", "Selection", rows, `<span class="pp-kind">Keynote</span>`)}${deleteRow()}`;
 }
 
@@ -1481,13 +1481,13 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     // Trace draws its outline in black whatever Polygon's own paint is (draw-ui.ts TRACE_STROKE).
     const tracing = input.tool === "polygon" && isTraceMode();
     const next = tracing
-      ? `${row("Color", stat("Black"))}${row("Stroke", stat(`${num(TRACE_STROKE.weightIn)} in`))}<p class="pp-note">Trace draws the outline in black. Polygon keeps its own color for your other shapes.</p>`
+      ? `${row("Color", stat("Black"))}${row("Stroke", stat(`${num(TRACE_STROKE.weightIn)} in`))}<p class="pp-note">Trace draws the outline in black. Polygon keeps its own color for your other annotations.</p>`
       : isPaintTool(input.tool)
         ? nextPaintRowsHtml(input.tool)
         : FIXED_LOOK[input.tool] !== undefined
           ? `<p class="pp-note">${FIXED_LOOK[input.tool]}</p>`
           : renderStrokeFieldsHtml(defaultStroke());
-    body = wallToolBody(input.tool) ?? section("next", "Next shape", next);
+    body = wallToolBody(input.tool) ?? section("next", "Next annotation", next);
   } else {
     body = sheetSettingsBody(input.document, sheet);
   }

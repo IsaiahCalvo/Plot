@@ -63,6 +63,8 @@ export type WallFieldHost = {
   readonly cableRuns?: readonly import("../links/types.ts").CableRun[];
   /** His hand changes: the closet's four choices (closet-choices.ts) and the wall boxes' (gear-overrides.ts). */
   readonly overrides?: import("../overrides.ts").Overrides;
+  /** Existing walls he traced from a photo (wall-photo.ts, KAL-499). */
+  readonly wallPhotos?: readonly import("./wall-photo.ts").WallPhoto[];
 };
 
 export type Closet = {

@@ -10,6 +10,6 @@ export function notesGoTo(sheet: Sheet | undefined): { noteId: string | null; st
   if (!sheet?.notes) return null;
   const first = sheet.notes.notes[0];
   return first
-    ? { noteId: first.id, status: "This Page has its Notes: type in note 1, or press Enter for a new one" }
-    : { noteId: null, status: "This Page has its Notes: add one in the Notes list" };
+    ? { noteId: first.id, status: "This Page has its Keynotes: type in keynote 1, or press Enter for a new one" }
+    : { noteId: null, status: "This Page has its Keynotes: add one in the Keynotes list" };
 }

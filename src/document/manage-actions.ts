@@ -22,7 +22,7 @@ export const MANAGE_ACTION_LABELS: Readonly<Record<ManageAction["type"], string>
   removeUnderlay: "Remove the Underlay",
   deleteView: "Delete View",
   removeSheetTable: "Remove the schedule from the Page",
-  removeNotes: "Delete the Notes frame",
+  removeNotes: "Delete the Keynotes frame",
   moveMarker: "Move Keynote",
   duplicateMarker: "Duplicate Keynote",
   deleteRevisionRow: "Delete a revision row",
@@ -55,7 +55,7 @@ export function applyManageSheetAction(sheet: Sheet, action: Exclude<ManageActio
       return { ...sheet, sheetTable: null };
     case "removeNotes":
       if (!sheet.notes) {
-        throw new ManageError("This Page has no Notes frame");
+        throw new ManageError("This Page has no Keynotes frame");
       }
       // A Marker points at a note; with the list gone, its Markers go too.
       return { ...sheet, notes: null, markers: [] };
@@ -64,7 +64,7 @@ export function applyManageSheetAction(sheet: Sheet, action: Exclude<ManageActio
     case "duplicateMarker": {
       const source = sheet.markers.find((marker) => marker.id === action.markerId);
       if (!source) {
-        throw new ManageError("That Keynote is not on this Page");
+        throw new ManageError("That Keynote symbol is not on this Page");
       }
       const copy = { ...source, id: action.id ?? crypto.randomUUID(), ...inViewport(sheet, source.xIn + action.dxIn, source.yIn + action.dyIn) };
       return { ...sheet, markers: [...sheet.markers, copy] };

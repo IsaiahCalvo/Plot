@@ -42,7 +42,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
 
 const GROUPS: readonly [string, string][] = [
   ["all", "All types"], ["lines", "Lines"], ["shapes", "Shapes"], ["text", "Text and callouts"],
-  ["dimensions", "Dimensions"], ["symbols", "Symbols"], ["walls", "Walls and zones"],
+  ["dimensions", "Dimensions"], ["symbols", "Symbols"], ["walls", "Walls and locations"],
 ];
 
 const filter = { text: "", group: "all" };

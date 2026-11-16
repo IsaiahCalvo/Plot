@@ -52,7 +52,7 @@ describe("plot sheet notes", () => {
     const before = await ok("sheet", "notes", JOB, "B01", "--list");
     const count = before.notes.length;
     const add = await ok("sheet", "notes", JOB, "B01", "--add", "Coordinate the ceiling heights with the architect.");
-    expect(add.label).toBe("Add note");
+    expect(add.label).toBe("Add keynote");
     const n = count + 1;
     await ok("sheet", "notes", JOB, "B01", "--edit", String(n), "--text", "Ask the architect for the ceiling heights.");
     await ok("sheet", "notes", JOB, "B01", "--marker", String(n), "--at", "12,8");

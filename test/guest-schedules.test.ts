@@ -23,7 +23,7 @@ describe("a Section's short schedules ride Section G's schedule Sheet", () => {
   it("prints a one-camera job's Camera Schedule under the Cable Schedule and the parts list on G01, with no N01", () => {
     const doc = drop(job(), "block-c", 4);
     expect(setScheduleKindsOnSheet(sheet(doc, "G1"))).toEqual(["cable", "bom", "camera"]);
-    expect(titles(doc, "G1")).toEqual(["Cable Schedule", "Device Count and Bill of Materials", "Camera Schedule", "Patching Schedule"]);
+    expect(titles(doc, "G1")).toEqual(["Cable Schedule", "Block Count and Bill of Materials", "Camera Schedule", "Patching Schedule"]);
     expect(sheet(doc, "G1").titleBlock.drawingTitle).toBe("Schedules");
     expect(own(doc, "camera")).toEqual([]);
     expect(setScheduleSheetsOf(allSheets(doc), "camera").map((one) => one.id)).toEqual(["G1"]);
@@ -98,7 +98,7 @@ describe("a Section's short schedules ride Section G's schedule Sheet", () => {
     expect(setScheduleKindsOnSheet(sheet(doc, "G1"))).toContain("amps");
     expect(named(doc).filter((one) => one.startsWith("K"))).toEqual(["K1 Intercom and Paging Schedules"]);
     for (let n = 46; n < 68; n += 1) doc = drop(doc, "block-ic", 2 + (n % 25), 2 + Math.floor(n / 25));
-    expect(named(doc)).toEqual(["G1 Cable Schedule 1 of 2", "G2 Cable Schedule 2 of 2, Device Count and Bill of Materials", "K1 Intercom Schedule 1 of 2", "K2 Intercom Schedule 2 of 2 and other Schedules"]);
+    expect(named(doc)).toEqual(["G1 Cable Schedule 1 of 2", "G2 Cable Schedule 2 of 2, Block Count and Bill of Materials", "K1 Intercom Schedule 1 of 2", "K2 Intercom Schedule 2 of 2 and other Schedules"]);
   }, 60000);
 });
 

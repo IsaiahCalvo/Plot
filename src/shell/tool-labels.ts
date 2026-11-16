@@ -100,7 +100,7 @@ export type SplitFamily = keyof typeof SPLIT_FAMILIES;
 
 export const FAMILY_LABEL: Readonly<Record<SplitFamily, string>> = {
   line: "Line tools",
-  shape: "Shape tools",
+  shape: "Annotation tools",
   ink: "Ink tools",
   text: "Text tools",
 };

@@ -431,7 +431,7 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
       const current = host.stencil.blocks.find((block) => block.id === action.blockId);
       if (!current) throw new TypicalActionError("That Block is not in this job");
       const users = host.devices.filter((device) => device.blockId === current.id);
-      if (users.length) throw new TypicalActionError(`${users.length === 1 ? users[0]!.name : `${users.length} Blocks`} ${users.length === 1 ? "is a" : "are"} ${current.name}; move ${users.length === 1 ? "it" : "them"} to another Block first`);
+      if (users.length) throw new TypicalActionError(`${users.length === 1 ? users[0]!.name : `${users.length} Blocks`} ${users.length === 1 ? "is a" : "are"} ${current.name}; swap ${users.length === 1 ? "it" : "them"} for another Block first`);
       return { stencil: { ...host.stencil, blocks: host.stencil.blocks.filter((block) => block.id !== current.id) } };
     }
     case "setDeviceBlock": {

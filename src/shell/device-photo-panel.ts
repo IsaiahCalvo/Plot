@@ -75,7 +75,7 @@ export async function putDevicePhoto(deviceId: string, file: File, refused: (why
     return;
   }
   const { kind: _kind, ...image } = picture;
-  panelAction.peek()?.({ type: "setDevicePhoto", deviceId, image }, `${file.name} is this Block's photo. It prints on the Device Photos page`);
+  panelAction.peek()?.({ type: "setDevicePhoto", deviceId, image }, `${file.name} is this Block's photo. It prints on the Block Photos page`);
 }
 
 /** Once: a picked photo goes on its Device, or the row says why not. */

@@ -30,7 +30,7 @@ describe("Device photos", () => {
     doc = act(doc, { type: "setDevicePhoto", deviceId: idOf(doc, "C-1-02"), image, note: "  Mount left of\nthe conduit " });
     const sheets = photoSheets(doc);
     expect(sheets.map((sheet) => sheet.id)).toEqual(["P1"]);
-    expect(sheets[0]!.titleBlock.drawingTitle).toBe("Device Photos");
+    expect(sheets[0]!.titleBlock.drawingTitle).toBe("Block Photos");
     expect(doc.sections.find((section) => section.letter === "P")!.title).toBe("Photos");
     const [card] = photoCardsOnSheet(doc, sheets[0]!);
     expect(card).toMatchObject({ tag: "C-1-02", note: "Mount left of the conduit" });
@@ -70,10 +70,10 @@ describe("Device photos", () => {
   it("starts a second Sheet when one is full, and drops it when the photos go", () => {
     let doc = job(PHOTOS_PER_PAGE + 1);
     for (const device of doc.devices) doc = act(doc, { type: "setDevicePhoto", deviceId: device.id, image });
-    expect(photoSheets(doc).map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Device Photos 1 of 2", "Device Photos 2 of 2"]);
+    expect(photoSheets(doc).map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Block Photos 1 of 2", "Block Photos 2 of 2"]);
     expect(photoCardsOnSheet(doc, photoSheets(doc)[1]!).map((card) => card.tag)).toEqual([`C-1-0${PHOTOS_PER_PAGE + 1}`]);
     doc = act(doc, { type: "setDevicePhoto", deviceId: doc.devices.at(-1)!.id, image: null });
-    expect(photoSheets(doc).map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Device Photos"]);
+    expect(photoSheets(doc).map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Block Photos"]);
     for (const device of doc.devices) doc = act(doc, { type: "setDevicePhoto", deviceId: device.id, image: null });
     expect(photoSheets(doc)).toHaveLength(0);
     expect(doc.photos).toBeUndefined();

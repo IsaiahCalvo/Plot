@@ -84,8 +84,8 @@ export function renderEquipmentStencilHtml(document: PlotDocument, layout: HandL
   const yours = `<section class="cat gear-cat" data-gear-group><h3 class="cat-head"><span class="cat-fold">Your parts</span><span class="cat-count num">${typed.length}</span></h3><div class="gear-tiles">${typed.map((t) => tile(typedPart(t), t)).join("")}</div>${typedForm()}</section>`;
   const scales = HAND_SCALES.map((s) => `<option value="${s}" ${s === layout.scale ? "selected" : ""}>${handScaleWords(s)}</option>`).join("");
   return `
-    <aside class="rail rail-left gear-stencil" data-stencil data-gear-stencil="${layout.kind}" aria-label="Equipment Stencil">
-      <div class="panel-head stencil-head"><h2 class="gear-stencil-title">Equipment Stencil</h2><span class="grow"></span>${paneCloseHtml()}</div>
+    <aside class="rail rail-left gear-stencil" data-stencil data-gear-stencil="${layout.kind}" aria-label="Equipment Template">
+      <div class="panel-head stencil-head"><h2 class="gear-stencil-title">Equipment Template</h2><span class="grow"></span>${paneCloseHtml()}</div>
       <div class="search-row"><label class="search p-search">${icon("search", 14)}<span class="sr-only">Search parts</span><input type="search" data-gear-search placeholder="Search parts" autocomplete="off" spellcheck="false" /></label></div>
       <div class="rail-scroll" data-stencil-body>${groups}${yours}<p class="stencil-none" data-gear-none hidden>No parts match. Type it as a part number below.</p></div>
       <section class="rail-foot gear-foot"><label class="menu-field"><span>Scale on 11x17</span><span class="pp-select"><select data-gear-scale aria-label="Scale">${scales}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label></section>

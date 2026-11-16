@@ -20,7 +20,7 @@ async function divide(page, vp, file, a, b) {
   return waitForJob(file, (j) => kinds(j, "divider").length > count);
 }
 
-/** The dock's Elements group shows four faces, the fourth Zone divider, with its word and DV. */
+/** The dock's Elements group shows four faces, the fourth Location divider, with its word and DV. */
 export async function checkElementsFace(ctx, page) {
   const faces = await page.$$eval('[data-dock-group="g-elements"] .dock-grid [data-desk-tool]', (els) => els.map((el) => el.getAttribute("data-desk-tool")));
   const tip = await page.getAttribute('[data-dock-group="g-elements"] .dock-grid [data-desk-tool="divider"]', "data-tip").catch(() => null);

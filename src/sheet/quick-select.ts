@@ -28,7 +28,7 @@ function esc(value: string): string {
 }
 
 function kindName(kind: string): string {
-  return kind === "device" ? "Block" : kind[0]!.toUpperCase() + kind.slice(1);
+  return kind === "device" ? "Block" : kind === "zone" ? "Location" : kind[0]!.toUpperCase() + kind.slice(1);
 }
 
 function things(): Thing[] {

@@ -55,7 +55,7 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   if (linked.length > 1 && tdr.length) out.push(finding(L, "fail", "tdr", `Add a TDR (time delay relay) each way between ${tagList(linked.map((h) => h.device))}: two LENS controllers that trigger each other loop without one. Note "TDR" in each head end's Model.`, tdr.map((h) => h.device)));
   for (const h of heads.filter((x) => x.role === "head2")) out.push(finding(L, "info", "pbx", `${h.device.name}: the phone code trigger needs two analog station ports (Trig1, Trig2) and jumper J3 on ENA.`, [h.device]));
   const wired = list.filter((x) => x.role === "ldbWired" || isStrobe(x.role)).map((x) => x.device);
-  if (wired.length) out.push(finding(L, "info", "unsupervised", "Wired lockdown stations and strobe runs are not supervised: LENS is not a listed fire or mass notification panel. The sheet says so in its notes.", wired));
+  if (wired.length) out.push(finding(L, "info", "unsupervised", "Wired lockdown stations and strobe runs are not supervised: LENS is not a listed fire or mass notification panel. The page says so in its notes.", wired));
   dupes(out, list);
   out.push(...lensWiringFindings(host));
   return out;
@@ -183,5 +183,5 @@ function networkRuns(out: SystemFinding[], host: SystemHost, list: readonly Lens
 function dupes(out: SystemFinding[], list: readonly LensDevice[]): void {
   const seen = new Map<string, Device[]>();
   for (const { device } of list) seen.set(device.name.toUpperCase(), [...(seen.get(device.name.toUpperCase()) ?? []), device]);
-  for (const [, devices] of seen) if (devices.length > 1) out.push(finding(L, "warn", "tag", `Give each Device its own tag: ${devices.length} LENS Devices are ${devices[0]!.name}.`, devices));
+  for (const [, devices] of seen) if (devices.length > 1) out.push(finding(L, "warn", "tag", `Give each Block its own tag: ${devices.length} LENS Blocks are ${devices[0]!.name}.`, devices));
 }

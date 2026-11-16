@@ -346,7 +346,8 @@ function wallsNotSurveyed(host: Host): SetWarning[] {
   const sheets = (host.sections as readonly { readonly letter?: string; readonly sheets: readonly Sheet[] }[]).find((section) => section.letter === WALL_FIELD_SECTION)?.sheets ?? [];
   const out: SetWarning[] = [];
   for (const entry of wallFieldPlan(walls).entries) {
-    if (entry.kind !== "existing") continue;
+    // A wall he traced from its photo is drawn to scale (KAL-499): nothing to remind him of.
+    if (entry.kind !== "existing" || entry.photo) continue;
     const key = entry.gear.closet.key;
     const sheet = sheets.find((one) => isInSet(one) && wallClosetKeysOnSheet(walls, one).includes(key));
     // A page he keeps as a draft goes to no customer: nothing to remind him of.
@@ -627,7 +628,7 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number}'s floor plan says ${warning.off.printed}, which makes the line you set the scale on about ${warning.off.byPrinted}, not ${warning.off.typed}. Set the scale again.`;
     case "noRooms": {
       const n = warning.tags.length;
-      return `${n === 1 ? "1 Block" : `${n} Blocks`} on ${warning.number} ${n === 1 ? "prints" : "print"} a blank Location or Room on the schedules: ${listed(warning.tags)}. ${warning.number}'s floor plan is a picture, so Plot cannot read room names off it. Draw room Locations on ${warning.number}, or type each Location.`;
+      return `${n === 1 ? "1 Block" : `${n} Blocks`} on ${warning.number} ${n === 1 ? "prints" : "print"} a blank Location or Room on the schedules: ${listed(warning.tags)}. ${warning.number}'s floor plan is a picture, so Plot cannot read room names off it. Draw Locations on ${warning.number}, or type each Location.`;
     }
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
@@ -635,7 +636,7 @@ export function setWarningText(warning: SetWarning): string {
       if (warning.words) return `The Drawing List has no room for ${warning.words.replace(/ more /g, " ")}. Add a Drawing List Page.`;
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Page${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Page.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Page.";
     case "devicesUnderNotes":
-      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Notes list on ${warning.number}, so the notes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Block${warning.tags.length === 1 ? "" : "s"}.`;
+      return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the Keynotes list on ${warning.number}, so the keynotes print over ${warning.tags.length === 1 ? "it" : "them"}. Move the list or the Block${warning.tags.length === 1 ? "" : "s"}.`;
     case "devicesUnderText":
       return `${warning.tags.length === 1 ? `${warning.tags[0]} sits` : `${listed(warning.tags)} sit`} under the words "${warning.words}" on ${warning.number}, so the symbol and the words print through each other. Move the Text box off the Block${warning.tags.length === 1 ? "" : "s"}.`;
     case "doorPanelNoCable":

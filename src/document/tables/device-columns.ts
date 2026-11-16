@@ -22,7 +22,7 @@ export function shown(key: string, header: string, width: number, why: string): 
 
 export const TAG = typed("tag", "Tag", 88);
 export const TYPE = typed("type", "Type", 150);
-export const SHEET = shown("sheet", "Sheet", 64, "Plot reads this from the Sheet the Device sits on. Move the Device to change it.");
+export const SHEET = shown("sheet", "Page", 64, "Plot reads this from the Page the Block sits on. Move the Block to change it.");
 export const LOCATION = typed("location", "Location", 116);
 /** Schneider's schedules carry the bubble's two lower halves: Cables and Installation Detail. */
 export const CABLE = typed("cable", "Cable", 64);

@@ -1,3 +1,4 @@
+import { sameHeading } from "../document/tables/old-headings.ts";
 import { jobKey, sameJob } from "../document/job-key.ts";
 import { closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { FieldKind } from "../shell/field-kinds.ts";
@@ -661,8 +662,8 @@ export function planGridPaste(input: {
   // own rows, in the columns that take typing; it never makes a row.
   if (isReadOnlyScheduleKind(view.kind)) {
     // A block with the table's key in its header is a table from Excel: it goes through Import, by key.
-    const key = tableSpec(view.kind).matchBy.toLowerCase();
-    if ((block[0] ?? []).some((cell) => cell.trim().toLowerCase() === key)) {
+    const key = tableSpec(view.kind).matchBy;
+    if ((block[0] ?? []).some((cell) => sameHeading(cell, key))) {
       return { header: true, renames: [], edits: [], scheduleRows: [], patchingRows: [], skipped: 0, tableRows: block };
     }
     const edits: GridEdit[] = [];

@@ -23,7 +23,7 @@ describe("rebuild gaps 148", () => {
     expect(cables.filter((row) => /^ACP-1-01/.test(row.To ?? ""))).toHaveLength(1);
     expect(cables.filter((row) => /^GW-/.test(row.To ?? "") && /chained from GW-/.test(row.Pathway ?? ""))).toHaveLength(2);
     const bom = rowsOf(await ok("schedule", "show", "G", "bom"));
-    expect(bom.find((row) => row.Item === "L6")?.Where).toMatch(/^1 run looped through 3 Devices/);
+    expect(bom.find((row) => row.Item === "L6")?.Where).toMatch(/^1 run looped through 3 Blocks/);
     expect(bom.find((row) => row["Part Number"] === "AC12" && row.Item === "Board")?.Description).toMatch(/up to 16 Wireless Doors/);
   }, 90_000);
 

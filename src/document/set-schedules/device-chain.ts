@@ -113,10 +113,10 @@ export function deviceChains(host: SetScheduleHost): Chains {
   return shared(host);
 }
 
-/** "Devices" (a booster and its antennas, a panel and its bus): what a chain's legs pass through, for "4 runs looped through 26 ...". */
+/** "Blocks" (a booster and its antennas, a panel and its bus): what a chain's legs pass through, for "4 runs looped through 26 ...". */
 export function chainNoun(code: string): string {
-  // A 70 V speaker line is U1 or U1H; a gateway bus (L6) passes through Devices too.
-  return /^U\d/i.test(code.trim()) || !code.trim() ? "speakers" : "Devices";
+  // A 70 V speaker line is U1 or U1H; a gateway bus (L6) passes through Blocks too.
+  return /^U\d/i.test(code.trim()) || !code.trim() ? "speakers" : "Blocks";
 }
 
 /** The Pathway words for a chained leg. */

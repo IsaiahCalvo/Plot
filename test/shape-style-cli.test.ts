@@ -69,7 +69,7 @@ describe("plot shape", () => {
     expect(await fails("shape", "style", JOB, rect.id, "--fill", "hatch:PLAID")).toContain("no hatch called PLAID");
     expect(await fails("shape", "style", JOB, rect.id, "--fill-color", "blue")).toContain("hex code");
     expect(await fails("shape", "style", JOB, rect.id, "--fill", "hatch", "--hatch-scale", "0")).toContain("more than 0");
-    expect(await fails("shape", "style", JOB, line.id, "--fill", "solid")).toContain("Only a closed shape");
+    expect(await fails("shape", "style", JOB, line.id, "--fill", "solid")).toContain("Only a closed annotation");
     expect(await fails("shape", "style", JOB, "zzzzzz", "--fill", "solid")).toContain("no shape zzzzzz");
     expect(await fails("shape", "style", JOB, rect.id)).toContain("Say what to change");
   });

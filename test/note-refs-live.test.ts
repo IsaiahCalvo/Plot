@@ -77,7 +77,7 @@ describe("make page numbers live", () => {
     expect(made).toEqual(["C01={sheet:riser}", "G02={sheet:wall:MDF}", "O01 through O02={sheets:O}", "L01={sheet:typical:A2}"]);
     expect(plan.ask.map((find) => find.typed)).toEqual(["L01"]);
     expect(plan.ask[0]!.choices.map((item) => item.token)).toContain("{sheet:detail:door:1}");
-    expect(liveMadeWords(plan.made[0]!)).toMatch(/^Note \d+ on B01: C01 now follows the riser\.$/);
+    expect(liveMadeWords(plan.made[0]!)).toMatch(/^Keynote \d+ on B01: C01 now follows the riser\.$/);
     const next = run(doc, { type: "makeNotesLive", edits: plan.edits });
     const texts = notesOf(next, "B1").map((note) => note.text);
     expect(texts).toContain("See {sheet:riser} for the riser.");

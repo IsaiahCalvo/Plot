@@ -5,6 +5,7 @@ import type { ScheduleClashChoice, ScheduleCopies, TableCopies } from "../schedu
 import { tableData, tableSpec } from "./index.ts";
 import { plural, type TableData, type TableId, type TableSpec } from "./spec.ts";
 import { customCopyKey, isCustomKind } from "./custom.ts";
+import { oldHeadingOf, sameHeading } from "./old-headings.ts";
 
 /**
  * Excel back into a table read off the model (the Cable, Access, AV, LENS,
@@ -62,8 +63,7 @@ export function tableTakesImport(document: PlotDocument, id: TableId): boolean {
 }
 
 function keyIndex(spec: TableSpec, data: TableData): number {
-  const want = spec.matchBy.toLowerCase();
-  const at = data.columns.findIndex((column) => column.header.toLowerCase() === want);
+  const at = data.columns.findIndex((column) => sameHeading(column.header, spec.matchBy));
   return at >= 0 ? at : 0;
 }
 
@@ -118,6 +118,14 @@ function pick(file: Readonly<Record<string, string>> | undefined, cells: Readonl
 
 const fold = (value: string) => value.trim().toLowerCase();
 
+/** A column's cell in the saved copy, under its heading or the one it had before the suite words. */
+function baseCell(base: Readonly<Record<string, string>> | undefined, header: string): string | undefined {
+  if (!base) return undefined;
+  if (header in base) return base[header];
+  const old = oldHeadingOf(header);
+  return old === null ? undefined : base[old];
+}
+
 /**
  * What an Excel file (its rows as text, header included) changes in a table.
  * `shown` is the document as the export showed it (each blank Location its
@@ -134,12 +142,13 @@ export function planTableImport(input: {
   const spec = tableSpec(input.id);
   const data = tableData(input.shown, input.id);
   if (whiteColumns(data).length === 0) throw new Error(`Plot works out every cell of the ${spec.title}, so there is nothing to import. Change it on the plan.`);
-  const headerAt = input.rows.findIndex((row) => row.some((cell) => fold(cell) === fold(spec.matchBy)));
+  // A file from before the suite words still reads: its "Device Name" is the Block Name (old-headings.ts).
+  const headerAt = input.rows.findIndex((row) => row.some((cell) => sameHeading(cell, spec.matchBy)));
   if (headerAt < 0) throw new Error(`Plot can't find the ${spec.matchBy} column. Keep the header row the export wrote.`);
   const header = input.rows[headerAt]!;
-  const fileKey = header.findIndex((cell) => fold(cell) === fold(spec.matchBy));
+  const fileKey = header.findIndex((cell) => sameHeading(cell, spec.matchBy));
   // File column to table column, by header; a column the file lacks changes nothing.
-  const mapped = header.map((cell) => data.columns.findIndex((column) => fold(column.header) === fold(cell)));
+  const mapped = header.map((cell) => data.columns.findIndex((column) => sameHeading(column.header, cell)));
   const key = keyIndex(spec, data);
   const plotKeys = occurrenceKeys(data.rows.map((row) => row.cells[key] ?? ""));
   const byKey = new Map(plotKeys.flatMap((tag, index) => (tag ? [[fold(tag), index] as const] : [])));
@@ -178,7 +187,7 @@ export function planTableImport(input: {
         return;
       }
       // No copy yet (a file from someone else): Excel's cell is the change.
-      const decision = decideField(base?.[column.header] ?? mine, mine, excel);
+      const decision = decideField(baseCell(base, column.header) ?? mine, mine, excel);
       if (decision === "same" || decision === "mine") return;
       if (decision === "clash") {
         const choice = input.resolutions?.find((item) => item.tag === rowTag && item.field === column.header)?.choice;

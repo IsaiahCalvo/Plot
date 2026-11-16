@@ -264,7 +264,7 @@ export function renderDeleteDialogHtml(input: {
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-delete-cancel]" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         ${input.landed ? `<p class="dialog-sub" data-delete-landed>${escapeAttr(input.landed)}</p>` : ""}
-        <p class="dialog-sub">Renumber the tags after ${/^\d+ Blocks$/.test(input.name) ? "them" : "it"}, or leave a gap in the numbers. Plot remembers your choice.</p>
+        <p class="dialog-sub">Renumber the tags after ${/^\d+ (Devices|Blocks)$/.test(input.name) ? "them" : "it"}, or leave a gap in the numbers. Plot remembers your choice.</p>
         ${input.issued ? `<p class="dialog-sub" data-delete-issued>Revision ${escapeAttr(input.issued)} is out with these tags. Renumber changes tags the installer already has.</p>` : ""}
         <div class="dialog-actions">
           <button type="button" class="secondary" data-delete-cancel>Cancel</button>
@@ -642,7 +642,7 @@ function startBlockDrag(input: {
       return;
     }
     if (target === "notes") {
-      input.onDropRejected("Drop the Block in the Viewport, not on Notes");
+      input.onDropRejected("Drop the Block in the Viewport, not on Keynotes");
       return;
     }
     if (target !== "viewport" || !viewport) {

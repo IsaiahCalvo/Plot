@@ -98,13 +98,13 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     const doc = sample();
     const o01 = allSheets(doc).find((one) => one.id === "O1")!;
     const n1 = typicalsOnDetailSheet(doc, o01).find((t) => t.family === "N" && t.number === 1)!;
-    expect(n1.notes).toContain("Reference to Sheet N01 for mounting type.");
+    expect(n1.notes).toContain("Reference to Page N01 for mounting type.");
     // The stored note keeps Schneider's words; only the print names the page.
     expect(doc.typicals.find((t) => t.id === n1.id)!.notes).toContain("Reference to SEC-N series drawings for mounting type.");
     // The same words give the same object, so the drawing is not built again.
     expect(typicalsOnDetailSheet(doc, o01).find((t) => t.id === n1.id)).toBe(n1);
     const words = JSON.stringify(generatedColumn(n1));
-    expect(words).toContain("Reference to Sheet N01 for mounting type.");
+    expect(words).toContain("Reference to Page N01 for mounting type.");
     expect(words).not.toContain("SEC-N");
     const none = { sections: [{ letter: "N", sheets: [] }] };
     expect(liveNoteText(none, "Reference to SEC-N series drawings for mounting type.")).toBe("Reference to the Camera Schedule for mounting type.");
@@ -113,10 +113,10 @@ describe("UI audit 13", { timeout: 60000 }, () => {
   it("fills N01's Description, Surface and Installation for the multisensors from their Typical", () => {
     const table = tableRows(setScheduleOf(sample(), "camera"));
     const col = (name: string) => table[0]!.indexOf(name);
-    const row = table.find((r) => r[col("Device Name")] === "C-1-09")!;
-    expect([row[col("Device Description")], row[col("Surface")], row[col("Installation")], row[col("Wall Type")]]).toEqual(["Multisensor Camera", "Ceiling", "Pendant", "N/A"]);
-    const blank = table.slice(1).filter((r) => /^C-/.test(r[col("Device Name")] ?? "") && ![r[col("Device Description")], r[col("Surface")], r[col("Installation")]].every(Boolean));
-    expect(blank.map((r) => [r[col("Device Name")], r[col("Device Description")], r[col("Surface")], r[col("Installation")]])).toEqual([]);
+    const row = table.find((r) => r[col("Block Name")] === "C-1-09")!;
+    expect([row[col("Block Description")], row[col("Surface")], row[col("Installation")], row[col("Wall Type")]]).toEqual(["Multisensor Camera", "Ceiling", "Pendant", "N/A"]);
+    const blank = table.slice(1).filter((r) => /^C-/.test(r[col("Block Name")] ?? "") && ![r[col("Block Description")], r[col("Surface")], r[col("Installation")]].every(Boolean));
+    expect(blank.map((r) => [r[col("Block Name")], r[col("Block Description")], r[col("Surface")], r[col("Installation")]])).toEqual([]);
   });
 
   it("rounds cable lengths the job's way: up, up unless a tenth over, or nearest, saved in the job", () => {

@@ -100,7 +100,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
           <div class="meta-lower">
             <div class="meta-col">
               <div class="meta-cell">
-                <div class="lab">Sheet in Set</div>
+                <div class="lab">Page in Set</div>
                 <div class="val"${field("sheetInSet", { readOnly: true })}>${esc(formatSheetInSet(document, sheet.id))}</div>
               </div>
               <div class="meta-cell">

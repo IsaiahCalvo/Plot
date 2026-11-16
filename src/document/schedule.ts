@@ -1,4 +1,5 @@
 import { mountHeightProblem } from "./systems/clock-heights.ts";
+import { sameHeading } from "./tables/old-headings.ts";
 import { tapProblem } from "./systems/tap-text.ts";
 import { FLOOR_IN_TAG, parseFloor } from "./floor-label.ts";
 import type { Sheet } from "./sheet.ts";
@@ -84,7 +85,7 @@ export function isCustomTableKind(value: unknown): value is CustomTableKind {
 export const SCHEDULE_FIELDS = ["type", "description", ...DEVICE_FIELD_KEYS] as const;
 export type ScheduleField = (typeof SCHEDULE_FIELDS)[number];
 
-export const SCHEDULE_HEADERS = ["Tag", "Type", "Sheet", "Description"] as const;
+export const SCHEDULE_HEADERS = ["Tag", "Type", "Page", "Description"] as const;
 
 /**
  * The columns each Schedule writes and reads, in Excel's order. A Camera row
@@ -98,7 +99,7 @@ export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key
   camera: [
     { key: "tag", header: "Tag" },
     { key: "type", header: "Type" },
-    { key: "sheet", header: "Sheet" },
+    { key: "sheet", header: "Page" },
     { key: "location", header: "Location" },
     { key: "model", header: "Model" },
     { key: "mountHeight", header: "Mount height" },
@@ -109,7 +110,7 @@ export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key
   door: [
     { key: "tag", header: "Tag" },
     { key: "type", header: "Type" },
-    { key: "sheet", header: "Sheet" },
+    { key: "sheet", header: "Page" },
     { key: "door", header: "Door" },
     { key: "hardware", header: "Hardware" },
     { key: "panel", header: "Panel" },
@@ -745,8 +746,9 @@ function renameDeviceOn(devices: readonly Device[], device: Device, value: strin
   return devices.map((item) => (item.id === device.id ? { ...item, name: tag } : item));
 }
 
+/** A column by its heading; an old file's heading reads as its new one ("Sheet" is the Page column). */
 function headerIndex(headers: readonly string[], name: string): number {
-  return headers.findIndex((header) => header.trim().toLowerCase() === name.toLowerCase());
+  return headers.findIndex((header) => sameHeading(header, name));
 }
 
 export function parseScheduleTable(rows: readonly (readonly string[])[]): ScheduleExcelRow[] {
@@ -759,7 +761,7 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
     throw new Error("Plot can't find a Tag column. Keep the header row with the rows.");
   }
   const typeAt = headerIndex(headers, "Type");
-  const sheetAt = headerIndex(headers, "Sheet");
+  const sheetAt = headerIndex(headers, "Page");
   const descriptionAt = headerIndex(headers, "Description");
   // A column the file has is read, blank or not; one it lacks changes nothing.
   const extraAt = DEVICE_FIELD_KEYS.map((key) => [key, headerIndex(headers, FIELD_HEADER[key])] as const).filter(([, at]) => at >= 0);

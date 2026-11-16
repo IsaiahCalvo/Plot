@@ -393,19 +393,19 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   }
   if (tool === "move" || tool === "copy") {
     if (pending >= 2) return "Pick the end";
-    return pending ? "Pick the start" : "Pick a shape";
+    return pending ? "Pick the start" : "Pick an annotation";
   }
   if (tool === "scale") {
     if (pending >= 2) return "Type the factor";
-    return pending ? "Pick the base" : "Pick a shape";
+    return pending ? "Pick the base" : "Pick an annotation";
   }
   if (tool === "mirror") {
     if (pending >= 2) return "Pick the second point";
-    return pending ? "Pick the first point" : "Pick a shape";
+    return pending ? "Pick the first point" : "Pick an annotation";
   }
   if (tool === "array") {
     if (pending >= 2) return "Pick the spacing";
-    return pending ? "Pick the start" : "Pick a shape";
+    return pending ? "Pick the start" : "Pick an annotation";
   }
   if (tool === "circle") {
     return pending ? "Set the radius" : "Set the center";
@@ -666,14 +666,14 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending ? "Cloud · Click the opposite corner · Esc cancels" : "Cloud · Click two corners for a revision cloud";
   }
   if (tool === "text") {
-    return pending ? "Text · Type now, or click the opposite corner for a width · Esc cancels" : "Text · Click, then type · Not a Note";
+    return pending ? "Text · Type now, or click the opposite corner for a width · Esc cancels" : "Text · Click, then type · Not a Keynote";
   }
   if (tool === "callout") {
     return pending === 1
       ? "Callout · Click the first corner of the text · Esc cancels"
       : pending === 2
         ? "Callout · Type now, or click the other corner · Esc cancels"
-        : "Callout · Click the tip, then the text box · Not a Note";
+        : "Callout · Click the tip, then the text box · Not a Keynote";
   }
   if (tool === "view") {
     return pending ? "View · drag the other corner · Esc cancels" : "View · drag a window on the Page";

@@ -262,7 +262,7 @@ export function renderResizeDialogHtml(input: {
       <div class="dialog-backdrop" data-resize-dialog>
         <div class="dialog" role="dialog" aria-modal="true">
           <h2>Resize this Page by ratio</h2>
-          <p>Blocks and Annotations scale. Title block, Notes, and Underlay stay put.</p>
+          <p>Blocks and Annotations scale. Title block, Keynotes, and Underlay stay put.</p>
           <label>Ratio
             <input data-resize-ratio data-kind="number" value="2" inputmode="decimal" />
           </label>

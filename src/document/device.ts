@@ -84,7 +84,7 @@ export type Category = {
   readonly ip: boolean;
   readonly defaultSeriesId: string;
   readonly seriesIds: readonly string[];
-  /** The company library entry this Category stands for (suite spec KAL-584). Absent: not linked yet. */
+  /** The suite library entry this Category links to (KAL-584). Kept as read; Plot does not set it yet. */
   readonly libraryEntryId?: string;
 };
 
@@ -106,10 +106,7 @@ export type Block = {
    * Absent: the Block's name when it is 2 to 4 capitals, else the figure's own word.
    */
   readonly symbol?: string;
-  /**
-   * The company library entry this Block stands for: a Category or a Category Type (suite spec KAL-584).
-   * Absent: not linked, so the Block follows its Category's link, or none.
-   */
+  /** The suite library entry this Block links to (KAL-584). Kept as read; Plot does not set it yet. */
   readonly libraryEntryId?: string;
 };
 
@@ -240,11 +237,11 @@ export type Device = {
    */
   readonly relocatedFrom?: string;
   /**
-   * The id this Device shares with its copies in Walkthru and Survey (suite spec KAL-584). Absent means
-   * Plot made it, so it is the Device's own id (`deviceSuiteId`). An imported Device keeps the id it came with.
+   * The suite's shared id (KAL-584): the same real Device in Walkthru, Plot and Survey. A copy keeps it.
+   * Kept as read; Plot does not set it yet.
    */
   readonly suiteId?: string;
-  /** The wing this Device sits in, typed over its Sheet's. Absent follows the Sheet. */
+  /** The Wing of the building this Device is in (KAL-584). Kept as read. */
   readonly wing?: string;
 };
 
@@ -1315,9 +1312,9 @@ export function copyPlacedDevicesToSheet(input: {
     }
     const series = requireSeries(input.stencil, device.seriesId);
     const sequence = nextSequence(next, device.seriesId, floor, series);
-    // The copy is a new Device on another floor, so it takes no suite id (it is known by its own id) and
-    // follows its new Sheet's wing, the way its typed Location is dropped (duplicate.ts).
-    const { suiteId: _suiteId, wing: _wing, ...kept } = device;
+    // The copy keeps its suite id: the suite rule (docs/suite/SUITE-RULES.md, "One device, one shared id") and
+    // KAL-589's check say every copy and duplicate keeps it. Its Wing follows the copied Page, which keeps the same Wing.
+    const kept = device;
     next = [
       ...next,
       {
@@ -1401,7 +1398,7 @@ function parseCategory(value: unknown): Category {
     ip: value.ip === true,
     defaultSeriesId: requireString(value.defaultSeriesId, "A Category's default Series"),
     seriesIds: value.seriesIds,
-    ...withSuiteText("libraryEntryId", value.libraryEntryId),
+    ...keptText(value, "libraryEntryId"),
   };
 }
 
@@ -1433,7 +1430,7 @@ function parseBlock(value: unknown): Block {
     ...(typeof value.defaultTypicalId === "string" && value.defaultTypicalId ? { defaultTypicalId: value.defaultTypicalId } : {}),
     ...withParsedPin(value.pin),
     ...(typeof value.symbol === "string" && BLOCK_SYMBOL.test(value.symbol) ? { symbol: value.symbol } : {}),
-    ...withSuiteText("libraryEntryId", value.libraryEntryId),
+    ...keptText(value, "libraryEntryId"),
   };
 }
 
@@ -1491,7 +1488,7 @@ function parseDevice(value: unknown): Device {
   }
   return {
     id: requireString(value.id, "A Block's id"),
-    blockId: requireString(value.blockId, "A placed Block's Template Block"),
+    blockId: requireString(value.blockId, "A Block's symbol"),
     seriesId: requireString(value.seriesId, "A Block's Series"),
     name: requireString(value.name, "A Block's name"),
     sequence,
@@ -1514,9 +1511,15 @@ function parseDevice(value: unknown): Device {
     ...parseStatus(value.status),
     ...(value.status === "relocate" ? parseMovedFrom(value.movedFrom) : {}),
     ...(value.status === "relocate" && typeof value.relocatedFrom === "string" && value.relocatedFrom.trim() ? { relocatedFrom: value.relocatedFrom.trim() } : {}),
-    ...withSuiteText("suiteId", value.suiteId),
-    ...withSuiteText("wing", value.wing),
+    ...keptText(value, "suiteId"),
+    ...keptText(value, "wing"),
   };
+}
+
+/** A suite field (KAL-589) kept exactly as the file had it when it is text with something in it; else left out. */
+export function keptText<K extends string>(value: Record<string, unknown>, key: K): { [P in K]?: string } {
+  const item = value[key];
+  return typeof item === "string" && item.trim() ? ({ [key]: item } as { [P in K]?: string }) : {};
 }
 
 function withParsedTagAt(value: unknown): { tagAt?: DeviceTagAt } {

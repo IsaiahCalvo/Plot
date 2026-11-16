@@ -92,7 +92,7 @@ describe("look pass six: Sheet on every schedule, and no Device left out", () =>
   for (const kind of ["av", "intrusion", "lens", "clocks", "stations"] as const) {
     it(`${kind}: Sheet is the last column and every row has a cell for it`, () => {
       const table = setScheduleOf(school, kind);
-      expect(table.columns.at(-1)).toMatchObject({ key: "sheet", header: "Sheet" });
+      expect(table.columns.at(-1)).toMatchObject({ key: "sheet", header: "Page" });
       for (const row of table.groups.flatMap((group) => group.rows)) {
         expect(row.cells).toHaveLength(table.columns.length);
         const device = school.devices.find((item) => item.id === row.deviceIds?.[0]);
@@ -107,7 +107,7 @@ describe("look pass six: Sheet on every schedule, and no Device left out", () =>
 
   it("Patching prints Typical and Sheet last, and a blank Typical asks for no fill-in note", () => {
     const columns = patchingPrintedColumns(school);
-    expect(columns.slice(-2).map((column) => column.header)).toEqual(["Typical", "Sheet"]);
+    expect(columns.slice(-2).map((column) => column.header)).toEqual(["Typical", "Page"]);
     const rows = patchingRowsOf(school);
     const placed = rows.find((row) => !row.unplaced && row.typical)!;
     expect(placed).toBeDefined();

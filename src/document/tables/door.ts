@@ -49,7 +49,7 @@ export const doorSpec: TableSpec = {
   matchBy: "Tag",
   sheetName: "Door Schedule",
   count: doorCount,
-  empty: "No door Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.",
+  empty: "No door Blocks yet. Drag a Block onto the Page, or paste rows from Excel.",
   data: (document) => {
     const rows = scheduleRowsOf(document, "door");
     const link = linkCells(document);

@@ -49,7 +49,7 @@ export function poeChecks(host: SystemHost): SystemFinding[] {
     // A drawn rack switch can take a bigger catalog one in its slot: Newmark (hub job 142 gap 3) fixed 428 W with the
     // 600 W JL809A, which the warning never named.
     const bigger = rack?.closet && watts <= BIG_POE_W * 0.8 && rack.model.toUpperCase() !== BIG_POE_MODEL ? ` Or set the 600 W switch in its slot: plot gear set <job> "${rack.closet}" ${sw} --model ${BIG_POE_MODEL}.` : "";
-    if (pct > 100) out.push(finding("paging", "fail", `poe-${sw}`, `${words} Move Devices to another switch.${bigger}`, list));
+    if (pct > 100) out.push(finding("paging", "fail", `poe-${sw}`, `${words} Move Blocks to another switch.${bigger}`, list));
     else if (pct > 80) out.push(finding("paging", "warn", `poe-${sw}`, `${words} Keep it at 80% or less.`, list));
   }
   return out;

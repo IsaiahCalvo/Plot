@@ -82,13 +82,13 @@ describe("Issue dialog paper", () => {
     expect(archD).toContain('data-print-paper="arch-d"');
     expect(archD).toContain("Arch D, 11x17 scaled up, from the Project panel");
     expect(archD).not.toContain('name="print-paper"');
-    expect(archD).toContain("Arch D prints each 11x17 Sheet larger. The title block gives each plan's true scale on Arch D.");
-    expect(archD).toContain("2 Sheets on Arch D in one PDF.");
+    expect(archD).toContain("Arch D prints each 11x17 Page larger. The title block gives each plan's true scale on Arch D.");
+    expect(archD).toContain("2 Pages on Arch D in one PDF.");
     const half = renderPrintDialogHtml(printPromptFrom(onHalf(twoSheetJob())));
     expect(half).toContain("11x17, from the Project panel");
     expect(half).not.toContain('type="radio" name="print-paper"');
     expect(half).not.toContain("data-print-paper-note");
-    expect(half).toContain("2 Sheets on 11x17 in one PDF.");
+    expect(half).toContain("2 Pages on 11x17 in one PDF.");
   });
 });
 

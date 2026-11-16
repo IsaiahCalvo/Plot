@@ -1,3 +1,4 @@
+import { sameHeading } from "../document/tables/old-headings.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { autoRoomsFor, withAutoLocations, type AutoRooms } from "../document/auto-location.ts";
@@ -47,11 +48,11 @@ export function scheduleSet(ctx: Ctx, args: Args) {
   const spec = tableSpec(id);
   const data = tableData(job.document, id);
   const wantCol = need(args, "col", `the column, like ${data.columns.find((column) => column.edit)?.header ?? spec.matchBy}`);
-  const column = data.columns.find((item) => fold(item.header) === fold(wantCol) || fold(item.key) === fold(wantCol));
+  const column = data.columns.find((item) => sameHeading(item.header, wantCol) || fold(item.key) === fold(wantCol));
   if (!column) throw new ArgsError(`The ${spec.title} has no column "${wantCol}". It has: ${data.columns.map((item) => item.header).join(", ")}.`);
   if (!column.edit) throw new ArgsError(`${column.header} is Plot's own value, so you can't type in it. ${column.why ?? "Change it on the plan."}`);
   const wantRow = need(args, "row", `the row, by its ${spec.matchBy}`);
-  const key = data.columns.findIndex((item) => fold(item.header) === fold(spec.matchBy));
+  const key = data.columns.findIndex((item) => sameHeading(item.header, spec.matchBy));
   const rows = data.rows.filter((row) => fold(row.cells[Math.max(key, 0)] ?? "") === fold(wantRow) || row.key === wantRow);
   if (rows.length === 0) throw new ArgsError(`No row in the ${spec.title} has the ${spec.matchBy} "${wantRow}". plot schedule show lists them.`);
   if (rows.length > 1) throw new ArgsError(`${rows.length} rows in the ${spec.title} have the ${spec.matchBy} "${wantRow}". Give the row's Device id instead: ${rows.map((row) => row.key).join(", ")}.`);
@@ -75,13 +76,13 @@ export function scheduleNote(ctx: Ctx, args: Args) {
   const data = tableData(job.document, id);
   const notes = (job.document.cellNotes ?? []).filter((note) => note.kind === id);
   const headerOf = (key: string) => data.columns.find((column) => column.key === key)?.header ?? key;
-  const key = Math.max(data.columns.findIndex((item) => fold(item.header) === fold(spec.matchBy)), 0);
+  const key = Math.max(data.columns.findIndex((item) => sameHeading(item.header, spec.matchBy)), 0);
   const nameOf = (rowKey: string) => data.rows.find((row) => row.key === rowKey)?.cells[key] || rowKey;
   if (flag(args, "row") === undefined && flag(args, "col") === undefined) {
     return { job: job.relative, notes: notes.map((note) => ({ row: nameOf(note.row), col: headerOf(note.col), text: note.text })) };
   }
   const wantCol = need(args, "col", "the column, by its header");
-  const column = data.columns.find((item) => fold(item.header) === fold(wantCol) || fold(item.key) === fold(wantCol));
+  const column = data.columns.find((item) => sameHeading(item.header, wantCol) || fold(item.key) === fold(wantCol));
   if (!column) throw new ArgsError(`The ${spec.title} has no column "${wantCol}". It has: ${data.columns.map((item) => item.header).join(", ")}.`);
   const wantRow = need(args, "row", `the row, by its ${spec.matchBy}`);
   const rows = data.rows.filter((row) => fold(row.cells[key] ?? "") === fold(wantRow) || row.key === wantRow);

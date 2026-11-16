@@ -159,7 +159,7 @@ describe("the dock", () => {
     expect(html.match(/class="dock-grp"/g) ?? []).toHaveLength(7);
     expect(html).toMatch(/data-flyout="g-shapes"[^>]*aria-expanded="false"/);
     setChromeState({ flyout: "g-shapes" });
-    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Shapes" >/);
+    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Annotations" >/);
     resetChromeState();
     expect(readStyle("chrome")).toMatch(/\.popover\.dock-menu,\s*\.popover\.strip-menu \{\s*animation-name: plot-pop-up/);
   });
@@ -251,7 +251,7 @@ describe("the bottom-right strip", () => {
     for (const choice of ZOOM_CHOICES) {
       expect(html, String(choice)).toContain(`data-zoom-choice="${choice}"`);
     }
-    expect(html).toContain("Fit sheet");
+    expect(html).toContain("Fit page");
     expect(html).toContain("Fit width");
     expect(html).toMatch(/data-zoom-step="1"/);
     // AutoCAD's ZOOM Window and Previous, by their typed names ZW and ZP.

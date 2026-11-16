@@ -48,7 +48,7 @@ function drawingHtml(typical: Typical, edit: boolean): string {
   const drawing = typical.drawing;
   if (drawing.kind === "reference") {
     return `${choose}
-      ${row("Page", field("ref-sheet", drawing.sheet, "Other firm's sheet, like A-708", edit))}
+      ${row("Page", field("ref-sheet", drawing.sheet, "Other firm's page, like A-708", edit))}
       ${row("Detail", `<div class="pp-pair">${field("ref-detail", drawing.detail, "Detail", edit)}${field("ref-sub", drawing.subDetail, "Sub-detail", edit)}</div>`)}`;
   }
   const picture = drawing.kind === "image"

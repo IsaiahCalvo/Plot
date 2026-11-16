@@ -15,7 +15,7 @@ import { bubbleCableText, byFloorThenTag, locationOf, sheetOf, typicalText, type
  */
 
 const COLUMNS: readonly SetColumn[] = [
-  { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
+  { key: "tag", header: "Block Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
   { key: "location", header: "Location", weight: 1.3, edit: { kind: "field", field: "location" }, align: "center" },
   { key: "floor", header: "Floor", weight: 0.45, align: "center" },
   { key: "device", header: "Description", weight: 1.8 },
@@ -28,7 +28,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "run", header: "Run (ft)", weight: 0.5, align: "center" },
   { key: "type", header: "Type", weight: 0.5, edit: { kind: "link", field: "typical" }, align: "center" },
   // Each row names its plan Sheet, last, as on the Cable Schedule (beat Schneider, VA 28 05 00 1.6.F; look pass six, Nov 10).
-  { key: "sheet", header: "Sheet", weight: 0.5, align: "center" },
+  { key: "sheet", header: "Page", weight: 0.5, align: "center" },
 ];
 
 const PRODUCT: Readonly<Record<LensRole, string>> = {
@@ -97,7 +97,7 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
       ...(g.roles.includes("exp") ? power.added.map(auto) : []),
     ],
   })).filter((g) => g.rows.length > 0);
-  return { title: "LENS Device Schedule", columns: COLUMNS, groups };
+  return { title: "LENS Block Schedule", columns: COLUMNS, groups };
 }
 
 /** The Typical row's color of EDC's strobe number (LENSRECT37R on a red strobe's row), else the catalog's. */

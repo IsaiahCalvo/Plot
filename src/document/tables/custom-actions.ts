@@ -176,7 +176,7 @@ function editCustomTableOn(host: Host, action: Extract<CustomTableAction, { type
     const next: Sheet = { ...sheet, customTable: table, ...(renamed ? { name: table.title, titleBlock: { ...sheet.titleBlock, drawingTitle: table.title } } : {}) };
     return { ...section, sheets: section.sheets.map((item, index) => (index === at ? next : item)) };
   });
-  if (!found) throw new CustomTableError("That table is gone. It may have been deleted with its Sheet.");
+  if (!found) throw new CustomTableError("That table is gone. It may have been deleted with its Page.");
   return sections.some((section, index) => section !== host.sections[index]) ? { ...host, sections } : host;
 }
 

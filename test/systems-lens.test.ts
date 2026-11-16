@@ -139,7 +139,7 @@ describe("LENS job checks", () => {
     expect(texts(job([["block-lens-2", 2]])).join("\n")).toMatch(/fail: Add a TDR/);
   });
 
-  it("the LENS Device Schedule shows each strobe's supply and each supply's load", () => {
+  it("the LENS Block Schedule shows each strobe's supply and each supply's load", () => {
     const table = setScheduleOf(job([["block-lens-ip", 1], ["block-exp", 1], ["block-st-e", 3]]) as never, "lens");
     expect(table.groups.map((g) => g.heading)).toEqual(["Head Ends and Expansions", "Strobes"]);
     const strobe = table.groups[1]!.rows[0]!.cells;

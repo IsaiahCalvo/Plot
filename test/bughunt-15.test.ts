@@ -120,7 +120,7 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
   it("finds the Demolition List by its plain name", async () => {
     await ok("device", "status", CAMPUS, "C-1-04", "remove");
     const rows = await cells(CAMPUS, "demolition");
-    expect(rows.map((row) => row["Device Name"])).toEqual(["C-1-04"]);
+    expect(rows.map((row) => row["Block Name"])).toEqual(["C-1-04"]);
     await ok("undo", CAMPUS);
   });
 

@@ -44,7 +44,9 @@ const COVERAGE_WORDS: readonly { readonly role: CoverageRole; readonly words: st
 const HEAD_PT = canvasPt(TYPE.legendHeading);
 /** Where each column's heading starts: its words on the one title band every page shares (UI audit 4; they sat 0.42 in lower). */
 const TOP = titleBaselineIn(TYPE.legendHeading) - FRONT_PAD_IN - HEAD_PT / 72;
-/** The Device Labeling box's own small bold headings. */
+/** The tag bubble box's heading (SE-011's "Device Labeling"); the Legend view finds the box by it. */
+export const LABELING_HEADING = "Block Labeling";
+/** The Block Labeling box's own small bold headings. */
 const SUB_PT = 16;
 const BODY_PT = canvasPt(8.04);
 /** The bubble's and leaders' weight: SE-011's 0.75 pt, scaled. */
@@ -88,7 +90,7 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
   h -= reach.length > 0 ? 0.4 + reach.length * DORI_ROW : 0;
   const rows = legendLines(symbols);
   if (rows.length === 0) {
-    out.push({ kind: "hint", x, y: y + 0.3, text: "Place Devices on a plan. Each kind you place gets a row here.", sizePt: 18 });
+    out.push({ kind: "hint", x, y: y + 0.3, text: "Place Blocks on a plan. Each kind you place gets a row here.", sizePt: 18 });
     return;
   }
   // SE-011's pitch is 0.21 in on ANSI B, 0.46 in here; a long list tightens to fit, down to 0.3 in.
@@ -180,7 +182,7 @@ function doriRows(out: FrontItem[], zones: readonly (typeof DORI_PURPOSES)[numbe
 
 /** One row per status mark: E and R in their ring, demolition's X, and what each means. */
 function statusRows(out: FrontItem[], marks: readonly DeviceStatus[], x: number, y0: number, w: number, body: number): void {
-  out.push(text(x, y0 + (body / 72), "Device Status", body, true));
+  out.push(text(x, y0 + (body / 72), "Block Status", body, true));
   let y = y0 + 0.3;
   const r = 0.13;
   for (const status of marks) {
@@ -264,7 +266,7 @@ function leader(out: FrontItem[], from: { x: number; y: number }, toY: number, t
 
 /** SE-011's Device Labeling: the bubble on the left, each part's meaning to its right, tied by leaders. */
 function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: number, w: number): void {
-  let y = heading(out, x, y0, w, "Device Labeling", HEAD_PT);
+  let y = heading(out, x, y0, w, LABELING_HEADING, HEAD_PT);
   const r = 0.56;
   // The bubble sits flush with the heading, as SE-011's does.
   const cx = x + r + 0.02;
@@ -283,7 +285,7 @@ function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: numb
     return y - (SUB_PT / 72) * 0.35;
   };
   leader(out, { x: cx, y: cy - r }, sub("Point Name"), tx - 0.12);
-  y = lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "XX", "refers to the device type:");
+  y = lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "XX", "refers to the block type:");
   // The device types in two code columns when there are many, as SE-011 sets them.
   const types = labeling.types;
   const cols = types.length > 6 && tw > 6 ? 2 : 1;
@@ -296,15 +298,15 @@ function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: numb
   });
   y += per * lineIn(BODY_PT, 1.3);
   if (labeling.floor) y = lead(out, tx, y + lineIn(BODY_PT, 1.4), tw, "YY", "refers to the floor number.");
-  y = lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "ZZ", "refers to the device number, counted per type.");
+  y = lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "ZZ", "refers to the block number, counted per type.");
   if (!labeling.bubble) return;
-  leader(out, { x: cx + r * 0.45, y: cy + r * 0.89 }, sub("Device Typical Reference"), tx - 0.12);
-  y = lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "BB", "refers to the wiring and installation detail for the device type.");
+  leader(out, { x: cx + r * 0.45, y: cy + r * 0.89 }, sub("Block Typical Reference"), tx - 0.12);
+  y = lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "BB", "refers to the wiring and installation detail for the block type.");
   leader(out, { x: cx - r * 0.45, y: cy + r * 0.89 }, sub("Cable Type Reference"), tx - 0.12);
-  y = lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "AA", "refers to the cable the device takes.");
+  y = lead(out, tx, y + lineIn(BODY_PT, 1.5), tw, "AA", "refers to the cable the block takes.");
   // This job's one-code tags (tag-bubble.ts loneHalfOf): say which code stands alone, since "A1" names a cable and a Typical.
-  if (labeling.lone === "cable") y = lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "AA", "stands alone under the name where the device has no typical.");
-  if (labeling.lone === "typical") y = lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "BB", "stands alone under the name where the device takes no cable.");
+  if (labeling.lone === "cable") y = lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "AA", "stands alone under the name where the block has no typical.");
+  if (labeling.lone === "typical") y = lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "BB", "stands alone under the name where the block takes no cable.");
   // A long cable list prints its first code and a count (tag-bubble.ts countedCables): say what the count is.
   if (labeling.counted) lead(out, tx, y + lineIn(BODY_PT, 1.3), tw, "AA+2", "is that cable and two more; the schedules name each.");
 }
@@ -424,7 +426,7 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
   let y = TOP;
   if (cables.length === 0) {
     // No heading on paper over an empty table; the hint shows on screen only.
-    out.push({ kind: "hint", x, y: y + 0.4, text: "Give a Device a cable or a Typical. Its cable codes list here.", sizePt: 18 });
+    out.push({ kind: "hint", x, y: y + 0.4, text: "Give a Block a cable or a Typical. Its cable codes list here.", sizePt: 18 });
     y += 0.9;
   } else {
     y = heading(out, x, y, w, "Cable Types", HEAD_PT);
@@ -454,14 +456,14 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
   if (typicals.length === 0) return;
   if (y > h - 1.5) {
     // No room for the table (Device Labeling moved here): one line still says where they are.
-    if (labeling && y < h - 0.3) out.push(text(x, y + 0.3, `${typicals.length} Typical${typicals.length === 1 ? "" : "s"} on the detail Sheets.`, size));
+    if (labeling && y < h - 0.3) out.push(text(x, y + 0.3, `${typicals.length} Typical${typicals.length === 1 ? "" : "s"} on the detail Pages.`, size));
     return;
   }
   y = heading(out, x, y, w, "Typicals", HEAD_PT);
-  const columns: Column[] = [{ label: "Typical", w: w * 0.14 }, { label: "Description", w: w * 0.7 }, { label: "Sheet", w: w * 0.16 }];
+  const columns: Column[] = [{ label: "Typical", w: w * 0.14 }, { label: "Description", w: w * 0.7 }, { label: "Page", w: w * 0.16 }];
   const done = openTable(out, { x, y, columns, rows: typicals.map((row) => [row.code, row.title, row.sheet]), sizePt: size, maxY: h - 0.45 });
   const more = typicals.length - done.shown;
-  if (more > 0) out.push(text(x, done.y + 0.3, `${more} more Typical${more === 1 ? "" : "s"} on the detail Sheets.`, size));
+  if (more > 0) out.push(text(x, done.y + 0.3, `${more} more Typical${more === 1 ? "" : "s"} on the detail Pages.`, size));
 }
 
 /** The Legend inside a box `w` wide and `h` tall, starting at `x0`. */

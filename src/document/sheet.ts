@@ -89,7 +89,7 @@ export type Sheet = {
   readonly buildingFloor: number;
   /** The building on a campus job ("Gym"). Absent on a one-building job. */
   readonly building?: string;
-  /** The wing of the building this Sheet shows ("North"). Absent when the building has none. */
+  /** The Wing of the building this Sheet shows (KAL-584). Kept as read; Plot does not set it yet. */
   readonly wing?: string;
   /**
    * True: this Sheet prints its own site and address, not the set's. One set

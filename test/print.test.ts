@@ -158,7 +158,7 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.text[1]).toContain("Tag");
     expect(inspection.text[1]).toContain("C-1-01");
     // No builder's note on the issued page.
-    expect(inspection.text[1]).not.toMatch(/pt Arial Narrow|IP Devices/);
+    expect(inspection.text[1]).not.toMatch(/pt Arial Narrow|IP Blocks/);
   });
 
   it("prints a page range in issued-set order and leaves other Sheets out", async () => {
@@ -282,14 +282,14 @@ describe("Issue edge cases", () => {
     expect(() =>
       applyAction({ document: empty, action: { type: "issueSet", scope: { kind: "all" } } }),
     ).toThrow(PlotDocumentError);
-    await expect(renderIssuePdf(empty, { kind: "all" })).rejects.toThrow("This Project has no Sheets to Issue");
+    await expect(renderIssuePdf(empty, { kind: "all" })).rejects.toThrow("This Project has no Pages to Issue");
   });
 
   it("rejects a page range past the last Sheet and a reversed range", () => {
     const document = withIssuedSet(21);
     expect(() =>
       applyAction({ document, action: { type: "issueSet", scope: { kind: "range", from: 3, to: 4 } } }),
-    ).toThrow("That page range is past the last Sheet");
+    ).toThrow("That page range is past the last Page");
     expect(() =>
       applyAction({ document, action: { type: "issueSet", scope: { kind: "range", from: 2, to: 1 } } }),
     ).toThrow("Type the page range from low to high");

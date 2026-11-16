@@ -1,3 +1,5 @@
+import { existingWallPrims, itemsToFit } from "./draw-existing.ts";
+import { tracedWall, wallPhotoOf, type WallPhoto } from "./wall-photo.ts";
 import { TEXT, WEIGHT, pt, setBodyFace, shift, type Prim } from "../typical-gen/geometry.ts";
 import { contentHash, inkBox, type GeneratedColumn } from "../typical-drawing.ts";
 import { closetsOf, type Closet, type WallFieldHost } from "./closets.ts";
@@ -316,7 +318,7 @@ export function fitName(g: GearItem): string {
 /** What a box that is already on the wall says for its power (gear-model: the existing PA, an existing ACP). */
 const ALREADY_THERE = "Existing";
 
-function existingColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
+function existingColumn(gear: ClosetGear, keys: Map<string, number>, photo?: WallPhoto): Drawn {
   const w = TABLE_W;
   // A customer reads this sheet: no tool's name on it, no note to ourselves, and no empty box where a drawing
   // would go (look pass 2, Nov 9, item 6: eight sets printed a dashed blank with "This wall or rack was not
@@ -341,9 +343,12 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
   const current = currentRows(gear);
   const rows = current.rows.filter((row) => row[1] !== ALREADY_THERE);
   const total = current.total;
-  const words = ["Existing conditions, field verify", fit.length ? "Fit the equipment listed below." : "Existing equipment to remain."];
+  // A wall he traced from its photo draws to scale, with EDC's boxes where they fit (KAL-499).
+  const traced = photo ? existingWallPrims(photo, itemsToFit(gear.wall, gear.rack), (g) => keys.get(g.id)) : null;
+  const words = ["Existing conditions, field verify", traced ? "Traced from a site photo. Verify sizes and spacing on site." : fit.length ? "Fit the equipment listed below." : "Existing equipment to remain."];
   const box: Prim[] = [];
   words.forEach((s, k) => box.push({ t: "text", x: 0, y: pt(9) + k * pt(11), s, size: k === 0 ? TEXT.name : TEXT.body, bold: k === 0, tag: "existingWords" }));
+  if (traced) box.push(...shift(traced.prims, 0, pt(18)));
   return both(box, [
     (y) => (fit.length ? table("Equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
     (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, currentTotal(rows, total), 0, y, w) : null),
@@ -356,7 +361,7 @@ let memo: { key: readonly unknown[]; set: WallFieldSet } | null = null;
 
 /** Every column of the set, drawn. The last one is kept: the desk paints a G Sheet many times between edits. */
 export function wallFieldSet(host: WallFieldHost): WallFieldSet {
-  const key = [host.devices, host.typicals, host.cableTypes, host.closets, host.closetFloorRules, host.riser, host.stencil, host.sections, host.equipment, host.overrides];
+  const key = [host.devices, host.typicals, host.cableTypes, host.closets, host.closetFloorRules, host.riser, host.stencil, host.sections, host.equipment, host.overrides, host.wallPhotos];
   if (memo && memo.key.every((item, index) => item === key[index])) return memo.set;
   // Words are measured in the face they print in.
   const prev = setBodyFace("arial");
@@ -369,7 +374,7 @@ export function wallFieldSet(host: WallFieldHost): WallFieldSet {
   }
 }
 
-export type WallEntry = { readonly id: string; readonly kind: WallColumnKind; readonly title: string; readonly gear: ClosetGear };
+export type WallEntry = { readonly id: string; readonly kind: WallColumnKind; readonly title: string; readonly gear: ClosetGear; /** An existing wall traced from its photo: drawn to scale (KAL-499). */ readonly photo?: WallPhoto };
 
 /** One answer per Project: a pick asked again for every page that shows the Device (where-shown.ts). */
 const planMemo = new WeakMap<WallFieldHost, { gear: ClosetGear[]; entries: WallEntry[] }>();
@@ -468,7 +473,10 @@ function wallFieldPlanOf(host: WallFieldHost): { gear: ClosetGear[]; entries: Wa
       // Nothing to fit, nothing to list: no page. A sheet with only "Fit the equipment listed below." is a blank
       // customer sheet (look pass 3, Specialty Steel G01, Englewood's Rink IDF).
       if (!existingLists(g)) continue;
-      entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g });
+      // A wall traced from its photo is a drawing, not a column of tables: it takes its own page, as a new wall does.
+      const photo = wallPhotoOf(host, c.key);
+      if (photo && tracedWall(photo)) entries.push({ id: `${c.key}:traced`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g, photo });
+      else entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g });
       continue;
     }
     if (g.wall.length > 0 || !g.rack) entries.push({ id: `${c.key}:wall`, kind: "wall", title: `Wall Layout ${c.name}`, gear: g });
@@ -502,7 +510,7 @@ export function existingWallColumn(e: WallEntry): WallColumn {
   if (known) return known;
   const prev = setBodyFace("arial");
   try {
-    const made = column(e.id, e.gear.closet, e.kind, e.title, () => existingColumn(e.gear, columnKeys(e)));
+    const made = column(e.id, e.gear.closet, e.kind, e.title, () => existingColumn(e.gear, columnKeys(e), e.photo));
     existingMemo.set(e.gear, made);
     return made;
   } finally {
@@ -515,7 +523,7 @@ function buildSet(host: WallFieldHost): WallFieldSet {
   const columns = entries.map((e) => {
     const draw = (): Drawn => {
       const keys = columnKeys(e);
-      return e.kind === "enclosure" ? enclosureColumn(e.gear, keys) : e.kind === "existing" ? existingColumn(e.gear, keys) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? { prims: [], beside: () => null };
+      return e.kind === "enclosure" ? enclosureColumn(e.gear, keys) : e.kind === "existing" ? existingColumn(e.gear, keys, e.photo) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? { prims: [], beside: () => null };
     };
     return column(e.id, e.gear.closet, e.kind, e.title, draw);
   });

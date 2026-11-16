@@ -447,7 +447,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
         cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).qty), floorsText(bucket.devices, host)],
       };
     });
-  return { heading: "Devices", rows: bySystem(rows, 1) };
+  return { heading: "Blocks", rows: bySystem(rows, 1) };
 }
 
 /**
@@ -802,7 +802,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
       // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
-      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
+      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${entry.ids.size} Block${entry.ids.size === 1 ? "" : "s"}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
     }));
   return { heading: "Parts", rows: bySystem(rows, 1) };
 }
@@ -1197,7 +1197,7 @@ function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGr
 function licenseGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const rows = licenseLines(host, devices).map((line): SetRow => ({
     deviceIds: [...line.ids],
-    cells: [[...line.codes].sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), `${line.ids.size} Device${line.ids.size === 1 ? "" : "s"}`],
+    cells: [[...line.codes].sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), `${line.ids.size} Block${line.ids.size === 1 ? "" : "s"}`],
   }));
   return { heading: "Licenses", rows: bySystem(rows, 1) };
 }
@@ -1218,7 +1218,7 @@ function futureGroups(host: SetScheduleHost, riding: ReadonlySet<string>): SetGr
   // A Phase 2 panel has no H Sheet yet: its boards are not built until that phase.
   const rows = devices.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => cell.replace(/, see Head End( and the Panel Layouts)?$/, ", boards laid out in Phase 2")) }));
   return [
-    { heading: `${FUTURE} Devices, not in this contract`, rows },
+    { heading: `${FUTURE} Blocks, not in this contract`, rows },
     { ...partGroup(host, later), heading: `${FUTURE} Parts` },
     { ...licenseGroup(host, later), heading: `${FUTURE} Licenses` },
   ];
@@ -1247,9 +1247,9 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const plotGroups = [deviceGroup(host, own), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host)].filter((group) => group.rows.length > 0);
   return {
-    title: "Device Count and Bill of Materials",
+    title: "Block Count and Bill of Materials",
     columns: COLUMNS,
     groups,
-    ...(own.length > 0 ? { total: ["Total", "", "Devices", "", "", String(own.length), leftOutWords(host, riding)] } : {}),
+    ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length), leftOutWords(host, riding)] } : {}),
   };
 }

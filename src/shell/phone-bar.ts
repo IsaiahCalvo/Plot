@@ -38,7 +38,7 @@ const STOPS: readonly { name: PhoneStop; label: string; glyph: IconName }[] = [
 export const DESK_ONLY: readonly string[] = [
   "Calibrate the Drawing Scale",
   // Walls are the plan itself: typed lengths, corner snaps and joins that a
-  // thumb cannot place, and an Opening or Zone only follows from Walls. On
+  // thumb cannot place, and an Opening or Location only follows from Walls. On
   // site he reads them (tap one for its Properties) and marks up around them.
   "Draw Walls, Openings and Locations",
   "Trim",

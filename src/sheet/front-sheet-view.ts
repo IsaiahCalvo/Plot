@@ -139,7 +139,7 @@ function legendTableHits(doc: PlotDocument, items: readonly FrontItem[], pageH: 
     // A table runs down to the next heading in its column, or to the foot of the frame.
     const next = Math.min(pageH, ...blocks.filter((other) => other !== block && other.y > block.y && Math.abs(other.x - block.x) < 0.05).map((other) => other.y));
     // Device Labeling sits under a table with no list of its own: the table stops at its heading.
-    const labeling = items.find((item): item is TextItem => item.kind === "text" && item.bold && item.text === "Device Labeling" && item.y > block.y && item.x >= block.x - 0.05 && item.x < block.x + block.w);
+    const labeling = items.find((item): item is TextItem => item.kind === "text" && item.bold && (item.text === "Block Labeling" || item.text === "Device Labeling") && item.y > block.y && item.x >= block.x - 0.05 && item.x < block.x + block.w);
     block.h = Math.min(next, labeling ? labeling.y - labeling.sizePt / 72 : pageH) - block.y - 0.05;
   }
   const inside = (item: TextItem, block: Area): boolean => item.x >= block.x - 0.05 && item.x < block.x + block.w && item.y > block.y && item.y < block.y + block.h;
@@ -156,7 +156,7 @@ function legendTableHits(doc: PlotDocument, items: readonly FrontItem[], pageH: 
   // A new job's Legend is hints: each names where its rows come from, and opens that place.
   for (const item of items) {
     if (item.kind !== "hint") continue;
-    const pane = item.text.startsWith("Place Devices") ? "stencil" : item.text.startsWith("Give a Device a cable") ? "typicals" : "";
+    const pane = /^Place (Blocks|Devices)/.test(item.text) ? "stencil" : /^Give a (Block|Device) a cable/.test(item.text) ? "typicals" : "";
     if (!pane) continue;
     const size = item.sizePt / 72;
     out.push(hitRect({ x: item.x, y: item.y - size * 1.05, w: item.text.length * size * 0.5 + 0.2, h: size * 1.5 }, `data-open-left="${pane}"`, pane === "stencil" ? "Double-click for the Template" : "Double-click for the Typicals and Cable Types"));

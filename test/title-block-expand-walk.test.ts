@@ -105,7 +105,7 @@ describe("Title block Expand, in the browser", () => {
 
     await page.keyboard.press("End");
     await page.keyboard.type(" BIG");
-    expect(await fieldWords(page, "drawingTitle")).toEqual({ sheet: "Sheet B01 BIG", float: "Sheet B01 BIG" });
+    expect(await fieldWords(page, "drawingTitle")).toEqual({ sheet: "Page B01 BIG", float: "Page B01 BIG" });
 
     await page.keyboard.press("Escape");
     await gone(page);
@@ -113,7 +113,7 @@ describe("Title block Expand, in the browser", () => {
     expect((await expandFacts(page)).active).toBe("sheet:drawingTitle");
     await page.keyboard.type("!");
     await expand(page);
-    expect(await fieldWords(page, "drawingTitle")).toEqual({ sheet: "Sheet B01 BIG!", float: "Sheet B01 BIG!" });
+    expect(await fieldWords(page, "drawingTitle")).toEqual({ sheet: "Page B01 BIG!", float: "Page B01 BIG!" });
 
     const region = (await expandFacts(page)).region;
     await page.mouse.click(region.left + 12, region.bottom - (width < 500 ? 12 : 120));
@@ -129,7 +129,7 @@ describe("Title block Expand, in the browser", () => {
     await page.reload({ waitUntil: "networkidle" });
     await page.waitForSelector("[data-desk]");
     expect(await focusOf(page)).toBe("sheet");
-    expect((await fieldWords(page, "drawingTitle")).sheet).toBe("Sheet B01 BIG!");
+    expect((await fieldWords(page, "drawingTitle")).sheet).toBe("Page B01 BIG!");
     await page.context().close();
   }, 120_000);
 

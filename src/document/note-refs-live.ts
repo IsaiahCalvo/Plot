@@ -146,12 +146,12 @@ export function choiceName(choice: RefChoice): string {
   return `the ${choice.label}`;
 }
 
-/** What one change says, by writing-rules.md: "Note 3 on B01: C01 now follows the riser." */
+/** What one change says, by writing-rules.md: "Keynote 3 on B01: C01 now follows the riser." */
 export function liveMadeWords(find: LiveFind, choice: RefChoice | null = find.certain): string {
-  return `Note ${find.number} on ${drawingNumber(find.sheetId)}: ${find.typed} now follows ${choice ? choiceName(choice) : "its page"}.`;
+  return `Keynote ${find.number} on ${drawingNumber(find.sheetId)}: ${find.typed} now follows ${choice ? choiceName(choice) : "its page"}.`;
 }
 
-/** What an asked one says: "Note 4 on B01 says L01. Which page do you mean?" */
+/** What an asked one says: "Keynote 4 on B01 says L01. Which page do you mean?" */
 export function liveAskWords(find: LiveFind): string {
-  return `Note ${find.number} on ${drawingNumber(find.sheetId)} says ${find.typed}. Which page do you mean?`;
+  return `Keynote ${find.number} on ${drawingNumber(find.sheetId)} says ${find.typed}. Which page do you mean?`;
 }

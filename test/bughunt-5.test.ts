@@ -109,7 +109,7 @@ describe("bughunt 5: small fixes", () => {
 
   it("says how many Devices lose a deleted Typical", () => {
     const document = { stencil: { blocks: [{ id: "block-cr", defaultTypicalId: "t1" }] }, devices: [{ blockId: "block-cr" }, { blockId: "block-cr", typical: { override: true } }, { blockId: "block-c" }] };
-    expect(typicalDeletedWords(document, { id: "t1", family: "A", number: 1 })).toBe("A1 deleted. 1 Block that took it as its default has no Typical now. Ctrl Z brings it back.");
+    expect(typicalDeletedWords(document, { id: "t1", family: "A", number: 1 })).toBe("A1 deleted. 1 Block that took it from its library symbol has no Typical now. Ctrl Z brings it back.");
     expect(typicalDeletedWords(document, { id: "t2", family: "N", number: 1 })).toBe("N1 deleted");
   });
 });

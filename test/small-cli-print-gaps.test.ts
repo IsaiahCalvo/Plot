@@ -20,7 +20,7 @@ describe("Blocks (River Edge gap 3)", () => {
     await ok("device", "add", JOB, "--block", "Spare", "--sheet", "B01", "--at", "5,5");
     expect((await ok("block", "edit", JOB, "Existing ACP", "--symbol", "acp")).label).toBe("Edit Block");
     expect((await fails("block", "edit", JOB, "Existing ACP", "--symbol", "ACCESS")).error).toMatch(/2 to 4 capital letters/);
-    expect((await fails("block", "delete", JOB, "Spare")).error).toMatch(/SPR-1-01 is a Spare; move it to another Block first/);
+    expect((await fails("block", "delete", JOB, "Spare")).error).toMatch(/SPR-1-01 is a Spare; swap it for another Block first/);
     await ok("device", "block", JOB, "SPR-1-01", "--block", "Existing ACP");
     expect((await ok("device", "list", JOB))[0].block).toBe("Existing ACP");
     await ok("block", "delete", JOB, "Spare");

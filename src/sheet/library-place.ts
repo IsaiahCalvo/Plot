@@ -212,7 +212,7 @@ export function startCardDrag(symbolId: string, event: PointerEvent): void {
     }
     // Let go over the panel or off the paper: nothing happens, as in Rayon.
     if (where === "title-block" || where === "notes") {
-      ctx?.onRejected(where === "title-block" ? "Drop it in the Viewport, not on the title block" : "Drop it in the Viewport, not on Notes");
+      ctx?.onRejected(where === "title-block" ? "Drop it in the Viewport, not on the title block" : "Drop it in the Viewport, not on Keynotes");
     }
   };
   window.addEventListener("pointermove", move);

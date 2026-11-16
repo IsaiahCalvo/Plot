@@ -1,3 +1,4 @@
+import { sameHeading } from "../document/tables/old-headings.ts";
 import { closetSpotOn } from "../document/links/types.ts";
 import { deviceSite } from "../document/closet-homes.ts";
 import type { PlotDocument } from "../document/model.ts";
@@ -164,12 +165,12 @@ function keyColumn(kind: string, columns: readonly { key: string; header: string
   if (isCustomTableKind(kind)) return "";
   const id = kind === "camera" ? "camera" : (kind as TableId);
   const want = (TABLE_SPECS.find((spec) => spec.id === id)?.matchBy ?? "").toLowerCase();
-  return (columns.find((column) => column.header.toLowerCase() === want) ?? columns[0])!.key;
+  return (columns.find((column) => sameHeading(column.header, want)) ?? columns[0])!.key;
 }
 
 function columnKeys(columns: readonly { key: string; header: string }[], list: string, title: string): string[] {
   return list.split(",").map((word) => word.trim()).filter(Boolean).map((word) => {
-    const hit = columns.find((column) => column.header.toLowerCase() === word.toLowerCase() || column.key.toLowerCase() === word.toLowerCase());
+    const hit = columns.find((column) => sameHeading(column.header, word) || column.key.toLowerCase() === word.toLowerCase());
     if (!hit) throw new ArgsError(`The ${title} has no column "${word}". It has: ${columns.map((column) => column.header).join(", ")}.`);
     return hit.key;
   });

@@ -21,7 +21,7 @@ describe("Notes frame on a Sheet that has Notes", () => {
     const sheet = findSheet(doc, "B1")!;
     const goTo = notesGoTo(sheet)!;
     expect(goTo.noteId).toBe(sheet.notes!.notes[0]?.id ?? null);
-    expect(goTo.status).toMatch(/^This Page has its Notes/);
+    expect(goTo.status).toMatch(/^This Page has its Keynotes/);
     expect(goTo.status).not.toMatch(/already/);
   });
 });

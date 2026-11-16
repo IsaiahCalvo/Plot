@@ -59,9 +59,9 @@ describe("bughunt 27: bughunt 26's left list", () => {
     for (const [x, y] of [[198, 85], [202, 85], [100, 85]] as const) await ok("device", "add", JOB, "--block", "Verkada CD53", "--sheet", "B01", "--at", siteAt(docOf(JOB), x, y), "--typical", "N12");
     const parts = bomRows(docOf(JOB), "Parts");
     // The box is by others: no TBD maker or part number.
-    expect(parts).toContain("N12 | Video | Weatherproof Junction Box, NEMA 4X (by others) |  |  | 2 | 3 Devices on 2 poles");
+    expect(parts).toContain("N12 | Video | Weatherproof Junction Box, NEMA 4X (by others) |  |  | 2 | 3 Blocks on 2 poles");
     // Each camera keeps its own surge protector.
-    expect(parts.find((row) => row.includes("DTK-MRJPOE"))).toContain("| 3 | 3 Devices");
+    expect(parts.find((row) => row.includes("DTK-MRJPOE"))).toContain("| 3 | 3 Blocks");
   });
 
   it("gives H01's Typical Terminations a second column when the door types run past the page's foot (Left 3)", async () => {
@@ -138,7 +138,7 @@ describe("bughunt 27: a small retail store with an IDF only", () => {
     await ok("job", "new", JOB, "--name", "Doors");
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "4,8", "--door", "100");
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "6,8", "--door", "104", "--typical", "C1");
-    const devices = bomRows(docOf(JOB), "Devices");
+    const devices = bomRows(docOf(JOB), "Blocks");
     expect(devices.find((row) => row.startsWith("A6 "))).toContain("| Verkada | AD34 | 1 |");
     expect(devices.find((row) => row.startsWith("C1 "))).toContain("| Schlage | AD-400-CY-70-MT | 1 |");
   });
@@ -147,6 +147,6 @@ describe("bughunt 27: a small retail store with an IDF only", () => {
     const JOB = "Intercom door";
     await ok("job", "new", JOB, "--name", "Intercom door");
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "4,8", "--door", "100", "--typical", "A9");
-    expect(bomRows(docOf(JOB), "Devices").find((row) => row.startsWith("A9 "))).toContain("| Verkada | TD53 | 1 |");
+    expect(bomRows(docOf(JOB), "Blocks").find((row) => row.startsWith("A9 "))).toContain("| Verkada | TD53 | 1 |");
   });
 });

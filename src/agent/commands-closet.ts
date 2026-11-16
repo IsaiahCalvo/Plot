@@ -15,6 +15,8 @@ import { clearClosetLabel, closetSpotPt, closetSpotSize, riserSpotText } from ".
 import { landAllPlan, landAllPlans } from "../document/land-all.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import { parsePair } from "./refs.ts";
+import { pictureOf } from "./commands-attachment.ts";
+import { wallPhotoOf } from "../document/wall-fields/wall-photo.ts";
 
 /**
  * Closets (MDF, IDF 2): the rooms a job's cables run home to. Named the way
@@ -189,6 +191,44 @@ export const CLOSET_COMMANDS: Command[] = [
         const reset = back.flatMap((prop) => choiceResetActions(doc, closetKey, prop as ChoiceProp)) as PlotAction[];
         if (back.length > 0 && reset.length === 0 && set.length === 0) throw new ArgsError(`${ref} already uses Plot's choice for ${back.join(", ")}. Nothing changed.`);
         return [...set, ...reset];
+      }),
+  },
+  {
+    name: "closet photo",
+    usage: 'plot closet photo <job> <closet> [--file /full/path/wall.jpg] [--scale ax,ay,bx,by,inches] [--area x,y,w,h | --area all] [--box "Electrical panel LP-1:x,y,w,h"]... [--clear-boxes] | --remove',
+    summary: "An existing closet wall traced from a photo taken square on (KAL-499). --file sets the photo. --scale: two points on it, photo pixels, and the inches between them on the wall (48 for a plywood sheet's width). --area: the part of the wall EDC may use, pixels (all: the whole photo). --box: a panel already on the wall, name then pixels; give it again for each. --clear-boxes drops the boxes first. Once it has a scale, the closet's existing-conditions page draws the wall to scale, the boxes hatched (E) and EDC's boxes where they fit, and names any that do not. The closet's wall must be existing: plot closet wall <job> <closet> --wall existing.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const ref = arg(args, 1, "the closet");
+        const closetKey = (doc.closets ?? []).length ? findClosetRef(doc, ref).id : ref;
+        if (bool(args, "remove")) {
+          if (!wallPhotoOf(doc, closetKey)) throw new ArgsError(`${ref} has no wall photo.`);
+          return [{ type: "setWallPhoto", closetKey, photo: null }];
+        }
+        const had = wallPhotoOf(doc, closetKey);
+        const file = flag(args, "file");
+        if (!had && (file === undefined || file === "true")) throw new ArgsError(`${ref} has no wall photo yet. Give --file /full/path/wall.jpg`);
+        const { kind: _kind, ...image } = file !== undefined && file !== "true" ? pictureOf(file) : had!.image;
+        const numbers = (name: string, count: number, value: string): number[] => {
+          const list = value.split(",").map((one) => Number(one.trim()));
+          if (list.length !== count || list.some((n) => !Number.isFinite(n))) throw new ArgsError(`--${name} takes ${count} numbers split by commas, not "${value}"`);
+          return list;
+        };
+        const scaleText = flag(args, "scale");
+        const [ax, ay, bx, by, inches] = scaleText !== undefined ? numbers("scale", 5, scaleText) : [];
+        const scale = scaleText !== undefined ? { ax: ax!, ay: ay!, bx: bx!, by: by!, inches: inches! } : had?.scale;
+        if (scaleText !== undefined && !(inches! > 0)) throw new ArgsError("--scale's last number is the inches between the two points, more than 0");
+        const areaText = flag(args, "area");
+        const [x, y, w, h] = areaText !== undefined && areaText !== "all" ? numbers("area", 4, areaText) : [];
+        const area = areaText === "all" ? undefined : areaText !== undefined ? { x: x!, y: y!, w: w!, h: h! } : had?.area;
+        const given = (args.flags.get("box") ?? []).map((value) => {
+          const at = value.lastIndexOf(":");
+          if (at < 1) throw new ArgsError(`--box is "name:x,y,w,h", not "${value}"`);
+          const [bx0, by0, bw, bh] = numbers("box", 4, value.slice(at + 1));
+          return { name: value.slice(0, at), x: bx0!, y: by0!, w: bw!, h: bh! };
+        });
+        const boxes = [...(bool(args, "clear-boxes") ? [] : had?.boxes ?? []), ...given];
+        return [{ type: "setWallPhoto", closetKey, photo: { image, ...(scale ? { scale } : {}), ...(area ? { area } : {}), boxes } }];
       }),
   },
   {

@@ -1227,7 +1227,7 @@ function bindMenuDismiss(): void {
 }
 
 function statusCopy(message: string, kind: "ok" | "error"): string {
-  if (kind === "ok" && message === "Back to Sheets") {
+  if (kind === "ok" && message === "Back to Pages") {
     return "";
   }
   if (kind === "error") {
@@ -1292,7 +1292,7 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (kind === "error") {
     return true;
   }
-  if (message === "Select" || message === "Page" || /^Page \S+$/.test(message)) {
+  if (message === "Select" || message === "Page" || /^(?:Sheet|Page) \S+$/.test(message)) {
     return false;
   }
   // A tool's own prompt is on its command bar already: Pen's "Drag to draw" and
@@ -4010,7 +4010,7 @@ async function confirmDuplicate(): Promise<void> {
     setStatus(
       created
         ? prompt.bringDevices
-          ? `Duplicated ${prompt.sheetId} to ${created.id} · ${copied.map((device) => device.name).join(", ") || "no Blocks"}`
+          ? `Duplicated ${prompt.sheetId} to ${created.id} · ${copied.map((device) => device.name).join(", ") || "no Devices"}`
           : `Duplicated ${prompt.sheetId} to ${created.id} without Blocks`
         : "Page duplicated",
     );
@@ -4396,7 +4396,7 @@ async function putScheduleOnSheets(): Promise<void> {
         ? after.length === 1
           ? `It prints on Page ${list} with the set and updates with every edit.`
           : `Added Pages ${list} in Section ${section}. They print with the set and update with every edit.`
-        : `${SET_SCHEDULE_INFO[printed].title}: ${after.length === 1 ? "Page" : "Pages"} ${list}`,
+        : `${SET_SCHEDULE_INFO[printed].title}: ${after.length === 1 ? "Sheet" : "Sheets"} ${list}`,
       "ok",
       first,
     );
@@ -5272,7 +5272,7 @@ async function moveSheetView(viewId: string, xIn: number, yIn: number, size?: { 
 
 async function addNotes(): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
-    setStatus("Add a Page before you add Notes", "error");
+    setStatus("Add a Page before you add Keynotes", "error");
     render();
     return;
   }
@@ -5308,7 +5308,7 @@ async function addNotes(): Promise<void> {
     // repainted the desk under his first click and dropped the caret.
     state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
     openLeftPanel("notes");
-    setStatus("Notes on the Page · type note 1, Enter for the next");
+    setStatus("Keynotes on the Page · type keynote 1, Enter for the next");
     render();
     if (first) {
       focusNoteRow(first.id);
@@ -5381,7 +5381,7 @@ async function moveNotes(xIn: number, yIn: number): Promise<void> {
     return;
   }
   try {
-    dragWrite("drag:notes", { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn }, "Move Notes frame");
+    dragWrite("drag:notes", { type: "moveNotes", sheetId: state.selectedSheetId, xIn, yIn }, "Move Keynotes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");
@@ -5397,7 +5397,7 @@ async function resizeNotes(box: { xIn: number; yIn: number; widthIn: number; hei
     return;
   }
   try {
-    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, ...box }, "Resize Notes frame");
+    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, ...box }, "Resize Keynotes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");
@@ -5494,7 +5494,7 @@ function togglePlaceMarker(): void {
   const written = picked && !picked.text.trim() ? all.slice(0, all.indexOf(picked)).reverse().find((item) => item.text.trim()) : undefined;
   const note = written ?? picked;
   if (!note) {
-    setStatus("Add Notes before you drop a Keynote", "error");
+    setStatus("Add Keynotes before you drop a Keynote symbol", "error");
     render();
     return;
   }
@@ -5537,7 +5537,7 @@ async function setPuff(puff: boolean): Promise<void> {
 
 async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolean): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
-    setStatus("Add a Page before you drop a Keynote", "error");
+    setStatus("Add a Page before you drop a Keynote symbol", "error");
     render();
     return;
   }
@@ -5556,7 +5556,7 @@ async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolea
     // Place marker stays armed, as Rayon's Loop does: click, click, Esc stops.
     state.selectedDeviceId = null;
     const number = findSheet(state.document, state.selectedSheetId)?.notes?.notes.find((note) => note.id === noteId)?.number;
-    const said = `Keynote for note ${number ?? "?"} dropped · click for another · Esc stops`;
+    const said = `Keynote ${number ?? "?"} dropped · click for another · Esc stops`;
     // Paint first, then write, as dropDevice does: the Marker shows at once.
     setStatus(said);
     render();
@@ -5595,7 +5595,7 @@ async function retargetSelectedMarker(noteId: string): Promise<void> {
     }
     render();
     await persistOpen("Saved Keynote");
-    setStatus("The Keynote now points at another Note");
+    setStatus("The Keynote symbol now points at another Keynote");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't retarget that Keynote", "error");
   }
@@ -5626,8 +5626,8 @@ async function deleteSelectedNote(noteId?: string): Promise<void> {
     await persistOpen("Saved Notes");
     setStatus(
       markerCount > 0
-        ? `Deleted Note ${note.number} and ${markerCount} Keynote${markerCount === 1 ? "" : "s"}`
-        : `Deleted Note ${note.number}`,
+        ? `Deleted Keynote ${note.number} and ${markerCount} Keynote symbol${markerCount === 1 ? "" : "s"}`
+        : `Deleted Keynote ${note.number}`,
     );
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't delete that Note", "error");
@@ -7131,7 +7131,7 @@ function bindNotesList(): void {
     remove: async (noteId) => {
       const sheet = state.selectedSheetId && state.document ? findSheet(state.document, state.selectedSheetId) : undefined;
       if (sheet?.markers.some((marker) => marker.noteId === noteId)) {
-        setStatus("This note has Keynotes. Delete them first, or use Delete Note.");
+        setStatus("This Keynote has Keynote symbols. Delete them first, or use Delete Keynote.");
         render();
         return false;
       }

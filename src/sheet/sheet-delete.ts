@@ -17,8 +17,8 @@ const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n =
 export function sheetHoldsText(facts: ReturnType<typeof sheetDeleteFacts>): string {
   const parts = [
     facts.shapes ? plural(facts.shapes, "Annotation") : "",
-    facts.notes ? plural(facts.notes, "note") : "",
-    facts.markers ? plural(facts.markers, "Keynote") : "",
+    facts.notes ? plural(facts.notes, "keynote") : "",
+    facts.markers ? plural(facts.markers, "placed Keynote") : "",
     facts.views ? plural(facts.views, "View") : "",
   ].filter(Boolean);
   if (parts.length === 0) return "You drew nothing on it, so nothing else goes.";
