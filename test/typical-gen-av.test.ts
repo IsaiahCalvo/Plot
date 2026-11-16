@@ -54,7 +54,9 @@ describe("AV typicals", () => {
     const want: Record<string, string[]> = {
       V1: ["Back Can"], V4: ["Equipment Rack", "Signal Box"], V7: ["Junction Box"], V9: ["Junction Box", "Back Can"], V10: ["Equipment Rack"],
       // School paging (2026-10-02): the Nyquist wall cabinet, the existing head end's backboard, LENS cabinets.
-      V11: ["Wall Cabinet", "Back Can"], V12: ["Paging Head End"], V13: ["Paging Head End"], V14: ["Wall Cabinet", "Back Can", "Junction Box"],
+      V11: ["Wall Cabinet", "Back Can"], V12: ["Paging Head End"], V13: ["Paging Head End"],
+      // V35: the telephone head end on a backboard, like V12 and V13 (job 09; Isaiah OK'd this label 2026-11-16).
+      V35: ["Paging Head End"], V14: ["Wall Cabinet", "Back Can", "Junction Box"],
       V15: ["LENS IP Head End Cabinet", "Wall Cabinet"], V16: ["LENS-2 Controller Cabinet", "Paging Head End"], V17: ["Wall Cabinet"], V18: ["Wall Cabinet"],
       // The BDT30A's line ends under its own TCSPT1 terminal cover (Bogen's sheet), no box behind it.
       V19: ["Bogen TCSPT1 Terminal Cover"],
