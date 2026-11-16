@@ -9,6 +9,7 @@ import { AIPHONE_IXG_2C7 } from "./typical-gen/presets/net-outlet.ts";
 import { cableTypeIdFor } from "./cable-types.ts";
 import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
 import { DOOR_STRIKE } from "./typical-gen/presets/door-strike.ts";
+import { DOOR_RIM_STRIKE } from "./typical-gen/presets/door-rim-exit.ts";
 import { EDC_Q5, EDC_Q6 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_S3 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { swapDevices } from "./typical-gen/presets/camera-swap.ts";
@@ -138,6 +139,33 @@ export const BUILTIN_A5: Typical = {
   pinned: false,
   library: { id: "lib-door-a5", version: 1 },
   wiring: A5_WIRING,
+};
+
+/**
+ * A33: a dry-relay panel door (Mercury, i-PRO MonitorCast) with a rim exit device and an HES 9500, no REX motion
+ * (OCVTS Jackson, hub job 168 gaps 1 and 2): the Schlage MT11 reader and GRI 4400A contact EDC lists, the bar's RX switch
+ * through an EPT-2.
+ */
+export const BUILTIN_A33: Typical = {
+  ...BUILTIN_A5,
+  id: "lib-door-a33",
+  number: 33,
+  subtitle: "Card Reader Door, Rim Exit Device with RX Switch, HES 9500 Strike, Lock Power Supply",
+  parts: [
+    { key: 1, description: "Door Contact, Wide Gap, Aluminum, Surface", maker: "GRI", partNumber: "4400A", byOthers: false },
+    { key: 2, description: "Multi-Technology Mullion Card Reader", maker: "Schlage", partNumber: "MT11", byOthers: false },
+    part(3, "Rim Exit Device with RX Switch", true),
+    { key: 4, description: "Surface Electric Strike for Rim Exit Device, 12/24 VDC, fail-secure", maker: "HES", partNumber: "9500", byOthers: false },
+    { key: 5, description: "Electric Power Transfer, 2 Wires", maker: "Von Duprin", partNumber: "EPT-2", byOthers: false },
+    part(6, "Junction Box", true),
+  ],
+  operation: {
+    ingress: "Valid card read switches the lock power supply's output and releases the strike.",
+    egress: "Free egress at all times by the exit device. Its RX switch provides request-to-exit signal to the panel's REX input.",
+    fireAlarm: "Fail-secure strike stays locked from the entry side; people can always leave by the exit device.",
+  },
+  library: { id: "lib-door-a33", version: 1 },
+  wiring: DOOR_RIM_STRIKE,
 };
 
 /** B6: a maglock door on a dry-relay panel (Mercury, AMAG, i-PRO), the lock on a lock supply output (Linden PAL, hub job 97). */

@@ -15,6 +15,7 @@ import { DOOR_VERKADA_TD33_MAGLOCK } from "./typical-gen/presets/door-verkada-td
 import { DOOR_VERKADA_TD53_MAGLOCK } from "./typical-gen/presets/door-verkada-td53-maglock.ts";
 import { DOOR_VERKADA_MAGLOCK_PB } from "./typical-gen/presets/door-verkada-maglock-pb.ts";
 import { DOOR_VERKADA_DOUBLE } from "./typical-gen/presets/door-verkada-double.ts";
+import { DOOR_VERKADA_RIM_PAIR } from "./typical-gen/presets/door-rim-exit.ts";
 import { DOOR_BUTTERFLYMX } from "./typical-gen/presets/door-butterflymx.ts";
 import { READER_ONLY } from "./typical-gen/presets/reader-only.ts";
 import { VERKADA_AD64 } from "./typical-gen/presets/library-parts-nov14.ts";
@@ -424,6 +425,21 @@ export const BUILTIN_A15 = verkadaDoor(
   DOOR_VERKADA_DOUBLE, cables("L"),
 );
 
+/** A pair of doors with a rim exit device on each leaf, a removable mullion and an HES 9500, no REX motion (Meadowbrook ES, hub job 167 gap 4). */
+export const BUILTIN_A32 = verkadaDoor(
+  "lib-door-a32", "A", 32, "Verkada Pair of Doors, Rim Exit Devices with RX Switches, Removable Mullion, HES 9500 Strike",
+  [
+    { ...DOOR_CONTACT_ROW, qty: 2 },
+    READER(2),
+    { ...part(3, "Rim Exit Device with RX Switch, one per leaf", "", "", true), qty: 2 },
+    part(4, "Surface Electric Strike for Rim Exit Device, 12/24 VDC, fail-secure", "HES", "9500"),
+    part(5, "Removable Mullion, Quick Disconnect", "", "", true),
+    { ...part(6, "Electric Power Transfer, 2 Wires, one per leaf", "Von Duprin", "EPT-2"), qty: 2 },
+    part(7, "Junction Box", "", "", true),
+  ],
+  DOOR_VERKADA_RIM_PAIR, cables("L"),
+);
+
 /**
  * A TD33 intercom door with a maglock (Clifton, hub job 35): the intercom's dry relay (30 VDC, 1 A) triggers
  * an AL175ULX lock supply; the REX motion sensor and the push button break the magnet's power directly.
@@ -477,4 +493,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_A30, BUILTIN_A31, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_A30, BUILTIN_A31, BUILTIN_A32, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];

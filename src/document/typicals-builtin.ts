@@ -2,7 +2,7 @@ import { cableTypeIdFor, defaultCableTypes } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { TYPICALS_LIBRARY_KIND, type TypicalsLibrary } from "./typicals-library.ts";
 import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
-import { BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_B6, BUILTIN_B7, builtinLibraryParts } from "./typicals-builtin-wiring.ts";
+import { BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_A33, BUILTIN_B6, BUILTIN_B7, builtinLibraryParts } from "./typicals-builtin-wiring.ts";
 import { DOOR_A1 } from "./typical-gen/presets/door-a1.ts";
 import { CAMERA_N1 } from "./typical-gen/presets/camera-n1.ts";
 import { BUILTIN_AV } from "./typicals-builtin-av.ts";
@@ -233,7 +233,7 @@ export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, BUILTIN_E1, BUILTIN_E2, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M19, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_A33, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, BUILTIN_E1, BUILTIN_E2, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M19, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",
