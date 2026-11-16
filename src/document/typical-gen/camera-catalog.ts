@@ -153,6 +153,10 @@ export const CAMERAS: Record<string, Product> = {
   "WV-X66700-Z3S": cam("i-PRO", "WV-X66700-Z3S", "4K 30x PTZ Camera, Salt Resistant", "vkCP63E", 6.57, 8.07, "ptz", "802.3bt Class 6, 37.8 W", true),
   "WV-X15302-Z1L": cam("i-PRO", "WV-X15302-Z1L", "2MP 10x License Plate Bullet Camera", "iproS15500", 15.87, 6.61, "bullet", "802.3at Class 4, 24.8 W (or 12 VDC)", true),
   "WV-S85702-F3L1": cam("i-PRO", "WV-S85702-F3L1", "2 x 4K Multi-Directional Camera, black", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
+  // KAL-670, Del Campo Foods (blind test 03): the S32402-F2L is the S35402-F2L's body made for indoors: 109 W x 53 H mm,
+  // 2.4 mm fixed lens, 802.3af Class 0, 8.6 W, built-in microphone, IK10, 0 to +40 C (WV-S32402-F2L i-PRO US data sheet
+  // R4, 2024-07-22). EDC's i-PRO calculator (2025-06-23) sells it as "4MP INDOOR VANDAL DOME" on a WV-QJB502A-W.
+  "WV-S32402-F2L": cam("i-PRO", "WV-S32402-F2L", "4MP Indoor Compact Dome Camera", "iproS35402", 4.29, 2.09, "miniDome", "802.3af Class 0, 8.6 W"),
   // Hanwha.
   "XND-C6083RV": cam("Hanwha", "XND-C6083RV", "Indoor Dome Camera", "hwXNDC6083RV", 6.3, 4.65, "dome", "802.3af Class 3, 12.95 W"),
   "PNM-9080VQ": cam("Hanwha", "PNM-9080VQ", "Multi-Sensor Fixed Dome Network Camera", "hwPNM9080VQ", 12.4, 4.6, "multiSensor", "PoE+ (802.3at)", true),
@@ -250,6 +254,9 @@ export const MOUNTS: Record<string, Product> = {
   "WV-QPL500-W": mnt("i-PRO", "WV-QPL500-W", "Pole Mount Bracket", "iproPoleQPL", "bracket", 2.6, 8),
   "WV-QEM500-W": mnt("i-PRO", "WV-QEM500-W", "Embedded Mount Bracket", "iproEmbedQEM", "recessed", 8, 3.8),
   "WV-QJB500-W": mnt("i-PRO", "WV-QJB500-W", "Junction Box Adapter", "iproJbQJB", "box", 6, 1.4),
+  // The S32 and S35 compact domes' base bracket: ø127 x 56.5 mm, 3/4 in NPSM conduit thread, ceiling or wall, onto a
+  // two-gang or junction box (WV-QJB502A installation guide PGQP3711XA, 2023). Del Campo's calculator buys one per S32402.
+  "WV-QJB502A-W": mnt("i-PRO", "WV-QJB502A-W", "Base Bracket", "iproBaseQJB502A", "box", 5, 2.22),
   // i-PRO's US mounts on EDC's calculators (Wildwood, hub job 71). PWM485W is the PS485W pendant shroud on the PWM40W wall
   // bracket, for the S25 domes; PACA4W is a corner adapter under the PWM40W or WV-QWL501-W (PWM485 and PACA4 installation
   // guides, i-pro.com, read 2026-11-14). Their sizes are not published in text, so each draws at its i-PRO equivalent's size.

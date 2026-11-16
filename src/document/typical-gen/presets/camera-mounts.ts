@@ -203,6 +203,13 @@ export const EDC_R23: TypicalSpec = { ...EDC_R8, ...swapDevices(EDC_R8, "R23", "
 export const EDC_N38 = onCjbox("N38", "Verkada CD63-E Outdoor Dome – Junction Box, Soffit", "CD63-E", "Surface Soffit Mounted - Exterior");
 
 /**
+ * N40: i-PRO's indoor compact dome WV-S32402-F2L on its WV-QJB502A-W base bracket, under an office or hallway ceiling
+ * (Del Campo Foods, blind test 03: EDC's calculator sells "4MP INDOOR VANDAL DOME" with one QJB502A-W each, and the
+ * scope puts the three in drop ceilings). N21's drawing with the bracket keyed 2. Indoors, so no surge protector.
+ */
+export const EDC_N40 = onCjbox("N40", "i-PRO S32402 Indoor Compact Dome – Base Bracket, Surface Ceiling", "WV-S32402-F2L", undefined, "WV-QJB502A-W");
+
+/**
  * R24: CY53-E flat to an exterior wall on its own mounting plate, with no mount box (Manasquan DPW, hub job 77 gap 1:
  * EDC's SOW says "included hardware, no junction box" for the camera). Verkada's CY53-E install guide: the mounting
  * plate is the drilling template, four 25 mm wall screws and anchors come in the box, and the Ethernet cable passes

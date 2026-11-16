@@ -733,6 +733,9 @@ export const IPRO_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])
   ["block-ip-s2536", "WV-S2536LNA", "lib-camera-ip-n37"],
   ["block-ip-s4556la", "WV-S4556LA", "lib-camera-ip-p7"],
   ["block-ip-x66700", "WV-X66700-Z3S", "lib-camera-ip-s6"],
+  // KAL-670, Del Campo Foods (blind test 03): the AI fisheye on the loading dock and the indoor compact dome.
+  ["block-ip-s4576la", "WV-S4576LA", "lib-camera-ip-p8"],
+  ["block-ip-s32402", "WV-S32402-F2L", "lib-camera-ip-n40"],
 ];
 
 /** The Hanwha camera Blocks: id, model, and the library Typical each takes (typicals-builtin-cameras.ts HANWHA_CAMERA_BLOCKS). */
