@@ -10,7 +10,7 @@ import { largestFittingScale, printedScalesIn } from "../document/printed-scale.
 import { formatPhysicalScale, modernScaleLabel, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { planMeasure } from "./plan-tone.ts";
-import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_SPECK_IN, encodeScanPng, flattenPhoto, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
+import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_ERASE_TOLERANCE, DEFAULT_SPECK_IN, encodeScanPng, hexColor, parseErase, flattenPhoto, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
 import { allSheets, drawingNumber, viewportBoxInches, type Sheet } from "../document/sheet.ts";
@@ -388,9 +388,9 @@ export const PLAN_COMMANDS: Command[] = [
   },
   {
     name: "sheet clean-scan",
-    usage: "plot sheet clean-scan <job> <sheet[,sheet]|all> [--ground auto|50..100] [--speck 0.015] [--darken 0..100] [--photo on|off]  |  plot sheet clean-scan <job> <sheet[,sheet]|all> --off",
+    usage: "plot sheet clean-scan <job> <sheet[,sheet]|all> [--ground auto|50..100] [--speck 0.015] [--darken 0..100] [--photo on|off] [--erase-color ff0000,00a0ff|none] [--tolerance 60]  |  plot sheet clean-scan <job> <sheet[,sheet]|all> --off",
     summary:
-      "Clean scan: tidy a scanned or photographed floor plan (a picture plan, PNG or JPEG, or a PDF page that is one scanned picture) so it reads as a line plan. A scanned PDF page gives up its picture, turned as the page shows, and the plan becomes that picture on the same spot with the same crop and scale (a PDF that draws lines or words is a drawn plan: the reply says so, and its look is set with sheet display). Three things, each kept as a setting: --ground makes the paper white (auto measures the paper's own tone; a percent sets the white point by hand, everything that light or lighter turns white and gray line work stays gray); --speck wipes each mark smaller than that many inches on the Sheet that has clear paper all round it (0.015 by default, 0 wipes none; a dot with ink close by, like a decimal point or a dotted line, stays); --darken (0 to 100) moves thin gray lines toward black. --photo on is for a phone photo or a scan marked with highlighter: yellow paper and highlighter turn white, and shade and curl even out, before the three steps (--photo off goes back to plain). Nothing is lost: the job keeps the picture as it was scanned beside the cleaned one, so the command can be run again with other numbers (it always starts from the scan) and --off puts the scan back. The picture keeps its size, so the crop, the Drawing Scale and every Device stay where they are. One undo step. With no flag on a plan already cleaned, gives its settings. all means every Sheet with a picture plan or a scanned PDF plan. Pen marks and stamps are not specks: cover those with shape wipeout.",
+      "Clean scan: tidy a scanned or photographed floor plan (a picture plan, PNG or JPEG, or a PDF page that is one scanned picture) so it reads as a line plan. A scanned PDF page gives up its picture, turned as the page shows, and the plan becomes that picture on the same spot with the same crop and scale (a PDF that draws lines or words is a drawn plan: the reply says so, and its look is set with sheet display). Three things, each kept as a setting: --ground makes the paper white (auto measures the paper's own tone; a percent sets the white point by hand, everything that light or lighter turns white and gray line work stays gray); --speck wipes each mark smaller than that many inches on the Sheet that has clear paper all round it (0.015 by default, 0 wipes none; a dot with ink close by, like a decimal point or a dotted line, stays); --darken (0 to 100) moves thin gray lines toward black. --photo on is for a phone photo or a scan marked with highlighter: yellow paper and highlighter turn white, and shade and curl even out, before the three steps (--photo off goes back to plain). --erase-color wipes old markup baked into the picture (Survey tags, cones, callouts in their own colours): every pixel within --tolerance (0 to 255, 60 by default) of one of those colours is filled from the paper and line colours round it, first of all; none takes the setting off. Nothing is lost: the job keeps the picture as it was scanned beside the cleaned one, so the command can be run again with other numbers (it always starts from the scan) and --off puts the scan back. The picture keeps its size, so the crop, the Drawing Scale and every Device stay where they are. One undo step. With no flag on a plan already cleaned, gives its settings. all means every Sheet with a picture plan or a scanned PDF plan. Pen marks and stamps are not specks: cover those with shape wipeout.",
     run: async (ctx, args) => {
       const off = bool(args, "off");
       const groundWord = flag(args, "ground")?.trim().toLowerCase();
@@ -402,7 +402,15 @@ export const PLAN_COMMANDS: Command[] = [
       if (darken !== undefined && !(darken >= 0 && darken <= 100)) throw new ArgsError("--darken takes a percent from 0 to 100.");
       const photoWord = flag(args, "photo")?.trim().toLowerCase();
       if (photoWord !== undefined && photoWord !== "on" && photoWord !== "off") throw new ArgsError(`--photo takes on or off, not "${photoWord}".`);
-      const asked = groundWord !== undefined || speck !== undefined || darken !== undefined || photoWord !== undefined;
+      // Old markup baked into a picture plan (jobs 16 gap 11, 22 gap 1, 74 gap 1, 20 gap 11): wiped by colour, kept as a setting.
+      const eraseWord = flag(args, "erase-color");
+      const tolerance = num(args, "tolerance");
+      if (tolerance !== undefined && !(tolerance >= 0 && tolerance <= 255)) throw new ArgsError("--tolerance takes 0 to 255: how far from each erase colour a pixel may be and still go.");
+      const eraseColorsGiven = eraseWord === undefined || /^none$/i.test(eraseWord.trim()) ? [] : eraseWord.split(",").map((w) => w.trim()).filter(Boolean);
+      const badColor = eraseColorsGiven.find((w) => !hexColor(w));
+      if (badColor) throw new ArgsError(`--erase-color takes colours as hex, like "#ff0000,#00a0ff". "${badColor}" is not one.`);
+      if (eraseWord !== undefined && eraseWord.trim() === "true") throw new ArgsError('Give --erase-color the colours to wipe, like "#ff0000,#00a0ff", or none.');
+      const asked = groundWord !== undefined || speck !== undefined || darken !== undefined || photoWord !== undefined || eraseWord !== undefined || tolerance !== undefined;
       if (off && asked) throw new ArgsError("--off goes alone: it puts the scan back as it came in.");
       const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
       const all = ref.trim().toLowerCase() === "all";
@@ -437,7 +445,7 @@ export const PLAN_COMMANDS: Command[] = [
       const rows = (doc: PlotDocument) =>
         sheetsOf(doc).map((s) => {
           const clean = s.viewport.underlay!.source.clean;
-          return { sheet: drawingNumber(s.id), cleaned: Boolean(s.viewport.underlay!.source.asScanned), ...(clean ? { ground: Math.round(clean.ground * 100), speck: clean.speckIn, darken: Math.round(clean.darken * 100), ...(clean.photo ? { photo: true } : {}) } : {}) };
+          return { sheet: drawingNumber(s.id), cleaned: Boolean(s.viewport.underlay!.source.asScanned), ...(clean ? { ground: Math.round(clean.ground * 100), speck: clean.speckIn, darken: Math.round(clean.darken * 100), ...(clean.photo ? { photo: true } : {}), ...(clean.erase ? { erase: clean.erase.colors, tolerance: clean.erase.tolerance } : {}) } : {}) };
         });
       if (off) {
         const on = sheetsOf(before).filter((s) => s.viewport.underlay!.source.asScanned);
@@ -448,7 +456,7 @@ export const PLAN_COMMANDS: Command[] = [
       }
       if (!asked && sheetsOf(before).every((s) => s.viewport.underlay!.source.asScanned)) return read(ctx, args, rows);
       // Each picture is cleaned once, from the scan, however many Sheets show a part of it (Alpine B03 and B04 share one).
-      const made = new Map<string, { bytesBase64: string; clean: ScanClean; specks: number } | null>();
+      const made = new Map<string, { bytesBase64: string; clean: ScanClean; specks: number; erased?: number } | null>();
       const report: Record<string, unknown>[] = [];
       const unread: string[] = [];
       const taken = new Map<string, string>();
@@ -473,14 +481,20 @@ export const PLAN_COMMANDS: Command[] = [
               ground: ground !== undefined ? clampGround(ground / 100) : remeasure ? measureGround(photo ? flattenPhoto(picture) : picture) : was.ground,
               speckIn: clampSpeckIn(speck ?? was?.speckIn ?? DEFAULT_SPECK_IN),
               darken: clampDarken(darken !== undefined ? darken / 100 : (was?.darken ?? 0)),
+              ...(() => {
+                const erase = eraseWord !== undefined
+                  ? parseErase({ colors: eraseColorsGiven, tolerance: tolerance ?? was?.erase?.tolerance ?? DEFAULT_ERASE_TOLERANCE })
+                  : was?.erase && tolerance !== undefined ? { ...was.erase, tolerance: Math.round(tolerance) } : was?.erase;
+                return erase ? { erase } : {};
+              })(),
             };
             const cleaned = cleanScan(picture, pxPerIn, clean);
-            made.set(key, { bytesBase64: encodeUnderlayBytes(encodeScanPng(cleaned)), clean, specks: cleaned.specks });
+            made.set(key, { bytesBase64: encodeUnderlayBytes(encodeScanPng(cleaned)), clean, specks: cleaned.specks, ...(cleaned.erased !== undefined ? { erased: cleaned.erased } : {}) });
           }
         }
         const done = made.get(key);
         if (!done) unread.push(drawingNumber(sheet.id));
-        else report.push({ sheet: drawingNumber(sheet.id), ...(pdfScan ? { fromPdf: `${pdfScan.width} x ${pdfScan.height} scan taken out of the PDF page; the plan is that picture now` } : {}), ground: Math.round(done.clean.ground * 100), speck: done.clean.speckIn, darken: Math.round(done.clean.darken * 100), ...(done.clean.photo ? { photo: true } : {}), specksWiped: done.specks });
+        else report.push({ sheet: drawingNumber(sheet.id), ...(pdfScan ? { fromPdf: `${pdfScan.width} x ${pdfScan.height} scan taken out of the PDF page; the plan is that picture now` } : {}), ground: Math.round(done.clean.ground * 100), speck: done.clean.speckIn, darken: Math.round(done.clean.darken * 100), ...(done.clean.photo ? { photo: true } : {}), specksWiped: done.specks, ...(done.clean.erase ? { erase: done.clean.erase.colors, tolerance: done.clean.erase.tolerance, pixelsErased: done.erased ?? 0 } : {}) });
       }
       if (!report.length) throw new ArgsError(`Plot could not read ${unread.join(", ")} as a PNG or JPEG here, so nothing was cleaned.`);
       const steps = (doc: PlotDocument): PlotAction[] =>

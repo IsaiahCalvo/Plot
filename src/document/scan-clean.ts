@@ -31,7 +31,92 @@ export type ScanClean = {
    * (PIK Rockaway job 48 and Daybright job 50 were flattened this way by hand).
    */
   readonly photo?: boolean;
+  /**
+   * Old markup to wipe: pixels near these colours ("#ff0000", within `tolerance` of 0 to 255 on each of red, green and
+   * blue together) are filled from the paper and line colours round them, before the other steps. Old Survey tags,
+   * door hexes, cones and callouts baked into a picture plan were wiped by hand with OpenCV colour masks and inpaint
+   * (St. Leo's, ClickUp job 16 gap 11; Noor-Ul-Iman add-on, job 22 gap 1; Ladacin Schroth, job 74 gap 1; South Amboy,
+   * job 20 gap 11).
+   */
+  readonly erase?: { readonly colors: readonly string[]; readonly tolerance: number };
 };
+
+export const DEFAULT_ERASE_TOLERANCE = 60;
+
+/** "#ff0000" from "ff0000", "#F00" or "f00"; null when it is not a colour. */
+export function hexColor(text: string): string | null {
+  const t = text.trim().replace(/^#/, "").toLowerCase();
+  if (/^[0-9a-f]{6}$/.test(t)) return `#${t}`;
+  if (/^[0-9a-f]{3}$/.test(t)) return `#${t[0]}${t[0]}${t[1]}${t[1]}${t[2]}${t[2]}`;
+  return null;
+}
+
+/** A saved erase setting, or undefined when it is damaged or empty. */
+export function parseErase(value: unknown): ScanClean["erase"] {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { colors, tolerance } = value as Record<string, unknown>;
+  const list = Array.isArray(colors) ? colors.flatMap((c) => (typeof c === "string" && hexColor(c) ? [hexColor(c)!] : [])) : [];
+  if (!list.length) return undefined;
+  const tol = typeof tolerance === "number" && Number.isFinite(tolerance) ? Math.round(Math.min(255, Math.max(0, tolerance))) : DEFAULT_ERASE_TOLERANCE;
+  return { colors: [...new Set(list)], tolerance: tol };
+}
+
+/**
+ * Wipe the pixels near the erase colours and fill each from the pixels round it, ring by ring from the edge in, so a
+ * wiped tag on white paper turns white and one across a wall line carries the line's gray in. Returns the new pixels
+ * and how many were wiped.
+ */
+export function eraseColors(picture: ScanPicture, erase: NonNullable<ScanClean["erase"]>): { picture: ScanPicture; erased: number } {
+  const { width, height, rgb } = picture;
+  const count = width * height;
+  const targets = erase.colors.map((c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)] as const);
+  const limit = erase.tolerance * erase.tolerance;
+  const out = new Uint8Array(count * 3);
+  const wiped = new Uint8Array(count);
+  let erased = 0;
+  for (let p = 0; p < count; p += 1) {
+    const i = p * 3;
+    out[i] = rgb[i]!;
+    out[i + 1] = rgb[i + 1]!;
+    out[i + 2] = rgb[i + 2]!;
+    if (targets.some(([r, g, b]) => (rgb[i]! - r) ** 2 + (rgb[i + 1]! - g) ** 2 + (rgb[i + 2]! - b) ** 2 <= limit)) {
+      wiped[p] = 1;
+      erased += 1;
+    }
+  }
+  let todo: number[] = [];
+  for (let p = 0; p < count; p += 1) if (wiped[p]) todo.push(p);
+  while (todo.length > 0) {
+    const fill: [number, number, number, number][] = [];
+    for (const p of todo) {
+      const x = p % width;
+      const y = (p - x) / width;
+      // The middle of the known pixels round it, not their mean, so a wall line keeps its edge through the wipe.
+      const near: number[] = [];
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        const nx = x + dx, ny = y + dy;
+        if ((dx || dy) && nx >= 0 && ny >= 0 && nx < width && ny < height && !wiped[ny * width + nx]) near.push((ny * width + nx) * 3);
+      }
+      if (!near.length) continue;
+      const mid = (k: number): number => {
+        const v = near.map((q) => out[q + k]!).sort((m, n) => m - n);
+        return v.length % 2 ? v[(v.length - 1) / 2]! : (v[v.length / 2 - 1]! + v[v.length / 2]!) / 2;
+      };
+      fill.push([p, mid(0), mid(1), mid(2)]);
+    }
+    // A picture that is all erase colour has nothing to fill from: it turns white.
+    if (!fill.length) {
+      for (const p of todo) out.fill(255, p * 3, p * 3 + 3);
+      break;
+    }
+    for (const [p, r, g, b] of fill) {
+      out[p * 3] = Math.round(r); out[p * 3 + 1] = Math.round(g); out[p * 3 + 2] = Math.round(b);
+      wiped[p] = 0;
+    }
+    todo = todo.filter((p) => wiped[p] === 1);
+  }
+  return { picture: { width, height, rgb: out }, erased };
+}
 
 export const DEFAULT_SPECK_IN = 0.015;
 export const MAX_SPECK_IN = 0.05;
@@ -149,6 +234,8 @@ export type CleanedScan = {
   readonly pixels: Uint8Array;
   /** Marks wiped as specks. */
   readonly specks: number;
+  /** Pixels wiped by the erase colours. */
+  readonly erased?: number;
 };
 
 /**
@@ -156,7 +243,9 @@ export type CleanedScan = {
  * pixels: the same scan placed larger has larger specks on the paper.
  */
 export function cleanScan(picture: ScanPicture, pxPerIn: number, clean: ScanClean): CleanedScan {
-  const { width, height, rgb } = clean.photo ? flattenPhoto(picture) : picture;
+  const wiped = clean.erase ? eraseColors(picture, clean.erase) : null;
+  const source = wiped ? wiped.picture : picture;
+  const { width, height, rgb } = clean.photo ? flattenPhoto(source) : source;
   const count = width * height;
   let gray = true;
   for (let i = 0; i < count * 3 && gray; i += 3) gray = rgb[i] === rgb[i + 1] && rgb[i + 1] === rgb[i + 2];
@@ -174,7 +263,7 @@ export function cleanScan(picture: ScanPicture, pxPerIn: number, clean: ScanClea
 
   const speckPx = Math.round(clampSpeckIn(clean.speckIn) * Math.max(pxPerIn, 0));
   const specks = speckPx >= 1 ? wipeSpecks(pixels, width, height, channels, speckPx) : 0;
-  return { width, height, channels, pixels, specks };
+  return { width, height, channels, pixels, specks, ...(wiped ? { erased: wiped.erased } : {}) };
 }
 
 /**

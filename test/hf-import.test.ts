@@ -105,3 +105,57 @@ describe("device import --verkada-csv", () => {
     } finally { rmSync(root, { recursive: true, force: true }); }
   }, 120_000);
 });
+
+import { decodePngRgb } from "../src/document/pdf-write.ts";
+import { readPlot } from "../src/document/plot-store.ts";
+import { eraseColors, encodeScanPng } from "../src/document/scan-clean.ts";
+import { decodeUnderlayBytes } from "../src/document/underlay.ts";
+
+/** Old markup baked into a picture plan (St. Leo's job 16 gap 11, Noor job 22 gap 1, Ladacin job 74 gap 1, South Amboy job 20 gap 11). */
+describe("clean-scan --erase-color", () => {
+  /** White paper, a black wall across, and a red tag over the wall. */
+  const plan = (w = 60, h = 40) => {
+    const rgb = new Uint8Array(w * h * 3).fill(255);
+    const put = (x: number, y: number, c: number[]) => rgb.set(c, (y * w + x) * 3);
+    for (let x = 0; x < w; x += 1) for (let y = 19; y <= 20; y += 1) put(x, y, [0, 0, 0]);
+    for (let x = 20; x < 30; x += 1) for (let y = 10; y < 30; y += 1) put(x, y, [230, 20, 25]);
+    return { width: w, height: h, rgb };
+  };
+  const at = (p: { width: number; rgb: ArrayLike<number> }, x: number, y: number) => [p.rgb[(y * p.width + x) * 3], p.rgb[(y * p.width + x) * 3 + 1], p.rgb[(y * p.width + x) * 3 + 2]];
+
+  it("fills a wiped tag from the paper and the wall round it", () => {
+    const { picture, erased } = eraseColors(plan(), { colors: ["#ff0000"], tolerance: 60 });
+    expect(erased).toBe(200);
+    expect(at(picture, 25, 12)).toEqual([255, 255, 255]);
+    // The wall runs through where the tag was, still dark.
+    expect(at(picture, 25, 19)[0]).toBeLessThan(140);
+    // Too far from the colour: nothing goes.
+    expect(eraseColors(plan(), { colors: ["#0000ff"], tolerance: 60 }).erased).toBe(0);
+  });
+
+  it("is a clean-scan setting: kept, read back, and taken off with none", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-er-"));
+    try {
+      const ok = async (...argv: string[]) => { const r: any = await runCommand(root, argv); expect(r.ok, JSON.stringify(r)).toBe(true); return r.result; };
+      const bad = async (...argv: string[]) => { const r: any = await runCommand(root, argv); expect(r.ok).toBe(false); return JSON.stringify(r); };
+      const p = plan(600, 400);
+      const file = path.join(root, "aerial.png");
+      writeFileSync(file, encodeScanPng({ width: 600, height: 400, channels: 3, pixels: p.rgb as Uint8Array }));
+      await ok("job", "new", "S", "--name", "S");
+      await ok("sheet", "plan", "S", "B01", "--file", file, "--fit");
+      expect(await bad("sheet", "clean-scan", "S", "B01", "--erase-color", "reddish")).toContain("hex");
+      const done = await ok("sheet", "clean-scan", "S", "B01", "--erase-color", "ff0000", "--tolerance", "80");
+      expect(done.cleaned[0]).toMatchObject({ erase: ["#ff0000"], tolerance: 80, pixelsErased: 200 });
+      const b01 = () => (readPlot(path.join(root, "S", "S.plt")).document as any).sections.flatMap((s: any) => s.sheets).find((s: any) => s.id === "B01" || s.id === "B1");
+      const px = decodePngRgb(decodeUnderlayBytes(b01().viewport.underlay.source.bytesBase64))!;
+      expect(at(px as never, 25, 12)).toEqual([255, 255, 255]);
+      expect(b01().viewport.underlay.source.clean.erase).toEqual({ colors: ["#ff0000"], tolerance: 80 });
+      // Another setting keeps the erase.
+      expect((await ok("sheet", "clean-scan", "S", "B01", "--darken", "20")).cleaned[0].erase).toEqual(["#ff0000"]);
+      await ok("sheet", "clean-scan", "S", "B01", "--erase-color", "none");
+      expect(b01().viewport.underlay.source.clean.erase).toBeUndefined();
+      await ok("undo", "S");
+      expect(b01().viewport.underlay.source.clean.erase).toEqual({ colors: ["#ff0000"], tolerance: 80 });
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }, 120_000);
+});
