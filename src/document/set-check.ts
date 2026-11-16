@@ -1,3 +1,5 @@
+import { LAYER_PLAN_FURNITURE } from "./layers.ts";
+import { printsLayer } from "./layer-print.ts";
 import { deviceField } from "./device.ts";
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString, decodePDFRawStream } from "pdf-lib";
 import { STRIP_HEIGHT_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
@@ -154,7 +156,9 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
   // A plan marked "north not known" (`sheet north --unknown`: the sources give none) is not asked for an arrow it would have to make up.
   // An elevation or photo Sheet (Harrington Park's street photo) has no north to point or plan scale to bar.
   const plans = sheets.filter((sheet) => isFloorPlanSheet(sheet) && sheet.viewport.underlay && !sheet.elevation).flatMap((sheet) => {
-    const missing = [...(northDegOf(sheet) === null && !sheet.north?.unknown ? (["north arrow"] as const) : []), ...(planScaleOf(sheet) === null && !sheet.notToScale ? (["bar scale"] as const) : [])];
+    // The plan furniture Layer hidden or set not to print takes the arrow and the bar off the paper.
+    const off = !printsLayer(sheet, document.layers, LAYER_PLAN_FURNITURE);
+    const missing = [...((off || northDegOf(sheet) === null) && !sheet.north?.unknown ? (["north arrow"] as const) : []), ...((off || planScaleOf(sheet) === null) && !sheet.notToScale ? (["bar scale"] as const) : [])];
     return missing.length ? [{ sheet: drawingNumber(sheet.id), missing }] : [];
   });
   const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));
