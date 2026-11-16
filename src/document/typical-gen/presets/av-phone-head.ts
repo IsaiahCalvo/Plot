@@ -1,71 +1,6 @@
 import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
-import { ALGO8301, PAGING_BOARD } from "./av-nyquist-parts.ts";
 import { NFPA_STROBE } from "./av-alerts.ts";
 import { backBox, speakerLine } from "./av-parts.ts";
-
-/**
- * V35: a one-amplifier telephone paging head end, as EDC designed Specialty Steel (hub job 09 gaps 1 and 9: Plot had
- * only V10's UTI1 and TPU60B): the owner's phone system pages an Algo 8301 SIP adapter, whose LINE OUT feeds a Bogen
- * TPU600-G2's TEL INPUT and whose RELAY OUT shorts its music MUTE, and the TPU's 70 V output runs the speaker loop.
- * Sources, each read:
- * - Bogen TPU600-G2 Installation and Use Guide 740-00127D: TEL INPUT + and − (600 ohm balanced, p.5), MUTE (shorted
- *   mutes music, p.5), the one 70V / 25V / 8-OHM speaker connector (p.7), 100-240 VAC 6.0 A, 3.43 x 8.00 x 13.48 in
- *   (p.10). Its watts and one channel are Plot's TPU600-G2 product (paging-products.ts).
- * - Algo 8301 terminals as V12 draws them (av-nyquist-parts.ts): LINE OUT, RELAY OUT, PoE.
- */
-
-const onBoard = (p: PartSpec): PartSpec => ({ ...p, within: "HE" });
-const pair = (id: string, code: string, label: string, extra: Partial<CableSpec> = {}): CableSpec => ({ id, code, label, conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }], ...extra });
-
-export const TPU600G2: PartSpec = {
-  id: "TPU", kind: "amplifier", label: "Paging Amplifier", nameLines: ["Paging Amplifier", "(Bogen TPU600-G2)"],
-  keyText: "Bogen, 600 W Telephone Paging Amplifier, 70/25 V, TPU600-G2", productId: "Bogen TPU600-G2",
-  size: { w: 8, h: 3.43, d: 13.48 }, mount: { heightIn: 54, ref: "floor" }, slot: "backboard", face: "both",
-  terminals: [
-    { name: "MUTE 1", text: "", strip: "MUTE", role: "signal" },
-    { name: "MUTE 2", text: "", role: "signal" },
-    { name: "TEL+", text: "+", strip: "TEL INPUT", role: "audioIn", blockStart: true },
-    { name: "TEL-", text: "−", role: "audioIn" },
-    { name: "70V", text: "70V", strip: "SPEAKER", blockStart: true, role: "signal" },
-    { name: "COM", role: "signal" },
-    { name: "AC", text: "100-240 VAC", jack: "cord", role: "mains", blockStart: true },
-  ],
-};
-
-export const PHONE_HEAD_V35: TypicalSpec = {
-  code: "V35",
-  title: "Paging Type V35 Detail",
-  subtitle: "Telephone Paging Head End, One Amplifier (Algo 8301, Bogen TPU600-G2)",
-  font: "arial",
-  context: { kind: "av", ceilingIn: 108, plenumIn: 24, views: [{ mount: "backboard", caption: "Paging Head End - Elevation", widthIn: 60, parts: ["ALG", "TPU"] }] },
-  deviceOrder: ["ALG", "TPU"],
-  parts: [PAGING_BOARD, onBoard(ALGO8301), onBoard(TPU600G2)],
-  cables: [
-    { id: "A1", code: "A1", label: "PA-yy-zz", home: "To PoE Switch (By Others)", plugTo: "ALG", conductors: [] },
-    pair("AUD", "U4", "PA-yy-zz"),
-    pair("CC", "U3", "PA-yy-zz"),
-    speakerLine("U1", "To 70 V Speaker Loop", "ZN-yy-zz"),
-    { id: "AC", code: "", home: "To 120 VAC Receptacle (By Others)", conductors: [] },
-  ],
-  avLines: [
-    { cable: "A1", drops: [{ part: "ALG", lands: ["ETH"] }] },
-    { cable: "CC", from: { part: "ALG", lands: ["RNO", "RC"] }, drops: [{ part: "TPU", lands: ["MUTE 1", "MUTE 2"] }] },
-    { cable: "AUD", from: { part: "ALG", lands: ["LO+", "LO-"] }, drops: [{ part: "TPU", lands: ["TEL+", "TEL-"] }] },
-    { cable: "U1", from: { part: "TPU", lands: ["70V", "COM"] }, drops: [] },
-    { cable: "AC", from: { part: "TPU", lands: ["AC"] }, drops: [] },
-  ],
-  labelLegend: ["Cable Label:", "yy-Rack Number", "zz-Port Number"],
-  operation: { heading: "Page Operation", paragraphs: ["Dial the 8301's SIP extension from the phone system. The 8301 plays the page into the amplifier's TEL INPUT and closes its relay, which mutes the amplifier's music while the page plays."] },
-  notes: {
-    heading: "Notes:",
-    paragraphs: [
-      "1. Register the 8301 as a SIP extension on the owner's phone system. Bells and schedules run from the 8301's own web page.",
-      "2. One 70 V loop: run it speaker to speaker. Keep the loop's taps within 80% of 600 W (480 W).",
-      "3. Set the TPU600-G2's TEL level and VOX sense with a test page. Do not put voltage on MUTE: it takes the 8301's dry relay only.",
-      "4. Plug the amplifier into a 120 VAC receptacle on a UPS. Do not use extension cords.",
-    ],
-  },
-};
 
 /**
  * V36: a strobe for a loud area that flashes while a page plays, started by a voice-activated relay on the 70 V loop
@@ -127,7 +62,7 @@ export const VAR_STROBE_V36: TypicalSpec = {
     backBox("BOX", "Double Gang Box", 86, { w: 4, h: 4, d: 2.5 }),
   ],
   cables: [
-    speakerLine("U1", "From 70 V Speaker Loop (Type V35)", "ZN-yy-zz"),
+    speakerLine("U1", "From 70 V Speaker Loop", "ZN-yy-zz"),
     { ...wires("PWR", "U3", undefined), conductors: [{ color: "Red", to: [{ part: "PS", terminal: "+" }, { part: "VAR", terminal: "PWR+" }] }, { color: "Black", to: [{ part: "PS", terminal: "-" }, { part: "VAR", terminal: "PWR-" }] }] },
     { ...wires("STB", "U3", "STB-xx-yy"), conductors: [{ color: "Red", to: [{ part: "VAR", terminal: "NO1" }, { part: "STB", terminal: "+" }] }, { color: "Black", to: [{ part: "VAR", terminal: "NO2" }, { part: "STB", terminal: "-" }] }] },
   ],

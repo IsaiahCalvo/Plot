@@ -81,15 +81,14 @@ describe("a booster's inside coax runs", () => {
   }, 300_000);
 });
 
-/** Specialty Steel, hub job 09 gaps 8 and 9: no one-amplifier telephone head end beyond V10, no voice-activated strobe relay. */
-describe("paging: V35 telephone head end and V36 VAR1 strobe", () => {
-  it("ships both, passing the circuit checker, with Bogen's parts on the rows", async () => {
+/** Specialty Steel, hub job 09 gaps 8 and 9: no voice-activated strobe relay. */
+describe("paging: V36 VAR1 strobe", () => {
+  it("ships it, passing the circuit checker, with Bogen's parts on the rows", async () => {
     const { builtinTypicalsLibrary } = await import("../src/document/typicals-builtin.ts");
     const { checkCircuit } = await import("../src/document/circuit/check.ts");
     const lib = (builtinTypicalsLibrary() as unknown as { typicals: { family: string; number: number; parts: { partNumber: string }[]; wiring: any }[] }).typicals;
     const parts = (n: number) => lib.find((t) => t.family === "V" && t.number === n)!.parts.map((p) => p.partNumber);
-    expect(parts(35)).toEqual(expect.arrayContaining(["8301", "TPU600-G2"]));
     expect(parts(36)).toEqual(expect.arrayContaining(["VAR1", "PRS40C"]));
-    for (const n of [35, 36]) expect(checkCircuit(lib.find((t) => t.family === "V" && t.number === n)!.wiring).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
+    expect(checkCircuit(lib.find((t) => t.family === "V" && t.number === 36)!.wiring).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
   }, 120_000);
 });
