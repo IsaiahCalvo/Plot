@@ -251,7 +251,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "sheet title",
     usage: `plot sheet title <job> <sheet> --field ${TITLE_BLOCK_TEXT_FIELDS.join("|")} --value "First Floor Plan"`,
-    summary: `Set a title block field; --field drawingTitle renames the Sheet (a site-only job's "First Floor Plan" becomes "Site Plan"). drawingTitle and projectName are this Sheet's own; ${SET_WIDE_TITLE_FIELDS.join(", ")} read the same on every Sheet, so one edit changes the whole set (unless a Sheet has its own site, see sheet own-site).`,
+    summary: `Set a title block field; --field drawingTitle renames the Sheet (a site-only job's "First Floor Plan" becomes "Site Plan"). drawingTitle and projectName are this Sheet's own; ${SET_WIDE_TITLE_FIELDS.join(", ")} read the same on every Sheet, so one edit changes every Sheet that read the same, and a blank value clears them (unless a Sheet has its own site, see sheet own-site). On a campus job the site and address belong to a building: an edit on a Sheet of one building (sheet building) changes that building's Sheets, and an edit on a Sheet of no building, such as A01, changes them all.`,
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const field = need(args, "field", "the title block field");
