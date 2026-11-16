@@ -41,6 +41,18 @@ export const LAYER_NOTES = "layer-notes";
 export const LAYER_MARKERS = "layer-markers";
 export const LAYER_UNDERLAY = "layer-underlay";
 export const LAYER_SHAPES = "layer-shapes";
+/** Revision clouds, Wipeouts and pictures, split off Annotations (layers-gap.md): each a real Layer of its own. */
+export const LAYER_CLOUDS = "layer-clouds";
+export const LAYER_WIPEOUTS = "layer-wipeouts";
+export const LAYER_PICTURES = "layer-pictures";
+
+/** The Layer a Shape of this kind goes on when Plot picks: a cloud, Wipeout or picture its own, the rest Annotations. */
+export function shapeLayerFor(shape: { readonly geom: { readonly kind: string }; readonly wipeout?: true }): string {
+  if (shape.wipeout) return LAYER_WIPEOUTS;
+  if (shape.geom.kind === "cloud") return LAYER_CLOUDS;
+  if (shape.geom.kind === "image") return LAYER_PICTURES;
+  return LAYER_SHAPES;
+}
 export const LAYER_DIMENSIONS = "layer-dimensions";
 // Rayon's Elements. walls.ts and zones.ts carry the same ids.
 export const LAYER_WALLS = "layer-walls";
@@ -171,6 +183,9 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_MARKERS, name: "Keynote symbols" },
     { id: LAYER_UNDERLAY, name: "Underlay" },
     { id: LAYER_SHAPES, name: "Annotations" },
+    { id: LAYER_CLOUDS, name: "Clouds" },
+    { id: LAYER_WIPEOUTS, name: "Wipeouts" },
+    { id: LAYER_PICTURES, name: "Pictures" },
     { id: LAYER_DIMENSIONS, name: "Dimensions" },
     { id: LAYER_WALLS, name: "Walls" },
     { id: LAYER_OPENINGS, name: "Openings" },
@@ -215,6 +230,9 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_MARKERS]: "#dc2626",
   [LAYER_UNDERLAY]: "#7b8290",
   [LAYER_SHAPES]: "#131313",
+  [LAYER_CLOUDS]: "#dc2626",
+  [LAYER_WIPEOUTS]: "#7b8290",
+  [LAYER_PICTURES]: "#0891b2",
   [LAYER_DIMENSIONS]: "#7c3aed",
   [LAYER_WALLS]: "#3f3f46",
   [LAYER_OPENINGS]: "#0f766e",
