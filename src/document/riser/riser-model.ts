@@ -388,6 +388,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   });
   // A zone an amplifier lists by name with no new speaker runs on the school's existing 70 V wiring: a branch for
   // it from the amp's closet, so the riser shows every zone (New Hanover and Linwood, hub jobs 107 gap 2, 112 gap 3).
+  const zoneOrder = new Map<string, string>();
   if (!hidden.has("paging")) {
     const fed = pagingZones(host as never);
     for (const amp of host.devices as readonly Device[]) {
@@ -399,11 +400,14 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
         if (/^\d+$/.test(name.trim()) || fed.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
         addFloor(home.closet.building, home.closet.buildingFloor);
         const head = `To Zone ${name}, ${amp.name} Ch ${channel}:`;
+        // Listed by amp and channel, not zone name A to Z (Rumson, hub job 145 gap 2).
+        zoneOrder.set(`existing-zone:${amp.id}:${channel}`, `To Zone ${amp.name} Ch ${String(channel).padStart(3, "0")}`);
         groups.push({ key: `existing-zone:${amp.id}:${channel}`, building: home.closet.building, floor: home.closet.buildingFloor, system: "paging", side: "left", closetId: home.closet.id, deviceIds: [], label: `${head} existing wiring`, head, tags: "existing wiring", codeText: "Existing 70 V", missing: false, cables: [], cableText: "Existing 70 V", overrides: 0 });
       });
     }
   }
-  groups.sort((a, b) => a.floor - b.floor || a.side.localeCompare(b.side) || a.label.localeCompare(b.label, undefined, { numeric: true }));
+  const order = (group: RiserGroup) => zoneOrder.get(group.key) ?? group.label;
+  groups.sort((a, b) => a.floor - b.floor || a.side.localeCompare(b.side) || order(a).localeCompare(order(b), undefined, { numeric: true }));
   const lens = lensHead(host);
   const feeds = zoneFeeds(host);
   const feeders = new Set([...feeds.values()].map((device) => device.id));
@@ -427,7 +431,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const ampHeads = heads.map((head) => (head.system === "pa" && feeders.has(head.id) ? { ...head, system: "amp" as const } : head));
     const dcCodes = dcCables.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code && !patched(x.code));
     const dcRun: DirectRun[] = dcCodes.length ? [{ code: dcCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply (24 VDC)"], here: true }] : [];
-    const direct = [...directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome), ...dcRun, ...intrusionRuns(mine, heads, headEnd, plan.closets, host.cableTypes)];
+    const direct = withExistingZones([...directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome), ...dcRun, ...intrusionRuns(mine, heads, headEnd, plan.closets, host.cableTypes)], mine, heads);
     const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
     const rack = rackSwitch(host, closet, heads);
     if (rack) drawn.add(rack.head.id);
@@ -605,6 +609,24 @@ function directRuns(
     } else if (family === "Y") out.push({ code, lines: ["Clock", "Converter"], here: true });
   }
   return out;
+}
+
+/**
+ * A zone on the school's existing 70 V wiring lands on its amp's channel, not the patch panel (Rumson, hub job
+ * 145 gap 2: 13 zone lines joined one trunk into the PP). They ride the speaker run to the amps, or one of their own.
+ */
+function withExistingZones(direct: DirectRun[], mine: readonly { readonly key: string }[], heads: readonly HeadEnd[]): DirectRun[] {
+  const zones = mine.filter((group) => group.key.startsWith("existing-zone:"));
+  if (zones.length === 0) return direct;
+  const ampIds = new Set(zones.map((group) => group.key.split(":")[1]!));
+  const amps = heads.filter((head) => ampIds.has(head.id));
+  const words = `(${zones.length}) Existing 70 V`;
+  const at = direct.findIndex((run) => run.here && /^\(\d+\) U/.test(run.code));
+  if (at < 0) return [...direct, amps.length ? { code: words, lines: amps.map((head) => head.name), here: true, heads: amps.map((head) => head.id) } : { code: words, lines: ["AMP"], here: true }];
+  const run = direct[at]!;
+  const more = amps.filter((head) => !(run.heads ?? []).includes(head.id));
+  const merged: DirectRun = { ...run, code: `${run.code}, ${words}`, lines: [...run.lines, ...more.map((head) => head.name)], heads: [...(run.heads ?? []), ...more.map((head) => head.id)] };
+  return direct.map((one, index) => (index === at ? merged : one));
 }
 
 /**
