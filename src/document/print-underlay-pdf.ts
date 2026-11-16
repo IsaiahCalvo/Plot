@@ -1,4 +1,5 @@
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString } from "pdf-lib";
+import { countPdfMarks, embedPdfMarks } from "./pdf-marks.ts";
 import { dropTextOutside, type KeepBox } from "./pdf-text-crop.ts";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
@@ -18,6 +19,8 @@ export type PdfUnderlaySource = {
   /** The page's view box (CropBox inside MediaBox), what pdf.js shows. */
   readonly box: { readonly left: number; readonly bottom: number; readonly right: number; readonly top: number };
   readonly rotation: 0 | 90 | 180 | 270;
+  /** How many customer marks (PDF annotations a viewer shows) the page carries (pdf-marks.ts). */
+  readonly marks?: number;
 };
 
 /** One Form XObject a built Issue page names and still needs attached. */
@@ -28,6 +31,8 @@ export type PdfUnderlayUse = {
   readonly bold?: true;
   /** A cropped plan: the part of the page that shows, in the page's own space. Words wholly outside it leave the text layer. */
   readonly keep?: KeepBox;
+  /** The page's customer marks are drawn too, as their own form (`drawPdfMarks`). */
+  readonly marks?: true;
 };
 
 /**
@@ -69,6 +74,7 @@ function cropFormText(out: PDFDocument, ref: PDFRef, keep: KeepBox): void {
 }
 
 export const UNDERLAY_FORM_NAME = "UL1";
+export const MARKS_FORM_NAME = "ULM1";
 const SAT_GS = "ULsat";
 const SCREEN_GS = "ULscr";
 const BURN_GS = "ULburn";
@@ -151,7 +157,8 @@ export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySo
     const scratch = await PDFDocument.create({ updateMetadata: false });
     await (await scratch.embedPage(page, { ...box })).embed();
     const angle = ((Math.round(page.getRotation().angle / 90) * 90) % 360 + 360) % 360;
-    return { doc, pageIndex, box, rotation: angle as PdfUnderlaySource["rotation"] };
+    const marks = countPdfMarks(doc, pageIndex);
+    return { doc, pageIndex, box, rotation: angle as PdfUnderlaySource["rotation"], ...(marks > 0 ? { marks } : {}) };
   } catch {
     return null;
   }
@@ -187,6 +194,26 @@ export function underlayFormMatrix(source: PdfUnderlaySource, place: RectIn): nu
   const x0 = place.x * PT_PER_IN;
   const y0 = ARCH_D_HEIGHT_PT - (place.y + place.h) * PT_PER_IN;
   return [sx * a, sy * b, sx * c, sy * d, sx * e + x0, sy * f + y0];
+}
+
+/**
+ * The page's customer marks over the placed plan, clipped as the plan is and in their own colors: they are
+ * drawn after the plan's tone, so a Faded plan leaves a red dot red. Draws nothing when the page has none.
+ */
+export function drawPdfMarks(page: PdfPageBuilder, source: PdfUnderlaySource, view: RectIn, place: RectIn): boolean {
+  if (!source.marks) return false;
+  page.raw(
+    [
+      "q",
+      `${rePt(view)} W n`,
+      `${underlayFormMatrix(source, place).map((value) => fine(value)).join(" ")} cm`,
+      `/${RESET_GS} gs 0 g 0 G 1 w 0 J 0 j 10 M [] 0 d`,
+      "0 Tc 0 Tw 100 Tz 0 TL 0 Tr 0 Ts",
+      `/${MARKS_FORM_NAME} Do`,
+      "Q",
+    ].join("\n"),
+  );
+  return true;
 }
 
 /**
@@ -412,6 +439,8 @@ export async function attachPdfUnderlays(
     page.node.set(PDFName.of("Resources"), resources);
     const xobjects = resources.lookupMaybe(PDFName.of("XObject"), PDFDict) ?? out.context.obj({});
     xobjects.set(PDFName.of(use.name), embedded.ref);
+    const marks = use.marks ? embedPdfMarks(out, use.source.doc, use.source.pageIndex, use.source.box) : null;
+    if (marks) xobjects.set(PDFName.of(MARKS_FORM_NAME), marks);
     resources.set(PDFName.of("XObject"), xobjects);
     const states = resources.lookupMaybe(PDFName.of("ExtGState"), PDFDict) ?? out.context.obj({});
     states.set(

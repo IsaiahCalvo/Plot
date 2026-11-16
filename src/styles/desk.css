@@ -811,3 +811,19 @@ body.is-door-dragging * {
   stroke-width: 0.02;
   stroke-dasharray: 0.14 0.1;
 }
+
+/* The customer's marks on the plan's PDF (desk-pdf-marks.ts): over the plan, under what Plot draws, in their
+   own colors. They take no clicks, so the plan under them still picks and drags. */
+.pdf-marks-host {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.pdf-marks {
+  position: absolute;
+  display: block;
+  max-width: none;
+  user-select: none;
+}

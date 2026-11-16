@@ -1022,6 +1022,9 @@ export function bindUnderlay(input: {
     liveY = originY + moved.dy / (PX_PER_IN * zoom);
     graphic.style.left = `${liveX * PX_PER_IN}px`;
     graphic.style.top = `${liveY * PX_PER_IN}px`;
+    // The customer's marks ride on the plan (desk-pdf-marks.ts).
+    const marks = input.desk.querySelector<HTMLElement>("img[data-pdf-marks]");
+    if (marks) Object.assign(marks.style, { left: graphic.style.left, top: graphic.style.top });
     input.onNudgeUnderlay?.(liveX, liveY);
   });
 
