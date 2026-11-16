@@ -1,5 +1,5 @@
 import { liveViewportTurn } from "./viewport-camera.ts";
-import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, isDeviceHidden } from "../document/layers.ts";
 import type { PlotDocument, PickItem } from "../document/model.ts";
 import { expandGroups, isMemberPick, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
 import { boxContains, deviceBox, type Shape } from "../document/shapes.ts";
@@ -36,7 +36,7 @@ export function itemAt(document: PlotDocument, sheet: Sheet, point: { xIn: numbe
   for (let i = document.devices.length - 1; i >= 0; i -= 1) {
     const device = document.devices[i]!;
     const place = device.placement;
-    if (place.kind !== "placed" || place.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (place.kind !== "placed" || place.sheetId !== sheet.id || isDeviceHidden(sheet.layerStates, device)) continue;
     if (boxContains(deviceBox(place), point.xIn, point.yIn)) return { kind: "device", id: device.id };
   }
   const shape = shapeAt(sheet, point, zoom);

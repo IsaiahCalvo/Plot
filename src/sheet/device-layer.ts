@@ -1,7 +1,7 @@
 import type { Block, Device, PlotDocument } from "../document/model.ts";
 import { headEndStacks, stackLabelPt } from "../document/head-end-stack.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
-import { isLayerHidden } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden } from "../document/layers.ts";
 import { allSheets } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { figureSvg } from "./figures.ts";
@@ -126,7 +126,7 @@ export function renderDeviceLayerHtml(input: {
   const shifts = fanShifts(input.document.devices, input.sheetId);
   const shown = input.document.devices
     .filter((device): device is Placed => device.placement.kind === "placed" && device.placement.sheetId === input.sheetId)
-    .filter((device) => !sheet || !isLayerHidden(sheet.layerStates, device.layerId))
+    .filter((device) => !sheet || !isDeviceHidden(sheet.layerStates, device))
     .map((device) => drawnAt(device, shifts));
   const tagged = new Set(taggedDevices(input.document, shown));
   const diameterIn = sheetBubbleIn(input.document, [...tagged]);

@@ -1,7 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { applyEnlargedPlanAction, type EnlargedPlanOp } from "../document/enlarged-plan-actions.ts";
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
-import { isLayerHidden } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden } from "../document/layers.ts";
 import { parseViewScale, sheetViewports, viewportRef, viewportScaleLabel, viewportTitle, viewShows, type PlotViewport } from "../document/viewports.ts";
 import { cornerOf, notchShape } from "../document/view-shape.ts";
 import { planFurniture } from "../document/plan-furniture.ts";
@@ -42,7 +42,7 @@ function describe(document: PlotDocument, sheet: Sheet, vp: PlotViewport) {
     shape: vp.clip.kind === "polygon" ? vp.clip.points.map((p) => [round(p.xIn), round(p.yIn)]) : "rectangle",
     // The Devices it shows. Each is still one Device: schedules and counts read the job, not the views.
     devices: document.devices
-      .filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, d.layerId) && !vp.hiddenLayerIds.includes(d.layerId) && viewShows(vp, d.placement))
+      .filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheet.id && !isDeviceHidden(sheet.layerStates, d) && !vp.hiddenLayerIds.includes(d.layerId) && viewShows(vp, d.placement))
       .map((d) => d.name),
   };
 }

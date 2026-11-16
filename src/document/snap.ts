@@ -13,7 +13,7 @@ import {
   uniquePoints,
   type Point,
 } from "./geom.ts";
-import { isLayerHidden } from "./layers.ts";
+import { isLayerHidden, isDeviceHidden } from "./layers.ts";
 import { deviceBox, geomSegments, rectCorners, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { curveSnapCandidates, deferredTangentAt, isSnapKindOn } from "./snap-curves.ts";
@@ -117,7 +117,7 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
       continue;
     }
-    if (isLayerHidden(input.sheet.layerStates, device.layerId)) {
+    if (isDeviceHidden(input.sheet.layerStates, device)) {
       continue;
     }
     const box = deviceBox(device.placement);

@@ -2,7 +2,7 @@ import { canvasPt } from "./paper-tokens.ts";
 import { sheetSymbolRows, type FrontHost } from "./front-data.ts";
 import { legendLines } from "./front-layout-legend.ts";
 import { text, widthOf, type FrontItem } from "./front-layout-kit.ts";
-import { isLayerHidden, LAYER_PLAN_LEGEND } from "./layers.ts";
+import { isLayerHidden, LAYER_PLAN_LEGEND, isDeviceHidden } from "./layers.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
 /**
@@ -54,7 +54,7 @@ function freeSpot(host: FrontHost, sheet: Sheet, view: { w: number; h: number },
   for (let x = EDGE_IN + STEP_IN; x <= right + 1e-9; x += STEP_IN) spots.push({ x, y: EDGE_IN });
   const boxes = host.devices.flatMap((device) => {
     const p = device.placement;
-    return p.kind === "placed" && p.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId) ? [{ l: p.xIn - p.widthIn / 2 - KEEP_IN, r: p.xIn + p.widthIn / 2 + KEEP_IN, t: p.yIn - p.heightIn / 2 - KEEP_IN, b: p.yIn + p.heightIn / 2 + KEEP_IN }] : [];
+    return p.kind === "placed" && p.sheetId === sheet.id && !isDeviceHidden(sheet.layerStates, device) ? [{ l: p.xIn - p.widthIn / 2 - KEEP_IN, r: p.xIn + p.widthIn / 2 + KEEP_IN, t: p.yIn - p.heightIn / 2 - KEEP_IN, b: p.yIn + p.heightIn / 2 + KEEP_IN }] : [];
   });
   let best = spots[0]!;
   let fewest = Infinity;

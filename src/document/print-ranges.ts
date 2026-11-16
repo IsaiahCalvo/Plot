@@ -1,5 +1,5 @@
 import type { Device, Stencil } from "./device.ts";
-import { isLayerHidden, layerColor, LAYER_COVERAGE, type Layer } from "./layers.ts";
+import { isLayerHidden, layerColor, LAYER_COVERAGE, type Layer, isDeviceHidden } from "./layers.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { deviceCoverageShape } from "./range-resolve.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -33,7 +33,7 @@ export function printedRangeRings(document: RangeDocument, sheet: Sheet): { xIn:
   const view = viewportBoxInches(sheet);
   const rings: { xIn: number; yIn: number }[][] = [];
   for (const device of document.devices) {
-    if (isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (isDeviceHidden(sheet.layerStates, device)) continue;
     const shape = deviceCoverageShape(document, sheet, device);
     if (shape) rings.push(shape.polygon.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn })));
   }

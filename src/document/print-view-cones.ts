@@ -1,6 +1,6 @@
 import polygonClipping, { type Polygon } from "polygon-clipping";
 import type { Device, Stencil } from "./device.ts";
-import { isLayerHidden, layerColor, LAYER_DORI, LAYER_VIEW_CONES, type Layer } from "./layers.ts";
+import { isLayerHidden, layerColor, LAYER_DORI, LAYER_VIEW_CONES, type Layer, isDeviceHidden } from "./layers.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { Typical } from "./typicals.ts";
@@ -62,7 +62,7 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
   const bands: { rings: Rings; alpha: number; color: string }[] = [];
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
-    if (isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (isDeviceHidden(sheet.layerStates, device)) continue;
     const cone = deviceViewCone(document, sheet, device);
     if (!cone) continue;
     const onPaper = (rings: readonly (readonly { xIn: number; yIn: number }[])[]) => outline(rings.map((ring) => ring.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn }))));

@@ -1,5 +1,5 @@
 import { distance, type Point } from "./geom.ts";
-import { isLayerHidden } from "./layers.ts";
+import { isLayerHidden, isDeviceHidden } from "./layers.ts";
 import { textBackgroundOf } from "./text-background.ts";
 import { textInkBoxes } from "./text-ink.ts";
 import { planScaleOf, polylineLengthIn, spacingOf, trunkOf, type Pathway } from "./pathways.ts";
@@ -269,7 +269,7 @@ export function pathwayScene(
 ): PathwayDrawing[] {
   const scale = planScaleOf(sheet);
   const glyphs = devices.flatMap((device) =>
-    device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId) ? [device.placement] : [],
+    device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isDeviceHidden(sheet.layerStates, device) ? [device.placement] : [],
   );
   const shown = (sheet.pathways ?? []).filter((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId));
   // Every upright Text box he can see: a closet's name, a note. TO MDF never prints on one.
