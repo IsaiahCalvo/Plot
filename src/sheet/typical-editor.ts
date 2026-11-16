@@ -70,6 +70,9 @@ function partsHtml(typical: Typical, edit: boolean): string {
     // The maker and part number boxes have no row label, so each names itself until filled (UI audit 26).
     const input = (key: string, value: string, label: string, hint = ""): string =>
       `<label class="pp-input"><input type="text" data-kind="name" ${edit ? "" : "readonly"} ${at} data-ty-key="part-${index}-${key}" data-ty-part-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`Part ${part.key} ${label}`)}"${hint ? ` placeholder="${esc(hint)}"` : ""} spellcheck="false" autocomplete="off" /></label>`;
+    // Each leaf and Part of the lock (KAL-625): the Bill of Materials buys the row twice on a pair of doors, or not at all.
+    const flag = (key: "perLeaf" | "partOfLock", on: boolean, words: string, tip: string): string =>
+      `<label class="p-check ty-by-others" title="${esc(tip)}"><input type="checkbox" ${at} data-ty-key="part-${index}-${key}" data-ty-part-field="${key}" ${on ? "checked" : ""} ${edit ? "" : "disabled"} /><span>${words}</span></label>`;
     return `<div class="ty-part">
         <span class="ty-key num" aria-hidden="true">${part.key}</span>
         ${input("description", part.description, "description")}
@@ -78,7 +81,9 @@ function partsHtml(typical: Typical, edit: boolean): string {
         <div class="ty-part-more">${input("maker", part.maker, "maker", "Maker")}${input("partNumber", part.partNumber, "part number", "Part no.")}</div>
         <span></span>
         <div class="ty-part-checks"><label class="p-check ty-by-others"><input type="checkbox" ${at} data-ty-key="part-${index}-byOthers" data-ty-part-field="byOthers" ${part.byOthers ? "checked" : ""} ${edit ? "" : "disabled"} /><span>By others</span></label>
-        <label class="p-check ty-by-others"><input type="checkbox" ${at} data-ty-key="part-${index}-existing" data-ty-part-field="existing" ${part.existing ? "checked" : ""} ${edit ? "" : "disabled"} /><span>Existing</span></label></div>
+        <label class="p-check ty-by-others"><input type="checkbox" ${at} data-ty-key="part-${index}-existing" data-ty-part-field="existing" ${part.existing ? "checked" : ""} ${edit ? "" : "disabled"} /><span>Existing</span></label>
+        ${flag("perLeaf", part.perLeaf === true, "Each leaf", "On a pair of doors, buy this part for each leaf")}
+        ${flag("partOfLock", part.partOfLock === true, "Part of the lock", "Built into the lock: drawn and keyed, never bought on its own")}</div>
       </div>`;
   });
   return `<div class="ty-parts">${rows.join("")}<div class="pp-actions"><button type="button" class="p-btn" data-ty-part-add ${edit ? "" : "disabled"}>${icon("plus", 14)}Add part</button></div></div>`;
