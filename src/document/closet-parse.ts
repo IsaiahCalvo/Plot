@@ -41,5 +41,5 @@ export function parseRiserData(value: unknown, closetIds: ReadonlySet<string>, c
   const hiddenSystems = [...new Set(list(value.hiddenSystems).filter(isRiserSystem))];
   // A PLT from before kept the dragged labels here as `labelOffsets`; they move to the overrides store (overrides.ts).
   const statuses = parseRiserStatuses(value.statuses);
-  return { ...(mainClosetId ? { mainClosetId } : {}), backbones, hiddenSystems, ...(statuses ? { statuses } : {}), ...(value.separateSites === true ? { separateSites: true as const } : {}) };
+  return { ...(mainClosetId ? { mainClosetId } : {}), backbones, hiddenSystems, ...(statuses ? { statuses } : {}), ...(value.separateSites === true ? { separateSites: true as const } : {}), ...(value.sharedCampus === true && value.separateSites !== true ? { sharedCampus: true as const } : {}) };
 }

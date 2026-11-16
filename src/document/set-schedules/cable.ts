@@ -1,6 +1,6 @@
 import { rs485Links, rs485Words } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
-import { deviceById, deviceNamed } from "../device-index.ts";
+import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
@@ -171,6 +171,11 @@ function zonesOf(host: SetScheduleHost): Zone[] {
 const lineZones = new WeakMap<Zone[], Map<string, Zone>>();
 
 function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
+  const zone = zoneOfSpeaker(host, device);
+  return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
+}
+
+function zoneOfSpeaker(host: SetScheduleHost, device: Device): Zone | undefined {
   const zones = zonesOf(host);
   let byDevice = lineZones.get(zones);
   if (!byDevice) {
@@ -178,8 +183,7 @@ function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
     for (const z of zones) for (const s of z.speakers) if (!s.ip && !s.station && !byDevice.has(s.device.id)) byDevice.set(s.device.id, z);
     lineZones.set(zones, byDevice);
   }
-  const zone = byDevice.get(device.id);
-  return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
+  return byDevice.get(device.id);
 }
 
 /**
@@ -210,8 +214,8 @@ function stationHeadOf(host: SetScheduleHost, device: Device): Device | null {
 
 /** The amplifier a 70 V speaker's zone runs back to, or null. */
 function zoneAmpOf(host: SetScheduleHost, device: Device): Device | null {
-  const name = zoneFeedOf(host, device)?.split(", Ch ")[0];
-  return name ? deviceNamed(host.devices, name) ?? null : null;
+  // The zone's own amplifier, not the first Device of that name: two schools may each have AMP-1-01 (KAL-672).
+  return zoneOfSpeaker(host, device)?.amp?.device ?? null;
 }
 
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
