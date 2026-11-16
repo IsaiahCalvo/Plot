@@ -98,3 +98,14 @@ describe("The list of every Page shows whole names", () => {
     expect(Number(/\.canvas-menu\.is-wide\.sheet-list-menu \{\s*width: (\d+)px/.exec(css)?.[1])).toBeGreaterThanOrEqual(360);
   });
 });
+
+describe("The zoom menu's Minimap row stands apart", () => {
+  it("lines its label up with the Zoom rows, after a rule", async () => {
+    const { renderZoomControlHtml } = await import("../src/shell/zoom-control.ts");
+    const html = renderZoomControlHtml({ scaleLabel: `1/8" = 1'-0"` }).replace(/\s+/g, " ");
+    expect(html).toMatch(/data-zoom-choice="4"[^]*?<\/button> <div class="menu-rule"><\/div> <button[^>]*data-minimap-toggle/);
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../src/styles/chrome.css", import.meta.url), "utf8");
+    expect(css).toMatch(/#app \.zoom-menu \.menu-item:not\(\.is-check\):not\(:has\(> \.ic\)\) \{\s*padding-left: 25px;/);
+  });
+});

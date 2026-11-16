@@ -124,6 +124,7 @@ Rechecked on the Sample School at 1440 x 900. Most of the list above is built: W
 | An edit command's Distance pill cut its hint to "feet, or", so you could not tell a bare number means feet. | **Done.** The pill with the feet hint is 184 px wide and shows `feet, or 6"` whole. |
 | Typing a length (Line, Polyline, Arrow, Polygon, Pathway) left the rubber band on the pointer: "10" still showed 69'-11" until Enter. | **Done.** While you type, the preview and its pill show the typed length (and a typed angle) toward the pointer; the next point follows the pointer again. |
 | The page tabs' list of every Page was 180 px wide and cut names: "C01 · Security Systems…", "G02 · Wall Layouts and…". | **Done.** The list is 360 px wide, drops from under the list button, and shows every name whole. |
+| The zoom menu's Minimap row sat 17 px in from every other label, and read as part of "Zoom to 400%". | **Done.** Every label in the menu lines up with Minimap's, as Rayon's checked menus do, and a rule sets the toggle apart. |
 
 ## Sources
 
