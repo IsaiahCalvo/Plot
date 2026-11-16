@@ -32,3 +32,8 @@
 - 6 FIXED 868b0be7 (part): an AP whose Typical names a non-Aruba access point buys neither Aruba mount. The swapped part keeps its old words (swap-part); no UniFi AP Typical yet.
 - 2 FIXED 868b0be7: Issue now warns when a rack is overfilled (job 152).
 - 4, 5, 7, 8 OPEN.
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+- 4 Already fixed in 09709a7a (KAL-627, KAL-630): `gear add MDF UXG-Lite --model UDM-Pro --units 1` puts a racked gateway in the rack (checked again today; test in test/hf-closet.test.ts).
+- 8 Already fixed in 821fc248: the room finder skips plan words that name a device (MS-DUAL-1, WAP), so they never become a Location (test in test/hf-import.test.ts).
