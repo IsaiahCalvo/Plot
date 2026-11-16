@@ -276,7 +276,7 @@ const BUILTIN_E3: Typical = {
   id: "lib-door-e3",
   number: 3,
   subtitle: "Outside Lockdown System Contact on the Verkada Controller's AUX Input, Scenario Trigger",
-  parts: [part(1, "Lockdown System Output Relay, dry contact, closes on a lockdown", "", "", true)],
+  parts: [part(1, "Lockdown System Output Relay, dry contact, closes on a lockdown, in the lockdown system's box", "", "", true)],
   operation: {
     ingress: "No card reader: the input starts the site's lockdown scenario in Verkada Command.",
     egress: "No lock at this point. The scenario locks the doors it names.",

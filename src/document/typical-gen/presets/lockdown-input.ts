@@ -17,7 +17,7 @@ import { landed, ROOM } from "./lens-kit.ts";
 /** The lockdown system's output relay, by the owner's lockdown installer. */
 export const LOCKDOWN_RELAY: PartSpec = {
   id: "LDR", kind: "other", label: "Lockdown System Relay", nameLines: ["Lockdown System", "Output Relay"],
-  keyText: "Lockdown System Output Relay, dry contact, closes on a lockdown (by others)",
+  keyText: "Lockdown System Output Relay, dry contact, closes on a lockdown, in the lockdown system's box (by others)",
   productId: "Lockdown system output relay (by others)", byOthers: true,
   size: { w: 6, h: 6, d: 3 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both",
   terminals: [
