@@ -1019,8 +1019,15 @@ span.cat-fold {
     margin-bottom: var(--sc-dock-h, min(420px, 55dvh));
   }
 
+  /* The dock keeps its place 16 px above the window's bottom, as Rayon's does, and stands on the
+     band's own footer strip. Riding up on the band's top edge it sat across the middle of the plan,
+     which holds still while a table opens (first-use walk, 2026-11-16). */
   .app.has-schedule .region-tool-bar {
-    margin-bottom: calc(var(--dock-gap) + var(--sc-dock-h, min(420px, 55dvh)));
+    z-index: calc(var(--z-drawer) + 1);
+  }
+
+  .app.has-schedule .schedule-dock {
+    padding-bottom: calc(var(--h-dock) + 2 * var(--dock-gap));
   }
 
   /* Full width: the side panels end above the band, as the canvas does. The
@@ -2204,32 +2211,11 @@ button.sc-sync:hover > span {
 }
 
 /* While it rises the plan keeps its full height under it, so no empty band
-   shows below the plan, and the tool bar rides up with it; while it sinks the
-   tool bar rides down (leave-fade.ts). */
+   shows below the plan (leave-fade.ts). The tool bar stays at the bottom. */
 @media (min-width: 768px) {
   html.is-dock-rising .app.has-schedule .region-desk,
   html.is-dock-rising .app.has-schedule .region-canvas-top {
     margin-bottom: 0;
-  }
-
-  html.is-dock-rising .app.has-schedule:not(:has(> .schedule-dock > .schedule-card.is-full)) .region-tool-bar {
-    animation: sc-tool-ride-up var(--dur-grow) var(--ease-grow);
-  }
-
-  html.is-dock-sinking .app:not(.has-schedule) .region-tool-bar {
-    animation: sc-tool-ride-down var(--dur-grow) var(--ease-grow);
-  }
-}
-
-@keyframes sc-tool-ride-up {
-  from {
-    transform: translateY(var(--sc-dock-h, 0px));
-  }
-}
-
-@keyframes sc-tool-ride-down {
-  from {
-    transform: translateY(calc(-1 * var(--sc-dock-h, 0px)));
   }
 }
 
@@ -4096,4 +4082,33 @@ button.sc-sync:hover > span {
   font-size: 11px;
   line-height: 15px;
   color: var(--ink-muted);
+}
+
+/* Clean scan's Erase colors: the box, then a dot for each color it wipes. */
+.pp-erase {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.pp-erase .pp-input {
+  flex: 1;
+  min-width: 0;
+}
+.pp-erase-swatches {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+.pp-erase-swatches i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
+/* Inside the grey checks box the grey button vanished into it: a new user read "Check the printed set" as a heading (KAL-614). */
+.print-checks > .print-check .p-btn {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }

@@ -146,7 +146,8 @@ function editPatch(patch: Extract<PlotAction, { type: "editTypical" }>["patch"],
 }
 
 function partsWith(typical: Typical, index: number, change: Partial<TypicalPart>): TypicalPart[] {
-  return typical.parts.map((part, at) => (at === index ? { ...part, ...change } : part));
+  // A flag turned off leaves the row, so the saved job has no "perLeaf": undefined.
+  return typical.parts.map((part, at) => (at === index ? (Object.fromEntries(Object.entries({ ...part, ...change }).filter(([, v]) => v !== undefined)) as TypicalPart) : part));
 }
 
 /** The document the pane last showed. */
@@ -208,7 +209,8 @@ function commitFieldNow(field: HTMLInputElement | HTMLTextAreaElement, was: stri
   if (field.dataset.tyPart !== undefined) {
     const index = Number(field.dataset.tyPart);
     const checked = field instanceof HTMLInputElement && field.checked;
-    const change = key === "byOthers" ? { byOthers: checked } : key === "existing" ? { existing: checked } : { [key]: value.trim() };
+    // Each leaf and Part of the lock are kept only while on, as the file writes them (typicals-parse.ts).
+    const change = key === "byOthers" ? { byOthers: checked } : key === "existing" ? { existing: checked } : key === "perLeaf" || key === "partOfLock" ? { [key]: checked ? true : undefined } : { [key]: value.trim() };
     editTypical(field, { parts: partsWith(typical, index, change) }, "Part saved", step);
     return;
   }

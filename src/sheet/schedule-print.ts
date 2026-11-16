@@ -88,8 +88,8 @@ function shareHtml(document: PlotDocument, target: string, ids: readonly string[
     if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="A short Patching Schedule prints on the Schedules Page in G">Share a Page with other short schedules</button>`;
     const host = allSheets(document).find((one) => carriesPatching(document, one));
     if (!host) return "";
-    return `<p class="sc-print-where" data-print-shares>Prints on ${esc(drawingNumber(host.id))} with the other short schedules.</p>
-      <button type="button" class="sc-menu-item" data-print-alone="on">Give it its own Page</button>`;
+    // The line above already names the Page and the schedules it shares with (sharesPageWords): said once.
+    return `<button type="button" class="sc-menu-item" data-print-alone="on">Give it its own Page</button>`;
   }
   if (!isSetScheduleKind(target)) return "";
   if (isScheduleAlone(document, target)) return `<button type="button" class="sc-menu-item" data-print-alone="off" title="Short schedules print on one Page, each under the one above">Share a Page with other short schedules</button>`;
@@ -102,6 +102,12 @@ function shareHtml(document: PlotDocument, target: string, ids: readonly string[
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
   return `<p class="sc-print-where" data-print-shares>Shares ${esc(drawingNumber(sheet!.id))} with the ${esc(list)}.</p>
       <button type="button" class="sc-menu-item" data-print-alone="on">Give it its own Page</button>`;
+}
+
+/** A short Patching Schedule on a Section G Page: the one line says so, once (first-use walk, 2026-11-16). */
+function sharesPageWords(document: PlotDocument, target: string): string {
+  if (target !== "patching" || isScheduleAlone(document, target)) return "";
+  return allSheets(document).some((one) => carriesPatching(document, one)) ? " with the other short schedules" : "";
 }
 
 export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind): string {
@@ -132,7 +138,7 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
     const on = scheduleInSet(document, target);
     const letter = target === "patching" ? "D" : SET_SCHEDULE_INFO[target as SetScheduleKind].section;
     const where = ids.length > 0
-      ? `Prints${asOther} on ${listWords(ids)}. It updates with every edit.`
+      ? `Prints${asOther} on ${listWords(ids)}${sharesPageWords(document, target)}. It updates with every edit.`
       : on
         ? `Prints${asOther} in Section ${letter} once it has a row.`
         : `Off the set. Put it in to print it${asOther} in Section ${letter}.`;
@@ -146,8 +152,8 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
   // Left open across a repaint by the binding (bindSchedulePrint), not by the markup: an `open` the
   // markup took after a press on Print made the next tick's paint miss the screen and rebuild the app.
   return `<details class="sc-print" data-sc-print="${esc(kind)}">
-      <summary class="p-btn sc-print-btn" title="Where this schedule prints, and what it prints">Print</summary>
-      <div class="sc-menu sc-print-menu" role="group" aria-label="Print">${slot("schedule-print", body)}</div>
+      <summary class="p-btn sc-print-btn" title="Where this schedule prints, and what it prints. Issue prints the set.">Print settings</summary>
+      <div class="sc-menu sc-print-menu" role="group" aria-label="Print settings">${slot("schedule-print", body)}</div>
     </details>`;
 }
 

@@ -4,14 +4,14 @@ import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "../docu
 /** A scan larger than this is cleaned from the command line, where memory is not the browser tab's. */
 const MOST_PIXELS = 48_000_000;
 
-export type DeskCleaned = { readonly bytesBase64: string; readonly clean: ScanClean; readonly specks: number };
+export type DeskCleaned = { readonly bytesBase64: string; readonly clean: ScanClean; readonly specks: number; readonly erased?: number };
 
 /**
  * Clean scan on the desk (scan-clean.ts): the browser decodes the picture as it was scanned at its full size,
  * the same pure pass the command line runs cleans it, and the result goes back as a PNG. Null when the browser
  * cannot read the picture or it is too large for the tab.
  */
-export async function cleanedForDesk(underlay: Underlay): Promise<DeskCleaned | null> {
+export async function cleanedForDesk(underlay: Underlay, opts: { readonly erase?: ScanClean["erase"] | null } = {}): Promise<DeskCleaned | null> {
   if (underlay.source.kind !== "image" || typeof createImageBitmap !== "function") return null;
   const scan = underlay.source.asScanned ?? { mimeType: underlay.source.mimeType, bytesBase64: underlay.source.bytesBase64 };
   let bitmap: ImageBitmap;
@@ -39,10 +39,15 @@ export async function cleanedForDesk(underlay: Underlay): Promise<DeskCleaned | 
     }
     const picture = { width, height, rgb };
     // Set again keeps what the plan had; a first clean measures the paper and takes the usual speck.
-    const clean: ScanClean = underlay.source.clean ?? { ground: measureGround(picture), speckIn: DEFAULT_SPECK_IN, darken: 0 };
+    const kept: ScanClean = underlay.source.clean ?? { ground: measureGround(picture), speckIn: DEFAULT_SPECK_IN, darken: 0 };
+    // Erase colors given here replace the plan's; null takes them off.
+    const { erase: _was, ...rest } = kept;
+    const erase = opts.erase === undefined ? kept.erase : opts.erase;
+    const clean: ScanClean = erase ? { ...rest, erase } : rest;
     const cleaned = cleanScan(picture, underlay.source.width / Math.max(underlay.placement.widthIn, 1e-9), clean);
-    return { bytesBase64: encodeUnderlayBytes(encodeScanPng(cleaned)), clean, specks: cleaned.specks };
+    return { bytesBase64: encodeUnderlayBytes(encodeScanPng(cleaned)), clean, specks: cleaned.specks, ...(cleaned.erased !== undefined ? { erased: cleaned.erased } : {}) };
   } finally {
     bitmap.close();
   }
 }
+

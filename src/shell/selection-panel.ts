@@ -371,7 +371,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
     ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Block's identity. Plot numbers it.">${esc(device.name)}</span>`)}
     ${row("Block", blockValue)}
     ${jobSwapRow(document, [device])}
-    ${row("Old tag", input({ edit: "device-old-tag", value: deviceField(device, "oldTag"), label: "Old tag", placeholder: "Its tag on the old drawings", data: who }))}
+    ${row("Old tag", input({ edit: "device-old-tag", value: deviceField(device, "oldTag"), label: "Old tag", placeholder: "On old drawings", data: who }))}
     ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}
     ${row("Status", canEdit()
       ? selectBox(`data-pp-status ${who}`, DEVICE_STATUSES.map((status) => ({ value: status, label: STATUS_WORDS[status], on: statusOf(device) === status })), "Status")

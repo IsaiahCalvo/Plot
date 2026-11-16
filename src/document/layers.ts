@@ -83,8 +83,21 @@ export const LAYER_PLAN_LEGEND = "layer-plan-legend";
 export const LAYER_PATHWAYS = "layer-pathways";
 /** Enlarged views: every added view on a Sheet, its frame, title and the callout to it. Display only, shown. */
 export const LAYER_VIEWS = "layer-views";
-/** A schedule table placed on its page (the Patching Schedule's). Display only, shown. */
+/**
+ * A schedule table placed on a plan page. Display only, shown. It never hides a
+ * schedule page's own table (the patching or cable schedule): that would print a
+ * blank page. A page leaves the set by its In the set switch, not by a Layer.
+ */
 export const LAYER_SCHEDULE_TABLE = "layer-schedule-table";
+
+/** What a built-in Layer covers when that is not plain from its name, for its row's hover hint. */
+const LAYER_HINTS: { readonly [layerId: string]: string } = {
+  [LAYER_SCHEDULE_TABLE]: "Hides a schedule table you placed on a plan page. A schedule page always prints its table. To leave that page out, turn off In the set.",
+};
+
+export function layerHint(layerId: string): string | null {
+  return LAYER_HINTS[layerId] ?? null;
+}
 /**
  * Plan furniture: the north arrow, bar scale and key plan (his own key plan picture too) in the plan's corner.
  * Display only, shown by default (layers-gap.md). Off, none of it shows or prints; job check then asks for them.

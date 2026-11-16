@@ -297,7 +297,11 @@ function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSor
     return `
         <div class="landing-empty">
           <p class="landing-empty-title">No Projects in the jobs folder yet</p>
-          <p class="landing-empty-note">New Project makes a job folder and its .plt file. Open finds a .plt that is already there.</p>
+          <p class="landing-empty-note">Start with New Project. It makes the job folder and its .plt file. Open finds a .plt that is already there.</p>
+          <p class="landing-empty-actions">
+            <button type="button" class="p-btn is-primary" data-landing-start="create">${icon("plus", 16)}New Project</button>
+            <button type="button" class="p-btn" data-landing-start="open">${icon("folder", 16)}Open…</button>
+          </p>
         </div>`;
   }
   return `<div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, view)}</div>`;

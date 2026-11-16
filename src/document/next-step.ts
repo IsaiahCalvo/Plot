@@ -76,7 +76,7 @@ export function nextStep(host: NextStepHost): NextStep | null {
     return { kind: "scale", label: "Set the scale", why: "Click two points and type the real length between them.", sheetId: unscaled.id };
   }
   if (host.deviceCount === 0) {
-    return { kind: "devices", label: "Place Blocks", why: "Drag them from the Template onto the plan." };
+    return { kind: "devices", label: "Place Blocks", why: "Pick one in Blocks on the left, then click the plan." };
   }
   // A door job from blank (2026-11-09): ten "Door" Blocks bring no Typical, so no parts, cable or detail, and the
   // card went on to Issue, which said "7 facts missing" in one folded line.

@@ -136,7 +136,7 @@ import { noteFromToastHtml, renderToastHtml } from "./shell/status-strip.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
 import { sheetToShowStep } from "./shell/step-sheet.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
-import { validateJobFolderName, validatePlotName } from "./document/names.ts";
+import { validateJobFolderName, validatePlotName, withoutPltExtension } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
 import { cameraFor, bindDesk, enterTracking, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
@@ -2778,6 +2778,12 @@ function bind(): void {
     openCreateDialog();
   });
   document.querySelector("[data-empty-open]")?.addEventListener("click", () => {
+    void openPlotsDialog();
+  });
+  document.querySelector("[data-landing-start='create']")?.addEventListener("click", () => {
+    openCreateDialog();
+  });
+  document.querySelector("[data-landing-start='open']")?.addEventListener("click", () => {
     void openPlotsDialog();
   });
   document.querySelector("[data-open-another]")?.addEventListener("click", () => {
@@ -7386,8 +7392,8 @@ async function createAndSave(): Promise<void> {
   if (state.busy) {
     return;
   }
-  state.jobFolder = readField("job-folder");
-  state.projectName = readField("project-name");
+  state.jobFolder = withoutPltExtension(readField("job-folder"));
+  state.projectName = withoutPltExtension(readField("project-name"));
   createExtras.systemsDescription = readField("systems-description");
   createExtras.jobNumber = readField("job-number");
   state.jobError = "";
@@ -7500,7 +7506,7 @@ async function renameAndSave(name?: string): Promise<void> {
   if (state.busy || !state.document || !state.openPath) {
     return;
   }
-  state.renameName = name ?? readField("rename");
+  state.renameName = withoutPltExtension(name ?? readField("rename"));
   state.renameError = "";
   if (state.renameName.trim() === "") {
     state.renameError = `A Project needs a name. Type one, or press Esc to keep "${state.document.project.name}".`;

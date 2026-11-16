@@ -48,3 +48,8 @@ export function validateJobFolderName(name: string): string {
   }
   return trimmed;
 }
+
+/** "Smith Co.plt" typed as a job name means "Smith Co": Plot adds .plt itself (KAL-614 made Job.plt/Job.plt.plt). */
+export function withoutPltExtension(name: string): string {
+  return name.replace(/\s*\.plt\s*$/i, "");
+}

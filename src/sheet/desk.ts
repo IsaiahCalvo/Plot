@@ -95,6 +95,7 @@ import {
   isMatchMode,
   streamsNow,
   commitTypedSpan,
+  setTypedPreview,
   placeFromDistance,
   placeTypedPoint,
   currentDrawSession,
@@ -726,7 +727,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${slot("plan-changes-chip", renderPlanChangesChipHtml(sheet))}
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
-              <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
+              <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.source.kind === "image" ? ` data-underlay-picture="${escapeAttr(`${sheet.viewport.underlay.source.mimeType}:${sheet.viewport.underlay.source.bytesBase64.length}`)}"` : ""}${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
               ${slot("wipeouts", renderWipeoutLayerHtml({ sheet: seen, selection: input.document.selection, pxPerIn: PX_PER_IN, zoom }))}
               ${slot("cones", renderViewConeLayerHtml({
                 document: layerDoc,
@@ -3255,6 +3256,20 @@ export function bindDesk(input: {
     };
     trackingEnterHook = () => trackingEnter(root.querySelector<HTMLInputElement>("[data-command-distance]"));
     const distance = root.querySelector<HTMLInputElement>("[data-command-distance]");
+    // While a length is typed, the rubber band shows it (draw-ui.ts setTypedPreview).
+    const previewTyped = (): void => {
+      if (!distance || !input.sheet) return;
+      const underlay = input.sheet.viewport.underlay ?? null;
+      const paperPerWorld = underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+      const raw = distance.value.trim();
+      const span = raw === "" || /[,<@#]/.test(raw) || raw.startsWith(".") && /[a-z]/i.test(raw) ? null : parseTypedLength(raw, paperPerWorld);
+      const angleRaw = root.querySelector<HTMLInputElement>("[data-command-angle]")?.value.trim() ?? "";
+      setTypedPreview(span, angleRaw === "" ? null : Number(angleRaw));
+      const overlay = root.querySelector<SVGSVGElement>("[data-draw-overlay]");
+      if (overlay) paintDrawOverlay(overlay, input.sheet, currentDrawSession(), layerZoomFor(input.sheet.id));
+    };
+    distance?.addEventListener("input", previewTyped);
+    root.querySelector<HTMLInputElement>("[data-command-angle]")?.addEventListener("input", previewTyped);
     distance?.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") {
         return;
@@ -3346,6 +3361,10 @@ export function bindDesk(input: {
         paintCommandPrompt(input.root, input.tool ?? "wall", currentDrawSession()?.points.length ?? 0);
         distance.value = "";
       }
+    });
+    // After Enter has used the length, the next point is drawn to the pointer again.
+    distance?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && distance.value.trim() === "") setTypedPreview(null, null);
     });
     root.querySelectorAll<HTMLButtonElement>("[data-desk-tool]").forEach((button) => {
       button.addEventListener("click", () => {

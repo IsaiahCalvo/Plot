@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createProject, findSheet, inspectIssuePdf, issuedSheets, renderIssuePdf, type PlotDocument } from "../src/document/index.ts";
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
 import { isPatchingSheet } from "../src/document/patching.ts";
-import { defaultLayers, isDisplayOnlyLayer, LAYER_SCHEDULE_TABLE, LAYER_VIEWS } from "../src/document/layers.ts";
+import { defaultLayers, isDisplayOnlyLayer, LAYER_SCHEDULE_TABLE, LAYER_VIEWS, layerHint } from "../src/document/layers.ts";
 import { calloutsSvgHtml } from "../src/sheet/enlarged-plan-ui.ts";
 import { makePng } from "./underlay-fixtures.ts";
 import { noAutoSchedules } from "./no-auto-schedules.ts";
@@ -54,7 +54,7 @@ describe("the Enlarged views and Schedule table Layers", () => {
     expect(calloutsSvgHtml(findSheet(hide(doc, S, LAYER_VIEWS), S)!, 96)).toBe("");
   });
 
-  it("prints no patching table once Schedule table is hidden, and keeps the page", async () => {
+  it("never prints a schedule page blank: its table prints with Schedule table hidden", async () => {
     const doc = job();
     const d1 = issuedSheets(doc).find((s) => isPatchingSheet(s))!;
     const on = await pages(doc);
@@ -62,6 +62,13 @@ describe("the Enlarged views and Schedule table Layers", () => {
     expect(on[on.length - 1]).toContain(tag);
     const off = await pages(hide(doc, d1.id, LAYER_SCHEDULE_TABLE));
     expect(off).toHaveLength(on.length);
-    expect(off[off.length - 1]).not.toContain(tag);
+    expect(off[off.length - 1]).toContain(tag);
+  });
+
+  it("says in its hint what it covers and how to leave a schedule page out", () => {
+    const hint = layerHint(LAYER_SCHEDULE_TABLE)!;
+    expect(hint).toContain("placed on a plan page");
+    expect(hint).toContain("In the set");
+    expect(layerHint(LAYER_VIEWS)).toBeNull();
   });
 });

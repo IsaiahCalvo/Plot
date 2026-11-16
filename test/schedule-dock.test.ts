@@ -120,7 +120,15 @@ describe("the dock's frame", () => {
   it("shrinks the canvas by the dock's height on a desk, not on a phone", () => {
     const desk = css.slice(css.indexOf("@media (min-width: 768px) {\n  .app.has-schedule"));
     expect(desk).toMatch(/\.app\.has-schedule \.region-desk,[\s\S]*?margin-bottom: var\(--sc-dock-h/);
-    expect(desk).toMatch(/\.app\.has-schedule \.region-tool-bar \{\s*margin-bottom: calc\(var\(--dock-gap\) \+ var\(--sc-dock-h/);
+  });
+
+  it("keeps the tool dock at the window's bottom over the band's footer, not on the plan (first-use walk, 2026-11-16)", () => {
+    const desk = css.slice(css.indexOf("@media (min-width: 768px) {\n  .app.has-schedule"));
+    const toolBar = desk.slice(desk.indexOf(".app.has-schedule .region-tool-bar {"), desk.indexOf("}", desk.indexOf(".app.has-schedule .region-tool-bar {")));
+    expect(toolBar).not.toContain("--sc-dock-h");
+    expect(toolBar).toContain("z-index: calc(var(--z-drawer) + 1)");
+    expect(desk).toMatch(/\.app\.has-schedule \.schedule-dock \{\s*padding-bottom: calc\(var\(--h-dock\) \+ 2 \* var\(--dock-gap\)\);/);
+    expect(css).not.toContain("sc-tool-ride");
   });
 
   it("sits at the bottom of the window, under the canvas", () => {

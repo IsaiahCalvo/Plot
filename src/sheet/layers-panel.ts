@@ -1,6 +1,6 @@
 import { keepKeysOn } from "../shell/keep-keys.ts";
 import "../styles/workflow.css";
-import { isBuiltinLayer, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor } from "../document/layers.ts";
+import { isBuiltinLayer, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor, layerHint } from "../document/layers.ts";
 import type { PlotViewport } from "../document/viewports.ts";
 import type { Layer, PlotDocument, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
@@ -73,13 +73,14 @@ function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], pick
   const printLabel = noPrint ? `Print ${layer.name}` : `Don't print ${layer.name}`;
   const viewLabel = viewHidden ? `Show ${layer.name} in this view` : `Hide ${layer.name} in this view only`;
   const focus = picked || layerFocus.id === layer.id ? "is-focus" : "";
+  const hint = isBuiltinLayer(layer.id) ? layerHint(layer.id) : null;
   const viewToggle = vp
     ? `<button type="button" class="row-toggle layer-toggle" data-layer-view-hide="${escapeAttr(layer.id)}" aria-pressed="${viewHidden}" aria-label="${escapeAttr(viewLabel)}" title="${escapeAttr(viewLabel)}">${icon(viewHidden ? "viewEyeOff" : "viewEye", 14)}</button>`
     : "";
   return `
     <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""} ${noPrint ? "is-noprint" : ""} ${viewHidden ? "is-view-hidden" : ""} ${focus}" role="listitem" data-layer-id="${escapeAttr(layer.id)}" data-builtin="${isBuiltinLayer(layer.id)}">
       <button type="button" class="layer-pill" data-layer-color="${escapeAttr(layer.id)}" aria-label="Color of ${escapeAttr(layer.name)}" title="Color"><i class="pp-pill" style="background:${layerColor(layer.id, layers)}" aria-hidden="true"></i></button>
-      <span class="layer-name">${escapeAttr(layer.name)}</span>
+      <span class="layer-name"${hint ? ` data-layer-hint="${escapeAttr(hint)}"` : ""}>${escapeAttr(layer.name)}</span>
       ${viewToggle}
       <button type="button" class="row-toggle layer-toggle" data-layer-print="${escapeAttr(layer.id)}" aria-pressed="${noPrint}" aria-label="${escapeAttr(printLabel)}" title="${escapeAttr(printLabel)}">${icon(noPrint ? "printOff" : "print", 14)}</button>
       <button type="button" class="row-toggle layer-toggle" data-layer-hide="${escapeAttr(layer.id)}" aria-pressed="${hidden ? "true" : "false"}" aria-label="${escapeAttr(hideLabel)}" title="${escapeAttr(hideLabel)}">${icon(hidden ? "eyeoff" : "eye", 14)}</button>
@@ -206,7 +207,10 @@ export function bindLayersPanel(input: {
     // gets no tip (UI audit 35, as round 26 did for Typical names).
     row.querySelector<HTMLElement>(".layer-name")?.addEventListener("pointerover", (event) => {
       const name = event.currentTarget as HTMLElement;
-      if (name.scrollWidth > name.clientWidth + 1) name.dataset.tip = name.textContent ?? "";
+      // A built-in Layer whose name does not say all it covers shows that instead.
+      const hint = name.dataset.layerHint;
+      if (hint) name.dataset.tip = hint;
+      else if (name.scrollWidth > name.clientWidth + 1) name.dataset.tip = name.textContent ?? "";
       else delete name.dataset.tip;
     });
     row.addEventListener("dblclick", (event) => {

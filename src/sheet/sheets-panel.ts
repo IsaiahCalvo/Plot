@@ -21,8 +21,11 @@ export const GRIP = `<svg class="ic" width="14" height="14" viewBox="0 0 24 24" 
  * `data-open-sheet` and the per-Section `data-add-sheet`.
  */
 export function renderSheetsListHtml(input: { document: PlotDocument; selectedSheetId: string | null; busy?: boolean }): string {
-  const groups = input.document.sections
-    .filter((section) => section.sheets.length > 0 || section.title.length > 0)
+  const sections = input.document.sections;
+  // An empty Section that shares its name with one that has Pages hides: two "Schedules" groups read as a mistake (KAL-614).
+  const named = new Set(sections.filter((section) => section.sheets.length > 0).map((section) => section.title.trim().toLowerCase()));
+  const groups = sections
+    .filter((section) => section.sheets.length > 0 || (section.title.length > 0 && !named.has(section.title.trim().toLowerCase())))
     .map((section) => {
       const rows = section.sheets
         .map((sheet) => {
