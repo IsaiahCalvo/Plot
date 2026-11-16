@@ -19,3 +19,7 @@
 3. Covered by 8afaaded: the AD64 ships on its own mount plate (Verkada datasheet: 81 x 131.5 x 22.5 mm "with mount plate"), so it is one line. Library A31's reader row reads "Card Reader with Keypad, on its Mounting Backplate, Verkada AD64".
 4. Fixed in 8afaaded: library Typical A31 = A6 with the Verkada AD64 (spec check passes, render checked). `device add --typical A31` brings it in.
 5. Gone on the current branch: no AL600 or any lock supply in the BOM or wall gear of this job (the reused door hardware keeps its own power).
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+2. Fixed: library E3, the lockdown system's dry relay (by others) on the Verkada controller's AUX IN and its GND on E2 (18/2), set up in Command as an AUX input with Input Type Scenario Trigger and the site's lockdown scenario (Verkada help, "Emergency lockdown", read Nov 16). Like E2 it lands on an AUX input and takes no door port and no door license. Assumed, as Verkada's page does not say: the relay is normally open and closes on a lockdown, and the input is not supervised. `device add <job> --block DC --typical library:E3`. Test: test/rebuild-gaps-162-lockdown.test.ts.
