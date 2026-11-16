@@ -18,7 +18,7 @@ import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay, shapePath }
 import { gapCut } from "../document/edit-divide.ts";
 import { lassoSvg } from "./select-options.ts";
 import { translation, twoPointMatch, type Placement } from "../document/edit-transform.ts";
-import { anyLocked, editableItems } from "./edit-pick.ts";
+import { anyLocked, editableItems, offsetPreset } from "./edit-pick.ts";
 import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
 import { editSession, endEdit, GRIP_MODES, modeOf, onEditEnd, promptNow, startEdit, type EditSession, type GripMode } from "./edit-state.ts";
 
@@ -247,6 +247,10 @@ export function syncEditCommand(next: EditDesk, tool: string): void {
       takeGrip(s0);
       repaint();
       return;
+    }
+    if (tool === "offset") {
+      const preset = offsetPreset(next.document, next.sheet);
+      if (preset) s0.shapes = [preset];
     }
     if (preselected && anyLocked(next.document, next.sheet, currentItems())) {
       queueMicrotask(() => say("Part of the pick is on a locked Layer. Unlock it first.", "error"));

@@ -16,6 +16,11 @@
   width: 143px;
 }
 
+/* "feet, or 6"" was cut to "feet, or" between the label and the unit. */
+.edit-args .arg-pill.has-hint {
+  width: 184px;
+}
+
 #app .seg-icon {
   justify-content: center;
   width: 26px;
@@ -60,6 +65,11 @@
 /* The selection bar's Typical list: long Typical names show whole. */
 .canvas-menu.is-wide {
   width: 300px;
+}
+
+/* The tab strip's list of every Page: "G05 · Cable Schedule 2 of 2, Intercom Schedule" shows whole. */
+.canvas-menu.is-wide.sheet-list-menu {
+  width: 360px;
 }
 
 .canvas-menu {
@@ -123,8 +133,12 @@
   outline: none;
 }
 
+/* Opened by the mouse, the first row holds the keys but looks like the rest:
+   no fill and no focus ring. After Esc or another key, Chrome counted the
+   focus as from the keys and drew the ring round "Select all" (polish 3). */
 .canvas-menu.by-pointer .menu-item:focus-visible:not(:hover) {
   background: transparent;
+  box-shadow: none;
 }
 
 .canvas-menu .menu-item:disabled {

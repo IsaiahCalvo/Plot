@@ -203,13 +203,14 @@ function vertexUnder(event: MouseEvent, at: Point, hit: PickItem | null): Vertex
  * right-click opens this one too, so the card shows one menu in Plot's dress,
  * never the grid's own under it (critique 5, finding 7).
  */
-export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean, wide = false): void {
+/** `wide` widens the menu for long labels; a string also names the menu's own class, set before it is placed. */
+export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean, wide: boolean | string = false): void {
   close();
   const was = document.activeElement;
   keysWere = was instanceof HTMLElement && was !== document.body ? was : document.querySelector<HTMLElement>("[data-desk]");
   rows = list;
   const menu = document.createElement("div");
-  menu.className = wide ? "canvas-menu is-wide" : "canvas-menu";
+  menu.className = wide ? `canvas-menu is-wide${typeof wide === "string" ? ` ${wide}` : ""}` : "canvas-menu";
   menu.setAttribute("role", "menu");
   menu.dataset.canvasMenu = "";
   menu.innerHTML = rowsHtml(rows);
@@ -221,6 +222,9 @@ export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean
   if (byPointer) {
     menu.classList.add("by-pointer");
     menu.addEventListener("keydown", () => menu.classList.remove("by-pointer"), { once: true });
+    // The arrows are walked by one listener for every menu (menu-keys.ts), which keeps the key from
+    // the menu: the first focus moved after this one shows the row, so the keys never walk unseen.
+    menu.addEventListener("focusin", () => menu.classList.remove("by-pointer"), { once: true });
   }
   // A shortcut menu's keys (Windows, and Visio's Shift+F10 menu): Up and Down move between the rows,
   // round the ends; Home and End jump to the first and last. Enter runs the row, as before.
