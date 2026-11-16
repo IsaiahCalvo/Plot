@@ -38,3 +38,23 @@ describe("Offset takes the selection, as Rayon does", () => {
     expect(offsetPreset(locked, findSheet(locked, "B1")!)).toBeNull();
   });
 });
+
+describe("An edit command's length pill shows its whole hint", () => {
+  it("widens the pill that carries the feet hint", async () => {
+    const { startEdit, endEdit } = await import("../src/sheet/edit-state.ts");
+    const { editArgsCardHtml } = await import("../src/sheet/edit-bar.ts");
+    const { readFileSync } = await import("node:fs");
+    startEdit("offset", "B1", false);
+    try {
+      const html = editArgsCardHtml(true);
+      expect(html).toContain('placeholder="feet, or 6&quot;"');
+      expect(html).toMatch(/class="arg-pill[^"]*has-hint"/);
+      expect(editArgsCardHtml(false)).not.toContain("has-hint");
+    } finally {
+      endEdit();
+    }
+    const css = readFileSync(new URL("../src/styles/edit.css", import.meta.url), "utf8");
+    const width = Number(/\.edit-args \.arg-pill\.has-hint \{\s*width: (\d+)px/.exec(css)?.[1]);
+    expect(width).toBeGreaterThanOrEqual(180);
+  });
+});
