@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { checkCircuit } from "../src/document/circuit/check.ts";
+import { generateTypical } from "../src/document/typical-gen/detail.ts";
+import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
+import { EDC_R24 } from "../src/document/typical-gen/presets/camera-mounts.ts";
+import { READER_ELEVATOR } from "../src/document/typical-gen/presets/reader-elevator.ts";
+
+/** Passes the circuit checker and draws. */
+function checksAndDraws(spec: TypicalSpec) {
+  expect(checkCircuit(spec).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
+  expect(generateTypical(spec).drawing).toBeTruthy();
+}
 
 type LibTypical = { family: string; number: number; title: string; parts: { key: number; description: string; maker: string; partNumber: string; byOthers: boolean }[] };
 const lib = () => (builtinTypicalsLibrary() as unknown as { typicals: LibTypical[] }).typicals;
@@ -21,11 +32,16 @@ describe("KAL-622: CY53-E flat to an exterior wall", () => {
     const r24 = byCode("R24")!;
     expect(r24.parts.map((p) => p.partNumber.trim() || p.description)).toEqual(["CY53-E", "Junction Box (See Note 2)"]);
   });
-  it("passes the circuit checker and draws", async () => {
-    const { EDC_R24 } = await import("../src/document/typical-gen/presets/camera-mounts.ts");
-    const { checkCircuit } = await import("../src/document/circuit/check.ts");
-    const { generateTypical } = await import("../src/document/typical-gen/detail.ts");
-    expect(checkCircuit(EDC_R24).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
-    expect(generateTypical(EDC_R24).drawing).toBeTruthy();
+  it("passes the circuit checker and draws", () => checksAndDraws(EDC_R24));
+});
+
+/** KAL-622 item 5: elevator call-button relay (Alpine Learning, hub job 31 gap 9; Cape May, hub job 04 gap 9). */
+describe("KAL-622: elevator call-button relay", () => {
+  it("ships A34: the reader plus E1 from the door relay to the elevator's call leads", () => {
+    const a34 = byCode("A34")!;
+    expect(a34.parts.map((p) => p.partNumber || p.description)).toEqual(["AD34", "Junction Box"]);
+    const e1 = READER_ELEVATOR.cables.find((c) => c.code === "E1")!;
+    expect(e1.homeTerminals).toEqual({ Red: "NO", Black: "COM" });
+    checksAndDraws(READER_ELEVATOR);
   });
 });
