@@ -21,7 +21,7 @@ import { applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep, type OpenJ
 import { underlayMeasure } from "./plan-tone.ts";
 import { unmeasuredPlanSteps } from "../document/underlay-settle.ts";
 import { journalTimeline } from "./journal.ts";
-import { issueWarnings } from "./issue-warnings.ts";
+import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
@@ -125,7 +125,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "job check",
     usage: "plot job check <job> [--all]",
-    summary: "Read the set as Issue would print it and check what a machine can: links to other Sheets, a bookmark for every page, no drawing text under 4.5 pt on 11x17, no template words, title block lines that agree on every Sheet, a north arrow and bar scale on every plan, a cone on every camera, a length and far end on every cable, and every placed tag found on its plan and on one other page. Writes nothing. --all lists every small text, not the first 20.",
+    summary: "Read the set as Issue would print it and check what a machine can: links to other Sheets, a bookmark for every page, no drawing text under 4.5 pt on 11x17, no template words, title block lines that agree on every Sheet, a north arrow and bar scale on every plan, a cone on every camera, a length and far end on every cable, every placed tag found on its plan and on one other page, and every warning job issue gives (issue.failing; a TBD or field verify the set prints on purpose is listed under issue.noted and passes). Writes nothing. --all lists every small text, not the first 20.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       const settled = await withPlanRoomsCli(await settleNotesForIssue(job.document));
@@ -173,7 +173,13 @@ export const JOB_COMMANDS: Command[] = [
           ...(found.tags.onNoOtherPage.length ? { onNoOtherPage: found.tags.onNoOtherPage.length, firstOnNoOtherPage: found.tags.onNoOtherPage.slice(0, 10) } : {}),
         },
       };
-      return { pages: found.pages, ok: Object.values(checks).every((check) => check.ok), checks };
+      // Every finding job issue warns of, from the same list: a fault fails here; a gap the set prints as TBD or
+      // field verify on purpose is listed and passes, as cables.lengthTbd does (blind tests 01, 03, 05).
+      const findings = issueFindings(settled);
+      const failing = findings.filter((item) => !item.owed).map((item) => item.text);
+      const noted = findings.filter((item) => item.owed).map((item) => item.text);
+      const all = { ...checks, issue: { ok: failing.length === 0, ...(failing.length ? { failing } : {}), ...(noted.length ? { noted } : {}) } };
+      return { pages: found.pages, ok: Object.values(all).every((check) => check.ok), checks: all };
     },
   },
   { name: "undo", usage: "plot undo <job> [--dry-run]", summary: "Take back the last command-line step on this job. --dry-run shows what it would take back.", run: (ctx, args) => undoStep(openJob(ctx.root, jobArg(args)), { dryRun: bool(args, "dry-run") }) },
@@ -245,7 +251,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "sheet title",
     usage: `plot sheet title <job> <sheet> --field ${TITLE_BLOCK_TEXT_FIELDS.join("|")} --value "First Floor Plan"`,
-    summary: `Set a title block field; --field drawingTitle renames the Sheet (a site-only job's "First Floor Plan" becomes "Site Plan"). drawingTitle and projectName are this Sheet's own; ${SET_WIDE_TITLE_FIELDS.join(", ")} read the same on every Sheet, so one edit changes the whole set (unless a Sheet has its own site, see sheet own-site).`,
+    summary: `Set a title block field; --field drawingTitle renames the Sheet (a site-only job's "First Floor Plan" becomes "Site Plan"). drawingTitle and projectName are this Sheet's own; ${SET_WIDE_TITLE_FIELDS.join(", ")} read the same on every Sheet, so one edit changes every Sheet that read the same, and a blank value clears them (unless a Sheet has its own site, see sheet own-site). On a campus job the site and address belong to a building: an edit on a Sheet of one building (sheet building) changes that building's Sheets, and an edit on a Sheet of no building, such as A01, changes them all.`,
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const field = need(args, "field", "the title block field");

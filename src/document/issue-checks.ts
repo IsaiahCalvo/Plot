@@ -22,7 +22,7 @@ import { roomOf, type SetScheduleHost } from "./set-schedules/table.ts";
 import { deviceSystem, isHeadEnd } from "./closet-homes.ts";
 import { indoorOutside, indoorOutsideText, type IndoorOutside } from "./indoor-outdoor.ts";
 import type { RiserHost } from "./riser/riser-model.ts";
-import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
+import { noTypicalTags, SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
 import { halfRemovedParts, strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
 import { STATUS_WORDS, statusOf } from "./device-status.ts";
@@ -93,6 +93,8 @@ export type SetWarning =
   | { readonly kind: "indoorOutside"; readonly deviceId: string; readonly item: IndoorOutside }
   /** A fact Verkada's spec wants on each device's row that Plot has no source for (spec-facts.ts). */
   | { readonly kind: "specFact"; readonly fact: SpecFact; readonly tags: readonly string[] }
+  /** Placed Devices with no Typical: no parts or wiring yet (blind test 01: three fire doors placed as bare D). */
+  | { readonly kind: "noTypical"; readonly tags: readonly string[] }
   /** Contacts and REXes on no reader door, with no cable of their own: nothing reaches them (door-parts.ts). */
   | { readonly kind: "doorPartAlone"; readonly tags: readonly string[] }
   /** A contact or REX still New on a reader door whose reader is Remove: its cable went with the reader (bughunt 38). */
@@ -256,6 +258,8 @@ export function setWarnings(host: Host): SetWarning[] {
     if (alone.length > 0) out.push({ kind: "doorPartAlone", tags: alone });
     for (const { part, reader } of halfRemovedParts(host as unknown as DoorPartHost)) out.push({ kind: "halfRemoved", deviceId: part.id, part: part.name, status: STATUS_WORDS[statusOf(part)], reader: reader.name });
   }
+  const bare = noTypicalTags(host);
+  if (bare.length > 0) out.push({ kind: "noTypical", tags: bare });
   for (const gap of specGaps(host)) out.push({ kind: "specFact", fact: gap.fact, tags: gap.tags });
   if (host.stencil) {
     const doc = host as unknown as Parameters<typeof coverageGapsOn>[0];
@@ -428,7 +432,8 @@ export function closetsToVerify(host: SetScheduleHost): SetWarning[] {
   if (marked.length === 0) return [];
   const waiting = cableRunsOf(host).filter((run) => run.tbd);
   return marked.flatMap((closet): SetWarning[] => {
-    const cables = waiting.filter((run) => namesCloset(run.closet, closet)).length;
+    // A speaker looped from the one before it names that speaker as its end: count it by the closet its line feeds from.
+    const cables = waiting.filter((run) => namesCloset(run.feed?.closet ?? run.closet, closet)).length;
     return cables > 0 ? [{ kind: "closetToVerify", closet: closet.name, closetId: closet.id, cables }] : [];
   });
 }
@@ -453,17 +458,21 @@ export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetW
       continue;
     }
     if (run.tbd) {
+      // A leg looped from the Device before it names that Device as its end; the closet is the one its line feeds from
+      // (NWR7, blind test 05: Issue said a placed speaker "is on no plan yet").
+      const closet = run.feed?.closet ?? run.closet;
       // A closet marked verify in field has its own warning.
-      if (toVerify.some((closet) => namesCloset(run.closet, closet))) continue;
+      if (toVerify.some((one) => namesCloset(closet, one))) continue;
       placeless.tags.push(run.tag);
       placeless.sheets.add(sheetId);
-      if (run.closet) placeless.closets.add(run.closet);
+      if (closet) placeless.closets.add(closet);
       placeless.deviceId ??= run.deviceId;
       continue;
     }
     const entry = bySheet.get(sheetId) ?? { tags: [], closets: new Set<string>(), deviceId: run.deviceId };
     entry.tags.push(run.tag);
-    if (run.closet) entry.closets.add(run.closet);
+    const end = run.feed?.closet ?? run.closet;
+    if (end) entry.closets.add(end);
     bySheet.set(sheetId, entry);
   }
   // A Sheet with no Drawing Scale measures nothing, whatever it shows (bughunt 20: B01 had both closet tags).
@@ -663,6 +672,10 @@ export function setWarningText(warning: SetWarning): string {
       return estimateOverText(warning.over);
     case "indoorOutside":
       return indoorOutsideText(warning.item);
+    case "noTypical": {
+      const one = warning.tags.length === 1;
+      return `${listed(warning.tags)} ${one ? "has" : "have"} no Typical, so no detail shows ${one ? "its" : "their"} parts or wiring. Pick a Typical for ${one ? "it" : "each"}.`;
+    }
     case "specFact": {
       const what = SPEC_FACT_WORDS[warning.fact];
       return `No ${what}: ${listed(warning.tags)}.`;

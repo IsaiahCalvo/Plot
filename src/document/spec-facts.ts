@@ -221,14 +221,13 @@ function coveredByDoor(host: Host & { readonly stencil: Stencil }, sheets: reado
   return out;
 }
 
-/** Per fact, the tags of the placed Devices missing it, in tag order. */
-export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
+/** The placed Devices that owe a spec row: EDC's to install, not head-end gear, not hardware its door's Typical draws. */
+function specDevices(host: Host & { readonly stencil: Stencil }): Device[] {
   const stencil = host.stencil;
-  if (!stencil) return [];
   const authored = authoredSheets(host);
   const sheets = new Set(authored.map((sheet) => sheet.id));
   const covered = coveredByDoor({ ...host, stencil }, authored);
-  const gaps = new Map<SpecFact, string[]>();
+  const out: Device[] = [];
   for (const device of host.devices) {
     if (device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
     // An Existing, Remove or Future Device is not EDC's to install now: no spec row to fill (Hazlet gap 2, S22-8).
@@ -243,7 +242,31 @@ export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
     // An intercom desk station is an iPad on a desk stand: it sits on the desk, runs on the building Wi-Fi and
     // charges from its own USB-C charger (Hillsdale scope brief, Oct 1 2026). No height, box, cable or panel to give.
     if (figure === "deskStation" && !deviceTypical({ stencil, typicals: host.typicals ?? [] }, device)) continue;
+    out.push(device);
+  }
+  return out;
+}
+
+const byTag = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+
+/** Per fact, the tags of the placed Devices missing it, in tag order. */
+export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
+  const stencil = host.stencil;
+  if (!stencil) return [];
+  const gaps = new Map<SpecFact, string[]>();
+  for (const device of specDevices({ ...host, stencil })) {
     for (const fact of missingFacts({ ...host, stencil }, device)) gaps.set(fact, [...(gaps.get(fact) ?? []), device.name]);
   }
-  return SPEC_FACTS.filter((fact) => gaps.has(fact)).map((fact) => ({ fact, tags: gaps.get(fact)!.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));
+  return SPEC_FACTS.filter((fact) => gaps.has(fact)).map((fact) => ({ fact, tags: gaps.get(fact)!.sort(byTag) }));
+}
+
+/**
+ * The placed Devices with no Typical at all (none picked, not TBD): no parts or wiring yet (blind test 01: three
+ * fire doors placed as a bare D). Issue and job check name them.
+ */
+export function noTypicalTags(host: Host): string[] {
+  const stencil = host.stencil;
+  if (!stencil) return [];
+  const typicals = { stencil, typicals: host.typicals ?? [] };
+  return specDevices({ ...host, stencil }).filter((device) => device.typical?.kind !== "tbd" && !deviceTypical(typicals, device)).map((device) => device.name).sort(byTag);
 }
