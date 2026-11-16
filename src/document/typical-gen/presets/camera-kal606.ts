@@ -1,3 +1,4 @@
+import { cameraTypical } from "../camera-typical.ts";
 import type { TypicalSpec } from "../types.ts";
 import { RC_N3 } from "./camera-rock-center.ts";
 import { swapDevices } from "./camera-swap.ts";
@@ -39,5 +40,19 @@ export const EDC_R26: TypicalSpec = {
   notes: withNote(R26_BASE, "Clamp the I-beam adapter on the beam's lower flange and thread the 1.5 in NPT pendant pipe into it. The adapter is for indoor use."),
 };
 
+/**
+ * P8: the CF83-E fisheye on a wall (Paterson, hub job 164 gap 4: EDC's calculator buys ACC-MNT-ANGLE-1 for its wall
+ * mounted panoramic; Riverton 56 and Englewood 13 built the same by hand). Drawn on the wall face over its outlet box,
+ * as a wall dome. The generator draws no tilted wedge, so the angle mount prints as a key row past the drawn parts
+ * (typicals-builtin-cameras.ts), as the SJBOX does under an L-bracket.
+ */
+export const EDC_P8: TypicalSpec = cameraTypical({
+  code: "P8",
+  title: "Camera Type P8: Verkada CF83-E Fisheye – Wall, Angle Mount",
+  camera: "CF83-E",
+  views: [{ mount: "surfaceWall", caption: "Surface Wall Mounted", conduit: ["3/4\" Conduit"] }],
+  notes: ["Mount the camera on its angle mount over the outlet box, tilted toward the area it covers."],
+});
+
 /** The KAL-606 camera Typicals, in library order. */
-export const EDC_KAL606_CAMERAS: TypicalSpec[] = [EDC_R25, EDC_R26];
+export const EDC_KAL606_CAMERAS: TypicalSpec[] = [EDC_R25, EDC_R26, EDC_P8];

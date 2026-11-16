@@ -83,6 +83,7 @@ const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW 
   R1: { add: HPEND_ROW },
   R5: { add: HPEND_ROW },
   R26: { add: [HPEND_ROW, IBEAM_ROW] },
+  P8: { add: { description: "Angle Mount", maker: "Verkada", partNumber: "ACC-MNT-ANGLE-1" } },
 };
 
 function withEdcMounts(code: string, parts: Typical["parts"]): Typical["parts"] {
