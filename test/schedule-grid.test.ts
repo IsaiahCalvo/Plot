@@ -73,11 +73,12 @@ describe("Schedule grid paste", () => {
   it("renames a Device when a Tag cell is pasted over, then applies the row under the new Tag", () => {
     const document = cameras(2);
     const view = gridViewOf(document, "camera");
-    const plan = planGridPaste({ view, text: "C-1-20\tC\tB7\t\t\t\tDock", anchor: { row: 1, col: 0 } });
+    // The grid leads with the printed Camera Schedule's columns (2026-11-16): Block Name, Floor, Location, Camera Type, Block Description.
+    const plan = planGridPaste({ view, text: "C-1-20\t7\t\tPTZ\tDock", anchor: { row: 1, col: 0 } });
     expect(plan.renames).toEqual([{ deviceId: view.ids[1], from: "C-1-02", to: "C-1-20" }]);
-    // Sheet is read-only, so the pasted B7 does not land.
+    // Floor and Camera Type are Plot's, so the pasted 7 and PTZ do not land.
     expect(plan.scheduleRows).toEqual([]);
-    expect(plan.edits.map((edit) => edit.key)).toEqual(["type", "location", "model", "mountHeight", "description"]);
+    expect(plan.edits.map((edit) => edit.key)).toEqual(["location", "description"]);
     const history = createHistory();
     history.reset(document);
     const applied = commitGridEdits({ document, actions: pasteGridActions(gridViewOf(document, "camera"), plan), history });

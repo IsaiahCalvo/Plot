@@ -96,7 +96,9 @@ describe("the Schedules pane and the grid", () => {
     for (const kind of ["camera", "door", "patching"] as const) {
       const view = gridViewOf(doc, kind);
       const data = tableData(doc, kind);
-      expect(view.columns.map((column) => column.title)).toEqual(data.columns.map((column) => column.header));
+      // The Camera Schedule's grid leads with the printed N01 columns, then its own inputs (2026-11-16); the others are their specs.
+      if (kind === "camera") expect(view.columns.slice(0, setScheduleOf(doc, "camera").columns.length).map((column) => column.title)).toEqual(setScheduleOf(doc, "camera").columns.map((column) => column.header));
+      else expect(view.columns.map((column) => column.title)).toEqual(data.columns.map((column) => column.header));
       expect(view.cells).toHaveLength(data.rows.length);
       for (const column of view.columns) expect(column.readOnly ? Boolean(column.why) : true, `${kind} ${column.title}`).toBe(true);
     }

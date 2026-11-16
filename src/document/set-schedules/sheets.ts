@@ -111,6 +111,11 @@ function tableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
   return setScheduleOf(host, kind);
 }
 
+/** The table as its Pages print it: the job's print columns, order and sort applied (schedule-placement.ts). */
+export function printedTableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
+  return applyTableView(tableOf(host, kind), viewOf(host, kind));
+}
+
 export function setScheduleLayout(host: SetScheduleHost, kind: SetScheduleKind): ScheduleLayout {
   const table = tableOf(host, kind);
   const view = JSON.stringify(viewOf(host, kind) ?? null);

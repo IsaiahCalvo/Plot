@@ -342,3 +342,40 @@
 #app:has([data-desk][data-focus="viewport"]) [data-page-card="plan"] .pc-hint {
   display: none;
 }
+
+/* Typing on a printed schedule Page (schedule-inline.ts): the grid's editor, laid over the printed cell. */
+.sc-inline {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-family: "Arial Narrow", Arial, Helvetica, sans-serif;
+  line-height: 1.2;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+}
+
+/* Where a worked-out cell's words come from, and the one place to change them. */
+.sc-inline-card {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  width: 288px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+}
+.sc-inline-card strong { display: block; font-weight: 600; margin-bottom: 2px; }
+.sc-inline-card p { margin: 0 0 8px; color: var(--ink-body); }
+.sc-inline-card p:last-child { margin-bottom: 0; }

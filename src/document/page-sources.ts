@@ -16,7 +16,7 @@ import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } fro
 import { closetsOf } from "./wall-fields/closets.ts";
 import { boardRideOf, PANEL_SECTION, panelLayoutPages } from "./panel-sheets.ts";
 import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "./set-schedules/index.ts";
-import { carriesPatching, setScheduleBlocks, setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf, setScheduleRiders } from "./set-schedules/sheets.ts";
+import { carriesPatching, printedTableOf, setScheduleBlocks, setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf, setScheduleRiders } from "./set-schedules/sheets.ts";
 import { PAGE_PAD_IN } from "./set-schedules/layout.ts";
 import { isPatchingSheet, patchingPageIndex, patchingPagesOf, patchingRowsOf, rowsOnPatchingSheet } from "./patching.ts";
 import { jobPanels } from "./panel-layout/doors.ts";
@@ -255,7 +255,7 @@ function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "
     { label: "Rows", words },
     { label: "Table", words: title, go: { kind: "schedule", schedule } },
     ...riders,
-  ], "Double-click a row to open it in the table.");
+  ], "Double-click a cell to change it. Double-click the title to open the table.");
 }
 
 function sheetSources(doc: PlotDocument, sheet: Sheet): PageSources {
@@ -398,7 +398,8 @@ export function scheduleTableHits(doc: PlotDocument, sheet: Sheet): ScheduleTabl
 }
 
 function blockRowHits(doc: PlotDocument, kind: SetScheduleKind, page: number, top: number): ScheduleRowHit[] {
-  const table = setScheduleOf(doc, kind);
+  // The rows in the order the Page prints them: a print sort (schedule-placement.ts) put a row's hit on another row's Device.
+  const table = printedTableOf(doc, kind);
   const layout = setScheduleLayout(doc, kind);
   // The table's lines in print order: a band per heading (when more than one group), the rows, the total.
   const flat: ({ deviceIds: readonly string[]; cells: readonly string[] } | null)[] = [];

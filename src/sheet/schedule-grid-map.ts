@@ -18,7 +18,8 @@ import { NO_HOME_CLOSET, cableLengthProblem, cableLengthTbd, isDeviceFieldKey, t
 import { parseDelimited } from "../document/delimited.ts";
 import { compareTypicals, typicalCode } from "../document/typicals.ts";
 import { tableData, tableSpec, widthOf, type ColumnSpec, type TableData } from "../document/tables/index.ts";
-import { CAMERA_COLUMNS } from "../document/tables/camera.ts";
+import { CAMERA_COLUMNS, CAMERA_PRINT_WHY } from "../document/tables/camera.ts";
+import { setScheduleOf } from "../document/set-schedules/index.ts";
 import { DOOR_COLUMNS } from "../document/tables/door.ts";
 import { PATCHING_COLUMNS } from "../document/tables/patching.ts";
 import { customIdOf, customRowIndex, customRowKey, customTableOf, isCustomKind, type CustomTable } from "../document/tables/custom.ts";
@@ -59,7 +60,9 @@ export type GridColumnKey =
   /** Patching: the home closet a row sits under, on a job with two or more closets. */
   | "closet"
   /** A column of a schedule read off the model, by its place. */
-  | `set-${number}`;
+  | `set-${number}`
+  /** A printed Camera Schedule column the Device grid has no field for: Plot's words, read only. */
+  | `print-${string}`;
 
 export type GridColumn = {
   readonly key: GridColumnKey;
@@ -68,6 +71,8 @@ export type GridColumn = {
   readonly width: number;
   /** Why the column takes no typing, shown on hover (the table spec's words). */
   readonly why?: string;
+  /** The printed schedule's column this one shows (its SetColumn key), so a cell on the Page finds its grid cell. */
+  readonly printKey?: string;
 };
 
 export type GridView = {
@@ -147,7 +152,7 @@ export function gridOfTable(table: TableData): SetGrid {
   const groupWhy = "Plot groups the rows as the printed Pages do.";
   const columns: GridColumn[] = [
     ...(grouped ? [{ key: "set-0" as const, title: table.groupHeader!, readOnly: true, width: 80, why: groupWhy }] : []),
-    ...table.columns.map((column, index) => ({ ...gridColumnOf(column), key: `set-${index + 1}` as const })),
+    ...table.columns.map((column, index) => ({ ...gridColumnOf(column), key: `set-${index + 1}` as const, printKey: column.key })),
   ];
   const setEdits = [...(grouped ? [undefined] : []), ...table.columns.map((column) => (column.edit && column.edit.kind !== "device" ? column.edit : undefined))];
   const targets = new Map<string, { deviceId: string; deviceIds: readonly string[]; runId?: string }>();
@@ -279,9 +284,9 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
     for (const key of ["cable", "typical"] as const) if (device[key]?.override) overridden.add(`${device.id}:${key}`);
   }
   const typicalSource = typicalSourceOf(shown);
-  const table = tableData(document, kind);
+  const table = kind === "camera" ? cameraAsPrinted(document, tableData(document, kind)) : tableData(document, kind);
   // Patching on two or more closets leads with its Closet column, from the spec.
-  const shownColumns = kind === "patching" ? table.columns.map(gridColumnOf) : columns;
+  const shownColumns = kind === "patching" ? table.columns.map(gridColumnOf) : kind === "camera" ? (table as CameraGrid).gridColumns : columns;
   return {
     kind,
     columns: shownColumns,
@@ -293,6 +298,71 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
     cableSource: shown.cableTypes.map((type) => type.code),
     ...(shownColumns.some((column) => column.key === "closet") ? { closetSource: closetSourceOf(document) } : {}),
   };
+}
+
+/**
+ * The printed Camera Schedule's columns (set-schedules/camera.ts) and the
+ * Device grid's field each one shows. Isaiah, 2026-11-16: a double-click on
+ * N01 slid up a table with other columns ("a different table pans up from the
+ * bottom"). The dock now leads with N01's columns in N01's order and words;
+ * a column Plot works out stays gray. The grid's own inputs that never print
+ * (data rate, FPS, switch, length) follow them.
+ */
+export const CAMERA_PRINT_FIELD: Readonly<Record<string, GridColumnKey>> = {
+  tag: "tag",
+  location: "location",
+  description: "description",
+  surface: "surface",
+  ceilingType: "ceilingType",
+  wallType: "wallType",
+  cables: "cable",
+  detail: "typical",
+  mount: "mountHeight",
+  // N01's Camera Part Number is the Model he typed, else the Typical's part.
+  part: "model",
+  lens: "lens",
+  angle: "angle",
+  heading: "heading",
+  purpose: "purpose",
+  reach: "reach",
+  sheet: "sheet",
+};
+
+/** The typed columns whose blank cell shows what N01 prints in their place. */
+const FALLS_BACK = new Set<GridColumnKey>(["model", "mountHeight"]);
+
+type CameraGrid = TableData & { readonly gridColumns: readonly GridColumn[] };
+
+function cameraAsPrinted(document: PlotDocument, data: TableData): CameraGrid {
+  const printed = setScheduleOf(document, "camera");
+  const byKey = new Map(CAMERA_GRID.map((column, index) => [column.key, index] as const));
+  const used = new Set<GridColumnKey>();
+  const plan: { column: GridColumn; base: number; print: number }[] = printed.columns.map((column, print) => {
+    const field = CAMERA_PRINT_FIELD[column.key];
+    const base = field ? (byKey.get(field) ?? -1) : -1;
+    if (field && base >= 0) {
+      used.add(field);
+      return { column: { ...CAMERA_GRID[base]!, title: column.header, printKey: column.key }, base, print };
+    }
+    const why = CAMERA_PRINT_WHY[column.key] ?? "Plot works this out from the camera, its Typical and the plan.";
+    return { column: { key: `print-${column.key}`, title: column.header, readOnly: true, width: Math.round(48 + column.weight * 56), why, printKey: column.key }, base: -1, print };
+  });
+  for (const [index, column] of CAMERA_GRID.entries()) if (!used.has(column.key)) plan.push({ column, base: index, print: -1 });
+  const printedRows = new Map(printed.groups.flatMap((group) => group.rows).map((row, order) => [row.deviceIds[0] ?? "", { row, order }] as const));
+  // N01's row order (floor, then tag); a camera N01 leaves off comes last.
+  const order = (key: string): number => printedRows.get(key)?.order ?? Number.MAX_SAFE_INTEGER;
+  const rows = [...data.rows].sort((a, b) => order(a.key) - order(b.key)).map((row) => {
+    const print = printedRows.get(row.key)?.row.cells ?? [];
+    // His own value where he typed one; a Model or Mount height left blank shows what N01 prints from the Typical.
+    // Location keeps the grid's own room reading (derived-rooms.ts), which marks a room it read as not typed.
+    const cells = plan.map((item) => {
+      const own = item.base >= 0 ? row.cells[item.base] ?? "" : "";
+      const printedWords = item.print >= 0 ? print[item.print] ?? "" : "";
+      return item.base < 0 ? printedWords : own || (FALLS_BACK.has(item.column.key) ? printedWords : "");
+    });
+    return { ...row, cells };
+  });
+  return { ...data, rows, gridColumns: plan.map((item) => item.column) };
 }
 
 /** What a typed or picked Closet cell can say: Plot's own pick, then each closet's label. */

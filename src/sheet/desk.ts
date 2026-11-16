@@ -137,6 +137,7 @@ import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
 import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
 import { PAGE_HIT_SELECTOR, focusPanel, goOfHit, runPageGo } from "./page-go.ts";
+import { openPrintedCell } from "./schedule-inline.ts";
 import { wasOpened } from "./page-opened.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
@@ -2719,6 +2720,14 @@ export function bindDesk(input: {
       // Legend row). Found by the pointer, not the target: the plan's layers
       // sit over the sheet's drawing.
       const hit = live.document && isPatchingSheet(sheet) && !wasOpened(event) ? generatedHitAt(desk, event.clientX, event.clientY) : null;
+      // A printed schedule cell takes typing right there, or says where its words come from (Isaiah, 2026-11-16:
+      // the table slid up from below, with other columns). The title, a header or a band still opens the table.
+      if (hit?.kind === "schedule" && live.document && openPrintedCell(desk, live.document, sheet, event.clientX, event.clientY)) {
+        event.preventDefault();
+        event.stopPropagation();
+        clearFramePick();
+        return;
+      }
       if (hit && live.document) {
         event.preventDefault();
         event.stopPropagation();
