@@ -46,7 +46,7 @@ describe("the issued set prints the customer's marks", () => {
     // Four dots, the text box and the red box: six pictures. The link and the hidden box are not drawn.
     expect(marks!.match(/\/M\d+ Do/g)).toHaveLength(6);
     // A pen dot is given a length a hundredth of a point long, so a browser draws its round cap.
-    const form = doc.context.lookup(marksRef as PDFRef, PDFRawStream)!;
+    const form = doc.context.lookup(marksRef as PDFRef) as PDFRawStream;
     const pictures = form.dict.lookup(PDFName.of("Resources"), PDFDict).lookup(PDFName.of("XObject"), PDFDict);
     expect(text(doc, pictures.get(PDFName.of("M0")))).toContain("40 360 m 40.0100 360 l S");
   });
