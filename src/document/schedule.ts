@@ -36,7 +36,7 @@ import {
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
-import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
+import { decideField, firstRowPerTag, matchTagCase, sharedTagSkip, sharedTags, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
 import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.ts";
 import { cableLengthText, deviceRuns, roundingOf, type DeviceRun } from "./pathways.ts";
@@ -585,7 +585,12 @@ export function applyScheduleExcelOn(input: {
   const added: { tag: string; block: string }[] = [];
   const kindWord = input.kind === "camera" ? "camera" : "door";
 
+  const shared = sharedTags(input.document.devices);
   for (const row of unique.rows) {
+    if (shared.has(row.tag)) {
+      skipped.push(sharedTagSkip(row.tag));
+      continue;
+    }
     const existing = byTag.get(row.tag);
     if (existing && !deviceMatchesSchedule(stencil, existing, input.kind)) {
       const block = blockOf(stencil, existing);

@@ -1,5 +1,5 @@
 import { FLOOR_IN_TAG, parseFloor } from "./floor-label.ts";
-import { tagCounterKey, type Device, type Series, type Stencil, type TagCounters } from "./device.ts";
+import { deviceTagBuilding, tagCounterKey, type Device, type Series, type SheetBuildings, type Stencil, type TagCounters } from "./device.ts";
 
 /**
  * Tags are never reused (critique 8, owner's rule). The PLT keeps the highest
@@ -54,7 +54,7 @@ export function tagInSeries(name: string, series: Series): { floor: number; sequ
  * The counters raised to cover every Device that exists now. Returns the same
  * object when nothing rose, so an unchanged document stays unchanged.
  */
-export function raiseTagCounters(stencil: Stencil, devices: readonly Device[], counters: TagCounters | undefined): TagCounters {
+export function raiseTagCounters(stencil: Stencil, devices: readonly Device[], counters: TagCounters | undefined, buildings?: SheetBuildings): TagCounters {
   const base = counters ?? {};
   let next: Record<string, number> | null = null;
   const raise = (key: string, value: number): void => {
@@ -65,10 +65,15 @@ export function raiseTagCounters(stencil: Stencil, devices: readonly Device[], c
     next[key] = value;
   };
   for (const device of devices) {
+    // The whole floor's mark rises as before; a Device in a building also raises its building's own (job 150 gap 3).
+    const building = deviceTagBuilding(device, buildings);
     raise(tagCounterKey(device.seriesId, device.buildingFloor), device.sequence);
+    if (building) raise(tagCounterKey(device.seriesId, device.buildingFloor, building), device.sequence);
     for (const series of stencil.series) {
       const typed = tagInSeries(device.name, series);
-      if (typed) raise(tagCounterKey(series.id, typed.floor), typed.sequence);
+      if (!typed) continue;
+      raise(tagCounterKey(series.id, typed.floor), typed.sequence);
+      if (building) raise(tagCounterKey(series.id, typed.floor, building), typed.sequence);
     }
   }
   return next ?? base;

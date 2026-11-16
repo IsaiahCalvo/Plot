@@ -1,5 +1,6 @@
 import "../styles/workflow.css";
 import { orderByPosition, renumberPlan, sheetFloorsOf, type RenumberOrder } from "../document/renumber.ts";
+import { sheetBuildingsOf } from "../document/device.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { icon } from "../shell/icons.ts";
 import { currentItems, editDesk } from "./edit-command.ts";
@@ -85,7 +86,7 @@ function paint(): void {
   // of the frame rebuilds the slot, so it goes back in.
   const slot = document.querySelector<HTMLElement>("[data-dock-slot]");
   if (slot && stack.parentElement !== slot) slot.append(stack);
-  const plan = renumberPlan({ stencil: desk.document.stencil, devices: desk.document.devices, deviceIds: orderedIds(), sheetFloors: sheetFloorsOf(desk.document.sections) });
+  const plan = renumberPlan({ stencil: desk.document.stencil, devices: desk.document.devices, deviceIds: orderedIds(), sheetFloors: sheetFloorsOf(desk.document.sections), sheetBuildings: sheetBuildingsOf(desk.document.sections) });
   const clicked = new Set(session.clicked);
   const html: string[] = [];
   for (const [id, next] of plan) {

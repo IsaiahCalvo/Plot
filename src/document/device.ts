@@ -1001,8 +1001,57 @@ export function devicesOfSeriesOnFloor(
   devices: readonly Device[],
   seriesId: string,
   buildingFloor: number,
+  building = "",
 ): Device[] {
-  return devices.filter((device) => device.seriesId === seriesId && device.buildingFloor === buildingFloor);
+  return devices.filter((device) => device.seriesId === seriesId && device.buildingFloor === buildingFloor && inTagBuilding(device, building));
+}
+
+/**
+ * Each building on a campus numbers its own tags from 01, as EDC's designs do (Greenwich job 150 gap 3:
+ * Broad St's 1st floor began at C-1-52 after Nehaunsey MS; Denville job 156 gap 2, Great Meadows job 163
+ * gap 6). A Device's building is its Sheet's `building`. `applyAction` sets each Sheet's building for the
+ * length of one action, as it does the counters, so every path that names a Device follows the rule.
+ * A Device with no building (unplaced, or a Sheet with none) numbers past every Device on the floor, as
+ * before, so it never takes a tag another building holds. Two buildings may share a tag (C-1-01 in each).
+ */
+export type SheetBuildings = ReadonlyMap<string, string>;
+
+let scopedBuildings: SheetBuildings | undefined;
+
+/** Building name as a key: "Broad St " and "broad st" are one building. */
+export function buildingKey(name: string | undefined): string {
+  return (name ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+}
+
+export function sheetBuildingsOf(sections: readonly { readonly sheets: readonly { readonly id: string; readonly building?: string }[] }[]): SheetBuildings {
+  return new Map(sections.flatMap((section) => section.sheets.flatMap((sheet) => (buildingKey(sheet.building) ? [[sheet.id, buildingKey(sheet.building)] as const] : []))));
+}
+
+export function withTagBuildings<T>(buildings: SheetBuildings | undefined, work: () => T): T {
+  const outer = scopedBuildings;
+  scopedBuildings = buildings;
+  try {
+    return work();
+  } finally {
+    scopedBuildings = outer;
+  }
+}
+
+/** The building a Sheet's tags count in ("" for none). */
+export function sheetTagBuilding(sheetId: string | undefined, buildings: SheetBuildings | undefined = scopedBuildings): string {
+  return (sheetId && buildings?.get(sheetId)) || "";
+}
+
+/** The building a Device's tag counts in ("" for none). */
+export function deviceTagBuilding(device: Pick<Device, "placement">, buildings: SheetBuildings | undefined = scopedBuildings): string {
+  return device.placement.kind === "placed" ? sheetTagBuilding(device.placement.sheetId, buildings) : "";
+}
+
+/** Whether a Device counts toward a tag run in this building: no building counts every Device. */
+function inTagBuilding(device: Device, building: string): boolean {
+  if (!building) return true;
+  const own = deviceTagBuilding(device);
+  return own === "" || own === building;
 }
 
 /**
@@ -1018,14 +1067,16 @@ export function nextSequence(
   buildingFloor: number,
   series?: Series,
   counters: TagCounters | undefined = scopedCounters,
+  building = "",
 ): number {
-  const used = devicesOfSeriesOnFloor(devices, seriesId, buildingFloor).map((device) => device.sequence);
+  const used = devicesOfSeriesOnFloor(devices, seriesId, buildingFloor, building).map((device) => device.sequence);
   // The saved high-water mark: a number once given is never given again,
   // even after the Device that held it is deleted (critique 8).
-  const high = counters?.[tagCounterKey(seriesId, buildingFloor)];
+  const high = counters?.[tagCounterKey(seriesId, buildingFloor, building)];
   if (typeof high === "number" && high >= 1) used.push(high);
   if (series) {
     for (const device of devices) {
+      if (!inTagBuilding(device, building)) continue;
       const named = sequenceInName(device.name, series, buildingFloor);
       if (named !== null) used.push(named);
     }
@@ -1040,8 +1091,9 @@ export function nextSequence(
  */
 export type TagCounters = { readonly [key: string]: number };
 
-export function tagCounterKey(seriesId: string, buildingFloor: number): string {
-  return `${seriesId}@${buildingFloor}`;
+export function tagCounterKey(seriesId: string, buildingFloor: number, building = ""): string {
+  // A building's own run (job 150 gap 3) keeps its own mark, "BROAD ST/series-c@1"; still ends "@floor".
+  return building ? `${building}/${seriesId}@${buildingFloor}` : `${seriesId}@${buildingFloor}`;
 }
 
 /**
@@ -1160,7 +1212,8 @@ function namedDevice(input: {
   placement: DevicePlacement;
 }): Device {
   const series = requireSeries(input.stencil, input.block.seriesId);
-  const sequence = nextSequence(input.devices, series.id, input.buildingFloor, series);
+  const building = input.placement.kind === "placed" ? sheetTagBuilding(input.placement.sheetId) : "";
+  const sequence = nextSequence(input.devices, series.id, input.buildingFloor, series, undefined, building);
   return {
     id: newDeviceId(),
     blockId: input.block.id,
@@ -1245,8 +1298,10 @@ export function deleteDeviceOn(input: {
     return { devices: remaining, mode: "gap" };
   }
   const series = requireSeries(input.stencil, current.seriesId);
+  // A building's run closes only its own gap (job 150 gap 3): another building's tags never move.
+  const building = deviceTagBuilding(current);
   const siblings = devicesOfSeriesOnFloor(remaining, current.seriesId, current.buildingFloor)
-    .filter((device) => device.sequence > current.sequence)
+    .filter((device) => device.sequence > current.sequence && (!building || deviceTagBuilding(device) === building))
     .sort((left, right) => left.sequence - right.sequence);
   const shifted = new Map<string, Device>();
   for (const sibling of siblings) {
@@ -1283,7 +1338,7 @@ export function retagDevicesOnSheetFloor(input: {
   for (const [seriesId, group] of bySeries) {
     const series = requireSeries(input.stencil, seriesId);
     const ordered = [...group].sort((left, right) => left.sequence - right.sequence);
-    let next = nextSequence(staying.concat(renamed), seriesId, floor, series);
+    let next = nextSequence(staying.concat(renamed), seriesId, floor, series, undefined, sheetTagBuilding(input.sheetId));
     for (const device of ordered) {
       renamed.push(retag({ ...device, buildingFloor: floor, sequence: next }, series));
       next += 1;
@@ -1315,7 +1370,7 @@ export function copyPlacedDevicesToSheet(input: {
       continue;
     }
     const series = requireSeries(input.stencil, device.seriesId);
-    const sequence = nextSequence(next, device.seriesId, floor, series);
+    const sequence = nextSequence(next, device.seriesId, floor, series, undefined, sheetTagBuilding(input.targetSheetId));
     // The copy keeps its suite id: the suite rule (docs/suite/SUITE-RULES.md, "One device, one shared id") and
     // KAL-589's check say every copy and duplicate keeps it. Its Wing follows the copied Page, which keeps the same Wing.
     const kept = device;

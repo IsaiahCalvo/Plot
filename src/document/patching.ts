@@ -6,7 +6,7 @@ import { isWork } from "./device-status.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import { typicalCode } from "./typicals.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
-import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
+import { decideField, firstRowPerTag, matchTagCase, sharedTagSkip, sharedTags, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 import { sameHeading } from "./tables/old-headings.ts";
@@ -1038,7 +1038,12 @@ export function applyPatchingExcelOn(input: {
   const created: Device[] = [];
   const added: { tag: string; block: string }[] = [];
 
+  const shared = sharedTags(input.document.devices);
   for (const excelRow of unique.rows) {
+    if (shared.has(excelRow.tag)) {
+      skipped.push(sharedTagSkip(excelRow.tag));
+      continue;
+    }
     const existing = byTag.get(excelRow.tag);
     const row = existing ? blockNameAsBlank(excelRow, existing, input.document) : excelRow;
     if (!existing) {

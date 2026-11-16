@@ -18,7 +18,9 @@ export type SkipReason =
   /** A row for a Device deleted in Plot after Plot wrote the file (bughunt 30). */
   | "deleted"
   /** A row with cells filled and a blank Tag: Plot can't tell which Device it is (bughunt 31). */
-  | "no-tag";
+  | "no-tag"
+  /** A tag two buildings both hold (each numbers from 01, job 150 gap 3): Plot can't tell which Device it is. */
+  | "two-buildings";
 
 export type SkippedRow = {
   readonly tag: string;
@@ -114,4 +116,19 @@ export function firstRowPerTag<Row extends { readonly tag: string }>(rows: reado
     kept.push({ ...row, tag });
   }
   return { rows: kept, skipped };
+}
+
+/** Tags more than one Device holds: two buildings that each number from 01 (job 150 gap 3). */
+export function sharedTags(devices: readonly { readonly name: string }[]): Set<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const device of devices) {
+    if (seen.has(device.name)) shared.add(device.name);
+    seen.add(device.name);
+  }
+  return shared;
+}
+
+export function sharedTagSkip(tag: string): SkippedRow {
+  return { tag, reason: "two-buildings", why: "Two buildings both have this tag, so Plot can't tell which one the row means. Change it in Plot." };
 }

@@ -1,4 +1,4 @@
-import { formatDeviceName, nextSequence, type Block } from "../document/device.ts";
+import { formatDeviceName, nextSequence, sheetBuildingsOf, sheetTagBuilding, withTagBuildings, type Block } from "../document/device.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { tileWords } from "../sheet/stencil.ts";
@@ -36,13 +36,16 @@ export function setPlacing(document: PlotDocument | null, sheet: Sheet | null, b
     placing = null;
     return;
   }
-  placing = { name: tileWords(document, block).name, next: nextTagPreview(document, block, sheet?.buildingFloor ?? 1) };
+  placing = { name: tileWords(document, block).name, next: nextTagPreview(document, block, sheet?.buildingFloor ?? 1, sheet?.id) };
 }
 
 /** The tag the next drop of a Block gets on a floor: the same rule the drop uses (device.ts `nextSequence`). */
-export function nextTagPreview(document: PlotDocument, block: Block, floor: number): string {
+export function nextTagPreview(document: PlotDocument, block: Block, floor: number, sheetId?: string): string {
   const series = document.stencil.series.find((item) => item.id === block.seriesId);
-  return series ? formatDeviceName(series, floor, nextSequence(document.devices, series.id, floor, series, document.tagCounters)) : "";
+  if (!series) return "";
+  // Each building numbers from 01 (job 150 gap 3), so the preview reads the Sheet's building as the drop does.
+  const sequence = withTagBuildings(sheetBuildingsOf(document.sections), () => nextSequence(document.devices, series.id, floor, series, document.tagCounters, sheetTagBuilding(sheetId)));
+  return formatDeviceName(series, floor, sequence);
 }
 
 export function isPlacing(): boolean {

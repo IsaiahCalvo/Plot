@@ -38,8 +38,30 @@ export function findSheetRef(document: PlotDocument, ref: string): Sheet {
 
 export function findDeviceRef(document: PlotDocument, ref: string): Device {
   const want = norm(ref);
-  const hit = document.devices.find((device) => device.id === ref.trim() || norm(device.name) === want);
-  return hit ?? miss("Device", ref, document.devices.map((device) => device.name));
+  const byId = document.devices.find((device) => device.id === ref.trim());
+  if (byId) return byId;
+  const named = document.devices.filter((device) => norm(device.name) === want);
+  if (named.length === 1) return named[0]!;
+  const sheets = allSheets(document);
+  const sheetOf = (device: Device): Sheet | undefined => (device.placement.kind === "placed" ? sheets.find((sheet) => sheet.id === (device.placement as { sheetId: string }).sheetId) : undefined);
+  // Each building numbers from 01 (job 150 gap 3), so two buildings can both hold C-1-01: never pick one at
+  // random. Name it with its building or its Sheet: "Broad St/C-1-01" or "B02/C-1-01".
+  if (named.length > 1) {
+    const where = named.map((device) => `${sheetOf(device)?.building?.trim() || drawingNumber(sheetOf(device)?.id ?? "") || "Unplaced"}/${device.name}`);
+    throw new AgentRefError(`${named[0]!.name} is in more than one building. Name the one you mean: ${where.join(", ")}.`);
+  }
+  const cut = ref.lastIndexOf("/");
+  if (cut > 0) {
+    const place = norm(ref.slice(0, cut));
+    const tag = norm(ref.slice(cut + 1));
+    const hits = document.devices.filter((device) => {
+      if (norm(device.name) !== tag) return false;
+      const sheet = sheetOf(device);
+      return !!sheet && (norm(sheet.building ?? "") === place || norm(drawingNumber(sheet.id)) === place || norm(sheet.id) === place);
+    });
+    if (hits.length === 1) return hits[0]!;
+  }
+  return miss("Device", ref, document.devices.map((device) => device.name));
 }
 
 export function findBlockRef(document: PlotDocument, ref: string): Block {

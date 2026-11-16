@@ -1,5 +1,5 @@
 import { isBuildingFloor } from "./floor-label.ts";
-import { devicesOfSeriesOnFloor, formatDeviceName, nextSequence, requireSeries, type Device, type Stencil } from "./device.ts";
+import { deviceTagBuilding, devicesOfSeriesOnFloor, formatDeviceName, nextSequence, requireSeries, withTagBuildings, type Device, type SheetBuildings, type Stencil } from "./device.ts";
 
 /**
  * Visio's Number Shapes, for Plot's tags: pick Devices, choose an order, and
@@ -58,13 +58,25 @@ export function renumberPlan(input: {
   devices: readonly Device[];
   deviceIds: readonly string[];
   sheetFloors?: SheetFloors;
+  /** Each Sheet's building, when called outside an action (the desk's preview); an action sets it already. */
+  sheetBuildings?: SheetBuildings;
+}): Map<string, { sequence: number; name: string; buildingFloor: number }> {
+  return input.sheetBuildings ? withTagBuildings(input.sheetBuildings, () => planNumbers(input)) : planNumbers(input);
+}
+
+function planNumbers(input: {
+  stencil: Stencil;
+  devices: readonly Device[];
+  deviceIds: readonly string[];
+  sheetFloors?: SheetFloors;
 }): Map<string, { sequence: number; name: string; buildingFloor: number }> {
   const byId = new Map(input.devices.map((device) => [device.id, device]));
   const groups = new Map<string, Device[]>();
   for (const id of new Set(input.deviceIds)) {
     const device = byId.get(id);
     if (!device) throw new Error("That Block is not in this Project");
-    const key = `${device.seriesId}\u0000${floorOf(device, input.sheetFloors)}`;
+    // Each building takes its numbers on its own (job 150 gap 3): Broad St's C-1 run starts at 01 too.
+    const key = `${device.seriesId}\u0000${floorOf(device, input.sheetFloors)}\u0000${deviceTagBuilding(device)}`;
     groups.set(key, [...(groups.get(key) ?? []), device]);
   }
   const plan = new Map<string, { sequence: number; name: string; buildingFloor: number }>();
@@ -72,14 +84,15 @@ export function renumberPlan(input: {
     const first = group[0]!;
     const floor = floorOf(first, input.sheetFloors);
     const series = requireSeries(input.stencil, first.seriesId);
-    const all = devicesOfSeriesOnFloor(input.devices, first.seriesId, floor);
+    const building = deviceTagBuilding(first);
+    const all = devicesOfSeriesOnFloor(input.devices, first.seriesId, floor, building).filter((device) => !building || deviceTagBuilding(device) === building);
     // A Device coming from another floor holds no number on this one: it takes the next free one.
     const movers = group.filter((device) => device.buildingFloor !== floor);
     const stays = group.filter((device) => device.buildingFloor === floor);
     let pool: number[];
     if (all.length === stays.length) pool = group.map((_, index) => index + 1);
     else {
-      const next = nextSequence(input.devices, first.seriesId, floor, series);
+      const next = nextSequence(input.devices, first.seriesId, floor, series, undefined, building);
       pool = [...stays.map((device) => device.sequence), ...movers.map((_, index) => next + index)].sort((a, b) => a - b);
     }
     group.forEach((device, index) => {
@@ -102,11 +115,15 @@ export function renumberDevicesOn(input: {
     const hit = plan.get(device.id);
     return hit ? { ...device, sequence: hit.sequence, name: hit.name, buildingFloor: hit.buildingFloor } : device;
   });
+  // A tag is used once per building (job 150 gap 3); a Device with no building clashes with every building.
   const names = new Map<string, string>();
+  const anywhere = new Set(next.filter((device) => !deviceTagBuilding(device)).map((device) => device.name));
   for (const device of next) {
-    const other = names.get(device.name);
-    if (other !== undefined) throw new Error(`${device.name} would be used twice. Rename it in the Schedule first`);
-    names.set(device.name, device.id);
+    const building = deviceTagBuilding(device);
+    const key = `${building}\u0000${device.name}`;
+    const other = names.get(key);
+    if (other !== undefined || (building && anywhere.has(device.name))) throw new Error(`${device.name} would be used twice. Rename it in the Schedule first`);
+    names.set(key, device.id);
   }
   return next;
 }

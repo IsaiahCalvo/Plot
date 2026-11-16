@@ -111,6 +111,8 @@ import {
   MIN_TAG_PT,
   withProjectSymbolSize,
   withTagCounters,
+  withTagBuildings,
+  sheetBuildingsOf,
   type Device,
   type DeviceDeleteMode,
   type Stencil,
@@ -2261,9 +2263,14 @@ function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): Titl
   }
 }
 
+/** The tag counters and each Sheet's building, for the length of one action (device.ts `withTagBuildings`). */
+export function withTagScope<T>(document: Pick<PlotDocument, "tagCounters" | "sections">, work: () => T): T {
+  return withTagCounters(document.tagCounters, () => withTagBuildings(sheetBuildingsOf(document.sections), work));
+}
+
 /** Every edit, then associative Dimensions follow whatever they are tied to. */
 export function applyAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
-  const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
+  const core = withTagScope(input.document, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
   return syncStep(input.document, notesOffPlanInStep(input.document, held, input.action), input.action);
@@ -2284,7 +2291,7 @@ function notesOffPlanInStep(before: PlotDocument, after: PlotDocument, action: P
  * a frame of a drag paints from. The drag writes its one real step on release, with `applyAction`.
  */
 export function previewAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
-  const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
+  const core = withTagScope(input.document, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   return mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
 }
@@ -2847,7 +2854,7 @@ function countersInStep(before: PlotDocument, after: PlotDocument): PlotDocument
   // can raise one. Reading all 537 tags against every Series was 1.6 ms of each drag's release.
   const held = after.tagCounters !== undefined && after.tagCounters === before.tagCounters && after.stencil === before.stencil;
   const was = held ? new Set(before.devices) : null;
-  const counters = raiseTagCounters(after.stencil, was ? after.devices.filter((device) => !was.has(device)) : after.devices, after.tagCounters ?? before.tagCounters);
+  const counters = raiseTagCounters(after.stencil, was ? after.devices.filter((device) => !was.has(device)) : after.devices, after.tagCounters ?? before.tagCounters, sheetBuildingsOf(after.sections));
   return counters === after.tagCounters ? after : { ...after, tagCounters: counters };
 }
 
@@ -4785,11 +4792,12 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The Layers are damaged.");
   }
+  const sections = withEmptySlots(raw.sections.map((section) => parseSection(section, name)));
   const parsed: PlotDocument = {
     kind: PLOT_KIND,
     version: PLOT_VERSION,
     project: { id, name, createdAt, updatedAt },
-    sections: withEmptySlots(raw.sections.map((section) => parseSection(section, name))),
+    sections,
     stencil: catalog.stencil,
     deviceDeleteMode: catalog.deviceDeleteMode,
     layers,
@@ -4832,7 +4840,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
     ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
-    tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
+    tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters), sheetBuildingsOf(sections)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
     ...parseTypicalParts(raw),
     // A PLT from before the front Sheets: default cover facts, no issues recorded.
