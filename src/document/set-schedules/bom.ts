@@ -8,7 +8,7 @@ import { deviceField, hasExtender, type Device } from "../device.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
-import { needsPoePlusPlus } from "../wall-fields/poe-injectors.ts";
+import { needsPoePlusPlus, poePlusMultiSensors } from "../wall-fields/poe-injectors.ts";
 import { POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
@@ -1150,7 +1150,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       // Plot does not size the owner's switches either: one line for the closet, not one per 48 ports.
       if (unnamedOwners && ownerSwitchClosets.has(g.closet.key)) continue;
       if (unnamedOwners) ownerSwitchClosets.add(g.closet.key);
-      const description = unnamedOwners ? "Network Switch, the owner's existing PoE switch (by others)" : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
+      const plus = unnamedOwners ? poePlusMultiSensors(host as unknown as WallFieldHost, g.closet) : [];
+      const check = plus.length ? `. Each ${plus.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : "";
+      const description = unnamedOwners ? `Network Switch, the owner's existing PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
       add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, WALL_SYSTEM[box.kind] ?? "", WALL_WORDS[box.kind]);
       // A lock supply carries two 12 V batteries in series, as a panel's own Altronix supply does (panel-layout/build.ts).
       // A box typed over as something else (River Edge's ButterflyMX plug-in adapter on PS-1) charges no batteries (Nov 9 audit A-2).

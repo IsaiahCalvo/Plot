@@ -98,6 +98,20 @@ export function injectedCameras(host: WallFieldHost, closet: Closet): Device[] {
   return closet.field.filter((device) => needsPoePlusPlus(host, device) && !keysOwnInjector(host, device) && !poweredAtCamera(host, device)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
+/**
+ * The i-PRO multi-sensors in this closet that draw a full 802.3at (PoE+) port: the WV-S8574L takes 25.4 W at most,
+ * heater on (Class 4; i-PRO data sheet, whose figure is the maximum). A PoE+ switch port powers it, so Plot buys no
+ * power unit, but EDC's Randolph design bought an i-PRO WJ-PU201P per multi-sensor on the owner's switch (hub job 159
+ * gap 4): the owner's switch row asks for that check instead.
+ */
+export function poePlusMultiSensors(host: WallFieldHost, closet: Closet): string[] {
+  const models = closet.field.filter((device) => findBlock(host.stencil, device.blockId)?.categoryId === "cameras" && !needsPoePlusPlus(host, device)).map((device) => cameraModel(host, device));
+  return [...new Set(models.filter((model) => {
+    const camera = CAMERAS[model];
+    return camera?.maker === "i-PRO" && camera.form === "multiSensor" && /802\.3at/i.test(camera.power ?? "");
+  }))].sort();
+}
+
 /** Issue's words for an 802.3bt camera whose injector he hid. */
 export function poePlusPlusWarning(device: Device): string {
   return `${device.name} needs 802.3bt (PoE++) power, more than the closet switch's 802.3at ports give (30 W). Show its PoE injector, or land it on an 802.3bt switch port (an existing switch that gives PoE++: say so in its words with gear set).`;
