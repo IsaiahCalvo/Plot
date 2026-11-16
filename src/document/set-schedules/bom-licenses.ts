@@ -4,7 +4,6 @@ import { partQty, typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
-import { isIntercomDoor } from "../panel-layout/doors.ts";
 import { deviceBuilding } from "../closet-homes.ts";
 import { isExisting, isOwnerFurnished } from "../device-status.ts";
 import { deviceField } from "../device.ts";
@@ -55,9 +54,19 @@ const LIC = {
   // A camera added to an existing Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
   // hub job 141 gap 4: typed by hand as "confirm part"). IPSVC-UL is i-PRO's single camera license and maintenance for Video Insight.
   arubaAp: { part: "Q9Y60AAE", description: "HPE Aruba Networking Central AP Foundation Subscription, 5 Years, 1 Access Point", maker: "HPE Aruba" },
-  // Eagle Eye Cloud VMS, one PR1 30-day licence per camera (Brandywine, hub job 160 gap 1: 38 domes buy 38). Eagle Eye's
-  // SKU names the term in months, so a 3-year job buys EN-PR1-D30-36 and a 5-year one EN-PR1-D30-60.
+  // Eagle Eye Cloud VMS, one PR1 30-day licence per camera (Brandywine, hub job 160 gap 1: 38 domes buy 38). Eagle Eye:
+  // "All subscriptions are priced per camera"; PR1 records the preview stream to the cloud, D30 keeps 30 days (AN045, een.com).
+  // The SKU names the term in months, so a 3-year job buys EN-PR1-D30-36 and a 5-year one EN-PR1-D30-60.
   eagleEye: { part: "EN-PR1-D30-36", description: "Eagle Eye Cloud VMS PR1, 30-Day Cloud Retention, per Camera, 3 Years", maker: "Eagle Eye Networks" },
+  // Verkada's license list (help.verkada.com/command/licensing/manage-your-licenses, read 2026-11-16): "One access IO
+  // controller license per controller" (AX11), and alarms take "one license per device" for the BZ11 horn speaker.
+  // "One cellular gateway license per cellular gateway" (GC31-E; West Milford park, hub job 57: EDC typed LIC-GC-5Y-CAP x2).
+  ioController: { part: "LIC-AX-3Y-CAP", description: "Verkada 3-Year IO Controller License, Capacity Increase" },
+  horn: { part: "LIC-BZ-3Y-CAP", description: "Verkada 3-Year Horn Speaker License, Capacity Increase" },
+  cellGateway: { part: "LIC-GC-3Y-CAP", description: "Verkada 3-Year Cellular Gateway License, Capacity Increase" },
+  // ButterflyMX bills its software a property a year, priced by units or employees (butterflymx.com/cost, read 2026-11-16);
+  // EDC's River Edge calc buys one "Commercial Intercom Software, 9-15 suites, 1 year" line (hub job 2 gap 20). No dealer SKU.
+  butterflyMx: { part: "Commercial Intercom Software", description: "ButterflyMX Commercial Intercom Software, per property, 1 year (tier by suites per ButterflyMX quote)", maker: "ButterflyMX" },
   videoInsight: { part: "IPSVC-UL", description: "Video Insight Single Camera License and Maintenance, on the existing Video Insight server", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
 
@@ -67,7 +76,14 @@ const BOARD_DOORS: Readonly<Record<string, number>> = { "MC-MP1502": 2, "MC-LP15
 /** A license at the job's term: LIC-CAM-3Y-CAP becomes LIC-CAM-5Y-CAP, "3-Year" "5-Year". */
 function forTerm(license: License, years: LicenseYears): License {
   if (years === 3) return license;
-  if (license.part.startsWith("EN-PR1-")) return { ...license, part: license.part.replace(/-36$/, `-${years * 12}`), description: license.description.replace(/\b3 Years\b/, `${years} Years`) };
+  // Eagle Eye bills a camera subscription for 1, 12, 36 or 60 months, the last number of the SKU ("HD1-D30-12: ... billed
+  // every 12 months"; "All subscriptions are priced per camera": Eagle Eye AN045, Cloud VMS Subscriptions Explained,
+  // een.com, read 2026-11-16). A 10-year job takes the longest Eagle Eye sells, 60 months, and says so.
+  if (license.part.startsWith("EN-PR1-")) {
+    const months = Math.min(years * 12, 60);
+    const words = years * 12 > 60 ? "5 Years, Eagle Eye's longest term" : `${years} Year${years === 1 ? "" : "s"}`;
+    return { ...license, part: license.part.replace(/-36$/, `-${months}`), description: license.description.replace(/\b3 Years\b/, words) };
+  }
   return { part: license.part.replace(/-3Y-/, `-${years}Y-`), description: license.description.replace(/\b3-Year\b/, `${years}-Year`) };
 }
 
@@ -85,6 +101,9 @@ export function partLicense(partNumber: string): License | null {
   if (/^SV\d/.test(part)) return LIC.sensor;
   if (/^VX\d/.test(part)) return LIC.viewer;
   if (part === "ACC-CEL-LTE-2") return LIC.cellular;
+  if (/^AX\d/.test(part)) return LIC.ioController;
+  if (/^BZ1\d/.test(part)) return LIC.horn;
+  if (/^GC\d/.test(part)) return LIC.cellGateway;
   return null;
 }
 
@@ -172,22 +191,33 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     }
     if (build.family !== "verkada") continue;
     const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
-    // An intercom door pinned to a port (its relay into the panel) is still in the intercom's license (hub job 98 gap 3).
+    // An intercom door lands on a port only when he pins it there (`panel port`, its relay into the panel; Haledon,
+    // hub job 98 gap 3: EDC's schedule lists D-1-02's TD33 on ACP-1-03 port 2 as a managed opening). It is then a door on
+    // the AC panel, and Verkada sells "One door license per door on" AC62, AC42, AC41 and AC12, on top of "One Intercom
+    // license per intercom device" (help.verkada.com/command/licensing/manage-your-licenses, read 2026-11-16). An intercom
+    // that is its own 1-door controller (Plot's default) takes none: "You do not need a separate door license when
+    // configuring the intercom as a 1-door controller" (help.verkada.com, Configure a Video Intercom as a 1-Door AC).
     // A door monitor point on an AUX input takes no door license (hub job 138 gap 1: EDC's calculator bought none).
-    for (const landing of build.landings) if (!landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf && !isIntercomDoor(landing.door)) onVerkada.add(landing.door.lead.id);
+    for (const landing of build.landings) if (!landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf) onVerkada.add(landing.door.lead.id);
     for (const lock of build.wireless) onVerkada.add(lock.door.lead.id);
   }
   // A license line he already typed under Other Items (Hardyston's LIC-VX before Plot counted it) stands: no second one.
   const typedParts = new Set(((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).map((item) => (item.partNumber ?? "").trim().toUpperCase()));
-  const typedLine = (part: string): boolean => part === forTerm(LIC.viewer, years).part && typedParts.has(part);
+  // Only for the lines Plot began counting after the rebuilds typed them (VX, AX, BZ, GC). A typed door license is an
+  // extra on top of Plot's count (Hillsdale's 90), so it never stands in for Plot's line.
+  const standsAlone = new Set([LIC.viewer, LIC.ioController, LIC.horn, LIC.cellGateway].map((license) => forTerm(license, years).part));
+  const typedLine = (part: string): boolean => standsAlone.has(part) && typedParts.has(part);
   for (const device of devices) {
     const typical = typicalOf(host, device);
     if (!typical) {
       if (onVerkada.has(device.id)) add(forTerm(LIC.door, years), device, "", "Access Control");
-      // The iPad desk station runs Verkada's Desk Station app, one license each (Hillsdale's calc, S26-7).
+      // The iPad desk station runs Verkada's Desk Station app, one license each: "One Desk Station license per iPad running
+      // the Verkada Desk Station app" (help.verkada.com/command/licensing/manage-your-licenses); Hillsdale's calc, S26-7.
       if (blockOf(host, device)?.figure === "deskStation") add(forTerm(LIC.desk, years), device, blockOf(host, device)?.name ?? "DS", "Intercom");
       continue;
     }
+    // A desk station drawn with a Typical of his own still runs the app: one license, unless the Typical keys LIC-TX itself.
+    if (blockOf(host, device)?.figure === "deskStation" && !typical.parts.some((part) => /^LIC-TX-/i.test(part.partNumber.trim()))) add(forTerm(LIC.desk, years), device, typicalCode(typical), "Intercom");
     const code = typicalCode(typical);
     const system = typicalSystem(typical);
     const verkada = typical.parts.filter((part) => isVerkada(part.maker) && !part.byOthers && partQty(part) > 0);
@@ -249,12 +279,49 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       add(LIC.arubaAp, device, typical ? typicalCode(typical) : "", "Network");
     }
   }
+  // An AX11 IO controller he typed under Other Items (St John's, hub job 38 item 6; Adelphi, job 40 item 6: Plot draws no AX11
+  // box) takes its controller license, one each, unless he typed the license too.
+  const ioItems = ((host as { readonly bomItems?: readonly { readonly partNumber?: string; readonly maker?: string; readonly qty?: number; readonly id?: string }[] }).bomItems ?? []).filter((item) => /^AX11\b/i.test((item.partNumber ?? "").trim()));
+  const ioLicense = forTerm(LIC.ioController, years);
+  if (ioItems.length && ![...typedParts].some((part) => /^LIC-AX-/.test(part))) {
+    const qty = ioItems.reduce((sum, item) => sum + (Number.isFinite(item.qty) && item.qty! > 0 ? item.qty! : 1), 0);
+    const line = lines.get(ioLicense.part) ?? { part: ioLicense.part, description: ioLicense.description, maker: "Verkada", qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
+    line.qty += qty;
+    line.systems.add("Access Control");
+    lines.set(ioLicense.part, line);
+  }
+  // ButterflyMX: one software subscription a property (butterflymx.com/cost), read as a building with a ButterflyMX intercom
+  // EDC buys (River Edge, hub job 2 gap 20: one panel, one line). A typed ButterflyMX software line stands.
+  const typedButterfly = ((host as { readonly bomItems?: readonly { readonly description?: string; readonly partNumber?: string; readonly maker?: string }[] }).bomItems ?? []).some((item) => /butterfly/i.test(`${item.maker ?? ""} ${item.description ?? ""}`) && /software|subscription|licen/i.test(`${item.description ?? ""} ${item.partNumber ?? ""}`));
+  if (!typedButterfly) {
+    const sites = new Set<string>();
+    for (const device of devices) {
+      if (isOwnerFurnished(device) || isExisting(device)) continue;
+      const typical = typicalOf(host, device);
+      // The maker, or the words, since the library key reads "Video Intercom, ButterflyMX 8 in. Surface" (door-butterflymx.ts).
+      if (!typical?.parts.some((part) => /butterfly/i.test(`${part.maker} ${part.description} ${part.partNumber}`) && !part.byOthers && !part.existing && partQty(part) > 0)) continue;
+      const site = deviceBuilding(host as never, device).trim().toLowerCase();
+      const fresh = !sites.has(site);
+      sites.add(site);
+      if (fresh) add(LIC.butterflyMx, device, typicalCode(typical), "Intercom");
+      else {
+        const line = lines.get(LIC.butterflyMx.part)!;
+        line.ids.add(device.id);
+        line.codes.add(typicalCode(typical));
+      }
+    }
+  }
   const short = [...pools.values()].filter((pool) => pool.doors.length > pool.included);
   const extra = short.reduce((sum, pool) => sum + pool.doors.length - pool.included, 0);
   // A line he already typed under Other Items (the rebuilt jobs added IPMC-UL by hand before Plot counted it) stands: no second one.
   const typed = ((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).some((item) => (item.partNumber ?? "").trim().toUpperCase() === LIC.monitorCast.part);
   if (extra > 0 && !typed) {
-    const line = { part: LIC.monitorCast.part, description: LIC.monitorCast.description, maker: LIC.monitorCast.maker, qty: extra, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(["Access Control"]) };
+    // The reason on the line (i-PRO: "Door licenses are bundled when Mercury controllers are purchased from i-PRO",
+    // i-pro.com MonitorCast Access sheet; IPMC-UL is i-PRO's per door fee): the doors less what the boards include.
+    const doors = short.reduce((sum, pool) => sum + pool.doors.length, 0);
+    const included = short.reduce((sum, pool) => sum + pool.included, 0);
+    const reason = `${doors} door${doors === 1 ? "" : "s"} less ${included} the boards include`;
+    const line = { part: LIC.monitorCast.part, description: `${LIC.monitorCast.description}: ${reason}`, maker: LIC.monitorCast.maker, qty: extra, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(["Access Control"]) };
     for (const door of short.flatMap((pool) => pool.doors)) {
       line.ids.add(door.id);
       const typical = typicalOf(host, door);

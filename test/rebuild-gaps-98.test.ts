@@ -78,7 +78,9 @@ describe("Haledon Municipal (hub job 98)", () => {
     });
   });
 
-  it("lands a TD33 door on the panel port he pins, with no second door license (gap 3)", async () => {
+  // A pinned intercom door is a door on the AC panel: Verkada sells "One door license per door on" its controllers, on top
+  // of the intercom license (help.verkada.com, Manage your licenses; licence lane, 2026-11-16). Own-controller intercoms take none.
+  it("lands a TD33 door on the panel port he pins, and it takes a door license there (gap 3)", async () => {
     await haledon(async (ok) => {
       await ok("device", "add", "H", "--block", "CR", "--sheet", "B01", "--at", "20,20", "--typical", "A6");
       await ok("device", "add", "H", "--block", "IC", "--sheet", "B01", "--at", "30,20", "--typical", "A11");
@@ -88,7 +90,7 @@ describe("Haledon Municipal (hub job 98)", () => {
       const show = await ok("panel", "show", "H", "ACP-1-01");
       expect(show.landings.map((landing: { devices: string[]; port: number }) => [landing.devices[0], landing.port])).toEqual([["CR-1-01", 1], ["IC-1-01", 3]]);
       expect(show.findings).toEqual([]);
-      expect(licenses(await ok("schedule", "show", "H", "bom"))).toBe(1);
+      expect(licenses(await ok("schedule", "show", "H", "bom"))).toBe(2);
     });
   });
 });

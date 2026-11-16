@@ -17,6 +17,7 @@ import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import { parsePair } from "./refs.ts";
 import { pictureOf } from "./commands-attachment.ts";
 import { wallPhotoOf } from "../document/wall-fields/wall-photo.ts";
+import { backboneChangeWords, backboneRuleWords } from "../document/backbone-rule.ts";
 
 /**
  * Closets (MDF, IDF 2): the rooms a job's cables run home to. Named the way
@@ -62,6 +63,7 @@ export function closetList(document: PlotDocument) {
       network: closetNetworkBy(document, closet.id),
       switches: closetChoiceOf(document, closet.id)?.switchMaker ?? "aruba",
       ...switchPortsOf(document, closet.id),
+      ...(backboneText(document, closet.id) ? { backbone: backboneText(document, closet.id) } : {}),
       // Which of the four he set by hand; the rest are Plot's (plot override list shows them too).
       yourChoices: CHOICE_PROPS.filter((prop) => closetChoiceOf(document, closet.id)?.[prop === "switches" ? "switchMaker" : prop] !== undefined),
     })),
@@ -102,6 +104,31 @@ function closetPatch(args: Args): Partial<Omit<Closet, "id">> {
 }
 
 const WALLS: readonly WallKind[] = ["new", "existing"];
+
+/** What `closet add` says about the new closet's backbone: the rule that picked it, or his choice. */
+function backboneNotes(document: PlotDocument, closetId: string, asked: string | undefined): string[] {
+  const closet = (document.closets ?? []).find((item) => item.id === closetId);
+  if (!closet) return [];
+  const plan = closetPlanOf(document);
+  const mine = plan.backbones.filter((item) => item.fromClosetId === closetId);
+  if (mine.length === 0) {
+    if (plan.mainId === closetId) return [`${closet.name} is the main closet, so it has no backbone of its own.`];
+    if (asked === "none") return [`${closet.name} has no backbone, as you asked.`];
+    return [`${closet.name} has no backbone: its building is a separate site (plot riser sites). Add one with: plot riser backbone add`];
+  }
+  return mine.map((item) => {
+    const words = backboneRuleWords(document, item);
+    if (words) return `${words}. ${backboneChangeWords(closet.name)}`;
+    return `${closet.name}'s backbone is ${item.existing ? "Existing (By Others)" : "new"}, as you asked.`;
+  });
+}
+
+/** One line a closet for `closet list`: its backbone, and why Plot picked it. */
+function backboneText(document: PlotDocument, closetId: string): string | undefined {
+  const mine = closetPlanOf(document).backbones.filter((item) => item.fromClosetId === closetId);
+  if (mine.length === 0) return undefined;
+  return mine.map((item) => backboneRuleWords(document, item) ?? `${item.existing ? "Existing (By Others)" : "New"}, your choice`).join("; ");
+}
 const NETWORKS: readonly NetworkBy[] = ["edc", "others"];
 /** The --rack word as a choice: "8U" and "8" are the 8U wall rack (saved as "6"), "18-floor" is "18f". */
 function rackWord(text: string | undefined): string | undefined {
@@ -115,27 +142,36 @@ export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
   {
     name: "closet add",
-    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"] [--verify on] [--backbone none|existing]',
-    summary: "Add a closet. --kind pole or outdoor makes it a pole or outdoor enclosure: Section G draws the enclosure with its switch, surge protectors and power, and the Enclosure Schedule lists it. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building. --backbone none adds no backbone (a closet that is already there, on a job that pulls no uplink); --backbone existing draws the owner's cable, Existing (By Others), and buys none.",
+    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"] [--verify on] [--wall new|existing] [--backbone none|existing|new]',
+    summary: "Add a closet. --kind pole or outdoor makes it a pole or outdoor enclosure: Section G draws the enclosure with its switch, surge protectors and power, and the Enclosure Schedule lists it. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building. --backbone none adds no backbone (a closet that is already there, on a job that pulls no uplink); --backbone existing draws the owner's cable, Existing (By Others), and buys none. With no --backbone Plot picks by the closet's wall: an existing wall (--wall existing, or later with closet wall) is already on the owner's network, so its backbone is Existing (By Others); a new wall gets the new cable above. The reply says which rule picked it.",
     run: (ctx, args) => {
       const patch = closetPatch(args);
       // --backbone none: the sources show no uplink (an existing closet on an upgrade job). existing: the owner's
       // cable is already there. Alpine gap 2 and Manchester gap 16: each new closet's backbone had to be removed.
       const backbone = flag(args, "backbone")?.trim().toLowerCase();
       if (backbone !== undefined && !["none", "existing", "new"].includes(backbone)) throw new ArgsError("--backbone takes none, existing or new");
+      const wall = flag(args, "wall")?.trim().toLowerCase();
+      if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${flag(args, "wall")}"`);
       const id = `closet-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const add: PlotAction = { type: "addCloset", closet: { ...patch, id, buildingFloor: floorOf(args, true)! } };
-      if (backbone === undefined || backbone === "new") return write(ctx, args, [add]);
-      return write(ctx, args, (doc) => {
+      // --wall existing in the same step: the backbone rule then reads it (an existing closet is on the owner's network).
+      const setWall: PlotAction[] = wall ? [{ type: "setClosetSetting", closetKey: id, by: "cli", wall: wall as WallKind }] : [];
+      const result = write(ctx, args, (doc) => {
+        if (backbone === undefined) return [add, ...setWall];
         // Only a closet that gets one: the first closet is the main one and has no backbone.
         const made = closetPlanOf(applyAction({ document: doc, action: add })).backbones.some((item) => item.id === `backbone-${id}`);
-        return [add, ...(made ? [backbone === "none" ? ({ type: "deleteBackbone", backboneId: `backbone-${id}` } as PlotAction) : ({ type: "editBackbone", backboneId: `backbone-${id}`, existing: true } as PlotAction)] : [])];
+        const mine: PlotAction[] = !made ? [] : backbone === "none" ? [{ type: "deleteBackbone", backboneId: `backbone-${id}` }] : [{ type: "editBackbone", backboneId: `backbone-${id}`, existing: backbone === "existing" }];
+        return [add, ...setWall, ...mine];
       });
+      if (bool(args, "dry-run")) return result;
+      // Say which rule picked the backbone, so he can see it and change it (Alpine gap 2, Manchester phase 3 gap 16, Hazlet gap 3).
+      const notes = read(ctx, args, (doc) => backboneNotes(doc, id, backbone));
+      return notes.length ? { ...result, notes } : result;
     },
   },
   {
     name: "closet edit",
-    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off] [--backbone none|existing]',
+    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off] [--backbone none|existing|new]',
     summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
@@ -143,13 +179,14 @@ export const CLOSET_COMMANDS: Command[] = [
         const patch = closetPatch(args);
         // --backbone none|existing on a closet already in the job: its backbones go, or read Existing (By Others).
         const backbone = flag(args, "backbone")?.trim().toLowerCase();
-        if (backbone !== undefined && backbone !== "none" && backbone !== "existing") throw new ArgsError("--backbone takes none or existing. Add one with: plot riser backbone add");
+        if (backbone !== undefined && backbone !== "none" && backbone !== "existing" && backbone !== "new") throw new ArgsError("--backbone takes none, existing or new. Add one with: plot riser backbone add");
         const mine = backbone === undefined ? [] : closetPlanOf(doc).backbones.filter((item) => item.fromClosetId === closet.id);
         if (backbone !== undefined && mine.length === 0 && Object.keys(patch).length === 0) throw new ArgsError(`No backbone leaves ${closet.name}. See them with: plot riser show`);
         if (backbone === undefined && Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind, --contents, --verify or --backbone");
         return [
           ...(Object.keys(patch).length ? [{ type: "editCloset", closetId: closet.id, patch } as PlotAction] : []),
-          ...mine.map((item) => (backbone === "none" ? ({ type: "deleteBackbone", backboneId: item.id } as PlotAction) : ({ type: "editBackbone", backboneId: item.id, existing: true } as PlotAction))),
+          // new: EDC pulls it, and it is his choice now, off Plot's rule.
+          ...mine.map((item) => (backbone === "none" ? ({ type: "deleteBackbone", backboneId: item.id } as PlotAction) : ({ type: "editBackbone", backboneId: item.id, existing: backbone === "existing" } as PlotAction))),
         ];
       }),
   },

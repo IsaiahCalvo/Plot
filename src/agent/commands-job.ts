@@ -28,6 +28,8 @@ import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
 import { typicalByCode } from "./commands-block.ts";
 import type { PlotDocument } from "../document/model.ts";
+import { closetPlanOf } from "../document/closets.ts";
+import { backboneRuleWords } from "../document/backbone-rule.ts";
 
 const jobArg = (args: Args) => arg(args, 0, "the job: a job folder or Folder/File.plt");
 
@@ -161,6 +163,8 @@ export const JOB_COMMANDS: Command[] = [
           ...(found.counts.countedNotOnPlan.length ? { countedNotOnPlan: found.counts.countedNotOnPlan.slice(0, 20) } : {}),
           ...(found.counts.onPlanNotCounted.length ? { onPlanNotCounted: found.counts.onPlanNotCounted.slice(0, 20) } : {}),
         },
+        // Backbones on Plot's pick, each with the rule that picked it (backbone-rule.ts): a note, never a fault, so he can see and change it.
+        backbones: { ok: true, ...pickedBackbones(settled) },
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,
@@ -331,3 +335,8 @@ export const JOB_COMMANDS: Command[] = [
   },
 ];
 
+/** The backbones still on Plot's pick and why (Alpine gap 2, Manchester phase 3 gap 16, Hazlet gap 3: the job decides). */
+function pickedBackbones(document: PlotDocument): { picked?: string[]; change?: string } {
+  const picked = closetPlanOf(document).backbones.flatMap((line) => backboneRuleWords(document, line) ?? []);
+  return picked.length ? { picked, change: 'plot closet edit <job> "<closet>" --backbone existing|none|new' } : {};
+}

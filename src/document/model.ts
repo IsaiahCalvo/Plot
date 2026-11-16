@@ -313,6 +313,7 @@ import { withoutDanglingPanelNames } from "./panel-layout/dangling.ts";
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
+import { backbonePicksInStep } from "./backbone-rule.ts";
 import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
 import { DIAGRAM_RECIPE, withDiagramSheets, withoutDiagramPage } from "./system-page/diagram-sheets.ts";
 import { withPhotoSheets } from "./photo-page/photo-sheets.ts";
@@ -2671,7 +2672,8 @@ function ridingAhead(after: PlotDocument, lay: () => PlotDocument): PlotDocument
  */
 function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
   if (input === before) return input;
-  const after = riserInStep(before, input);
+  // A closet's wall changed: backbones still on Plot's pick follow the rule again (backbone-rule.ts).
+  const after = backbonePicksInStep(before, riserInStep(before, input));
   if (drawnHeld > 0) return after;
   if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && samePagesFor(before, after) && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
   const sections = withRiserSheets(after);
