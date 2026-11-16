@@ -76,6 +76,18 @@ describe("first use, in the browser", () => {
     await page.close();
   }, 90_000);
 
+  it("a job typed as Name.plt saves as Name/Name.plt", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(server.baseUrl, { waitUntil: "networkidle" });
+    await page.click("[data-empty-create]");
+    await page.fill("#job-folder", "Dot Job.plt");
+    await page.click("#create");
+    await page.waitForSelector("[data-desk='sheet']");
+    await expect.poll(() => existsSync(path.join(server.root, "Dot Job", "Dot Job.plt"))).toBe(true);
+    expect(existsSync(path.join(server.root, "Dot Job.plt"))).toBe(false);
+    await page.close();
+  }, 90_000);
+
   it("after the floor plan, Next says where Blocks are and its press puts the caret in their search", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(server.baseUrl, { waitUntil: "networkidle" });
