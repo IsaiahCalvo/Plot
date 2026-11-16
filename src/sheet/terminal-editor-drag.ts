@@ -1,5 +1,6 @@
 import { canEditWiring, editorState, editorTarget, rootEl, sendWiring } from "./terminal-editor.ts";
 import { moveTerminal, splitWire } from "./terminal-editor-events.ts";
+import { addRowDragKind, cancelRowDrag } from "../shell/legend-row-drag.ts";
 
 /**
  * Drags in the terminal editor, React Flow's handle model on the generator's
@@ -15,12 +16,14 @@ import { moveTerminal, splitWire } from "./terminal-editor-events.ts";
  * the drag off (mxEdgeHandler's escape). A wire cannot be left loose here
  * (typical-details.md), so an end dropped on no terminal slides back to
  * where it came from instead of vanishing.
+ *
+ * A row's grip moves on the Legend rows' drag (legend-row-drag.ts): the row
+ * lifts, the rows it passes slide apart, and it glides into its gap.
  */
 
 type Drag =
   | { kind: "terminal"; name: string; from: number; svg: SVGSVGElement; marker: SVGLineElement; to: number }
-  | { kind: "wire"; id: string; svg: SVGSVGElement; line: SVGLineElement; over: string | null; home: { x: number; y: number } }
-  | { kind: "row"; name: string; from: number; to: number; body: HTMLElement };
+  | { kind: "wire"; id: string; svg: SVGSVGElement; line: SVGLineElement; over: string | null; home: { x: number; y: number } };
 
 let drag: Drag | null = null;
 const NS = "http://www.w3.org/2000/svg";
@@ -51,7 +54,6 @@ function onDown(event: PointerEvent): void {
   const svg = target.closest<SVGSVGElement>("svg[data-te-svg]");
   const term = target.closest<SVGRectElement>("[data-te-term]");
   const end = target.closest<SVGRectElement>("[data-te-wire]");
-  const grip = target.closest<HTMLElement>("[data-te-grip]");
   if (svg && end) {
     const x = end.x.baseVal.value + end.width.baseVal.value / 2;
     const y = end.y.baseVal.value;
@@ -63,13 +65,6 @@ function onDown(event: PointerEvent): void {
   } else if (svg && term) {
     const from = Number(term.dataset.teIndex);
     drag = { kind: "terminal", name: term.dataset.teTerm ?? "", from, svg, marker: line(svg, "te-drop"), to: from };
-  } else if (grip) {
-    const row = grip.closest<HTMLElement>("tr[data-te-index]");
-    const body = grip.closest<HTMLElement>("tbody");
-    if (!row || !body) return;
-    const from = Number(row.dataset.teIndex);
-    drag = { kind: "row", name: grip.dataset.teGrip ?? "", from, to: from, body };
-    row.classList.add("is-dragging");
   } else return;
   event.preventDefault();
   (target as Element).setPointerCapture?.(event.pointerId);
@@ -78,14 +73,6 @@ function onDown(event: PointerEvent): void {
 function onMove(event: PointerEvent): void {
   if (!drag) return;
   event.preventDefault();
-  if (drag.kind === "row") {
-    const rows = [...drag.body.querySelectorAll<HTMLElement>("tr[data-te-index]")];
-    const at = rows.findIndex((row) => event.clientY < row.getBoundingClientRect().bottom);
-    const rowDrag = drag;
-    rowDrag.to = at < 0 ? rows.length - 1 : at;
-    rows.forEach((row, i) => row.classList.toggle("is-drop", i === rowDrag.to && rowDrag.to !== rowDrag.from));
-    return;
-  }
   const p = svgPoint(drag.svg, event);
   const list = pins(drag.svg);
   if (drag.kind === "terminal") {
@@ -146,9 +133,8 @@ function slideBack(l: SVGLineElement, home: { x: number; y: number }): void {
 export function cancelTerminalDrag(): boolean {
   const done = drag;
   drag = null;
-  if (!done) return false;
-  if (done.kind === "row") done.body.querySelectorAll(".is-dragging, .is-drop").forEach((row) => row.classList.remove("is-dragging", "is-drop"));
-  else if (done.kind === "terminal") done.marker.remove();
+  if (!done) return cancelRowDrag();
+  if (done.kind === "terminal") done.marker.remove();
   else {
     done.svg.classList.remove("is-landing");
     done.svg.querySelectorAll(".is-over").forEach((el) => el.classList.remove("is-over"));
@@ -162,11 +148,6 @@ function onUp(): void {
   drag = null;
   const target = editorTarget();
   if (!done || !target) return;
-  if (done.kind === "row") {
-    done.body.querySelectorAll(".is-dragging, .is-drop").forEach((row) => row.classList.remove("is-dragging", "is-drop"));
-    if (done.to !== done.from) moveTerminal(done.name, done.to, "grip");
-    return;
-  }
   if (done.kind === "terminal") {
     done.marker.remove();
     if (done.to !== done.from) moveTerminal(done.name, done.to, "name");
@@ -191,6 +172,13 @@ export function bindTerminalDrags(): void {
   document.addEventListener("pointerup", onUp);
   document.addEventListener("pointercancel", () => {
     cancelTerminalDrag();
+  });
+  addRowDragKind({
+    grip: "[data-te-grip]",
+    row: "tr[data-te-index]",
+    key: (row) => row.dataset.teRow ?? "",
+    move: (rows, from, to) => moveTerminal(rows[from]?.dataset.teRow ?? "", to, "grip"),
+    canEdit: () => canEditWiring() && Boolean(editorTarget()),
   });
 
 }
