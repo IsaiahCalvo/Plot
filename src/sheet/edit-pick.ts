@@ -5,6 +5,7 @@ import { expandGroups, isMemberPick, pickByMarquee, selectionItems, togglePick }
 import { boxContains, deviceBox, type Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { interiorShapeUnderPointer, topShapeUnderPointer } from "./hit.ts";
+import { canOffset } from "../document/edit-offset.ts";
 
 /**
  * What an edit command works on: the current selection (select, then
@@ -19,6 +20,18 @@ export function editableItems(document: PlotDocument | undefined, sheet: Sheet):
   // A Shape picked inside its group is edited alone (select.ts isMemberPick).
   if (isMemberPick(document.groups, items)) return items;
   return expandGroups(document.groups, items).filter(editable);
+}
+
+/**
+ * Rayon's Offset: "Select the objects. Then set offset distance." One Shape
+ * Offset can copy, picked before the command, is the one it offsets, so the
+ * command goes straight to the side and does not ask for the Shape again.
+ */
+export function offsetPreset(document: PlotDocument | undefined, sheet: Sheet): string | null {
+  const items = editableItems(document, sheet);
+  if (items.length !== 1 || items[0]!.kind !== "shape") return null;
+  const shape = sheet.shapes.find((one) => one.id === items[0]!.id);
+  return shape && canOffset(shape) && !isLayerLocked(sheet.layerStates, shape.layerId) ? shape.id : null;
 }
 
 function visibleShapes(sheet: Sheet): Shape[] {

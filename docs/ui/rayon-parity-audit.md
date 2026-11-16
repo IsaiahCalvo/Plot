@@ -114,6 +114,14 @@ Used the tools on 2026-09-26, then undid. The bar above the dock is 12px, and th
 | Boolean | “Select entities to union.” |
 | Bucket | Pick an insertion point. It makes a filled shape and shows the area. |
 
+## Open items, checked 2026-11-16
+
+Rechecked on the Sample School at 1440 x 900. Most of the list above is built: Wall, Opening, Location, Spline, the whole Modify list except Boolean, Dimension, Measure with Area, page tabs with a list of every Page, and Ctrl+K. These are the gaps a daily user still felt, fixed one commit each (polish lane 3). Test: `test/polish-3-rayon.test.ts`.
+
+| Item | Status |
+|---|---|
+| Offset ignored a Shape picked first and asked for it again. Rayon: "Select the objects. Then set offset distance." | **Done.** One Shape Offset can copy, picked first, goes straight to "Click the side for the copy". |
+
 ## Sources
 
 - https://docs.rayon.design/llms.txt
