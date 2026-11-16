@@ -164,7 +164,7 @@
   margin: 0 0 var(--sp-2);
   padding: var(--sp-25) var(--sp-3);
   border-radius: var(--r-card);
-  background: var(--fill-soft);
+  background: var(--fill);
   color: var(--paper-ink);
 }
 
