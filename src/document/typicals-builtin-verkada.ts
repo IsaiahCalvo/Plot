@@ -334,7 +334,7 @@ export const BUILTIN_A10 = verkadaDoor(
   "lib-door-a10", "A", 10, "Verkada Man-Trap Door, Electric Strike, Interlock Contact, REX Motion Sensor",
   [
     DOOR_CONTACT_ROW,
-    part(2, "Interlock Door Contact, in the paired door's lock circuit"),
+    part(2, "Interlock Door Contact, in the paired door's lock circuit", "GRI", "4460A"),
     READER(3),
     part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
     part(5, "Electric Strike, fail-secure", "", "", true),

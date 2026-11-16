@@ -75,7 +75,7 @@ export const BUILTIN_A2: Typical = {
   subtitle: "Card Reader Door, Wiegand Reader",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
-    part(1, "Door Contact"),
+    { ...part(1, "Door Contact"), maker: "GRI", partNumber: "4460A" },
     part(2, "Card Reader, Wiegand"),
     part(3, "Electrified Mortise Lock with REX Switch", true),
     part(4, "Electrified Power Transfer Hinge", true),
@@ -104,7 +104,7 @@ export const BUILTIN_A3: Typical = {
   subtitle: "Card Reader Door, OSDP Reader (A1 with EDC's reader)",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
-    part(1, "Door Contact"),
+    { ...part(1, "Door Contact"), maker: "GRI", partNumber: "4460A" },
     part(2, "Card Reader, OSDP"),
     part(3, "Electrified Mortise Lock with REX Switch", true),
     part(4, "Electrified Power Transfer Hinge", true),
@@ -127,7 +127,7 @@ export const BUILTIN_A5: Typical = {
   title: "Layout and Wiring",
   subtitle: "Card Reader Door, Electric Strike, REX Motion Sensor",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
-  parts: [part(1, "Door Contact"), part(2, "Card Reader"), part(3, "REX Motion Sensor"), part(4, "Electric Strike", true), part(5, "Junction Box", true)],
+  parts: [{ ...part(1, "Door Contact"), maker: "GRI", partNumber: "4460A" }, part(2, "Card Reader"), { ...part(3, "REX Motion Sensor"), maker: "Bosch", partNumber: "DS160" }, part(4, "Electric Strike", true), part(5, "Junction Box", true)],
   operation: {
     ingress: "Valid card read releases electric strike and allows ingress.",
     egress: "Free egress at all times by mechanical hardware. REX motion sensor shunts the door contact.",
@@ -177,7 +177,7 @@ export const BUILTIN_B6: Typical = {
   title: "Layout and Wiring",
   subtitle: "Card Reader Door, Maglock on the Lock Power Supply, REX Motion Sensor and Push Button",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
-  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe", true), part(4, "Request-to-exit Motion Sensor"), PUSH_BUTTON(5), part(6, "Junction Box", true)],
+  parts: [{ ...part(1, "Door Contact"), maker: "GRI", partNumber: "4460A" }, part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe", true), { ...part(4, "Request-to-exit Motion Sensor"), maker: "Bosch", partNumber: "DS160" }, PUSH_BUTTON(5), part(6, "Junction Box", true)],
   operation: {
     ingress: "Valid card read switches the lock power supply's output and releases the magnetic lock.",
     egress: "REX motion sensor or push button breaks the magnetic lock's power directly and tells the panel's REX input.",
@@ -197,7 +197,7 @@ export const BUILTIN_B7: Typical = {
   id: "lib-door-b7",
   number: 7,
   subtitle: "Pair of Doors, Card Reader, Two Maglocks on the Lock Power Supply, REX Motion Sensor and Push Button",
-  parts: [part(1, "Door Contact"), part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe, one per leaf", true), part(4, "Request-to-exit Motion Sensor"), PUSH_BUTTON(5), part(6, "Junction Box", true)],
+  parts: [{ ...part(1, "Door Contact"), maker: "GRI", partNumber: "4460A" }, part(2, "Card Reader, OSDP"), part(3, "Magnetic Lock, fail-safe, one per leaf", true), { ...part(4, "Request-to-exit Motion Sensor"), maker: "Bosch", partNumber: "DS160" }, PUSH_BUTTON(5), part(6, "Junction Box", true)],
   operation: { ...BUILTIN_B6.operation, ingress: "Valid card read switches the lock power supply's output and releases both magnetic locks." },
   library: { id: "lib-door-b7", version: 1 },
   wiring: DOOR_MAGLOCK_SUPPLY_PAIR,

@@ -51,7 +51,7 @@ export const BUILTIN_A1: Typical = {
   subtitle: "Card Reader Door, Electrified Mortise Lock",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
-    part(1, "Door Contact"),
+    part(1, "Door Contact", "GRI", "4460A"),
     part(2, "Card Reader"),
     part(3, "Electrified Mortise Lock with REX Switch", "", "", true),
     part(4, "Electrified Power Transfer Hinge", "", "", true),
@@ -201,7 +201,7 @@ const BUILTIN_E1: Typical = {
   title: "Layout and Wiring",
   subtitle: "Door Monitor Point, Door Contact on an Input Monitor Module (Mercury MR16IN)",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
-  parts: [part(1, "Door Contact"), part(2, "Junction Box", "", "", true)],
+  parts: [part(1, "Door Contact", "GRI", "4460A"), part(2, "Junction Box", "", "", true)],
   operation: {
     ingress: "No card reader: the door is not access controlled.",
     egress: "Free egress at all times. The door contact reports door open, held open and forced open to the access control system.",
