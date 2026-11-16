@@ -8,6 +8,7 @@ import { AgentRefError, findDeviceRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { homeClosetOf } from "../document/links/index.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
+import { noLockSupplyWhy } from "./panel-lock-why.ts";
 
 /**
  * Panel layouts (Section H): each ACP Device is a panel. Its Model field
@@ -95,6 +96,7 @@ export function panelShow(document: PlotDocument, build: PanelBuild) {
     enclosure: build.enclosure?.model ?? null,
     boards: build.boards.map((board) => ({ position: board.position, model: board.product.model, where: board.where })),
     supplies: build.supplies.map((supply) => ({ tag: supply.tag, model: supply.product.model, role: supply.role })),
+    ...noLockSupplyWhy(build),
     batteries: build.batteries.map((battery) => battery.model || `${battery.volts}V ${battery.ah}Ah`),
     landings: build.landings.map((landing) => ({
       door: landing.door.name,

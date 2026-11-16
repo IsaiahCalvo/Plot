@@ -133,16 +133,41 @@ export function printedTokens(texts: Iterable<string>): Set<string> {
 }
 
 /**
+ * The kinds of Device a job has, as codes: a camera is C, a card reader CR, a door D, and every tag's own
+ * letters (D-1-01 gives D). Built by the caller from the job's Devices (front-data.ts).
+ */
+export type DeviceKinds = ReadonlySet<string>;
+
+/** Codes that name a kind of Device: listed only when the job has one, whatever the words say. */
+const DEVICE_CODES = new Set(["C", "CR", "D"]);
+/** Door hardware: listed only on a job with a door or card reader, the only Devices that carry it. */
+const DOOR_CODES = new Set(["CR", "DC", "DEL", "EMAG", "EML", "ESL", "REX"]);
+
+/**
+ * A device code reads from the job's Devices, not from any capital word: Rahway (job 29 gap 10) listed C Camera,
+ * CR Card Reader and ESL Electric Strike Lock with none of them, ESL from room "ESL 208"; Watchung (job 19 gap 8),
+ * a paging job, listed C Camera and D Access Control Door from detail terminal letters.
+ */
+function kindAllows(code: string, kinds: DeviceKinds | undefined): boolean {
+  if (!kinds) return true;
+  const door = kinds.has("D") || kinds.has("CR");
+  if (DEVICE_CODES.has(code) && kinds.has(code)) return true;
+  if (DOOR_CODES.has(code)) return door;
+  return !DEVICE_CODES.has(code);
+}
+
+/**
  * The abbreviations a set prints: master codes found in its text, less the
  * ones he hid, plus his own codes. Sorted by code, as Schneider's list is.
+ * With `kinds`, a device code needs a Device of that kind (kindAllows).
  */
-export function abbreviationsInSet(front: FrontMatter, texts: Iterable<string>, printed: Iterable<string> = []): Abbreviation[] {
+export function abbreviationsInSet(front: FrontMatter, texts: Iterable<string>, printed: Iterable<string> = [], kinds?: DeviceKinds): Abbreviation[] {
   const tokens = new Set([...setTokens(texts), ...printedTokens(printed)]);
   const hidden = new Set(front.abbreviationsHidden.map((code) => code.toUpperCase()));
   const own = new Set(front.abbreviations.map((item) => item.code.toUpperCase()));
   const used = MASTER_ABBREVIATIONS.filter((item) => {
     const code = item.code.toUpperCase();
-    return tokens.has(code) && !hidden.has(code) && !own.has(code);
+    return tokens.has(code) && kindAllows(code, kinds) && !hidden.has(code) && !own.has(code);
   });
   // A code he took off stays off, his own meaning for it too.
   return [...used, ...front.abbreviations.filter((item) => !hidden.has(item.code.toUpperCase()))].sort((a, b) => a.code.localeCompare(b.code));

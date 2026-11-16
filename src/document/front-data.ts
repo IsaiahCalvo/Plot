@@ -477,8 +477,34 @@ export function abbreviationsFor(host: FrontHost): Abbreviation[] {
   return list;
 }
 
+/** A figure's own code: the kinds `abbreviationsInSet` lists a device code for. */
+const FIGURE_CODE: Partial<Record<string, string>> = { camera: "C", cardReader: "CR", door: "D" };
+
+/** The kinds of Device the job has (abbreviations.ts DeviceKinds): each figure's code and each tag's letters. */
+function deviceKinds(host: FrontHost): Set<string> {
+  const kinds = new Set<string>();
+  for (const device of host.devices) {
+    const code = FIGURE_CODE[findBlock(host.stencil, device.blockId)?.figure ?? ""];
+    if (code) kinds.add(code);
+    const prefix = host.stencil.series.find((item) => item.id === device.seriesId)?.pieces.find((piece) => piece.kind === "text");
+    if (prefix?.kind === "text") kinds.add(prefix.value.toUpperCase());
+  }
+  return kinds;
+}
+
+/**
+ * The printed words less the room names the schedules print: "ESL 208" is a room, not an Electric Strike Lock
+ * (Rahway, job 29 gap 10). A closet's name (MDF, IDF 1) stays, since the set names it as one.
+ */
+function withoutRooms(host: FrontHost, words: readonly string[]): string[] {
+  const closets = new Set((host.closets ?? []).map((closet) => closet.name.trim().toUpperCase()));
+  const rooms = [...new Set(host.devices.map((device) => device.fields?.location?.trim() ?? ""))].filter((room) => /[A-Z]{2}/.test(room) && !closets.has(room.toUpperCase()));
+  if (rooms.length === 0) return [...words];
+  return words.map((word) => rooms.reduce((text, room) => text.split(room).join(" "), word));
+}
+
 function abbreviationsOf(host: FrontHost): Abbreviation[] {
-  const listed = abbreviationsInSet(frontOf(host), setTexts(host), setPrintedWords(host));
+  const listed = abbreviationsInSet(frontOf(host), setTexts(host), withoutRooms(host, setPrintedWords(host)), deviceKinds(host));
   // A Legend row's code the master list lacks (SPK, ST-I, CW) is spelled out
   // here too, so every tag prefix on the plans has a meaning (bughunt 1).
   const front = frontOf(host);

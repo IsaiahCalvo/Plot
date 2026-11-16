@@ -41,7 +41,8 @@ describe("closets and their gear come from the job", () => {
     doc = act(doc, { type: "setClosetSetting", closetKey: key, rack: "existing" });
     expect([frame(doc).description, frame(doc).byOthers]).toEqual(["Existing Rack (by others)", true]);
     doc = act(doc, { type: "setClosetSetting", closetKey: key, rack: "6" });
-    expect(frame(doc).units).toBe(6);
+    // The "6" pick buys Middle Atlantic's smallest closed rack, the 8U EWR-8-17SD (KAL-627).
+    expect([frame(doc).units, frame(doc).partNumber]).toEqual([8, "EWR-8-17SD"]);
     expect(closetGear(doc, closetsOf(doc)[0]!, 1).warnings.some((w) => /Pick a bigger rack/.test(w))).toBe(true);
     expect(closetChoicesOf(parsePlot(serializePlot(doc)))).toEqual([{ key, rack: "6" }]);
   });
@@ -77,11 +78,11 @@ describe("closets and their gear come from the job", () => {
   it("sizes the rack from the drops: 24-port panels around a 48-port switch, the ACPs' own drops counted", () => {
     const doc = schoolJob();
     const gear = closetGear(doc, closetsOf(doc)[0]!, 1);
-    expect(gear.wall.map((i) => i.partNumber || i.label)).toEqual(["Wall Rack, 18U", "AC43", "AC43"]);
+    expect(gear.wall.map((i) => i.partNumber || i.label)).toEqual(["DWR-18-17PD", "AC43", "AC43"]);
     expect(gear.runs).toEqual([{ code: "A1", count: 30 }, { code: "A4", count: 2 }, { code: "L", count: 6 }]);
     const rack = gear.rack!;
     expect(rack.onWall).toBe(true);
-    expect(rack.items.map((i) => i.tag || i.label)).toEqual(["Cable Manager", "PP-1", "SW-1-01", "PP-2", "Cable Manager", "PP-3", "PDU-1", "UPS-1"]);
+    expect(rack.items.map((i) => i.tag || i.label)).toEqual(["HCM-1", "PP-1", "SW-1-01", "PP-2", "HCM-2", "PP-3", "PDU-1", "UPS-1"]);
     // 30 cameras plus the two controllers on CAT6, the two APs on CAT6A.
     expect(rack.items.find((i) => i.tag === "PP-2")!.lands.map((l) => l.tag)).toEqual(["C-1-25", "C-1-26", "C-1-27", "C-1-28", "C-1-29", "C-1-30", "ACP-1-01-A", "ACP-1-01-B"]);
     expect(rack.items.find((i) => i.tag === "PP-3")!.partNumber).toMatch(/CJ6X88TGBL/);
@@ -137,12 +138,12 @@ describe("Section G lays itself out and follows the plan", () => {
 
   it("redraws when a door is added on the plan, and undoes with it", () => {
     let doc = schoolJob({ doors: 4 });
-    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber || i.label)).toEqual(["Wall Rack, 18U", "AC43"]);
+    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber || i.label)).toEqual(["DWR-18-17PD", "AC43"]);
     const typicalId = doc.typicals.find((t) => t.family === "A")!.id;
     doc = drop(doc, "B1", "block-d", 12, 6);
     doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId } });
     expect(texts(doc)).toContain("Incoming Cables: (30) A1, (2) A4, (5) L");
-    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber || i.label)).toEqual(["Wall Rack, 18U", "AC43", "AC43"]);
+    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber || i.label)).toEqual(["DWR-18-17PD", "AC43", "AC43"]);
   });
 
   it("draws an existing closet as field-verify words over only EDC's gear, and keeps the setting through save and reopen", () => {

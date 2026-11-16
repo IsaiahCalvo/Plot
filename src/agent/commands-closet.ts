@@ -103,7 +103,13 @@ function closetPatch(args: Args): Partial<Omit<Closet, "id">> {
 
 const WALLS: readonly WallKind[] = ["new", "existing"];
 const NETWORKS: readonly NetworkBy[] = ["edc", "others"];
-const RACKS: readonly RackChoice[] = ["auto", "4", "6", "12", "18", "25", "42", "existing", "none"];
+/** The --rack word as a choice: "8U" and "8" are the 8U wall rack (saved as "6"), "18-floor" is "18f". */
+function rackWord(text: string | undefined): string | undefined {
+  const word = text?.toLowerCase().trim().replace(/u$/, "").replace(/^18u?[- ]?(floor|f|wheels)$/, "18f");
+  return word === "8" ? "6" : word;
+}
+
+const RACKS: readonly RackChoice[] = ["auto", "4", "6", "12", "18", "18f", "25", "42", "existing", "none"];
 
 export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
@@ -168,7 +174,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet wall",
     usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki|eagleeye] [--rack auto|4|6|12|18|25|42|existing|none] [--plot wall,network,rack,switches|all]",
-    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 4U (a VPM-4 vertical panel mount), 6, 12 or 18U; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set.",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 4U (a VPM-4 vertical panel mount), 8, 12 or 18U on the wall; 18f, an 18U floor rack on wheels; 25 or 42U floor cabinets; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the closet");
@@ -177,13 +183,14 @@ export const CLOSET_COMMANDS: Command[] = [
         const wall = flag(args, "wall");
         const network = flag(args, "network");
         const switches = flag(args, "switches")?.toLowerCase();
-        const rack = flag(args, "rack")?.toLowerCase().replace(/u$/, "");
+        // "8" is the small EWR-8 wall rack, kept as "6" in saved jobs; "18f" (or 18-floor) is the 18U floor rack on wheels.
+        const rack = rackWord(flag(args, "rack"));
         const plot = flag(args, "plot")?.toLowerCase();
-        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki|eagleeye, --rack auto|6|12|18|25|42|existing|none, or --plot wall,network,rack,switches|all");
+        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki|eagleeye, --rack auto|8|12|18|18f|25|42|existing|none, or --plot wall,network,rack,switches|all");
         const back = plot === undefined ? [] : plot === "all" || plot === "true" ? [...CHOICE_PROPS] : plot.split(",").map((one) => one.trim());
         const bad = back.find((one) => !(CHOICE_PROPS as readonly string[]).includes(one));
         if (bad !== undefined) throw new ArgsError(`--plot takes wall, network, rack, switches or all, not "${bad}"`);
-        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 12, 18 (wall racks), 25, 42 (floor cabinets), existing or none, not "${flag(args, "rack")}"`);
+        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 8, 12, 18 (wall racks), 18f (18U floor rack on wheels), 25, 42 (floor cabinets), existing or none, not "${flag(args, "rack")}"`);
         if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba, meraki or eagleeye, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);

@@ -68,7 +68,7 @@ function cardHtml(key: string): string | null {
     <p class="popover-head" tabindex="-1" data-closet-head>${esc(closet.name)}</p>
     <p class="closet-card-sub">${floorText(closet.floor)}. ${count === 1 ? "1 Block homes" : `${count} Blocks home`} here.</p>
     ${field("wall", "Wall", sel("wall", "data-closet-wall", "Wall", `${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}`))}
-    ${field("rack", "Rack", sel("rack", "data-closet-rack", "Rack", `${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("25", rack, "25U floor cabinet")}${opt("42", rack, "42U floor cabinet")}${opt("existing", rack, "Existing rack, by others")}${opt("none", rack, "No rack: the gear hangs on the wall")}`))}
+    ${field("rack", "Rack", sel("rack", "data-closet-rack", "Rack", `${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "8U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("18f", rack, "18U floor rack on wheels")}${opt("25", rack, "25U floor cabinet")}${opt("42", rack, "42U floor cabinet")}${opt("existing", rack, "Existing rack, by others")}${opt("none", rack, "No rack: the gear hangs on the wall")}`))}
     ${field("switches", "Switches", sel("switches", "data-closet-switches", "Switches", `${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}${opt("eagleeye", maker, "Eagle Eye Networks")}`))}
     ${field("network", "Rack, switches, UPS and PDU", sel("network", "data-closet-network", "Who furnishes the network gear", `${opt("edc", net, "By EDC")}${opt("others", net, "By others")}`))}
     ${wall === "existing" ? wallPhotoHtml(doc, key, gear) : ""}
@@ -142,7 +142,7 @@ export function openClosetCard(key: string, at: { x: number; y: number }, boxKey
     });
     card.querySelector<HTMLSelectElement>("[data-closet-rack]")?.addEventListener("change", (event) => {
       const value = (event.target as HTMLSelectElement).value as RackChoice;
-      send({ rack: value }, value === "existing" ? "The rack is the existing one, by others" : value === "none" ? "No rack: the gear hangs on the wall" : value === "auto" ? "Plot sizes the rack" : value === "25" || value === "42" ? `The rack is a ${value}U floor cabinet` : `The rack is ${value}U`);
+      send({ rack: value }, value === "existing" ? "The rack is the existing one, by others" : value === "none" ? "No rack: the gear hangs on the wall" : value === "auto" ? "Plot sizes the rack" : value === "25" || value === "42" ? `The rack is a ${value}U floor cabinet` : value === "18f" ? "The rack is an 18U floor rack on wheels" : `The rack is ${value === "6" ? "8" : value}U`);
     });
     card.querySelector<HTMLSelectElement>("[data-closet-switches]")?.addEventListener("change", (event) => {
       const picked = (event.target as HTMLSelectElement).value;

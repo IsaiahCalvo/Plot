@@ -65,7 +65,7 @@ export function editBox(item: GearItem, edit: SlotEdit | undefined, onWall: bool
 }
 
 const TAG_PREFIX: Partial<Record<GearKind, string>> = {
-  fiberEnclosure: "FE", patchPanel: "PP", networkSwitch: "SW", pdu: "PDU", ups: "UPS", nvr: "NVR", gateway: "GW", alarmPanel: "AP", lockPower: "LPS",
+  fiberEnclosure: "FE", patchPanel: "PP", networkSwitch: "SW", pdu: "PDU", ups: "UPS", nvr: "NVR", gateway: "GW", alarmPanel: "AP", lockPower: "LPS", cableManager: "HCM",
 };
 
 /** The next tag of a prefix free among the closet's boxes: FE-2 beside FE-1. */

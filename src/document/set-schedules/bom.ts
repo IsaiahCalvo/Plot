@@ -76,17 +76,24 @@ export const BOM_ITEM_ROW = "bom-item:";
  * His loose items (bom-items.ts), as typed: what no Device or Typical stands
  * for. The heading is EDC's word for a line the calculator adds by hand.
  */
-function otherGroup(host: SetScheduleHost): SetGroup {
-  const items = (host as { readonly bomItems?: readonly BomItem[] }).bomItems ?? [];
+function otherGroup(host: SetScheduleHost, options = false): SetGroup {
+  const items = ((host as { readonly bomItems?: readonly BomItem[] }).bomItems ?? []).filter((item) => Boolean(item.option) === options);
   const rows = items.map((item): SetRow => ({
     deviceIds: [],
     target: `${BOM_ITEM_ROW}${item.id}`,
-    cells: [item.item, item.system, item.description, item.maker, item.partNumber, item.qty > 0 ? String(item.qty) : "", item.note],
+    cells: [item.item, item.system, options ? optionWords(item.description) : item.description, item.maker, item.partNumber, item.qty > 0 ? String(item.qty) : "", item.note],
   }));
-  return { heading: OTHER_ITEMS, rows };
+  return { heading: options ? OPTIONS : OTHER_ITEMS, rows };
+}
+
+/** An option line's description ends "(Option)", once (Manasquan DPW, job 77 gap 2). */
+function optionWords(description: string): string {
+  return /\(option\)\s*$/i.test(description) ? description : `${description} (Option)`.trim();
 }
 
 export const OTHER_ITEMS = "Other Items";
+/** Option lines sit after every base line, in their own group, so the base count stays clear. */
+export const OPTIONS = "Options";
 
 /** "TBD" for a maker or part number still to choose; a part by others needs neither. */
 function tbd(value: string, byOthers: boolean): string {
@@ -1273,7 +1280,7 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const bought = devices.filter((device) => statusOf(device) !== "relocate");
   const own = bought.filter((device) => !riding.has(device.id));
   const plotGroups = [deviceGroup(host, own), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
-  const groups = [...plotGroups, otherGroup(host)].filter((group) => group.rows.length > 0);
+  const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",
     columns: COLUMNS,

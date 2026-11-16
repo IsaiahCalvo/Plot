@@ -200,7 +200,7 @@ describe("plot gear", () => {
       await expect(plot("gear", "reset", "School", "MDF")).rejects.toThrow(/no changes of yours/);
       await plot("closet", "wall", "School", "MDF", "--rack", "18U");
       expect(((await plot("closet", "list", "School")).closets as { name: string; rack: string }[]).find((c) => c.name === "MDF")!.rack).toBe("18");
-      await expect(plot("closet", "wall", "School", "MDF", "--rack", "24")).rejects.toThrow(/--rack is auto, 6, 12, 18 \(wall racks\), 25, 42 \(floor cabinets\), existing or none/);
+      await expect(plot("closet", "wall", "School", "MDF", "--rack", "24")).rejects.toThrow(/--rack is auto, 8, 12, 18 \(wall racks\), 18f \(18U floor rack on wheels\), 25, 42 \(floor cabinets\), existing or none/);
       // St John's gap 7: a floor cabinet, the design's Tripp Lite SR25UB.
       await plot("closet", "wall", "School", "MDF", "--rack", "25");
       const cabinet = ((await plot("gear", "list", "School", "MDF")).closets as { boxes: { slot: string; model: string; where: string }[] }[])[0]!.boxes.find((b) => b.slot === "rack")!;
