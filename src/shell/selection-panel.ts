@@ -65,6 +65,7 @@ import { installRailFit } from "./rail-fit.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 import { installPageCard } from "./page-card.ts";
+import { formatPosition, keepsRotation, readPosition, rotationEdit, rotationOf, shapePanelBox } from "./shape-position.ts";
 import { TAG_PLACEHOLDER, TAG_TIP, tagFieldEdit } from "./tag-field.ts";
 import { showOnBehindMore, syncShowOn } from "./show-on.ts";
 
@@ -200,9 +201,9 @@ const PAIR_FIT_CHARS = 8;
  * half the column holds (bughunt 5, finding 10: "55'-1 1/..."), the way a
  * Wall's Length and an opening's Width already take the full row.
  */
-function sizeRows(width: string, height: string, values: readonly string[]): string {
-  if (values.every((value) => value.length <= PAIR_FIT_CHARS)) return row("W,H", `<div class="pp-pair">${width}${height}</div>`);
-  return `${row("Width", width)}${row("Height", height)}`;
+function sizeRows(width: string, height: string, values: readonly string[], labels: readonly [string, string, string] = ["W,H", "Width", "Height"]): string {
+  if (values.every((value) => value.length <= PAIR_FIT_CHARS)) return row(labels[0], `<div class="pp-pair">${width}${height}</div>`);
+  return `${row(labels[1], width)}${row(labels[2], height)}`;
 }
 
 function selectBox(attrs: string, options: readonly { value: string; label: string; on: boolean }[], label: string): string {
@@ -573,8 +574,9 @@ function lengthOf(shape: Shape): number | null {
 /**
  * A Shape's width and height. On a scaled Sheet they are the building's feet
  * and inches, as its Length and a Wall's are (round 7 review: a rectangle read
- * "2.92 in" beside a polyline's 109'-5/8"); X,Y stay where it sits on paper.
- * A Text box or Callout is sized on the paper, so it reads paper inches (UI audit 22).
+ * "2.92 in" beside a polyline's 109'-5/8"), and X,Y read in the same unit
+ * (positionRows). A Text box or Callout is sized on the paper, so it reads
+ * paper inches (UI audit 22).
  */
 function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale: number | null): string {
   if (!scale) {
@@ -587,6 +589,30 @@ function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale
   const w = formatSpan(box.widthIn, scale);
   const h = formatSpan(box.heightIn, scale);
   return sizeRows(input({ edit: "shape-w", value: w, label: "Width", kind: "length", data }), input({ edit: "shape-h", value: h, label: "Height", kind: "length", data }), [w, h]);
+}
+
+/**
+ * A Shape's X,Y in the unit its Width and Height read in (shape-position.ts):
+ * the building's feet and inches on a scaled Sheet, paper inches otherwise.
+ * `data-pp-paper` keeps the exact paper inches, so a move or a resize never
+ * starts from the rounded number shown.
+ */
+function positionRows(box: { xIn: number; yIn: number }, who: string, scale: number | null): string {
+  const data = (paperIn: number): string => `${who} data-pp-paper="${paperIn}"${scale ? ` data-pp-scale="${scale}"` : ""}`;
+  if (!scale) {
+    return row("X,Y", pair(
+      { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: data(box.xIn) },
+      { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: data(box.yIn) },
+    ));
+  }
+  const x = formatPosition(box.xIn, scale);
+  const y = formatPosition(box.yIn, scale);
+  return sizeRows(
+    input({ edit: "shape-x", value: x, label: "X, from the Page's left edge", kind: "length", data: data(box.xIn) }),
+    input({ edit: "shape-y", value: y, label: "Y, from the Page's top edge", kind: "length", data: data(box.yIn) }),
+    [x, y],
+    ["X,Y", "X", "Y"],
+  );
 }
 
 /** A size field in paper inches: feet and inches on a scaled Sheet, a number otherwise. */
@@ -608,7 +634,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   if (shape.geom.kind === "dimension") {
     return dimensionBodyHtml(document, sheet, shape);
   }
-  const box = geomBox(shape.geom);
+  const box = shapePanelBox(shape);
   const who = `data-shape-id-edit="${esc(shape.id)}"`;
   // A closet's tag stays level in its room: it is the closet's spot, not a note to turn.
   const closetTagHere = (document.closets ?? []).some((closet) => closetSpotsOf(closet).some((spot) => spot.sheetId === sheet.id && spot.shapeId === shape.id));
@@ -621,11 +647,9 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const selectionRows = `
     ${row("Layer", layerValue(document, shape.layerId, [{ kind: "shape", id: shape.id }]))}${textRow}`;
   const modifyRows = `
-    ${row("X,Y", pair(
-      { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
-      { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: who },
-    ))}
+    ${positionRows(box, who, textGeom ? null : sheetScale(sheet))}
     ${sizePair(box, who, textGeom ? null : sheetScale(sheet))}
+    ${keepsRotation(shape) ? row("Rotation", input({ edit: "shape-turn", value: String(rotationOf(shape)), label: "Rotation, degrees clockwise. It turns about its pin", unit: "°", numeric: true, data: who })) : ""}
     ${shapeTurns(shape) ? pinPosRow(shapePinPos(shape), [...PIN_POS.map((pos) => pos.name), "Custom"], who) : ""}
     ${shape.geom.kind === "text" && !closetTagHere ? row("Rotation", input({ edit: "text-turn", value: String(shape.geom.rotDeg ?? 0), label: "Rotation, degrees clockwise. One line of Text turns about its first letter", unit: "°", numeric: true, data: who })) : ""}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
@@ -1385,13 +1409,23 @@ function actionFor(field: PanelField): Edit | string | null {
       if (revision.length > 4) return "Type a revision number of 4 characters or fewer, like 2";
       return { action: { type: "setCloudRevision", sheetId, shapeId, revision }, done: revision ? `The cloud marks revision ${revision}` : "The cloud shows no revision triangle" };
     }
+    case "shape-turn": {
+      const value = finite(field);
+      if (typeof value === "string") return "Type the turn in degrees, like 90";
+      const shape = panelPinHost?.sheet?.shapes.find((item) => item.id === shapeId);
+      const step = shape ? rotationEdit(sheetId, shape, value) : null;
+      if (step === null) field.value = was;
+      return step;
+    }
     case "shape-x":
     case "shape-y": {
-      const value = finite(field);
+      const scale = Number(field.dataset.ppScale);
+      const value = scale > 0 ? readPosition(field.value, scale) : finite(field);
       if (typeof value === "string") {
         return value;
       }
-      const delta = value - Number(was);
+      if (Math.abs(value) >= 1000) return "That is off the Page";
+      const delta = value - Number(field.dataset.ppPaper ?? was);
       const dxIn = edit === "shape-x" ? delta : 0;
       const dyIn = edit === "shape-y" ? delta : 0;
       return { action: { type: "moveShapes", sheetId, shapeIds: [shapeId], dxIn, dyIn }, done: "Annotation moved" };
@@ -1409,7 +1443,7 @@ function actionFor(field: PanelField): Edit | string | null {
       if (widthIn < 0 || heightIn < 0 || widthIn + heightIn === 0) {
         return "Type a size of 0 in or more";
       }
-      const box = { xIn: Number(x?.dataset.ppWas ?? 0), yIn: Number(y?.dataset.ppWas ?? 0), widthIn, heightIn };
+      const box = { xIn: Number(x?.dataset.ppPaper ?? 0), yIn: Number(y?.dataset.ppPaper ?? 0), widthIn, heightIn };
       return { action: { type: "resizeShape", sheetId, shapeId, box }, done: "Annotation resized" };
     }
     default:
