@@ -2780,6 +2780,12 @@ function bind(): void {
   document.querySelector("[data-empty-open]")?.addEventListener("click", () => {
     void openPlotsDialog();
   });
+  document.querySelector("[data-landing-start='create']")?.addEventListener("click", () => {
+    openCreateDialog();
+  });
+  document.querySelector("[data-landing-start='open']")?.addEventListener("click", () => {
+    void openPlotsDialog();
+  });
   document.querySelector("[data-open-another]")?.addEventListener("click", () => {
     void openPlotsDialog();
   });
