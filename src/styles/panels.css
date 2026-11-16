@@ -4097,3 +4097,9 @@ button.sc-sync:hover > span {
   line-height: 15px;
   color: var(--ink-muted);
 }
+
+/* Inside the grey checks box the grey button vanished into it: a new user read "Check the printed set" as a heading (KAL-614). */
+.print-checks > .print-check .p-btn {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}

@@ -88,6 +88,24 @@ describe("first use, in the browser", () => {
     await page.close();
   }, 90_000);
 
+  it("Issue's Check the printed set reads as a button, not a heading, inside its grey box", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(server.baseUrl, { waitUntil: "networkidle" });
+    await page.click("[data-empty-create]");
+    await page.fill("#job-folder", "Issue First");
+    await page.click("#create");
+    await page.waitForSelector("[data-desk='sheet']");
+    await page.click("#print-set");
+    const button = page.locator("[data-print-check]");
+    await expect.poll(() => button.isVisible()).toBe(true);
+    const colors = await button.evaluate((node) => ({
+      button: getComputedStyle(node).backgroundColor,
+      box: getComputedStyle(node.closest(".print-check")!).backgroundColor,
+    }));
+    expect(colors.button).not.toBe(colors.box);
+    await page.close();
+  }, 90_000);
+
   it("after the floor plan, Next says where Blocks are and its press puts the caret in their search", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(server.baseUrl, { waitUntil: "networkidle" });
