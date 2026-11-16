@@ -1,6 +1,6 @@
 ---
 name: Plot
-description: Rayon's measured chrome framing Plot's paper. A white frame, a light desk, one blue, 12px Geist, and floating cards; the paper keeps its Arial drawing contract.
+description: Rayon's measured chrome framing Plot's paper. A quiet grey frame in light or dark, one coral, 12px Geist, and floating cards; the paper stays white and keeps its Arial drawing contract.
 source: src/styles/tokens.css (single source of truth), docs/research/rayon-live-study.md (measured), docs/ui/build-plan-v3.md (frame)
 colors:
   paper: "#FFFFFF"
@@ -14,14 +14,13 @@ colors:
   ink: "#131313"
   ink-strong: "#363636"
   ink-body: "#4B4B4B"
-  ink-muted: "#737373"
-  ink-faint: "#999999"
+  ink-muted: "#6B6B6B"
+  ink-faint: "#8A8A8F"
   ink-inverse: "#FFFFFF"
-  accent: "#0066FF"
-  accent-hover: "#0A50BA"
-  accent-wash: "#F0F5FC"
-  accent-soft: "#C6D9F6"
-  accent-mid: "#69A1F5"
+  accent: "#BA4F2C"
+  accent-hover: "#A64525"
+  accent-pressed: "#8F3A1E"
+  accent-wash: "#F8EDEA"
   ok: "#1F7A4D"
   warn: "#9A5B00"
   error: "#D92D20"
@@ -162,8 +161,12 @@ The frame is white and quiet. A 44px icon rail on the left opens one 264px panel
 properties panel on the right is always open and starts on the Project and Sheet. The paper sits on a
 light desk (`#F4F4F6`) between them. Tools live in a floating white dock at the bottom of the canvas.
 Every floating surface (dock, command bar, menus, toast, popovers, dialogs, the schedule
-card) shares one float shadow. One blue (`#0066FF`) marks the armed tool, the focused field and the one
-primary action on a surface.
+card) shares one float shadow. One coral (`#BA4F2C` in light, `#E07A5E` in dark) marks the armed tool,
+the focused field and the one primary action on a surface.
+
+Plot has a light mode and a dark mode (KAL-663, `docs/suite/SUITE-RULES.md` "One colour set"). The
+values in this file are the light ones; the dark ones sit beside them in `tokens.css` under
+`html[data-theme="dark"]`. The paper, and every preview of it, stays white in both.
 
 `src/styles/tokens.css` is the single source of truth. Every value below is its token; when this file
 and the tokens disagree, the tokens win and this file is fixed.
@@ -187,9 +190,9 @@ and the tokens disagree, the tokens win and this file is fixed.
 | Sheet tabs | Top-left of the canvas, 30px | Section letter, then Sheet ids (`B` `B1`, `D` `PS1`), then `+`. |
 | Toast | Top-center of the canvas, 8px down, max 434 x 38 | Radius 11, float shadow. Two lines at most. May carry one text action ("Go to PS1"). |
 | Canvas readout | Top-right of the canvas | Pointer position in paper or plan units. |
-| Properties panel | 264px, right, always open | 48px header: Project name, Saved state, the blue `Issue` button. Rows on a 28px grid, 34px pitch, label column 76px. |
+| Properties panel | 264px, right, always open | 48px header: Project name, Saved state, the coral `Issue` button. Rows on a 28px grid, 34px pitch, label column 76px. |
 | Dock | 608 x 68, centered on the canvas, 16px above the bottom | White, radius 12, padding 5, float shadow. Groups of 2 x 2 28px buttons with a 16px caret column that opens the group's menu above it. |
-| Command bar | 578 x 38 in the dock's slot | Replaces the dock while a command runs: tool icon on accent wash, the prompt with bold nouns, blue `Done`. Argument pills card above-left, mode toggles (Once / Loop) above-right. |
+| Command bar | 578 x 38 in the dock's slot | Replaces the dock while a command runs: tool icon on accent wash, the prompt with bold nouns, coral `Done`. Argument pills card above-left, mode toggles (Once / Loop) above-right. |
 | Command line | 578 wide in the dock's slot, grows upward | Ctrl K or type-anywhere. Five results at most, shortcut in Geist Mono. |
 | Bottom-right strip | 28px tall | Undo, Redo, Snap toggle with its caret, the scale and zoom button. |
 
@@ -217,10 +220,12 @@ Rayon has no phone layout; this one is Plot's own.
 | `--hairline` / `--hairline-mid` / `--hairline-strong` | `#F0F0F0` / `#ECECEC` / `#D4D4D4` | Panel edges and separators / tooltip and tab rings / input hover, checkbox |
 | `--ink` | `#131313` | Values and titles |
 | `--ink-strong` / `--ink-body` | `#363636` / `#4B4B4B` | Tooltip text / tool glyphs, prompts, tree rows |
-| `--ink-muted` / `--ink-faint` | `#737373` / `#999999` | Field labels, idle rail glyphs / shortcut hints, kind tags |
-| `--accent` | `#0066FF` | Armed tool glyph, focused field border, the one primary button |
-| `--accent-hover` | `#0A50BA` | Primary button hover |
-| `--accent-wash` | `#F0F5FC` | Armed tool fill, active rail icon, highlighted command-line row, toast action hover |
+| `--ink-muted` / `--ink-faint` | `#6B6B6B` / `#8A8A8F` | Field labels, idle rail glyphs / shortcut hints, kind tags |
+| `--accent` | `#BA4F2C` | Armed tool glyph, focused field border, the one primary button |
+| `--accent-hover` / `--accent-pressed` | `#A64525` / `#8F3A1E` | Primary button hover / press |
+| `--accent-wash` | `#F8EDEA` (the accent at 10% on the panel, solid) | Armed tool fill, active rail icon, highlighted command-line row, toast action hover |
+| `--pressed` | `#EBEBEB` | A grey control while the mouse is down |
+| `--edge` | `#8A8A8F` | The only line that shows a control is there |
 | `--ok` / `--warn` / `--error` | `#1F7A4D` / `#9A5B00` / `#D92D20` | Saved dot / sticky warnings / errors on a field or in a toast |
 
 **On-canvas feedback** (interface, never prints):
@@ -238,9 +243,26 @@ Rayon has no phone layout; this one is Plot's own.
 - **Underlay Gray** `#7B8290`: the floor plan, drawn at 55% so Devices and Walls read in front of it.
 - **Record Red** `#C41212`: the "For Record" stamp. Never used for interface state.
 
+**Light and dark**
+
+- **Appearance** is in the File menu: Light, Dark, or Match system. `src/shell/appearance.ts` saves
+  it on this device (`plot.appearance`) and puts `data-theme` on `<html>`. A small script in
+  `index.html`, `site.html` and `demo.html` sets it before the first paint. Plot opens light until he
+  picks.
+- Every chrome colour comes from a token, and the token takes its value from `data-theme`. A
+  component never asks which mode it is in.
+- The paper keeps the light set in dark mode: `tokens.css` lists the paper surfaces (`.paper`, page
+  thumbnails, Typical and Block previews, the whole-set pages) that re-declare the light values, so
+  ink on white stays dark. Add a new paper preview to that list. Chrome that sits inside the paper
+  and should follow the mode takes the class `theme-chrome`.
+- On-canvas feedback (`--select`, handles, marquee, snap marks, guides) stays blue, purple and pink
+  in both modes, so it stands off coral marks.
+- Dark values: desk `#131315`, chrome `#1C1C1E`, fill `#242426`, hairlines `#2C2C2F` and `#3F3F43`,
+  ink `#E8E7E2` / `#D2D1CC` / `#9A9A97`, accent `#E07A5E` with dark words on it.
+
 **Rules**
 
-- **One blue.** Count the filled `#0066FF` buttons on any surface: one. The frame's is `Issue`, the
+- **One coral.** Count the filled accent buttons on any surface: one. The frame's is `Issue`, the
   schedule card's is `Export .xlsx`, a dialog's is its confirm.
 - **Pair every color with a second signal.** A word, a glyph or a position, so a black-and-white
   screenshot still reads.
@@ -329,7 +351,7 @@ shadow.
 - **Command bar and pills.** Distance and Angle pills are 28 tall on `--fill`; the active pill has a
   1px accent border. Typing a number goes straight into the active pill.
 - **Schedule card.** A 15-radius floating card between the rails with a 12px table, 32px rows and a
-  sticky header. One blue `Export .xlsx`. Opening a schedule only shows it. The Patching Schedule's
+  sticky header. One coral `Export .xlsx`. Opening a schedule only shows it. The Patching Schedule's
   `Put on Sheets` is the one step that adds PS Sheets to the issued set; its toast says what it made
   and where, and offers `Go to PS1`. It never moves him off the Sheet he is on.
 - **Toast.** Rare. Results ("Saved", "Issued 3 Arch D Sheets", "Added Sheet PS1…") and errors. No echo
@@ -350,7 +372,7 @@ shadow.
 **Do**
 
 - Take numbers from `rayon-live-study.md` and tokens from `tokens.css`. Do not invent sizes.
-- Keep one blue filled button per surface.
+- Keep one coral filled button per surface.
 - Name every tool and its key in its tooltip and its group menu.
 - Keep Arial on the paper and Geist in the chrome, with no crossover.
 - Write errors next to the field that caused them, in plain words.

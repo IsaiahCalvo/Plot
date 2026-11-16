@@ -242,7 +242,7 @@ function pickSource(view: GridView, index: number, pick: ColumnPick): jspreadshe
  */
 const HEADER_TIPS: Partial<Record<string, string>> = {
   type: "The model of this one Block. Pick another to change only this row. Its Typical then follows the new Type's, unless you set one.",
-  typical: "The Typical of this one Block. Each Type has its own Typical, set in the Typicals pane. A pick here changes only this row and turns it blue. Pick Same as its Type to go back.",
+  typical: "The Typical of this one Block. Each Type has its own Typical, set in the Typicals pane. A pick here changes only this row and turns it coral. Pick Same as its Type to go back.",
 };
 
 function tipHeaders(host: HTMLElement, view: GridView): void {

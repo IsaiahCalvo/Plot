@@ -71,7 +71,7 @@
 /* Light: the default, and what the paper keeps in dark mode. The suite name
    for each value is in the comment beside it. */
 :root,
-html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) {
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) {
   color-scheme: light;
 
   /* Surfaces */
@@ -91,14 +91,16 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --ink-strong: #363636;
   --ink-body: #4b4b4b; /* text-2 */
   --ink-muted: #6b6b6b; /* text-3 */
-  --ink-faint: #999999;
+  --ink-faint: #8a8a8f; /* edge: faint words that still read */
   --ink-inverse: #ffffff; /* on-coral */
 
   /* Accent: coral, and only coral */
   --accent: #ba4f2c; /* coral */
   --accent-hover: #a64525; /* coral-hover */
   --accent-pressed: #8f3a1e; /* coral-pressed */
-  --accent-wash: #ba4f2c1a; /* coral-wash */
+  /* coral-wash, laid on the panel so it is solid: a pinned grid cell or a picked row covers what
+     scrolls under it. */
+  --accent-wash: color-mix(in srgb, var(--accent) 10%, var(--panel));
   /* Two tints of the coral over a panel, for a soft ring and a firmer one. */
   --accent-soft: color-mix(in srgb, var(--accent) 28%, var(--panel));
   --accent-mid: color-mix(in srgb, var(--accent) 60%, var(--panel));
@@ -141,13 +143,25 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
   --overlay: rgba(0, 0, 0, 0.1);
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
+
+  /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
+     colour name, so each mode carries its own copy; the grid only names the glyph. */
+  --glyph-cell-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23ba4f2c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5l3-3 3 3'/%3E%3C/svg%3E");
+  --glyph-list-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%23ba4f2c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.3l2.7 2.7L11 4.6'/%3E%3C/svg%3E");
+  --glyph-sort: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3C/svg%3E");
+  --glyph-sort-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ba4f2c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
+  --glyph-sort-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ba4f2c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --glyph-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%23c8c8c8'/%3E%3Cpath d='m5 6.5 3 3 3-3' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --glyph-filter-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%23ba4f2c'/%3E%3Cpath d='M4 4.5h8L9 8.2V11.5l-2 1V8.2z' stroke='%23ba4f2c' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* Dark: Walkthru's own greys and its coral. A float takes a line ring, since
    a shadow alone is weak on a dark ground. `.theme-chrome` puts the dark set
    back on a piece of chrome that sits inside the paper. */
 html[data-theme="dark"],
-html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) .theme-chrome {
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) .theme-chrome {
   color-scheme: dark;
 
   --desk: #131315; /* ground */
@@ -171,7 +185,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --accent: #e07a5e; /* coral */
   --accent-hover: #e89179; /* coral-hover */
   --accent-pressed: #c7634a; /* coral-pressed */
-  --accent-wash: #e07a5e26; /* coral-wash */
+  --accent-wash: color-mix(in srgb, var(--accent) 15%, var(--panel)); /* coral-wash, solid on the panel */
   --accent-soft: color-mix(in srgb, var(--accent) 28%, var(--panel));
   --accent-mid: color-mix(in srgb, var(--accent) 60%, var(--panel));
   --on-accent-hover: #ffffff29;
@@ -182,8 +196,8 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --warn: #d4a54a;
   --error: #ef4444; /* danger */
   --error-text: #f87171; /* danger-text */
-  --error-wash: #ef444426;
-  --warn-wash: #d4a54a26;
+  --error-wash: color-mix(in srgb, var(--error) 15%, var(--panel));
+  --warn-wash: color-mix(in srgb, var(--warn) 15%, var(--panel));
 
   --legacy-ink: var(--ink);
   --legacy-accent: var(--accent);
@@ -204,6 +218,18 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
   --overlay: rgba(0, 0, 0, 0.5);
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
+
+  /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
+     colour name, so each mode carries its own copy; the grid only names the glyph. */
+  --glyph-cell-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%235c5c5a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%239a9a97' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23e07a5e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5l3-3 3 3'/%3E%3C/svg%3E");
+  --glyph-list-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%23e07a5e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.3l2.7 2.7L11 4.6'/%3E%3C/svg%3E");
+  --glyph-sort: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23737378' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3C/svg%3E");
+  --glyph-sort-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e07a5e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
+  --glyph-sort-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e07a5e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --glyph-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%233f3f43'/%3E%3Cpath d='m5 6.5 3 3 3-3' stroke='%239a9a97' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --glyph-filter-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%23e07a5e'/%3E%3Cpath d='M4 4.5h8L9 8.2V11.5l-2 1V8.2z' stroke='%23e07a5e' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 :root {
