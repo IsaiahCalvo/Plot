@@ -1041,8 +1041,15 @@ export function buildingKey(name: string | undefined): string {
   return (name ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 }
 
-export function sheetBuildingsOf(sections: readonly { readonly sheets: readonly { readonly id: string; readonly building?: string }[] }[]): SheetBuildings {
-  return new Map(sections.flatMap((section) => section.sheets.flatMap((sheet) => (buildingKey(sheet.building) ? [[sheet.id, buildingKey(sheet.building)] as const] : []))));
+type BuildingSheet = { readonly id: string; readonly building?: string; readonly ownSite?: true; readonly titleBlock?: { readonly site?: string } };
+
+/** A Sheet's tag building: its building, else an own-site Sheet's site words (a school saved before own-site Sheets named a building; Denville job 156 gap 2, Great Meadows job 163 gap 6). */
+function sheetBuildingName(sheet: BuildingSheet): string {
+  return buildingKey(sheet.building) || (sheet.ownSite ? buildingKey(sheet.titleBlock?.site) : "");
+}
+
+export function sheetBuildingsOf(sections: readonly { readonly sheets: readonly BuildingSheet[] }[]): SheetBuildings {
+  return new Map(sections.flatMap((section) => section.sheets.flatMap((sheet) => (sheetBuildingName(sheet) ? [[sheet.id, sheetBuildingName(sheet)] as const] : []))));
 }
 
 export function withTagBuildings<T>(buildings: SheetBuildings | undefined, work: () => T): T {

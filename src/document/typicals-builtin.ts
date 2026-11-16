@@ -2,7 +2,7 @@ import { cableTypeIdFor, defaultCableTypes } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
 import { TYPICALS_LIBRARY_KIND, type TypicalsLibrary } from "./typicals-library.ts";
 import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
-import { BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_A33, BUILTIN_B6, BUILTIN_B7, builtinLibraryParts } from "./typicals-builtin-wiring.ts";
+import { BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_A33, BUILTIN_A37, BUILTIN_B6, BUILTIN_B7, builtinLibraryParts } from "./typicals-builtin-wiring.ts";
 import { DOOR_A1 } from "./typical-gen/presets/door-a1.ts";
 import { CAMERA_N1 } from "./typical-gen/presets/camera-n1.ts";
 import { BUILTIN_AV } from "./typicals-builtin-av.ts";
@@ -26,6 +26,7 @@ import { DOOR_WIRELESS_C3 } from "./typical-gen/presets/door-wireless-le.ts";
 import { DOOR_WIRELESS_C5, DOOR_WIRELESS_C6, DOOR_WIRELESS_C7, DOOR_WIRELESS_C8 } from "./typical-gen/presets/door-wireless-schlage-more.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import { DOOR_MONITOR_E1, DOOR_MONITOR_E2 } from "./typical-gen/presets/door-monitor-e1.ts";
+import { LOCKDOWN_INPUT_E3 } from "./typical-gen/presets/lockdown-input.ts";
 
 /**
  * The Typicals Plot ships, like the built-in Blocks: Schneider's Rock Center
@@ -266,11 +267,33 @@ const BUILTIN_E2: Typical = {
   wiring: DOOR_MONITOR_E2,
 };
 
+/**
+ * E3: an outside lockdown system's dry contact on a Verkada controller's AUX input, set as a Scenario Trigger in
+ * Command (Nyack schools, hub job 162 gap 2: a home-grown lockdown system ties in by contact closure).
+ */
+const BUILTIN_E3: Typical = {
+  ...BUILTIN_E2,
+  id: "lib-door-e3",
+  number: 3,
+  subtitle: "Outside Lockdown System Contact on the Verkada Controller's AUX Input, Scenario Trigger",
+  parts: [part(1, "Lockdown System Output Relay, dry contact, closes on a lockdown, in the lockdown system's box", "", "", true)],
+  operation: {
+    ingress: "No card reader: the input starts the site's lockdown scenario in Verkada Command.",
+    egress: "No lock at this point. The scenario locks the doors it names.",
+    fireAlarm: "No lock; a fire alarm changes nothing at this point.",
+  },
+  notes: [...(LOCKDOWN_INPUT_E3.notes?.paragraphs.slice(1, 4).map((note) => note.replace(/^\d+\.\s*/, "")) ?? []), "Cable Label: xx-Floor Number, yy-Device Number."],
+  defaultCable: cables("E2"),
+  cableLabelRule: "LD-xx-yy",
+  library: { id: "lib-door-e3", version: 1 },
+  wiring: LOCKDOWN_INPUT_E3,
+};
+
 export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_A33, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, ...BUILTIN_SCHLAGE_MORE, BUILTIN_E1, BUILTIN_E2, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M19, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_A33, BUILTIN_A37, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, ...BUILTIN_SCHLAGE_MORE, BUILTIN_E1, BUILTIN_E2, BUILTIN_E3, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M19, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",

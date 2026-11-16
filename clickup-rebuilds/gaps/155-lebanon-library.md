@@ -13,3 +13,7 @@
 ## FIXED (lead engineer thread, branch claude/project-thread-bud67g, PR #398)
 - 1 FIXED 868b0be7: four drops or fewer on one 8-port switch (auto rack, no fiber or recorder) take a VPM-4 wall mount with the switch and patch panel, no manager, PDU or UPS. --rack none keeps the switch on the wall (checked on this job).
 - 2 OPEN: mounts follow the Typical.
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+2. Decided in 16427e5c: no default change. N21 (CD53 on ACC-MNT-CJBOX-1, surface ceiling) is already in the library; use `--typical N21` on the two CD53s. The CD53 Block keeps N14 on REC-2, because the right box depends on the ceiling: EDC's calcs buy CJBOX on hard ceilings (Varisco 03, Boogie 62, Haven 119, here) and recessed mounts in tile grids (Hillside 130, Spectrum 153), and Plot can't yet tell which. The L-bracket count (2 vs 1) is a spot call: give the set-back door camera N38 or N21. Test: test/rebuild-gaps-155-cjbox.test.ts.

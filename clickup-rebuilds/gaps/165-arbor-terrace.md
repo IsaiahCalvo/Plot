@@ -13,3 +13,7 @@
 ## FIXED (KAL-606 thread, Nov 16)
 
 1. Fixed with 160-1 (Eagle Eye switches, CMVR, PR1). 4. Partly: an existing camera whose words say Eagle Eye, CMVR or bridge buys a PR1 too. Whether the relocated multi-sensor takes one is still open (design call).
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+3. Fixed: `device status <tag> relocate --reuse-cable` keeps the old cable (A1 to A1X, off the BOM), as replace does. Its Relocate line reads "Existing Cameras: move and reuse the old cable (pull back or extend)", apart from moves on new cable. Test: test/rebuild-gaps-165-reuse.test.ts.

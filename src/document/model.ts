@@ -621,7 +621,7 @@ export type PlotAction =
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean; readonly lineSymbols?: boolean }
   | { readonly type: "setBlockSymbolStyle"; readonly blockId: string; readonly style: "edc" | "line" | null }
   /** A Device's site photo: a picture sets or replaces it (the note stays unless one comes with it), null takes it off. */
-  | { readonly type: "setDevicePhoto"; readonly deviceId: string; readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string } | null; readonly note?: string }
+  | { readonly type: "setDevicePhoto"; readonly deviceId: string; readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string } | null; readonly note?: string; /** Degrees clockwise it prints turned (0 none); left out, the same picture keeps its turn. */ readonly turn?: number }
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
   /** An existing closet wall's photo as he traced it (KAL-499): the picture, its scale, the wall EDC may use and the boxes already on it, all in photo pixels. Null takes it off. */
   | { readonly type: "setWallPhoto"; readonly closetKey: string; readonly photo: { readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string }; readonly scale?: WallPhotoScale; readonly area?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }; readonly boxes: readonly WallPhotoBox[] } | null }
@@ -1300,6 +1300,22 @@ function placeUnderlayOn(input: {
     });
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't place the Underlay");
+  }
+  // A plan with no scale placed again at its printed scale (same page, now with placeAt): the scale he said yes to
+  // wins over keeping the old fit, and everything drawn on the plan rides to where the page lands. It used to keep
+  // the fitted, unscaled plan and say nothing.
+  if (old && !old.pageScales.length && underlay.pageScales.length && input.source.keepScale !== true
+    && sameUnderlaySize(old.source, underlay.source) && !isLayerLocked(current.layerStates, old.layerId)) {
+    let doc = input.document;
+    const k = underlay.placement.widthIn / old.placement.widthIn;
+    if (Math.abs(k - 1) > 1e-6) doc = resizePlanOn(doc, input.sheetId, { k, pivot: { xIn: old.placement.xIn, yIn: old.placement.yIn } }, input.now);
+    const rode = requireSheet(doc, input.sheetId).viewport.underlay!.placement;
+    const dx = underlay.placement.xIn - rode.xIn;
+    const dy = underlay.placement.yIn - rode.yIn;
+    if (Math.hypot(dx, dy) > 1e-6) doc = movePlanOn(doc, input.sheetId, dx, dy, input.now);
+    const after = requireSheet(doc, input.sheetId);
+    const look = old.display ? { display: old.display } : {};
+    return updateSheet(doc, input.sheetId, { ...after, viewport: { drawingScale: underlay.pageScales[0]!.label, underlay: { ...underlay, ...look, layerId: old.layerId } } }, input.now);
   }
   // Replacing a plan with a page of the same size keeps its Drawing Scale (audit 6).
   const carried = current.viewport.underlay ? carryUnderlayScale(current.viewport.underlay, underlay, input.source.keepScale) : null;
@@ -3107,7 +3123,8 @@ function applyActionCore(input: {
       if (!device) throw new PlotDocumentError("That Block is not on this job");
       const had = photoOf(document, device.id);
       if (action.image === null && !had) return document;
-      const next = action.image === null ? null : photoFrom(device.id, { kind: "image", ...action.image }, action.note ?? had?.note ?? "");
+      const turn = action.turn ?? (action.image && had && action.image.bytesBase64 === had.image.bytesBase64 ? had.turn : undefined);
+      const next = action.image === null ? null : photoFrom(device.id, { kind: "image", ...action.image }, action.note ?? had?.note ?? "", turn);
       if (action.image !== null && !next) throw new PlotDocumentError("Plot can't read that picture. Use a JPEG or a PNG.");
       const photos = withPhoto(document.photos, device.id, next);
       const { photos: _old, ...rest } = document;

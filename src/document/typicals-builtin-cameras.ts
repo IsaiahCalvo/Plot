@@ -1,6 +1,7 @@
 import { EDC_N39, EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_P7 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_R21, EDC_S4, EDC_S5, EDC_S6, EDC_Q10 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19 } from "./typical-gen/presets/camera-mounts.ts";
+import { EDC_KAL606_CAMERAS } from "./typical-gen/presets/camera-kal606.ts";
 
 /** A mount Typical as the library ships it (its home-run words to the switch), so a Block's Typical is that same one. */
 const mountTypical = (code: string): TypicalSpec => EDC_MOUNT_CAMERAS.find((spec) => spec.code === code)!;
@@ -63,7 +64,9 @@ const MJBOX_ROW = { description: "Mini Junction Box Mount", maker: "Verkada", pa
 // The multisensor's pendant cap: Verkada's four-camera cap, Ø 262 x 53 mm, 1.5 in NPT on top for the pipe (accessories
 // catalog p.24; HPEND-1 install guide). Rocket arena's design buys it for each pendant CH63-E (hub job 146 gap 7).
 const HPEND_ROW = { description: "Four-Camera Multisensor Pendant Cap Mount", maker: "Verkada", partNumber: "ACC-MNT-HPEND-1" };
-const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW; readonly noDitek?: true; readonly boxIs?: typeof SJBOX_ROW; readonly anyBoxIs?: typeof SJBOX_ROW }>> = {
+// VMP's I-beam adapter for a 1.5 in NPT pendant pipe; Rocket arena's design buys one per pendant CH63-E (hub job 146 gap 7).
+const IBEAM_ROW = { description: "I-Beam Adapter, 1.5 in NPT", maker: "Video Mount Products", partNumber: "IBA1" };
+const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW | readonly (typeof SJBOX_ROW)[]; readonly noDitek?: true; readonly boxIs?: typeof SJBOX_ROW; readonly anyBoxIs?: typeof SJBOX_ROW }>> = {
   Q1: { add: SJBOX_ROW, noDitek: true },
   Q4: { add: SJBOX_ROW, noDitek: true },
   Q5: { add: SJBOX_ROW, noDitek: true },
@@ -79,6 +82,8 @@ const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW;
   // The pendant multisensors hang from the HPEND-1 cap (hub job 146 gap 7: R1 and R5 bought no cap).
   R1: { add: HPEND_ROW },
   R5: { add: HPEND_ROW },
+  R26: { add: [HPEND_ROW, IBEAM_ROW] },
+  P8: { add: { description: "Angle Mount", maker: "Verkada", partNumber: "ACC-MNT-ANGLE-1" } },
 };
 
 function withEdcMounts(code: string, parts: Typical["parts"]): Typical["parts"] {
@@ -91,7 +96,9 @@ function withEdcMounts(code: string, parts: Typical["parts"]): Typical["parts"] 
     if (rule.anyBoxIs && /junction box/i.test(row.description) && !row.partNumber.trim()) return { ...row, ...rule.anyBoxIs, byOthers: false };
     return row;
   });
-  if (rule.add && !rows.some((row) => row.partNumber === rule.add!.partNumber)) rows = [...rows, { key: Math.max(0, ...rows.map((row) => row.key)) + 1, ...rule.add, byOthers: false }];
+  for (const add of rule.add ? [rule.add].flat() : []) {
+    if (!rows.some((row) => row.partNumber === add.partNumber)) rows = [...rows, { key: Math.max(0, ...rows.map((row) => row.key)) + 1, ...add, byOthers: false }];
+  }
   return rows;
 }
 
@@ -125,7 +132,7 @@ const MOUNT_CAMERAS: readonly TypicalSpec[] = EDC_MOUNT_CAMERAS;
 
 // A mount Typical a Block also takes (N16 for the CD43-E) ships once, as the mount list has it (its home-run words).
 const blockSpecs = VERKADA_CAMERA_BLOCKS.map((item) => MOUNT_CAMERAS.find((mount) => mount.code === item.spec.code) ?? item.spec);
-export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...new Set([...blockSpecs, ...POLE_CAMERAS, ...MOUNT_CAMERAS, ...OLD_CAP_CAMERAS])].map(cameraTypical);
+export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...new Set([...blockSpecs, ...POLE_CAMERAS, ...MOUNT_CAMERAS, ...OLD_CAP_CAMERAS, ...EDC_KAL606_CAMERAS])].map(cameraTypical);
 
 /**
  * EDC's i-PRO cameras (Sakura Elite Partner), one per i-PRO camera Block, as

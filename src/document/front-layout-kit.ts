@@ -26,7 +26,9 @@ export type FrontItem =
   | { readonly kind: "figure"; readonly figure: SymbolKey; readonly style?: SymbolStyle; readonly cx: number; readonly cy: number; readonly size: number; readonly flip?: string; /** Drawn as a Device of that status draws on the plan: existing in screened gray, demolition dashed too (print-figures.ts). */ readonly look?: FigureLook }
   | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   /** The cover's picture (Calvary gap 15), fitted in its box. */
-  | { readonly kind: "picture"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly image: TypicalImage };
+  | { readonly kind: "picture"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly image: TypicalImage; /** Degrees clockwise the picture turns to fill its box (a phone photo stored on its side). */ readonly turn?: PhotoTurn };
+
+export type PhotoTurn = 90 | 180 | 270;
 
 export const THIN = 0.01;
 export const HEAVY = 0.025;
