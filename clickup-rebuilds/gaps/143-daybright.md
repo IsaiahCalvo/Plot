@@ -16,3 +16,7 @@
 - 2 FIXED c4034192: a Verkada panel with a typed model and nothing landed on it warns "Nothing lands on this AC12 ... Clear its Model (panel set --model "") to keep a lock power supply only, or land doors on it."
 - 3 FIXED c4034192: A17 and A18's pneumatic push button is the Alarm Controls TS-14 (as B5 to B8).
 - 4 FIXED c4034192: a panel finding with no panel no longer prints a leading ": ".
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+1. Fixed by library A35 (55253327, KAL-622): A17 plus the existing operator, opened on a grant from the lock supply's second output. On exit the motion sensor drops the magnet and the operator's own push plate opens the door (Verkada's REX unlock setting covers the whole door, so the motion sensor does not fire the operator). A reader door on a dry-relay panel now has the same: library A37 (job 168 gap 3). Test: test/rebuild-gaps-168-operator.test.ts.

@@ -10,6 +10,7 @@ import { cableTypeIdFor } from "./cable-types.ts";
 import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
 import { DOOR_STRIKE } from "./typical-gen/presets/door-strike.ts";
 import { DOOR_RIM_STRIKE } from "./typical-gen/presets/door-rim-exit.ts";
+import { DOOR_RIM_OPERATOR } from "./typical-gen/presets/door-rim-operator.ts";
 import { EDC_Q5, EDC_Q6 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_S3 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { swapDevices } from "./typical-gen/presets/camera-swap.ts";
@@ -166,6 +167,26 @@ export const BUILTIN_A33: Typical = {
   },
   library: { id: "lib-door-a33", version: 1 },
   wiring: DOOR_RIM_STRIKE,
+};
+
+/**
+ * A37: A33 with the existing handicap door operator opened on a grant from the lock supply's second output (OCVTS
+ * Jackson, hub job 168 gap 3: operator integration on doors 4 and 5).
+ */
+export const BUILTIN_A37: Typical = {
+  ...BUILTIN_A33,
+  id: "lib-door-a37",
+  number: 37,
+  subtitle: "Card Reader Door, Rim Exit Device with RX Switch, HES 9500 Strike, Automatic Door Operator",
+  parts: [...BUILTIN_A33.parts, { key: 7, description: "Automatic Door Operator, existing", maker: "", partNumber: "", byOthers: true }],
+  operation: {
+    ingress: `${BUILTIN_A33.operation.ingress} The same trigger opens the door operator.`,
+    egress: `${BUILTIN_A33.operation.egress} The operator's own push plate opens the door with the operator.`,
+    fireAlarm: `${BUILTIN_A33.operation.fireAlarm} The operator stays on its own fire alarm wiring (by others).`,
+  },
+  defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }, { cableTypeId: cableTypeIdFor("E1"), count: 1 }] },
+  library: { id: "lib-door-a37", version: 1 },
+  wiring: DOOR_RIM_OPERATOR,
 };
 
 /** B6: a maglock door on a dry-relay panel (Mercury, AMAG, i-PRO), the lock on a lock supply output (Linden PAL, hub job 97). */
