@@ -2,7 +2,7 @@ import { slot } from "../shell/paint-slots.ts";
 import "../styles/enlarged-plans.css";
 import { kitHandlesHtml } from "./kit-html.ts";
 import { findBlock, type Device, type Stencil } from "../document/device.ts";
-import { isLayerHidden, isDeviceHidden } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden, LAYER_VIEWS } from "../document/layers.ts";
 import type { Sheet } from "../document/sheet.ts";
 import type { Closet } from "../document/links/types.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
@@ -206,8 +206,10 @@ export function renderEnlargedPlansHtml(input: {
           : `${viewBoxHtml(input.sheet, main, px, planHtml + calloutsSvgHtml(input.sheet, px), size)}<div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, main, px)}</div>`)
       }</div>`
     : "";
+  // The Enlarged views Layer off: the added views go (one he is working in stays live).
+  const viewsOff = isLayerHidden(input.sheet.layerStates, LAYER_VIEWS);
   const added = views
-    .slice(1)
+    .slice(viewsOff ? views.length : 1)
     .map((vp, index) => ({ vp, index }))
     .filter(({ vp }) => vp.id !== input.liveId)
     .map(({ vp, index }) => {

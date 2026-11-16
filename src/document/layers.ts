@@ -81,6 +81,10 @@ export const LAYER_DORI = "layer-dori";
 export const LAYER_PLAN_LEGEND = "layer-plan-legend";
 /** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
 export const LAYER_PATHWAYS = "layer-pathways";
+/** Enlarged views: every added view on a Sheet, its frame, title and the callout to it. Display only, shown. */
+export const LAYER_VIEWS = "layer-views";
+/** A schedule table placed on its page (the Patching Schedule's). Display only, shown. */
+export const LAYER_SCHEDULE_TABLE = "layer-schedule-table";
 /**
  * Plan furniture: the north arrow, bar scale and key plan (his own key plan picture too) in the plan's corner.
  * Display only, shown by default (layers-gap.md). Off, none of it shows or prints; job check then asks for them.
@@ -141,7 +145,7 @@ const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_
 
 /** Layers that hold no items, so nothing can be moved onto them. */
 export function isDisplayOnlyLayer(layerId: string): boolean {
-  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_TAGS || layerId === LAYER_PLAN_FURNITURE || STATUS_LAYERS.has(layerId);
+  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_TAGS || layerId === LAYER_VIEWS || layerId === LAYER_SCHEDULE_TABLE || layerId === LAYER_PLAN_FURNITURE || STATUS_LAYERS.has(layerId);
 }
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
@@ -207,6 +211,8 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_PATHWAYS, name: "Pathways" },
     { id: LAYER_HOME_RUNS, name: "Home runs" },
     { id: LAYER_TAGS, name: "Tags" },
+    { id: LAYER_VIEWS, name: "Enlarged views" },
+    { id: LAYER_SCHEDULE_TABLE, name: "Schedule table" },
     { id: LAYER_PLAN_FURNITURE, name: "Arrow and scale" },
     { id: LAYER_EXISTING, name: "Existing" },
     { id: LAYER_RELOCATE, name: "Relocated" },
@@ -255,6 +261,8 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_PATHWAYS]: "#ea580c",
   [LAYER_HOME_RUNS]: "#16324f",
   [LAYER_TAGS]: "#131313",
+  [LAYER_VIEWS]: "#2f6fde",
+  [LAYER_SCHEDULE_TABLE]: "#4b5563",
   [LAYER_PLAN_FURNITURE]: "#4b5563",
   [LAYER_EXISTING]: "#7b8290",
   [LAYER_RELOCATE]: "#0f766e",

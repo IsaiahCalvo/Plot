@@ -14,7 +14,7 @@ import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
-import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, LAYER_SCHEDULE_TABLE } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet, ViewportView } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -810,7 +810,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 : "",
             )}</div>
             ${
-              sheet.sheetTable && !isSetScheduleSheet(sheet)
+              sheet.sheetTable && !isSetScheduleSheet(sheet) && !isLayerHidden(sheet.layerStates, LAYER_SCHEDULE_TABLE)
                 ? renderSheetTableHtml({
                     document: input.document,
                     table: sheet.sheetTable,
