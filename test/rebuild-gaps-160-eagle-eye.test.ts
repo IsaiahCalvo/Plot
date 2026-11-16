@@ -30,11 +30,12 @@ describe("rebuild gaps 160-1 and 165-1: Eagle Eye switches, CMVR and PR1 licence
     expect(qty("EN-SW28G-001")).toBe(1);
     expect(qty("EN-SW20G-001")).toBe(1);
     expect(qty("EN-BR520")).toBe(1);
-    expect(qty("EN-PR1-D30-36")).toBe(38);
+    // EDC's default term is 5 years: the 60-month licence (rule-evidence-audit.md).
+    expect(qty("EN-PR1-D30-60")).toBe(38);
     expect(bom.some((row) => row.Manufacturer === "HPE Aruba" && /switch/i.test(row.Description ?? ""))).toBe(false);
-    // A 5-year job buys the 60-month licence.
-    await ok("schedule", "licenses", "B", "5");
-    expect(rowsOf(await ok("schedule", "show", "B", "bom")).find((row) => row["Part Number"] === "EN-PR1-D30-60")?.Qty).toBe("38");
+    // A 3-year job buys the 36-month licence.
+    await ok("schedule", "licenses", "B", "3");
+    expect(rowsOf(await ok("schedule", "show", "B", "bom")).find((row) => row["Part Number"] === "EN-PR1-D30-36")?.Qty).toBe("38");
   }, 120_000);
 
   it("an existing camera moved onto the CMVR takes a licence; one left alone does not", async () => {
@@ -46,7 +47,7 @@ describe("rebuild gaps 160-1 and 165-1: Eagle Eye switches, CMVR and PR1 licence
     await ok("device", "status", "A", "C-1-02", "existing");
     await ok("device", "status", "A", "C-1-03", "existing");
     const bom = rowsOf(await ok("schedule", "show", "A", "bom"));
-    expect(bom.find((row) => row["Part Number"] === "EN-PR1-D30-36")?.Qty).toBe("2");
+    expect(bom.find((row) => row["Part Number"] === "EN-PR1-D30-60")?.Qty).toBe("2");
   }, 90_000);
 
   it("the closet wall takes eagleeye and names the maker in its error", async () => {

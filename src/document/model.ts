@@ -24,7 +24,7 @@ import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { parseLayerIsolation } from "./layer-isolate.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
 import { applyCurveAction, type CurveAction } from "./curve-actions.ts";
-import { LICENSE_YEARS, type LicenseYears } from "./set-schedules/license-years.ts";
+import { DEFAULT_LICENSE_YEARS, LICENSE_YEARS, licenseYearsOf, savedLicenseYears, type LicenseYears } from "./set-schedules/license-years.ts";
 import { CABLE_ROUNDINGS, followMovedDevices, pathwaysField, prunePathwayLinks, type CableRounding } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
@@ -3065,7 +3065,7 @@ function applyActionCore(input: {
     case "setLicenseYears": {
       if (!LICENSE_YEARS.includes(action.years)) throw new PlotDocumentError("Pick a 1, 3, 5 or 10 year license term");
       const off = action.off ?? Boolean(document.licensesOff);
-      if ((document.licenseYears ?? 3) === action.years && off === Boolean(document.licensesOff) && !action.edits) return document;
+      if (licenseYearsOf(document) === action.years && off === Boolean(document.licensesOff) && !action.edits) return document;
       const { licenseYears: _was, licensesOff: _off, licenseEdits: had, ...rest } = document;
       const edits: Record<string, { qty?: number; part?: string }> = { ...(had ?? {}) };
       for (const [part, edit] of Object.entries(action.edits ?? {})) {
@@ -3075,7 +3075,7 @@ function applyActionCore(input: {
           edits[part] = { ...(edits[part] ?? {}), ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part?.trim() ? { part: edit.part.trim() } : {}) };
         }
       }
-      return { ...rest, ...(action.years === 3 ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+      return { ...rest, ...(action.years === DEFAULT_LICENSE_YEARS ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setExistingCables": {
       if (!["each", "device", "off"].includes(action.rows)) throw new PlotDocumentError("Existing cable rows are each, device or off");
@@ -4835,7 +4835,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
-    ...(LICENSE_YEARS.includes(raw.licenseYears as LicenseYears) && raw.licenseYears !== 3 ? { licenseYears: raw.licenseYears as LicenseYears } : {}),
+    ...((years) => (years ? { licenseYears: years } : {}))(savedLicenseYears(raw.licenseYears, createdAt)),
     ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
     ...(isRecord(raw.licenseEdits) ? { licenseEdits: Object.fromEntries(Object.entries(raw.licenseEdits).flatMap(([part, edit]) => (isRecord(edit) ? [[part, { ...(typeof edit.qty === "number" && Number.isInteger(edit.qty) && edit.qty >= 0 ? { qty: edit.qty } : {}), ...(typeof edit.part === "string" && edit.part.trim() ? { part: edit.part.trim() } : {}) }]] : []))) } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),

@@ -23,7 +23,8 @@ function job(): PlotDocument {
 describe("the BOM's Head End follows the wall layout", () => {
   it("lists the rack, cable manager, patch panel, switch, PDU and UPS, each by others or not as the layout says", () => {
     const rows = headEnd(job());
-    for (const words of ["RACK-1-01|Network|", "Cable Manager|Network|2RU Horizontal Cable Manager|Panduit|NM2|1", "PP-1|Network|", "SW-MDF|Network|"]) expect(rows.some((row) => row.startsWith(words))).toBe(true);
+    // The cable manager prints its tag, HCM-1 (KAL-627, Somerset job 07 gap 17).
+    for (const words of ["RACK-1-01|Network|", "HCM-1|Network|2RU Horizontal Cable Manager|Panduit|NM2|1", "PP-1|Network|", "SW-MDF|Network|"]) expect(rows.some((row) => row.startsWith(words))).toBe(true);
     // The owner's network (the default) brings the owner's PDU and UPS: nothing EDC buys, so not listed (hub jobs 107, 111).
     for (const words of ["PDU-1|", "UPS-1|"]) expect(rows.some((row) => row.startsWith(words))).toBe(false);
   });
@@ -45,6 +46,6 @@ describe("the iPad desk station (ClickUp rebuild S26-7)", () => {
     const rows = bomSchedule(doc).groups.flatMap((group) => group.rows.map((row) => `${group.heading}|${row.cells.join("|")}`));
     expect(rows.some((row) => /^Blocks\|DS\|Intercom\|.*\|Verkada\|ACCX-TBL-3\|1\|/.test(row))).toBe(true);
     expect(rows.some((row) => /^Parts\|DS\|Intercom\|Stouchi Tablet Stand\|Verkada\|ACCX-TBL-STD-1\|1\|/.test(row))).toBe(true);
-    expect(rows.some((row) => /^Licenses\|DS\|Intercom\|Verkada 3-Year Desk Station License, Capacity Increase\|Verkada\|LIC-TX-3Y-CAP\|1\|/.test(row))).toBe(true);
+    expect(rows.some((row) => /^Licenses\|DS\|Intercom\|Verkada 5-Year Desk Station License, Capacity Increase\|Verkada\|LIC-TX-5Y-CAP\|1\|/.test(row))).toBe(true);
   });
 });

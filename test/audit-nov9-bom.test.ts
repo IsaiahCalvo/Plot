@@ -71,7 +71,7 @@ describe("Nov 9 audit: closet and BOM parts", { timeout: 240000 }, () => {
     await ok("job", "new", JOB, "--name", "Alarm");
     await ok("device", "add", JOB, "--block", "BP", "--sheet", "B01", "--at", "4,8", "--typical", "I1");
     await ok("device", "add", JOB, "--block", "BP", "--sheet", "B01", "--at", "8,8", "--typical", "I1");
-    const line = has(JOB, "Licenses", /LIC-BX-MA-3Y-CAP/);
+    const line = has(JOB, "Licenses", /LIC-BX-MA-5Y-CAP/);
     expect(line.length).toBe(1);
     expect(line[0]!.split(" | ").slice(5)).toEqual(["1", "2 Blocks"]);
   });

@@ -19,7 +19,7 @@ import { deviceField } from "../device.ts";
  * door license for it; Hillsdale's scope does, and the rule follows it), the BP52 panel LIC-BX-MA-3Y-CAP, and its ACC-CEL-LTE-2 communicator
  * LIC-BX-CEL-3Y-CAP ("Cellular Backup License for BP32 or ACC-CEL-LTE-2"), and each
  * iPad desk station LIC-TX-3Y-CAP (Hillsdale's calc buys LIC-TX-10Y-CAP).
- * EDC's term is three years unless the job picks another (`plot schedule licenses`); the names and descriptions are Verkada's.
+ * EDC's term is five years unless the job picks another (license-years.ts) (`plot schedule licenses`); the names and descriptions are Verkada's.
  * The Advanced Video Alarms license is one per site, however many BP52s the site has (Cape May PD's alarms
  * calc: "License for 1 Site" for two panels; Nov 9 audit A-8). Plot's site is the Device's building.
  *
@@ -125,7 +125,7 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
   // The job lists no licenses (`plot schedule licenses <job> none`).
   if ((host as { readonly licensesOff?: true }).licensesOff) return [];
   const lines = new Map<string, { part: string; description: string; maker: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; sites?: Set<string> }>();
-  // The job's license term (Camden gap 5); EDC's default is three years.
+  // The job's license term (Camden gap 5); EDC's default is five years (license-years.ts).
   const years = licenseYearsOf(host as { readonly licenseYears?: LicenseYears });
   const add = (license: License, device: Device, code: string, system: BomSystem): void => {
     const line = lines.get(license.part) ?? { part: license.part, description: license.description, maker: license.maker ?? "Verkada", qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };

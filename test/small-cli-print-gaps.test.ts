@@ -81,9 +81,9 @@ describe("cover basis (Camden gap 13)", () => {
 
 describe("licenses (Camden gap 5, Kent 9)", () => {
   it("sets the job's term and refuses one Verkada does not sell", async () => {
-    expect((await ok("schedule", "licenses", JOB)).years).toBe(3);
-    await ok("schedule", "licenses", JOB, "5");
     expect((await ok("schedule", "licenses", JOB)).years).toBe(5);
+    await ok("schedule", "licenses", JOB, "3");
+    expect((await ok("schedule", "licenses", JOB)).years).toBe(3);
     expect((await fails("schedule", "licenses", JOB, "4")).error).toMatch(/1, 3, 5 or 10 years/);
   });
 });
