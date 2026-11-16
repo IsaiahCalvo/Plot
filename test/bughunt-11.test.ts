@@ -6,7 +6,8 @@ import { SET_SCHEDULE_KINDS, rowCount, setScheduleOf } from "../src/document/set
 import { landAllPlans } from "../src/document/land-all.ts";
 
 const SITE = readFileSync("site.html", "utf8");
-const GUARD = /<script>([\s\S]*?)<\/script>/.exec(SITE)![1]!;
+// The load guard, not the first inline script: the Appearance script (KAL-663) sits before it in the head.
+const GUARD = [...SITE.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!).find((code) => code.includes("unhandledrejection"))!;
 
 type Node = { tagName: string; className: string; textContent: string; children: Node[]; attrs: Record<string, string>; onclick?: () => void };
 /** Just enough of a page for the inline guard: #app, body, and the listeners it adds. */

@@ -41,7 +41,8 @@
   background: var(--hairline-mid);
 }
 
-/* Primary: #0066ff, white, hover #0a50ba. A dialog footer's bare buttons are
+/* Primary: the coral, with its own hover and pressed steps (suite rule, "One
+   look for every control"). A dialog footer's bare buttons are
    primary unless marked `.secondary`; a `.p-btn` there keeps its own kind. */
 .p-btn.is-primary,
 .dialog-actions button:not(.secondary, .p-btn),

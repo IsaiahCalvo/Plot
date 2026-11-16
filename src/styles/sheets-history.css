@@ -843,8 +843,9 @@ body.is-row-drag .sl-drop-hint {
   overflow: visible;
 }
 
+/* Over the photo, so these take the paper's fixed ink and white, never the mode's. */
 .wpt-over .wpt-shade {
-  fill: color-mix(in srgb, var(--ink) 35%, transparent);
+  fill: color-mix(in srgb, var(--paper-ink) 35%, transparent);
 }
 
 .wpt-over .wpt-area {
@@ -867,15 +868,16 @@ body.is-row-drag .sl-drop-hint {
   stroke-dasharray: 6 4;
 }
 
+/* EDC's boxes stay blue, so they stand off the red existing gear ("shown in blue"). */
 .wpt-over .wpt-edc {
-  fill: color-mix(in srgb, var(--accent) 25%, transparent);
-  stroke: var(--accent);
+  fill: color-mix(in srgb, var(--select) 25%, transparent);
+  stroke: var(--select);
 }
 
 .wpt-over .wpt-label {
   fill: var(--paper);
   paint-order: stroke;
-  stroke: color-mix(in srgb, var(--ink) 70%, transparent);
+  stroke: color-mix(in srgb, var(--paper-ink) 70%, transparent);
   stroke-width: 0.25em;
   font-family: var(--font-ui);
   pointer-events: none;

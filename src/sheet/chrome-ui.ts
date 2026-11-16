@@ -3,6 +3,7 @@ import { allSheets } from "../document/sheet.ts";
 import { icon, renderIconSpriteHtml } from "../shell/icons.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
+import { appearanceRowHtml } from "../shell/appearance.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -119,6 +120,8 @@ export function renderFileMenuHtml(input: {
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-open-shortcuts>${icon("keyboard")}<span>Keyboard shortcuts</span><kbd>${keyText("shortcuts")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
+        <div class="menu-rule"></div>
+        ${appearanceRowHtml()}
       </div>
     </div>`;
 }

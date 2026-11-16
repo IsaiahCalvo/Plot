@@ -361,7 +361,7 @@
   flex: none;
   width: 5px;
   height: 14px;
-  border: 1px solid var(--paper);
+  border: 1px solid var(--chrome);
   border-radius: 2px;
   background: var(--ink-faint);
   box-shadow: 0 0 0 1px var(--hairline-mid);
@@ -859,7 +859,7 @@ span.cat-fold {
   border-radius: 4px;
   font: inherit;
   color: var(--ink-body);
-  background: var(--paper);
+  background: var(--chrome);
   outline: none;
 }
 
@@ -1511,7 +1511,7 @@ span.cat-fold {
 .sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown {
   padding-right: 26px;
   white-space: nowrap;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  background-image: var(--glyph-cell-drop);
   background-position: right 9px center;
   background-size: 12px 12px;
   background-repeat: no-repeat;
@@ -1519,7 +1519,7 @@ span.cat-fold {
 
 .sc-grid .jss_worksheet > tbody > tr:hover > td.jss_dropdown,
 .sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown.highlight-selected {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  background-image: var(--glyph-cell-drop-hover);
 }
 
 /* A pick cell its row can't take (a door no board takes) shows no arrow. */
@@ -1643,7 +1643,7 @@ span.cat-fold {
   border-radius: 0;
   outline: 0;
   background-color: transparent;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%230066ff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5l3-3 3 3'/%3E%3C/svg%3E");
+  background-image: var(--glyph-cell-drop-open);
   background-position: right 9px center;
   background-size: 12px 12px;
   background-repeat: no-repeat;
@@ -1719,7 +1719,7 @@ span.cat-fold {
 .jss_worksheet .jdropdown-default .jdropdown-selected,
 .jss_worksheet .jdropdown-default .jdropdown-selected:hover {
   background-color: transparent;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%230066ff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.3l2.7 2.7L11 4.6'/%3E%3C/svg%3E");
+  background-image: var(--glyph-list-tick);
   background-position: right 9px center;
   background-size: 14px 14px;
   background-repeat: no-repeat;

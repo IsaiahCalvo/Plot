@@ -4,7 +4,15 @@
    border, shadow and motion in the chrome. Token names are kept from version 2
    so every stylesheet picks up the new values; new names are added below them.
    The paper tokens (--paper, --font-paper, --record, --paper-ink) print and do
-   not follow Rayon. */
+   not follow Rayon.
+
+   Colour (KAL-663, docs/suite/SUITE-RULES.md "One colour set"): grey and
+   coral, light and dark. The light values come first and are the default;
+   the dark values sit under html[data-theme="dark"], which
+   src/shell/appearance.ts sets before the first paint. The paper never
+   follows the theme: in dark mode every paper surface takes the light values
+   back (the "paper keeps light" list below), so ink drawn on white stays
+   dark ink on white. */
 
 @font-face {
   font-family: "Geist";
@@ -23,74 +31,9 @@
 }
 
 :root {
-  /* Surfaces */
+  /* Drawing content. These print; they are not interface tokens, and no
+     theme changes them. */
   --paper: #ffffff;
-  --desk: #f4f4f6;
-  --chrome: #ffffff;
-  --panel: #ffffff;
-  --fill: #f5f5f5;
-  --fill-soft: #f9f9f9;
-  --hairline: #f0f0f0;
-  --hairline-mid: #ececec;
-  --hairline-strong: #d4d4d4;
-
-  /* Ink */
-  --ink: #131313;
-  --ink-strong: #363636;
-  --ink-body: #4b4b4b;
-  --ink-muted: #737373;
-  --ink-faint: #999999;
-  --ink-inverse: #ffffff;
-
-  /* Accent: one, and only one */
-  --accent: #0066ff;
-  --accent-hover: #0a50ba;
-  --accent-wash: #f0f5fc;
-  --accent-soft: #c6d9f6;
-  --accent-mid: #69a1f5;
-  /* A control's hover and pressed fill on an all-blue strip (edit-mode.css). */
-  --on-accent-hover: #ffffff29;
-  --on-accent-pressed: #ffffff40;
-  --focus-ring: 0 0 0 2px #9fc1f4;
-
-  /* One look for every control (docs/suite/SUITE-RULES.md, KAL-657; applied by
-     states.css). Hover is --fill. Pressed is one step darker than every hover
-     in the chrome, so a press never reads as a hover. A coloured button keeps
-     its own three steps: --accent, --accent-hover, --accent-press. */
-  --pressed: #e0e0e0;
-  --accent-press: #0d3b80;
-  --error-hover: #b42318;
-  --error-press: #912018;
-  /* Something a drag can land on: the selected fill plus this outline. */
-  --drop-outline: 2px solid var(--accent);
-  /* A picked-up row or tab: one solid fill, a soft shadow, 6px corners. */
-  --drag-lift-bg: var(--accent-wash);
-  --drag-lift-shadow: 0 0 0 0.5px #00000008, 0 2px 6px #0000001a, 0 8px 24px #0000001f;
-  --drag-lift-radius: 6px;
-
-  /* Semantic: one set */
-  --ok: #1f7a4d;
-  --warn: #9a5b00;
-  --error: #d92d20;
-  /* A damaged job's badge in the Open list: the error hue at a wash, as --accent-wash is to --accent */
-  --error-wash: #fdeceb;
-  /* Something cut by the Viewport's frame, in the Markups list: the warn hue at a wash */
-  --warn-wash: #fdf4e3;
-
-  /* On-canvas feedback (interface, does not print) */
-  --select: #3b82f6;
-  /* Selection handles, Survey's look (handle-kit.ts): white center, blue ring, grey stem */
-  --handle-fill: var(--paper);
-  --handle-ring: var(--select);
-  --handle-hover: var(--accent-wash);
-  --handle-stem: var(--hairline-strong);
-  --handle-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.18));
-  --snap-mark: #8b5cf6;
-  --guide: #e11d74;
-  --marquee-fill: rgba(0, 102, 255, 0.04);
-  --marquee-line: #99befb;
-
-  /* Drawing content. These print; they are not interface tokens. */
   --record: #c41212;
   --paper-ink: #111111;
   --underlay-gray: #7b8290;
@@ -109,18 +52,203 @@
   --shadow-text-lift: 0 0.5px 3px rgb(0 0 0 / 0.18);
   --shadow-drag-ghost: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 
+  /* On-canvas feedback (interface, does not print). It sits on white paper
+     and stays blue in both modes, so it stands off coral marks and red
+     clouds (suite rule: "What the theme never paints"). */
+  --select: #3b82f6;
+  /* Selection handles, Survey's look (handle-kit.ts): white center, blue ring, grey stem */
+  --handle-fill: #ffffff;
+  --handle-ring: var(--select);
+  --handle-hover: #f0f5fc;
+  --handle-stem: #d4d4d4;
+  --handle-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.18));
+  --snap-mark: #8b5cf6;
+  --guide: #e11d74;
+  --marquee-fill: rgba(0, 102, 255, 0.04);
+  --marquee-line: #99befb;
+}
+
+/* Light: the default, and what the paper keeps in dark mode. The suite name
+   for each value is in the comment beside it. */
+:root,
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) {
+  color-scheme: light;
+
+  /* Surfaces */
+  --desk: #f4f4f6; /* ground */
+  --chrome: #ffffff; /* panel */
+  --panel: #ffffff; /* panel */
+  --fill: #f5f5f5; /* raised: a field, and the one hover fill */
+  --fill-soft: #f9f9f9; /* half a step between panel and raised */
+  /* One look for every control (docs/suite/SUITE-RULES.md, KAL-657; applied by
+     states.css). Hover is --fill. Pressed is one step darker than every hover
+     in the chrome, so a press never reads as a hover. A coloured button keeps
+     its own three steps: --accent, --accent-hover, --accent-press. */
+  --pressed: #e0e0e0;
+  --hairline: #f0f0f0;
+  --hairline-mid: #ececec; /* line */
+  --hairline-strong: #d4d4d4; /* line-strong */
+  --edge: #8a8a8f; /* edge */
+
+  /* Ink */
+  --ink: #131313; /* text */
+  --ink-strong: #363636;
+  --ink-body: #4b4b4b; /* text-2 */
+  --ink-muted: #666666; /* text-3 */
+  --ink-faint: #8a8a8f; /* edge: faint words that still read */
+  --ink-inverse: #ffffff; /* on-coral */
+
+  /* Accent: coral, and only coral */
+  --accent: #ba4f2c; /* coral */
+  --accent-hover: #a64525; /* coral-hover */
+  --accent-press: #8f3a1e; /* coral-pressed */
+  --error-hover: #b42318;
+  --error-press: #912018;
+  /* Something a drag can land on: the selected fill plus this outline. */
+  --drop-outline: 2px solid var(--accent);
+  /* A picked-up row or tab: one solid fill, a soft shadow, 6px corners. */
+  --drag-lift-bg: var(--accent-wash);
+  --drag-lift-shadow: 0 0 0 0.5px #00000008, 0 2px 6px #0000001a, 0 8px 24px #0000001f;
+  /* coral-wash, laid on the panel so it is solid: a pinned grid cell or a picked row covers what
+     scrolls under it. */
+  --accent-wash: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  /* Two tints of the coral over a panel, for a soft ring and a firmer one. */
+  --accent-soft: color-mix(in srgb, var(--accent) 28%, var(--panel));
+  --accent-mid: color-mix(in srgb, var(--accent) 60%, var(--panel));
+  /* A control's hover and pressed fill on an all-coral strip (edit-mode.css). */
+  --on-accent-hover: #ffffff29;
+  --on-accent-pressed: #ffffff40;
+  --focus-ring: 0 0 0 2px var(--accent-mid);
+
+  /* Semantic: one set */
+  --ok: #1f7a4d;
+  --warn: #9a5b00;
+  --error: #d92d20; /* danger */
+  --error-text: #b42318; /* danger-text */
+  /* A damaged job's badge in the Open list: the error hue at a wash, as --accent-wash is to --accent */
+  --error-wash: #fdeceb;
+  /* Something cut by the Viewport's frame, in the Markups list: the warn hue at a wash */
+  --warn-wash: #fdf4e3;
+
   /* Version 1's form palette, still under the landing's legacy forms
-     (base.css). Kept by name; nothing new should use it. */
-  --legacy-ink: #1d2531;
-  --legacy-accent: #0f61b5;
-  --legacy-accent-hover: #1376d4;
-  --legacy-focus: #8aa8c4;
-  --named: #dce6f2;
-  --legacy-desk: #f4f7fb;
+     (base.css). Kept by name, on the one colour set; nothing new should use it. */
+  --legacy-ink: var(--ink);
+  --legacy-accent: var(--accent);
+  --legacy-accent-hover: var(--accent-hover);
+  --legacy-focus: var(--accent-mid);
+  --named: var(--accent-wash);
+  --legacy-desk: var(--desk);
 
   /* Rayon's --ds-color-neutral-300, the ScrollArea thumb. */
   --scroll-thumb: #d4d4d4;
+  --scroll-track-hover: rgba(0, 0, 0, 0.1);
 
+  /* Borders */
+  --bd-hairline: 1px solid var(--hairline);
+  --bd-frame: 1px solid var(--hairline-mid);
+  --bd-active: 1px solid var(--accent);
+
+  /* Elevation: one float shadow for every floating surface */
+  --shadow-float: 0 0 0 0.5px #00000008, 0 1px 3px #0000000d, 0 2px 10px #0000001a;
+  --shadow-popover: var(--shadow-float);
+  --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
+  --overlay: rgba(0, 0, 0, 0.1);
+  --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
+
+  /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
+     colour name, so each mode carries its own copy; the grid only names the glyph. */
+  --glyph-cell-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23ba4f2c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5l3-3 3 3'/%3E%3C/svg%3E");
+  --glyph-list-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%23ba4f2c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.3l2.7 2.7L11 4.6'/%3E%3C/svg%3E");
+  --glyph-sort: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3C/svg%3E");
+  --glyph-sort-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ba4f2c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
+  --glyph-sort-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ba4f2c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --glyph-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%23c8c8c8'/%3E%3Cpath d='m5 6.5 3 3 3-3' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --glyph-filter-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%23ba4f2c'/%3E%3Cpath d='M4 4.5h8L9 8.2V11.5l-2 1V8.2z' stroke='%23ba4f2c' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Dark: Walkthru's own greys and its coral. A float takes a line ring, since
+   a shadow alone is weak on a dark ground. `.theme-chrome` puts the dark set
+   back on a piece of chrome that sits inside the paper. */
+html[data-theme="dark"],
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) .theme-chrome {
+  color-scheme: dark;
+
+  --desk: #131315; /* ground */
+  --chrome: #1c1c1e; /* panel */
+  --panel: #1c1c1e; /* panel */
+  --fill: #242426; /* raised */
+  --fill-soft: #202022; /* half a step between panel and raised */
+  --pressed: #131315; /* ground: the one pressed fill */
+  --hairline: #2c2c2f; /* line */
+  --hairline-mid: #2c2c2f; /* line */
+  --hairline-strong: #3f3f43; /* line-strong */
+  --edge: #737378; /* edge */
+
+  --ink: #e8e7e2; /* text */
+  --ink-strong: #e8e7e2; /* text */
+  --ink-body: #d2d1cc; /* text-2 */
+  --ink-muted: #9a9a97; /* text-3 */
+  --ink-faint: #737378; /* edge */
+  --ink-inverse: #131315; /* on-coral */
+
+  --accent: #e07a5e; /* coral */
+  --accent-hover: #e89179; /* coral-hover */
+  --accent-press: #c7634a; /* coral-pressed */
+  --error-hover: #f87171;
+  --error-press: #dc2626;
+  --drop-outline: 2px solid var(--accent);
+  --drag-lift-bg: var(--accent-wash);
+  --drag-lift-shadow: 0 0 0 1px #2c2c2f, 0 2px 6px #00000059, 0 8px 24px #00000073;
+  --accent-wash: color-mix(in srgb, var(--accent) 15%, var(--panel)); /* coral-wash, solid on the panel */
+  --accent-soft: color-mix(in srgb, var(--accent) 28%, var(--panel));
+  --accent-mid: color-mix(in srgb, var(--accent) 60%, var(--panel));
+  --on-accent-hover: #ffffff29;
+  --on-accent-pressed: #ffffff40;
+  --focus-ring: 0 0 0 2px var(--accent-mid);
+
+  --ok: #8baa6e;
+  --warn: #d4a54a;
+  --error: #ef4444; /* danger */
+  --error-text: #f87171; /* danger-text */
+  --error-wash: color-mix(in srgb, var(--error) 15%, var(--panel));
+  --warn-wash: color-mix(in srgb, var(--warn) 15%, var(--panel));
+
+  --legacy-ink: var(--ink);
+  --legacy-accent: var(--accent);
+  --legacy-accent-hover: var(--accent-hover);
+  --legacy-focus: var(--accent-mid);
+  --named: var(--accent-wash);
+  --legacy-desk: var(--desk);
+
+  --scroll-thumb: #3f3f43;
+  --scroll-track-hover: rgba(255, 255, 255, 0.1);
+
+  --bd-hairline: 1px solid var(--hairline);
+  --bd-frame: 1px solid var(--hairline-mid);
+  --bd-active: 1px solid var(--accent);
+
+  --shadow-float: 0 0 0 1px #2c2c2f, 0 1px 3px #00000059, 0 4px 14px #00000073;
+  --shadow-popover: var(--shadow-float);
+  --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
+  --overlay: rgba(0, 0, 0, 0.5);
+  --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
+
+  /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
+     colour name, so each mode carries its own copy; the grid only names the glyph. */
+  --glyph-cell-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%235c5c5a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%239a9a97' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  --glyph-cell-drop-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23e07a5e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5l3-3 3 3'/%3E%3C/svg%3E");
+  --glyph-list-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%23e07a5e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.3l2.7 2.7L11 4.6'/%3E%3C/svg%3E");
+  --glyph-sort: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23737378' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3C/svg%3E");
+  --glyph-sort-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e07a5e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
+  --glyph-sort-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23e07a5e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --glyph-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%233f3f43'/%3E%3Cpath d='m5 6.5 3 3 3-3' stroke='%239a9a97' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --glyph-filter-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%23e07a5e'/%3E%3Cpath d='M4 4.5h8L9 8.2V11.5l-2 1V8.2z' stroke='%23e07a5e' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+:root {
   /* Type: Geist, 12/16 everywhere in the chrome, 9 for badges */
   --font-ui: "Geist", system-ui, "Segoe UI", Roboto, -apple-system, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
@@ -177,17 +305,6 @@
   --r-chip: 20px;
   --r-thumb: 999px;
 
-  /* Borders */
-  --bd-hairline: 1px solid var(--hairline);
-  --bd-frame: 1px solid var(--hairline-mid);
-  --bd-active: 1px solid var(--accent);
-
-  /* Elevation: one float shadow for every floating surface */
-  --shadow-float: 0 0 0 0.5px #00000008, 0 1px 3px #0000000d, 0 2px 10px #0000001a;
-  --shadow-popover: var(--shadow-float);
-  --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
-  --overlay: rgba(0, 0, 0, 0.1);
-
   /* Frame geometry */
   --h-title-bar: 44px;
   --h-tool-bar: 48px;
@@ -219,7 +336,6 @@
   --scroll-inset: 2px;
   --scroll-hit: 22px;
   --scroll-hold: 700ms;
-  --scroll-track-hover: rgba(0, 0, 0, 0.1);
   --dur-scroll-track: 160ms;
 
   /* Motion: popovers fade and slide 3px in 75ms */
@@ -228,6 +344,7 @@
      neighbours open the gap, and the dropped item settles, in --motion-drag. */
   --motion-state: 150ms;
   --motion-drag: 200ms;
+  --drag-lift-radius: 6px;
   --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
   --dur-fast: 75ms;
   --dur-fade: 75ms;
@@ -245,7 +362,6 @@
   /* Title block Expand (title-block-expand.css): the copy's flight, and the
      dim and blur over the Sheet behind it. */
   --dur-expand: 280ms;
-  --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
   --blur-canvas: 3px;
 }
 

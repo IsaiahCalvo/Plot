@@ -1393,6 +1393,24 @@ label.dock-btn {
   flex: 1 1 auto;
 }
 
+/* Appearance (appearance.ts): its name, then Light, Dark and Match system across the menu. */
+.menu-appearance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-15);
+  padding: var(--sp-1) var(--sp-2) var(--sp-15);
+  color: var(--ink);
+}
+
+.menu-appearance .ic {
+  color: var(--ink-body);
+}
+
+.menu-appearance .p-seg {
+  flex: 1 0 100%;
+}
+
 #app .menu-item[aria-current="true"] {
   color: var(--accent);
 }
