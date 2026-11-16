@@ -13,3 +13,4 @@
 ## FIXED (KAL-606 hand-fix thread, Nov 16)
 
 2. Fixed: each building numbers its own tags from 01 (KAL-632, 8bebe6e4), so the Riverview door is CR-1-01. An own-site Sheet with no building typed counts as its own school too. Test: test/rebuild-gaps-163-tags.test.ts.
+3. Fixed: `device photo --rotate 90|180|270` turns a photo stored on its side (with --file, or alone on the photo already there; 0 undoes it). The photo page fits it turned and prints it turned in the PDF and on screen. Test: test/rebuild-gaps-156-photo.test.ts.

@@ -55,7 +55,7 @@ export function drawFrontItems(page: PdfPageBuilder, items: readonly FrontItem[]
       }
       case "picture": {
         const image = imageFromBytes({ mimeType: item.image.mimeType, bytes: decodeUnderlayBytes(item.image.bytesBase64) });
-        if (image) page.imageIn({ xIn: view.x + item.x, yIn: view.y + item.y, wIn: item.w, hIn: item.h, widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace });
+        if (image) page.imageIn({ xIn: view.x + item.x, yIn: view.y + item.y, wIn: item.w, hIn: item.h, widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace, ...(item.turn ? { turn: item.turn } : {}) });
         break;
       }
       case "hint":
