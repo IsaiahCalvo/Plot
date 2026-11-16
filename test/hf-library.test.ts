@@ -6,6 +6,8 @@ import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
 import { EDC_R24 } from "../src/document/typical-gen/presets/camera-mounts.ts";
 import { READER_ELEVATOR } from "../src/document/typical-gen/presets/reader-elevator.ts";
 import { DOOR_VERKADA_TD53_OPERATOR } from "../src/document/typical-gen/presets/door-verkada-td53-operator.ts";
+import { DOOR_WIRELESS_C5, DOOR_WIRELESS_C6, DOOR_WIRELESS_C7, DOOR_WIRELESS_C8 } from "../src/document/typical-gen/presets/door-wireless-schlage-more.ts";
+import { trimModelOf } from "../src/document/typical-gen/door-lock-art.ts";
 
 /** Passes the circuit checker and draws. */
 function checksAndDraws(spec: TypicalSpec) {
@@ -13,7 +15,7 @@ function checksAndDraws(spec: TypicalSpec) {
   expect(generateTypical(spec).drawing).toBeTruthy();
 }
 
-type LibTypical = { family: string; number: number; title: string; parts: { key: number; description: string; maker: string; partNumber: string; byOthers: boolean }[] };
+type LibTypical = { family: string; number: number; title: string; operation: { ingress: string }; parts: { key: number; description: string; maker: string; partNumber: string; byOthers: boolean }[] };
 const lib = () => (builtinTypicalsLibrary() as unknown as { typicals: LibTypical[] }).typicals;
 const byCode = (code: string) => lib().find((t) => `${t.family}${t.number}` === code);
 
@@ -54,5 +56,32 @@ describe("KAL-622: automatic door operator", () => {
     const e1 = DOOR_VERKADA_TD53_OPERATOR.cables.find((c) => c.label === "OP-D-xx-yy")!;
     expect(e1.conductors.flatMap((c) => c.to.map((t) => `${c.color}:${t.part}.${t.terminal}`))).toEqual(["Red:OP.Open", "Black:OP.Open Com"]);
     checksAndDraws(DOOR_VERKADA_TD53_OPERATOR);
+  });
+});
+
+/** KAL-622 item 1: Schlage wireless doors built by hand (Avon job 05 gap 3, Manchester job 32 gap 10, Montgomery job 81 gap 2). */
+describe("KAL-622: more Schlage wireless doors", () => {
+  it.each([
+    ["C5", DOOR_WIRELESS_C5, "NDEB"],
+    ["C6", DOOR_WIRELESS_C6, "AD-400-993R-70-MT"],
+    ["C7", DOOR_WIRELESS_C7, "AD-400-993R-70-MT"],
+    ["C8", DOOR_WIRELESS_C8, "AD-400-CY-70-MT"],
+  ] as const)("ships %s with no cable, checked and drawn", (code, spec, partNumber) => {
+    const t = byCode(code)!;
+    expect(t.parts.map((p) => p.partNumber)).toContain(partNumber);
+    expect(spec.cables).toEqual([]);
+    checksAndDraws(spec);
+  });
+  it("draws the NDE's own trim, not the LE's", () => {
+    expect(trimModelOf(DOOR_WIRELESS_C5.parts.find((p) => p.id === "LK"))).toBe("schlage/NDE");
+  });
+  it("hangs the exit trim and its bar on the active leaf of the pair, at the bar's height", () => {
+    const c7 = DOOR_WIRELESS_C7;
+    expect(c7.context).toMatchObject({ opening: "pair" });
+    expect(c7.parts.every((p) => p.leaf === "active")).toBe(true);
+    expect(c7.parts.find((p) => p.id === "LK")!.mount).toEqual({ heightIn: 40, ref: "floor" });
+  });
+  it("names the PIM400-1501 hub (Type M12) on C8", () => {
+    expect(byCode("C8")!.operation.ingress).toContain("PIM400-1501, Type M12");
   });
 });

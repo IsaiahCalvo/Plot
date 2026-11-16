@@ -28,6 +28,9 @@ const TRIMS: Readonly<Record<string, Trim>> = {
   // Schlage LE data sheet 111389 p.2 (stencil schlage/LE, Addison trim): outside 2.125 x 9.53, inside 3.000 x 10.747,
   // lever hub on each escutcheon's centre line, at the lever's middle; mortise lock, 2-3/4" backset (same sheet).
   "schlage/LE": { hub: { front: [1.06, 7.23], back: [4.61, 8.41] }, lever: { front: 1, back: -1 }, backsetIn: 2.75 },
+  // Schlage NDE data sheet (stencil schlage/NDE): outside 3.66 x 4.94, inside 3.59 x 7.20, lever hub read off the
+  // stencil at the rose's centre; 2-3/4" standard backset (same sheet). Montgomery CC, hub job 81 gap 2.
+  "schlage/NDE": { hub: { front: [4.58, 3.08], back: [1.8, 2.78] }, lever: { front: -1, back: 1 }, backsetIn: 2.75 },
 };
 
 /**
@@ -42,6 +45,7 @@ export function trimModelOf(part: PartSpec | undefined): string | null {
   const words = `${part.productId ?? ""} ${part.keyText ?? ""}`;
   if (!/schlage/i.test(words)) return null;
   if (/\bAD-?400\b/i.test(words)) return "schlage/AD-400";
+  if (/\bNDE(B|BSi)?\b/.test(words)) return "schlage/NDE";
   if (/\bLE[BM]?\b/.test(words)) return "schlage/LE";
   return null;
 }

@@ -23,6 +23,8 @@ import { DOOR_WIRELESS_C4, GATEWAY_M16 } from "./typical-gen/presets/door-wirele
 import { GATEWAY_M12 } from "./typical-gen/presets/gateway-pim1501.ts";
 import { SERVER_M13 } from "./typical-gen/presets/server-shelf.ts";
 import { DOOR_WIRELESS_C3 } from "./typical-gen/presets/door-wireless-le.ts";
+import { DOOR_WIRELESS_C5, DOOR_WIRELESS_C6, DOOR_WIRELESS_C7, DOOR_WIRELESS_C8 } from "./typical-gen/presets/door-wireless-schlage-more.ts";
+import type { TypicalSpec } from "./typical-gen/types.ts";
 import { DOOR_MONITOR_E1, DOOR_MONITOR_E2 } from "./typical-gen/presets/door-monitor-e1.ts";
 
 /**
@@ -177,6 +179,40 @@ const BUILTIN_C4: Typical = {
   wiring: DOOR_WIRELESS_C4,
 };
 
+/** A battery lock door with no cable: operation from the spec's first three notes, the rest as notes (as C1 and C3). */
+function wirelessDoor(number: number, subtitle: string, parts: TypicalPart[], spec: TypicalSpec): Typical {
+  const [ingress = "", egress = "", fireAlarm = ""] = (spec.notes?.paragraphs ?? []).map((p) => p.replace(/^[A-Za-z ]+: /, ""));
+  const id = `lib-door-c${number}`;
+  return {
+    id, kind: "door", family: "C", number, title: "Layout and Wiring", subtitle,
+    drawing: { kind: "generated", generator: "typical-gen", spec: null },
+    parts, operation: { ingress, egress, fireAlarm },
+    notes: (spec.notes?.paragraphs ?? []).slice(3),
+    defaultCable: { kind: "none" }, cableLabelRule: "", pinned: false,
+    library: { id, version: 1 }, wiring: spec,
+  };
+}
+
+const TRIM_ROWS = [
+  part(1, "Door Position Switch, lock option DPS, wired to the trim"),
+  part(2, "Wireless Exit Trim with Card Reader for an Exit Device, 4 AA Batteries (6 VDC) (993S on surface vertical rods, 993M on mortise)", "Schlage", "AD-400-993R-70-MT"),
+  part(3, "Exit Device with Low-Current REX Switch (RX-LC)", "Von Duprin", "98/99 with RX-LC", true),
+];
+
+/** C5 to C8: the Schlage wireless doors jobs 05, 32 and 81 built by hand (KAL-622; sources in door-wireless-schlage-more.ts). */
+const BUILTIN_SCHLAGE_MORE: readonly Typical[] = [
+  wirelessDoor(5, "Wireless Lock on its Gateway (Schlage NDE ENGAGE Cylindrical, Type M10)", [
+    part(1, "Door Position Sensor, built into the NDE lock"),
+    part(2, "Wireless Lock, NDE Cylindrical with ENGAGE, Card Reader, REX and Door Position Sensor, 4 AA Batteries (Function and Lever per Door Hardware Schedule)", "Schlage", "NDEB", true),
+  ], DOOR_WIRELESS_C5),
+  wirelessDoor(6, "Wireless Exit Trim on an Exit Device (Schlage AD-400-993, Type M4)", TRIM_ROWS, DOOR_WIRELESS_C6),
+  wirelessDoor(7, "Wireless Exit Trim on a Pair of Doors (Schlage AD-400-993, Type M4)", TRIM_ROWS, DOOR_WIRELESS_C7),
+  wirelessDoor(8, "Wireless Lock on its Hub with Controller (Schlage AD-400, PIM400-1501, Type M12)", [
+    part(1, "Door Position Switch, lock option DPS"),
+    part(2, "Wireless Lock with Card Reader, REX and Door Position Switch, 4 AA Batteries (6 VDC)", "Schlage", "AD-400-CY-70-MT"),
+  ], DOOR_WIRELESS_C8),
+];
+
 /** M16: the WH32 hub for AL54 locks, on the ceiling or wall near them, one L6 to the AC12's reader port. */
 const BUILTIN_M16: Typical = systemTypical(GATEWAY_M16, "misc", "Wireless Lock Gateway (Verkada WH32 Hub for AL54 Locks)", ["Verkada"]);
 
@@ -233,7 +269,7 @@ export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_A33, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, BUILTIN_E1, BUILTIN_E2, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M19, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_A33, BUILTIN_B6, BUILTIN_B7, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_C3, BUILTIN_C4, ...BUILTIN_SCHLAGE_MORE, BUILTIN_E1, BUILTIN_E2, BUILTIN_M4, BUILTIN_M10, BUILTIN_M16, BUILTIN_M17, BUILTIN_M18, BUILTIN_M19, BUILTIN_M12, BUILTIN_M13, ...BUILTIN_SENSORS, ...BUILTIN_ALARM_CELLULAR, ...BUILTIN_RADIOS, ...BUILTIN_SOLAR, BUILTIN_N1, ...BUILTIN_VERKADA_CAMERAS, ...BUILTIN_IPRO_CAMERAS, ...BUILTIN_HANWHA_CAMERAS, BUILTIN_OFE_CAMERA, ...BUILTIN_AV, ...BUILTIN_NETWORK, ...BUILTIN_INTERCOM, ...BUILTIN_LENS, ...BUILTIN_CLOCK, ...BUILTIN_INTRUSION],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",
