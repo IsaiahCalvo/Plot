@@ -26,6 +26,11 @@ export const LAYER_INTERCOMS = "layer-intercoms";
 export const LAYER_SWITCHES = "layer-switches";
 export const LAYER_WAPS = "layer-waps";
 export const LAYER_FURNITURE = "layer-furniture";
+/** Categories that sat on Annotations before they had a Layer (layers-gap.md): an old job's Devices move on open. */
+export const LAYER_DATA = "layer-data";
+export const LAYER_SOLAR = "layer-solar";
+export const LAYER_RADIOS = "layer-radios";
+export const LAYER_SENSORS = "layer-sensors";
 // School systems: paging, LENS lockdown and clocks. Bughunt 1: their Devices
 // fell to Shapes, so hiding Shapes hid every speaker, strobe and clock.
 export const LAYER_PAGING = "layer-paging";
@@ -128,6 +133,10 @@ const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
   intrusion: LAYER_INTRUSION,
   "intrusion-ip": LAYER_INTRUSION,
   // The desk station answers the intercoms; the viewing station shows the cameras.
+  data: LAYER_DATA,
+  solar: LAYER_SOLAR,
+  radios: LAYER_RADIOS,
+  sensors: LAYER_SENSORS,
   "desk-stations": LAYER_INTERCOMS,
   "viewing-stations": LAYER_CAMERAS,
 };
@@ -146,6 +155,10 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_LENS, name: "LENS" },
     { id: LAYER_CLOCKS, name: "Clocks" },
     { id: LAYER_INTRUSION, name: "Intrusion" },
+    { id: LAYER_DATA, name: "Data outlets" },
+    { id: LAYER_SOLAR, name: "Solar" },
+    { id: LAYER_RADIOS, name: "Radios" },
+    { id: LAYER_SENSORS, name: "Sensors" },
     { id: LAYER_FURNITURE, name: "Furniture" },
     { id: LAYER_NOTES, name: "Keynotes" },
     { id: LAYER_MARKERS, name: "Keynote symbols" },
@@ -180,6 +193,10 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_INTERCOMS]: "#0e7490",
   [LAYER_SWITCHES]: "#15803d",
   [LAYER_WAPS]: "#0891b2",
+  [LAYER_DATA]: "#2563eb",
+  [LAYER_SOLAR]: "#ca8a04",
+  [LAYER_RADIOS]: "#0d9488",
+  [LAYER_SENSORS]: "#9333ea",
   [LAYER_FURNITURE]: "#8b6f47",
   [LAYER_PAGING]: "#7c3aed",
   [LAYER_LENS]: "#dc2626",
@@ -368,4 +385,24 @@ export function parseSheetLayerStates(value: unknown): SheetLayerState[] {
       locked: item.locked === true,
     };
   });
+}
+
+/**
+ * A Device an older job left on Annotations because its Category had no Layer then (data outlets, solar, radios,
+ * sensors) goes onto its Category's Layer when the job opens. One he moved by hand to another Layer stays.
+ */
+export function withCategoryLayers<D extends { readonly blockId: string; readonly layerId: string }>(
+  devices: readonly D[],
+  blocks: readonly { readonly id: string; readonly categoryId: string | null }[],
+): D[] {
+  const categoryOf = new Map(blocks.map((block) => [block.id, block.categoryId]));
+  let moved = false;
+  const next = devices.map((device) => {
+    if (device.layerId !== LAYER_SHAPES) return device;
+    const layerId = layerIdForCategory(categoryOf.get(device.blockId));
+    if (layerId === LAYER_SHAPES) return device;
+    moved = true;
+    return { ...device, layerId };
+  });
+  return moved ? next : (devices as D[]);
 }

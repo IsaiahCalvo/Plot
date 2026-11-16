@@ -1,4 +1,5 @@
 import type { PlotDocument } from "./model.ts";
+import { isDeviceHidden } from "./layers.ts";
 import { plural } from "./tables/spec.ts";
 import { customKind, customPageOf } from "./tables/custom.ts";
 import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
@@ -278,13 +279,16 @@ function sheetSources(doc: PlotDocument, sheet: Sheet): PageSources {
   if (!holdsDevices(sheet)) {
     return { recipe: sheet.kind === "plan" ? "plan" : "sheet", generated: false, heading: "Your Page", lead: "You draw this Page. Plot keeps what you put on it.", from: [], hint: "" };
   }
-  const here = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length;
+  const placedHere = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
+  const here = placedHere.length;
+  // Blocks on a hidden Layer are still on the Page; say how many do not show.
+  const hidden = placedHere.filter((device) => isDeviceHidden(sheet.layerStates, device)).length;
   return {
     recipe: "plan",
     generated: false,
     heading: "Your Page",
     lead: "You draw this plan. Plot reads its Blocks into the riser, schedules and details.",
-    from: [{ label: "Blocks", words: here ? `${here} on this Page` : "None yet" }],
+    from: [{ label: "Blocks", words: here ? `${here} on this Page${hidden ? `, ${hidden} hidden` : ""}` : "None yet" }],
     hint: "Double-click the plan to work in it.",
   };
 }

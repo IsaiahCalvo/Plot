@@ -147,6 +147,7 @@ import {
   parseLayers,
   parseSheetLayerStates,
   requireLayer,
+  withCategoryLayers,
   setLayerStateOn,
   LAYER_VIEW_CONES,
   type Layer,
@@ -4850,6 +4851,8 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   (parsed as { sections: PlotDocument["sections"] }).sections = withRevisionsRead(parsed.sections, parsed.issues);
   const linked = syncDeviceCables(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
+  // Data outlets, solar, radios and sensors had no Layer of their own and sat on Annotations (layers-gap.md).
+  (parsed as { devices: readonly Device[] }).devices = withCategoryLayers(parsed.devices, parsed.stencil.blocks);
   // Closets, equipment and cable runs: a PLT from before has none, so its patch text builds them.
   let links;
   try {
