@@ -726,7 +726,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${slot("plan-changes-chip", renderPlanChangesChipHtml(sheet))}
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
-              <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
+              <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.source.kind === "image" ? ` data-underlay-picture="${escapeAttr(`${sheet.viewport.underlay.source.mimeType}:${sheet.viewport.underlay.source.bytesBase64.length}`)}"` : ""}${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
               ${slot("wipeouts", renderWipeoutLayerHtml({ sheet: seen, selection: input.document.selection, pxPerIn: PX_PER_IN, zoom }))}
               ${slot("cones", renderViewConeLayerHtml({
                 document: layerDoc,

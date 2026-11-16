@@ -4097,3 +4097,26 @@ button.sc-sync:hover > span {
   line-height: 15px;
   color: var(--ink-muted);
 }
+
+/* Clean scan's Erase colors: the box, then a dot for each color it wipes. */
+.pp-erase {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.pp-erase .pp-input {
+  flex: 1;
+  min-width: 0;
+}
+.pp-erase-swatches {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+.pp-erase-swatches i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 20%);
+}

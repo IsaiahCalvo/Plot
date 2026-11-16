@@ -16,6 +16,8 @@ import { printedScaleLabel } from "../document/printed-scale.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { icon } from "./icons.ts";
 import { traceSectionHtml } from "./trace-panel.ts";
+import { DEFAULT_ERASE_TOLERANCE, type ScanClean } from "../document/scan-clean.ts";
+import { eraseFromWords } from "../sheet/clean-scan-erase.ts";
 
 /**
  * The right panel's Underlay section (nothing picked) and the Background row on
@@ -63,6 +65,23 @@ function scanRow(sheet: Sheet, off: string): string {
     { value: "clean", label: "Cleaned", on: cleaned },
   ];
   return ppKit.row("Scan", ppKit.selectBox(`data-underlay-scan title="Cleaned makes a scan's paper white and takes its specks out. The scan is kept, so As scanned puts it back" ${off}`, options, "Clean scan"));
+}
+
+/**
+ * Erase colors and Tolerance, picture plans only: the command line's --erase-color and --tolerance. Old markup
+ * baked into a scan (Survey tags, cones, callouts in their own colors) is wiped and filled from the paper round it.
+ * A change cleans the scan again from the scan as it was, so nothing is lost.
+ */
+function eraseRows(sheet: Sheet, off: string): string {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind !== "image") return "";
+  const erase = underlay.source.clean?.erase;
+  const colors = erase ? erase.colors.map((c) => c.replace(/^#/, "")).join(", ") : "";
+  const swatches = erase ? `<span class="pp-erase-swatches" aria-hidden="true">${erase.colors.map((c) => `<i style="background:${ppKit.esc(c)}"></i>`).join("")}</span>` : "";
+  const box = (attrs: string, value: string, label: string, placeholder: string, title: string): string =>
+    `<label class="pp-input"><input type="text" ${attrs} spellcheck="false" autocomplete="off" value="${ppKit.esc(value)}" aria-label="${ppKit.esc(label)}" placeholder="${ppKit.esc(placeholder)}" title="${ppKit.esc(title)}" ${off} /></label>`;
+  return `${ppKit.row("Erase colors", `<div class="pp-erase">${box("data-underlay-erase", colors, "Erase colors", "None", "Wipes old markup in these colors, like ff0000, 00a0ff, and fills it from the paper round it. Leave blank to keep every color.")}${swatches}</div>`)}
+    ${ppKit.row("Tolerance", box(`data-underlay-tolerance inputmode="numeric"`, String(erase?.tolerance ?? DEFAULT_ERASE_TOLERANCE), "Erase tolerance", String(DEFAULT_ERASE_TOLERANCE), "How close a color must be to go, 0 to 255. Raise it when some markup stays."))}`;
 }
 
 function percent(opacity: number): string {
@@ -139,6 +158,7 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${underlayDisplayOf(sheet.viewport.underlay).tone === "faded" ? ppKit.row("Contrast", `<button type="button" class="pp-btn pp-btn-inline" data-underlay-levels-auto title="Measure the plan's own line tone again, over the part that shows, and set Contrast from it" ${off}>Set from plan</button>`) : ""}
     ${weightRow(sheet, off)}
     ${scanRow(sheet, off)}
+    ${eraseRows(sheet, off)}
     ${turnRow(sheet, off)}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Page; your work stays" ${off}>Remove</button></div>`)}`;
   return ppKit.section("underlay-more", "Floor plan", rows) + traceSectionHtml(sheet);
@@ -312,7 +332,7 @@ async function autoLevels(): Promise<void> {
 }
 
 /** Cleaned: the pass runs here in the browser on the scan at its full size, then one undo step swaps the picture. */
-async function cleanScanNow(): Promise<void> {
+async function cleanScanNow(erase?: ScanClean["erase"] | null): Promise<void> {
   const id = sheetId();
   const open = currentDocument.peek()?.();
   const underlay = open ? findSheet(open, id)?.viewport.underlay : null;
@@ -320,13 +340,33 @@ async function cleanScanNow(): Promise<void> {
   showStatus.peek()?.("Cleaning the scan…");
   // Loaded when chosen: the pass and its PNG writer are no part of opening a job.
   const { cleanedForDesk } = await import("../sheet/clean-scan-desk.ts");
-  const done = await cleanedForDesk(underlay);
+  const done = await cleanedForDesk(underlay, erase === undefined ? {} : { erase });
   if (sheetId() !== id) return;
   if (!done) {
     showStatus.peek()?.("Plot can't clean that picture here. Try plot sheet clean-scan from the command line.", "error");
     return;
   }
-  send({ type: "cleanUnderlayScan", sheetId: id, mimeType: "image/png", bytesBase64: done.bytesBase64, clean: done.clean }, done.specks > 0 ? `Scan cleaned: paper white, ${done.specks} specks out` : "Scan cleaned: paper white");
+  const said = erase !== undefined
+    ? erase ? `Scan cleaned: ${erase.colors.length === 1 ? "1 color" : `${erase.colors.length} colors`} erased` : "Scan cleaned: no color erased"
+    : done.specks > 0 ? `Scan cleaned: paper white, ${done.specks} specks out` : "Scan cleaned: paper white";
+  send({ type: "cleanUnderlayScan", sheetId: id, mimeType: "image/png", bytesBase64: done.bytesBase64, clean: done.clean }, said);
+}
+
+/** Erase colors or Tolerance typed: clean the scan again with them, or say what is wrong. */
+function commitErase(field: HTMLInputElement): void {
+  const body = field.closest(".pp-body") ?? document;
+  const colors = body.querySelector<HTMLInputElement>("[data-underlay-erase]")?.value ?? "";
+  const tolerance = body.querySelector<HTMLInputElement>("[data-underlay-tolerance]")?.value ?? "";
+  const read = eraseFromWords(colors, tolerance);
+  if ("error" in read) {
+    showStatus.peek()?.(read.error, "error");
+    return;
+  }
+  const open = currentDocument.peek()?.();
+  const was = open ? findSheet(open, sheetId())?.viewport.underlay : null;
+  const now = was?.source.kind === "image" ? was.source.clean?.erase : undefined;
+  if (JSON.stringify(now ?? null) === JSON.stringify(read.erase)) return;
+  void cleanScanNow(read.erase);
 }
 
 /** While a slider moves, the desk shows the new opacity or contrast without a repaint. */
@@ -389,6 +429,10 @@ function commitLevels(field: HTMLInputElement): void {
 
 function onChange(event: Event): void {
   const field = event.target;
+  if (field instanceof HTMLInputElement && (field.dataset.underlayErase !== undefined || field.dataset.underlayTolerance !== undefined)) {
+    commitErase(field);
+    return;
+  }
   if (field instanceof HTMLInputElement && field.dataset.underlayLevels !== undefined) {
     // As Opacity: arrow keys fire `change` on every step, so wait for him to stop.
     window.clearTimeout(levelsTimer);
