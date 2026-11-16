@@ -667,7 +667,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     parts.set(`nvt\u0000${part.toLowerCase()}`, entry);
   }
   // A Verkada intercom's accessories EDC buys with it (Berje Carteret, hub job 136 gap 5; Hardyston 129: all bom adds):
-  // the IOX security relay on each intercom that drives its door's lock or gate, and the rain hood on a TD53 or TD63
+  // the IOX security relay on each intercom that drives its door's lock or gate, the TD33's angle mount, and the rain hood on a TD53 or TD63
   // out in the weather (a gate, an entrance, an outdoor detail or Location). A row the Typical keys, or a line typed
   // under Other Items, stands instead.
   const typedItems = new Set(((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).map((item) => (item.partNumber ?? "").trim().toUpperCase()));
@@ -685,6 +685,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const extras = [
     { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => typicalOf(host, device)?.kind === "door" && !keys(device, /^ACC-IOX/i) && !doorHasNoLock(device)) },
     { part: "ACC-INT-HOOD-1", words: "TD53/TD63 Rain Hood", users: talk.filter((device) => /^TD[56]3\b/.test(intercomOf(device)!) && weather(device) && !keys(device, /^ACC-INT-HOOD/i)) },
+    // The TD33's angle mount, one each, on the mullion beside the door (Pinelands, hub job 161 gap 3; Paterson 164 gap 4:
+    // EDC's calcs buy one per TD33). Verkada sells it as ACC-INT-ANGLE-4, "TD33 Angle Mount".
+    { part: "ACC-INT-ANGLE-4", words: "TD33 Angle Mount", users: talk.filter((device) => /^TD33\b/.test(intercomOf(device)!) && !keys(device, /^ACC-INT-ANGLE/i)) },
   ];
   for (const extra of extras) {
     if (extra.users.length === 0 || typedItems.has(extra.part)) continue;

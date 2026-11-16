@@ -45,3 +45,15 @@ describe("rebuild gaps 167-4 and 168-2: rim exit doors", () => {
     expect(bom.filter((row) => row["Part Number"] === "EPT-2").reduce((n, row) => n + Number(row.Qty), 0)).toBe(3);
   }, 90_000);
 });
+
+describe("rebuild gaps 161-3 and 164-4: the TD33 angle mount", () => {
+  it("each TD33 intercom door buys one ACC-INT-ANGLE-4", async () => {
+    await ok("job", "new", "T", "--name", "T");
+    await ok("closet", "add", "T", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "T", "--block", "CR", "--sheet", "B01", "--at", "5,5", "--typical", "library:A11");
+    await ok("device", "add", "T", "--block", "CR", "--sheet", "B01", "--at", "9,5", "--typical", "library:A11");
+    const bom = rowsOf(await ok("schedule", "show", "T", "bom"));
+    expect(bom.find((row) => row["Part Number"] === "TD33")?.Qty).toBe("2");
+    expect(bom.find((row) => row["Part Number"] === "ACC-INT-ANGLE-4")?.Qty).toBe("2");
+  }, 90_000);
+});
