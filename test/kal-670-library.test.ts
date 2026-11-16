@@ -5,6 +5,15 @@ import { lensForModel } from "../src/document/typical-gen/camera-lens.ts";
 import { IPRO_CAMERA_BLOCK_IDS, defaultStencil } from "../src/document/device.ts";
 import { IPRO_CAMERA_BLOCKS } from "../src/document/typicals-builtin-cameras.ts";
 import { findBlockRef } from "../src/agent/refs.ts";
+import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { bomSchedule } from "../src/document/set-schedules/bom.ts";
+import { edcSoldAs, productNamedIn } from "../src/document/systems/products.ts";
+
+const act = (document: PlotDocument, ...actions: PlotAction[]): PlotDocument => actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
+const drop = (blockId: string, xIn: number): PlotAction => ({ type: "dropDevice", sheetId: "B1", blockId, xIn, yIn: 5 }) as PlotAction;
+const model = (doc: PlotDocument, index: number, value: string): PlotDocument => act(doc, { type: "editScheduleField", deviceId: doc.devices[index]!.id, field: "model", value } as PlotAction);
+const blockRows = (doc: PlotDocument) => bomSchedule(doc).groups.find((group) => group.heading === "Blocks")!.rows.map((row) => row.cells);
 
 describe("i-PRO WV-S4576LA and WV-S32402-F2L (blind test 03)", () => {
   it("knows the S32402-F2L as an indoor compact dome with its data sheet power and lens", () => {
@@ -42,5 +51,27 @@ describe("i-PRO WV-S4576LA and WV-S32402-F2L (blind test 03)", () => {
     expect(findBlockRef(document, "WV-S4576L").name).toBe("i-PRO WV-S4576L");
     expect(findBlockRef(document, "QNV-C8083R").name).toBe("Hanwha QNV-C8083R");
     expect(findBlockRef(document, "CD53").name).toBe("Verkada CD53");
+  });
+});
+
+describe("LENSSPKR2 is Bogen's S86T725PG8WVR (blind test 05)", () => {
+  it("knows EDC's number, the survey tool's BOG- name and Bogen's part as one speaker", () => {
+    expect(edcSoldAs("LENSSPKR2")).toMatchObject({ maker: "Bogen", model: "S86T725PG8WVR", edcPart: "LENSSPKR2" });
+    expect(edcSoldAs("BOG-S86T725PG8WVR")?.edcPart).toBe("LENSSPKR2");
+    expect(productNamedIn("Bogen S86T725PG8WVR")?.edcPart).toBe("LENSSPKR2");
+    // EDC's own stock with no maker part stays EDC's: LENSSPKR8 is the wall speaker (NWR7 notes, Specialty Steel calculator).
+    expect(edcSoldAs("LENSSPKR8")).toBeNull();
+    expect(productNamedIn("LENSSPKR8")?.maker).toBe("Eastern DataComm");
+  });
+
+  it("buys Bogen's part and still names EDC's number on the Bill of Materials", () => {
+    let doc = act(newProjectDocument({ name: "Add-on" }), drop("block-spk", 3), drop("block-spk", 5));
+    doc = model(doc, 0, "LENSSPKR2");
+    doc = model(doc, 1, "LENSSPKR2");
+    const row = blockRows(doc).find((cells) => cells[4] === "S86T725PG8WVR")!;
+    expect(row).toBeTruthy();
+    expect(row[2]).toContain("EDC LENSSPKR2");
+    expect(row[3]).toBe("Bogen");
+    expect(row[5]).toBe("2");
   });
 });

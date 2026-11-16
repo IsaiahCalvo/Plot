@@ -96,3 +96,20 @@ EDC's own number. EDC's Cape May PD access control calculator (2026) lists `LENS
 ## LENSSPKR8 angled metal wall speaker
 
 EDC's own stock number. EDC's LENS Paging Calculator (Specialty Steel quote, sheets "Speakers & Horns" and "Database") lists `LENSSPKR8`, "Angled Metal Wall Speaker with Volume Control (EDC Preferred Speaker)". Maker, model, taps and size: **not on the calculator**. Plot names EDC as its maker on the Bill of Materials (paging product `lensspkr8`); the Device keeps the wall baffle Typical it is drawn with.
+
+## LENSSPKR2 ceiling speaker (Bogen S86T725PG8WVR)
+
+EDC's number for a Bogen speaker. NWR7's System Surveyor Elements list (SO 118541, 2025-11-06) prints all 24 rows as "LENSSPKR2 - Off-White Flush mount 25V/70V Ceiling Speaker with Volume Control", maker Bogen, model BOG-S86T725PG8WVR. Amity's paging quote (2025-05-27) sells LENSSPKR2 as "Indoor Ceiling Speaker w/ Vol Control (Off-White)", with LENSSPKENC (drop ceiling enclosure) and LENSBRDG (tile bridge) as separate lines.
+
+| Fact | Value | Source |
+|---|---|---|
+| Model | S86T725PG8WVR: S86 8 in cone, T725 4 W transformer, off-white grille (W), recessed volume control (VR) | Bogen grille sheet 54-7777-08A |
+| Size | 13 in grille, 3-1/4 in assembly depth | same |
+| Taps | 4, 2, 1, 1/2, 1/4, 1/8 W at 25 V or 70 V | same |
+| Terminals | No screw strip: that is the BR suffix. Lead names and how the VR control sets the level: **not published** on the sheet | same |
+
+Plot: paging product `lensspkr2`. A speaker Device typed LENSSPKR2 (or BOG-S86T725PG8WVR) buys Bogen S86T725PG8WVR on the Bill of Materials, and the row also prints "EDC LENSSPKR2". No Typical draws the VR speaker yet: its leads are not published, so its wiring is left out rather than drawn on the BR strip it does not have.
+
+## LENSSPKR8 and LENSSPKR12
+
+NWR7's meeting notes (ClickUp, 2025-06-11) list "Wall Speakers ... LENSSPKR8" and "Outdoor Horns ... LENSSPKR12". That matches the calculator's LENSSPKR8 above. Neither source names a maker part for either, so LENSSPKR8 stays EDC's own stock in Plot and LENSSPKR12 is not added.

@@ -13,7 +13,7 @@ import { POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
-import { productNamedIn, systemProduct } from "../systems/products.ts";
+import { edcSoldAs, productNamedIn, systemProduct } from "../systems/products.ts";
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isUnboughtCable } from "../cable-types.ts";
@@ -433,7 +433,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
         const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv) => (wv ? bucket.model : bucket.model.replace(/^WV-/i, "")));
         named = swap(named);
       }
-      const what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
@@ -450,7 +450,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // no maker unless the words lead with one (Berje Carteret, hub job 136 gap 7 printed Verkada). A bare part number
       // (AD64) is still the row maker's.
       const wordsModel = !typedMaker && /\s/.test(bucket.model.trim());
-      const [maker, part] = bucket.lock ? typedLockParts(bucket.model, first?.maker ?? "") : splitMaker(typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), bucket.model || (first?.partNumber ?? ""), makers);
+      // EDC's own number for a maker's part (LENSSPKR2) buys the maker's part, and the row still names EDC's number.
+      const sold = bucket.model && !bucket.lock ? edcSoldAs(bucket.model) : null;
+      const [maker, part] = bucket.lock ? typedLockParts(bucket.model, first?.maker ?? "") : splitMaker(typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), sold?.model ?? (bucket.model || (first?.partNumber ?? "")), makers);
+      if (sold) what = `${what}, EDC ${sold.edcPart}`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
         cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).qty), floorsText(bucket.devices, host)],
