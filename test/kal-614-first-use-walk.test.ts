@@ -75,4 +75,22 @@ describe("first use, in the browser", () => {
     await page.keyboard.press("Escape");
     await page.close();
   }, 90_000);
+
+  it("after the floor plan, Next says where Blocks are and its press puts the caret in their search", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(server.baseUrl, { waitUntil: "networkidle" });
+    await page.click("[data-empty-create]");
+    await page.fill("#job-folder", "Next Blocks");
+    await page.click("#create");
+    await page.waitForSelector("[data-desk='sheet']");
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click(".viewport-file-btn")]);
+    await chooser.setFiles(path.resolve(import.meta.dirname, "..", "scripts", "demo", "demo-floor-plan.pdf"));
+    await page.click("[data-place-scale-yes]");
+    const card = page.locator('[data-next-step="devices"]');
+    await expect.poll(() => card.count(), { timeout: 20_000 }).toBe(1);
+    expect(await card.innerText()).toContain("Blocks on the left");
+    await card.locator("button").click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.matches("[data-stencil-search]") ?? false)).toBe(true);
+    await page.close();
+  }, 90_000);
 });

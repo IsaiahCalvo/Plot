@@ -125,7 +125,9 @@ function onChromeClick(event: MouseEvent): void {
     setChromeState({ flyout: null });
     if (target && !(target as HTMLButtonElement).disabled) {
       event.preventDefault();
-      target.click();
+      // A click does not put the caret in a box: "Place Blocks" pressed the Blocks search and nothing showed (KAL-614).
+      if (target.matches("input, textarea")) target.focus();
+      else target.click();
     }
     applyChromeState();
     // The Next card names one step, so one press does it: when the first press only opened the step's panel,
@@ -134,6 +136,7 @@ function onChromeClick(event: MouseEvent): void {
     if (verb && target?.matches("[data-left-panel]")) {
       const second = document.querySelector<HTMLElement>(verb);
       if (second && !(second as HTMLButtonElement).disabled && !second.matches("input")) second.click();
+      else if (second?.matches("input")) requestAnimationFrame(() => document.querySelector<HTMLElement>(verb)?.focus());
     }
     return;
   }
