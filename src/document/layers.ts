@@ -81,6 +81,16 @@ export const LAYER_DORI = "layer-dori";
 export const LAYER_PLAN_LEGEND = "layer-plan-legend";
 /** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
 export const LAYER_PATHWAYS = "layer-pathways";
+/**
+ * Plan furniture: the north arrow, bar scale and key plan (his own key plan picture too) in the plan's corner.
+ * Display only, shown by default (layers-gap.md). Off, none of it shows or prints; job check then asks for them.
+ */
+export const LAYER_PLAN_FURNITURE = "layer-plan-furniture";
+
+/** A Shape is hidden by its own Layer, or, for his key plan picture, by the plan furniture Layer. */
+export function isShapeHidden(sheet: { readonly layerStates?: readonly SheetLayerState[]; readonly keyPlanOwn?: { readonly shapeId?: string } }, shape: { readonly id: string; readonly layerId: string }): boolean {
+  return isLayerHidden(sheet.layerStates, shape.layerId) || (shape.id === sheet.keyPlanOwn?.shapeId && isLayerHidden(sheet.layerStates, LAYER_PLAN_FURNITURE));
+}
 /** Home runs: a real Layer of their own, apart from the conduit and tray routes on Pathways (layers-gap.md). */
 export const LAYER_HOME_RUNS = "layer-home-runs";
 /**
@@ -131,7 +141,7 @@ const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_
 
 /** Layers that hold no items, so nothing can be moved onto them. */
 export function isDisplayOnlyLayer(layerId: string): boolean {
-  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_TAGS || STATUS_LAYERS.has(layerId);
+  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_TAGS || layerId === LAYER_PLAN_FURNITURE || STATUS_LAYERS.has(layerId);
 }
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
@@ -197,6 +207,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_PATHWAYS, name: "Pathways" },
     { id: LAYER_HOME_RUNS, name: "Home runs" },
     { id: LAYER_TAGS, name: "Tags" },
+    { id: LAYER_PLAN_FURNITURE, name: "Arrow and scale" },
     { id: LAYER_EXISTING, name: "Existing" },
     { id: LAYER_RELOCATE, name: "Relocated" },
     { id: LAYER_DEMOLITION, name: "Demolition" },
@@ -244,6 +255,7 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_PATHWAYS]: "#ea580c",
   [LAYER_HOME_RUNS]: "#16324f",
   [LAYER_TAGS]: "#131313",
+  [LAYER_PLAN_FURNITURE]: "#4b5563",
   [LAYER_EXISTING]: "#7b8290",
   [LAYER_RELOCATE]: "#0f766e",
   [LAYER_DEMOLITION]: "#dc2626",
