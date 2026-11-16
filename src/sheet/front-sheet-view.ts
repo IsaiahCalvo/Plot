@@ -52,8 +52,17 @@ export function frontItemSvg(item: FrontItem): string {
     }
     case "logo":
       return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" href="${LOGO_HREF}"/>`;
-    case "picture":
-      return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" preserveAspectRatio="none" href="data:${item.image.mimeType};base64,${item.image.bytesBase64}"/>`;
+    case "picture": {
+      const href = `data:${item.image.mimeType};base64,${item.image.bytesBase64}`;
+      if (!item.turn) return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" preserveAspectRatio="none" href="${href}"/>`;
+      // Drawn as stored, then turned about the box's middle so it fills the box.
+      const side = item.turn !== 180;
+      const iw = side ? item.h : item.w;
+      const ih = side ? item.w : item.h;
+      const cx = item.x + item.w / 2;
+      const cy = item.y + item.h / 2;
+      return `<image x="${r(cx - iw / 2)}" y="${r(cy - ih / 2)}" width="${r(iw)}" height="${r(ih)}" preserveAspectRatio="none" transform="rotate(${item.turn} ${r(cx)} ${r(cy)})" href="${href}"/>`;
+    }
     case "hint":
       return `<text class="fs-hint" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}"${item.anchor === "middle" ? ` text-anchor="middle"` : ""}>${esc(item.text)}</text>`;
     case "slot":

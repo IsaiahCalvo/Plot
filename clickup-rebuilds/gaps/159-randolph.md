@@ -21,3 +21,7 @@
 4. Partly fixed in cc03f749: an i-PRO camera that needs 802.3bt (the S66700-Z3 PTZ, Class 6) now takes i-PRO's WJ-PU201P (60 W) on the closet wall in place of a Verkada injector, and the S1 Typical's camera is found through its "i-PRO " prefix. Re-run on a copy of this job: WJ-PU201P 2 (the two PTZs, with the owner's-switch field-verify words). Still OPEN: the 18 for the S8574L multi-sensors (802.3at Class 4 on its datasheet, so a PoE+ switch port powers it; the SS BOM's extra units look like a design choice, maybe for the heater) and the 3 fixed cameras.
 6. Fixed in 943908f1: a WV-X...-Z3S PTZ buys the S version of a WV-Qxx506-W mount (WV-QWL506S-W here, 2). The Typical draws no QSR506, so that one is not bought.
 3. Fixed in 5d4101fe: type "corner" in a Device's Surface or Location and an i-PRO camera hung on a WV-QWL wall mount buys a WV-QCN500-W (the S PTZ a WV-QCN500S-W). This job's Devices don't say corner yet: `plot device set <job> <tags> --surface "Building corner"` on the corner cameras.
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+3. Already fixed in 5d4101fe (see above): a Device whose Surface or Location says corner buys WV-QCN500-W (QCN500S-W for the S PTZ). Nothing new here.

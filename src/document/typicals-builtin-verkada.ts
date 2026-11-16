@@ -17,6 +17,7 @@ import { DOOR_VERKADA_TD53_OPERATOR } from "./typical-gen/presets/door-verkada-t
 import { DOOR_VERKADA_MAGLOCK_PB } from "./typical-gen/presets/door-verkada-maglock-pb.ts";
 import { DOOR_VERKADA_DOUBLE } from "./typical-gen/presets/door-verkada-double.ts";
 import { DOOR_VERKADA_RIM_PAIR } from "./typical-gen/presets/door-rim-exit.ts";
+import { DOOR_VERKADA_QEL_PAIR } from "./typical-gen/presets/door-verkada-qel-pair.ts";
 import { DOOR_BUTTERFLYMX } from "./typical-gen/presets/door-butterflymx.ts";
 import { READER_ONLY } from "./typical-gen/presets/reader-only.ts";
 import { READER_ELEVATOR } from "./typical-gen/presets/reader-elevator.ts";
@@ -107,6 +108,19 @@ export const BUILTIN_A28 = verkadaDoor(
   "lib-door-a28", "A", 28, "Verkada Door, Exit Device with Electric Latch Retraction (QEL), EPT-10",
   [DOOR_CONTACT_ROW, READER(2), part(3, "Exit Device with Quiet Electric Latch Retraction (QEL) and RX Switch, 24 VDC", "Von Duprin", "QEL98/99", true), part(4, "Electric Power Transfer, 10 Wires", "Von Duprin", "EPT-10"), part(5, "Junction Box", "", "", true)],
   DOOR_VERKADA_QEL, cables("L"),
+);
+
+/** A28 on a pair of doors: a QEL, an EPT-10 and a door contact on each leaf (Denville schools, hub job 156 gap 1). */
+export const BUILTIN_A36 = verkadaDoor(
+  "lib-door-a36", "A", 36, "Verkada Pair of Doors, Exit Devices with Electric Latch Retraction (QEL) on Both Leaves, EPT-10s",
+  [
+    { ...DOOR_CONTACT_ROW, perLeaf: true },
+    READER(2),
+    { ...part(3, "Exit Device with Quiet Electric Latch Retraction (QEL) and RX Switch, 24 VDC", "Von Duprin", "QEL98/99", true), perLeaf: true },
+    { ...part(4, "Electric Power Transfer, 10 Wires", "Von Duprin", "EPT-10"), perLeaf: true },
+    part(5, "Junction Box", "", "", true),
+  ],
+  DOOR_VERKADA_QEL_PAIR, cables("L"),
 );
 
 export const BUILTIN_A8 = verkadaDoor(
@@ -519,4 +533,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A34, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A35, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_A30, BUILTIN_A31, BUILTIN_A32, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A34, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A35, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A36, BUILTIN_A29, BUILTIN_A30, BUILTIN_A31, BUILTIN_A32, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];

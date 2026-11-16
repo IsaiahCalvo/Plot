@@ -47,6 +47,7 @@ function cardOf(host: PhotoHost, photo: DevicePhoto, device: Device): PhotoCard 
     where: [sheet, floorText(device.buildingFloor), place].filter(Boolean).join(" · "),
     note: photo.note,
     image: photo.image,
+    ...(photo.turn ? { turn: photo.turn } : {}),
   };
 }
 

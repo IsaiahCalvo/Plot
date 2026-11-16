@@ -24,3 +24,7 @@
 5. Fixed in ab539cce: a closet on the owner's network with 4 drops or fewer, no fiber and no recorder uses the owner's rack. No VPM-4 rack or patch panel is bought; the BOM prints "Existing Rack (by others)".
 9. Fixed in 13c9a186: a scale measured off two points on a Sheet is now marked as that Sheet's own. Another Sheet of the same page whose crop overlaps it by less than half no longer overwrites it. A floor cut in two still shares its scale: the second piece never had one measured on it. Your work-round copies of the page can stay.
 4, 6, 7: OPEN.
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+6. Fixed: each building numbers its own tags from 01 (KAL-632, 8bebe6e4), and each own-site Sheet now counts as its own school even when it was saved with no building typed, so each school starts at ST-E-1-01. Test: test/rebuild-gaps-163-tags.test.ts.

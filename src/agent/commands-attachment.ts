@@ -4,6 +4,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { attachmentsOf, frontOf, type Attachment, type AttachmentFile } from "../document/front-matter.ts";
 import { readAttachmentFile } from "../document/print-attachments.ts";
 import type { TypicalImage } from "../document/typicals.ts";
+import { photoOf } from "../document/photo-page/photos.ts";
 import { imageSize } from "./commands-plan.ts";
 import { findDeviceRef } from "./refs.ts";
 import { ArgsError, arg, flag, type Args } from "./args.ts";
@@ -58,6 +59,15 @@ export function pictureOf(file: string): TypicalImage {
   return { kind: "image", mimeType, bytesBase64: Buffer.from(bytes).toString("base64"), widthPx: size.width, heightPx: size.height, source: path.basename(full) };
 }
 
+/** --rotate 90|180|270|0: how far a photo turns clockwise; undefined when not given. */
+function turnOf(args: Args): number | undefined {
+  const raw = flag(args, "rotate");
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  if (![0, 90, 180, 270].includes(n)) throw new ArgsError(`Give --rotate 90, 180 or 270 (degrees clockwise), or 0 to undo it, not "${raw}"`);
+  return n;
+}
+
 export const ATTACHMENT_COMMANDS: Command[] = [
   {
     name: "front cover-picture",
@@ -75,22 +85,32 @@ export const ATTACHMENT_COMMANDS: Command[] = [
   },
   {
     name: "device photo",
-    usage: 'plot device photo <job> <device> (--file /full/path/photo.jpg [--note "Mount left of the conduit"] | --note "words" | --remove)',
-    summary: "Put a site photo (JPEG or PNG) on a Device, with a note on what to watch for there. One photo per Device. Plot lays the photos out on Device Photos Sheets in Section P, eight to a Sheet, in Sheet and tag order. --note alone changes the note; --remove takes the photo off.",
+    usage: 'plot device photo <job> <device> (--file /full/path/photo.jpg [--note "Mount left of the conduit"] [--rotate 90] | --note "words" | --rotate 90|180|270|0 | --remove)',
+    summary: "Put a site photo (JPEG or PNG) on a Device, with a note on what to watch for there. One photo per Device. Plot lays the photos out on Device Photos Sheets in Section P, eight to a Sheet, in Sheet and tag order. --note alone changes the note; --rotate turns a photo that prints on its side (90, 180 or 270 degrees clockwise from the file; 0 prints it as the file stores it); --remove takes the photo off.",
     run: async (ctx, args) => {
       const ref = arg(args, 1, "the Device's tag, like C-1-04");
       const note = flag(args, "note");
       const words = note === undefined || note === "true" ? undefined : note;
+      const turn = turnOf(args);
       if (flag(args, "remove") !== undefined) {
         return write(ctx, args, (doc) => [{ type: "setDevicePhoto", deviceId: findDeviceRef(doc, ref).id, image: null }], "Remove Device photo");
       }
       const file = flag(args, "file");
       if (file === undefined || file === "true" || !file.trim()) {
-        if (words === undefined) throw new ArgsError('Give --file /full/path/photo.jpg, --note "words", or --remove');
+        if (turn !== undefined) {
+          return write(ctx, args, (doc) => {
+            const device = findDeviceRef(doc, ref);
+            const had = photoOf(doc, device.id);
+            if (!had) throw new AgentError(`${device.name} has no photo to turn. Add one with --file.`);
+            const { kind: _kind, ...image } = had.image;
+            return [{ type: "setDevicePhoto", deviceId: device.id, image, turn, ...(words === undefined ? {} : { note: words }) }];
+          }, "Turn Device photo");
+        }
+        if (words === undefined) throw new ArgsError('Give --file /full/path/photo.jpg, --note "words", --rotate 90, or --remove');
         return write(ctx, args, (doc) => [{ type: "setDevicePhotoNote", deviceId: findDeviceRef(doc, ref).id, note: words }], "Set photo note");
       }
       const { kind: _kind, ...image } = pictureOf(file);
-      return write(ctx, args, (doc) => [{ type: "setDevicePhoto", deviceId: findDeviceRef(doc, ref).id, image, ...(words === undefined ? {} : { note: words }) }], "Set Device photo");
+      return write(ctx, args, (doc) => [{ type: "setDevicePhoto", deviceId: findDeviceRef(doc, ref).id, image, turn: turn ?? 0, ...(words === undefined ? {} : { note: words }) }], "Set Device photo");
     },
   },
   {

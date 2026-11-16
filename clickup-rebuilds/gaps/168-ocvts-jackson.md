@@ -18,3 +18,7 @@
 ## FIXED (KAL-606 thread, Nov 16)
 
 1, 2. Fixed (KAL-606): library A33, dry-relay panel door with Schlage MT11, GRI 4400A, rim exit device RX through an EPT-2 and an HES 9500 on the lock supply, no REX motion. 3, 5 still open (design calls).
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+3. Fixed: library A37, A33 (MT11, GRI 4400A, rim exit device with RX through an EPT-2, HES 9500) plus the existing handicap operator. The lock power supply's second output, set dry and triggered with the strike's, runs E1 (OP-D) to the operator's activate input and common, as A35 does on Daybright. Use it on doors 4 and 5. 5 still open (design call). Test: test/rebuild-gaps-168-operator.test.ts.
