@@ -37,7 +37,7 @@ describe("rebuild gaps 152 to 155", () => {
     expect(words.some((line) => /rack holds 8U/.test(line))).toBe(true);
   }, 90_000);
 
-  it("154-1, 154-2: an Aruba AP buys one mount for its ceiling and a Central subscription", async () => {
+  it("154-1, 154-2: an Aruba AP buys one mount for its ceiling and no Central subscription (EDC's jobs buy none)", async () => {
     await ok("job", "new", "W", "--name", "W");
     await ok("closet", "add", "W", "--floor", "1", "--name", "MDF");
     await ok("device", "add", "W", "--block", "WAP", "--sheet", "B01", "--typical", "library:W1", "--at", "5,5", "--at", "7,5");
@@ -45,6 +45,6 @@ describe("rebuild gaps 152 to 155", () => {
     const bom = rowsOf(await ok("schedule", "show", "W", "bom"));
     expect(bom.find((row) => row["Part Number"] === "AP-MNT-B")?.Qty).toBe("1");
     expect(bom.find((row) => row["Part Number"] === "AP-MNT-E")?.Qty).toBe("1");
-    expect(bom.find((row) => row["Part Number"] === "Q9Y60AAE")?.Qty).toBe("2");
+    expect(bom.some((row) => /^Q9Y/.test(row["Part Number"] ?? ""))).toBe(false);
   }, 90_000);
 });

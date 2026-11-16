@@ -53,7 +53,6 @@ const LIC = {
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
   // A camera added to an existing Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
   // hub job 141 gap 4: typed by hand as "confirm part"). IPSVC-UL is i-PRO's single camera license and maintenance for Video Insight.
-  arubaAp: { part: "Q9Y60AAE", description: "HPE Aruba Networking Central AP Foundation Subscription, 5 Years, 1 Access Point", maker: "HPE Aruba" },
   // Eagle Eye Cloud VMS, one PR1 30-day licence per camera (Brandywine, hub job 160 gap 1: 38 domes buy 38). Eagle Eye:
   // "All subscriptions are priced per camera"; PR1 records the preview stream to the cloud, D30 keeps 30 days (AN045, een.com).
   // The SKU names the term in months, so a 3-year job buys EN-PR1-D30-36 and a 5-year one EN-PR1-D30-60.
@@ -267,18 +266,8 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       }
     }
   }
-  // An HPE Aruba access point runs on Aruba Central: one AP Foundation subscription each, as Verkada gear takes its
-  // license (Escher SRO, hub job 154 gap 2). A typed Central line (any Q9Y5x/Q9Y6x or "Central") stands.
-  const typedCentral = [...typedParts].some((part) => /^Q9Y\d\dAAE$/i.test(part));
-  if (!typedCentral) {
-    for (const device of devices) {
-      if (isOwnerFurnished(device) || isExisting(device)) continue;
-      const typical = typicalOf(host, device);
-      const lead = typical?.parts.find((part) => /\bAP-\d{3}/i.test(part.partNumber) && /aruba/i.test(part.maker));
-      if (!lead && !/\bAP-\d{3}\b/i.test(deviceField(device, "model"))) continue;
-      add(LIC.arubaAp, device, typical ? typicalCode(typical) : "", "Network");
-    }
-  }
+  // No Aruba Central subscription is bought for an Aruba AP: the one EDC Aruba design (Escher SRO, hub job 154) bought
+  // none, and the Rahway jobs' APs are the District's. A job that sells Central types its Q9Y..AAE line under Other Items.
   // An AX11 IO controller he typed under Other Items (St John's, hub job 38 item 6; Adelphi, job 40 item 6: Plot draws no AX11
   // box) takes its controller license, one each, unless he typed the license too.
   const ioItems = ((host as { readonly bomItems?: readonly { readonly partNumber?: string; readonly maker?: string; readonly qty?: number; readonly id?: string }[] }).bomItems ?? []).filter((item) => /^AX11\b/i.test((item.partNumber ?? "").trim()));

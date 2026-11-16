@@ -32,3 +32,9 @@
 - 6 FIXED 868b0be7 (part): an AP whose Typical names a non-Aruba access point buys neither Aruba mount. The swapped part keeps its old words (swap-part); no UniFi AP Typical yet.
 - 2 FIXED 868b0be7: Issue now warns when a rack is overfilled (job 152).
 - 4, 5, 7, 8 OPEN.
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+7. R1 and R5 already buy ACC-MNT-HPEND-1 (c2be2005, KAL-622). Fixed in 2276f3c7: library R26, the CH63-E pendant from an I-beam, buys HPEND-1 and the Video Mount Products IBA1 I-beam adapter (1.5 in NPT, the cap's thread). Use `--typical R26` and drop the IBA1 bom rows. CY63-E on YJBOX-1 is R22 (5650eebb). Test: test/rebuild-gaps-166-pole.test.ts.
+- 4 Already fixed in 09709a7a (KAL-627, KAL-630): `gear add MDF UXG-Lite --model UDM-Pro --units 1` puts a racked gateway in the rack (checked again today; test in test/hf-closet.test.ts).
+- 8 Already fixed in 821fc248: the room finder skips plan words that name a device (MS-DUAL-1, WAP), so they never become a Location (test in test/hf-import.test.ts).

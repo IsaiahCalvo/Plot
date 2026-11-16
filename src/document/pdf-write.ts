@@ -488,6 +488,8 @@ export class PdfPageBuilder {
     decode?: readonly number[];
     colorSpace?: ImageColorSpace;
     smooth?: boolean;
+    /** Degrees clockwise the picture turns inside its box. */
+    turn?: 90 | 180 | 270;
   }): this {
     this.imageIndex += 1;
     const name = `Im${this.imageIndex}`;
@@ -503,9 +505,13 @@ export class PdfPageBuilder {
       ...(input.smooth ? { smooth: true as const } : {}),
     });
     const origin = pageToPdf(input.xIn, input.yIn + input.hIn);
+    const w = input.wIn * PT_PER_IN;
+    const h = input.hIn * PT_PER_IN;
+    // The image's unit square onto the box, its top edge turned to the box's right (90), bottom (180) or left (270).
+    const m = input.turn === 90 ? [0, -h, w, 0, origin.x, origin.y + h] : input.turn === 180 ? [-w, 0, 0, -h, origin.x + w, origin.y + h] : input.turn === 270 ? [0, h, -w, 0, origin.x + w, origin.y] : [w, 0, 0, h, origin.x, origin.y];
     this.chunks.push(
       "q",
-      `${n(input.wIn * PT_PER_IN)} 0 0 ${n(input.hIn * PT_PER_IN)} ${n(origin.x)} ${n(origin.y)} cm`,
+      `${m.map(n).join(" ")} cm`,
       `/${name} Do`,
       "Q",
     );

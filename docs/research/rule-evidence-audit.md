@@ -69,3 +69,32 @@ Read 2026-11-16. The owner's rule: Plot's defaults come from what Eastern DataCo
 ## Schneider
 
 None of the rules above comes from a Schneider set. Where Schneider shows the same thing, it agrees: cable letter codes (SE-011, 550 Madison), the riser drawing every IDF's backbone to the MDF, "SW (By Others)" as a closet's default switch, and P1/P2 floor names. Schneider's sets carry no licence lines and no rack or injector parts, so the BOM rules rest on EDC's calcs and the makers.
+
+## Settled 2026-11-16 (KAL-647)
+
+Read again against the gap logs, the calcs they quote, and the makers' words. Changed where the jobs say so; kept where two or more jobs or the maker back the rule.
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Licence term default | Done: 5 years (PR 405) | 57 jobs at 5 years, 8 at 3. Schools and police jobs are in both groups, so no job type picks the term. |
+| Aruba AP buys a Central subscription | **Changed: buys none** | The one EDC Aruba design (Escher SRO, 154) bought none; Rahway Franklin and Roosevelt's APs are the District's. A job that sells Central types its Q9Y..AAE line. |
+| Pinned Verkada intercom door buys a door licence | Kept | Verkada's own words ("one door license per door on" the AC controllers). The maker's document is enough under the owner's rule. |
+| Floor rack on wheels is Tripp Lite SR | Kept | Two jobs: Rocket (146) SR18UB, St John's Tenafly (38) SR25UB. |
+| Fiber enclosure in a fiber-only closet | Kept | Existing closets on the owner's network already put the enclosure "by others" (Hillsdale, St Leo's, Watchung). Linde's photos may show boxes to reuse; that is a field check per job, not a rule change. |
+| Relocated camera buys its mount rows | Kept | Two jobs: Sea Girt (120) calc and East Brunswick MCVTS (41) survey. |
+| Head end with AMP Devices buys no amplifier | Kept | Ladacin (99), Saddle River (14) and Watchung (19) all draw the amps as their own Devices. |
+| Coax camera takes NV-ECLK; PLS for PoE++ or on an EC10 head end | Kept | Hardyston calc (23 plain), Lodi calc (six PLS, all on EC10 head ends). |
+| MonitorCast door licences net of the boards' included ones | Kept | Fits Manchester's calc exactly (17 doors, 15 licences). South Amboy's calc is 2 over; it keeps its typed line. |
+| Brivo "Access Door" line per reader door | Kept | Brivo prices per door; the SKU comes from the Brivo quote. |
+| ButterflyMX one line per building | Kept | River Edge calc and ButterflyMX's pricing page. |
+| 4U rack on a one-switch closet | Kept | Monarch (166) SOW. |
+
+### Still needs the owner's word
+
+| Question | What the jobs show |
+| --- | --- |
+| Exterior CH63-E / CP63-E injector: 90 W (ACC-POE-90W-NA) or 60 W high surge (ACC-POE-60WHS-NA)? | Split. 90 W: Varisco, Cape May, Fuel One calcs. 60 W HS: GFP Haven, Lodi calcs. Plot keeps the 60 W HS for now. |
+| Which PoE++ extender does EDC stock? | No EDC calc buys one. Plot uses TRENDnet TPE-P521ES (PoE+) and TI-BE200 (PoE++), both picked by rebuilders. |
+| Does a new Video Insight server include its camera licences? | The NVR datasheet names none. Bedminster (141) bought IPSVC-UL for cameras on an existing server; Calvary (18) is a new server. |
+
+Not reachable from the cloud today: the ClickUp calc files (the attachment host is blocked). Haledon's door licence count and a LENS quote's expansion rule stay unread; neither changes a rule above.

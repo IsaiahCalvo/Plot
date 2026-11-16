@@ -20,3 +20,9 @@
 ## FIXED (KAL-606 thread, Nov 16)
 
 4. Fixed (KAL-606): CY63-E on YJBOX-1 (R22) and the corner set (R23); TD33 buys ACC-INT-ANGLE-4. Still open: TD53 COND-2 conduit mount, CF83 wall angle, CH63-E corner pendant.
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+4. TD53 conduit mount fixed in ee45dbda: a TD53 whose Surface, Wall Type or Location says conduit buys ACC-INT-COND-2 (test/rebuild-gaps-164-conduit.test.ts). The rain hood rule is unchanged (EDC bought both on Berje 136).
+4. CF83 wall angle fixed in 64b8d1a7: library P8, the CF83-E on a wall, keys and buys ACC-MNT-ANGLE-1 (test/rebuild-gaps-164-cf83.test.ts). The drawing shows the camera on the wall over its box; the wedge itself is a key row, not drawn.
+4. CH63-E corner pendant: already in the library as R14 (CORNER-1, XLARM-1, HPEND-1); pick it with `--typical R14`. Pinned in test/rebuild-gaps-166-pole.test.ts. Item 4 is now closed except the CM42 box split (10 SJBOX + 10 MJBOX), a design call.

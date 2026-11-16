@@ -151,6 +151,8 @@ function unpowered(spec: TypicalSpec): boolean {
   const passive = (part: TypicalSpec["parts"][number]) =>
     part.kind === "telecomOutlet" ||
     (DRY_KINDS.has(part.kind) && !part.drawMa && part.terminals.every((t) => !!t.role && DRY_ROLES.has(t.role))) ||
+    // Another system's dry relay by others: E3's lockdown system output (Nyack schools, hub job 162 gap 2).
+    (part.kind === "other" && part.byOthers === true && !part.drawMa && !part.poe && part.terminals.every((t) => !!t.role && DRY_ROLES.has(t.role))) ||
     // A cellular antenna: passive, its coax only (Mantua, hub job 117).
     ((part.kind === "donorAntenna" || part.kind === "serverAntenna") && !part.drawMa && !part.poe) ||
     // A passive loudspeaker or mic plate: audio terminals only, nothing to power (V28, V29; 2026-11-13).
