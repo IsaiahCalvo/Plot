@@ -17,7 +17,7 @@ describe("rebuild gap 101-2", () => {
     saveNewPlot({ document: sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")), path: file });
     const camLicenses = () => {
       const doc = parsePlot(readFileSync(file, "utf8"));
-      return licenseLines(doc as never, doc.devices).filter((line) => /^LIC-CAM-3Y/.test(line.part)).reduce((sum, line) => sum + line.qty, 0);
+      return licenseLines(doc as never, doc.devices).filter((line) => /^LIC-CAM-5Y/.test(line.part)).reduce((sum, line) => sum + line.qty, 0);
     };
     const before = camLicenses();
     expect(before).toBeGreaterThan(0);

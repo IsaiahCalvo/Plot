@@ -31,10 +31,10 @@ describe("hub jobs 110 and 111", () => {
       await ok("typical", "edit", "N", "I1", "--patch", JSON.stringify({ parts: [{ key: 3, qty: 0 }] }));
       const shown = JSON.stringify(await ok("typical", "show", "N", "I1"));
       expect(shown).toContain("(not used)");
-      await ok("schedule", "licenses", "N", "--part", "LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP");
+      await ok("schedule", "licenses", "N", "--part", "LIC-BX-MA-5Y-CAP=LIC-BX-MB-5Y-CAP");
       const bom = await bomText(ok);
       expect(bom).not.toMatch(/"Part Number":"ACC-CEL-LTE-2"/);
-      expect(bom).toContain("Verkada 3-Year Basic Video Alarms License");
+      expect(bom).toContain("Verkada 5-Year Basic Video Alarms License");
       expect(bom).not.toContain("Advanced Video Alarms");
       expect(bom).not.toContain("LIC-BX-CEL");
     });
@@ -57,7 +57,7 @@ describe("hub jobs 110 and 111", () => {
       await ok("device", "add", "N", "--block", "ES");
       await ok("device", "add", "N", "--block", "ES");
       const bom = await bomText(ok);
-      expect(bom).toMatch(/LIC-SV-3Y-CAP","Qty":"2"/);
+      expect(bom).toMatch(/LIC-SV-5Y-CAP","Qty":"2"/);
       expect(bom).not.toContain("Smart-UPS");
       expect(bom).not.toContain("Rack PDU");
     });

@@ -28,7 +28,7 @@ const licenses = (bom: unknown): number => {
     if (Array.isArray(o)) o.forEach(walk);
     else if (o && typeof o === "object") {
       const cells = (o as { cells?: Record<string, string> }).cells;
-      if (cells && !Array.isArray(cells) && cells["Part Number"] === "LIC-AC-3Y-CAP") qty += Number(cells.Qty);
+      if (cells && !Array.isArray(cells) && cells["Part Number"] === "LIC-AC-5Y-CAP") qty += Number(cells.Qty);
       Object.values(o).forEach(walk);
     }
   };

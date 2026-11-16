@@ -73,7 +73,7 @@ describe("MonitorCast panels and Mercury parts", () => {
     expect((await bom()).some((l) => /LIC-|IPMC-UL/.test(l))).toBe(true);
     await ok("schedule", "licenses", JOB, "none");
     expect((await bom()).some((l) => /LIC-|IPMC-UL/.test(l))).toBe(false);
-    expect(await ok("schedule", "licenses", JOB)).toEqual({ years: 3, listed: false });
+    expect(await ok("schedule", "licenses", JOB)).toEqual({ years: 5, listed: false });
     await ok("schedule", "licenses", JOB, "on");
     expect((await bom()).some((l) => /LIC-|IPMC-UL/.test(l))).toBe(true);
   });

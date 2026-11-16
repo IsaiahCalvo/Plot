@@ -18,7 +18,7 @@ describe("rebuild gap 67-3: existing cameras on a Command Connector", () => {
     const cams = () => {
       const doc = parsePlot(readFileSync(file, "utf8"));
       const work = doc.devices.filter((d) => d.status !== "existing");
-      return licenseLines(doc as never, work).filter((l) => /^LIC-CAM-3Y/.test(l.part)).reduce((n, l) => n + l.qty, 0);
+      return licenseLines(doc as never, work).filter((l) => /^LIC-CAM-5Y/.test(l.part)).reduce((n, l) => n + l.qty, 0);
     };
     const list = (await runCommand(root, ["device", "list", "School"])) as unknown as { result: { device: string }[] };
     const tags = list.result.map((r) => r.device).filter((t) => /^C-/.test(t));

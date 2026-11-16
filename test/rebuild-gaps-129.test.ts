@@ -38,7 +38,7 @@ describe("rebuild gap 129-1: two readers at one door buy one door license", () =
     await run("device", "add", "V", "--block", "VS");
     const rows = JSON.stringify(await run("schedule", "show", "V", "bom"));
     expect(rows).toMatch(/"Manufacturer": ?"Verkada",[^}]*"Part Number": ?"VX52"/);
-    expect(rows).toMatch(/"Part Number": ?"LIC-VX-3Y-CAP",[^}]*"Qty": ?"2"/);
+    expect(rows).toMatch(/"Part Number": ?"LIC-VX-5Y-CAP",[^}]*"Qty": ?"2"/);
     rmSync(root, { recursive: true, force: true });
   }, 60_000);
 });

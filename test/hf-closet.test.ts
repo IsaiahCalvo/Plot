@@ -100,3 +100,27 @@ describe("KAL-630: BOM option lines", () => {
       expect((await run("bom", "set", "B", "--ref", "LD5", "--option", "maybe")).ok).toBe(false);
     }), 120_000);
 });
+
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { applyAction, parsePlot, serializePlot, type PlotAction } from "../src/document/model.ts";
+import { licenseYearsOf } from "../src/document/set-schedules/license-years.ts";
+import { productNamedIn } from "../src/document/systems/products.ts";
+
+/** Licence term: 5 years when the job names none (rule-evidence-audit.md: about 57 jobs sell 5, about 8 sell 3). */
+describe("licence term defaults to 5 years", () => {
+  const now = new Date("2026-11-20T12:00:00Z");
+  it("reads 5 on a new job, and keeps a picked 3 through save and open", () => {
+    const doc = newProjectDocument({ name: "L", now });
+    expect(licenseYearsOf(parsePlot(serializePlot(doc)))).toBe(5);
+    const three = applyAction({ document: doc, action: { type: "setLicenseYears", years: 3 } as PlotAction, now });
+    expect(licenseYearsOf(parsePlot(serializePlot(three)))).toBe(3);
+  });
+  it("keeps 3 on a job saved before the change with no term", () => {
+    const old = newProjectDocument({ name: "Old", now: new Date("2026-10-01T12:00:00Z") });
+    expect(licenseYearsOf(parsePlot(serializePlot(old)))).toBe(3);
+  });
+});
+
+it("BDT30A is an outdoor horn (Bogen: weatherproof design)", () => {
+  expect(productNamedIn("Bogen BDT30A", (p) => p.system === "paging")?.outdoor).toBe(true);
+});
