@@ -1,6 +1,7 @@
 import type { CableItem } from "./device-links.ts";
 import { closetContentsOf } from "./closet-network.ts";
 import type { Device } from "./device.ts";
+import { DEVICE_STATUSES, isDeviceStatus, type DeviceStatus } from "./device-status.ts";
 import type { Closet as LinkCloset, FloorRule as LinkFloorRule } from "./links/types.ts";
 import { roomRepeatsName, withBuilding } from "./closet-words.ts";
 
@@ -88,6 +89,27 @@ export type ClosetPlan = {
   readonly hiddenSystems: readonly RiserSystem[];
 };
 
+/**
+ * What the riser shows when he has not picked: this contract's work, and Existing drawn as existing ("To Existing
+ * Cameras"). Evidence: Manchester Phase 3 (job 32 gap 20) wanted the existing hubs and the Library closet's doors on
+ * the riser, and gap 9 the existing panels; Rahway Roosevelt (job 30 note 8) found the riser leaving out the 7
+ * existing ports the diagram counts; Hazlet (job 24) wanted the existing PA marked Existing on the riser; Englewood
+ * Parks' original riser (job 13) draws "Existing PoE Switch (By Others)". Removed and later-phase Devices stay off,
+ * as before: no job's riser shows them.
+ */
+export const RISER_STATUS_DEFAULT: readonly DeviceStatus[] = ["new", "existing", "relocate", "owner", "replace"];
+
+/** The statuses this job's riser shows, in DEVICE_STATUSES order. */
+export function riserStatusesOf(host: { readonly riser?: RiserData }): readonly DeviceStatus[] {
+  const picked = host.riser?.statuses;
+  return picked ? DEVICE_STATUSES.filter((status) => picked.includes(status)) : RISER_STATUS_DEFAULT;
+}
+
+/** A saved status list: known words only, once each. */
+export function parseRiserStatuses(value: unknown): readonly DeviceStatus[] | undefined {
+  return Array.isArray(value) ? DEVICE_STATUSES.filter((status) => value.some((item) => isDeviceStatus(item) && item === status)) : undefined;
+}
+
 export const DEFAULT_CLOSET_CONTENTS: readonly string[] = ["PP (C6)", "SW (By Others)"];
 
 export function emptyClosetPlan(): ClosetPlan {
@@ -99,6 +121,11 @@ export type RiserData = {
   readonly mainClosetId?: string;
   readonly backbones?: readonly Backbone[];
   readonly hiddenSystems?: readonly RiserSystem[];
+  /**
+   * The Device statuses the riser shows, his checklist (Isaiah, 2026-11-16: "if they're on the floor plan, then
+   * they're probably meant to be noticed ... leave it up to the user"). Unset is RISER_STATUS_DEFAULT.
+   */
+  readonly statuses?: readonly DeviceStatus[];
   /**
    * Each building is its own site with its own network (Hazlet: four schools under one job), not a campus: a
    * building's first closet is its main one, closets only back up to a closet in their own building, and no

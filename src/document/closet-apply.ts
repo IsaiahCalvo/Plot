@@ -15,6 +15,7 @@ import {
 } from "./closet-actions.ts";
 import { sameBuilding, type Backbone, type RiserData } from "./closets.ts";
 import { NO_HOME_CLOSET } from "./device.ts";
+import { DEVICE_STATUSES } from "./device-status.ts";
 import { RISER_MOVE_MAX_IN, riserClosetOrderKey, riserClosetPlaceKey, riserClosetOrders, riserLabelKey, riserLabelOffsets, riserLabelWords, riserWordsKey, withOverride, type LabelOffset } from "./overrides.ts";
 import { floorMates } from "./riser/riser-bands.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
@@ -159,6 +160,8 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
       const { separateSites: _was, ...rest } = riser;
       return withRiser(host, action.on ? { ...rest, separateSites: true } : rest);
     }
+    case "setRiserStatuses":
+      return withRiser(host, { ...riser, statuses: DEVICE_STATUSES.filter((status) => action.shown.includes(status)) });
     case "setRiserSystems":
       return withRiser(host, { ...riser, hiddenSystems: [...new Set(action.hidden.filter(isRiserSystem))] });
     case "moveRiserLabel":

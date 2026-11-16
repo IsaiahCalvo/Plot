@@ -176,10 +176,11 @@ describe("C1: a wireless lock lands on its gateway, the gateway on the panel", (
     const gateway = job.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === "job-M4")!;
     const reused = { ...job, devices: job.devices.map((d) => (d.id === gateway.id ? { ...d, status: "existing" as const } : d)) };
     expect(label(reused)).toMatch(/^To Existing Schlage PIM400-485 Gateway \(Typ\. of 1\): \S+; serving \(1\) wireless lock$/);
-    // An existing gateway no new lock talks to still leaves the riser.
+    // An existing gateway no new lock talks to shows as existing by default, and leaves when he unticks Existing.
     const lock = job.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === "job-C1")!;
     const idle = { ...reused, devices: reused.devices.filter((d) => d.id !== lock.id) };
-    expect(label(idle)).toBeUndefined();
+    expect(label(idle)).toMatch(/^To Existing Schlage PIM400-485 Gateway \(Typ\. of 1\): \S+$/);
+    expect(label({ ...idle, riser: { ...(idle as { riser?: object }).riser, statuses: ["new"] } } as never)).toBeUndefined();
   });
 });
 

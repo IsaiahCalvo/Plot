@@ -1,7 +1,7 @@
 import { isVoiceLink } from "../voice-link.ts";
 import { isSitePlanSheet } from "../plan-furniture.ts";
 import { isPlainFloor } from "../floor-label.ts";
-import { isOffJob, isWork } from "../device-status.ts";
+import { isExisting, isOffJob, isWork, statusOf, type DeviceStatus } from "../device-status.ts";
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
@@ -10,7 +10,7 @@ import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { ampZones, isAmplifier, isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { fmt } from "../systems/host.ts";
-import { closetPlanOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
+import { closetPlanOf, riserStatusesOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
 import { CELL_GATEWAY, reachIsCell } from "../system-page/diagram-model.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
@@ -38,6 +38,9 @@ import { panelAtDoor } from "../panel-at-door.ts";
  * per floor, per home Closet, per cable. Every line keeps the ids it came
  * from, so each count traces back to real Devices and real backbone cables.
  */
+
+/** A Device that is not this contract's work says what it is on its riser line: "To Existing Cameras". */
+const NOT_WORK_WORD: Partial<Record<DeviceStatus, string>> = { existing: "Existing", remove: "Removed", future: "Future" };
 
 export type RiserHost = HomeHost & { readonly cableTypes: readonly CableType[] };
 export type RiserSide = "left" | "right";
@@ -220,6 +223,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
 function buildRiserModelNow(host: RiserHost): RiserModel {
   const plan = closetPlanOf(host);
   const hidden = new Set(plan.hiddenSystems);
+  const shownStatus = new Set<DeviceStatus>(riserStatusesOf(host as { riser?: import("../closets.ts").RiserData }));
   // Separate sites (S33-3): each building's first closet is that site's main one.
   const isMainOf = (closet: { readonly id: string; readonly building: string }): boolean =>
     closet.id === plan.mainId || ((host as { riser?: { separateSites?: true } }).riser?.separateSites === true && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
@@ -251,8 +255,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if (!system || hidden.has(system)) continue;
     const home = deviceHome(host, device);
     if (!home) continue;
-    // A demolished or later-phase Device leaves the riser; an existing one stays only as a head end, for the new work that lands on it (device-status.ts).
-    if (isOffJob(device) || (!isWork(device) && !isHeadEnd(host, device) && !served.has(device.id))) continue;
+    // His checklist says which statuses the riser shows (riserStatusesOf; Existing by default, drawn "To Existing").
+    // A head end, and an existing hub new locks pair to, stays whatever he ticks: the new work lands on it. A
+    // demolished or later-phase head end never draws as closet gear: its panel and closet gear go (device-status.ts).
+    if (isOffJob(device) && isHeadEnd(host, device)) continue;
+    if (!shownStatus.has(statusOf(device)) && !(isWork(device) && isHeadEnd(host, device)) && !(isExisting(device) && (isHeadEnd(host, device) || served.has(device.id)))) continue;
     const fieldExpander = systemHead(host, device) === "be" && !expanderInCloset(device, home.closet);
     // An AC12 hangs over its door (panel-at-door.ts): it takes its CAT6 home like a camera, so it is a branch out
     // to the doors, not a box in the closet (Adelphi C05 drew 13 gate AC12s inside the Panel Room, job 40 gap 7).
@@ -314,7 +321,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const gatewayKey = gear?.role === "gateway" ? gear.product ?? "" : "";
     // A 70 V speaker groups by its zone's loop, not its kind: the zone is one line (paging-design.md 5a).
     const loop = loops.get(device.id);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : "existing", isVoiceLink(device) ? "voice" : ""].join("|");
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : ""].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0 };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
@@ -346,11 +353,12 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
     const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeBound(host, device, specItems(device.cable)))), []);
     const kind = bucket.devices[0]!.cable?.kind;
+    const notWork = !isWork(bucket.devices[0]!);
     // Analog phone links ride their own branch to the 66 block, named as such (Mt Vernon gap 7).
     const voice = isVoiceLink(bucket.devices[0]!);
     const n = bucket.devices.length;
     const named = voice ? `To ${n === 1 ? "Phone Link" : "Phone Links"} (Typ. of ${n}):` : panelAtDoor(bucket.devices[0]!) && isHeadEnd(host, bucket.devices[0]!) ? `To ${n === 1 ? "Door Controller" : "Door Controllers"} (Typ. of ${n}):` : groupHead(host, bucket.devices);
-    const head = loop ? zoneHead(loop.zone, bucket.devices) : isWork(bucket.devices[0]!) ? named : named.replace(/^To /, "To Existing ");
+    const head = loop ? zoneHead(loop.zone, bucket.devices) : isWork(bucket.devices[0]!) ? named : named.replace(/^To /, `To ${NOT_WORK_WORD[statusOf(bucket.devices[0]!)] ?? "Existing"} `);
     // A zone mixes kinds (horns, speakers, volume controls): each kind's tags run on their own, "HRN-1-01 thru HRN-1-13, SPK-1-01".
     const locks = bucket.devices.reduce((sum, device) => sum + (served.get(device.id) ?? 0), 0);
     const serving = locks > 0 ? `; serving (${locks}) wireless lock${locks === 1 ? "" : "s"}` : "";
@@ -370,10 +378,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       label: `${head} ${tags}`,
       head,
       tags,
-      codeText: one.length > 0 ? `${codesText(one, host.cableTypes)} (${loop ? "Loop" : "Typ."})` : missingCableText(kind),
-      missing: one.length === 0 && kind !== "none" && kind !== "tbd",
+      // An existing Device with no cable typed is the owner's run, already there: it says so, not "Cable not set" (job 151 gap 3).
+      codeText: one.length > 0 ? `${codesText(one, host.cableTypes)} (${loop ? "Loop" : "Typ."})` : notWork ? "Existing" : missingCableText(kind),
+      missing: one.length === 0 && kind !== "none" && kind !== "tbd" && !notWork,
       cables,
-      cableText: cables.length > 0 ? cableCountText(cables, host.cableTypes) : missingCableText(kind),
+      cableText: cables.length > 0 ? cableCountText(cables, host.cableTypes) : notWork ? "Existing" : missingCableText(kind),
       overrides: bucket.overrides,
     };
   });
