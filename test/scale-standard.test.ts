@@ -62,9 +62,9 @@ describe("placing a PDF at a standard scale", () => {
     const now = sheet.viewport.underlay!.placement;
     expect(sheet.viewport.drawingScale).toBe(`1/16" = 1'-0"`);
     expect(now.widthIn).toBeCloseTo(10.5 * K, 6);
-    const device = document.devices.find((one) => one.placement)!;
-    expect(device.placement!.xIn).toBeCloseTo(now.xIn + now.widthIn / 2, 6);
-    expect(device.placement!.yIn).toBeCloseTo(now.yIn + now.heightIn / 4, 6);
+    const spot = document.devices.map((one) => one.placement as { xIn?: number; yIn?: number }).find((one) => one?.xIn !== undefined)!;
+    expect(spot.xIn).toBeCloseTo(now.xIn + now.widthIn / 2, 6);
+    expect(spot.yIn).toBeCloseTo(now.yIn + now.heightIn / 4, 6);
   });
 
   it("prints NTS for a plan with no scale, and None on a Schedule Sheet, as Schneider's schedules do", () => {
