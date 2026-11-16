@@ -21,6 +21,8 @@ export const DOOR_COLUMNS: readonly ColumnSpec[] = [
   shown("contact", "Contact", 80, HARDWARE_WHY),
   shown("rex", "REX", 68, HARDWARE_WHY),
   { ...LOCATION, width: 100 },
+  // The lock this door takes when it differs from its Typical's (Haledon, hub job 98 gap 2): blank follows the Typical.
+  typed("lockModel", "Lock Model", 100),
   typed("description", "Description", 114),
   CABLE,
   TYPICAL,

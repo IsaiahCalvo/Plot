@@ -114,6 +114,8 @@ export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key
     { key: "door", header: "Door" },
     { key: "hardware", header: "Hardware" },
     { key: "panel", header: "Panel" },
+    // The lock this door takes when it differs from its Typical's (Haledon, hub job 98 gap 2); blank follows the Typical.
+    { key: "lockModel", header: "Lock Model" },
     { key: "location", header: "Location" },
     { key: "description", header: "Description" },
     { key: "cableLength", header: "Cable length" },

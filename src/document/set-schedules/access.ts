@@ -1,4 +1,5 @@
 import { partsWithRowWords } from "../typical-gen-input.ts";
+import { doorScheduledLock } from "../lock-scheduled.ts";
 import { isExisting } from "../device-status.ts";
 import { floorLabel, floorText } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
@@ -384,6 +385,9 @@ function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
     const own = `${name}(T${typeNumber(host, code, part.productId)})`;
     return [...builtIns(part, wiring!.parts).map((head) => `${head}(T${typeNumber(host, head, part.productId)})`), own];
   });
+  // A door that takes another lock than its Typical's names it, not the Typical's lock type (Haledon, hub job 98 gap 2).
+  const typed = doorScheduledLock(door.members, firstOf(door, (device) => typicalOf(host, device)) || null);
+  if (typed) for (let i = 0; i < codes.length; i += 1) if (codes[i]!.startsWith("LU(")) codes[i] = `LU(${typed})`;
   const order = ["CR", "DC", "DC2", "REX", "LU", "PB", "DO", "TS"];
   const rank = (code: string): number => order.indexOf(code.split("(")[0]!);
   if (codes.length > 0) return [...new Set(codes)].sort((a, b) => rank(a) - rank(b)).join(",");
