@@ -4,7 +4,7 @@
 // reviewed whole.
 
 /** Review job key to the generator preset's export name in typical-gen/index.ts, or an AV code (V18, landed by av-index.ts). */
-export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30", "lib-v31": "V31", "lib-v32": "V32", "lib-v33": "V33", "lib-v34": "V34", "lib-v36": "V36" };
+export const GAP_JOBS = { "lib-c1": "DOOR_WIRELESS_C1", "lib-m4": "GATEWAY_M4", "lib-m8": "RADIO_M8", "lib-m9": "RADIO_M9", "lib-v18": "V18", "lib-v19": "V19", "lib-v20": "V20", "lib-v21": "V21", "lib-v22": "V22", "lib-v23": "V23", "lib-v24": "V24", "lib-v25": "V25", "lib-v26": "V26", "lib-v27": "V27", "lib-v28": "V28", "lib-v29": "V29", "lib-v30": "V30", "lib-v31": "V31", "lib-v32": "V32", "lib-v33": "V33", "lib-v34": "V34", "lib-v35": "V35", "lib-v36": "V36" };
 
 const NO_SCHNEIDER = "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md.";
 
@@ -133,6 +133,13 @@ export const GAP_PLOT_ONLY = [
     name: "lib-v31-verkada-bz11-horn",
     title: "Paging Type V31 (Verkada BZ11 network horn)",
     changed: "New (jobs 68, 69, 83). The BZ11 on its bracket on an outside wall, outdoor CAT6 from a weatherproof box through the horn's gland onto its inside RJ45, PoE+ from the closet switch.",
+    justified: [NO_SCHNEIDER],
+  },
+  {
+    job: "lib-v35",
+    name: "lib-v35-phone-paging-head-end",
+    title: "Paging Type V35 (Algo 8301 into a Bogen TPU600-G2)",
+    changed: "New (job 09 gaps 1 and 9). The 8301's LINE OUT onto the TPU600-G2's TEL INPUT and its relay onto MUTE, on the head end backboard; the TPU's 70 V output runs the speaker loop.",
     justified: [NO_SCHNEIDER],
   },
   {

@@ -7,7 +7,7 @@ import { LENS_NYQUIST_V15, NQ_ZONE_V11, STATION_V14 } from "./av-nyquist.ts";
 import { ALGO_PCM_V12, ALGO_ZONES_V13, LENS2_PCM_V16 } from "./av-legacy.ts";
 import { NQ_HEAD_V17 } from "./av-nyquist-head.ts";
 import { NQ_AMP_V18 } from "./av-nyquist-amp.ts";
-import { VAR_STROBE_V36 } from "./av-phone-head.ts";
+import { PHONE_HEAD_V35, VAR_STROBE_V36 } from "./av-phone-head.ts";
 import { BIDIRECTIONAL_HORN_V19, CABINET_A2T_V26, CABINET_A6T_V25, FOREGROUND_S5T_V27, HIDDEN_SPEAKER_V24, HORN_BZ11_V31, IN_WALL_V23, IP_SPEAKER_V21 } from "./av-library-2.ts";
 import { DROP_IN_V20, METAL_BOX_V22 } from "./av-speakers-2.ts";
 import { HUNG_SPEAKER_V28, MIC_PLATE_V29, SOUND_RACK_V30 } from "./av-gym.ts";
@@ -78,7 +78,8 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   // Newmark (hub job 142 gap 2): the Nyquist wall speaker with no call switch, and the ceiling speaker with one.
   IP_WALL_SPEAKER_V33,
   IP_CEILING_CALL_V34,
-  // Specialty Steel (hub job 09 gaps 8, 9): the VAR1 strobe on a 70 V paging loop.
+  // Specialty Steel (hub job 09 gaps 8, 9): the 8301 and TPU600-G2 telephone head end, and the VAR1 strobe on its loop.
+  PHONE_HEAD_V35,
   VAR_STROBE_V36,
 ].map(withLandings);
 
