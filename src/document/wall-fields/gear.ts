@@ -133,7 +133,8 @@ export type ClosetGear = {
 
 const DOOR = /^L(W|\d)?$/;
 const CAT6 = /^A[17]$/;
-const NOT_VERKADA_CAMERA = /i-?pro|wv-|hanwha|axis|hikvision|eagle ?eye|avigilon|bosch|pelco/i;
+// An Eagle Eye model typed on a Block (EN-CDUM-008a on the C Block, Brandywine) names Eagle Eye by its EN- prefix.
+const NOT_VERKADA_CAMERA = /i-?pro|wv-|hanwha|axis|hikvision|eagle ?eye|avigilon|bosch|pelco|(^|\s)EN-[A-Z]{2,6}-/i;
 
 function typicalOf(host: WallFieldHost, device: Device): Typical | undefined {
   const link = device.typical;
@@ -160,6 +161,14 @@ function nonVerkadaCamera(host: WallFieldHost, device: Device): boolean {
   const typical = deviceTypical(host, device);
   const words = [deviceField(device, "model"), (typical ? typicalCamera(typical)?.product : "") ?? ""].join(" ");
   return NOT_VERKADA_CAMERA.test(words) && !/verkada/i.test(deviceField(device, "model"));
+}
+
+/** An Eagle Eye camera: its typed model or its Typical's camera is Eagle Eye's (EN-CDUM-008a, "Eagle Eye DF04"). */
+function eagleEyeCamera(host: WallFieldHost, device: Device): boolean {
+  if (findBlock(host.stencil, device.blockId)?.categoryId !== "cameras") return false;
+  const typical = deviceTypical(host, device);
+  const words = [deviceField(device, "model"), (typical ? typicalCamera(typical)?.product : "") ?? ""].join(" ");
+  return /(^|\s)EN-[A-Z]{2,6}-|eagle eye/i.test(words);
 }
 
 /**
@@ -394,7 +403,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const modelClosets = linkClosetsOf(host as never);
   const modelCloset = modelClosets.find((item) => item.id === closet.key);
   const firstSwitchName = modelCloset ? newSwitchName(modelCloset, modelClosets) : undefined;
-  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(closet.setting.rack === "existing" && closet.setting.network === "others" ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(closet.setting.rack === "existing" && closet.setting.network === "others" ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.
   const noRack = closet.setting.rack === "none" && net !== null;

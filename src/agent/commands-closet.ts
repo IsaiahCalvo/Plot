@@ -167,8 +167,8 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet wall",
-    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki] [--rack auto|4|6|12|18|25|42|existing|none] [--plot wall,network,rack,switches|all]",
-    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba or Cisco Meraki), and the rack (auto: Plot sizes it; 4U (a VPM-4 vertical panel mount), 6, 12 or 18U; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set.",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki|eagleeye] [--rack auto|4|6|12|18|25|42|existing|none] [--plot wall,network,rack,switches|all]",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 4U (a VPM-4 vertical panel mount), 6, 12 or 18U; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the closet");
@@ -179,12 +179,12 @@ export const CLOSET_COMMANDS: Command[] = [
         const switches = flag(args, "switches")?.toLowerCase();
         const rack = flag(args, "rack")?.toLowerCase().replace(/u$/, "");
         const plot = flag(args, "plot")?.toLowerCase();
-        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki, --rack auto|6|12|18|25|42|existing|none, or --plot wall,network,rack,switches|all");
+        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki|eagleeye, --rack auto|6|12|18|25|42|existing|none, or --plot wall,network,rack,switches|all");
         const back = plot === undefined ? [] : plot === "all" || plot === "true" ? [...CHOICE_PROPS] : plot.split(",").map((one) => one.trim());
         const bad = back.find((one) => !(CHOICE_PROPS as readonly string[]).includes(one));
         if (bad !== undefined) throw new ArgsError(`--plot takes wall, network, rack, switches or all, not "${bad}"`);
         if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 12, 18 (wall racks), 25, 42 (floor cabinets), existing or none, not "${flag(args, "rack")}"`);
-        if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba or meraki, not "${switches}"`);
+        if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba, meraki or eagleeye, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
         const set: PlotAction[] = wall === undefined && network === undefined && switches === undefined && rack === undefined ? [] : [{ type: "setClosetSetting", closetKey, by: "cli", ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}), ...(rack ? { rack: rack as RackChoice } : {}) }];

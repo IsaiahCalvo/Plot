@@ -1,6 +1,6 @@
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
-import { FLOOR_RACKS, GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACK_BY_CHOICE, RACKS, switchFor, type Equipment, type RackChoice, type SwitchMaker } from "./catalog.ts";
+import { FLOOR_RACKS, GEAR, PORTS_PER_PANEL, RACK_BY_CHOICE, RACKS, portsPerSwitch, switchFor, type Equipment, type RackChoice, type SwitchMaker } from "./catalog.ts";
 import type { Closet } from "./closets.ts";
 import { rackSpare, switchCount } from "../gear-model/rules.ts";
 import { applyEdits, type GearItem, type Landing } from "./gear.ts";
@@ -55,6 +55,8 @@ export type RackInput = {
   readonly choice?: RackChoice;
   /** His switch maker for the closet; missing is HPE Aruba. */
   readonly switchMaker?: SwitchMaker;
+  /** The job's recorded cameras are Eagle Eye's: the recorder is their CMVR 520, not a generic NVR. */
+  readonly eagleEye?: boolean;
   /** His changes to single boxes (gear-overrides.ts): applied before the rack is sized, so a box he adds or hides changes the rack. */
   readonly edits?: ReadonlyMap<string, SlotEdit>;
   /** Where the boxes he hid go. */
@@ -102,11 +104,12 @@ export function rackFor(input: RackInput): RackOut | null {
   cut(six, GEAR.PP6!, "A1");
   cut(sixA, GEAR.PP6A!, "A4");
   const all = [...six, ...sixA, ...old];
-  const needed = switchCount(total, input.switches.length);
+  const perSwitch = portsPerSwitch(input.switchMaker);
+  const needed = Math.max(switchCount(total, input.switches.length), Math.ceil(total / perSwitch));
   const switches: GearItem[] = [];
   for (let s = 0; s < needed; s += 1) {
     const plan = input.switches[s];
-    const lands = all.slice(s * PORTS_PER_SWITCH, (s + 1) * PORTS_PER_SWITCH).map((d, k) => landing(d, "", d.typedSwitch ?? `Port ${k + 1}`));
+    const lands = all.slice(s * perSwitch, (s + 1) * perSwitch).map((d, k) => landing(d, "", d.typedSwitch ?? `Port ${k + 1}`));
     switches.push(make(switchFor(input.switchMaker, lands.length),`sw${s + 1}`, plan?.name ?? input.switchNames?.[s - input.switches.length] ?? (s === 0 && input.firstSwitchName ? input.firstSwitchName : `SW-${s + 1}`), others, lands, plan?.id));
   }
   // A small site (four drops or fewer on one 8-port switch, no fiber or recorder) takes the switch and its patch panel
@@ -127,7 +130,7 @@ export function rackFor(input: RackInput): RackOut | null {
   });
   if (left.length) top.push(make(GEAR.HCM!, "hcmx", "", panelsTheirs), ...left);
   left = [];
-  if (input.nvr) top.push(make(GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others));
+  if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others));
   let bottom = switches.length && !small ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
   const edits = input.edits;
   if (edits && edits.size > 0) {

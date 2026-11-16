@@ -55,6 +55,9 @@ const LIC = {
   // A camera added to an existing Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
   // hub job 141 gap 4: typed by hand as "confirm part"). IPSVC-UL is i-PRO's single camera license and maintenance for Video Insight.
   arubaAp: { part: "Q9Y60AAE", description: "HPE Aruba Networking Central AP Foundation Subscription, 5 Years, 1 Access Point", maker: "HPE Aruba" },
+  // Eagle Eye Cloud VMS, one PR1 30-day licence per camera (Brandywine, hub job 160 gap 1: 38 domes buy 38). Eagle Eye's
+  // SKU names the term in months, so a 3-year job buys EN-PR1-D30-36 and a 5-year one EN-PR1-D30-60.
+  eagleEye: { part: "EN-PR1-D30-36", description: "Eagle Eye Cloud VMS PR1, 30-Day Cloud Retention, per Camera, 3 Years", maker: "Eagle Eye Networks" },
   videoInsight: { part: "IPSVC-UL", description: "Video Insight Single Camera License and Maintenance, on the existing Video Insight server", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
 
@@ -64,6 +67,7 @@ const BOARD_DOORS: Readonly<Record<string, number>> = { "MC-MP1502": 2, "MC-LP15
 /** A license at the job's term: LIC-CAM-3Y-CAP becomes LIC-CAM-5Y-CAP, "3-Year" "5-Year". */
 function forTerm(license: License, years: LicenseYears): License {
   if (years === 3) return license;
+  if (license.part.startsWith("EN-PR1-")) return { ...license, part: license.part.replace(/-36$/, `-${years * 12}`), description: license.description.replace(/\b3 Years\b/, `${years} Years`) };
   return { part: license.part.replace(/-3Y-/, `-${years}Y-`), description: license.description.replace(/\b3-Year\b/, `${years}-Year`) };
 }
 
@@ -212,6 +216,27 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       add(LIC.videoInsight, device, typical ? typicalCode(typical) : "", "Video");
     }
   }
+  // An Eagle Eye camera EDC buys takes one PR1 licence; so does an existing camera moved onto the job's CMVR, read off its
+  // words (Arbor Terrace, hub job 165 gap 4: 7 new + 9 existing domes buy 16). A typed EN-PR1 line stands.
+  const eagleEyeLicense = forTerm(LIC.eagleEye, years);
+  const typedEagleEye = [...typedParts].some((part) => part.startsWith("EN-PR1-"));
+  if (!typedEagleEye) {
+    let any = false;
+    for (const device of devices) {
+      if (blockOf(host, device)?.categoryId !== "cameras" || isOwnerFurnished(device) || isExisting(device)) continue;
+      const typical = typicalOf(host, device);
+      if (!eagleEyeCamera(typical?.parts ?? [], deviceField(device, "model"))) continue;
+      add(eagleEyeLicense, device, typical ? typicalCode(typical) : "", "Video");
+      any = true;
+    }
+    if (any) {
+      for (const device of host.devices) {
+        if (!isExisting(device) || blockOf(host, device)?.categoryId !== "cameras") continue;
+        if (!/eagle ?eye|\bCMVR\b|\bbridge\b/i.test(`${device.description ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")}`)) continue;
+        add(eagleEyeLicense, device, "EE", "Video");
+      }
+    }
+  }
   // An HPE Aruba access point runs on Aruba Central: one AP Foundation subscription each, as Verkada gear takes its
   // license (Escher SRO, hub job 154 gap 2). A typed Central line (any Q9Y5x/Q9Y6x or "Central") stands.
   const typedCentral = [...typedParts].some((part) => /^Q9Y\d\dAAE$/i.test(part));
@@ -250,6 +275,13 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       const known = edit.part ? licenseNamed(edit.part) : undefined;
       return [{ ...line, ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part ? { part: edit.part } : {}), ...(known ? { description: known } : {}) }];
     });
+}
+
+/** An Eagle Eye camera: its Typical's camera is Eagle Eye's, or its typed model is an EN- part. */
+function eagleEyeCamera(parts: readonly { readonly maker: string; readonly byOthers?: boolean }[], model: string): boolean {
+  if (/^\s*EN-[A-Z]{2,6}-/i.test(model)) return true;
+  if (model.trim()) return false;
+  return parts.some((part) => /eagle ?eye/i.test(part.maker) && !part.byOthers);
 }
 
 /** The job records to a Video Insight server: a closet's contents, a gear edit or a Device's words name it. */

@@ -10,6 +10,7 @@
 import { boardEquipment, supplyEquipment } from "../gear-model/access.ts";
 import { ALTRONIX_LOCK, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62 } from "../panel-layout/catalog.ts";
 export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
+import { PORTS_PER_SWITCH } from "../gear-model/rules.ts";
 
 export type GearKind =
   | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead" | "masterClock"
@@ -94,6 +95,13 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // Ubiquiti UniFi, a common pick on Verkada jobs (Davion's IDF: three of them). USW-Pro-48-PoE data sheet:
   // 442.4 x 399.6 x 43.7 mm (17.4 x 15.7 x 1.7 in), 60 W plus 600 W PoE, 660 W max, 5.5 A at 120 VAC.
   SW48U: rackItem("SW48U", "networkSwitch", "PoE Switch, 48P", "Ubiquiti", "UniFi Pro 48 PoE Layer 3 Switch, 600W PoE, 4SFP+", "USW-Pro-48-PoE", 1, { amps: 5.5 }),
+  // Eagle Eye Networks, when the closet's switches are Eagle Eye's (Brandywine, hub job 160 gap 1; Beaufort, 111). Eagle Eye's
+  // Gigabit PoE Switches data sheet (een.com, 2025-05): EN-SW28G-001 24 PoE+ and 4 uplinks, 370 W PoE; EN-SW20G-001 16 PoE+
+  // and 4 uplinks, 250 W; EN-SW10G-001 8 PoE+ and 2 SFP, 125 W. 44 mm tall (1U); the 28G and 20G are 440 x 200 mm, the 10G
+  // 270 x 180 mm. Built-in AC supply; amps follow the PoE budget as the Aruba lines do.
+  SW28E: rackItem("SW28E", "networkSwitch", "PoE Switch, 24P", "Eagle Eye Networks", "24-Port PoE+ Gigabit Switch, 4 Uplinks, 370W", "EN-SW28G-001", 1, { amps: 3.5, size: { h: 1.73, w: 17.3, d: 7.9 } }),
+  SW20E: rackItem("SW20E", "networkSwitch", "PoE Switch, 16P", "Eagle Eye Networks", "16-Port PoE+ Gigabit Switch, 4 Uplinks, 250W", "EN-SW20G-001", 1, { amps: 2.5, size: { h: 1.73, w: 17.3, d: 7.9 } }),
+  SW10E: rackItem("SW10E", "networkSwitch", "PoE Switch, 8P", "Eagle Eye Networks", "8-Port PoE+ Gigabit Switch, 2 SFP, 125W", "EN-SW10G-001", 1, { amps: 1.5, size: { h: 1.73, w: 10.6, d: 7.1 } }),
   HCM: rackItem("HCM", "cableManager", "Cable Manager", "Panduit", "2RU Horizontal Cable Manager", "NM2", 2, { art: "vendor:panduit/NM2:front" }),
   FE: rackItem("FE", "fiberEnclosure", "Fiber Enclosure", "Leviton", "Opt-X UHDX 1RU Fiber Enclosure", "5R1UD-S12", 1, { art: "vendor:leviton/5R1UD-S12:front" }),
   PDU: rackItem("PDU", "pdu", "PDU", "APC", "Basic Rack PDU 1U, 120V 15A, (10) 5-15R", "AP9562", 1),
@@ -124,6 +132,10 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // i-PRO's 1U rack recorder (North Plainfield DPW, hub job 102; OneKey Omega, job 85). NVR-RL-1 data sheet: 1U, 1.7 H x 17.1 W x
   // 21.5 D in, 20.1 lb, one 300 W fixed supply (2.5 A at 120 VAC at most), 2 x 1 GbE, 3 x 16 TB in RAID 5 (48 TB raw, 32 TB usable).
   NVRRL: rackItem("NVRRL", "nvr", "NVR", "i-PRO", "Video Insight RL-1 Rack NVR, 48 TB raw (32 TB usable, RAID 5)", "NVR-RL-1-48TB-V8", 1, { size: { h: 1.7, w: 19, d: 21.5 }, amps: 2.5, drops: 1 }),
+  // Eagle Eye's on-site recorder for its cloud cameras, the CMVR 520 (Brandywine, hub job 160 gap 1: EDC's calc buys
+  // "CMVR 520 (EN-BR520)"). CMVR 520/620/820 data sheet (een.com, 2023-12): 1U, 17.20 W x 1.70 H x 19.85 D in, up to 50
+  // cameras at 4MP, 64 TB raw (48 TB usable, RAID 5), 160 W max at 100-240 VAC (1.4 A at 120 V).
+  NVREE: rackItem("NVREE", "nvr", "CMVR", "Eagle Eye Networks", "CMVR 520 Cloud Managed Video Recorder, 64 TB raw (48 TB usable), up to 50 cameras", "EN-BR520", 1, { size: { h: 1.7, w: 17.2, d: 19.85 }, amps: 1.4, drops: 1 }),
   // Verkada's PoE++ injectors (poe-injectors.ts). ACC-POE-90W data sheet: 802.3bt Type 4, 90 W out, 100-240 VAC 2.5 A in,
   // 166 x 80 x 44 mm, wall mount only, one GbE PoE port; amps are its 90 W at 120 VAC. The 60 W high-surge one feeds the
   // AC12 (Verkada's listing): no size is published, so it is drawn at the 90 W one's. ACC-POE-60W is the older 60 W
@@ -211,8 +223,8 @@ export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
 export type RackChoice = "auto" | "4" | "6" | "12" | "18" | "25" | "42" | "existing" | "none";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
-export type SwitchMaker = "aruba" | "meraki";
-export const SWITCH_MAKERS: readonly SwitchMaker[] = ["aruba", "meraki"];
+export type SwitchMaker = "aruba" | "meraki" | "eagleeye";
+export const SWITCH_MAKERS: readonly SwitchMaker[] = ["aruba", "meraki", "eagleeye"];
 
 /**
  * The switch for one rack slot: the 48-port of the maker's line (Aruba JL675A, Meraki MS130-48P), or the
@@ -220,8 +232,15 @@ export const SWITCH_MAKERS: readonly SwitchMaker[] = ["aruba", "meraki"];
  * on Aruba the 8-port Instant On (JL681A) for four drops or fewer.
  * Aruba was always the 48-port; eight cameras then got 48 ports (Noor-Ul-Iman gap 9).
  */
+/** PoE ports on the largest switch of a maker's line: how many drops one switch takes. */
+export function portsPerSwitch(maker: SwitchMaker | undefined): number {
+  return maker === "eagleeye" ? 24 : PORTS_PER_SWITCH;
+}
+
 export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipment {
   // Four drops or fewer take EDC's 8-port Instant On: half its ports spare, and four Class 4 drops (30 W) inside its 124 W.
+  // Eagle Eye's largest has 24 PoE ports, so its closets take one per 24 drops (rack-fill.ts): 24 + 16 for 38 cameras, as EDC's calc buys.
+  if (maker === "eagleeye") return drops <= 8 ? GEAR.SW10E! : drops <= 16 ? GEAR.SW20E! : GEAR.SW28E!;
   if (maker !== "meraki") return drops <= 4 ? GEAR.SW8! : drops <= 18 ? GEAR.SW24! : GEAR.SW48!;
   return drops <= 18 ? GEAR.SW24M! : GEAR.SW48M!;
 }
