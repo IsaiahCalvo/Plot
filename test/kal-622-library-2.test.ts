@@ -55,3 +55,28 @@ describe("closet catalog: Leviton 48-port panel and UniFi UDM-SE", () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }, 300_000);
 });
+
+/** Woodbury West End, hub job 103 gap 6: a booster with no antenna Devices printed one J2 row with no far end. */
+describe("a booster's inside coax runs", () => {
+  it("lists each run of its Typical, both ends named, on the Cable Schedule", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "plot-103-"));
+    try {
+      const run = async (...argv: string[]) => { const r: any = await runCommand(dir, argv); expect(r.ok, JSON.stringify(r)).toBe(true); return r.result; };
+      await run("job", "new", "T", "--name", "T");
+      await run("closet", "add", "T", "--floor", "1", "--name", "MDF");
+      await run("block", "add", "T", "--name", "BDA", "--figure", "equipment");
+      await run("device", "add", "T", "--block", "BDA", "--sheet", "B01", "--at", "5,5", "--typical", "M7");
+      const shown = await run("schedule", "show", "T", "cable");
+      const rows = shown.groups.flatMap((g: any) => g.rows).map((r: any) => r.cells);
+      expect(rows.map((r: any) => `${r["Cable Tag"]} ${r.Terminations}`)).toEqual([
+        "DN-01-01 Donor Antenna to Surge Protector",
+        "DN-01-01 Surge Protector to Cell Signal Amplifier",
+        "IN-01-01 Cell Signal Amplifier to Tap, -10 dB",
+        "IN-01-01 Tap, -10 dB to Dome Antenna 1",
+        "IN-01-01 Tap, -10 dB to Splitter, 2-Way",
+        "IN-01-01 Splitter, 2-Way to Dome Antenna 2",
+        "IN-01-01 Splitter, 2-Way to Dome Antenna 3",
+      ]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }, 300_000);
+});
