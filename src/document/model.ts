@@ -282,6 +282,7 @@ import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { isDeviceFieldKey, keptText, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
+import { withDroppedStrobeMatched } from "./systems/lens-strobe-typicals.ts";
 import { voiceLinksOffSwitches } from "./voice-link.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
 import { tagIsAway } from "./closet-tag-floor.ts";
@@ -3221,14 +3222,14 @@ function applyActionCore(input: {
         now: input.now,
       });
     case "dropDevice":
-      return dropDeviceActionOn({
+      return withDroppedStrobeMatched(document, dropDeviceActionOn({
         document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         sheetId: action.sheetId,
         blockId: action.blockId,
         xIn: action.xIn,
         yIn: action.yIn,
         now: input.now,
-      });
+      }));
     case "unplaceDevices": {
       const ids = new Set(action.deviceIds);
       const missing = action.deviceIds.filter((id) => !document.devices.some((device) => device.id === id));

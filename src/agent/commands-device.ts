@@ -32,6 +32,7 @@ import { readVerkadaCsv, verkadaRows } from "./verkada-csv.ts";
 import { accessDoors } from "../document/set-schedules/access.ts";
 import { openJob } from "./session.ts";
 import type { Step } from "./session.ts";
+import { newStrobeTypicalStep } from "./commands-strobe-typicals.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
 import { statusFromWords } from "../document/device-status.ts";
 import { cameraMounting, cameraView } from "../document/set-schedules/camera.ts";
@@ -236,6 +237,15 @@ function addOneSteps(root: string, given: Args): Step[] {
   ];
 }
 
+/**
+ * A batch's new strobes that follow their Block's Typical take the one for where they land once every row is in:
+ * a strobe dropped before its head end landed nowhere yet (Great Meadows, hub job 163 gap 4).
+ */
+function withStrobeTypicals(root: string, steps: Step[]): Step[] {
+  let had = new Set<string>();
+  return [(doc) => ((had = new Set(doc.devices.map((d) => d.id))), []), ...steps, newStrobeTypicalStep(root, () => had)];
+}
+
 const ADD_USAGE = `plot device add <job> --block <name> [--sheet B01 --at x,y [--at x,y ...]] [--floor 2] [${FIELD_HELP}]  |  plot device add <job> --from devices.json|devices.csv|-`;
 
 /** Each door's panel by the door's name, built panels and Existing ones alike. */
@@ -267,7 +277,7 @@ export const DEVICE_COMMANDS: Command[] = [
         }
       });
       const before = doorPanels(openJob(ctx.root, arg(args, 0, "the job")).document);
-      const result = write(ctx, args, () => rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i)), rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
+      const result = write(ctx, args, () => withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
       if (bool(args, "dry-run")) return result;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(openJob(ctx.root, arg(args, 0, "the job")).document);
@@ -321,7 +331,7 @@ export const DEVICE_COMMANDS: Command[] = [
           return [{ type: "setDeviceRotation", deviceIds: [device.id], rotationDeg: deg } as PlotAction, ...(aimOptics(next, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: deg } } as PlotAction] : [])];
         });
       const what = marked ? "markup" : visio ? "design marker" : ss ? "System Surveyor marker" : "Survey point";
-      const result = write(ctx, args, () => [...rows.flatMap((row) => addOneSteps(ctx.root, row)), ...(aims.size ? [aim] : [])], `Place ${rows.length} ${what}${rows.length === 1 ? "" : "s"}`);
+      const result = write(ctx, args, () => withStrobeTypicals(ctx.root, [...rows.flatMap((row) => addOneSteps(ctx.root, row)), ...(aims.size ? [aim] : [])]), `Place ${rows.length} ${what}${rows.length === 1 ? "" : "s"}`);
       return { ...result, placed: plan.blocks, skipped: plan.skipped, ...(aims.size ? { aimed: aims.size } : {}), ...(marked ? { groups: Object.fromEntries(marked.groups), ...(marked.legend.size ? { legend: Object.fromEntries(marked.legend) } : {}) } : {}) };
     },
   },
