@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { modelFindings } from "../src/document/links/document.ts";
+import { setScheduleOf } from "../src/document/set-schedules/index.ts";
 
 /**
  * KAL-672: Buildings in one job stay apart (blind tests 02 Bellmawr, 04 Amity, 05 NWR7). Tags are unique only
@@ -55,5 +56,35 @@ describe("KAL-672: a tag is unique only inside its Building", () => {
     const refused = await run("device", "set", "D", "C-1-02", "--tag", "ext-1");
     expect(refused.ok).toBe(false);
     expect(refused.error).toMatch(/EXT-1 is already a tag in Bell Oaks\. Pick another tag\./);
+  }, 120_000);
+});
+
+describe("KAL-672: a Device homes only inside its Building", () => {
+  it("sends a speaker's line to its own school's amplifier, though both schools have an AMP-1-01", async () => {
+    const { ok, doc } = await twoSchools();
+    for (const sheet of ["B01", "B02"]) await ok("sheet", "own-site", "D", sheet);
+    await ok("closet", "add", "D", "--floor", "1", "--building", "Burke", "--name", "MDF");
+    await ok("closet", "add", "D", "--floor", "1", "--building", "Bell Oaks", "--name", "MDF");
+    for (const sheet of ["B01", "B02"]) {
+      await ok("device", "add", "D", "--block", "AMP", "--sheet", sheet, "--at", "3,3", "--zone", "1 Halls");
+      await ok("device", "add", "D", "--block", "SPK", "--sheet", sheet, "--at", "8,3", "--zone", "1 Halls");
+    }
+    const job = doc();
+    const speaker = job.devices.find((d) => d.name === "SPK-1-01" && d.placement.kind === "placed" && d.placement.sheetId === "B2")!;
+    const rows = setScheduleOf(job, "cable").groups.flatMap((g) => g.rows).filter((row) => row.deviceIds[0] === speaker.id);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.cells.join(" | ")).toContain("MDF, Bell Oaks");
+  }, 120_000);
+
+  it("leaves a Device in a Building with no closet unhomed, and says so", async () => {
+    const { ok, doc } = await twoSchools();
+    await ok("closet", "add", "D", "--floor", "1", "--building", "Burke", "--name", "MDF");
+    await ok("device", "add", "D", "--block", "C", "--sheet", "B01", "--at", "5,5");
+    await ok("device", "add", "D", "--block", "C", "--sheet", "B02", "--at", "5,5");
+    const list = (await ok("device", "list", "D")) as any[];
+    expect(list.find((d) => d.sheet === "B01").closet).toBe("MDF, Burke");
+    expect(list.find((d) => d.sheet === "B02").closet ?? null).toBeNull();
+    const texts = modelFindings(doc()).map((f) => f.text);
+    expect(texts).toContain("Missing: Bell Oaks has no closet, so C-1-01 runs to none. Plot does not send it to another building's closet. Add a closet in Bell Oaks, or pick one for it with plot device set --closet.");
   }, 120_000);
 });

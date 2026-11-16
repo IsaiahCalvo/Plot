@@ -9,6 +9,7 @@ import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "
 import { sameTagGroups } from "../tag-buildings.ts";
 import { checkRefs, finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
 import { homeClosetOf } from "./closets.ts";
+import { buildingsWithNoCloset } from "./building-homes.ts";
 import { cableTag, deviceTypical, endText, findEquipment, portCountOf, wiringCablesOf } from "./resolve.ts";
 import { closetsOf, equipmentOf, runsOf, type CableRun, type RunEnd } from "./types.ts";
 
@@ -265,7 +266,7 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     const run = byId.get(id);
     return run ? cableName(host, run) : "a cable";
   };
-  const out = [...checkRefs(host, runName), ...checkRuns(host, devices), ...switchesInNoCloset(host, devices)];
+  const out = [...checkRefs(host, runName), ...checkRuns(host, devices), ...switchesInNoCloset(host, devices), ...buildingsWithNoCloset(host)];
   const owned = new Map<string, CableRun[]>();
   for (const run of runsOf(host)) if (run.a.kind === "device") owned.set(run.a.deviceId, [...(owned.get(run.a.deviceId) ?? []), run]);
   for (const device of host.devices) {

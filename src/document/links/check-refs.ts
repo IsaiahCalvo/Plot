@@ -3,6 +3,7 @@ import type { CableType } from "../cable-types.ts";
 import { NO_HOME_CLOSET, type Device, type Stencil } from "../device.ts";
 import type { CableSpec } from "../device-links.ts";
 import type { Layer } from "../layers.ts";
+import type { Sheet } from "../sheet.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
 import { typicalCode, type Typical } from "../typicals.ts";
 import { closetsOf, equipmentOf, floorRulesOf, runsOf, type LinkLists, type RunEnd } from "./types.ts";
@@ -51,7 +52,7 @@ export type CheckHost = LinkLists & {
   /** Door hardware the panel layout lands on a board port (Section H): its cables are landed, not open. */
   readonly panelLanded?: ReadonlySet<string>;
   /** The Sheets, so a tag is checked inside its Building (tag-buildings.ts). */
-  readonly sections?: readonly { readonly sheets: readonly { readonly id: string; readonly building?: string }[] }[];
+  readonly sections?: readonly { readonly sheets: readonly Sheet[] }[];
 };
 
 export function finding(label: FindingLabel, key: string, sentence: string, extra: Partial<ModelFinding> = {}): ModelFinding {
