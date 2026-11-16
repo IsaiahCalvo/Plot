@@ -8,6 +8,7 @@ import { deviceField, hasExtender, type Device } from "../device.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus } from "../wall-fields/poe-injectors.ts";
+import { POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
@@ -40,7 +41,7 @@ import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
 import { LENS_2_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { lensDevices } from "../systems/lens-roles.ts";
-import type { Equipment } from "../wall-fields/catalog.ts";
+import { GEAR, type Equipment } from "../wall-fields/catalog.ts";
 import type { BomItem } from "../bom-items.ts";
 import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -1025,6 +1026,14 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   };
   // A panel he marked by others on its wall layout (an existing panel on a renovation) is not EDC's to buy (bughunt 14).
   const othersPanels = new Set(wallFieldPlan(host as unknown as WallFieldHost).gear.flatMap((g) => g.wall.filter((item) => item.panelTag && item.byOthers).map((item) => item.panelTag!)));
+  const wallGear = wallFieldPlan(host as unknown as WallFieldHost).gear;
+  /** The closet an AC12's panel hangs in: whether its switches give 802.3bt, and whether the network is the owner's. */
+  const ac12Closet = (deviceId: string, room: string): { poePlusPlus: boolean; owners: boolean } | null => {
+    const g = wallGear.find((one) => !one.closet.enclosure && one.closet.field.some((d) => d.id === deviceId)) ?? wallGear.find((one) => !one.closet.enclosure && one.closet.name === room);
+    if (!g) return null;
+    const switches = [...g.wall, ...(g.rack?.items ?? [])].filter((box) => box.kind === "networkSwitch" && !ROUTER_BOX.test(`${box.partNumber} ${box.description}`));
+    return { poePlusPlus: switches.length > 0 && switches.every((box) => POE_PLUS_PLUS_SWITCH.test(`${box.partNumber} ${box.description}`)), owners: g.closet.setting.network === "others" };
+  };
   for (const build of panelJob(host as unknown as PanelHost).builds) {
     const tag = build.panel.tag;
     const id = build.panel.device.id;
@@ -1040,6 +1049,17 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // (Somers Point, hub job 148 gap 5; Verkada's calculator: "ACU up to 16 Wireless Doors").
     const wirelessWords = (product: Product): Product => ((build.wireless.length || build.landings.some((landing) => landing.pimBus !== undefined)) && /^AC12$/i.test(product.model.trim()) ? { ...product, description: `${product.description}, up to 16 Wireless Doors on its Gateway Hubs` } : product);
     for (const board of build.boards) add("Board", mark(wirelessWords(board.product)), tag, id);
+    // An AC12 takes Verkada's 60 W high-surge PoE++ injector, as EDC's access calculators buy one per AC12 (Varisco, hub
+    // job 4 gap 12; Bridgewater, job 81 gap 4), unless its closet's switches give 802.3bt themselves (KAL-623).
+    if (!byOthers && !existing) {
+      const ac12s = build.boards.filter((board) => /^AC12\b/i.test(board.product.model.trim())).length;
+      const closet = ac12Closet(build.panel.device.id, build.panel.room);
+      if (ac12s > 0 && !closet?.poePlusPlus) {
+        const owners = closet?.owners ?? false;
+        const injector = GEAR.POE60HS!;
+        for (let k = 0; k < ac12s; k += 1) add("Injector", { maker: injector.maker, model: injector.partNumber, description: `${injector.description}, for the AC12${owners ? ", only where the owner's switch gives no 802.3bt PoE++ (field verify)" : ""}` }, tag, id);
+      }
+    }
     // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.
     // A supply in its own box beside the panel, and the batteries it charges, are in that box: LPS-1-01, not ACP-1-01 (look pass 11).
     // An owner-furnished panel's board supply comes with it, but a lock supply Plot adds for the doors is new and EDC's

@@ -462,9 +462,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
 
 /** A switch that powers 802.3bt (PoE++) cameras on its own ports, by its words or a model known to. */
 // UniFi's USW-Pro-24-PoE and USW-Pro-48-PoE give 802.3bt on eight ports each (Rocket Sports, hub job 146 gap 3).
-const POE_PLUS_PLUS_SWITCH = /poe\+\+|802\.3bt|\bupoe\b|class ?[5-8]\b|\bGSM4212UX\b|\bGSM4230UP\b|\bGSM4248UX\b|\bUSW-Pro-(?:Max-)?(?:24|48)-PoE\b/i;
+export const POE_PLUS_PLUS_SWITCH = /poe\+\+|802\.3bt|\bupoe\b|class ?[5-8]\b|\bGSM4212UX\b|\bGSM4230UP\b|\bGSM4248UX\b|\bUSW-Pro-(?:Max-)?(?:24|48)-PoE\b/i;
 /** A gateway typed from a rack switch (a UniFi UDM-Pro): it powers nothing, so it does not count against the PoE++ rule. */
-const ROUTER_BOX = /\bUDM\b|\bUDM-|\bUXG\b|\bgateway\b|\bfirewall\b|\brouter\b/i;
+export const ROUTER_BOX = /\bUDM\b|\bUDM-|\bUXG\b|\bgateway\b|\bfirewall\b|\brouter\b/i;
 
 /**
  * The rack's load past its UPS's output (Davion gap 18: three 5.5 A switches,

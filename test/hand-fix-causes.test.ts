@@ -34,3 +34,24 @@ describe("KAL-631: a Typical note that names a Typical", () => {
     } finally { rmSync(root, { recursive: true, force: true }); }
   }, 120_000);
 });
+
+/** KAL-623: each AC12 buys Verkada's 60 W high-surge PoE++ injector, as EDC's access calculators do (jobs 04, 81). */
+describe("KAL-623: an AC12 takes a PoE++ injector", () => {
+  it("buys one ACC-POE-60WHS-NA per AC12, and none on a PoE++ switch", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-623-"));
+    try {
+      const ok = async (...argv: string[]) => { const r: any = await runCommand(root, argv); expect(r.ok, JSON.stringify(r)).toBe(true); return r.result; };
+      const injectors = async () => (await ok("schedule", "show", "T", "bom")).groups.flatMap((g: any) => g.rows).filter((r: any) => r.cells["Part Number"] === "ACC-POE-60WHS-NA").reduce((n: number, r: any) => n + Number(r.cells.Qty), 0);
+      await ok("job", "new", "T", "--name", "T");
+      await ok("closet", "add", "T", "--floor", "1", "--name", "MDF");
+      await ok("closet", "wall", "T", "MDF", "--network", "edc");
+      await ok("device", "add", "T", "--block", "ACP", "--sheet", "B01", "--at", "3,3");
+      await ok("device", "add", "T", "--block", "CR", "--sheet", "B01", "--at", "6,5", "--typical", "A6");
+      await ok("device", "add", "T", "--block", "C", "--sheet", "B01", "--at", "8,5");
+      expect((await ok("panel", "list", "T")).panels[0].boards).toEqual(["AC12"]);
+      expect(await injectors()).toBe(1);
+      await ok("gear", "set", "T", "MDF", "SW-MDF", "--model", "SW48BT");
+      expect(await injectors()).toBe(0);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }, 120_000);
+});
