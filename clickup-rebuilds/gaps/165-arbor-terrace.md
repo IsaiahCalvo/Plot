@@ -17,3 +17,7 @@
 ## FIXED (KAL-606 hand-fix thread, Nov 16)
 
 3. Fixed: `device status <tag> relocate --reuse-cable` keeps the old cable (A1 to A1X, off the BOM), as replace does. Its Relocate line reads "Existing Cameras: move and reuse the old cable (pull back or extend)", apart from moves on new cable. Test: test/rebuild-gaps-165-reuse.test.ts.
+
+## FIXED (KAL-606 hand-fix thread, round 2)
+
+2. Fixed: two new Blocks beside the generic C, "Fisheye camera" (library P9, Fisheye Camera – Surface Ceiling) and "Bullet camera" (library Q14, Bullet Camera – Exterior Wall). Their camera row names no maker or part, so a typed model is the one bought, with its maker read from the model (EN- is Eagle Eye). The BOM, the Camera Schedule (Camera Type Fisheye or Fixed, Block Description, Indoor or Outdoor, Manufacturer) and the detail read right. A fisheye with no model aims a full circle on the plan. Use `--block "Fisheye camera"` on the six DF04s and `--block "Bullet camera"` on the DX01. Test: test/rebuild-gaps-165-generic.test.ts.

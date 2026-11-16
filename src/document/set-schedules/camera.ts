@@ -63,6 +63,29 @@ const COLUMNS: readonly SetColumn[] = [
   // Patching Schedule still keeps the IP field for a job that has them.
 ];
 
+/**
+ * Makers by their model numbers' shape, for a camera model typed on a Typical drawn for another maker (Brandywine,
+ * hub job 160 gap 2: EN-CDUM-008a typed on the generic C Block printed "Axis" and bought 38 Axis TP3202 mount kits).
+ */
+const MODEL_MAKERS: readonly (readonly [RegExp, string])[] = [
+  [/^EN-[A-Z]{2,6}-/i, "Eagle Eye Networks"],
+  [/^(?:WV|DG|WJ)-/i, "i-PRO"],
+  [/^(?:XN[A-Z]|QN[A-Z]|PN[A-Z]|TN[A-Z]|ANV|HCV)-/i, "Hanwha Vision"],
+  [/^C[A-Z]\d{2}(?:-|$)/i, "Verkada"],
+  [/^[MPQF]\d{4}(?:-|$)/i, "Axis"],
+];
+export function makerOfModel(model: string): string | undefined {
+  const typed = model.trim();
+  return MODEL_MAKERS.find(([shape]) => shape.test(typed))?.[1];
+}
+
+/** The typed model's maker when it is not the drawn maker ("Hanwha Vision" on a Hanwha row stays "Hanwha"). */
+function typedMaker(model: string, drawn: string): string {
+  const maker = makerOfModel(model);
+  const first = drawn.trim().split(" ")[0]!.toLowerCase();
+  return maker && !(first && maker.toLowerCase().startsWith(first)) ? maker : "";
+}
+
 export function isCamera(host: SetScheduleHost, device: Device): boolean {
   return categoryIdOf(host, device) === "cameras";
 }
@@ -337,9 +360,10 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
         ...cameraMounting(host, device),
         gear.installation,
         bubbleCableText(host, device),
-        gear.maker || view.model.split(" ")[0] || "",
+        // A model typed from another maker takes that maker, as on the Bill of Materials (hub job 165 gap 2).
+        typedMaker(deviceField(device, "model"), gear.maker) || gear.maker || view.model.trim().split(" ")[0] || "",
         // The Model he typed on the camera wins over its Typical's part (control sweep 2: it printed nowhere).
-        deviceField(device, "model").trim() || gear.part || view.model,
+        deviceField(device, "model").trim() || gear.part || view.model.trim(),
         gear.part1,
         gear.part2,
         gear.part3,

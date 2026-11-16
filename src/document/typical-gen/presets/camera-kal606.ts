@@ -1,6 +1,6 @@
 import { cameraTypical } from "../camera-typical.ts";
 import type { TypicalSpec } from "../types.ts";
-import { RC_N3 } from "./camera-rock-center.ts";
+import { RC_N3, RC_Q2, RC_R1 } from "./camera-rock-center.ts";
 import { swapDevices } from "./camera-swap.ts";
 import { COL_O2 } from "./camera-columbia.ts";
 import { EDC_R17, SHORT_COPPER_POLE } from "./camera-pole-ptz-lpr.ts";
@@ -53,6 +53,14 @@ export const EDC_P8: TypicalSpec = cameraTypical({
   views: [{ mount: "surfaceWall", caption: "Surface Wall Mounted", conduit: ["3/4\" Conduit"] }],
   notes: ["Mount the camera on its angle mount over the outlet box, tilted toward the area it covers."],
 });
+
+/**
+ * P9 and Q14: a fisheye on the ceiling and a bullet on an outside wall with no maker yet, the generic C's kind (Arbor
+ * Terrace, hub job 165 gap 2: Eagle Eye's DF04 fisheyes and DX01 bullet typed on the C printed "Interior Fixed
+ * Mini-Dome"). The camera row names no maker or part, so a typed model is the one bought. P1's and Q1's drawings.
+ */
+export const EDC_P9: TypicalSpec = swapDevices(RC_R1, "P9", "Fisheye Camera – Surface Ceiling", { CAM: "FISHEYE" }, { CAM: "Fisheye Camera" });
+export const EDC_Q14: TypicalSpec = swapDevices(RC_Q2, "Q14", "Bullet Camera – Exterior Wall", { CAM: "BULLET" }, { CAM: "Bullet Camera" });
 
 /** The KAL-606 camera Typicals, in library order. */
 export const EDC_KAL606_CAMERAS: TypicalSpec[] = [EDC_R25, EDC_R26, EDC_P8];
