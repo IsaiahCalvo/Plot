@@ -69,6 +69,8 @@ export const LAYER_DORI = "layer-dori";
 export const LAYER_PLAN_LEGEND = "layer-plan-legend";
 /** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
 export const LAYER_PATHWAYS = "layer-pathways";
+/** Home runs: a real Layer of their own, apart from the conduit and tray routes on Pathways (layers-gap.md). */
+export const LAYER_HOME_RUNS = "layer-home-runs";
 /**
  * Device tags: every tag, bubble, leader and stacked head-end label on the plan. Display only, shown by default:
  * off, the symbols stay and their names go (layers-gap.md), on the desk and in print.
@@ -178,6 +180,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_DORI, name: "DORI bands" },
     { id: LAYER_PLAN_LEGEND, name: "Plan legend" },
     { id: LAYER_PATHWAYS, name: "Pathways" },
+    { id: LAYER_HOME_RUNS, name: "Home runs" },
     { id: LAYER_TAGS, name: "Tags" },
     { id: LAYER_EXISTING, name: "Existing" },
     { id: LAYER_RELOCATE, name: "Relocated" },
@@ -221,6 +224,7 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_DORI]: "#0891b2",
   [LAYER_PLAN_LEGEND]: "#4b5563",
   [LAYER_PATHWAYS]: "#ea580c",
+  [LAYER_HOME_RUNS]: "#16324f",
   [LAYER_TAGS]: "#131313",
   [LAYER_EXISTING]: "#7b8290",
   [LAYER_RELOCATE]: "#0f766e",
