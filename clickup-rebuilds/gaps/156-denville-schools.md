@@ -9,3 +9,7 @@
 3. GAP The customer's photos are sideways (phone pictures stored without their turn, squeezed onto the email page). `device photo` has no --rotate, so each door's photo prints on its side.
 4. NOTE (design) The QEL is by others on A28, but these doors already have plain exit devices; the job needs QEL retrofit kits or new devices from the hardware vendor. Plot can't tell "existing device to be electrified" from "new device by others".
 5. NOTE (design) The email gives door counts by photo, not door names or locations; doors named by photo number.
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+1. Fixed: library A36, A28 on a pair of doors. A QEL exit device and its own EPT-10 on each leaf, both QELs on the one door relay and both RX switches on REX1, a door contact over each leaf in series on DPI. The contact, QEL and EPT-10 rows are one per leaf (KAL-625), so each pair buys two of each. The notes say two QELs pull 2 A at once, so both run on the PS914 with a 900-2RS. `device set <job> <door> --typical library:A36`. Test: test/rebuild-gaps-156-qelpair.test.ts.
