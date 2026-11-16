@@ -79,7 +79,7 @@ function eraseRows(sheet: Sheet, off: string): string {
   const colors = erase ? erase.colors.map((c) => c.replace(/^#/, "")).join(", ") : "";
   const swatches = erase ? `<span class="pp-erase-swatches" aria-hidden="true">${erase.colors.map((c) => `<i style="background:${ppKit.esc(c)}"></i>`).join("")}</span>` : "";
   const box = (attrs: string, value: string, label: string, placeholder: string, title: string): string =>
-    `<label class="pp-input"><input type="text" ${attrs} spellcheck="false" autocomplete="off" value="${ppKit.esc(value)}" aria-label="${ppKit.esc(label)}" placeholder="${ppKit.esc(placeholder)}" title="${ppKit.esc(title)}" ${off} /></label>`;
+    `<label class="pp-input"><input type="text" data-kind="text" ${attrs} spellcheck="false" autocomplete="off" value="${ppKit.esc(value)}" aria-label="${ppKit.esc(label)}" placeholder="${ppKit.esc(placeholder)}" title="${ppKit.esc(title)}" ${off} /></label>`;
   return `${ppKit.row("Erase colors", `<div class="pp-erase">${box("data-underlay-erase", colors, "Erase colors", "None", "Wipes old markup in these colors, like ff0000, 00a0ff, and fills it from the paper round it. Leave blank to keep every color.")}${swatches}</div>`)}
     ${ppKit.row("Tolerance", box(`data-underlay-tolerance inputmode="numeric"`, String(erase?.tolerance ?? DEFAULT_ERASE_TOLERANCE), "Erase tolerance", String(DEFAULT_ERASE_TOLERANCE), "How close a color must be to go, 0 to 255. Raise it when some markup stays."))}`;
 }

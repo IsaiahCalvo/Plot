@@ -4118,7 +4118,7 @@ button.sc-sync:hover > span {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 20%);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
 /* Inside the grey checks box the grey button vanished into it: a new user read "Check the printed set" as a heading (KAL-614). */
