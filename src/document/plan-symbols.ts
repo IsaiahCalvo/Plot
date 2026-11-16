@@ -260,7 +260,8 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
   const code = id === "equipment" || id === "switch" || id === "alarmPanel" ? named : "";
   // A speaker or horn the plan puts outside ("Exterior, Entrance 2") is an exterior one, though its Typical serves
   // both (Fort Lee gap 6: the SPT15A at the entrance read "Speaker, interior").
-  const outside = typicalIsOutdoor(typical) || (sounds && /\b(exterior|outdoor|outside)\b/i.test(device.fields?.location ?? ""));
+  // A horn made for outdoors (the SPT15A) reads exterior with no Location word (Fort Lee gap 6).
+  const outside = typicalIsOutdoor(typical) || (sounds && (/\b(exterior|outdoor|outside)\b/i.test(device.fields?.location ?? "") || soundsOutdoor(document, device)));
   // A speaker's typed Model is the speaker hung there, as on the BOM: seven models on one SPK Typical are seven Legend
   // rows, named as the maker sells them (A6TWHT is an A6T), and an all-weather cabinet is exterior (Saddle River 12).
   const typed = sounds ? deviceField(device, "model").trim() : "";
@@ -284,6 +285,13 @@ export function deviceSymbol(document: Doc, device: Device, block: Block): Symbo
 export function isHornDevice(document: Doc, device: Device): boolean {
   const parts = deviceTypical(document, device)?.wiring?.parts ?? [];
   return parts.find((part) => (part.kind === "speaker" || part.kind === "horn") && part.role !== "remote" && !part.byOthers)?.kind === "horn";
+}
+
+/** The Device's own speaker or horn is a paging product made for outdoors (the catalog's `outdoor`). */
+function soundsOutdoor(document: Doc, device: Device): boolean {
+  const parts = deviceTypical(document, device)?.wiring?.parts ?? [];
+  const own = parts.find((part) => (part.kind === "speaker" || part.kind === "horn") && part.role !== "remote" && !part.byOthers);
+  return Boolean(own?.productId && productNamedIn(own.productId, (product) => product.system === "paging")?.outdoor);
 }
 
 /**
