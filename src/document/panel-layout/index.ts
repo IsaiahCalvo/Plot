@@ -10,6 +10,8 @@ import { gatewayForLine, gatewayModel, gatewayProductOf, isStandaloneLock, isWir
 import { boardByModel, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
 import { isExisting, isOffJob } from "../device-status.ts";
+import { doorRoleOf } from "../door-schedule.ts";
+import { deviceTypical } from "../view-cone-resolve.ts";
 import { issuedPorts } from "../issued-ports.ts";
 
 /**
@@ -130,7 +132,11 @@ export function panelJob(host: PanelHost): PanelJob {
   // A panel or door marked Remove or Future (a later phase) comes off the head end: no port, no power (device-status.ts).
   // An existing door stays on its panel: the supply still feeds it (ruling 2026-10-07).
   const panels = jobPanels(host).filter((panel) => !isOffJob(panel.device));
-  const doors = jobDoors(host).filter((door) => !isOffJob(door.lead));
+  // A door with no Typical and nothing on it (no reader, contact, button or lock) has no hardware yet: no port, no
+  // power and no license until it has one; Issue names it (blind test 01: three fire doors placed as a bare D took
+  // ports, load and licenses, 9 doors for 6 real). A door with a contact beside it is a monitored door and keeps its port.
+  const bare = (door: JobDoor) => door.members.length === 1 && doorRoleOf(host.stencil, door.lead) === "door" && door.lead.typical?.kind !== "tbd" && !deviceTypical(host as never, door.lead);
+  const doors = jobDoors(host).filter((door) => !isOffJob(door.lead) && !bare(door));
   // A wireless lock (C1) lands by radio on its gateway; the gateway (M4) takes the reader port (audit 3 C1).
   // A lock that stands alone wants no gateway and no port: it reaches no panel at all (Mt Vernon gap 2).
   const standalone = doors.filter((door) => isWirelessDoor(door) && isStandaloneLock(door.wiring));
