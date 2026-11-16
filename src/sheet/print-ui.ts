@@ -543,14 +543,20 @@ export function lockOutHtml(prompt: Pick<PrintPrompt, "lockOut" | "lockable"> & 
   return `
     <div class="print-lock-out" ${n === 0 ? "hidden" : ""}>
       <label class="p-row p-check"><input type="checkbox" data-print-lock-out ${prompt.lockOut ? "checked" : ""} ${disabled} /><span data-print-lock-words>${lockWords(n)}</span></label>
-      <p class="p-note">A locked page keeps this drawing while the job changes. Its card says when it is out of date.</p>
+      <p class="p-note">${LOCK_NOTE}</p>
     </div>`;
 }
 
-function lockWords(n: number): string {
-  // One page "goes out", many "go out" (UI audit 39: a one-page range read "the page … that go out").
-  return n === 1 ? "Lock the page Plot draws that goes out" : `Lock the ${n} pages Plot draws that go out`;
+/**
+ * The Lock row's words (polish 5, by docs/ui/writing-rules.md). "The pages Plot draws that go out" named neither
+ * the pages nor what ticking does. "Made by Plot" is the name on those pages' own card, and "in this PDF" is the
+ * range being issued. UI audit 39 still holds: the count is the range's own, and one page reads as one.
+ */
+export function lockWords(n: number): string {
+  return n === 1 ? "Lock the page made by Plot in this PDF" : `Lock the ${n} pages made by Plot in this PDF`;
 }
+
+export const LOCK_NOTE = "A locked page prints as it is now, even when the job changes later. Its page card says when it is out of date, and Update redraws it. Pages you drew don't lock.";
 
 /** UI audit 39: a page range locks only its own pages, so the Lock row counts only those. */
 export function lockCount(prompt: Pick<PrintPrompt, "lockable"> & Partial<Pick<PrintPrompt, "kind" | "from" | "to" | "pageCount" | "lockableAt">>): number {
