@@ -90,7 +90,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --ink: #131313; /* text */
   --ink-strong: #363636;
   --ink-body: #4b4b4b; /* text-2 */
-  --ink-muted: #6b6b6b; /* text-3 */
+  --ink-muted: #666666; /* text-3 */
   --ink-faint: #8a8a8f; /* edge: faint words that still read */
   --ink-inverse: #ffffff; /* on-coral */
 

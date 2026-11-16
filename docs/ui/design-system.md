@@ -31,7 +31,7 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 |---|---|---|
 | Surfaces | `--chrome`, `--panel` (white), `--fill` (#f5f5f5), `--fill-soft` (#f9f9f9), `--desk` (#f4f4f6) | `neutral-00`, `neutral-100`, `hover-on-bg-elevated` |
 | Lines | `--hairline` (#f0f0f0 divider), `--hairline-mid` (#ececec), `--hairline-strong` (#d4d4d4) | `divider`, `neutral-200`, `neutral-300` |
-| Ink | `--ink` #131313, `--ink-strong` #363636, `--ink-body` #4b4b4b, `--ink-muted` #6b6b6b, `--ink-faint` #8a8a8f, `--ink-inverse` white (on the accent) | measured text colors, study §2 |
+| Ink | `--ink` #131313, `--ink-strong` #363636, `--ink-body` #4b4b4b, `--ink-muted` #666666, `--ink-faint` #8a8a8f, `--ink-inverse` white (on the accent) | measured text colors, study §2 |
 | Accent | `--accent` #ba4f2c, `--accent-hover` #a64525, `--accent-pressed` #8f3a1e, `--accent-wash` (the accent at 10% on the panel, solid), `--accent-soft`, `--accent-mid`, `--focus-ring` (light values; dark ones sit under `html[data-theme="dark"]`) | study §3 |
 | Semantic | `--ok`, `--warn`, `--error`, `--error-text` | one set |
 | States | `--pressed` (a grey control while the mouse is down), `--edge` (the only line that shows a control is there) | `docs/suite/SUITE-RULES.md` |

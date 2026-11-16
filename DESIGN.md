@@ -14,7 +14,7 @@ colors:
   ink: "#131313"
   ink-strong: "#363636"
   ink-body: "#4B4B4B"
-  ink-muted: "#6B6B6B"
+  ink-muted: "#666666"
   ink-faint: "#8A8A8F"
   ink-inverse: "#FFFFFF"
   accent: "#BA4F2C"
@@ -220,7 +220,7 @@ Rayon has no phone layout; this one is Plot's own.
 | `--hairline` / `--hairline-mid` / `--hairline-strong` | `#F0F0F0` / `#ECECEC` / `#D4D4D4` | Panel edges and separators / tooltip and tab rings / input hover, checkbox |
 | `--ink` | `#131313` | Values and titles |
 | `--ink-strong` / `--ink-body` | `#363636` / `#4B4B4B` | Tooltip text / tool glyphs, prompts, tree rows |
-| `--ink-muted` / `--ink-faint` | `#6B6B6B` / `#8A8A8F` | Field labels, idle rail glyphs / shortcut hints, kind tags |
+| `--ink-muted` / `--ink-faint` | `#666666` / `#8A8A8F` | Field labels, idle rail glyphs / shortcut hints, kind tags |
 | `--accent` | `#BA4F2C` | Armed tool glyph, focused field border, the one primary button |
 | `--accent-hover` / `--accent-pressed` | `#A64525` / `#8F3A1E` | Primary button hover / press |
 | `--accent-wash` | `#F8EDEA` (the accent at 10% on the panel, solid) | Armed tool fill, active rail icon, highlighted command-line row, toast action hover |
