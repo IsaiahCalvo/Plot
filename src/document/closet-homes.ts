@@ -310,7 +310,7 @@ export function isHeadEnd(host: Pick<HomeHost, "stencil">, device: Device): bool
 export type SystemHead = "lens" | "amp" | "pa" | "mc" | "bp" | "be";
 
 const HEAD_BLOCKS: Readonly<Record<string, SystemHead>> = {
-  "block-lens-ip": "lens", "block-lens-2": "lens", "block-exp": "lens", "block-amp": "amp", "block-pa": "pa", "block-mc": "mc", "block-bp": "bp", "block-be": "be",
+  "block-lens-ip": "lens", "block-lens-2": "lens", "block-lens-3": "lens", "block-exp": "lens", "block-amp": "amp", "block-pa": "pa", "block-mc": "mc", "block-bp": "bp", "block-be": "be",
 };
 const HEAD_PREFIXES: Readonly<Record<string, SystemHead>> = { LENS: "lens", EXP: "lens", AMP: "amp", PA: "pa", MC: "mc", BP: "bp", BE: "be" };
 

@@ -154,7 +154,7 @@ plot device add "Oak Ridge" --block SPK --sheet B01 --at 7.5,6.0 --zone 1       
 plot device add "Oak Ridge" --block AMP --sheet B01 --at 6.0,15.6 --location MDF
 plot device add "Oak Ridge" --block CW --sheet B01 --at 8.0,5.5                     # clocks: CW, MC, CP...
 plot device add "Oak Ridge" --block LDB --sheet B01 --at 12.0,10.6                  # LENS: LDB, ST-I, "LENS IP"...
-plot device add "Oak Ridge" --block CD53 --sheet B01 --at 14,10.6                   # a Verkada camera Block by its model (Block "Verkada CD53"; CB53 finds "Verkada CB53-E")
+plot device add "Oak Ridge" --block CD53 --sheet B01 --at 14,10.6                   # a camera Block by its model (Block "Verkada CD53"; CB53 finds "Verkada CB53-E"; WV-S32402-F2L finds "i-PRO WV-S32402-F2L")
 plot device set "Oak Ridge" LENS-1-01 --typical X7                                  # The LENS IP head end Block has no default Typical (X7 to X9); ATS takes X8 by itself
 plot closet land-all "Oak Ridge"                                                    # every waiting data cable onto its closet's switch, "SW-MDF"; run it again after new data Devices
 plot schedule columns "Oak Ridge" cable --print "Cable Tag,From,To,Length"         # what the Cable Schedule prints

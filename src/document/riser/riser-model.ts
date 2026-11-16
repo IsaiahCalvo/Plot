@@ -1,3 +1,4 @@
+import { isLens3 } from "../systems/lens-roles.ts";
 import { isVoiceLink } from "../voice-link.ts";
 import { isSitePlanSheet } from "../plan-furniture.ts";
 import { isPlainFloor } from "../floor-label.ts";
@@ -569,9 +570,9 @@ export function landingCloset(host: RiserHost, device: Device): Closet | null {
 
 /** The job's LENS head end and the Closet it is homed to, if any. */
 function lensHead(host: RiserHost): { name: string; closetId: string | null } {
-  const head = (host.devices as readonly Device[]).find((d) => d.blockId === "block-lens-ip" || d.blockId === "block-lens-2" || /^LENS-\d/.test(d.name));
+  const head = (host.devices as readonly Device[]).find((d) => d.blockId === "block-lens-ip" || d.blockId === "block-lens-2" || d.blockId === "block-lens-3" || /^LENS-\d/.test(d.name));
   const two = !!head && (head.blockId === "block-lens-2" || /lens-?2/i.test(head.fields?.model ?? ""));
-  return { name: two ? "LENS-2" : "LENS IP", closetId: head ? deviceHome(host, head)?.closet.id ?? null : null };
+  return { name: head && isLens3(head) ? "LENS-3" : two ? "LENS-2" : "LENS IP", closetId: head ? deviceHome(host, head)?.closet.id ?? null : null };
 }
 
 /**

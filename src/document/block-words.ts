@@ -65,6 +65,11 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   // The battery door sensor shares the wired contact's figure (Verkada QC11-W).
   WDS: "Wireless door sensor",
   EXP: "LENS expansion",
+  // LENS-3 wireless (KAL-670): the receiver, the solar panel and the antenna all draw as equipment.
+  WR: "LENS-3 RF receiver",
+  WHN: "LENS-3 wireless horn",
+  SPC: "LENS-3 solar panel charger",
+  ANT: "LENS-3 antenna",
   LDB: "Lockdown button",
   LDS: "Lockdown station",
   RSS: "Status station",

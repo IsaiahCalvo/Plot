@@ -74,6 +74,22 @@ function modelNames(model: string, aliases: readonly string[] = []): string[] {
  * Amplifier, 70/25 V, TPU600-G2"), among `among` (every part when not given). A word must be the whole model:
  * "TPU600-G2" is never the TPU60B (Specialty Steel gap 1, the old /TPU-?60/ read it so). Null when none matches.
  */
+/**
+ * The maker's part behind EDC's own number, when EDC sells a maker's product under it: LENSSPKR2 is Bogen's
+ * S86T725PG8WVR (NWR7 Elements list, blind test 05). Typed as EDC's number or as the survey tool's "BOG-" name, the
+ * Bill of Materials prints the maker's part and EDC's number both. Null for a model that is not such a part, and for
+ * EDC's own stock (LENSSPKR8), whose maker part no source names.
+ */
+export function edcSoldAs(model: string): SystemProduct | null {
+  const typed = squashModel(model);
+  if (!typed) return null;
+  for (const product of SYSTEM_PRODUCTS.values()) {
+    if (!product.edcPart || /^eastern datacomm$/i.test(product.maker)) continue;
+    if (squashModel(product.edcPart) === typed || (product.aliases ?? []).some((alias) => squashModel(alias) === typed)) return product;
+  }
+  return null;
+}
+
 export function productNamedIn(text: string, among?: (product: SystemProduct) => boolean): SystemProduct | null {
   // Hyphens join a model's parts ("NQ-A4060-G2"); any other mark parts words.
   const words = new Set(text.toUpperCase().split(/[^A-Z0-9-]+/).map((word) => word.replace(/-/g, "")).filter(Boolean));
