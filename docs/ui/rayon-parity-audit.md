@@ -128,11 +128,19 @@ Rechecked on the Sample School at 1440 x 900. Most of the list above is built: W
 | A right-click menu opened by the mouse drew the focus ring round "Select all" when a key had been pressed before, so the menu looked half picked. | **Done.** Opened by the mouse, no row is ringed or filled; the first arrow key shows the ring and the fill as before. |
 | Command prompts spelled the word two ways: "Click the Annotation to offset" but "Click the annotation to divide" (Break, Divide). | **Done.** Every edit prompt says Annotation, Plot's word for a drawn mark. |
 
-Still open after this pass, biggest first:
+Fixed after that pass (polish lane 5, same day). Tests: `test/polish-5-panel.test.ts`, `test/polish-5-units.test.ts`.
 
-- **Guideline, Boolean and Angular dimension** from Rayon's menus are not built.
-- **A drawn Shape's panel** shows X,Y in paper inches beside Width and Height in feet, and has no Rotation row for anything but Text. Rayon shows anchor, X Y, width, height, rotation and a percent scale, all in one unit.
-- **Wall Thickness** reads `6" in` and Opening Width `3'-0" ft/in`: the unit shows twice.
+| Item | Status |
+|---|---|
+| A drawn Shape's panel showed X,Y in paper inches beside Width and Height in feet, and only Text had a Rotation row. | **Done.** On a Page with a Drawing Scale all four read in the building's feet and inches, X and Y from the Page's top-left corner. With no scale all four read paper inches. A Shape that keeps its turn has a Rotation row, and a turned Shape shows its own Width and Height. |
+| Wall Thickness read `6" in` and Opening Width `3'-0" ft/in`. | **Done.** A value with its own marks has no unit word beside it. A Dimension's Offset had the same fault and is fixed too. |
+| A Block's Tag could not be typed in the Block panel. | **Done.** The Tag is a field. It runs the Schedule's rename checks. Clear it and Plot numbers the Block again. |
+
+Still open, biggest first:
+
+- **Guideline, Boolean and Angular dimension** from Rayon's menus are not built. Angular dimension is not a small addition: a Dimension keeps two points and one straight line (`src/document/dimension.ts`), and an angle needs its own kind of Shape with an arc, a saved form in the `.plt`, and its own drawing on the desk and in the PDF.
+- **An Arc and a Cloud drawn from two corners** have no Rotation row. Plot does not keep their turn, so the field would read 0 after every turn.
+- **Rayon's percent scale** in the Shape panel is not built.
 
 ## Sources
 
