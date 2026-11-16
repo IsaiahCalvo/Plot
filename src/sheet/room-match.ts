@@ -30,6 +30,32 @@ export function looksLikeRoom(raw: string): boolean {
   return letters === letters.toUpperCase();
 }
 
+/**
+ * A label that names a device, not a room: a tag shaped word ("MS-DUAL-1", "C-1-01": two or more dashes and a closing
+ * number), a tag on this job, or a Block's name or symbol on the job ("WAP"). Rocket (ClickUp job 146 gap 8): the
+ * design's camera tags printed as Locations "Ms-dual-1" and "Wap" until they were typed over.
+ */
+export function namesADevice(raw: string, words: ReadonlySet<string>): boolean {
+  const text = raw.replace(/\s+/g, " ").trim().toUpperCase();
+  if (!text) return false;
+  if (/^[A-Z0-9]+(?:-[A-Z0-9]+){2,}$/.test(text) && /\d[A-Z]?$/.test(text)) return true;
+  if (words.has(text)) return true;
+  // "WAP 3", "WAP-3": a Block word with a number after it.
+  const head = /^([A-Z]+)[\s-]*\d+[A-Z]?$/.exec(text)?.[1];
+  return !!head && words.has(head) && head.length >= 2;
+}
+
+/** The job's own device words: its tags, its Blocks' names and symbols (upper case). */
+export function deviceWordsOf(document: Pick<PlotDocument, "devices" | "stencil">): Set<string> {
+  const out = new Set<string>();
+  for (const device of document.devices) if (device.name.trim()) out.add(device.name.trim().toUpperCase());
+  for (const block of document.stencil.blocks) {
+    if (block.name.trim()) out.add(block.name.trim().toUpperCase());
+    if (block.symbol?.trim()) out.add(block.symbol.trim().toUpperCase());
+  }
+  return out;
+}
+
 /** Title Case for a label printed in capitals: "OPEN OFFICE" reads "Open Office". */
 export function roomWords(text: string): string {
   const small = new Set(["of", "and", "the", "to"]);
@@ -77,6 +103,7 @@ function insideCrop(underlay: Underlay, label: RoomLabel): boolean {
  */
 export async function roomsFromPlans(document: PlotDocument, read: (underlay: Underlay) => Promise<PlanRead>): Promise<{ deviceId: string; room: string }[]> {
   const out: { deviceId: string; room: string }[] = [];
+  const words = deviceWordsOf(document);
   for (const sheet of document.sections.flatMap((section) => section.sheets)) {
     // A Zone he drew and named is the room, ahead of any label on the PDF.
     const blank = document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !deviceField(device, "location"));
@@ -94,7 +121,7 @@ export async function roomsFromPlans(document: PlotDocument, read: (underlay: Un
     const devices = blank.filter((device) => !zoned.has(device.id));
     if (devices.length === 0) continue;
     const read0 = await read(underlay);
-    const plan = { ...read0, labels: read0.labels.filter((label) => insideCrop(underlay, label)) };
+    const plan = { ...read0, labels: read0.labels.filter((label) => insideCrop(underlay, label) && !namesADevice(label.text, words)) };
     // Wide enough to find the name in the middle of an open office; the lines
     // in the way, not the distance, keep it from reaching into the next room.
     const reach = Math.max(underlay.placement.widthIn, underlay.placement.heightIn) * 0.2;
