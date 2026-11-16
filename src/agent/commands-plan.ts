@@ -24,6 +24,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "../document/mod
 import { planPastViewport, planView } from "./describe.ts";
 import { AgentError, openJob } from "./session.ts";
 import { onSheet, readPdfDrawing, readPdfText, registerOnSheet, type PageText, type Registration } from "./plan-text.ts";
+import { legendOf, readPdfMarks, spotsOf } from "./plan-marks.ts";
 
 /**
  * The floor plan under a plan Sheet (its Underlay) and its Drawing Scale, as
@@ -655,6 +656,7 @@ async function planText(ctx: Ctx, args: Args) {
     .filter((line) => !box || (line.cx >= box[0]! * 72 && line.cx <= (box[0]! + box[2]!) * 72 && line.cy >= box[1]! * 72 && line.cy <= (box[1]! + box[3]!) * 72))
     .map((line) => (registration ? { ...line, at: onSheet(registration, line.cx, line.cy) } : line));
   const drawing = bool(args, "strokes") ? await strokesOn(file, page, args, box, registration) : null;
+  const marks = await marksOn(file, page, text, box, registration);
   return {
     file,
     page,
@@ -665,7 +667,25 @@ async function planText(ctx: Ctx, args: Args) {
     count: lines.length,
     lines,
     ...(drawing ?? {}),
+    ...(marks ? { marks } : {}),
   };
+}
+
+/**
+ * The customer's marks on the page (plan-marks.ts): every mark, then the spots they make and the legend that
+ * names them, so "6 Key Fob Reader spots" reads off the reply. Null when the page has none.
+ */
+async function marksOn(file: string, page: number, text: PageText, box: number[] | null, registration: Registration | null) {
+  const inBox = (x: number, y: number) => !box || (x >= box[0]! * 72 && x <= (box[0]! + box[2]!) * 72 && y >= box[1]! * 72 && y <= (box[1]! + box[3]!) * 72);
+  const all = (await readPdfMarks(new Uint8Array(readFileSync(file)), page)).filter((mark) => inBox(mark.cx, mark.cy));
+  if (all.length === 0) return null;
+  const words = [
+    ...text.lines.filter((line) => !line.angle).map((line) => ({ text: line.text, x: line.x, cy: line.cy, size: line.size })),
+    ...all.filter((mark) => mark.kind === "FreeText" && mark.text).map((mark) => ({ text: mark.text!, x: mark.x, cy: mark.cy, size: mark.h })),
+  ];
+  const { legend, spots } = legendOf(spotsOf(all), words);
+  const at = <T extends { cx: number; cy: number }>(one: T) => (registration ? { ...one, at: onSheet(registration, one.cx, one.cy) } : one);
+  return { count: all.length, legend: legend.map(at), spots: spots.map(at), items: all.map(at) };
 }
 
 /** --strokes: the page's stroked lines, kept by color and box, with their corners on the Sheet when registered. */
@@ -689,7 +709,7 @@ PLAN_COMMANDS.push({
   name: "plan text",
   usage: TEXT_USAGE,
   summary:
-    "The words on a PDF page (an old set, the architect's plan) and where each sits, in points from the page's top left: find device tags, room names and schedule rows. --find keeps the lines that match, --box only those inside x,y,w,h inches. --strokes adds the stroked lines (color, width, dash, corners; --color keeps one color: trace a home run or conduit), the solid shapes drawn over any placed plan (an arrowhead's tip is a home run's end) and each picture's box (where an aerial sits). --job and --sheet add each spot on that Sheet (Viewport inches), lined up by the room names the page and the Sheet's floor plan share.",
+    "The words on a PDF page (an old set, the architect's plan) and where each sits, in points from the page's top left: find device tags, room names and schedule rows. --find keeps the lines that match, --box only those inside x,y,w,h inches. --strokes adds the stroked lines (color, width, dash, corners; --color keeps one color: trace a home run or conduit), the solid shapes drawn over any placed plan (an arrowhead's tip is a home run's end) and each picture's box (where an aerial sits). marks lists what someone drew on the PDF in a viewer (dots, clouds, text boxes, comments): each mark's kind, color, box, words and author, the spots they make, and the legend that names them (spots[].means). --job and --sheet add each spot on that Sheet (Viewport inches), lined up by the room names the page and the Sheet's floor plan share.",
   run: (ctx, args) => planText(ctx, args),
 });
 
