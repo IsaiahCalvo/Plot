@@ -1,5 +1,5 @@
 import { SPOT_DOT_IN, SPOT_LEADER_IN, SPOT_REACH } from "../document/print-device-status.ts";
-import type { Device } from "../document/device.ts";
+import { spotToConfirm, type Device } from "../document/device.ts";
 import { STATUS_MARK, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 
 /**
@@ -66,4 +66,16 @@ export function statusMarksHtml(device: Placed, pxPerIn: number, ghost: string):
   const tip = `${x1.toFixed(1)},${y1.toFixed(1)} ${(x1 - ux * h - uy * h * 0.45).toFixed(1)},${(y1 - uy * h + ux * h * 0.45).toFixed(1)} ${(x1 - ux * h + uy * h * 0.45).toFixed(1)},${(y1 - uy * h - ux * h * 0.45).toFixed(1)}`;
   const leader = `<svg class="device-move-leader" aria-hidden="true" width="1" height="1"><line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}"/><polygon points="${tip}"/></svg>`;
   return `${mark}${old}${leader}`;
+}
+
+/** A Device whose spot nobody has confirmed (device.ts `spot`): the "?" ring the PDF prints off the symbol's top left. */
+export function spotMarkHtml(device: Device): string {
+  const spot = spotToConfirm(device);
+  return spot ? `<span class="device-status-mark device-spot-mark" aria-hidden="true" title="Spot: ${spot}">?</span>` : "";
+}
+
+/** The spot mark's part of the cached body's key. */
+export function spotMarkKey(device: Device): string {
+  const spot = spotToConfirm(device);
+  return spot ? `|q:${spot}` : "";
 }

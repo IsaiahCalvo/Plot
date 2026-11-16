@@ -1,5 +1,5 @@
 import { regularWidthIn } from "./print-text.ts";
-import type { Device } from "./device.ts";
+import { spotToConfirm, type Device } from "./device.ts";
 import { STATUS_MARK, statusOf } from "./device-status.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators, screened, type FigureLook } from "./print-figures.ts";
@@ -110,4 +110,18 @@ export function drawStatusMark(page: PdfPageBuilder, device: Placed, view: { x: 
   // 4.6 pt on 11x17: no letter on a plan prints under 4.5 pt (CSM200 212.1D). It was 2.75 pt.
   const sizePt = STATUS_LETTER_PT;
   page.textIn({ xIn: mx - regularWidthIn(letter, sizePt) / 2, yIn: my + (sizePt / 72) * 0.36, text: letter, sizePt, color: MARK_INK });
+}
+
+/** The mark of a Device whose spot nobody has confirmed (device.ts `spot`): a "?" in a ring off the symbol's top left. */
+export const SPOT_MARK = "?";
+
+/** The "?" ring off the symbol's top left corner, opposite the status mark, as a closet's verify in field prints. */
+export function drawSpotMark(page: PdfPageBuilder, device: Placed, view: { x: number; y: number }): void {
+  if (!spotToConfirm(device)) return;
+  const p = device.placement;
+  const r = STATUS_MARK_IN / 2;
+  const mx = view.x + p.xIn - p.widthIn / 2 - r * 0.3;
+  const my = view.y + p.yIn - p.heightIn / 2 - r * 0.3;
+  page.fillRgb("#ffffff").strokeRgb(MARK_INK).lineWidthIn(LINE_IN).dashIn([]).circleIn(mx, my, r, "b");
+  page.textIn({ xIn: mx - regularWidthIn(SPOT_MARK, STATUS_LETTER_PT) / 2, yIn: my + (STATUS_LETTER_PT / 72) * 0.36, text: SPOT_MARK, sizePt: STATUS_LETTER_PT, color: MARK_INK });
 }
