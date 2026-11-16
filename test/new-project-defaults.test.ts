@@ -41,7 +41,7 @@ describe("a new Project", () => {
     expect(document.typicals).toEqual([]);
     const defaults = Object.fromEntries(document.stencil.blocks.filter((b) => b.defaultTypicalId).map((b) => [b.name, b.defaultTypicalId]));
     expect(defaults).toEqual({
-      C: "lib-camera-n1", CR: "lib-door-a6",
+      C: "lib-camera-n1", "Bullet camera": "lib-camera-q14", "Fisheye camera": "lib-camera-p9", CR: "lib-door-a6",
       // Verkada's cameras (first-use ruling 2026-10-03), each with its own detail.
       "Verkada CD43": "lib-camera-vk-n1", "Verkada CD53": "lib-camera-vk-n14", "Verkada CD63": "lib-camera-vk-n15", "Verkada CM42": "lib-camera-vk-n7",
       "Verkada CD43-E": "lib-camera-vk-n16", "Verkada CD52-E": "lib-camera-vk-n20", "Verkada CD53-E": "lib-camera-vk-n19", "Verkada CD63-E": "lib-camera-vk-n18",
