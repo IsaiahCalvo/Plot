@@ -52,6 +52,16 @@ function tieWord(geom: DimensionGeom): string {
   return geom.aLink || geom.bLink ? "One end" : "Not linked";
 }
 
+/**
+ * The Offset field, said in the Sheet's own units as the Offset pill takes it.
+ * A tape length says its own unit (1'-6"), so only the bare paper number of a
+ * Page with no scale gets "in" beside it: the unit shows once.
+ */
+export function dimensionOffsetFieldHtml(offsetIn: number, scale: number | null, target: string): string {
+  const shown = scale ? formatFeetInchesFraction(Math.abs(offsetIn) / scale, 1 / 2) : Math.abs(offsetIn).toFixed(2);
+  return `<label class="pp-input ${scale ? "" : "has-unit"}"><input type="text" data-kind="length" spellcheck="false" autocomplete="off" data-dim-offset ${target} value="${esc(shown)}" data-was="${esc(shown)}" aria-label="Offset from the points" />${scale ? "" : `<span class="pp-unit">in</span>`}</label>`;
+}
+
 export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: Shape): string {
   if (shape.geom.kind !== "dimension") {
     return "";
@@ -60,12 +70,8 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
   const target = `data-dim-shape="${esc(shape.id)}"`;
   const selection = row("Layer", layerSelectHtml(document, shape.layerId, [{ kind: "shape", id: shape.id }], true));
   const scale = sheetScale(sheet);
-  // Said in the Sheet's own units, as the Offset pill takes it: a tape length once scaled.
-  const shown = scale ? formatFeetInchesFraction(Math.abs(geom.offsetIn) / scale, 1 / 2) : Math.abs(geom.offsetIn).toFixed(2);
-  const offset = row(
-    "Offset",
-    `<label class="pp-input has-unit"><input type="text" data-kind="length" spellcheck="false" autocomplete="off" data-dim-offset ${target} value="${esc(shown)}" data-was="${esc(shown)}" aria-label="Offset from the points" /><span class="pp-unit">${scale ? "ft/in" : "in"}</span></label>`,
-  );
+  const offset = row("Offset", dimensionOffsetFieldHtml(geom.offsetIn, scale, target));
+
   const length = formatDimensionLength(dimensionLayout(geom).lengthIn, scale, geom.roundIn);
   const unlink = geom.aLink || geom.bLink
     ? `<button type="button" class="pp-join" data-dim-unlink ${target} title="Let go of the Annotations it is tied to" aria-label="Unlink">${icon("unlock", 14)}</button>`

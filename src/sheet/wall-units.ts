@@ -75,10 +75,3 @@ export function parseThickness(text: string, scale: number | null): number | nul
 export function parseSpan(text: string, scale: number | null): number | null {
   return parseTypedLength(text, scale);
 }
-
-export function unitWord(scale: number | null, thickness = false): string {
-  if (scale && scale > 0) {
-    return thickness ? "in" : "ft/in";
-  }
-  return "in";
-}

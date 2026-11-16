@@ -2,7 +2,7 @@ import { OPENING_KINDS, OPENING_WORD, type OpeningKind } from "../document/walls
 import { repaintApp, showStatus } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { draftOpeningWidthIn, draftThicknessIn, openSheetScale, wallDraft } from "./wall-focus.ts";
-import { formatSpan, formatThickness, parseSpan, parseThickness, unitWord } from "./wall-units.ts";
+import { formatSpan, formatThickness, parseSpan, parseThickness } from "./wall-units.ts";
 
 /**
  * What the Wall and Opening commands add to Rayon's command bar: a Thickness
@@ -15,20 +15,24 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-function pill(label: string, attr: string, value: string, unit: string): string {
-  return `<label class="arg-pill"><span class="arg-label">${esc(label)}</span><input ${attr} data-kind="length" inputmode="decimal" autocomplete="off" spellcheck="false" value="${esc(value)}" data-was="${esc(value)}" /><span class="arg-unit">${esc(unit)}</span></label>`;
+/**
+ * A pill whose value says its own unit: `6"`, `3'-0"`. It carries no unit
+ * word beside it, so the unit shows once (it read `6" in` and `3'-0" ft/in`).
+ */
+function pill(label: string, attr: string, value: string): string {
+  return `<label class="arg-pill"><span class="arg-label">${esc(label)}</span><input ${attr} data-kind="length" inputmode="decimal" autocomplete="off" spellcheck="false" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(label)}" /></label>`;
 }
 
 /** The args card for Wall and Opening, or null for every other tool. */
 export function wallArgsCardHtml(tool: DeskTool, pending: number, scaled: boolean): string | null {
   const scale = openSheetScale();
   if (tool === "wall") {
-    const thickness = pill("Thickness", "data-wall-thickness", formatThickness(draftThicknessIn(scale), scale), unitWord(scale, true));
+    const thickness = pill("Thickness", "data-wall-thickness", formatThickness(draftThicknessIn(scale), scale));
     const span = `<span class="arg-run" data-command-fields ${pending > 0 ? "" : "hidden"}><label class="arg-pill"><span class="arg-label">Distance</span><input data-command-distance data-kind="point" inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="arg-unit">${scaled ? "ft/in" : "in"}</span></label><label class="arg-pill"><span class="arg-label">Angle</span><input data-command-angle data-kind="degrees" inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="arg-unit">°</span></label></span>`;
     return `<div class="command-card command-args">${span}${thickness}</div>`;
   }
   if (tool === "opening") {
-    const width = pill("Width", "data-opening-width", formatSpan(draftOpeningWidthIn(scale), scale), unitWord(scale));
+    const width = pill("Width", "data-opening-width", formatSpan(draftOpeningWidthIn(scale), scale));
     return `<div class="command-card command-args">${width}</div>`;
   }
   return null;
