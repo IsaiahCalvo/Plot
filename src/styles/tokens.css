@@ -117,8 +117,9 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --accent-soft: color-mix(in srgb, var(--accent) 28%, var(--panel));
   --accent-mid: color-mix(in srgb, var(--accent) 60%, var(--panel));
   /* A control's hover and pressed fill on an all-coral strip (edit-mode.css). */
-  --on-accent-hover: #ffffff29;
-  --on-accent-pressed: #ffffff40;
+  /* A control on a coral strip: a darker step in light mode, so white words stay above 4.5:1. */
+  --on-accent-hover: #00000026;
+  --on-accent-pressed: #00000040;
   --focus-ring: 0 0 0 2px var(--accent-mid);
 
   /* Semantic: one set */
