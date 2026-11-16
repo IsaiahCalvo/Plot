@@ -22,10 +22,10 @@ rules that apply them are in `src/styles/states.css`, which loads last.
 | Coloured button | Blue: `#0066ff`, `#0a50ba`, `#0d3b80`. Red: `#d92d20`, `#b42318`, `#912018`. | `--accent`, `--accent-hover`, `--accent-press`; `--error`, `--error-hover`, `--error-press` |
 | Selected | Blue wash `#f0f5fc`. Hover does not repaint it. A press still shows. | `--accent-wash` |
 | Keyboard focus | A 2px ring on `:focus-visible` only. A text field shows an accent edge instead. | `--focus-ring` |
-| Disabled | Dimmed to 40%. No hover, no press. Cursor `not-allowed`. | |
-| Can be dragged | Cursor `grab`. | |
+| Disabled | Dimmed ink: words and icon in text-off (`#a3a3a3` light, `#5c5c5a` dark); the control keeps its own fill, and a coral or red button drops to the grey fill. No hover, no press. Cursor `not-allowed`. | `--ink-off` |
+| Can be dragged | Cursor `grab` on the item, or on its grip. A page tab has no grip, so the tab shows `grab`. | |
 | Picked up | Cursor `grabbing` over the whole window. A row or tab lifts: one solid wash, a soft shadow, 6px corners. | `--drag-lift-bg`, `--drag-lift-shadow`, `--drag-lift-radius` |
-| Neighbours and the drop | Rows slide apart and the row settles in 200ms. | `--motion-drag` |
+| Neighbours and the drop | Rows and tabs slide apart to open the gap, and the item settles, in 200ms. No drop line. Every reorder list moves on one glide, `src/shell/drag-glide.ts`. | `--motion-drag` |
 | Takes the drop | The wash and a 2px accent outline. | `--drop-outline` |
 
 A swatch never gets a fill over its colour: it gets a ring. Nothing here paints
@@ -43,7 +43,7 @@ on the paper: a Device or a handle shows its state on the drawing.
 | A selected control repainted by hover | 1 | 0 |
 | A disabled control that still reacted to hover | 2 | 0 |
 | A disabled control without the `not-allowed` cursor | 6 | 0 |
-| No keyboard focus look | 7 | 2 (see "Left") |
+| No keyboard focus look | 7 | 1: the first pass counted 2 and named only the command line, which has its look now (KAL-682) |
 | Hover on a second, paler grey (`#f9f9f9`) or lighter than rest | 6 rules | 1 (the page tab, see "Left") |
 | A drag with a see-through or white lifted item | 2 of 2 list drags | 0 |
 | A drag whose cursor was `grabbing` only over the item | 3 of 4 | 0 |
@@ -102,24 +102,42 @@ on the paper: a Device or a handle shows its state on the drawing.
 | | picked up | the row at 62% opacity on `#f5f5f5`, 7px corners, a shadow; `grabbing` over the row only | see-through; grey, not the selected fill; cursor wrong off the row | solid wash, shadow, 6px corners; `grabbing` over everything |
 | | moving | the other rows slide apart in 150ms | timing | 200ms on the suite's curve |
 | | dropped, cancelled | the row glides to its slot, or back | fine | same, 200ms |
-| A Page row, or a page tab | can be dragged | cursor `pointer` on the row, `grab` on the grip that shows on hover; a tab has no grip | a tab never shows `grab` | unchanged: a row and a tab are links first, so they keep the hand |
+| A Page row, or a page tab | can be dragged | cursor `pointer` on the row, `grab` on the grip that shows on hover; a tab has no grip | a tab never shows `grab` | the row keeps the hand and its grip shows `grab`; a tab shows `grab`, the chosen one too, as the whole tab is what a drag holds. A Patching Schedule tab, which cannot move, keeps the hand |
 | | picked up | a white copy at 92% follows the pointer; the row stays behind at 40%; `grabbing` everywhere | a see-through copy, and a faint one left behind | the copy is the solid wash with a shadow and 6px corners; where it came from is a gap |
-| | moving | a blue drop line with round ends | a drop line; neighbours do not slide | unchanged, see "Left" |
+| | moving | a blue drop line with round ends | a drop line; neighbours do not slide | the rows, tabs and Section heads it passes slide apart to open its gap, across Sections too; the copy follows the pointer down the list or along the tab row only |
+| | dropped, cancelled | the copy vanished and the list jumped | no glide | it glides into its gap, or home on Esc, then the move lands as one step |
 | A Device on the plan | can be dragged | cursor `pointer`, then the four-way `move` arrow once picked | not `grab` | `grab` once picked |
 | | picked up | the Device follows the pointer at 85%; cursor `grabbing` on the Device, `auto` beside it | cursor wrong off the Device | `grabbing` over everything; no lift, as the rule says for things on the plan |
-| A row in the Typical editor | picked up | the row turns the wash; an accent line above the row it will land on | cursor wrong off the row; a drop line | `grabbing` over everything; the line stays, see "Left" |
+| A row in the Typical editor | picked up | the row turns the wash; an accent line above the row it will land on | cursor wrong off the row; a drop line | moves on the Legend rows' drag: it lifts solid, the rows slide apart, it glides in |
+| A revision row (title block) | moving | a blue drop line; the row left behind went invisible | a drop line | lifts in place, the rows slide apart, it glides in or home |
+
+## KAL-682 (2026-11-16)
+
+The open list from the first pass, finished and checked in Chromium at 1440 x 900, light and dark,
+with a real mouse and the keyboard. Pictures: `plot-ux/polish-6/` in the project files.
+
+- **Pages and page tabs slide apart.** `src/sheet/sheet-drag.ts` measures every piece of the list
+  at the pickup (Section heads, rows, the empty-Section hint; or letters and tabs) and opens the gap
+  with `openGap` from `src/shell/drag-glide.ts`, the glide the Legend rows already used. A row can
+  still land in any Section. The revision rows and the Typical editor's rows move the same way.
+- **Disabled is dimmed ink**, the suite's text-off, as a new token `--ink-off`. No 40% opacity is
+  left on a disabled control. A native checkbox greys itself.
+- **The command line's field** shows the accent edge while it holds the caret.
+- **A page tab shows `grab`**; a Page row keeps the hand, with `grab` on its grip.
+- A lifted row's own buttons keep the lift, not the pressed fill. Esc on a drag no longer leaves a
+  keyboard ring on the row or tab it started from.
 
 ## Left
 
-- **Pages and page tabs still show a drop line.** The rule wants the neighbours to slide apart, as
-  the Layer rows do. `src/sheet/sheet-drag.ts` moves a copy between Sections and across the tab
-  strip, so it needs its own gap logic. The Typical editor's rows are the same case.
-- **The page tab hovers on `#f9f9f9` and its selected fill is `#f5f5f5`**, not the blue wash. That
-  is Rayon's measured tab. Moving the tab to the wash would let its hover be the one hover grey.
-  The segmented control's chosen item is likewise white on a shadow, as Rayon's is.
-- **A disabled control is dimmed to 40% opacity**, where the rule says dimmed ink. It reads the
-  same on white; Survey had to change because its seven opacities differed.
-- **The command line's text field shows no focus look.** It always holds the caret while it is open.
+- **The page tab hovers on `--fill-soft` and its selected fill is `--fill`**, not the coral wash;
+  the Page row's selected fill is `--fill` too. That is Rayon's measured tab and row. Moving both to
+  the wash would let their hover be the one hover grey. It changes the look of every tab and row,
+  so it needs Isaiah's word. The segmented control's chosen item is likewise white on a shadow, as
+  Rayon's is.
+- **The suite rules' "Where each app keeps the colours" table** still says "to add" for Plot's
+  text-off. It is `--ink-off` now; the table is shared by all three repos, so it changes in one
+  round with Survey and Walkthru.
+- **A range slider** (`.pp-slider`) still fades to 50% when disabled: it has no ink to dim.
 - **Busy** (a spinner, cursor `progress`) is not covered here. Plot has no busy buttons yet.
 - **The printed Legend's rows** slide on their own 200ms clock in `src/shell/paint-slots.ts`.
 
