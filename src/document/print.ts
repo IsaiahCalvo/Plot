@@ -18,7 +18,7 @@ import {
   allSheets,
   type Sheet,
 } from "./sheet.ts";
-import { LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE, defaultLayers, isLayerHidden } from "./layers.ts";
+import { LAYER_PLAN_LEGEND, defaultLayers, isLayerHidden } from "./layers.ts";
 import { sheetBookmarkTitle } from "./pdf-layers.ts";
 import { sheetAsPrinted } from "./layer-print.ts";
 import { underlayPrints } from "./trace.ts";
@@ -450,8 +450,9 @@ function notesWords(document: PrintDocument, sheet?: Sheet): (text: string) => s
  */
 function drawMadeContent(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet): boolean {
   const { host, sheet: drawn } = drawSource(document, sheet);
-  // The Schedule table Layer off: the page keeps its frame and title block, the table does not print.
-  if (isPatchingSheet(drawn)) { if (!isLayerHidden(sheet.layerStates, LAYER_SCHEDULE_TABLE)) drawPatchingTable(page, host, drawn, document.patchingTableStyle); }
+  // A schedule page always prints its table, whatever the Schedule table Layer says: hidden, it would
+  // print a blank page. In the set is how a page leaves the issue (layers.ts LAYER_SCHEDULE_TABLE).
+  if (isPatchingSheet(drawn)) drawPatchingTable(page, host, drawn, document.patchingTableStyle);
   else if (isDetailSheet(drawn)) drawDetailSheet(page, host, drawn);
   else if (isRiserSheet(drawn)) drawRiserSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] }, drawn);
   else if (isPhotoSheet(drawn)) drawPhotoSheet(page, host as unknown as PhotoHost, drawn);
