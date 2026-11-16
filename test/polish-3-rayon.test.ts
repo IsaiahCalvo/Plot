@@ -122,3 +122,18 @@ describe("A right-click menu opened by the mouse shows no focus ring", () => {
     expect(bind).toContain(`menu.addEventListener("focusin", () => menu.classList.remove("by-pointer"), { once: true });`);
   });
 });
+
+describe("Command prompts spell Annotation one way", () => {
+  it("capitalizes Annotation in every edit prompt, as Offset, Fillet and Match properties do", async () => {
+    const { EDIT_TOOLS, editPromptText } = await import("../src/sheet/edit-spec.ts");
+    const prompts: string[] = [];
+    for (const tool of EDIT_TOOLS) {
+      for (const mode of [undefined, "point", "crossings", "gap"]) {
+        for (const step of [0, 1, 2, 3]) prompts.push(editPromptText(tool, { picking: false, step, picked: 0, mode }));
+      }
+    }
+    expect(prompts).toContain("Click the Annotation to divide");
+    expect(prompts).toContain("Click the Annotation where it breaks");
+    expect(prompts.filter((text) => /\bannotation\b/.test(text))).toEqual([]);
+  });
+});
