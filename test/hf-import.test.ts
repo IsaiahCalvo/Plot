@@ -75,3 +75,33 @@ describe("device import --markups", () => {
     } finally { rmSync(root, { recursive: true, force: true }); }
   }, 120_000);
 });
+
+import { verkadaModel } from "../src/agent/verkada-csv.ts";
+
+/** Bunge (ClickUp job 83 gap 1): Verkada Command's export, in its own columns, lands as unplaced Devices. */
+describe("device import --verkada-csv", () => {
+  it.each([["CD63-512E-HW", "CD63-E"], ["CY63-1TBE-HW", "CY63-E"], ["CB62-512TE-HW", "CB62-TE"], ["TD33-HW", "TD33"], ["BZ11-HW", "BZ11"]])("%s is the %s", (sku, model) => expect(verkadaModel(sku)).toBe(model));
+
+  it("adds each device unplaced, by exact model, and lists the rest", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-vk-"));
+    try {
+      const ok = async (...argv: string[]) => { const r: any = await runCommand(root, argv); expect(r.ok, JSON.stringify(r)).toBe(true); return r.result; };
+      const file = path.join(root, "export.csv");
+      const head = "Project Name,Location Name,Plan Name,Product Line,Product Series,SKU,SKU2,MSRP,Device ID,Column3,Column4,Column5,";
+      const row = (line: string, sku: string, id: string) => `Bunge,"125 Sandford Ave, Kearny, NJ",Plan,${line},,${sku},${sku},"$1,499 ",${id},,,,`;
+      writeFileSync(file, [head, row("Video Security", "CD63-512E-HW", "id-1"), row("Video Security", "LIC-CAM-5Y-CAP", "id-1"), row("Video Security", "ACC-MNT-POLE-1", "id-1"), row("Video Security", "CY63-1TBE-HW", "id-2"), row("Video Security", "CD62-256E-HW", "id-4"), row("Intercom", "TD33-HW", "id-3"), row("New Alarms", "LIC-BX-MA-5Y-CAP", "")].join("\n"));
+      await ok("job", "new", "V", "--name", "V");
+      const got = await ok("device", "import", "V", "--verkada-csv", file, "--map", "TD33=IC");
+      expect(got.added).toEqual({ "Verkada CD63-E": 1, "Verkada CY63-E": 1, IC: 1 });
+      // The CD62-E is not a Block: listed, never swapped for the CD53-E.
+      expect(got.skipped).toEqual([{ sku: "CD62-256E-HW", why: 'no Block named CD62-E: give --map "CD62-E=<Block>"' }]);
+      expect(got.notDevices).toEqual({ "LIC-CAM-5Y-CAP": 1, "ACC-MNT-POLE-1": 1, "LIC-BX-MA-5Y-CAP": 1 });
+      const list = await ok("device", "list", "V");
+      const devices = (list.devices ?? list) as any[];
+      expect(devices.length).toBe(3);
+      expect(JSON.stringify(devices)).not.toContain("\"sheet\":\"B01\"");
+      const again = await ok("device", "import", "V", "--verkada-csv", file, "--map", "TD33=IC,CD62-E=Verkada CD53-E");
+      expect(again.added).toEqual({ "Verkada CD53-E": 1 });
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }, 120_000);
+});
