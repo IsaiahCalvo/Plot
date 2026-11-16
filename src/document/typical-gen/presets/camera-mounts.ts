@@ -202,4 +202,26 @@ export const EDC_R22: TypicalSpec = { ...EDC_R7, ...withArt(swapDevices(EDC_R7, 
 export const EDC_R23: TypicalSpec = { ...EDC_R8, ...swapDevices(EDC_R8, "R23", "Verkada CY63-E Dual-Sensor – Exterior Corner", { CAM: "CY63-E" }), sceneSwap: EDC_R8.sceneSwap! };
 export const EDC_N38 = onCjbox("N38", "Verkada CD63-E Outdoor Dome – Junction Box, Soffit", "CD63-E", "Surface Soffit Mounted - Exterior");
 
-export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22, EDC_N25, EDC_R18, EDC_R22, EDC_R23, EDC_N38].map(toSwitch);
+/**
+ * R24: CY53-E flat to an exterior wall on its own mounting plate, with no mount box (Manasquan DPW, hub job 77 gap 1:
+ * EDC's SOW says "included hardware, no junction box" for the camera). Verkada's CY53-E install guide: the mounting
+ * plate is the drilling template, four 25 mm wall screws and anchors come in the box, and the Ethernet cable passes
+ * through the plate's opening from the wall behind it. Drawn as R7 with the YJBOX taken out: the camera's end view
+ * (W 5.63, H 4.53 in, datasheet p.3) on P3's wall face. P3's junction box is the telecom outlet's box at an accessible
+ * spot (its note 2), not a camera mount, so it stays: the key reads 1 camera, 2 junction box.
+ */
+const I = P3_ITEMS;
+const R24_BASE = withArt(swapDevices(RC_P3, "R24", "Verkada Dual-Sensor – Flat to Exterior Wall", { CAM: "CY53-E" }), "CAM", "vkCY53Ewall");
+export const EDC_R24 = onP3Wall({ ...R24_BASE, parts: R24_BASE.parts.filter((p) => p.id !== "MK1" && p.id !== "MK2") }, ["CAM"], [
+  { items: [...I.bubbleCam], by: [0.47, -0.52] },
+  { items: [...I.notes], by: [0, -2 * KEY_STEP] },
+], onWallFace(4.53, 5.63, 1.27), {
+  sceneDrop: [54, 55, 59, ...I.keyMk1, ...I.bubbleMk1, ...I.keyMk2, ...I.bubbleMk2, ...I.keyJb, ...I.bubbleJb],
+  sceneCopy: [
+    { items: [...I.keyJb], by: [0, -2 * KEY_STEP], text: { 90: "2" }, bind: { 89: "key:JB" } },
+    { items: [...I.bubbleJb], by: [0, 0], text: { 87: "2" } },
+  ],
+  notes: note(RC_P3, "Mount the camera flat to the wall on its own mounting plate, with no mount box. Bring the cable through the wall behind the plate's opening."),
+});
+
+export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22, EDC_N25, EDC_R18, EDC_R22, EDC_R23, EDC_N38, EDC_R24].map(toSwitch);
