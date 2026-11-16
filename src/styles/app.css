@@ -10,6 +10,8 @@
    5. draw.css         W3 — draw preview, selection, handles, paper layers.
    6. title-block.css  W4 — the printed strip and its edit layer.
    7. responsive.css   the legacy phone overrides. Last, so they still win.
+   8. states.css       hover, pressed, focus, disabled and drag for every
+                       control (docs/suite/SUITE-RULES.md). After everything.
 
    One workstream owns one file. Nobody edits a file they do not own. */
 
@@ -32,3 +34,4 @@
 @import "./page-card.css";
 @import "./right-rail.css";
 @import "./responsive.css";
+@import "./states.css";

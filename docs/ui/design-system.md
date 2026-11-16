@@ -49,8 +49,8 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 
 | Component | Classes | Where | Rayon measurement it copies |
 |---|---|---|---|
-| Button, secondary (default) | `.p-btn` (alias `.pp-btn`; a `.secondary` button in `.dialog-actions` / `.calibrate-actions`) | components.css | 28 tall, `#f5f5f5`, ink 12/500, radius 7, padding 0 12, gap 4; hover `#ececec`, instant |
-| Button, primary | `.p-btn.is-primary` (a bare button in `.dialog-actions` / `.calibrate-actions`) | components.css | `#0066ff`, white 12/500; hover `#0a50ba`, instant |
+| Button, secondary (default) | `.p-btn` (alias `.pp-btn`; a `.secondary` button in `.dialog-actions` / `.calibrate-actions`) | components.css | 28 tall, `#f5f5f5`, ink 12/500, radius 7, padding 0 12, gap 4; hover `#ececec` in 150ms; pressed `#e0e0e0`, at once |
+| Button, primary | `.p-btn.is-primary` (a bare button in `.dialog-actions` / `.calibrate-actions`) | components.css | `#0066ff`, white 12/500; hover `#0a50ba` in 150ms; pressed `#0d3b80`, at once |
 | Button, ghost | `.p-btn.is-ghost` | components.css | no fill; hover `#f5f5f5` |
 | Button, ghost icon | `.p-btn.is-icon`, `.icon-btn` (28), `.icon-btn.is-small` (20, radius 4) | components.css, chrome.css | 28 square, glyph `#737373`; hover `#f5f5f5`, glyph `#4b4b4b` |
 | Button, on | `.p-btn.is-on`, `.p-btn[aria-pressed="true"]` | components.css | tinted: `#f0f5fc` fill, `#0066ff` text |
