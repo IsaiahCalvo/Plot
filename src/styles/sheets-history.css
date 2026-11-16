@@ -46,7 +46,7 @@
 }
 
 .sl-more:hover {
-  background: var(--hairline-mid);
+  background: var(--fill-2);
   color: var(--ink);
 }
 
@@ -686,7 +686,7 @@ body.is-row-drag .sl-drop-hint {
   padding: var(--sp-2);
   border: 1px solid var(--hairline-strong);
   border-radius: 4px;
-  background: var(--fill-soft);
+  background: var(--fill);
 }
 
 .ce-tf-head {
