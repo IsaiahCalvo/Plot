@@ -59,17 +59,26 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   AL600: { ...supplyEquipment(ALTRONIX_LOCK), id: "AL600" },
   BP52: { id: "BP52", kind: "alarmPanel", label: "BP52", maker: "Verkada", description: "Alarm Panel with Enclosure", partNumber: "BP52", size: { h: 21.9, w: 12.7, d: 4.6 }, amps: 1.46, drops: 1 },
   // EDC's wall rack (Isaiah, 2026-10-02; edc-standard-parts.md section 6): Middle Atlantic EWR, closed and lockable.
-  // EWR-12-17SD: 28 x 23.4 x 17.3 in (Middle Atlantic EWR spec sheet). EWR comes in 8 to 16U, so the 6U and 18U
-  // picks name no part yet; their sizes follow the EWR's (U x 1.75 in plus 7 in).
+  // EWR-12-17SD: 28 x 23.4 x 17.3 in (Middle Atlantic EWR spec sheet). EDC's real jobs buy EWRs: EWR-12-17SD (Davion,
+  // job 01), MA-EWR-10-17SD (CPC High Point 23, Rumson 145), EWR-16 (Elizabeth 39). The EWR comes in 8, 10, 12 and 16U only
+  // (EWR spec sheet), so racks printed part TBD at 6U and 18U (Rocket, job 146 gap 5; Stepping Stone 152).
   // A 4-space vertical panel mount for one switch and a patch panel on a small wall (Ladacin, hub job 74 gap 5):
   // Middle Atlantic VPM-4, 4 RU, 19.3 W x 7 H x 6 in D, 200 lb (Middle Atlantic VPM spec, via Markertek, read 2026-11-15).
   RACK4: { id: "RACK4", kind: "rack", label: "Wall Rack, 4U", maker: "Middle Atlantic", description: "Vertical Panel Mount Rack, 4 Space", partNumber: "VPM-4", size: { h: 7, w: 19.3, d: 6 }, units: 4 },
-  RACK6: { id: "RACK6", kind: "rack", label: "Wall Rack, 6U", maker: "Middle Atlantic", description: "Closed Lockable Wall Rack, 6U", partNumber: "", size: { h: 17.5, w: 23.4, d: 17.3 }, units: 6 },
+  // The small pick: Middle Atlantic makes no 6U closed wall rack, so it is the smallest EWR, EWR-8-17SD (21 x 23.4 x 17.3 in).
+  // A 6U rack was too small for EDC's closet stack anyway: 7U at Rocket (job 146 gap 2), 8U at Stepping Stone (job 152 gap 1).
+  RACK6: { id: "RACK6", kind: "rack", label: "Wall Rack, 8U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 8U, 17 in Deep, Solid Door", partNumber: "EWR-8-17SD", size: { h: 21, w: 23.4, d: 17.3 }, units: 8 },
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
-  RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Middle Atlantic", description: "Closed Lockable Wall Rack, 18U", partNumber: "", size: { h: 38.5, w: 23.4, d: 17.3 }, units: 18 },
+  // 18U, past the EWR's 16U: Middle Atlantic's DWR, the same closed wall rack one size up, with a key-locked center
+  // section and a plexi front door. DWR-18-17PD: 38.56 H x 23.4 W x 17 D in, 250 lb (Middle Atlantic DWR spec, via
+  // Markertek and IP Security Depot, read 2026-11-16). 18U wall racks on EDC jobs: Rocket 146, Center Square 157, Gamers Choice 76.
+  RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Middle Atlantic", description: "DWR Closed Lockable Wall Rack, 18U, 17 in Deep, Plexi Door", partNumber: "DWR-18-17PD", size: { h: 38.56, w: 23.4, d: 17 }, units: 18 },
   RACK40: { id: "RACK40", kind: "rack", label: "Wall Rack, 40U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 40U", partNumber: "11792-712", size: { h: 78.1, w: 21.7, d: 12.2 }, units: 40 },
   // Floor-standing cabinets for a closet whose gear wants a full enclosure (St John's gap 7: the design buys a
   // Tripp Lite SR25UB in each closet). Sizes from Tripp Lite's SmartRack data sheets, H x W x D in inches.
+  // The design's "18U floor rack on wheels" (Rocket, job 146 gap 5), from the same SmartRack line as St John's SR25UB:
+  // SR18UB, 35.6 H x 23.62 W x 33.5 D in, casters fitted, 1,000 lb rolling (Tripp Lite SR18UB data sheet, read 2026-11-16).
+  RACK18F: { id: "RACK18F", kind: "rack", label: "Floor Rack, 18U, on Wheels", maker: "Tripp Lite", description: "SmartRack 18U Mid-Depth Half-Height Rack Enclosure Cabinet, on Casters", partNumber: "SR18UB", size: { h: 35.6, w: 23.62, d: 33.5 }, units: 18 },
   RACK25F: { id: "RACK25F", kind: "rack", label: "Floor Cabinet, 25U", maker: "Tripp Lite", description: "SmartRack 25U Standard-Depth Rack Enclosure Cabinet", partNumber: "SR25UB", size: { h: 47.75, w: 23.62, d: 43.12 }, units: 25 },
   RACK42F: { id: "RACK42F", kind: "rack", label: "Floor Cabinet, 42U", maker: "Tripp Lite", description: "SmartRack 42U Standard-Depth Rack Enclosure Cabinet", partNumber: "SR42UB", size: { h: 78.5, w: 23.62, d: 43.12 }, units: 42 },
   RACK45: { id: "RACK45", kind: "rack", label: "Two-Post Rack", maker: "Panduit", description: "Two-Post Rack 45RU, 19\" EIA", partNumber: "R2P", size: { h: 84, w: 20.3, d: 3 }, units: 45 },
@@ -121,6 +130,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // data sheet: 98 x 98 x 30 mm (3.9 x 3.9 x 1.2 in), 3.83 W max on a 5 V 3 A USB-C adapter, so 0.03 A at 120 VAC.
   // A desk box with no rack ears: it hangs on the plywood with the other wall gear.
   GW: { id: "GW", kind: "gateway", label: "Gateway", maker: "Ubiquiti", description: "UniFi Gateway Lite, 2 GbE, USB-C 5 V 3 A adapter", partNumber: "UXG-Lite", size: { h: 3.9, w: 3.9, d: 1.2 }, amps: 0.03, drops: 1 },
+  // A gateway in the rack: the UniFi Dream Machine Pro EDC designs put in the MDF rack (Rocket, job 146 gap 4; Gamers Choice,
+  // job 76 gap 5 bought its UDM-SE as a hand line). Ubiquiti's data sheet: 1U, 442.4 x 43.7 x 285.6 mm, 33 W max (0.28 A at 120 VAC).
+  GWR: rackItem("GWR", "gateway", "Gateway, Rack", "Ubiquiti", "UniFi Dream Machine Pro, 1U Rack Gateway", "UDM-Pro", 1, { amps: 0.28, drops: 1 }),
   // The internet provider's router or modem the site's network hangs off (Loki 3PL, hub job 60 gap 5: the design shows it in
   // the closet and Plot had no place for it). Always the ISP's, so added by others; drawn at a typical cable/fiber gateway's
   // size (about 10 x 7 x 2 in) since no model is known. Its one drop is the switch uplink.
@@ -173,6 +185,17 @@ export function fitsAs(eq: Pick<Equipment, "kind" | "units">, box: Pick<Equipmen
   return eq.kind === box.kind && (eq.units === undefined) === (box.units === undefined);
 }
 
+/**
+ * The box to add for `gear add ... --units`: a part typed by rack units goes in the rack, so a catalog box that hangs on
+ * the plywood gives way to the catalog's rack box of its kind (UXG-Lite to the 1U GWR; Rocket, job 146 gap 4).
+ * Undefined when the box is not in the catalog or its kind has no rack box.
+ */
+export function rackBoxFor(text: string): Equipment | undefined {
+  const eq = findGear(text);
+  if (!eq || eq.units !== undefined) return eq;
+  return addableGear().find((one) => one.kind === eq.kind && one.units !== undefined);
+}
+
 /** A catalog box by its id ("UPS3000") or part number ("SMT3000RM2U"), any case. */
 export function findGear(text: string): Equipment | undefined {
   const want = text.trim().toLowerCase();
@@ -220,7 +243,7 @@ export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
  * The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, the existing rack, by others, or none:
  * a small closet whose switch hangs on the wall or sits on a shelf, with no rack, cable manager or PDU (job 63 gap 3).
  */
-export type RackChoice = "auto" | "4" | "6" | "12" | "18" | "25" | "42" | "existing" | "none";
+export type RackChoice = "auto" | "4" | "6" | "12" | "18" | "18f" | "25" | "42" | "existing" | "none";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
 export type SwitchMaker = "aruba" | "meraki" | "eagleeye";
@@ -245,10 +268,10 @@ export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipm
   return drops <= 18 ? GEAR.SW24M! : GEAR.SW48M!;
 }
 
-export const RACK_BY_CHOICE: Readonly<Record<"4" | "6" | "12" | "18" | "25" | "42", Equipment>> = { "4": GEAR.RACK4!, "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
+export const RACK_BY_CHOICE: Readonly<Record<"4" | "6" | "12" | "18" | "18f" | "25" | "42", Equipment>> = { "4": GEAR.RACK4!, "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
 
 /** Racks that stand on the floor, not hung on the plywood. */
-export const FLOOR_RACKS: ReadonlySet<string> = new Set(["RACK45", "RACK25F", "RACK42F"]);
+export const FLOOR_RACKS: ReadonlySet<string> = new Set(["RACK45", "RACK18F", "RACK25F", "RACK42F"]);
 
 /** Rack gear: it takes rack units and snaps to a rack's U rows on a wall you draw yourself (BUILD-PLAN slice 18). */
 export const RACK_GEAR_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "nvr"]);

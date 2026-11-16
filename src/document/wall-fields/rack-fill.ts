@@ -122,13 +122,16 @@ export function rackFor(input: RackInput): RackOut | null {
   const top: GearItem[] = [];
   if (input.fiber) top.push(make(GEAR.FE!, "fe", "FE-1", cabling));
   let left = [...panels];
+  // Each cable manager has a tag, HCM-1 up, so `gear set` can name it (Somerset, job 07 gap 17: it took the hidden id hcm0).
+  let managers = 0;
+  const manager = (key: string): GearItem => make(GEAR.HCM!, key, `HCM-${(managers += 1)}`, panelsTheirs);
   switches.forEach((sw, s) => {
-    if (!small) top.push(make(GEAR.HCM!, `hcm${s}`, "", panelsTheirs));
+    if (!small) top.push(manager(`hcm${s}`));
     if (left.length) top.push(left.shift()!);
     top.push(sw);
     if (left.length) top.push(left.shift()!);
   });
-  if (left.length) top.push(make(GEAR.HCM!, "hcmx", "", panelsTheirs), ...left);
+  if (left.length) top.push(manager("hcmx"), ...left);
   left = [];
   if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others));
   let bottom = switches.length && !small ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
@@ -147,7 +150,7 @@ export function rackFor(input: RackInput): RackOut | null {
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
   const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
-  const picked = small ? GEAR.RACK4! : choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
+  const picked = small ? GEAR.RACK4! : choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "18f" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
   const frameEq = choice === "existing" || ownersSmall ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);

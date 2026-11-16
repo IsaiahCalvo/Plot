@@ -31,9 +31,10 @@ describe("rebuild gaps 152 to 155", () => {
     await ok("job", "new", "R", "--name", "R");
     await ok("closet", "add", "R", "--floor", "1", "--name", "MDF");
     await ok("closet", "wall", "R", "MDF", "--rack", "6");
-    await ok("device", "add", "R", "--block", "CD43", ...Array.from({ length: 30 }, (_, k) => ["--at", `${2 + (k % 10)},${3 + Math.floor(k / 10)}`]).flat(), "--sheet", "B01");
+    await ok("device", "add", "R", "--block", "CD43", ...Array.from({ length: 60 }, (_, k) => ["--at", `${2 + (k % 10)},${3 + Math.floor(k / 10)}`]).flat(), "--sheet", "B01");
     const words = issueWarnings(readPlot(path.join(root, "R", "R.plt")).document as never);
-    expect(words.some((line) => /rack holds 6U/.test(line))).toBe(true);
+    // The small pick is Middle Atlantic's smallest closed rack, the 8U EWR-8 (KAL-627).
+    expect(words.some((line) => /rack holds 8U/.test(line))).toBe(true);
   }, 90_000);
 
   it("154-1, 154-2: an Aruba AP buys one mount for its ceiling and a Central subscription", async () => {

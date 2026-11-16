@@ -21,11 +21,20 @@ export type BomItem = {
   readonly qty: number;
   /** Where it goes, or why: the BOM's Where cell. */
   readonly note: string;
+  /**
+   * A line the price can drop: it prints "(Option)" in an Options group after the base lines. EDC's calcs and SOWs
+   * carry such lines (Manasquan DPW, job 77 gap 2: the wire mold, "delete for free-air price"; Alpine Learning 31's
+   * unpriced intercom lines; Dual Insurance 123 gap 6's optional strike).
+   */
+  readonly option?: true;
 };
+
+/** The edit that marks a loose item an option ("yes") or a base line (""): not a grid column. */
+export const BOM_OPTION_FIELD = "option";
 
 export type BomItemAction =
   /** One or more cells typed into loose items; an id no item has adds one at the foot. A row left blank goes. */
-  | { readonly type: "setBomItems"; readonly edits: readonly { readonly id: string; readonly field: BomItemField; readonly value: string }[] }
+  | { readonly type: "setBomItems"; readonly edits: readonly { readonly id: string; readonly field: BomItemField | typeof BOM_OPTION_FIELD; readonly value: string }[] }
   | { readonly type: "deleteBomItems"; readonly ids: readonly string[] };
 
 export class BomItemError extends Error {
@@ -67,7 +76,7 @@ export function applyBomItemAction(items: readonly BomItem[], action: BomItemAct
   const made = new Map<string, string>();
   let changed = false;
   for (const edit of action.edits) {
-    if (!(BOM_ITEM_FIELDS as readonly string[]).includes(edit.field)) throw new BomItemError(`A loose item has no ${edit.field}.`);
+    if (edit.field !== BOM_OPTION_FIELD && !(BOM_ITEM_FIELDS as readonly string[]).includes(edit.field)) throw new BomItemError(`A loose item has no ${edit.field}.`);
     let at = next.findIndex((item) => item.id === edit.id);
     if (at < 0) {
       const id = made.get(edit.id) ?? nextId(next, new Set(made.values()));
@@ -79,6 +88,14 @@ export function applyBomItemAction(items: readonly BomItem[], action: BomItemAct
       }
     }
     const item = next[at]!;
+    if (edit.field === BOM_OPTION_FIELD) {
+      const on = /^(yes|true|1|option)$/i.test(edit.value.trim());
+      if (Boolean(item.option) === on) continue;
+      const { option: _was, ...base } = item;
+      next[at] = on ? { ...base, option: true } : base;
+      changed = true;
+      continue;
+    }
     const value = edit.field === "qty" ? parseQty(edit.value) : edit.value.trim();
     if (item[edit.field] === value) continue;
     next[at] = { ...item, [edit.field]: value };
@@ -100,7 +117,7 @@ export function parseBomItems(value: unknown): readonly BomItem[] | undefined {
     seen.add(id);
     const text = (key: string): string => (typeof record[key] === "string" ? (record[key] as string) : "");
     const qty = typeof record.qty === "number" && Number.isInteger(record.qty) && record.qty >= 0 ? record.qty : 0;
-    const item: BomItem = { id, item: text("item"), system: text("system"), description: text("description"), maker: text("maker"), partNumber: text("partNumber"), qty, note: text("note") };
+    const item: BomItem = { id, item: text("item"), system: text("system"), description: text("description"), maker: text("maker"), partNumber: text("partNumber"), qty, note: text("note"), ...(record.option === true ? { option: true as const } : {}) };
     if (!isBlank(item)) items.push(item);
   }
   return items.length > 0 ? items : undefined;

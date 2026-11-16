@@ -1,5 +1,5 @@
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
-import { addableGear, findGear, GEAR, standInFor, standInWords, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
+import { addableGear, findGear, GEAR, rackBoxFor, standInFor, standInWords, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
 import { closetKeyOf } from "../document/wall-fields/closets.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import type { ClosetGear, GearItem } from "../document/wall-fields/gear.ts";
@@ -166,7 +166,9 @@ export const GEAR_COMMANDS: Command[] = [
         const typedPart = arg(args, 2, "the box to add: a catalog id like FE, or a part number");
         // A part the catalog doesn't know goes in as the box it stands in for, typed as that part (job 122 gap 2).
         const stand = findGear(typedPart) ? undefined : standInFor(typedPart);
-        const what = stand ? stand.id : typedPart;
+        // A part typed with --units goes in the rack (Rocket, job 146 gap 4: UXG-Lite --model UDM-Pro --units 1 was refused).
+        const racked = num(args, "units") !== undefined ? rackBoxFor(stand ? stand.id : typedPart) : undefined;
+        const what = racked ? racked.id : stand ? stand.id : typedPart;
         const add = guard(() => addBoxActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
         const model = flag(args, "model") ?? (stand ? typedPart : undefined);
         if (model === undefined) return add;
