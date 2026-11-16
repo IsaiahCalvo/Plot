@@ -348,7 +348,7 @@ export const BUILTIN_C2: Typical = {
   ...verkadaDoor(
     "lib-door-c2", "C", 2, "Wireless Lock on a Panel Interface Module (Schlage AD-400, PIM400-485)",
     [
-      part(1, "Door Position Switch, lock option DPS"),
+      { ...part(1, "Door Position Switch, lock option DPS"), partOfLock: true },
       part(2, "Wireless Lock with Card Reader, REX and Door Position Switch", "Schlage", "AD-400-CY-70-MT"),
       part(3, "Wireless Panel Interface Module", "Schlage", "PIM400-485"),
     ],

@@ -377,7 +377,7 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * `tap` is one 70 V / 25 V speaker's own tap in watts ("4", "1/2"), over its Typical's (Saddle River 6: an
  * exterior cabinet or a loud room needs more than the Typical's 1 W or 2 W).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender", "lockPower"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender", "lockPower", "leaves"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
@@ -421,6 +421,18 @@ export const READER_SWAP_ONLY = /\breader (swap|only|replacement)\b|\btake-?over
 
 export function lockPowerValue(text: string): "At door" | "" {
   return /^\s*(at\s*(the\s*)?door|door|local|yes)\s*$/i.test(text) ? "At door" : "";
+}
+
+/**
+ * A pair of doors: "2" or blank (Whippany Actuation, ClickUp job 95 gap 2: 1DR-006 is a pair on a single-door Typical,
+ * and its BR13 contact and armored loop go on each leaf). A Typical row marked one per leaf buys twice on it.
+ */
+export function leavesValue(text: string): "2" | "" {
+  return /^\s*(2|two|pair|double|yes)\s*$/i.test(text) ? "2" : "";
+}
+
+export function leavesProblem(text: string): string | null {
+  return !text.trim() || /^\s*(1|one|single)\s*$/i.test(text) || leavesValue(text) ? null : "Leaves is 2 (a pair of doors) or blank (one door).";
 }
 
 export function lockPowerProblem(text: string): string | null {

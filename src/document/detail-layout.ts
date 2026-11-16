@@ -6,7 +6,7 @@ import { cableSpecText } from "./device-links.ts";
 import { boldWidthIn, wrapRegularText } from "./print-text.ts";
 import { generatedColumn, type GeneratedColumn } from "./typical-drawing.ts";
 import { SIDE_GAP_IN, sideBySideScale, splitColumn } from "./detail-bands.ts";
-import { partQty, typicalHeading, typicalLabel, type Typical, type TypicalImage } from "./typicals.ts";
+import { partFlagWords, partQty, typicalHeading, typicalLabel, type Typical, type TypicalImage } from "./typicals.ts";
 
 /**
  * One detail Sheet's drawing, as a list of plain items in Viewport inches:
@@ -94,7 +94,7 @@ function textBlock(typical: Typical, cableTypes: readonly CableType[], widthIn: 
     add("Parts", true);
     for (const part of typical.parts) {
       const product = [part.maker, part.partNumber].filter(Boolean).join(", ");
-      add(`${part.key}. ${partQty(part) > 1 ? `(${partQty(part)}) ` : ""}${part.description || "Part"}${product ? `, ${product}` : ""}${part.byOthers && !/\(by others\)/i.test(part.description ?? "") ? " (by others)" : ""}${partQty(part) === 0 ? " (not used)" : ""}`);
+      add(`${part.key}. ${partQty(part) > 1 ? `(${partQty(part)}) ` : ""}${part.description || "Part"}${product ? `, ${product}` : ""}${part.byOthers && !/\(by others\)/i.test(part.description ?? "") ? " (by others)" : ""}${partQty(part) === 0 ? " (not used)" : partFlagWords(part)}`);
     }
   }
   const op = typical.operation;

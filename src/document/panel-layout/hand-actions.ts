@@ -2,7 +2,8 @@ import { overridesOf, withOverride, type OverrideBy, type OverrideHost } from ".
 import type { PanelBuild, PlacedBoard } from "./build.ts";
 import { tagSuffix } from "./build.ts";
 import type { PanelHost } from "./doors.ts";
-import { boardByModel, boardChoices, panelAddedKey, panelBoardKey, panelHandOf, panelPortKey, panelSupplyKey, SUPPLY_CHOICES, supplyByModel, supplyStem } from "./hand.ts";
+import { boardByModel, boardChoices, panelAddedKey, panelBatteryKey, panelBoardKey, panelEnclosureKey, panelHandOf, panelPortKey, panelSupplyKey, SUPPLY_CHOICES, supplyByModel, supplyStem, type BatteryPick } from "./hand.ts";
+import { batteryOf, enclosureByModel, enclosureChoices, enclosureWords } from "./hand-enclosure.ts";
 import { portsOf } from "./hand-build.ts";
 import { gatewayModel } from "./wireless.ts";
 import { existingFamily, panelJob } from "./index.ts";
@@ -21,13 +22,19 @@ export type PanelHandAction =
   | { readonly type: "setPanelSupply"; readonly panelId: string; readonly supply: string; readonly model: string | null; readonly by?: OverrideBy }
   /** Hide or show a board by its letter; hiding a board he added takes it out. */
   | { readonly type: "setPanelBoard"; readonly panelId: string; readonly position: string; readonly hidden: boolean; readonly by?: OverrideBy }
-  | { readonly type: "addPanelBoard"; readonly panelId: string; readonly model: string; readonly by?: OverrideBy };
+  | { readonly type: "addPanelBoard"; readonly panelId: string; readonly model: string; readonly by?: OverrideBy }
+  /** The enclosure, by model; null or "" is Plot's (Manchester Phase 3, ClickUp job 32 gap 7). */
+  | { readonly type: "setPanelEnclosure"; readonly panelId: string; readonly model: string | null; readonly by?: OverrideBy }
+  /** The panel's own batteries: part words and count; a field left out keeps what is there, null puts Plot's back (jobs 31 gap 11, 32 gap 8). */
+  | { readonly type: "setPanelBattery"; readonly panelId: string; readonly part?: string | null; readonly count?: number | null; readonly by?: OverrideBy };
 
 export const PANEL_HAND_ACTION_LABELS: Record<PanelHandAction["type"], string> = {
   setPanelPort: "Move door to a port",
   setPanelSupply: "Change supply model",
   setPanelBoard: "Hide or show board",
   addPanelBoard: "Add board",
+  setPanelEnclosure: "Change enclosure",
+  setPanelBattery: "Change batteries",
 };
 
 export class PanelHandError extends Error {
@@ -149,6 +156,31 @@ function addBoard(host: Host, action: Extract<PanelHandAction, { type: "addPanel
   return withOverride(host, panelAddedKey(id), [...panelHandOf(host, id).added, board.model], action.by);
 }
 
+function setEnclosure(host: Host, action: Extract<PanelHandAction, { type: "setPanelEnclosure" }>): Host {
+  const build = buildOf(host, action.panelId);
+  const key = panelEnclosureKey(build.panel.device.id);
+  const model = action.model?.trim() ?? "";
+  if (!model || /^plot$/i.test(model)) return withOverride(host, key, undefined);
+  const choices = enclosureChoices(build.family);
+  if (choices.length === 0) throw new PanelHandError(`${build.panel.tag} is a ${build.family === "verkada" ? "Verkada panel: each controller comes in its own box" : "panel whose enclosure Plot picks from its boards"}, so it takes no enclosure pick.`);
+  const enclosure = enclosureByModel(build.family, model);
+  if (!enclosure) throw new PanelHandError(`Plot doesn't know the enclosure ${model} for ${build.panel.tag}. It takes ${listed(choices.map(enclosureWords))}.`);
+  return withOverride(host, key, enclosure.model, action.by);
+}
+
+function setBattery(host: Host, action: Extract<PanelHandAction, { type: "setPanelBattery" }>): Host {
+  const build = buildOf(host, action.panelId);
+  const key = panelBatteryKey(build.panel.device.id);
+  const was: BatteryPick = panelHandOf(host, build.panel.device.id).battery ?? {};
+  const part = action.part === undefined ? was.part : action.part?.trim() || undefined;
+  const count = action.count === undefined ? was.count : action.count ?? undefined;
+  if (part !== undefined && !/^plot$/i.test(part) && !batteryOf(part)) throw new PanelHandError(`Plot can't read the battery ${part}. Give its volts and amp hours, with its maker and part if you know them, like "12V 5Ah" or "Power-Sonic PS-1250 12V 5Ah".`);
+  if (count !== undefined && (!Number.isInteger(count) || count < 0 || count > 99)) throw new PanelHandError("Give the number of batteries as a whole number from 0 to 99.");
+  const keep = part !== undefined && !/^plot$/i.test(part) ? part : undefined;
+  const next = { ...(keep !== undefined ? { part: keep } : {}), ...(count !== undefined ? { count } : {}) };
+  return withOverride(host, key, Object.keys(next).length > 0 ? next : undefined, action.by);
+}
+
 export function applyPanelHandAction<H extends Host>(host: H, action: PanelHandAction): H {
   const before = overridesOf(host);
   const next = (() => {
@@ -161,6 +193,10 @@ export function applyPanelHandAction<H extends Host>(host: H, action: PanelHandA
         return setBoard(host, action);
       case "addPanelBoard":
         return addBoard(host, action);
+      case "setPanelEnclosure":
+        return setEnclosure(host, action);
+      case "setPanelBattery":
+        return setBattery(host, action);
     }
   })() as H;
   return overridesOf(next) === before ? host : next;

@@ -1,4 +1,6 @@
 import type { PanelBuild } from "./build.ts";
+import { familyOfModel } from "./doors.ts";
+import { typedVerkadaBoard } from "./build.ts";
 
 /**
  * His Model words name no board Plot knows ("AC99", "Verkada AC21", "Kantech"):
@@ -19,4 +21,22 @@ export function panelModelHint(build: PanelBuild): string | null {
   const many = build.boards.length > 1 && models.length === 1 ? `${build.boards.length} ` : "";
   const article = many ? "" : /^[AEIOU]/i.test(maker) ? "an " : "a ";
   return `Plot doesn't know ${typed}, so it draws ${article}${many}${maker} ${list}${many ? "s" : ""} instead.`;
+}
+
+/** The Model words `plot panel set --model` takes, for its refusal (Manchester Phase 3, ClickUp job 32 gap 1). */
+export const KNOWN_PANEL_MODELS =
+  "AC12, AC41, AC42, AC43 or AC62 (Verkada); LP1501, LP1502, MP1501, MP1502 or MR52 (Mercury, or MC-MP1501 and the like for i-PRO); MonitorCast; AMAG Symmetry; Brivo ACS6100; LENS; or a maker alone (Verkada, Mercury, i-PRO, AMAG, Brivo, LifeSafety FPO) to let Plot pick the boards";
+
+/**
+ * True when his Model words name a board or maker Plot knows. "FOO123" was taken and drew a board Plot picked, with
+ * only a hint on `panel show` (Manchester Phase 3, job 32 gap 1). An AC number Plot has no board for ("AC21") is
+ * unknown too, though it says Verkada (bughunt 6, item 9).
+ */
+export function knownPanelModel(model: string): boolean {
+  const typed = model.trim();
+  if (!typed) return true;
+  const family = familyOfModel(typed);
+  if (family === null) return false;
+  if (family === "verkada" && /\bAC[\s-]?\d/i.test(typed) && !typedVerkadaBoard(typed)) return false;
+  return true;
 }

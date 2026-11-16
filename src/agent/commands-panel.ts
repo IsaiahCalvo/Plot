@@ -1,6 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { landingWords, panelJob, panelModelHint, powerBudget, FAMILY_WORDS, type ExistingPanel, type PanelBuild } from "../document/panel-layout/index.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
+import { KNOWN_PANEL_MODELS, knownPanelModel } from "../document/panel-layout/model-hint.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { ArgsError, arg, flag, need, type Args } from "./args.ts";
 import { AgentRefError, findDeviceRef } from "./refs.ts";
@@ -128,10 +129,25 @@ function setField(deviceId: string, field: "model" | "location" | "panel", value
 }
 
 function panelActions(document: PlotDocument, args: Args): PlotAction[] {
-  const id = (existingPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01"))?.panel ?? findPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01")).panel).device.id;
+  const kept = existingPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01"));
+  const id = (kept?.panel ?? findPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01")).panel).device.id;
   const out: PlotAction[] = [];
   const model = flag(args, "model");
+  // A Model Plot doesn't know is refused, with the ones it does (Manchester Phase 3, ClickUp job 32 gap 1). An Existing
+  // panel keeps any words: Plot builds nothing for it, and it may be another maker's.
+  if (model !== undefined && model !== "true" && !kept && !knownPanelModel(model)) throw new ArgsError(`Plot doesn't know the panel model ${model}. Use ${KNOWN_PANEL_MODELS}.`);
   if (model !== undefined) out.push(setField(id, "model", model === "true" ? "" : model));
+  // The enclosure (Manchester Phase 3, job 32 gap 7): a Trove 1 kit where Plot drew a Trove 2. Blank or "plot" is Plot's pick.
+  const enclosure = flag(args, "enclosure");
+  if (enclosure !== undefined) out.push({ type: "setPanelEnclosure", panelId: id, model: enclosure === "true" ? null : enclosure } as PlotAction);
+  // The panel's own batteries (Alpine Learning, job 31 gap 11; Manchester Phase 3, job 32 gap 8).
+  const battery = flag(args, "battery");
+  const count = flag(args, "batteries");
+  if (count !== undefined && count !== "true" && count.trim() !== "" && !/^plot$/i.test(count.trim()) && !/^\d+$/.test(count.trim())) throw new ArgsError("Give --batteries as a whole number, like --batteries 3, or blank for Plot's count.");
+  if (battery !== undefined || count !== undefined) {
+    const countValue = count === undefined ? undefined : count === "true" || !count.trim() || /^plot$/i.test(count.trim()) ? null : Number(count.trim());
+    out.push({ type: "setPanelBattery", panelId: id, ...(battery !== undefined ? { part: battery === "true" ? null : battery } : {}), ...(countValue !== undefined ? { count: countValue } : {}) } as PlotAction);
+  }
   const room = flag(args, "room");
   if (room !== undefined) out.push(setField(id, "location", room));
   // A subpanel enclosure in another closet (Mountain Lakes HS gap 2): its Panel field names its controller.
@@ -141,7 +157,7 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
     if (tag && findPanelRef(document, tag).panel.device.id === id) throw new ArgsError("An ACP cannot be its own controller. Name the ACP whose controller runs this one's boards.");
     out.push(setField(id, "panel", tag));
   }
-  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03" or --controller ACP-1-01');
+  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03", --controller ACP-1-01, --enclosure MC-T1MK1F4SMC, --battery "12V 5Ah" or --batteries 3');
   return out;
 }
 
@@ -158,8 +174,8 @@ export const PANEL_COMMANDS: Command[] = [
   },
   {
     name: "panel set",
-    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LENS|"Brivo ACS6100"|""] [--room 1-03] [--controller ACP-1-01|none]',
-    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller over RS-485 from another closet, and the riser draws the RS-485 run between the two closets (its Panel field names the controller; none makes it a full panel again).",
+    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LENS|"Brivo ACS6100"|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""]',
+    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller over RS-485 from another closet, and the riser draws the RS-485 run between the two closets (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back.",
     run: (ctx, args) => {
       const result = write(ctx, args, (doc) => panelActions(doc, args));
       if (flag(args, "model") === undefined) return result;

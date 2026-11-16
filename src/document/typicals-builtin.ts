@@ -103,7 +103,8 @@ const BUILTIN_C1: Typical = {
   subtitle: "Wireless Lock on its Gateway (Schlage AD-400, Type M4)",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
-    part(1, "Door Position Switch, lock option DPS"),
+    // The lock's own DPS: keyed "(part of the lock)", never bought apart (Manchester Phase 3, ClickUp job 32 gap 18).
+    { ...part(1, "Door Position Switch, lock option DPS"), partOfLock: true },
     part(2, "Wireless Lock with Card Reader, REX and Door Position Switch, 4 AA Batteries (6 VDC)", "Schlage", "AD-400-CY-70-MT"),
   ],
   operation: {
@@ -132,7 +133,7 @@ const BUILTIN_C3: Typical = {
   subtitle: "Wireless Lock on its Gateway (Schlage LE ENGAGE, Type M10)",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
-    part(1, "Door Position Sensor, built into the LE lock"),
+    { ...part(1, "Door Position Sensor, built into the LE lock"), partOfLock: true },
     part(2, "Wireless Lock, LE Mortise with ENGAGE, Card Reader, REX and Door Position Sensor, 4 AA Batteries (Function and Trim per Door Hardware Schedule)", "Schlage", "LE Series", true),
   ],
   operation: {
@@ -161,7 +162,7 @@ const BUILTIN_C4: Typical = {
   subtitle: "Wireless Lock on its Hub (Verkada AL54, Type M16)",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
-    part(1, "Door Position, built into the AL54 lock"),
+    { ...part(1, "Door Position, built into the AL54 lock"), partOfLock: true },
     part(2, "Wireless Lock, AL54 Cylindrical, Card Reader, REX and Door Position in the Lock, vLink 915 MHz, 8 AA Batteries", "Verkada", "AL54-CY-CC-01-26-HW"),
   ],
   operation: {
