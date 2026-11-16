@@ -22,7 +22,7 @@ import { DOOR_VERKADA_TD53_MAGLOCK } from "./door-verkada-td53-maglock.ts";
 const A17 = DOOR_VERKADA_TD53_MAGLOCK;
 
 /** The existing operator in its header, by the operator installer: one dry NO activate input. */
-const OPERATOR: PartSpec = {
+export const OPERATOR: PartSpec = {
   ...doorOperator("OP", "swing"),
   keyText: "Automatic Door Operator, existing, dry NO activate input, e.g. LCN Senior Swing",
   productId: "Automatic door operator, existing (by others)",

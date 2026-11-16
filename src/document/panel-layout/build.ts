@@ -211,14 +211,20 @@ export function lockRunsToPanel(door: JobDoor, family: PanelFamily): boolean {
 /** Reader, lock and other door gear: a door with none of them and a door contact is a monitor point. */
 const CONTROLLED = new Set(["cardReader", "lock", "strike", "maglock", "intercom", "exitDevice", "turnstile", "doorOperator", "rex", "pushButton"]);
 
+/** Another system's dry relay contact by others: E3's lockdown system relay (Nyack schools, hub job 162 gap 2). */
+const isOutsideContact = (part: NonNullable<JobDoor["wiring"]>["parts"][number]): boolean =>
+  part.kind === "other" && part.byOthers === true && part.terminals.some((terminal) => terminal.role === "relayNO");
+
 /**
  * A door-ajar point (E1, South Amboy gap 5): a door contact home run with no reader, lock or REX. On a
  * Mercury or i-PRO panel it lands on an input of an MR16IN input monitor module, not on a reader port.
+ * An outside contact on an input (E3) lands the same way.
  */
 export function isMonitorDoor(door: JobDoor): boolean {
   const spec = door.wiring;
   if (!spec || door.gateway || hasGateway(spec)) return false;
-  return spec.parts.some((part) => part.kind === "doorContact") && !spec.parts.some((part) => CONTROLLED.has(part.kind)) && spec.cables.some((cable) => cable.home);
+  const sensed = spec.parts.some((part) => part.kind === "doorContact" || isOutsideContact(part));
+  return sensed && !spec.parts.some((part) => CONTROLLED.has(part.kind)) && (spec.cables.some((cable) => cable.home) || (spec.avLines?.length ?? 0) > 0);
 }
 
 /** The MR16IN's 16 inputs (Mercury MR16IN installation manual: "Inputs 1 to 16"). */

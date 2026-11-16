@@ -14,3 +14,4 @@
 
 2. Fixed: each building numbers its own tags from 01 (KAL-632, 8bebe6e4), so the Riverview door is CR-1-01. An own-site Sheet with no building typed counts as its own school too. Test: test/rebuild-gaps-163-tags.test.ts.
 3. Fixed: `device photo --rotate 90|180|270` turns a photo stored on its side (with --file, or alone on the photo already there; 0 undoes it). The photo page fits it turned and prints it turned in the PDF and on screen. Test: test/rebuild-gaps-156-photo.test.ts.
+1. Fixed: library A36, A28 on a pair of doors. A QEL exit device and its own EPT-10 on each leaf, both QELs on the one door relay and both RX switches on REX1, a door contact over each leaf in series on DPI. The contact, QEL and EPT-10 rows are one per leaf (KAL-625), so each pair buys two of each. The notes say two QELs pull 2 A at once, so both run on the PS914 with a 900-2RS. `device set <job> <door> --typical library:A36`. Test: test/rebuild-gaps-156-qelpair.test.ts.
