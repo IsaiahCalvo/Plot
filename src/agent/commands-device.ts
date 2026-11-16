@@ -27,6 +27,7 @@ import { deviceAddRows, sourceName } from "./device-batch.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
 import { readSystemSurveyorPages, type SystemSurveyorPage } from "./system-surveyor.ts";
 import { readEdcVisioPages } from "./edc-visio.ts";
+import { readMarkupPages } from "./markups.ts";
 import { accessDoors } from "../document/set-schedules/access.ts";
 import { openJob } from "./session.ts";
 import type { Step } from "./session.ts";
@@ -275,18 +276,27 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device import",
-    usage: 'plot device import <job> (--survey points.json | --system-surveyor layout.pdf | --edc-visio design.pdf) --sheet B01 [--page 1] [--map "NDEB=CR:C3,CM42=C:N1"] [--dry-run]',
+    usage: 'plot device import <job> (--survey points.json | --system-surveyor layout.pdf | --edc-visio design.pdf | --markups marked.pdf) --sheet B01 [--page 1] [--map "NDEB=CR:C3,CM42=C:N1"] [--dry-run]',
     summary:
-      "Place Survey's points, or a System Surveyor layout's markers, as Devices, one undo step (South Amboy gap 10, Greenwich PD gap 4). --survey reads Survey's \"survey-points\" export: each page's size and each point's x, y (its center from the page's top left, in the page's units), category, tag and location. --system-surveyor reads System Surveyor's layout PDF itself: each tag (FCAM-002) at its colored marker, the model under the tag (CM42) as its category, and the way its cone opens as its aim; place that same PDF page as the Sheet's floor plan first. --edc-visio reads EDC's own Visio design PDF the same way: each tag (INT-2, MS-INT-1) at its nearest colored dot, the legend's model for that color as its category (the tag's letters when the legend gives one color to several models), and its one cone as its aim. --sheet names the plan Sheet whose floor plan is that page (--page picks the page, else the floor plan's own); Plot places each point through where the plan sits on the Sheet. --map gives each category a Block and, after a colon, a Typical; a category that names a Block needs no map. The survey's tag is kept as the Device's old tag, so a second import skips points already placed. The reply lists what it placed per Block, each point it skipped with why, and the aims it set.",
+      "Place Survey's points, or a System Surveyor layout's markers, as Devices, one undo step (South Amboy gap 10, Greenwich PD gap 4). --survey reads Survey's \"survey-points\" export: each page's size and each point's x, y (its center from the page's top left, in the page's units), category, tag and location. --system-surveyor reads System Surveyor's layout PDF itself: each tag (FCAM-002) at its colored marker, the model under the tag (CM42) as its category, and the way its cone opens as its aim; place that same PDF page as the Sheet's floor plan first. --edc-visio reads EDC's own Visio design PDF the same way: each tag (INT-2, MS-INT-1) at its nearest colored dot, the legend's model for that color as its category (the tag's letters when the legend gives one color to several models), and its one cone as its aim. --sheet names the plan Sheet whose floor plan is that page (--page picks the page, else the floor plan's own); Plot places each point through where the plan sits on the Sheet. --map gives each category a Block and, after a colon, a Typical; a category that names a Block needs no map. The survey's tag is kept as the Device's old tag, so a second import skips points already placed. --markups reads a Bluebeam marked-up PDF's own markups (OneKey Omega, job 85 gap 5): each circle, square, arrow, polygon or ink markup is a device, grouped by colour and shape (red-circle, orange-arrow); an arrow sits at its tail and aims at its head. --map gives each group a Block (--map \"red-circle=C,blue-square=CR:A1\"), or a legend entry does: a markup with a Block's name just to its right. The reply lists the groups it found; a group with no Block is skipped and listed, never dropped. The reply lists what it placed per Block, each point it skipped with why, and the aims it set.",
     run: async (ctx, args) => {
       const survey = flag(args, "survey");
       const visio = flag(args, "edc-visio");
-      const ss = flag(args, "system-surveyor") ?? visio;
-      if (!survey && !ss) throw new Error("Give --survey points.json (Survey's export), --system-surveyor layout.pdf (System Surveyor's layout export) or --edc-visio design.pdf (EDC's Visio design as a PDF).");
-      const pages: readonly SystemSurveyorPage[] = visio ? await readEdcVisioPages(visio) : ss ? await readSystemSurveyorPages(ss) : readSurveyPages(survey!);
-      const plan = surveyRows(openJob(ctx.root, arg(args, 0, "the job")).document, args, pages);
-      if (plan.rows.length === 0) throw new Error(`No ${visio ? "design marker" : ss ? "System Surveyor marker" : "Survey point"} to place: ${plan.skipped.length} skipped (${[...new Set(plan.skipped.map((s) => `${s.category}: ${s.why}`))].join("; ") || "the page has none"}).`);
-      const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => !["survey", "system-surveyor", "edc-visio", "sheet", "page", "map"].includes(name))) };
+      const markupFile = flag(args, "markups");
+      const ss = flag(args, "system-surveyor") ?? visio ?? markupFile;
+      if (!survey && !ss) throw new Error("Give --survey points.json (Survey's export), --system-surveyor layout.pdf (System Surveyor's layout export), --edc-visio design.pdf (EDC's Visio design as a PDF) or --markups marked.pdf (a Bluebeam marked-up PDF).");
+      const jobDoc = openJob(ctx.root, arg(args, 0, "the job")).document;
+      const marked = markupFile ? await readMarkupPages(markupFile, new Set(jobDoc.stencil.blocks.flatMap((b) => [b.name, b.symbol ?? ""]).filter(Boolean).map((w) => w.trim().toUpperCase()))) : null;
+      // A legend entry maps its group to a Block; his --map wins over it.
+      if (marked && marked.legend.size > 0) {
+        const typed = new Set((flag(args, "map") ?? "").split(",").map((w) => w.split("=")[0]!.trim().toLowerCase()).filter(Boolean));
+        const fromLegend = [...marked.legend].filter(([group]) => !typed.has(group)).map(([group, block]) => `${group}=${block}`);
+        args = { ...args, flags: new Map([...args.flags, ["map", [[flag(args, "map") ?? "", ...fromLegend].filter(Boolean).join(",")]]]) };
+      }
+      const pages: readonly SystemSurveyorPage[] = marked ? marked.pages : visio ? await readEdcVisioPages(visio) : ss ? await readSystemSurveyorPages(ss) : readSurveyPages(survey!);
+      const plan = surveyRows(jobDoc, args, pages);
+      if (plan.rows.length === 0) throw new Error(`No ${marked ? "markup" : visio ? "design marker" : ss ? "System Surveyor marker" : "Survey point"} to place: ${plan.skipped.length} skipped (${[...new Set(plan.skipped.map((s) => `${s.category}: ${s.why}`))].join("; ") || "the page has none"}).`);
+      const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => !["survey", "system-surveyor", "edc-visio", "markups", "sheet", "page", "map"].includes(name))) };
       const rows = plan.rows.map((row) => ({ positional: base.positional, flags: new Map([...base.flags, ...Object.entries(row).map(([k, v]) => [k, [v]] as [string, string[]])]) }));
       // Each marker's aim, by its tag: the symbol turns and a camera's cone with it, as device aim does.
       const placedTags = new Set(plan.rows.map((row) => row.oldTag?.toLowerCase()).filter(Boolean));
@@ -297,9 +307,9 @@ export const DEVICE_COMMANDS: Command[] = [
           if (deg === undefined || device.placement.kind !== "placed") return [];
           return [{ type: "setDeviceRotation", deviceIds: [device.id], rotationDeg: deg } as PlotAction, ...(aimOptics(next, device).kind !== "none" ? [{ type: "setDeviceView", deviceId: device.id, view: { headingDeg: deg } } as PlotAction] : [])];
         });
-      const what = visio ? "design marker" : ss ? "System Surveyor marker" : "Survey point";
+      const what = marked ? "markup" : visio ? "design marker" : ss ? "System Surveyor marker" : "Survey point";
       const result = write(ctx, args, () => [...rows.flatMap((row) => addOneSteps(ctx.root, row)), ...(aims.size ? [aim] : [])], `Place ${rows.length} ${what}${rows.length === 1 ? "" : "s"}`);
-      return { ...result, placed: plan.blocks, skipped: plan.skipped, ...(aims.size ? { aimed: aims.size } : {}) };
+      return { ...result, placed: plan.blocks, skipped: plan.skipped, ...(aims.size ? { aimed: aims.size } : {}), ...(marked ? { groups: Object.fromEntries(marked.groups), ...(marked.legend.size ? { legend: Object.fromEntries(marked.legend) } : {}) } : {}) };
     },
   },
   {
