@@ -61,7 +61,7 @@ await fresh();
   const rise = await page.evaluate(() => window.__rise);
   check("dock rise: frames seen while rising", rise.length > 0, rise.length);
   check("dock rise: the plan keeps its full height (no empty band)", rise.every((r) => r.margin === "0px"), rise.slice(0, 3));
-  check("dock rise: the tool bar rides up with the dock", rise.some((r) => r.tools.includes("sc-tool-ride-up")), rise.slice(0, 3));
+  check("dock rise: the tool bar stays at the bottom", rise.every((r) => !r.tools.includes("sc-tool-ride")), rise.slice(0, 3));
   check("dock rise: class cleared when settled", !(await page.evaluate(() => document.documentElement.classList.contains("is-dock-rising"))), true);
 }
 
