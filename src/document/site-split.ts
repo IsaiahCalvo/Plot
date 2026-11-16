@@ -1,0 +1,59 @@
+import type { RiserData } from "./closets.ts";
+
+/**
+ * Whether a job's Buildings are separate sites, each with its own network, or one campus (KAL-672).
+ *
+ * EDC's Bellmawr set (blind test 02) is three schools across town, each with its own address and plan, and no
+ * backbone between them; Plot linked the second school's MDF to the first's and printed a Campus Backbone Riser.
+ * The rule: a job is one campus only when it says so, or when its Buildings share a site. The job says so with
+ * `plot riser sites campus` (`sharedCampus`) or `separate` (`separateSites`). With neither, Buildings whose plans
+ * each have their own site and address (Sheet.ownSite), and no two the same, are separate sites. Buildings drawn
+ * on the set's own site, or a Building with no plan yet, are one campus, as before.
+ */
+
+type SiteSheet = {
+  readonly building?: string;
+  readonly ownSite?: true;
+  readonly titleBlock?: { readonly site?: string; readonly address?: string };
+};
+
+export type SiteHost = {
+  readonly riser?: RiserData;
+  readonly closets?: readonly { readonly building?: string }[];
+  readonly sections?: readonly { readonly sheets: readonly SiteSheet[] }[];
+};
+
+const norm = (text: string | undefined): string => (text ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+
+/** Each Building's sites, by its name: an own-site plan's site and address, or "@set" for the set's site. */
+function buildingSites(sections: SiteHost["sections"]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const section of sections ?? []) {
+    for (const sheet of section.sheets) {
+      const building = norm(sheet.building);
+      if (!building) continue;
+      const site = sheet.ownSite ? `${norm(sheet.titleBlock?.site)}|${norm(sheet.titleBlock?.address)}` : "@set";
+      out.set(building, (out.get(building) ?? new Set()).add(site));
+    }
+  }
+  return out;
+}
+
+/** True when each Building is its own site: no backbone runs between Buildings and each has its own main closet. */
+export function sitesSeparate(host: SiteHost): boolean {
+  if (host.riser?.separateSites === true) return true;
+  if (host.riser?.sharedCampus === true) return false;
+  const buildings = [...new Set((host.closets ?? []).map((closet) => norm(closet.building)).filter(Boolean))];
+  if (buildings.length < 2) return false;
+  const sites = buildingSites(host.sections);
+  const seen = new Set<string>();
+  for (const building of buildings) {
+    const own = sites.get(building);
+    if (!own || own.has("@set")) return false;
+    for (const site of own) {
+      if (seen.has(site)) return false;
+      seen.add(site);
+    }
+  }
+  return true;
+}

@@ -137,6 +137,8 @@ export type RiserData = {
    * backbone runs between buildings (shared.md S33-3).
    */
   readonly separateSites?: true;
+  /** He said the Buildings are one campus (`plot riser sites campus`): backbones run between them (site-split.ts). */
+  readonly sharedCampus?: true;
 };
 
 /** Where the Closets live on the Project: model-linking's lists plus the riser's own data. */

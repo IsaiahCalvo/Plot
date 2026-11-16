@@ -1,4 +1,5 @@
 import { isVoiceLink } from "../voice-link.ts";
+import { sitesSeparate, type SiteHost } from "../site-split.ts";
 import { isSitePlanSheet } from "../plan-furniture.ts";
 import { isPlainFloor } from "../floor-label.ts";
 import { isExisting, isOffJob, isWork, statusOf, type DeviceStatus } from "../device-status.ts";
@@ -225,8 +226,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const hidden = new Set(plan.hiddenSystems);
   const shownStatus = new Set<DeviceStatus>(riserStatusesOf(host as { riser?: import("../closets.ts").RiserData }));
   // Separate sites (S33-3): each building's first closet is that site's main one.
+  const separate = sitesSeparate(host as SiteHost);
   const isMainOf = (closet: { readonly id: string; readonly building: string }): boolean =>
-    closet.id === plan.mainId || ((host as { riser?: { separateSites?: true } }).riser?.separateSites === true && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
+    closet.id === plan.mainId || (separate && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
   const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number }>();
   const headEnd = new Map<string, HeadEnd[]>();
   const onward = new Map<string, Map<string, { cables: CableItem[]; deviceIds: string[] }>>();

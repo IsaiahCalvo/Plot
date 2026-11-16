@@ -88,3 +88,46 @@ describe("KAL-672: a Device homes only inside its Building", () => {
     expect(texts).toContain("Missing: Bell Oaks has no closet, so C-1-01 runs to none. Plot does not send it to another building's closet. Add a closet in Bell Oaks, or pick one for it with plot device set --closet.");
   }, 120_000);
 });
+
+describe("KAL-672: separate schools get no backbone between them", () => {
+  const riser = async (ok: (...argv: string[]) => Promise<any>) => {
+    const shown = await ok("riser", "show", "D");
+    return { sites: shown.sites, titles: shown.sheets.map((s: any) => s.title), backbones: shown.backbones.map((b: any) => `${b.from} > ${b.to} ${b.cables}`) };
+  };
+  const closets = async (ok: (...argv: string[]) => Promise<any>) => {
+    await ok("closet", "add", "D", "--floor", "1", "--building", "Burke", "--name", "MDF");
+    await ok("closet", "add", "D", "--floor", "1", "--building", "Burke");
+    await ok("closet", "add", "D", "--floor", "1", "--building", "Bell Oaks", "--name", "MDF");
+    await ok("closet", "add", "D", "--floor", "1", "--building", "Bell Oaks");
+  };
+
+  it("reads two own-site plans at two addresses as separate sites", async () => {
+    const { ok } = await twoSchools();
+    for (const [sheet, address] of [["B01", "112 S Black Horse Pike"], ["B02", "256 Anderson Ave"]] as const) {
+      await ok("sheet", "own-site", "D", sheet);
+      await ok("sheet", "title", "D", sheet, "--field", "address", "--value", address);
+    }
+    await closets(ok);
+    const now = await riser(ok);
+    expect(now.sites).toBe("separate");
+    expect(now.titles).not.toContain("Campus Backbone Riser");
+    expect(now.backbones).toEqual(["IDF 1, Burke > MDF, Burke A1", "IDF 1, Bell Oaks > MDF, Bell Oaks A1"]);
+  }, 120_000);
+
+  it("keeps buildings on the set's one site a campus, and moves backbones home when the sites split", async () => {
+    const { ok } = await twoSchools();
+    await closets(ok);
+    const campus = await riser(ok);
+    expect(campus.sites).toBe("campus");
+    expect(campus.backbones).toContain("MDF, Bell Oaks > MDF, Burke N1");
+    expect(campus.backbones).toContain("IDF 1, Bell Oaks > MDF, Burke N1");
+    // Splitting the sites drops the school-to-school backbone and sends Bell Oaks' IDF to its own MDF, not nowhere.
+    await ok("riser", "sites", "D", "separate");
+    const split = await riser(ok);
+    expect(split.titles).not.toContain("Campus Backbone Riser");
+    expect(split.backbones).toEqual(["IDF 1, Burke > MDF, Burke A1", "IDF 1, Bell Oaks > MDF, Bell Oaks A1"]);
+    // He can say campus again.
+    await ok("riser", "sites", "D", "campus");
+    expect((await riser(ok)).sites).toBe("campus");
+  }, 120_000);
+});

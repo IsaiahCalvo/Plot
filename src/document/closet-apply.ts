@@ -14,6 +14,7 @@ import {
   type ClosetHost,
 } from "./closet-actions.ts";
 import { sameBuilding, type Backbone, type RiserData } from "./closets.ts";
+import { sitesSeparate } from "./site-split.ts";
 import { NO_HOME_CLOSET } from "./device.ts";
 import { DEVICE_STATUSES } from "./device-status.ts";
 import { RISER_MOVE_MAX_IN, riserClosetOrderKey, riserClosetPlaceKey, riserClosetOrders, riserLabelKey, riserLabelOffsets, riserLabelWords, riserWordsKey, withOverride, type LabelOffset } from "./overrides.ts";
@@ -107,7 +108,10 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
  * go with it, and those that ran to it run to the main one.
  */
 export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H): H {
-  if (after.closets === before.closets && after.riser?.separateSites === before.riser?.separateSites) return after;
+  const separate = sitesSeparate(after);
+  // A job saved before its sites split may still hold a backbone between two sites: one step puts it right.
+  const crossing = (host: ClosetHost): boolean => (host.riser?.backbones ?? []).some((item) => !sameBuilding(host.closets?.find((c) => c.id === item.fromClosetId)?.building ?? "", host.closets?.find((c) => c.id === item.toClosetId)?.building ?? ""));
+  if (after.closets === before.closets && separate === sitesSeparate(before) && !(separate && crossing(after))) return after;
   const old = new Set((before.closets ?? []).map((closet) => closet.id));
   const closets = after.closets ?? [];
   const ids = new Set(closets.map((closet) => closet.id));
@@ -135,10 +139,19 @@ export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H):
     return { ...item, cables: defaultBackboneCables(cableTypes, nowSame) };
   });
   const main = closets.find((closet) => closet.id === mainId);
-  const separate = riser.separateSites === true;
   // Separate sites: no backbone between two buildings, and a new closet backs up to its own building's first closet.
-  if (separate) backbones = backbones.filter((item) => sameBuilding(buildingOf(closets, item.fromClosetId) ?? "", buildingOf(closets, item.toClosetId) ?? ""));
   const homeOf = (closet: (typeof closets)[number]) => (separate ? closets.find((one) => sameBuilding(one.building ?? "", closet.building ?? "")) : main);
+  // A backbone Plot ran to another building's closet before the sites split (an IDF added while the job was still
+  // one campus) runs to its own building's main closet now, not nowhere: nine Bellmawr IDF backbones vanished
+  // with no message (blind test 02, KAL-672). A building's own main closet keeps no backbone to another site.
+  if (separate) backbones = backbones.flatMap((item) => {
+    if (sameBuilding(buildingOf(closets, item.fromClosetId) ?? "", buildingOf(closets, item.toClosetId) ?? "")) return [item];
+    const from = closets.find((closet) => closet.id === item.fromClosetId);
+    const home = from ? homeOf(from) : undefined;
+    if (!from || !home || home.id === from.id || backbones.some((other) => other.fromClosetId === from.id && other.toClosetId === home.id)) return [];
+    const cables = sameCables(item.cables, defaultBackboneCables(cableTypes, false)) ? defaultBackboneCables(cableTypes, true) : item.cables;
+    return [{ ...item, toClosetId: home.id, cables }];
+  });
   const fresh = closets.filter((closet) => !old.has(closet.id) && closet.id !== mainId && !backbones.some((item) => item.fromClosetId === closet.id) && homeOf(closet) && homeOf(closet)!.id !== closet.id);
   if (main && fresh.length > 0) {
     cableTypes = withFiberCodes(cableTypes);
@@ -158,8 +171,9 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
       requireCloset(plan, action.closetId);
       return withRiser(host, { ...riser, mainClosetId: action.closetId });
     case "setSeparateSites": {
-      const { separateSites: _was, ...rest } = riser;
-      return withRiser(host, action.on ? { ...rest, separateSites: true } : rest);
+      // campus is said out loud now: with neither, Plot reads the Sheets' sites (site-split.ts).
+      const { separateSites: _was, sharedCampus: _said, ...rest } = riser;
+      return withRiser(host, action.on ? { ...rest, separateSites: true } : { ...rest, sharedCampus: true });
     }
     case "setRiserStatuses":
       return withRiser(host, { ...riser, statuses: DEVICE_STATUSES.filter((status) => action.shown.includes(status)) });
