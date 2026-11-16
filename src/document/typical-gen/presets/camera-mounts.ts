@@ -191,4 +191,15 @@ export const EDC_R18: TypicalSpec = {
   sceneCopy: [...EDC_R7.sceneCopy!, { items: [62, 73, 98], by: [0, 0], text: { 62: "Interior Wall", 73: "Wall Mounted – Interior", 98: "Ceiling" } }],
 };
 
-export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22, EDC_N25, EDC_R18].map(toSwitch);
+/**
+ * KAL-606, Paterson (hub job 164 gap 4) and Marine Park (166 gap 4): the mounts EDC's calculators buy for the
+ * CY63-E and the CD63-E. The CY63-E is the CY53-E's housing with the 4K sensors (same 9.96 x 5.63 x 4.53 in
+ * outline, both datasheets), so it hangs on the CY53-E's YJBOX-1 (R7's drawing) and corner set (R8's). The
+ * CD63-E is the CD43-E's housing, so it takes CJBOX-1 like the CD53-E (N19) and the ARM-1 with the ACC-MNT-8
+ * cap like the CD52-E (N24). Each keeps its base's drawing; only the camera changes.
+ */
+export const EDC_R22: TypicalSpec = { ...EDC_R7, ...withArt(swapDevices(EDC_R7, "R22", "Verkada CY63-E Dual-Sensor – Exterior Junction Box", { CAM: "CY63-E" }), "CAM", "vkCY53Ewall"), sceneSwap: EDC_R7.sceneSwap! };
+export const EDC_R23: TypicalSpec = { ...EDC_R8, ...swapDevices(EDC_R8, "R23", "Verkada CY63-E Dual-Sensor – Exterior Corner", { CAM: "CY63-E" }), sceneSwap: EDC_R8.sceneSwap! };
+export const EDC_N38 = onCjbox("N38", "Verkada CD63-E Outdoor Dome – Junction Box, Soffit", "CD63-E", "Surface Soffit Mounted - Exterior");
+
+export const EDC_MOUNT_CAMERAS: TypicalSpec[] = [EDC_N16, EDC_N18, EDC_R7, EDC_R8, EDC_R9, EDC_R13, EDC_R14, EDC_N21, EDC_N22, EDC_N25, EDC_R18, EDC_R22, EDC_R23, EDC_N38].map(toSwitch);
