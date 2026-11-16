@@ -9,3 +9,7 @@
 3. GAP The customer's photos are sideways (phone pictures stored without their turn, squeezed onto the email page). `device photo` has no --rotate, so each door's photo prints on its side.
 4. NOTE (design) The QEL is by others on A28, but these doors already have plain exit devices; the job needs QEL retrofit kits or new devices from the hardware vendor. Plot can't tell "existing device to be electrified" from "new device by others".
 5. NOTE (design) The email gives door counts by photo, not door names or locations; doors named by photo number.
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+2. Fixed: each building numbers its own tags from 01 (KAL-632, 8bebe6e4), so the Riverview door is CR-1-01. An own-site Sheet with no building typed counts as its own school too. Test: test/rebuild-gaps-163-tags.test.ts.
