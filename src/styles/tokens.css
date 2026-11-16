@@ -53,6 +53,21 @@
   --on-accent-pressed: #ffffff40;
   --focus-ring: 0 0 0 2px #9fc1f4;
 
+  /* One look for every control (docs/suite/SUITE-RULES.md, KAL-657; applied by
+     states.css). Hover is --fill. Pressed is one step darker than every hover
+     in the chrome, so a press never reads as a hover. A coloured button keeps
+     its own three steps: --accent, --accent-hover, --accent-press. */
+  --pressed: #e0e0e0;
+  --accent-press: #0d3b80;
+  --error-hover: #b42318;
+  --error-press: #912018;
+  /* Something a drag can land on: the selected fill plus this outline. */
+  --drop-outline: 2px solid var(--accent);
+  /* A picked-up row or tab: one solid fill, a soft shadow, 6px corners. */
+  --drag-lift-bg: var(--accent-wash);
+  --drag-lift-shadow: 0 0 0 0.5px #00000008, 0 2px 6px #0000001a, 0 8px 24px #0000001f;
+  --drag-lift-radius: 6px;
+
   /* Semantic: one set */
   --ok: #1f7a4d;
   --warn: #9a5b00;
@@ -207,7 +222,13 @@
   --scroll-track-hover: rgba(0, 0, 0, 0.1);
   --dur-scroll-track: 160ms;
 
-  /* Motion: hovers are instant; popovers fade and slide 3px in 75ms */
+  /* Motion: popovers fade and slide 3px in 75ms */
+  /* Hover in and out, pressed back to hover, and selected take --motion-state
+     on --ease-out; a press lands at once (states.css). A dragged item's
+     neighbours open the gap, and the dropped item settles, in --motion-drag. */
+  --motion-state: 150ms;
+  --motion-drag: 200ms;
+  --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
   --dur-fast: 75ms;
   --dur-fade: 75ms;
   --dur-slow: 300ms;
@@ -237,6 +258,8 @@
     --dur-slow: 0ms;
     --dur-resize: 0ms;
     --dur-window: 0ms;
+    --motion-state: 0ms;
+    --motion-drag: 0ms;
     --slide: 0px;
   }
 }
