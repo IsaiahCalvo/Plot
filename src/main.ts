@@ -68,6 +68,7 @@ import {
   setArrowheads,
   setSnap,
   statusFacts,
+  editTableCells,
 } from "./shell/contracts.ts";
 import { putCoverPicture } from "./shell/front-picture-panel.ts";
 import {
@@ -5091,6 +5092,8 @@ function widthStep(back: boolean): boolean {
   render();
   return true;
 }
+
+editTableCells.provide((kind, edits) => commitGridCells(kind, edits));
 
 const scheduleGridHandlers: GridHandlers = {
   onTableActions: (_kind, actions) => void commitTableActions(actions),

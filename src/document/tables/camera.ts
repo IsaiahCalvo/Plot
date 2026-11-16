@@ -47,6 +47,31 @@ export const CAMERA_COLUMNS: readonly ColumnSpec[] = [
   PATHWAY,
 ];
 
+const FROM_TYPICAL = "Plot reads this from the camera's Typical.";
+
+/**
+ * Why a printed Camera Schedule column takes no typing (N01's own columns the
+ * grid has no field for): the hover words, and the hint a double-click on the
+ * Page shows. A column read off the Typical names it, so the hint opens it.
+ */
+export const CAMERA_PRINT_WHY: Readonly<Record<string, string>> = {
+  floor: "Plot reads this from the Block's floor.",
+  type: FROM_TYPICAL,
+  inOut: FROM_TYPICAL,
+  installation: FROM_TYPICAL,
+  maker: FROM_TYPICAL,
+  part1: FROM_TYPICAL,
+  part2: FROM_TYPICAL,
+  part3: FROM_TYPICAL,
+  termination: "Plot reads this from the closet the cable runs to.",
+  lens: FROM_TYPICAL,
+  angle: "Plot reads this from the view cone on the plan.",
+  heading: "Plot reads this from the view cone on the plan.",
+  purpose: "Plot reads this from the view cone on the plan.",
+  reach: "Plot works this out from the lens, the mount height and the view cone's purpose.",
+  sheet: "Plot reads this from the Page the Block sits on.",
+};
+
 const VIEW_KEYS = ["lens", "angle", "heading", "purpose", "reach"] as const;
 const MOUNT_KEYS = ["surface", "ceilingType", "wallType"] as const;
 

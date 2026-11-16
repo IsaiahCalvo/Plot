@@ -210,3 +210,6 @@ export const setPlainScale: Slot<(label: string | null) => void> = createSlot("s
 
 /** A message in the app's toast from outside main.ts (the Map background dialog). */
 export const showStatus: Slot<(message: string, kind?: "ok" | "error") => void> = createSlot("showStatus");
+
+/** Cells typed on a printed schedule Page, as the grid types them: one undo step (`main.ts` commitGridCells). */
+export const editTableCells: Slot<(kind: import("../document/schedule.ts").OpenScheduleKind, edits: readonly import("../sheet/schedule-grid-map.ts").GridEdit[]) => void> = createSlot("editTableCells");
