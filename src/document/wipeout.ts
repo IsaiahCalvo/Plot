@@ -1,5 +1,5 @@
 import type { Point } from "./geom.ts";
-import { isLayerLocked } from "./layers.ts";
+import { isLayerLocked, LAYER_SHAPES, LAYER_WIPEOUTS } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
 import type { Shape } from "./shapes.ts";
 
@@ -31,6 +31,8 @@ export function canWipeout(shape: Shape): boolean {
 export function asWipeout(shape: Shape, color: string): Shape {
   return {
     ...shape,
+    // Off Annotations onto Wipeouts; a Shape he put on his own Layer stays there.
+    layerId: shape.layerId === LAYER_SHAPES ? LAYER_WIPEOUTS : shape.layerId,
     wipeout: true,
     fill: { kind: "solid", color },
     stroke: { ...shape.stroke, opacity: 0 },

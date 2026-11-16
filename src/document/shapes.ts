@@ -5,7 +5,7 @@ import { parseTextSize, TEXT_SIZE_MAX_PT } from "./text-size.ts";
 import { fitTextGeom, shapeTextHeightIn, textHugsWords, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
-import { LAYER_SHAPES } from "./layers.ts";
+import { LAYER_SHAPES, shapeLayerFor } from "./layers.ts";
 import {
   arcBbox,
   circleFrom2Points,
@@ -1695,11 +1695,14 @@ export function parseShape(value: unknown): Shape {
     throw new Error("An Annotation is damaged.");
   }
   if (value.geom !== undefined) {
+    const geom = parseGeom(value.geom);
+    // A cloud, Wipeout or picture an older job kept on Annotations opens on its own Layer (layers-gap.md).
+    const own = shapeLayerFor({ geom, ...(value.wipeout === true ? { wipeout: true as const } : {}) });
     return {
       id: value.id,
-      layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
+      layerId: typeof value.layerId === "string" && value.layerId !== LAYER_SHAPES ? value.layerId : own,
       stroke: parseStroke(value.stroke),
-      geom: parseGeom(value.geom),
+      geom,
       ...(value.border === "cloud" ? { border: "cloud" as const } : {}),
       ...(parseFillStyle(value.fill) ? { fill: parseFillStyle(value.fill)! } : {}),
       ...(typeof value.revision === "string" && value.revision.trim() ? { revision: value.revision.trim().slice(0, 4) } : {}),
