@@ -2,7 +2,7 @@ import { slot } from "../shell/paint-slots.ts";
 import "../styles/enlarged-plans.css";
 import { kitHandlesHtml } from "./kit-html.ts";
 import { findBlock, type Device, type Stencil } from "../document/device.ts";
-import { isLayerHidden } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden } from "../document/layers.ts";
 import type { Sheet } from "../document/sheet.ts";
 import type { Closet } from "../document/links/types.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
@@ -76,7 +76,7 @@ function devicesHtml(host: ViewHost, sheet: Sheet, vp: PlotViewport, px: number)
   return host.devices
     .flatMap((device) => {
       const p = device.placement;
-      if (p.kind !== "placed" || p.sheetId !== sheet.id || isLayerHidden(seen.layerStates, device.layerId) || !viewShows(vp, p)) return [];
+      if (p.kind !== "placed" || p.sheetId !== sheet.id || isDeviceHidden(seen.layerStates, device) || !viewShows(vp, p)) return [];
       if (!findBlock(host.stencil, device.blockId)) return [];
       const at = planToPaper(vp, p);
       const left = (at.xIn - vp.frame.xIn - p.widthIn / 2) * px;

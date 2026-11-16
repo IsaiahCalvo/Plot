@@ -3,7 +3,7 @@ import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./e
 import { editSession, promptNow } from "./edit-state.ts";
 import type { Device } from "../document/device.ts";
 import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
-import { isLayerHidden } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems, type PickItem } from "../document/select.ts";
 
@@ -1609,7 +1609,7 @@ function deviceUnder(sheet: Sheet, devices: readonly Device[], cursor: Point): P
   for (let i = devices.length - 1; i >= 0; i -= 1) {
     const device = devices[i]!;
     const at = device.placement;
-    if (at.kind !== "placed" || at.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (at.kind !== "placed" || at.sheetId !== sheet.id || isDeviceHidden(sheet.layerStates, device)) continue;
     if (Math.abs(cursor.xIn - at.xIn) <= at.widthIn / 2 && Math.abs(cursor.yIn - at.yIn) <= at.heightIn / 2) return { xIn: at.xIn, yIn: at.yIn };
   }
   return null;

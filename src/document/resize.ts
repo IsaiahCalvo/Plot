@@ -1,5 +1,5 @@
 import type { Device } from "./device.ts";
-import { isLayerLocked } from "./layers.ts";
+import { isLayerLocked, isDeviceLocked } from "./layers.ts";
 import { requireSize, scaleShape, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
@@ -65,7 +65,7 @@ export function resizeBlockOnSheetOn(input: {
       return device;
     }
     found = true;
-    if (isLayerLocked(input.sheet.layerStates, device.layerId)) {
+    if (isDeviceLocked(input.sheet.layerStates, device)) {
       throw new Error("That Layer is locked on this Page");
     }
     return { ...device, sizeOverride: true as const, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
@@ -86,7 +86,7 @@ export function resizeSheetByRatioOn(input: {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
       return device;
     }
-    if (isLayerLocked(input.sheet.layerStates, device.layerId)) {
+    if (isDeviceLocked(input.sheet.layerStates, device)) {
       throw new Error("That Layer is locked on this Page");
     }
     const widthIn = device.placement.widthIn * ratio;

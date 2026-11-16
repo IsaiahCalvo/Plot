@@ -29,7 +29,7 @@ import { deskScaleLabel, liveCamFor, liveViewScaleLabel } from "./sheet/live-vie
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
-import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
+import { isDeviceHidden, isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
@@ -5967,7 +5967,7 @@ function selectAllOnSheet(): void {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) {
       continue;
     }
-    if (isLayerHidden(sheet.layerStates, device.layerId)) {
+    if (isDeviceHidden(sheet.layerStates, device)) {
       continue;
     }
     items.push({ kind: "device", id: device.id });

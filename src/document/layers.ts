@@ -1,3 +1,4 @@
+import {  } from "./layers.ts";
 export type Layer = {
   readonly id: string;
   readonly name: string;
@@ -63,13 +64,50 @@ export const LAYER_DORI = "layer-dori";
 export const LAYER_PLAN_LEGEND = "layer-plan-legend";
 /** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
 export const LAYER_PATHWAYS = "layer-pathways";
+/**
+ * Status Layers (Isaiah, 2026-11-16: "Everything should sit on its own layer, and then users are always able to
+ * toggle on and off whatever they want"). AutoCAD and Revit keep existing, demolition and future work on their own
+ * layers or phases; Plot's Devices sit on their Category's Layer, so these are display-only like View cones: hiding
+ * one hides every Device of that status (device-status.ts), on the desk, in print and as its own PDF layer. Shown by
+ * default. New, Owner furnished and Replace are this contract's new work and stay on their Category's Layer alone.
+ */
+export const LAYER_EXISTING = "layer-status-existing";
+export const LAYER_RELOCATE = "layer-status-relocate";
+export const LAYER_DEMOLITION = "layer-status-remove";
+export const LAYER_FUTURE = "layer-status-future";
+const STATUS_LAYER: { readonly [status: string]: string } = { existing: LAYER_EXISTING, relocate: LAYER_RELOCATE, remove: LAYER_DEMOLITION, future: LAYER_FUTURE };
+const STATUS_LAYERS: ReadonlySet<string> = new Set(Object.values(STATUS_LAYER));
+
+type LayeredDevice = { readonly layerId: string; readonly status?: string };
+
+/** The status Layer a Device also sits on, or null for new work. */
+export function statusLayerOf(device: { readonly status?: string }): string | null {
+  return (device.status && STATUS_LAYER[device.status]) || null;
+}
+
+/** A Device is hidden when its Category's Layer or its status Layer is. */
+export function isDeviceHidden(states: readonly SheetLayerState[] | undefined, device: LayeredDevice): boolean {
+  const status = statusLayerOf(device);
+  return isLayerHidden(states, device.layerId) || (status !== null && isLayerHidden(states, status));
+}
+
+/** A Device is locked when its Category's Layer or its status Layer is. */
+export function isDeviceLocked(states: readonly SheetLayerState[] | undefined, device: LayeredDevice): boolean {
+  const status = statusLayerOf(device);
+  return isLayerLocked(states, device.layerId) || (status !== null && isLayerLocked(states, status));
+}
+
+/** The PDF layer a Device's ink goes in: its status Layer when it has one, so a reader can switch existing work off. */
+export function deviceInkLayer(device: LayeredDevice): string {
+  return statusLayerOf(device) ?? device.layerId;
+}
 
 /** Layers that start hidden on a Sheet, so a new feature changes no drawing until asked for. */
 const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_COVERAGE, LAYER_DORI, LAYER_PLAN_LEGEND]);
 
 /** Layers that hold no items, so nothing can be moved onto them. */
 export function isDisplayOnlyLayer(layerId: string): boolean {
-  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND;
+  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || STATUS_LAYERS.has(layerId);
 }
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
@@ -122,6 +160,10 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_DORI, name: "DORI bands" },
     { id: LAYER_PLAN_LEGEND, name: "Plan legend" },
     { id: LAYER_PATHWAYS, name: "Pathways" },
+    { id: LAYER_EXISTING, name: "Existing" },
+    { id: LAYER_RELOCATE, name: "Relocated" },
+    { id: LAYER_DEMOLITION, name: "Demolition" },
+    { id: LAYER_FUTURE, name: "Future" },
   ];
 }
 
@@ -156,6 +198,10 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_DORI]: "#0891b2",
   [LAYER_PLAN_LEGEND]: "#4b5563",
   [LAYER_PATHWAYS]: "#ea580c",
+  [LAYER_EXISTING]: "#7b8290",
+  [LAYER_RELOCATE]: "#0f766e",
+  [LAYER_DEMOLITION]: "#dc2626",
+  [LAYER_FUTURE]: "#a16207",
 };
 
 /** True when the Layer is marked Don't print: shown on the desk, left out of the issued PDF. */

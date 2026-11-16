@@ -1,7 +1,7 @@
 import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
 import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type DeviceTagKept, type Stencil } from "./device.ts";
-import { isLayerHidden, LAYER_PATHWAYS, LAYER_VIEW_CONES, LAYER_WALLS } from "./layers.ts";
+import { isLayerHidden, LAYER_PATHWAYS, LAYER_VIEW_CONES, LAYER_WALLS, isDeviceHidden, deviceInkLayer } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { planLegend, planLegendOn } from "./plan-legend.ts";
@@ -472,7 +472,7 @@ const tagCache = new WeakMap<Sheet, { devices: readonly Device[]; pt: number; ke
 export function shownDevices(document: { readonly devices: readonly Device[] }, sheet: Sheet): Placed[] {
   const shifts = fanShifts(document.devices, sheet.id);
   return placedDevicesOnSheet(document.devices, sheet.id)
-    .filter((device): device is Placed => device.placement.kind === "placed" && !isLayerHidden(sheet.layerStates, device.layerId))
+    .filter((device): device is Placed => device.placement.kind === "placed" && !isDeviceHidden(sheet.layerStates, device))
     .map((device) => drawnAt(device, shifts));
 }
 
@@ -748,28 +748,28 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     for (const device of devices) {
       const drawn = drawnSymbol(document, device);
       const p = device.placement;
-      if (drawn) page.inLayer(device.layerId, () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "own", drawn.turnDeg, drawn.style, {}, DEVICE_PLATE_PAD_IN)));
+      if (drawn) page.inLayer(deviceInkLayer(device), () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "own", drawn.turnDeg, drawn.style, {}, DEVICE_PLATE_PAD_IN)));
     }
   }
   // A relocated Device's old spot, under everything (print-device-status.ts).
   // Every mark a Device makes prints on its own Layer's PDF layer (pdf-layers.ts).
-  for (const device of devices) if (device.movedFrom) page.inLayer(device.layerId, () => drawMovedFrom(page, device, view, drawnSymbol(document, device), !!document.blackSymbols));
+  for (const device of devices) if (device.movedFrom) page.inLayer(deviceInkLayer(device), () => drawMovedFrom(page, device, view, drawnSymbol(document, device), !!document.blackSymbols));
   // A symbol moved off its real spot: the dot on the spot and its leader (`Device.spotAt`).
-  for (const device of devices) if (device.spotAt) page.inLayer(device.layerId, () => drawSpotLeader(page, device, view));
+  for (const device of devices) if (device.spotAt) page.inLayer(deviceInkLayer(device), () => drawSpotLeader(page, device, view));
   for (const device of devices) {
     const drawn = drawnSymbol(document, device);
     const p = device.placement;
     if (drawn) {
       // Color by default (EDC draws on colored aerials); black only when the job asks (Isaiah, 2026-10-02).
-      page.inLayer(device.layerId, () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", drawn.turnDeg, drawn.style, lookOf(device))));
+      page.inLayer(deviceInkLayer(device), () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", drawn.turnDeg, drawn.style, lookOf(device))));
     }
   }
-  for (const device of devices) if (device.status) page.inLayer(device.layerId, () => drawStatusMark(page, device, view));
+  for (const device of devices) if (device.status) page.inLayer(deviceInkLayer(device), () => drawStatusMark(page, device, view));
   for (const stack of stacks) {
     const p = stack.lead.placement;
     const sizePt = stackLabelPt(tagSizePt(document.tagSizePt));
     const wide = widthOf(stack.label, sizePt, false);
-    page.inLayer(stack.lead.layerId, () => page.haloTextIn({ xIn: view.x + p.xIn - wide / 2, yIn: view.y + p.yIn + p.heightIn / 2 + (sizePt / 72) * 0.95, text: stack.label, sizePt, color: tagInk(stack.lead), halo: TAG_HALO, font: TAG_FONT }));
+    page.inLayer(deviceInkLayer(stack.lead), () => page.haloTextIn({ xIn: view.x + p.xIn - wide / 2, yIn: view.y + p.yIn + p.heightIn / 2 + (sizePt / 72) * 0.95, text: stack.label, sizePt, color: tagInk(stack.lead), halo: TAG_HALO, font: TAG_FONT }));
   }
   // From every Device, so a stack's lead is seen with its stack and prints no bubble of its own.
   const tagged = taggedDevices(document, every);
@@ -778,11 +778,11 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
     const wordPt = sheetBubbleWordPt(document, tagged, bubbleIn);
-    for (const tag of tags) page.inLayer(tag.device.layerId, () => drawBubble(page, document, tag, tag.box.right - tag.box.left, view.y, wordPt));
+    for (const tag of tags) page.inLayer(deviceInkLayer(tag.device), () => drawBubble(page, document, tag, tag.box.right - tag.box.left, view.y, wordPt));
     return;
   }
   for (const tag of tags) {
-    page.inLayer(tag.device.layerId, () => page.haloTextIn({
+    page.inLayer(deviceInkLayer(tag.device), () => page.haloTextIn({
       xIn: tag.xIn,
       yIn: tag.baselineIn,
       text: tag.device.name,
@@ -810,7 +810,7 @@ function drawLeaders(page: PdfPageBuilder, tags: readonly PrintedTag[], originX:
     const p = tag.device.placement;
     // A leader bent round Plot's own words prints as its two pieces (bubble-place.ts).
     const pieces = leaderPieces(originX + p.xIn, originY + p.yIn, tag.leader!);
-    page.inLayer(tag.device.layerId, () => {
+    page.inLayer(deviceInkLayer(tag.device), () => {
       for (const seg of pieces) page.lineIn(seg.a.x, seg.a.y, seg.b.x, seg.b.y);
     });
   }

@@ -1,4 +1,4 @@
-import { isLayerHidden, layerColor, LAYER_COVERAGE, LAYER_DORI, LAYER_VIEW_CONES } from "./layers.ts";
+import { isLayerHidden, layerColor, LAYER_COVERAGE, LAYER_DORI, LAYER_VIEW_CONES, isDeviceHidden } from "./layers.ts";
 import { deviceCoverage, deviceCoverageShape } from "./range-resolve.ts";
 import type { ViewPurpose } from "./view-cone.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
@@ -23,7 +23,7 @@ function doriInSet(host: FrontHost): LegendInput["dori"] {
   for (const sheet of host.sections.flatMap((section) => section.sheets)) {
     if (isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES) || isLayerHidden(sheet.layerStates, LAYER_DORI)) continue;
     for (const device of host.devices) {
-      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isDeviceHidden(sheet.layerStates, device)) continue;
       const cone = deviceViewCone(host, sheet, device);
       if (!cone?.purpose) continue;
       purposes.add(cone.purpose);
@@ -39,7 +39,7 @@ function coverageInSet(host: FrontHost): LegendInput["coverage"] {
   for (const sheet of host.sections.flatMap((section) => section.sheets)) {
     if (isLayerHidden(sheet.layerStates, LAYER_COVERAGE)) continue;
     for (const device of host.devices) {
-      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isDeviceHidden(sheet.layerStates, device)) continue;
       const found = deviceCoverage(host, device);
       if (found && deviceCoverageShape(host, sheet, device)) roles.add(found.role);
     }

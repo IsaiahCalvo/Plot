@@ -1,4 +1,4 @@
-import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
 import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../document/model.ts";
 import { deviceBox, shownBox, turnPoint, type Box } from "../document/shapes.ts";
 import { selectedDeviceIds, selectionItems, turnedMarquee } from "../document/select.ts";
@@ -58,7 +58,7 @@ export function renderResizeHandlesHtml(input: {
   if (!device || device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
     return "";
   }
-  if (isLayerLocked(input.sheet.layerStates, device.layerId) || isLayerHidden(input.sheet.layerStates, device.layerId)) {
+  if (isDeviceLocked(input.sheet.layerStates, device) || isDeviceHidden(input.sheet.layerStates, device)) {
     return "";
   }
   const zoom = input.zoom ?? 1;
