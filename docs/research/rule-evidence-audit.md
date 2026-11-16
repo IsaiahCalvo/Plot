@@ -1,0 +1,71 @@
+# Rule evidence audit
+
+Read 2026-11-16. The owner's rule: Plot's defaults come from what Eastern DataComm or Schneider do on real jobs, or from the maker's documents.
+
+**What I read:** the commits on `claude/gallant-brahmagupta-12ilw6` since 2026-11-01 whose message says rebuild gap, hub job or ClickUp; the KAL-621 to KAL-633 commits on `claude/kal-621-hand-fix-causes`; and the hf-* branches. hf-panel, hf-closet, hf-device and hf-riser are already merged into kal-621. hf-licence is read from its own branch. I also used the gap logs in `clickup-rebuilds/gaps/` and the code comments that cite them. Pure bug fixes, new library parts drawn from a maker's datasheet, and command-line conveniences are left out.
+
+**Marks:**
+- EVIDENCED: two or more EDC jobs or calcs, a Schneider set, or the maker's own document.
+- ONE JOB ONLY: built from a single job, which may not be EDC's norm.
+- NO EVIDENCE: our own pick.
+
+## Fix or ask first
+
+### Not backed by any job or maker document (NO EVIDENCE), or contradicted by the jobs
+
+| Rule | What the evidence says | Plain fix or question |
+| --- | --- | --- |
+| Licence term defaults to 3 years (`license-years.ts`, "EDC's default is three years") | About 57 rebuilt jobs sell 5-year licences (Varisco, Cape May, Avon, Somerset, Kent Place, the Hopatcong jobs, Hardyston, Union Catholic, Haledon and more). About 8 sell 3 years (Davion, St Leo's, Norwood, Beaufort, Midland Park, Clifton, Hoboken, Whippany). Hillsdale sells 10, Woodland Park 1. | Make 5 years the default. Ask Isaiah whether a job type (schools, PDs) picks the term. |
+| HPE Aruba AP buys one Central Foundation subscription, Q9Y60AAE, 5 years (Escher SRO, job 154 gap 2) | EDC's source bought none. Q9Y60AAE and the 5-year term were the rebuilder's pick. Aruba APs can also run without Central (Instant mode). | Ask Isaiah whether EDC sells Central with Aruba APs. Until he says yes, buy nothing and print a note. |
+| Pinned Verkada intercom door buys a door licence too (hf-licence) | Verkada: "One door license per door on" AC62, AC42, AC41, AC12. Haledon's calc licence count is not in the repo, and no EDC calc shows this case. | Check Haledon's calc (job 98) for the LIC-AC count. If it bought 58, not 59, undo. |
+| Rack picks DWR-18-17PD for 18U and SR18UB for the floor rack on wheels (KAL-627) | EDC buys Middle Atlantic EWR wall racks (Davion EWR-12, CPC and Rumson EWR-10, Elizabeth EWR-16). DWR-18 is a catalog pick EDC never bought. SR18UB is from one design (Rocket, job 146). | Ask which 18U wall rack and which floor rack EDC orders. |
+| Fiber-only closet takes a fiber enclosure, hung on the wall with no rack (Linde, job 109 gap 1) | The job was built from a phone map. The existing fiber boxes in its photos may be reused. | Ask whether EDC buys a new enclosure when the closet already has one, or reads the photos first. |
+
+### Built from one job only (ONE JOB ONLY)
+
+| Rule | Job | Plain fix or question |
+| --- | --- | --- |
+| Exterior 802.3bt Type 3 camera (CH63-E, CP63-E) takes ACC-POE-60WHS-NA, not the 90 W | GFP Haven (job 119) calc. Cape May's calc used ACC-POE-90W-NA for these. | Check two more calcs with CH63-E (Bunge, Varisco) before keeping it. |
+| A relocated camera buys its mount, bracket and box rows | Sea Girt (job 120) | Fine as logic. Confirm on one more relocate job. |
+| PoE++ extender is TRENDnet TI-BE200 | Monarch Marine (job 166) | The rebuilder picked the part. Ask which extender EDC stocks. |
+| A 4U rack on a one-switch closet holds only the switch and patch panel | Monarch Marine (job 166: SOW says VPM-3) | Keep it; note that the SOW used a VPM-3, not a VPM-4. |
+| Head end on a job with an AMP buys no amplifier | Ladacin (job 99) | Confirm on a second Bogen job (Watchung or Saddle River). |
+| No auto LENS expansion below 100% of a LENS-2 base; one EXP note per head end | Lavallette (131), New Hanover (127) | Check against a LENS quote's expansion rule. |
+| Brivo buys one "Brivo Access Door" subscription per reader door | Bethlehem Township (job 128). Brivo publishes no dealer SKU. | Ask for a Brivo quote to get the real SKU and how it counts. |
+| ButterflyMX buys one software line per building (hf-licence) | River Edge (job 2) calc, plus ButterflyMX's pricing page ("per apartment unit per year", by quote) | Keep it. The tier still comes from the quote. |
+| A camera added to an existing Video Insight server buys IPSVC-UL | Bedminster (job 141), typed "confirm part". The i-PRO NVR sheet names no camera licences. | Ask whether a new VI server includes its camera licences (Calvary, job 18). |
+| Coax camera buys NV-ECLK, NV-ECLK-PLS only for PoE++ | Lodi (job 125) bought NV-ECLK-PLS for all six, against the rule | Ask whether EDC always buys the PLS. |
+| A pair door buys per-leaf parts twice (KAL-625) | Whippany (95), Mountainside (17) | Two jobs, borderline. Fine. |
+| A door contact built into the lock is "part of the lock" (KAL-625) | Manchester phase 3 (job 32 gap 18) | Fine as logic. |
+| MonitorCast boards' included door licences (MP1502 2, LP1501 1, MR52 2, MR16IN 0) | Manchester and South Amboy calcs. i-PRO publishes no per-board count. South Amboy's calc bought 80 where the rule says 78. | Ask whether EDC counts one IPMC-UL per wireless lock (South Amboy), or per door past the boards' licences (Manchester). |
+
+## Evidenced
+
+| Rule | Evidence |
+| --- | --- |
+| Library doors buy GRI 4460A contact and Bosch DS160 REX (KAL-621) | 4460A on 26 jobs' calcs; DS160 on 11 (Cape May, Somerset, St Leo's, Pinelands, Nyack, Berje and more) |
+| Each AC12 buys ACC-POE-60WHS-NA (KAL-623) | Varisco, Montgomery CC, Precision Textiles and SFA East Windsor calcs. Cape May bought the 90 W for its AC12s; worth one look. |
+| Tags number per building from 01 (KAL-632) | Greenwich 150, Denville 156, Great Meadows 163 |
+| Riser shows Existing Devices by default (hf-riser) | Jobs 32, 30, 24, 13, and Isaiah, 2026-11-16 |
+| Existing camera by others is a generic Block with no parts (hf-riser) | Isaiah, 2026-11-16; Perth Amboy Housing (job 151 gap 3) |
+| 6U pick buys EWR-8-17SD (KAL-627) | EDC buys the EWR line (Davion, CPC, Rumson, Elizabeth). Middle Atlantic makes no 6U EWR (spec sheet). Rocket and Stepping Stone stacks needed 7 to 8U. |
+| Closet with four drops or fewer gets an 8-port Instant On JL681A | GFP Haven calc; Loki, the Hopatcong jobs, Manasquan, Beaufort |
+| A small closet on the owner's network uses the owner's rack, else a VPM-4 | Great Meadows 163, Lebanon 155, Monarch 166, Ladacin 74 |
+| Each TD33 buys its angle mount | Pinelands, Paterson, Kent Place, Somerset, OLSS and more calcs |
+| In and out readers at one door: one door licence | Hardyston calc (27, not 39); Haledon |
+| Takeover door (reader swap) buys only the reader and licence | Pinelands 161, Hardyston 129, Gaming Labs 90 |
+| Two or more Verkada hubs on a panel buy an AL175ULX | Norwood calc (AL175UL per hub closet); Verkada: never daisy-chain power from a door port |
+| i-PRO 802.3bt camera takes WJ-PU201P | i-PRO datasheet (Randolph, job 159) |
+| Verkada licences: camera, door, intercom, desk station, viewing station, sensor, alarm site, Command Connector channel; new AX11, BZ11, GC31-E | Verkada, Manage your licenses (help.verkada.com), plus the calcs named in `licences-by-maker.md` |
+| Intercom as its own controller takes no door licence | Verkada's 1-door AC page; St Leo's, Davion, Somerset, Union Catholic, OLSS calcs |
+| Owner-furnished camera buys no licence | Schweid (job 101); the owner buys the unit and its seat |
+| Eagle Eye PR1 per camera, term in months 1, 12, 36, 60 | Eagle Eye AN045; Brandywine and Arbor Terrace calcs |
+| Backbone follows the closet's wall (existing: the owner's; new: EDC's CAT6 or fiber) | 14 existing-closet jobs and 8 new-closet jobs; tally in `licences-by-maker.md`, part 2 |
+| Separate schools get no backbone between them | Hazlet, Mountainside, South Amboy, Englewood, Elmwood Park, Adelphi |
+| Reused coax is the camera's data cable and lands on the coax switch | Lodi 125, Hardyston 129, Collier 135 |
+| Verkada BR12/BR13 contacts bought by the 5-pack | Verkada sells them in 5-packs (Herno, job 61) |
+| No closet PoE++ injector when the switch gives 802.3bt | Instant On 1960 JL809A datasheet (job 74); Verkada injector guidance |
+
+## Schneider
+
+None of the rules above comes from a Schneider set. Where Schneider shows the same thing, it agrees: cable letter codes (SE-011, 550 Madison), the riser drawing every IDF's backbone to the MDF, "SW (By Others)" as a closet's default switch, and P1/P2 floor names. Schneider's sets carry no licence lines and no rack or injector parts, so the BOM rules rest on EDC's calcs and the makers.
