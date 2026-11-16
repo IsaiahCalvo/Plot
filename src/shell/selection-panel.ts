@@ -65,6 +65,7 @@ import { installRailFit } from "./rail-fit.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 import { installPageCard } from "./page-card.ts";
+import { TAG_PLACEHOLDER, TAG_TIP, tagFieldEdit } from "./tag-field.ts";
 import { showOnBehindMore, syncShowOn } from "./show-on.ts";
 
 /**
@@ -368,7 +369,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
   const auto = zoneRoomsOf(document)[device.id] ?? derivedRooms().get(device.id) ?? "";
   const place = placed ? "" : row("Placement", `<button type="button" class="pp-btn pp-btn-inline" data-place-unplaced="${esc(device.id)}" title="Or drag it from the Unplaced list onto the plan">Place on this Page</button>`);
   const deviceRows = `
-    ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Block's identity. Plot numbers it.">${esc(device.name)}</span>`)}
+    ${row("Tag", input({ edit: "device-tag", value: device.name, label: "Tag", placeholder: TAG_PLACEHOLDER, data: `${who} title="${esc(TAG_TIP)}"` }))}
     ${row("Block", blockValue)}
     ${jobSwapRow(document, [device])}
     ${row("Old tag", input({ edit: "device-old-tag", value: deviceField(device, "oldTag"), label: "Old tag", placeholder: "On old drawings", data: who }))}
@@ -1254,6 +1255,13 @@ function actionFor(field: PanelField): Edit | string | null {
       return field instanceof HTMLInputElement ? rangeFieldAction(field) : null;
     case "device-photo-note":
       return devicePhotoFieldAction(field);
+    case "device-tag": {
+      // The Schedule's own rename, so its checks run here too (tag-field.ts).
+      const host = panelPinHost?.document;
+      const step = host ? tagFieldEdit(host, deviceId, field.value) : null;
+      if (step === null) field.value = was;
+      return step;
+    }
     case "device-old-tag":
       // The tag on the drawings he rebuilt from (Davion gap 21): kept for Find, printed nowhere.
       return { action: { type: "editScheduleField", deviceId, field: "oldTag", value: field.value.trim() }, done: field.value.trim() ? "Old tag saved" : "Old tag cleared" };
