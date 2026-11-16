@@ -23,7 +23,7 @@ describe("rebuild gaps 140-3 to 140-6: the added expansion, strobe Typicals, the
     const bom = rowsOf(await ok("schedule", "show", "F", "bom"));
     const exp = bom.find((row) => row["Part Number"] === "LENSEXP-2")!;
     expect(exp.Qty).toBe("1");
-    expect(exp.Where).toBe("4 Devices");
+    expect(exp.Where).toBe("4 Blocks");
     const contact = bom.find((row) => row.Item === "A28" && row.Description === "Door Contact")!;
     expect([contact.Manufacturer, contact["Part Number"]]).toEqual(["GRI", "4460A"]);
     const lens = rowsOf(await ok("schedule", "show", "F", "lens"));
