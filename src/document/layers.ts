@@ -70,6 +70,11 @@ export const LAYER_PLAN_LEGEND = "layer-plan-legend";
 /** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
 export const LAYER_PATHWAYS = "layer-pathways";
 /**
+ * Device tags: every tag, bubble, leader and stacked head-end label on the plan. Display only, shown by default:
+ * off, the symbols stay and their names go (layers-gap.md), on the desk and in print.
+ */
+export const LAYER_TAGS = "layer-tags";
+/**
  * Status Layers (Isaiah, 2026-11-16: "Everything should sit on its own layer, and then users are always able to
  * toggle on and off whatever they want"). AutoCAD and Revit keep existing, demolition and future work on their own
  * layers or phases; Plot's Devices sit on their Category's Layer, so these are display-only like View cones: hiding
@@ -112,7 +117,7 @@ const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_
 
 /** Layers that hold no items, so nothing can be moved onto them. */
 export function isDisplayOnlyLayer(layerId: string): boolean {
-  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || STATUS_LAYERS.has(layerId);
+  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_TAGS || STATUS_LAYERS.has(layerId);
 }
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
@@ -173,6 +178,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_DORI, name: "DORI bands" },
     { id: LAYER_PLAN_LEGEND, name: "Plan legend" },
     { id: LAYER_PATHWAYS, name: "Pathways" },
+    { id: LAYER_TAGS, name: "Tags" },
     { id: LAYER_EXISTING, name: "Existing" },
     { id: LAYER_RELOCATE, name: "Relocated" },
     { id: LAYER_DEMOLITION, name: "Demolition" },
@@ -215,6 +221,7 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_DORI]: "#0891b2",
   [LAYER_PLAN_LEGEND]: "#4b5563",
   [LAYER_PATHWAYS]: "#ea580c",
+  [LAYER_TAGS]: "#131313",
   [LAYER_EXISTING]: "#7b8290",
   [LAYER_RELOCATE]: "#0f766e",
   [LAYER_DEMOLITION]: "#dc2626",

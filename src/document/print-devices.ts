@@ -1,7 +1,7 @@
 import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
 import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type DeviceTagKept, type Stencil } from "./device.ts";
-import { isLayerHidden, LAYER_PATHWAYS, LAYER_VIEW_CONES, LAYER_WALLS, isDeviceHidden, deviceInkLayer } from "./layers.ts";
+import { isLayerHidden, LAYER_PATHWAYS, LAYER_TAGS, LAYER_VIEW_CONES, LAYER_WALLS, isDeviceHidden, deviceInkLayer } from "./layers.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { planLegend, planLegendOn } from "./plan-legend.ts";
@@ -765,6 +765,8 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     }
   }
   for (const device of devices) if (device.status) page.inLayer(deviceInkLayer(device), () => drawStatusMark(page, device, view));
+  // The Tags Layer off: the symbols print, their names, bubbles, leaders and stack labels do not.
+  if (isLayerHidden(sheet.layerStates, LAYER_TAGS)) return;
   for (const stack of stacks) {
     const p = stack.lead.placement;
     const sizePt = stackLabelPt(tagSizePt(document.tagSizePt));
