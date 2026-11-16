@@ -7,7 +7,6 @@ colors:
   desk: "#F4F4F6"
   chrome: "#FFFFFF"
   fill: "#F5F5F5"
-  fill-soft: "#F9F9F9"
   hairline: "#F0F0F0"
   hairline-mid: "#ECECEC"
   hairline-strong: "#D4D4D4"
@@ -15,7 +14,7 @@ colors:
   ink-strong: "#363636"
   ink-body: "#4B4B4B"
   ink-muted: "#666666"
-  ink-faint: "#8A8A8F"
+  ink-faint: "#666666"
   ink-inverse: "#FFFFFF"
   accent: "#BA4F2C"
   accent-hover: "#A64525"
@@ -24,7 +23,7 @@ colors:
   ok: "#1F7A4D"
   warn: "#9A5B00"
   error: "#D92D20"
-  select: "#3B82F6"
+  select: "#4A90E2"
   snap-mark: "#8B5CF6"
   guide: "#E11D74"
   record-red: "#C41212"
@@ -216,21 +215,22 @@ Rayon has no phone layout; this one is Plot's own.
 |---|---|---|
 | `--chrome`, `--panel`, `--paper` | `#FFFFFF` | Rail, panels, floating cards, the sheet |
 | `--desk` | `#F4F4F6` | The canvas behind the paper |
-| `--fill` / `--fill-soft` | `#F5F5F5` / `#F9F9F9` | Inputs, secondary buttons, hover, cards |
+| `--fill` | `#F5F5F5` | Inputs, secondary buttons, hover, cards |
 | `--hairline` / `--hairline-mid` / `--hairline-strong` | `#F0F0F0` / `#ECECEC` / `#D4D4D4` | Panel edges and separators / tooltip and tab rings / input hover, checkbox |
 | `--ink` | `#131313` | Values and titles |
 | `--ink-strong` / `--ink-body` | `#363636` / `#4B4B4B` | Tooltip text / tool glyphs, prompts, tree rows |
-| `--ink-muted` / `--ink-faint` | `#666666` / `#8A8A8F` | Field labels, idle rail glyphs / shortcut hints, kind tags |
+| `--ink-muted` / `--ink-faint` | `#666666` / `#666666` (faint words are text-3 too) | Field labels, idle rail glyphs / shortcut hints, kind tags |
 | `--accent` | `#BA4F2C` | Armed tool glyph, focused field border, the one primary button |
 | `--accent-hover` / `--accent-press` | `#A64525` / `#8F3A1E` | Primary button hover / press |
 | `--accent-wash` | `#F8EDEA` (the accent at 10% on the panel, solid) | Armed tool fill, active rail icon, highlighted command-line row, toast action hover |
+| `--fill-2` | `#EBEBEB` | Hover on a control that already rests on `--fill` (a grey button) |
 | `--pressed` | `#E0E0E0` | A grey control while the mouse is down |
 | `--edge` | `#8A8A8F` | The only line that shows a control is there |
 | `--ok` / `--warn` / `--error` | `#1F7A4D` / `#9A5B00` / `#D92D20` | Saved dot / sticky warnings / errors on a field or in a toast |
 
 **On-canvas feedback** (interface, never prints):
 
-- `--select` `#3B82F6`: hover and selection. 1px box, 8px white corner squares, blue tag.
+- `--select` `#4A90E2`: hover and selection. 1px box, 8px white corner squares, blue tag.
 - `--snap-mark` `#8B5CF6`: the snap marker. Square for an endpoint, triangle for a midpoint, circled
   X for a center, X for an intersection, a foot for a perpendicular, an hourglass for nearest. 12px,
   2px stroke on a white halo, so it reads over a Device. Nothing snaps without it.

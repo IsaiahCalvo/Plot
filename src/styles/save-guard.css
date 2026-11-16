@@ -47,7 +47,7 @@
 }
 
 .save-banner .btn-secondary:hover {
-  background: var(--hairline-mid);
+  background: var(--fill-2);
 }
 
 .save-banner.is-pulse {

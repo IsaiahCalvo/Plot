@@ -370,7 +370,7 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   padding: 0;
   list-style: none;
   border-radius: var(--r-card);
-  background: var(--fill-soft);
+  background: var(--fill);
 }
 
 .ir-rows li {

@@ -410,7 +410,7 @@ describe("the big title block: zoom like a Viewport, and the job number", () => 
 
     // No number yet: the big copy says so in gray, and the line takes no room. The Sheet shows nothing.
     const none = await lines();
-    expect(none.big).toMatchObject({ text: "Job Number: ", empty: true, height: 0, color: "rgb(138, 138, 143)" });
+    expect(none.big).toMatchObject({ text: "Job Number: ", empty: true, height: 0, color: "rgb(102, 102, 102)" });
     expect(none.hint).toBe('"None. Does not print."');
     expect(none.sheet).toMatchObject({ empty: true, height: 0, color: "rgba(0, 0, 0, 0)" });
     expect(none.panel).toBe("");

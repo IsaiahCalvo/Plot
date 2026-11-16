@@ -1192,7 +1192,7 @@ button:disabled,
 }
 
 #app .cl-row:hover {
-  background: var(--fill-soft);
+  background: var(--fill);
 }
 
 #app .cl-row[aria-selected="true"] {
@@ -1684,7 +1684,7 @@ label.dock-btn {
 }
 
 #app .sheet-tab:hover {
-  background: var(--fill-soft);
+  background: var(--fill);
   color: var(--ink-body);
 }
 
@@ -2269,7 +2269,7 @@ label.dock-btn {
   padding: var(--sp-1);
   border: 1px solid transparent;
   border-radius: var(--r-card);
-  background: var(--fill-soft);
+  background: var(--panel);
   color: var(--ink);
   text-align: left;
   cursor: grab;
@@ -2316,7 +2316,7 @@ label.dock-btn {
 .rail-row:hover,
 .unplaced-row:hover,
 .note-row:hover {
-  background: var(--fill-soft);
+  background: var(--fill);
 }
 
 /* An Unplaced Device drags onto the plan (src/sheet/manage-drag.ts). */
@@ -2983,7 +2983,7 @@ label.dock-btn {
   padding: 0;
   border: 0;
   border-radius: var(--r-menu);
-  background: var(--fill-soft);
+  background: var(--panel);
   color: var(--ink-body);
 }
 
@@ -3046,7 +3046,7 @@ label.dock-btn {
 }
 
 #app .phone-row:hover {
-  background: var(--fill-soft);
+  background: var(--fill);
 }
 
 .phone-row .ic {

@@ -198,7 +198,7 @@
 }
 
 #app .pp-window-btn:hover {
-  background: var(--fill-soft);
+  background: var(--fill);
 }
 
 .pp-window-label {
