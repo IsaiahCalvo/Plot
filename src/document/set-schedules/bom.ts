@@ -16,7 +16,7 @@ import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
 import { productNamedIn, systemProduct } from "../systems/products.ts";
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
-import { cablePartText, isUnboughtCable } from "../cable-types.ts";
+import { cablePartText, isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
@@ -1216,17 +1216,27 @@ export function bomDevices(host: SetScheduleHost): Device[] {
  */
 function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const buckets = new Map<string, { block: string; category: string; devices: Device[] }>();
+  // A move on its old cable, pulled back or extended (`device status relocate --reuse-cable`), runs no new cable
+  // (Arbor Terrace, hub job 165 gap 3), so it takes a line of its own.
+  const reuses = (device: Device) => device.cable?.kind === "list" && device.cable.items.length > 0 && device.cable.items.every((item) => isExistingCable(host.cableTypes?.find((type) => type.id === item.cableTypeId)));
+  const reused = new Set(devices.filter(reuses));
   for (const device of devices) {
     const block = blockOf(host, device)?.name ?? "";
-    const bucket = buckets.get(block) ?? { block, category: categoryNameOf(host, device), devices: [] };
+    const key = `${block}${reused.has(device) ? "\u0000reuse" : ""}`;
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), devices: [] };
     bucket.devices.push(device);
-    buckets.set(block, bucket);
+    buckets.set(key, bucket);
   }
+  const workText = (bucket: { category: string; devices: Device[] }): string => {
+    const doors = bucket.devices.every((device) => typicalOf(host, device)?.kind === "door");
+    if (reused.has(bucket.devices[0]!)) return doors ? "Existing Card Reader: move to the new door and reuse the old cable" : `Existing ${bucket.category}: move and reuse the old cable (pull back or extend)`;
+    return doors ? "Existing Card Reader: move to the new door and run new cable" : `Existing ${bucket.category}: move and run new cable`;
+  };
   const rows = [...buckets.values()]
     .sort((a, b) => a.category.localeCompare(b.category) || a.block.localeCompare(b.block))
     .map((bucket): SetRow => ({
       deviceIds: bucket.devices.map((device) => device.id),
-      cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), bucket.devices.every((device) => typicalOf(host, device)?.kind === "door") ? "Existing Card Reader: move to the new door and run new cable" : `Existing ${bucket.category}: move and run new cable`, "", "", String(bucket.devices.length), bucket.devices.map((device) => (device.relocatedFrom ? `${device.name} from ${device.relocatedFrom}` : device.name)).join(", ")],
+      cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), workText(bucket), "", "", String(bucket.devices.length), bucket.devices.map((device) => (device.relocatedFrom ? `${device.name} from ${device.relocatedFrom}` : device.name)).join(", ")],
     }));
   return { heading: "Relocate", rows };
 }

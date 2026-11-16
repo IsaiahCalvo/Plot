@@ -22,3 +22,7 @@
 - 4 FIXED f4cc0147: the Patching Schedule names a PA head end by its lead part, "System Controller", as the AV schedule does.
 - 5 FIXED f4cc0147: Issue warns when amps whose note sends them to the UPS draw past about 10 A (the 1500 VA UPS at 80 %): here 28 A.
 - 6 FIXED f4cc0147: a V17 head end buys the NQ-T1100 with or without call-in stations.
+
+## FIXED (KAL-606 hand-fix thread, Nov 16)
+
+- 2 Fixed: each existing-wiring zone line now leaves the closet feed before the patch panel and lands on its amps (one box with every amp that feeds them, coded "(13) Existing 70 V", riding the speaker run when there is one). The zones list by amp and channel, so Upper Gym sits with AMP-1-02. Test: test/rebuild-gaps-145-riser.test.ts.

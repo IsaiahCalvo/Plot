@@ -1,4 +1,4 @@
-import { FRONT_PAD_IN, text, wrap, type FrontItem } from "../front-layout-kit.ts";
+import { FRONT_PAD_IN, text, wrap, type FrontItem, type PhotoTurn } from "../front-layout-kit.ts";
 import type { TypicalImage } from "../typicals.ts";
 
 /**
@@ -32,6 +32,7 @@ export type PhotoCard = {
   readonly where: string;
   readonly note: string;
   readonly image: TypicalImage;
+  readonly turn?: PhotoTurn;
 };
 
 /** Where one card's photo box sits, for the desk's hit areas (photo-sheet-view.ts). */
@@ -69,10 +70,13 @@ export function photoPageItems(cards: readonly PhotoCard[], w: number, h: number
     out.push({ kind: "box", x: cell.x, y: cell.y, w: cell.w, h: boxH });
     // The whole photo, never cropped: a cropped photo can hide the very thing it was taken to show.
     const inset = 0.06;
-    const scale = Math.min((cell.w - inset * 2) / card.image.widthPx, (boxH - inset * 2) / card.image.heightPx);
-    const pw = card.image.widthPx * scale;
-    const ph = card.image.heightPx * scale;
-    out.push({ kind: "picture", x: cell.x + (cell.w - pw) / 2, y: cell.y + (boxH - ph) / 2, w: pw, h: ph, image: card.image });
+    const side = card.turn === 90 || card.turn === 270;
+    const wide = side ? card.image.heightPx : card.image.widthPx;
+    const tall = side ? card.image.widthPx : card.image.heightPx;
+    const scale = Math.min((cell.w - inset * 2) / wide, (boxH - inset * 2) / tall);
+    const pw = wide * scale;
+    const ph = tall * scale;
+    out.push({ kind: "picture", x: cell.x + (cell.w - pw) / 2, y: cell.y + (boxH - ph) / 2, w: pw, h: ph, image: card.image, ...(card.turn ? { turn: card.turn } : {}) });
     let y = cell.y + boxH + (TAG_PT / 72) * 1.25;
     out.push(text(cell.x, y, card.tag, TAG_PT, true));
     const lines = [...wrap(card.what, cell.w, BODY_PT).slice(0, 1), ...wrap(card.where, cell.w, BODY_PT).slice(0, 1), ...wrap(card.note, cell.w, BODY_PT)].filter(Boolean).slice(0, CAPTION_LINES - 1);

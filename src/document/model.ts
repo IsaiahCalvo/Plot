@@ -621,7 +621,7 @@ export type PlotAction =
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean; readonly lineSymbols?: boolean }
   | { readonly type: "setBlockSymbolStyle"; readonly blockId: string; readonly style: "edc" | "line" | null }
   /** A Device's site photo: a picture sets or replaces it (the note stays unless one comes with it), null takes it off. */
-  | { readonly type: "setDevicePhoto"; readonly deviceId: string; readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string } | null; readonly note?: string }
+  | { readonly type: "setDevicePhoto"; readonly deviceId: string; readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string } | null; readonly note?: string; /** Degrees clockwise it prints turned (0 none); left out, the same picture keeps its turn. */ readonly turn?: number }
   | { readonly type: "setDevicePhotoNote"; readonly deviceId: string; readonly note: string }
   /** An existing closet wall's photo as he traced it (KAL-499): the picture, its scale, the wall EDC may use and the boxes already on it, all in photo pixels. Null takes it off. */
   | { readonly type: "setWallPhoto"; readonly closetKey: string; readonly photo: { readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string }; readonly scale?: WallPhotoScale; readonly area?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }; readonly boxes: readonly WallPhotoBox[] } | null }
@@ -3123,7 +3123,8 @@ function applyActionCore(input: {
       if (!device) throw new PlotDocumentError("That Block is not on this job");
       const had = photoOf(document, device.id);
       if (action.image === null && !had) return document;
-      const next = action.image === null ? null : photoFrom(device.id, { kind: "image", ...action.image }, action.note ?? had?.note ?? "");
+      const turn = action.turn ?? (action.image && had && action.image.bytesBase64 === had.image.bytesBase64 ? had.turn : undefined);
+      const next = action.image === null ? null : photoFrom(device.id, { kind: "image", ...action.image }, action.note ?? had?.note ?? "", turn);
       if (action.image !== null && !next) throw new PlotDocumentError("Plot can't read that picture. Use a JPEG or a PNG.");
       const photos = withPhoto(document.photos, device.id, next);
       const { photos: _old, ...rest } = document;
