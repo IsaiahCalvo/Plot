@@ -14,3 +14,7 @@
 ## FIXED (lead engineer thread, branch claude/project-thread-bud67g, PR #398)
 - 2 FIXED 868b0be7 (job 150 gap 1).
 - 1, 3 OPEN. For 3, a Block with no Typical works now: plot block add <job> --name EC --figure camera --category Cameras, then status existing.
+
+## FIXED (KAL-606 hand-fix thread, round 2)
+
+1. Fixed: a Device reaches its closet over a point-to-point link already drawn between buildings by naming the radio at its own building as its Switch: `plot device set <job> C-1-08 --switch PTP-1-03`. Its cable ends at that radio and measures there (about 95 ft in the test, where it was over 1,000 ft to the DVR), so the long-run warning goes and no PoE extender is needed. This used the Switch rule built for a solar pole's Sentry; the fix here is that the radio no longer stands in the DVR closet as a switch named PTP-1-03, which made every other cable there read "To PTP-1-03". `--reach` help, the agent guide and the skill now say so. Still open: the riser and the closet's patch panel leave such a camera off (as for a solar pole), where EDC may want it drawn at the DVR across the wireless link. Test: test/rebuild-gaps-151-link.test.ts.
