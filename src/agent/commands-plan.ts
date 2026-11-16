@@ -25,6 +25,8 @@ import { planPastViewport, planView } from "./describe.ts";
 import { AgentError, openJob } from "./session.ts";
 import { onSheet, readPdfDrawing, readPdfText, registerOnSheet, type PageText, type Registration } from "./plan-text.ts";
 import { legendOf, readPdfMarks, spotsOf } from "./plan-marks.ts";
+import { photoPage } from "./photo-page.ts";
+import { countPdfMarks } from "../document/pdf-marks.ts";
 
 /**
  * The floor plan under a plan Sheet (its Underlay) and its Drawing Scale, as
@@ -82,6 +84,26 @@ async function inspectPdf(file: string, bytes: Uint8Array, page: number, whole =
   } finally {
     await pdf.destroy();
   }
+}
+
+/**
+ * What placement says about a PDF page beyond its scale (KAL-671): the customer's marks on it, which show on
+ * the Customer marks Layer, and a warning when it reads as a page of photos, not a floor plan (photo-page.ts).
+ */
+async function placedPdfLook(bytes: Uint8Array, page: number, asked: number): Promise<{ markCount: number; marks?: string; photos?: string }> {
+  let markCount = 0;
+  try {
+    const { PDFDocument } = await import("pdf-lib");
+    markCount = countPdfMarks(await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true }), page - 1);
+  } catch {
+    markCount = 0;
+  }
+  const photos = await photoPage(bytes, page);
+  return {
+    markCount,
+    ...(markCount > 0 ? { marks: `Page ${asked} has ${markCount} mark${markCount === 1 ? "" : "s"} someone drew on the PDF, such as dots or comments. They show over the plan on the Customer marks Layer. Read them with plot plan text.` } : {}),
+    ...(photos ? { photos: `Page ${asked} looks like a page of photos, not a floor plan: it holds ${photos} pictures and almost no lines. Check that you picked the right file and page.` } : {}),
+  };
 }
 
 /** Width and height in pixels from a PNG or JPEG header. */
@@ -224,6 +246,7 @@ export const PLAN_COMMANDS: Command[] = [
       // (gray line work, a scan, a pre-screened PDF) then fades to the gray a black one does (underlay-display.ts).
       const oldPlan = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")).viewport.underlay;
       const shownClip = crop ?? (oldPlan?.clip && sameUnderlaySize(oldPlan.source, { width: seen.input.sourceWidth, height: seen.input.sourceHeight }) ? oldPlan.clip : null);
+      const look = seen.input.mimeType === "application/pdf" ? await placedPdfLook(decodeUnderlayBytes(seen.input.bytesBase64), seen.input.page ?? 1, page) : null;
       const measured = await planMeasure({ mimeType: seen.input.mimeType, bytes: decodeUnderlayBytes(seen.input.bytesBase64), page: seen.input.page ?? 1, width: seen.input.sourceWidth, height: seen.input.sourceHeight, clip: shownClip });
       const steps = (doc: PlotDocument): PlotAction[] => {
         const paper = paperOf(doc);
@@ -293,8 +316,9 @@ export const PLAN_COMMANDS: Command[] = [
       const keptScale = bool(args, "fit") && before?.drawingScale && job?.drawingScale
         ? `--fit kept ${drawingNumberOf(arg(args, 1, ""))}'s Drawing Scale (${job.drawingScale}) and its box (${job.box.w} x ${job.box.h} in at ${job.box.x}, ${job.box.y}), because the page is the same size: it did not refit. Work out sheet scale's --from and --to points from this box, not from an earlier fit.`
         : undefined;
-      const warning = [past, turnedBack, keptScale].filter(Boolean).join(" ");
-      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(note ? { note } : {}), ...(warning ? { warning } : {}) };
+      const warning = [past, turnedBack, keptScale, look?.photos].filter(Boolean).join(" ");
+      const notes = [note, look?.marks].filter(Boolean).join(" ");
+      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(look?.markCount ? { customerMarks: look.markCount } : {}), ...(notes ? { note: notes } : {}), ...(warning ? { warning } : {}) };
     },
   },
   {
