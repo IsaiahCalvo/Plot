@@ -128,6 +128,12 @@ Rechecked on the Sample School at 1440 x 900. Most of the list above is built: W
 | A right-click menu opened by the mouse drew the focus ring round "Select all" when a key had been pressed before, so the menu looked half picked. | **Done.** Opened by the mouse, no row is ringed or filled; the first arrow key shows the ring and the fill as before. |
 | Command prompts spelled the word two ways: "Click the Annotation to offset" but "Click the annotation to divide" (Break, Divide). | **Done.** Every edit prompt says Annotation, Plot's word for a drawn mark. |
 
+Still open after this pass, biggest first:
+
+- **Guideline, Boolean and Angular dimension** from Rayon's menus are not built.
+- **A drawn Shape's panel** shows X,Y in paper inches beside Width and Height in feet, and has no Rotation row for anything but Text. Rayon shows anchor, X Y, width, height, rotation and a percent scale, all in one unit.
+- **Wall Thickness** reads `6" in` and Opening Width `3'-0" ft/in`: the unit shows twice.
+
 ## Sources
 
 - https://docs.rayon.design/llms.txt
