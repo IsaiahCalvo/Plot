@@ -80,20 +80,27 @@ describe("bughunt 16: left from bughunt 15", { timeout: 180000 }, () => {
 
   it("says what to do for a door in a building with no panel, and names the panel when there is one", async () => {
     const none = panelJob(docOf(JOB) as unknown as PanelHost).findings.map((f) => f.text).join("\n");
-    expect(none).toContain("Other building: CR-1-02 is in Annex, but it lands on ACP-1-01 in Main.");
+    // Tags restart in each building (KAL-632): the Annex door is the Annex's own CR-1-01.
+    expect(none).toContain("Other building: CR-1-01 is in Annex, but it lands on ACP-1-01 in Main.");
     expect(none).toContain("Annex has no panel. Drop an ACP on one of its plans, and its doors land on it.");
     // He pins the door to Main's panel while the Annex has its own: the words name the Annex panel.
     await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B02", "--at", "17.4,6.8");
-    await ok("panel", "assign", JOB, "CR-1-02", "--panel", "ACP-1-01");
+    expect(await fails("panel", "assign", JOB, "CR-1-01", "--panel", "Main/ACP-1-01")).toMatch(/more than one building.*Annex\/CR-1-01/);
+    await ok("panel", "assign", JOB, "Annex/CR-1-01", "--panel", "Main/ACP-1-01");
     const pinned = panelJob(docOf(JOB) as unknown as PanelHost).findings.map((f) => f.text).join("\n");
-    expect(pinned).toContain("Type ACP-1-02 in its Panel field to land it in Annex.");
+    // Annex's own panel is its ACP-1-01 too; a bare tag in a door's Panel field means its own building's panel.
+    expect(pinned).toContain("Type ACP-1-01 in its Panel field to land it in Annex.");
+    await ok("panel", "assign", JOB, "Annex/CR-1-01", "--panel", "Annex/ACP-1-01");
+    const home = panelJob(docOf(JOB) as unknown as PanelHost).findings.map((f) => f.text).join("\n");
+    expect(home).not.toContain("Other building: CR-1-01 is in Annex");
+    await ok("undo", JOB);
     await ok("undo", JOB);
     await ok("undo", JOB);
   });
 
   it("names the building on a wall layout note link when two buildings have an IDF 1", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "16.2,13.8", "--location", "Dock");
-    await ok("device", "set", JOB, "C-1-01", "--closet", "IDF 1, Main");
+    await ok("device", "set", JOB, "Main/C-1-01", "--closet", "IDF 1, Main");
     // Two racks on bare walls share one Sheet, and each closet's link finds that Sheet.
     const both = docOf(JOB);
     const onShared = ["wall:IDF 1, Main", "wall:IDF 1, Annex"].map((key) => resolveRef(both, "sheet", key));
@@ -143,7 +150,7 @@ describe("bughunt 16: left from bughunt 15", { timeout: 180000 }, () => {
     for (const good of ["12", "1/1/12", "Gi1/0/3", "SFP 1", "SFP+ 2", "PoE 3", "Uplink 1"]) expect(isSwitchPort(good)).toBe(true);
     for (const bad of ["abc", "-3", "0", "12a", "port"]) expect(isSwitchPort(bad)).toBe(false);
     expect(networkCellProblem("switchPort", "abc")).toBe("Type a port number like 12, or a port name like SFP 1");
-    await ok("device", "set", JOB, "C-1-01", "--switch", "SW-MDF", "--switchPort", "abc");
+    await ok("device", "set", JOB, "Main/C-1-01", "--switch", "SW-MDF", "--switchPort", "abc");
     const warned = networkWarnings(docOf(JOB)).map((w) => w.text);
     expect(warned).toContain('Switch port "abc" is not a port. Type a port number like 12, or a port name like SFP 1.');
     await ok("undo", JOB);

@@ -244,7 +244,7 @@ export function panelJob(host: PanelHost): PanelJob {
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {
     const panel = landed.get(door.id);
-    if (!door.panelText || !door.landedOnId || !panel || panel.device.id !== door.landedOnId || panel.tag.toLowerCase() === door.panelText.toLowerCase()) return [];
+    if (!door.panelText || !door.landedOnId || !panel || panel.device.id !== door.landedOnId || panel.tag.toLowerCase() === door.panelText.toLowerCase().split("/").pop()!.trim()) return [];
     return [{ panel: panel.tag, door: door.name, kind: "landing", text: `Two panels: ${door.lead.name}'s Panel field says ${door.panelText}, but its cable lands on ${panel.tag}. Plot uses ${panel.tag}. Fix the field or land the cable again.` }];
   });
   // The circuit checks are the slow part, and only Issue and the right panel read them:

@@ -73,10 +73,11 @@ describe("bughunt 5: More cameras counts what it hides", () => {
   it("says (6) when the armed Block is one of the extra seven", () => {
     const document = newProjectDocument({ name: "Fold" } as never);
     const cameras = document.stencil.blocks.filter((block) => block.categoryId === "cameras");
-    expect(cameras.length).toBe(53);
+    // 53 plus the Existing camera (by others) Block (job 151 gap 3).
+    expect(cameras.length).toBe(54);
     const last = cameras.at(-1)!.id;
-    expect(renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null })).toContain("More cameras (47)");
-    expect(renderStencilHtml({ document, pendingBlockId: last, selectedDeviceId: null })).toContain("More cameras (46)");
+    expect(renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null })).toContain("More cameras (48)");
+    expect(renderStencilHtml({ document, pendingBlockId: last, selectedDeviceId: null })).toContain("More cameras (47)");
   });
 });
 

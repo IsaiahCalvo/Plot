@@ -91,6 +91,8 @@ function editCell(desk: HTMLElement, sheet: Sheet, svg: SVGSVGElement, cell: Pri
   if (!box) return;
   const input = document.createElement("input");
   input.className = "sc-inline";
+  // A schedule cell takes any words; the cell's own rule checks them on Enter.
+  input.dataset.kind = "text";
   input.dataset.scInline = `${plan.kind}:${cell.column.key}`;
   input.value = plan.value;
   input.setAttribute("aria-label", `${plan.title}: type and press Enter`);

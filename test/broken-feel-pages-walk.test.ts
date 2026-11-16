@@ -193,7 +193,8 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await openSheet(page, "B1");
     await page.locator('[data-left-panel="schedules"]').click();
     await page.locator("[data-open-schedule]").first().click();
-    const cell = page.locator('.jss_worksheet td[data-x="3"][data-y="2"]');
+    // The Camera Schedule leads with N01's columns: Block Name, Floor, Location (hf-table, 2026-11-16).
+    const cell = page.locator('.jss_worksheet td[data-x="2"][data-y="2"]');
     await cell.waitFor();
     await cell.click();
     await page.keyboard.type("Hall 9");
@@ -204,7 +205,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     const plan = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
     await page.mouse.click(plan.x + plan.width / 2, plan.y + 40);
     await page.waitForFunction(() => document.querySelector(".jss_worksheet td.editor") === null);
-    await page.waitForFunction(() => document.querySelector('.jss_worksheet td[data-x="3"][data-y="2"]')?.textContent?.trim() === "Hall 9");
+    await page.waitForFunction(() => document.querySelector('.jss_worksheet td[data-x="2"][data-y="2"]')?.textContent?.trim() === "Hall 9");
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") !== "Nothing to undo");
     await page.context().close();
   }, 120_000);
@@ -213,7 +214,8 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await openSheet(page, "B1");
     await page.locator('[data-left-panel="schedules"]').click();
     await page.locator("[data-open-schedule]").first().click();
-    const cell = page.locator('.jss_worksheet td[data-x="3"][data-y="2"]');
+    // The Camera Schedule leads with N01's columns: Block Name, Floor, Location (hf-table, 2026-11-16).
+    const cell = page.locator('.jss_worksheet td[data-x="2"][data-y="2"]');
     await cell.waitFor();
     await cell.click();
     const words = (await cell.textContent()) ?? "";
@@ -255,7 +257,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await cell.click();
     await page.keyboard.type("Hall 4");
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => document.querySelector('.jss_worksheet td[data-x="3"][data-y="2"]')?.textContent?.trim() === "Hall 4");
+    await page.waitForFunction(() => document.querySelector('.jss_worksheet td[data-x="2"][data-y="2"]')?.textContent?.trim() === "Hall 4");
     await page.context().close();
   }, 120_000);
   it("a click from one panel field to the next keeps the keys in the field clicked", async () => {

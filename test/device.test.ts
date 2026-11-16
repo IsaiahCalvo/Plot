@@ -67,6 +67,8 @@ describe("default Stencil", () => {
       // Hanwha cameras (jobs 79, 80).
       ...["XND-C6083RV", "QNV-C8011R", "QNV-C9011R", "QNV-6082R1", "QNV-C8083R", "QNF-C9010", "PNM-7000VD"].map((model) => `Hanwha ${model}`),
       "C",
+      // An existing camera put in by others (job 151 gap 3).
+      "Existing camera (by others)",
       "CR",
       // The wireless lock gateway (jobs 79, 80).
       "GW",

@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
-import { jobDoors, jobPanels, type PanelHost } from "./doors.ts";
+import { jobDoors, jobPanels, sheetBuildingOf, type PanelHost } from "./doors.ts";
 import { jobGateways } from "./wireless.ts";
 
 /**
@@ -12,7 +12,10 @@ import { jobGateways } from "./wireless.ts";
 export function withoutDanglingPanelNames(host: PanelHost): readonly Device[] {
   const panels = jobPanels(host);
   if (panels.length === 0) return host.devices;
-  const names = new Set([...panels.map((panel) => panel.tag), ...jobGateways(host).map((gateway) => gateway.lead.name)].map((name) => name.trim().toLowerCase()));
+  // Tags restart per building (KAL-632), so "Main/ACP-1-01" names a panel as surely as "ACP-1-01" does.
+  const buildingOf = sheetBuildingOf(host);
+  const placed = panels.flatMap((panel) => (buildingOf(panel.device) ? [`${buildingOf(panel.device)}/${panel.tag}`] : []));
+  const names = new Set([...panels.map((panel) => panel.tag), ...placed, ...jobGateways(host).map((gateway) => gateway.lead.name)].map((name) => name.trim().toLowerCase()));
   const doors = new Set(jobDoors(host).flatMap((door) => door.members.map((member) => member.id)));
   let changed = false;
   const devices = host.devices.map((device) => {

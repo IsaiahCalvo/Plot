@@ -87,7 +87,8 @@ describe("first use: Verkada cameras in the Blocks panel", () => {
     const doc = parsePlot(JSON.stringify(raw));
     const blocks = doc.stencil.blocks.filter((block) => block.categoryId === "cameras");
     expect(blocks[0]).toMatchObject({ id: "block-vk-cd43", defaultTypicalId: "lib-camera-vk-n1" });
-    expect(blocks.at(-1)!.id).toBe("block-c");
+    // The generic C, then the Existing camera (by others) Block after it, as a new job has them (job 151 gap 3).
+    expect(blocks.slice(-2).map((block) => block.id)).toEqual(["block-c", "block-c-by-others"]);
   });
 });
 

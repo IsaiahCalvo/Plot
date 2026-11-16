@@ -55,7 +55,8 @@ async function cellPoint(page: Page, header: string, row = 1): Promise<{ x: numb
 
 /** The schedule SVG's text in one string, to see a typed value printed. */
 const pageWords = (page: Page): Promise<string> => page.evaluate(() => document.querySelector("[data-desk] svg.schedule-sheet")?.textContent ?? "");
-const dockOpen = (page: Page): Promise<boolean> => page.evaluate(() => Boolean(document.querySelector(".sc-grid")));
+// The grid's hidden word ruler (schedule-grid.ts) is a `.sc-grid` too, and stays in the page once a table has opened.
+const dockOpen = (page: Page): Promise<boolean> => page.evaluate(() => Boolean(document.querySelector(".sc-grid:not([aria-hidden])")));
 
 describe("typing on a printed schedule Page, in the browser", () => {
   let child: ChildProcess | null = null;

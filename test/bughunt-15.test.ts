@@ -71,14 +71,22 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
   it("keeps door 100 in each building its own door, on its own building's panel", async () => {
     const doc = docOf(CAMPUS);
     const job = panelJob(doc as unknown as PanelHost);
-    const leads = job.doors.map((door) => door.lead.name).sort();
-    expect(leads).toEqual(["CR-1-01", "CR-1-02", "CR-1-03"]);
-    const on = (tag: string) => job.builds.find((build) => build.landings.some((landing) => landing.door.lead.name === tag))?.panel.tag;
-    expect(on("CR-1-01")).toBe("ACP-1-01");
-    expect(on("CR-1-02")).toBe("ACP-1-02");
+    // Tags restart in each building (KAL-632): each building's door 100 is its own CR-1-01.
+    const buildingOf = (id: string) => {
+      const device = doc.devices.find((item) => item.id === id)!;
+      const sheetId = device.placement.kind === "placed" ? device.placement.sheetId : "";
+      return doc.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === sheetId)?.building;
+    };
+    expect(job.doors.map((door) => `${buildingOf(door.lead.id)}/${door.lead.name}`).sort()).toEqual(["Building A/CR-1-01", "Building B/CR-1-01", "Building C/CR-1-01"]);
+    const on = (building: string) => {
+      const build = job.builds.find((one) => one.landings.some((landing) => buildingOf(landing.door.lead.id) === building));
+      return build && `${buildingOf(build.panel.device.id)}/${build.panel.tag}`;
+    };
+    expect(on("Building A")).toBe("Building A/ACP-1-01");
+    expect(on("Building B")).toBe("Building B/ACP-1-01");
     // Building C has no panel: the door still lands, and Issue says its cables would leave the building.
     const findings = job.findings.map((finding) => finding.text).join("\n");
-    expect(findings).toContain("Other building: CR-1-03 is in Building C");
+    expect(findings).toContain("Other building: CR-1-01 is in Building C");
   });
 
   it("makes no Main Building riser for a site plan with no building", async () => {
@@ -105,8 +113,10 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
 
   it("lists a panel typed in IDF 1 under its own building's IDF 1 on G01, and says when it is existing", async () => {
     await ok("device", "add", CAMPUS, "--block", "ACP", "--sheet", "B04", "--at", "17.4,6.8", "--location", "IDF 1");
-    await ok("device", "status", CAMPUS, "ACP-1-03", "existing");
-    const row = (await cells(CAMPUS, "enclosure")).find((cell) => Object.values(cell).includes("ACP-1-03"))!;
+    // Building C's own first panel is ACP-1-01, as A's and B's are: the command names it with its building.
+    expect(await fails("device", "status", CAMPUS, "ACP-1-01", "existing")).toMatch(/more than one building.*Building C\/ACP-1-01/);
+    await ok("device", "status", CAMPUS, "Building C/ACP-1-01", "existing");
+    const row = (await cells(CAMPUS, "enclosure")).find((cell) => Object.values(cell).includes("IDF 1 (120), Building C"))!;
     expect(Object.values(row)).toContain("IDF 1 (120), Building C");
     expect(Object.values(row).join(" ")).toContain("Existing panel");
   });

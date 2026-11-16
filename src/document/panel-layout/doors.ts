@@ -268,6 +268,21 @@ export type SplitManTrap = readonly [JobDoor, JobDoor];
  * its cables went there on the Cable Schedule while the door took a port on the nearest panel, in the closet
  * it had left (Alpine, AC-9 and AC-10: second floor doors wired down to IDF-2). `closetOf` gives a Device's closet id.
  */
+/**
+ * The panel a door's Panel field names. Tags restart in each building (KAL-632), so "ACP-1-01" is first the
+ * door's own building's ACP-1-01, and "Main/ACP-1-01" names the building outright. Undefined when none matches.
+ */
+export function namedPanel(text: string, door: Device, panels: readonly JobPanel[], buildingOf: (device: Device) => string): JobPanel | undefined {
+  const named = text.trim().toLowerCase();
+  if (!named) return undefined;
+  const cut = named.lastIndexOf("/");
+  const place = cut > 0 ? named.slice(0, cut).trim() : "";
+  const tag = cut > 0 ? named.slice(cut + 1).trim() : named;
+  const hits = panels.filter((item) => item.tag.toLowerCase() === tag && (!place || buildingOf(item.device).toLowerCase() === place));
+  const home = buildingOf(door).toLowerCase();
+  return hits.find((item) => buildingOf(item.device).toLowerCase() === home) ?? hits[0];
+}
+
 export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = [], closetOf: (device: Device) => string | null = () => null): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
   const access = panels.filter((panel) => panel.family !== "lens");
@@ -275,8 +290,8 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   const take = (panel: JobPanel) => used.set(panel, (used.get(panel) ?? 0) + 1);
   const free = (panel: JobPanel, n = 1) => (used.get(panel) ?? 0) + n <= roomFor(panel);
   const fixedOf = (door: JobDoor): JobPanel | undefined => {
-    const named = door.panelText.toLowerCase();
-    return (door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : undefined) ?? (named ? panels.find((item) => item.tag.toLowerCase() === named) : undefined);
+    const landed = door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : undefined;
+    return landed ?? namedPanel(door.panelText, door.lead, panels, buildingOf);
   };
   // Doors he landed or named take their ports first.
   for (const door of doors) {

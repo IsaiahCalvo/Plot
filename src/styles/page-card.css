@@ -356,9 +356,9 @@
   outline-offset: 0;
   background: var(--paper);
   color: var(--paper-ink);
-  font-family: "Arial Narrow", Arial, Helvetica, sans-serif;
+  font-family: var(--font-paper-narrow);
   line-height: 1.2;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+  box-shadow: var(--shadow-float);
 }
 
 /* Where a worked-out cell's words come from, and the one place to change them. */
@@ -374,7 +374,7 @@
   color: var(--ink);
   font-size: 12px;
   line-height: 1.45;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+  box-shadow: var(--shadow-popover);
 }
 .sc-inline-card strong { display: block; font-weight: 600; margin-bottom: 2px; }
 .sc-inline-card p { margin: 0 0 8px; color: var(--ink-body); }

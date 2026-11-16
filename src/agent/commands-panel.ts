@@ -1,5 +1,6 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { landingWords, panelJob, panelModelHint, powerBudget, FAMILY_WORDS, type ExistingPanel, type PanelBuild } from "../document/panel-layout/index.ts";
+import { sheetBuildingOf } from "../document/panel-layout/doors.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { KNOWN_PANEL_MODELS, knownPanelModel } from "../document/panel-layout/model-hint.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
@@ -31,7 +32,12 @@ export function existingPanelRef(document: PlotDocument, ref: string): ExistingP
 
 /** The tag of any ACP on the job, built or Existing: what a door's Panel field takes. */
 function panelTagRef(document: PlotDocument, ref: string): string {
-  return existingPanelRef(document, ref)?.panel.tag ?? findPanelRef(document, ref).panel.tag;
+  const kept = existingPanelRef(document, ref);
+  if (kept) return kept.panel.tag;
+  const build = findPanelRef(document, ref);
+  // A tag another building shares is written with its building, so the Panel field names this one (KAL-632).
+  const shared = panelJob(document).builds.filter((one) => one.panel.tag === build.panel.tag).length > 1;
+  return shared ? `${sheetBuildingOf(document)(build.panel.device)}/${build.panel.tag}` : build.panel.tag;
 }
 
 function existingShow(document: PlotDocument, kept: ExistingPanel) {
@@ -49,7 +55,15 @@ function existingShow(document: PlotDocument, kept: ExistingPanel) {
 
 export function findPanelRef(document: PlotDocument, ref: string): PanelBuild {
   const builds = panelJob(document).builds;
-  const hit = builds.find((build) => build.panel.tag.toUpperCase() === ref.trim().toUpperCase() || build.panel.device.id === ref.trim());
+  // Tags restart in each building (KAL-632): "Main/ACP-1-01" names the building, and a bare tag two buildings share is refused.
+  const named = builds.filter((build) => build.panel.tag.toUpperCase() === ref.trim().toUpperCase());
+  if (named.length > 1) {
+    const where = sheetBuildingOf(document);
+    throw new AgentRefError(`${named[0]!.panel.tag} is in more than one building. Name the one you mean: ${named.map((build) => `${where(build.panel.device) || "No building"}/${build.panel.tag}`).join(", ")}.`);
+  }
+  const cut = ref.lastIndexOf("/");
+  const inBuilding = cut > 0 ? builds.find((build) => build.panel.tag.toUpperCase() === ref.slice(cut + 1).trim().toUpperCase() && sheetBuildingOf(document)(build.panel.device).toUpperCase() === ref.slice(0, cut).trim().toUpperCase()) : undefined;
+  const hit = named[0] ?? inBuilding ?? builds.find((build) => build.panel.device.id === ref.trim());
   if (hit) return hit;
   const have = builds.map((build) => build.panel.tag);
   const kept = existingPanelRef(document, ref);

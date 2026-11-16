@@ -18,14 +18,20 @@ export const DEFAULT_LICENSE_YEARS: LicenseYears = 5;
  */
 export const FIVE_YEAR_DEFAULT_FROM = "2026-11-16T03:30:00Z";
 
-/** The job's term: its own pick, else 5 years. */
-export function licenseYearsOf(host: { readonly licenseYears?: LicenseYears }): LicenseYears {
-  return host.licenseYears ?? DEFAULT_LICENSE_YEARS;
+type TermHost = { readonly licenseYears?: LicenseYears; readonly project?: { readonly createdAt?: string } };
+
+/** The term a job buys when it names none: 3 years for a job made before the change, else 5. */
+export function defaultLicenseYears(host: TermHost): LicenseYears {
+  const made = Date.parse(host.project?.createdAt ?? "");
+  return Number.isFinite(made) && made < Date.parse(FIVE_YEAR_DEFAULT_FROM) ? 3 : DEFAULT_LICENSE_YEARS;
 }
 
-/** The term a saved file carries: its own (kept unless it is the default), else 3 on a file made before the change. */
-export function savedLicenseYears(raw: unknown, createdAt: unknown): LicenseYears | undefined {
-  if (LICENSE_YEARS.includes(raw as LicenseYears)) return raw === DEFAULT_LICENSE_YEARS ? undefined : (raw as LicenseYears);
-  const made = typeof createdAt === "string" ? Date.parse(createdAt) : NaN;
-  return Number.isFinite(made) && made < Date.parse(FIVE_YEAR_DEFAULT_FROM) ? 3 : undefined;
+/** The job's term: its own pick, else its default (defaultLicenseYears). */
+export function licenseYearsOf(host: TermHost): LicenseYears {
+  return host.licenseYears ?? defaultLicenseYears(host);
+}
+
+/** The term a saved file carries, as saved: an older file reads the same after open and save. */
+export function savedLicenseYears(raw: unknown): LicenseYears | undefined {
+  return LICENSE_YEARS.includes(raw as LicenseYears) ? (raw as LicenseYears) : undefined;
 }

@@ -24,7 +24,7 @@ import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { parseLayerIsolation } from "./layer-isolate.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
 import { applyCurveAction, type CurveAction } from "./curve-actions.ts";
-import { DEFAULT_LICENSE_YEARS, LICENSE_YEARS, licenseYearsOf, savedLicenseYears, type LicenseYears } from "./set-schedules/license-years.ts";
+import { defaultLicenseYears, LICENSE_YEARS, licenseYearsOf, savedLicenseYears, type LicenseYears } from "./set-schedules/license-years.ts";
 import { CABLE_ROUNDINGS, followMovedDevices, pathwaysField, prunePathwayLinks, type CableRounding } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
@@ -3075,7 +3075,7 @@ function applyActionCore(input: {
           edits[part] = { ...(edits[part] ?? {}), ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part?.trim() ? { part: edit.part.trim() } : {}) };
         }
       }
-      return { ...rest, ...(action.years === DEFAULT_LICENSE_YEARS ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+      return { ...rest, ...(action.years === defaultLicenseYears(document) ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setExistingCables": {
       if (!["each", "device", "off"].includes(action.rows)) throw new PlotDocumentError("Existing cable rows are each, device or off");
@@ -4836,7 +4836,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
-    ...((years) => (years ? { licenseYears: years } : {}))(savedLicenseYears(raw.licenseYears, createdAt)),
+    ...((years) => (years ? { licenseYears: years } : {}))(savedLicenseYears(raw.licenseYears)),
     ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
     ...(isRecord(raw.licenseEdits) ? { licenseEdits: Object.fromEntries(Object.entries(raw.licenseEdits).flatMap(([part, edit]) => (isRecord(edit) ? [[part, { ...(typeof edit.qty === "number" && Number.isInteger(edit.qty) && edit.qty >= 0 ? { qty: edit.qty } : {}), ...(typeof edit.part === "string" && edit.part.trim() ? { part: edit.part.trim() } : {}) }]] : []))) } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),

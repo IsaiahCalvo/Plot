@@ -72,6 +72,7 @@ describe("radio figures", () => {
       .map((typical) => typical.id)
       .sort();
     // The Verkada WH52 wireless hub (I7) is a gateway too: its panic buttons pair with it by radio.
-    expect(hits).toEqual(["lib-alarm-i7", "lib-door-c1", "lib-door-c2", "lib-door-c3", "lib-door-c4", "lib-misc-m10", "lib-misc-m12", "lib-misc-m15", "lib-misc-m16", "lib-misc-m17", "lib-misc-m18", "lib-misc-m19", "lib-misc-m4", "lib-misc-m8", "lib-misc-m9"]);
+    // C5 and C8, Schlage wireless doors, list their gateway (KAL-622).
+    expect(hits).toEqual(["lib-alarm-i7", "lib-door-c1", "lib-door-c2", "lib-door-c3", "lib-door-c4", "lib-door-c5", "lib-door-c8", "lib-misc-m10", "lib-misc-m12", "lib-misc-m15", "lib-misc-m16", "lib-misc-m17", "lib-misc-m18", "lib-misc-m19", "lib-misc-m4", "lib-misc-m8", "lib-misc-m9"]);
   });
 });

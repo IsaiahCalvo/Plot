@@ -16,11 +16,11 @@ export async function openCameraSchedule(page) {
   await page.waitForTimeout(300);
 }
 
-/** The Description column of the grid, top to bottom. */
+/** The Description column of the grid (N01 calls it Block Description), top to bottom. */
 export function descriptions(page) {
   return page.evaluate(() => {
     const grid = document.querySelector(".schedule-card .sc-grid");
-    const head = [...grid.querySelectorAll("thead td")].find((td) => td.textContent.trim().startsWith("Description"));
+    const head = [...grid.querySelectorAll("thead td")].find((td) => /^(Block )?Description/.test(td.textContent.trim()));
     const x = head?.dataset.x;
     if (x === undefined) return null;
     return [...grid.querySelectorAll(`tbody td[data-x="${x}"]`)].map((td) => td.textContent);
@@ -31,7 +31,7 @@ export function descriptions(page) {
 export async function pasteAt(page, row, text) {
   const cell = await page.evaluateHandle((y) => {
     const grid = document.querySelector(".schedule-card .sc-grid");
-    const head = [...grid.querySelectorAll("thead td")].find((td) => td.textContent.trim().startsWith("Description"));
+    const head = [...grid.querySelectorAll("thead td")].find((td) => /^(Block )?Description/.test(td.textContent.trim()));
     return grid.querySelector(`tbody td[data-x="${head.dataset.x}"][data-y="${y}"]`);
   }, row);
   await cell.asElement().click();

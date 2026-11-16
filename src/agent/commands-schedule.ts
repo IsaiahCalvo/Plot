@@ -2,7 +2,7 @@ import { sameHeading } from "../document/tables/old-headings.ts";
 import { closetSpotOn } from "../document/links/types.ts";
 import { deviceSite } from "../document/closet-homes.ts";
 import type { PlotDocument } from "../document/model.ts";
-import { DEFAULT_LICENSE_YEARS, LICENSE_YEARS, licenseYearsOf, type LicenseYears } from "../document/set-schedules/license-years.ts";
+import { defaultLicenseYears, LICENSE_YEARS, licenseYearsOf, type LicenseYears } from "../document/set-schedules/license-years.ts";
 import { scheduleRowsOf, SCHEDULE_COLUMNS, type ScheduleKind } from "../document/schedule.ts";
 import { rowCount, SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, setScheduleOf, type SetScheduleKind } from "../document/set-schedules/index.ts";
 import { setScheduleKindsOnSheet, setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
@@ -370,8 +370,8 @@ export const SCHEDULE_COMMANDS: Command[] = [
         if (named !== undefined && /^(none|off)$/i.test(named)) throw new ArgsError("none takes every license line off the list, so --count, --part and --plot have nothing to change. Give one or the other.");
         const result = write(ctx, args, (doc) => {
           const years = (term as LicenseYears | undefined) ?? licenseYearsOf(doc);
-          const atTerm = { ...doc, ...(years === DEFAULT_LICENSE_YEARS ? {} : { licenseYears: years }), licensesOff: undefined } as PlotDocument;
-          if (years === DEFAULT_LICENSE_YEARS) delete (atTerm as { licenseYears?: LicenseYears }).licenseYears;
+          const atTerm = { ...doc, ...(years === defaultLicenseYears(doc) ? {} : { licenseYears: years }), licensesOff: undefined } as PlotDocument;
+          if (years === defaultLicenseYears(doc)) delete (atTerm as { licenseYears?: LicenseYears }).licenseYears;
           // The part must be one the list has at that term (or one already edited), so a slip in the name is caught.
           const known = new Set([...bomLicenseParts(atTerm), ...Object.keys(doc.licenseEdits ?? {})]);
           const stray = Object.keys(edits).filter((part) => !known.has(part));
