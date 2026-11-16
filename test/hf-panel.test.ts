@@ -83,3 +83,52 @@ describe("KAL-624: panel model, enclosure and batteries", () => {
     });
   }, 180_000);
 });
+
+import { keyWords } from "../src/document/typical-gen-input.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+
+/** KAL-625: rows on each leaf of a pair of doors, and a sensor built into the lock (jobs 95 gap 2, 17 gap 15, 32 gap 18). */
+describe("KAL-625: per-leaf rows and parts of the lock", () => {
+  const qtyOf = (rows: any[], part: string) => rows.filter((r) => r["Part Number"] === part).reduce((n, r) => n + Number(r.Qty), 0);
+
+  it("doubles a per-leaf row on a pair of doors", async () => {
+    await withJob(async (ok, bad) => {
+      await ok("job", "new", "L", "--name", "L");
+      await ok("device", "add", "L", "--block", "ACP", "--sheet", "B01", "--at", "3,3");
+      await ok("device", "add", "L", "--block", "CR", "--sheet", "B01", "--at", "6,5", "--typical", "A1");
+      await ok("device", "add", "L", "--block", "CR", "--sheet", "B01", "--at", "8,5", "--typical", "A1");
+      expect((await ok("typical", "show", "L", "A1")).parts[0]).toBe("1. GRI, Door Contact, 4460A");
+      const contact = { key: 1 };
+      expect(qtyOf(await bomRows(ok, "L"), "4460A")).toBe(2);
+      await ok("typical", "edit", "L", "A1", "--patch", JSON.stringify({ parts: [{ key: contact.key, perLeaf: true }] }));
+      expect((await ok("typical", "show", "L", "A1")).parts[0]).toBe("1. GRI, Door Contact, 4460A (one per leaf)");
+      // Single doors still buy one each.
+      expect(qtyOf(await bomRows(ok, "L"), "4460A")).toBe(2);
+      await bad("device", "set", "L", "CR-1-01", "--leaves", "7");
+      await ok("device", "set", "L", "CR-1-01", "--leaves", "pair");
+      expect(qtyOf(await bomRows(ok, "L"), "4460A")).toBe(3);
+      await ok("device", "set", "L", "CR-1-01", "--leaves", "");
+      expect(qtyOf(await bomRows(ok, "L"), "4460A")).toBe(2);
+    });
+  }, 120_000);
+
+  it("keys a built-in sensor as part of the lock and buys none", async () => {
+    const lib = builtinTypicalsLibrary() as unknown as { typicals: { family: string; number: number; parts: any[] }[] };
+    for (const code of ["C1", "C2", "C3", "C4"]) {
+      const t = lib.typicals.find((one) => `${one.family}${one.number}` === code)!;
+      const row = t.parts.find((p) => p.key === 1);
+      expect(row.partOfLock, code).toBe(true);
+      expect(keyWords(row)).toMatch(/\(part of the lock\)$/);
+    }
+    expect(keyWords({ key: 1, description: "Door Contact", maker: "GRI", partNumber: "4460A", byOthers: false, perLeaf: true })).toBe("GRI, Door Contact, 4460A (one per leaf)");
+    await withJob(async (ok) => {
+      await ok("job", "new", "W", "--name", "W");
+      await ok("device", "add", "W", "--block", "ACP", "--sheet", "B01", "--at", "3,3");
+      await ok("panel", "set", "W", "ACP-1-01", "--model", "MC-LP1502");
+      await ok("device", "add", "W", "--block", "CR", "--sheet", "B01", "--at", "6,5", "--typical", "C3");
+      await ok("device", "add", "W", "--block", "CR", "--sheet", "B01", "--at", "7,5", "--typical", "C1");
+      const rows = await bomRows(ok, "W");
+      expect(rows.some((r: any) => /door position/i.test(r.Description))).toBe(false);
+    });
+  }, 120_000);
+});

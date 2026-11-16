@@ -1,7 +1,7 @@
 import { rowWithMount } from "./typical-gen/intercom-mount.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "./typical-gen/types.ts";
-import { partQty, typicalCode, typicalHeading, typicalLabel, type Typical, type TypicalPart } from "./typicals.ts";
+import { partFlagWords, partQty, typicalCode, typicalHeading, typicalLabel, type Typical, type TypicalPart } from "./typicals.ts";
 import { withJobHeights, type JobHeights } from "./mounting-heights.ts";
 
 /**
@@ -40,7 +40,9 @@ export function keyWords(part: TypicalPart): string {
   const number = placeholder(part.partNumber) ? "" : part.partNumber.trim().replace(/\s*\(Qty \d+\)$/i, "");
   const ends = number && description.toLowerCase().endsWith(number.toLowerCase());
   const words = [led ? "" : maker, description, ends ? "" : number].filter(Boolean).join(", ");
-  return partQty(part) === 0 ? `${words} (not used)` : partQty(part) > 1 ? `(${partQty(part)}) ${words}` : words;
+  // A row on each leaf, or built into the lock, says so in the key (jobs 95 gap 2 and 32 gap 18).
+  const flagged = /\(part of the lock\)/i.test(words) ? words : `${words}${partFlagWords(part)}`;
+  return partQty(part) === 0 ? `${words} (not used)` : partQty(part) > 1 ? `(${partQty(part)}) ${flagged}` : flagged;
 }
 
 function withKeyedParts(parts: readonly PartSpec[], keys: Map<string, number>, typical: Typical): PartSpec[] {

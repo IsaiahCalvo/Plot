@@ -5,6 +5,7 @@ import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, hasExtender, type Device } from "../device.ts";
+import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus } from "../wall-fields/poe-injectors.ts";
@@ -602,6 +603,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // Camera)") is drawn and keyed, but the other row buys it (Wildwood, hub job 71: it printed a TBD row).
       // So is an option ordered in another part's number: the AD-400's DPS "(ordered in the trim part number)", or a lock's
       // built-in DPS (Woodland Park, hub job 118 gap 1; Norwood, job 113 gap 6).
+      // A row built into the lock is keyed "(part of the lock)" and bought in the lock's own number (Manchester Phase 3,
+      // ClickUp job 32 gap 18: 18 C1 and C3 door position sensors on the BOM). Older C1 and C2 copies say "lock option DPS".
+      if (part.partOfLock || /\block option\b/i.test(part.description)) continue;
       if (/\(included with\b|\bordered in the\b|\bno separate part\b|\b(built.?in|included|integral)\b.*\b(dps|door position)|\b(dps|door position)\b.*\b(built.?in(to)?|integral|in the (lock|trim))\b/i.test(part.description) || /\boption$/i.test(part.partNumber.trim())) continue;
       // "Junction Box (See Note 2)" points at a note on the detail Sheet; on this Sheet there is no Note 2 (look pass 11).
       const words = part.description.replace(/\s*\(see note \d+[a-z]?\)/gi, "");
@@ -618,7 +622,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const inKit = Number(/\b(\d+) (?:in|come in|ships? in) the kit\b/i.exec(part.description)?.[1] ?? 0);
       const each = Math.max(0, partQty(part) - inKit);
       if (each === 0) continue;
-      entry.qty += users.length * each;
+      // A row on each leaf buys twice on a pair of doors (Whippany Actuation, job 95 gap 2; Mountainside, job 17 gap 15).
+      entry.qty += part.perLeaf ? users.reduce((sum, device) => sum + each * deviceLeaves(device, typical), 0) : users.length * each;
       entry.codes.add(typicalCode(typical));
       for (const device of users) entry.systems.add(deviceSystem(host, device));
       users.forEach((device) => entry.ids.add(device.id));

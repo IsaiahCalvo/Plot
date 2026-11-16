@@ -51,7 +51,7 @@ function parsePart(value: unknown, index: number): TypicalPart {
   const key = typeof value.key === "number" && Number.isInteger(value.key) && value.key >= 1 ? value.key : index + 1;
   const qty = typeof value.qty === "number" && Number.isInteger(value.qty) && (value.qty >= 2 || value.qty === 0) && value.qty <= 999 ? value.qty : undefined;
   const row = healedRow(text(value.description), text(value.maker), text(value.partNumber));
-  return { key, ...row, byOthers: value.byOthers === true, ...(qty !== undefined ? { qty } : {}), ...(value.existing === true ? { existing: true } : {}) };
+  return { key, ...row, byOthers: value.byOthers === true, ...(qty !== undefined ? { qty } : {}), ...(value.existing === true ? { existing: true } : {}), ...(value.perLeaf === true ? { perLeaf: true } : {}), ...(value.partOfLock === true ? { partOfLock: true } : {}) };
 }
 
 function parseOperation(value: unknown): TypicalOperation {

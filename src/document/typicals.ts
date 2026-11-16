@@ -86,9 +86,25 @@ export type TypicalPart = {
    * key prints it "(existing)", the elevation still shows it, and the Bill of Materials buys none.
    */
   readonly existing?: boolean;
+  /**
+   * One on each leaf: on a pair of doors the row buys twice its count (Whippany Actuation, ClickUp job 95 gap 2: a
+   * BR13 contact and an armored loop on each leaf of 1DR-006; Mountainside, job 17 gap 15: 24 second contacts on
+   * double doors). A Device is a pair when its Leaves field says 2 or its Typical draws a pair (deviceLeaves).
+   */
+  readonly perLeaf?: boolean;
+  /**
+   * Built into the lock (a wireless lock's door position switch): drawn and keyed "(part of the lock)", never bought
+   * on its own (Manchester Phase 3, job 32 gap 18: the BOM listed 18 door position sensors of C1 and C3 locks).
+   */
+  readonly partOfLock?: boolean;
 };
 
 /** A part row's count per Device: a whole number of 2 or more, else one. */
+/** "(part of the lock)", "(one per leaf)": what a row's flags add to its key words. */
+export function partFlagWords(part: Pick<TypicalPart, "perLeaf" | "partOfLock">): string {
+  return `${part.perLeaf ? " (one per leaf)" : ""}${part.partOfLock ? " (part of the lock)" : ""}`;
+}
+
 export function partQty(part: Pick<TypicalPart, "qty">): number {
   // Qty 0 takes a row off this job (Midland Park, hub job 110 gap 1: the cellular communicator stayed bought): the
   // drawing keeps its bubble, the list says "not used", and nothing is bought.
