@@ -69,10 +69,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // A 6U rack was too small for EDC's closet stack anyway: 7U at Rocket (job 146 gap 2), 8U at Stepping Stone (job 152 gap 1).
   RACK6: { id: "RACK6", kind: "rack", label: "Wall Rack, 8U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 8U, 17 in Deep, Solid Door", partNumber: "EWR-8-17SD", size: { h: 21, w: 23.4, d: 17.3 }, units: 8 },
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
-  // 18U, past the EWR's 16U: Middle Atlantic's DWR, the same closed wall rack one size up, with a key-locked center
-  // section and a plexi front door. DWR-18-17PD: 38.56 H x 23.4 W x 17 D in, 250 lb (Middle Atlantic DWR spec, via
-  // Markertek and IP Security Depot, read 2026-11-16). 18U wall racks on EDC jobs: Rocket 146, Center Square 157, Gamers Choice 76.
-  RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Middle Atlantic", description: "DWR Closed Lockable Wall Rack, 18U, 17 in Deep, Plexi Door", partNumber: "DWR-18-17PD", size: { h: 38.56, w: 23.4, d: 17 }, units: 18 },
+  // 18U: the rack Gamers Choice (hub job 76 gap 5) bought, Tripp Lite SRW18USDP SmartRack UPS-depth wall-mount
+  // enclosure, lockable perforated front door, hinged back. 35.61 H x 23.5 W x 25.98 D in, 250 lb (Tripp Lite SRW18USDP
+  // data sheet, read 2026-11-16). No EDC job bought Middle Atlantic's DWR-18. 18U wall racks on EDC jobs: Rocket 146,
+  // Center Square 157, Gamers Choice 76.
+  RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Tripp Lite", description: "SmartRack 18U UPS-Depth Wall-Mount Rack Enclosure Cabinet, Lockable Perforated Door, Hinged Back", partNumber: "SRW18USDP", size: { h: 35.61, w: 23.5, d: 25.98 }, units: 18 },
   RACK40: { id: "RACK40", kind: "rack", label: "Wall Rack, 40U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 40U", partNumber: "11792-712", size: { h: 78.1, w: 21.7, d: 12.2 }, units: 40 },
   // Floor-standing cabinets for a closet whose gear wants a full enclosure (St John's gap 7: the design buys a
   // Tripp Lite SR25UB in each closet). Sizes from Tripp Lite's SmartRack data sheets, H x W x D in inches.

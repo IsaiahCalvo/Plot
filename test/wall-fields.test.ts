@@ -78,7 +78,7 @@ describe("closets and their gear come from the job", () => {
   it("sizes the rack from the drops: 24-port panels around a 48-port switch, the ACPs' own drops counted", () => {
     const doc = schoolJob();
     const gear = closetGear(doc, closetsOf(doc)[0]!, 1);
-    expect(gear.wall.map((i) => i.partNumber || i.label)).toEqual(["DWR-18-17PD", "AC43", "AC43"]);
+    expect(gear.wall.map((i) => i.partNumber || i.label)).toEqual(["SRW18USDP", "AC43", "AC43"]);
     expect(gear.runs).toEqual([{ code: "A1", count: 30 }, { code: "A4", count: 2 }, { code: "L", count: 6 }]);
     const rack = gear.rack!;
     expect(rack.onWall).toBe(true);
@@ -138,12 +138,12 @@ describe("Section G lays itself out and follows the plan", () => {
 
   it("redraws when a door is added on the plan, and undoes with it", () => {
     let doc = schoolJob({ doors: 4 });
-    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber || i.label)).toEqual(["DWR-18-17PD", "AC43"]);
+    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber || i.label)).toEqual(["SRW18USDP", "AC43"]);
     const typicalId = doc.typicals.find((t) => t.family === "A")!.id;
     doc = drop(doc, "B1", "block-d", 12, 6);
     doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId } });
     expect(texts(doc)).toContain("Incoming Cables: (30) A1, (2) A4, (5) L");
-    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber || i.label)).toEqual(["DWR-18-17PD", "AC43", "AC43"]);
+    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber || i.label)).toEqual(["SRW18USDP", "AC43", "AC43"]);
   });
 
   it("draws an existing closet as field-verify words over only EDC's gear, and keeps the setting through save and reopen", () => {
