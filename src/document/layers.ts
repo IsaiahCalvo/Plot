@@ -1,3 +1,4 @@
+import {  } from "./layers.ts";
 export type Layer = {
   readonly id: string;
   readonly name: string;
@@ -25,6 +26,11 @@ export const LAYER_INTERCOMS = "layer-intercoms";
 export const LAYER_SWITCHES = "layer-switches";
 export const LAYER_WAPS = "layer-waps";
 export const LAYER_FURNITURE = "layer-furniture";
+/** Categories that sat on Annotations before they had a Layer (layers-gap.md): an old job's Devices move on open. */
+export const LAYER_DATA = "layer-data";
+export const LAYER_SOLAR = "layer-solar";
+export const LAYER_RADIOS = "layer-radios";
+export const LAYER_SENSORS = "layer-sensors";
 // School systems: paging, LENS lockdown and clocks. Bughunt 1: their Devices
 // fell to Shapes, so hiding Shapes hid every speaker, strobe and clock.
 export const LAYER_PAGING = "layer-paging";
@@ -35,6 +41,18 @@ export const LAYER_NOTES = "layer-notes";
 export const LAYER_MARKERS = "layer-markers";
 export const LAYER_UNDERLAY = "layer-underlay";
 export const LAYER_SHAPES = "layer-shapes";
+/** Revision clouds, Wipeouts and pictures, split off Annotations (layers-gap.md): each a real Layer of its own. */
+export const LAYER_CLOUDS = "layer-clouds";
+export const LAYER_WIPEOUTS = "layer-wipeouts";
+export const LAYER_PICTURES = "layer-pictures";
+
+/** The Layer a Shape of this kind goes on when Plot picks: a cloud, Wipeout or picture its own, the rest Annotations. */
+export function shapeLayerFor(shape: { readonly geom: { readonly kind: string }; readonly wipeout?: true }): string {
+  if (shape.wipeout) return LAYER_WIPEOUTS;
+  if (shape.geom.kind === "cloud") return LAYER_CLOUDS;
+  if (shape.geom.kind === "image") return LAYER_PICTURES;
+  return LAYER_SHAPES;
+}
 export const LAYER_DIMENSIONS = "layer-dimensions";
 // Rayon's Elements. walls.ts and zones.ts carry the same ids.
 export const LAYER_WALLS = "layer-walls";
@@ -63,13 +81,71 @@ export const LAYER_DORI = "layer-dori";
 export const LAYER_PLAN_LEGEND = "layer-plan-legend";
 /** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
 export const LAYER_PATHWAYS = "layer-pathways";
+/** Enlarged views: every added view on a Sheet, its frame, title and the callout to it. Display only, shown. */
+export const LAYER_VIEWS = "layer-views";
+/** A schedule table placed on its page (the Patching Schedule's). Display only, shown. */
+export const LAYER_SCHEDULE_TABLE = "layer-schedule-table";
+/**
+ * Plan furniture: the north arrow, bar scale and key plan (his own key plan picture too) in the plan's corner.
+ * Display only, shown by default (layers-gap.md). Off, none of it shows or prints; job check then asks for them.
+ */
+export const LAYER_PLAN_FURNITURE = "layer-plan-furniture";
+
+/** A Shape is hidden by its own Layer, or, for his key plan picture, by the plan furniture Layer. */
+export function isShapeHidden(sheet: { readonly layerStates?: readonly SheetLayerState[]; readonly keyPlanOwn?: { readonly shapeId?: string } }, shape: { readonly id: string; readonly layerId: string }): boolean {
+  return isLayerHidden(sheet.layerStates, shape.layerId) || (shape.id === sheet.keyPlanOwn?.shapeId && isLayerHidden(sheet.layerStates, LAYER_PLAN_FURNITURE));
+}
+/** Home runs: a real Layer of their own, apart from the conduit and tray routes on Pathways (layers-gap.md). */
+export const LAYER_HOME_RUNS = "layer-home-runs";
+/**
+ * Device tags: every tag, bubble, leader and stacked head-end label on the plan. Display only, shown by default:
+ * off, the symbols stay and their names go (layers-gap.md), on the desk and in print.
+ */
+export const LAYER_TAGS = "layer-tags";
+/**
+ * Status Layers (Isaiah, 2026-11-16: "Everything should sit on its own layer, and then users are always able to
+ * toggle on and off whatever they want"). AutoCAD and Revit keep existing, demolition and future work on their own
+ * layers or phases; Plot's Devices sit on their Category's Layer, so these are display-only like View cones: hiding
+ * one hides every Device of that status (device-status.ts), on the desk, in print and as its own PDF layer. Shown by
+ * default. New, Owner furnished and Replace are this contract's new work and stay on their Category's Layer alone.
+ */
+export const LAYER_EXISTING = "layer-status-existing";
+export const LAYER_RELOCATE = "layer-status-relocate";
+export const LAYER_DEMOLITION = "layer-status-remove";
+export const LAYER_FUTURE = "layer-status-future";
+const STATUS_LAYER: { readonly [status: string]: string } = { existing: LAYER_EXISTING, relocate: LAYER_RELOCATE, remove: LAYER_DEMOLITION, future: LAYER_FUTURE };
+const STATUS_LAYERS: ReadonlySet<string> = new Set(Object.values(STATUS_LAYER));
+
+type LayeredDevice = { readonly layerId: string; readonly status?: string };
+
+/** The status Layer a Device also sits on, or null for new work. */
+export function statusLayerOf(device: { readonly status?: string }): string | null {
+  return (device.status && STATUS_LAYER[device.status]) || null;
+}
+
+/** A Device is hidden when its Category's Layer or its status Layer is. */
+export function isDeviceHidden(states: readonly SheetLayerState[] | undefined, device: LayeredDevice): boolean {
+  const status = statusLayerOf(device);
+  return isLayerHidden(states, device.layerId) || (status !== null && isLayerHidden(states, status));
+}
+
+/** A Device is locked when its Category's Layer or its status Layer is. */
+export function isDeviceLocked(states: readonly SheetLayerState[] | undefined, device: LayeredDevice): boolean {
+  const status = statusLayerOf(device);
+  return isLayerLocked(states, device.layerId) || (status !== null && isLayerLocked(states, status));
+}
+
+/** The PDF layer a Device's ink goes in: its status Layer when it has one, so a reader can switch existing work off. */
+export function deviceInkLayer(device: LayeredDevice): string {
+  return statusLayerOf(device) ?? device.layerId;
+}
 
 /** Layers that start hidden on a Sheet, so a new feature changes no drawing until asked for. */
 const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_COVERAGE, LAYER_DORI, LAYER_PLAN_LEGEND]);
 
 /** Layers that hold no items, so nothing can be moved onto them. */
 export function isDisplayOnlyLayer(layerId: string): boolean {
-  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND;
+  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_TAGS || layerId === LAYER_VIEWS || layerId === LAYER_SCHEDULE_TABLE || layerId === LAYER_PLAN_FURNITURE || STATUS_LAYERS.has(layerId);
 }
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
@@ -90,6 +166,10 @@ const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
   intrusion: LAYER_INTRUSION,
   "intrusion-ip": LAYER_INTRUSION,
   // The desk station answers the intercoms; the viewing station shows the cameras.
+  data: LAYER_DATA,
+  solar: LAYER_SOLAR,
+  radios: LAYER_RADIOS,
+  sensors: LAYER_SENSORS,
   "desk-stations": LAYER_INTERCOMS,
   "viewing-stations": LAYER_CAMERAS,
 };
@@ -108,11 +188,18 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_LENS, name: "LENS" },
     { id: LAYER_CLOCKS, name: "Clocks" },
     { id: LAYER_INTRUSION, name: "Intrusion" },
+    { id: LAYER_DATA, name: "Data outlets" },
+    { id: LAYER_SOLAR, name: "Solar" },
+    { id: LAYER_RADIOS, name: "Radios" },
+    { id: LAYER_SENSORS, name: "Sensors" },
     { id: LAYER_FURNITURE, name: "Furniture" },
     { id: LAYER_NOTES, name: "Keynotes" },
     { id: LAYER_MARKERS, name: "Keynote symbols" },
     { id: LAYER_UNDERLAY, name: "Underlay" },
     { id: LAYER_SHAPES, name: "Annotations" },
+    { id: LAYER_CLOUDS, name: "Clouds" },
+    { id: LAYER_WIPEOUTS, name: "Wipeouts" },
+    { id: LAYER_PICTURES, name: "Pictures" },
     { id: LAYER_DIMENSIONS, name: "Dimensions" },
     { id: LAYER_WALLS, name: "Walls" },
     { id: LAYER_OPENINGS, name: "Openings" },
@@ -122,6 +209,15 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_DORI, name: "DORI bands" },
     { id: LAYER_PLAN_LEGEND, name: "Plan legend" },
     { id: LAYER_PATHWAYS, name: "Pathways" },
+    { id: LAYER_HOME_RUNS, name: "Home runs" },
+    { id: LAYER_TAGS, name: "Tags" },
+    { id: LAYER_VIEWS, name: "Enlarged views" },
+    { id: LAYER_SCHEDULE_TABLE, name: "Schedule table" },
+    { id: LAYER_PLAN_FURNITURE, name: "Arrow and scale" },
+    { id: LAYER_EXISTING, name: "Existing" },
+    { id: LAYER_RELOCATE, name: "Relocated" },
+    { id: LAYER_DEMOLITION, name: "Demolition" },
+    { id: LAYER_FUTURE, name: "Future" },
   ];
 }
 
@@ -138,6 +234,10 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_INTERCOMS]: "#0e7490",
   [LAYER_SWITCHES]: "#15803d",
   [LAYER_WAPS]: "#0891b2",
+  [LAYER_DATA]: "#2563eb",
+  [LAYER_SOLAR]: "#ca8a04",
+  [LAYER_RADIOS]: "#0d9488",
+  [LAYER_SENSORS]: "#9333ea",
   [LAYER_FURNITURE]: "#8b6f47",
   [LAYER_PAGING]: "#7c3aed",
   [LAYER_LENS]: "#dc2626",
@@ -147,6 +247,9 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_MARKERS]: "#dc2626",
   [LAYER_UNDERLAY]: "#7b8290",
   [LAYER_SHAPES]: "#131313",
+  [LAYER_CLOUDS]: "#dc2626",
+  [LAYER_WIPEOUTS]: "#7b8290",
+  [LAYER_PICTURES]: "#0891b2",
   [LAYER_DIMENSIONS]: "#7c3aed",
   [LAYER_WALLS]: "#3f3f46",
   [LAYER_OPENINGS]: "#0f766e",
@@ -156,6 +259,15 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_DORI]: "#0891b2",
   [LAYER_PLAN_LEGEND]: "#4b5563",
   [LAYER_PATHWAYS]: "#ea580c",
+  [LAYER_HOME_RUNS]: "#16324f",
+  [LAYER_TAGS]: "#131313",
+  [LAYER_VIEWS]: "#2f6fde",
+  [LAYER_SCHEDULE_TABLE]: "#4b5563",
+  [LAYER_PLAN_FURNITURE]: "#4b5563",
+  [LAYER_EXISTING]: "#7b8290",
+  [LAYER_RELOCATE]: "#0f766e",
+  [LAYER_DEMOLITION]: "#dc2626",
+  [LAYER_FUTURE]: "#a16207",
 };
 
 /** True when the Layer is marked Don't print: shown on the desk, left out of the issued PDF. */
@@ -322,4 +434,24 @@ export function parseSheetLayerStates(value: unknown): SheetLayerState[] {
       locked: item.locked === true,
     };
   });
+}
+
+/**
+ * A Device an older job left on Annotations because its Category had no Layer then (data outlets, solar, radios,
+ * sensors) goes onto its Category's Layer when the job opens. One he moved by hand to another Layer stays.
+ */
+export function withCategoryLayers<D extends { readonly blockId: string; readonly layerId: string }>(
+  devices: readonly D[],
+  blocks: readonly { readonly id: string; readonly categoryId: string | null }[],
+): D[] {
+  const categoryOf = new Map(blocks.map((block) => [block.id, block.categoryId]));
+  let moved = false;
+  const next = devices.map((device) => {
+    if (device.layerId !== LAYER_SHAPES) return device;
+    const layerId = layerIdForCategory(categoryOf.get(device.blockId));
+    if (layerId === LAYER_SHAPES) return device;
+    moved = true;
+    return { ...device, layerId };
+  });
+  return moved ? next : (devices as D[]);
 }

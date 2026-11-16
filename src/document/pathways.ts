@@ -1,5 +1,5 @@
 import { distance, projectOnSegment, type Point } from "./geom.ts";
-import { LAYER_PATHWAYS } from "./layers.ts";
+import { LAYER_HOME_RUNS, LAYER_PATHWAYS } from "./layers.ts";
 import { pageScaleOf, scaleOfLabel } from "./scale.ts";
 import type { Sheet } from "./sheet.ts";
 
@@ -14,7 +14,12 @@ import type { Sheet } from "./sheet.ts";
  * and cable tray (with a width). A home run's last point is the closet end.
  */
 
-export { LAYER_PATHWAYS };
+export { LAYER_HOME_RUNS, LAYER_PATHWAYS };
+
+/** The Layer a new route of this kind goes on: a home run on Home runs, every other route on Pathways. */
+export function pathwayLayerFor(kind: string): string {
+  return kind === "homeRun" ? LAYER_HOME_RUNS : LAYER_PATHWAYS;
+}
 
 export type PathwayKind = "homeRun" | "conduit" | "jHooks" | "tray";
 export const PATHWAY_KINDS: readonly PathwayKind[] = ["homeRun", "conduit", "jHooks", "tray"];
@@ -121,7 +126,8 @@ export function parsePathway(value: unknown): Pathway | null {
   return {
     id: value.id,
     kind: value.kind,
-    layerId: typeof value.layerId === "string" && value.layerId ? value.layerId : LAYER_PATHWAYS,
+    // A home run an older job kept on Pathways moves to Home runs; one he put on his own Layer stays there.
+    layerId: typeof value.layerId === "string" && value.layerId && value.layerId !== LAYER_PATHWAYS ? value.layerId : pathwayLayerFor(value.kind),
     points: points as Point[],
     ...(size ? { size } : {}),
     ...(toLabel ? { toLabel } : {}),

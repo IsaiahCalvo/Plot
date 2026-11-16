@@ -97,7 +97,7 @@ describe("each Plot Layer is a layer in the issued PDF", () => {
   it("names one PDF layer per Layer the Sheet draws on, all on, in the job's order", async () => {
     const read = await readPdf(await renderIssuePdf(richPlan()));
     const names = read.layers.map((layer) => layer.name);
-    for (const name of ["Cameras", "WAPs", "Keynotes", "Keynote symbols", "Annotations", "Dimensions", "Walls", "Openings", "Locations", "Pathways"]) expect(names).toContain(name);
+    for (const name of ["Cameras", "WAPs", "Keynotes", "Keynote symbols", "Annotations", "Dimensions", "Walls", "Openings", "Locations", "Home runs"]) expect(names).toContain(name);
     expect(read.layers.every((layer) => layer.on)).toBe(true);
     // The Layers panel's order: Cameras before WAPs before Notes before Walls.
     expect(names.indexOf("Cameras")).toBeLessThan(names.indexOf("WAPs"));
@@ -109,7 +109,8 @@ describe("each Plot Layer is a layer in the issued PDF", () => {
     const read = await readPdf(await renderIssuePdf(richPlan()));
     expect(layerOf(read, 0, "C-1-01")).toEqual(["Cameras"]);
     expect(layerOf(read, 0, "Library 103")).toEqual(["Locations"]);
-    expect(layerOf(read, 0, "IDF-1")).toEqual(["Pathways"]);
+    // A home run draws on its own Layer, apart from conduit and tray on Pathways (layers piece 4).
+    expect(layerOf(read, 0, "IDF-1")).toEqual(["Home runs"]);
     expect(layerOf(read, 0, "Verify mounting height.")).toEqual(["Keynotes"]);
     // A keyed note: its number in the Marker's oval on the plan, and again beside the note in the list.
     const numbers = read.words[0]!.filter((word) => /^\d+$/.test(word.text.trim())).map((word) => word.layer);
@@ -121,9 +122,9 @@ describe("each Plot Layer is a layer in the issued PDF", () => {
   });
 
   it("leaves a Layer hidden on the Sheet out of the PDF, as it never prints", async () => {
-    const doc = apply(richPlan(), { type: "setSheetLayerHidden", sheetId: S, layerId: "layer-pathways", hidden: true });
+    const doc = apply(richPlan(), { type: "setSheetLayerHidden", sheetId: S, layerId: "layer-home-runs", hidden: true });
     const read = await readPdf(await renderIssuePdf(doc));
-    expect(read.layers.map((layer) => layer.name)).not.toContain("Pathways");
+    expect(read.layers.map((layer) => layer.name)).not.toContain("Home runs");
     expect(read.layers.map((layer) => layer.name)).not.toContain("View cones");
     expect(read.words[0]!.some((word) => word.text.includes("IDF-1"))).toBe(false);
   });

@@ -1,3 +1,4 @@
+import { isLayerHidden, LAYER_PLAN_FURNITURE } from "./layers.ts";
 import type { Prim } from "./typical-gen/geometry.ts";
 import { contentHash, inkBox, type GeneratedColumn } from "./typical-drawing.ts";
 import { allSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
@@ -191,6 +192,8 @@ function keyViewPrims(sheet: Sheet, view: KeyPlanView): Prim[] {
 
 /** The furniture's drawing, placed in the Sheet's Viewport, or null when the Sheet has none. `keyView` is the key plan's view of the floor, when it has one, for the desk and the PDF to paint the plan under it. */
 export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y: number; column: GeneratedColumn; keyView?: KeyPlanView } | null {
+  // The plan furniture Layer off: no arrow, bar scale or key plan, on the desk or on paper.
+  if (isLayerHidden(sheet.layerStates, LAYER_PLAN_FURNITURE)) return null;
   const deg = northDegOf(sheet);
   const keys = keyPlanSheets(document, sheet);
   // A plan marked not to scale prints no bar: a bar says the drawing can be measured (`Sheet.notToScale`).

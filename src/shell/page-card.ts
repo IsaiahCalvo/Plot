@@ -17,7 +17,7 @@ import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { plotBusy, printDraftNow } from "./print-draft-slot.ts";
 import { CABLE_ROUNDINGS, CABLE_ROUNDING_WORDS, roundingOf, SLACK_FT } from "../document/pathways.ts";
-import { isLayerHidden, LAYER_COVERAGE, LAYER_DORI, LAYER_PLAN_LEGEND, LAYER_VIEW_CONES } from "../document/layers.ts";
+import { isDeviceHidden, isLayerHidden, LAYER_COVERAGE, LAYER_DORI, LAYER_PLAN_LEGEND, LAYER_VIEW_CONES } from "../document/layers.ts";
 import { deviceCoverage } from "../document/range-resolve.ts";
 
 /**
@@ -185,6 +185,8 @@ export function coverageShowHtml(document: PlotDocument, sheet: Sheet): string {
   let gear = 0;
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
+    // A Device on a hidden Layer draws no cone or reach, so it is not counted (Existing hidden: "Camera views (2)").
+    if (isDeviceHidden(sheet.layerStates, device)) continue;
     if (cameraBlocks.has(device.blockId)) cameras += 1;
     else if (deviceCoverage(document, device)) gear += 1;
   }

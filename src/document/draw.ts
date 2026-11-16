@@ -7,7 +7,7 @@ import { fitTextGeom } from "./print-text.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
 import { splineCubics, splinePoints, type SplineKnots, type SplineMethod } from "./spline.ts";
-import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
+import { isLayerLocked, LAYER_CLOUDS, LAYER_PICTURES, LAYER_SHAPES } from "./layers.ts";
 import {
   constrainSegmentTo15,
   distance,
@@ -241,7 +241,7 @@ export function drawPictureOn(
   if (!(input.widthPx >= 1 && input.heightPx >= 1)) throw new Error("Plot can't read that picture's size.");
   const shape: Shape = {
     id: input.id ?? crypto.randomUUID(),
-    layerId: LAYER_SHAPES,
+    layerId: LAYER_PICTURES,
     // A picture prints no outline (print-shapes.ts paints only its pixels).
     stroke: strokeOf(),
     geom: {
@@ -411,7 +411,7 @@ export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: 
   const revision = cleanRevision(input.revision);
   const shape: Shape = {
     id: crypto.randomUUID(),
-    layerId: LAYER_SHAPES,
+    layerId: LAYER_CLOUDS,
     stroke: strokeOf(input.stroke),
     geom: { kind: "cloud", a, b },
     ...(revision ? { revision } : {}),

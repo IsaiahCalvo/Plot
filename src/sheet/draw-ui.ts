@@ -3,7 +3,7 @@ import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./e
 import { editSession, promptNow } from "./edit-state.ts";
 import type { Device } from "../document/device.ts";
 import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
-import { isLayerHidden } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden, isShapeHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
 import { selectionItems, type PickItem } from "../document/select.ts";
 
@@ -1036,7 +1036,7 @@ export function renderShapeLayerHtml(input: {
   const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom, under) : "";
   const sceneCasing = cased ? wallSceneCasingSvg(scene, input.sheet, input.pxPerIn, (weightIn) => casingWidth(weightIn, input.pxPerIn, zoom)) : "";
   // Wipeouts paint in their own layer right over the plan (renderWipeoutLayerHtml), under everything Plot draws.
-  const shown = input.sheet.shapes.filter((shape) => !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId));
+  const shown = input.sheet.shapes.filter((shape) => !shape.wipeout && !isShapeHidden(input.sheet, shape));
   // The picked Shape's handles paint after every Shape, not inside its own
   // mark: a Shape drawn later lay over them, so a press on the rotate handle
   // or a corner that sat on a neighbour picked the neighbour (drag trace,
@@ -1609,7 +1609,7 @@ function deviceUnder(sheet: Sheet, devices: readonly Device[], cursor: Point): P
   for (let i = devices.length - 1; i >= 0; i -= 1) {
     const device = devices[i]!;
     const at = device.placement;
-    if (at.kind !== "placed" || at.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (at.kind !== "placed" || at.sheetId !== sheet.id || isDeviceHidden(sheet.layerStates, device)) continue;
     if (Math.abs(cursor.xIn - at.xIn) <= at.widthIn / 2 && Math.abs(cursor.yIn - at.yIn) <= at.heightIn / 2) return { xIn: at.xIn, yIn: at.yIn };
   }
   return null;

@@ -33,7 +33,7 @@ import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedu
 import { deviceField } from "./device.ts";
 import { SPOT_BY_OWNER } from "./set-check.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
-import { isLayerHidden, type Layer } from "./layers.ts";
+import { isLayerHidden, type Layer, isDeviceHidden, statusLayerOf } from "./layers.ts";
 import { geomBox } from "./shapes.ts";
 import { textInkBoxes } from "./text-ink.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
@@ -406,9 +406,12 @@ function offPlan(devices: readonly Device[], sheets: readonly Sheet[], layers: r
     const groups = new Map<string, Device[]>();
     for (const device of devices) {
       if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
-      const noPrint = layers.some((layer) => layer.id === device.layerId && layer.noPrint === true);
-      if (!noPrint && !isLayerHidden(own, device.layerId)) continue;
-      groups.set(device.layerId, [...(groups.get(device.layerId) ?? []), device]);
+      // A status Layer (Existing, Demolition) hidden or set not to print takes its Devices off too: name that Layer.
+      const status = statusLayerOf(device);
+      const off = (id: string | null) => !!id && (isLayerHidden(own, id) || layers.some((layer) => layer.id === id && layer.noPrint === true));
+      if (!off(device.layerId) && !off(status)) continue;
+      const key = off(status) ? status! : device.layerId;
+      groups.set(key, [...(groups.get(key) ?? []), device]);
     }
     for (const [layerId, group] of groups) {
       const layer = layers.find((item) => item.id === layerId);
@@ -830,7 +833,7 @@ function devicesUnderNotes(devices: readonly Device[], sheet: Sheet): Device[] {
   return devices
     .filter((device) => {
       const p = device.placement;
-      if (p.kind !== "placed" || p.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) return false;
+      if (p.kind !== "placed" || p.sheetId !== sheet.id || isDeviceHidden(sheet.layerStates, device)) return false;
       return p.xIn + p.widthIn / 2 > x0 && p.xIn - p.widthIn / 2 < x0 + words.widthIn && p.yIn + p.heightIn / 2 > y0 && p.yIn - p.heightIn / 2 < y0 + words.heightIn;
     })
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -839,7 +842,7 @@ function devicesUnderNotes(devices: readonly Device[], sheet: Sheet): Device[] {
 /** Text boxes on a plan with the Devices whose symbol's middle they cover, in tag order: one entry a box. */
 function devicesUnderText(devices: readonly Device[], sheet: Sheet): { words: string; devices: Device[] }[] {
   if (sheet.kind !== "plan") return [];
-  const here = devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, device.layerId));
+  const here = devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && !isDeviceHidden(sheet.layerStates, device));
   if (here.length === 0) return [];
   const out: { words: string; devices: Device[] }[] = [];
   for (const shape of sheet.shapes) {

@@ -156,7 +156,8 @@ function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: num
 
 export function renderPathwayLayerHtml(input: { document: PlotDocument; sheet: Sheet; pxPerIn: number; zoom?: number; overFrom?: { document: PlotDocument; sheet: Sheet } }): string {
   const { document, sheet, pxPerIn: px } = input;
-  if (!sheet.pathways?.length || isLayerHidden(sheet.layerStates, LAYER_PATHWAYS)) return "";
+  // Each route keeps to its own Layer (Pathways, Home runs): the scene leaves the hidden ones out.
+  if (!sheet.pathways?.some((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId))) return "";
   const zoom = input.zoom ?? 1;
   const view = viewportBoxInches(sheet);
   const box = `viewBox="0 0 ${view.w * px} ${view.h * px}"`;

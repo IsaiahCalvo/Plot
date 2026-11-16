@@ -2,7 +2,7 @@ import { slot } from "../shell/paint-slots.ts";
 import "../styles/enlarged-plans.css";
 import { kitHandlesHtml } from "./kit-html.ts";
 import { findBlock, type Device, type Stencil } from "../document/device.ts";
-import { isLayerHidden } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden, LAYER_VIEWS } from "../document/layers.ts";
 import type { Sheet } from "../document/sheet.ts";
 import type { Closet } from "../document/links/types.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
@@ -76,7 +76,7 @@ function devicesHtml(host: ViewHost, sheet: Sheet, vp: PlotViewport, px: number)
   return host.devices
     .flatMap((device) => {
       const p = device.placement;
-      if (p.kind !== "placed" || p.sheetId !== sheet.id || isLayerHidden(seen.layerStates, device.layerId) || !viewShows(vp, p)) return [];
+      if (p.kind !== "placed" || p.sheetId !== sheet.id || isDeviceHidden(seen.layerStates, device) || !viewShows(vp, p)) return [];
       if (!findBlock(host.stencil, device.blockId)) return [];
       const at = planToPaper(vp, p);
       const left = (at.xIn - vp.frame.xIn - p.widthIn / 2) * px;
@@ -150,6 +150,8 @@ function shapeHtml(vp: PlotViewport, px: number, picked: boolean): string {
  * it, and in the main view's picture while he works in an added view.
  */
 export function calloutsSvgHtml(sheet: Sheet, pxPerIn: number): string {
+  // The Enlarged views Layer off: no callout either, as in print (print-enlarged.ts drawEnlargedPlans).
+  if (isLayerHidden(sheet.layerStates, LAYER_VIEWS)) return "";
   const prims = sheetCalloutPrims(sheet);
   if (prims.length === 0) return "";
   const box = viewportBoxInches(sheet);
@@ -206,8 +208,10 @@ export function renderEnlargedPlansHtml(input: {
           : `${viewBoxHtml(input.sheet, main, px, planHtml + calloutsSvgHtml(input.sheet, px), size)}<div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, main, px)}</div>`)
       }</div>`
     : "";
+  // The Enlarged views Layer off: the added views go (one he is working in stays live).
+  const viewsOff = isLayerHidden(input.sheet.layerStates, LAYER_VIEWS);
   const added = views
-    .slice(1)
+    .slice(viewsOff ? views.length : 1)
     .map((vp, index) => ({ vp, index }))
     .filter(({ vp }) => vp.id !== input.liveId)
     .map(({ vp, index }) => {

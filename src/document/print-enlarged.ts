@@ -1,6 +1,6 @@
 import type { Device } from "./device.ts";
 import type { EnlargedPlan } from "./enlarged-plans.ts";
-import { isLayerHidden, setLayerStateOn } from "./layers.ts";
+import { isLayerHidden, setLayerStateOn, isDeviceHidden, LAYER_VIEWS } from "./layers.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { drawDevices } from "./print-devices.ts";
 import { SHAPE_TEXT_PT } from "./print-text.ts";
@@ -52,7 +52,7 @@ export function devicesInView(devices: readonly Device[], sheet: Sheet, vp: Plot
   const seen = sheetSeenBy(sheet, vp);
   return devices.flatMap((device) => {
     const p = device.placement;
-    if (p.kind !== "placed" || p.sheetId !== sheet.id || isLayerHidden(seen.layerStates, device.layerId) || !viewShows(vp, p)) return [];
+    if (p.kind !== "placed" || p.sheetId !== sheet.id || isDeviceHidden(seen.layerStates, device) || !viewShows(vp, p)) return [];
     const at = planToPaper(vp, p);
     const turn = ((device.rotationDeg ?? 0) + vp.rotationDeg) % 360;
     // drawDevices adds the Viewport's corner back; take it off here.
@@ -167,6 +167,8 @@ export function wordsAtPaperSize(sheet: Sheet, k: number): Sheet {
  * scale under it, Schneider style.
  */
 export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument, sheet: Sheet, drawPlan: DrawPlanContent | null): void {
+  // The Enlarged views Layer off: no added view, frame, title or callout prints.
+  if (isLayerHidden(sheet.layerStates, LAYER_VIEWS)) return;
   // The callouts belong to the main plan: inside its clip, under the views.
   const callouts = sheetCalloutPrims(sheet);
   if (callouts.length) {

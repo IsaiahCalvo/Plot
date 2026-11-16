@@ -1,6 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import { closetsOf } from "../document/links/types.ts";
-import { isLayerHidden } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden } from "../document/layers.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { tagRank } from "../sheet/find-search.ts";
 import type { Command } from "./command-registry.ts";
@@ -67,7 +67,7 @@ export function hiddenDeviceWords(document: PlotDocument, deviceId: string): str
   if (!device || device.placement.kind !== "placed") return null;
   const sheetId = device.placement.sheetId;
   const sheet = allSheets(document).find((item) => item.id === sheetId);
-  if (!sheet || !isLayerHidden(sheet.layerStates, device.layerId)) return null;
+  if (!sheet || !isDeviceHidden(sheet.layerStates, device)) return null;
   const layer = document.layers.find((item) => item.id === device.layerId)?.name ?? device.layerId;
   return `${device.name} is on the ${layer} Layer, hidden on ${drawingNumber(sheet.id)}. Show ${layer} in the Layers panel to see it.`;
 }

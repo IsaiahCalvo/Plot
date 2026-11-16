@@ -1,4 +1,4 @@
-import { isLayerHidden, isLayerLocked, layerColor, LAYER_COVERAGE } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, layerColor, LAYER_COVERAGE, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { RangePoint } from "../document/range-geometry.ts";
 import { coverageGapsOn, coverageGapText } from "../document/range-checks.ts";
@@ -41,13 +41,13 @@ export function renderRangeLayerHtml(input: { document: PlotDocument; sheet: She
   let handle = "";
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
-    if (isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (isDeviceHidden(sheet.layerStates, device)) continue;
     const shape = deviceCoverageShape(document, sheet, device);
     if (!shape) continue;
     const chosen = picked.has(device.id) && picked.size === 1;
     const kind = shape.coverage.kind;
     shapes.push(`<path class="range-shape is-${kind}${chosen ? " is-picked" : ""}" data-range-device="${esc(device.id)}" d="${ringPath(shape.polygon, px)}" />`);
-    const free = !isLayerLocked(sheet.layerStates, LAYER_COVERAGE) && !isLayerLocked(sheet.layerStates, device.layerId);
+    const free = !isLayerLocked(sheet.layerStates, LAYER_COVERAGE) && !isDeviceLocked(sheet.layerStates, device);
     if (chosen && free && kind === "beam") {
       const ax = shape.apex.xIn * px;
       const ay = shape.apex.yIn * px;

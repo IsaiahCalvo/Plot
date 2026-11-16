@@ -1,7 +1,7 @@
 import type { Device } from "./device.ts";
 import { isWork } from "./device-status.ts";
 import type { SetWarning } from "./issue-checks.ts";
-import { isLayerHidden, LAYER_VIEW_CONES } from "./layers.ts";
+import { isLayerHidden, LAYER_VIEW_CONES, isDeviceHidden } from "./layers.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { drawingNumber, SET_WIDE_TITLE_FIELDS, type Sheet } from "./sheet.ts";
@@ -55,7 +55,7 @@ export function camerasWithNoView(host: { readonly devices: readonly Device[] },
     // A site Sheet with no plan under it is blank paper on purpose (Camden's pole Sheet).
     if (sheet.kind !== "plan" || !sheet.viewport.underlay || isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES)) continue;
     const blind = host.devices.filter((device) => {
-      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) return false;
+      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || isDeviceHidden(sheet.layerStates, device)) return false;
       return aimOptics(document, device).kind === "lens" && !deviceViewCone(document, sheet, device);
     });
     if (blind.length > 0) out.push({ kind: "noView", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: blind.map((device) => device.name), deviceId: blind[0]!.id });

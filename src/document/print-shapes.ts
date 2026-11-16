@@ -1,6 +1,6 @@
 import { MATCH_LINE_WEIGHT_IN } from "./match-lines.ts";
 import type { PlanTextBox } from "./plan-text.ts";
-import { isLayerHidden } from "./layers.ts";
+import { isLayerHidden, isShapeHidden } from "./layers.ts";
 import { textBackgroundOf } from "./text-background.ts";
 import { textCentered, textRegular, textSizeOf } from "./text-size.ts";
 import { HALO_COLOR } from "./halo.ts";
@@ -239,7 +239,7 @@ export function drawWipeouts(page: PdfPageBuilder, sheet: Sheet): void {
 
 export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "strokes" | "text" = "all", planText?: readonly PlanTextBox[], devices?: Parameters<typeof wordsAndGlyphs>[2]): void {
   // A Zone divider is an editing guide, as in Rayon: the Zones it splits print, it does not.
-  const shapes = sheet.shapes.filter((shape) => shape.geom.kind !== "divider" && !isLayerHidden(sheet.layerStates, shape.layerId));
+  const shapes = sheet.shapes.filter((shape) => shape.geom.kind !== "divider" && !isShapeHidden(sheet, shape));
   if (shapes.length === 0) {
     return;
   }

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyAction, createProject, inspectIssuePdf, renderIssuePdf } from "../src/document/index.ts";
-import { LAYER_SHAPES } from "../src/document/layers.ts";
+import { LAYER_SHAPES, LAYER_CLOUDS } from "../src/document/layers.ts";
 import { n, rgb } from "../src/document/pdf-write.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { wrapShapeText } from "../src/document/print-text.ts";
@@ -102,7 +102,8 @@ describe("Issue prints drawn Shapes", () => {
 
   it("leaves out Shapes on a hidden layer", async () => {
     const doc = apply(floorDoc(), KINDS.map((k) => k.action));
-    const hidden = apply(doc, [{ type: "setSheetLayerHidden", sheetId: S, layerId: LAYER_SHAPES, hidden: true }]);
+    // A cloud sits on its own Clouds Layer now (layers-gap.md), so both go off.
+    const hidden = apply(doc, [LAYER_SHAPES, LAYER_CLOUDS].map((layerId) => ({ type: "setSheetLayerHidden" as const, sheetId: S, layerId, hidden: true })));
     const stream = await content(hidden);
     for (const kind of KINDS) {
       expect(stream).not.toContain(strokeOp(kind.color));

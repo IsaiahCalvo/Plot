@@ -1,4 +1,4 @@
-import { isLayerHidden, isLayerLocked, layerColor, LAYER_VIEW_CONES } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, layerColor, LAYER_VIEW_CONES, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
@@ -49,7 +49,7 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
   let handle = "";
   for (const device of document.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
-    if (isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (isDeviceHidden(sheet.layerStates, device)) continue;
     const cone = deviceViewCone(document, sheet, device);
     if (!cone) continue;
     // By model, and by head on a multi-lens camera, as System Surveyor's surveys color them (view-cone-colors.ts).
@@ -76,7 +76,7 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
     [...(cone.bands ?? [])].reverse().forEach((band, index) => {
       fans.push(`<path class="view-cone-band" data-cone-band="${band.purpose}" style="--cone:${esc(oneColor ? colors[0]! : color)};fill-opacity:${(tones?.bands[index] ?? 0.13).toFixed(3)}" d="${band.polygons.map((ring) => ringPath(ring, px)).join("")}"><title>${esc(band.label)}: to ${Math.round(band.reachM * 3.28084)} ft</title></path>`);
     });
-    const free = !isLayerLocked(sheet.layerStates, LAYER_VIEW_CONES) && !isLayerLocked(sheet.layerStates, device.layerId);
+    const free = !isLayerLocked(sheet.layerStates, LAYER_VIEW_CONES) && !isDeviceLocked(sheet.layerStates, device);
     if (chosen && free) {
       const zoom = input.zoom ?? 1;
       const r = handleSize(ROTATE_R_PX, zoom);

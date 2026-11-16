@@ -1,11 +1,12 @@
 import { MIN_SEGMENT_IN, requirePoint, samePoint, type Point } from "./geom.ts";
-import { isLayerLocked } from "./layers.ts";
+import { isLayerLocked, LAYER_HOME_RUNS } from "./layers.ts";
 import {
   defaultSize,
   devicesNearRoute,
   isPathwayKind,
   kindHasSize,
   LAYER_PATHWAYS,
+  pathwayLayerFor,
   polylineLengthIn,
   type Pathway,
   type PathwayKind,
@@ -61,11 +62,16 @@ export function isPathwayAction(action: { readonly type: string }): action is Pa
 
 type PlacedLike = Parameters<typeof devicesNearRoute>[1][number];
 
-function refuseLocked(sheet: Sheet): void {
-  if (isLayerLocked(sheet.layerStates, LAYER_PATHWAYS)) {
+function refuseLocked(sheet: Sheet, layerIds: readonly string[] = [LAYER_PATHWAYS]): void {
+  if (layerIds.some((id) => id === LAYER_HOME_RUNS && isLayerLocked(sheet.layerStates, id))) {
+    throw new Error("The Home runs Layer is locked on this Page. Unlock it in Layers first.");
+  }
+  if (layerIds.some((id) => id !== LAYER_HOME_RUNS && isLayerLocked(sheet.layerStates, id))) {
     throw new Error("The Pathways Layer is locked on this Page. Unlock it in Layers first.");
   }
 }
+
+const layersOf = (sheet: Sheet, ids: ReadonlySet<string>): string[] => (sheet.pathways ?? []).filter((item) => ids.has(item.id)).map((item) => item.layerId);
 
 /** Two or more points on the canvas, with repeats dropped, and some length to them. */
 function cleanPoints(sheet: Sheet, points: readonly Point[]): Point[] {
@@ -127,7 +133,7 @@ function onlyHere(ids: readonly string[], devices: readonly PlacedLike[], sheetI
 }
 
 export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], action: Extract<PathwayAction, { type: "drawPathway" }>): Sheet {
-  refuseLocked(sheet);
+  refuseLocked(sheet, [pathwayLayerFor(action.kind)]);
   if (!isPathwayKind(action.kind)) throw new Error("Pick a pathway kind");
   const points = cleanPoints(sheet, action.points);
   const clicked = onlyHere(action.deviceIds ?? [], devices, sheet.id);
@@ -139,7 +145,7 @@ export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
   const pathway = shaped({
     id: action.id ?? crypto.randomUUID(),
     kind: action.kind,
-    layerId: LAYER_PATHWAYS,
+    layerId: pathwayLayerFor(action.kind),
     points,
     size: action.size ?? defaultSize(action.kind),
     toLabel: action.toLabel,
@@ -152,17 +158,20 @@ export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
 }
 
 export function editPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], action: Extract<PathwayAction, { type: "editPathway" }>): Sheet {
-  refuseLocked(sheet);
   const current = (sheet.pathways ?? []).find((item) => item.id === action.pathwayId);
   if (!current) throw new Error("That pathway is gone");
   const patch = action.patch;
   if (patch.kind !== undefined && !isPathwayKind(patch.kind)) throw new Error("Pick a pathway kind");
   const kind = patch.kind ?? current.kind;
+  // A route on its kind's own Layer follows a new kind there (a conduit made a home run goes to Home runs).
+  const layerId = current.layerId === pathwayLayerFor(current.kind) ? pathwayLayerFor(kind) : current.layerId;
+  refuseLocked(sheet, [current.layerId, layerId]);
   // A new kind with a size starts at its stock size, not the old kind's.
   const size = patch.size !== undefined ? patch.size : kind !== current.kind ? defaultSize(kind) : current.size;
   const next = shaped({
     ...current,
     kind,
+    layerId,
     points: patch.points ? cleanPoints(sheet, patch.points) : current.points,
     size,
     toLabel: patch.toLabel !== undefined ? patch.toLabel : current.toLabel,
@@ -185,7 +194,7 @@ function labelSpot(sheet: Sheet, raw: Point): Point {
 
 /** Delete with the Pathway picked. The Sheet loses the field when it was the last. */
 export function deletePathwayOn(sheet: Sheet, pathwayId: string): Sheet {
-  refuseLocked(sheet);
+  refuseLocked(sheet, layersOf(sheet, new Set([pathwayId])));
   const rest = (sheet.pathways ?? []).filter((item) => item.id !== pathwayId);
   if (rest.length > 0) return { ...sheet, pathways: rest };
   const { pathways: _gone, ...bare } = sheet;
@@ -203,7 +212,7 @@ export function applyPathwayAction(sheet: Sheet, devices: readonly PlacedLike[],
 export function carryPathwaysOn(sheet: Sheet, pathwayIds: readonly string[], to: (point: Point) => Point): Sheet {
   const wanted = new Set(pathwayIds);
   if (wanted.size === 0 || !sheet.pathways?.some((item) => wanted.has(item.id))) return sheet;
-  refuseLocked(sheet);
+  refuseLocked(sheet, layersOf(sheet, wanted));
   const view = viewportBoxInches(sheet);
   const keep = (point: Point): Point => ({ xIn: Math.min(view.w + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.xIn)), yIn: Math.min(view.h + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.yIn)) });
   return { ...sheet, pathways: sheet.pathways.map((item) => (wanted.has(item.id) ? { ...item, points: item.points.map((point) => keep(to(point))), ...(item.labelAt ? { labelAt: keep(to(item.labelAt)) } : {}) } : item)) };
@@ -217,7 +226,7 @@ export function carryPathwaysOn(sheet: Sheet, pathwayIds: readonly string[], to:
  */
 export function copyPathwaysOn(sheet: Sheet, pathways: readonly Pathway[], to: (point: Point) => Point, copyOf: ReadonlyMap<string, string>): { sheet: Sheet; made: string[] } {
   if (pathways.length === 0) return { sheet, made: [] };
-  refuseLocked(sheet);
+  refuseLocked(sheet, pathways.map((item) => item.layerId));
   const view = viewportBoxInches(sheet);
   const keep = (point: Point): Point => ({ xIn: Math.min(view.w + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.xIn)), yIn: Math.min(view.h + CANVAS_REACH_IN, Math.max(-CANVAS_REACH_IN, point.yIn)) });
   const made = pathways.map((pathway) => ({

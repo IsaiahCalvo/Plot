@@ -1,5 +1,5 @@
 import { constrainSegmentTo15, type Point } from "../document/geom.ts";
-import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, isDeviceHidden } from "../document/layers.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { nearestOnPolyline, type Pathway } from "../document/pathways.ts";
@@ -51,7 +51,7 @@ function deviceAt(document: PlotDocument, sheet: Sheet, point: Point): { id: str
   for (let i = document.devices.length - 1; i >= 0; i -= 1) {
     const device = document.devices[i]!;
     const at = device.placement;
-    if (at.kind !== "placed" || at.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId)) continue;
+    if (at.kind !== "placed" || at.sheetId !== sheet.id || isDeviceHidden(sheet.layerStates, device)) continue;
     if (Math.abs(point.xIn - at.xIn) <= at.widthIn / 2 && Math.abs(point.yIn - at.yIn) <= at.heightIn / 2) return { id: device.id, at: { xIn: at.xIn, yIn: at.yIn } };
   }
   return null;
