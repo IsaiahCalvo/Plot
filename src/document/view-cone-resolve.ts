@@ -1,4 +1,4 @@
-import { deviceField, type Block, type Device } from "./device.ts";
+import { BY_OTHERS_CAMERA_BLOCK_ID, deviceField, type Block, type Device } from "./device.ts";
 import { isLayerHidden, LAYER_DORI } from "./layers.ts";
 import { parseHeightIn } from "./systems/clock-heights.ts";
 import { pageScaleOf } from "./scale.ts";
@@ -119,7 +119,8 @@ export function aimOptics(document: Doc, device: Device): CameraOptics {
   if (optics.kind === "noLens") return { kind: "lens", product: `${optics.product} (90° lens assumed)`, lens: ASSUMED_LENS, heightM: null, assumed: true };
   if (optics.kind !== "none") return optics;
   const block = document.stencil.blocks.find((item) => item.id === device.blockId);
-  return block?.categoryId === "cameras" ? { kind: "lens", product: ASSUMED_CAMERA, lens: ASSUMED_LENS, heightM: null, assumed: true } : optics;
+  // A camera by others draws no cone and is asked for none: nobody here aims it (Perth Amboy Housing, job 151 gap 3).
+  return block?.categoryId === "cameras" && block.id !== BY_OTHERS_CAMERA_BLOCK_ID ? { kind: "lens", product: ASSUMED_CAMERA, lens: ASSUMED_LENS, heightM: null, assumed: true } : optics;
 }
 
 /** The Sheet's plan scale (paper inches per real inch), or null when it has none. */

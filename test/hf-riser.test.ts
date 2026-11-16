@@ -7,6 +7,9 @@ import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { issueWarnings } from "../src/agent/issue-warnings.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
+import { legendRows } from "../src/document/front-data.ts";
+import { aimOptics, deviceViewCone } from "../src/document/view-cone-resolve.ts";
+import { allSheets } from "../src/document/sheet.ts";
 
 let root = "";
 const JOB = "Riser";
@@ -64,16 +67,16 @@ describe("the riser's status checklist", { timeout: 120000 }, () => {
   });
 });
 
-describe("Existing Camera (by others)", { timeout: 120000 }, () => {
+describe("Existing camera (by others)", { timeout: 120000 }, () => {
   it("is a Camera Block of a new job's stencil with no Typical", async () => {
     const blocks = (await ok("block", "list", JOB)) as { block: string; category?: string; typical?: string | null }[];
-    const block = (Array.isArray(blocks) ? blocks : (blocks as any).blocks).find((b: any) => b.block === "Existing Camera (by others)");
+    const block = (Array.isArray(blocks) ? blocks : (blocks as any).blocks).find((b: any) => b.block === "Existing camera (by others)");
     expect(block).toBeTruthy();
     expect(block.typical ?? null).toBeNull();
   });
 
   it("starts Existing, buys nothing, asks nothing, and draws as existing on the riser", async () => {
-    await ok("device", "add", JOB, "--block", "Existing Camera (by others)", "--sheet", "B01", "--at", "11,5");
+    await ok("device", "add", JOB, "--block", "Existing camera (by others)", "--sheet", "B01", "--at", "11,5");
     const doc = docOf();
     const cam = doc.devices.find((d) => d.blockId === "block-c-by-others")!;
     expect(cam.status).toBe("existing");
@@ -85,5 +88,16 @@ describe("Existing Camera (by others)", { timeout: 120000 }, () => {
     const group = (await riser()).groups.find((g) => g.devices.includes(cam.name))!;
     expect(group.label).toMatch(/^To Existing Camera/);
     expect(group.cables).toBe("Existing");
+  });
+
+  it("draws no view cone, even aimed, and reads plainly on the Legend", async () => {
+    const before = docOf();
+    const cam = before.devices.find((d) => d.blockId === "block-c-by-others")!;
+    const aimed = { ...cam, view: { headingDeg: 90 } } as typeof cam;
+    const sheet = allSheets(before).find((s) => cam.placement.kind === "placed" && s.id === cam.placement.sheetId)!;
+    expect(aimOptics(before as never, aimed).kind).not.toBe("lens");
+    expect(deviceViewCone(before as never, sheet, aimed)).toBeNull();
+    const row = legendRows(before as never).find((r) => r.blockId === "block-c-by-others")!;
+    expect(row.name).toBe("Existing camera (by others)");
   });
 });

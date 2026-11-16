@@ -837,7 +837,7 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
       // An existing camera put in by others (Perth Amboy Housing, job 151 gap 3: 28 owner cameras drew as EDC's C on an
       // N2, screened). No Typical, so no cable, no parts and no spec questions; a Device of it starts Existing.
-      defaultBlock({ id: BY_OTHERS_CAMERA_BLOCK_ID, name: "Existing Camera (by others)", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
+      defaultBlock({ id: BY_OTHERS_CAMERA_BLOCK_ID, name: "Existing camera (by others)", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
       defaultBlock({ id: "block-cr", name: "CR", categoryId: "doors", seriesId: "series-cr", figure: "cardReader" }),
       // A wireless lock gateway or hub (Verkada WH32 for AL54 locks, Type M16; a Schlage GWE job sets M10): Perth Amboy and Plumsted added it by hand.
       defaultBlock({ id: "block-gw", name: "GW", categoryId: "doors", seriesId: "series-gw", figure: "equipment" }),
