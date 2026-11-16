@@ -162,7 +162,8 @@ describe("typing on a printed schedule Page, in the browser", () => {
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "after-worked-out-cell.png") });
     await card.locator("[data-sc-inline-go]").click();
     await expect.poll(() => card.count()).toBe(0);
-    await page.waitForFunction(() => /^Open Typical/.test("Open Typical") && Boolean(document.querySelector("[data-ty-open], .ty-detail, [data-typical-open]")), undefined, { timeout: 5000 }).catch(() => undefined);
+    // The Typicals pane opens on that Typical's editor.
+    await page.waitForSelector("[data-ty-editor-title]");
     expect(await dockOpen(page)).toBe(false);
     await page.context().close();
   }, 240_000);
@@ -184,7 +185,8 @@ describe("typing on a printed schedule Page, in the browser", () => {
     await page.waitForSelector(".sc-grid thead");
     const headers = await page.evaluate(() => [...document.querySelectorAll(".sc-grid thead td, .sc-grid thead th")].map((el) => el.textContent?.trim() ?? "").filter((text) => text && !/^\d+$/.test(text)));
     // The dock leads with the very columns N01 prints, in N01's order; its own inputs follow.
-    expect(headers.slice(0, printed.length)).toEqual(printed);
+    // (The Page wraps a long header onto two lines; the dock shows it on one.)
+    expect(headers.join(" ").startsWith(printed.join(" "))).toBe(true);
     await page.context().close();
   }, 240_000);
 
@@ -194,6 +196,9 @@ describe("typing on a printed schedule Page, in the browser", () => {
       await openSheet(page, sheet);
       const heads = await page.evaluate(() => [...document.querySelectorAll<SVGTextElement>("[data-desk] svg text.ds-text.is-bold")].map((el) => el.textContent?.trim() ?? ""));
       const want = heads.includes(header) ? header : heads[2]!;
+      // A table left open by the walk before (the job remembers it) is shut first.
+      if (await dockOpen(page)) await page.locator("[data-close-schedule]").first().click();
+      await expect.poll(() => dockOpen(page)).toBe(false);
       const at = await cellPoint(page, want, 1);
       await page.mouse.dblclick(at.x, at.y);
       await page.waitForSelector("input.sc-inline, .sc-inline-card");

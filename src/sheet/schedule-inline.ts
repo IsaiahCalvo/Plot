@@ -97,7 +97,13 @@ function editCell(desk: HTMLElement, sheet: Sheet, svg: SVGSVGElement, cell: Pri
   input.spellcheck = false;
   // The Page's own type size at this zoom, never smaller than the app's 12 px.
   const size = Math.max(12, (cell.row.typePt / 72) * box.scale);
-  Object.assign(input.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${Math.max(box.width, 72)}px`, height: `${Math.max(box.height, size + 8)}px`, fontSize: `${size}px` });
+  Object.assign(input.style, { left: `${box.left}px`, top: `${box.top}px`, height: `${Math.max(box.height, size + 8)}px`, fontSize: `${size}px` });
+  // At a far zoom a cell is narrower than its words: the input grows to show them all, as Excel's editor does.
+  const fit = (): void => {
+    input.style.width = `${Math.min(window.innerWidth - box.left - 8, Math.max(box.width, 120, input.value.length * size * 0.55 + 16))}px`;
+  };
+  fit();
+  input.addEventListener("input", fit);
   if (plan.picks?.length) {
     const list = document.createElement("datalist");
     list.id = "sc-inline-picks";
