@@ -1,0 +1,207 @@
+/**
+ * The interaction states' guard (docs/suite/SUITE-RULES.md "One look for every
+ * control"; Plot's audit: docs/ui/interaction-states-audit.md). A control that
+ * skips a step is a bug, so this fails when:
+ *
+ * - a clickable class in the CSS has no :hover rule, or no pressed look;
+ * - a :hover, :active or :focus-visible rule names a colour instead of a token;
+ * - the state tokens, or the one pressed rule in states.css, go missing.
+ *
+ * A class is clickable when its own rule sets `cursor: pointer` or `grab`, or
+ * when its name says so (`-btn`, `-row`, `-item`, `-tab` ...) and it sits on a
+ * control or already has a hover. Its pressed look is a rule of its own with
+ * :active, or the one rule in states.css, which reaches every <button>,
+ * <summary> and ARIA control: so a clickable class the templates put on a
+ * plain element (a <div> row, a <label>) must name its own.
+ */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { EXEMPT } from "./interaction-states-exempt.ts";
+
+const SRC = path.resolve(import.meta.dirname, "..", "src");
+
+function filesOf(dir: string, ext: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return filesOf(full, ext);
+    return name.endsWith(ext) && !name.endsWith(".test.ts") ? [full] : [];
+  });
+}
+
+type Rule = { sheet: string; selector: string; body: string };
+
+/** Every style rule, one per selector of a list; at-rules are walked into. */
+function rulesOf(sheet: string, css: string): Rule[] {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: Rule[] = [];
+  const stack: string[] = [];
+  let buf = "";
+  for (const ch of text) {
+    if (ch === "{") {
+      stack.push(buf.trim());
+      buf = "";
+    } else if (ch === "}") {
+      const head = stack.pop();
+      if (head !== undefined && !head.startsWith("@")) {
+        for (const selector of head.split(/,(?![^()]*\))/)) out.push({ sheet, selector: selector.trim(), body: buf.trim() });
+      }
+      buf = "";
+    } else if (ch === ";" && stack.length === 0) buf = "";
+    else buf += ch;
+  }
+  return out;
+}
+
+const sheets = filesOf(SRC, ".css").map((file) => ({ name: path.relative(SRC, file).split(path.sep).join("/"), text: readFileSync(file, "utf8") }));
+const rules = sheets.flatMap((s) => rulesOf(s.name, s.text));
+const states = sheets.find((s) => s.name === "styles/states.css")?.text ?? "";
+const tokens = sheets.find((s) => s.name === "styles/tokens.css")?.text ?? "";
+
+/** The compounds of a selector, split on combinators outside brackets. */
+function compounds(selector: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let buf = "";
+  for (const ch of selector) {
+    if (ch === "(" || ch === "[") depth += 1;
+    if (ch === ")" || ch === "]") depth -= 1;
+    if (depth === 0 && /[\s>+~]/.test(ch)) {
+      if (buf) out.push(buf);
+      buf = "";
+    } else buf += ch;
+  }
+  if (buf) out.push(buf);
+  return out;
+}
+
+/** Class names a compound requires or lists (inside :is() and :where() too, not inside :not()). */
+function classesIn(compound: string): string[] {
+  let text = compound;
+  for (let prev = ""; prev !== text; ) {
+    prev = text;
+    text = text.replace(/:not\([^()]*\)/g, "");
+  }
+  return [...text.matchAll(/\.(-?[a-z_][\w-]*)/gi)].map((m) => m[1]!);
+}
+
+const STATE = /^(?:is|has|no|by|on)-/;
+const NAMED = /(?:^|-)(?:btn|button|item|row|tab|tile|chip|caret|toggle|link)$/;
+
+type Seen = { styled: boolean; cursor: boolean; hover: boolean; active: boolean; sheets: Set<string> };
+const seen = new Map<string, Seen>();
+const entry = (name: string): Seen => {
+  let e = seen.get(name);
+  if (!e) seen.set(name, (e = { styled: false, cursor: false, hover: false, active: false, sheets: new Set() }));
+  return e;
+};
+
+for (const rule of rules) {
+  const parts = compounds(rule.selector);
+  const subject = parts[parts.length - 1] ?? "";
+  const cursor = /(?:^|;)\s*cursor\s*:\s*([\w-]+)/.exec(rule.body)?.[1];
+  parts.forEach((part, i) => {
+    for (const name of classesIn(part)) {
+      if (STATE.test(name)) continue;
+      const e = entry(name);
+      e.sheets.add(rule.sheet.replace("styles/", ""));
+      if (/:hover\b/.test(part)) e.hover = true;
+      if (/:active\b/.test(part)) e.active = true;
+      const plain = i === parts.length - 1 && !/:(?:hover|active|disabled|focus)|::|\[(?:aria-|disabled)/.test(subject);
+      if (plain && /(?:^|;)\s*(?:background|cursor)\b/.test(rule.body)) e.styled = true;
+      if (plain && cursor && /^(?:pointer|grab)$/.test(cursor)) e.cursor = true;
+    }
+  });
+}
+
+/**
+ * What the templates put each class on: a control (<button>, <summary>, an
+ * ARIA control), which the one pressed rule reaches, or a plain element
+ * (<div>, <span>, <label>, a table row ...), which it does not.
+ */
+const onControls = new Set<string>();
+const onPlain = new Set<string>();
+const ROLE = /\brole="(?:button|tab|option|menuitem|menuitemcheckbox|menuitemradio)"/;
+const TAG = /<([a-z]+)\b[^>]{0,600}/g;
+for (const file of filesOf(SRC, ".ts")) {
+  for (const tag of readFileSync(file, "utf8").matchAll(TAG)) {
+    const value = /\bclass="([^"]*)"/.exec(tag[0])?.[1];
+    if (value === undefined) continue;
+    const control = /^(?:button|summary)$/.test(tag[1]!) || ROLE.test(tag[0]);
+    for (const name of value.replace(/\$\{[^}]*\}/g, " ").split(/\s+/)) {
+      if (/^[a-z][\w-]*$/i.test(name)) (control ? onControls : onPlain).add(name);
+    }
+  }
+}
+
+/** The classes the one pressed rule in states.css leaves out by name. */
+const pressedRule = /:where\(button, summary,[^{]*:active:not\(([^{]*)\)\s*\{[^}]*\}/.exec(states);
+const leftOut = new Set([...(pressedRule?.[1] ?? "").matchAll(/\.([\w-]+)/g)].map((m) => m[1]!));
+
+/**
+ * Clickable: it sets a hand or grab cursor; or its name says so, it paints its own fill (so it is a
+ * control of its own, not a size or margin on top of `.p-btn`), and it sits on a control or already hovers.
+ */
+const isClickable = (name: string, e: Seen): boolean => e.cursor || (e.styled && NAMED.test(name) && (onControls.has(name) || e.hover));
+const clickable = [...seen].filter(([name, e]) => isClickable(name, e) && !(name in EXEMPT)).sort(([a], [b]) => a.localeCompare(b));
+const where = (e: Seen): string => [...e.sheets].join(", ");
+
+describe("interaction states guard", () => {
+  it("finds the clickable classes and the templates' controls", () => {
+    expect(clickable.length).toBeGreaterThan(80);
+    expect(onControls.size).toBeGreaterThan(100);
+    expect(onControls).toContain("dock-btn");
+    expect(pressedRule, "the one pressed rule in states.css").not.toBeNull();
+  });
+
+  it("gives every clickable class a :hover rule", () => {
+    const missing = clickable.filter(([, e]) => !e.hover).map(([name, e]) => `.${name}  (${where(e)})`);
+    expect(missing).toEqual([]);
+  });
+
+  it("gives every clickable class a pressed look", () => {
+    const missing = clickable
+      .filter(([name, e]) => !e.active && (leftOut.has(name) || (onPlain.has(name) && !onControls.has(name))))
+      .map(([name, e]) => `.${name}  (${where(e)})`);
+    expect(missing).toEqual([]);
+  });
+
+  it("names no class in the exempt list that is gone or already covered", () => {
+    const stale = Object.keys(EXEMPT).filter((name) => !seen.has(name) || !isClickable(name, seen.get(name)!));
+    expect(stale).toEqual([]);
+  });
+
+  it("takes every hover, pressed and focus colour from a token", () => {
+    const paints = /(?:^|;)\s*(?:background(?:-color)?|color|border(?:-[a-z]+)*|outline(?:-color)?|box-shadow|fill|stroke)\s*:\s*([^;]+)/gi;
+    const raw = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black|red|green|blue|gr[ae]y|silver|orange|yellow|purple|navy|teal)\b/i;
+    const bad: string[] = [];
+    for (const rule of rules) {
+      if (!/:(?:hover|active|focus-visible)\b/.test(rule.selector) || rule.sheet === "styles/tokens.css") continue;
+      for (const m of rule.body.matchAll(paints)) {
+        const value = m[1]!.replace(/var\([^()]*(?:\([^()]*\)[^()]*)*\)/g, "");
+        if (raw.test(value)) bad.push(`${rule.sheet}  ${rule.selector}  ${m[0].trim()}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("keeps the state tokens, by the names the suite rule gives them", () => {
+    for (const token of ["--pressed:", "--accent-press:", "--error-press:", "--drop-outline:", "--drag-lift-bg:", "--drag-lift-shadow:", "--drag-lift-radius: 6px;", "--motion-state: 150ms;", "--motion-drag: 200ms;", "--ease-out: cubic-bezier(0.33, 1, 0.68, 1);", "--focus-ring: 0 0 0 2px"]) {
+      expect(tokens, token).toContain(token);
+    }
+    const reduced = tokens.slice(tokens.indexOf("prefers-reduced-motion"));
+    expect(reduced).toContain("--motion-state: 0ms;");
+    expect(reduced).toContain("--motion-drag: 0ms;");
+  });
+
+  it("presses at once on --pressed, eases hovers, and loads states.css last", () => {
+    expect(pressedRule![0]).toContain("background-color: var(--press-fill, var(--pressed)) !important;");
+    expect(pressedRule![0]).toContain("transition-duration: 0s;");
+    expect(pressedRule![1]).toContain(".paper *");
+    expect(states).toMatch(/transition:\s*background-color var\(--motion-state\) var\(--ease-out\)/);
+    expect(states).toContain("cursor: grabbing !important;");
+    expect(states).toContain("cursor: not-allowed;");
+    const app = sheets.find((s) => s.name === "styles/app.css")!.text;
+    expect(app.trim().endsWith('@import "./states.css";')).toBe(true);
+  });
+});

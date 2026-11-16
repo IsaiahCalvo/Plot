@@ -16,10 +16,11 @@ const canEdit = (): boolean => ppKit.canEdit();
  * list scrolls under the lifted row when it nears the window's top or foot.
  */
 
-const SLIDE_MS = 150;
+/** The suite's drag glide (--motion-drag and --ease-out in tokens.css; docs/suite/SUITE-RULES.md). */
+const SLIDE_MS = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200;
+const SLIDE_EASE = "cubic-bezier(0.33, 1, 0.68, 1)";
 const HYSTERESIS_PX = 8;
 const ACTIVATE_PX = 6;
-const LIFTED_OPACITY = "0.62";
 /** How near the scroll box's edge the pointer starts it scrolling, and its top speed a frame. */
 const EDGE_PX = 32;
 const SCROLL_MAX = 14;
@@ -136,9 +137,9 @@ function slotAt(d: Drag, dy: number): number {
 
 function lift(d: Drag): void {
   d.lifted = true;
-  for (const other of d.rows) other.style.transition = other === d.row ? "" : `transform ${SLIDE_MS}ms ease-out`;
+  for (const other of d.rows) other.style.transition = other === d.row ? "" : `transform ${SLIDE_MS}ms ${SLIDE_EASE}`;
+  // The lifted row is solid: one fill, a shadow, 6px corners (states.css). No see-through copy.
   d.row.classList.add("is-lifted");
-  d.row.style.opacity = LIFTED_OPACITY;
 }
 
 function scrolled(d: Drag): number {
@@ -218,9 +219,8 @@ function settle(d: Drag, drop: boolean): void {
     d.to = d.from;
     place(d);
   }
-  d.row.style.transition = `transform ${SLIDE_MS}ms ease-out, opacity ${SLIDE_MS}ms`;
+  d.row.style.transition = `transform ${SLIDE_MS}ms ${SLIDE_EASE}`;
   d.row.style.transform = `translateY(${landing(d, to)}px)`;
-  d.row.style.opacity = "";
   const done = (): void => {
     const clear = (): void => {
       for (const row of d.rows) {
