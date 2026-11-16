@@ -53,7 +53,7 @@
 
 /* A row that is not a button. Pressing a button inside it (an eye, a lock)
    presses that button, not the row around it. */
-:is(#app, body) :where(.layer-row, .rail-row, .note-row, .unplaced-row, .sc-stat, .ws-label):active:not(:has(:active), .is-lifted, [aria-disabled="true"]) {
+:is(#app, body) :where(.layer-row, .rail-row, .note-row, .unplaced-row, .sc-stat, .ws-label):active:not(:has(:is(button, input, select, textarea, a):active), .is-lifted, [aria-disabled="true"]) {
   background-color: var(--pressed) !important;
   transition-duration: 0s;
 }
@@ -151,6 +151,14 @@
     background-color: var(--hairline-mid);
   }
 
+  /* The Typical rows, and the phone's own buttons, on the one hover step. */
+  :is(#app, body) .ty-row:hover:not([aria-current="true"]),
+  :is(#app, body) .layer-add-row:hover,
+  :is(#app, body) .phone-chip:hover,
+  :is(#app, body) .phone-tile:hover:not([aria-pressed="true"]) {
+    background-color: var(--fill);
+  }
+
   /* A grip shows it can be held: darker ink, no plate. */
   :is(#app, body) .sl-grip:hover,
   :is(#app, body) .fp-grip:hover,
@@ -173,6 +181,23 @@
 :is(#app, body) .p-check:active input:checked:not(:disabled) {
   border-color: var(--accent-press);
   background-color: var(--accent-press);
+  transition-duration: 0s;
+}
+
+/* Controls that are not buttons: a segmented choice built on a radio, a
+   Library's checkbox line, a row's grip, an Abbreviation draft row. */
+:is(#app, body) .p-seg-item:active span {
+  background-color: var(--pressed);
+  transition-duration: 0s;
+}
+
+:is(#app, body) .lib-check:active,
+:is(#app, body) .sl-grip:active {
+  color: var(--ink);
+}
+
+:is(#app, body) .fp-row.fp-abbr-draft:active:not(:has(:is(button, input, select, textarea, a):active)) {
+  background-color: var(--pressed);
   transition-duration: 0s;
 }
 
