@@ -142,6 +142,8 @@
   :is(#app, body) .cl-row:hover:not([aria-selected="true"], .is-active),
   :is(#app, body) .rail-row:hover:not([aria-current="true"], .is-active, .is-lifted),
   :is(#app, body) .unplaced-row:hover,
+  :is(#app, body) .phone-row:hover,
+  :is(#app, body) .sc-card.is-empty:hover,
   :is(#app, body) .note-row:hover:not(.is-active) {
     background-color: var(--fill);
   }
@@ -191,9 +193,13 @@
   transition-duration: 0s;
 }
 
-:is(#app, body) .lib-check:active,
 :is(#app, body) .sl-grip:active {
   color: var(--ink);
+}
+
+/* A Library's line is a native checkbox and its words: the box darkens. */
+:is(#app, body) .lib-check:active input {
+  filter: brightness(0.85);
 }
 
 :is(#app, body) .fp-row.fp-abbr-draft:active:not(:has(:is(button, input, select, textarea, a):active)) {
@@ -211,14 +217,20 @@
 }
 
 /* A swatch and a Layer's colour pill: the colour is the user's. A ring, never
-   a fill over it (swatch.css grows it a touch on hover). */
-:is(#app, body) .sw:active,
-:is(#app, body) .paint-swatch:active {
-  box-shadow: 0 0 0 2px var(--chrome), 0 0 0 3px var(--ink-faint);
+   a fill over it (swatch.css also grows it a touch, when motion is on). The
+   picked swatch keeps its own ring in its own colour. */
+:is(#app, body) .sw:hover:not([aria-checked="true"]),
+:is(#app, body) .paint-swatch.is-custom:hover:not(.is-on) {
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 0 0 2px var(--panel), 0 0 0 3px var(--hairline-strong);
+}
+
+:is(#app, body) .sw:active:not([aria-checked="true"]),
+:is(#app, body) .paint-swatch.is-custom:active:not(.is-on) {
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 0 0 2px var(--panel), 0 0 0 3px var(--ink-muted);
 }
 
 :is(#app, body) .layer-pill:active > * {
-  box-shadow: 0 0 0 2px var(--chrome), 0 0 0 3px var(--ink-faint);
+  box-shadow: 0 0 0 2px var(--chrome), 0 0 0 3px var(--ink-muted);
 }
 
 /* --------------------------------------------------------------------------
@@ -266,6 +278,11 @@
        A segmented control's chosen item floats on a shadow of its own, which
        hid the ring; it wears both.
    -------------------------------------------------------------------------- */
+/* A select shows keyboard focus the way a text field does: an accent edge. */
+:is(#app, body) select:focus-visible {
+  border-color: var(--accent);
+}
+
 :is(#app, body) .seg-item:focus-visible,
 :is(#app, body) .p-seg-btn:focus-visible {
   box-shadow: var(--focus-ring);
@@ -283,10 +300,11 @@
 /* --------------------------------------------------------------------------
    7. Drag and drop.
    -------------------------------------------------------------------------- */
-/* Can be dragged: grab on the item or its handle. A picked Device is what a
-   drag moves, so it wears grab too, where it wore the four-way move arrow. */
+/* Can be dragged: grab on the item or its handle. A Page row's handle is its
+   grip (sheets-history.css); the row itself is a link and keeps the hand. A
+   picked Device is what a drag moves, so it wears grab too, where it wore
+   the four-way move arrow. */
 :is(#app, body) .layer-row[data-layer-id],
-:is(#app, body) .sl-row[data-sheet-row],
 .desk[data-focus="viewport"][data-tool="select"] .device-mark.is-selected,
 .desk[data-focus="viewport"][data-tool="select"] .device-mark .device-label {
   cursor: grab;
