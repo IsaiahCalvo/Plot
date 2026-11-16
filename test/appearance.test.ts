@@ -67,11 +67,11 @@ describe("the colours take their values from data-theme", () => {
   it("wears the suite's coral, never Plot's old blue", () => {
     expect(value(light, "--accent")).toBe("#ba4f2c");
     expect(value(light, "--accent-hover")).toBe("#a64525");
-    expect(value(light, "--accent-pressed")).toBe("#8f3a1e");
+    expect(value(light, "--accent-press")).toBe("#8f3a1e");
     expect(value(light, "--ink-inverse")).toBe("#ffffff");
     expect(value(dark, "--accent")).toBe("#e07a5e");
     expect(value(dark, "--accent-hover")).toBe("#e89179");
-    expect(value(dark, "--accent-pressed")).toBe("#c7634a");
+    expect(value(dark, "--accent-press")).toBe("#c7634a");
     // White words on the bright coral measure 2.9:1: a dark coral button has dark words.
     expect(value(dark, "--ink-inverse")).toBe("#131315");
     expect(tokens.toLowerCase()).not.toContain("0066ff");

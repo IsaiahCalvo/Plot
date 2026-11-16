@@ -32,7 +32,7 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 | Surfaces | `--chrome`, `--panel` (white), `--fill` (#f5f5f5), `--fill-soft` (#f9f9f9), `--desk` (#f4f4f6) | `neutral-00`, `neutral-100`, `hover-on-bg-elevated` |
 | Lines | `--hairline` (#f0f0f0 divider), `--hairline-mid` (#ececec), `--hairline-strong` (#d4d4d4) | `divider`, `neutral-200`, `neutral-300` |
 | Ink | `--ink` #131313, `--ink-strong` #363636, `--ink-body` #4b4b4b, `--ink-muted` #666666, `--ink-faint` #8a8a8f, `--ink-inverse` white (on the accent) | measured text colors, study §2 |
-| Accent | `--accent` #ba4f2c, `--accent-hover` #a64525, `--accent-pressed` #8f3a1e, `--accent-wash` (the accent at 10% on the panel, solid), `--accent-soft`, `--accent-mid`, `--focus-ring` (light values; dark ones sit under `html[data-theme="dark"]`) | study §3 |
+| Accent | `--accent` #ba4f2c, `--accent-hover` #a64525, `--accent-press` #8f3a1e, `--accent-wash` (the accent at 10% on the panel, solid), `--accent-soft`, `--accent-mid`, `--focus-ring` (light values; dark ones sit under `html[data-theme="dark"]`) | study §3 |
 | Semantic | `--ok`, `--warn`, `--error`, `--error-text` | one set |
 | States | `--pressed` (a grey control while the mouse is down), `--edge` (the only line that shows a control is there) | `docs/suite/SUITE-RULES.md` |
 | Grid glyphs | `--glyph-*`: the schedule grid's arrows, tick and filter button as pictures, one copy per mode | a picture cannot read a colour name |
@@ -51,12 +51,12 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 
 | Component | Classes | Where | Rayon measurement it copies |
 |---|---|---|---|
-| Button, secondary (default) | `.p-btn` (alias `.pp-btn`; a `.secondary` button in `.dialog-actions` / `.calibrate-actions`) | components.css | 28 tall, `#f5f5f5`, ink 12/500, radius 7, padding 0 12, gap 4; hover `#ececec`, instant |
-| Button, primary | `.p-btn.is-primary` (a bare button in `.dialog-actions` / `.calibrate-actions`) | components.css | `--accent`, `--ink-inverse` 12/500; hover `--accent-hover`, press `--accent-pressed`, instant |
+| Button, secondary (default) | `.p-btn` (alias `.pp-btn`; a `.secondary` button in `.dialog-actions` / `.calibrate-actions`) | components.css | 28 tall, `#f5f5f5`, ink 12/500, radius 7, padding 0 12, gap 4; hover `#ececec` in 150ms; pressed `#e0e0e0`, at once |
+| Button, primary | `.p-btn.is-primary` (a bare button in `.dialog-actions` / `.calibrate-actions`) | components.css | `--accent`, `--ink-inverse` 12/500; hover `--accent-hover` in 150ms; pressed `--accent-press`, at once |
 | Button, ghost | `.p-btn.is-ghost` | components.css | no fill; hover `#f5f5f5` |
 | Button, ghost icon | `.p-btn.is-icon`, `.icon-btn` (28), `.icon-btn.is-small` (20, radius 4) | components.css, chrome.css | 28 square, glyph `#737373`; hover `#f5f5f5`, glyph `#4b4b4b` |
 | Button, on | `.p-btn.is-on`, `.p-btn[aria-pressed="true"]` | components.css | tinted: `--accent-wash` fill, `--accent` text |
-| Disabled, focus | `:disabled` opacity .4; `:focus-visible` `--focus-ring` | components.css, chrome.css | opacity 0.4; `0 0 0 2px #9fc1f4` |
+| Disabled, focus | `:disabled` opacity .4; `:focus-visible` `--focus-ring` | components.css, chrome.css | opacity 0.4; `0 0 0 2px var(--accent-mid)` |
 | Segmented toggle | `.seg` > `.seg-item` (inline, in bars); `.p-seg` > `.p-seg-btn` or `label.p-seg-item > input + span` (fills a row) | components.css | track `#f5f5f5` radius 7 padding 1 gap 2; items 26 tall radius 6, idle `#737373` 12/400, hover `#4b4b4b`; chosen white 12/500 with the float shadow |
 | Tabs | `.stencil-tab`, `.cl-tab` (in `.stencil-tabs`, `.cl-tabs`) | components.css | 28 tall, padding 2 12, radius 7, 12/**400** `#737373`; open tab `#f5f5f5` + `inset 0 0 0 1px #ececec`, ink (re-measured 2026-09-29) |
 | Text input | `.pp-input input`, `.p-field input`, `.pp-input.pp-text textarea` | panels.css | `#f5f5f5`, 1px transparent border, radius 7, padding 4 6; hover border `#d4d4d4`; focus border `--accent`, no ring |

@@ -19,7 +19,7 @@ colors:
   ink-inverse: "#FFFFFF"
   accent: "#BA4F2C"
   accent-hover: "#A64525"
-  accent-pressed: "#8F3A1E"
+  accent-press: "#8F3A1E"
   accent-wash: "#F8EDEA"
   ok: "#1F7A4D"
   warn: "#9A5B00"
@@ -179,7 +179,7 @@ and the tokens disagree, the tokens win and this file is fixed.
 - Radii follow Rayon's measured surfaces: 7 on every 28px control, 11 on menus and toasts, 12 on the
   dock and command bars, 15 on side cards and dialogs.
 - Lucide icons at 20px in the rail and dock, 16px in menus.
-- Hovers are instant. Menus and toasts fade and slide 3px in 75ms. The left panel and the Schedule dock slide.
+- Hovers ease in 150ms and a press lands at once. Menus and toasts fade and slide 3px in 75ms. The left panel and the Schedule dock slide.
 
 ## Frame (desktop, 1440 x 900)
 
@@ -222,9 +222,9 @@ Rayon has no phone layout; this one is Plot's own.
 | `--ink-strong` / `--ink-body` | `#363636` / `#4B4B4B` | Tooltip text / tool glyphs, prompts, tree rows |
 | `--ink-muted` / `--ink-faint` | `#666666` / `#8A8A8F` | Field labels, idle rail glyphs / shortcut hints, kind tags |
 | `--accent` | `#BA4F2C` | Armed tool glyph, focused field border, the one primary button |
-| `--accent-hover` / `--accent-pressed` | `#A64525` / `#8F3A1E` | Primary button hover / press |
+| `--accent-hover` / `--accent-press` | `#A64525` / `#8F3A1E` | Primary button hover / press |
 | `--accent-wash` | `#F8EDEA` (the accent at 10% on the panel, solid) | Armed tool fill, active rail icon, highlighted command-line row, toast action hover |
-| `--pressed` | `#EBEBEB` | A grey control while the mouse is down |
+| `--pressed` | `#E0E0E0` | A grey control while the mouse is down |
 | `--edge` | `#8A8A8F` | The only line that shows a control is there |
 | `--ok` / `--warn` / `--error` | `#1F7A4D` / `#9A5B00` / `#D92D20` | Saved dot / sticky warnings / errors on a field or in a toast |
 
@@ -324,7 +324,12 @@ shadow.
 
 ## Motion
 
-- Hovers on buttons, rows and menu items are instant.
+- One look for every control (`docs/suite/SUITE-RULES.md`; `src/styles/states.css`). Hover in and
+  out, pressed back to hover, and selected take 150ms on ease out (`--motion-state`, `--ease-out`,
+  `cubic-bezier(0.33, 1, 0.68, 1)`). A press lands at once, on `--pressed`.
+- A dragged row or tab lifts as one solid `--accent-wash` with a soft shadow and 6px corners
+  (`--drag-lift-*`), and the cursor is `grabbing` over the whole window. The rows it passes slide
+  apart, and it settles, in 200ms (`--motion-drag`).
 - Menus, the dock group menu and the context menu fade in and rise 3px in 75ms (`plot-pop-up`).
   Toasts and select popovers drop 3px (`plot-pop-down`).
 - Tooltips wait about 700ms, then swap instantly between neighbors, with no fade.
@@ -340,7 +345,8 @@ shadow.
 ## Components
 
 - **Buttons.** Primary: accent fill, white 12/500, radius 7, 28 tall, `0 12px`. Secondary: `--fill`.
-  Ghost icon: 28 x 28, `--ink-muted` glyph, `--fill` on hover. Disabled: opacity 0.4.
+  Ghost icon: 28 x 28, `--ink-muted` glyph, `--fill` on hover. Pressed: `--pressed` (`#e0e0e0`); the
+  primary presses to `--accent-press`. Disabled: opacity 0.4, no hover, cursor `not-allowed`.
 - **Inputs.** `--fill`, 1px transparent border, radius 7; hover border `--hairline-strong`; focus
   border `--accent`, no ring. Keyboard focus elsewhere: `--focus-ring` (2px `#9FC1F4`), shown on
   `:focus-visible` only.

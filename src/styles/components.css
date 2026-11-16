@@ -57,12 +57,6 @@
   background: var(--accent-hover);
 }
 
-.p-btn.is-primary:active:not(:disabled),
-.dialog-actions button:not(.secondary, .p-btn):active:not(:disabled),
-.calibrate-actions button:not(.secondary, .p-btn):active:not(:disabled) {
-  background: var(--accent-pressed);
-}
-
 /* Ghost: no fill until hover. */
 .p-btn.is-ghost {
   background: transparent;
