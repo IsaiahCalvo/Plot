@@ -16,6 +16,10 @@
    Paper is not chrome. Nothing here paints on the Sheet: every rule that could
    reach a control on the paper leaves `.paper *` out.
 
+   Menus, dialogs and cards open on the body, outside #app, so every rule is
+   scoped `:is(#app, body)`: it reaches them all, and it carries #app's weight
+   over the components' own `#app .x:hover` rules.
+
    Why `!important` on the pressed fill: a press is also a hover, and the
    components' hover rules are spread over forty sheets, some loaded after
    this one and some with an `#app` in front. Pressed must win over all of
@@ -25,7 +29,7 @@
    1. Timing. Hover in and out, pressed back to hover, and selected take
       --motion-state. A swatch keeps its own grow (swatch.css).
    -------------------------------------------------------------------------- */
-#app :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn, .layer-row, .rail-row, .note-row, .unplaced-row, .fp-row, .sc-stat, .ws-label, .p-check input):not(.sw, .paint-swatch, .tn-chip, .paper *) {
+:is(#app, body) :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn, .layer-row, .rail-row, .note-row, .unplaced-row, .fp-row, .sc-stat, .ws-label, .p-check input):not(.sw, .paint-swatch, .tn-chip, .paper *) {
   transition:
     background-color var(--motion-state) var(--ease-out),
     color var(--motion-state) var(--ease-out),
@@ -34,7 +38,7 @@
 }
 
 /* A glyph or a chevron inside a control follows it at the same pace. */
-#app :where(.rail-btn)::before {
+:is(#app, body) :where(.rail-btn)::before {
   transition: background-color var(--motion-state) var(--ease-out);
 }
 
@@ -42,20 +46,20 @@
    2. Pressed. One rule for every button, tab, option, menu item and row.
       --press-fill is how a coloured control names its own pressed step.
    -------------------------------------------------------------------------- */
-#app :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn):active:not(:disabled, [aria-disabled="true"], .sw, .paint-swatch, .cp-alpha, .rail-btn, .lib-card, .layer-pill, .paper *) {
+:is(#app, body) :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn):active:not(:disabled, [aria-disabled="true"], .sw, .paint-swatch, .cp-alpha, .rail-btn, .layer-pill, .paper *) {
   background-color: var(--press-fill, var(--pressed)) !important;
   transition-duration: 0s;
 }
 
 /* A row that is not a button. Pressing a button inside it (an eye, a lock)
    presses that button, not the row around it. */
-#app :where(.layer-row, .rail-row, .note-row, .unplaced-row, .sc-stat, .ws-label):active:not(:has(:active), .is-lifted, [aria-disabled="true"]) {
+:is(#app, body) :where(.layer-row, .rail-row, .note-row, .unplaced-row, .sc-stat, .ws-label):active:not(:has(:active), .is-lifted, [aria-disabled="true"]) {
   background-color: var(--pressed) !important;
   transition-duration: 0s;
 }
 
 /* The rail button draws its plate as a 28px square behind the glyph. */
-#app .rail-btn:active:not(:disabled)::before {
+:is(#app, body) .rail-btn:active:not(:disabled)::before {
   background-color: var(--pressed);
   transition-duration: 0s;
 }
@@ -74,8 +78,8 @@
   --press-fill: var(--error-press);
 }
 
-#app .save-retry:hover,
-#app .te-dialog .p-btn.is-danger:hover {
+:is(#app, body) .save-retry:hover,
+:is(#app, body) .te-dialog .p-btn.is-danger:hover {
   background-color: var(--error-hover);
   filter: none;
 }
@@ -100,72 +104,73 @@
 @media (hover: hover) {
   /* A section's fold line (Page card, Blocks): the plate reaches 4px past the
      words, so a 16px line reads as a row. Keyboard focus keeps its own ring. */
-  #app .pp-title:hover:not(:focus-visible),
-  #app button.cat-fold:hover:not(:focus-visible) {
+  :is(#app, body) .pp-title:hover:not(:focus-visible),
+  :is(#app, body) button.cat-fold:hover:not(:focus-visible) {
     border-radius: var(--r-small);
     background-color: var(--fill);
     box-shadow: 0 0 0 var(--sp-1) var(--fill);
   }
 
-  #app .pp-title:active:not(:focus-visible),
-  #app button.cat-fold:active:not(:focus-visible) {
+  :is(#app, body) .pp-title:active:not(:focus-visible),
+  :is(#app, body) button.cat-fold:active:not(:focus-visible) {
     box-shadow: 0 0 0 var(--sp-1) var(--pressed);
     transition-duration: 0s;
   }
 
   /* A checkbox: the box answers, wherever on its row the mouse is. */
-  #app .p-check:hover input:not(:checked, :disabled),
-  #app .hand-card-check:hover input:not(:checked, :disabled) {
+  :is(#app, body) .p-check:hover input:not(:checked, :disabled),
+  :is(#app, body) .hand-card-check:hover input:not(:checked, :disabled) {
     border-color: var(--ink-faint);
     background-color: var(--hairline-mid);
   }
 
-  #app .p-check:hover input:checked:not(:disabled) {
+  :is(#app, body) .p-check:hover input:checked:not(:disabled) {
     border-color: var(--accent-hover);
     background-color: var(--accent-hover);
   }
 
   /* Buttons that float over the plan or sit on a card, white at rest. */
-  #app .plan-changes-chip:hover,
-  #app .viewport-card-button:hover:not(:disabled),
-  #app .enlarged-plan-delete:hover,
-  #app .split-empty .btn:hover:not(:disabled) {
+  :is(#app, body) .plan-changes-chip:hover,
+  :is(#app, body) .viewport-card-button:hover:not(:disabled),
+  :is(#app, body) .enlarged-plan-delete:hover,
+  :is(#app, body) .split-empty .btn:hover:not(:disabled) {
     background-color: var(--fill);
   }
 
   /* Rows and buttons that hovered to a second, paler grey (or to a lighter
      one than their rest) come onto the one hover step. */
-  #app .cl-row:hover:not([aria-selected="true"], .is-active),
-  #app .rail-row:hover:not([aria-current="true"], .is-active),
-  #app .unplaced-row:hover,
-  #app .note-row:hover:not(.is-active) {
+  :is(#app, body) .cl-row:hover:not([aria-selected="true"], .is-active),
+  :is(#app, body) .rail-row:hover:not([aria-current="true"], .is-active, .is-lifted),
+  :is(#app, body) .unplaced-row:hover,
+  :is(#app, body) .note-row:hover:not(.is-active) {
     background-color: var(--fill);
   }
 
-  #app .pp-window-btn:hover {
+  :is(#app, body) .about-close:hover,
+  :is(#app, body) .pp-window-btn:hover {
     background-color: var(--hairline-mid);
   }
 
   /* A grip shows it can be held: darker ink, no plate. */
-  #app .sl-grip:hover,
-  #app .fp-grip:hover,
-  #app .te-grip.p-btn:hover {
+  :is(#app, body) .sl-grip:hover,
+  :is(#app, body) .fp-grip:hover,
+  :is(#app, body) .te-grip.p-btn:hover {
     color: var(--ink-body);
   }
 
   /* A link-like row of words underlines; the tag you can drag back darkens. */
-  #app .unplaced-link:hover {
+  :is(#app, body) .unplaced-link:hover {
     color: var(--accent-hover);
   }
 }
 
-#app .p-check:active input:not(:checked, :disabled),
-#app .hand-card-check:active input:not(:checked, :disabled) {
+:is(#app, body) .p-check:active input:not(:checked, :disabled),
+:is(#app, body) .hand-card-check:active input:not(:checked, :disabled) {
   background-color: var(--pressed);
   transition-duration: 0s;
 }
 
-#app .p-check:active input:checked:not(:disabled) {
+:is(#app, body) .p-check:active input:checked:not(:disabled) {
   border-color: var(--accent-press);
   background-color: var(--accent-press);
   transition-duration: 0s;
@@ -173,21 +178,21 @@
 
 /* The buttons on the plan's own cards are chrome that happens to sit on the
    paper, so the pressed rule above leaves them out. They are named here. */
-#app .plan-changes-chip:active,
-#app .viewport-card-button:active:not(:disabled),
-#app .enlarged-plan-delete:active {
+:is(#app, body) .plan-changes-chip:active,
+:is(#app, body) .viewport-card-button:active:not(:disabled),
+:is(#app, body) .enlarged-plan-delete:active {
   background-color: var(--pressed);
   transition-duration: 0s;
 }
 
 /* A swatch and a Layer's colour pill: the colour is the user's. A ring, never
    a fill over it (swatch.css grows it a touch on hover). */
-#app .sw:active,
-#app .paint-swatch:active {
+:is(#app, body) .sw:active,
+:is(#app, body) .paint-swatch:active {
   box-shadow: 0 0 0 2px var(--chrome), 0 0 0 3px var(--ink-faint);
 }
 
-#app .layer-pill:active > * {
+:is(#app, body) .layer-pill:active > * {
   box-shadow: 0 0 0 2px var(--chrome), 0 0 0 3px var(--ink-faint);
 }
 
@@ -195,33 +200,58 @@
    5. Selected. Hover does not repaint it; a press still shows (section 2).
       A chosen tab or row does nothing more on a click, so it loses the hand.
    -------------------------------------------------------------------------- */
-#app .strip-btn[aria-pressed="true"]:hover:not(:active) {
+:is(#app, body) .strip-btn[aria-pressed="true"]:hover:not(:active) {
   background-color: var(--accent-wash);
 }
 
-#app :where([role="tab"][aria-selected="true"], .sl-row[aria-current="true"], .hl-row.is-current) {
+:is(#app, body) :where([role="tab"][aria-selected="true"], .sl-row[aria-current="true"], .hl-row.is-current) {
   cursor: default;
 }
 
 /* --------------------------------------------------------------------------
    6. Disabled. Dimmed (chrome.css), no hover, no press, and the cursor says no.
    -------------------------------------------------------------------------- */
-#app :is(button, input, select, textarea):disabled,
-#app [aria-disabled="true"],
-#app label:has(> input:disabled) {
+:is(#app, body) :is(button, input, select, textarea):disabled,
+:is(#app, body) [aria-disabled="true"],
+:is(#app, body) label:has(> input:disabled) {
   cursor: not-allowed;
 }
 
-#app .p-btn:disabled:not(.is-primary, .is-ghost, .is-icon, .is-on, [aria-pressed="true"]):hover,
-#app .pp-btn:disabled:hover {
+:is(#app, body) .p-btn:disabled:not(.is-primary, .is-ghost, .is-icon, .is-on, [aria-pressed="true"]):hover,
+:is(#app, body) .pp-btn:disabled:hover {
   background-color: var(--fill);
 }
 
-#app .p-btn:is(.is-ghost, .is-icon):disabled:hover {
+:is(#app, body) .p-btn.is-ghost:disabled:hover {
   background-color: transparent;
+  color: var(--ink-body);
 }
 
-#app .p-btn.is-primary:disabled:hover {
+:is(#app, body) .p-btn.is-icon:disabled:hover {
+  background-color: transparent;
+  color: var(--ink-muted);
+}
+
+:is(#app, body) :is(.p-input, .p-select, .pp-input input, .pp-select select):disabled:hover {
+  border-color: transparent;
+}
+
+/* --------------------------------------------------------------------------
+   6b. Keyboard focus: the 2px ring (chrome.css sets it on every control).
+       A segmented control's chosen item floats on a shadow of its own, which
+       hid the ring; it wears both.
+   -------------------------------------------------------------------------- */
+:is(#app, body) .seg-item:focus-visible,
+:is(#app, body) .p-seg-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+:is(#app, body) .seg-item:is([aria-pressed="true"], [aria-selected="true"]):focus-visible {
+  box-shadow: var(--focus-ring), var(--shadow-float);
+}
+
+
+:is(#app, body) .p-btn.is-primary:disabled:hover {
   background-color: var(--accent);
 }
 
@@ -230,19 +260,19 @@
    -------------------------------------------------------------------------- */
 /* Can be dragged: grab on the item or its handle. A picked Device is what a
    drag moves, so it wears grab too, where it wore the four-way move arrow. */
-#app .layer-row[data-layer-id],
-#app .sl-row[data-sheet-row],
+:is(#app, body) .layer-row[data-layer-id],
+:is(#app, body) .sl-row[data-sheet-row],
 .desk[data-focus="viewport"][data-tool="select"] .device-mark.is-selected,
 .desk[data-focus="viewport"][data-tool="select"] .device-mark .device-label {
   cursor: grab;
 }
 
 /* A row's own buttons and fields keep their own cursor. */
-#app .layer-row[data-layer-id] :is(button, input) {
+:is(#app, body) .layer-row[data-layer-id] :is(button, input) {
   cursor: pointer;
 }
 
-#app .layer-row[data-layer-id] input:not([type="checkbox"]) {
+:is(#app, body) .layer-row[data-layer-id] input:not([type="checkbox"]) {
   cursor: text;
 }
 
@@ -263,12 +293,12 @@ html:has(body > .device-ghost, body > .lib-ghost) :is(.props-panel, .dock-slot, 
 
 /* The lift: one solid fill edge to edge, a soft shadow, 6px corners. No
    see-through copy, no ring, no scale; the words stay where they were. */
-#app .layer-row.is-lifted,
-#app .fp-words.is-lifted,
-#app .fp-row.fp-abbr.is-lifted,
-.sheet-drag-ghost,
-.sheet-drag-ghost .sl-row,
-.sheet-drag-ghost.sheet-tab {
+:is(#app, body) .layer-row.is-lifted,
+:is(#app, body) .fp-words.is-lifted,
+:is(#app, body) .fp-row.fp-abbr.is-lifted,
+body > .sheet-drag-ghost,
+body > .sheet-drag-ghost .sl-row,
+body > .sheet-drag-ghost.sheet-tab {
   border-color: transparent;
   border-radius: var(--drag-lift-radius);
   background: var(--drag-lift-bg);
@@ -277,18 +307,18 @@ html:has(body > .device-ghost, body > .lib-ghost) :is(.props-panel, .dock-slot, 
   opacity: 1;
 }
 
-.sheet-drag-ghost .sl-row {
+body > .sheet-drag-ghost .sl-row {
   box-shadow: none;
 }
 
 /* Where it came from is a gap, not a faint copy. */
-.is-drag-source {
+:is(#app, body) .is-drag-source {
   opacity: 0;
 }
 
 /* Over something that takes it: the selected fill and a 2px accent outline. */
 [data-stencil] .rail-foot.is-drop,
-#app [data-unplaced-well].is-drop {
+:is(#app, body) [data-unplaced-well].is-drop {
   background: var(--accent-wash);
   outline: var(--drop-outline);
   outline-offset: -2px;
