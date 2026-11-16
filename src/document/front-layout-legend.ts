@@ -32,11 +32,12 @@ export type LegendInput = {
   readonly coverage?: { readonly color: string; readonly roles: readonly CoverageRole[] };
 };
 
-export type CoverageRole = "gateway" | "radio" | "other";
+export type CoverageRole = "gateway" | "radio" | "motion" | "other";
 /** What each coverage shape on a plan stands for, in the order the key lists them. */
 const COVERAGE_WORDS: readonly { readonly role: CoverageRole; readonly words: string }[] = [
   { role: "gateway", words: "Wireless gateway reach" },
   { role: "radio", words: "Radio beam" },
+  { role: "motion", words: "Motion sensor coverage" },
   { role: "other", words: "Coverage area" },
 ];
 

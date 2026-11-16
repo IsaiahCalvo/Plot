@@ -146,7 +146,7 @@ export const RANGE_COMMANDS: Command[] = [
     name: "device range",
     usage: "plot device range <job> <device> [--reach 200] [--angle 10] [--heading 90] [--kind circle|beam] [--aim <other radio>] [--reset]",
     summary:
-      "A wireless lock gateway's circle or a point-to-point radio's beam (feet, degrees; heading 0 is up, 90 right), as the Device card's Coverage does. With no flags it shows the coverage and the lock and radio gaps on its Sheet. --aim turns two radios on one Sheet to face each other. --reset goes back to the product's figures.",
+      "A wireless lock gateway's circle, a point-to-point radio's beam or a motion sensor's wedge (Verkada BR11) (feet, degrees; heading 0 is up, 90 right), as the Device card's Coverage does. With no flags it shows the coverage and the lock and radio gaps on its Sheet. --aim turns two radios on one Sheet to face each other. --reset goes back to the product's figures.",
     run: (ctx, args) => {
       const ref = arg(args, 1, "the Device, like GW-1-01");
       const patch = rangePatch(args);

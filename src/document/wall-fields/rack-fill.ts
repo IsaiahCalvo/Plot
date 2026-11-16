@@ -127,7 +127,7 @@ export function rackFor(input: RackInput): RackOut | null {
   // switch for four cameras, where Plot drew a 12U rack with a 2000 VA UPS).
   // His 4-space pick on a one-switch closet is the same small fill: the switch and its panel, no manager, PDU or UPS
   // (Red Bank Marine Park, hub job 166 gap 3: Plot filled 7U and warned the 4U rack was too small).
-  const small = (((input.choice ?? "auto") === "auto" && total <= 4 && switches[0]?.id === GEAR.SW8!.id) || input.choice === "4") && switches.length === 1 && !input.fiber && !input.nvr && !(input.edits && input.edits.size > 0);
+  const small = (((input.choice ?? "auto") === "auto" && total <= 4 && switches[0]?.id === GEAR.SW8!.id) || input.choice === "4" || input.choice === "3") && switches.length === 1 && !input.fiber && !input.nvr && !(input.edits && input.edits.size > 0);
   // Top to bottom.
   const top: GearItem[] = [];
   if (input.fiber) top.push(make(GEAR.FE!, "fe", "FE-1", cabling));
@@ -160,7 +160,7 @@ export function rackFor(input: RackInput): RackOut | null {
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
   const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
-  const picked = small ? GEAR.RACK4! : choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "18f" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
+  const picked = small ? (choice === "3" ? GEAR.RACK3! : GEAR.RACK4!) : choice === "3" || choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "18f" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
   const frameEq = choice === "existing" || ownersSmall ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);

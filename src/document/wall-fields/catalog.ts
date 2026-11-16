@@ -66,6 +66,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // (EWR spec sheet), so racks printed part TBD at 6U and 18U (Rocket, job 146 gap 5; Stepping Stone 152).
   // A 4-space vertical panel mount for one switch and a patch panel on a small wall (Ladacin, hub job 74 gap 5):
   // Middle Atlantic VPM-4, 4 RU, 19.3 W x 7 H x 6 in D, 200 lb (Middle Atlantic VPM spec, via Markertek, read 2026-11-15).
+  // The 3-space one EDC's SOW hangs a lone 24-port switch on (Red Bank Marine Park, hub job 166 gap 3): Middle Atlantic
+  // VPM-3, 3 RU, 19.3 W x 5.25 H x 6 in D, 200 lb (Middle Atlantic VPM-3 listings at Altex and CDW, read 2026-11-16).
+  RACK3: { id: "RACK3", kind: "rack", label: "Wall Rack, 3U", maker: "Middle Atlantic", description: "Vertical Panel Mount Rack, 3 Space", partNumber: "VPM-3", size: { h: 5.25, w: 19.3, d: 6 }, units: 3 },
   RACK4: { id: "RACK4", kind: "rack", label: "Wall Rack, 4U", maker: "Middle Atlantic", description: "Vertical Panel Mount Rack, 4 Space", partNumber: "VPM-4", size: { h: 7, w: 19.3, d: 6 }, units: 4 },
   // The small pick: Middle Atlantic makes no 6U closed wall rack, so it is the smallest EWR, EWR-8-17SD (21 x 23.4 x 17.3 in).
   // A 6U rack was too small for EDC's closet stack anyway: 7U at Rocket (job 146 gap 2), 8U at Stepping Stone (job 152 gap 1).
@@ -252,7 +255,7 @@ export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
  * The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, the existing rack, by others, or none:
  * a small closet whose switch hangs on the wall or sits on a shelf, with no rack, cable manager or PDU (job 63 gap 3).
  */
-export type RackChoice = "auto" | "4" | "6" | "12" | "18" | "18f" | "25" | "42" | "existing" | "none";
+export type RackChoice = "auto" | "3" | "4" | "6" | "12" | "18" | "18f" | "25" | "42" | "existing" | "none";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
 export type SwitchMaker = "aruba" | "meraki" | "eagleeye";
@@ -277,7 +280,7 @@ export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipm
   return drops <= 18 ? GEAR.SW24M! : GEAR.SW48M!;
 }
 
-export const RACK_BY_CHOICE: Readonly<Record<"4" | "6" | "12" | "18" | "18f" | "25" | "42", Equipment>> = { "4": GEAR.RACK4!, "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
+export const RACK_BY_CHOICE: Readonly<Record<"3" | "4" | "6" | "12" | "18" | "18f" | "25" | "42", Equipment>> = { "3": GEAR.RACK3!, "4": GEAR.RACK4!, "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
 
 /** Racks that stand on the floor, not hung on the plywood. */
 export const FLOOR_RACKS: ReadonlySet<string> = new Set(["RACK45", "RACK18F", "RACK25F", "RACK42F"]);

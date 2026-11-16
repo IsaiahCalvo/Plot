@@ -43,7 +43,7 @@ function gearSection(document: PlotDocument, device: Device, coverage: Coverage)
   const sheet = sheetOf(document, device);
   const own = device.range ?? {};
   const beam = coverage.kind === "beam";
-  const what = coverage.role === "gateway" ? "Gateway" : coverage.role === "radio" ? "Radio" : "Typed by you";
+  const what = coverage.role === "gateway" ? "Gateway" : coverage.role === "radio" ? "Radio" : coverage.role === "motion" ? "Motion sensor" : "Typed by you";
   const kinds = [{ value: "circle", label: "Circle", on: !beam }, { value: "beam", label: "Beam", on: beam }];
   const base = coverage.base;
   const rows: string[] = [

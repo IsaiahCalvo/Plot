@@ -103,6 +103,7 @@ export function cameraOptics(document: Doc, device: Device): CameraOptics {
 /** What an aimed camera with no model draws its cone with: a common fixed dome, 90° across at 1080p. */
 export const ASSUMED_LENS: CameraLens = { hfovDeg: 90, hPixels: 1920, layout: "single" };
 export const ASSUMED_CAMERA = "Camera with no model (90° lens assumed)";
+const ASSUMED_FISHEYE: CameraLens = { hfovDeg: 180, hPixels: 1920, layout: "fisheye" };
 
 /**
  * The optics a cone is drawn and aimed with. An existing camera the job does
@@ -116,7 +117,11 @@ export function aimOptics(document: Doc, device: Device): CameraOptics {
   const optics = cameraOptics(document, device);
   // A camera Plot has no lens figures for (a Hanwha QNV-C8083R typed on a C) still shows its aim, on the stand-in
   // lens: 14 aimed Luxfer cameras drew no cone at all (job 47 gap 2).
-  if (optics.kind === "noLens") return { kind: "lens", product: `${optics.product} (90° lens assumed)`, lens: ASSUMED_LENS, heightM: null, assumed: true };
+  if (optics.kind === "noLens") {
+    // The generic fisheye (P9) names no model: its stand-in is a full circle, not a 90° wedge (hub job 165 gap 2).
+    if (/fish ?eye/i.test(deviceTypical(document, device)?.subtitle ?? "")) return { kind: "lens", product: `${optics.product.trim() || "Fisheye camera with no model"} (180° fisheye assumed)`, lens: ASSUMED_FISHEYE, heightM: null, assumed: true };
+    return { kind: "lens", product: `${optics.product} (90° lens assumed)`, lens: ASSUMED_LENS, heightM: null, assumed: true };
+  }
   if (optics.kind !== "none") return optics;
   const block = document.stencil.blocks.find((item) => item.id === device.blockId);
   // A camera by others draws no cone and is asked for none: nobody here aims it (Perth Amboy Housing, job 151 gap 3).

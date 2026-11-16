@@ -8,3 +8,7 @@
 2. NOTE (design) The two icon colours both say BR11 in the legend (16 + 11); nothing says what the blue layer means (existing, ceiling, or phase 2). All 27 built as new; the blue ones say "(blue layer)" in Location.
 3. NOTE (design) The 6 CM42 hallway cameras in the task are not on the layout, and neither are the existing door contacts to be reconnected (only red wall lines with no legend). Neither was built.
 4. NOTE The plan has no scale; cable lengths rest on the 30 ft classroom guess.
+
+## FIXED (KAL-606 hand-fix thread, round 2)
+
+1. Fixed: a BR11 motion Device (library I4) now has a coverage wedge, drawn by the same Coverage Layer as a gateway's circle and a radio's beam: 49 ft (15 m) and 90° wide, from Verkada's BR11 instructions p. 1 (15 m range; the top-view pattern fans 45° each side). Aim each one with `plot device range <job> MS-1-01 --heading <deg>` (0 up, 90 right) and turn the Coverage Layer on with `plot sheet layer`; the Legend then lists "Motion sensor coverage". Test: test/rebuild-gaps-158-motion.test.ts.

@@ -10,7 +10,8 @@
  * reach."
  */
 
-export type RadioRole = "gateway" | "radio";
+/** A motion sensor's pattern is drawn the same way, as a wedge (Byram Lakes, hub job 158 gap 1). */
+export type RadioRole = "gateway" | "radio" | "motion";
 
 export type RadioReach = {
   readonly role: RadioRole;
@@ -43,6 +44,9 @@ export const RADIO_REACH: { readonly [product: string]: RadioReach } = {
   // NanoStation AC data sheet (NS-5AC): 16 dBi, 45° beam (H and V), 15+ km. Perth Amboy Marina, hub job 79: a 1,381 ft
   // link read as past Plot's 1,000 ft starting figure. Loco5AC: 13 dBi, 45°, 10+ km.
   "Ubiquiti NS-5AC": { role: "radio", kind: "beam", reachFt: Math.round(15_000 * FT_PER_M), angleDeg: 45, source: "Ubiquiti NanoStation AC data sheet: 45° beam, 15+ km" },
+  // EDC's layout draws each BR11's wedge to show the corridors are covered (Byram Lakes, hub job 158 gap 1). The top-view
+  // pattern on p. 1 fans 45° each side of its aim, out to the 15 m range.
+  "Verkada BR11": { role: "motion", kind: "beam", reachFt: Math.round(15 * FT_PER_M), angleDeg: 90, source: "Verkada BR11 instructions p. 1: 15 m range, a 90° fan" },
   "Ubiquiti Loco5AC": { role: "radio", kind: "beam", reachFt: Math.round(10_000 * FT_PER_M), angleDeg: 45, source: "Ubiquiti NanoStation 5AC Loco data sheet: 45° beam, 10+ km" },
 };
 
@@ -52,7 +56,7 @@ export const RADIO_REACH: { readonly [product: string]: RadioReach } = {
  * The gateway figure is the low end of the makers' through-wall numbers
  * (ENGAGE 30 ft), so a lock is flagged too soon rather than too late.
  */
-export const GENERIC_REACH: { readonly [role in RadioRole]: RadioReach } = {
+export const GENERIC_REACH: { readonly [role in "gateway" | "radio"]: RadioReach } = {
   gateway: { role: "gateway", kind: "circle", reachFt: 30, source: "Plot's starting figure. Type the maker's reach." },
   radio: { role: "radio", kind: "beam", reachFt: 1000, angleDeg: 10, source: "Plot's starting figure. Type the maker's beam and reach." },
 };
