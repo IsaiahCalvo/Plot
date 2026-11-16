@@ -42,6 +42,8 @@ export type Equipment = {
   readonly drops?: number;
   /** A UPS's output rating, VA, from the maker's sheet. Its load at 120 VAC stays under VA / 120 amps. */
   readonly outputVa?: number;
+  /** A patch panel's ports, when not Plot's 24 (PORTS_PER_PANEL). */
+  readonly ports?: number;
 };
 
 const U = 1.75;
@@ -69,10 +71,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // A 6U rack was too small for EDC's closet stack anyway: 7U at Rocket (job 146 gap 2), 8U at Stepping Stone (job 152 gap 1).
   RACK6: { id: "RACK6", kind: "rack", label: "Wall Rack, 8U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 8U, 17 in Deep, Solid Door", partNumber: "EWR-8-17SD", size: { h: 21, w: 23.4, d: 17.3 }, units: 8 },
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
-  // 18U, past the EWR's 16U: Middle Atlantic's DWR, the same closed wall rack one size up, with a key-locked center
-  // section and a plexi front door. DWR-18-17PD: 38.56 H x 23.4 W x 17 D in, 250 lb (Middle Atlantic DWR spec, via
-  // Markertek and IP Security Depot, read 2026-11-16). 18U wall racks on EDC jobs: Rocket 146, Center Square 157, Gamers Choice 76.
-  RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Middle Atlantic", description: "DWR Closed Lockable Wall Rack, 18U, 17 in Deep, Plexi Door", partNumber: "DWR-18-17PD", size: { h: 38.56, w: 23.4, d: 17 }, units: 18 },
+  // 18U: the rack Gamers Choice (hub job 76 gap 5) bought, Tripp Lite SRW18USDP SmartRack UPS-depth wall-mount
+  // enclosure, lockable perforated front door, hinged back. 35.61 H x 23.5 W x 25.98 D in, 250 lb (Tripp Lite SRW18USDP
+  // data sheet, read 2026-11-16). No EDC job bought Middle Atlantic's DWR-18. 18U wall racks on EDC jobs: Rocket 146,
+  // Center Square 157, Gamers Choice 76.
+  RACK18: { id: "RACK18", kind: "rack", label: "Wall Rack, 18U", maker: "Tripp Lite", description: "SmartRack Wall-Mount Rack, 18U, UPS Depth, Perforated Door", partNumber: "SRW18USDP", size: { h: 35.61, w: 23.5, d: 25.98 }, units: 18 },
   RACK40: { id: "RACK40", kind: "rack", label: "Wall Rack, 40U", maker: "Chatsworth", description: "Standard Swing Gate Wall Rack, 40U", partNumber: "11792-712", size: { h: 78.1, w: 21.7, d: 12.2 }, units: 40 },
   // Floor-standing cabinets for a closet whose gear wants a full enclosure (St John's gap 7: the design buys a
   // Tripp Lite SR25UB in each closet). Sizes from Tripp Lite's SmartRack data sheets, H x W x D in inches.
@@ -83,6 +86,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   RACK42F: { id: "RACK42F", kind: "rack", label: "Floor Cabinet, 42U", maker: "Tripp Lite", description: "SmartRack 42U Standard-Depth Rack Enclosure Cabinet", partNumber: "SR42UB", size: { h: 78.5, w: 23.62, d: 43.12 }, units: 42 },
   RACK45: { id: "RACK45", kind: "rack", label: "Two-Post Rack", maker: "Panduit", description: "Two-Post Rack 45RU, 19\" EIA", partNumber: "R2P", size: { h: 84, w: 20.3, d: 3 }, units: 45 },
   PP6: rackItem("PP6", "patchPanel", "Patch Panel, 24P, CAT6", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6 Jacks", "CPP24FMWBLY + CJ688TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
+  // The 48-port panel Gamers Choice (hub job 76 gap 5) bought: Leviton 69586-U48, "Cat 6 Flat Patch Panel, 48-Port, 2RU,
+  // Black. Cable Management bar included." (leviton.com product page, read 2026-11-16). Typed on a panel, it lands 48 drops.
+  PP48: rackItem("PP48", "patchPanel", "Patch Panel, 48P, CAT6", "Leviton", "Cat 6 Flat Patch Panel, 48-Port, 2RU, with Cable Management Bar", "69586-U48", 2, { ports: 48 }),
   PP6A: rackItem("PP6A", "patchPanel", "Patch Panel, 24P, CAT6A", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6A Jacks", "CPP24FMWBLY + CJ6X88TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
   // The 24-port of the same line (Noor-Ul-Iman gap 9: eight cameras got a 48-port). HPE's CX 6100 data sheet:
   // JL677A, 24 PoE Class 4 + 4 SFP+, 1U, the same 370 W PoE budget as the JL675A, so the same amps are drawn.
@@ -133,6 +139,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // A gateway in the rack: the UniFi Dream Machine Pro EDC designs put in the MDF rack (Rocket, job 146 gap 4; Gamers Choice,
   // job 76 gap 5 bought its UDM-SE as a hand line). Ubiquiti's data sheet: 1U, 442.4 x 43.7 x 285.6 mm, 33 W max (0.28 A at 120 VAC).
   GWR: rackItem("GWR", "gateway", "Gateway, Rack", "Ubiquiti", "UniFi Dream Machine Pro, 1U Rack Gateway", "UDM-Pro", 1, { amps: 0.28, drops: 1 }),
+  // The UniFi Dream Machine SE Gamers Choice (hub job 76 gap 5) bought as a hand BOM line. Ubiquiti tech specs (read
+  // 2026-11-16): rack mount 1U, 442.4 x 43.7 x 285.6 mm, 50 W excluding PoE, 180 W PoE budget, internal 240 W supply (2.0 A at 120 VAC).
+  GWRSE: rackItem("GWRSE", "gateway", "Gateway, Rack", "Ubiquiti", "UniFi Dream Machine SE, 1U Rack Gateway, 8 PoE Ports, 180W PoE", "UDM-SE", 1, { amps: 2, drops: 1, size: { h: 1.72, w: 17.42, d: 11.24 } }),
   // The internet provider's router or modem the site's network hangs off (Loki 3PL, hub job 60 gap 5: the design shows it in
   // the closet and Plot had no place for it). Always the ISP's, so added by others; drawn at a typical cable/fiber gateway's
   // size (about 10 x 7 x 2 in) since no model is known. Its one drop is the switch uplink.

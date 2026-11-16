@@ -2053,6 +2053,13 @@ label.dock-btn {
   color: var(--ink-muted);
 }
 
+/* A new user's first screen: the next step sits under the words, not only in the bar's far corner (KAL-614). */
+.landing-empty-actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 0 0;
+}
+
 /* The job folder and the time are one pair in the row's markup; on a wide
    window each is its own column. */
 .landing-row-meta {

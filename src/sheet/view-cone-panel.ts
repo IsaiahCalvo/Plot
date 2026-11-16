@@ -63,7 +63,7 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   // A plan with no Walls draws the cone short so it does not bury the drawing: say so, and how to draw it whole.
   const drawn = sheet && !coneOff ? deviceViewCone(document, sheet, device)?.drawnM : undefined;
   const hints = [
-    drawn !== undefined ? note(`Drawn to ${Math.round(drawn * FT_PER_M)} ft to keep the plan clear. Trace Walls or type Stop at to draw the full reach.`) : "",
+    drawn !== undefined ? note(coneShortNote(Math.round(drawn * FT_PER_M), Math.round(reach * FT_PER_M))) : "",
     sheet && !scaled ? note("Set the plan's scale to see this camera's view.") : "",
     showCones && !inline ? `<div class="pp-actions"><button type="button" class="pp-btn" data-cone-show="${esc(sheet.id)}">Show view cones</button></div>` : "",
   ].join("");
@@ -127,4 +127,9 @@ export function viewConeSelectAction(field: HTMLSelectElement): { action: PlotAc
 export function viewConeClickAction(button: HTMLElement): { action: PlotAction; done: string } | null {
   const sheetId = button.dataset.coneShow;
   return sheetId ? { action: { type: "setSheetLayerHidden", sheetId, layerId: LAYER_VIEW_CONES, hidden: false }, done: "View cones on" } : null;
+}
+
+/** The cone drawn short on a plan with no Walls, in words a new user can act on (KAL-614: "type Stop at" read as nonsense). */
+export function coneShortNote(drawnFt: number, reachFt: number): string {
+  return `The plan shows the first ${drawnFt} ft of this view so the drawing stays clear. To show all ${reachFt} ft, trace the walls, or type ${reachFt} in Stop at.`;
 }

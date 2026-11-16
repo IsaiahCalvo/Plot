@@ -1,10 +1,10 @@
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
-import { FLOOR_RACKS, GEAR, PORTS_PER_PANEL, RACK_BY_CHOICE, RACKS, portsPerSwitch, switchFor, type Equipment, type RackChoice, type SwitchMaker } from "./catalog.ts";
+import { findGear, FLOOR_RACKS, GEAR, PORTS_PER_PANEL, RACK_BY_CHOICE, RACKS, portsPerSwitch, switchFor, type Equipment, type RackChoice, type SwitchMaker } from "./catalog.ts";
 import type { Closet } from "./closets.ts";
 import { rackSpare, switchCount } from "../gear-model/rules.ts";
 import { applyEdits, type GearItem, type Landing } from "./gear.ts";
-import type { SlotEdit } from "./gear-overrides.ts";
+import type { ModelPick, SlotEdit } from "./gear-overrides.ts";
 import { addedItems, editBox, insertInRack } from "./gear-edit.ts";
 
 /**
@@ -73,6 +73,13 @@ const asDrop = (d: Device): Drop => ({ deviceId: d.id, tag: d.name, typedPanel: 
 
 const landing = (drop: Drop, code: string, at: string): Landing => ({ deviceId: drop.deviceId ?? "", tag: drop.tag, code, at });
 
+/** Ports a panel lands: the catalog panel his model pick names (by id or typed part number), else Plot's 24. */
+function panelPortsOf(pick: ModelPick | undefined): number {
+  if (!pick) return PORTS_PER_PANEL;
+  const eq = "id" in pick ? GEAR[pick.id] : findGear(pick.partNumber);
+  return eq?.kind === "patchPanel" && eq.ports ? eq.ports : PORTS_PER_PANEL;
+}
+
 export function rackFor(input: RackInput): RackOut | null {
   const six = [...input.cat6.map(asDrop), ...input.own];
   const sixA = input.cat6a.map(asDrop);
@@ -94,10 +101,13 @@ export function rackFor(input: RackInput): RackOut | null {
   const make = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).
   const panels: GearItem[] = [];
+  // A panel model he picked on PP-1 that has more ports (Leviton 69586-U48) lands that many drops a panel: the typed
+  // 48-port still landed 24 and Plot added a second panel, manager and PDU (Gamers Choice, hub job 76 gap 5).
+  const perPanel = panelPortsOf(input.edits?.get("pp1")?.model);
   const cut = (drops: readonly Drop[], eq: Equipment, code: string) => {
-    for (let at = 0; at < drops.length; at += PORTS_PER_PANEL) {
+    for (let at = 0; at < drops.length; at += perPanel) {
       const n = panels.length + 1;
-      const lands = drops.slice(at, at + PORTS_PER_PANEL).map((d, k) => landing(d, code, d.typedPanel ?? `Port ${k + 1}`));
+      const lands = drops.slice(at, at + perPanel).map((d, k) => landing(d, code, d.typedPanel ?? `Port ${k + 1}`));
       panels.push(make(eq, `pp${n}`, `PP-${n}`, panelsTheirs, lands));
     }
   };

@@ -29,9 +29,10 @@ describe("wall layout dimensions", () => {
       const words = prims.filter((p) => p.t === "text" && p.tag === "dimension").map((p) => p.s);
       expect(prims.some((p) => p.tag === "equipmentHeight")).toBe(true);
       expect(prims.some((p) => p.tag === "equipmentWidth")).toBe(true);
-      // Each wall carries its own height and width; the MDF's group stands 4'-11 3/4" (an IDF on a CAT6 uplink has no fiber enclosure, so a shorter rack).
+      // Each wall carries its own height and width; the MDF's group stands 5'-4 7/8": the 18U SRW18USDP (35.61 in, job 76)
+      // leaves room for the ACP under it, 15 in to 79.86 in down the plywood (an IDF on a CAT6 uplink has no fiber enclosure, so a shorter rack).
       expect(words.filter((word) => /^\d+'-\d/.test(word ?? "")).length).toBeGreaterThanOrEqual(2);
-      if (c.closetKey === "closet-mdf") expect(words).toContain("4'-11 3/4\"");
+      if (c.closetKey === "closet-mdf") expect(words).toContain("5'-4 7/8\"");
     }
   });
   it("writes the width figure clear of the nipples that run up to the trough (look pass 10)", () => {
