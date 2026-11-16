@@ -71,8 +71,10 @@ describe("Lock counts only the pages in the range (UI audit 39)", () => {
 
   it("says one page goes out, and hides the row when the range has none to lock", () => {
     const page = prompt.lockableAt!.findIndex(Boolean) + 1;
-    expect(lockOutHtml({ ...prompt, kind: "range", from: String(page), to: String(page) })).toContain("Lock the page Plot draws that goes out");
-    expect(lockOutHtml({ ...prompt, kind: "all" })).toContain(`Lock the ${prompt.lockable} pages Plot draws that go out`);
+    // Reworded in polish 5 (test/polish-5-issue-words.test.ts). What this audit asked for stays pinned:
+    // one page reads as one page with no count, and many carry the range's own count.
+    expect(lockOutHtml({ ...prompt, kind: "range", from: String(page), to: String(page) })).toContain("Lock the page made by Plot in this PDF");
+    expect(lockOutHtml({ ...prompt, kind: "all" })).toContain(`Lock the ${prompt.lockable} pages made by Plot in this PDF`);
     const none = prompt.lockableAt!.findIndex((on) => !on) + 1;
     if (none > 0) expect(lockOutHtml({ ...prompt, kind: "range", from: String(none), to: String(none) })).toMatch(/class="print-lock-out" hidden/);
   });
