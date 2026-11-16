@@ -701,6 +701,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     // The TD33's angle mount, one each, on the mullion beside the door (Pinelands, hub job 161 gap 3; Paterson 164 gap 4:
     // EDC's calcs buy one per TD33). Verkada sells it as ACC-INT-ANGLE-4, "TD33 Angle Mount".
     { part: "ACC-INT-ANGLE-4", words: "TD33 Angle Mount", users: talk.filter((device) => /^TD33\b/.test(intercomOf(device)!) && !keys(device, /^ACC-INT-ANGLE/i)) },
+    // A TD53 fed by surface conduit sits on Verkada's surface conduit mount (Paterson, hub job 164 gap 4; Livingston 45,
+    // OLSS 138, Union Catholic 147: all bom adds). Plot buys it when the Device's Surface, Wall Type or Location says conduit.
+    { part: "ACC-INT-COND-2", words: "TD53 Surface Conduit Mount", users: talk.filter((device) => /^TD53\b/.test(intercomOf(device)!) && /\bconduit\b/i.test(`${deviceField(device, "surface")} ${deviceField(device, "wallType")} ${deviceField(device, "location")}`) && !keys(device, /^ACC-INT-COND/i)) },
   ];
   for (const extra of extras) {
     if (extra.users.length === 0 || typedItems.has(extra.part)) continue;
