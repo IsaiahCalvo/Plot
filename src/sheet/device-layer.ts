@@ -1,7 +1,7 @@
 import type { Block, Device, PlotDocument } from "../document/model.ts";
 import { headEndStacks, stackLabelPt } from "../document/head-end-stack.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
-import { isLayerHidden, isDeviceHidden } from "../document/layers.ts";
+import { isLayerHidden, isDeviceHidden, LAYER_TAGS } from "../document/layers.ts";
 import { allSheets } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { figureSvg } from "./figures.ts";
@@ -128,7 +128,9 @@ export function renderDeviceLayerHtml(input: {
     .filter((device): device is Placed => device.placement.kind === "placed" && device.placement.sheetId === input.sheetId)
     .filter((device) => !sheet || !isDeviceHidden(sheet.layerStates, device))
     .map((device) => drawnAt(device, shifts));
-  const tagged = new Set(taggedDevices(input.document, shown));
+  // The Tags Layer off: symbols stay, names go (print-devices.ts does the same on paper).
+  const tagsOff = !!sheet && isLayerHidden(sheet.layerStates, LAYER_TAGS);
+  const tagged = new Set(tagsOff ? [] : taggedDevices(input.document, shown));
   const diameterIn = sheetBubbleIn(input.document, [...tagged]);
   const bubble: BubbleOn = diameterIn ? { diameterIn, sizePt: tagSizePt(input.document.tagSizePt), wordPt: sheetBubbleWordPt(input.document, [...tagged], diameterIn) } : null;
   // Many like panels at one closet draw as one symbol with their run of tags under it, as the PDF prints
@@ -140,7 +142,7 @@ export function renderDeviceLayerHtml(input: {
     .filter((device) => !folded.has(device.id))
     .map((device) => ({
       id: device.id,
-      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document, bubble, tagged.has(device), stackOf.get(device.id) ?? ""),
+      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document, bubble, tagged.has(device), tagsOff ? "" : stackOf.get(device.id) ?? ""),
       left: device.placement.xIn * input.pxPerIn,
       top: device.placement.yIn * input.pxPerIn,
       chosen: selected.has(device.id),
