@@ -109,3 +109,16 @@ describe("The zoom menu's Minimap row stands apart", () => {
     expect(css).toMatch(/#app \.zoom-menu \.menu-item:not\(\.is-check\):not\(:has\(> \.ic\)\) \{\s*padding-left: 25px;/);
   });
 });
+
+describe("A right-click menu opened by the mouse shows no focus ring", () => {
+  it("clears both the fill and the ring on the row that holds the keys", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../src/styles/edit.css", import.meta.url), "utf8");
+    const rule = /\.canvas-menu\.by-pointer \.menu-item:focus-visible:not\(:hover\) \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain("background: transparent");
+    expect(rule).toContain("box-shadow: none");
+    // The arrows still show where they are: the first moved focus drops the mouse look.
+    const bind = readFileSync(new URL("../src/sheet/context-menu-bind.ts", import.meta.url), "utf8");
+    expect(bind).toContain(`menu.addEventListener("focusin", () => menu.classList.remove("by-pointer"), { once: true });`);
+  });
+});

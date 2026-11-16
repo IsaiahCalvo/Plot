@@ -125,6 +125,7 @@ Rechecked on the Sample School at 1440 x 900. Most of the list above is built: W
 | Typing a length (Line, Polyline, Arrow, Polygon, Pathway) left the rubber band on the pointer: "10" still showed 69'-11" until Enter. | **Done.** While you type, the preview and its pill show the typed length (and a typed angle) toward the pointer; the next point follows the pointer again. |
 | The page tabs' list of every Page was 180 px wide and cut names: "C01 · Security Systems…", "G02 · Wall Layouts and…". | **Done.** The list is 360 px wide, drops from under the list button, and shows every name whole. |
 | The zoom menu's Minimap row sat 17 px in from every other label, and read as part of "Zoom to 400%". | **Done.** Every label in the menu lines up with Minimap's, as Rayon's checked menus do, and a rule sets the toggle apart. |
+| A right-click menu opened by the mouse drew the focus ring round "Select all" when a key had been pressed before, so the menu looked half picked. | **Done.** Opened by the mouse, no row is ringed or filled; the first arrow key shows the ring and the fill as before. |
 
 ## Sources
 

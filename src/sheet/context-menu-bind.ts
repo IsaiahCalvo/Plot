@@ -222,6 +222,9 @@ export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean
   if (byPointer) {
     menu.classList.add("by-pointer");
     menu.addEventListener("keydown", () => menu.classList.remove("by-pointer"), { once: true });
+    // The arrows are walked by one listener for every menu (menu-keys.ts), which keeps the key from
+    // the menu: the first focus moved after this one shows the row, so the keys never walk unseen.
+    menu.addEventListener("focusin", () => menu.classList.remove("by-pointer"), { once: true });
   }
   // A shortcut menu's keys (Windows, and Visio's Shift+F10 menu): Up and Down move between the rows,
   // round the ends; Home and End jump to the first and last. Enter runs the row, as before.

@@ -133,8 +133,12 @@
   outline: none;
 }
 
+/* Opened by the mouse, the first row holds the keys but looks like the rest:
+   no fill and no focus ring. After Esc or another key, Chrome counted the
+   focus as from the keys and drew the ring round "Select all" (polish 3). */
 .canvas-menu.by-pointer .menu-item:focus-visible:not(:hover) {
   background: transparent;
+  box-shadow: none;
 }
 
 .canvas-menu .menu-item:disabled {
