@@ -1,6 +1,6 @@
 import type { Device } from "./device.ts";
 import type { EnlargedPlan } from "./enlarged-plans.ts";
-import { isLayerHidden, setLayerStateOn, isDeviceHidden } from "./layers.ts";
+import { isLayerHidden, setLayerStateOn, isDeviceHidden, LAYER_VIEWS } from "./layers.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { drawDevices } from "./print-devices.ts";
 import { SHAPE_TEXT_PT } from "./print-text.ts";
@@ -167,6 +167,8 @@ export function wordsAtPaperSize(sheet: Sheet, k: number): Sheet {
  * scale under it, Schneider style.
  */
 export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument, sheet: Sheet, drawPlan: DrawPlanContent | null): void {
+  // The Enlarged views Layer off: no added view, frame, title or callout prints.
+  if (isLayerHidden(sheet.layerStates, LAYER_VIEWS)) return;
   // The callouts belong to the main plan: inside its clip, under the views.
   const callouts = sheetCalloutPrims(sheet);
   if (callouts.length) {
