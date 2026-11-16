@@ -5,6 +5,7 @@ import { generateTypical } from "../src/document/typical-gen/detail.ts";
 import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
 import { EDC_R24 } from "../src/document/typical-gen/presets/camera-mounts.ts";
 import { READER_ELEVATOR } from "../src/document/typical-gen/presets/reader-elevator.ts";
+import { DOOR_VERKADA_TD53_OPERATOR } from "../src/document/typical-gen/presets/door-verkada-td53-operator.ts";
 
 /** Passes the circuit checker and draws. */
 function checksAndDraws(spec: TypicalSpec) {
@@ -43,5 +44,15 @@ describe("KAL-622: elevator call-button relay", () => {
     const e1 = READER_ELEVATOR.cables.find((c) => c.code === "E1")!;
     expect(e1.homeTerminals).toEqual({ Red: "NO", Black: "COM" });
     checksAndDraws(READER_ELEVATOR);
+  });
+});
+
+/** KAL-622 item 4: the existing automatic operator opens on a grant (Daybright, hub job 143 gap 1). */
+describe("KAL-622: automatic door operator", () => {
+  it("ships A35: A17 plus the operator on the lock supply's second output", () => {
+    expect(byCode("A35")!.parts.map((p) => p.description)).toContain("Automatic Door Operator, existing");
+    const e1 = DOOR_VERKADA_TD53_OPERATOR.cables.find((c) => c.label === "OP-D-xx-yy")!;
+    expect(e1.conductors.flatMap((c) => c.to.map((t) => `${c.color}:${t.part}.${t.terminal}`))).toEqual(["Red:OP.Open", "Black:OP.Open Com"]);
+    checksAndDraws(DOOR_VERKADA_TD53_OPERATOR);
   });
 });

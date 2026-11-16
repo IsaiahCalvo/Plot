@@ -13,6 +13,7 @@ import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
 import { DOOR_VERKADA_TD52 } from "./typical-gen/presets/door-verkada-td52.ts";
 import { DOOR_VERKADA_TD33_MAGLOCK } from "./typical-gen/presets/door-verkada-td33-maglock.ts";
 import { DOOR_VERKADA_TD53_MAGLOCK } from "./typical-gen/presets/door-verkada-td53-maglock.ts";
+import { DOOR_VERKADA_TD53_OPERATOR } from "./typical-gen/presets/door-verkada-td53-operator.ts";
 import { DOOR_VERKADA_MAGLOCK_PB } from "./typical-gen/presets/door-verkada-maglock-pb.ts";
 import { DOOR_VERKADA_DOUBLE } from "./typical-gen/presets/door-verkada-double.ts";
 import { DOOR_VERKADA_RIM_PAIR } from "./typical-gen/presets/door-rim-exit.ts";
@@ -494,6 +495,23 @@ export const BUILTIN_A17: Typical = {
   cableLabelRule: "IC-xx-yy",
 };
 
+/** A35: A17 plus the existing automatic operator, opened on a grant by the lock supply's second output (Daybright, hub job 143 gap 1). */
+export const BUILTIN_A35: Typical = {
+  ...verkadaDoor(
+    "lib-door-a35", "A", 35, "Verkada TD53 Intercom Door, Maglock, Automatic Door Operator",
+    [
+      part(1, "Video Intercom with Built-in Card Reader", "Verkada", "TD53"),
+      MG600DT(2),
+      part(3, "Request-to-exit Motion Sensor", "Bosch", "DS161"),
+      PNEUMATIC_PB(4),
+      part(5, "Junction Box", "", "", true),
+      part(6, "Automatic Door Operator, existing", "", "", true),
+    ],
+    DOOR_VERKADA_TD53_OPERATOR, counted("A1", "E1", "L2", "E2", "E1", "D1", "L4", "L3", "E1"),
+  ),
+  cableLabelRule: "IC-xx-yy",
+};
+
 /** An AD34 reader door with a maglock and a push button, no REX motion sensor (St John's Tenafly, gap 9). */
 export const BUILTIN_A18 = verkadaDoor(
   "lib-door-a18", "A", 18, "Verkada Door, Maglock, Push Button, No REX Motion Sensor",
@@ -501,4 +519,4 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A34, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_A30, BUILTIN_A31, BUILTIN_A32, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A34, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A35, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A29, BUILTIN_A30, BUILTIN_A31, BUILTIN_A32, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];
