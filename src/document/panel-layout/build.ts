@@ -10,7 +10,8 @@ import { isIntercomDoor, type JobDoor, type JobPanel } from "./doors.ts";
 import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
-import { boardByModel, supplyByModel, supplyStem, type PanelHand } from "./hand.ts";
+import { boardByModel, supplyByModel, supplyStem, type BatteryPick, type PanelHand } from "./hand.ts";
+import { batteryOf, enclosureByModel, enclosureChoices, isTrove1Kit } from "./hand-enclosure.ts";
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
 import { rexPowerOf, type RexPower } from "./rex-power.ts";
 import { doorLoads, onLockSupply, supplyLimitMa } from "./budget.ts";
@@ -136,6 +137,11 @@ export interface PanelBuild {
   readonly ownController: readonly JobDoor[];
   /** Wireless locks (C1) on this panel's gateways: each a door address, none a port. */
   readonly wireless: readonly WirelessLock[];
+  /**
+   * His battery pick (plot panel set --battery/--batteries): the first `own` batteries are the panel's own (its kit or
+   * its controllers'), as he picked them; the rest are the outside supplies' pairs, as Plot buys them.
+   */
+  readonly batteryHand?: { readonly own: number };
   /** True when he typed the model, so Plot did not size it. */
   readonly fixed: boolean;
   /** Boards he hid (slice 11): drawn nowhere, listed so he can show them again. */
@@ -398,7 +404,7 @@ function amagBuild(count: number): { boards: Board[]; cabinet: AmagCabinet } {
  * AL175ULX EDC buys for one or two locks (Precision Textiles and job 94, hub jobs 91 and 94: the calculator buys the
  * AL175ULX alone, and the retype kept the AL600's two BT126).
  */
-function supplyBatteryCount(product: Pick<PlacedSupply["product"], "maker" | "model">): number {
+export function supplyBatteryCount(product: Pick<PlacedSupply["product"], "maker" | "model">): number {
   if (/^AL175/i.test(product.model)) return 0;
   return product.maker === "AMAG" ? 1 : 2;
 }
@@ -490,7 +496,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const sub = !!panel.controller && (family === "mercury" || family === "ipro");
   // A gateway (M4) lands its RS-485 pair on this family's reader port words.
   const doors = (intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given).map((door) => (door.gateway ? gatewayOnFamily(door, family) : door));
-  const lsp = (family === "mercury" || family === "amag" || family === "ipro") && lifeSafetyPower(panel.model);
+  // His enclosure pick (Manchester Phase 3, ClickUp job 32 gap 7) wins over Plot's; an E8M2 brings LifeSafety power.
+  const handEnclosure = hand?.enclosure ? enclosureByModel(family, hand.enclosure) : null;
+  const lsp = handEnclosure ? handEnclosure === LSP_E8M : (family === "mercury" || family === "amag" || family === "ipro") && lifeSafetyPower(panel.model);
   const access = family !== "lens";
   const pims = doors.filter((door) => door.gateway || hasGateway(door.wiring)).length;
   // A subpanel enclosure has no controller of its own, so a gateway there lands on an MR52's reader port.
@@ -518,8 +526,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     // has four lock outputs: EDC's Manchester Phase 3 estimate buys a Trove 1 for the MP1501, one MR52, three
     // gateways and one strike door; Plot drew a Trove 2 (hub, 2026-11-12).
     const fewLocks = family === "ipro" && mercuryBus && !lsp && locks > 0 && locks <= TROVE1_LOCK_SUPPLY.outputs;
-    const kit = (wirelessOnly || fewLocks) && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
-    const enclosure = family === "verkada" ? null : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
+    const kit = handEnclosure ? isTrove1Kit(handEnclosure) : (wirelessOnly || fewLocks) && !!boardsFor && boardsFor.length <= ALTRONIX_TROVE1_KIT.slots;
+    const enclosure = handEnclosure ?? (family === "verkada" ? null : family === "brivo" ? ((boardsFor?.length ?? 1) <= BRIVO_CHASSIS.slots ? BRIVO_CHASSIS : BRIVO_CHASSIS_LARGE) : amag ? amag.cabinet : kit ? (family === "ipro" ? (boardsFor!.length > 1 || fewLocks ? IPRO_TROVE1_KIT_4 : IPRO_TROVE1_KIT) : ALTRONIX_TROVE1_KIT) : lsp ? LSP_E8M : family === "ipro" ? IPRO_TROVE2_KIT : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE);
     const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: boardsFor ?? [], fixed: false };
     return { amag, enclosure, chosen, kit };
   };
@@ -553,6 +561,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const { amag, enclosure, kit } = sized;
   const chosen = { ...sized.chosen, boards: inIssuedPlaces(sized.chosen.boards, heldHere.map(([, was]) => was)) };
   const notes: HandNote[] = [];
+  if (hand?.enclosure && !handEnclosure) {
+    const choices = enclosureChoices(family).map((one) => one.model);
+    notes.push({ text: `Enclosure unknown: you picked ${hand.enclosure} for ${panel.tag}, and ${choices.length ? `a ${FAMILY_NAME[family]} panel takes ${choices.join(", ")}` : `Plot picks no enclosure for a ${FAMILY_NAME[family]} panel`}. Plot draws its own.` });
+  }
   // His boards (slice 11): added ones after Plot's, then the ones he hid taken out. Letters stay Plot's.
   const extra = (hand?.added ?? []).flatMap((model) => {
     const board = boardByModel(family, model);
@@ -688,12 +700,39 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   if (pinSig) landings.sort((a, b) => rank(a) - rank(b));
   const hiddenBoards = all.filter((b) => hand?.hidden.has(b.position));
   if (panel.controller && !sub) notes.push({ text: `No subpanels: ${panel.tag}'s Panel field names ${panel.controller.tag}, and a ${FAMILY_NAME[family]} panel's boards cannot run on another panel's RS-485. Plot builds ${panel.tag} with its own controller. Clear the field, or use Mercury or i-PRO boards.` });
+  const plotBatteries = batteries(family, boards, supplied);
+  const picked = hand?.battery ? batteriesByHand(panel.tag, supplied, plotBatteries, hand.battery, notes) : null;
   return {
-    panel, family, enclosure, boards, supplies: supplied, batteries: batteries(family, boards, supplied),
+    panel, family, enclosure, boards, supplies: supplied, batteries: picked?.batteries ?? plotBatteries, ...(picked ? { batteryHand: { own: picked.own } } : {}),
     others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, ownController: intercoms, wireless, fixed: chosen.fixed,
     ...(hiddenBoards.length > 0 ? { hiddenBoards } : {}), ...(notes.length > 0 ? { handNotes: notes } : {}), ...(pinSig ? { pinSig } : {}), ...(intercomLocks.length > 0 ? { intercomLocks } : {}),
     ...(sub ? { controller: { tag: panel.controller!.tag, room: panel.controller!.room } } : {}),
   };
+}
+
+/**
+ * His battery pick on the panel's own batteries: the ones in the panel's box (a kit's, a Verkada controller's, the
+ * supplies inside it), never the pairs in an outside supply's own box. Alpine Learning (ClickUp job 31 gap 11): EDC
+ * buys its own 12 V 5 Ah for each AC42, not the ACC-BAT-4AH. Manchester Phase 3 (job 32 gap 8): the calc buys three
+ * 12 V 6 Ah where Plot bought two 12 V 12 Ah. A part with no count keeps Plot's count; a count with no part keeps Plot's part.
+ */
+function batteriesByHand(tag: string, power: readonly PlacedSupply[], plot: readonly Battery[], pick: BatteryPick, notes: HandNote[]): { batteries: Battery[]; own: number } | null {
+  const boxes = batteryBoxes({ panel: { tag } as PanelBuild["panel"], supplies: power, batteries: plot });
+  const ownCount = boxes.filter((box) => box === tag).length;
+  const part = pick.part !== undefined ? batteryOf(pick.part) : null;
+  if (pick.part !== undefined && !part) {
+    notes.push({ text: `Battery unknown: you picked ${pick.part} for ${tag}. Give its volts and amp hours, like "12V 5Ah". Plot keeps its own.` });
+    if (pick.count === undefined) return null;
+  }
+  const base = part ?? plot[0] ?? null;
+  if (!base) {
+    notes.push({ text: `No battery: ${tag} has no battery of its own to change, so Plot keeps its own.` });
+    return null;
+  }
+  const count = pick.count ?? (ownCount || 1);
+  // A Verkada panel's own batteries come before its supplies' pairs; with none of its own, his pick goes first.
+  const own = Array.from({ length: count }, () => ({ ...base }));
+  return { batteries: [...own, ...plot.slice(ownCount)], own: count };
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { Battery } from "./catalog.ts";
-import type { PanelBuild } from "./build.ts";
+import { supplyBatteryCount, type PanelBuild } from "./build.ts";
 import { mAText, powerBudget, type BudgetRow } from "./budget.ts";
 import type { Table } from "./draw-kit.ts";
 
@@ -38,6 +38,21 @@ export function batterySets(build: PanelBuild): BatterySet[] | null {
     left = left.slice(n);
     return out;
   };
+  // His battery pick (build.ts batteriesByHand): the panel's own batteries back its kit, its inside supplies and its
+  // controllers together; each outside supply keeps its own.
+  if (build.batteryHand) {
+    const own = take(build.batteryHand.own);
+    const ownNames = [
+      ...build.supplies.filter((s) => s.inKit || !s.enclosureTag).map((s) => s.tag),
+      ...(build.family === "verkada" ? build.boards.filter((b) => /^AC(41|42|43|62)$/.test(b.product.model)).map((b) => `${b.product.model} (Position ${b.position})`) : []),
+    ];
+    if (own.length > 0 && ownNames.length > 0) sets.push({ supplies: ownNames, batteries: own });
+    for (const supply of build.supplies.filter((s) => !s.inKit && s.enclosureTag)) {
+      const n = supplyBatteryCount(supply.product);
+      if (n > 0) sets.push({ supplies: [supply.tag], batteries: take(n) });
+    }
+    return left.length > 0 || sets.some((set) => set.batteries.length === 0) ? null : sets;
+  }
   const kit = build.supplies.filter((s) => s.inKit);
   const loose = build.supplies.filter((s) => !s.inKit);
   if (kit.length > 0) {

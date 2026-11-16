@@ -161,7 +161,8 @@ describe("bughunt 20: a colocation suite", { timeout: 300000 }, () => {
 
   it("warns when a man-trap door has no partner on its panel, and when a Model is unknown", async () => {
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "4,2", "--door", "100A", "--typical", "A10");
-    await ok("panel", "set", JOB, "ACP-1-01", "--model", "AC99");
+    // panel set refuses an unknown Model (KAL-624); one typed in the schedule still warns.
+    await ok("device", "set", JOB, "ACP-1-01", "--model", "AC99");
     const words = findings(JOB);
     const alone = words.find((f) => f.text.startsWith("Man trap alone"))!;
     expect(alone.text).toBe("Man trap alone: door 100A is the only man-trap door (Type A10) on ACP-1-01, so no door interlocks it. Land the other vestibule door on ACP-1-01 too, or give 100A another Type.");

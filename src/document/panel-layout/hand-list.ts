@@ -54,6 +54,12 @@ export function panelHandFacts(host: PanelSheetHost): (key: string, value: unkno
       const board = (build.hiddenBoards ?? []).find((one) => one.position === at.position);
       return board ? { words: `Hid board: ${board.position} (${board.product.model}) on ${tag}`, used: true, sheetIds } : gone(`Hid board: ${at.position} on ${tag}, which no longer has it`);
     }
+    if (at.kind === "enclosure") return { words: `Enclosure: ${build.enclosure ? `${build.enclosure.maker} ${build.enclosure.model}` : String(value)} on ${tag}`, used: !!build.enclosure && build.enclosure.model === value, sheetIds };
+    if (at.kind === "battery") {
+      const own = build.batteryHand ? build.batteries.slice(0, build.batteryHand.own) : [];
+      const first = own[0];
+      return build.batteryHand ? { words: `Batteries: ${own.length} x ${first ? `${[first.maker, first.model].filter(Boolean).join(" ") || "battery"}, ${first.volts} V ${first.ah} Ah` : "none"} on ${tag}`, used: true, sheetIds } : gone(`Batteries on ${tag} that Plot can't use`);
+    }
     const added = [...build.boards, ...(build.hiddenBoards ?? [])].filter((one) => one.added);
     return added.length > 0 ? { words: `Added ${added.length === 1 ? "board" : "boards"}: ${added.map((one: PanelBuild["boards"][number]) => `${one.position} (${one.product.model})`).join(", ")} on ${tag}`, used: true, sheetIds } : gone(`Added boards on ${tag} that Plot can't use`);
   };

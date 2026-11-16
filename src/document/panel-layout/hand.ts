@@ -12,6 +12,9 @@ import {
  * - a supply's model: `panel/supply/<ACP id>/<LPS1>/model` = "FPO250-M8"
  * - a board hidden: `panel/board/<ACP id>/<position>/hidden` = true
  * - boards added: `panel/board/<ACP id>/added` = ["MR52"]
+ * - the enclosure: `panel/enclosure/<ACP id>/model` = "MC-T1MK1F4SMC" (Manchester Phase 3, ClickUp job 32 gap 7)
+ * - the panel's own batteries: `panel/battery/<ACP id>/pick` = { part: "12V 5Ah", count: 1 } (Alpine Learning, job 31
+ *   gap 11; Manchester Phase 3, job 32 gap 8)
  * The build (build.ts) reads them, so the H Sheet, its tables, the Access
  * schedule and the door's "Lands on" all follow, and the checker runs on the result.
  */
@@ -27,19 +30,37 @@ export type PanelHand = {
   readonly hidden: ReadonlySet<string>;
   /** Boards he added, by model, after Plot's. */
   readonly added: readonly string[];
+  /** The enclosure he picked, by model, over Plot's. */
+  readonly enclosure?: string;
+  /** The panel's own batteries he picked: the part words, the count, or both. */
+  readonly battery?: BatteryPick;
 };
+
+export type BatteryPick = { readonly part?: string; readonly count?: number };
+
+export function isBatteryPick(value: unknown): value is BatteryPick {
+  if (typeof value !== "object" || value === null) return false;
+  const { part, count } = value as Record<string, unknown>;
+  const okPart = part === undefined || (typeof part === "string" && part.trim() !== "");
+  const okCount = count === undefined || (typeof count === "number" && Number.isInteger(count) && count >= 0 && count <= 99);
+  return okPart && okCount && (part !== undefined || count !== undefined);
+}
 
 const PREFIX = "panel/";
 export const panelPortKey = (acpId: string, doorId: string): string => `panel/door/${acpId}/${doorId}/port`;
 export const panelSupplyKey = (acpId: string, stem: string): string => `panel/supply/${acpId}/${stem}/model`;
 export const panelBoardKey = (acpId: string, position: string): string => `panel/board/${acpId}/${position}/hidden`;
 export const panelAddedKey = (acpId: string): string => `panel/board/${acpId}/added`;
+export const panelEnclosureKey = (acpId: string): string => `panel/enclosure/${acpId}/model`;
+export const panelBatteryKey = (acpId: string): string => `panel/battery/${acpId}/pick`;
 
 export type PanelKey =
   | { readonly kind: "port"; readonly acpId: string; readonly doorId: string }
   | { readonly kind: "supply"; readonly acpId: string; readonly stem: string }
   | { readonly kind: "hidden"; readonly acpId: string; readonly position: string }
-  | { readonly kind: "added"; readonly acpId: string };
+  | { readonly kind: "added"; readonly acpId: string }
+  | { readonly kind: "enclosure"; readonly acpId: string }
+  | { readonly kind: "battery"; readonly acpId: string };
 
 /** What a `panel/…` key changes, or null when it is not one. */
 export function panelKeyOf(key: string): PanelKey | null {
@@ -51,6 +72,8 @@ export function panelKeyOf(key: string): PanelKey | null {
   if (kind === "supply" && parts.length === 4 && parts[3] === "model" && parts[2]) return { kind: "supply", acpId, stem: parts[2] };
   if (kind === "board" && parts.length === 4 && parts[3] === "hidden" && parts[2]) return { kind: "hidden", acpId, position: parts[2] };
   if (kind === "board" && parts.length === 3 && parts[2] === "added") return { kind: "added", acpId };
+  if (kind === "enclosure" && parts.length === 3 && parts[2] === "model") return { kind: "enclosure", acpId };
+  if (kind === "battery" && parts.length === 3 && parts[2] === "pick") return { kind: "battery", acpId };
   return null;
 }
 
@@ -68,7 +91,7 @@ export function panelHands(host: OverrideHost): Map<string, PanelHand> {
   const all = overridesOf(host);
   const hit = cache.get(all);
   if (hit) return hit;
-  type Open = { ports: [string, PortPin, string][]; supplies: Map<string, string>; hidden: Set<string>; added: string[] };
+  type Open = { ports: [string, PortPin, string][]; supplies: Map<string, string>; hidden: Set<string>; added: string[]; enclosure?: string; battery?: BatteryPick };
   const open = new Map<string, Open>();
   const of = (acpId: string): Open => {
     let one = open.get(acpId);
@@ -82,11 +105,13 @@ export function panelHands(host: OverrideHost): Map<string, PanelHand> {
     else if (at.kind === "supply" && typeof item.value === "string" && item.value.trim()) of(at.acpId).supplies.set(at.stem, item.value.trim());
     else if (at.kind === "hidden" && item.value === true) of(at.acpId).hidden.add(at.position);
     else if (at.kind === "added" && Array.isArray(item.value)) of(at.acpId).added.push(...item.value.filter((m): m is string => typeof m === "string" && m.trim() !== ""));
+    else if (at.kind === "enclosure" && typeof item.value === "string" && item.value.trim()) of(at.acpId).enclosure = item.value.trim();
+    else if (at.kind === "battery" && isBatteryPick(item.value)) of(at.acpId).battery = item.value;
   }
   const out = new Map<string, PanelHand>();
   for (const [acpId, one] of open) {
     const ports = new Map(one.ports.sort((a, b) => a[2].localeCompare(b[2])).map(([door, pin]) => [door, pin] as const));
-    out.set(acpId, { ports, supplies: one.supplies, hidden: one.hidden, added: one.added });
+    out.set(acpId, { ports, supplies: one.supplies, hidden: one.hidden, added: one.added, ...(one.enclosure ? { enclosure: one.enclosure } : {}), ...(one.battery ? { battery: one.battery } : {}) });
   }
   cache.set(all, out);
   return out;
