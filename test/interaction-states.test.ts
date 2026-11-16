@@ -205,3 +205,54 @@ describe("interaction states guard", () => {
     expect(app.trim().endsWith('@import "./states.css";')).toBe(true);
   });
 });
+
+/** Every rule whose selector matches, one per selector of a list. */
+const ruleBodies = (pattern: RegExp): Rule[] => rules.filter((rule) => pattern.test(rule.selector));
+const source = (file: string): string => readFileSync(path.join(SRC, file), "utf8");
+
+describe("interaction states guard: the open list (KAL-682)", () => {
+  it("dims a disabled control's ink, never the whole control", () => {
+    // A range slider has no ink to dim, so it keeps its own fade.
+    const faded = ruleBodies(/:disabled|\[aria-disabled="true"\]/)
+      .filter((rule) => /(?:^|;)\s*opacity\s*:\s*0?\.\d/.test(rule.body) && !/type="range"/.test(rule.selector))
+      .map((rule) => `${rule.sheet}  ${rule.selector}`);
+    expect(faded).toEqual([]);
+    expect(tokens.match(/--ink-off: #[0-9a-f]{6};/g)?.length, "--ink-off in light and in dark").toBe(2);
+    expect(states).toContain("color: var(--ink-off) !important;");
+    expect(states).toMatch(/:disabled[^{]*\{\s*border-color: transparent;\s*background-color: var\(--fill\);/);
+  });
+
+  it("opens a gap in every reorder list, with no drop line", () => {
+    expect(sheets.map((s) => s.text).join("\n")).not.toContain("sheet-drop-line");
+    const glide = source("shell/drag-glide.ts");
+    expect(glide).toContain(": 200;");
+    expect(glide).toContain('"cubic-bezier(0.33, 1, 0.68, 1)"');
+    expect(glide).toContain("prefers-reduced-motion: reduce");
+    for (const file of ["shell/legend-row-drag.ts", "sheet/sheet-drag.ts", "shell/revisions-list.ts"]) {
+      const text = source(file);
+      expect(text, file).toMatch(/from "(?:\.\.\/shell|\.)\/drag-glide\.ts"/);
+      expect(text, file).toContain("openGap(");
+      expect(text, file).not.toMatch(/drop-line|className = "sheet-drop/);
+    }
+    const typical = source("sheet/terminal-editor-drag.ts");
+    expect(typical).toContain("addRowDragKind(");
+    expect(typical).not.toContain('"is-drop"');
+  });
+
+  it("lifts a Page row, a tab, a revision row and a Typical row solid, and keeps the lift under a press", () => {
+    for (const lifted of [".rev-item.is-lifted", "body > .sheet-drag-ghost.sheet-tab", ".te-row.is-lifted td"]) expect(states, lifted).toContain(lifted);
+    expect(states).toMatch(/\.te-row\.is-lifted td \{\s*background: var\(--drag-lift-bg\);/);
+    expect(pressedRule![1]).toContain(".is-lifted *");
+    expect(states).toMatch(/:is\(#app, body\) \.is-drag-source \{\s*opacity: 0;/);
+  });
+
+  it("shows the command line's field focused with the accent edge", () => {
+    expect(states).toMatch(/\.cl-input:focus \{[^}]*box-shadow: inset 0 0 0 1px var\(--accent\);/);
+  });
+
+  it("shows grab on a page tab and on a Page row's grip, and the hand on a fixed tab", () => {
+    expect(states).toMatch(/\.sheet-tab\[data-sheet-tab\]:not\(\[data-patching="true"\]\) \{\s*cursor: grab;/);
+    const grip = ruleBodies(/^\.sl-grip$/).map((rule) => rule.body).join(";");
+    expect(grip).toContain("cursor: grab");
+  });
+});
