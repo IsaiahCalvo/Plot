@@ -16,10 +16,11 @@ import { isReadOnlyScheduleKind, parseScheduleTable, type ReadOnlyScheduleKind, 
 import type { SetCellEdit } from "../document/set-schedules/index.ts";
 import { NO_HOME_CLOSET, cableLengthProblem, cableLengthTbd, isDeviceFieldKey, typedCableFeet, type DeviceFieldKey } from "../document/device.ts";
 import { parseDelimited } from "../document/delimited.ts";
+import { TAG_HEADINGS } from "../document/schedule.ts";
 import { compareTypicals, typicalCode } from "../document/typicals.ts";
 import { tableData, tableSpec, widthOf, type ColumnSpec, type TableData } from "../document/tables/index.ts";
-import { CAMERA_COLUMNS, CAMERA_PRINT_WHY } from "../document/tables/camera.ts";
-import { setScheduleOf } from "../document/set-schedules/index.ts";
+import { CAMERA_COLUMNS } from "../document/tables/camera.ts";
+import { cameraGridTable } from "../document/tables/camera-grid.ts";
 import { DOOR_COLUMNS } from "../document/tables/door.ts";
 import { PATCHING_COLUMNS } from "../document/tables/patching.ts";
 import { customIdOf, customRowIndex, customRowKey, customTableOf, isCustomKind, type CustomTable } from "../document/tables/custom.ts";
@@ -300,69 +301,11 @@ function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
   };
 }
 
-/**
- * The printed Camera Schedule's columns (set-schedules/camera.ts) and the
- * Device grid's field each one shows. Isaiah, 2026-11-16: a double-click on
- * N01 slid up a table with other columns ("a different table pans up from the
- * bottom"). The dock now leads with N01's columns in N01's order and words;
- * a column Plot works out stays gray. The grid's own inputs that never print
- * (data rate, FPS, switch, length) follow them.
- */
-export const CAMERA_PRINT_FIELD: Readonly<Record<string, GridColumnKey>> = {
-  tag: "tag",
-  location: "location",
-  description: "description",
-  surface: "surface",
-  ceilingType: "ceilingType",
-  wallType: "wallType",
-  cables: "cable",
-  detail: "typical",
-  mount: "mountHeight",
-  // N01's Camera Part Number is the Model he typed, else the Typical's part.
-  part: "model",
-  lens: "lens",
-  angle: "angle",
-  heading: "heading",
-  purpose: "purpose",
-  reach: "reach",
-  sheet: "sheet",
-};
-
-/** The typed columns whose blank cell shows what N01 prints in their place. */
-const FALLS_BACK = new Set<GridColumnKey>(["model", "mountHeight"]);
-
 type CameraGrid = TableData & { readonly gridColumns: readonly GridColumn[] };
 
 function cameraAsPrinted(document: PlotDocument, data: TableData): CameraGrid {
-  const printed = setScheduleOf(document, "camera");
-  const byKey = new Map(CAMERA_GRID.map((column, index) => [column.key, index] as const));
-  const used = new Set<GridColumnKey>();
-  const plan: { column: GridColumn; base: number; print: number }[] = printed.columns.map((column, print) => {
-    const field = CAMERA_PRINT_FIELD[column.key];
-    const base = field ? (byKey.get(field) ?? -1) : -1;
-    if (field && base >= 0) {
-      used.add(field);
-      return { column: { ...CAMERA_GRID[base]!, title: column.header, printKey: column.key }, base, print };
-    }
-    const why = CAMERA_PRINT_WHY[column.key] ?? "Plot works this out from the camera, its Typical and the plan.";
-    return { column: { key: `print-${column.key}`, title: column.header, readOnly: true, width: Math.round(48 + column.weight * 56), why, printKey: column.key }, base: -1, print };
-  });
-  for (const [index, column] of CAMERA_GRID.entries()) if (!used.has(column.key)) plan.push({ column, base: index, print: -1 });
-  const printedRows = new Map(printed.groups.flatMap((group) => group.rows).map((row, order) => [row.deviceIds[0] ?? "", { row, order }] as const));
-  // N01's row order (floor, then tag); a camera N01 leaves off comes last.
-  const order = (key: string): number => printedRows.get(key)?.order ?? Number.MAX_SAFE_INTEGER;
-  const rows = [...data.rows].sort((a, b) => order(a.key) - order(b.key)).map((row) => {
-    const print = printedRows.get(row.key)?.row.cells ?? [];
-    // His own value where he typed one; a Model or Mount height left blank shows what N01 prints from the Typical.
-    // Location keeps the grid's own room reading (derived-rooms.ts), which marks a room it read as not typed.
-    const cells = plan.map((item) => {
-      const own = item.base >= 0 ? row.cells[item.base] ?? "" : "";
-      const printedWords = item.print >= 0 ? print[item.print] ?? "" : "";
-      return item.base < 0 ? printedWords : own || (FALLS_BACK.has(item.column.key) ? printedWords : "");
-    });
-    return { ...row, cells };
-  });
-  return { ...data, rows, gridColumns: plan.map((item) => item.column) };
+  // N01's columns in N01's order, then the grid's own inputs; Excel export writes the same (camera-grid.ts).
+  return cameraGridTable(document, data) as CameraGrid;
 }
 
 /** What a typed or picked Closet cell can say: Plot's own pick, then each closet's label. */
@@ -680,8 +623,9 @@ export function splitClipboardBlock(text: string): string[][] {
   return rows.length === 0 ? [[""]] : rows;
 }
 
+/** A header row names the Tag column: "Tag", or the printed Camera Schedule's "Block Name" the export writes. */
 function hasHeaderRow(block: readonly (readonly string[])[]): boolean {
-  return (block[0] ?? []).some((cell) => cell.trim().toLowerCase() === "tag");
+  return (block[0] ?? []).some((cell) => TAG_HEADINGS.some((name) => sameHeading(cell, name)));
 }
 
 function excelRowOf(kind: OpenScheduleKind, columns: readonly GridColumn[], cells: readonly string[]): ScheduleExcelRow | PatchingExcelRow {

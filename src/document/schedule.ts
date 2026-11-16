@@ -36,6 +36,8 @@ import {
   type Stencil,
 } from "./device.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
+import { serializeCameraScheduleTsv, serializeCameraScheduleXlsx } from "./tables/camera-grid.ts";
+import type { PlotDocument } from "./model.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, sharedTagSkip, sharedTags, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
@@ -761,20 +763,37 @@ function headerIndex(headers: readonly string[], name: string): number {
   return headers.findIndex((header) => sameHeading(header, name));
 }
 
+/**
+ * The Tag column's headings: Plot's own, and the printed Camera Schedule's
+ * "Block Name", which its Excel export and the grid show (tables/camera-grid.ts).
+ */
+export const TAG_HEADINGS: readonly string[] = ["Tag", "Block Name"];
+
+/** A field's printed Camera Schedule heading, read the same as its own on import. */
+const FIELD_HEADER_PRINTED: { readonly [Key in DeviceFieldKey]?: string } = { model: "Camera Part Number" };
+
+function anyHeaderIndex(headers: readonly string[], names: readonly string[]): number {
+  for (const name of names) {
+    const at = headerIndex(headers, name);
+    if (at >= 0) return at;
+  }
+  return -1;
+}
+
 export function parseScheduleTable(rows: readonly (readonly string[])[]): ScheduleExcelRow[] {
   if (rows.length === 0) {
     return [];
   }
   const headers = rows[0] ?? [];
-  const tagAt = headerIndex(headers, "Tag");
+  const tagAt = anyHeaderIndex(headers, TAG_HEADINGS);
   if (tagAt < 0) {
     throw new Error("Plot can't find a Tag column. Keep the header row with the rows.");
   }
   const typeAt = headerIndex(headers, "Type");
   const sheetAt = headerIndex(headers, "Page");
-  const descriptionAt = headerIndex(headers, "Description");
+  const descriptionAt = anyHeaderIndex(headers, ["Description", "Block Description"]);
   // A column the file has is read, blank or not; one it lacks changes nothing.
-  const extraAt = DEVICE_FIELD_KEYS.map((key) => [key, headerIndex(headers, FIELD_HEADER[key])] as const).filter(([, at]) => at >= 0);
+  const extraAt = DEVICE_FIELD_KEYS.map((key) => [key, anyHeaderIndex(headers, [FIELD_HEADER[key], ...(FIELD_HEADER_PRINTED[key] ? [FIELD_HEADER_PRINTED[key]!] : [])])] as const).filter(([, at]) => at >= 0);
   const parsed: ScheduleExcelRow[] = [];
   for (const cells of rows.slice(1)) {
     const extra: Record<string, string> = {};
@@ -830,6 +849,8 @@ export function parseScheduleTsv(text: string): ScheduleExcelRow[] {
 }
 
 export function serializeScheduleTsv(document: ScheduleHost, kind: ScheduleKind): string {
+  // The Camera Schedule writes the grid's columns (N01's), so a bare block pastes back in place.
+  if (kind === "camera") return serializeCameraScheduleTsv(document as PlotDocument);
   return toTsv(tableOf(document, kind));
 }
 
@@ -839,6 +860,7 @@ function tableOf(document: ScheduleHost, kind: ScheduleKind): string[][] {
 }
 
 export function serializeScheduleXlsx(document: ScheduleHost, kind: ScheduleKind): Uint8Array {
+  if (kind === "camera") return serializeCameraScheduleXlsx(document as PlotDocument);
   return writeXlsxSheet({ sheetName: scheduleTitle(kind), rows: tableOf(document, kind) });
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, scheduleRowsOf } from "../src/document/index.ts";
+import { parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "../src/document/schedule.ts";
 import { createHistory } from "../src/document/history.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
 import type { PlotDocument } from "../src/document/model.ts";
@@ -138,5 +139,54 @@ describe("Schedule grid undo wiring", () => {
     const closed = { ...cameras(1), scheduleView: null };
     const open = cameras(1);
     expect(keepScheduleOpen(closed, open).scheduleView).toBe("camera");
+  });
+});
+
+describe("Camera Excel export matches the grid (N01's columns)", () => {
+  it("writes the grid's columns in the grid's order", () => {
+    const document = cameras(2);
+    const view = gridViewOf(document, "camera");
+    const lines = serializeScheduleTsv(document, "camera").split("\n").map((line) => line.split("\t"));
+    expect(lines[0]).toEqual(view.columns.map((column) => column.title));
+    expect(lines.slice(1).filter((cells) => cells.join("")).map((cells) => cells[0])).toEqual(view.cells.map((row) => row[0]));
+  });
+
+  it("lands a bare row copied from the export in the same columns, Block Description and Location included", () => {
+    const document = cameras(2);
+    const view = gridViewOf(document, "camera");
+    const lines = serializeScheduleTsv(document, "camera").split("\n").map((line) => line.split("\t"));
+    const descAt = view.columns.findIndex((column) => column.key === "description");
+    const locAt = view.columns.findIndex((column) => column.key === "location");
+    const row = [...lines[2]!];
+    row[descAt] = "Dock door";
+    row[locAt] = "Dock 4";
+    const plan = planGridPaste({ view, text: row.join("\t"), anchor: { row: 1, col: 0 } });
+    expect(plan.header).toBe(false);
+    expect(plan.renames).toEqual([]);
+    const applied = commitGridEdits({ document, actions: pasteGridActions(view, plan), history: createHistory() });
+    const second = scheduleRowsOf(applied, "camera").find((r) => r.tag === "C-1-02")!;
+    expect([second.description, second.location]).toEqual(["Dock door", "Dock 4"]);
+    expect(scheduleRowsOf(applied, "camera").find((r) => r.tag === "C-1-01")!.description).toBe("");
+  });
+
+  it("reads the export pasted with its header row as an Excel table, matched by Block Name", () => {
+    const document = cameras(1);
+    const view = gridViewOf(document, "camera");
+    const lines = serializeScheduleTsv(document, "camera").split("\n").map((line) => line.split("\t"));
+    const descAt = lines[0]!.indexOf("Block Description");
+    lines[1]![descAt] = "Lobby";
+    const plan = planGridPaste({ view, text: lines.map((cells) => cells.join("\t")).join("\n"), anchor: { row: 0, col: 0 } });
+    expect(plan.header).toBe(true);
+    expect(plan.scheduleRows.map((row) => [row.tag, row.description])).toEqual([["C-1-01", "Lobby"]]);
+  });
+
+  it("round-trips .xlsx with a typed Model under Camera Part Number, and leaves a blank one blank", async () => {
+    let document = cameras(2);
+    const id = document.devices[0]!.id;
+    document = applyAction({ document, action: { type: "editScheduleField", deviceId: id, field: "model", value: "M3086" } });
+    const rows = await parseScheduleXlsx(serializeScheduleXlsx(document, "camera"));
+    expect(rows.map((row) => [row.tag, row.type, row.model])).toEqual([["C-1-01", "C", "M3086"], ["C-1-02", "C", ""]]);
+    const applied = applyAction({ document, action: { type: "applyScheduleExcel", kind: "camera", rows } });
+    expect(applied.devices.map((device) => device.fields)).toEqual(document.devices.map((device) => device.fields));
   });
 });
