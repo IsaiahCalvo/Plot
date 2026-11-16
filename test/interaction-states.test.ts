@@ -256,3 +256,23 @@ describe("interaction states guard: the open list (KAL-682)", () => {
     expect(grip).toContain("cursor: grab");
   });
 });
+
+describe("interaction states guard: one selected fill (KAL-682)", () => {
+  it("paints a chosen page tab, Page row, panel tab and Excel-box step with --accent-wash, and hover leaves it", () => {
+    const chosen = [
+      ["styles/chrome.css", '#app .sheet-tab[aria-selected="true"]'],
+      ["styles/panels.css", '.sl-row[aria-current="true"]'],
+      ["styles/components.css", '#app .cl-tab[aria-selected="true"]'],
+      ["styles/components.css", '#app .stencil-tab[aria-selected="true"]'],
+      ["styles/workflow.css", '.sc-find-tab[aria-selected="true"]'],
+      ["styles/workflow.css", ".sc-sort-level.is-current"],
+    ] as const;
+    for (const [sheet, selector] of chosen) {
+      const body = rules.filter((rule) => rule.sheet === sheet && rule.selector === selector).map((rule) => rule.body).join(";");
+      expect(body, selector).toContain("background: var(--accent-wash)");
+    }
+    // The tab's hover is the one hover grey, now that it no longer matches the chosen tab.
+    const hover = rules.filter((rule) => rule.selector === "#app .sheet-tab:hover").map((rule) => rule.body).join(";");
+    expect(hover).toContain("background: var(--fill)");
+  });
+});

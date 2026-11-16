@@ -835,7 +835,7 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 }
 
 .sc-find-tab[aria-selected="true"] {
-  background: var(--hairline-mid);
+  background: var(--accent-wash);
   color: var(--ink);
   font-weight: 600;
 }
@@ -968,7 +968,7 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 }
 
 .sc-sort-level.is-current {
-  background: var(--hairline-mid);
+  background: var(--accent-wash);
 }
 
 .sc-sort-word {

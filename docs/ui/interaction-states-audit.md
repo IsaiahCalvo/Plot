@@ -44,7 +44,7 @@ on the paper: a Device or a handle shows its state on the drawing.
 | A disabled control that still reacted to hover | 2 | 0 |
 | A disabled control without the `not-allowed` cursor | 6 | 0 |
 | No keyboard focus look | 7 | 1: the first pass counted 2 and named only the command line, which has its look now (KAL-682) |
-| Hover on a second, paler grey (`#f9f9f9`) or lighter than rest | 6 rules | 1 (the page tab, see "Left") |
+| Hover on a second, paler grey (`#f9f9f9`) or lighter than rest | 6 rules | 0 (the page tab, KAL-682) |
 | A drag with a see-through or white lifted item | 2 of 2 list drags | 0 |
 | A drag whose cursor was `grabbing` only over the item | 3 of 4 | 0 |
 
@@ -59,9 +59,9 @@ on the paper: a Device or a handle shows its state on the drawing.
 | | selected | wash, blue glyph; hover leaves it | no pressed look | press shows |
 | Rail button `.rail-btn` | hover | 28px plate `#f5f5f5` | instant | 150ms |
 | | pressed | same as hover | no pressed look | plate `--pressed` |
-| Page tab `.sheet-tab` | hover | `#f9f9f9` | paler than the one hover grey | unchanged, see "Left" |
+| Page tab `.sheet-tab` | hover | `#f9f9f9` | paler than the one hover grey | `--fill` (KAL-682) |
 | | pressed | same as hover | no pressed look | `--pressed` |
-| | selected | `#f5f5f5`, cursor `pointer` | a chosen tab still showed the hand | cursor `default` |
+| | selected | `#f5f5f5`, cursor `pointer` | a chosen tab still showed the hand; not the selected fill | `--accent-wash`, cursor `grab` (KAL-682) |
 | Tab strip `+`, all pages, views | pressed | same as hover | no pressed look | `--pressed` |
 | Command bar Done `.command-done`, Issue `.p-btn.is-primary` | hover | `#0a50ba` | fine | 150ms |
 | | pressed | same as hover | no pressed look | `--accent-press` |
@@ -124,19 +124,17 @@ with a real mouse and the keyboard. Pictures: `plot-ux/polish-6/` in the project
   left on a disabled control. A native checkbox greys itself.
 - **The command line's field** shows the accent edge while it holds the caret.
 - **A page tab shows `grab`**; a Page row keeps the hand, with `grab` on its grip.
+- **One selected fill.** The chosen page tab, Page row, panel tab (Blocks, the command line's
+  Actions and Blocks) and the Excel boxes' chosen tab and sort step take `--accent-wash`, as the
+  suite rules name it. The page tab now hovers on `--fill`, the one hover grey.
+- **The suite rules** name Plot's text-off (`--ink-off`) and its state files, in all three repos.
 - A lifted row's own buttons keep the lift, not the pressed fill. Esc on a drag no longer leaves a
   keyboard ring on the row or tab it started from.
 
 ## Left
 
-- **The page tab hovers on `--fill-soft` and its selected fill is `--fill`**, not the coral wash;
-  the Page row's selected fill is `--fill` too. That is Rayon's measured tab and row. Moving both to
-  the wash would let their hover be the one hover grey. It changes the look of every tab and row,
-  so it needs Isaiah's word. The segmented control's chosen item is likewise white on a shadow, as
-  Rayon's is.
-- **The suite rules' "Where each app keeps the colours" table** still says "to add" for Plot's
-  text-off. It is `--ink-off` now; the table is shared by all three repos, so it changes in one
-  round with Survey and Walkthru.
+- **The segmented control's chosen item** is white on a shadow, as Rayon's is. It is a switch on a
+  grey track, not a row or tab, so it keeps that look.
 - **A range slider** (`.pp-slider`) still fades to 50% when disabled: it has no ink to dim.
 - **Busy** (a spinner, cursor `progress`) is not covered here. Plot has no busy buttons yet.
 - **The printed Legend's rows** slide on their own 200ms clock in `src/shell/paint-slots.ts`.

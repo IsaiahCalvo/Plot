@@ -1686,12 +1686,13 @@ label.dock-btn {
 }
 
 #app .sheet-tab:hover {
-  background: var(--fill-soft);
+  background: var(--fill);
   color: var(--ink-body);
 }
 
+/* The one selected fill (docs/suite/SUITE-RULES.md); hover leaves it alone. */
 #app .sheet-tab[aria-selected="true"] {
-  background: var(--fill);
+  background: var(--accent-wash);
   color: var(--ink);
   font-weight: var(--weight-medium);
 }
