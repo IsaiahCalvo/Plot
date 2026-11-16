@@ -287,7 +287,12 @@ export const PLAN_COMMANDS: Command[] = [
       const turnedBack = !again && oldPlan && oldPlan.source.fileName === seen.input.fileName && oldPlan.source.width !== oldPlan.source.height && Math.abs(oldPlan.source.width - seen.input.sourceHeight) < 1 && Math.abs(oldPlan.source.height - seen.input.sourceWidth) < 1
         ? `${drawingNumberOf(arg(args, 1, ""))}'s plan was turned with sheet rotate-plan; placing ${seen.input.fileName} again put it back as the file is. To re-fit or rescale the turned plan, leave out --file (plot sheet plan <job> <sheet> --fit, or --printed/--scale), or rotate it again.`
         : undefined;
-      const warning = [past, turnedBack].filter(Boolean).join(" ");
+      // --fit on a page of the same size keeps the scaled box (underlay-carry.ts), so the plan does not move and
+      // sheet scale points worked out from an earlier fit shrank the plan (Center Square, hub job 157 gap 4). Say so.
+      const keptScale = bool(args, "fit") && before?.drawingScale && job?.drawingScale
+        ? `--fit kept ${drawingNumberOf(arg(args, 1, ""))}'s Drawing Scale (${job.drawingScale}) and its box (${job.box.w} x ${job.box.h} in at ${job.box.x}, ${job.box.y}), because the page is the same size: it did not refit. Work out sheet scale's --from and --to points from this box, not from an earlier fit.`
+        : undefined;
+      const warning = [past, turnedBack, keptScale].filter(Boolean).join(" ");
       return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(note ? { note } : {}), ...(warning ? { warning } : {}) };
     },
   },
