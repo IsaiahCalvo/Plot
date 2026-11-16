@@ -12,16 +12,17 @@ const ok = async (...argv: string[]): Promise<any> => { const r = await runComma
 const rowsOf = (table: any): Record<string, string>[] => table.groups.flatMap((group: any) => group.rows.map((row: any) => row.cells));
 
 describe("rebuild gap 159-4", () => {
-  it("a PoE+ multi-sensor buys no WJ-PU201P; the owner's switch row asks for a PoE+ port", async () => {
+  it("PoE+ i-PRO cameras buy no WJ-PU201P; the owner's switch row asks for a PoE+ port", async () => {
     await ok("job", "new", "R", "--name", "R");
     await ok("closet", "add", "R", "--floor", "1", "--name", "MDF");
     await ok("closet", "wall", "R", "MDF", "--network", "others");
     await ok("device", "add", "R", "--block", "i-PRO WV-S8543", "--sheet", "B01", "--at", "5,5", "--at", "6,5", "--model", "WV-S8574L");
     await ok("device", "add", "R", "--block", "i-PRO WV-S2236LA", "--sheet", "B01", "--at", "8,5");
+    await ok("device", "add", "R", "--block", "i-PRO WV-X15302-Z1L", "--sheet", "B01", "--at", "9,5");
     const bom = rowsOf(await ok("schedule", "show", "R", "bom"));
     expect(bom.some((row) => row["Part Number"] === "WJ-PU201P")).toBe(false);
     const sw = bom.find((row) => /owner's existing PoE switch/.test(row.Description ?? ""));
-    expect(sw?.Description).toBe("Network Switch, the owner's existing PoE switch (by others). Each WV-S8574L needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P");
+    expect(sw?.Description).toBe("Network Switch, the owner's existing PoE switch (by others). Each WV-S8574L and WV-X15302-Z1L needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P");
   }, 90_000);
 
   it("a closet with no multi-sensor keeps the plain switch words", async () => {

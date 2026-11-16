@@ -99,16 +99,16 @@ export function injectedCameras(host: WallFieldHost, closet: Closet): Device[] {
 }
 
 /**
- * The i-PRO multi-sensors in this closet that draw a full 802.3at (PoE+) port: the WV-S8574L takes 25.4 W at most,
- * heater on (Class 4; i-PRO data sheet, whose figure is the maximum). A PoE+ switch port powers it, so Plot buys no
- * power unit, but EDC's Randolph design bought an i-PRO WJ-PU201P per multi-sensor on the owner's switch (hub job 159
- * gap 4): the owner's switch row asks for that check instead.
+ * The i-PRO cameras in this closet that need an 802.3at (PoE+) port: the WV-S8574L multi-sensor takes 25.4 W at most,
+ * heater on, and the WV-X15302-Z1L plate camera 24.8 W (Class 4; i-PRO data sheets, whose figure is the maximum). A PoE+
+ * switch port powers them, so Plot buys no power unit. EDC's Randolph design bought an i-PRO WJ-PU201P for each one on
+ * the owner's switch, 9 + 2 and 9 + 1 with the PTZs (hub job 159 gap 4): the owner's switch row asks for that check.
  */
-export function poePlusMultiSensors(host: WallFieldHost, closet: Closet): string[] {
+export function poePlusIproCameras(host: WallFieldHost, closet: Closet): string[] {
   const models = closet.field.filter((device) => findBlock(host.stencil, device.blockId)?.categoryId === "cameras" && !needsPoePlusPlus(host, device)).map((device) => cameraModel(host, device));
   return [...new Set(models.filter((model) => {
     const camera = CAMERAS[model];
-    return camera?.maker === "i-PRO" && camera.form === "multiSensor" && /802\.3at/i.test(camera.power ?? "");
+    return camera?.maker === "i-PRO" && /802\.3at/i.test(camera.power ?? "");
   }))].sort();
 }
 
