@@ -15,7 +15,7 @@ export type IconName =
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
   | "search" | "chev" | "chevs" | "chevLeft" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
-  | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
+  | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "appearance" | "grip"
   | EditIconName
   | LayerIconName
   | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network" | "hammer"
@@ -131,6 +131,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   caret: `<path d="m7 14 5-5 5 5"/>`,
   keyboard: `<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/>`,
   info: `<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`,
+  // Lucide contrast, for Appearance: light, dark, or the system's.
+  appearance: `<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>`,
   // Lucide route, for tracing a wire's circuit end to end.
   route: `<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>`,
   // Lucide network, for the Closets panel: the closets and the cables between them.

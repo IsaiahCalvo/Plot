@@ -9,8 +9,9 @@
  */
 
 :root {
-  color-scheme: light;
   font-family: var(--font-ui);
+  /* A native checkbox, radio or range takes the accent, never the browser's blue. */
+  accent-color: var(--accent);
 }
 
 * {

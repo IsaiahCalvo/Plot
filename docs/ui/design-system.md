@@ -31,9 +31,11 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 |---|---|---|
 | Surfaces | `--chrome`, `--panel` (white), `--fill` (#f5f5f5), `--fill-soft` (#f9f9f9), `--desk` (#f4f4f6) | `neutral-00`, `neutral-100`, `hover-on-bg-elevated` |
 | Lines | `--hairline` (#f0f0f0 divider), `--hairline-mid` (#ececec), `--hairline-strong` (#d4d4d4) | `divider`, `neutral-200`, `neutral-300` |
-| Ink | `--ink` #131313, `--ink-strong` #363636, `--ink-body` #4b4b4b, `--ink-muted` #737373, `--ink-faint` #999, `--ink-inverse` white | measured text colors, study §2 |
-| Accent | `--accent` #0066ff, `--accent-hover` #0a50ba, `--accent-wash` #f0f5fc, `--accent-soft`, `--accent-mid`, `--focus-ring` | study §3 |
-| Semantic | `--ok`, `--warn`, `--error` | one set |
+| Ink | `--ink` #131313, `--ink-strong` #363636, `--ink-body` #4b4b4b, `--ink-muted` #666666, `--ink-faint` #8a8a8f, `--ink-inverse` white (on the accent) | measured text colors, study §2 |
+| Accent | `--accent` #ba4f2c, `--accent-hover` #a64525, `--accent-press` #8f3a1e, `--accent-wash` (the accent at 10% on the panel, solid), `--accent-soft`, `--accent-mid`, `--focus-ring` (light values; dark ones sit under `html[data-theme="dark"]`) | study §3 |
+| Semantic | `--ok`, `--warn`, `--error`, `--error-text` | one set |
+| States | `--pressed` (a grey control while the mouse is down), `--edge` (the only line that shows a control is there) | `docs/suite/SUITE-RULES.md` |
+| Grid glyphs | `--glyph-*`: the schedule grid's arrows, tick and filter button as pictures, one copy per mode | a picture cannot read a colour name |
 | On-canvas feedback | `--select`, `--snap-mark`, `--guide`, `--marquee-*` | pixel samples, study §6 |
 | Paper (prints) | `--paper`, `--paper-ink`, `--record`, `--underlay-gray`, `--sheet-ink`, `--sheet-text`, `--sheet-device`, `--sheet-markup`, `--sheet-notes-fill`, `--sheet-table-head`, `--sheet-table-rule` | Plot's own; not Rayon |
 | Type | `--font-ui` (Geist), `--font-mono` (Geist Mono); paper faces `--font-paper`, `--font-paper-text`, `--font-notes`, `--font-marker`; sizes `--text-*` 12/16, badge 9 | 12/400/16, tracking 0.1px, study §2 |
@@ -50,14 +52,14 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 | Component | Classes | Where | Rayon measurement it copies |
 |---|---|---|---|
 | Button, secondary (default) | `.p-btn` (alias `.pp-btn`; a `.secondary` button in `.dialog-actions` / `.calibrate-actions`) | components.css | 28 tall, `#f5f5f5`, ink 12/500, radius 7, padding 0 12, gap 4; hover `#ececec` in 150ms; pressed `#e0e0e0`, at once |
-| Button, primary | `.p-btn.is-primary` (a bare button in `.dialog-actions` / `.calibrate-actions`) | components.css | `#0066ff`, white 12/500; hover `#0a50ba` in 150ms; pressed `#0d3b80`, at once |
+| Button, primary | `.p-btn.is-primary` (a bare button in `.dialog-actions` / `.calibrate-actions`) | components.css | `--accent`, `--ink-inverse` 12/500; hover `--accent-hover` in 150ms; pressed `--accent-press`, at once |
 | Button, ghost | `.p-btn.is-ghost` | components.css | no fill; hover `#f5f5f5` |
 | Button, ghost icon | `.p-btn.is-icon`, `.icon-btn` (28), `.icon-btn.is-small` (20, radius 4) | components.css, chrome.css | 28 square, glyph `#737373`; hover `#f5f5f5`, glyph `#4b4b4b` |
-| Button, on | `.p-btn.is-on`, `.p-btn[aria-pressed="true"]` | components.css | tinted: `#f0f5fc` fill, `#0066ff` text |
-| Disabled, focus | `:disabled` opacity .4; `:focus-visible` `--focus-ring` | components.css, chrome.css | opacity 0.4; `0 0 0 2px #9fc1f4` |
+| Button, on | `.p-btn.is-on`, `.p-btn[aria-pressed="true"]` | components.css | tinted: `--accent-wash` fill, `--accent` text |
+| Disabled, focus | `:disabled` opacity .4; `:focus-visible` `--focus-ring` | components.css, chrome.css | opacity 0.4; `0 0 0 2px var(--accent-mid)` |
 | Segmented toggle | `.seg` > `.seg-item` (inline, in bars); `.p-seg` > `.p-seg-btn` or `label.p-seg-item > input + span` (fills a row) | components.css | track `#f5f5f5` radius 7 padding 1 gap 2; items 26 tall radius 6, idle `#737373` 12/400, hover `#4b4b4b`; chosen white 12/500 with the float shadow |
 | Tabs | `.stencil-tab`, `.cl-tab` (in `.stencil-tabs`, `.cl-tabs`) | components.css | 28 tall, padding 2 12, radius 7, 12/**400** `#737373`; open tab `#f5f5f5` + `inset 0 0 0 1px #ececec`, ink (re-measured 2026-09-29) |
-| Text input | `.pp-input input`, `.p-field input`, `.pp-input.pp-text textarea` | panels.css | `#f5f5f5`, 1px transparent border, radius 7, padding 4 6; hover border `#d4d4d4`; focus border `#0066ff`, no ring |
+| Text input | `.pp-input input`, `.p-field input`, `.pp-input.pp-text textarea` | panels.css | `#f5f5f5`, 1px transparent border, radius 7, padding 4 6; hover border `#d4d4d4`; focus border `--accent`, no ring |
 | Select | `.pp-select > select` + `.pp-caret` | panels.css | `#f5f5f5`, radius 7, padding 2 7 2 8, chevron right |
 | Checkbox | `label.p-check > input` | panels.css | 16 x 16, `#f5f5f5`, 1px `#d4d4d4`, radius 4 |
 | Menu | `.popover` > `.menu-item` (`.is-check`, `kbd` for the shortcut) | chrome.css | white, radius 11, padding 4, gap 2, float shadow; items 28 tall, padding 0 8, gap 6, hover `#f5f5f5` radius 7; check items pad left 25; shortcut Geist Mono `#999` |

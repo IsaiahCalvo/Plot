@@ -519,7 +519,7 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
 /* Every header carries its sort arrow at rest; one click on it sorts. */
 .sc-grid .jss_worksheet > thead > tr > td[data-x] {
   padding-right: 24px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3C/svg%3E");
+  background-image: var(--glyph-sort);
   background-repeat: no-repeat;
   background-position: right 8px center;
   background-size: 12px 12px;
@@ -535,11 +535,11 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
 }
 
 .sc-grid .jss_worksheet > thead > tr > td.arrow-up {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230066ff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E");
+  background-image: var(--glyph-sort-up);
 }
 
 .sc-grid .jss_worksheet > thead > tr > td.arrow-down {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230066ff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: var(--glyph-sort-down);
 }
 
 .schedule-card.is-wide {
@@ -677,15 +677,15 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 
 /* Excel's AutoFilter (schedule-grid-filter.ts). With Filter on, each header's
    sort arrow becomes a filter button in the same spot; a filtered column's
-   button shows the funnel; the row numbers of a filtered list turn blue. */
+   button shows the funnel; the row numbers of a filtered list take the accent. */
 .sc-grid.is-filter-on .jss_worksheet > thead > tr > td[data-x] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%23c8c8c8'/%3E%3Cpath d='m5 6.5 3 3 3-3' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(--glyph-filter);
   background-size: 16px 16px;
   background-position: right 6px center;
 }
 
 .sc-grid.is-filter-on .jss_worksheet > thead > tr > td[data-x].is-filtered {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='0.5' y='0.5' width='15' height='15' rx='3' stroke='%230066ff'/%3E%3Cpath d='M4 4.5h8L9 8.2V11.5l-2 1V8.2z' stroke='%230066ff' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(--glyph-filter-on);
   color: var(--accent);
 }
 

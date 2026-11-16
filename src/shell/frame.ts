@@ -9,6 +9,7 @@ import { renderLeftSideHtml } from "./left-panel.ts";
 import { noteFromToastHtml, renderCanvasReadoutHtml, renderToastHtml } from "./status-strip.ts";
 import { chromeState, setChromeState } from "./chrome-state.ts";
 import "./about.ts";
+import "./appearance.ts";
 import "./shortcuts.ts";
 import { slot } from "./paint-slots.ts";
 import {
