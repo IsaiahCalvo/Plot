@@ -6,6 +6,9 @@ import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { modelFindings } from "../src/document/links/document.ts";
 import { setScheduleOf } from "../src/document/set-schedules/index.ts";
+import { jobZoneCount } from "../src/document/systems/paging-zones.ts";
+import { systemChecks } from "../src/document/systems/index.ts";
+import { ampEquipment } from "../src/document/gear-model/paging-feeds.ts";
 
 /**
  * KAL-672: Buildings in one job stay apart (blind tests 02 Bellmawr, 04 Amity, 05 NWR7). Tags are unique only
@@ -129,5 +132,43 @@ describe("KAL-672: separate schools get no backbone between them", () => {
     // He can say campus again.
     await ok("riser", "sites", "D", "campus");
     expect((await riser(ok)).sites).toBe("campus");
+  }, 120_000);
+});
+
+describe("KAL-672: schedules, loads and counts keep each Building apart", () => {
+  it("prints a Building column with each Building's rows together, only when there are two", async () => {
+    const { ok, doc } = await twoSchools();
+    await ok("device", "add", "D", "--block", "C", "--sheet", "B01", "--at", "5,5");
+    expect(setScheduleOf(doc(), "camera").columns.map((c) => c.header)).not.toContain("Building");
+    await ok("device", "add", "D", "--block", "C", "--sheet", "B02", "--at", "5,5");
+    await ok("device", "add", "D", "--block", "C", "--sheet", "B01", "--at", "6,5");
+    const table = setScheduleOf(doc(), "camera");
+    const at = table.columns.findIndex((c) => c.header === "Building");
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(table.groups.flatMap((g) => g.rows).map((row) => row.cells[at])).toEqual(["Burke", "Burke", "Bell Oaks"]);
+    const cable = setScheduleOf(doc(), "cable");
+    expect(cable.columns.map((c) => c.header)).toContain("Building");
+  }, 120_000);
+
+  it("counts each school's zones once and loads each closet's UPS with its own amplifiers", async () => {
+    const { ok, doc } = await twoSchools();
+    for (const sheet of ["B01", "B02"]) await ok("sheet", "own-site", "D", sheet);
+    await ok("closet", "add", "D", "--floor", "1", "--building", "Burke", "--name", "MDF");
+    await ok("closet", "add", "D", "--floor", "1", "--building", "Bell Oaks", "--name", "MDF");
+    for (const sheet of ["B01", "B02"]) {
+      await ok("device", "add", "D", "--block", "AMP", "--sheet", sheet, "--at", "3,3", "--zone", "1 Halls");
+      await ok("device", "add", "D", "--block", "SPK", "--sheet", sheet, "--at", "8,3", "--zone", "1 Halls");
+      await ok("device", "add", "D", "--block", "AMP", "--sheet", sheet, "--at", "3,4", "--zone", "2 Rooms");
+      await ok("device", "add", "D", "--block", "SPK", "--sheet", sheet, "--at", "8,4", "--zone", "2 Rooms");
+    }
+    const job = doc();
+    // Halls and Rooms in each school: four zones, not six.
+    expect(jobZoneCount(job)).toBe(4);
+    const amps = job.devices.filter((d) => d.name.startsWith("AMP"));
+    const perAmp = ampEquipment(amps[0]!, job as never).amps ?? 0;
+    // Each school's two amplifiers stay under its UPS; all four together would not.
+    expect(perAmp * 2).toBeLessThanOrEqual(10);
+    expect(perAmp * 4).toBeGreaterThan(10);
+    expect(systemChecks(job).filter((f) => f.key.includes("ups"))).toEqual([]);
   }, 120_000);
 });
