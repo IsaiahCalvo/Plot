@@ -299,7 +299,7 @@ export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "
 }
 
 /** Which Typicals print on this detail Sheet, left to right. */
-export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devices" | "sections">, sheet: Sheet): readonly Typical[] {
+export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devices" | "sections">, sheet: Sheet, raw = false): readonly Typical[] {
   if (!isDetailSheet(sheet)) return [];
   const section = host.sections.find((item) => item.sheets.some((one) => one.id === sheet.id));
   const entry = detailLayout(host).find((item) => item.letter === section?.letter);
@@ -316,6 +316,7 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
     return other ? drawingNumber(other.id) : "";
   };
   return (entry.pages[index] ?? []).map((typical) => {
+    if (raw) return typical;
     const part = typical.wiring?.sheetPart;
     const named = part ? withOtherPage(typical, pageNumber(part.part === 1 ? index + 1 : index - 1)) : typical;
     return withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, named));
@@ -354,7 +355,8 @@ function detailSheetIndex(host: Pick<DetailHost, "typicals" | "devices" | "secti
   const index = new Map<string, string>();
   for (const section of host.sections) {
     for (const sheet of section.sheets.filter(isDetailSheet)) {
-      for (const typical of typicalsOnDetailSheet(host, sheet)) if (!index.has(typical.id)) index.set(typical.id, drawingNumber(sheet.id));
+      // Raw: a note that names a Typical asks this index for its page, so the index must not read the notes (KAL-631).
+      for (const typical of typicalsOnDetailSheet(host, sheet, true)) if (!index.has(typical.id)) index.set(typical.id, drawingNumber(sheet.id));
     }
   }
   sheetIndexCache = { key, index };

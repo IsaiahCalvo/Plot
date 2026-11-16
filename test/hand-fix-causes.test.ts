@@ -14,3 +14,23 @@ describe("KAL-621: library door rows name EDC's parts", () => {
     expect(`${row.maker} ${row.partNumber}`).toBe("Bosch DS160");
   });
 });
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { runCommand } from "../src/agent/commands.ts";
+
+/** KAL-631: a Typical note naming a Typical asked the detail page index, which read the notes again, round and round. */
+describe("KAL-631: a Typical note that names a Typical", () => {
+  it("issues the set", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-631-"));
+    try {
+      const ok = async (...argv: string[]) => { const r: any = await runCommand(root, argv); expect(r.ok, JSON.stringify(r)).toBe(true); return r.result; };
+      await ok("job", "new", "R", "--name", "R");
+      await ok("device", "add", "R", "--block", "C", "--sheet", "B01", "--at", "5,5");
+      await ok("typical", "edit", "R", "N2", "--note", "See {sheet:typical:N2}.");
+      await ok("sheet", "notes", "R", "B01", "--add", "See {sheet:typical:N2}.");
+      expect((await ok("job", "issue", "R")).pages).toBeGreaterThan(1);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }, 120_000);
+});
