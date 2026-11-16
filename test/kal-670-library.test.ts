@@ -121,3 +121,10 @@ describe("LENS-3 (blind test 04, Amity Orange)", () => {
     expect([word("block-lens3-wr"), word("block-lens3-horn"), word("block-lens3-solar"), word("block-lens3-ant")]).toEqual(["LENS-3 RF Receiver", "LENS-3 Wireless Horn", "LENS-3 Solar Panel Charger", "LENS-3 Antenna"]);
   });
 });
+
+describe("the Nyquist phone Amity's paging quote sold (blind test 04)", () => {
+  it("reads EDC's LENSNQPHONB as Bogen's NQ-T1000", () => {
+    expect(edcSoldAs("LENSNQPHONB")).toMatchObject({ maker: "Bogen", model: "NQ-T1000", poeW: 6.49 });
+    expect(productNamedIn("NQ-T1000")?.edcPart).toBe("LENSNQPHONB");
+  });
+});

@@ -13,6 +13,9 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "nq-c4000-b3", system: "paging", maker: "Bogen", model: "NQ-C4000-B3", description: "Nyquist C4000 Software Bundle, 24 Zones", rating: 24, source: "paging-design.md 4a" },
   { id: "nq-e7010", system: "paging", maker: "Bogen", model: "NQ-E7010", description: "Nyquist I/O Controller (8 Contact Inputs, 8 Outputs)", poeW: 15.4, source: "paging-demo-wall.md 2d" },
   { id: "nq-t1100", system: "paging", maker: "Bogen", model: "NQ-T1100", description: "Nyquist Admin Phone", poeW: 15.4, source: "paging-design.md 4a" },
+  // Amity's paging quote (2025-05-27) sells LENSNQPHONB, "NQ-T1000 Nyquist VoIP Phone - LCD Display". Bogen's NQ-T1000 sheet
+  // (750-00028A): 802.3af Class 2, 1.8 to 2.3 W, LAN and PC RJ45 ports, desk or wall. The budget is Class 2's 6.49 W.
+  { id: "nq-t1000", system: "paging", maker: "Bogen", model: "NQ-T1000", edcPart: "LENSNQPHONB", aliases: ["LENSNQPHONB"], description: "Nyquist VoIP Staff Phone, LCD Display", poeW: 6.49, source: "Bogen NQ-T1000 spec sheet 750-00028A; Amity paging quote 2025-05-27" },
   { id: "nq-p0100", system: "paging", maker: "Bogen", model: "NQ-P0100", description: "Nyquist 4-Channel Matrix Mixer Preamp", source: "paging-design.md 4a" },
   { id: "nq-a4060", system: "paging", maker: "Bogen", model: "NQ-A4060-G2", description: "Nyquist Amplifier, 2 x 120 W at 70 V (Bridged)", rating: 120, channels: 2, unbridged: 4, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
   { id: "nq-a4120", system: "paging", maker: "Bogen", model: "NQ-A4120-G2", description: "Nyquist Amplifier, 2 x 240 W at 70 V (Bridged)", rating: 240, channels: 2, unbridged: 4, source: "Bogen NQ-A G2 spec sheet 740-00153C" },

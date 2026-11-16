@@ -131,7 +131,7 @@ Sources: Amity Regional SD 5 LENS and PA System Solution Summary (2025-05-27), t
 
 Left out, for want of a source: Typicals for the receiver, horn, solar panel and antenna (no terminals, cable or mounting published), the radio's maker (lens-design.md calls Visiplex likely, from one call note, not a document), and the base station's own wiring.
 
-## Amity paging extras (left out)
+## Amity paging extras
 
 - Bell controller: Amity's paging quote sells LENSBELLWM, "ASAPLING Wall Mount Bell Controller". It names Sapling but no model, so Plot adds no part for it.
-- VoIP phone: LENSNQPHONB is Bogen NQ-T1000, "Nyquist VoIP Phone - LCD Display". Not added here: no Bogen document for the NQ-T1000 was read.
+- VoIP phone: LENSNQPHONB is Bogen NQ-T1000, "Nyquist VoIP Phone - LCD Display". Added as paging product `nq-t1000` from Bogen's sheet 750-00028A: 802.3af Class 2 (1.8 to 2.3 W), LAN and PC RJ45 ports, desk or wall. A Device typed LENSNQPHONB or NQ-T1000 buys it. No Block or Typical: the job places none on a plan.
