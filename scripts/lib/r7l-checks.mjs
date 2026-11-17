@@ -11,9 +11,10 @@ export async function checkFindRooms(ctx, page, width) {
   await page.keyboard.press("Control+f");
   await page.waitForSelector("[data-find-input]");
   await page.fill("[data-find-input]", "office");
-  // The plan is read once Find opens; the rooms come a moment later.
-  await page.waitForFunction(() => document.querySelectorAll("[data-find-hit]").length > 0, null, { timeout: 15_000 }).catch(() => {});
-  const office = await hits(page);
+  // The plan is read once Find opens; the rooms come a moment later. The plan's own words ("On the plan
+  // OFFICE 101") can land first, so wait for a Block's row and judge the Block rows alone.
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-find-hit]")].some((hit) => /Location/.test(hit.textContent ?? "")), null, { timeout: 15_000 }).catch(() => {});
+  const office = (await hits(page)).filter((line) => !/^(On the plan|Annotation)/.test(line));
   ctx.report(`find-rooms-${width}`, office.length > 0 && office.every((line) => /Location .*office/i.test(line)), { office });
   await ctx.shot(page, `find-rooms-${width}`);
   await page.fill("[data-find-input]", "C-1-01");

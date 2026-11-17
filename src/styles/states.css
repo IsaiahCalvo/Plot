@@ -133,7 +133,7 @@
   }
 
   /* Buttons that float over the plan or sit on a card, white at rest. */
-  :is(#app, body) .plan-changes-chip:hover,
+  :is(#app, body) .plan-changes-chip button:hover,
   :is(#app, body) .viewport-card-button:hover:not(:disabled),
   :is(#app, body) .enlarged-plan-delete:hover,
   :is(#app, body) .split-empty .btn:hover:not(:disabled) {

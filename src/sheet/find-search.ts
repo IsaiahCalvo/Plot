@@ -1,11 +1,16 @@
 import type { PlotDocument } from "../document/model.ts";
 import { deviceField, findBlock } from "../document/device.ts";
+import type { PlanTextBox } from "../document/plan-text.ts";
 
 /**
  * Find (Ctrl+F): one search over what Isaiah reads on a Schedule and on the
  * plan (workflow audit 3 and 9). Tags, descriptions, rooms, models, doors,
  * IPs and MACs of every Device, and the text of every Note. Pure, so the
  * ranking is testable in node.
+ *
+ * It also finds the words he typed on a Page (a Text box or a Callout) and,
+ * as Open PDF Studio's search does, the words printed on the architect's
+ * plan itself: "ELEC 104" finds the room on whichever floor it is on.
  */
 
 export type FindHit =
@@ -27,7 +32,25 @@ export type FindHit =
       readonly number: number;
       readonly text: string;
       readonly rank: number;
+    }
+  | {
+      readonly kind: "annotation";
+      readonly sheetId: string;
+      readonly shapeId: string;
+      readonly text: string;
+      readonly rank: number;
+    }
+  | {
+      /** Words printed on a Sheet's plan PDF, where they sit in Viewport inches. */
+      readonly kind: "plan";
+      readonly sheetId: string;
+      readonly text: string;
+      readonly box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+      readonly rank: number;
     };
+
+/** A plan prints a room name on every floor: this many plan hits at most, so Devices and keynotes stay in view. */
+const PLAN_HIT_CAP = 20;
 
 type Device = PlotDocument["devices"][number];
 
@@ -64,7 +87,14 @@ export function tagRank(tag: string, query: string): number | null {
  * `rooms` is the room the plan names for each Device whose Location is blank,
  * the same suggestion the Schedule grid shows in gray. A typed Location wins.
  */
-export function findInProject(document: PlotDocument, raw: string, limit = 40, rooms: ReadonlyMap<string, string> = new Map()): FindHit[] {
+export function findInProject(
+  document: PlotDocument,
+  raw: string,
+  limit = 40,
+  rooms: ReadonlyMap<string, string> = new Map(),
+  /** The words on each Sheet's plan, by Sheet id, as plan-text-read.ts reads them. */
+  planWords: ReadonlyMap<string, readonly PlanTextBox[]> = new Map(),
+): FindHit[] {
   const query = norm(raw);
   if (query.length === 0) {
     return [];
@@ -93,10 +123,30 @@ export function findInProject(document: PlotDocument, raw: string, limit = 40, r
           hits.push({ kind: "note", sheetId: sheet.id, noteId: note.id, number: note.number, text: note.text, rank: number === query || `keynote ${note.number}` === query ? 0 : 4 });
         }
       }
+      for (const shape of sheet.shapes) {
+        const geom = shape.geom;
+        if ((geom.kind === "text" || geom.kind === "callout") && norm(geom.text).includes(query)) {
+          hits.push({ kind: "annotation", sheetId: sheet.id, shapeId: shape.id, text: geom.text.replace(/\s+/g, " ").trim(), rank: 4 });
+        }
+      }
+    }
+  }
+  let planHits = 0;
+  for (const section of document.sections) {
+    for (const sheet of section.sheets) {
+      for (const box of planWords.get(sheet.id) ?? []) {
+        if (planHits >= PLAN_HIT_CAP) break;
+        // Plot's own printed words (a door number, a keynote oval) are found as what they are, not as plan words.
+        if (box.own || !norm(box.text).includes(query)) continue;
+        hits.push({ kind: "plan", sheetId: sheet.id, text: box.text.replace(/\s+/g, " ").trim(), box: { x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 }, rank: 5 });
+        planHits += 1;
+      }
     }
   }
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  // Plan words keep the order of the set and of the page: the sort is stable.
+  const key = (hit: FindHit): string => (hit.kind === "device" ? hit.tag : hit.kind === "note" ? `~${hit.number}` : hit.kind === "annotation" ? `~~${hit.text}` : "");
   return hits
-    .sort((a, b) => a.rank - b.rank || collator.compare(a.kind === "device" ? a.tag : `~${a.number}`, b.kind === "device" ? b.tag : `~${b.number}`))
+    .sort((a, b) => a.rank - b.rank || collator.compare(key(a), key(b)))
     .slice(0, limit);
 }
