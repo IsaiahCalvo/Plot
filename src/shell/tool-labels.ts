@@ -57,6 +57,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   mirror: { label: "Mirror", icon: "mirror", key: null, alias: "MI" },
   array: { label: "Array", icon: "array", key: null, alias: "AR" },
   polar: { label: "Polar array", icon: "polar", key: null },
+  // AutoCAD's ARRAYPATH, with DIVIDE and MEASURE's Block option: Blocks down a path (edit-path-array.ts).
+  patharray: { label: "Path array", icon: "pathArray", key: null, alias: "ARRAYPATH" },
   // AutoCAD's ALIGN is AL. Plot's Align lines picked things up by an edge (control sweep 6).
   align: { label: "Align", icon: "alignLeft", key: null, alias: "AL" },
   extend: { label: "Extend", icon: "extend", key: null, alias: "EX" },

@@ -89,6 +89,8 @@ const ALL = [
   "setDeviceStatus",
   // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.
   "setLayerPrint", "isolateLayers", "unisolateLayers",
+  // Saved Layer sets (AutoCAD's Layer States), from the Layers panel's Layer sets menu. plot act only.
+  "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk",
   // Curve fillet: every corner of a Polyline, and a Circle tangent to two or three Shapes.
   "filletPolyline", "chamferPolyline", "drawTangentCircle",
   // Legend symbols panel: one Block in the Line set or EDC colors (Isaiah, 2026-10-20). plot act only.
@@ -151,6 +153,8 @@ const ALL = [
   "setDevicePartSpot",
   // The access control's fire alarm tie-in, for the whole job (KAL-699): plot job fire-alarm.
   "setFireAlarmTieIn",
+  // Find and replace words across the job (AutoCAD's FIND with Replace, KAL-749): plot text replace.
+  "replaceText",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

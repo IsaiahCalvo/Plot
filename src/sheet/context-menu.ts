@@ -30,6 +30,13 @@ import { openOverkill } from "./overkill-dialog.ts";
 import { pickCanWipeout, wipeoutPicked } from "./wipeout-ui.ts";
 import { liveExtraViewport } from "./live-viewport.ts";
 import { copyPictureNow } from "./copy-picture.ts";
+import { calloutArrowAt, calloutArrowCount } from "../document/callout-arrows.ts";
+import type { Shape } from "../document/shapes.ts";
+import { PX_PER_IN } from "./camera.ts";
+import { startAddArrow } from "./callout-arrow-ui.ts";
+import { applyCase, openTextCount } from "./text-tools-ui.ts";
+import { blockChoices, openChangeBlock, pickedBlockId, placeAnother } from "./block-swap-ui.ts";
+import { hasWords, TEXT_CASES } from "../document/text-tools.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -135,6 +142,29 @@ function vertexRows(vertex: VertexAt): Row[] {
   if (canClearVertices(spec)) rows.push(item("straighten", "Straighten", edit({ op: "clear" }, "Straightened"), { off: locked }));
   return rows;
 }
+
+/**
+ * AutoCAD's MLEADEREDIT on a Callout: Add arrow, then a click says where it points; Remove arrow on the
+ * arrow under the pointer, while the Callout has more than one. Each is one undo step.
+ */
+function calloutArrowRows(shape: Shape, at: Point | null): Row[] {
+  const d = editDesk();
+  if (!d || shape.geom.kind !== "callout") return [];
+  const locked = isLayerLocked(d.sheet.layerStates, shape.layerId);
+  const rows: Row[] = [item("add-arrow", "Add arrow", () => startAddArrow(shape.id), { off: locked })];
+  const reachIn = ARROW_REACH_PX / (PX_PER_IN * d.zoom());
+  const arrow = at && calloutArrowCount(shape.geom) > 1 ? calloutArrowAt(shape.geom, at, reachIn) : null;
+  if (arrow !== null) {
+    rows.push(item("remove-arrow", "Remove arrow", () => {
+      pickVertex(null);
+      send({ type: "editShapeVertex", sheetId: d.sheet.id, shapeId: shape.id, op: { op: "removeArrow", arrow } }, "Arrow removed", false);
+    }, { off: locked }));
+  }
+  return rows;
+}
+
+/** How near, in screen pixels, a right-click must land to an arrow to offer Remove arrow on it. */
+const ARROW_REACH_PX = 8;
 
 function openingOf(focus: { wallId: string; openingId: string }) {
   const wall = editDesk()?.sheet.shapes.find((shape) => shape.id === focus.wallId);
@@ -255,7 +285,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   if (one && (one.geom.kind === "text" || one.geom.kind === "callout")) {
     // draw.io and Visio: Edit text sits at the top of a text shape's menu.
     const id = one.id;
-    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: keyText("edit-text") }), rule);
+    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: keyText("edit-text") }), ...calloutArrowRows(one, at), rule);
   }
   const layers = layerIdsOfPick(pick);
   const inGroup = (d?.document.groups ?? []).some((group) => group.members.some((member) => pick.some((p) => p.kind === member.kind && p.id === member.id)));
@@ -265,7 +295,10 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     { kind: "sub", id: "transform", label: "Transform", rows: [
       item("move", "Move", arm("move"), { icon: "move" }), item("copy-tool", "Copy", arm("copy"), { icon: "copy" }), item("rotate", "Rotate", arm("rotate"), { icon: "rotate" }),
       item("scale", "Scale", arm("scale"), { icon: "scale" }), item("mirror", "Mirror", arm("mirror"), { icon: "mirror" }), item("array", "Array", arm("array"), { icon: "array" }),
-      item("polar", "Polar array", arm("polar"), { icon: "polar" }), item("align", "Align", arm("align"), { icon: "alignLeft" }),
+      item("polar", "Polar array", arm("polar"), { icon: "polar" }),
+      // Blocks down a path: only a pick with a Block in it has something to place.
+      ...(pick.some((p) => p.kind === "device") ? [item("patharray", "Path array", arm("patharray"), { icon: "pathArray" })] : []),
+      item("align", "Align", arm("align"), { icon: "alignLeft" }),
     ] },
     item("group", "Group", () => click("[data-group-pick]"), { key: keyText("group") }),
     // Off on a pick in no Group: it could only say "That pick is not a Group" (control sweep 3).
@@ -283,11 +316,20 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),
   );
+  // AutoCAD's TCASE and TCOUNT on the pick's Text boxes and Callouts (text-tools-ui.ts).
+  const worded = pick.filter((p) => p.kind === "shape" && d?.sheet.shapes.some((s) => s.id === p.id && hasWords(s))).length;
+  if (worded > 0) rows.push({ kind: "sub", id: "text-case", label: "Change case", rows: TEXT_CASES.map((c) => item(`case-${c.key}`, c.label, () => applyCase(c.key))) });
+  if (worded > 1) rows.push(item("text-count", "Number text boxes…", openTextCount));
   // AutoCAD's OVERKILL on the pick's Shapes.
-  if (pick.some((p) => p.kind === "shape")) rows.push(item("overkill", "Delete duplicates…", openOverkill));
+  if (pick.some((p) => p.kind === "shape" || p.kind === "device")) rows.push(item("overkill", "Delete duplicates…", openOverkill));
   // AutoCAD's WIPEOUT, Polyline option: a picked closed Shape hides the plan under it.
   if (pickCanWipeout()) rows.push(item("wipeout", "Make Wipeout", wipeoutPicked));
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
+  // AutoCAD's ADDSELECTED: arm the drop with this one's Block, as picking it in the Template does.
+  const sameBlock = d ? pickedBlockId(d.document, pick, deviceId) : null;
+  if (sameBlock) rows.push(item("place-another", "Place another", () => placeAnother(sameBlock)));
+  // The Properties panel's Block field as a dialog: any Block of the pick's Category.
+  if (d && blockChoices(d.document, pick).blocks.length > 1) rows.push(item("change-block", "Change Block…", () => openChangeBlock(pick)));
   // Visio's Number Shapes: tags in walking order, with a preview.
   if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber()));
   // A tag he dragged stays put until he hands it back to Plot's layout.

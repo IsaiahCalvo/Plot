@@ -5,8 +5,9 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { dropPointModifiers, midFirst, trackingPoints } from "./snap-override.ts";
 import { apertureInches, cycleSnap, geometryForSnap, lineUnder, snapChoices, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { isSnapKindOn } from "../document/snap-curves.ts";
-import { DWELL_MS, lockPath, pointAlong, Tracker, trackConfig, trackObjects, type Track, type TrackPath } from "../document/snap-tracking.ts";
-import { DEFAULT_POLAR_DEG } from "../document/tool-settings.ts";
+import { DWELL_MS, lastLineDeg, lockPath, pointAlong, polarSnap, Tracker, trackConfig, trackObjects, type Acquired, type Track, type TrackPath } from "../document/snap-tracking.ts";
+import { DEFAULT_POLAR_DEG, DEFAULT_POLAR_SNAP_STEP, polarSnapStepIn } from "../document/tool-settings.ts";
+import { pageScaleOf } from "../document/scale.ts";
 import { crossSvg, formatAngle, formatLength, px } from "./canvas-feedback.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn, screenDeltaToPlan } from "./viewport-camera.ts";
@@ -28,20 +29,37 @@ let polarDeg = DEFAULT_POLAR_DEG;
 const tracker = new Tracker();
 /** The lock-only track (Shift, or square): measured, not drawn. */
 let quiet: Track | null = null;
+/** The pointer the lock-only track was measured for: a later move that skipped tracking must not reuse it. */
+let quietCursor: Point | null = null;
 
 let ortho = false;
+let polarRelative = false;
+let polarSnapOn = false;
+let polarSnapStep = DEFAULT_POLAR_SNAP_STEP;
+/** The last line drawn (a segment of the run, or the last one finished): relative polar measures from it. */
+let lastLine: { a: Point; b: Point } | null = null;
+
+type TrackingNext = { objectTrack: boolean; polarTrack: boolean; polarDeg: number; ortho?: boolean; polarRelative?: boolean; polarSnap?: boolean; polarSnapStep?: number };
 
 /** His settings (tool-settings.ts), applied by main.ts. */
-export function setTracking(next: { objectTrack: boolean; polarTrack: boolean; polarDeg: number; ortho?: boolean }): void {
+export function setTracking(next: TrackingNext): void {
   objectTrack = next.objectTrack;
   ortho = next.ortho === true;
   polarTrack = next.polarTrack && !ortho;
   polarDeg = next.polarDeg;
+  polarRelative = next.polarRelative === true;
+  polarSnapOn = next.polarSnap === true;
+  polarSnapStep = next.polarSnapStep ?? DEFAULT_POLAR_SNAP_STEP;
   if (!objectTrack) tracker.clear();
 }
 
-export function trackingState(): { objectTrack: boolean; polarTrack: boolean; polarDeg: number; ortho: boolean } {
-  return { objectTrack, polarTrack, polarDeg, ortho };
+export function trackingState(): { objectTrack: boolean; polarTrack: boolean; polarDeg: number; ortho: boolean; polarRelative: boolean; polarSnap: boolean; polarSnapStep: number } {
+  return { objectTrack, polarTrack, polarDeg, ortho, polarRelative, polarSnap: polarSnapOn, polarSnapStep };
+}
+
+/** A segment tool placed `a` to `b`: the next polar guides from `b` may measure from it. */
+export function noteLastLine(a: Point, b: Point): void {
+  lastLine = { a, b };
 }
 
 /**
@@ -65,6 +83,7 @@ export function orthoBaseDeg(axisDeg: number | null = null): number {
 /** The tool ended or changed: acquired points go, as AutoCAD drops them. */
 export function clearTracking(): void {
   tracker.clear();
+  shiftCand = null;
   dropPointModifiers();
   if (timer !== null) clearTimeout(timer);
   timer = null;
@@ -100,6 +119,9 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let lastMove: { target: EventTarget; init: PointerEventInit } | null = null;
 /** The snap marker showing now, if any: Tab cycles only while one shows. */
 let shownSnap: SnapHit | null = null;
+/** Pointer moves seen, and the point the last snapping move could acquire: Shift takes it at once. */
+let moveSeq = 0;
+let shiftCand: { cand: Acquired; seq: number } | null = null;
 
 function watchPointer(): void {
   const marks = window as unknown as Record<string, boolean>;
@@ -109,10 +131,28 @@ function watchPointer(): void {
     "pointermove",
     (event) => {
       if (!event.target) return;
+      moveSeq += 1;
       const { clientX, clientY, shiftKey, altKey, ctrlKey, metaKey, pointerId, pointerType } = event;
       lastMove = { target: event.target, init: { clientX, clientY, shiftKey, altKey, ctrlKey, metaKey, pointerId, pointerType, bubbles: true, cancelable: true, composed: true } };
     },
     { capture: true, passive: true },
+  );
+  // Shift-to-acquire (CADCraft, AutoCAD's POLARMODE 8): pressing Shift on a snap point picks it up
+  // (or lets it go) without the rest. Only the press counts, so Shift held for Ortho picks up nothing.
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Shift" || event.repeat || isTextEntryTarget(event.target)) return;
+      const got = shiftCand;
+      if (!got || got.seq !== moveSeq) return;
+      tracker.acquireNow(got.cand);
+      // After the desk's own keydown has seen Shift, so the move it sends again reads it held.
+      requestAnimationFrame(() => {
+        const move = lastMove;
+        if (move && (move.target as Node).isConnected !== false) move.target.dispatchEvent(new PointerEvent("pointermove", { ...move.init, shiftKey: true }));
+      });
+    },
+    { capture: true },
   );
   // AutoCAD: with several snaps in reach, Tab steps to the next one (OSNAP help). Only while a
   // snap marker shows and no field has the keys, so Tab keeps its other jobs everywhere else.
@@ -156,6 +196,7 @@ export function noteSnap(hit: SnapHit | null, snapOn: boolean, ctx?: LineContext
   // F11 acquires any snap point; with F11 off, Extension still acquires the end of a line (AutoCAD's Extension snap).
   const ext = isSnapKindOn("extension") && hit?.ext?.length ? hit.ext : undefined;
   const cand = snapOn && hit && hit.kind !== "nearest" && (objectTrack || ext) ? { at: hit.point, kind: hit.kind, ...(ext ? { ext } : {}) } : null;
+  shiftCand = cand ? { cand, seq: moveSeq } : null;
   if (ctx) tracker.touchTemps(ctx.cursor, apertureInches(ctx.zoom));
   const now = typeof performance !== "undefined" ? performance.now() : Date.now();
   let pending = tracker.hover(cand, now);
@@ -198,19 +239,44 @@ export function trackPoint(input: {
     tracker.last = null;
     return null;
   }
-  const cfg = trackConfig({ otrack: objectTrack && input.snapOn, polar: polarTrack, polarDeg, baseDeg: input.baseDeg ?? 0, extension, parallel });
+  const lastDeg = polarRelative ? lastLineDeg(input.base, lastLine) : null;
+  const cfg = trackConfig({ otrack: objectTrack && input.snapOn, polar: polarTrack, polarDeg, baseDeg: input.baseDeg ?? 0, extension, parallel, relative: polarRelative, lastDeg });
   // Built only when a guide is near enough to cross something.
   const objects = input.snapOn ? () => trackObjects(input) : undefined;
   const query = { cursor: input.cursor, aperture: apertureInches(input.zoom), tol: apertureInches(input.zoom, TRACK_TOL_PX), cfg, base: input.base, objects };
-  if (!input.axis) return tracker.track(query);
+  const step = polarSnapOn ? polarSnapStepIn(polarSnapStep, sheetScale(input.sheet)) : 0;
+  if (!input.axis) {
+    const found = tracker.track(query);
+    const stepped = step > 0 ? polarSnap(found, step) : null;
+    if (stepped) tracker.last = stepped;
+    return stepped ?? found;
+  }
   const lock = lockPath(input.axis.from, input.axis.angleRad);
   const hit = tracker.trackOnLock(lock, query);
   if (!hit && polarTrack) {
     // A typed length follows the lock; the segment's own pills already say its length and angle, so no tooltip.
     const t = (input.cursor.xIn - lock.from.xIn) * lock.dir.xIn + (input.cursor.yIn - lock.from.yIn) * lock.dir.yIn;
-    if (t > 0) tracker.last = quiet = { point: { xIn: lock.from.xIn + lock.dir.xIn * t, yIn: lock.from.yIn + lock.dir.yIn * t }, paths: [lock], object: false };
+    if (t > 0) {
+      const slid: Track = { point: { xIn: lock.from.xIn + lock.dir.xIn * t, yIn: lock.from.yIn + lock.dir.yIn * t }, paths: [lock], object: false };
+      tracker.last = quiet = (step > 0 ? polarSnap(slid, step) : null) ?? slid;
+      quietCursor = input.cursor;
+    }
   }
   return hit;
+}
+
+function sheetScale(sheet: Sheet): number | null {
+  const underlay = sheet.viewport.underlay;
+  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+}
+
+/**
+ * With steps along guides on, where a locked segment (square, or Ortho) lands: the lock is measured
+ * as a polar guide, so it steps too. Null with the steps off or no lock measured this move.
+ */
+export function lockedStep(cursor: Point): Point | null {
+  const fresh = quietCursor !== null && quietCursor.xIn === cursor.xIn && quietCursor.yIn === cursor.yIn;
+  return polarSnapOn && fresh && quiet && tracker.last === quiet ? quiet.point : null;
 }
 
 /** The one guide the pointer slides on (where it starts, its angle), or null at a crossing or off every guide. */
@@ -234,6 +300,7 @@ const NAMES: Readonly<Record<string, string>> = {
   quadrant: "Quadrant",
   tangent: "Tangent",
   gcenter: "Geometric center",
+  apparent: "Apparent intersection",
 };
 
 function pathName(path: TrackPath): string {
@@ -247,9 +314,14 @@ function pathName(path: TrackPath): string {
 export function trackTip(track: Track, scale: number | null): string {
   const [a, b] = track.paths;
   if (!a) return "";
-  if (b) return `${pathName(a)} at ${formatAngle(a.deg)}, ${pathName(b)} at ${formatAngle(b.deg)}`;
-  if (track.object) return `Intersection: ${pathName(a)} at ${formatAngle(a.deg)}`;
-  return `${pathName(a)}: ${formatLength(distance(a.from, track.point), scale)} at ${formatAngle(a.deg)}`;
+  if (b) return `${pathName(a)} at ${angleText(a)}, ${pathName(b)} at ${angleText(b)}`;
+  if (track.object) return `Intersection: ${pathName(a)} at ${angleText(a)}`;
+  return `${pathName(a)}: ${formatLength(distance(a.from, track.point), scale)} at ${angleText(a)}`;
+}
+
+/** A guide's angle; a relative polar guide says it is measured from the last line. */
+function angleText(path: TrackPath): string {
+  return path.relDeg === undefined ? formatAngle(path.deg) : `${formatAngle(path.relDeg)} to the last line`;
 }
 
 function escapeText(text: string): string {

@@ -15,6 +15,7 @@ import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
 import { arg, bool, flag, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
 import { cableTypeList, deviceList } from "./describe.ts";
 import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
+import { cableRunsOf } from "../document/set-schedules/cable.ts";
 import { renumberPick } from "./renumber-order.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
@@ -147,6 +148,33 @@ export function analogCableNote(tags: readonly string[]): string {
   const list = tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(", ")} and ${tags.at(-1)}`;
   const one = tags.length === 1;
   return `${list} ${one ? "keeps its" : "keep their"} new cable: ${one ? "its" : "their"} old ${one ? "camera is" : "cameras are"} analog, on coax, so the swap runs new CAT 6. To reuse the coax, give ${one ? "it" : "them"} a coax Cable Type by hand.`;
+}
+
+/**
+ * The Devices \`device set\` names: tags, or a Sheet (B01) for every Device placed on it, so a cable length a drop on a plan
+ * with no scale is one command, as EDC's calc carries one figure a drop (Trenton McKnight, job 172 gap 5: 200 ft for each
+ * of 57 drops). With --cableLength a Sheet names only its Devices that have a cable.
+ */
+function setRefIds(doc: PlotDocument, args: Args): string[] {
+  const ids: string[] = [];
+  for (const ref of deviceRefs(args)) {
+    try {
+      ids.push(findDeviceRef(doc, ref).id);
+      continue;
+    } catch (error) {
+      let sheet;
+      try {
+        sheet = findSheetRef(doc, ref);
+      } catch {
+        throw error;
+      }
+      const cabled = flag(args, "cableLength") !== undefined ? new Set(cableRunsOf(doc as never).map((run) => run.deviceId)) : null;
+      const on = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && (!cabled || cabled.has(device.id)));
+      if (on.length === 0) throw new Error(`${ref.toUpperCase()} holds no Device${cabled ? " with a cable" : ""}.`);
+      ids.push(...on.map((device) => device.id));
+    }
+  }
+  return [...new Set(ids)];
 }
 
 /** A Device whose Typical is a door's: its reader, lock, contact and REX are what --keep names. */
@@ -394,10 +422,12 @@ export const DEVICE_COMMANDS: Command[] = [
     usage: `plot device set <job> <device...> [${FIELD_HELP}] [--at x,y]`,
     summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --at x,y moves one placed Device to that spot on its Sheet (Viewport inches), as device move --to does. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
     run: (ctx, args) => {
+      // A Sheet named in place of tags stands for its Devices from here on (setRefIds).
+      if (args.positional.slice(1).some((ref) => /^[a-z]\d+$/i.test(ref))) args = { ...args, positional: [args.positional[0]!, ...read(ctx, args, (doc) => setRefIds(doc, args).map((id) => doc.devices.find((device) => device.id === id)!.name))] };
       // --at on the spot the Device already holds, with nothing else asked, changes nothing: say so plainly (hub, Hoboken).
       if (flag(args, "at") !== undefined) {
         const still = read(ctx, args, (doc) => {
-          const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
+          const ids = setRefIds(doc, args);
           const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
           return actions.length === 0 ? doc.devices.find((one) => one.id === ids[0])!.name : null;
         });
@@ -406,7 +436,7 @@ export const DEVICE_COMMANDS: Command[] = [
       args = printedDoorArgs(read(ctx, args, (doc) => doc), args);
       args = poeKeypadArgs(read(ctx, args, (doc) => deviceRefs(args).map((ref) => typicalOfDevice(doc, findDeviceRef(doc, ref)))), args);
       const result = write(ctx, args, (doc) => {
-        const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
+        const ids = setRefIds(doc, args);
         const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
         return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions];

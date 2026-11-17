@@ -15,7 +15,7 @@ export type IconName =
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
   | "search" | "chev" | "chevs" | "chevLeft" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
-  | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "appearance" | "grip"
+  | "save" | "fileDown" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "appearance" | "grip"
   | EditIconName
   | LayerIconName
   | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network" | "hammer"
@@ -119,6 +119,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   file: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/>`,
   sheet: `<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18"/>`,
   folder: `<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.5L10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/>`,
+  // Lucide file-down: write a Page out as a file (Export as DXF).
+  fileDown: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>`,
   save: `<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/>`,
   warn: `<path d="M12 3 2 20h20z"/><path d="M12 9v5"/><path d="M12 17h.01"/>`,
   trash: `<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 15h10l1-15"/>`,

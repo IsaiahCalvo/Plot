@@ -34,10 +34,11 @@ for tag, h in zip(tags, heads):
 plot('device', 'add', J, '--from', f'{W}/rows-{OPT}.json')
 plot('device', 'add', J, '--from', f'{W}/hubs-{OPT}.json')
 # Lobby #2's door and camera home down Stair #1 (ST02 on A1.12, ST01 under it on A1.11). On Level 1 the run goes from
-# the stair (1400,1720) to MDF 132 (1951,790) along the corridors: 551 + 930 pt = 165 ft at 1/8" (9 pt a foot).
+# the stair (1400,1720) to MDF 132 (1951,790) along the corridors: 551 + 930 pt = 165 ft at 1/8" (9 pt a foot). Plot
+# measures it on the stacked Level 1 plan: 167 ft.
 p2 = next(s for s in sheets if s['sheet'] == 'B02')['plan']; b2, k2 = p2['box'], p2['pointIn']
 at2 = lambda x, y: f"{b2['x'] + x * k2:.3f},{b2['y'] + y * k2:.3f}"
 run = plot('pathway', 'add', J, '--sheet', 'B02', '--kind', 'homeRun', '--to', 'MDF',
            '--points', ' '.join(at2(*p) for p in [(1330, 1800), (1400, 1800), (1400, 1745)]))
 pid = (run['result'].get('pathway') or {}).get('id') or 'B02/1'
-plot('pathway', 'edit', J, pid, '--devices', 'CR-2-01,C-2-01', '--beyond', '165')   # HAND: gap 4
+plot('pathway', 'edit', J, pid, '--devices', 'CR-2-01,C-2-01')   # the Level 1 leg Plot measures on B01 (gap 4, FIXED)

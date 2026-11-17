@@ -18,6 +18,9 @@ import { decodeUnderlayBytes, encodeUnderlayBytes } from "../document/underlay.t
 import { picturePixels, type PicturePixels } from "./picture-pixels.ts";
 import { geomBox, shownBox } from "../document/shapes.ts";
 import { canWipeout, outlineBox, planColorAround, WIPEOUT_PAPER } from "../document/wipeout.ts";
+import { DASH_PRESETS, dashOfKey } from "../document/dash-presets.ts";
+
+const DASH_WORDS = DASH_PRESETS.map((preset) => preset.key).join(", ");
 
 /** A drawn Shape's box as `outlineBox` gives it. */
 function shapeOutlineBox(shape: Shape): { x0: number; y0: number; x1: number; y1: number } {
@@ -32,7 +35,6 @@ function shapeOutlineBox(shape: Shape): { x0: number; y0: number; x1: number; y1
  * undo step, however many shapes it names.
  */
 
-const DASH: Readonly<Record<string, readonly number[]>> = { solid: [], dash: [0.08, 0.05], dashdot: [0.12, 0.04, 0.02, 0.04] };
 
 /** Where a Shape sits, in Viewport inches: its box, and the points that make it when it has few enough to read. */
 function whereRow(shape: Shape) {
@@ -99,6 +101,7 @@ function textRow(shape: Shape) {
     ...(g.kind === "text" && g.rotDeg ? { rotateDeg: g.rotDeg } : {}),
     ...(g.kind === "text" && g.family ? { font: g.family } : {}),
     ...(g.kind === "text" && g.italic ? { italic: true } : {}),
+    ...(g.kind === "callout" && g.more?.length ? { arrows: 1 + g.more.length } : {}),
   };
 }
 
@@ -148,10 +151,10 @@ function fillEdit(args: Args): FillStyleInput | undefined {
 function strokeEdit(args: Args): ShapeStyleEdit["stroke"] {
   const color = words(args, "line-color", "a hex code like 16324f");
   const weightIn = num(args, "line-weight");
-  const dashWord = words(args, "line-dash", "solid, dash or dashdot");
+  const dashWord = words(args, "line-dash", DASH_WORDS);
   if (color === undefined && weightIn === undefined && dashWord === undefined) return undefined;
-  const dash = dashWord === undefined ? undefined : DASH[dashWord.toLowerCase()];
-  if (dashWord !== undefined && !dash) throw new ArgsError(`--line-dash takes solid, dash or dashdot, not "${dashWord}".`);
+  const dash = dashWord === undefined ? undefined : (dashOfKey(dashWord) ?? undefined);
+  if (dashWord !== undefined && !dash) throw new ArgsError(`--line-dash takes ${DASH_WORDS}, not "${dashWord}".`);
   return { ...(color !== undefined ? { color } : {}), ...(weightIn !== undefined ? { weightIn } : {}), ...(dash ? { dash } : {}) };
 }
 
@@ -496,7 +499,7 @@ export const SHAPE_COMMANDS: Command[] = [
   },
   {
     name: "shape style",
-    usage: "plot shape style <job> <ids> [--fill none|solid|hatch:ANSI31] [--fill-color 1e6fd9] [--hatch-scale 0.5] [--hatch-angle 45] [--line-color 16324f] [--line-weight 0.02] [--line-dash solid|dash|dashdot]",
+    usage: "plot shape style <job> <ids> [--fill none|solid|hatch:ANSI31] [--fill-color 1e6fd9] [--hatch-scale 0.5] [--hatch-angle 45] [--line-color 16324f] [--line-weight 0.02] [--line-dash solid|dash|dashdot|hidden|center|phantom|dotted]",
     summary:
       "Set shapes' Fill and outline, as the Style panel does: one undo step for every id (comma separated; a unique start of an id works). The Fill goes on shapes with an inside (walls, rectangles, circles, clouds, closed polygons); the outline on all. Hex codes may leave out the # (a shell reads # as a comment). Hatch scale 1 is the pattern's own size on paper (ANSI31 lines 1/8 in apart), from 0.05 to 20; the angle turns it.",
     run: (ctx, args) => {

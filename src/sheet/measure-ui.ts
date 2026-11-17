@@ -8,11 +8,17 @@ import { geomContainsPoint, rectCorners, type Shape } from "../document/shapes.t
 import type { Sheet } from "../document/sheet.ts";
 import { annotate, annotateModes } from "./annotate-state.ts";
 import { measureReadout } from "./annotate-overlay.ts";
+import { angleBetweenLines } from "../document/measure-geom.ts";
+import type { SnapHit } from "../document/snap.ts";
+import { lineAt } from "./measure-lines.ts";
 
 /**
- * Measure, Rayon's Distance and Area: clicks give a running total, or a click
- * inside a closed Shape (or a traced outline) gives its area. Nothing is saved
- * unless he presses Keep as text, which drops a Text box with the number.
+ * Measure, Rayon's Distance and Area plus AutoCAD MEASUREGEOM's Angle and
+ * Quick: clicks give a running total, a click inside a closed Shape (or a
+ * traced outline) gives its area and adds it to or takes it from the Area
+ * total, three points or two lines give an angle, and Quick reads the gaps
+ * round the pointer with no click at all. Nothing is saved unless he presses
+ * Keep as text, which drops a Text box with the number.
  */
 
 /** The outline of a closed Shape, as points. Null for kinds with no inside. */
@@ -51,24 +57,93 @@ export function closedShapeAt(sheet: Sheet, point: Point): Point[] | null {
   return null;
 }
 
-/** One click in Measure. `closeTolIn` is how near the first point counts as closing. */
-export function measureClick(sheet: Sheet, point: Point, closeTolIn: number): void {
+/** Where the click went and what it snapped to, for Angle's choice between a corner and a line. */
+export type MeasurePick = { snap: SnapHit | null; apertureIn: number };
+
+/** A snap that names a spot (an end, a middle, a crossing), not a place somewhere along a line. */
+function spotSnap(snap: SnapHit | null): boolean {
+  return snap !== null && snap.kind !== "nearest" && snap.kind !== "perpendicular" && snap.kind !== "extension" && snap.kind !== "parallel";
+}
+
+/** The line a fresh Angle click would take, or null when it would set the corner instead. */
+export function angleLineAt(sheet: Sheet, point: Point, pick: MeasurePick) {
+  return spotSnap(pick.snap) ? null : lineAt(sheet, point, pick.apertureIn);
+}
+
+function closeArea(points: Point[]): void {
+  annotate.pieces = [...annotate.pieces, { points, sign: annotateModes.areaSign === "subtract" ? -1 : 1 }];
+  annotate.done = { kind: "area", points };
+  annotate.points = [];
+}
+
+function angleClick(sheet: Sheet, point: Point, pick: MeasurePick): void {
   if (annotate.done) {
     annotate.done = null;
     annotate.points = [];
   }
-  if (annotateModes.measure === "area") {
+  if (annotate.line) {
+    const seg = lineAt(sheet, point, pick.apertureIn);
+    if (!seg) {
+      annotate.note = "Click a line, or press Esc to start again";
+      return;
+    }
+    const got = angleBetweenLines(annotate.line.seg, annotate.line.pick, seg, point);
+    if (!got) {
+      annotate.note = "Those lines are parallel. Click another line";
+      return;
+    }
+    annotate.done = { kind: "angle", points: [got.vertex, got.a, got.b] };
+    annotate.line = null;
+    annotate.hoverLine = null;
+    return;
+  }
+  if (annotate.points.length === 0) {
+    const seg = angleLineAt(sheet, point, pick);
+    if (seg) {
+      annotate.line = { seg, pick: point };
+      annotate.hoverLine = null;
+      return;
+    }
+  }
+  const last = annotate.points[annotate.points.length - 1];
+  if (last && Math.hypot(last.xIn - point.xIn, last.yIn - point.yIn) < 1e-4) {
+    return;
+  }
+  const next = [...annotate.points, point];
+  if (next.length === 3) {
+    annotate.done = { kind: "angle", points: next };
+    annotate.points = [];
+    return;
+  }
+  annotate.points = next;
+}
+
+/** One click in Measure. `closeTolIn` is how near the first point counts as closing. */
+export function measureClick(sheet: Sheet, point: Point, closeTolIn: number, pick: MeasurePick = { snap: null, apertureIn: closeTolIn }): void {
+  annotate.note = null;
+  const mode = annotateModes.measure;
+  if (mode === "quick") {
+    return;
+  }
+  if (mode === "angle") {
+    angleClick(sheet, point, pick);
+    return;
+  }
+  if (annotate.done) {
+    annotate.done = null;
+    annotate.points = [];
+  }
+  if (mode === "area") {
     if (annotate.points.length === 0) {
       const outline = closedShapeAt(sheet, point);
       if (outline) {
-        annotate.done = { kind: "area", points: outline };
+        closeArea(outline);
         return;
       }
     }
     const first = annotate.points[0];
     if (first && annotate.points.length >= 3 && Math.hypot(first.xIn - point.xIn, first.yIn - point.yIn) <= closeTolIn) {
-      annotate.done = { kind: "area", points: annotate.points };
-      annotate.points = [];
+      closeArea(annotate.points);
       return;
     }
   }
@@ -81,9 +156,13 @@ export function measureClick(sheet: Sheet, point: Point, closeTolIn: number): vo
 
 /** Enter or Done: close what is running. True when there was something to finish. */
 export function finishMeasure(): boolean {
-  const need = annotateModes.measure === "area" ? 3 : 2;
-  if (annotate.points.length >= need) {
-    annotate.done = { kind: annotateModes.measure, points: annotate.points };
+  const mode = annotateModes.measure;
+  if (mode === "area" && annotate.points.length >= 3) {
+    closeArea(annotate.points);
+    return true;
+  }
+  if (mode === "distance" && annotate.points.length >= 2) {
+    annotate.done = { kind: "distance", points: annotate.points };
     annotate.points = [];
     return true;
   }
@@ -92,6 +171,17 @@ export function finishMeasure(): boolean {
 
 /** Backspace: take the last point back. */
 export function undoMeasurePoint(): boolean {
+  annotate.note = null;
+  if (annotate.line) {
+    annotate.line = null;
+    return true;
+  }
+  if (annotateModes.measure === "area" && annotate.points.length === 0 && annotate.pieces.length > 0) {
+    // In an Area run, Backspace takes the last piece off the total.
+    annotate.pieces = annotate.pieces.slice(0, -1);
+    annotate.done = null;
+    return true;
+  }
   if (annotate.done || annotate.points.length === 0) {
     return false;
   }
@@ -105,11 +195,11 @@ export function keepMeasureAction(sheet: Sheet): PlotAction | null {
   if (!annotate.done || !read) {
     return null;
   }
-  const text = read.area ? `Area ${read.text}` : read.text.replace(/^Total /, "");
+  const text = read.angle ? read.text : read.area ? `Area ${read.text.replace(/^Total /, "").replace(/ · .*$/, "")}` : read.text.replace(/^Total /, "");
   // Wide enough for one line of the Text box's own bold face, with room for the screen font's wider cut.
   const widthIn = Math.max(0.6, boldWidthIn(text, SHAPE_TEXT_PT) * 1.15 + SHAPE_TEXT_PAD_X_IN * 2 + 0.12);
   const heightIn = 0.35;
-  const anchor = read.area ? polygonCentroid(read.points) : read.points[read.points.length - 1]!;
+  const anchor = read.area ? polygonCentroid(read.points) : read.angle ? read.points[0]! : read.points[read.points.length - 1]!;
   const origin = read.area
     ? { xIn: anchor.xIn - widthIn / 2, yIn: anchor.yIn - heightIn / 2 }
     : { xIn: anchor.xIn + 0.08, yIn: anchor.yIn - heightIn - 0.08 };

@@ -2,6 +2,7 @@ import { chromeState, setChromeState, openLeftPanel } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { commandById, exactShortName, runCommand, searchCommands, type Command } from "./command-registry.ts";
 import { activeTool, paintsSoFar, repaintApp } from "./contracts.ts";
+import { recentCommandIds, rememberCommand, RECENT_SHOWN, stepRecent } from "./command-history.ts";
 import { searchAll, searchHost, type SearchHit } from "../sheet/block-search.ts";
 import { armSymbol } from "../sheet/library-place.ts";
 
@@ -10,7 +11,8 @@ import { armSymbol } from "../sheet/library-place.ts";
  * less (2026-10-06): the dock stays, and search is one row as wide as the dock,
  * joined to its top edge. Actions / Blocks on the left, the field after it, at
  * most five matches floating above. Up and Down move the highlight; Enter
- * runs it; Esc closes the row. Space runs only an exact short name ("L",
+ * runs it; Esc closes the row. Empty, it lists Recent: the last few actions
+ * he ran, which Up and Down step through. Space runs only an exact short name ("L",
  * "RO", "DIM"), as in AutoCAD; otherwise it types a space, so two-word
  * actions ("move plan", "cable schedule") can be typed.
  *
@@ -58,21 +60,45 @@ function armHit(value: string): void {
   }
 }
 
+function commandRowHtml(command: Command, on: boolean): string {
+  const off = command.enabled && !command.enabled();
+  return `<button type="button" class="cl-row" role="option" data-command-id="${escapeHtml(command.id)}" aria-selected="${on}" ${off ? `aria-disabled="true"` : ""}>${icon(command.icon)}<span class="cl-label">${escapeHtml(command.label)}</span>${on ? `<span class="cl-enter" aria-hidden="true">${icon("enter", 14)}</span>` : ""}${command.key ? `<kbd>${escapeHtml(command.key)}</kbd>` : ""}</button>`;
+}
+
+/** The last few actions he ran, newest first; ids for actions Plot no longer has drop out. */
+function recentCommands(): Command[] {
+  const found: Command[] = [];
+  for (const id of recentCommandIds()) {
+    const command = commandById(id);
+    if (command) found.push(command);
+    if (found.length === RECENT_SHOWN) break;
+  }
+  return found;
+}
+
+/**
+ * An empty field lists Recent, newest at the bottom beside the field, as
+ * AutoCAD's history sits over its prompt: Up climbs to older ones, Down comes
+ * back, Enter runs the one lit. `active` counts from the newest.
+ */
+function recentRowsHtml(active: number): string {
+  const recent = recentCommands();
+  if (recent.length === 0) return "";
+  const on = Math.min(active, recent.length - 1);
+  const rows = recent.map((command, index) => commandRowHtml(command, index === on)).reverse();
+  return `<p class="menu-group cl-group" role="presentation">Recent</p>${rows.join("")}`;
+}
+
 function rowsHtml(query: string, active: number): string {
   if (tab === "blocks") {
     return blockRowsHtml(query, active);
   }
+  if (!query.trim()) return recentRowsHtml(active);
   const hits = searchCommands(query);
   if (hits.length === 0) {
-    return query.trim() ? `<p class="cl-empty">No action by that name</p>` : "";
+    return `<p class="cl-empty">No action by that name</p>`;
   }
-  return hits
-    .map((command, index) => {
-      const off = command.enabled && !command.enabled();
-      const on = index === Math.min(active, hits.length - 1);
-      return `<button type="button" class="cl-row" role="option" data-command-id="${escapeHtml(command.id)}" aria-selected="${on}" ${off ? `aria-disabled="true"` : ""}>${icon(command.icon)}<span class="cl-label">${escapeHtml(command.label)}</span>${on ? `<span class="cl-enter" aria-hidden="true">${icon("enter", 14)}</span>` : ""}${command.key ? `<kbd>${escapeHtml(command.key)}</kbd>` : ""}</button>`;
-    })
-    .join("");
+  return hits.map((command, index) => commandRowHtml(command, index === Math.min(active, hits.length - 1))).join("");
 }
 
 export function renderCommandLineHtml(): string {
@@ -204,7 +230,7 @@ function runActive(): void {
     if (hit) armHit(`${hit.kind}:${hit.id}`);
     return;
   }
-  const hits = searchCommands(line.query);
+  const hits = line.query.trim() ? searchCommands(line.query) : recentCommands();
   const command = hits[Math.min(line.active, hits.length - 1)];
   if (command) {
     runPicked(command);
@@ -250,8 +276,13 @@ function onKey(event: KeyboardEvent): void {
     return;
   }
   const line = chromeState().commandLine;
-  const count = tab === "blocks" ? blockHits(line.query).length : searchCommands(line.query).length;
-  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+  const recent = tab === "actions" && !line.query.trim();
+  const count = tab === "blocks" ? blockHits(line.query).length : recent ? recentCommands().length : searchCommands(line.query).length;
+  if (recent && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    event.preventDefault();
+    setChromeState({ commandLine: { ...line, active: stepRecent(line.active, event.key, count) } });
+    refreshRows();
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     const step = event.key === "ArrowDown" ? 1 : -1;
     const active = count === 0 ? 0 : (line.active + step + count) % count;
@@ -324,6 +355,8 @@ export function bindCommandLine(): void {
   document.addEventListener("click", onClick);
   // Every tool he arms, however he armed it, is the one Space brings back.
   activeTool.onChange((tool) => {
-    if (tool !== "select") setChromeState({ lastCommand: `tool:${tool}` });
+    if (tool === "select") return;
+    setChromeState({ lastCommand: `tool:${tool}` });
+    rememberCommand(`tool:${tool}`);
   });
 }

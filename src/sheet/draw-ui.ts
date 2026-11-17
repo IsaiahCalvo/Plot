@@ -1,4 +1,5 @@
 import { planTextNow } from "../document/plan-text-read.ts";
+import { letterLayoutOf, type LetterLayout } from "../document/letter-line.ts";
 import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./edit-spec.ts";
 import { editSession, promptNow } from "./edit-state.ts";
 import type { Device } from "../document/device.ts";
@@ -9,7 +10,7 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapOverride, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, textCorners } from "../document/shapes.ts";
+import { calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, textCorners } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
@@ -60,7 +61,7 @@ import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, sidePillSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
 import type { DeferredTangent } from "../document/snap-curves.ts";
-import { clearTracking, dropTrack, guideUnderPointer, lastTrack, noteSnap, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
+import { clearTracking, dropTrack, guideUnderPointer, lastTrack, lockedStep, noteLastLine, noteSnap, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
@@ -777,6 +778,20 @@ function pathFromPoints(points: readonly Point[], px: number, closed: boolean): 
   return closed ? `${d} Z` : d;
 }
 
+/** A lettered line (letter-line.ts): its runs with gaps, and the letters set in the gaps, as print draws them. */
+function letteredSvg(layout: LetterLayout, attrs: string, color: string, px: number): string {
+  const runs = layout.runs.map((run) => pathFromPoints(run, px, false)).join(" ");
+  const size = (layout.sizePt / 72) * px;
+  const words = layout.labels
+    .map((label) => {
+      const x = label.start.xIn * px;
+      const y = label.start.yIn * px;
+      return `<text class="shape-letters" x="${x}" y="${y}" transform="rotate(${label.angleDeg} ${x} ${y})" font-size="${size}" fill="${escapeAttr(color)}">${escapeAttr(layout.text)}</text>`;
+    })
+    .join("");
+  return `<path ${attrs} d="${runs}" />${words}`;
+}
+
 export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1, withHandles = selected): string {
   const geom = shape.geom;
   const attrs = `${strokeAttrs(shape.stroke, px, INK_ZOOM)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
@@ -794,7 +809,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const beforeEnd = drawn[drawn.length - 2]!;
     drawn[drawn.length - 1] = shaftEnd(beforeEnd, drawn[drawn.length - 1]!, shape.stroke.weightIn, INK_ZOOM, headed.end, headed.endStyle);
     drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, shape.stroke.weightIn, INK_ZOOM, headed.start, headed.startStyle);
-    visible = `<path ${attrs} d="${pathFromPoints(drawn, px, false)}" />`;
+    const lettered = geom.kind === "line" ? letterLayoutOf(shape) : null;
+    visible = lettered ? letteredSvg(lettered, attrs, shape.stroke.color, px) : `<path ${attrs} d="${pathFromPoints(drawn, px, false)}" />`;
     extras = `<path ${hit} d="${pathFromPoints(pts, px, false)}" />`;
     if (geom.kind === "arrow") {
       const last = pts[pts.length - 2];
@@ -817,7 +833,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     }
   } else if (geom.kind === "polyline") {
     const d = pathFromPoints(geom.points, px, geom.closed);
-    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${d}" />${osmCreditSvg(shape, px)}`;
+    const lettered = letterLayoutOf(shape);
+    visible = `${shapeFillSvg(shape, px)}${lettered ? letteredSvg(lettered, attrs, shape.stroke.color, px) : `<path ${attrs} d="${d}" />`}${osmCreditSvg(shape, px)}`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "rectangle") {
     const x = Math.min(geom.a.xIn, geom.b.xIn) * px;
@@ -872,14 +889,13 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       ? `<path ${hit} d="${pathFromPoints(textCorners(geom), px, true)}" />`
       : `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     if (geom.kind === "callout") {
-      const anchor = calloutAnchor(geom);
-      // Survey's callout: tip, one bend point, then the box edge nearest the bend.
-      const knee = calloutKnee(geom);
-      const bend = knee ? ` L${knee.xIn * px} ${knee.yIn * px}` : "";
-      const leader = `M${geom.tip.xIn * px} ${geom.tip.yIn * px}${bend} L${anchor.xIn * px} ${anchor.yIn * px}`;
-      extras += `<path ${hit} d="${leader}" />`;
-      extras += `<path ${attrs} d="${leader}" />`;
-      extras += arrowHead(knee ?? anchor, geom.tip, CALLOUT_HEAD_WEIGHT_IN, px, shape.stroke.color, INK_ZOOM);
+      // Survey's callout: tip, one bend point, then the box edge nearest the bend. Each extra arrow alike.
+      for (const run of calloutLeaderRuns(geom)) {
+        const leader = pathFromPoints(run, px, false);
+        extras += `<path ${hit} d="${leader}" />`;
+        extras += `<path ${attrs} d="${leader}" />`;
+        extras += arrowHead(run[1]!, run[0]!, CALLOUT_HEAD_WEIGHT_IN, px, shape.stroke.color, INK_ZOOM);
+      }
     }
   }
   if (drawsCloud(shape)) {
@@ -1509,6 +1525,9 @@ export function onAxis(axis: SnapAxis, cursor: Point): Point {
   return { xIn: axis.from.xIn + dx * t, yIn: axis.from.yIn + dy * t };
 }
 
+/** The tools that draw straight segments from point to point: polar guides and Shift's lock start from their last point. */
+const SEGMENT_TOOLS: ReadonlySet<string> = new Set(["line", "divider", "matchline", "wall", "arrow", "polyline", "polygon", "pathway"]);
+
 export function resolveDrawPoint(input: {
   cursor: Point;
   sheet: Sheet;
@@ -1518,8 +1537,7 @@ export function resolveDrawPoint(input: {
 }): { point: Point; snap: SnapHit | null } {
   const live = session;
   const from = live?.points[live.points.length - 1] ?? null;
-  const segmentTool =
-    live?.tool === "line" || live?.tool === "divider" || live?.tool === "matchline" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon" || live?.tool === "pathway";
+  const segmentTool = SEGMENT_TOOLS.has(live?.tool ?? "");
   // Axis first: Shift locks to 15° steps; without it, a segment within 5° of
   // square locks square. Only snaps on that axis count, so a room stays square.
   // Tracing with no building axis yet, the first edge is free: it sets the axis.
@@ -1566,6 +1584,7 @@ export function resolveDrawPoint(input: {
     : null;
   // Object snap tracking (F11) and polar tracking (F10), after the snaps: tracking-ui.ts.
   const trackBase = segmentTool && !freeFirstEdge && !sliding ? from : null;
+  if (segmentTool && live && live.points.length >= 2) noteLastLine(live.points[live.points.length - 2]!, live.points[live.points.length - 1]!);
   noteSnap(snap, snapping && !matchPick, { cursor: input.cursor, sheet: input.sheet, devices: input.devices, zoom: input.zoom, base: trackBase, deviceSnap });
   const guided =
     snap || matchPick || (ortho && axis)
@@ -1602,6 +1621,9 @@ export function resolveDrawPoint(input: {
       // Landing on a corner of this run (closing the room) is an endpoint.
       const corner = (live?.points ?? []).some((p) => samePoint(p, track, 1e-6));
       hit = { kind: corner ? "endpoint" : "perpendicular", point: track, distance: distance(track, input.cursor) };
+    } else if (!traceMode && lockedStep(input.cursor)) {
+      // Steps along guides: the locked segment is measured as a polar guide, so its length steps too.
+      point = lockedStep(input.cursor)!;
     } else if (traceMode && snapping) {
       // Trace: the corner lands on the photo's edge across this side, still on the axis.
       warmEdgeField(input.sheet);
@@ -1722,6 +1744,8 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
   const pts = session.points;
   const stroke = session.stroke;
   const tool = session.tool;
+  // The line just finished: a new one started at its end measures relative polar angles from it.
+  if (SEGMENT_TOOLS.has(tool) && pts.length >= 2) noteLastLine(pts[pts.length - 2]!, pts[pts.length - 1]!);
   if (tool === "divider" && pts[0] && pts[1]) {
     const commit = { type: "drawZoneDivider" as const, a: pts[0], b: pts[1] };
     resetDrawSession();

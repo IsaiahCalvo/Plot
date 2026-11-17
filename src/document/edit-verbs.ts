@@ -5,11 +5,14 @@ import type { PickItem } from "./select.ts";
 import type { Sheet } from "./sheet.ts";
 import { alignPicks, arrangeShapes, pasteClip, type AlignTo, type ArrangeTo, type Clip } from "./edit-arrange.ts";
 import { breakShapeOn, divideShapeOn, type BreakMode } from "./edit-divide.ts";
+import { gridPlacements } from "./edit-grid-array.ts";
+import { pathArrayOn, type PathEnds, type PathRef } from "./edit-path-array.ts";
 import { extendShapeOn } from "./edit-extend.ts";
 import { lengthenShapeOn, type LengthenMode } from "./edit-lengthen.ts";
 import { matchPropsOn } from "./edit-matchprop.ts";
 import { overkillOn, type OverkillOptions } from "./edit-overkill.ts";
 import { stretchPicks } from "./edit-stretch.ts";
+import { textCaseOn, textCountOn, type TextCase, type TextCountOptions } from "./text-tools.ts";
 import { explodeShapesOn, joinShapesOn } from "./edit-path.ts";
 import { picksOn, pickItemsOf, refuseLockedPicks, requirePicks, requireShape, type EditPicks } from "./edit-shared.ts";
 import {
@@ -42,7 +45,8 @@ export type EditVerb =
   /** `ratioY`: a free stretch, another factor down the page (Survey's pick box). */
   | { readonly verb: "scale"; readonly items: readonly PickItem[]; readonly ratio: number; readonly origin: Point; readonly copy?: boolean; readonly ratioY?: number; /** Mirrored through the origin, across or down: a pick box grip dragged through its held side. */ readonly flipX?: boolean; readonly flipY?: boolean }
   | { readonly verb: "mirror"; readonly items: readonly PickItem[]; readonly a: Point; readonly b: Point; readonly copy: boolean }
-  | { readonly verb: "array"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly count: number }
+  /** `count` columns `dxIn`, `dyIn` apart; with `rows` above 1, a grid whose rows step `rowDxIn`, `rowDyIn` (edit-grid-array.ts). */
+  | { readonly verb: "array"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly count: number; readonly rows?: number; readonly rowDxIn?: number; readonly rowDyIn?: number }
   | { readonly verb: "polar"; readonly items: readonly PickItem[]; readonly center: Point; readonly count: number; readonly fillDeg: number; readonly turnItems: boolean }
   | { readonly verb: "align"; readonly items: readonly PickItem[]; readonly to: AlignTo }
   /** Line up: two points on the pick land on two points on the Sheet (a starter outline onto the photo). */
@@ -58,7 +62,13 @@ export type EditVerb =
   | { readonly verb: "overkill"; readonly items: readonly PickItem[]; readonly options: OverkillOptions }
   | { readonly verb: "break"; readonly shapeId: string; readonly point: Point; readonly mode: BreakMode; readonly second?: Point }
   | { readonly verb: "divide"; readonly shapeId: string; readonly count?: number; readonly distanceIn?: number }
-  | { readonly verb: "paste"; readonly clip: Clip; readonly dxIn: number; readonly dyIn: number; readonly duplicate?: true };
+  /** Path array: the picked Blocks down `path`, by count or spacing; `reverse` starts at its far end (edit-path-array.ts). */
+  | { readonly verb: "pathArray"; readonly items: readonly PickItem[]; readonly path: PathRef; readonly count?: number; readonly spacingIn?: number; readonly ends?: PathEnds; readonly reverse?: boolean; readonly blockId?: string }
+  | { readonly verb: "paste"; readonly clip: Clip; readonly dxIn: number; readonly dyIn: number; readonly duplicate?: true }
+  /** AutoCAD's TCASE on the picked Text boxes and Callouts (text-tools.ts). */
+  | { readonly verb: "textCase"; readonly items: readonly PickItem[]; readonly to: TextCase }
+  /** AutoCAD's TCOUNT: the picked Text boxes and Callouts numbered in the order of `items` (text-tools.ts). */
+  | { readonly verb: "textCount"; readonly items: readonly PickItem[]; readonly options: TextCountOptions };
 
 export type EditVerbName = EditVerb["verb"];
 
@@ -68,7 +78,7 @@ type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; lay
 
 const WORD: Readonly<Record<EditVerbName, string>> = {
   move: "move", copy: "copy", stretch: "stretch", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
-  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste",
+  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste", pathArray: "place along a path", textCase: "change the case of", textCount: "number",
 };
 
 function outcome(result: EditResult): EditOutcome {
@@ -120,6 +130,17 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     refuseLockedPicks(ctx.sheet, ctx.layers, { shapes: [...edit.clip.shapes], devices: [...edit.clip.devices], pathways: [...(edit.clip.pathways ?? [])] }, verb);
     return outcome(pasteClip({ sheet: ctx.sheet, devices: ctx.devices, stencil: ctx.stencil, clip: edit.clip, dxIn: edit.dxIn, dyIn: edit.dyIn }));
   }
+  if (edit.verb === "pathArray" && edit.blockId) {
+    // A Block from the Template: new Devices at every spot, nothing picked to move.
+    return outcome(pathArrayOn({ sheet: ctx.sheet, devices: ctx.devices, stencil: ctx.stencil, path: edit.path, options: edit, blockId: edit.blockId }));
+  }
+  if (edit.verb === "textCase" || edit.verb === "textCount") {
+    const ids = edit.items.filter((item) => item.kind === "shape").map((item) => item.id);
+    const shapes = picksOn(ctx.sheet, ctx.devices, edit.items).shapes;
+    refuseLockedPicks(ctx.sheet, ctx.layers, { shapes, devices: [] }, verb);
+    const sheet = edit.verb === "textCase" ? textCaseOn(ctx.sheet, ids, edit.to) : textCountOn(ctx.sheet, ids, edit.options);
+    return { sheet, devices: ctx.devices, items: [...edit.items] };
+  }
   const picks = picksOn(ctx.sheet, ctx.devices, edit.items);
   requirePicks(picks, verb);
   refuseLockedPicks(ctx.sheet, ctx.layers, picks, verb);
@@ -139,9 +160,13 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "mirror":
       return outcome(edit.copy ? copies([reflection(edit.a, edit.b)]) : transformPicks({ ...base, placement: reflection(edit.a, edit.b) }));
     case "array":
-      return outcome(withOriginals(picks, copies(arrayPlacements(edit.dxIn, edit.dyIn, edit.count))));
+      return outcome(withOriginals(picks, copies((edit.rows ?? 1) > 1
+        ? gridPlacements({ dxIn: edit.dxIn, dyIn: edit.dyIn }, edit.count, { dxIn: edit.rowDxIn ?? 0, dyIn: edit.rowDyIn ?? 0 }, edit.rows!)
+        : arrayPlacements(edit.dxIn, edit.dyIn, edit.count))));
     case "polar":
       return outcome(withOriginals(picks, copies(polarPlacements(edit.center, edit.count, edit.fillDeg, edit.turnItems))));
+    case "pathArray":
+      return outcome(pathArrayOn({ ...base, stencil: ctx.stencil, path: edit.path, options: edit }));
     case "align":
       return outcome(alignPicks(ctx.sheet, ctx.devices, picks, edit.to));
     case "match":

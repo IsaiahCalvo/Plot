@@ -209,6 +209,12 @@ Getting Started: click an empty location, move right or left, click again — th
 
 - [https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-Core/files/GUID-C20C24AD-81F5-4E4A-A414-B1A2BC71E041.htm](https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-Core/files/GUID-C20C24AD-81F5-4E4A-A414-B1A2BC71E041.htm)
 
+### Plot's QSELECT and OVERKILL on Blocks (KAL-749)
+
+- **Quick Select** (QSELECT) picks Blocks by Status, Category, Typical, Closet (home run), Floor, Location and Mount height, as well as Layer and Block. Equals and Not equal to offer only the values the job holds; Is empty and Is not empty find the gaps. "Closet is empty" finds the Blocks with no home run. Logic: `src/document/device-filter.ts`.
+- **Delete duplicates** (OVERKILL) also finds doubled Blocks: the same Block, with the same Status, on one spot of one Page, centres under 1/16" apart. A plan pasted twice is the usual cause, and each copy would be a row in the Schedules and the BOM. Different Blocks on one spot (a reader and a REX, a camera pair) stay. It keeps the copy with the most typed in, else the first placed, and deletes the extras in one step. Logic: `src/document/device-doubles.ts`. Issue checks do not flag doubles yet.
+- Walk: `scripts/qselect-doubles-walk.mjs`.
+
 ---
 
 ## 3–4. Draw and edit catalog
@@ -467,3 +473,97 @@ AutoCAD 2026 Help unless noted.
 - OFFSET, RECTANG: 2025 AutoCAD LT Help (same Autodesk command pages)
 - About Creating Leaders: https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-Core/files/GUID-8E2FF7CD-1DF9-49F8-AA10-A614C7E63F68.htm
 - Getting Started — Properties / Annotate: URLs inline above
+
+## Line styles with letters (2026-11-17, KAL-749)
+
+AutoCAD's lettered linetypes mark a run's kind in the line itself, as —C—
+for cable and —FO— for fibre. In Plot, pick a Line or Polyline and type
+up to 8 letters in Style › Letters. The line breaks about every 2 in of
+paper and the letters sit in each gap, 8 pt Helvetica in the line's
+colour. They turn with the line but never read upside down, and they never
+sit across a corner. A leg too short for them stays whole. The desk and
+print lay them out from one place (`src/document/letter-line.ts`), so the
+sheet matches the screen. Clear the field to go back to a plain line.
+
+## Dimension words and baseline dimensions (2026-11-17, KAL-749)
+
+AutoCAD lets you type over a dimension's number, with `<>` standing for
+the measured length (text override), and stacks dimensions off one first
+point with DIMBASELINE.
+
+- **Words.** Pick a Dimension and type in Properties › Words. `<>` is the
+  live length, so `<> TYP.` reads `12'-6" TYP.` and still follows the
+  ends. Words alone, such as `VIF`, replace the number. Clear the field to
+  show the length alone. The desk and the issued PDF read the same text
+  (`dimensionWordsText` in `src/document/dimension.ts`). Saved as an
+  optional `words` field in the `.plt`; older jobs open as before.
+- **Baseline.** In the Dimension bar pick Baseline next to Chained, or
+  type `DBA` (`DIMBASELINE`). Each next click measures from the run's
+  first point, and each new line sits one step farther out: 3/8 in of
+  paper, AutoCAD's DIMDLI, or more for big text (`baselineLineOf` in
+  `src/sheet/dimension-draft.ts`). With one Dimension picked, `DBA` and
+  `DCO` (`DIMCONTINUE`) go on from it, as AutoCAD does with the last one.
+  The first point's link carries to every Dimension in the run.
+
+## More Measure modes (2026-11-17, KAL-749)
+
+AutoCAD's MEASUREGEOM measures an angle, keeps a running area total, and
+has a Quick mode that reads gaps as you hover. Plot's Measure bar now has
+Distance, Area, Angle and Quick.
+
+- **Angle.** Click the corner, then a point on each side. Or click two
+  lines, Shape lines or the floor plan's own lines, and Plot measures
+  where they meet, on the side you clicked. A click on a snapped end or
+  middle sets the corner; a click along a line picks the line, and the
+  line under the pointer shows heavy before you click. The arc and the
+  degrees ("37.5°") follow the pointer. Parallel lines say so.
+- **Area total.** In Area, Add and Subtract pick how the next outline
+  counts. Each closed Shape you click inside, or outline you set, adds to
+  or comes off the total. Pieces taken away show red and dashed. The bar
+  reads the total and the last piece ("Total 1,154 sq ft · last −190 sq
+  ft"). Backspace takes the last piece off; Esc or a mode switch clears
+  the run. Keep as text drops the total.
+- **Quick.** Hover and Plot draws thin guides from the pointer to the
+  nearest line left, right, above and below, with each gap on its guide.
+  The bar reads the width and height between them. It reads Shape lines
+  and the floor plan's own lines (the same lines as the "Floor plan
+  lines" snap), only inside the Viewport, and never snaps the pointer.
+  It reads along the Page's level and upright, not a turned view's.
+- Numbers use the Page's Drawing Scale, as Distance does. Nothing here is
+  saved and nothing makes an Undo step, until you press Keep as text.
+- Math ported from CADCraft (MIT/Apache-2.0; `vertex_angle`,
+  `lines_vertex`, AREA's Add and Subtract): `src/document/measure-geom.ts`.
+  Line lookups: `src/sheet/measure-lines.ts`. Marks:
+  `src/sheet/measure-overlay.ts`. Tests: `test/measure-geom.test.ts`,
+  `test/measure-modes.test.ts`.
+
+## Text tools, dash presets and Block verbs (2026-11-17, KAL-749)
+
+Small wins from the Open CAD Studio and CADCraft studies.
+
+- **Change case** (AutoCAD's Express `TCASE`). Pick Text boxes or
+  Callouts, right-click › Change case › UPPER CASE, lower case, Title Case
+  or Sentence case. Typed `TCASE` opens the same four as a dialog. Title
+  and Sentence keep codes such as WAP, AFF and IDF in capitals, and leave
+  words with figures alone (`10'-0"`, `C-1-01`, `CAT6`), so
+  `WAP AT 10'-0" AFF` reads `WAP at 10'-0" AFF`. Title leaves short words
+  (at, of, the) small unless they start a line. One undo step for the
+  whole pick (`src/document/text-tools.ts`).
+- **Number text boxes** (`TCOUNT`). Pick two or more, right-click ›
+  Number text boxes…, or type `TCOUNT`. Order: left to right then down,
+  top to bottom then right (Renumber's banding, `orderByPosition` in
+  `src/document/renumber.ts`), or the order you picked. Start, Step, words
+  before and after the number, and the number in place of, in front of or
+  behind the text. Start `01` pads to two figures. The dialog shows the
+  first three results before you press OK. One undo step.
+- **Dash presets.** Dash now offers Hidden, Center, Phantom and Dotted
+  beside Solid, Dashed and Dash-dot: AutoCAD's acad.lin patterns at 0.24
+  of their size, so a Center line's long dash is 0.3 in of paper
+  (`src/document/dash-presets.ts`). Dotted is a 0 dash that the round caps
+  draw as dots, on the desk and in the PDF. Lettered lines dash each run.
+  `plot shape style --line-dash` takes the same names.
+- **Place another** (`ADDSELECTED`) and **Change Block…** on a picked
+  Block's right-click menu. Place another arms the drop with that Block,
+  as picking it in the Template does. Change Block… is the Properties
+  panel's Block list as a dialog, for Blocks of one Category; tags stay
+  (`src/sheet/block-swap-ui.ts`).

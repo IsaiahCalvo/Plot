@@ -9,6 +9,8 @@ import {
   type Layer,
 } from "./layers.ts";
 import { isolateLayersOn, unisolateLayersOn } from "./layer-isolate.ts";
+import { keepLayerWalkOn } from "./layer-walk.ts";
+import { applyLayerSetPrint, applyLayerSetToSheet, deleteLayerSet, renameLayerSet, requireLayerSet, saveLayerSet, type LayerSet } from "./layer-sets.ts";
 import type { PickItem } from "./select.ts";
 import type { Section } from "./model.ts";
 import type { Shape } from "./shapes.ts";
@@ -31,15 +33,24 @@ export type LayerAction =
   /** LAYISO: hide every other Layer on the Sheet (the floor plan stays), remembering how they were. */
   | { readonly type: "isolateLayers"; readonly sheetId: string; readonly layerIds: readonly string[] }
   /** LAYUNISO: every Layer's Hide back to how it was before Isolate. */
-  | { readonly type: "unisolateLayers"; readonly sheetId: string };
+  | { readonly type: "unisolateLayers"; readonly sheetId: string }
+  /** Layer sets (layer-sets.ts): save how this Page's Layers are under a name; the same name updates that set. */
+  | { readonly type: "saveLayerSet"; readonly sheetId: string; readonly name: string; readonly id?: string }
+  /** Put a set back on one Page, or, with `sheetId` null, on every plan Page. */
+  | { readonly type: "applyLayerSet"; readonly setId: string; readonly sheetId: string | null }
+  | { readonly type: "renameLayerSet"; readonly setId: string; readonly name: string }
+  | { readonly type: "deleteLayerSet"; readonly setId: string }
+  /** Layer Walk's Keep: the Page shows the picked Layers and hides the rest it walked (layer-walk.ts). */
+  | { readonly type: "keepLayerWalk"; readonly sheetId: string; readonly layerIds: readonly string[] };
 
-export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "moveLayer", "setLayerColor", "moveItemsToLayer", "setLayerPrint", "isolateLayers", "unisolateLayers"] as const;
+export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "moveLayer", "setLayerColor", "moveItemsToLayer", "setLayerPrint", "isolateLayers", "unisolateLayers", "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk"] as const;
 
 /** The parts of a Project a Layer edit touches. */
 export type LayerHost = {
   readonly layers: readonly Layer[];
   readonly devices: readonly Device[];
   readonly sections: readonly Section[];
+  readonly layerSets?: readonly LayerSet[];
 };
 
 /** "Layer 1", "Layer 2"… the first name not taken, as Rayon names a new layer. */
@@ -210,7 +221,29 @@ export function applyLayerAction(host: LayerHost, action: LayerAction): Partial<
       return onSheet(host, action.sheetId, (sheet) => isolateLayersOn(sheet, host.layers, action.layerIds));
     case "unisolateLayers":
       return onSheet(host, action.sheetId, (sheet) => unisolateLayersOn(sheet, host.layers));
+    case "saveLayerSet": {
+      const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === action.sheetId);
+      if (!sheet) throw new Error("That Page is not in this Project");
+      return { layerSets: saveLayerSet(host.layerSets ?? [], sheet, host.layers, action.name, action.id) };
+    }
+    case "applyLayerSet":
+      return applySet(host, requireLayerSet(host.layerSets, action.setId), action.sheetId);
+    case "renameLayerSet":
+      return { layerSets: renameLayerSet(host.layerSets ?? [], action.setId, action.name) };
+    case "deleteLayerSet":
+      return { layerSets: deleteLayerSet(host.layerSets ?? [], action.setId) };
+    case "keepLayerWalk":
+      return onSheet(host, action.sheetId, (sheet) => keepLayerWalkOn(sheet, host.layers, action.layerIds));
   }
+}
+
+/** One Page, or every plan Page, takes the set's show and lock; every Layer takes its print. */
+function applySet(host: LayerHost, set: LayerSet, sheetId: string | null): Partial<LayerHost> {
+  const apply = (sheet: Sheet): Sheet => applyLayerSetToSheet(sheet, set, host.layers);
+  const pages = sheetId === null
+    ? { sections: mapSheets(host, (sheet) => (sheet.kind === "plan" ? apply(sheet) : sheet)) }
+    : onSheet(host, sheetId, apply);
+  return { ...pages, layers: applyLayerSetPrint(host.layers, set) };
 }
 
 /** How many things sit on a Layer across the Project: the delete dialog says so. */

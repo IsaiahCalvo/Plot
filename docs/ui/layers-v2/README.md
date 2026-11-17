@@ -13,6 +13,19 @@ Each change is one undo step. Isolate and Don't print are saved in the PLT. The 
 
 Schedules still count Devices on a Don't print Layer. Don't print hides a drawing, not a Device you install.
 
+## Layer sets and Layer Walk (2026-11-17)
+
+Both sit in the More menu (`…`) in the Layers panel head.
+
+- **Layer sets** are AutoCAD's Layer States. **Save these as a set…** keeps every Layer's show, lock and print from this Page under a name, such as "Cameras only". Click a set to apply it to this Page. Its own `…` has **Apply to every plan Page**, **Update from this Page**, **Rename** and **Delete**. Saving under a name you already have updates that set.
+  - Show and lock belong to each Page; print belongs to the job, so applying a set sets print for every Page.
+  - A Layer you add after saving the set stays as it is. Applying a set ends an Isolate on that Page.
+  - Each change is one undo step. Sets save in the PLT (`layerSets`); an older job without them opens as before. The model is ported from CADCraft's `run_state_*` commands (`src/document/layer-sets.ts`).
+- **Layer Walk** shows one Layer at a time and writes nothing to the job. Click a row to see that Layer alone; Ctrl or Cmd adds or takes one off; Shift takes a run. Up and Down step to the next row while the Layers panel has the keys. The floor plan, tags, view cones and the status Layers stay as they are, so a camera still shows its tag.
+  - **Close** or Esc puts every Layer back. **Keep** writes what shows to the Page as one undo step.
+  - Any edit to the Page's Layers, another Page, or Issue ends the walk, so the issued PDF always shows the Page as saved.
+  - The rules follow Open CAD Studio's `layer-walk.md` (behaviour only; no code taken). Code: `src/document/layer-walk.ts`, `src/sheet/layer-walk-ui.ts`.
+
 ## Pictures
 
 From `node scripts/layers-v2-look.mjs <dev server> docs/ui/layers-v2` (1440 x 900 unless named):

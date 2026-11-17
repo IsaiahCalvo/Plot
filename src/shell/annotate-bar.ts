@@ -7,8 +7,10 @@ import { keyText } from "./keymap.ts";
 /**
  * The command bar for Dimension and Measure, on the same cards as every other
  * command (Rayon §4): one argument pill above-left, the mode toggles above-right,
- * the prompt bar with Done below. Dimension adds Rayon's Single / Chained and
- * Plot's Linear / Aligned; Measure has Distance / Area and a Keep as text.
+ * the prompt bar with Done below. Dimension adds Rayon's Single / Chained,
+ * AutoCAD's Baseline, and Plot's Linear / Aligned; Measure has Distance /
+ * Area / Angle / Quick (AutoCAD MEASUREGEOM), Add / Subtract for an Area
+ * total, and a Keep as text.
  *
  * `dimension-ui.ts` binds everything here by its `data-annot-*` names and
  * repaints the prompt, the pill and the readout between full renders.
@@ -18,7 +20,7 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-const NOUNS = new Set(["point", "distance", "dimension", "offset", "shape", "done", "text", "first"]);
+const NOUNS = new Set(["point", "distance", "dimension", "offset", "shape", "done", "text", "first", "corner", "line"]);
 
 export function annotatePromptHtml(text: string): string {
   return text
@@ -31,6 +33,7 @@ export function annotatePromptHtml(text: string): string {
 const GLYPHS: Readonly<Record<string, string>> = {
   single: `<path d="M3 7v10M21 7v10M3 12h18"/>`,
   chained: `<path d="M2 7v10M12 7v10M22 7v10M2 12h20"/>`,
+  baseline: `<path d="M3 4v16M12 12v8M21 6v14M3 15h9M3 9h18"/>`,
   linear: `<path d="M4 21 20 11"/><path d="M4 3v6M20 3v6M4 6h16"/>`,
   aligned: `<path d="M3 17 15 5"/><path d="M9 21 21 9"/><path d="m3 17 6 4M15 5l6 4"/>`,
 };
@@ -39,13 +42,24 @@ function glyph(name: string): string {
   return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[name] ?? ""}</svg>`;
 }
 
+/** Each Measure mode's tooltip, in a few words. */
+const MEASURE_TIPS: Readonly<Record<string, string>> = {
+  distance: "Measure a length",
+  area: "Measure an area",
+  angle: "Measure an angle",
+  quick: "Read the gaps around the pointer",
+  add: "Add the next area to the total",
+  subtract: "Take the next area off the total",
+};
+
 function seg(attr: string, label: string, items: readonly [string, string, boolean, string?][]): string {
   const buttons = items
     .map(([value, text, on, key]) => {
       const tipKey = key ? ` data-tip-key="${esc(key)}"` : "";
       const face = GLYPHS[value] ? glyph(value) : esc(text);
       const cls = GLYPHS[value] ? "seg-item is-glyph" : "seg-item";
-      return `<button type="button" class="${cls}" ${attr}="${value}" aria-pressed="${on}" aria-label="${esc(text)}" data-tip="${esc(text)}"${tipKey}>${face}</button>`;
+      const tip = attr === "data-annot-measure" || attr === "data-annot-sign" ? (MEASURE_TIPS[value] ?? text) : text;
+      return `<button type="button" class="${cls}" ${attr}="${value}" aria-pressed="${on}" aria-label="${esc(text)}" data-tip="${esc(tip)}"${tipKey}>${face}</button>`;
     })
     .join("");
   return `<div class="seg" role="group" aria-label="${esc(label)}">${buttons}</div>`;
@@ -56,12 +70,24 @@ const RULE = `<span class="seg-rule" aria-hidden="true"></span>`;
 function modesHtml(tool: AnnotateTool): string {
   if (tool === "measure") {
     const m = annotateModes.measure;
-    return `<div class="command-card command-modes">${seg("data-annot-measure", "Measure", [["distance", "Distance", m === "distance"], ["area", "Area", m === "area"]])}</div>`;
+    const s = annotateModes.areaSign;
+    const modes = seg("data-annot-measure", "Measure", [
+      ["distance", "Distance", m === "distance"],
+      ["area", "Area", m === "area"],
+      ["angle", "Angle", m === "angle"],
+      ["quick", "Quick", m === "quick"],
+    ]);
+    const sign = `<span class="annot-sign-group" data-annot-sign-group ${m === "area" ? "" : "hidden"}>${RULE}${seg("data-annot-sign", "Area total", [
+      ["add", "Add", s === "add"],
+      ["subtract", "Subtract", s === "subtract"],
+    ])}</span>`;
+    return `<div class="command-card command-modes">${modes}${sign}</div>`;
   }
   const repeat = chromeState().drawRepeat;
   return `<div class="command-card command-modes">${seg("data-annot-chain", "Dimensions", [
     ["single", "Single", annotateModes.chain === "single"],
-    ["chained", "Chained", annotateModes.chain === "chained"],
+    ["chained", "Chained", annotateModes.chain === "chained", "DCO"],
+    ["baseline", "Baseline", annotateModes.chain === "baseline", "DBA"],
   ])}${RULE}${seg("data-annot-orient", "Direction", [
     ["linear", "Linear", annotateModes.orient === "linear"],
     ["aligned", "Aligned", annotateModes.orient === "aligned"],

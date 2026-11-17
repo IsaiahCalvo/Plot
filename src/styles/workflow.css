@@ -640,6 +640,62 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   flex: none;
 }
 
+/* Layer Walk: a row click picks, and the picked rows take the one selected fill. */
+.layer-list.is-walking .layer-row.rail-row {
+  cursor: pointer;
+}
+
+.layer-row.is-walk-pick {
+  background: var(--accent-wash);
+}
+
+/* The bar holds the keys for Up and Down; it is a status, not a control, so it takes no ring. */
+.layer-walk-bar:focus {
+  outline: none;
+}
+
+/* The head's More menu: saved Layer sets, each with its own More. */
+.layer-sets-menu.popover {
+  width: 248px;
+}
+
+.layer-set-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.layer-set-row .menu-item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.layer-set-row .menu-item span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.layer-set-row .p-btn.is-icon {
+  flex: none;
+}
+
+.layer-set-form {
+  display: flex;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1) var(--sp-1);
+}
+
+.layer-set-form .p-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.layer-set-why {
+  margin: 0;
+  padding: 0 var(--sp-2) var(--sp-1);
+}
+
 /* In a view: one quiet line says what the framed eye does. */
 .layer-view-note {
   display: flex;

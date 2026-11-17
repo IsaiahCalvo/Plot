@@ -13,7 +13,7 @@ export class ArgsError extends Error {
   readonly name = "ArgsError";
 }
 
-const BOOLEAN = new Set(["dry-run", "help", "no-devices", "force", "gap", "keep-parts", "keep-patch", "keep-location", "replace-parts", "replace", "remove", "fit", "off", "on", "back", "reset", "lock", "unlock", "list", "only", "no-mark", "show-mark"]);
+const BOOLEAN = new Set(["dry-run", "help", "no-devices", "force", "gap", "keep-parts", "keep-patch", "keep-location", "replace-parts", "replace", "remove", "fit", "off", "on", "back", "reset", "lock", "unlock", "list", "only", "no-mark", "show-mark", "case", "word"]);
 
 export function parseArgs(argv: readonly string[]): Args {
   const positional: string[] = [];

@@ -428,6 +428,15 @@
     crosshair;
 }
 
+/* Add arrow on a Callout (callout-arrow-ui.ts): the drawing crosshair over everything until the click. */
+.desk[data-add-arrow] .viewport-hit,
+.desk[data-add-arrow] .viewport-hit * {
+  cursor:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%234a90e2" stroke-width="1"/></svg>')
+      15 15,
+    crosshair !important;
+}
+
 /*
  * Erase shows the size of its own bite. `ERASE_RADIUS_IN` is 0.16 in, which is a
  * 31 px circle at 100% zoom, so the ring is drawn at that size and centered on
@@ -852,6 +861,7 @@
 
 .snap-glyph,
 .snap-glyph circle,
+.snap-glyph rect,
 .snap-glyph path {
   fill: none;
   stroke: var(--snap-mark);
@@ -885,6 +895,7 @@
 
 .snap-glyph-halo,
 .snap-glyph-halo circle,
+.snap-glyph-halo rect,
 .snap-glyph-halo path {
   fill: none;
   stroke: var(--paper);
@@ -1906,4 +1917,22 @@ html.is-copy-drag * {
   overflow: visible;
   pointer-events: none;
   font-family: var(--font-paper);
+}
+
+/* Letters set into a line, as —C— (letter-line.ts): Helvetica, as print sets them, and blue with the line when
+   it is hovered or picked. The white casing over a Color plan leaves them out. */
+.shape-letters {
+  font-family: Helvetica, Arial, sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+
+.desk[data-tool="select"] .shape-mark:hover .shape-letters,
+.shape-mark.is-prehover .shape-letters,
+.shape-mark.is-selected .shape-letters {
+  fill: var(--select);
+}
+
+.plan-casing .shape-letters {
+  display: none;
 }

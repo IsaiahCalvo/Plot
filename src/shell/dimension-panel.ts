@@ -1,4 +1,4 @@
-import { DIMENSION_ROUND_IN, DIMENSION_TEXT_PT, dimensionLayout, type DimensionEnds, type DimensionGeom, type DimensionStyle } from "../document/dimension.ts";
+import { DIMENSION_ROUND_IN, DIMENSION_TEXT_PT, DIMENSION_WORDS_MAX, dimensionLayout, type DimensionEnds, type DimensionGeom, type DimensionStyle } from "../document/dimension.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
 import { decimalFractions, formatDimensionLength, formatFeetInchesFraction } from "../document/dimension-format.ts";
 import { parseTypedLength } from "../sheet/canvas-feedback.ts";
@@ -62,6 +62,12 @@ export function dimensionOffsetFieldHtml(offsetIn: number, scale: number | null,
   return `<label class="pp-input ${scale ? "" : "has-unit"}"><input type="text" data-kind="length" spellcheck="false" autocomplete="off" data-dim-offset ${target} value="${esc(shown)}" data-was="${esc(shown)}" aria-label="Offset from the points" />${scale ? "" : `<span class="pp-unit">in</span>`}</label>`;
 }
 
+/** AutoCAD's text override: empty is the length alone, and `<>` is the length inside the words. */
+export function dimensionWordsFieldHtml(words: string | undefined, target: string): string {
+  const value = esc(words ?? "");
+  return `<label class="pp-input"><input type="text" data-kind="text" spellcheck="false" autocomplete="off" maxlength="${DIMENSION_WORDS_MAX}" data-dim-words ${target} value="${value}" data-was="${value}" placeholder="&lt;&gt; TYP." aria-label="Words. &lt;&gt; is the length" data-tip="Words to print. &lt;&gt; is the length, so &lt;&gt; TYP. reads 12'-6&quot; TYP. Empty shows the length alone." /></label>`;
+}
+
 export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: Shape): string {
   if (shape.geom.kind !== "dimension") {
     return "";
@@ -78,6 +84,7 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
     : "";
   const props = [
     row("Length", `<span class="pp-static num">${esc(length)}</span>`),
+    row("Words", dimensionWordsFieldHtml(geom.words, target)),
     scale ? "" : `<p class="pp-note">No Drawing Scale on this Page, so this reads paper inches.</p>`,
     // With nothing to unlink it reads as plain words, as Length does, not as a field.
     row("Linked", unlink ? `<div class="pp-joined"><span class="pp-static">${tieWord(geom)}</span>${unlink}</div>` : `<span class="pp-static">${tieWord(geom)}</span>`),
@@ -132,6 +139,13 @@ function onChange(event: Event): void {
     }
     return;
   }
+  if (field instanceof HTMLInputElement && field.dataset.dimWords !== undefined && field.dataset.dimShape) {
+    if (field.value.trim() === (field.dataset.was ?? "").trim()) {
+      return;
+    }
+    panelAction.peek()?.({ type: "setDimensionStyle", sheetId: sheetIdOnDesk(), shapeIds: [field.dataset.dimShape], style: { words: field.value } }, "Dimension words changed");
+    return;
+  }
   if (field instanceof HTMLInputElement && field.dataset.dimOffset !== undefined && field.dataset.dimShape) {
     const value = parseTypedLength(decimalFractions(field.value), lastScale);
     if (value === null || value > 24) {
@@ -156,11 +170,23 @@ export function installDimensionPanel(): void {
   document.addEventListener("change", onChange);
   document.addEventListener("keydown", (event) => {
     const field = event.target;
-    if (event.key === "Enter" && field instanceof HTMLInputElement && field.dataset.dimOffset !== undefined) {
+    if (event.key === "Enter" && field instanceof HTMLInputElement && (field.dataset.dimOffset !== undefined || field.dataset.dimWords !== undefined)) {
       event.preventDefault();
       field.blur();
     }
   });
+  // Capture, so the old words are back before any other Esc handler blurs the field and saves.
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      const field = event.target;
+      if (event.key === "Escape" && field instanceof HTMLInputElement && field.dataset.dimWords !== undefined) {
+        field.value = field.dataset.was ?? "";
+        field.blur();
+      }
+    },
+    true,
+  );
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-dim-unlink]") : null;
     const shapeId = button?.dataset.dimShape;

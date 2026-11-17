@@ -1,7 +1,7 @@
 import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
 import { isPolarLock } from "../sheet/draw-ui.ts";
 import { slot } from "./paint-slots.ts";
-import type { SnapKind } from "../document/snap.ts";
+import { PLAN_SNAP_KIND, type SnapKind } from "../document/snap.ts";
 import { isSnapKindOn } from "../document/snap-curves.ts";
 import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomChoice } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
@@ -13,7 +13,7 @@ const ZOOM_WINDOW_ALIAS = TOOL_FACTS.zoomwindow.alias;
 import { minimapOn } from "../sheet/minimap.ts";
 import { keyText } from "./keymap.ts";
 import { trackingState } from "../sheet/tracking-ui.ts";
-import { POLAR_STEPS } from "../document/tool-settings.ts";
+import { POLAR_SNAP_LABELS, POLAR_STEPS } from "../document/tool-settings.ts";
 
 /**
  * Rayon's bottom-right strip, measured: a 28px snap toggle (blue tint when on)
@@ -78,6 +78,7 @@ const SNAP_LEGEND: readonly (readonly [SnapKind, string])[] = [
   ["center", "Center"],
   ["gcenter", "Geometric center"],
   ["intersection", "Intersection"],
+  ["apparent", "Apparent intersection"],
   ["quadrant", "Quadrant"],
   ["perpendicular", "Perpendicular"],
   ["tangent", "Tangent"],
@@ -104,6 +105,9 @@ export function syncSnapMenu(root: ParentNode = document): void {
   set('[data-object-track-toggle][role="menuitemcheckbox"]', track.objectTrack);
   set('[data-polar-track-toggle][role="menuitemcheckbox"]', track.polarTrack);
   set('[data-ortho-toggle][role="menuitemcheckbox"]', track.ortho);
+  set('[data-polar-relative-toggle][role="menuitemcheckbox"]', track.polarRelative);
+  set('[data-polar-snap-toggle][role="menuitemcheckbox"]', track.polarSnap);
+  root.querySelectorAll<HTMLElement>("[data-polar-snap-step]").forEach((node) => node.setAttribute("aria-checked", String(track.polarSnap && track.polarSnapStep === Number(node.dataset.polarSnapStep))));
   root.querySelectorAll<HTMLElement>('[data-snap-kind][role="menuitemcheckbox"]').forEach((node) => node.setAttribute("aria-checked", String(isSnapKindOn((node.dataset.snapKind ?? "") as SnapKind))));
   root.querySelectorAll<HTMLElement>("[data-polar-step]").forEach((node) => node.setAttribute("aria-checked", String(track.polarTrack && track.polarDeg === Number(node.dataset.polarStep))));
 }
@@ -113,7 +117,7 @@ export function syncSnapMenu(root: ParentNode = document): void {
  * tracking are switches in the menu (F11, F10). Two more buttons in the 263 px
  * strip cut the Drawing Scale to "3/16…" and Undo to 21 px (UI audit 25).
  */
-function snapHtml(): string {
+function snapHtml(pageScaled = false): string {
   const on = statusFacts.get().snapOn;
   const open = chromeState().flyout === "snap";
   const polar = isPolarLock();
@@ -122,6 +126,12 @@ function snapHtml(): string {
     const picked = track.polarTrack && track.polarDeg === deg;
     return `<button type="button" class="polar-step" role="menuitemradio" data-polar-step="${deg}" aria-checked="${picked}" aria-label="Every ${deg}°">${deg}°</button>`;
   }).join("");
+  // The steps read in real feet on a Page with a Drawing Scale and in paper inches without one.
+  const lengths = pageScaled ? POLAR_SNAP_LABELS.feet : POLAR_SNAP_LABELS.paper;
+  const snapSteps = lengths.map((label, i) => {
+    const picked = track.polarSnap && track.polarSnapStep === i;
+    return `<button type="button" class="polar-step" role="menuitemradio" data-polar-snap-step="${i}" aria-checked="${picked}" aria-label="Step ${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+  }).join("");
   return `
     <span class="strip-anchor">
       <button type="button" class="strip-btn" data-snap-toggle aria-pressed="${on}" ${tipAttrs(on ? "Snap is on" : "Snap is off", keyText("snap"))}>${icon("magnet")}</button>
@@ -129,12 +139,16 @@ function snapHtml(): string {
       <div class="popover flyout strip-menu snap-menu" role="menu" aria-label="Snap" ${open ? "" : "hidden"}>
         <p class="menu-group">Snap to</p>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${icon("check", 14)}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-kind="${PLAN_SNAP_KIND}" aria-checked="${isSnapKindOn(PLAN_SNAP_KIND)}" data-tip="Snap to the walls and doors a CAD-made PDF plan draws. A scanned plan has none." data-tip-side="left">${icon("check", 14)}<span>Floor plan lines</span></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${icon("check", 14)}<span>Lock to 45°</span></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-object-track-toggle aria-checked="${track.objectTrack}">${icon("check", 14)}<span>Snap tracking</span><kbd>${keyText("object-track")}</kbd></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-track-toggle aria-checked="${track.polarTrack}">${icon("check", 14)}<span>Polar tracking</span><kbd>${keyText("polar-track")}</kbd></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-ortho-toggle aria-checked="${track.ortho}">${icon("check", 14)}<span>Ortho</span><kbd>${keyText("ortho")}</kbd></button>
         <p class="menu-group">Polar angle</p>
         <div class="polar-steps" role="group" aria-label="Polar angle">${steps}</div>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-relative-toggle aria-checked="${track.polarRelative}" data-tip="Polar guides turn with the line you just drew, for runs along an angled wall." data-tip-side="left">${icon("check", 14)}<span>From the last line</span></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-snap-toggle aria-checked="${track.polarSnap}" data-tip="On a guide, the point jumps by the step below." data-tip-side="left">${icon("check", 14)}<span>Step along guides</span></button>
+        <div class="polar-steps" role="group" aria-label="Step along guides">${snapSteps}</div>
         <div class="menu-rule"></div>
         <p class="menu-group">Marks to snap to</p>
         ${SNAP_LEGEND.map(([kind, label]) => {
@@ -144,7 +158,7 @@ function snapHtml(): string {
         }).join("")}
         <div class="menu-rule"></div>
         <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Ortho holds lines and moves square; hold Shift to flip it.</p>
-        <p class="menu-note">Rest on a snap point to track from it. On a guide, type a length.</p>
+        <p class="menu-note">Rest on a snap point, or press Shift on it, to track from it. On a guide, type a length.</p>
         <p class="menu-note">Extension: rest on a line&#39;s end. Parallel: rest on a line after the first point.</p>
       </div>
     </span>`;
@@ -200,12 +214,12 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
 }
 
 /** The whole strip, at the foot of the properties panel. */
-export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?: boolean; plainScale?: { readonly current: string | null } }): string {
+export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?: boolean; pageScaled?: boolean; plainScale?: { readonly current: string | null } }): string {
   return `
     <div class="bottom-strip" data-bottom-strip>
       ${slot("history", historyHtml())}
       <span class="strip-sep" aria-hidden="true"></span>
-      ${snapHtml()}
+      ${snapHtml(input.pageScaled === true)}
       ${renderZoomControlHtml(input)}
     </div>`;
 }

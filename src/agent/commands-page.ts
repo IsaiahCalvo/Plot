@@ -14,7 +14,9 @@ import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { TYPICAL_KIND_INFO, TYPICAL_KINDS, type TypicalKind } from "../document/typicals.ts";
 import { issuedSheets, renderIssuePdf, inspectIssuePdf } from "../document/print.ts";
 import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
-import { AgentError } from "./session.ts";
+import { AgentError, openJob } from "./session.ts";
+import { resolveUnderRoot } from "../document/jobs-root.ts";
+import { canExportDxf, pageDxf } from "../document/dxf-page.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
@@ -204,6 +206,21 @@ function outPath(args: Args, name: string, number: string, ext: string): string 
 
 const DPI = { min: 36, max: 300, standard: 100 };
 
+/** Write one page as a DXF beside the PLT, named after the job and page unless --out names it. */
+function pageDxfCommand(ctx: Ctx, args: Args) {
+  const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
+  const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet, like B01"));
+  const number = drawingNumber(sheet.id);
+  if (!canExportDxf(sheet)) throw new AgentError(`${number} has no drawing to export. Pick a plan or a page with marks on it from plot page list.`);
+  const asked = flag(args, "out");
+  if (asked !== undefined && (path.posix.isAbsolute(asked) || path.win32.isAbsolute(asked) || /[\\/]/.test(asked))) throw new ArgsError("Give --out a file name, like B01.dxf, not a path. The DXF goes in the job folder.");
+  const { text, report } = pageDxf(job.document, sheet.id);
+  const name = asked ?? report.fileName;
+  const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.toLowerCase().endsWith(".dxf") ? name : `${name}.dxf`));
+  writeFileSync(file, text);
+  return { dxf: path.relative(ctx.root, file), ...report };
+}
+
 export async function pageRender(ctx: Ctx, args: Args) {
   const document = read(ctx, args, (doc) => doc);
   const sheet = findSheetRef(document, arg(args, 1, "the Sheet, like C01"));
@@ -303,5 +320,11 @@ export const PAGE_COMMANDS: Command[] = [
     usage: "plot page render <job> <sheet> [--png file.png] [--pdf file.pdf] [--dpi 100] [--crop x,y,w,h]",
     summary: "Draw one page with Issue's own code, so it matches that page of the issued PDF. Writes a PNG (C01.png in this folder unless you name one), the one-page PDF with --pdf, or both. --dpi sets the PNG's detail (36 to 300); --crop is a box on the paper in inches from its top left corner.",
     run: pageRender,
+  },
+  {
+    name: "page dxf",
+    usage: "plot page dxf <job> <sheet> [--out name.dxf]",
+    summary: "Write one drawn page as a DXF for AutoCAD, in the job folder. A page with a Drawing Scale is in real inches of the building, so a 20 ft wall measures 20'-0\"; a page with no scale is in paper inches. Each Layer is a DXF layer (off where the page hides it), each Block a block with its Tag. The floor plan is not inside; the reply lists what the file left out.",
+    run: pageDxfCommand,
   },
 ];

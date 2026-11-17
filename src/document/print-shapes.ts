@@ -24,6 +24,7 @@ import {
   wrapShapeText,
 } from "./print-text.ts";
 import type { Shape } from "./shapes.ts";
+import { letterLayoutOf } from "./letter-line.ts";
 import { CLOUD_DELTA_FILL, CLOUD_DELTA_STROKE_IN, cloudDelta } from "./cloud-delta.ts";
 import { drawWallScene } from "./print-walls.ts";
 import { wallScene, wordsAndGlyphs } from "./wall-scene.ts";
@@ -92,6 +93,18 @@ function paintPath(page: PdfPageBuilder, path: PrintPath, shape: Shape, o: Offse
   page.pathIn(start, segments, path.closed ? "s" : "S");
 }
 
+/** The letters in a lettered line (letter-line.ts), in Helvetica in the line's color, turned with it. */
+function paintLetters(page: PdfPageBuilder, shape: Shape, o: Offset): void {
+  const layout = letterLayoutOf(shape);
+  if (!layout || layout.labels.length === 0) return;
+  page.save();
+  for (const label of layout.labels) {
+    const at = shift(label.start, o);
+    page.textIn({ xIn: at.xIn, yIn: at.yIn, text: layout.text, sizePt: layout.sizePt, font: "F1", color: shape.stroke.color, angleDeg: label.angleDeg });
+  }
+  page.restore();
+}
+
 /** A cloud's revision delta (cloud-delta.ts): white inside, outlined, the number centered in bold. */
 function paintCloudDelta(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const delta = cloudDelta(shape);
@@ -109,6 +122,8 @@ function paintCloudDelta(page: PdfPageBuilder, shape: Shape, o: Offset): void {
  * "White with border" background; the box outline is the last path.
  */
 function inkPaths(shape: Shape): PrintPath[] {
+  const lettered = letterLayoutOf(shape);
+  if (lettered) return lettered.runs.map((run) => ({ start: run[0]!, segments: run.slice(1).map((to) => ({ kind: "L" as const, to })), closed: false, paint: "stroke" as const }));
   const paths = shapePrintPaths(shape);
   const geom = shape.geom;
   if ((geom.kind === "text" || geom.kind === "callout") && textBackgroundOf(geom) !== "border") {
@@ -278,6 +293,7 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
           paintPath(page, path, shape, o);
         }
         paintCloudDelta(page, shape, o);
+        paintLetters(page, shape, o);
         if (alpha !== null) page.restore().roundStroke();
       });
     };

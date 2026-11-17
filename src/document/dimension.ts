@@ -34,6 +34,12 @@ export type DimensionGeom = {
   readonly roundIn: number;
   readonly aLink: DimensionLink | null;
   readonly bLink: DimensionLink | null;
+  /**
+   * AutoCAD's text override: words printed in place of the length. `<>` stands
+   * for the measured length, so `<> TYP.` reads `12'-6" TYP.`. Missing means
+   * the length alone; old jobs have no such field.
+   */
+  readonly words?: string;
 };
 
 export type DimensionStyle = Pick<DimensionGeom, "textPt" | "ends" | "roundIn">;
@@ -43,6 +49,21 @@ export const DIMENSION_ROUND_IN = [1 / 16, 1 / 8, 1 / 4, 1 / 2, 1] as const;
 export const DEFAULT_DIMENSION_STYLE: DimensionStyle = { textPt: 8, ends: "arrow", roundIn: 1 / 8 };
 export const DEFAULT_DIMENSION_OFFSET_IN = 0.35;
 export const DIMENSION_WEIGHT_IN = 0.008;
+export const DIMENSION_WORDS_MAX = 80;
+
+/** Words as saved: trimmed, capped, and undefined when empty so the field stays out of the PLT. */
+export function cleanDimensionWords(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const words = value.replace(/\s+/g, " ").trim().slice(0, DIMENSION_WORDS_MAX);
+  return words ? words : undefined;
+}
+
+/** The label a Dimension shows: its words with `<>` as the measured length, or the length alone. */
+export function dimensionWordsText(measured: string, words: string | undefined): string {
+  return words ? words.replaceAll("<>", measured) : measured;
+}
 
 /** Paper gaps, in inches, as a drafter spaces them. */
 export const EXT_GAP_IN = 1 / 16;
@@ -182,7 +203,7 @@ export function dimensionSegments(geom: DimensionGeom): [Point, Point][] {
 }
 
 /** Every point a Dimension covers, text included, so its box holds all of it. */
-export function dimensionOutline(geom: DimensionGeom, text = "00'-00 0/0\""): Point[] {
+export function dimensionOutline(geom: DimensionGeom, text = dimensionWordsText("00'-00 0/0\"", geom.words)): Point[] {
   const layout = dimensionLayout(geom);
   const rad = (layout.textDeg * Math.PI) / 180;
   const r = { xIn: Math.cos(rad), yIn: Math.sin(rad) };
@@ -264,6 +285,7 @@ export function parseDimensionGeom(value: Record<string, unknown>): DimensionGeo
   const offsetIn = requireFinite((value.offsetIn ?? 0) as number, "Dimension offset");
   const textPt = typeof value.textPt === "number" && value.textPt >= 2 && value.textPt <= 72 ? value.textPt : DEFAULT_DIMENSION_STYLE.textPt;
   const roundIn = typeof value.roundIn === "number" && value.roundIn > 0 && value.roundIn <= 12 ? value.roundIn : DEFAULT_DIMENSION_STYLE.roundIn;
+  const words = cleanDimensionWords(value.words);
   return {
     kind: "dimension",
     a,
@@ -275,5 +297,6 @@ export function parseDimensionGeom(value: Record<string, unknown>): DimensionGeo
     roundIn,
     aLink: parseLink(value.aLink),
     bLink: parseLink(value.bLink),
+    ...(words ? { words } : {}),
   };
 }

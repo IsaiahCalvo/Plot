@@ -11,7 +11,7 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { annotatePillLabel, annotatePromptHtml } from "../shell/annotate-bar.ts";
 import { annotate, annotateModes, annotatePrompt, resetAnnotate, type AnnotateTool } from "./annotate-state.ts";
 import { measureReadout, paintAnnotateOverlay } from "./annotate-overlay.ts";
-import { chainLineOf, draftDimension } from "./dimension-draft.ts";
+import { continueRun, draftDimension } from "./dimension-draft.ts";
 import { isSnapping } from "./draw-ui.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
 import { paintedScale } from "./viewport-camera.ts";
@@ -70,7 +70,8 @@ function screenScale(viewport: HTMLElement): number {
 
 function anchor(): Point | null {
   if (live?.tool === "measure") {
-    return annotate.points[annotate.points.length - 1] ?? null;
+    // Both arms of an angle run from its corner.
+    return (annotateModes.measure === "angle" ? annotate.points[0] : annotate.points[annotate.points.length - 1]) ?? null;
   }
   return annotate.step === "end" ? annotate.a : null;
 }
@@ -86,7 +87,9 @@ function resolve(event: PointerEvent | MouseEvent): { point: Point; snap: SnapHi
   const l = live!;
   const raw = viewportInchesFromClient(l.viewport, cameraFor(l.sheet.id).zoom, event.clientX, event.clientY);
   const from = anchor();
-  const snap = isSnapping() ? snapPoint({ cursor: raw, sheet: l.sheet, devices: l.devices, from, zoom: screenScale(l.viewport) }) : null;
+  // Quick reads the gaps round the pointer itself; a snap would sit it on a line.
+  const quick = l.tool === "measure" && annotateModes.measure === "quick";
+  const snap = isSnapping() && !quick ? snapPoint({ cursor: raw, sheet: l.sheet, devices: l.devices, from, zoom: screenScale(l.viewport) }) : null;
   let point = snap?.point ?? raw;
   if (!snap && from && event.shiftKey) {
     point = constrainSegmentTo15(from, point, true);
@@ -111,6 +114,10 @@ export function repaintAnnotate(): void {
   if (readout) {
     readout.textContent = read?.text ?? "";
   }
+  const sign = root.querySelector<HTMLElement>("[data-annot-sign-group]");
+  if (sign) {
+    sign.hidden = !(live.tool === "measure" && annotateModes.measure === "area");
+  }
   const keep = root.querySelector<HTMLButtonElement>("[data-annot-keep]");
   if (keep) {
     keep.hidden = !(live.tool === "measure" && annotate.done);
@@ -131,7 +138,7 @@ export function repaintAnnotate(): void {
   }
 }
 
-/** Place one Dimension and move the command on: chain, loop, or back to Select with it picked. */
+/** Place one Dimension and move the command on: chain, baseline, loop, or back to Select with it picked. */
 export function commitDimension(geom: DimensionGeom): void {
   const l = live;
   if (!l) {
@@ -141,7 +148,7 @@ export function commitDimension(geom: DimensionGeom): void {
   const { a, b, angleRad, offsetIn, aLink, bLink } = geom;
   const draw: PlotAction = { type: "drawDimension", sheetId: l.sheet.id, id, a, b, angleRad, offsetIn, aLink, bLink, style: annotateModes.style };
   const host = editHost.peek();
-  if (annotateModes.chain !== "chained" && chromeState().drawRepeat === "once" && host) {
+  if (annotateModes.chain === "single" && chromeState().drawRepeat === "once" && host) {
     // Placed, picked and back on Select in one paint: three paints took 640 ms on B01.
     resetAnnotate(l.sheet.id);
     clearAnnotateOverlay();
@@ -149,13 +156,8 @@ export function commitDimension(geom: DimensionGeom): void {
     return;
   }
   send(draw, "Dimension placed");
-  if (annotateModes.chain === "chained") {
-    annotate.chainLine = chainLineOf(geom);
-    annotate.a = geom.b;
-    annotate.aLink = geom.bLink;
-    annotate.b = null;
-    annotate.bLink = null;
-    annotate.step = "end";
+  if (annotateModes.chain !== "single") {
+    continueRun(geom, annotateModes.chain);
     repaintAnnotate();
     return;
   }

@@ -44,7 +44,9 @@ describe("bughunt 5: the command line after Renumber Typicals", () => {
     expect(made.typical).toBe("N2");
     await ok("block", "typical", JOB, "block-c", "--typical", "N14");
     const after = (await ok("typical", "list", JOB)).map((t: { typical: string }) => t.typical).sort();
-    expect(after).toEqual(["N1", "N2"]);
+    // No third copy of N14 comes in. N1, the untouched library copy no Device or Block takes now, goes with the swap
+    // (Trenton McKnight, job 172 gap 7).
+    expect(after).toEqual(["N2"]);
   });
 
   it("jobTypicalCode keeps the job's own code first", () => {

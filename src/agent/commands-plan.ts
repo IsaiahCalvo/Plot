@@ -633,7 +633,7 @@ export const PLAN_COMMANDS: Command[] = [
         const scaled = !!drawingScaleForSheet(findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "")));
         const onNote = scaled
           ? `${number} prints NTS with no bar scale. Its working scale stays, so cones and cable lengths still measure; the Cable Schedule marks those lengths approximate (±).`
-          : `${number} prints NTS with no bar scale, and Issue no longer asks for its scale. It has no working scale, so type the cable lengths of Devices on it.`;
+          : `${number} prints NTS with no bar scale, and Issue no longer asks for its scale. It has no working scale, so type the cable lengths of Devices on it: \`device set <job> ${number} --cableLength 200\` gives every cable on it one length.`;
         return { ...result, notToScale: on, note: on ? onNote : `${number} prints its scale and bar scale again.` };
       }
       const typed = flag(args, "scale");

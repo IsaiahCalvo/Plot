@@ -5,14 +5,16 @@ import { armTool } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { currentItems, nextGripMode, paintPreview, repaint, say, sendVerb } from "./edit-command.ts";
 import { breakKey, commitAlign, commitTyped } from "./edit-pointer.ts";
-import { MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
+import { MODES, MORE_MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
 import { installSelectPrevious, selectPrevious } from "./select-previous.ts";
 import { installQuickSelect } from "./quick-select.ts";
 import { installOverkill } from "./overkill-dialog.ts";
+import { installTextTools } from "./text-tools-ui.ts";
+import { installBlockSwap } from "./block-swap-ui.ts";
 import { installWipeout } from "./wipeout-ui.ts";
 import { installPlacePicture } from "./picture-ui.ts";
 import { selectOptionEnter, selectOptionEscape, selectOptionKey } from "./select-options.ts";
-import { currentArgs, editSession, endEdit, flipMode, setArg, setMode } from "./edit-state.ts";
+import { currentArgs, editSession, endEdit, flipMode, modeOf, setArg, setMode } from "./edit-state.ts";
 
 /**
  * The keyboard and the command-bar clicks for an edit command. Installed once
@@ -43,7 +45,8 @@ function focusPill(key: ArgKey | null, append?: string): boolean {
     if (s && fresh) s.typed = [...(s.typed ?? []), key!];
     field.value = fresh ? append : field.value + append;
     setArg(key!, field.value);
-    paintPreview();
+    if (key === "rows") repaint();
+    else paintPreview();
   }
   field.setSelectionRange(field.value.length, field.value.length);
   return true;
@@ -152,6 +155,15 @@ function onKey(event: KeyboardEvent): void {
     flipMode(s.tool);
     s.active = currentArgs()[0] ?? null;
     repaint();
+    return;
+  }
+  const more = MORE_MODES[s.tool];
+  if (more && !s.picking && event.key.toUpperCase() === more.letter && !event.shiftKey) {
+    event.preventDefault();
+    event.stopPropagation();
+    const at = more.items.findIndex(([value]) => value === modeOf(more.key));
+    setMode(more.key, more.items[(at + 1) % more.items.length]![0]);
+    repaint();
   }
 }
 
@@ -163,7 +175,9 @@ function onInput(event: Event): void {
   if (s && !(s.typed ?? []).includes(key)) s.typed = [...(s.typed ?? []), key];
   setArg(field.dataset.editArg as ArgKey, field.value);
   field.closest("[data-edit-args]")?.querySelectorAll(".arg-pill").forEach((pill) => pill.classList.toggle("is-active", pill.contains(field)));
-  paintPreview();
+  // Array's Rows changes what the prompt asks for (a cell corner once there are rows).
+  if (key === "rows") repaint();
+  else paintPreview();
 }
 
 function onClick(event: MouseEvent): void {
@@ -216,6 +230,8 @@ export function bindEditKeys(): void {
   installSelectPrevious();
   installQuickSelect();
   installOverkill();
+  installTextTools();
+  installBlockSwap();
   installWipeout();
   installPlacePicture();
   installCropPlan();

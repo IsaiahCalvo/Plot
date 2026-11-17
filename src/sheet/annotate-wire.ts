@@ -4,8 +4,10 @@ import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { annotate, annotateModes, isAnnotateTool, resetAnnotate } from "./annotate-state.ts";
 import { commitTyped, finishAnnotate, keepMeasure } from "./annotate-bind.ts";
 import { installAnnotateKeys } from "./annotate-keys.ts";
+import { continueRun } from "./dimension-draft.ts";
 import { annotateScreenScale, dimensionClick, liveAnnotate, repaintAnnotate, resolveAnnotatePoint, setLiveAnnotate } from "./dimension-ui.ts";
-import { measureClick } from "./measure-ui.ts";
+import { angleLineAt, measureClick } from "./measure-ui.ts";
+import { apertureInches } from "../document/snap.ts";
 import { isCalibrating } from "./calibrate-ui.ts";
 import { armTool } from "../shell/contracts.ts";
 
@@ -20,17 +22,22 @@ function bindBar(root: HTMLElement): void {
     if (!button) {
       return;
     }
-    const { annotChain, annotOrient, annotMeasure } = button.dataset;
-    if (annotChain === "single" || annotChain === "chained") {
+    const { annotChain, annotOrient, annotMeasure, annotSign } = button.dataset;
+    if (annotChain === "single" || annotChain === "chained" || annotChain === "baseline") {
       annotateModes.chain = annotChain;
       if (annotChain === "single" && annotate.chainLine) {
         resetAnnotate(liveAnnotate()?.sheet.id ?? null);
+      } else if (annotChain !== "single" && annotate.last) {
+        continueRun(annotate.last, annotChain);
       }
     } else if (annotOrient === "linear" || annotOrient === "aligned") {
       annotateModes.orient = annotOrient;
-    } else if (annotMeasure === "distance" || annotMeasure === "area") {
+    } else if (annotMeasure === "distance" || annotMeasure === "area" || annotMeasure === "angle" || annotMeasure === "quick") {
       annotateModes.measure = annotMeasure;
       resetAnnotate(liveAnnotate()?.sheet.id ?? null);
+    } else if (annotSign === "add" || annotSign === "subtract") {
+      // The run goes on: only the next outline counts the other way.
+      annotateModes.areaSign = annotSign;
     } else if (button.hasAttribute("data-annot-keep")) {
       keepMeasure();
       return;
@@ -116,6 +123,12 @@ export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; do
       annotate.cursor = point;
       annotate.snap = snap;
       annotate.snapLink = snap && annotate.chainLine ? findDimensionLink(sheet, input.document.devices, snap.point) : null;
+      if (input.tool === "measure" && annotateModes.measure === "angle") {
+        // Show which line a click would take: the first, or the second once one is picked.
+        const looking = !annotate.done && annotate.points.length === 0;
+        const aperture = apertureInches(annotateScreenScale(viewport));
+        annotate.hoverLine = looking ? angleLineAt(sheet, point, { snap: annotate.line ? null : snap, apertureIn: aperture }) : null;
+      }
       repaintAnnotate();
     },
     true,
@@ -136,7 +149,8 @@ export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; do
       if (input.tool === "dimension") {
         dimensionClick(point, snap);
       } else {
-        measureClick(sheet, point, 8 / 96 / annotateScreenScale(viewport));
+        const zoom = annotateScreenScale(viewport);
+        measureClick(sheet, point, 8 / 96 / zoom, { snap, apertureIn: apertureInches(zoom) });
         repaintAnnotate();
       }
     },
