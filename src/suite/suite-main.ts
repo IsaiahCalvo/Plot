@@ -27,7 +27,13 @@ const told = new Set<string>();
 /** New Project's "Share in" pick: kept here, as every paint draws the dialog afresh. */
 let createChoice = "";
 
+/** The hosted demo turns Survey off: it has no job files on disk to share. */
+function suiteOff(): boolean {
+  return (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff === true;
+}
+
 export function startSuiteLanding(input: Hooks): void {
+  if (suiteOff()) return;
   hooks = input;
   let was = "";
   onSuiteChange((next) => {
@@ -45,6 +51,7 @@ export function startSuiteLanding(input: Hooks): void {
 
 /** The landing's account parts, for renderLandingDeskHtml. */
 export function landingAccount(): { barHtml: string; noteHtml: string; afterHtml: string; rows?: LandingSuite } {
+  if (!hooks) return { barHtml: "", noteHtml: "", afterHtml: "" };
   const suite = suiteState();
   const local = (hooks?.plots() ?? []) as readonly LocalJob[];
   if (!suite.email) return { barHtml: suiteBarHtml(suite), noteHtml: "", afterHtml: "" };
