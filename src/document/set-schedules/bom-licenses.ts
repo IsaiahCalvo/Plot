@@ -215,7 +215,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
   for (const device of devices) {
     const typical = typicalOf(host, device);
     if (!typical) {
-      if (onVerkada.has(device.id)) add(at(LIC.door), device, "", "Access Control");
+      // A Door Block its reader's Typical draws names that Typical (blind test 01, round 3 bug 5: Item read ", A1", not "A1, B1").
+      const doorTypical = onVerkada.has(device.id) ? job.doors.find((door) => door.lead.id === device.id)?.typical : undefined;
+      if (onVerkada.has(device.id)) add(at(LIC.door), device, doorTypical ? typicalCode(doorTypical) : "", "Access Control");
       // The iPad desk station runs Verkada's Desk Station app, one license each: "One Desk Station license per iPad running
       // the Verkada Desk Station app" (help.verkada.com/command/licensing/manage-your-licenses); Hillsdale's calc, S26-7.
       // Not a phone of another maker's placed with the same figure (a Nyquist NQ-T1000: blind test 04, round 2 gap 8).

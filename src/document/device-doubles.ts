@@ -8,7 +8,7 @@ import { statusOf } from "./device-status.ts";
  * real stack and are left alone, as is an Existing unit under its New one.
  */
 
-/** Paper inches: two symbol centres closer than this are one spot. Hand placement never lands this close. */
+/** Paper inches: two symbol centers closer than this are one spot. Hand placement never lands this close. */
 export const DOUBLE_TOLERANCE_IN = 1 / 16;
 
 /** One spot's copies: the one to keep and the extras to delete. */
@@ -27,7 +27,7 @@ export function filledCount(device: Device): number {
   return n;
 }
 
-const centre = (device: Device): { x: number; y: number } | null => {
+const center = (device: Device): { x: number; y: number } | null => {
   const p = device.placement;
   return p.kind === "placed" ? { x: p.xIn + p.widthIn / 2, y: p.yIn + p.heightIn / 2 } : null;
 };
@@ -41,7 +41,7 @@ export function doubledDevices(devices: readonly Device[], sheetId: string, amon
   for (const device of devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheetId) continue;
     if (among && !among.has(device.id)) continue;
-    const at = centre(device)!;
+    const at = center(device)!;
     const key = `${device.blockId}\u0000${statusOf(device)}`;
     const group = groups.find((g) => g.key === key && Math.hypot(g.lead.x - at.x, g.lead.y - at.y) < toleranceIn);
     if (group) group.members.push(device);

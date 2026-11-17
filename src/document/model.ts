@@ -758,7 +758,8 @@ export type PlotAction =
    */
   | { readonly type: "setDrawingScale"; readonly sheetId: string; readonly label: string | null }
   /** `ownTypical`: the drop names its own Typical next, so the Block's library default stays out of the job (bughunt 19). */
-  | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number; readonly ownTypical?: boolean }
+  /** `tag` and `suiteId`: a Device the field found (KAL-619) keeps the Tag and shared id Survey gave it. */
+  | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number; readonly ownTypical?: boolean; readonly tag?: string; readonly suiteId?: string }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
   /** Take placed Devices off their plans and back to the Schedule: a spot the owner designates later (Daybright gap 4). */
   | { readonly type: "unplaceDevices"; readonly deviceIds: readonly string[] }
@@ -889,6 +890,8 @@ export type PlotAction =
   | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string; readonly fillStyle?: FillStyle }
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
   /** `look`: its weight, and for one line its turn, typeface and lean (text-look.ts). */
+  /** Red lines the field drew in Survey, accepted from Import field changes (field-changes.ts): whole Shapes on the Field marks Layer. */
+  | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
@@ -1204,32 +1207,44 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   let doc = document;
   const spots = closetSpotsOf(closet).filter((spot) => allSheets(doc).some((sheet) => sheet.id === spot.sheetId));
   // A riser tag (Mt Vernon gap 8) stays one when it is moved; asked for, it must stand on another floor of the closet's building.
-  const riser = riserAsked ?? spots.some((spot) => spot.sheetId === sheetId && spot.riser === true);
-  // On a Sheet of several floors (floor-areas.ts) the tag stands on the floor of its spot.
-  const spotWas = spots.find((spot) => spot.sheetId === sheetId);
-  const plainSize = at ? closetSpotSize(closet, closetSpotPt(doc), closetSpotText(closet)) : null;
-  const tagAt = at && plainSize ? { xIn: at.xIn + plainSize.widthIn / 2, yIn: at.yIn + plainSize.heightIn / 2 } : spotWas ? closetTagPoint(requireSheet(doc, sheetId).shapes.find((shape) => shape.id === spotWas.shapeId)) : null;
   const onSheet = requireSheet(doc, sheetId);
+  const pointOf = (spot: { readonly shapeId: string }) => closetTagPoint(onSheet.shapes.find((shape) => shape.id === spot.shapeId));
+  // On a Sheet of several floors (floor-areas.ts) the tag stands on the floor of its spot, and the closet may have a
+  // tag on each floor's part: its own tag on its floor, a riser tag on another (Bellmawr B01, blind test 02 round 3:
+  // Burke's basement riser moved the MDF's first-floor tag). The tag here is the one on the same floor as the new spot.
+  const plainSize = at ? closetSpotSize(closet, closetSpotPt(doc), closetSpotText(closet)) : null;
+  const asked = at && plainSize ? { xIn: at.xIn + plainSize.widthIn / 2, yIn: at.yIn + plainSize.heightIn / 2 } : null;
+  const floorKey = (p: { readonly xIn: number; readonly yIn: number }) => { const here = sheetAtSpot(onSheet, p); return `${here.buildingFloor}|${(here.building ?? "").trim().toLowerCase()}`; };
+  const sameFloor = (spot: { readonly shapeId: string }): boolean => {
+    if (!hasFloorAreas(onSheet) || !asked) return true;
+    const point = pointOf(spot);
+    return !point || floorKey(point) === floorKey(asked);
+  };
+  const here = (spot: { readonly sheetId: string; readonly shapeId: string }): boolean => spot.sheetId === sheetId && sameFloor(spot);
+  // With no new spot, or a plain tag asked for, the tag already on this Sheet is the one that moves.
+  const spotWas = spots.find(here) ?? (asked && riserAsked === true ? undefined : spots.find((spot) => spot.sheetId === sheetId && (!asked || spot.riser !== true)));
+  const riser = riserAsked ?? (spotWas?.riser === true);
+  const tagAt = asked ?? (spotWas ? pointOf(spotWas) : null);
   const target = tagAt ? sheetAtSpot(onSheet, tagAt) : onSheet;
   const otherBuilding = !!closet.building?.trim() && !!target.building?.trim() && !sameBuildingName(closet.building, target.building);
   if (riser && (otherBuilding || target.buildingFloor === closet.buildingFloor)) {
     throw new PlotDocumentError(`A riser tag goes on a plan of another floor of ${closet.name}'s building, where the riser passes; ${drawingNumber(sheetId)} is ${otherBuilding ? "another building" : `${closet.name}'s own floor`}.`);
   }
   // A tag left on a plan of another floor or building (the closet moved) moves with this one, as before.
-  const gone = spots.filter((spot) => only || spot.sheetId === sheetId || tagIsAway(closet, requireSheet(doc, spot.sheetId), spot));
+  const gone = spots.filter((spot) => only || (spot.sheetId === sheetId ? spot === spotWas || (asked !== null && here(spot)) || (!riser && spot.riser !== true) : tagIsAway(closet, requireSheet(doc, spot.sheetId), spot)));
   // Words moved apart with no new spot: the tag on this Sheet keeps the spot it had, so no length moves.
-  const was = label && !at ? spots.find((spot) => spot.sheetId === sheetId) : undefined;
+  const was = label && !at ? spotWas : undefined;
   const held = was ? closetTagPoint(requireSheet(doc, sheetId).shapes.find((shape) => shape.id === was.shapeId)) : null;
   const words = riser ? riserSpotText(closet, target) : closetSpotText(closet);
   const size = closetSpotSize(closet, closetSpotPt(doc), words);
   const spotAt = held ? { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 } : at;
   if (label && !spotAt) throw new PlotDocumentError("Put the closet's tag on this Page first, or give the closet's spot too.");
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
-  const before = spots.find((spot) => spot.sheetId === sheetId);
+  const before = spotWas;
   const from = before ? closetTagPoint(requireSheet(document, sheetId).shapes.find((shape) => shape.id === before.shapeId)) : null;
   const made = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined, label ? labelWidthIn : undefined, words));
   // The tag redrawn on its own Sheet keeps its Shape id, so a script or a link that holds the id still finds it (look pass 16).
-  const sameId = gone.find((spot) => spot.sheetId === sheetId)?.shapeId;
+  const sameId = spotWas && gone.includes(spotWas) ? spotWas.shapeId : undefined;
   const drawn = sameId ? { shapeId: sameId, sheet: { ...made.sheet, shapes: made.sheet.shapes.map((shape) => (shape.id === made.shapeId ? { ...shape, id: sameId } : shape)) } } : made;
   // A drawn route that ended on the old spot ends on the new one: its length is read from its points, and
   // a moved closet left both St Leos home runs stopping at the old place (hub, 2026-11-12).
@@ -3310,8 +3325,8 @@ function applyActionCore(input: {
         ...(action.floorAreas !== undefined ? { floorAreas: action.floorAreas } : {}),
         now: input.now,
       });
-    case "dropDevice":
-      return withDroppedStrobeMatched(document, dropDeviceActionOn({
+    case "dropDevice": {
+      const dropped = withDroppedStrobeMatched(document, dropDeviceActionOn({
         document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         sheetId: action.sheetId,
         blockId: action.blockId,
@@ -3319,6 +3334,21 @@ function applyActionCore(input: {
         yIn: action.yIn,
         now: input.now,
       }));
+      const tag = action.tag?.trim();
+      const suiteId = action.suiteId?.trim();
+      if (!tag && !suiteId) return dropped;
+      const before = new Set(document.devices.map((device) => device.id));
+      const added = dropped.devices.find((device) => !before.has(device.id));
+      if (!added) return dropped;
+      const kept = suiteId ? { ...dropped, devices: dropped.devices.map((device) => (device.id === added.id ? { ...device, suiteId } : device)) } : dropped;
+      if (!tag || tag === added.name) return kept;
+      try {
+        return applyActionCore({ document: kept, action: { type: "editScheduleField", deviceId: added.id, field: "tag", value: tag }, now: input.now });
+      } catch {
+        // A Tag the job already uses: the Device keeps the next free one, and the checker names the clash to fix.
+        return kept;
+      }
+    }
     case "unplaceDevices": {
       const ids = new Set(action.deviceIds);
       const missing = action.deviceIds.filter((id) => !document.devices.some((device) => device.id === id));
@@ -3445,6 +3475,14 @@ function applyActionCore(input: {
       const { asScanned, clean: _clean, ...rest } = was.source;
       const underlay = { ...was, source: { ...rest, mimeType: asScanned.mimeType, bytesBase64: asScanned.bytesBase64 } };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "addFieldMarks": {
+      const current = requireSheet(document, action.sheetId);
+      // Each one read as a saved Shape is, so a damaged one is refused before it lands.
+      const added = parseShapes(action.shapes);
+      const taken = new Set(current.shapes.map((shape) => shape.id));
+      if (added.some((shape) => taken.has(shape.id))) throw new PlotDocumentError("A field mark's id is taken on this Sheet.");
+      return updateSheet(document, action.sheetId, { ...current, shapes: [...current.shapes, ...added] }, input.now);
     }
     case "makeWipeout":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

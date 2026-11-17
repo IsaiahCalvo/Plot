@@ -601,6 +601,32 @@ Small wins from the Open CAD Studio and CADCraft studies.
   panel's Block list as a dialog, for Blocks of one Category; tags stay
   (`src/sheet/block-swap-ui.ts`).
 
+## Find and replace words (2026-11-17, KAL-749)
+
+AutoCAD's `FIND` dialog with Replace, in Plot's Find box.
+
+- **Open it.** `Ctrl H`, typed `REPLACE`, or the chevron at the left of
+  the Find field (`Ctrl F`). A Schedule cell keeps `Ctrl H` for Excel's
+  own Find and Replace. A "Replace with" field opens under Find, with
+  **Match case**, **Whole word**, **Replace** and **Replace all (7)**.
+  Find on its own works as before; the two options show only with Replace.
+- **The list** shows each place the words are, the words you can change:
+  Text boxes, Callouts, Dimension words, Keynotes and a Device's
+  Description, Location, Model, Door and Hardware. Never a Tag. Each row
+  shows the words before (found words struck) and after (new words marked).
+  A hit on a Layer locked on its Page is dimmed and says so; Replace leaves
+  it. One that would leave a box with no words says "Deletes the box".
+  Words printed on the plan PDF can't change: a quiet line under the list
+  counts them.
+- **Replace** (or `Enter` in "Replace with") changes the row you stand on,
+  then goes to the next one. **Replace all** (or `Ctrl ↵`) changes every
+  unlocked one in one step and says "Replaced 7 in 5 places. Ctrl Z undoes
+  it." Right after, `Ctrl Z` in the box undoes it and the list follows.
+- With Replace open the box stays up when you click a hit: it goes there
+  as Find does, and the box moves to the plan's top right so the hit is in
+  view. Model: `src/document/text-replace.ts`; box: `src/sheet/find-ui.ts`,
+  `src/sheet/find-replace-ui.ts`, marks `src/sheet/find-replace.ts`.
+
 ## Merge Layers, draw order by kind, copy with base point (2026-11-17, KAL-749)
 
 - **Merge Layers** (`LAYMRG`). A Layer's ⋯ menu › Merge into…, or type

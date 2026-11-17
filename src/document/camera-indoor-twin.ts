@@ -12,6 +12,9 @@ import { inOutWord } from "./set-schedules/camera.ts";
  */
 export const INDOOR_TWINS: Readonly<Record<string, { readonly outdoorId: string; readonly indoorCode: string }>> = {
   "block-ip-s25500": { outdoorId: "lib-camera-ip-n9", indoorCode: "N41" },
+  // KAL-738: the outdoor fisheyes draw under an exterior soffit; hung inside, they take R1's inside ceiling.
+  "block-ip-s4576la": { outdoorId: "lib-camera-ip-p10", indoorCode: "P11" },
+  "block-ip-s4576": { outdoorId: "lib-camera-ip-p4", indoorCode: "P12" },
 };
 
 /**

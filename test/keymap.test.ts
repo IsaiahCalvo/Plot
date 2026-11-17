@@ -85,7 +85,8 @@ describe("spelling a shortcut", () => {
     const shown = Object.values(KEYMAP).flatMap((spec) => spec.keys as readonly string[]);
     // Space finishes a command or repeats the last one, and Alt+Down moves a Sheet tab later or opens
     // a schedule cell's list (Excel): the same press, read by where he is.
-    const byPlace = new Set(["Space", "Alt+ArrowDown"]);
+    // Ctrl+Enter adds a row in a grid and replaces all in the Find box's Replace field.
+    const byPlace = new Set(["Space", "Alt+ArrowDown", "$mod+Enter"]);
     const dupes = shown.filter((binding, i) => shown.indexOf(binding) !== i && !byPlace.has(binding));
     expect(dupes).toEqual([]);
   });
