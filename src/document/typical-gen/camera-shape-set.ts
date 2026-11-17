@@ -113,6 +113,7 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   iproEmbedQEM: recessedCan(`${IPRO}: WV-QEM500-W embedded (recessed) bracket (drawn to the camera's size)`, 6.2, 3.8, 8.0),
   iproJbQJB: backBox(`${IPRO}: WV-QJB500-W junction box adapter (drawn to the camera's size)`, 6.0, 1.4),
   iproBaseQJB502A: backBox(`${IPRO}: WV-QJB502A-W base bracket, ø127 x 56.5 mm (installation guide PGQP3711XA)`, 5.0, 2.22),
+  iproBaseQJB501: backBox(`${IPRO}: WV-QJB501-W base bracket (no dimension drawing read; drawn to the camera's size)`, 6.06, 1.4),
   // Hanwha Vision.
   hwXNDC6083RV: dome(`${HW} XND-C6083RV datasheet: Ø 160 x 118 mm`, 6.3, 4.65),
   hwPNM9080VQ: sideArt(`${HW} PNM-9080VQ: 12.4 in across, the size Schneider prints on 550 Madison SEC-O05; height from the same drawing. Drawn with Verkada's CH53-E side view (same look), fitted to that size`, VERKADA_SIDE_ART.ch53, 12.4, 4.6),

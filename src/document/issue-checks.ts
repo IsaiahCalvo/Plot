@@ -50,6 +50,7 @@ import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-
 import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
 import { camerasWithNoView, cablesWithNoEnd, titleLinesThatDiffer } from "./issue-better.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
+import { TIE_IN_PATHWAY } from "./systems/paging-tie-in.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -490,6 +491,8 @@ export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetW
   for (const run of cableRunsOf(host)) {
     const sheetId = sheetOf.get(run.deviceId);
     if (run.length || !run.tag || !sheetId || !sheets.some((sheet) => sheet.id === sheetId)) continue;
+    // A speaker-only add-on's line ties into the owner's paging near it: field measured, no closet to measure to (KAL-695).
+    if (run.pathway === TIE_IN_PATHWAY) continue;
     // Cable already in the walls (a Cable Type marked existing) is bought and pulled by no one: no length to ask for (Watchung gap 11).
     if (isExistingCable(host.cableTypes.find((type) => type.code === run.code))) continue;
     // So is each leg of a reused composite, L1 of LX (KAL-693: a kept door's reader cable; Lavallette, hub job 131 gap 6).

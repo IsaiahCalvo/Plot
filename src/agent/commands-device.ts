@@ -20,6 +20,7 @@ import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
+import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
 import { findTypical, nextTypicalNumber, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
@@ -262,6 +263,14 @@ function addOneSteps(root: string, given: Args): Step[] {
       const id = block?.defaultTypicalId;
       const typical = id ? doc.typicals.find((one) => one.id === id) ?? builtinTypicalsLibrary().typicals.find((one) => one.id === id) : undefined;
       args = poeKeypadArgs([typical], given);
+      // An outdoor-rated camera whose Location reads indoors takes its maker's indoor mount (KAL-695, Del Campo).
+      const named = flag(args, "block") === undefined ? undefined : (() => { try { return findBlockRef(doc, flag(args, "block")!); } catch { return undefined; } })();
+      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, flag(args, "location") ?? "") : null;
+      if (twin) {
+        const flags = new Map(args.flags);
+        flags.set("typical", [`library:${twin}`]);
+        args = { ...args, flags };
+      }
       return libraryCopySteps(root, doc, flag(args, "typical"));
     },
     (doc) => {

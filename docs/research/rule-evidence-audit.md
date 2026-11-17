@@ -167,3 +167,20 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | --- | --- |
 | Does a kept REX still load the new controller's AUX output? | Plot keeps the load (the old REX now runs off the new board). Pinelands (161 gap 2) took it off for takeover doors, whose REX keeps its own old supply. Neither job says what the old REX was powered from. |
 | Does a kept lock keep its old lock power supply? | Plot keeps the lock on the new controller's lock output. Lopatcong: "EDC to provide wiring and power to the solenoid" (new power). Pinelands and Lavallette (131 gap 5) kept the old supply; there `--lockPower "at door"` or Hardware "takeover" says so. |
+
+## Settled 2026-11-17 (KAL-695, blind tests 03 and 05)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A speaker-only add-on | **Added: when no speaker names a Zone and the job has no new AMP or PA, its new speakers tie into the owner's paging.** No zone, amplifier, closet or home run is asked; the Cable Schedule names the existing line, field verify; `job check` gives a `pagingTieIn` hint | NWR7 (blind 05, SO 118541): EDC's Layouts pp.1 to 4 and Elements list show 24 LENSSPKR2 and no zone, amplifier, riser or cable. Hazlet (ClickUp rebuild 24): "paging additions on each school's existing PA (no new head ends) ... the new speakers tie into existing loops". Jobs that name zones on the old system (Elmwood Park 132, Watchung 19) keep the zone rules. |
+| Existing amplifier or PA head end | **Changed: prints only the model typed on it, else "Existing PA"** | NWR7 (blind 05 gap 2): "Bogen Nyquist (existing)" printed the AMP Block's NQ-A4060-G2, 4.00 A. Nobody named that model. |
+| An outdoor-rated i-PRO dome hung inside | **Added: a WV-S25500-V3LN whose Location reads indoors takes N41 (WV-QJB501-W base bracket, ceiling, no surge)** | Del Campo (blind 03): Scope "CAM-01 to CAM-08 are inside warehouse", layout notes "On Wood Truss", EMT conduit; the i-PRO calculator buys 7 WV-QJB501-W "BASE MOUNT BRACKET FOR OUTDOOR DOME", 7 WV-QJB500-W, 7 WV-QWL500-W and no surge protector. i-PRO: WV-QJB501 operating instructions (PGQX2590ZAC1, C0501: "Mount the camera onto the ceiling or wall using this bracket", for wiring in conduit); "New Camera Brackets series" Ver. 2.00 puts WV-QJB501-W in the ceiling line-up and WV-QWL500-W + WV-QJB500-W as the wall installation for the WV-S25xx and WV-S45xx. |
+| A base bracket's Installation word | **Changed: "Surface", not "Wall"** | Del Campo (blind 03 gap 3): the S32402 on N40, a ceiling Typical, printed Surface "Wall". |
+
+### Owner's call (KAL-695)
+
+| Question | Evidence both ways |
+| --- | --- |
+| A camera with no Location: indoor or outdoor? | The ticket asks for indoor (Del Campo: 9 of 15 cameras inside, and the blind designer left most Locations blank). KAL-677 settled "Location first, then the Typical", and its test pins a blank-Location WV-S25500-V3LN as Outdoor (`test/kal-677-camera-in-out.test.ts`). Not changed here: a blank Location keeps the Block's Typical. Say which wins. |
+| Camera mount height | Still no EDC number. N41 prints 9 ft from N1's ceiling drawing; Del Campo's domes hang on wood trusses whose height no source gives. The wall Typicals keep 8 ft (component primer: 8'-0" under a 9'-0" ceiling). |
+| The outdoor wall mount (N9) buys a Ditek surge protector and no bracket | Del Campo's calculator buys no surge protector for its five exterior domes, and buys WV-QWL500-W + WV-QJB500-W, i-PRO's wall installation. N9's drawing is Rock Center's Q2 (Schneider), which draws the surge. Changing N9's parts and drawing is its own ticket. |

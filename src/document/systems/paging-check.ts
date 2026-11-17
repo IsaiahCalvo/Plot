@@ -8,6 +8,7 @@ import { homeClosetOf } from "../links/index.ts";
 import { longestOf } from "../set-schedules/paging.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { ampEquipment } from "../gear-model/paging-feeds.ts";
+import { tiesIntoExistingPaging } from "./paging-tie-in.ts";
 import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
@@ -60,7 +61,8 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
   }
   controllerCheck(out, host, amps);
   bundleCheck(out, host);
-  const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d) && !isCommandSpeaker(host, d));
+  // A speaker-only add-on ties into the owner's paging, so its speakers need no zone of Plot's (KAL-695, NWR7 blind test 05).
+  const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d) && !isCommandSpeaker(host, d) && !tiesIntoExistingPaging(host, d));
   if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));
   stations(out, host, speakers.filter((d) => isStation(host, d)));
   lensTieIn(out, host, speakers, amps);

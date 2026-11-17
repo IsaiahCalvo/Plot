@@ -210,6 +210,16 @@ export const EDC_N38 = onCjbox("N38", "Verkada CD63-E Outdoor Dome – Junction 
 export const EDC_N40 = onCjbox("N40", "i-PRO S32402 Indoor Compact Dome – Base Bracket, Surface Ceiling", "WV-S32402-F2L", undefined, "WV-QJB502A-W");
 
 /**
+ * N41 (KAL-695): i-PRO's WV-S25500-V3LN dome hung inside, under a ceiling or a wood truss, on its WV-QJB501-W base
+ * bracket. Del Campo Foods (blind test 03): EDC's Scope puts CAM-01 to CAM-08 "inside warehouse" (the layout notes
+ * "On Wood Truss"), runs them in EMT, and the calculator buys WV-QJB501-W base brackets and no surge protector. The
+ * base bracket is i-PRO's for a dome whose cable comes in by conduit (WV-QJB501 operating instructions, C0501). N40's
+ * drawing with that bracket keyed 2. Indoors, so no surge protector. A camera whose Location reads indoors takes it
+ * in place of N9's outdoor wall mount (camera-indoor-twin.ts).
+ */
+export const EDC_N41 = onCjbox("N41", "i-PRO S25500 Dome – Base Bracket, Surface Ceiling", "WV-S25500-V3LN", undefined, "WV-QJB501-W");
+
+/**
  * R24: CY53-E flat to an exterior wall on its own mounting plate, with no mount box (Manasquan DPW, hub job 77 gap 1:
  * EDC's SOW says "included hardware, no junction box" for the camera). Verkada's CY53-E install guide: the mounting
  * plate is the drilling template, four 25 mm wall screws and anchors come in the box, and the Ethernet cable passes

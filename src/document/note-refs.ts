@@ -1,4 +1,5 @@
 import { typicalSheetOf } from "./detail-sheets.ts";
+import { tiesIntoExistingPaging } from "./systems/paging-tie-in.ts";
 import type { Device } from "./device.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { allSheets, drawingNumber, isInSet, type Sheet } from "./sheet.ts";
@@ -62,9 +63,14 @@ export const NO_HOME_RUN_NOTE = "Label both ends of each cable with its cable ta
 function noClosetRuns(host: NoteRefHost, from: NoteFrom | undefined): boolean {
   const sheetId = (from as { readonly id?: string } | undefined)?.id;
   if (!sheetId) return false;
-  const cabled = (host.devices ?? []).filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId && isWork(device) && device.cable?.kind !== "none");
+  const work = (host.devices ?? []).filter((device) => device.placement.kind === "placed" && isWork(device) && device.cable?.kind !== "none");
+  const here = work.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId);
+  // A plan with no Devices of its own (NWR7's empty Ag Ed lower level, blind test 05 gap 4) says what the job's plans say.
+  const cabled = here.length ? here : work;
   if (cabled.length === 0) return false;
   return cabled.every((device) => {
+    // A speaker-only add-on's speaker ties into the owner's paging near it, not into a closet (KAL-695).
+    if ("stencil" in host && host.typicals && tiesIntoExistingPaging(host as never, device)) return true;
     const home = deviceHome(host as unknown as HomeHost, device);
     return !home || home.closet.verify === true;
   });

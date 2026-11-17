@@ -93,6 +93,8 @@ Each comes from EDC's real jobs; `docs/research/rule-evidence-audit.md` names th
 
 - A camera's In/Out on the Camera Schedule reads its Location first: outside words (exterior, parking, canopy) print Outdoor, room words (warehouse, office, hallway, gym) print Indoor, and only a blank or unclear Location falls back to the camera's Typical.
 - General note 1 prints only "Label both ends of each cable with its cable tag." on a plan whose cabled Devices reach no closet, or only a verify-in-field one. `sheet notes <job> B01 --list` shows it under `prints`.
+- An outdoor-rated i-PRO WV-S25500-V3LN dropped with `device add --location` that reads indoors (warehouse, office, hallway, truss) takes N41, i-PRO's WV-QJB501-W base bracket under the ceiling, with no surge protector (KAL-695; Del Campo, blind test 03). Outside words or no Location keep the Block's N9 outdoor wall mount. A `--typical` you give wins. The desk's drop does not do this; set the Typical there.
+- A speaker-only add-on issues with its speakers alone (KAL-695; NWR7, blind test 05). When no speaker names a Zone and the job has no new AMP or PA, its new speakers tie into the owner's existing paging: Plot asks for no zone, amplifier, closet or home run, and the Cable Schedule prints "Existing paging line", "Nearest existing speaker, field verify". `job check` says so under `pagingTieIn` (a hint, never a fault). Add a new AMP or PA, or type a Zone on any speaker, and the zone rules come back. An existing AMP or PA prints only the model you type on it, else "Existing PA".
 
 ## The desk and the command line together
 
