@@ -8,6 +8,7 @@ import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
 import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
+import { FAR_RADIO_TO } from "../radio-words.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
@@ -687,8 +688,8 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
   return radioAtFarEnd(host, device) ? runs.map((run) => ({ ...run, to: RADIO_ADAPTER })) : runs;
 }
 
-/** The To of a far-end radio's cable. */
-const RADIO_ADAPTER = "PoE Adapter at the Radio";
+/** The To of a far-end radio's cable (the M15 detail says the same: radio-far-detail.ts). */
+const RADIO_ADAPTER = FAR_RADIO_TO;
 
 function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const linked = linkedRows(host, device, { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device) }, typicalOf(host, device)?.cableLabelRule ?? "");
