@@ -270,6 +270,15 @@ export function chooseNotesCorner(grid: Occupancy, size: { widthIn: number; heig
   return clear ? { box: clear, corner: null } : { box: chooseClearSpot(grid, fit), corner: null, crowded: true };
 }
 
+/**
+ * The box sits on clear paper, its air round it included (the test a corner passes in chooseNotesCorner). The desk
+ * keeps notes the Issue already set on clear paper where they are (job 171 B02: the Issue printed them top right,
+ * opening the Page moved them bottom right, and the set read as changed though no one touched it).
+ */
+export function boxIsClear(grid: Occupancy, box: Box): boolean {
+  return inkIn(grid, box) <= CLEAR;
+}
+
 /** How drawn-on a box is with no air round it and a cell's slack at each edge, 0 to 1. */
 function inkWithin(grid: Occupancy, box: Box): number {
   const c0 = Math.max(0, Math.floor((box.xIn - grid.area.xIn) / grid.cellIn) + 1);

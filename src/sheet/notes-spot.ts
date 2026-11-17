@@ -1,4 +1,6 @@
 import { emptyOccupancy, markBusy, markHard, type Box, type Occupancy } from "../document/notes-spot.ts";
+import { clipUv } from "../document/underlay-clip.ts";
+import type { Underlay } from "../document/model.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
 import type { Device } from "../document/device.ts";
 import { chooseViewSpot, clearViewSpot, viewObstacles, viewSpotGrid } from "../document/view-spot.ts";
@@ -39,7 +41,7 @@ function toPaper(rect: DOMRect, frame: Frame): Box {
 }
 
 /** The Underlay's ink over the drawing area, cell by cell, as the fraction of inked samples. */
-function readUnderlayInk(grid: Occupancy, frame: Frame, viewport: DOMRect): void {
+function readUnderlayInk(grid: Occupancy, frame: Frame, viewport: DOMRect, underlay: Underlay | null): void {
   const graphic = document.querySelector<HTMLCanvasElement | HTMLImageElement>("[data-underlay]");
   if (!graphic || (graphic instanceof HTMLImageElement && !graphic.complete)) return;
   const box = graphic.getBoundingClientRect();
@@ -56,6 +58,15 @@ function readUnderlayInk(grid: Occupancy, frame: Frame, viewport: DOMRect): void
   pen.beginPath();
   pen.rect((viewport.left - originX) * perPx, (viewport.top - originY) * perPx, viewport.width * perPx, viewport.height * perPx);
   pen.clip();
+  // A cropped plan shows only its boundary: the host's clip-path hides the rest, and drawImage would read the whole
+  // page (job 171 B02: the page's hidden parts above the crop read as ink, so the desk moved the notes the Issue had
+  // set on that blank paper, and the set read as changed after a look).
+  if (underlay?.clip) {
+    const r = clipUv(underlay);
+    pen.beginPath();
+    pen.rect((box.left + r.u0 * box.width - originX) * perPx, (box.top + r.v0 * box.height - originY) * perPx, (r.u1 - r.u0) * box.width * perPx, (r.v1 - r.v0) * box.height * perPx);
+    pen.clip();
+  }
   pen.globalAlpha = Number.parseFloat(getComputedStyle(graphic).opacity) || 1;
   try {
     pen.drawImage(graphic, (box.left - originX) * perPx, (box.top - originY) * perPx, box.width * perPx, box.height * perPx);
@@ -123,7 +134,7 @@ export function measureDrawn(sheet: Sheet, grid: Occupancy, selectors: string): 
     world.style.setProperty("--plan-zoom", "1");
   }
   try {
-    readUnderlayInk(grid, frame, viewportEl.getBoundingClientRect());
+    readUnderlayInk(grid, frame, viewportEl.getBoundingClientRect(), sheet.viewport.underlay ?? null);
     desk.querySelectorAll(selectors).forEach((node) => {
       const box = node.getBoundingClientRect();
       if (box.width > 0 || box.height > 0) markBusy(grid, toPaper(box, frame));
