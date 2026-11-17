@@ -178,7 +178,7 @@
   height: var(--h-control);
   padding: 0 var(--sp-2);
   border-bottom: var(--bd-frame);
-  background: var(--fill-soft);
+  background: var(--fill);
   color: var(--ink-muted);
   font-weight: var(--weight-regular);
   text-align: left;
@@ -211,7 +211,7 @@
 
 .te-grid tbody tr:hover td,
 .te-grid tbody tr:focus-within td {
-  background: var(--fill-soft);
+  background: var(--fill);
 }
 
 .te-c-grip { width: 24px; }

@@ -87,7 +87,7 @@ describe("the colours take their values from data-theme", () => {
 
   it("keeps the paper light in dark mode, and selection blue in both", () => {
     expect(tokens).toMatch(/html\[data-theme="dark"\] :is\(\.paper,/);
-    expect(tokens).toContain("--select: #3b82f6;");
+    expect(tokens).toContain("--select: #4a90e2;");
     expect(tokens).toContain("--paper: #ffffff;");
   });
 

@@ -136,7 +136,7 @@ function rackWord(text: string | undefined): string | undefined {
   return word === "8" ? "6" : word;
 }
 
-const RACKS: readonly RackChoice[] = ["auto", "4", "6", "12", "18", "18f", "25", "42", "existing", "none"];
+const RACKS: readonly RackChoice[] = ["auto", "3", "4", "6", "12", "18", "18f", "25", "42", "existing", "none"];
 
 export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
@@ -211,7 +211,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet wall",
     usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki|eagleeye] [--rack auto|4|6|12|18|25|42|existing|none] [--plot wall,network,rack,switches|all]",
-    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 4U (a VPM-4 vertical panel mount), 8, 12 or 18U on the wall; 18f, an 18U floor rack on wheels; 25 or 42U floor cabinets; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set.",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba, Cisco Meraki or Eagle Eye Networks), and the rack (auto: Plot sizes it; 3U or 4U (a VPM-3 or VPM-4 vertical panel mount, for one switch and its patch panel), 8, 12 or 18U on the wall; 18f, an 18U floor rack on wheels; 25 or 42U floor cabinets; the existing rack, by others; or none: no rack, the switch and the rest hang on the wall). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the closet");

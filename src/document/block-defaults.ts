@@ -19,6 +19,9 @@ import { nextTypicalNumber, typicalCode, type Typical } from "./typicals.ts";
  */
 export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-c": "lib-camera-n1",
+  // The generic fisheye and bullet (hub job 165 gap 2).
+  "block-c-fisheye": "lib-camera-p9",
+  "block-c-bullet": "lib-camera-q14",
   // Verkada's cameras (first-use ruling 2026-10-03): each Block its own detail (typicals-builtin-cameras.ts).
   ...Object.fromEntries([...VERKADA_CAMERA_BLOCK_IDS, ...IPRO_CAMERA_BLOCK_IDS, ...HANWHA_CAMERA_BLOCK_IDS].map(([id, , typicalId]) => [id, typicalId])),
   "block-cr": "lib-door-a6",

@@ -25,3 +25,7 @@
 ## FIXED (KAL-606 hand-fix thread, Nov 16)
 
 3. Already fixed in 5d4101fe (see above): a Device whose Surface or Location says corner buys WV-QCN500-W (QCN500S-W for the S PTZ). Nothing new here.
+
+## FIXED (KAL-606 hand-fix thread, round 2)
+
+4. Decided: Plot buys no WJ-PU201P for the S8574L multi-sensors or the X15302-Z1L plate cameras. The "3 fixed cameras" are the three X15302-Z1L (1 + 2): with the PTZs that makes SS's 11 and 12 exactly, so SS bought a unit for every i-PRO camera that needs more than 802.3af. i-PRO's data sheets give the S8574L as PoE+ (802.3at) Class 4, 25.4 W at most, heater and all, and the X15302-Z1L 24.8 W, so a PoE+ switch port powers both; the WJ-PU201P is a 60 W 802.3bt unit they don't need. SS's units look like a hedge against the owner's existing switch (by others) not giving PoE+ on every port, so the owner's switch row now says so: "Network Switch, the owner's existing PoE switch (by others). Each WV-S8574L and WV-X15302-Z1L needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P". Test: test/rebuild-gaps-159-power.test.ts.

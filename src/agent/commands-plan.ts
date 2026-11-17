@@ -7,7 +7,7 @@ import { planPartPng } from "./plan-part.ts";
 import { ownKeyPlanBox } from "../document/plan-furniture.ts";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
-import { formatPhysicalScale, modernScaleLabel, physicalScaleOfLabel, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
+import { formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { planMeasure } from "./plan-tone.ts";
 import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_ERASE_TOLERANCE, DEFAULT_SPECK_IN, encodeScanPng, hexColor, parseErase, flattenPhoto, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
@@ -179,6 +179,32 @@ function scaleArg(args: Args, name: string, paper: "half" | "arch-d"): number | 
   return value;
 }
 
+/**
+ * --shrunk: the page shows the architect's sheet smaller than it printed, as a System Surveyor page does, so its
+ * scale note is not the page's. 51% (or 0.51) is the page's inches per inch of the real sheet; 24x36 says the page
+ * shows a whole 24 x 36 sheet, fitted. Hub job 163 gap 7 worked this out by hand from the title strip.
+ */
+function shrunkScale(args: Args, native: number | null, page: { w: number; h: number } | null): number | null {
+  const given = flag(args, "shrunk");
+  if (given === undefined) return native;
+  if (native === null) throw new ArgsError("--shrunk goes with --printed (the scale printed on the architect's sheet), or a page that prints its scale.");
+  const text = given.trim().toLowerCase();
+  const percent = /^(\d+(?:\.\d+)?)\s*%$/.exec(text);
+  const factor = /^\d*\.?\d+$/.test(text) ? Number(text) : null;
+  const sheet = /^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)$/.exec(text);
+  const k = percent ? Number(percent[1]) / 100 : factor ?? (sheet ? shrinkOfSheet(page, Number(sheet[1]), Number(sheet[2])) : NaN);
+  if (!(k > 0 && k <= 4)) throw new ArgsError(`--shrunk takes how big the page shows the architect's sheet: a percent like 51%, a factor like 0.51, or the real sheet's size like 24x36. "${given}" is not one.`);
+  return native * k;
+}
+
+/** How big a page shows a whole sheet of that size, fitted. */
+function shrinkOfSheet(page: { w: number; h: number } | null, a: number, b: number): number {
+  if (!page || !(a > 0 && b > 0)) return NaN;
+  const [short, long] = a < b ? [a, b] : [b, a];
+  const [ps, pl] = page.w < page.h ? [page.w, page.h] : [page.h, page.w];
+  return Math.min(ps / short, pl / long);
+}
+
 /** --printed: the scale on the architect's page, physical inches, not a Plot Drawing Scale. */
 function physicalScaleArg(args: Args, name: string): number | undefined {
   const label = flag(args, name);
@@ -188,7 +214,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\"" [--dpi 300]] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --fit (the plan already there, as it is) | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\"" [--dpi 300] [--shrunk 51%]] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --fit (the plan already there, as it is) | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
 
 /** The Sheet's own plan written to a scratch file, so `sheet plan` can place it again as it now is (turned, levelled). */
 function planOnSheetFile(ctx: Ctx, args: Args): string {
@@ -221,7 +247,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too; a PNG or JPEG scan takes --printed too, sized by --dpi, its pixels per inch, or the dpi its file states); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --fit, --printed or --scale with no --file places the plan already there again as it now is: a plan turned with sheet rotate-plan keeps its turn (the file placed again would put it back as the file is). --remove takes it off.",
+"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too; a PNG or JPEG scan takes --printed too, sized by --dpi, its pixels per inch, or the dpi its file states); --shrunk says the page shows the architect's sheet smaller than it printed, so its scale note is not the page's (a System Surveyor page over the architect's plan): 51% or 0.51 is how big the page shows it, 24x36 says the page shows a whole 24 x 36 sheet, and the printed scale is shrunk to match (if you can't tell how big, place with --fit and set the scale off two points with sheet scale); --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --fit, --printed or --scale with no --file places the plan already there again as it now is: a plan turned with sheet rotate-plan keeps its turn (the file placed again would put it back as the file is). --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
       const crop = cropArg(args);
@@ -240,7 +266,8 @@ export const PLAN_COMMANDS: Command[] = [
       if (seen.input.mimeType !== "application/pdf" && (flag(args, "scale") !== undefined || flag(args, "printed") !== undefined) && !(flag(args, "printed") !== undefined && pictureDpi)) {
         throw new ArgsError("A picture plan goes on fitted unless you say its pixels per inch: give --printed with --dpi (the scan's pixels per inch, like 300), or place the picture, then set its scale with plot sheet scale (--from --to --length). To put a sharper or cleaner copy of the same view in place of the picture already there, with every Device kept where it is, use --swap.");
       }
-      const native = physicalScaleArg(args, "printed") ?? seen.printed;
+      const pagePerIn = seen.input.mimeType === "application/pdf" ? 72 : pictureDpi;
+      const native = shrunkScale(args, physicalScaleArg(args, "printed") ?? seen.printed, pagePerIn ? { w: seen.input.sourceWidth / pagePerIn, h: seen.input.sourceHeight / pagePerIn } : null);
       scaleArg(args, "scale", "half");
       // The plan's own line tone, measured once here over the part that will show: a plan that is not black
       // (gray line work, a scan, a pre-screened PDF) then fades to the gray a black one does (underlay-display.ts).
@@ -275,8 +302,8 @@ export const PLAN_COMMANDS: Command[] = [
             const target = wanted !== undefined
               ? { label: scaleLabelOnPaper(wanted, paper), paperInPerWorldIn: wanted }
               : largestFittingScale({ pageWidthIn: keptW / perIn, pageHeightIn: keptH / perIn, native, view, paper });
-            // A --scale he gives wins over the old plan's scale, which a same-size page would otherwise keep (bughunt 13); so does a new crop.
-            if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label, ...(picture ? { perIn } : {}) }, ...(wanted !== undefined || kept ? { keepScale: false } : {}) };
+            // A --scale he gives wins over the old plan's scale, which a same-size page would otherwise keep (bughunt 13); so does a new crop, and --shrunk.
+            if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label, ...(picture ? { perIn } : {}) }, ...(wanted !== undefined || kept || flag(args, "shrunk") !== undefined ? { keepScale: false } : {}) };
           }
         }
         // --at puts the plan's top left corner there (Viewport inches), so two Sheets can each show part of one big floor (the key plan then shows it whole).
@@ -585,7 +612,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet scale",
     usage: SCALE_USAGE,
     summary:
-      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. A scale is always written as it prints, not per Viewport inch: Viewport inches (what --at, --from and --to count) are about 2.18 to a printed inch on 11x17, so 1\" = 40'-0\" is 18.33 ft per Viewport inch, and the reply's feetPerInch is that Viewport figure. --scale none clears it (cones and measured lengths on that Sheet go with it). For a plan that is not drawn to scale use --nts instead: the Sheet keeps its working scale for cones and lengths, prints NTS with no bar scale, and the Cable Schedule marks its lengths approximate (±21 ft); --nts off undoes it.",
+      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. Other Sheets that show the same page take the scale too, unless one reads as another drawing there (another scale before this step, or a measured whole page beside a crop): the reply names each Sheet it changed or left alone. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. A scale is always written as it prints, not per Viewport inch: Viewport inches (what --at, --from and --to count) are about 2.18 to a printed inch on 11x17, so 1\" = 40'-0\" is 18.33 ft per Viewport inch, and the reply's feetPerInch is that Viewport figure. --scale none clears it (cones and measured lengths on that Sheet go with it). For a plan that is not drawn to scale use --nts instead: the Sheet keeps its working scale for cones and lengths, prints NTS with no bar scale, and the Cable Schedule marks its lengths approximate (±21 ft); --nts off undoes it.",
     run: (ctx, args) => {
       const nts = flag(args, "nts");
       if (nts !== undefined) {
@@ -625,9 +652,11 @@ export const PLAN_COMMANDS: Command[] = [
         if (!sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has no floor plan. Place one first (plot sheet plan), or give the Sheet a scale with no plan: --scale "1\" = 20'-0\"".`);
         return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap } : {}) }];
       };
+      const was = openJob(ctx.root, arg(args, 0, "the job")).document;
       const result = write(ctx, args, steps, "Set Drawing Scale");
-      const past = pastAfter(ctx, args, steps);
-      return { ...result, plan: planAfter(ctx, args, steps), ...(past ? { warning: past } : {}) };
+      const shared = samePageWords(was, docAfter(ctx, args, steps), arg(args, 1, ""));
+      const warning = [pastAfter(ctx, args, steps), shared.changed].filter(Boolean).join(" ");
+      return { ...result, plan: planAfter(ctx, args, steps), ...(warning ? { warning } : {}), ...(shared.kept ? { note: shared.kept } : {}) };
     },
   },
 ];
@@ -836,6 +865,36 @@ async function keyPictureFile(given: string): Promise<{ mimeType: string; bytesB
   const pixels = await picturePixels(mimeType, bytes);
   if (!pixels) throw new ArgsError(`Plot can't read ${path.basename(file)}.`);
   return { mimeType, bytesBase64: encodeUnderlayBytes(bytes), widthPx: pixels.width, heightPx: pixels.height };
+}
+
+/**
+ * sheet scale: what happened to the other Sheets that show the same PDF page. A scale that carried over changed
+ * them with no word, and one that showed another drawing on that page lost its own (hub jobs 163 gap 9, 164 gap 1).
+ */
+function samePageWords(before: PlotDocument, after: PlotDocument, ref: string): { changed?: string; kept?: string } {
+  const target = findSheetRef(after, ref);
+  const src = target.viewport.underlay;
+  if (!src) return {};
+  const others = allSheets(after).filter((sheet) => sheet.id !== target.id && sheet.viewport.underlay && sameUnderlaySource(sheet.viewport.underlay.source, src.source) && sheet.viewport.underlay.source.page === src.source.page);
+  const was = new Map(allSheets(before).map((sheet) => [sheet.id, sheet.viewport.drawingScale]));
+  const changed = others.filter((sheet) => sheet.viewport.drawingScale !== was.get(sheet.id));
+  // Real inches per page point, so a Sheet that shows the page at another size but the same scale is not "kept".
+  const perPoint = (sheet: Sheet): number | null => {
+    const underlay = sheet.viewport.underlay!;
+    const scale = pageScaleOf(underlay);
+    return scale ? underlay.placement.widthIn / scale.paperInPerWorldIn : null;
+  };
+  const mine = perPoint(target);
+  const kept = others.filter((sheet) => {
+    const theirs = perPoint(sheet);
+    return sheet.viewport.drawingScale === was.get(sheet.id) && theirs !== null && mine !== null && Math.abs(theirs / mine - 1) > 0.01;
+  });
+  const name = (sheets: readonly Sheet[]) => sheets.map((sheet) => drawingNumber(sheet.id)).join(", ");
+  const me = drawingNumber(target.id);
+  return {
+    ...(changed.length ? { changed: `This also changed the scale of ${name(changed)}, which ${changed.length === 1 ? "shows" : "show"} the same PDF page as ${me}: ${changed.map((sheet) => `${drawingNumber(sheet.id)} was ${was.get(sheet.id) ?? "not scaled"}, now ${sheet.viewport.drawingScale}`).join("; ")}. If ${changed.length === 1 ? "it shows" : "they show"} another drawing on that page, set ${changed.length === 1 ? "its" : "each"} scale again from two points on ${changed.length === 1 ? "it" : "each one"}.` } : {}),
+    ...(kept.length ? { kept: `${name(kept)} ${kept.length === 1 ? "shows" : "show"} the same PDF page as ${me} but kept ${kept.length === 1 ? "its" : "their"} own scale, as ${kept.length === 1 ? "it reads as another drawing" : "they read as other drawings"} on that page. To give ${kept.length === 1 ? "it" : "them"} this scale too, run sheet scale on ${kept.length === 1 ? "it" : "each one"}.` } : {}),
+  };
 }
 
 function pastAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]): string | null {

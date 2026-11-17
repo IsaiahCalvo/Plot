@@ -119,6 +119,10 @@ export const CAMERAS: Record<string, Product> = {
   "WV-S85702-F3L": cam("i-PRO", "WV-S85702-F3L", "2 x 4K Multi-Directional Camera", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
   // A camera the owner furnishes, model not known (Schweid & Sons, hub job 101: EDC cables and terminates, the owner hangs his
   // own cameras). Drawn as a plain fixed dome at the Axis P3245-V's size, the most common small dome; nothing is bought for it.
+  // A fisheye or a bullet with no maker yet (Arbor Terrace, hub job 165 gap 2: Eagle Eye's fisheyes and bullet typed on
+  // the generic C printed as an interior mini-dome). Drawn at the Axis M3068-P's and P1445-LE's size; nothing is named.
+  FISHEYE: cam("", "", "Fisheye Camera", "axisM3068P", 3.98, 1.92, "fisheye", "PoE, per the camera picked"),
+  BULLET: cam("", "", "Bullet Camera", "axisP1445LEstanding", 10.51, 5.94, "bullet", "PoE, per the camera picked", true),
   OFE: cam("", "OFE", "Camera, Owner Furnished, Model by Owner", "axisP3245V", 5.86, 4.06, "dome", "PoE, per the owner's camera"),
   // The 2026 i-PRO 4K line (North Plainfield DPW, hub job 102). S25700-V2LN: Ø154 x 105 mm, 802.3af Class 0, 11.5 W (WV-S25700-V2LN
   // Letter R9, 2026-03): the S25500-V3LN's housing. S15700-V2LN: Ø133 x 383 mm, 802.3af Class 2, 3.8 W (as a reseller's copy of the

@@ -26,3 +26,7 @@
 4. TD53 conduit mount fixed in ee45dbda: a TD53 whose Surface, Wall Type or Location says conduit buys ACC-INT-COND-2 (test/rebuild-gaps-164-conduit.test.ts). The rain hood rule is unchanged (EDC bought both on Berje 136).
 4. CF83 wall angle fixed in 64b8d1a7: library P8, the CF83-E on a wall, keys and buys ACC-MNT-ANGLE-1 (test/rebuild-gaps-164-cf83.test.ts). The drawing shows the camera on the wall over its box; the wedge itself is a key row, not drawn.
 4. CH63-E corner pendant: already in the library as R14 (CORNER-1, XLARM-1, HPEND-1); pick it with `--typical R14`. Pinned in test/rebuild-gaps-166-pole.test.ts. Item 4 is now closed except the CM42 box split (10 SJBOX + 10 MJBOX), a design call.
+
+## FIXED (KAL-606 hand-fix thread, round 2)
+
+1. The two-scans case is now covered too (see 163 item 9, round 2): B01 placed or measured at its own scale keeps it when B02 is scaled, and the sheet scale reply names any other Sheet of the same page it did change. Test: test/rebuild-gaps-163-scale.test.ts.

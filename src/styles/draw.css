@@ -423,7 +423,7 @@
   /* Rayon's drawing cursor: a thin blue crosshair with 15 px arms and a small
      open center, haloed so it reads on the Underlay. */
   cursor:
-    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%233b82f6" stroke-width="1"/></svg>')
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%234a90e2" stroke-width="1"/></svg>')
       15 15,
     crosshair;
 }

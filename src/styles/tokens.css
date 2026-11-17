@@ -55,17 +55,17 @@
   /* On-canvas feedback (interface, does not print). It sits on white paper
      and stays blue in both modes, so it stands off coral marks and red
      clouds (suite rule: "What the theme never paints"). */
-  --select: #3b82f6;
+  --select: #4a90e2; /* the suite's selection blue */
   /* Selection handles, Survey's look (handle-kit.ts): white center, blue ring, grey stem */
   --handle-fill: #ffffff;
   --handle-ring: var(--select);
-  --handle-hover: #f0f5fc;
+  --handle-hover: color-mix(in srgb, var(--select) 8%, #ffffff);
   --handle-stem: #d4d4d4;
   --handle-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.18));
   --snap-mark: #8b5cf6;
   --guide: #e11d74;
-  --marquee-fill: rgba(0, 102, 255, 0.04);
-  --marquee-line: #99befb;
+  --marquee-fill: color-mix(in srgb, var(--select) 5%, transparent);
+  --marquee-line: color-mix(in srgb, var(--select) 55%, #ffffff);
 }
 
 /* Light: the default, and what the paper keeps in dark mode. The suite name
@@ -79,12 +79,13 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --chrome: #ffffff; /* panel */
   --panel: #ffffff; /* panel */
   --fill: #f5f5f5; /* raised: a field, and the one hover fill */
-  --fill-soft: #f9f9f9; /* half a step between panel and raised */
   /* One look for every control (docs/suite/SUITE-RULES.md, KAL-657; applied by
      states.css). Hover is --fill. Pressed is one step darker than every hover
      in the chrome, so a press never reads as a hover. A coloured button keeps
      its own three steps: --accent, --accent-hover, --accent-press. */
-  --pressed: #e0e0e0;
+  /* raised-2: hover on a control that already rests on raised (a grey button) */
+  --fill-2: #ebebeb;
+  --pressed: #e0e0e0; /* pressed-2 */
   --hairline: #f0f0f0;
   --hairline-mid: #ececec; /* line */
   --hairline-strong: #d4d4d4; /* line-strong */
@@ -95,7 +96,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --ink-strong: #363636;
   --ink-body: #4b4b4b; /* text-2 */
   --ink-muted: #666666; /* text-3 */
-  --ink-faint: #8a8a8f; /* edge: faint words that still read */
+  --ink-faint: #666666; /* text-3: faint words still read (4.5:1) */
   --ink-inverse: #ffffff; /* on-coral */
 
   /* Accent: coral, and only coral */
@@ -116,8 +117,9 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --accent-soft: color-mix(in srgb, var(--accent) 28%, var(--panel));
   --accent-mid: color-mix(in srgb, var(--accent) 60%, var(--panel));
   /* A control's hover and pressed fill on an all-coral strip (edit-mode.css). */
-  --on-accent-hover: #ffffff29;
-  --on-accent-pressed: #ffffff40;
+  /* A control on a coral strip: a darker step in light mode, so white words stay above 4.5:1. */
+  --on-accent-hover: #00000026;
+  --on-accent-pressed: #00000040;
   --focus-ring: 0 0 0 2px var(--accent-mid);
 
   /* Semantic: one set */
@@ -179,7 +181,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --chrome: #1c1c1e; /* panel */
   --panel: #1c1c1e; /* panel */
   --fill: #242426; /* raised */
-  --fill-soft: #202022; /* half a step between panel and raised */
+  --fill-2: #2c2c2f; /* raised-2 */
   --pressed: #131315; /* ground: the one pressed fill */
   --hairline: #2c2c2f; /* line */
   --hairline-mid: #2c2c2f; /* line */
@@ -190,7 +192,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --ink-strong: #e8e7e2; /* text */
   --ink-body: #d2d1cc; /* text-2 */
   --ink-muted: #9a9a97; /* text-3 */
-  --ink-faint: #737378; /* edge */
+  --ink-faint: #9a9a97; /* text-3 */
   --ink-inverse: #131315; /* on-coral */
 
   --accent: #e07a5e; /* coral */

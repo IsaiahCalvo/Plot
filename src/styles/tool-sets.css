@@ -81,7 +81,7 @@
 /* Filled at rest, a step darker on hover, like every secondary button; the
    blue wash is kept for the tool that is armed. */
 #app .tool-preset-arm:hover {
-  background: var(--hairline-mid);
+  background: var(--fill-2);
 }
 
 #app .tool-preset-arm[aria-pressed="true"] {

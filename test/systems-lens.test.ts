@@ -56,7 +56,8 @@ describe("LENS job checks", () => {
     const doc = job([["block-lens-ip", 1], ["block-ldb", 1], ["block-st-e", 1]]);
     expect(doc.devices.map((d) => d.name)).toEqual(["LENS-1-01", "LDB-1-01", "ST-E-1-01"]);
     expect(lensDevices(doc).map((x) => x.role)).toEqual(["headIp", "ldbIp", "strobeExt"]);
-    expect(doc.typicals.map((t) => `${t.family}${t.number}`).sort()).toEqual(["X1", "X6"]);
+    // The one strobe lands on the head end's relay, so it takes X13, not the Block's X6 (job 163 gap 4).
+    expect(doc.typicals.map((t) => `${t.family}${t.number}`).sort()).toEqual(["X1", "X13"]);
   });
 
   it("a lockdown button with no head end has no police path (Alyssa's Law)", () => {

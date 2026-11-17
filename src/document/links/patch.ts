@@ -1,4 +1,5 @@
 import type { Device, DevicePatch } from "../device.ts";
+import { typedHomeDevice } from "../closet-homes.ts";
 import { homeClosetOf } from "./closets.ts";
 import { isDataType, type SlotHost } from "./slots.ts";
 import { equipmentOf, PATCH_SLOT, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
@@ -67,10 +68,10 @@ function freshId(base: string, lists: Lists): string {
   return id;
 }
 
-function switchNamed(lists: Lists, name: string, closetId: string | null): Equipment {
+function switchNamed(lists: Lists, name: string, closetId: string | null, onDevice?: Device | null): Equipment {
   const found = lists.equipment.find((item) => item.kind === "switch" && item.name === name);
   if (found) return found;
-  const made: Equipment = { id: freshId(`eq:switch:${name || "unnamed"}`, lists), kind: "switch", name, closetId, typed: true };
+  const made: Equipment = { id: freshId(`eq:switch:${name || "unnamed"}`, lists), kind: "switch", name, ...(onDevice ? { closetId: null, deviceId: onDevice.id } : { closetId }), typed: true };
   lists.equipment.push(made);
   return made;
 }
@@ -118,7 +119,11 @@ function landFromText(lists: Lists, host: SlotHost, device: Device, patchRunId: 
   const pp = device.patch.patchPanelPort.trim();
   const closetId = homeClosetOf(host, device)?.closet.id ?? null;
   let b: RunEnd = { kind: "open" };
-  const swEq = sw || sp ? switchNamed(lists, sw, closetId) : null;
+  // A Switch that names a Device out on the plan (a pole's solar unit, the point-to-point radio at the camera's own
+  // building) is that Device's port, not a switch in the closet the Device would home to. It stood in DVR-1 named
+  // PTP-1-02, and every other cable there read To PTP-1-02 (Perth Amboy, hub job 151 gap 1).
+  const onDevice = sw && "stencil" in host ? typedHomeDevice(host as unknown as Parameters<typeof typedHomeDevice>[0], device) : null;
+  const swEq = sw || sp ? switchNamed(lists, sw, onDevice ? null : closetId, onDevice) : null;
   const runId = lists.cableRuns[index]!.id;
   if (pp) {
     const panel = panelFor(lists, swEq, closetId);

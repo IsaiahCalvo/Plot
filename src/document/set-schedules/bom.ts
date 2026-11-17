@@ -8,7 +8,7 @@ import { deviceField, hasExtender, type Device } from "../device.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
-import { needsPoePlusPlus } from "../wall-fields/poe-injectors.ts";
+import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injectors.ts";
 import { POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
@@ -33,7 +33,7 @@ import { stationPorts, stationScheduleDevices } from "./paging.ts";
 import { inExistingRack, PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
-import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
+import { makerOfModel, surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
@@ -345,21 +345,7 @@ function modelLead(typical: Typical): { row: Typical["parts"][number]; kind: str
  */
 const NO_MODEL_KINDS = new Set<string>(["doorContact", "rex", "lock", "strike", "maglock", "exitDevice", "pushButton", "mountKit", "junctionBox", "powerTransfer", "telecomOutlet", "powerSupply", "surgeProtector", "mediaConverter", "glassBreak", "doorOperator", "actuator"]);
 
-/**
- * Makers by their model numbers' shape, for a camera model typed on a Typical drawn for another maker (Brandywine,
- * hub job 160 gap 2: EN-CDUM-008a typed on the generic C Block printed "Axis" and bought 38 Axis TP3202 mount kits).
- */
-const MODEL_MAKERS: readonly (readonly [RegExp, string])[] = [
-  [/^EN-[A-Z]{2,6}-/i, "Eagle Eye Networks"],
-  [/^(?:WV|DG|WJ)-/i, "i-PRO"],
-  [/^(?:XN[A-Z]|QN[A-Z]|PN[A-Z]|TN[A-Z]|ANV|HCV)-/i, "Hanwha Vision"],
-  [/^C[A-Z]\d{2}(?:-|$)/i, "Verkada"],
-  [/^[MPQF]\d{4}(?:-|$)/i, "Axis"],
-];
-export function makerOfModel(model: string): string | undefined {
-  const typed = model.trim();
-  return MODEL_MAKERS.find(([shape]) => shape.test(typed))?.[1];
-}
+export { makerOfModel };
 
 /** Reader models: Verkada AD31-AD64, HID R10/RP40/RK40/RPK40 and Signo, i-PRO MTB15, or words that say reader or keypad. */
 const READER_MODEL = /\b(?:AD\d{2}|RP?K?\d{2}|Signo|MTB\d+|reader|keypad)\b/i;
@@ -1179,7 +1165,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       // Plot does not size the owner's switches either: one line for the closet, not one per 48 ports.
       if (unnamedOwners && ownerSwitchClosets.has(g.closet.key)) continue;
       if (unnamedOwners) ownerSwitchClosets.add(g.closet.key);
-      const description = unnamedOwners ? "Network Switch, the owner's existing PoE switch (by others)" : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
+      const plus = unnamedOwners ? poePlusIproCameras(host as unknown as WallFieldHost, g.closet) : [];
+      const check = plus.length ? `. Each ${plus.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : "";
+      const description = unnamedOwners ? `Network Switch, the owner's existing PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
       add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, WALL_SYSTEM[box.kind] ?? "", WALL_WORDS[box.kind]);
       // A lock supply carries two 12 V batteries in series, as a panel's own Altronix supply does (panel-layout/build.ts).
       // A box typed over as something else (River Edge's ButterflyMX plug-in adapter on PS-1) charges no batteries (Nov 9 audit A-2).

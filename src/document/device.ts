@@ -734,7 +734,7 @@ export const IPRO_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])
   ["block-ip-s4556la", "WV-S4556LA", "lib-camera-ip-p7"],
   ["block-ip-x66700", "WV-X66700-Z3S", "lib-camera-ip-s6"],
   // KAL-670, Del Campo Foods (blind test 03): the AI fisheye on the loading dock and the indoor compact dome.
-  ["block-ip-s4576la", "WV-S4576LA", "lib-camera-ip-p9"],
+  ["block-ip-s4576la", "WV-S4576LA", "lib-camera-ip-p10"],
   ["block-ip-s32402", "WV-S32402-F2L", "lib-camera-ip-n40"],
 ];
 
@@ -854,6 +854,9 @@ export function defaultStencil(): Stencil {
       ...VERKADA_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `Verkada ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
       ...IPRO_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `i-PRO ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
       ...HANWHA_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `Hanwha ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
+      // A fisheye and a bullet with no maker, beside the generic C (Arbor Terrace, hub job 165 gap 2): a typed model is the one bought.
+      defaultBlock({ id: "block-c-fisheye", name: "Fisheye camera", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
+      defaultBlock({ id: "block-c-bullet", name: "Bullet camera", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
       // An existing camera put in by others (Perth Amboy Housing, job 151 gap 3: 28 owner cameras drew as EDC's C on an
       // N2, screened). No Typical, so no cable, no parts and no spec questions; a Device of it starts Existing.
@@ -1656,6 +1659,8 @@ const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = {
   "block-wh": "lib-alarm-i7", "block-db": "lib-alarm-i8", "block-wds": "lib-alarm-i11",
   "block-gw": "lib-misc-m16",
   "block-ptp": "lib-misc-m15",
+  "block-c-fisheye": "lib-camera-p9",
+  "block-c-bullet": "lib-camera-q14",
 };
 
 function withBuiltinBlocks(stencil: Stencil): Stencil {

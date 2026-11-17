@@ -1,9 +1,10 @@
 import { deviceField, type Device } from "../device.ts";
-import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
+import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, type SystemFinding, type SystemHost } from "./host.ts";
 import { isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
 import { batteryNeedAh, isVirtual, lensPlan, voltageDrop, type LensPlan, type SupplyLoad } from "./lens-power.ts";
 import { sameTagGroups } from "../tag-buildings.ts";
 import { lensWiringFindings } from "./lens-wiring-check.ts";
+import { strobeTypicalSwaps } from "./lens-strobe-typicals.ts";
 import { ETHERNET_MAX_RUN_FT } from "../max-run.ts";
 
 /**
@@ -62,35 +63,12 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   return out;
 }
 
-/**
- * A LENS IP head-end strobe Typical draws the strobe on the head end's relay (X5, X13); an expansion one on the
- * ACM8 (X14, X6). A strobe Plot lands on the other kind of supply prints the wrong picture (Frankford, hub job 140
- * gap 5: four of six interior strobes on the expansion kept X5), so name the Typical that matches.
- */
-const STROBE_SWAP: Readonly<Record<string, { readonly exp: boolean; readonly other: string }>> = {
-  "lib-lens-x5": { exp: false, other: "X14" },
-  "lib-lens-x13": { exp: false, other: "X6" },
-  "lib-lens-x14": { exp: true, other: "X5" },
-  "lib-lens-x6": { exp: true, other: "X13" },
-};
-
+/** A strobe whose Typical draws the other supply prints the wrong picture (lens-strobe-typicals.ts). */
 function strobeTypicals(out: SystemFinding[], host: SystemHost, power: LensPlan): void {
-  const wrong = new Map<string, { other: string; onExp: boolean; strobes: Device[] }>();
-  for (const load of power.loads) {
-    if (load.supply.role === "head2") continue;
-    const onExp = load.supply.role === "exp";
-    for (const s of load.strobes) {
-      const typical = typicalOfDevice(host, s);
-      const swap = typical?.library ? STROBE_SWAP[typical.library.id] : undefined;
-      if (!swap || swap.exp === onExp) continue;
-      const group = wrong.get(swap.other) ?? { other: swap.other, onExp, strobes: [] };
-      group.strobes.push(s);
-      wrong.set(swap.other, group);
-    }
-  }
-  for (const group of wrong.values()) {
+  for (const group of strobeTypicalSwaps(host, undefined, power)) {
+    const one = group.strobes.length === 1;
     const where = group.onExp ? "the LENS expansion" : "a head-end relay";
-    out.push(finding(L, "warn", `strobe-typical-${group.other}`, `Set ${tagList(group.strobes)} to Type ${group.other} (device set <tag> --typical library:${group.other}): ${group.strobes.length === 1 ? "it lands" : "they land"} on ${where}, but ${group.strobes.length === 1 ? "its" : "their"} Typical draws the other supply.`, group.strobes));
+    out.push(finding(L, "warn", `strobe-typical-${group.code}`, `Set ${tagList(group.strobes)} to Type ${group.code}: ${one ? "it lands" : "they land"} on ${where}, but ${one ? "its" : "their"} Typical draws the other supply. plot device strobe-typicals <job> sets every strobe to the Typical for where it lands.`, group.strobes));
   }
 }
 
@@ -114,11 +92,14 @@ function autoExpNote(out: SystemFinding[], power: LensPlan): void {
   const groups = new Map<string, SupplyLoad[]>();
   for (const load of power.loads) if (ids.has(load.supply.device.id)) groups.set(where(load.supply), [...(groups.get(where(load.supply)) ?? []), load]);
   for (const [key, loads] of groups) {
-    const head = power.loads.find((l) => l.supply.role !== "exp" && where(l.supply) === key)?.supply.device ?? power.loads.find((l) => l.supply.role !== "exp")?.supply.device;
+    const own = power.loads.find((l) => l.supply.role !== "exp" && where(l.supply) === key)?.supply;
+    const head = own?.device ?? power.loads.find((l) => l.supply.role !== "exp")?.supply.device;
+    // Each school numbers its own tags, so two schools both have LENS-1-01: name the school too.
+    const at = groups.size > 1 && own?.place ? ` at ${own.place}` : "";
     const exps = loads.map((l) => l.supply.device);
     const strobes = loads.flatMap((l) => l.strobes);
     const one = exps.length === 1;
-    out.push(finding(L, "info", "auto-exp", `Plot adds ${tagList(exps)} beside ${head?.name ?? "the head end"} for ${strobes.length} ${strobes.length === 1 ? "strobe" : "strobes"}: the head end holds only so many at 80%. To place ${one ? "it" : "them"} yourself, put an EXP on the plan.`, [...(head ? [head] : []), ...strobes]));
+    out.push(finding(L, "info", "auto-exp", `Plot adds ${tagList(exps)} beside ${head?.name ?? "the head end"}${at} for ${strobes.length} ${strobes.length === 1 ? "strobe" : "strobes"}: the head end holds only so many at 80%. To place ${one ? "it" : "them"} yourself, put an EXP on the plan.`, [...(head ? [head] : []), ...strobes]));
   }
 }
 

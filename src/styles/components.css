@@ -38,7 +38,7 @@
 .pp-btn:hover,
 .dialog-actions button:hover,
 .calibrate-actions button:hover {
-  background: var(--hairline-mid);
+  background: var(--fill-2);
 }
 
 /* Primary: the coral, with its own hover and pressed steps (suite rule, "One
