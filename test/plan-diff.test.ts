@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { devicesAtPlanChanges, planChangeBoxIn, planChanges } from "../src/document/plan-diff.ts";
+import { devicesAtPlanChanges, planChangeBoxIn, planChanges, planShift } from "../src/document/plan-diff.ts";
 
 const W = 600;
 const H = 400;
@@ -53,5 +53,33 @@ describe("what changed in a replaced plan", () => {
     const at = (xIn: number, yIn: number, id: string) => ({ id, placement: { xIn, yIn } });
     const hit = devicesAtPlanChanges([at(8.1, 4, "on the wall"), at(8.3, 4, "beside it"), at(4, 4, "across the room")], boxes, placement);
     expect(hit.map((device) => device.id)).toEqual(["on the wall", "beside it"]);
+  });
+
+  it("says which changes are gone, which are new, and which moved", () => {
+    const before = page([...ROOM, [150, 50, 151, 350]]);
+    const after = page([...ROOM, [450, 100, 451, 300]]);
+    const { boxes, removed, added } = planChanges(before, after, W, H);
+    const byX = [...boxes].sort((p, q) => p.x0 - q.x0);
+    expect(byX.map((box) => box.kind)).toEqual(["removed", "added"]);
+    expect(removed?.[200 * W + 150]).toBe(1);
+    expect(added?.[200 * W + 450]).toBe(1);
+    expect(added?.[200 * W + 150]).toBe(0);
+  });
+
+  it("finds how far a re-plot moved the whole drawing, and compares it lined up", () => {
+    const plan = [...ROOM, [300, 50, 301, 350], [50, 200, 300, 201]] as const;
+    const moved = plan.map(([x0, y0, x1, y1]) => [x0 + 23, y0 - 11, x1 + 23, y1 - 11] as const);
+    const shift = planShift(page(plan), page(moved), W, H);
+    expect(shift).toEqual({ dx: 23, dy: -11 });
+    expect(planChanges(page(plan), page(moved), W, H).boxes.length).toBeGreaterThan(0);
+    expect(planChanges(page(plan), page(moved), W, H, shift).boxes).toEqual([]);
+  });
+
+  it("does not slide a revised plan to fit its edits, nor a jitter the compare forgives", () => {
+    const before = page([...ROOM, [300, 50, 301, 350]]);
+    expect(planShift(before, page([...ROOM, [380, 50, 381, 350]]), W, H)).toEqual({ dx: 0, dy: 0 });
+    const jitter = ROOM.map(([x0, y0, x1, y1]) => [x0 + 1, y0 + 1, x1 + 1, y1 + 1] as const);
+    expect(planShift(page(ROOM), page(jitter), W, H)).toEqual({ dx: 0, dy: 0 });
+    expect(planShift(page(ROOM), new Uint8Array(W * H).fill(255), W, H)).toEqual({ dx: 0, dy: 0 });
   });
 });

@@ -72,11 +72,21 @@
   padding: var(--sp-15) var(--sp-2);
   border-radius: var(--r-control);
   cursor: pointer;
+  transition: background-color var(--motion-state) cubic-bezier(0.33, 1, 0.68, 1);
 }
 
-.find-hit[aria-selected="true"],
+/* Hover is the one hover fill, and it never repaints the row the arrow keys are on (SUITE-RULES states). */
 .find-hit:hover {
+  background: var(--fill);
+}
+
+.find-hit[aria-selected="true"] {
   background: var(--accent-wash);
+}
+
+.find-hit:active {
+  background: var(--pressed);
+  transition: none;
 }
 
 .find-tag {

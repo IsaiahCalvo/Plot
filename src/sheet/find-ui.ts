@@ -1,4 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
+import type { PlanTextBox } from "../document/plan-text.ts";
 import { findInProject, type FindHit } from "./find-search.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
@@ -22,6 +23,8 @@ type Wiring = {
   readonly onGo: (hit: FindHit) => void;
   /** The rooms the plan names for Devices with a blank Location, as the Schedule grid shows them. */
   readonly rooms?: (document: PlotDocument) => Promise<ReadonlyMap<string, string>>;
+  /** The words printed on each Sheet's plan, by Sheet id. */
+  readonly planWords?: (document: PlotDocument) => Promise<ReadonlyMap<string, readonly PlanTextBox[]>>;
 };
 
 let wiring: Wiring | null = null;
@@ -30,6 +33,7 @@ let lastQuery = "";
 let hits: FindHit[] = [];
 let active = 0;
 let rooms: ReadonlyMap<string, string> = new Map();
+let planWords: ReadonlyMap<string, readonly PlanTextBox[]> = new Map();
 
 function hitHtml(hit: FindHit, index: number): string {
   const on = index === active;
@@ -37,6 +41,12 @@ function hitHtml(hit: FindHit, index: number): string {
     return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
       <span class="find-tag num">Keynote ${hit.number}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
       <span class="find-line">${escapeHtml(hit.text || "Empty keynote")}</span></li>`;
+  }
+  if (hit.kind === "annotation" || hit.kind === "plan") {
+    // Plan words are the architect's, printed on the PDF; an Annotation is words he put on the Page.
+    return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
+      <span class="find-tag">${hit.kind === "plan" ? "On the plan" : "Annotation"}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
+      <span class="find-line">${escapeHtml(hit.text)}</span></li>`;
   }
   const line = hit.value ? `${hit.field === "Description" ? "" : `${hit.field} `}${hit.value}` : "No description";
   return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
@@ -52,7 +62,7 @@ function paintHits(): void {
   const query = input.value.trim();
   list.innerHTML = hits.length > 0
     ? hits.map(hitHtml).join("")
-    : query ? `<li class="find-empty">Nothing matches “${escapeHtml(query)}”. Try a tag like C-2-04, a room, or an IP.</li>` : `<li class="find-empty">Type a tag, a room, a description, an IP, or keynote text.</li>`;
+    : query ? `<li class="find-empty">Nothing matches “${escapeHtml(query)}”. Try a tag like C-2-04, a room, or an IP.</li>` : `<li class="find-empty">Type a tag, a room, an IP, keynote text, or words on the plan.</li>`;
   input.setAttribute("aria-activedescendant", hits.length > 0 ? `find-hit-${active}` : "");
   list.querySelector(`[data-find-hit="${active}"]`)?.scrollIntoView({ block: "nearest" });
 }
@@ -61,7 +71,7 @@ function search(): void {
   const input = pop?.querySelector<HTMLInputElement>("[data-find-input]");
   const document = wiring?.document();
   lastQuery = input?.value ?? "";
-  hits = document ? findInProject(document, lastQuery, 40, rooms) : [];
+  hits = document ? findInProject(document, lastQuery, 40, rooms, planWords) : [];
   active = 0;
   paintHits();
 }
@@ -95,7 +105,7 @@ export function openFind(): void {
   host.innerHTML = `
     <div class="find-pop" role="dialog" aria-label="Find" data-find>
       <div class="find-field">${SEARCH_SVG}
-        <input type="search" class="find-input" data-find-input placeholder="Find a tag, room, IP or keynote" aria-label="Find" role="combobox" aria-expanded="true" aria-controls="find-list" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${escapeHtml(lastQuery)}" />
+        <input type="search" class="find-input" data-find-input placeholder="Find a tag, room, keynote or plan words" aria-label="Find" role="combobox" aria-expanded="true" aria-controls="find-list" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${escapeHtml(lastQuery)}" />
         <button type="button" class="p-btn is-icon" data-find-close aria-label="Close Find" title="Close (Esc)">${CLOSE_SVG}</button>
       </div>
       <ul class="find-list" id="find-list" role="listbox" data-find-list></ul>
@@ -126,16 +136,16 @@ export function openFind(): void {
   search();
   input.focus();
   input.select();
-  readRooms();
+  const job = wiring.document();
+  if (job && wiring.rooms) readLater(job, wiring.rooms(job), (found) => (rooms = found));
+  if (job && wiring.planWords) readLater(job, wiring.planWords(job), (found) => (planWords = found));
 }
 
-/** Read the plan's rooms once Find is open; search again when they arrive. */
-function readRooms(): void {
-  const document = wiring?.document();
-  if (!document || !wiring?.rooms) return;
+/** Read the plan's rooms and words once Find is open; search again when they arrive. */
+function readLater<T>(document: PlotDocument, reading: Promise<T>, keep: (found: T) => void): void {
   const opened = pop;
-  void wiring.rooms(document).then((found) => {
-    rooms = found;
+  void reading.then((found) => {
+    keep(found);
     if (pop !== opened || !findOpen() || wiring?.document() !== document) return;
     const was = active;
     search();

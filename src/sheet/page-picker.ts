@@ -5,11 +5,16 @@ import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 import { inspectPdfBytes, inspectUnderlayFile } from "./underlay-source.ts";
 import { largestFittingScale, printedScaleLabel, printedScalesIn } from "../document/printed-scale.ts";
+import { pdfBytesMeasure } from "../document/pdf-measure.ts";
+import { bookmarkNames, pageMatches, pageName, titleBlockSheetNumber, type OutlineEntry, type PageName } from "../document/pdf-page-names.ts";
 
 /**
  * Placing a floor plan from a real architect set (workflow audit 6). A PDF
  * with more than one page asks which page, with a thumbnail and the PDF's own
- * page label for each, as Bluebeam's Insert Pages and Rayon's Import do. A
+ * page label for each, as Bluebeam's Insert Pages and Rayon's Import do.
+ * Pages are named from the file's bookmarks, its page labels, or the sheet
+ * number in each title block, and a filter box finds E-101 in a 200-page set
+ * (Open PDF Studio's page panel; document/pdf-page-names.ts). A
  * replaced plan keeps its Drawing Scale when the new page is the same size;
  * a page of another size asks first.
  */
@@ -34,37 +39,104 @@ async function drawThumb(pdf: PdfDoc, pageNumber: number, canvas: HTMLCanvasElem
   await page.render({ canvasContext: context, canvas, viewport, ...pdfRenderOptions() }).promise;
 }
 
+type RawOutline = { title?: string; dest?: unknown; items?: readonly RawOutline[] };
+
+/** The file's bookmarks with the page each points at (0-based), or none. */
+async function outlineOf(pdf: PdfDoc): Promise<OutlineEntry[]> {
+  const raw = ((await pdf.getOutline().catch(() => null)) ?? []) as readonly RawOutline[];
+  const pageOf = async (dest: unknown): Promise<number | null> => {
+    try {
+      const array = typeof dest === "string" ? await pdf.getDestination(dest) : dest;
+      const target = Array.isArray(array) ? array[0] : null;
+      if (typeof target === "number") return target;
+      return target && typeof target === "object" ? await pdf.getPageIndex(target as Parameters<PdfDoc["getPageIndex"]>[0]) : null;
+    } catch {
+      return null;
+    }
+  };
+  const walk = async (items: readonly RawOutline[]): Promise<OutlineEntry[]> =>
+    Promise.all(items.map(async (item) => ({ title: String(item.title ?? ""), page: await pageOf(item.dest), items: await walk(item.items ?? []) })));
+  return walk(raw);
+}
+
+type TextRun = { str?: unknown; transform?: unknown; height?: unknown };
+
+/** The sheet number in a page's title block corner, read from its words. */
+async function sheetNumberOf(pdf: PdfDoc, pageNumber: number): Promise<string | null> {
+  const page = await pdf.getPage(pageNumber);
+  const view = page.getViewport({ scale: 1 });
+  const content = await page.getTextContent();
+  const words = (content.items as readonly TextRun[]).flatMap((item) => {
+    if (typeof item.str !== "string" || !Array.isArray(item.transform) || item.transform.length < 6) return [];
+    const [x, y] = view.convertToViewportPoint(Number(item.transform[4]), Number(item.transform[5]));
+    const height = Number(item.height) || Math.hypot(Number(item.transform[2]), Number(item.transform[3]));
+    return [{ text: item.str, x: x!, y: y!, height }];
+  });
+  return titleBlockSheetNumber(words, view.width, view.height);
+}
+
+function cardName(name: PageName): string {
+  return name.group ? `${name.name}, ${name.group}` : name.name;
+}
+
 /** Which page of a many-page PDF. Null when he cancels. */
 export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; pageCount: number }): Promise<number | null> {
   const pdf = await pdfjs.getDocument({ data: input.bytes.slice(), disableAutoFetch: true, disableStream: true }).promise;
-  const labels = (await pdf.getPageLabels().catch(() => null)) ?? [];
+  const [labels, outline] = await Promise.all([pdf.getPageLabels().catch(() => null).then((found) => found ?? []), outlineOf(pdf)]);
+  const marks = bookmarkNames(outline);
+  const names: PageName[] = Array.from({ length: input.pageCount }, (_, index) => pageName({ page: index, bookmark: marks.get(index), label: labels[index] ?? "" }));
+  // A page with no bookmark or label of its own may still print its sheet number.
+  const unnamed = (index: number): boolean => !marks.has(index) && names[index]!.name === `Page ${index + 1}`;
   document.querySelector("[data-page-picker]")?.remove();
   const host = document.createElement("div");
   host.className = "dialog-backdrop";
   host.dataset.pagePicker = "";
-  const cards = Array.from({ length: input.pageCount }, (_, index) => {
+  const cards = names.map((name, index) => {
     const n = index + 1;
-    const label = labels[index]?.trim();
-    const name = label && label !== String(n) ? label : `Page ${n}`;
-    return `<button type="button" class="page-card" data-page="${n}" aria-label="${esc(name)}, page ${n} of ${input.pageCount}">
+    return `<button type="button" class="page-card" data-page="${n}" aria-label="${esc(cardName(name))}, page ${n} of ${input.pageCount}" data-tip="${esc(cardName(name))}">
         <span class="page-thumb"><canvas data-page-thumb="${n}" aria-hidden="true"></canvas></span>
-        <span class="page-name">${esc(name)}</span>${label && label !== String(n) ? `<span class="page-num num">${n}</span>` : ""}
+        <span class="page-name" data-page-name>${esc(name.name)}</span><span class="page-num num">${n}</span>
       </button>`;
   }).join("");
   host.innerHTML = `
     <div class="dialog page-picker" role="dialog" aria-modal="true" aria-labelledby="page-picker-title">
       <div class="dialog-head"><h2 id="page-picker-title">Place which page?</h2></div>
       <p class="dialog-sub">${esc(input.fileName)} has ${input.pageCount} pages. Pick the one to place.</p>
-      <div class="page-grid" role="listbox" aria-label="Pages">${cards}</div>
+      <input type="search" class="page-filter" data-page-filter aria-label="Find a page" placeholder="Find a page, like E-101 or power" autocomplete="off" spellcheck="false" />
+      <div class="page-grid" role="listbox" aria-label="Pages">${cards}<p class="page-none" data-page-none hidden>No page matches. Try the sheet number, like E-101.</p></div>
       <div class="dialog-actions"><button type="button" class="secondary" data-page-cancel>Cancel</button></div>
     </div>`;
   document.body.append(host);
-  host.querySelector<HTMLElement>(".page-card")?.focus();
+  const filter = host.querySelector<HTMLInputElement>("[data-page-filter]")!;
+  const shown = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>(".page-card:not([hidden])")];
+  const applyFilter = (): void => {
+    const query = filter.value;
+    let any = false;
+    for (const card of host.querySelectorAll<HTMLElement>(".page-card")) {
+      const index = Number(card.dataset.page) - 1;
+      const keep = pageMatches(names[index]!, index, query);
+      card.hidden = !keep;
+      any ||= keep;
+    }
+    host.querySelector<HTMLElement>("[data-page-none]")!.hidden = any;
+  };
+  filter.addEventListener("input", applyFilter);
+  filter.focus();
   let open = true;
   void (async () => {
     for (let n = 1; n <= input.pageCount && open; n += 1) {
       const canvas = host.querySelector<HTMLCanvasElement>(`[data-page-thumb="${n}"]`);
       if (canvas) await drawThumb(pdf, n, canvas).catch(() => undefined);
+      if (!open || !unnamed(n - 1)) continue;
+      const number = await sheetNumberOf(pdf, n).catch(() => null);
+      if (!number || !open) continue;
+      names[n - 1] = pageName({ page: n - 1, sheetNumber: number });
+      const card = host.querySelector<HTMLElement>(`[data-page="${n}"]`);
+      if (!card) continue;
+      card.querySelector("[data-page-name]")!.textContent = number;
+      card.setAttribute("aria-label", `${number}, page ${n} of ${input.pageCount}`);
+      card.dataset.tip = number;
+      if (filter.value) applyFilter();
     }
   })();
   return new Promise((resolve) => {
@@ -87,7 +159,19 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
         finish(null);
         return;
       }
-      const cardsNow = [...host.querySelectorAll<HTMLElement>(".page-card")];
+      if (event.target === filter) {
+        // Enter places the first page left; the down arrow steps into the pages.
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const first = shown()[0];
+          if (first) finish(Number(first.dataset.page));
+        } else if (event.key === "ArrowDown") {
+          event.preventDefault();
+          shown()[0]?.focus();
+        }
+        return;
+      }
+      const cardsNow = shown();
       const at = cardsNow.indexOf(document.activeElement as HTMLElement);
       const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
       if (step && at >= 0) {
@@ -213,7 +297,11 @@ export async function prepareUnderlay(file: File, current: Underlay | null, view
   }
   const pdf = source.mimeType === "application/pdf" || /\.pdf$/i.test(source.fileName);
   // The page's own scale note rides along, so Set scale and Issue can check a typed length against it (bughunt 35).
-  const native = pdf ? (await readPrintedScales(new Uint8Array(await file.arrayBuffer()), source.page ?? 1).catch(() => []))[0] : undefined;
+  // A plan whose scale note is outlined text, or has none, may still store its scale for measuring (pdf-measure.ts).
+  const bytes = pdf ? new Uint8Array(await file.arrayBuffer()) : null;
+  const native = bytes
+    ? ((await readPrintedScales(bytes, source.page ?? 1).catch(() => []))[0] ?? (await pdfBytesMeasure(bytes, (source.page ?? 1) - 1))?.paperInPerWorldIn)
+    : undefined;
   if (native) source = { ...source, printed: native };
   if (view && source.keepScale !== true && !(carried && carried.sameSize) && pdf) {
     const fit = native

@@ -19,7 +19,7 @@ function camerasOn(count: number) {
   return document;
 }
 
-const tags = (hits: ReturnType<typeof findInProject>): string[] => hits.map((hit) => (hit.kind === "device" ? `${hit.tag} ${hit.field} ${hit.value}` : `Note ${hit.number}`));
+const tags = (hits: ReturnType<typeof findInProject>): string[] => hits.map((hit) => (hit.kind === "device" ? `${hit.tag} ${hit.field} ${hit.value}` : hit.kind === "note" ? `Note ${hit.number}` : hit.text));
 
 describe("Find reads the rooms the Schedule grid shows", () => {
   it("matches a blank Location by the plan's room, and a typed Location wins", () => {
