@@ -25,7 +25,8 @@ import { roomRepeatsName, withBuilding } from "./closet-words.ts";
  */
 
 /** The four Schneider systems plus the network Plot draws (APs, data). */
-export const RISER_SYSTEMS = ["access", "video", "intercom", "paging", "network", "lens", "clock", "intrusion"] as const;
+/** A cellular booster's amplifier and antennas (job 169 gap 6) are the riser's alone: no other system reads them. */
+export const RISER_SYSTEMS = ["access", "video", "intercom", "paging", "network", "lens", "clock", "intrusion", "cellular"] as const;
 export type RiserSystem = (typeof RISER_SYSTEMS)[number];
 
 export const RISER_SYSTEM_LABELS: { readonly [S in RiserSystem]: string } = {
@@ -37,6 +38,7 @@ export const RISER_SYSTEM_LABELS: { readonly [S in RiserSystem]: string } = {
   lens: "LENS lockdown",
   clock: "Clocks",
   intrusion: "Intrusion alarm",
+  cellular: "Cellular booster",
 };
 
 export type Closet = {

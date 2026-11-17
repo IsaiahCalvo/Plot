@@ -1155,7 +1155,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const seen = new Set<string>();
     const boxes = [...g.wall, ...(g.rack ? [g.rack.frame, ...g.rack.items] : [])].filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)));
     for (const box of boxes) {
-      if ((box.panelTag !== undefined && (box.panelTag === null ? box.kind !== "lockPower" : built.has(box.panelTag))) || box.deviceId || !(WALL_BOUGHT.has(box.kind) || box.added || recorderNamed(box))) continue;
+      // A box its Device's Typical names (a booster's UPS, job 169 gap 6) is that Typical's row, never a second one.
+      if ((box.panelTag !== undefined && (box.panelTag === null ? box.kind !== "lockPower" : built.has(box.panelTag))) || box.deviceId || box.inTypical || !(WALL_BOUGHT.has(box.kind) || box.added || recorderNamed(box))) continue;
       // A closet whose network is the owner's lists only its switch: the patch panel, cable manager, PDU and UPS Plot
       // drew for it are the owner's too and nothing EDC buys (Beaufort, hub job 111 gap 3; New Hanover, job 107 gap 5).
       // With no rack either (rack none), the CAT6 lands on the owner's own patch panel: Plot's drawn one is not bought

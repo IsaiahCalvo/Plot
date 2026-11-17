@@ -1,6 +1,7 @@
 import type { PlanSymbolId } from "../document/plan-symbols.ts";
 import { arcPath, at, box, dot, f, hatchCircle, hatchRect, letters, line, ring, shape, waves, type Pen } from "./figures-kit.ts";
 import { CAMERA_LENSES } from "../document/typical-gen/camera-lens.ts";
+import { CROSS } from "./figures-line.ts";
 
 /**
  * The EDC set: the symbols EDC's own Visio designs use, redrawn clean
@@ -80,6 +81,12 @@ function grid(n: number): string {
 function labelBox(word: string, color: string): string {
   const w = Math.max(12, word.length * 4.8 + 4);
   return `${box(pen("#1d5e2a", 0.9), 12 - w / 2, 6.5, w, 11, color)}${letters(BLACK, word, 12, 12, 5, 1.1)}`;
+}
+
+/** EDC's WilsonPro amplifier: white letters on navy. */
+function navyBox(word: string): string {
+  const w = Math.max(12, word.length * 4.8 + 4);
+  return `${box(pen("#0f1f4d", 1), 12 - w / 2, 6.5, w, 11, "#1f3864")}${letters(pen("#ffffff", 1.1), word, 12, 12, 5, 1.1)}`;
 }
 
 function target(color: string): string {
@@ -194,6 +201,17 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
     case "lock":
       // The electronic lock in the card reader's blue, its mortise coil in white.
       return `${box(pen("#0b4f8a", 1.2), 5.5, 5.5, 13, 13, "#1f78c8")}${line(pen("#ffffff", 1.2), "M8.2 7.8 V16.6 H15.8 V7.8")}${line(pen("#ffffff", 1), `${arcPath(10, 15.4, 1.1, 270, 90)} ${arcPath(12, 15.4, 1.1, 270, 90)} ${arcPath(14, 15.4, 1.1, 270, 90)}`)}`;
+    // A cellular booster as EDC's WilsonPro legend draws it (Black Horse Pike, job 169 gap 5): the amplifier a navy
+    // box with its code, a ceiling dome a blue cross, a low-profile dome a purple one, a wall panel a blue triangle.
+    // A white dot marks an antenna cross apart from the card reader's; the panel's navy bar is its wall.
+    case "booster":
+      return navyBox(/^[A-Z]{2,4}$/.test(model) ? model : "BDA");
+    case "antennaDome":
+      return `${shape(pen("#0b4f8a", 0.8), CROSS, "#2e75b6")}${dot(12, 12, 1.5, "#ffffff")}`;
+    case "antennaLowProfile":
+      return `${shape(pen("#3f1a5e", 0.8), CROSS, "#7030a0")}${dot(12, 12, 1.5, "#ffffff")}`;
+    case "antennaPanel":
+      return `${shape(pen("#0b4f8a", 0.8), "M12 5 L18.4 17.2 H5.6 Z", "#2e75b6")}${line(pen("#1f3864", 2.4), "M3.6 19.4 H20.4")}`;
     default:
       // No EDC symbol: figures.ts uses the shared drawing, else the Line one.
       return null;
