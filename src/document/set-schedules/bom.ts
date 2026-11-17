@@ -18,7 +18,7 @@ import { edcSoldAs, productNamedIn, systemProduct } from "../systems/products.ts
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isExistingCable, isUnboughtCable } from "../cable-types.ts";
-import { closetPlanOf, type ClosetSource } from "../closets.ts";
+import { closetNameIn, closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { batteryBoxes } from "../panel-layout/build.ts";
@@ -1056,9 +1056,33 @@ function chargesBatteries(partNumber: string): boolean {
 /** A typed model that names no model: TBD, "Model to confirm", "By District", unknown, a dash. */
 const NO_MODEL = /^(tbd\b.*|t\.b\.d\.?|by .+|unknown|n\/a|-+|(model )?to (be )?confirm(ed)?\b.*|tbc)$/i;
 
+/**
+ * Whether one tag stands in two or more sites of the job: tags restart in each building (KAL-632), so Mt Holly has an
+ * ACP-1-01 in each of its three schools. A Head End row's Where then says each tag's site (KAL-700, ClickUp job 170
+ * gap 16): "ACP-1-01, ACP-1-02" read as one school's two panels on a row of three AC62s.
+ */
+function tagsRepeatAcrossSites(host: SetScheduleHost): boolean {
+  const sites = new Map<string, string>();
+  for (const device of host.devices) {
+    const site = deviceSite(host, device).trim().toLowerCase();
+    const tag = device.name.trim().toUpperCase();
+    if (!site || !tag) continue;
+    const seen = sites.get(tag);
+    if (seen !== undefined && seen !== site) return true;
+    sites.set(tag, site);
+  }
+  return false;
+}
+
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
   const byId = new Map(host.devices.map((device) => [device.id, device]));
+  const sited = tagsRepeatAcrossSites(host);
+  // A tag alone ("ACP-1-01", not "SW-1 in MDF, Gym") takes its Device's site when tags repeat across sites (KAL-700).
+  const placed = (where: string, device: Device | undefined): string => {
+    const site = sited && device && !where.includes(" in ") ? deviceSite(host, device).trim() : "";
+    return site ? `${where} in ${site}` : where;
+  };
   const add = (item: string, product: Pick<Product, "maker" | "model" | "description" | "orderAs">, where: string, deviceId?: string, system: BomSystem = "", plain?: string): void => {
     // A model word that names no model ("TBD", "By District") is not one part: a switch and a patch panel both typed
     // TBD made one row of 4 with the switch's Item and the patch panel's Description (hub, Manchester Phase 3, 2026-11-12).
@@ -1070,7 +1094,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     entry.systems.add(system || (device ? deviceSystem(host, device) : ""));
     // Two boxes of one model under two tags (SW-MDF and SW-IDF 1) read by what they are, not by the first tag (bughunt 16).
     if (entry.item !== item || (plain && entry.qty > 1)) entry.item = plain ?? product.description.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "");
-    entry.where.add(where);
+    entry.where.add(placed(where, device));
     if (deviceId) entry.ids.add(deviceId);
     items.set(key, entry);
   };
@@ -1219,7 +1243,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // A closet with a wall layout lists its gear from the layout, above.
     if (record.closetId && laidOut.has(record.closetId) && record.kind !== "amplifier") continue;
     const ports = record.portCount ? `, ${record.portCount} ports` : "";
-    const closet = closetsOf(host).find((item) => item.id === record.closetId)?.name;
+    // The closet says its building on a campus, as every other closet word does (KAL-700, ClickUp job 170 gap 16).
+    const found = closetsOf(host).find((item) => item.id === record.closetId);
+    const closet = found ? closetNameIn(found, closetsOf(host)) : undefined;
     add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${othersOf(record) ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name, undefined, record.kind === "amplifier" ? "Paging" : record.kind === "switch" || record.kind === "patchPanel" ? "Network" : "");
   }
   const rows = [...items.values()].map((entry): SetRow => ({

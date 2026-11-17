@@ -28,6 +28,7 @@ import {
 } from "./table.ts";
 import { closetText, homeClosetOf, panelClosetOf } from "./where.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
+import { sheetBuildingOf } from "../panel-layout/doors.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { isManTrapTypical, manTrapPartners, pairedBoardText, withManTrapNote } from "./man-trap.ts";
@@ -95,7 +96,7 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const exitIds = new Set(exits.map((door) => door.id));
   // The intercom doors count too, so a reader door can't take the number an intercom door went out with.
   const leads = [...rows.map((row) => byId.get(row.deviceId)), ...own.map((door) => door.lead)].filter((device, at, all): device is Device => Boolean(device) && all.indexOf(device) === at);
-  const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }), host.typicals);
+  const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }), host.typicals, sheetBuildingOf(host as unknown as PanelHost));
   const doors = rows.flatMap((row): AccessDoor[] => {
     const lead = byId.get(row.deviceId);
     if (!lead) return [];

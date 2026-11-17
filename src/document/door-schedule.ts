@@ -251,9 +251,9 @@ const madeName = (floor: number, n: number): string => `D-${floorLabel(floor)}-$
  * PB-1-01 both printed D-1-01 beside the Door D-1-01, on I01, H02 and the
  * Termination Schedule. Made by Claude 2026-10-07; Isaiah may overrule.
  */
-export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: HeldNumbers = new Map(), typicals: readonly Typical[] = []): Map<string, string> {
+export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: HeldNumbers = new Map(), typicals: readonly Typical[] = [], buildingOf: (device: Device) => string = () => ""): Map<string, string> {
   const keeps = (device: Device): boolean => relaysIntoExistingDoor(stencil, typicals, device);
-  const base = bookOf(stencil, leads, new Map(), keeps);
+  const base = bookOf(stencil, leads, new Map(), keeps, buildingOf);
   if (held.size === 0) return base;
   // A door that still can't have its own number keeps the one it went out with (issued-numbers.ts),
   // so a door added after an issue takes the next free number instead of pushing it up.
@@ -263,7 +263,7 @@ export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: H
     if (n === undefined || n === ownNumber(device) || doorRoleOf(stencil, device) === "door") continue;
     if (base.get(device.id) !== madeName(device.buildingFloor, ownNumber(device))) pins.set(device.id, n);
   }
-  return pins.size > 0 ? bookOf(stencil, leads, pins, keeps) : base;
+  return pins.size > 0 ? bookOf(stencil, leads, pins, keeps, buildingOf) : base;
 }
 
 /**
@@ -288,8 +288,30 @@ export function relaysIntoExistingDoor(stencil: Stencil, typicals: readonly Typi
   return locks.length > 0 && locks.every((part) => (part as { existing?: boolean }).existing === true);
 }
 
-function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>, keeps: (device: Device) => boolean = () => false): Map<string, string> {
-  const taken = new Set(leads.filter((device) => doorRoleOf(stencil, device) === "door").map(doorBlockName));
+/**
+ * Door names taken so far, by Building. A made name counts inside its Building, as a Device tag does (tag-buildings.ts):
+ * each school's doors run D-1-01, D-1-02, D-1-03, as EDC numbers each school's readers from Rdr-1 (Mt Holly, design
+ * pages 1 to 3). Counted across the job, three schools' doors took turns: Brainerd's printed D-1-01, D-1-04, D-1-07
+ * (KAL-700, ClickUp job 170 gap 1). A door with no Building could be in any, so its name clashes with every Building's.
+ */
+function takenNames(buildingOf: (device: Device) => string) {
+  const holders = new Map<string, Set<string>>();
+  const where = (device: Device): string => buildingOf(device).trim().replace(/\s+/g, " ").toUpperCase();
+  return {
+    has: (name: string, device: Device): boolean => {
+      const held = holders.get(name);
+      const building = where(device);
+      return !!held && (held.has(building) || held.has("") || (building === "" && held.size > 0));
+    },
+    add: (name: string, device: Device): void => {
+      holders.set(name, (holders.get(name) ?? new Set()).add(where(device)));
+    },
+  };
+}
+
+function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>, keeps: (device: Device) => boolean = () => false, buildingOf: (device: Device) => string = () => ""): Map<string, string> {
+  const taken = takenNames(buildingOf);
+  for (const device of leads) if (doorRoleOf(stencil, device) === "door") taken.add(doorBlockName(device), device);
   const out = new Map<string, string>();
   for (const device of leads) if (doorRoleOf(stencil, device) === "door") out.set(device.id, doorBlockName(device));
   // A lock that is the door's own Device on the plan (a wireless lock, WL-1-03) keeps its tag as the point
@@ -302,16 +324,16 @@ function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<st
   for (const device of rest) {
     const pin = pins.get(device.id);
     const name = pin === undefined ? "" : madeName(device.buildingFloor, pin);
-    if (!name || taken.has(name)) continue;
-    taken.add(name);
+    if (!name || taken.has(name, device)) continue;
+    taken.add(name, device);
     out.set(device.id, name);
   }
   for (const device of rest) {
     if (out.has(device.id)) continue;
     let n = ownNumber(device);
-    while (taken.has(madeName(device.buildingFloor, n))) n += 1;
+    while (taken.has(madeName(device.buildingFloor, n), device)) n += 1;
     const name = madeName(device.buildingFloor, n);
-    taken.add(name);
+    taken.add(name, device);
     out.set(device.id, name);
   }
   return out;
