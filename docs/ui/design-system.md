@@ -41,7 +41,7 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 | Type | `--font-ui` (Geist), `--font-mono` (Geist Mono); paper faces `--font-paper`, `--font-paper-text`, `--font-notes`, `--font-marker`; sizes `--text-*` 12/16, badge 9 | 12/400/16, tracking 0.1px, study §2 |
 | Space | `--sp-05` 2 … `--sp-8` 32 | 2px steps, 4px rhythm |
 | Size | `--h-control` 28, `--h-icon-button` 20, `--h-bar` 38 | study §3 |
-| Radius | `--r-small` 4, `--r-thumb-seg` 6, `--r-control` 7, `--r-tooltip` 8, `--r-card` 9, `--r-edit-bar` 10, `--r-menu`/`--r-panel` 11, `--r-dock` 12, `--r-side` 15, `--r-chip` 20 | study §3 radius table |
+| Radius | `--r-small` 4, `--r-menu-row` 5, `--r-thumb-seg` 6, `--r-control` 6, `--r-tooltip`/`--r-card`/`--r-edit-bar`/`--r-menu`/`--r-panel`/`--r-dock` 8, `--r-dialog` 10, `--r-side` 15, `--r-chip` 20 (matched to Survey, KAL-792) | study §3 radius table |
 | Elevation | `--shadow-float` (every floating surface), `--shadow-paper`, `--overlay`; paper extras `--shadow-text-lift`, `--shadow-drag-ghost` | `0 0 0 .5px #00000008, 0 1px 3px #0000000d, 0 2px 10px #0000001a` |
 | Motion | `--dur-fast`/`--dur-fade` 75ms, `--dur-slow` 300ms, `--slide` 3px, `--tooltip-delay` 700ms, `--dur-scroll-track` 160ms | study §5 |
 | Scroll | `--scroll-rail` 8px, `--scroll-thumb-rest` 4px, `--scroll-thumb-min` 18px, `--scroll-inset` 2px, `--scroll-hit` 22px, `--scroll-hold` 700ms, `--scroll-thumb` #d4d4d4, `--scroll-track-hover` rgba(0,0,0,.1) | study §11 |
@@ -62,7 +62,7 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 | Text input | `.pp-input input`, `.p-field input`, `.pp-input.pp-text textarea` | panels.css | `#f5f5f5`, 1px transparent border, radius 7, padding 4 6; hover border `#d4d4d4`; focus border `--accent`, no ring |
 | Select | `.pp-select > select` + `.pp-caret` | panels.css | `#f5f5f5`, radius 7, padding 2 7 2 8, chevron right |
 | Checkbox | `label.p-check > input` | panels.css | 16 x 16, `#f5f5f5`, 1px `#d4d4d4`, radius 4 |
-| Menu | `.popover` > `.menu-item` (`.is-check`, `kbd` for the shortcut) | chrome.css | white, radius 11, padding 4, gap 2, float shadow; items 28 tall, padding 0 8, gap 6, hover `#f5f5f5` radius 7; check items pad left 25; shortcut Geist Mono `#999` |
+| Menu | `.popover` > `.menu-item` (`.is-check`, `kbd` for the shortcut) | chrome.css | white, radius 8, padding 4, gap 2, float shadow; items 28 tall, 13 px, padding 0 10, gap 6, hover `#f5f5f5` radius 5; check items pad left 25; shortcut Geist Mono `#999` |
 | Tooltip | `[data-tip]` on the anchor; one `.tooltip` node (`src/shell/tooltip.ts`) | chrome.css | white, 1px `#ececec`, radius 8, padding 5 9, no shadow, 12/500 `#363636`; ~700ms open, instant swap, no fade |
 | Dialog | `.dialog-backdrop` > `.dialog` (`.dialog-head`, `.dialog-sub`, `.dialog-actions`, `.dialog-foot`) | chrome.css, panels.css | radius 15, float shadow, overlay black at 0.1; title 12/600, description 12/400 `#737373`; primary first in markup, last on the right |
 | Card (floating) | `.command-card` (dock slot), `.sc-card` (Schedules list), `.lib-card` (Libraries), the Schedule card | chrome.css, panels.css, library.css | float shadow; radius 12 (bars), 9 (template cards `#f9f9f9`), 15 (side popovers) |
