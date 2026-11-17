@@ -9,6 +9,17 @@ Plot's curve fillet, tangent circles and Tangent and Quadrant snaps port single 
 | `src/document/curve-ttt.ts` | `crates/engine/src/cmd/curves.rs` (`ttt`, `solve3`) |
 | `src/document/fillet-curves.ts` | `crates/engine/src/cmd/modify2.rs` (`fillet_curves`, `trim_for_fillet`) |
 | `src/document/fillet-polyline-all.ts` | `crates/engine/src/cmd/modify2.rs` (`fillet_polyline`) |
+| `src/document/path-chain.ts` | `crates/engine/src/cmd/curves.rs` (`Chain::of`, `Chain::len`, `Chain::at_length_in`) |
+| `src/document/edit-path-array.ts` | `crates/engine/src/cmd/modify2/patharray.rs` (`arraypath`) |
 | `src/document/snap-curves.ts` | `crates/engine/src/snap.rs` (Quadrant, Tangent, deferred tangent, `resolve_deferred`) |
 
-Tests ported with them: `test/curve-geom.test.ts`, `test/fillet-curves.test.ts`, `test/curve-actions.test.ts`, `test/snap-curves.test.ts`.
+## Path array (ARRAYPATH)
+
+Path array places Blocks along a Line, Polyline, Arc, Circle or Pathway. Pick one or more Blocks, then type `ARRAYPATH` (or `ME` for AutoCAD's MEASURE, which starts in Spacing), or choose Path array in Modify or in the right-click Transform menu. Click the path near the end where the tags should start, type a count or a spacing (`20'`, `20'-6"`), and press Enter. The preview shows each spot and the message line says how many and how far apart.
+
+- **Half gap at ends** (the default) leaves half a gap at each end, the way installers space speakers, strobes and WAPs down a corridor. A spacing stays exactly what you type; what is left over splits between the two ends.
+- **Block on each end** puts one on each end. With a spacing, the rest sit evenly between, never farther apart than the spacing.
+- The picked Blocks move to the first spot and copies fill the rest. Each copy is a new Device with the next tag in its Series, so tags run in order down the path and the Schedules fill in. Blocks keep their own turn; they do not turn to follow the path.
+- It is one undo step. The agent command line has it as `plot device along`.
+
+Tests ported with them: `test/curve-geom.test.ts`, `test/fillet-curves.test.ts`, `test/curve-actions.test.ts`, `test/snap-curves.test.ts`. Path array's own tests: `test/edit-path-array.test.ts`, `test/agent-cli-path-array.test.ts`.

@@ -261,7 +261,10 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     { kind: "sub", id: "transform", label: "Transform", rows: [
       item("move", "Move", arm("move"), { icon: "move" }), item("copy-tool", "Copy", arm("copy"), { icon: "copy" }), item("rotate", "Rotate", arm("rotate"), { icon: "rotate" }),
       item("scale", "Scale", arm("scale"), { icon: "scale" }), item("mirror", "Mirror", arm("mirror"), { icon: "mirror" }), item("array", "Array", arm("array"), { icon: "array" }),
-      item("polar", "Polar array", arm("polar"), { icon: "polar" }), item("align", "Align", arm("align"), { icon: "alignLeft" }),
+      item("polar", "Polar array", arm("polar"), { icon: "polar" }),
+      // Blocks down a path: only a pick with a Block in it has something to place.
+      ...(pick.some((p) => p.kind === "device") ? [item("patharray", "Path array", arm("patharray"), { icon: "pathArray" })] : []),
+      item("align", "Align", arm("align"), { icon: "alignLeft" }),
     ] },
     item("group", "Group", () => click("[data-group-pick]"), { key: keyText("group") }),
     // Off on a pick in no Group: it could only say "That pick is not a Group" (control sweep 3).
