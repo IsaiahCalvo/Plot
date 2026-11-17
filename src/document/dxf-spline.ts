@@ -1,4 +1,5 @@
 import { smoothPath, type DxfPath, type Pt } from "./dxf-geom.ts";
+import { fitSpline } from "./dxf-spline-fit.ts";
 import { Tags } from "./dxf-tags.ts";
 
 /**
@@ -40,6 +41,15 @@ function deBoor(degree: number, knots: readonly number[], control: readonly Pt[]
   return top.w === 0 ? { x: top.x, y: top.y } : { x: top.x / top.w, y: top.y / top.w };
 }
 
+function sampled(degree: number, knots: readonly number[], control: readonly Pt[], weights: readonly number[]): DxfPath | null {
+  const lo = knots[degree]!;
+  const hi = knots[control.length]!;
+  const count = Math.min(MAX_SAMPLES, Math.max(16, control.length * PER_CONTROL));
+  const pts: Pt[] = [];
+  for (let i = 0; i <= count; i += 1) pts.push(deBoor(degree, knots, control, weights, lo + ((hi - lo) * i) / count));
+  return smoothPath(pts, false);
+}
+
 /** A spline whose knots fit its control points: a non-decreasing list of n + degree + 1 numbers. */
 function validKnots(degree: number, knots: readonly number[], count: number): boolean {
   if (count < degree + 1 || knots.length !== count + degree + 1) return false;
@@ -54,14 +64,12 @@ export function splinePath(t: Tags): DxfPath | null {
   const weights = t.all(41);
   const fit = t.points(11);
   const closed = (t.int(70) & 1) !== 0;
-  if (validKnots(degree, knots, control.length)) {
-    const lo = knots[degree]!;
-    const hi = knots[control.length]!;
-    const count = Math.min(MAX_SAMPLES, Math.max(16, control.length * PER_CONTROL));
-    const pts: Pt[] = [];
-    for (let i = 0; i <= count; i += 1) pts.push(deBoor(degree, knots, control, weights.length === control.length ? weights : [], lo + ((hi - lo) * i) / count));
-    return smoothPath(pts, false);
+  if (validKnots(degree, knots, control.length)) return sampled(degree, knots, control, weights.length === control.length ? weights : []);
+  if (fit.length >= 2) {
+    // Fit points only: the cubic CAD draws through them (dxf-spline-fit.ts).
+    const tangent = (code: number): Pt | null => t.points(code)[0] ?? null;
+    const fitted = fitSpline(fit, tangent(12), tangent(13), closed);
+    return fitted ? sampled(3, fitted.knots, fitted.control, []) : smoothPath(fit, closed);
   }
-  if (fit.length >= 2) return smoothPath(fit, closed);
   return control.length >= 2 ? smoothPath(control, closed) : null;
 }
