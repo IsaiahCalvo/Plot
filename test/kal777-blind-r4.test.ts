@@ -95,6 +95,8 @@ describe("KAL-777 blind test round 4", () => {
     expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "5,4", "--riser")).label).toBe("Add riser tag for MDF on B01");
     expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "6,4")).label).toBe("Move riser tag for MDF on B01");
     expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "22,12")).label).toBe("Move MDF on B01");
+    // The riser tag asked for again where it stands changes nothing, and still names the riser tag.
+    expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "6,4", "--riser")).label).toBe("Move riser tag for MDF on B01");
     // --label stands the words apart; the reply names the step, never the words' spot.
     expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "22,12", "--label", "25,10")).label).toBe("Add leader");
   });

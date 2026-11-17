@@ -680,7 +680,7 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     if (action.label && !onLeader) return "Add leader";
     if (!action.label && onLeader) return "Remove leader";
     // A riser tag moved is still a riser tag: the closet's own tag stays where it was.
-    return (changed ?? spot).riser ? `Move riser tag for ${closet.name} on ${sheetName}` : `Move ${closet.name} on ${sheetName}`;
+    return (changed ?? spot).riser || (!changed && action.riser === true) ? `Move riser tag for ${closet.name} on ${sheetName}` : `Move ${closet.name} on ${sheetName}`;
   }
   if (action.type === "setDevicesField") {
     const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
