@@ -1,6 +1,6 @@
 import { keepKeysOn } from "../shell/keep-keys.ts";
 import "../styles/workflow.css";
-import { isBuiltinLayer, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor, layerHint, LAYER_ACP, LAYER_BUTTONS, LAYER_CAMERAS, LAYER_CLOCKS, LAYER_DATA, LAYER_DOORS, LAYER_INTERCOMS, LAYER_INTRUSION, LAYER_LENS, LAYER_MOTIONS, LAYER_PAGING, LAYER_RADIOS, LAYER_SENSORS, LAYER_SOLAR, LAYER_SWITCHES, LAYER_WAPS } from "../document/layers.ts";
+import { isBuiltinLayer, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor, layerHint, layerStateOf, LAYER_ACP, LAYER_BUTTONS, LAYER_CAMERAS, LAYER_CLOCKS, LAYER_DATA, LAYER_DOORS, LAYER_INTERCOMS, LAYER_INTRUSION, LAYER_LENS, LAYER_MOTIONS, LAYER_PAGING, LAYER_RADIOS, LAYER_SENSORS, LAYER_SOLAR, LAYER_SWITCHES, LAYER_WAPS } from "../document/layers.ts";
 import type { PlotViewport } from "../document/viewports.ts";
 import type { Layer, PlotDocument, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
@@ -11,6 +11,8 @@ import { layerFocus } from "./layer-move.ts";
 import { editDesk } from "./edit-command.ts";
 import { openLayerMenu, openDeleteLayer, runLayer } from "./layers-menu.ts";
 import { layerViewName, layerViewOf, setLayerPrint, setViewLayers, unisolateLayers } from "./layer-view.ts";
+import { bindLayerWalkKeys, closeLayerWalk, keepLayerWalk, layerWalkOn, pickWalkLayer, walkOrder } from "./layer-walk-ui.ts";
+import { closeLayerSetsMenu, openLayerSetsMenu } from "./layer-sets-menu.ts";
 
 /**
  * §2.5's Layers tab, grown to Rayon's Layers panel (workflow audit 8): a "+"
@@ -34,9 +36,9 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-/** The head's "+": Rayon's add-layer button. */
+/** The head's "+": Rayon's add-layer button, and More: saved Layer sets and Layer Walk (layer-sets-menu.ts). */
 export function layersAddButtonHtml(): string {
-  return `<button type="button" class="icon-btn" data-layer-add aria-label="Add a Layer" ${tipAttrs("Add a Layer")}>${icon("plus")}</button>`;
+  return `<button type="button" class="icon-btn" data-layer-sets aria-haspopup="menu" aria-expanded="false" aria-label="Layer sets and Layer Walk" ${tipAttrs("Layer sets and Layer Walk")}>${icon("more")}</button><button type="button" class="icon-btn" data-layer-add aria-label="Add a Layer" ${tipAttrs("Add a Layer")}>${icon("plus")}</button>`;
 }
 
 export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sheet }): string {
@@ -52,18 +54,28 @@ export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sh
   // the moment a Block lands on it.
   const onPage = new Set(input.document.devices.filter((d) => d.placement.kind === "placed" && d.placement.sheetId === input.sheet.id).map((d) => d.layerId));
   const folds = (layer: Layer): boolean => SYSTEM_LAYERS.has(layer.id) && !onPage.has(layer.id) && !picked.has(layer.id) && layerFocus.id !== layer.id
-    && !isLayerHidden(input.sheet.layerStates, layer.id) && !isLayerLocked(input.sheet.layerStates, layer.id);
-  const row = (layer: Layer): string => layerRowHtml(layer, input.sheet, input.document.layers, picked.has(layer.id), vp);
+    && !layerStateOf(input.sheet.layerStates, layer.id).hidden && !isLayerLocked(input.sheet.layerStates, layer.id);
+  const walk = layerWalkOn(input.sheet);
+  const walked = new Set(walk?.picked ?? []);
+  const row = (layer: Layer): string => layerRowHtml(layer, input.sheet, input.document.layers, picked.has(layer.id), vp, walk ? walked.has(layer.id) : null);
   const shown = input.document.layers.filter((layer) => !folds(layer));
   const folded = input.document.layers.filter(folds);
   const fold = folded.length === 0 ? "" : `<button type="button" class="layer-fold" data-layer-fold aria-expanded="${foldOpen}">${icon("chev", 14)}<span>Not on this Page (${folded.length})</span></button><div class="layer-fold-rows" data-layer-fold-rows${foldOpen ? "" : " hidden"}>${folded.map(row).join("")}</div>`;
   // The fold sits where the systems' Layers end, so the drawing Layers below keep their place.
   const lastSystem = shown.reduce((at, layer, i) => (SYSTEM_LAYERS.has(layer.id) ? i : at), -1);
   const rows = `${shown.slice(0, lastSystem + 1).map(row).join("")}${fold}${shown.slice(lastSystem + 1).map(row).join("")}`;
-  const head = `${isolationBarHtml(input.document, input.sheet)}${vp ? `<p class="layer-view-note" data-layer-view-note>${icon("viewEye", 14)}<span>Framed eye: hide in ${escapeAttr(layerViewName(input.sheet, vp))} only</span></p>` : ""}`;
+  const head = `${walk ? walkBarHtml(input.document, walk.picked) : isolationBarHtml(input.document, input.sheet)}${vp ? `<p class="layer-view-note" data-layer-view-note>${icon("viewEye", 14)}<span>Framed eye: hide in ${escapeAttr(layerViewName(input.sheet, vp))} only</span></p>` : ""}`;
   // The phone drawer hides the panel head, so the list carries its own add row there.
   const addRow = `<button type="button" class="layer-add-row" data-layer-add>${icon("plus", 14)}<span>New Layer</span></button>`;
-  return `${head}<div class="layer-list" data-layers role="list">${rows}</div>${addRow}`;
+  return `${head}<div class="layer-list${walk ? " is-walking" : ""}" data-layers role="list">${rows}</div>${addRow}`;
+}
+
+/** While he walks the Layers: what shows, and Keep or Close. Nothing in the job changes until Keep. */
+function walkBarHtml(document: PlotDocument, picked: readonly string[]): string {
+  const names = picked.map((id) => document.layers.find((layer) => layer.id === id)?.name ?? id);
+  const what = names.length === 0 ? "Walk: pick a Layer" : names.length === 1 ? `Walking: ${names[0]}` : `Walking: ${names.length} Layers`;
+  const tip = "Click a Layer to see it alone. Ctrl or Shift adds more. Up and Down step. Esc puts every Layer back.";
+  return `<div class="layer-iso-bar layer-walk-bar" data-layer-walk role="status" tabindex="-1" ${tipAttrs(tip)}><span>${escapeAttr(what)}</span><button type="button" class="p-btn is-ghost" data-layer-walk-keep ${picked.length === 0 ? "disabled" : ""}>Keep</button><button type="button" class="p-btn is-ghost" data-layer-walk-close>Close</button></div>`;
 }
 
 /** Each system's own Layer of Blocks: the ones that fold away on a Page with none of its Blocks. */
@@ -80,7 +92,7 @@ function isolationBarHtml(document: PlotDocument, sheet: Sheet): string {
   return `<div class="layer-iso-bar" data-layer-iso role="status"><span>Isolated: ${escapeAttr(what)}</span><button type="button" class="p-btn is-ghost" data-layer-uniso>Unisolate</button></div>`;
 }
 
-function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], picked: boolean, vp: PlotViewport | null): string {
+function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], picked: boolean, vp: PlotViewport | null, walkPicked: boolean | null): string {
   const hidden = isLayerHidden(sheet.layerStates, layer.id);
   const locked = isLayerLocked(sheet.layerStates, layer.id);
   const noPrint = isLayerNoPrint(layers, layer.id);
@@ -95,7 +107,7 @@ function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], pick
     ? `<button type="button" class="row-toggle layer-toggle" data-layer-view-hide="${escapeAttr(layer.id)}" aria-pressed="${viewHidden}" aria-label="${escapeAttr(viewLabel)}" title="${escapeAttr(viewLabel)}">${icon(viewHidden ? "viewEyeOff" : "viewEye", 14)}</button>`
     : "";
   return `
-    <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""} ${noPrint ? "is-noprint" : ""} ${viewHidden ? "is-view-hidden" : ""} ${focus}" role="listitem" data-layer-id="${escapeAttr(layer.id)}" data-builtin="${isBuiltinLayer(layer.id)}">
+    <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""} ${noPrint ? "is-noprint" : ""} ${viewHidden ? "is-view-hidden" : ""} ${walkPicked ? "is-walk-pick" : ""} ${focus}" role="listitem" data-layer-id="${escapeAttr(layer.id)}" data-builtin="${isBuiltinLayer(layer.id)}"${walkPicked ? ` aria-current="true"` : ""}>
       <button type="button" class="layer-pill" data-layer-color="${escapeAttr(layer.id)}" aria-label="Color of ${escapeAttr(layer.name)}" title="Color"><i class="pp-pill" style="background:${layerColor(layer.id, layers)}" aria-hidden="true"></i></button>
       <span class="layer-name"${hint ? ` data-layer-hint="${escapeAttr(hint)}"` : ""}>${escapeAttr(layer.name)}</span>
       ${viewToggle}
@@ -212,6 +224,19 @@ function bindReorder(): void {
   });
 }
 
+/** The head sits outside the list's slot and outlives its repaints, so its More button is bound once, on the page. */
+function bindLayerSetsButton(): void {
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks.__plotLayerSets) return;
+  marks.__plotLayerSets = true;
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-layer-sets]") : null;
+    if (!button) return;
+    if (button.getAttribute("aria-expanded") === "true") closeLayerSetsMenu();
+    else openLayerSetsMenu(button);
+  });
+}
+
 export function bindLayersPanel(input: {
   root: HTMLElement;
   onHide: (layerId: string, hidden: boolean) => void;
@@ -235,6 +260,13 @@ export function bindLayersPanel(input: {
       if (hint) name.dataset.tip = hint;
       else if (name.scrollWidth > name.clientWidth + 1) name.dataset.tip = name.textContent ?? "";
       else delete name.dataset.tip;
+    });
+    // Layer Walk: a click picks this Layer alone, Ctrl or Cmd adds or takes it off, Shift takes the run.
+    row.addEventListener("click", (event) => {
+      const layerId = row.dataset.layerId;
+      if (!layerId || !layerWalkOn(editDesk()?.sheet) || (event.target instanceof Element && event.target.closest("button, input"))) return;
+      pickWalkLayer(layerId, event.shiftKey ? "range" : event.ctrlKey || event.metaKey ? "toggle" : "only", walkOrder());
+      document.querySelector<HTMLElement>("[data-layer-walk]")?.focus({ preventScroll: true });
     });
     row.addEventListener("dblclick", (event) => {
       if (!input.onRename || (event.target instanceof Element && event.target.closest("button, input"))) return;
@@ -292,6 +324,10 @@ export function bindLayersPanel(input: {
     });
   });
   input.root.querySelector<HTMLButtonElement>("[data-layer-uniso]")?.addEventListener("click", () => unisolateLayers());
+  input.root.querySelector<HTMLButtonElement>("[data-layer-walk-keep]")?.addEventListener("click", () => keepLayerWalk());
+  input.root.querySelector<HTMLButtonElement>("[data-layer-walk-close]")?.addEventListener("click", () => closeLayerWalk());
+  bindLayerWalkKeys();
+  bindLayerSetsButton();
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-add]").forEach((button) => button.addEventListener("click", () => {
     const id = `layer-${crypto.randomUUID()}`;
     renameNext.id = id;

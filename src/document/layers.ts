@@ -381,7 +381,22 @@ export function layerStateOf(
   };
 }
 
+/**
+ * Layer Walk (layer-walk.ts) shows Layers for a look without writing to the job. While it runs, the walked Page's
+ * Layer settings, that one array, read through this map on the desk and in print alike. An edit to that Page's
+ * Layers makes a new array, so the walk stops showing by itself.
+ */
+let walkView: { readonly states: readonly SheetLayerState[]; readonly hidden: ReadonlyMap<string, boolean> } | null = null;
+
+export function setLayerWalkView(view: typeof walkView): void {
+  walkView = view;
+}
+
 export function isLayerHidden(states: readonly SheetLayerState[] | undefined, layerId: string): boolean {
+  if (walkView !== null && states === walkView.states) {
+    const hidden = walkView.hidden.get(layerId);
+    if (hidden !== undefined) return hidden;
+  }
   return layerStateOf(states, layerId).hidden;
 }
 
