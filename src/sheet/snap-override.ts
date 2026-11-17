@@ -13,6 +13,7 @@ export const SNAP_OVERRIDES: readonly { readonly kind: SnapOverride; readonly al
   { kind: "endpoint", alias: "END", label: "Endpoint" },
   { kind: "midpoint", alias: "MID", label: "Midpoint" },
   { kind: "intersection", alias: "INT", label: "Intersection" },
+  { kind: "apparent", alias: "APP", label: "Apparent intersection" },
   { kind: "center", alias: "CEN", label: "Center" },
   { kind: "gcenter", alias: "GCE", label: "Geometric center" },
   { kind: "quadrant", alias: "QUA", label: "Quadrant" },

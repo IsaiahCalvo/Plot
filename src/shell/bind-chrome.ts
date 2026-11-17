@@ -28,7 +28,7 @@ import { animateModeStrip } from "./mode-strip-motion.ts";
 import { syncTitleBlockExpand } from "../sheet/title-block-expand.ts";
 import { pickDevicesNow, showTitleField } from "../sheet/print-ui.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
-import { setPolarStep, toggleObjectTrack, togglePolarTrack, toggleOrtho } from "./tracking-toggles.ts";
+import { setPolarSnapStep, setPolarStep, toggleObjectTrack, togglePolarSnap, togglePolarTrack, toggleOrtho, toggleRelativePolar } from "./tracking-toggles.ts";
 
 /**
  * Everything the chrome listens to, plus the one function that puts W1's own
@@ -231,6 +231,22 @@ function onChromeClick(event: MouseEvent): void {
 
   if (hit("[data-ortho-toggle]")) {
     toggleOrtho();
+    return;
+  }
+
+  if (hit("[data-polar-relative-toggle]")) {
+    toggleRelativePolar();
+    return;
+  }
+
+  if (hit("[data-polar-snap-toggle]")) {
+    togglePolarSnap();
+    return;
+  }
+
+  const snapStep = hit("[data-polar-snap-step]");
+  if (snapStep) {
+    setPolarSnapStep(Number(snapStep.dataset.polarSnapStep));
     return;
   }
 

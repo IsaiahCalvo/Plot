@@ -1,4 +1,4 @@
-import { DEFAULT_POLAR_DEG, POLAR_STEPS, trackingSettings, type ToolSettings } from "../document/tool-settings.ts";
+import { DEFAULT_POLAR_DEG, DEFAULT_POLAR_SNAP_STEP, POLAR_SNAP_FEET, POLAR_STEPS, trackingSettings, type ToolSettings } from "../document/tool-settings.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { showStatus } from "./contracts.ts";
 import { keyText } from "./keymap.ts";
@@ -57,4 +57,33 @@ export function toggleOrtho(): void {
   const now = trackingSettings(settings);
   setToolSettings(withTracking(settings, { ...now, ortho: !now.ortho, polarTrack: now.ortho && now.polarTrack }));
   sayState("Ortho", !now.ortho, keyText("ortho"));
+}
+
+/**
+ * Polar guides measured from the line just drawn, CADCraft's relative polar: a run that follows an
+ * angled wall gets its square and 45° turns off that wall. Turning it on turns polar tracking on.
+ */
+export function toggleRelativePolar(): void {
+  const settings = toolSettings();
+  const now = trackingSettings(settings);
+  const { polarRelative: _r, ...rest } = settings;
+  const on = !now.polarRelative;
+  setToolSettings(withTracking({ ...rest, ...(on ? { polarRelative: true as const } : {}) }, { ...now, polarTrack: on || now.polarTrack, ortho: on ? false : now.ortho }));
+  showStatus.peek()?.(on ? "Polar angles now start from the last line you drew" : "Polar angles now start from the page");
+}
+
+/** PolarSnap: on a guide the pointer steps by the picked length. */
+export function togglePolarSnap(): void {
+  const settings = toolSettings();
+  const { polarSnap: _s, ...rest } = settings;
+  const on = settings.polarSnap !== true;
+  setToolSettings({ ...rest, ...(on ? { polarSnap: true as const } : {}) });
+  showStatus.peek()?.(on ? "The pointer now steps along guides" : "The pointer now slides freely along guides");
+}
+
+/** A PolarSnap step from the menu; picking one turns the steps on. */
+export function setPolarSnapStep(step: number): void {
+  if (!(Number.isInteger(step) && step >= 0 && step < POLAR_SNAP_FEET.length)) return;
+  const { polarSnapStep: _p, ...rest } = toolSettings();
+  setToolSettings({ ...rest, polarSnap: true, ...(step !== DEFAULT_POLAR_SNAP_STEP ? { polarSnapStep: step } : {}) });
 }
