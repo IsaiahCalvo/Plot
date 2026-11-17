@@ -377,7 +377,7 @@ function rowsHtml(rows: readonly Row[]): string {
     .map((row) => {
       if (row.kind === "rule") return `<div class="menu-rule" role="separator"></div>`;
       if (row.kind === "sub") return `<button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-canvas-sub="${row.id}"><span>${escapeHtml(row.label)}</span>${icon("chev", 12)}</button>`;
-      return `<button type="button" class="menu-item" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}>${row.icon ? icon(row.icon) : space}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
+      return `<button type="button" class="menu-item${row.id === "delete" ? " is-danger" : ""}" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}>${row.icon ? icon(row.icon) : space}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
     })
     .join("");
 }

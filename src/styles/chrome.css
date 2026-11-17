@@ -3192,7 +3192,9 @@ svg {
 
 /* The word "Delete" in a menu wears danger-text, as in Survey (KAL-792,
    suite colour table). */
-#app .menu-item[data-canvas-item="delete"]:not(:disabled),
-.canvas-menu .menu-item[data-canvas-item="delete"]:not(:disabled) {
+/* A class, not the row's data hook: a style rule that reads a data hook keeps it
+   on a menu's fading copy (leave-fade.ts), so the copy answered to the hook too. */
+#app .menu-item.is-danger:not(:disabled),
+.canvas-menu .menu-item.is-danger:not(:disabled) {
   color: var(--error-text);
 }
