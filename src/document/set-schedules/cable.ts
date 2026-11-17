@@ -41,6 +41,7 @@ import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts
 import { exitReaderCableCodes } from "../exit-readers.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
+import { headSwitchOf } from "../systems/paging-head-switch.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { panelAtDoor, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
@@ -163,10 +164,12 @@ const POWER_HOME = /power supply|\blps\b|power distribution/i;
  * (ACP-1-01); lock power names the supply in that panel. Anything else keeps
  * the Typical's words (PoE Switch (By Others)).
  */
-/** An amplifier on the paging head end's own switch reads "PA-1-01 TL-SG1016PE port 7" (CLI-E2E-2). */
+/** An amplifier on the paging head end's own switch reads "PA-1-01 TL-SG1016PE port 7" (CLI-E2E-2), or the switch its row buys ("ADT1531", Amity). */
 function onPagingHead(host: SetScheduleHost, device: Device, text: string): string {
   const head = pagingHeadFor(host as unknown as LandHost, device);
-  return head && text.startsWith(`${head.name} port `) ? text.replace(`${head.name} port `, `${head.name} TL-SG1016PE port `) : text;
+  if (!head || !text.startsWith(`${head.name} port `)) return text;
+  const model = headSwitchOf(typicalOfDevice(host as never, head)).model;
+  return text.replace(`${head.name} port `, `${head.name} ${model} port `);
 }
 
 /** Each host's paging zones, read once per layout pass. */

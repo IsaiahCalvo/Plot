@@ -720,7 +720,23 @@ function typedAs(typical: Typical, wiring: TypicalSpec, drawn: PartSpec, as: str
   const same = row && row.partNumber.trim().toUpperCase() === partNumber.toUpperCase();
   const description = same ? row.description.trim() : rowWords(drawn).description.trim();
   const keyText = [same ? row.maker.trim() || maker : maker, description, partNumber].filter(Boolean).join(", ");
-  return { ...drawn, productId: as, keyText };
+  return { ...drawn, productId: as, keyText, ...namedAs(drawn, description, as) };
+}
+
+/**
+ * The drawn part's name lines when they name the old product, as "16-Port Switch, 8 PoE+" over "(TP-Link
+ * TL-SG1016PE)": the new product's words over "(Bogen ADT1531)". The drawing kept the old switch's name under an
+ * ADT1531 row (Amity, blind test round 4 gap 2). Lines that name no product stay his.
+ */
+function namedAs(drawn: PartSpec, description: string, as: string): Pick<PartSpec, "nameLines"> | Record<string, never> {
+  const lines = drawn.nameLines ?? [];
+  const old = (drawn.productId ?? "").replace(/\s*\(by others\)\s*$/i, "").trim();
+  const model = old.split(/\s+/).pop() ?? "";
+  const at = model ? lines.findIndex((line) => line.includes(model)) : -1;
+  if (at < 0) return {};
+  const named = lines[at]!.includes(old) ? lines[at]!.split(old).join(as) : lines[at]!.split(model).join(as.split(/\s+/).pop() ?? as);
+  // The words above the product line describe the old product; the row's words describe the new one.
+  return { nameLines: [...(description && at > 0 ? [description] : lines.slice(0, at)), named, ...lines.slice(at + 1)] };
 }
 
 function libraryPartNamed(parts: readonly LibraryPart[], name: string, drawn: PartSpec, typicals: readonly Typical[] = []): PartSpec {

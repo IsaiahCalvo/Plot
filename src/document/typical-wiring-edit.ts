@@ -130,7 +130,7 @@ function applyCableEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
         const to = next.terminals.find((t) => t.role === old.role && !used.has(t.name) && !landed.has(t.name));
         if (to) used.add(to.name), moved.set(old.name, to.name);
       }
-      const replaced = withPart(spec, next);
+      const replaced = withCabinetWords(withPart(spec, next), part, next);
       if (moved.size === 0) return replaced;
       return {
         ...replaced,
@@ -154,4 +154,30 @@ function applyCableEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
     default:
       throw new WiringError(`Unknown wiring edit ${(edit as { op: string }).op}`);
   }
+}
+
+/** "TL-SG1016PE" from "TP-Link TL-SG1016PE": the model is the product's last word. */
+const modelOf = (part: PartSpec): string => (part.productId ?? "").replace(/\s*\(by others\)\s*$/i, "").trim().split(/\s+/).pop() ?? "";
+
+/**
+ * A cabinet elevation names each board by its model ("TL-SG1016PE"). A swapped part's board takes the new model, so
+ * the elevation never names the part it no longer draws (Amity, blind test round 4 gap 2: an ADT1531 swapped in still
+ * read TL-SG1016PE).
+ */
+function withCabinetWords(spec: TypicalSpec, was: PartSpec, now: PartSpec): TypicalSpec {
+  const ctx = spec.context;
+  const from = modelOf(was);
+  const to = modelOf(now);
+  if (ctx.kind !== "av" || !from || !to || from === to) return spec;
+  let changed = false;
+  const views = ctx.views.map((view) => {
+    if (!view.layout) return view;
+    const layout = view.layout.map((row) => row.map((board) => {
+      if (board.part !== was.id || !board.words.includes(from)) return board;
+      changed = true;
+      return { ...board, words: board.words.split(from).join(to) };
+    }));
+    return { ...view, layout };
+  });
+  return changed ? { ...spec, context: { ...ctx, views } } : spec;
 }
