@@ -89,6 +89,7 @@ import {
   type PlotDocument,
   type PlotSelection,
   type PatchingClashResolution,
+  type PatchingCopyRow,
   type PatchingExcelRow,
   type PatchingField,
   type ScheduleClashChoice,
@@ -4665,7 +4666,7 @@ window.addEventListener("focus", () => {
 });
 
 /** The job's Excel being applied: its rows (the same list goes through the clash prompt) and its stamp. */
-let jobExcelApplying: { rows: readonly PatchingExcelRow[]; stamp: string; path: string } | null = null;
+let jobExcelApplying: { rows: readonly PatchingExcelRow[]; stamp: string; path: string; baseline?: readonly PatchingCopyRow[] } | null = null;
 
 async function applyJobPatchingExcel(): Promise<void> {
   if (!state.document || !state.openPath) {
@@ -4674,14 +4675,14 @@ async function applyJobPatchingExcel(): Promise<void> {
     return;
   }
   try {
-    const payload = await api<{ path: string; bytesBase64: string; stamp?: string; ids?: Record<string, string> }>(
+    const payload = await api<{ path: string; bytesBase64: string; stamp?: string; ids?: Record<string, string>; copies?: PatchingCopyRow[] }>(
       `/api/plots/patching-xlsx?path=${encodeURIComponent(state.openPath)}`,
     );
     const binary = atob(payload.bytesBase64);
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
     // Each row follows the Device Plot wrote it for, through a renumber since (bughunt 30).
     const rows = withWroteFor(await parsePatchingXlsx(bytes), payload.ids);
-    jobExcelApplying = payload.stamp ? { rows, stamp: payload.stamp, path: state.openPath } : null;
+    jobExcelApplying = payload.stamp ? { rows, stamp: payload.stamp, path: state.openPath, ...(payload.copies ? { baseline: payload.copies } : {}) } : null;
     await applyPatchingRows(rows);
   } catch (error) {
     if (!(error instanceof PatchingClashError)) {
@@ -4755,10 +4756,12 @@ async function applyPatchingRows(
   }));
   try {
     const rooms = await planRoomsOf(state.document);
-    const report = applyPatchingExcelOn({ document: state.document, rows, resolutions, blocks, rooms: autoRoomsFor(state.document, rooms) }).report;
+    // The job's Excel is weighed against the cells Plot wrote into it, not the last export (bughunt nov17).
+    const baseline = jobExcelApplying?.rows === rows ? jobExcelApplying.baseline : undefined;
+    const report = applyPatchingExcelOn({ document: state.document, rows, resolutions, blocks, rooms: autoRoomsFor(state.document, rooms), baseline }).report;
     state.document = applyTracked({
       document: state.document,
-      action: { type: "applyPatchingExcel", rows, resolutions, blocks, rooms },
+      action: { type: "applyPatchingExcel", rows, resolutions, blocks, rooms, ...(baseline ? { baseline } : {}) },
     });
     state.clashPrompt = null;
     state.pendingScheduleRows = null;

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { importSummary } from "../document/excel-import.ts";
-import { acknowledgePatchingExcel, patchingExcelIds, revisionOf, writePatchingSidecar } from "../document/plot-store.ts";
+import { acknowledgePatchingExcel, patchingExcelCopies, patchingExcelIds, revisionOf, writePatchingSidecar } from "../document/plot-store.ts";
 import { applyPatchingExcelOn, isPatchingField, parsePatchingXlsx, PatchingClashError, patchingXlsxPathFor, PATCHING_FIELD_LABEL, withWroteFor, type PatchingClash, type PatchingClashResolution } from "../document/patching.ts";
 import { autoRoomsFor } from "../document/auto-location.ts";
 import { planRoomsCli } from "./plan-rooms-cli.ts";
@@ -55,19 +55,21 @@ export async function patchingApply(ctx: Ctx, args: Args) {
   // A Location cell that still says the room Plot wrote (a Zone, or the room the PDF plan names) is not a typed one.
   const planRooms = await planRoomsCli(job.document);
   const rooms = autoRoomsFor(job.document, planRooms);
+  // The cells as Plot last wrote them: a cell only he changed is his, not a clash (bughunt nov17).
+  const baseline = patchingExcelCopies(job.path) ?? undefined;
   // A trial first, as the desk does: a clash stops here, before the backups or the job change.
   let resolutions: PatchingClashResolution[] | undefined;
   let report;
   try {
-    report = applyPatchingExcelOn({ document: job.document, rows, blocks, rooms }).report;
+    report = applyPatchingExcelOn({ document: job.document, rows, blocks, rooms, baseline }).report;
   } catch (error) {
     if (!(error instanceof PatchingClashError)) throw error;
     if (!keep) throw new AgentError(clashText(error.clashes));
     resolutions = error.clashes.map((c) => ({ tag: c.tag, field: c.field, choice: keep !== "excel" ? ("keep-mine" as const) : ("take-excel" as const) }));
-    report = applyPatchingExcelOn({ document: job.document, rows, blocks, resolutions, rooms }).report;
+    report = applyPatchingExcelOn({ document: job.document, rows, blocks, resolutions, rooms, baseline }).report;
   }
   const dryRun = bool(args, "dry-run");
-  const result = applySteps(job, [{ type: "applyPatchingExcel", rows, rooms: planRooms, ...(resolutions ? { resolutions } : {}), ...(Object.keys(blocks).length ? { blocks } : {}) }], { label: flag(args, "label") ?? "Apply the job's Excel", dryRun });
+  const result = applySteps(job, [{ type: "applyPatchingExcel", rows, rooms: planRooms, ...(resolutions ? { resolutions } : {}), ...(Object.keys(blocks).length ? { blocks } : {}), ...(baseline ? { baseline } : {}) }], { label: flag(args, "label") ?? "Apply the job's Excel", dryRun });
   const { document: _document, excel: _kept, ...step } = result as typeof result & { excel?: string };
   let backup: string | undefined;
   if (!dryRun) {
