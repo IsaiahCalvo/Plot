@@ -1,5 +1,5 @@
 import type { Underlay } from "../document/model.ts";
-import { decodeUnderlayBytes } from "../document/underlay.ts";
+import { underlayPdfData } from "../document/plan-marks.ts";
 import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
@@ -43,8 +43,7 @@ export function holdUnderlayDetail(): void {
 function pdfFor(key: string, underlay: Underlay) {
   if (doc?.key !== key) {
     void doc?.pdf.then((pdf) => pdf.destroy()).catch(() => undefined);
-    const data = decodeUnderlayBytes(underlay.source.bytesBase64).slice();
-    doc = { key, pdf: pdfjs.getDocument({ data, disableAutoFetch: true, disableStream: true }).promise };
+    doc = { key, pdf: underlayPdfData(underlay).then((data) => pdfjs.getDocument({ data, disableAutoFetch: true, disableStream: true }).promise) };
   }
   return doc.pdf;
 }

@@ -9,6 +9,8 @@ import { paperTagsFor } from "../document/print-devices.ts";
 import { planTextNow } from "../document/plan-text-read.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { isLayerHidden } from "../document/layers.ts";
+import { shownUnderlay } from "../document/plan-marks.ts";
+import { watchPdfMarks } from "./desk-pdf-marks.ts";
 import { paneSheetStyles } from "./split-pane-styles.ts";
 import { samePaper } from "./split-pane-paper.ts";
 
@@ -71,6 +73,7 @@ export class SetPage {
     paper.className = "ws-paper";
     this.el.append(paper);
     this.root = paper.attachShadow({ mode: "open" });
+    watchPdfMarks(this.root);
     this.root.adoptedStyleSheets = pageStyles();
     this.root.innerHTML = `<div id="app"><div class="app is-desk has-project has-sheet sp-app"><div class="desk sp-desk" data-desk="sheet" data-focus="sheet" data-tool="select"><div class="sp-world"></div></div></div></div>`;
     this.view = this.root.querySelector<HTMLElement>(".sp-desk")!;
@@ -158,7 +161,7 @@ export class SetPage {
     this.view.style.setProperty("--desk-zoom", String(zoom));
     this.view.querySelector<HTMLElement>("[data-viewport-world]")?.style.setProperty("--plan-zoom", "1");
     const host = this.world.querySelector<HTMLElement>("[data-underlay-host]");
-    const underlay = sheet.viewport.underlay;
+    const underlay = shownUnderlay(sheet);
     if (host && underlay && !isLayerHidden(sheet.layerStates, underlay.layerId)) {
       if (keep && keep.dataset.underlayKey) host.append(keep);
       void paintUnderlay(host, underlay).then(() => this.thumbUnderlay(zoom));
@@ -209,7 +212,7 @@ export class SetPage {
   /** The plan drawn sharp for the zoom on screen; only for a page in view. */
   sharpen(document: PlotDocument): void {
     const sheet = findSheet(document, this.sheetId);
-    if (sheet && this.painted && this.el.isConnected) refreshUnderlayDetail(this.view, sheet.viewport.underlay);
+    if (sheet && this.painted && this.el.isConnected) refreshUnderlayDetail(this.view, shownUnderlay(sheet));
   }
 
   /** The Device under a client point, if any. */

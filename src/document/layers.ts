@@ -46,6 +46,13 @@ export const LAYER_UNDERLAY = "layer-underlay";
  * own colors, on the desk and in print (pdf-marks.ts), and hide with the plan when the Underlay is off.
  */
 export const LAYER_CUSTOMER_MARKS = "layer-customer-marks";
+/**
+ * Plan marks (KAL-685): the old set's symbols, tags, arrows and notes a flattened Visio PDF draws over its floor
+ * plan picture as colored shapes and words (pdf-drawn-marks.ts). Display only, shown by default: off, the plan
+ * shows and prints with only its pictures and plain lines, on the desk and in print. A plan with no big picture
+ * (a CAD line drawing) is left as it is.
+ */
+export const LAYER_PLAN_MARKS = "layer-plan-marks";
 export const LAYER_SHAPES = "layer-shapes";
 /** Revision clouds, Wipeouts and pictures, split off Annotations (layers-gap.md): each a real Layer of its own. */
 export const LAYER_CLOUDS = "layer-clouds";
@@ -99,6 +106,7 @@ export const LAYER_SCHEDULE_TABLE = "layer-schedule-table";
 /** What a built-in Layer covers when that is not plain from its name, for its row's hover hint. */
 const LAYER_HINTS: { readonly [layerId: string]: string } = {
   [LAYER_CUSTOMER_MARKS]: "The marks someone drew on the plan's PDF, like dots, clouds and comments. They show and print in their own colors over the plan.",
+  [LAYER_PLAN_MARKS]: "The symbols, tags and notes an old set drew over its floor plan picture. Turn it off to keep only the plan. A plan drawn all in lines is left as it is.",
   [LAYER_SCHEDULE_TABLE]: "Hides a schedule table you placed on a plan page. A schedule page always prints its table. To leave that page out, turn off In the set.",
 };
 
@@ -165,7 +173,7 @@ const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_
 
 /** Layers that hold no items, so nothing can be moved onto them. */
 export function isDisplayOnlyLayer(layerId: string): boolean {
-  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_CUSTOMER_MARKS || layerId === LAYER_TAGS || layerId === LAYER_VIEWS || layerId === LAYER_SCHEDULE_TABLE || layerId === LAYER_PLAN_FURNITURE || STATUS_LAYERS.has(layerId);
+  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_CUSTOMER_MARKS || layerId === LAYER_PLAN_MARKS || layerId === LAYER_TAGS || layerId === LAYER_VIEWS || layerId === LAYER_SCHEDULE_TABLE || layerId === LAYER_PLAN_FURNITURE || STATUS_LAYERS.has(layerId);
 }
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
@@ -216,6 +224,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_NOTES, name: "Keynotes" },
     { id: LAYER_MARKERS, name: "Keynote symbols" },
     { id: LAYER_UNDERLAY, name: "Underlay" },
+    { id: LAYER_PLAN_MARKS, name: "Plan marks" },
     { id: LAYER_CUSTOMER_MARKS, name: "Customer marks" },
     { id: LAYER_SHAPES, name: "Annotations" },
     { id: LAYER_CLOUDS, name: "Clouds" },
@@ -267,6 +276,7 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_NOTES]: "#4b5563",
   [LAYER_MARKERS]: "#dc2626",
   [LAYER_UNDERLAY]: "#7b8290",
+  [LAYER_PLAN_MARKS]: "#7b8290",
   [LAYER_CUSTOMER_MARKS]: "#dc2626",
   [LAYER_SHAPES]: "#131313",
   [LAYER_CLOUDS]: "#dc2626",

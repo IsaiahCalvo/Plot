@@ -194,6 +194,7 @@ export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
 import { bindUnderlayFiles, syncUnderlayDisplay, underlayHostClip } from "./desk-underlay.ts";
 import { pdfMarksLayerHtml } from "./desk-pdf-marks.ts";
+import { shownUnderlay } from "../document/plan-marks.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 export type DeskCamera = {
@@ -1283,7 +1284,7 @@ export function bindDesk(input: {
     holdUnderlayDetail();
     window.clearTimeout(sharpenTimer);
     sharpenTimer = window.setTimeout(() => {
-      if (desk.isConnected) refreshUnderlayDetail(desk, live.sheet.viewport.underlay);
+      if (desk.isConnected) refreshUnderlayDetail(desk, shownUnderlay(live.sheet));
     }, SHARPEN_MS);
   };
   // A plan just drawn sharpens as a resting zoom does, so the first look at fit zoom keeps its thin lines.
