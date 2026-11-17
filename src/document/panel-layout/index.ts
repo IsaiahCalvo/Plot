@@ -1,6 +1,8 @@
 import { deviceField } from "../device.ts";
 import { placeFreeOverrides } from "../overrides.ts";
 import { homeClosetOf } from "../links/closets.ts";
+import { setDoorLandingCloset } from "../closet-homes.ts";
+import { tiesFireAlarm } from "../fire-alarm-tie.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
@@ -159,7 +161,7 @@ export function panelJob(host: PanelHost): PanelJob {
     doors: ported.filter((door) => landed.get(door.id) === panel),
     added: addedToExisting(panel, ported.filter((door) => landed.get(door.id) === panel), hands.get(panel.device.id)?.added ?? []),
   }));
-  const builds = panels.filter((panel) => !isExisting(panel.device)).map((panel) =>
+  const builds = panels.filter((panel) => !isExisting(panel.device)).map((panel) => withFireTie(host,
     buildPanel(
       panel,
       ported.filter((door) => landed.get(door.id) === panel),
@@ -169,7 +171,7 @@ export function panelJob(host: PanelHost): PanelJob {
       }),
       hands.get(panel.device.id) ?? null,
       issued,
-    ),
+    )),
   );
   // Each controller learns the subpanel enclosures on its RS-485, for its page's notes.
   // The subpanels' addresses go on after the controller's own MR52s, so none repeats on the one bus.
@@ -285,6 +287,44 @@ export function panelJob(host: PanelHost): PanelJob {
   cache = { key, job };
   return job;
 }
+
+/** A panel whose doors take no fire alarm tie-in says so on its page (KAL-699 gap 17). */
+function withFireTie(host: PanelHost, build: PanelBuild): PanelBuild {
+  const doors = build.landings.map((landing) => landing.door.lead);
+  return doors.length > 0 && !tiesFireAlarm(host, doors) ? { ...build, noFireTie: true } : build;
+}
+
+/** Each door's member Devices to the closet its panel hangs in, worked out once per panel job. */
+const landingClosets = new WeakMap<PanelJob, { readonly doors: Map<string, string>; readonly panelClosets: Set<string> }>();
+let landingBusy = false;
+
+/**
+ * Homing asks where a door lands, so its cable runs to that panel's closet (KAL-699 gap 5). Only a whole job can say:
+ * a host with no closets or links gets no answer. Asked while the panel job is being worked out, it gives none.
+ */
+setDoorLandingCloset((host, device) => {
+  const job = host as Partial<PanelHost> & { readonly closets?: unknown };
+  if (landingBusy || !Array.isArray(job.devices) || !job.stencil || !job.typicals || !job.sections || !Array.isArray(job.closets) || job.closets.length < 2) return undefined;
+  landingBusy = true;
+  try {
+    const panels = panelJob(host as PanelHost);
+    let known = landingClosets.get(panels);
+    if (!known) {
+      known = { doors: new Map(), panelClosets: new Set() };
+      for (const build of panels.builds) {
+        const closet = homeClosetOf(host as never, build.panel.device)?.closet.id;
+        if (!closet) continue;
+        known.panelClosets.add(closet);
+        for (const landing of build.landings) for (const member of landing.door.members) known.doors.set(member.id, closet);
+      }
+      landingClosets.set(panels, known);
+    }
+    const closetId = known.doors.get(device.id);
+    return closetId ? { closetId, panelClosets: known.panelClosets } : undefined;
+  } finally {
+    landingBusy = false;
+  }
+});
 
 /** "Panel Type A", for an enclosure, or null when it has none. */
 export function panelTypeOf(job: PanelJob, panelTag: string): PanelType | null {

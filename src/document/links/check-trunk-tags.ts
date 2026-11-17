@@ -3,6 +3,7 @@ import { deviceById } from "../device-index.ts";
 import { tagBuildingOf } from "../tag-buildings.ts";
 import { cableRunsOf } from "../set-schedules/cable.ts";
 import { deviceChains } from "../set-schedules/device-chain.ts";
+import { BOOSTER_COAX } from "../set-schedules/coax-rows.ts";
 import { finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
 import { runsOf, type CableRun } from "./types.ts";
 
@@ -38,7 +39,8 @@ export function trunkTagFindings(host: CheckHost, countWord: (n: number) => stri
   const chains = deviceChains(host as never);
   const tags = new Map<string, { tag: string; deviceIds: string[] }>();
   for (const row of cableRunsOf(host as never)) {
-    if (!COAX.test(row.code) || !(chains.heads.has(row.deviceId) || chains.antennas.has(row.deviceId))) continue;
+    // The donor runs print on their own outdoor coax (J3, KAL-698): their tags are checked with the trunk's.
+    if (!BOOSTER_COAX.test(row.code) || !(chains.heads.has(row.deviceId) || chains.antennas.has(row.deviceId))) continue;
     const tag = row.tag.trim();
     if (!tag) continue;
     const owner = deviceById(host.devices, row.deviceId);

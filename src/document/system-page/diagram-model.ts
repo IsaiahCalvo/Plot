@@ -1,3 +1,5 @@
+import { fireAlarmSetting, tiesFireAlarm } from "../fire-alarm-tie.ts";
+import { readerSwapOnly } from "../door-takeover.ts";
 import { findCableType, type CableType } from "../cable-types.ts";
 import { deviceHome, deviceSystem, farEndRadio, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { closetContentsOf, closetSettingOf, closetSwitchByOthers } from "../closet-network.ts";
@@ -578,12 +580,15 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     if ([...ties.values()].some((one) => [one.from, one.to].sort().join(">") === pair && one.title === rule.title)) return;
     ties.set(`tie|${pair}|${rule.title}`, { key: `tie|${pair}|${rule.title}`, from, to, title: rule.title, words: rule.words });
   };
+  // The job's fire alarm tie-in: a takeover keeps the release it has, so its doors tie in nothing new (KAL-699 gap 17).
+  const fireDoors = facts.filter((fact) => fact.system === "access" && FIRE_RELEASE.test(fact.typical?.operation.fireAlarm ?? ""));
+  const fireTie = fireDoors.length > 0 && tiesFireAlarm(host, fireDoors.map((fact) => fact.device));
   for (const fact of facts) {
     for (const cable of fact.typical?.wiring?.cables ?? []) {
       const rule = cable.home ? TIE_RULES.find((one) => one.test.test(cable.home!)) : undefined;
       if (rule) tie(fact, rule, cable.home!);
     }
-    if (fact.system === "access" && FIRE_RELEASE.test(fact.typical?.operation.fireAlarm ?? "")) tie(fact, FIRE_TIE, "");
+    if (fireTie && fireDoors.includes(fact) && (fireAlarmSetting(host) === "yes" || !readerSwapOnly(fact.device))) tie(fact, FIRE_TIE, "");
   }
   const tied = [...ties.values()];
 

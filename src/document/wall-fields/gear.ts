@@ -16,6 +16,7 @@ import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
 import { currentRows, injectorsOnUps } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
+import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { pagingPlan, pairedAmpCabinet } from "../gear-model/paging-feeds.ts";
 import type { HeadEndBox } from "../gear-model/head-ends.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
@@ -128,6 +129,8 @@ export type ClosetGear = {
   readonly noChannel?: readonly { readonly deviceId: string; readonly tag: string }[];
   /** Plot's boxes he hid: drawn nowhere, listed so he can show them again. */
   readonly hidden?: readonly GearItem[];
+  /** Every panel here has doors that take no fire alarm tie-in (fire-alarm-tie.ts): no tie-in box on the wall. */
+  readonly noFireTie?: true;
   /** Door cables that come in over the backbone from another closet to land on a panel here (bughunt 17). */
   readonly arriving?: readonly { readonly from: string; readonly runs: readonly { readonly code: string; readonly count: number }[] }[];
 };
@@ -464,7 +467,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   if (lens) lensRuns(host, closet, lens, runs);
   const noChannel = speakerPlan.noChannel.map((d) => ({ deviceId: d.id, tag: d.name }));
   const arriving = closet.implicit ? [] : arrivingOver(host as unknown as RiserHost, closet.key).map((item) => ({ from: modelClosetText(item.from, closetPlanOf(host as never).closets), runs: item.cables.map((cable) => ({ code: host.cableTypes.find((type) => type.id === cable.cableTypeId)?.code ?? "", count: cable.count })).filter((run) => run.code) }));
-  const out = { closet, wall, rack, ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
+  // Panels whose doors take no fire alarm tie-in draw no "Fire Alarm Tie-In (by others)" box (KAL-699 gap 17).
+  const fireBuilds = panelJob((host.sections ? host : { ...host, sections: [] }) as unknown as PanelHost).builds.filter((build) => closet.headEnds.some((device) => device.id === build.panel.device.id));
+  const noFireTie = fireBuilds.length > 0 && fireBuilds.every((build) => build.noFireTie);
+  const out = { closet, wall, rack, ...(noFireTie ? { noFireTie: true as const } : {}), ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);

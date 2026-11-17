@@ -9,6 +9,7 @@ import { drawingNumber } from "../sheet.ts";
 import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceBuilding, deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
 import { FAR_RADIO_TO } from "../radio-words.ts";
+import { REMOTE_INTERFACE_TO, wirelessLinkOf } from "../door-wireless-link.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
@@ -33,6 +34,7 @@ import {
   type SetTable,
 } from "./table.ts";
 import { findCableType, isExistingCable, type CableType } from "../cable-types.ts";
+import { readerSwapOnly } from "../door-takeover.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
@@ -49,7 +51,7 @@ import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../syste
 import { planScaleOf } from "../pathways.ts";
 import { loopLinks, loopRunNumbers, type LoopLink } from "./paging-loop.ts";
 import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
-import { donorRuns, oneTrunkRun } from "./coax-rows.ts";
+import { BOOSTER_COAX, donorRuns, oneTrunkRun } from "./coax-rows.ts";
 import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { speakerHead } from "../links/resolve.ts";
@@ -99,15 +101,19 @@ export type CableRun = {
   readonly pathway: string;
   /** Furnished and pulled by others (the Typical's cable says so): no cable to buy. */
   readonly byOthers?: true;
+  /** Already in the walls: its Cable Type is marked existing, or its Device is a takeover door that keeps its wiring (KAL-699). */
+  readonly existing?: true;
   /**
    * A 70 V line that loops in from the speaker before it (paging-loop.ts): the amplifier channel and closet its zone
    * rides, which the AV and Paging Schedule names as its termination, while "To" names the speaker before it.
    */
   readonly feed?: { readonly to: string; readonly closet: string };
+  /** A booster's donor run: the donor part it starts at in the head end's Typical ("DON2"; coax-rows.ts). */
+  readonly donorPart?: string;
 };
 
 /** What a row adds once its run and closet are known. */
-type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd" | "asked">;
+type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd" | "asked" | "existing">;
 
 /** The codes a composite Cable Type stands for ("L1, L2, L3, L4"), or null when it is a plain cable. */
 export function compositeParts(host: SetScheduleHost, code: string): string[] | null {
@@ -439,13 +445,16 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   // Cable already in the walls is bought and pulled by no one: a guess at its length says nothing, so the row
   // prints none, even where a drawn home run passes its Device (Clifton: three reused cables read 52 to 71 ft off a
   // route drawn for the new ones). A length he typed still shows (Alpine gap 20: six reused cables read 20 to 245 ft).
-  if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId))) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED };
-  if (typed === null) return where;
+  // A takeover door keeps the old panel's wiring and lands it on the new one: no new run (Mt Holly, KAL-699 gap 2: 285 ft estimates).
+  const reused = readerSwapOnly(device) || (!!run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId)));
+  const flag = reused ? { existing: true as const } : {};
+  if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && reused) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED, existing: true };
+  if (typed === null) return { ...where, ...flag };
   // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
   // A typed length answers the TBD a verify-in-field closet owes: Issue said "4 cables print TBD" beside 200 ft (Beaufort, hub job 111 gap 8).
   const { tbd: _owed, ...known } = where;
   void _owed;
-  return { ...known, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
+  return { ...known, ...flag, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
 }
 
 /** The Length of a cable whose closet is still to be found (a closet marked verify in field). */
@@ -551,7 +560,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
       return {
         ...base,
-        ...(atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(device, typical, cable ?? goes) ?? where),
+        ...(readerSwapOnly(device) ? where : atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(device, typical, cable ?? goes) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
@@ -675,8 +684,8 @@ function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
 function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[]): CableRun[] {
   const typical = typicalOf(host, device);
   const wiring = typical?.wiring;
-  const coax = (wiring?.cables ?? []).filter((cable) => /^J2$/i.test(cable.code) && cable.from && cable.plugTo);
-  const at = runs.findIndex((run) => /^J2$/i.test(run.code));
+  const coax = (wiring?.cables ?? []).filter((cable) => BOOSTER_COAX.test(cable.code) && cable.from && cable.plugTo);
+  const at = runs.findIndex((run) => BOOSTER_COAX.test(run.code));
   if (!wiring || coax.length < 2 || at < 0) return runs;
   if (deviceChains(host).heads.has(device.id)) return donorRuns(host, device, typical, runs);
   const rule = typical?.cableLabelRule ?? "";
@@ -695,13 +704,22 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
     const to = names.get(cable.plugTo!) ?? labelOfPart(cable.plugTo!);
     return { ...first, code: cable.code, composite: "", tag, to, terminations: `${from} to ${to}`, fromWiring: true, length: "", feet: null, pathway: "Inside the booster's Typical: field measure", runId: undefined, part: undefined, tbd: undefined, asked: undefined };
   });
-  return [...runs.slice(0, at), ...inside, ...runs.slice(at + 1).filter((run) => !/^J2$/i.test(run.code))];
+  return [...runs.slice(0, at), ...inside, ...runs.slice(at + 1).filter((run) => !BOOSTER_COAX.test(run.code))];
 }
 
 function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
   const runs = cabledRunsNow(host, device);
   // The far radio's cable ends on its own PoE adapter at the radio (job 151), whatever its Typical's home says.
-  return radioAtFarEnd(host, device) ? runs.map((run) => ({ ...run, to: RADIO_ADAPTER })) : runs;
+  if (radioAtFarEnd(host, device)) return runs.map((run) => ({ ...run, to: RADIO_ADAPTER }));
+  // A door on a wireless reader link: every cable that would leave the door stops at its Remote Interface (KAL-699 gap 6).
+  return wirelessLinkOf(device) ? runs.map(toRemoteInterface) : runs;
+}
+
+/** A linked door's cable: a few feet at the door to the Remote Interface. One already at the door stays. */
+function toRemoteInterface(run: CableRun): CableRun {
+  if (run.pathway === AT_THE_DOOR || (!run.closet && !run.to)) return run;
+  const { tbd: _tbd, asked: _asked, ...rest } = run;
+  return { ...rest, closet: REMOTE_INTERFACE_TO, to: REMOTE_INTERFACE_TO, length: `${estimateFeet(0)} ft`, feet: estimateFeet(0), pathway: AT_THE_DOOR };
 }
 
 /** The To of a far-end radio's cable (the M15 detail says the same: radio-far-detail.ts). */
@@ -717,7 +735,7 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
-    ...(atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
+    ...(readerSwapOnly(device) ? {} : atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
     code: cable.code,
     composite,
     tag: labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : "",
@@ -949,9 +967,9 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
     run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length || (run.tbd ? LENGTH_TBD : "");
   // Reused cable a row per Device, or none (Adelphi gap 10: 1,392 existing rows over 44 pages). `existingCables`.
   const mode = (host as { existingCables?: "device" | "off" }).existingCables;
-  // A leg of a reused composite (L1 of LX) is reused too (KAL-693: a kept door's reader cable).
-  const reused = (run: CableRun): boolean => isExistingCable(cableTypeOf(host, run.code)) || (!!run.composite && isExistingCable(cableTypeOf(host, run.composite)));
-  const reusedLeg = (run: CableRun): boolean => !!run.composite && !isExistingCable(cableTypeOf(host, run.code)) && isExistingCable(cableTypeOf(host, run.composite));
+  // A leg of a reused composite (L1 of LX) is reused too (KAL-693: a kept door's reader cable), and a takeover door's wiring (KAL-699).
+  const reused = (run: CableRun): boolean => run.existing === true || isExistingCable(cableTypeOf(host, run.code)) || (!!run.composite && isExistingCable(cableTypeOf(host, run.composite)));
+  const reusedLeg = (run: CableRun): boolean => !isExistingCable(cableTypeOf(host, run.code)) && (run.existing === true || (!!run.composite && isExistingCable(cableTypeOf(host, run.composite))));
   let hidden = 0;
   const hiddenDevices = new Set<string>();
   const rowsOf = (device: (typeof devices)[number]): SetRow[] => {

@@ -26,7 +26,8 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | G1 | RS-485/422 data, audio | 22AWG, 1 pair | Panel and bus wiring | Schneider (SE-011) |
 | G4 | Card reader (OSDP) | 22AWG 1 pair + 18AWG 2 conductors | Access control (SE-011's second reader row) | Schneider (SE-011) |
 | J1 | Coax, RG6/U | 18AWG center, RG6 | Cellular repeater, DAS (75 Ω kits) | Schneider (550 Madison J1, CCTV) |
-| J2 | Coax, 1/2 in plenum (heliax), 50 Ω | N connectors | Cellular booster donor and indoor runs (M7, WilsonPro) | New (2026-10-02) |
+| J2 | Coax, 1/2 in plenum (heliax), 50 Ω | N connectors | Cellular booster indoor runs (M7, WilsonPro) | New (2026-10-02) |
+| J3 | Coax, Wilson-400 outdoor, 50 Ω | WilsonPro 952301 (1000 ft spool), N connectors | Cellular booster donor runs, roof antenna to surge to amplifier (M7, WilsonPro) | New (2026-11-17, Black Horse Pike gap 16) |
 | K2 | HDMI video, active optical (AOC) | HDMI plugs both ends, fixed length | AV: display or projector run from the source or switcher (job 108 Riverdale board room) | New (2026-11-15) |
 | K3 | HDBaseT extender run | 23AWG, 4 pair (CAT 6), shielded | AV: HDBaseT transmitter to receiver, 100 m most | New (2026-11-15) |
 | L | Composite door cable ("banana"): L1, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 12 conductors | Card reader door, RS-485 reader | Schneider (SE-011), lock row fixed |
@@ -78,7 +79,7 @@ A `.plt` saved before this table keeps its own cable list, so it opens unchanged
 3. The lock cable is 18 gauge, as SE-011 had it; I recommend 18 gauge, with 16 gauge (Galaxy) chosen per job for long runs.
 4. Answered (Isaiah, 2026-10-02): the composite L and LW rows are Prysmian CAROL 4ERS1S (riser) by default, with 4EPL1S (plenum) as the alternative. Both rows print as riser.
 5. Fiber rows say 6 strand; I recommend leaving the strand count editable per job, since Schneider used 12.
-6. Cellular jobs also run 1/2 inch heliax or 400-series coax: added as J2 with M7 (2026-10-02). J1 (RG6) is 75 Ω and stays for 75 Ω kits only.
+6. Cellular jobs also run 1/2 inch heliax or 400-series coax: added as J2 with M7 (2026-10-02). The outdoor donor runs take J3, Wilson-400 (952301), since EDC buys outdoor and plenum coax apart (2026-11-17). J1 (RG6) is 75 Ω and stays for 75 Ω kits only.
 7. U2, the call-switch bus, is CAT 6, not Cat5e (Isaiah, 2026-10-02).
 8. Old jobs keep their 4-conductor L4 row; I recommend leaving saved jobs alone rather than rewriting them on open.
 9. LENS takes the letter S, which no Schneider set uses (2026-10-02): S1 strobe home run 18/2, S2 22/4, S3 22/6, S4 the LENS-2 25-pair. A LENS relay's dry contact stays E1 (22/2) and the ATS integrator contact E2 (18/2); IP lockdown buttons are A1.

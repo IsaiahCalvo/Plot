@@ -127,3 +127,4 @@
 - Bitro (86ac1a2wb) skipped: no EDC layout, only 1965 as-built scans; the alarm SOW comment refers to a map not attached. Pluckemin (86abyvb16) skipped: no files. Meadowbrook ES Hillsdale (86abv0p3a) = job 167 (thread claude/project-thread-6eyjgg, Nov 15)
 - Ocean Co Tech (86abfc0qq) = job 168 (thread claude/project-thread-6eyjgg, Nov 15)
 - Peapack (86ab8ym8f) skipped: no files (jack termination quote). Black Horse Pike Timber Creek (86ab4kr7z) = job 169, cellular (thread claude/project-thread-6eyjgg, Nov 15): HALF DONE, stopped on wrap-up; see 169-black-horse-pike/STATUS.md
+- Mount Holly schools access control, Brainerd + Folwell + Holbein (86adbfff3) = job 170 (KAL-699 thread, Nov 17)

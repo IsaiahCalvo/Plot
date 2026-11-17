@@ -186,7 +186,7 @@ export function riseFeet(host: Host, sheet: Sheet, end: Closet): number {
 }
 
 /** ", down 1 floor" when the run rides the riser to its closet's floor. */
-function riseWords(sheet: Sheet, end: Closet, feet: number): string {
+export function riseWords(sheet: Sheet, end: Closet, feet: number): string {
   if (feet === 0) return "";
   const floors = Math.round((feet / FLOOR_TO_FLOOR_FT) * 2) / 2;
   const count = floors === 0.5 ? "half a floor" : `${floors} floor${floors === 1 ? "" : "s"}`;

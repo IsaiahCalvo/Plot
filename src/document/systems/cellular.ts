@@ -97,11 +97,11 @@ const OUT_IN_BUILDING = new Set(["splitter", "serverAntenna"]);
  * runs out (a 4330's IN1 to IN4, a 1300's one INSIDE, or a port cabled to a tap or a splitter out in the
  * building), and one run from each donor antenna on the roof. When the antennas are Typicals of their own, no
  * more legs than there are antennas to feed. Its antennas' own cables are the trunk out in the building: none
- * of them comes into the closet.
+ * of them comes into the closet. `donorCode` is the donor runs' own coax (J3 outdoor, KAL-698), else the legs'.
  */
-export function boosterRuns(typical: Typical | null | undefined, antennas: number): { legs: number; donors: number; code: string } {
+export function boosterRuns(typical: Typical | null | undefined, antennas: number): { legs: number; donors: number; code: string; donorCode: string } {
   const spec = typical?.wiring;
-  if (!spec) return { legs: 0, donors: 0, code: "" };
+  if (!spec) return { legs: 0, donors: 0, code: "", donorCode: "" };
   const amp = spec.parts.find((part) => part.kind === "amplifier");
   const kindOf = new Map(spec.parts.map((part) => [part.id, part.kind] as const));
   const donors = new Set(spec.parts.filter((part) => part.kind === "donorAntenna").map((part) => part.id));
@@ -112,5 +112,5 @@ export function boosterRuns(typical: Typical | null | undefined, antennas: numbe
   // A Typical that holds the whole system (amplifier, taps and domes) feeds its own antennas.
   const ownAntennas = spec.parts.some((part) => part.kind === "serverAntenna");
   const legs = ownAntennas ? out.length : Math.min(out.length, Math.max(0, antennas));
-  return { legs, donors: fromDonor.length, code };
+  return { legs, donors: fromDonor.length, code, donorCode: fromDonor[0]?.code ?? code };
 }

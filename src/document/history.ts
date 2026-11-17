@@ -300,6 +300,7 @@ const LABELS: Record<string, string | null> = {
   resizeDevice: "Resize Block",
   setDeviceView: "Change camera view",
   setDeviceRange: "Change coverage",
+  setDevicePartSpot: "Place part on plan",
   aimRadios: "Aim radios",
   setDeviceTag: "Move tag",
   setDeviceRotation: "Turn Block",

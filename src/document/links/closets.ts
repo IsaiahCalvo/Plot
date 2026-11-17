@@ -1,4 +1,4 @@
-import { farEndRadio, placedFloorHome } from "../closet-homes.ts";
+import { farEndRadio, landedHome, placedFloorHome } from "../closet-homes.ts";
 import { closetPlanOf, type RiserData } from "../closets.ts";
 import { NO_HOME_CLOSET, onOwnGateway, type Device } from "../device.ts";
 import type { Sheet } from "../sheet.ts";
@@ -33,7 +33,9 @@ export function homeClosetOf(doc: HomeClosetDoc, device: Pick<Device, "buildingF
   const placement = device.placement ?? { kind: "unplaced" as const };
   const devices = (doc as { readonly devices?: readonly Device[] }).devices;
   const full = device as Partial<Pick<Device, "id" | "fields">>;
-  const home = placedFloorHome({ closets, sections: doc.sections ?? [], devices }, plan, { buildingFloor: device.buildingFloor, placement, id: full.id, fields: full.fields });
+  const floorHome = placedFloorHome({ closets, sections: doc.sections ?? [], devices }, plan, { buildingFloor: device.buildingFloor, placement, id: full.id, fields: full.fields });
+  // A door Plot homes runs to the closet of the panel it lands on (KAL-699 gap 5).
+  const home = landedHome(doc, plan, { buildingFloor: device.buildingFloor, placement, id: full.id, fields: full.fields }, floorHome) ?? floorHome;
   const closet = home ? closets.find((item) => item.id === home.closet.id) : undefined;
   if (!home || !closet) return null;
   return { closet, why: home.reason === "floor" ? "rule" : "nearest" };

@@ -5,6 +5,7 @@ import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, hasExtender, type Device } from "../device.ts";
+import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
@@ -722,6 +723,24 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     }
     parts.set(key, entry);
   }
+  // The AD34's back plate, ACC-AD-BP ("AD34 Single Gang Anodized Aluminum Backplate", $99): sold apart, as the reader's
+  // box holds only its plastic single gang and mullion mount plates (Verkada AD34 datasheet, "Included accessories" and
+  // "Ordering information", read 2026-11-17). EDC's calcs buy one with each new AD34 (Mt Holly 46 of 46, KAL-699 gap 10;
+  // Hardyston 39, Kent Place 27, Union Catholic 14: all bom adds), not on a mullion (Morehead City's calc; Lavallette
+  // buys 5 for 7). A row the Typical keys, or a line typed under Other Items, stands instead.
+  const plates = new Map<Device, number>();
+  for (const device of devices) {
+    const typical = typicalOf(host, device);
+    if (!typical || !isWork(device) || statusOf(device) === "relocate" || isOwnerFurnished(device) || keys(device, /^ACC-AD-BP/i)) continue;
+    const readers = typical.parts.filter((row) => /^verkada$/i.test(row.maker.trim()) && /^AD34\b/i.test(row.partNumber.trim()) && !row.byOthers && !row.existing && !EXISTING_ROW.test(row.description));
+    const mullion = /\bmullion\b/i.test(`${readers.map((row) => row.description).join(" ")} ${typical.subtitle ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")} ${deviceField(device, "surface")} ${device.description ?? ""}`);
+    const count = mullion ? 0 : readers.reduce((sum, row) => sum + partQty(row), 0);
+    if (count > 0) plates.set(device, count);
+  }
+  if (plates.size && !typedItems.has("ACC-AD-BP")) {
+    const users = [...plates.keys()];
+    parts.set("verkada\u0000acc-ad-bp", { maker: "Verkada", part: "ACC-AD-BP", description: "AD34 Single Gang Anodized Aluminum Backplate", qty: [...plates.values()].reduce((sum, n) => sum + n, 0), codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
   // An Aiphone IXG multi-tenant system takes one IXGW-TGW, so door calls reach the tenants' phones (OneKey Highland, hub
   // job 133: bought by bom add). One per job with IXG tenant stations, unless a Typical keys it or a line is typed.
   const ixg = devices.filter((device) => isWork(device) && keys(device, /^IXG-(2C7|DM7)/i));
@@ -770,6 +789,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     };
     add("trendnet\u0000tpe-p521es", "TPE-P521ES", "PoE+ Extender, Gigabit, 1 in 2 out, midway on a run past 295 ft", plus);
     add("trendnet\u0000ti-be200", "TI-BE200", "PoE++ Extender, Gigabit, 802.3bt, IP67, midway on a run past 295 ft", bt);
+  }
+  // A door on a wireless reader link buys its kit: Remote Interface at the door, Controller Interface at the panel
+  // (Mt Holly, KAL-699 gap 6: three Sure-Fi kits went in by bom add). A typed Sure-Fi line stands instead.
+  const linked = devices.filter((device) => isWork(device) && wirelessLinkOf(device) === "Sure-Fi");
+  if (linked.length && ![...typedItems].some((item) => /^SFK-/.test(item))) {
+    parts.set(`sure-fi\u0000${SURE_FI_KIT.part.toLowerCase()}`, { maker: SURE_FI_KIT.maker, part: SURE_FI_KIT.part, description: SURE_FI_KIT.description, qty: linked.length, codes: new Set(linked.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(linked.map((device) => device.id)), systems: new Set<BomSystem>(linked.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
   // Each new LENS head end (LENS IP or LENS-2) takes what EDC's LENS calculator lists with it (Lavallette 131 gap 2, New
   // Hanover 127 gap 7: all by bom add): its 1500a UPS and wall shelf, the non-Mitel phone tie (a lockdown extension),

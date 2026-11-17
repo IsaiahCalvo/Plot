@@ -1,4 +1,5 @@
-import { gaugeText, type CableType } from "./cable-types.ts";
+import { gaugeText, isExistingCable, type CableType } from "./cable-types.ts";
+import { readerSwapOnly } from "./door-takeover.ts";
 import { hasExtender, type Device } from "./device.ts";
 import { distance, type Point } from "./geom.ts";
 import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
@@ -103,8 +104,11 @@ export function isEthernet(type: Pick<CableType, "description" | "application">)
 /** The tightest limit among the Device's cables, with the code that sets it. */
 export function deviceMaxRun(host: Host, device: Device): { code: string; words: string; maxFt: number; ethernet?: true } | null {
   let best: { code: string; words: string; maxFt: number; ethernet?: true } | null = null;
-  for (const { code } of bubbleCodes(host, device)) {
+  // Cable already in the walls is no new run to hold to a limit: a takeover door's wiring, a Cable Type marked existing (KAL-699 gap 2).
+  if (readerSwapOnly(device)) return null;
+  for (const { code, composite } of bubbleCodes(host, device)) {
     const type = cableTypeOf(host, code);
+    if (isExistingCable(type) || (composite && isExistingCable(cableTypeOf(host, composite)))) continue;
     const maxFt = type ? withExtender(device, type, cableMaxRunFt(type)) : null;
     if (type && maxFt !== null && (!best || maxFt < best.maxFt)) best = { code, words: hasExtender(device) && isEthernet(type) ? `${cableLimitWords(type)} with a PoE extender midway` : cableLimitWords(type), maxFt, ...(isEthernet(type) && !hasExtender(device) ? { ethernet: true as const } : {}) };
   }
@@ -215,7 +219,7 @@ export type EstimateOver = { readonly deviceId: string; readonly tag: string; re
 export function estimatesOver(host: Host): EstimateOver[] {
   return cableRunsOf(host).flatMap((row) => {
     // Every estimate, not only "no route drawn": one along a home run that does not serve the Device is no drawn route either (bughunt 35).
-    if (row.feet === null || !/^Estimate:/i.test(row.pathway)) return [];
+    if (row.feet === null || row.existing || !/^Estimate:/i.test(row.pathway)) return [];
     const type = cableTypeOf(host, row.code);
     const device = host.devices.find((item) => item.id === row.deviceId);
     const maxFt = type ? withExtender(device ?? {}, type, cableMaxRunFt(type)) : null;

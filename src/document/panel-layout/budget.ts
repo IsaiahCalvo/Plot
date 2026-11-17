@@ -1,7 +1,7 @@
 import { readerSwapOnly } from "../door-takeover.ts";
 import { withCatalogRoles } from "../circuit/catalog.ts";
 import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
-import { deviceField } from "../device.ts";
+import { deviceField, lockPowerValue } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
 import { gatewayPartOf, gatewayProductOf, hasGateway } from "./wireless.ts";
@@ -82,6 +82,18 @@ export function localExitSupply(door: Pick<JobDoor, "wiring" | "members">): bool
   return hasLatchRetraction(door.wiring) && !door.members.some((m) => /^(off|no|none|main)/i.test(deviceField(m, "exitSupply").trim()));
 }
 
+/**
+ * The supply that powers a Verkada door's lock instead of the controller, which then only gives it a dry contact:
+ * "exit", an exit device on its own supply (localExitSupply); "door", a door his Lock Power field says is powered at
+ * the door. Verkada: a crash bar must use an outside supply, the door's voltage switch at None (a dry relay); EDC on
+ * Mt Holly's exit devices: "EDC will only provide a contact to activate the PSU unit" (KAL-699 gap 4: H01 printed
+ * "Door 4 relay (wet)"). Null: the controller's relay powers the lock (wet).
+ */
+export function ownLockSupply(door: Pick<JobDoor, "wiring" | "members">): "exit" | "door" | null {
+  if (localExitSupply(door)) return "exit";
+  return door.members.some((m) => lockPowerValue(deviceField(m, "lockPower")) === "At door") ? "door" : null;
+}
+
 /** Every powered part at one door, from its typical; a door with no wiring gets a reader, a REX and a strike, estimated. */
 export function doorLoads(landing: Landing): Load[] {
   const name = landing.door.name;
@@ -104,7 +116,9 @@ export function doorLoads(landing: Landing): Load[] {
   const onSupply = new Set(lockSupplyAuxPartsOf(spec).map((p) => p.id));
   const gatePart = landing.gatewayVolts === 24 ? gatewayPartOf(spec) : null;
   const gate24 = gatePart ? gatewayProductOf(spec)?.mA24 : undefined;
-  return spec.parts.filter((p) => !(battery && LOCKS.has(p.kind))).filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered)
+  // A takeover door's REX is the old one, on its own existing power (hub job 161 gap 2; Mt Holly, KAL-699 gap 9: "7 REX").
+  const takeover = landing.door.members.some(readerSwapOnly);
+  return spec.parts.filter((p) => !(battery && LOCKS.has(p.kind))).filter((p) => !(takeover && p.kind === "rex")).filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered)
     .map((p) => { const load = loadOf(name, p); return load && onSupply.has(p.id) ? { ...load, lockSupply: true as const } : load; })
     // A gateway the kit feeds 24 VDC draws its 24 VDC figure (build.ts Landing.gatewayVolts).
     .map((load) => (load && gate24 !== undefined && load.what === gatePart?.label ? { ...load, mA: gate24 } : load))
