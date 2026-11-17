@@ -3,6 +3,7 @@ import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
 import type { ScheduleCopies } from "../schedule.ts";
 import { typicalCode } from "../typicals.ts";
+import { sameTagGroups } from "../tag-buildings.ts";
 import { cameraOptics } from "../view-cone-resolve.ts";
 import { accessDoors } from "./access.ts";
 import { bubbleCodes } from "./cable.ts";
@@ -95,13 +96,15 @@ function modelIssues(host: SetScheduleHost, device: Device): SyncIssue[] {
   return [{ deviceId: device.id, tag: device.name, text: `${device.name}'s Model says ${typed}, but its Typical ${typical ? typicalCode(typical) : ""} is ${/^[AEIOU]/i.test(product) ? "an" : "a"} ${product}.`.replace("Typical  is", "Typical is") }];
 }
 
-function duplicateTags(devices: readonly Device[]): SyncIssue[] {
-  const seen = new Map<string, Device>();
+/**
+ * Two Blocks of one tag inside one Building. C-1-01 in North Hall and in the Gym is two tags (tag-buildings.ts):
+ * read across the job, every schedule of a campus said "Out of step in 17 places. First: Two Blocks are named
+ * C-1-01." (campus bughunt, Nov 17).
+ */
+function duplicateTags(host: SetScheduleHost, devices: readonly Device[]): SyncIssue[] {
   const out: SyncIssue[] = [];
-  for (const device of devices) {
-    const key = device.name.trim().toLowerCase();
-    if (seen.has(key)) out.push({ deviceId: device.id, tag: device.name, text: `Two Blocks are named ${device.name}.` });
-    else seen.set(key, device);
+  for (const { building, devices: same } of sameTagGroups(devices, host.sections)) {
+    for (const device of same.slice(1)) out.push({ deviceId: device.id, tag: device.name, text: `Two Blocks${building ? ` in ${building}` : ""} are named ${device.name}.` });
   }
   return out;
 }
@@ -142,7 +145,7 @@ function looseHardware(host: SetScheduleHost): SyncIssue[] {
 
 export function syncIssues(host: SyncHost, kind: SyncKind, patchingDevices?: readonly Device[]): SyncIssue[] {
   const devices = kind === "patching" ? (patchingDevices ?? []) : devicesOnSetSchedule(host, kind);
-  const issues: SyncIssue[] = [...duplicateTags(devices)];
+  const issues: SyncIssue[] = [...duplicateTags(host, devices)];
   for (const device of devices) {
     issues.push(...placeIssues(host, device));
     if (kind === "cable" || kind === "access" || kind === "camera" || kind === "av") issues.push(...cableIssues(host, device));

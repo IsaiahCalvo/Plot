@@ -40,6 +40,8 @@ import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { serializeCameraScheduleTsv, serializeCameraScheduleXlsx } from "./tables/camera-grid.ts";
 import type { PlotDocument } from "./model.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
+import { cameraMounting } from "./set-schedules/camera.ts";
+import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, sharedTagSkip, sharedTags, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
@@ -139,6 +141,8 @@ const CATEGORY_ID: { readonly [Kind in ScheduleKind]: string } = {
 
 export type ScheduleCopyRow = {
   readonly tag: string;
+  /** The Device's Building, kept for a tag two Buildings share. */
+  readonly building?: string;
   readonly type: string;
   readonly description: string;
   /** The room the export wrote for a blank Location (auto-location.ts). */
@@ -164,6 +168,8 @@ export type TableCopies = Readonly<Record<string, Readonly<Record<string, Readon
 export type ScheduleExcelRow = {
   /** Columns the file lacks; they change nothing. */
   readonly missing?: readonly ScheduleField[];
+  /** The file's Building cell: which Building's Device a tag the Buildings share means. */
+  readonly building?: string;
   readonly tag: string;
   readonly type: string;
   readonly sheet: string;
@@ -345,9 +351,11 @@ export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): Sche
 
 /** Every Device in the Schedule's Category, for the three-way Excel rule: hardware on a door included. */
 export function snapshotSchedule(document: ScheduleHost, kind: ScheduleKind, rooms?: AutoRooms): ScheduleCopyRow[] {
+  const shared = sharedTags(document.devices);
   return devicesOnSchedule(document, kind).map((device) => {
     const row = rowOf(document, device);
-    const copy: Record<string, string> = { tag: row.tag, type: row.type, description: row.description, ...autoLocationOf(device, rooms) };
+    const building = shared.has(device.name) ? tagBuildingOf(device, document.sections) : "";
+    const copy: Record<string, string> = { tag: row.tag, ...(building ? { building } : {}), type: row.type, description: row.description, ...autoLocationOf(device, rooms) };
     for (const key of DEVICE_FIELD_KEYS) {
       if (row[key]) {
         copy[key] = row[key];
@@ -473,8 +481,9 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function baselineOf(copies: readonly ScheduleCopyRow[], tag: string): ScheduleCopyRow {
-  return copies.find((row) => row.tag === tag) ?? { tag, type: "", description: "" };
+function baselineOf(copies: readonly ScheduleCopyRow[], tag: string, building = ""): ScheduleCopyRow {
+  const same = (row: ScheduleCopyRow): boolean => (row.building ?? "").trim().toUpperCase() === building.trim().toUpperCase();
+  return copies.find((row) => row.tag === tag && same(row)) ?? (building ? undefined : copies.find((row) => row.tag === tag)) ?? { tag, type: "", description: "" };
 }
 
 function baseValueOf(base: ScheduleCopyRow, field: ScheduleField): string {
@@ -551,7 +560,8 @@ export function parseScheduleRows(rows: readonly ScheduleExcelRow[]): ScheduleEx
       }
     }
     const missing = row.missing && row.missing.length > 0 ? { missing: row.missing } : {};
-    parsed.push({ ...missing, ...extra, tag, type: row.type.trim(), sheet: row.sheet.trim(), description: row.description });
+    const building = row.building?.trim() ? { building: row.building.trim() } : {};
+    parsed.push({ ...missing, ...extra, ...building, tag, type: row.type.trim(), sheet: row.sheet.trim(), description: row.description });
   }
   return parsed;
 }
@@ -584,7 +594,10 @@ export function applyScheduleExcelOn(input: {
   rooms?: AutoRooms;
 }): { devices: Device[]; copies: ScheduleCopies; report: ImportReport } {
   const { stencil } = input.document;
-  const unique = firstRowPerTag(matchTagCase(parseScheduleRows(input.rows), input.document.devices.map((device) => device.name)));
+  // A tag two Buildings share is on one row a Building: its Building cell, else its Page, tells the rows apart.
+  const twice = sharedTags(input.document.devices);
+  const placeOf = (row: ScheduleExcelRow): string => (twice.has(row.tag) ? row.building || row.sheet : "");
+  const unique = firstRowPerTag(matchTagCase(parseScheduleRows(input.rows), input.document.devices.map((device) => device.name)), placeOf);
   const skipped: SkippedRow[] = [...unique.skipped];
   const copies = input.document.scheduleCopies[input.kind];
   const byTag = new Map(input.document.devices.map((device) => [device.name, device]));
@@ -599,12 +612,22 @@ export function applyScheduleExcelOn(input: {
   const kindWord = input.kind === "camera" ? "camera" : "door";
 
   const shared = sharedTags(input.document.devices);
+  // A tag two Buildings share names the Device in the row's Building (the Camera Schedule's export writes a
+  // Building column), else the one on the row's Page (the Door Schedule's writes a Page column).
+  const inBuilding = (row: ScheduleExcelRow): Device | undefined => {
+    const want = (row.building ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+    const named = input.document.devices.filter((device) => device.name === row.tag);
+    const byBuilding = want ? named.filter((device) => tagBuildingOf(device, input.document.sections).replace(/\s+/g, " ").toUpperCase() === want) : [];
+    const byPage = row.sheet ? named.filter((device) => device.placement.kind === "placed" && sheetLabelOfDevice(device) === row.sheet) : [];
+    return byBuilding.length === 1 ? byBuilding[0] : byPage.length === 1 ? byPage[0] : undefined;
+  };
   for (const row of unique.rows) {
-    if (shared.has(row.tag)) {
-      skipped.push(sharedTagSkip(row.tag));
+    const sharedOne = shared.has(row.tag) ? inBuilding(row) : undefined;
+    if (shared.has(row.tag) && !sharedOne) {
+      skipped.push(sharedTagSkip(row.tag, true));
       continue;
     }
-    const existing = byTag.get(row.tag);
+    const existing = sharedOne ?? byTag.get(row.tag);
     if (existing && !deviceMatchesSchedule(stencil, existing, input.kind)) {
       const block = blockOf(stencil, existing);
       const categoryName = block?.categoryId ? findCategory(stencil, block.categoryId)?.name : undefined;
@@ -634,7 +657,7 @@ export function applyScheduleExcelOn(input: {
       continue;
     }
 
-    const base = baselineOf(copies, row.tag);
+    const base = baselineOf(copies, row.tag, sharedOne ? tagBuildingOf(sharedOne, input.document.sections) : "");
     let next = chosen ? withScheduleType(existing, chosen) : existing;
     let seen = next !== existing;
     for (const field of SCHEDULE_FIELDS) {
@@ -649,6 +672,10 @@ export function applyScheduleExcelOn(input: {
         continue;
       }
       const mine = scheduleValueOf(stencil, existing, field);
+      // The Camera Schedule's export fills a blank Surface, Ceiling type or Wall type with the words N01 reads off
+      // the mount. Those words coming back are no edit: an untouched export and import typed "Ceiling" and
+      // "Acoustical" into every camera, and they stuck when its Typical changed (campus bughunt, Nov 17).
+      if (input.kind === "camera" && !mine && raw === shownMounting(input.document, existing, field)) continue;
       const excel = field === "type" ? (raw.length > 0 ? block.name : mine) : field === "location" ? excelLocation(raw, existing.id, input.rooms, base.autoLocation) : raw;
       const decision = decideField(baseValueOf(base, field), mine, excel);
       if (decision === "same" || decision === "mine") {
@@ -688,6 +715,19 @@ export function applyScheduleExcelOn(input: {
       skipped,
     },
   };
+}
+
+const MOUNT_FIELDS = ["surface", "ceilingType", "wallType"] as const;
+
+/** The words the Camera Schedule shows for a camera's Surface, Ceiling type or Wall type; null for other fields. */
+function shownMounting(document: ScheduleHost, device: Device, field: ScheduleField): string | null {
+  const at = MOUNT_FIELDS.indexOf(field as (typeof MOUNT_FIELDS)[number]);
+  if (at < 0 || !("typicals" in document)) return null;
+  try {
+    return cameraMounting(document as unknown as SetScheduleHost, device)[at] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Why a file's cell can't be used, or null. Only Mount Height is checked, as the desk checks it. */
@@ -799,6 +839,7 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
   }
   const typeAt = headerIndex(headers, "Type");
   const sheetAt = headerIndex(headers, "Page");
+  const buildingAt = headerIndex(headers, "Building");
   const descriptionAt = anyHeaderIndex(headers, ["Description", "Block Description"]);
   // A column the file has is read, blank or not; one it lacks changes nothing.
   const extraAt = DEVICE_FIELD_KEYS.map((key) => [key, anyHeaderIndex(headers, [FIELD_HEADER[key], ...(FIELD_HEADER_PRINTED[key] ? [FIELD_HEADER_PRINTED[key]!] : [])])] as const).filter(([, at]) => at >= 0);
@@ -808,8 +849,10 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
     for (const [key, at] of extraAt) {
       extra[key] = cells[at] ?? "";
     }
+    const building = buildingAt >= 0 ? (cells[buildingAt] ?? "").trim() : "";
     parsed.push({
       ...extra,
+      ...(building ? { building } : {}),
       ...(descriptionAt < 0 ? { missing: ["description" as const] } : {}),
       tag: cells[tagAt] ?? "",
       type: typeAt >= 0 ? (cells[typeAt] ?? "") : "",
@@ -892,6 +935,7 @@ function parseCopyRow(value: unknown): ScheduleCopyRow {
   return {
     ...(parseDeviceFields(value) ?? {}),
     tag: typeof value.tag === "string" ? value.tag : "",
+    ...(typeof value.building === "string" && value.building ? { building: value.building } : {}),
     type: typeof value.type === "string" ? value.type : "",
     description: typeof value.description === "string" ? value.description : "",
     ...(typeof value.autoLocation === "string" && value.autoLocation ? { autoLocation: value.autoLocation } : {}),
