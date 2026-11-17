@@ -161,7 +161,7 @@
 
 /* An off row dims its glyph with its words; Delete's glyph is red with them. */
 .canvas-menu .menu-item:disabled .ic,
-.canvas-menu .menu-item[data-canvas-item="delete"]:not(:disabled) .ic {
+.canvas-menu .menu-item.is-danger:not(:disabled) .ic {
   color: inherit;
 }
 
