@@ -467,3 +467,14 @@ AutoCAD 2026 Help unless noted.
 - OFFSET, RECTANG: 2025 AutoCAD LT Help (same Autodesk command pages)
 - About Creating Leaders: https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-Core/files/GUID-8E2FF7CD-1DF9-49F8-AA10-A614C7E63F68.htm
 - Getting Started — Properties / Annotate: URLs inline above
+
+## Line styles with letters (2026-11-17, KAL-749)
+
+AutoCAD's lettered linetypes mark a run's kind in the line itself, as —C—
+for cable and —FO— for fibre. In Plot, pick a Line or Polyline and type
+up to 8 letters in Style › Letters. The line breaks about every 2 in of
+paper and the letters sit in each gap, 8 pt Helvetica in the line's
+colour. They turn with the line but never read upside down, and they never
+sit across a corner. A leg too short for them stays whole. The desk and
+print lay them out from one place (`src/document/letter-line.ts`), so the
+sheet matches the screen. Clear the field to go back to a plain line.

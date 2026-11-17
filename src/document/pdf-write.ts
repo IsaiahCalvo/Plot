@@ -364,6 +364,8 @@ export class PdfPageBuilder {
     widthScale?: number;
     /** A medium weight: the glyphs also stroked this many points wide in their own color (render mode 2). */
     strokePt?: number;
+    /** Turns the run about its start, in degrees on the page (y down, so clockwise), as the desk's rotate(). */
+    angleDeg?: number;
   }): this {
     const pt = pageToPdf(input.xIn, input.yIn);
     const font = input.font ?? "F1";
@@ -382,7 +384,7 @@ export class PdfPageBuilder {
       ...(heavy ? ["2 Tr"] : []),
       `/${font} ${n(input.sizePt)} Tf`,
       `${n(scale)} Tz`,
-      `${n(pt.x)} ${n(pt.y)} Td`,
+      input.angleDeg ? turnedTextMatrix(input.angleDeg, pt.x, pt.y) : `${n(pt.x)} ${n(pt.y)} Td`,
       `(${pdfEscape(input.text, font)}) Tj`,
       "ET",
     );
@@ -939,4 +941,12 @@ export function inspectIssuePdf(bytes: Uint8Array): IssuePdfInspection {
     text: extracted,
     hasImage,
   };
+}
+
+/** A text matrix turned by a page angle: y runs down on the page and up in PDF, so the turn flips sign. */
+function turnedTextMatrix(angleDeg: number, x: number, y: number): string {
+  const rad = (angleDeg * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return `${n(c)} ${n(-s)} ${n(s)} ${n(c)} ${n(x)} ${n(y)} Tm`;
 }
