@@ -9,6 +9,7 @@ import { MODES, MORE_MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
 import { installSelectPrevious, selectPrevious } from "./select-previous.ts";
 import { installQuickSelect } from "./quick-select.ts";
 import { installOverkill } from "./overkill-dialog.ts";
+import { installPurge } from "./purge-dialog.ts";
 import { installTextTools } from "./text-tools-ui.ts";
 import { installBlockSwap } from "./block-swap-ui.ts";
 import { installWipeout } from "./wipeout-ui.ts";
@@ -230,6 +231,7 @@ export function bindEditKeys(): void {
   installSelectPrevious();
   installQuickSelect();
   installOverkill();
+  installPurge();
   installTextTools();
   installBlockSwap();
   installWipeout();
