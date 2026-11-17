@@ -26,6 +26,8 @@ Source: Verkada, [Manage your licenses](https://help.verkada.com/command/licensi
 | Cellular gateway (GC31-E) | "One cellular gateway license per cellular gateway" | **Never bought** | **LIC-GC-3Y-CAP, one each** | West Milford park (EDC typed LIC-GC-5Y-CAP x2) |
 | Wi-Fi gateway, data plan, cloud backup, Workplace, network speakers | Per device, some optional | Not bought | Not bought: no job used them. The data plan is optional ("One data plan license per connected camera or intercom") | none |
 
+Terms: "Command licenses are available in 1, 3, 5, and 10-year terms", and an org's licenses "co-term" to one end date, "the weighted average of all the individual licenses" (Manage your licenses). Each kind has its own SKU at each term (LIC-TD-1Y, -3Y, -5Y, -10Y on Verkada's price list), so one order can mix terms: Paterson (job 164 gap 3) buys LIC-TD-5Y-CAP beside 3-year cameras, Precision Textiles (job 91 gap 6) 3-year doors on a 5-year job. **New:** the job carries an intercom term (LIC-TD and the desk station's LIC-TX) and a door term (LIC-AC), each following the job's term until set (`schedule licenses <job> --intercom 5 --door 3`). Good Counsel (job 94) bought LIC-TX at the intercom's term, so the desk station follows the intercom.
+
 Verkada SKUs: [LIC-AX-3Y](https://www.bhphotovideo.com/c/product/1844880-REG/verkada_lic_ax_3y_3_year_io_controller_license.html), [LIC-BZ-3Y-CAP](https://www.connection.com/product/verkada-3-year-horn-speaker-license-capacity-increase/lic-bz-3y-cap/42101008), [LIC-TX-3Y](https://sourcesecurity.com/verkada-lic-tx-3y-access-control-software-technical-details.html), LIC-GC-5Y-CAP as EDC typed it on West Milford.
 
 ### i-PRO MonitorCast (IPMC-UL)
@@ -37,8 +39,8 @@ Verkada SKUs: [LIC-AX-3Y](https://www.bhphotovideo.com/c/product/1844880-REG/ver
 
 ### i-PRO Video Insight (IPSVC-UL)
 
-- Rule kept: a non-Verkada camera added to an existing Video Insight server buys one IPSVC-UL (Bedminster gap 4).
-- The NVR-RL-2 datasheet says "VI Server Activation Included" and names no camera licences ([datasheet](https://assets.i-pro.com/m/5fdfb357c70c7015/original/NVR-RL-2-176TB-240TB.pdf)). **Open:** whether a new VI server (Calvary's "VI Server 4") includes its cameras. Plot does not buy for it today; no EDC calc in the repo settles it.
+- **Changed 2026-11-17:** a third-party camera on a Video Insight server buys one IPSVC-UL; an i-PRO or ADVIDIA camera buys none. i-PRO: "With VideoInsight VMS, there are no camera license fees when using i-PRO and Advidia cameras" ([VMS Solution](https://i-pro.com/products_and_solutions/us-en/surveillance/products/video-management-software/vms-solution)). It was every non-Verkada camera (Bedminster gap 4, whose 16 were i-PRO).
+- The NVR-RL-2 datasheet says "VI Server Activation Included" and names no camera licences ([datasheet](https://assets.i-pro.com/m/5fdfb357c70c7015/original/NVR-RL-2-176TB-240TB.pdf)). Settled: new server or old, the camera's maker decides, as above (rule-evidence-audit.md).
 
 ### ButterflyMX
 

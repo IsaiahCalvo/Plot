@@ -35,12 +35,15 @@ describe("rebuild gaps 141-1 to 141-3: pole closets, their NetWays, the M15 radi
 });
 
 describe("rebuild gap 141-4: cameras added to an existing Video Insight server", () => {
-  it("buys one IPSVC-UL a non-Verkada camera when a closet holds the Video Insight server", async () => {
+  it("buys one IPSVC-UL a third-party camera when a closet holds the Video Insight server; an i-PRO camera takes none", async () => {
     await ok("job", "new", "V", "--name", "V");
     await ok("closet", "add", "V", "--floor", "1", "--name", "MDF", "--contents", "PP (C6),SW (By Others),Video Insight Server (Existing)");
     for (const x of ["6", "7", "8"]) await ok("device", "add", "V", "--block", "C", "--sheet", "B01", "--at", `${x},5`, "--typical", "N26");
     const vi = () => ok("schedule", "show", "V", "bom").then((t) => rowsOf(t).filter((row) => row["Part Number"] === "IPSVC-UL"));
-    expect((await vi()).map((row) => row.Qty)).toEqual(["3"]);
+    // i-PRO: "With VideoInsight VMS, there are no camera license fees when using i-PRO and Advidia cameras" (i-pro.com).
+    expect(await vi()).toEqual([]);
+    for (const x of ["9", "10"]) await ok("device", "add", "V", "--block", "C", "--sheet", "B01", "--at", `${x},5`, "--typical", "N26", "--model", "AXIS P3265-LVE");
+    expect((await vi()).map((row) => row.Qty)).toEqual(["2"]);
     await ok("job", "new", "W", "--name", "W");
     await ok("closet", "add", "W", "--floor", "1", "--name", "MDF");
     await ok("device", "add", "W", "--block", "C", "--sheet", "B01", "--at", "6,5", "--typical", "N26");

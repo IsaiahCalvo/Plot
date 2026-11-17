@@ -35,3 +35,22 @@ export function licenseYearsOf(host: TermHost): LicenseYears {
 export function savedLicenseYears(raw: unknown): LicenseYears | undefined {
   return LICENSE_YEARS.includes(raw as LicenseYears) ? (raw as LicenseYears) : undefined;
 }
+
+/**
+ * A system on its own term (Paterson, hub job 164 gap 3: the calculator buys LIC-TD-5Y-CAP beside 3-year camera
+ * licenses; Precision Textiles, job 91 gap 6: 3-year doors on a 5-year job). Verkada sells every Command license in
+ * "1, 3, 5, and 10-year terms" and each kind has its own SKU at each term: LIC-CAM-, LIC-AC-, LIC-TD-, LIC-TX- with
+ * -1Y-, -3Y-, -5Y-, -10Y- (help.verkada.com/command/licensing/manage-your-licenses; Verkada price list LIC-TD-1Y to
+ * LIC-TD-10Y; read 2026-11-16). The org's licenses then co-term to one date, "the weighted average of all the
+ * individual licenses", so a mix is a normal order. Missing: the job's term, so an older job buys what it did.
+ */
+export type LicenseSystem = "door" | "intercom";
+export const LICENSE_SYSTEMS: readonly LicenseSystem[] = ["door", "intercom"];
+
+type SystemTermHost = TermHost & { readonly doorLicenseYears?: LicenseYears; readonly intercomLicenseYears?: LicenseYears };
+
+/** Each system's term: the door licenses (LIC-AC), the intercom and desk station licenses (LIC-TD, LIC-TX), the rest. */
+export function licenseTermsOf(host: SystemTermHost): { readonly job: LicenseYears; readonly door: LicenseYears; readonly intercom: LicenseYears } {
+  const job = licenseYearsOf(host);
+  return { job, door: host.doorLicenseYears ?? job, intercom: host.intercomLicenseYears ?? job };
+}

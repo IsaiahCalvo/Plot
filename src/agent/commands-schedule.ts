@@ -2,7 +2,7 @@ import { sameHeading } from "../document/tables/old-headings.ts";
 import { closetSpotOn } from "../document/links/types.ts";
 import { deviceSite } from "../document/closet-homes.ts";
 import type { PlotDocument } from "../document/model.ts";
-import { defaultLicenseYears, LICENSE_YEARS, licenseYearsOf, type LicenseYears } from "../document/set-schedules/license-years.ts";
+import { defaultLicenseYears, LICENSE_SYSTEMS, LICENSE_YEARS, licenseYearsOf, type LicenseYears } from "../document/set-schedules/license-years.ts";
 import { scheduleRowsOf, SCHEDULE_COLUMNS, type ScheduleKind } from "../document/schedule.ts";
 import { rowCount, SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, setScheduleOf, type SetScheduleKind } from "../document/set-schedules/index.ts";
 import { setScheduleKindsOnSheet, setScheduleSheetsOf } from "../document/set-schedules/sheets.ts";
@@ -39,7 +39,7 @@ const ROUNDING_NAMES: Readonly<Record<string, CableRounding>> = { up: "up", "up-
 export type ScheduleName = Exclude<TableId, "camera"> | "camera-grid" | "camera";
 const GRIDS: Record<"door" | "camera-grid", ScheduleKind> = { door: "door", "camera-grid": "camera" };
 
-/** The 14 tables, in the pane's order, by the name the command line gives each. */
+/** The tables, in the pane's order, by the name the command line gives each. */
 export const TABLE_NAMES: readonly ScheduleName[] = TABLE_SPECS.map((spec) => (spec.id === "camera" ? "camera-grid" : spec.id));
 const NAMES: readonly ScheduleName[] = [...TABLE_NAMES, "camera"];
 
@@ -212,6 +212,20 @@ function bomLicenseParts(doc: PlotDocument): string[] {
   return licenseLines(plain as never, bomDevices(plain as never)).map((line) => line.part);
 }
 
+/** A copy's terms as the call will set them: the job's term, then each system's own (null: back on the job's). */
+function applyTerms(copy: PlotDocument, doc: PlotDocument, years: LicenseYears, systems: { door?: LicenseYears | null; intercom?: LicenseYears | null }): void {
+  const out = copy as { licenseYears?: LicenseYears; doorLicenseYears?: LicenseYears; intercomLicenseYears?: LicenseYears };
+  if (years === defaultLicenseYears(doc)) delete out.licenseYears;
+  else out.licenseYears = years;
+  if (systems.door !== undefined) systems.door === null ? delete out.doorLicenseYears : (out.doorLicenseYears = systems.door);
+  if (systems.intercom !== undefined) systems.intercom === null ? delete out.intercomLicenseYears : (out.intercomLicenseYears = systems.intercom);
+}
+
+/** The systems on their own term, for the reply: { doorYears: 3 } or { intercomYears: 5 }; none when they follow the job. */
+function ownTerms(doc: PlotDocument): { doorYears?: LicenseYears; intercomYears?: LicenseYears } {
+  return { ...(doc.doorLicenseYears ? { doorYears: doc.doorLicenseYears } : {}), ...(doc.intercomLicenseYears ? { intercomYears: doc.intercomLicenseYears } : {}) };
+}
+
 /**
  * What the license lines buy once the term is set, said in the reply: a term set on a job that then bought
  * Verkada camera licenses for rows still naming Verkada parts went by without a word (Lake Parsippany FD, job 80
@@ -342,10 +356,22 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   {
     name: "schedule licenses",
-    usage: "plot schedule licenses <job> [1|3|5|10|none|on] [--count LIC-CAM-3Y-CAP=38] [--part LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP] [--plot LIC-CAM-3Y-CAP]",
-    summary: "The licenses the Bill of Materials buys for the whole job. A number is the Verkada term in years: 3 (EDC's default) buys LIC-CAM-3Y-CAP, 5 buys LIC-CAM-5Y-CAP. none leaves every license line (Verkada's and i-PRO's) off the list, for a job whose estimate carries none; on, or a term, lists them again. A system on its own term: --part swaps that one line, as --part LIC-AC-5Y-CAP=LIC-AC-3Y-CAP for 3-year doors on a 5-year job (its words follow). With no pick it says the job's. One undo step.",
+    usage: "plot schedule licenses <job> [1|3|5|10|none|on] [--intercom 1|3|5|10|same] [--door 1|3|5|10|same] [--count LIC-CAM-3Y-CAP=38] [--part LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP] [--plot LIC-CAM-3Y-CAP]",
+    summary: "The licenses the Bill of Materials buys for the whole job. A number is the Verkada term in years: 5 (EDC's default) buys LIC-CAM-5Y-CAP, 3 buys LIC-CAM-3Y-CAP. --intercom puts the intercom and desk station licenses (LIC-TD, LIC-TX) on their own term, as --intercom 5 for 5-year intercoms on a 3-year job; --door does the same for the door licenses (LIC-AC); same puts that system back on the job's term. none leaves every license line (Verkada's and i-PRO's) off the list, for a job whose estimate carries none; on, or a term, lists them again. --part swaps one line for another part (its words follow), as --part LIC-BX-MA-5Y-CAP=LIC-BX-MB-5Y-CAP for the Basic alarm tier. With no pick it says the job's terms. One undo step.",
     run: (ctx, args) => {
       const named = args.positional[1];
+      const termOf = (word: string, what: string): LicenseYears => {
+        const years = Number(word.replace(/\s*(y|yr|yrs|years?)$/i, ""));
+        if (!LICENSE_YEARS.includes(years as LicenseYears)) throw new ArgsError(`Verkada licenses run 1, 3, 5 or 10 years, not "${word}"${what}.`);
+        return years as LicenseYears;
+      };
+      // A system on its own term (Paterson, hub job 164 gap 3): a number, or same for the job's term.
+      const systems: { door?: LicenseYears | null; intercom?: LicenseYears | null } = {};
+      for (const system of LICENSE_SYSTEMS) {
+        const word = flag(args, system);
+        if (word === undefined) continue;
+        systems[system] = /^(same|job|default)$/i.test(word.trim()) ? null : termOf(word.trim(), ` for --${system}. same puts it back on the job's term`);
+      }
       const edits: Record<string, { qty?: number; part?: string } | null> = {};
       const pair = (name: string, word: string): [string, string] => {
         const [part, value] = word.split("=").map((piece) => piece.trim());
@@ -362,30 +388,30 @@ export const SCHEDULE_COMMANDS: Command[] = [
         edits[part] = { ...(edits[part] ?? {}), part: value };
       }
       for (const part of flags(args, "plot")) edits[part] = null;
+      const off = named !== undefined && /^(none|off)$/i.test(named);
+      if (off && (Object.keys(edits).length > 0 || Object.keys(systems).length > 0)) throw new ArgsError("none takes every license line off the list, so --count, --part, --plot, --intercom and --door have nothing to change. Give one or the other.");
       if (Object.keys(edits).length > 0) {
         // A term in the same call (`schedule licenses <job> 5 --part LIC-AC-5Y-CAP=LIC-AC-3Y-CAP`) applies first, so the
         // parts named are the ones that term lists. It used to check them against the old term's list and refuse.
-        const term = named === undefined || /^(none|off|on)$/i.test(named) ? undefined : Number(named.replace(/\s*(y|yr|yrs|years?)$/i, ""));
-        if (term !== undefined && !LICENSE_YEARS.includes(term as LicenseYears)) throw new ArgsError(`Verkada licenses run 1, 3, 5 or 10 years, not "${named}". none leaves licenses off the list.`);
-        if (named !== undefined && /^(none|off)$/i.test(named)) throw new ArgsError("none takes every license line off the list, so --count, --part and --plot have nothing to change. Give one or the other.");
+        const term = named === undefined || /^on$/i.test(named) ? undefined : termOf(named, ". none leaves licenses off the list");
         const result = write(ctx, args, (doc) => {
-          const years = (term as LicenseYears | undefined) ?? licenseYearsOf(doc);
-          const atTerm = { ...doc, ...(years === defaultLicenseYears(doc) ? {} : { licenseYears: years }), licensesOff: undefined } as PlotDocument;
-          if (years === defaultLicenseYears(doc)) delete (atTerm as { licenseYears?: LicenseYears }).licenseYears;
+          const years = term ?? licenseYearsOf(doc);
+          const atTerm = { ...doc, licensesOff: undefined } as PlotDocument;
+          applyTerms(atTerm, doc, years, systems);
           // The part must be one the list has at that term (or one already edited), so a slip in the name is caught.
           const known = new Set([...bomLicenseParts(atTerm), ...Object.keys(doc.licenseEdits ?? {})]);
           const stray = Object.keys(edits).filter((part) => !known.has(part));
           if (stray.length) throw new ArgsError(`The Bill of Materials lists no license ${stray.join(", ")}. It lists: ${[...known].join(", ") || "none"}.`);
-          return [{ type: "setLicenseYears", years, ...(named !== undefined ? { off: false } : {}), edits }];
+          return [{ type: "setLicenseYears", years, ...(named !== undefined ? { off: false } : {}), edits, ...systems }];
         }, "Set license lines");
-        return named === undefined ? result : withBuys(ctx, args, result);
+        return named === undefined && Object.keys(systems).length === 0 ? result : withBuys(ctx, args, result);
       }
-      if (named === undefined) return read(ctx, args, (doc) => ({ years: licenseYearsOf(doc), listed: !doc.licensesOff, ...(doc.licenseEdits ? { edits: doc.licenseEdits } : {}) }));
-      if (/^(none|off)$/i.test(named)) return write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: true }], "Licenses off the Bill of Materials");
-      if (/^on$/i.test(named)) return withBuys(ctx, args, write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: false }], "Licenses on the Bill of Materials"));
-      const years = Number(named.replace(/\s*(y|yr|yrs|years?)$/i, ""));
-      if (!LICENSE_YEARS.includes(years as LicenseYears)) throw new ArgsError(`Verkada licenses run 1, 3, 5 or 10 years, not "${named}". none leaves licenses off the list.`);
-      return withBuys(ctx, args, write(ctx, args, () => [{ type: "setLicenseYears", years: years as LicenseYears, off: false }]));
+      if (named === undefined && Object.keys(systems).length > 0) return withBuys(ctx, args, write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), ...systems }], "Set license terms"));
+      if (named === undefined) return read(ctx, args, (doc) => ({ years: licenseYearsOf(doc), ...ownTerms(doc), listed: !doc.licensesOff, ...(doc.licenseEdits ? { edits: doc.licenseEdits } : {}) }));
+      if (off) return write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: true }], "Licenses off the Bill of Materials");
+      if (/^on$/i.test(named)) return withBuys(ctx, args, write(ctx, args, (doc) => [{ type: "setLicenseYears", years: licenseYearsOf(doc), off: false, ...systems }], "Licenses on the Bill of Materials"));
+      const years = termOf(named, ". none leaves licenses off the list");
+      return withBuys(ctx, args, write(ctx, args, () => [{ type: "setLicenseYears", years, off: false, ...systems }]));
     },
   },
   ...SCHEDULE_EXCEL_COMMANDS,

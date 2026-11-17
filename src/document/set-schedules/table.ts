@@ -42,7 +42,7 @@ export type SetScheduleHost = LinkLists & {
  * the column is read off the model and takes no typing.
  */
 export type SetCellEdit =
-  | { readonly kind: "field"; readonly field: "tag" | "location" | "description" | "door" | "panel" | "model" | "mountHeight" | "fireRelease" | "surface" | "ceilingType" | "wallType" | "zone" | "tap" | "alarmDelay" }
+  | { readonly kind: "field"; readonly field: "tag" | "location" | "description" | "door" | "panel" | "model" | "mountHeight" | "fireRelease" | "surface" | "ceilingType" | "wallType" | "zone" | "tap" | "alarmDelay" | "channel24" | "channel5" | "channel6" | "txPower" | "antenna" }
   | { readonly kind: "link"; readonly field: "cable" | "typical" }
   | { readonly kind: "patch"; readonly field: "ip" }
   | { readonly kind: "runLabel" }

@@ -1,4 +1,4 @@
-import { placedFloorHome } from "../closet-homes.ts";
+import { farEndRadio, placedFloorHome } from "../closet-homes.ts";
 import { closetPlanOf, type RiserData } from "../closets.ts";
 import { NO_HOME_CLOSET, onOwnGateway, type Device } from "../device.ts";
 import type { Sheet } from "../sheet.ts";
@@ -24,6 +24,8 @@ export function homeClosetOf(doc: HomeClosetDoc, device: Pick<Device, "buildingF
   if (closets.length === 0 || device.homeClosetId === NO_HOME_CLOSET) return null;
   // On its own Wi-Fi gateway it homes to no closet (Denville, hub job 55).
   if (onOwnGateway(device as Partial<Pick<Device, "fields">>)) return null;
+  // The far end of a point-to-point radio link is powered at its own building: no home run (job 151).
+  if ((device as Partial<Device>).id && farEndRadio(doc as Parameters<typeof farEndRadio>[0], device as Device)) return null;
   const own = device.homeClosetId ? closets.find((closet) => closet.id === device.homeClosetId) : undefined;
   if (own) return { closet: own, why: "device" };
   const plan = closetPlanOf(doc);

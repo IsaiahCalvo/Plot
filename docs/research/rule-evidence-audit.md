@@ -33,7 +33,7 @@ Read 2026-11-16. The owner's rule: Plot's defaults come from what Eastern DataCo
 | No auto LENS expansion below 100% of a LENS-2 base; one EXP note per head end | Lavallette (131), New Hanover (127) | Check against a LENS quote's expansion rule. |
 | Brivo buys one "Brivo Access Door" subscription per reader door | Bethlehem Township (job 128). Brivo publishes no dealer SKU. | Ask for a Brivo quote to get the real SKU and how it counts. |
 | ButterflyMX buys one software line per building (hf-licence) | River Edge (job 2) calc, plus ButterflyMX's pricing page ("per apartment unit per year", by quote) | Keep it. The tier still comes from the quote. |
-| A camera added to an existing Video Insight server buys IPSVC-UL | Bedminster (job 141), typed "confirm part". The i-PRO NVR sheet names no camera licences. | Ask whether a new VI server includes its camera licences (Calvary, job 18). |
+| A camera added to an existing Video Insight server buys IPSVC-UL | Bedminster (job 141), typed "confirm part". The i-PRO NVR sheet names no camera licences. | Settled 2026-11-17 from i-PRO's own words, below: only a third-party camera buys one. |
 | Coax camera buys NV-ECLK, NV-ECLK-PLS only for PoE++ | Lodi (job 125) bought NV-ECLK-PLS for all six, against the rule | Ask whether EDC always buys the PLS. |
 | A pair door buys per-leaf parts twice (KAL-625) | Whippany (95), Mountainside (17) | Two jobs, borderline. Fine. |
 | A door contact built into the lock is "part of the lock" (KAL-625) | Manchester phase 3 (job 32 gap 18) | Fine as logic. |
@@ -93,8 +93,16 @@ Read again against the gap logs, the calcs they quote, and the makers' words. Ch
 
 | Question | What the jobs show |
 | --- | --- |
-| Exterior CH63-E / CP63-E injector: 90 W (ACC-POE-90W-NA) or 60 W high surge (ACC-POE-60WHS-NA)? | Split. 90 W: Varisco, Cape May, Fuel One calcs. 60 W HS: GFP Haven, Lodi calcs. Plot keeps the 60 W HS for now. |
+| Exterior CH63-E / CP63-E injector: 90 W (ACC-POE-90W-NA) or 60 W high surge (ACC-POE-60WHS-NA)? | Split. 90 W: Varisco, Cape May, Fuel One calcs. 60 W HS: GFP Haven, Lodi calcs. Plot keeps the 60 W HS for now. Verkada's CH63-E datasheet (read 2026-11-17) does not settle it: the camera's input is "IEEE 802.3bt Type 3 PoE++" and it draws at most 51.0 W (below 14 °F, IR on), so a 60 W Type 3 injector powers it; the same sheet lists only the 90 W injectors as its recommended accessory, and those are marked "Indoor". Both work, so the pick is EDC's (cost, stock, surge). |
 | Which PoE++ extender does EDC stock? | No EDC calc buys one. Plot uses TRENDnet TPE-P521ES (PoE+) and TI-BE200 (PoE++), both picked by rebuilders. |
-| Does a new Video Insight server include its camera licences? | The NVR datasheet names none. Bedminster (141) bought IPSVC-UL for cameras on an existing server; Calvary (18) is a new server. |
+
+### Settled from the makers' documents (KAL-606 round 3, 2026-11-17)
+
+| Question | Call | Why |
+| --- | --- | --- |
+| Does a new Video Insight server include its camera licences? | **Settled: an i-PRO or ADVIDIA camera takes no IPSVC-UL, on a new server or an old one; a third-party camera takes one each.** | i-PRO: "With VideoInsight VMS, there are no camera license fees when using i-PRO and Advidia cameras" (i-pro.com, VMS Solution); IPSVC-UL is the Video Insight single camera licence a dealer sells for the rest. So the question was never the server: it is the camera's maker. Bedminster's 16 hand-typed licences (job 141) were for i-PRO cameras and were not needed. Plot reads the typed Model first (WV-, i-PRO, Panasonic, ADVIDIA), else the Typical's camera part. Test: test/rebuild-gaps-141.test.ts. |
+| Can the intercom or door licences take a term apart from the cameras? | **Settled: yes.** `schedule licenses <job> 3 --intercom 5 --door 3`. | Verkada: "Command licenses are available in 1, 3, 5, and 10-year terms", one SKU per kind and term, co-termed to one date (help.verkada.com, Manage your licenses). Paterson (164 gap 3) and Precision Textiles (91 gap 6) buy mixed terms. Test: test/rebuild-gaps-164-term.test.ts. |
+
+The PoE++ extender EDC stocks is EDC's own pick, so no maker document can settle it.
 
 Not reachable from the cloud today: the ClickUp calc files (the attachment host is blocked). Haledon's door licence count and a LENS quote's expansion rule stay unread; neither changes a rule above.

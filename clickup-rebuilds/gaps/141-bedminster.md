@@ -16,3 +16,7 @@
 - 2 FIXED 6bd90094: a pole enclosure is never a floor's nearest or main closet; it takes only Devices sent to it (unless the job has no other closet). Building radios on a floor with no closet now home to the building's closet.
 - 3 FIXED 6bd90094: M15 is Ubiquiti NS-5AC-US (the part EDC's Englewood calc and job 79 used), note 2 now says it runs from its 24 V passive PoE adapter. Its beam now comes from the NS-5AC entry (45 degrees, 15+ km).
 - 4 FIXED 6bd90094: when a closet's contents, a gear edit or a Device's words name Video Insight, each non-Verkada camera EDC buys takes one i-PRO IPSVC-UL (Video Insight single camera license and maintenance). A typed IPSVC-UL line stands. On this job: type "Video Insight Server (Existing)" in the MDF contents and drop the hand line. Multisensors count one license each (i-PRO's per-channel rule not checked).
+
+## FIXED (KAL-606 hand-fix thread, round 3)
+
+4. Changed: an i-PRO or ADVIDIA camera buys no IPSVC-UL. i-PRO says Video Insight has "no camera license fees when using i-PRO and Advidia cameras". Only a third-party camera on the Video Insight server buys one. So this job's 16 i-PRO cameras buy none; drop the hand line if it is still there. Test: test/rebuild-gaps-141.test.ts.

@@ -20,3 +20,7 @@
 ## FIXED (KAL-606 hand-fix thread, round 2)
 
 3. Already works, now pinned by a test: a Wipeout blanks part of a PDF floor plan. Draw a box over the owner's legend with `plot shape wipeout <job> B01 --box x,y,w,h` (Viewport inches), or WIPEOUT on the desk. On a PDF plan it fills paper white with no outline, sits on the Wipeouts Layer right over the plan on the desk, and prints right after the plan, under everything Plot draws. No cleaned copy of the PDF is needed. Test: test/rebuild-gaps-157-blank.test.ts.
+
+## FIXED (KAL-606 hand-fix thread, round 3)
+
+4. Fixed. `sheet plan --fit` on a Sheet that already has a Drawing Scale keeps the scaled box when the page is the same size (as placing a revised page does), and its reply now warns, with or without `--file`. The warning gives the box it kept to measure from and says how to really refit: `plot sheet resize-plan <job> B01 --fit`, which sizes the plan to the Viewport with every Device riding along. The command's usage and the agent guide say the same. Test: test/rebuild-gaps-157-fit.test.ts.

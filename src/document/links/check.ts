@@ -1,4 +1,5 @@
 import { isVoiceLink } from "../voice-link.ts";
+import { farEndRadio } from "../closet-homes.ts";
 import { closetNameIn } from "../closets.ts";
 import { isWork } from "../device-status.ts";
 import { deviceChains } from "../set-schedules/device-chain.ts";
@@ -144,7 +145,9 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     const panelLands = run.a.kind === "device" && host.panelLanded?.has(run.a.deviceId) === true;
     // An analog phone link lands on the closet's 66 block, which Plot does not draw (Mt Vernon gap 7).
     const voice = run.b.kind === "open" && device !== undefined && isVoiceLink(device);
-    if (!reused && !voice && ((run.b.kind === "open" && !panelLands && !systemLanded(host, run, device) && !detailLanded(host, run, device)) || run.a.kind === "open")) {
+    // The far radio of a point-to-point link lands on its own PoE adapter at the radio, not in a closet (job 151).
+    const atRadio = run.b.kind === "open" && device !== undefined && farEndRadio(host as unknown as Parameters<typeof farEndRadio>[0], device) !== null;
+    if (!reused && !voice && !atRadio && ((run.b.kind === "open" && !panelLands && !systemLanded(host, run, device) && !detailLanded(host, run, device)) || run.a.kind === "open")) {
       const where = device ? `${device.name}'s ${name}` : name;
       out.push(finding("Not landed", `open:${run.id}`, `${where} has no far end. Land it on a port or a panel.`, at));
     }

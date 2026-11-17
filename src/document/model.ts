@@ -532,8 +532,12 @@ export type PlotDocument = {
    * a cable, as new cable. "device": one row per Device for all its reused cables. "off": none, and one line says so.
    */
   readonly existingCables?: "device" | "off";
-  /** The Verkada license term the Bill of Materials buys, in years (bom-licenses.ts). Missing: EDC's 3 years. */
+  /** The Verkada license term the Bill of Materials buys, in years (bom-licenses.ts). Missing: EDC's default (license-years.ts). */
   readonly licenseYears?: LicenseYears;
+  /** The door licenses' own term (LIC-AC), when it differs from the job's (license-years.ts). Missing: the job's term. */
+  readonly doorLicenseYears?: LicenseYears;
+  /** The intercom and desk station licenses' own term (LIC-TD, LIC-TX; Paterson gap 3). Missing: the job's term. */
+  readonly intercomLicenseYears?: LicenseYears;
   /**
    * The Bill of Materials lists no licenses: the job's estimate carries none (the owner renews his own, or they are
    * sold on another order; Hoboken, Clifton and Manchester Phase 3, 2026-11-12). Absent: licenses are counted and listed.
@@ -629,7 +633,7 @@ export type PlotAction =
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
   | { readonly type: "setExistingCables"; readonly rows: "each" | "device" | "off" }
-  | { readonly type: "setLicenseYears"; readonly years: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean; /** Hand edits by listed part: a count, the part bought in its place; null puts Plot's line back. */ readonly edits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string } | null>> }
+  | { readonly type: "setLicenseYears"; /** Missing: the job keeps its term (a door or intercom term set on its own). */ readonly years?: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean; /** Hand edits by listed part: a count, the part bought in its place; null puts Plot's line back. */ readonly edits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string } | null>>; /** A system on its own term; null puts it back on the job's term; missing leaves it. */ readonly door?: LicenseYears | null; readonly intercom?: LicenseYears | null }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
@@ -3098,10 +3102,14 @@ function applyActionCore(input: {
       return { ...rest, ...(action.paper === "ansiB" ? { printPaper: "ansiB" as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setLicenseYears": {
-      if (!LICENSE_YEARS.includes(action.years)) throw new PlotDocumentError("Pick a 1, 3, 5 or 10 year license term");
+      const years = action.years ?? licenseYearsOf(document);
+      if (!LICENSE_YEARS.includes(years)) throw new PlotDocumentError("Pick a 1, 3, 5 or 10 year license term");
       const off = action.off ?? Boolean(document.licensesOff);
-      if (licenseYearsOf(document) === action.years && off === Boolean(document.licensesOff) && !action.edits) return document;
-      const { licenseYears: _was, licensesOff: _off, licenseEdits: had, ...rest } = document;
+      for (const term of [action.door, action.intercom]) if (term != null && !LICENSE_YEARS.includes(term)) throw new PlotDocumentError("Pick a 1, 3, 5 or 10 year license term");
+      const door = action.door === undefined ? document.doorLicenseYears : action.door ?? undefined;
+      const intercom = action.intercom === undefined ? document.intercomLicenseYears : action.intercom ?? undefined;
+      if (licenseYearsOf(document) === years && off === Boolean(document.licensesOff) && !action.edits && door === document.doorLicenseYears && intercom === document.intercomLicenseYears) return document;
+      const { licenseYears: _was, licensesOff: _off, licenseEdits: had, doorLicenseYears: _door, intercomLicenseYears: _intercom, ...rest } = document;
       const edits: Record<string, { qty?: number; part?: string }> = { ...(had ?? {}) };
       for (const [part, edit] of Object.entries(action.edits ?? {})) {
         if (edit === null) delete edits[part];
@@ -3110,7 +3118,7 @@ function applyActionCore(input: {
           edits[part] = { ...(edits[part] ?? {}), ...(edit.qty !== undefined ? { qty: edit.qty } : {}), ...(edit.part?.trim() ? { part: edit.part.trim() } : {}) };
         }
       }
-      return { ...rest, ...(action.years === defaultLicenseYears(document) ? {} : { licenseYears: action.years }), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+      return { ...rest, ...(years === defaultLicenseYears(document) ? {} : { licenseYears: years }), ...(door ? { doorLicenseYears: door } : {}), ...(intercom ? { intercomLicenseYears: intercom } : {}), ...(off ? { licensesOff: true as const } : {}), ...(Object.keys(edits).length ? { licenseEdits: edits } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setExistingCables": {
       if (!["each", "device", "off"].includes(action.rows)) throw new PlotDocumentError("Existing cable rows are each, device or off");
@@ -4873,6 +4881,8 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
     ...((years) => (years ? { licenseYears: years } : {}))(savedLicenseYears(raw.licenseYears)),
+    ...((years) => (years ? { doorLicenseYears: years } : {}))(savedLicenseYears(raw.doorLicenseYears)),
+    ...((years) => (years ? { intercomLicenseYears: years } : {}))(savedLicenseYears(raw.intercomLicenseYears)),
     ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
     ...(isRecord(raw.licenseEdits) ? { licenseEdits: Object.fromEntries(Object.entries(raw.licenseEdits).flatMap(([part, edit]) => (isRecord(edit) ? [[part, { ...(typeof edit.qty === "number" && Number.isInteger(edit.qty) && edit.qty >= 0 ? { qty: edit.qty } : {}), ...(typeof edit.part === "string" && edit.part.trim() ? { part: edit.part.trim() } : {}) }]] : []))) } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),

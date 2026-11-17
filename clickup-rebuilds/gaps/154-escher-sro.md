@@ -15,3 +15,7 @@
 - 1 FIXED 868b0be7: an Aruba AP buys AP-MNT-E for a hard ceiling (Ceiling Type gypsum, drywall, open...) and AP-MNT-B otherwise.
 - 2 FIXED 868b0be7: each new Aruba AP takes one Q9Y60AAE, Central AP Foundation 5-year (a typed Q9Y..AAE line stands).
 - 3 OPEN: radio plan fields would be a new stored field.
+
+## FIXED (KAL-606 hand-fix thread, round 3)
+
+3. Fixed. A Wi-Fi access point now keeps the survey's radio plan: `plot device set <job> W-1-01 --channel24 1 --channel5 36 --txPower "12 dBm" --antenna "Omni, down"` (`--channel6` for a 6 GHz radio). A new Wi-Fi Schedule in Section G lists every access point with its Location, Model (the Typical's AP until one is typed), Ceiling Type, a channel per band, transmit power, antenna, switch, Typical and page. Those cells take typing, and Excel or CSV import by Tag, like the other schedules. The 6 GHz column shows only once a 6 GHz channel is typed. The schedule prints only once an access point has a radio plan, so a job with no survey keeps the set it had. Survey tools (Ekahau, Hamina, and the Aruba report on this job) tag each AP with its channels and list power per radio, so these are the fields they hand over. Test: test/rebuild-gaps-154-wifi.test.ts.

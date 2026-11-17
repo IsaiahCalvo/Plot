@@ -6,6 +6,8 @@ import { devicesNamedLoosely } from "./device-index.ts";
 import { deviceField, findBlock, findCategory, findSeries, NO_HOME_CLOSET, onOwnGateway, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
+import { isOffJob } from "./device-status.ts";
+import { isRadioDevice } from "./radio-words.ts";
 
 /**
  * Where each Device's cable runs (riser decision 4) and which system it
@@ -112,6 +114,8 @@ export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | nul
   if (onOwnGateway(device)) return null;
   // Its cable ends at a Device out on the plan (a pole's solar unit), never in a closet: no riser group, no patch panel port.
   if (typedHomeDevice(host as Parameters<typeof typedHomeDevice>[0], device)) return null;
+  // The far end of a point-to-point radio link is powered at its own building and its data rides the link (job 151).
+  if (farEndRadio(host, device)) return null;
   const plan = closetPlanOf(host);
   const own = homeOf(plan.homes, device.id);
   const overridden = own ? plan.closets.find((closet) => closet.id === own.closetId) : undefined;
@@ -351,4 +355,59 @@ export function rehomedWords(before: HomeHost, after: HomeHost): string {
     to.set(home.closet.name, (to.get(home.closet.name) ?? 0) + 1);
   }
   return [...to].map(([name, count]) => `${count} ${count === 1 ? "Block now runs" : "Blocks now run"} to ${name}`).join(", ");
+}
+
+/**
+ * The far end of a point-to-point radio link (Perth Amboy, hub job 151): of two radios that home to the same closet,
+ * the one farther from it is out at the other building or pole. Ubiquiti and Cambium power each radio from
+ * its own PoE adapter or injector on a 120 VAC outlet beside it (NS-5AC quick start: radio to the adapter's POE port,
+ * the adapter's LAN port to the local network), and its data rides the link. So it runs no cable to the closet: its
+ * cable ends at that adapter, a short run at its own building. Its mate is the radio it is aimed at (`device range
+ * --aim`), else the radio aimed at it, else the nearest other radio on its plan. A radio he sent to a closet by hand,
+ * or one whose mate homes to another closet (a pole enclosure with its own switch, as Paramus and Englewood), is
+ * no far end. Gives the mate, or null.
+ */
+export function farEndRadio(host: Partial<Pick<HomeHost, "stencil" | "typicals" | "sections">> & Omit<ClosetSource, "devices"> & { readonly devices?: readonly unknown[] }, device: Device): Device | null {
+  if (!host.stencil || !host.devices || !host.sections) return null;
+  return farEnds(host as unknown as FarHost).get(device.id) ?? null;
+}
+
+type FarHost = Omit<ClosetSource, "devices"> & Pick<HomeHost, "stencil" | "typicals" | "sections"> & { readonly devices: readonly Device[]; readonly closets?: readonly LinkCloset[] };
+type FarKept = { readonly parts: readonly unknown[]; readonly ends: Map<string, Device> };
+const farKept = new WeakMap<readonly Device[], FarKept>();
+
+function farEnds(host: FarHost): Map<string, Device> {
+  const parts = [host.closets, host.sections, host.stencil, host.typicals, (host as { riser?: unknown }).riser];
+  const hit = farKept.get(host.devices);
+  if (hit && hit.parts.every((part, at) => part === parts[at])) return hit.ends;
+  const ends = new Map<string, Device>();
+  farKept.set(host.devices, { parts, ends });
+  const radios = host.devices.filter((device) => device.placement.kind === "placed" && !isOffJob(device) && isRadioDevice(host, device));
+  if (radios.length < 2) return ends;
+  const plan = closetPlanOf(host);
+  if (plan.closets.length === 0) return ends;
+  const center = (device: Device) => (device.placement.kind === "placed" ? { x: device.placement.xIn + device.placement.widthIn / 2, y: device.placement.yIn + device.placement.heightIn / 2, sheetId: device.placement.sheetId } : null);
+  const homeOf = (device: Device): Closet | null => {
+    const own = device.homeClosetId ? plan.closets.find((closet) => closet.id === device.homeClosetId) : undefined;
+    return own ?? placedFloorHome(host, plan, device)?.closet ?? null;
+  };
+  for (const radio of radios) {
+    if (radio.homeClosetId) continue;
+    const at = center(radio)!;
+    const aimed = radios.find((other) => other.id !== radio.id && other.id === radio.range?.linkTo);
+    const aimedHere = radios.find((other) => other.id !== radio.id && other.range?.linkTo === radio.id);
+    const near = radios.filter((other) => other.id !== radio.id && center(other)!.sheetId === at.sheetId).sort((p, q) => Math.hypot(center(p)!.x - at.x, center(p)!.y - at.y) - Math.hypot(center(q)!.x - at.x, center(q)!.y - at.y))[0];
+    const mate = aimed ?? aimedHere ?? near;
+    if (!mate) continue;
+    const closet = homeOf(radio);
+    if (!closet || homeOf(mate)?.id !== closet.id) continue;
+    const there = center(mate)!;
+    const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === at.sheetId);
+    const spot = sheet && there.sheetId === at.sheetId ? closetPointOnSheet(host.closets?.find((raw) => raw.id === closet.id), sheet) : null;
+    const far = spot
+      ? Math.hypot(at.x - spot.xIn, at.y - spot.yIn) > Math.hypot(there.x - spot.xIn, there.y - spot.yIn) + 0.01
+      : sameBuilding(closet.building, deviceBuilding(host, mate)) && !sameBuilding(closet.building, deviceBuilding(host, radio));
+    if (far) ends.set(radio.id, mate);
+  }
+  return ends;
 }

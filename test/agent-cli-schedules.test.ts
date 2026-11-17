@@ -12,8 +12,8 @@ const { ok, fails, revision } = useJob(async (cli) => {
 describe("plot schedule", () => {
   it("lists every schedule with its rows and sync line", async () => {
     const list = await ok("schedule", "list", JOB);
-    // Slice 6: the 16 tables of the Schedules pane (Cable Types, slice 15; Termination, slice 11 leftover); `camera` (the printed N Sheets) still shows and goes on Sheets.
-    expect(list.map((s: any) => s.schedule)).toEqual(["camera-grid", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "enclosure", "board", "termination", "cableTypes"]);
+    // Slice 6: the tables of the Schedules pane (Cable Types, slice 15; Termination, slice 11 leftover; Wi-Fi, job 154); `camera` (the printed N Sheets) still shows and goes on Sheets.
+    expect(list.map((s: any) => s.schedule)).toEqual(["camera-grid", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi", "enclosure", "board", "termination", "cableTypes"]);
     expect(list.find((s: any) => s.schedule === "cable")).toMatchObject({ title: "Cable Schedule", section: "G", rows: 2, sheets: ["G01"], sync: "Matches the plan." });
     expect((await ok("schedule", "show", JOB, "camera")).rows).toBe(2);
   });
@@ -63,7 +63,7 @@ describe("plot schedule", () => {
 
   it("says which schedules exist when a name is wrong, and writes nothing", async () => {
     const before = revision();
-    expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: camera-grid, door, patching, access, cable, av, bom, lens, zones, amps, stations, clocks, intrusion, storage, demo, enclosure, board, termination, cableTypes, camera.');
+    expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: camera-grid, door, patching, access, cable, av, bom, lens, zones, amps, stations, clocks, intrusion, storage, demo, wifi, enclosure, board, termination, cableTypes, camera.');
     expect((await fails("schedule", "sheets", JOB, "door", "--sheet", "B01")).error).toContain("Leave out --sheet");
     expect((await fails("schedule", "sheets", JOB, "enclosure")).error).toContain("Plot always prints the Enclosure Schedule on G01");
     expect(revision()).toBe(before);

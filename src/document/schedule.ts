@@ -77,7 +77,7 @@ export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
  * through Excel; the set schedules (set-schedules/) and the Enclosure and
  * Board schedules (G01, H01) are read off the model and only export.
  */
-export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "enclosure", "board", "termination", "cableTypes"] as const;
+export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi", "enclosure", "board", "termination", "cableTypes"] as const;
 /** A table he makes himself (tables/custom.ts): "custom:t1". */
 export type CustomTableKind = `custom:${string}`;
 export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number] | CustomTableKind;
@@ -225,7 +225,7 @@ export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
 }
 
 /** The tables Plot builds from the model alone: only white cells take typing, no Excel import. */
-export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "enclosure", "board", "termination", "cableTypes"] as const;
+export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi", "enclosure", "board", "termination", "cableTypes"] as const;
 /** A custom table rides the same path as a table read off the model: its cells are all white. */
 export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number] | CustomTableKind;
 
@@ -308,6 +308,11 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
     extender: deviceField(device, "extender"),
     lockPower: deviceField(device, "lockPower"),
     leaves: deviceField(device, "leaves"),
+    channel24: deviceField(device, "channel24"),
+    channel5: deviceField(device, "channel5"),
+    channel6: deviceField(device, "channel6"),
+    txPower: deviceField(device, "txPower"),
+    antenna: deviceField(device, "antenna"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
     rex: hardware?.rex.join(", ") ?? "",
@@ -841,6 +846,11 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   extender: "PoE Extender",
   lockPower: "Lock Power",
   leaves: "Leaves",
+  channel24: "2.4 GHz Channel",
+  channel5: "5 GHz Channel",
+  channel6: "6 GHz Channel",
+  txPower: "Transmit Power",
+  antenna: "Antenna",
 };
 
 /** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */

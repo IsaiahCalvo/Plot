@@ -9,7 +9,7 @@ import { readerDoorOf } from "../door-parts.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
 import { homeBound } from "../door-ends.ts";
 import type { CableType } from "../cable-types.ts";
-import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
+import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, systemHead, type DeviceHomeInfo, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { ampZones, isAmplifier, isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { fmt } from "../systems/host.ts";
 import { closetPlanOf, riserStatusesOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
@@ -30,7 +30,7 @@ import { panelClosetOf } from "../set-schedules/where.ts";
 import { rs485Links } from "./riser-rs485.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
-import { wirelessLinks } from "./riser-wireless.ts";
+import { acrossLink, linkWords, wirelessLinks, type LinkHome } from "./riser-wireless.ts";
 import { closetsOf as wallClosetsOf, homeRunsOf, type WallFieldHost } from "../wall-fields/closets.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
 import { panelAtDoor } from "../panel-at-door.ts";
@@ -72,7 +72,12 @@ export type RiserGroup = {
   readonly cableText: string;
   /** Devices sent here by hand, not by the floor rule. */
   readonly overrides: number;
+  /** Across a point-to-point radio link: the branch draws dashed, and none of its cable reaches the closet. */
+  readonly wireless?: true;
 };
+
+/** What a branch across a radio link says at its tick, in place of a cable code. */
+export const LINK_WORDS = "Wireless Link";
 
 export type RiserClosetInfo = {
   readonly closet: Closet;
@@ -201,7 +206,7 @@ export function riserSystemsOnJob(host: RiserHost): RiserSystem[] {
   const found = new Set<RiserSystem>();
   for (const device of host.devices) {
     const system = deviceSystem(host, device);
-    if (!system || found.has(system) || !deviceHome(host, device)) continue;
+    if (!system || found.has(system) || !(deviceHome(host, device) || acrossLink(host, device))) continue;
     if (!isHeadEnd(host, device) && (device.cable?.kind === "none" || readerDoorOf(host, device))) continue;
     found.add(system);
   }
@@ -230,7 +235,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const separate = sitesSeparate(host as SiteHost);
   const isMainOf = (closet: { readonly id: string; readonly building: string }): boolean =>
     closet.id === plan.mainId || (separate && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
-  const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number }>();
+  const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number; link?: LinkHome }>();
   const headEnd = new Map<string, HeadEnd[]>();
   const onward = new Map<string, Map<string, { cables: CableItem[]; deviceIds: string[] }>>();
   const floorsOf = new Map<string, Set<number>>();
@@ -256,7 +261,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   for (const device of host.devices) {
     const system = deviceSystem(host, device);
     if (!system || hidden.has(system)) continue;
-    const home = deviceHome(host, device);
+    // A Device across a point-to-point link (the far radio, a camera landed on a radio) hangs on the closet the link
+    // lands in, on a dashed branch with no cable into that closet (Perth Amboy, hub job 151).
+    const own = deviceHome(host, device);
+    const link = own ? null : acrossLink(host, device);
+    const home: DeviceHomeInfo | null = own ?? (link ? { closet: link.closet, reason: "nearest" } : null);
     if (!home) continue;
     // His checklist says which statuses the riser shows (riserStatusesOf; Existing by default, drawn "To Existing").
     // A head end, and an existing hub new locks pair to, stays whatever he ticks: the new work lands on it. A
@@ -324,8 +333,8 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const gatewayKey = gear?.role === "gateway" ? gear.product ?? "" : "";
     // A 70 V speaker groups by its zone's loop, not its kind: the zone is one line (paging-design.md 5a).
     const loop = loops.get(device.id);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : ""].join("|");
-    const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0 };
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : "", link ? `link:${link.radio.id}` : ""].join("|");
+    const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0, ...(link ? { link } : {}) };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
     // A door's cables land on its panel: when the panel hangs in another closet, they go on over the backbone.
@@ -334,7 +343,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // A PIM400-1501 is its own controller on the network: its cable ends in its closet and goes on to no panel.
     const ownController = device.typical?.kind === "ref" && gatewayProductOf(findTypical(host.typicals, device.typical.typicalId)?.wiring)?.ownController === true;
     const landing = system === "access" ? (ownController || atDoor ? null : landingCloset(host, device)) : station;
-    if (landing && landing.id !== home.closet.id) {
+    if (landing && !link && landing.id !== home.closet.id) {
       const from = onward.get(home.closet.id) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
       const entry = from.get(landing.id) ?? { cables: [], deviceIds: [] };
       const bound = station ? specItems(device.cable) : panelBound(host, device);
@@ -368,8 +377,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const listed = loop ? [...new Set(bucket.devices.map((d) => d.seriesId))].map((id) => bucket.devices.filter((d) => d.seriesId === id)).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name, undefined, { numeric: true })).map(tagRange).join(", ") : tagRange(bucket.devices);
     const doors = bucket.devices.flatMap((device) => doorsAt.get(device.id) ?? []);
     const atDoors = doors.length > 0 ? `; serving (${doors.length}) door${doors.length === 1 ? "" : "s"}` : "";
-    const tags = `${listed}${serving}${atDoors}`;
-    const one = homeBound(host, bucket.devices[0]!, specItems(bucket.devices[0]!.cable));
+    // The far radio says which link it is; a camera on a radio says which link it rides.
+    const over = bucket.link ? `; ${bucket.link.radio.id === bucket.devices[0]!.id ? "" : "over "}${linkWords(bucket.link)}` : "";
+    const tags = `${listed}${serving}${atDoors}${over}`;
+    const one = bucket.link ? [] : homeBound(host, bucket.devices[0]!, specItems(bucket.devices[0]!.cable));
+    if (bucket.link) {
+      return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: bucket.devices.map((device) => device.id), label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
+    }
     return {
       key,
       building: bucket.building,

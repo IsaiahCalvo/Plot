@@ -1,7 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import { doorPortList } from "../sheet/panel-fields.ts";
 import { planScaleOf } from "../document/plan-furniture.ts";
-import { LICENSE_YEARS, licenseYearsOf } from "../document/set-schedules/license-years.ts";
+import { LICENSE_YEARS, licenseTermsOf, licenseYearsOf, type LicenseSystem } from "../document/set-schedules/license-years.ts";
 import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
 import { closetLabelIn, closetPlanOf, riserStatusesOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, panelPageOf, type PageGo, type PageLink } from "../document/page-sources.ts";
@@ -99,7 +99,15 @@ export function bomSettings(document: PlotDocument): string {
   const now = licenseYearsOf(document);
   const options = LICENSE_YEARS.map((years) => ({ value: String(years), label: years === 1 ? "1 year" : `${years} years`, on: years === now }));
   const pick = ppKit.row("Licenses", ppKit.selectBox(`data-pc-license-years ${off}`, options, "How many years the Verkada licenses buy"));
-  return `${pick}<p class="pp-note">The Verkada license lines buy this term: LIC-CAM-${now}Y-CAP, LIC-AC-${now}Y-CAP.</p>`;
+  // Doors, and intercoms with their desk stations, can buy their own term (Paterson gap 3: 5-year intercoms, 3-year cameras).
+  const terms = licenseTermsOf(document);
+  const own = { door: document.doorLicenseYears, intercom: document.intercomLicenseYears };
+  const systemPick = (system: LicenseSystem, label: string, hint: string) => {
+    const choices = [{ value: "same", label: "Same as above", on: !own[system] }, ...LICENSE_YEARS.map((years) => ({ value: String(years), label: years === 1 ? "1 year" : `${years} years`, on: own[system] === years }))];
+    return ppKit.row(label, ppKit.selectBox(`data-pc-license-system="${system}" ${off}`, choices, hint));
+  };
+  const picks = systemPick("door", "Doors", "How many years the door licenses buy") + systemPick("intercom", "Intercoms", "How many years the intercom and desk station licenses buy");
+  return `${pick}${picks}<p class="pp-note">The license lines buy LIC-CAM-${now}Y-CAP for cameras, LIC-AC-${terms.door}Y-CAP for doors and LIC-TD-${terms.intercom}Y-CAP for intercoms.</p>`;
 }
 
 /** "Your changes on this page": each hand change in words, with Reset, and Reset all (overrides-list.ts). */
@@ -368,6 +376,11 @@ export function installPageCard(): void {
     } else if (field instanceof HTMLSelectElement && field.hasAttribute("data-pc-license-years")) {
       const years = LICENSE_YEARS.find((value) => String(value) === field.value) ?? 3;
       panelAction.peek()?.({ type: "setLicenseYears", years }, `Buy ${years}-year Verkada licenses`);
+    } else if (field instanceof HTMLSelectElement && field.dataset.pcLicenseSystem) {
+      const system = field.dataset.pcLicenseSystem === "door" ? "door" : "intercom";
+      const years = LICENSE_YEARS.find((value) => String(value) === field.value) ?? null;
+      const words = system === "door" ? "door" : "intercom";
+      panelAction.peek()?.({ type: "setLicenseYears", [system]: years }, years ? `Buy ${years}-year ${words} licenses` : `Buy ${words} licenses at the job's term`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcSystem) {
       panelAction.peek()?.({ type: "setRiserSystems", hidden: riserSystemsNow() }, "Riser systems changed");
     } else if (field instanceof HTMLInputElement && field.dataset.pcStatus) {
