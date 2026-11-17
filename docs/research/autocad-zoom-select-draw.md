@@ -600,3 +600,29 @@ Small wins from the Open CAD Studio and CADCraft studies.
   as picking it in the Template does. Change Block… is the Properties
   panel's Block list as a dialog, for Blocks of one Category; tags stay
   (`src/sheet/block-swap-ui.ts`).
+
+## Merge Layers, draw order by kind, copy with base point (2026-11-17, KAL-749)
+
+- **Merge Layers** (`LAYMRG`). A Layer's ⋯ menu › Merge into…, or type
+  `LAYMRG` (it starts on the Layer of what you picked). Pick the Layer it
+  goes into. Every Shape, route and Block on it, on every Page, moves over,
+  the Layer is deleted, and saved Layer sets forget it. One undo step.
+  Plot's own Layers can take things in but can't be merged away
+  (`mergeLayer` in `src/document/layer-actions.ts`,
+  `src/sheet/layer-merge.ts`). Deleting a Layer now also sends its routes
+  on and drops it from saved sets.
+- **Words to front** (`TEXTTOFRONT`) and **Hatches to back**
+  (`HATCHTOBACK`), in the right-click Arrange menu, picked or not. Every
+  Text box, Callout and Dimension on the Page goes above the other
+  Annotations, or every hatch under them, each keeping its own order.
+  Shapes on a locked Layer stay put. One undo step each (`orderKindOn` in
+  `src/document/edit-arrange.ts`). Plot already paints Text boxes and
+  Dimension words over other Annotations on the desk and on paper, so
+  Words to front mostly shows on Callout leaders and in exports; Hatches
+  to back shows at once.
+- **Copy with base point** (`COPYBASE`). Pick, type `COPYBASE`, click the
+  base point (snaps work). Ctrl+V then puts that point under the pointer.
+  **Paste at point** (`PASTEAT`, or the right-click menu) shows the copy
+  on the pointer and drops its base point where you click; with a plain
+  copy it holds the copy by its middle. Esc stops either one
+  (`src/sheet/copy-base.ts`, `pasteShift` in `src/document/edit-arrange.ts`).
