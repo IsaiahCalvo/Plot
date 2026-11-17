@@ -11,6 +11,7 @@ import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf } from "../docume
 import { levelsMark, paintTone, syncToneFilter } from "./underlay-tone.ts";
 import { plainLoadWords } from "../shell/load-failure.ts";
 import { underlayHostClip } from "./underlay-host-clip.ts";
+import { planMarksKey, shownUnderlay } from "../document/plan-marks.ts";
 
 export { underlayHostClip };
 
@@ -215,7 +216,7 @@ export function bindUnderlayPlacement(input: {
   sheet: Sheet;
   onPlaceUnderlay?: (file: File) => void;
 }): void {
-  const underlay = input.sheet.viewport.underlay;
+  const underlay = shownUnderlay(input.sheet);
   if (!underlay || isLayerHidden(input.sheet.layerStates, underlay.layerId)) {
     input.host.replaceChildren();
   } else {
@@ -326,7 +327,7 @@ export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void 
 
 /** The plan itself, whatever its size and place: its layer, file and page. */
 function underlaySourceKey(underlay: Underlay): string {
-  return underlay.source.kind === "pdf" ? `${underlay.layerId}|${underlay.source.page}|${underlay.source.bytesBase64.length}|${underlay.source.fileName}` : "";
+  return underlay.source.kind === "pdf" ? `${underlay.layerId}|${underlay.source.page}|${underlay.source.bytesBase64.length}|${underlay.source.fileName}${planMarksKey(underlay)}` : "";
 }
 
 export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {

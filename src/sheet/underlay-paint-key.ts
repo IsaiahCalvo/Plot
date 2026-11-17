@@ -1,5 +1,6 @@
 import type { Underlay } from "../document/model.ts";
 import { pageScaleOf } from "../document/scale.ts";
+import { planMarksKey } from "../document/plan-marks.ts";
 
 /** Stable key so a full desk re-render can reattach the same graphic instead of flashing. */
 export function underlayPaintKey(underlay: Underlay): string {
@@ -18,5 +19,5 @@ export function underlayPaintKey(underlay: Underlay): string {
     place.heightIn,
     scale?.worldInches ?? "",
     scale?.paperInPerWorldIn ?? "",
-  ].join("|");
+  ].join("|") + planMarksKey(underlay);
 }

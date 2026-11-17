@@ -237,6 +237,11 @@ export type Device = {
    */
   readonly relocatedFrom?: string;
   /**
+   * The tag a camera had on the plan before it was found to be existing (EDC's Bellmawr set, KAL-685): set from
+   * new work to Existing, its tag leaves the plan and prints in the Removed box on its Sheet. Existing only.
+   */
+  readonly removedTag?: string;
+  /**
    * The suite's shared id (KAL-584): the same real Device in Walkthru, Plot and Survey. A copy keeps it.
    * Kept as read; Plot does not set it yet.
    */
@@ -1615,6 +1620,7 @@ function parseDevice(value: unknown): Device {
     ...parseStatus(value.status),
     ...(value.status === "relocate" ? parseMovedFrom(value.movedFrom) : {}),
     ...(value.status === "relocate" && typeof value.relocatedFrom === "string" && value.relocatedFrom.trim() ? { relocatedFrom: value.relocatedFrom.trim() } : {}),
+    ...(value.status === "existing" && typeof value.removedTag === "string" && value.removedTag.trim() ? { removedTag: value.removedTag.trim() } : {}),
     ...keptText(value, "suiteId"),
     ...keptText(value, "wing"),
   };

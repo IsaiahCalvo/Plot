@@ -7,13 +7,17 @@ import type { DeviceStatus } from "./device-status.ts";
  * spot (dashed on the plan); `to` puts the Device at its new spot. A Device
  * already relocated keeps its old spot, so marking it again never loses it.
  * Leaving Relocate drops the old spot and the Device stays where it is.
+ *
+ * A tagged camera found to be existing (EDC's Bellmawr set, KAL-685): set from new work to Existing, its tag
+ * leaves the plan and prints in the Removed box on its Sheet (`removedTag`). `dropsTag` says which Devices do
+ * that; set back to new work, the tag prints on the plan again.
  */
-export function withDeviceStatus(devices: readonly Device[], ids: readonly string[], status: DeviceStatus, to?: { readonly xIn: number; readonly yIn: number }, relocatedFrom?: string): readonly Device[] {
+export function withDeviceStatus(devices: readonly Device[], ids: readonly string[], status: DeviceStatus, to?: { readonly xIn: number; readonly yIn: number }, relocatedFrom?: string, dropsTag?: (device: Device) => boolean): readonly Device[] {
   const want = new Set(ids);
   let changed = false;
   const next = devices.map((device) => {
     if (!want.has(device.id)) return device;
-    const { status: _s, movedFrom: _m, relocatedFrom: _r, ...rest } = device;
+    const { status: _s, movedFrom: _m, relocatedFrom: _r, removedTag: _t, ...rest } = device;
     let out: Device = rest;
     if (status === "relocate") {
       const p = device.placement;
@@ -22,6 +26,9 @@ export function withDeviceStatus(devices: readonly Device[], ids: readonly strin
       // Where it came from in words: typed now, else kept from before (a second relocate keeps the first words).
       const words = relocatedFrom === undefined ? device.relocatedFrom : relocatedFrom.trim() || undefined;
       out = { ...rest, placement, status, ...(from ? { movedFrom: from } : {}), ...(words ? { relocatedFrom: words } : {}) };
+    } else if (status === "existing") {
+      const removed = device.status === "existing" ? device.removedTag : dropsTag?.(device) ? device.name : undefined;
+      out = { ...rest, status, ...(removed ? { removedTag: removed } : {}) };
     } else if (status !== "new") {
       out = { ...rest, status };
     }
@@ -36,5 +43,5 @@ function same(a: Device, b: Device): boolean {
   const pa = a.placement;
   const pb = b.placement;
   const spot = pa.kind !== "placed" || pb.kind !== "placed" || (pa.xIn === pb.xIn && pa.yIn === pb.yIn);
-  return a.status === b.status && a.relocatedFrom === b.relocatedFrom && a.movedFrom?.xIn === b.movedFrom?.xIn && a.movedFrom?.yIn === b.movedFrom?.yIn && spot;
+  return a.status === b.status && a.removedTag === b.removedTag && a.relocatedFrom === b.relocatedFrom && a.movedFrom?.xIn === b.movedFrom?.xIn && a.movedFrom?.yIn === b.movedFrom?.yIn && spot;
 }
