@@ -106,6 +106,11 @@ export type CableRun = {
   /** Already in the walls: its Cable Type is marked existing, or its Device is a takeover door that keeps its wiring (KAL-699). */
   readonly existing?: true;
   /**
+   * Reused cable with no length: how far Plot reckons its new landing is, so Issue can say when the old wire cannot reach
+   * it (blind test 01, round 3 bug 6: the gym door's old wire to a new panel a floor up, about 425 ft). The row prints no length.
+   */
+  readonly reachFt?: number;
+  /**
    * A 70 V line that loops in from the speaker before it (paging-loop.ts): the amplifier channel and closet its zone
    * rides, which the AV and Paging Schedule names as its termination, while "To" names the speaker before it.
    */
@@ -115,7 +120,7 @@ export type CableRun = {
 };
 
 /** What a row adds once its run and closet are known. */
-type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd" | "asked" | "existing">;
+type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd" | "asked" | "existing" | "reachFt">;
 
 /** The codes a composite Cable Type stands for ("L1, L2, L3, L4"), or null when it is a plain cable. */
 export function compositeParts(host: SetScheduleHost, code: string): string[] | null {
@@ -450,7 +455,7 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   // A takeover door keeps the old panel's wiring and lands it on the new one: no new run (Mt Holly, KAL-699 gap 2: 285 ft estimates).
   const reused = readerSwapOnly(device) || (!!run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId)));
   const flag = reused ? { existing: true as const } : {};
-  if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && reused) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED, existing: true };
+  if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && reused) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED, existing: true, ...(where.feet !== null ? { reachFt: where.feet } : {}) };
   if (typed === null) return { ...where, ...flag };
   // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
   // A typed length answers the TBD a verify-in-field closet owes: Issue said "4 cables print TBD" beside 200 ft (Beaufort, hub job 111 gap 8).

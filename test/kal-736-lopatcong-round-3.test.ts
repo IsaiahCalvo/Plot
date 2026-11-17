@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runCommand } from "../src/agent/commands.ts";
+import { openJob } from "../src/agent/session.ts";
+import { issueWarnings } from "../src/agent/issue-warnings.ts";
 
 /**
  * KAL-736, blind test 01 round 3 (Lopatcong MS, access control): the bugs the round found on the access retrofit.
@@ -74,4 +76,21 @@ describe("bug 5: the door license line names the door's Typical", () => {
     const license = bom.find((row) => /^LIC-AC-/.test(row["Part Number"] ?? ""))!;
     expect(license.Item).toMatch(/^[A-Z]\d+(, [A-Z]\d+)*$/);
   }, 60_000);
+});
+
+describe("bug 6: kept cable that cannot reach a new panel", () => {
+  it("warns on Issue when the old wire lands on a new panel past its limit, and not when the panel replaces the old one", async () => {
+    await ok("job", "new", "G", "--name", "G", "--systems", "Access Control");
+    await ok("sheet", "scale", "G", "B01", "--scale", "1\" = 20'-0\"");
+    await ok("closet", "add", "G", "--floor", "1", "--name", "MDF");
+    await ok("closet", "spot", "G", "MDF", "--sheet", "B01", "--at", "2,2.5");
+    await ok("device", "add", "G", "--block", "ACP", "--sheet", "B01", "--at", "2,2", "--location", "MDF");
+    await ok("device", "add", "G", "--block", "CR", "--sheet", "B01", "--typical", "A6", "--at", "30,16", "--location", "Gym");
+    await ok("device", "status", "G", "CR-1-01", "replace", "--keep", "lock,contact,rex,cable");
+    const said = (): string => issueWarnings(openJob(root, "G").document).join("\n");
+    expect(said()).toMatch(/CR-1-01\) on B01 keeps its old cable, but new panel ACP-1-01 is about \d+ ft away by Plot's estimate\. A card reader on 22 AWG stops at 250 ft/);
+    // The new panel hangs where the old controller was: the old wire reaches it.
+    await ok("device", "status", "G", "ACP-1-01", "replace");
+    expect(said()).not.toContain("keeps its old cable");
+  }, 120_000);
 });

@@ -3,8 +3,10 @@ import { readerSwapOnly } from "./door-takeover.ts";
 import { hasExtender, type Device } from "./device.ts";
 import { distance, type Point } from "./geom.ts";
 import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
-import { bubbleCodes, cableRunsOf } from "./set-schedules/cable.ts";
-import { cableTypeOf, type SetScheduleHost } from "./set-schedules/table.ts";
+import { bubbleCodes, cableRunsOf, type CableRun } from "./set-schedules/cable.ts";
+import { cableTypeOf, panelFor, type SetScheduleHost } from "./set-schedules/table.ts";
+import { statusOf } from "./device-status.ts";
+import { panelAtDoor } from "./panel-at-door.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { jobKey, sameJob } from "./job-key.ts";
 
@@ -210,7 +212,19 @@ function pointsAfter(points: readonly Point[], alongIn: number): Point[] {
 }
 
 /** A cable with no drawn route whose estimated length is past its cable's limit (bughunt 21). */
-export type EstimateOver = { readonly deviceId: string; readonly tag: string; readonly cableTag: string; readonly sheetId: string; readonly cableWords: string; readonly lengthFt: number; readonly maxFt: number; readonly door?: true; readonly ethernet?: true };
+export type EstimateOver = {
+  readonly deviceId: string;
+  readonly tag: string;
+  readonly cableTag: string;
+  readonly sheetId: string;
+  readonly cableWords: string;
+  readonly lengthFt: number;
+  readonly maxFt: number;
+  readonly door?: true;
+  readonly ethernet?: true;
+  /** Old cable kept, landing on a new panel: the panel it cannot reach (blind test 01, round 3 bug 6). */
+  readonly reusedTo?: string;
+};
 
 /**
  * Plot's estimate prints on the Cable Schedule as a length; when it is past the limit (a WAP across a
@@ -218,6 +232,7 @@ export type EstimateOver = { readonly deviceId: string; readonly tag: string; re
  */
 export function estimatesOver(host: Host): EstimateOver[] {
   return cableRunsOf(host).flatMap((row) => {
+    if (row.existing && row.reachFt !== undefined) return reusedOver(host, row);
     // Every estimate, not only "no route drawn": one along a home run that does not serve the Device is no drawn route either (bughunt 35).
     if (row.feet === null || row.existing || !/^Estimate:/i.test(row.pathway)) return [];
     const type = cableTypeOf(host, row.code);
@@ -228,8 +243,29 @@ export function estimatesOver(host: Host): EstimateOver[] {
   });
 }
 
+/**
+ * Old wire kept at a door ends where the old controller was. When it lands on a new panel (not a Replace that stands
+ * where the old one stood) farther than the cable goes, it cannot reach: round 1 of blind test 01 warned of CR-1-06 at
+ * about 425 ft past 250 ft, and the warning went when the gym door kept its cable (round 3 bug 6). EDC put an AC12 by
+ * the gym for that door, "with existing wiring" (Lopatcong MS, EDC p.1).
+ */
+function reusedOver(host: Host, row: CableRun): EstimateOver[] {
+  const device = host.devices.find((item) => item.id === row.deviceId);
+  const panel = device ? panelFor(host, device) : null;
+  // A takeover door (Hardware "Existing, reused") hands its wiring to a panel that takes the old one's place: Mt Holly's
+  // new AC62s stood in the Troves' rooms (KAL-699 gap 2). Its 285 ft estimates were false, so it is not asked.
+  if (!device || device.placement.kind !== "placed" || readerSwapOnly(device) || !panel || statusOf(panel) !== "new" || panelAtDoor(panel)) return [];
+  // The kept cable's own words (L1 reader, L4 lock): its existing twin says "Existing Cable Reused, ...".
+  const own = cableTypeOf(host, row.code);
+  const type = own && !isExistingCable(own) ? own : cableTypeOf(host, row.code.replace(/X$/i, "")) ?? own;
+  const maxFt = type ? cableMaxRunFt(type) : null;
+  if (!type || maxFt === null || row.reachFt! <= maxFt) return [];
+  return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type), lengthFt: row.reachFt!, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}), reusedTo: panel.name }];
+}
+
 /** "W-01-02 (WAP-1-02) on B01 is about 365 ft by Plot's estimate. CAT 6 stops at 295 ft. ..." */
 export function estimateOverText(over: EstimateOver): string {
+  if (over.reusedTo) return `${over.cableTag} (${over.tag}) on ${drawingNumber(over.sheetId)} keeps its old cable, but new panel ${over.reusedTo} is about ${over.lengthFt} ft away by Plot's estimate. ${over.cableWords} stops at ${over.maxFt} ft, so the old cable cannot reach it. Put a panel where the old controller was, or run new cable to ${over.reusedTo}.`;
   const fix = over.door ? `Land ${over.tag} on a panel nearer the door, or draw its route to measure it.` : over.ethernet ? `Draw its route to measure it, send ${over.tag} to a nearer closet, or select it and set Extender to PoE extender midway.` : `Draw its route to measure it, or send ${over.tag} to a nearer closet.`;
   return `${over.cableTag} (${over.tag}) on ${drawingNumber(over.sheetId)} is about ${over.lengthFt} ft by Plot's estimate. ${over.cableWords} stops at ${over.maxFt} ft. ${fix}`;
 }
