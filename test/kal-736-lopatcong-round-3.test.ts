@@ -5,6 +5,7 @@ import path from "node:path";
 import { runCommand } from "../src/agent/commands.ts";
 import { openJob } from "../src/agent/session.ts";
 import { issueWarnings } from "../src/agent/issue-warnings.ts";
+import { frontItems } from "../src/document/front-layout.ts";
 
 /**
  * KAL-736, blind test 01 round 3 (Lopatcong MS, access control): the bugs the round found on the access retrofit.
@@ -93,4 +94,17 @@ describe("bug 6: kept cable that cannot reach a new panel", () => {
     await ok("device", "status", "G", "ACP-1-01", "replace");
     expect(said()).not.toContain("keeps its old cable");
   }, 120_000);
+});
+
+describe("bug 1 (not a bug): the Pending RFI Log's wrapped rows", () => {
+  it("draws every line of a long RFI inside its own row", async () => {
+    await ok("front", "rfi", "R", "--description", "The door map marks three Fire/Panic Doors with no reader (two on the ground floor, one on the second). We leave them as they are. Confirm they need no new hardware.");
+    const doc: any = openJob(root, "R").document;
+    const sheet = doc.sections.flatMap((section: any) => section.sheets).find((one: any) => one.kind === "drawingList");
+    const items: any[] = frontItems(doc, sheet);
+    const last = items.find((item) => item.kind === "text" && item.text === "hardware.");
+    expect(last).toBeDefined();
+    const row = items.find((item) => item.kind === "box" && item.x <= last.x && last.x < item.x + item.w && item.y < last.y && last.y < item.y + item.h);
+    expect(row).toBeDefined();
+  }, 60_000);
 });
