@@ -1,4 +1,5 @@
 import { toTsv } from "../delimited.ts";
+import { wifiDevices } from "./wifi.ts";
 import { writeXlsxBook, writeXlsxSheet, type XlsxTab } from "../xlsx.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, setScheduleOf, type SetScheduleKind } from "./index.ts";
 import { tableRows, type SetScheduleHost, type SetTable } from "./table.ts";
@@ -47,6 +48,7 @@ const TAB_NAMES: { readonly [Kind in SetScheduleKind]: string } = {
   intrusion: "Intrusion Zone Schedule",
   storage: "Storage and Bandwidth",
   demo: "Demolition List",
+  wifi: "Wi-Fi Schedule",
 };
 
 /** Columns of part numbers and tags: text in Excel, as EDC's own BOMs keep a Part Number. */
@@ -77,7 +79,8 @@ export function serializeSetScheduleXlsx(host: SetScheduleHost, kind: SetSchedul
 /** Every set schedule in one workbook, one tab each, in the set's order. */
 export function serializeSetSchedulesBook(host: SetScheduleHost, extra: readonly XlsxTab[] = []): Uint8Array {
   // The Demolition List gets its tab only on a job that removes something.
-  const kinds = SET_SCHEDULE_KINDS.filter((kind) => kind !== "demo" || host.devices.some((device) => device.status === "remove"));
+  // The Wi-Fi Schedule takes a tab once an access point has a radio plan, as its Sheet does.
+  const kinds = SET_SCHEDULE_KINDS.filter((kind) => (kind !== "demo" || host.devices.some((device) => device.status === "remove")) && (kind !== "wifi" || wifiDevices(host).length > 0));
   return writeXlsxBook([...kinds.map((kind) => setScheduleTab(host, kind)), ...extra]);
 }
 

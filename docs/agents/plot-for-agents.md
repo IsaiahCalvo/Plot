@@ -150,6 +150,7 @@ plot device add "Oak Ridge" --block CR --sheet B01 --at 5.25,10.6 --door 100A   
 plot device set "Oak Ridge" CR-1-02 --typical A7                     # a library code comes into the job
 plot device add "Oak Ridge" --block ACP --sheet B01 --at 5.6,15.6 --location MDF     # panel, H Sheets
 plot device add "Oak Ridge" --block WAP --sheet B01 --at 6.46,6.85
+plot device set "Oak Ridge" WAP-1-01 --channel24 1 --channel5 36 --txPower "12 dBm"   # a Wi-Fi survey's radio plan; the Wi-Fi Schedule (G) prints once any AP has one
 plot device add "Oak Ridge" --block SPK --sheet B01 --at 7.5,6.0 --zone 1           # paging needs a zone
 plot device add "Oak Ridge" --block AMP --sheet B01 --at 6.0,15.6 --location MDF
 plot device add "Oak Ridge" --block CW --sheet B01 --at 8.0,5.5                     # clocks: CW, MC, CP...

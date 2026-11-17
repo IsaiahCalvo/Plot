@@ -12,7 +12,7 @@ import { plural, rowKeys, type ColumnSpec, type TableData, type TableSpec } from
  * plan and say why on hover.
  */
 
-export const MODEL_SET_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo"] as const;
+export const MODEL_SET_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi"] as const;
 export type ModelSetKind = (typeof MODEL_SET_KINDS)[number];
 
 /** Why a column follows the plan, by its key, the same words on every table. */
@@ -58,6 +58,7 @@ const WHY_BY_TABLE: { readonly [Kind in ModelSetKind]: string } = {
   intrusion: "Plot reads this from the alarm Block, its Typical and the zones left on its panel or expander.",
   storage: "Plot works this out from each camera's data rate, FPS, motion and days. Type those on the Camera Schedule.",
   demo: "Plot lists each Block you mark Remove. Change its status on the plan.",
+  wifi: "Plot reads this from the access point and its Typical.",
 };
 
 /** The hover words for a column that takes no typing. */
@@ -107,6 +108,7 @@ const EMPTY: { readonly [Kind in ModelSetKind]: string } = {
   zones: "No paging zones yet. Type a Zone on a speaker.",
   lens: "No LENS Blocks yet. Drag a LENS Block onto the Page.",
   demo: "Nothing to remove yet. Pick a Block on the plan and set its status to Remove.",
+  wifi: "No radio plan yet. Type a channel on a Wi-Fi access point.",
 };
 
 /** Excel's tab names are 31 characters at most: the long titles get a short one. */
@@ -123,6 +125,7 @@ const SHEET_NAME: { readonly [Kind in ModelSetKind]: string } = {
   zones: "Paging Zone Schedule",
   lens: "LENS Block Schedule",
   demo: "Demolition List",
+  wifi: "Wi-Fi Schedule",
 };
 
 function countOf(document: PlotDocument, kind: ModelSetKind): string {
@@ -135,7 +138,7 @@ function countOf(document: PlotDocument, kind: ModelSetKind): string {
 }
 
 /** The column a row is known by in Excel: the table's own header for it. */
-const MATCH_BY: { readonly [Kind in ModelSetKind]?: string } = { cable: "Cable Tag", bom: "Item", access: "Point Name", zones: "Zone", amps: "Amp Tag", clocks: "Tag", intrusion: "Point Name" };
+const MATCH_BY: { readonly [Kind in ModelSetKind]?: string } = { cable: "Cable Tag", bom: "Item", access: "Point Name", zones: "Zone", amps: "Amp Tag", clocks: "Tag", intrusion: "Point Name", wifi: "Tag" };
 
 export function setTableSpec(kind: ModelSetKind): TableSpec {
   const info = SET_SCHEDULE_INFO[kind];

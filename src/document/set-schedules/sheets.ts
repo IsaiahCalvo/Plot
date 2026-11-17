@@ -59,6 +59,7 @@ const SECTION_TITLES: { readonly [Kind in SetScheduleKind]: string } = {
   lens: "LENS Schedules",
   intrusion: "Intrusion Alarm",
   demo: "Schedules",
+  wifi: "Schedules",
 };
 
 export function isSetScheduleSheet(sheet: Pick<Sheet, "kind" | "sheetTable">): boolean {
