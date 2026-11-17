@@ -111,6 +111,8 @@ import {
 import {
   addDrawPoint,
   appendStreamPoint,
+  holdPenStroke,
+  INK_SHAPE_HOLD_MS,
   beginDragOut,
   cancelDragOut,
   commitDragOut,
@@ -298,6 +300,15 @@ export function bindUnderlay(input: {
   let bending: { shapeId: string } | null = null;
   let shiftHeld = false;
   let streaming = false;
+  // Pen to shape (ink-shape.ts): the Pen held still this long turns its stroke into a clean shape.
+  let penHold: number | null = null;
+  const waitForPenHold = (): void => {
+    if (penHold !== null) window.clearTimeout(penHold);
+    penHold = window.setTimeout(() => {
+      penHold = null;
+      if (streaming && holdPenStroke()) refreshDraw();
+    }, INK_SHAPE_HOLD_MS);
+  };
   let eraseSwipe: ScalePoint[] | null = null;
 
   // Read at event time: a patch paint moves the document on without a rebind.
@@ -989,6 +1000,7 @@ export function bindUnderlay(input: {
     if (streaming && streamsNow(tool) && !calibrate.session) {
       appendStreamPoint(pointFromEvent(event));
       refreshDraw();
+      waitForPenHold();
       return;
     }
     if (eraseSwipe) {
@@ -1033,6 +1045,8 @@ export function bindUnderlay(input: {
   const endNudge = (event?: PointerEvent): void => {
     if (streaming) {
       streaming = false;
+      if (penHold !== null) window.clearTimeout(penHold);
+      penHold = null;
       commitDraw(finishDraw());
       return;
     }

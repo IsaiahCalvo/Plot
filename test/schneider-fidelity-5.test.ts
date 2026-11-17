@@ -9,6 +9,7 @@ import { EDC_N4, EDC_N5 } from "../src/document/typical-gen/presets/camera-libra
 import type { Typical } from "../src/document/typicals.ts";
 import { TEST_PICTURE } from "./test-picture.ts";
 import { JOB, useJob } from "./agent-cli-kit.ts";
+import { unpackedPdfText } from "../src/document/pdf-pack.ts";
 
 /** Schneider fidelity, round 5 (docs/ui/build-v4/SCHNEIDER-FIDELITY.md, round 5): A1 and N1 drawn, one scale a Sheet. */
 
@@ -95,7 +96,8 @@ describe("a job built with plot prints A1 and N1 drawn", () => {
     const drawn = (shown as { typical: string; drawing: string }[]).filter((t) => (t.typical === "A1" || t.typical === "N1") && t.drawing === "generated");
     expect(drawn).toHaveLength(2);
     const issued = await ok("job", "issue", JOB, "--out", "set.pdf");
-    const raw = readFileSync(path.join(root(), issued.pdf as string)).toString("latin1");
+    // The issued set is packed (pdf-pack.ts): read its pages unpacked.
+    const raw = unpackedPdfText(readFileSync(path.join(root(), issued.pdf as string)));
     expect(raw).not.toContain("/DCTDecode");
     expect(raw).toMatch(/Door Type A1 Layout and Wiring/);
     expect(raw).toMatch(/Camera Type N1 Detail/);

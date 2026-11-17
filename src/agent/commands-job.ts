@@ -15,6 +15,7 @@ import { allSheets, drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_T
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, ArgsError, bool, flag, need, num, floorFlag, parsePairArg, words, type Args } from "./args.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
+import { packPdf } from "../document/pdf-pack.ts";
 import { draftPdfName, issuedPdfName, renderDraftPdf, renderIssuePdf, setPaper } from "../document/print.ts";
 import { checkIssuedSet, MIN_TEXT_PT } from "../document/set-check.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
@@ -363,7 +364,7 @@ export const JOB_COMMANDS: Command[] = [
       const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`));
       // The page as Issue prints it: notes he never moved in their blank corner, blank Locations named from the plan.
       // A draft used to print the notes at the spot the file holds, over a plan placed again since.
-      const bytes = await renderDraftPdf(await withPlanRoomsCli(await settleNotesForIssue(job.document)), sheet.id);
+      const bytes = await packPdf(await renderDraftPdf(await withPlanRoomsCli(await settleNotesForIssue(job.document)), sheet.id));
       writeFileSync(file, bytes);
       const number = drawingNumber(sheet.id);
       return { pdf: path.relative(ctx.root, file), sheet: number, pages: inspectIssuePdf(bytes).pageCount, paper: printPaperLabel(setPaper(job.document)), inSet: isInSet(sheet), note: isInSet(sheet) ? `${number} is in the set. This print is marked as a draft all the same.` : `${number} stays a draft. Nothing in the set changed.` };

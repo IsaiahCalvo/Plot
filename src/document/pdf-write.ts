@@ -1,3 +1,4 @@
+import { unpackedObjectText } from "./pdf-pack.ts";
 import { unzlibSync, zlibSync } from "fflate";
 import { PDFDocument, PDFName, type PDFPage } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
@@ -930,7 +931,8 @@ export function inspectIssuePdf(bytes: Uint8Array): IssuePdfInspection {
   });
   const extracted = pageBodies.map((body) => {
     const contentId = refId(body, "Contents");
-    const content = contentId ? (objects.get(contentId) ?? "") : body;
+    // An issued set's page commands are packed (pdf-pack.ts): read them unpacked.
+    const content = contentId ? unpackedObjectText(objects.get(contentId) ?? "") : body;
     return tjStrings(content).join(" ");
   });
   const hasImage = pageBodies.map((body) => /\/Im\d+\s+\d+\s+0\s+R/.test(body) || /\/XObject\b/.test(body));
