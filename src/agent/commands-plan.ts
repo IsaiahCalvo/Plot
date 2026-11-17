@@ -7,6 +7,7 @@ import { planPartPng } from "./plan-part.ts";
 import { ownKeyPlanBox } from "../document/plan-furniture.ts";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
+import { pdfBytesMeasure } from "../document/pdf-measure.ts";
 import { drawingScaleForSheet, formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { planMeasure } from "./plan-tone.ts";
@@ -80,7 +81,8 @@ async function inspectPdf(file: string, bytes: Uint8Array, page: number, whole =
       input: single
         ? { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(single), page: 1, pageCount: 1, sourceWidth: view.width, sourceHeight: view.height }
         : { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page, pageCount: pdf.numPages, sourceWidth: view.width, sourceHeight: view.height },
-      printed: printedScalesIn(text)[0] ?? null,
+      // No scale note in the words (outlined text, or none): the scale the PDF stores for measuring, if any.
+      printed: printedScalesIn(text)[0] ?? (await pdfBytesMeasure(bytes, page - 1))?.paperInPerWorldIn ?? null,
       ...(single ? { filePage: { page, pages: pdf.numPages } } : {}),
     };
   } finally {
