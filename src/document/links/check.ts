@@ -7,7 +7,7 @@ import { findCableType, isExistingCable } from "../cable-types.ts";
 import { cableSpecText, sameCable } from "../device-links.ts";
 import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } from "../device.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "../typicals.ts";
-import { sameTagGroups, tagBuildingOf } from "../tag-buildings.ts";
+import { byBuilding, sameTagGroups, tagBuildingOf } from "../tag-buildings.ts";
 import { checkRefs, finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
 import { homeClosetOf } from "./closets.ts";
 import { buildingsWithNoCloset } from "./building-homes.ts";
@@ -308,7 +308,12 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     const building = owner ? tagBuildingOf(owner, host.sections).replace(/\s+/g, " ").toUpperCase() : "";
     if (tag) tags.set(`${building}|${tag}`, [...(tags.get(`${building}|${tag}`) ?? []), run]);
   }
-  for (const same of tags.values()) {
+  const bySheet = new Map(host.sections?.flatMap((section) => section.sheets).map((sheet) => [sheet.id, sheet.building ?? ""]) ?? []);
+  const runBuilding = (run: CableRun): string => {
+    const device = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
+    return device ? tagBuildingOf(device, host.sections, bySheet) : "";
+  };
+  for (const same of [...tags.values()].flatMap((runs) => (runs.length < 2 ? [] : byBuilding(runs, runBuilding)))) {
     if (same.length < 2) continue;
     // One Device's cables of one code share its tag on purpose; its bubble says "(2)A1".
     const key = (run: CableRun): string => `${run.a.kind === "device" ? run.a.deviceId : run.id}|${run.cableTypeId ?? ""}`;

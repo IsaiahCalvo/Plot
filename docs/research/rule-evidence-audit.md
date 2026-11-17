@@ -135,3 +135,18 @@ The PoE++ extender EDC stocks is EDC's own pick, so no maker document can settle
 | Riser and legend show switch and CAT 6 rows on a speaker add-on (NWR7) | The closet's default contents (`SW (By Others)`) and the legend counting an existing AMP's cable. Not changed here. |
 
 Not reachable from the cloud today: the ClickUp calc files (the attachment host is blocked). Haledon's door licence count and a LENS quote's expansion rule stay unread; neither changes a rule above.
+
+### Cable tags and tag series (KAL-692)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A cable tag is unique inside its Building | **Changed: Issue and `job check` flag a shared cable tag only inside one Building** | Device tags already restart per Building (KAL-672, owner 2026-11-16). Amity (blind 04) prints PA-01-01 and AMP-01-01 on each school's head end and amplifiers; Bellmawr (blind 02) restarts INT-1 in each school. |
+| A tag he typed names its cables | **Changed: INT-1's cable is INT-1** | Bellmawr (blind 02, EDC design V3 pp.1 to 4) prints "INT-1 / NEW CAT6" beside each camera and no other cable tag. Plot's own tags (C-1-01 gives C-01-01), area tags under the rule's head (C-CH-07, St John's) and door cables (CR-D-xx-yy, Schneider SE-011) keep the rule. A set issued under the old tags keeps them. |
+| One series across the job | **Added: `device renumber --block SPK --across job`** | NWR7 (blind 05, Elements list) runs SPK-001 to SPK-024 across both buildings in sales' order. Amity (blind 04) restarts SPK-001 per campus, one survey each, so per floor stays the default. Three digits from both. |
+
+### Owner's call (KAL-692)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Plot's own cable tags print C-01-01 beside the Device tag C-1-01 (Del Campo, blind 03 gap 6) | Schneider's Typicals print C-yy-zz with a two-digit floor, and every single-building job keeps it. EDC's System Surveyor sets print no cable tags at all. Kept as it is; say if Plot's own cable tags should copy the Device tag instead. |
+| A job-wide series spans Buildings | NWR7 (05) runs one series over two buildings; Amity (04) restarts per campus. `--across job` spans every Building; there is no "across each Building" yet. |
