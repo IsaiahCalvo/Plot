@@ -33,14 +33,14 @@ function viewWarnings(view: ElevView, parts: readonly PartSpec[], aff: Readonly<
   const out: string[] = [];
   for (const part of own) {
     if (isMast(part)) continue;
-    const centre = aff[part.id] ?? part.mount.heightIn;
-    const bottom = centre - part.size.h / 2;
+    const center = aff[part.id] ?? part.mount.heightIn;
+    const bottom = center - part.size.h / 2;
     const where = `"${view.caption}"`;
     if (bottom >= top && (!mast || indoor(part))) {
       const line = section ? `its roof at ${feet(top)}` : `its ceiling at ${feet(top)}`;
-      out.push(`${part.id} (${part.label}) is at ${feet(centre)} on ${where}, above ${line}, so it draws outside the building. Lower the part's mounting height or raise the view's ${section ? "roofIn" : "ceilingIn"}.`);
+      out.push(`${part.id} (${part.label}) is at ${feet(center)} on ${where}, above ${line}, so it draws outside the building. Lower the part's mounting height or raise the view's ${section ? "roofIn" : "ceilingIn"}.`);
     } else if (section && bottom >= view.ceilingIn && part.kind === "serverAntenna") {
-      out.push(`${part.id} (${part.label}) is at ${feet(centre)} on ${where}, above the finished ceiling at ${feet(view.ceilingIn)}. An indoor antenna hangs in the room: lower it or raise the view's ceilingIn.`);
+      out.push(`${part.id} (${part.label}) is at ${feet(center)} on ${where}, above the finished ceiling at ${feet(view.ceilingIn)}. An indoor antenna hangs in the room: lower it or raise the view's ceilingIn.`);
     }
   }
   return out;
