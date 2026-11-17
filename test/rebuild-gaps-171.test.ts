@@ -82,4 +82,9 @@ describe("rebuild gaps 171", () => {
     expect(JSON.stringify(chained)).not.toMatch(/Separate 12 VDC supply/);
     expect(JSON.stringify(chained)).toMatch(/\+ \(chained\)/);
   }, 120_000);
+  it("6: a GWE on an AC12 port reads as a hub on the Power Budget, not as other", async () => {
+    // Job "B" from the second test: 4 GWE a controller; the first takes the port's power, the rest an AL175ULX each.
+    const builds = panelJob(openJob(root, "B").document).builds.filter((b) => b.boards.some((x) => x.product.model === "AC12"));
+    for (const build of builds) expect(budgetTable(build).rows[0]![2]).toBe("1 hub");
+  }, 120_000);
 });

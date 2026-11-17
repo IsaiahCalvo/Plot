@@ -135,11 +135,12 @@ export function typeTerminationTable(builds: readonly PanelBuild[], sheetOf: She
 }
 
 function feedsText(row: BudgetRow): string {
+  const hubs = row.loads.filter((l) => l.hub).length + (row.unratedHubs ?? 0);
   const count = (kind: string, one: string, many: string): string => {
-    const n = row.loads.filter((l) => l.kind === kind).length;
+    const n = row.loads.filter((l) => l.kind === kind && !l.hub).length;
     return n === 0 ? "" : `${n} ${n === 1 ? one : many}`;
   };
-  return [count("board", "board", "boards"), count("reader", "reader", "readers"), count("rex", "REX", "REX"), count("lock", "lock", "locks"), count("other", "other", "others"), row.unratedHubs ? `${row.unratedHubs} ${row.unratedHubs === 1 ? "hub" : "hubs"}` : ""].filter(Boolean).join(", ") || "Nothing yet";
+  return [count("board", "board", "boards"), count("reader", "reader", "readers"), count("rex", "REX", "REX"), count("lock", "lock", "locks"), count("other", "other", "others"), hubs ? `${hubs} ${hubs === 1 ? "hub" : "hubs"}` : ""].filter(Boolean).join(", ") || "Nothing yet";
 }
 
 export function budgetCells(row: BudgetRow, watts?: number): string[] {

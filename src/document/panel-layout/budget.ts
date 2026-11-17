@@ -41,6 +41,8 @@ export interface Load {
   readonly kind: "reader" | "rex" | "lock" | "board" | "other";
   /** Powered from the lock power supply's AUX output (A10's motion sensor on E2), not the board. */
   readonly lockSupply?: true;
+  /** A wireless lock hub (a GWE, a PIM): the Power Budget's Feeds names it a hub, not "other" (job 171). */
+  readonly hub?: true;
 }
 
 export interface BudgetRow {
@@ -124,10 +126,12 @@ export function doorLoads(landing: Landing): Load[] {
   const gate24 = gatePart ? gatewayProductOf(spec)?.mA24 : undefined;
   // A takeover door's REX is the old one, on its own existing power (hub job 161 gap 2; Mt Holly, KAL-699 gap 9: "7 REX").
   const takeover = landing.door.members.some(readerSwapOnly);
+  const hubPart = gatewayPartOf(spec);
   return spec.parts.filter((p) => !(battery && LOCKS.has(p.kind))).filter((p) => !(takeover && p.kind === "rex")).filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered)
     .map((p) => { const load = loadOf(name, p); return load && onSupply.has(p.id) ? { ...load, lockSupply: true as const } : load; })
     // A gateway the kit feeds 24 VDC draws its 24 VDC figure (build.ts Landing.gatewayVolts).
     .map((load) => (load && gate24 !== undefined && load.what === gatePart?.label ? { ...load, mA: gate24 } : load))
+    .map((load) => (load && hubPart && load.what === hubPart.label ? { ...load, hub: true as const } : load))
     .filter((l): l is Load => l !== null);
 }
 

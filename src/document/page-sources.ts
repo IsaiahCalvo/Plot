@@ -13,6 +13,7 @@ import { isPhotoSheet, photoCardsOnSheet } from "./photo-page/photo-sheets.ts";
 import type { DiagramHost, DiagramNode } from "./system-page/diagram-model.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
 import { isWirelessBackbone } from "./riser/riser-wireless.ts";
+import { isGatewaySpec } from "./panel-layout/wireless.ts";
 import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } from "./wall-fields/sheets.ts";
 import { closetsOf } from "./wall-fields/closets.ts";
@@ -224,7 +225,13 @@ function panelSources(doc: PlotDocument, sheet: Sheet): PageSources {
     return made("boardSchedule", "Plot lists every board and supply on every panel.", panels.map((panel) => ({ label: "Panel", words: panel.tag, go: { kind: "device", id: panel.device.id } })), "");
   }
   const builds = page.type.builds;
-  const from: PageLink[] = builds.map((build) => ({ label: "Panel", words: `${build.panel.tag}, ${plural(build.landings.length, "door")}`, go: { kind: "device", id: build.panel.device.id } }));
+  // A hub on a door port is not a door (job 171: "ACP-1-03, 4 doors" for four GWE hubs).
+  const landed = (build: (typeof builds)[number]): string => {
+    const hubs = build.landings.filter((l) => isGatewaySpec(l.door.wiring)).length;
+    const doors = build.landings.length - hubs;
+    return [doors ? plural(doors, "door") : "", hubs ? plural(hubs, "hub") : ""].filter(Boolean).join(", ") || plural(0, "door");
+  };
+  const from: PageLink[] = builds.map((build) => ({ label: "Panel", words: `${build.panel.tag}, ${landed(build)}`, go: { kind: "device", id: build.panel.device.id } }));
   const typicals = [...new Map(builds.flatMap((build) => build.landings.flatMap((landing) => (landing.door.typical ? [[landing.door.typical.id, landing.door.typical] as const] : [])))).values()];
   for (const typical of typicals) from.push({ label: "Typical", words: `${typicalCode(typical)} ${typicalWords(typical)}`.trim(), go: { kind: "typical", id: typical.id } });
   return made("panelType", "Plot builds the panel from the doors that land on it.", from, "Double-click a board or a door's row to open that Block.");
