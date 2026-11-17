@@ -50,7 +50,8 @@ describe("the reset sample jobs issue clean (finding 12)", () => {
       // Except L01's flag on A1's Schneider sentence about a fail-secure lock (UI audit 13, Left 2): it
       // stays until Isaiah rules on A1's words, and it is the only one.
       // CR-1-02's reader lands on IDF 1's ACP, so no estimate is past its cable's limit (bughunt 36).
-      expect(prompt.sets?.filter((warning) => warning.kind !== "lockWords")).toEqual([]);
+      // The sample NVR records new cameras with no model picked, so it asks for one (KAL-691; Isaiah OK'd this change, 2026-11-17).
+      expect(prompt.sets?.filter((warning) => warning.kind !== "lockWords" && warning.kind !== "nvrNoModel")).toEqual([]);
       for (const warning of prompt.sets ?? []) if (warning.kind === "lockWords") expect(warning.clash.typical).toBe("A1");
       expect(prompt.tbd).toEqual([]);
       expect(prompt.network).toEqual([]);
