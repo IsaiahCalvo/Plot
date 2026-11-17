@@ -215,6 +215,11 @@ Getting Started: click an empty location, move right or left, click again — th
 - **Delete duplicates** (OVERKILL) also finds doubled Blocks: the same Block, with the same Status, on one spot of one Page, centres under 1/16" apart. A plan pasted twice is the usual cause, and each copy would be a row in the Schedules and the BOM. Different Blocks on one spot (a reader and a REX, a camera pair) stay. It keeps the copy with the most typed in, else the first placed, and deletes the extras in one step. Logic: `src/document/device-doubles.ts`. Issue checks do not flag doubles yet.
 - Walk: `scripts/qselect-doubles-walk.mjs`.
 
+### Show only these, Hide these, and pick cycling (KAL-749)
+
+- **Show only these** (ISOLATEOBJECTS) and **Hide these** (HIDEOBJECTS): pick Blocks or Shapes, right-click, and the rest of the Page (or the pick) hides. **Show all again** (UNISOLATEOBJECTS, the right-click menu, or Show all on the chip at the desk's bottom left, "Showing 6 of 214") brings it back. It is a look at your screen only: nothing goes in the .plt, nothing prints differently, no Undo step. Another Page or a reload ends it. Hidden things can't be picked, boxed, snapped to or taken by Select all. Something you draw after Show only these still shows, as in AutoCAD. Rules: `src/document/object-isolate.ts`; the one view the desk reads: `src/sheet/object-view.ts`; menu, commands and chip: `src/sheet/object-isolate-ui.ts`.
+- **Pick cycling** (AutoCAD's selection cycling) now steps through overlapping Shapes, not just stacked Blocks: click the same spot again (not a double-click), or Alt+click, for the next one down. The order is every Block under the pointer, then every Shape (strokes first, then the closed Shapes the point is inside), each top first. The status strip says "2 of 3 here". `src/sheet/stack-pick.ts`.
+
 ---
 
 ## 3–4. Draw and edit catalog
@@ -484,3 +489,114 @@ colour. They turn with the line but never read upside down, and they never
 sit across a corner. A leg too short for them stays whole. The desk and
 print lay them out from one place (`src/document/letter-line.ts`), so the
 sheet matches the screen. Clear the field to go back to a plain line.
+
+## Dimension words and baseline dimensions (2026-11-17, KAL-749)
+
+AutoCAD lets you type over a dimension's number, with `<>` standing for
+the measured length (text override), and stacks dimensions off one first
+point with DIMBASELINE.
+
+- **Words.** Pick a Dimension and type in Properties › Words. `<>` is the
+  live length, so `<> TYP.` reads `12'-6" TYP.` and still follows the
+  ends. Words alone, such as `VIF`, replace the number. Clear the field to
+  show the length alone. The desk and the issued PDF read the same text
+  (`dimensionWordsText` in `src/document/dimension.ts`). Saved as an
+  optional `words` field in the `.plt`; older jobs open as before.
+- **Baseline.** In the Dimension bar pick Baseline next to Chained, or
+  type `DBA` (`DIMBASELINE`). Each next click measures from the run's
+  first point, and each new line sits one step farther out: 3/8 in of
+  paper, AutoCAD's DIMDLI, or more for big text (`baselineLineOf` in
+  `src/sheet/dimension-draft.ts`). With one Dimension picked, `DBA` and
+  `DCO` (`DIMCONTINUE`) go on from it, as AutoCAD does with the last one.
+  The first point's link carries to every Dimension in the run.
+
+## More Measure modes (2026-11-17, KAL-749)
+
+AutoCAD's MEASUREGEOM measures an angle, keeps a running area total, and
+has a Quick mode that reads gaps as you hover. Plot's Measure bar now has
+Distance, Area, Angle and Quick.
+
+- **Angle.** Click the corner, then a point on each side. Or click two
+  lines, Shape lines or the floor plan's own lines, and Plot measures
+  where they meet, on the side you clicked. A click on a snapped end or
+  middle sets the corner; a click along a line picks the line, and the
+  line under the pointer shows heavy before you click. The arc and the
+  degrees ("37.5°") follow the pointer. Parallel lines say so.
+- **Area total.** In Area, Add and Subtract pick how the next outline
+  counts. Each closed Shape you click inside, or outline you set, adds to
+  or comes off the total. Pieces taken away show red and dashed. The bar
+  reads the total and the last piece ("Total 1,154 sq ft · last −190 sq
+  ft"). Backspace takes the last piece off; Esc or a mode switch clears
+  the run. Keep as text drops the total.
+- **Quick.** Hover and Plot draws thin guides from the pointer to the
+  nearest line left, right, above and below, with each gap on its guide.
+  The bar reads the width and height between them. It reads Shape lines
+  and the floor plan's own lines (the same lines as the "Floor plan
+  lines" snap), only inside the Viewport, and never snaps the pointer.
+  It reads along the Page's level and upright, not a turned view's.
+- Numbers use the Page's Drawing Scale, as Distance does. Nothing here is
+  saved and nothing makes an Undo step, until you press Keep as text.
+- Math ported from CADCraft (MIT/Apache-2.0; `vertex_angle`,
+  `lines_vertex`, AREA's Add and Subtract): `src/document/measure-geom.ts`.
+  Line lookups: `src/sheet/measure-lines.ts`. Marks:
+  `src/sheet/measure-overlay.ts`. Tests: `test/measure-geom.test.ts`,
+  `test/measure-modes.test.ts`.
+
+## Purge: clean up unused items (2026-11-17, KAL-749)
+
+AutoCAD's PURGE takes out named things a drawing holds that nothing uses.
+Plot's version is **Clean up unused items**: type `PURGE`, or open the File
+menu. It lists, by kind, with a count and a tick box on each:
+
+- **Blocks** in the job's Template that no Device is.
+- **Categories** with no Block left in them.
+- **Typicals** no Device, Block or note names ("Type A3" or a live
+  `{sheet:typical:A3}` keeps it).
+- **Layers** you made with nothing on them on any Page. Hiding or locking a
+  Layer on a Page does not count as use.
+- **Layer sets** that name only Layers you have since deleted.
+
+Every box starts ticked, except a Typical you made or changed and a Block or
+Category linked to the company library. Purge takes the ticked ones out in
+one step, so one Undo brings them all back. A job with nothing to take out
+says "Nothing to clean up."
+
+It never takes Plot's built-in Layers, Blocks or Categories, a pinned
+Typical, or anything the job still names anywhere: each check searches the
+whole job for the item's id, so a Device, Schedule, Riser, Keynote, title
+block or Template that names it keeps it. It only changes the job, never the
+libraries outside it. A Category goes only with its last Block, so keeping a
+Block keeps its Category. Agents run `plot job purge <job> [--dry-run]`.
+Logic: `src/document/purge.ts`. Dialog: `src/sheet/purge-dialog.ts`. Tests:
+`test/purge.test.ts`.
+
+## Text tools, dash presets and Block verbs (2026-11-17, KAL-749)
+
+Small wins from the Open CAD Studio and CADCraft studies.
+
+- **Change case** (AutoCAD's Express `TCASE`). Pick Text boxes or
+  Callouts, right-click › Change case › UPPER CASE, lower case, Title Case
+  or Sentence case. Typed `TCASE` opens the same four as a dialog. Title
+  and Sentence keep codes such as WAP, AFF and IDF in capitals, and leave
+  words with figures alone (`10'-0"`, `C-1-01`, `CAT6`), so
+  `WAP AT 10'-0" AFF` reads `WAP at 10'-0" AFF`. Title leaves short words
+  (at, of, the) small unless they start a line. One undo step for the
+  whole pick (`src/document/text-tools.ts`).
+- **Number text boxes** (`TCOUNT`). Pick two or more, right-click ›
+  Number text boxes…, or type `TCOUNT`. Order: left to right then down,
+  top to bottom then right (Renumber's banding, `orderByPosition` in
+  `src/document/renumber.ts`), or the order you picked. Start, Step, words
+  before and after the number, and the number in place of, in front of or
+  behind the text. Start `01` pads to two figures. The dialog shows the
+  first three results before you press OK. One undo step.
+- **Dash presets.** Dash now offers Hidden, Center, Phantom and Dotted
+  beside Solid, Dashed and Dash-dot: AutoCAD's acad.lin patterns at 0.24
+  of their size, so a Center line's long dash is 0.3 in of paper
+  (`src/document/dash-presets.ts`). Dotted is a 0 dash that the round caps
+  draw as dots, on the desk and in the PDF. Lettered lines dash each run.
+  `plot shape style --line-dash` takes the same names.
+- **Place another** (`ADDSELECTED`) and **Change Block…** on a picked
+  Block's right-click menu. Place another arms the drop with that Block,
+  as picking it in the Template does. Change Block… is the Properties
+  panel's Block list as a dialog, for Blocks of one Category; tags stay
+  (`src/sheet/block-swap-ui.ts`).

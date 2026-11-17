@@ -64,6 +64,11 @@ function glyphSvg(hit: SnapHit, zoom: number, own: string): string {
   if (hit.kind === "intersection") {
     return `<path ${own} d="M${n(x - r)} ${n(y - r)} L${n(x + r)} ${n(y + r)} M${n(x + r)} ${n(y - r)} L${n(x - r)} ${n(y + r)}" />`;
   }
+  // Apparent intersection: AutoCAD's mark, an X in a box (the X alone is a real Intersection).
+  if (hit.kind === "apparent") {
+    const k = r * 0.6;
+    return `<g ${own}><rect x="${n(x - r)}" y="${n(y - r)}" width="${n(r * 2)}" height="${n(r * 2)}" /><path d="M${n(x - k)} ${n(y - k)} L${n(x + k)} ${n(y + k)} M${n(x + k)} ${n(y - k)} L${n(x - k)} ${n(y + k)}" /></g>`;
+  }
   // AutoCAD's marks: Quadrant a diamond; Tangent a circle under a line, with three dots while it waits (deferred).
   if (hit.kind === "quadrant") {
     return `<path ${own} d="M${n(x)} ${n(y - r)} L${n(x + r)} ${n(y)} L${n(x)} ${n(y + r)} L${n(x - r)} ${n(y)} Z" />`;

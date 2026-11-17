@@ -338,6 +338,7 @@ import { frontOf } from "./front-matter.ts";
 import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages, withPatchingHost } from "./schedule-actions.ts";
 import { boardRideOf, PANEL_SECTION } from "./panel-sheets.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
+import { isPurgeAction, purgeOn, PurgeError, type PurgeAction } from "./purge.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
@@ -350,6 +351,7 @@ import { applyHandGearAction, HandGearError, isHandGearAction, type HandGearActi
 import { handLayoutField } from "./hand-gear.ts";
 import { withCustomPages } from "./tables/custom-pages.ts";
 import { isBuildingFloor } from "./floor-label.ts";
+import { replaceTextOn } from "./text-replace.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -628,6 +630,8 @@ export type PlotAction =
   | CustomTableAction
   /** Loose items on the Bill of Materials (bom-items.ts). */
   | BomItemAction
+  /** PURGE: take out what nothing in the job uses (purge.ts). */
+  | PurgeAction
   | CellNoteAction
   /** Layouts he draws himself (hand-gear-actions.ts, slice 18). */
   | HandGearAction
@@ -888,6 +892,11 @@ export type PlotAction =
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
+  /**
+   * Find and replace words across the job in one step (AutoCAD's FIND with Replace, text-replace.ts):
+   * Text boxes, Callouts, Dimension words, Keynotes and a Device's free text fields. `hitIds`: only those hits.
+   */
+  | { readonly type: "replaceText"; readonly find: string; readonly with: string; readonly matchCase?: boolean; readonly wholeWord?: boolean; readonly hitIds?: readonly string[] }
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
   | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly zoom?: number }
   | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint }
@@ -3123,6 +3132,15 @@ function applyActionCore(input: {
     if (notes === (document.cellNotes ?? [])) return document;
     return { ...withCellNotes(document, notes), project: { ...document.project, updatedAt: nowIso(input.now) } };
   }
+  if (isPurgeAction(action)) {
+    try {
+      const changed = purgeOn(document, action.items);
+      if (Object.keys(changed).length === 0) return document;
+      return { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof PurgeError ? error.message : "Plot can't clean up the job");
+    }
+  }
   if (isBomItemAction(action)) {
     try {
       const items = applyBomItemAction(document.bomItems ?? [], action);
@@ -4114,6 +4132,12 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => editShapeTextOn(sheet, action)),
       }));
+    case "replaceText": {
+      const result = wrapDrawError(() => replaceTextOn(document, action, action.hitIds));
+      if (result.done.length === 0) return document;
+      const touched: PlotDocument = { ...document, sections: result.sections, project: { ...document.project, updatedAt: nowIso(input.now) } };
+      return result.devices === document.devices ? pruneDocument(touched) : withDevices(touched, result.devices, input.now);
+    }
     case "partialErase":
       return pruneDocument(
         withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

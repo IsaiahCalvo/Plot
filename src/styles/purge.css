@@ -1,0 +1,107 @@
+/* Clean up unused items (AutoCAD's PURGE, purge-dialog.ts): a kind's head row, then its items,
+   each a full-width row with a tick box. Rows take the one hover and pressed fill (states.css). */
+.purge-dialog {
+  width: min(440px, 92vw);
+}
+
+.purge-lead,
+.purge-empty {
+  margin: 0;
+  color: var(--ink-body);
+}
+
+.purge-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-height: min(420px, 56vh);
+  margin: 0 calc(-1 * var(--sp-1));
+  overflow-y: auto;
+}
+
+.purge-group {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.purge-head {
+  width: 100%;
+  padding: 0;
+}
+
+.dialog-backdrop .dialog .purge-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 28px;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-small);
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.dialog-backdrop .dialog .purge-group > .purge-row {
+  padding-left: calc(var(--sp-1) + 22px);
+}
+
+.purge-head .purge-name {
+  font-weight: var(--weight-strong);
+}
+
+.dialog-backdrop .dialog .purge-row input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.dialog-backdrop .dialog .purge-row input:focus-visible {
+  border-radius: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+.purge-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.purge-count {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.purge-why {
+  margin-left: auto;
+  flex: none;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+@media (hover: hover) {
+  .dialog-backdrop .dialog .purge-row:hover {
+    background-color: var(--fill);
+  }
+}
+
+.dialog-backdrop .dialog .purge-row:active {
+  background-color: var(--pressed);
+  transition-duration: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-backdrop .dialog .purge-row {
+    transition: none;
+  }
+}

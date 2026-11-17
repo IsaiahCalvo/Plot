@@ -55,6 +55,49 @@
   pointer-events: none;
 }
 
+/* Measure's Area total: a piece taken away is red and dashed (dashes set in screen px by the overlay), so it reads apart from the added ones. */
+.annot-area.is-subtract {
+  fill: color-mix(in srgb, var(--error) 10%, transparent);
+  stroke: var(--error);
+}
+
+/* Measure's Angle: the arc between the arms, and the line a click takes, drawn heavy and soft. */
+.annot-angle {
+  fill: none;
+  stroke: var(--select);
+  pointer-events: none;
+}
+
+.annot-pick-line {
+  fill: none;
+  stroke: var(--select);
+  stroke-linecap: round;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Measure's Quick: thin guides from the pointer to the nearest lines. */
+.annot-quick {
+  fill: none;
+  stroke: var(--select);
+  pointer-events: none;
+}
+
+.annot-quick-tick {
+  fill: none;
+  stroke: var(--select);
+  pointer-events: none;
+}
+
+.annot-sign-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.annot-sign-group[hidden] {
+  display: none;
+}
+
 /* The no-scale note sits in the argument slot, said in words, with the fix beside it. */
 .command-card.annot-note {
   gap: var(--sp-15);

@@ -1,11 +1,16 @@
+import type { PickItem } from "../document/select.ts";
+import { isClosedGeom, geomContainsPoint, type Shape } from "../document/shapes.ts";
 import { statusFacts } from "../shell/contracts.ts";
+import { shapeUnderPointer } from "./hit.ts";
 
 /**
  * Stacked Devices (feel audit 10). Nine Cameras on one point used to leave
  * eight of them out of reach. draw.io's Alt+click picks the item behind the
  * picked one; Visio and AutoCAD cycle through what is under the pointer. Here
  * both work: Alt+click, or a second click on the same spot, picks the next
- * Device down, and the status strip says "2 of 9 here".
+ * Device down, and the status strip says "2 of 9 here". Overlapping Shapes
+ * cycle the same way (AutoCAD's selection cycling): the stack is every Device
+ * under the pointer, top first, then every Shape, as `pickStack` orders it.
  */
 
 /** The Devices under a screen point, top first. */
@@ -23,7 +28,33 @@ export function devicesAt(clientX: number, clientY: number): string[] {
   return ids;
 }
 
-/** The Device after `current` in the stack, wrapping round; null when there is nothing to cycle. */
+/**
+ * Every Shape under a point, top first, in hit.ts's order: the strokes within
+ * reach, then the closed Shapes holding the point. Later Shapes paint on top.
+ */
+export function shapesUnder(shapes: readonly Shape[], point: { xIn: number; yIn: number }, zoom: number): string[] {
+  const strokes: string[] = [];
+  const insides: string[] = [];
+  for (let index = shapes.length - 1; index >= 0; index -= 1) {
+    const shape = shapes[index]!;
+    if (shapeUnderPointer(shape, point, zoom)) strokes.push(shape.id);
+    else if (isClosedGeom(shape.geom) && geomContainsPoint(shape.geom, point)) insides.push(shape.id);
+  }
+  return [...strokes, ...insides];
+}
+
+/** The pick stack under a point as `kind:id` keys: the Devices sit on top, so they come first. */
+export function pickStack(deviceIds: readonly string[], shapeIds: readonly string[]): string[] {
+  return [...new Set([...deviceIds.map((id) => `device:${id}`), ...shapeIds.map((id) => `shape:${id}`)])];
+}
+
+/** A stack key back to the pick it names. */
+export function itemOfKey(key: string): PickItem {
+  const at = key.indexOf(":");
+  return { kind: key.slice(0, at) as PickItem["kind"], id: key.slice(at + 1) };
+}
+
+/** The item after `current` in the stack, wrapping round; null when there is nothing to cycle. */
 export function nextInStack(stack: readonly string[], current: string | null): string | null {
   if (stack.length < 2 || !current) {
     return null;
@@ -43,7 +74,7 @@ export function cycleStackPick(input: { x: number; y: number; altKey: boolean; c
   const key = input.stack.join(",");
   const again = lastClick !== null && lastClick.key === key && Math.hypot(input.x - lastClick.x, input.y - lastClick.y) <= SAME_SPOT_PX;
   lastClick = { x: input.x, y: input.y, key };
-  if (input.stack.length < 2) {
+  if (input.stack.length < 2 || !input.stack.includes(input.current)) {
     noteStack(null);
     return null;
   }

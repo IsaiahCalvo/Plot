@@ -32,6 +32,7 @@ import { FLOOR_AREA_COMMANDS } from "./commands-floor-area.ts";
 import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import { GEAR_COMMANDS } from "./commands-gear.ts";
 import { HAND_GEAR_COMMANDS } from "./commands-hand-gear.ts";
+import { TEXT_COMMANDS } from "./commands-text.ts";
 import type { Command } from "./command-types.ts";
 import { settlePatchingRooms } from "./patching-rooms.ts";
 
@@ -49,6 +50,8 @@ export const COMMANDS: readonly Command[] = [
   ...BREAK_LINE_COMMANDS,
   ...NOTES_COMMANDS,
   ...NOTES_LIBRARY_COMMANDS,
+  // Find and replace words across the job (KAL-749).
+  ...TEXT_COMMANDS,
   ...DEVICE_COMMANDS,
   ...PATH_ARRAY_COMMANDS,
   ...DEVICE_NOTE_COMMANDS,
@@ -108,7 +111,7 @@ export function helpText(topic?: string): string {
 }
 
 /** Flags every command takes: the step's name, a dry run, help, and the jobs root. */
-const NO_DRY_RUN = ["job new", "job rename", "job issue", "sheet print", "part save", "typical render", "spec render", "page render"];
+const NO_DRY_RUN = ["job new", "job rename", "job issue", "sheet print", "part save", "typical render", "spec render", "page render", "page dxf"];
 const EVERY_COMMAND = ["label", "dry-run", "help", "root"];
 /** Old spellings that still work but are not shown in the usage. */
 const ALIASES: { readonly [command: string]: readonly string[] } = { check: ["typical"] };

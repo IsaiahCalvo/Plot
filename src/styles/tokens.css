@@ -66,6 +66,10 @@
   --guide: #e11d74;
   --marquee-fill: color-mix(in srgb, var(--select) 5%, transparent);
   --marquee-line: color-mix(in srgb, var(--select) 55%, #ffffff);
+  /* A replaced plan's compare marks (sheet/plan-changes.ts): ink the new plan
+     dropped, and ink it adds. They sit on white paper in both modes. */
+  --plan-removed: #d92d20;
+  --plan-added: #2563eb;
 }
 
 /* Light: the default, and what the paper keeps in dark mode. The suite name
