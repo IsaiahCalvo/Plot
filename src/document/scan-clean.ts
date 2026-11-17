@@ -1,4 +1,5 @@
 import { zlibSync } from "fflate";
+import { clampTurn, turnPicture } from "./scan-tilt.ts";
 
 /**
  * Clean scan: a scanned or photographed plan comes in with gray paper, specks over the whole ground and thin gray
@@ -39,6 +40,11 @@ export type ScanClean = {
    * job 20 gap 11).
    */
   readonly erase?: { readonly colors: readonly string[]; readonly tolerance: number };
+  /**
+   * Straighten (scan-tilt.ts): degrees clockwise the picture is turned about its middle, after the erase and the
+   * photo mode, before the ground. Missing or 0 leaves it as scanned. The picture keeps its size.
+   */
+  readonly turnDeg?: number;
 };
 
 export const DEFAULT_ERASE_TOLERANCE = 60;
@@ -145,8 +151,8 @@ export function clampDarken(value: number): number {
   return Number.isFinite(value) ? Math.round(Math.min(1, Math.max(0, value)) * 100) / 100 : 0;
 }
 
-/** The paper's tone: the commonest lightness in the light half of the picture, less a margin for its grain. */
-export function measureGround(picture: ScanPicture): number {
+/** The paper's own lightness, 0 to 255: the commonest lightness in the light half of the picture. */
+export function paperTone(picture: ScanPicture): number {
   const { width, height, rgb } = picture;
   const histogram = new Uint32Array(256);
   // Every pixel of a small picture, a grid of a large one: the paper is most of any plan.
@@ -156,7 +162,12 @@ export function measureGround(picture: ScanPicture): number {
   }
   let mode = 255;
   for (let l = 128; l < 256; l += 1) if (histogram[l]! > histogram[mode]!) mode = l;
-  return clampGround((mode - GROUND_MARGIN) / 255);
+  return mode;
+}
+
+/** The paper's tone as a white point: its lightness less a margin for its grain. */
+export function measureGround(picture: ScanPicture): number {
+  return clampGround((paperTone(picture) - GROUND_MARGIN) / 255);
 }
 
 /** The blur's size in the photo mode, as a share of the picture's longer side: wide enough to see past any room's line work. */
@@ -226,6 +237,34 @@ export function flattenPhoto(picture: ScanPicture): ScanPicture {
   return { width, height, rgb: out };
 }
 
+/** A Clean scan setting as saved or sent, every number put in its range; damaged parts drop. */
+export function normalizeClean(value: Record<string, unknown>): ScanClean {
+  const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const erase = parseErase(value.erase);
+  const turnDeg = clampTurn(num(value.turnDeg));
+  return {
+    ground: clampGround(num(value.ground) || 1),
+    speckIn: clampSpeckIn(num(value.speckIn)),
+    darken: clampDarken(num(value.darken)),
+    ...(value.photo === true ? { photo: true } : {}),
+    ...(erase ? { erase } : {}),
+    ...(turnDeg ? { turnDeg } : {}),
+  };
+}
+
+/**
+ * Does the setting change the picture's tones? A plan only straightened keeps every tone as scanned: white point
+ * at full white, no specks, no darken, no photo mode, no erase. The panel shows that plan as scanned, not cleaned.
+ */
+export function cleansTones(clean: ScanClean): boolean {
+  return clampGround(clean.ground) < 1 || clampSpeckIn(clean.speckIn) > 0 || clampDarken(clean.darken) > 0 || clean.photo === true || Boolean(clean.erase);
+}
+
+/** The setting that only turns the picture: every tone left as scanned. */
+export function turnOnly(turnDeg: number): ScanClean {
+  return { ground: 1, speckIn: 0, darken: 0, ...(clampTurn(turnDeg) ? { turnDeg: clampTurn(turnDeg) } : {}) };
+}
+
 export type CleanedScan = {
   readonly width: number;
   readonly height: number;
@@ -245,7 +284,10 @@ export type CleanedScan = {
 export function cleanScan(picture: ScanPicture, pxPerIn: number, clean: ScanClean): CleanedScan {
   const wiped = clean.erase ? eraseColors(picture, clean.erase) : null;
   const source = wiped ? wiped.picture : picture;
-  const { width, height, rgb } = clean.photo ? flattenPhoto(source) : source;
+  const flat = clean.photo ? flattenPhoto(source) : source;
+  const turn = clampTurn(clean.turnDeg ?? 0);
+  // The corners a turn brings in are paper: white once the paper goes white, else the scan's own paper tone.
+  const { width, height, rgb } = turn ? turnPicture(flat, turn, cleansTones(clean) ? 255 : paperTone(flat)) : flat;
   const count = width * height;
   let gray = true;
   for (let i = 0; i < count * 3 && gray; i += 3) gray = rgb[i] === rgb[i + 1] && rgb[i + 1] === rgb[i + 2];
