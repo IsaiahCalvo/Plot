@@ -3,6 +3,7 @@ import { pathPoints, type DxfPath } from "../src/document/dxf-geom.ts";
 import { readDxf } from "../src/document/dxf-read.ts";
 import { plainMText } from "../src/document/dxf-text.ts";
 import { feetInchesIn } from "../src/document/dxf-units.ts";
+import { dxfPlacedNote } from "../src/sheet/dxf-plan.ts";
 
 /*
  * Bugs found opening real DXF files (KAL-749): an AutoCAD 2004 house plan saved with
@@ -40,6 +41,7 @@ describe("DXF reader on real files", () => {
     const header = [9, "$INSUNITS", 70, 4, 9, "$MEASUREMENT", 70, 1];
     const plan = readDxf(dxf(dims.flatMap((d) => d.entity), { header, blocks: dims.flatMap((d) => d.block) }));
     expect(plan.units).toMatchObject({ name: "inches", inchesPerUnit: 1, guessed: false, fromDimensions: true });
+    expect(dxfPlacedNote("plan.dxf", { units: plan.units, capped: false, farOff: 0 })).toBe("Plot read plan.dxf in inches, as its dimensions show.");
     // Metric words, or too few dimensions, leave the header's unit alone.
     const metric = [dimension(1, 696, "696"), dimension(2, 37, "37"), dimension(3, 120, "120")];
     expect(readDxf(dxf(metric.flatMap((d) => d.entity), { header, blocks: metric.flatMap((d) => d.block) })).units.name).toBe("millimeters");

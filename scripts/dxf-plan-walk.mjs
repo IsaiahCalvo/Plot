@@ -3,7 +3,7 @@
 // Throwaway jobs root (scripts/lib/walk-env.mjs). Places test/fixtures/dxf/room-feet.dxf
 // through the empty Viewport's Place floor plan picker, takes the scale it offers, shows it
 // Faded and Color, snaps a Line to a wall corner, undoes, reloads, issues the set, then
-// tries a binary DXF, a DWG named .dxf, an empty file and a paper-space-only DXF, in light
+// tries a broken binary DXF, a DWG named .dxf, an empty file and a paper-space-only DXF, in light
 // and dark at 1440 x 900.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -25,7 +25,7 @@ const check = (ok, words) => {
 // Files a person could really pick by mistake.
 const bad = path.join(server.jobsRoot, "bad");
 mkdirSync(bad, { recursive: true });
-writeFileSync(path.join(bad, "binary.dxf"), Buffer.concat([Buffer.from("AutoCAD Binary DXF\r\n\x1a\0", "latin1"), Buffer.alloc(200, 7)]));
+writeFileSync(path.join(bad, "broken-binary.dxf"), Buffer.concat([Buffer.from("AutoCAD Binary DXF\r\n\x1a\0", "latin1"), Buffer.alloc(200, 7)]));
 writeFileSync(path.join(bad, "renamed-dwg.dxf"), Buffer.concat([Buffer.from("AC1027", "latin1"), Buffer.alloc(400, 3)]));
 writeFileSync(path.join(bad, "empty.dxf"), "");
 writeFileSync(path.join(bad, "layout-only.dxf"), ["0", "SECTION", "2", "ENTITIES", "0", "LINE", "8", "0", "67", "1", "10", "0", "20", "0", "11", "50", "21", "0", "0", "ENDSEC", "0", "EOF", ""].join("\n"));
@@ -173,7 +173,7 @@ try {
   await shot(page, "9-dark-empty");
   await placeDxf(page, FIXTURE, "10-dark");
   await shot(page, "11-dark-placed");
-  for (const name of ["binary.dxf", "renamed-dwg.dxf", "empty.dxf", "layout-only.dxf"]) {
+  for (const name of ["broken-binary.dxf", "renamed-dwg.dxf", "empty.dxf", "layout-only.dxf"]) {
     await page.locator("[data-underlay-file]").first().setInputFiles(path.join(bad, name));
     await page.waitForTimeout(1500);
     const words = await toast(page);
