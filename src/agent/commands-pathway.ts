@@ -210,6 +210,12 @@ export const PATHWAY_COMMANDS: Command[] = [
         if (trunk && trunk.sheet.id !== sheet.id) throw new ArgsError(`${flag(args, "joins")} is on another Sheet. A leg joins a route on its own Sheet.`);
         const kind = kindArg(args) ?? trunk?.pathway.kind;
         if (!kind) throw new ArgsError(`Give --kind (${KINDS})`);
+        // Only a home run carries a closet label and feet past its end: on a conduit they were dropped without a word
+        // (bughunt nov17: --kind conduit --to "IDF 1" saved no closet). A flag that does nothing is refused.
+        if (kind !== "homeRun") {
+          const homeOnly = ["to", "beyond", "continues"].filter((name) => flag(args, name) !== undefined);
+          if (homeOnly.length) throw new ArgsError(`Only a home run takes ${homeOnly.map((name) => `--${name}`).join(" or ")}. Draw it with --kind homeRun to name its closet, or leave ${homeOnly.length === 1 ? "it" : "them"} off.`);
+        }
         const patch = patchArgs(doc, args);
         if (!patch.points) throw new ArgsError('Give --points, like "1,1 5,1 5,4"');
         const points = trunk ? joinedRoute(patch.points, trunk.pathway.points) : patch.points;
