@@ -100,7 +100,7 @@ No code sets a clock height. What exists:
 |---|---|---|---|---|
 | Classroom, office, library, nurse, small rooms | One 16 in analog (12 in in small offices) | **8 ft 0 in** AFF, or centered 12 in above the door head when the door wall is used | No | On the wall the class faces or a side wall, where the teacher and students both see it. Not over the whiteboard projector screen. Keep clear of the speaker, the thermostat and the door swing |
 | Corridor | Two-sided clock on a wall or ceiling pole, at turns and main intersections; one per long corridor run | Lowest edge **at least 7 ft 0 in** (code minimum 6 ft 8 in) | No | Where both directions of the corridor can read it |
-| Gym, multipurpose room | One 16 in analog per main wall the players and bleachers face; often two (each end) | **10 ft 0 in** AFF, above the padding and the scoreboard line | **Yes, wire guard on every gym clock** (Sapling `SAG-1200` for analog, `SDG-2017` for digital) [S7] | Not behind a basketball hoop |
+| Gym, multipurpose room | One 16 in analog per main wall the players and bleachers face; often two (each end) | **10 ft 0 in** AFF, above the padding and the scoreboard line | **Yes, wire guard on every gym clock** (Sapling `SAG-1200` for analog, `SDG-2017` for digital) [S7]. A multipurpose room only if it sees ball play: EDC's Dover annex buys none there | Not behind a basketball hoop |
 | Cafeteria, auditorium, large rooms over 100 seats | Two clocks, or one 4 in digital | 9 ft 0 in AFF | Cafeteria: guard if the owner asks | Each side, or the back wall facing the stage |
 | Locker rooms, pool | Clock with guard; pool needs a sealed clock | 9 ft 0 in AFF | Yes | Low |
 | Master clock | SMA wall unit | Top of the case about 6 ft AFF so the keypad is at eye level; within 6 ft of its outlet | — | Head-end room (MDF or main office). Antenna up and **outside any metal rack or cabinet**. For wireless, as central in the building as the IT room allows [S18] |
@@ -159,7 +159,7 @@ Totals row by model, for the bill of materials: clocks by size, double mounts, g
 | Rule | What it checks | Level | Confidence |
 |---|---|---|---|
 | Room has a clock | Every classroom, office, library, gym, cafeteria and nurse room has at least one clock; large rooms over about 100 seats and gyms have two | Warn | Med |
-| Gym clock has a guard | Any clock in a room named gym, multipurpose, locker or field house needs `G` | Error | High (maker sells guards for this; universal practice) |
+| Gym clock has a guard | Any clock in a room named gym, locker or field house needs `G`. In a multipurpose room it is a note: ask if the room sees ball play. EDC's Dover annex layout (job 175) hangs two plain 16 in clocks in its multipurpose room | Error (gym); note (multipurpose) | High for gyms (maker sells guards for this; universal practice) |
 | Pole clock height | Two-sided or flag-mounted clock: lowest edge at least 80 in AFF | Error | High (ADA 307.2) |
 | One master per system | Exactly one `MC` per clock system; it has a Cat6 port and a 120 VAC outlet | Error | High |
 | Antenna not in a cabinet | A rack-mount master or one inside an enclosure needs the remote antenna | Warn | High [S2] |

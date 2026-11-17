@@ -10,6 +10,7 @@ import { addedSwitches } from "../document/land-all.ts";
 import { homeClosetOf } from "../document/links/index.ts";
 import { closetSwitchByOthers } from "../document/closet-network.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
+import { isPanelDevice } from "../document/panel-layout/doors.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
 import { arg, bool, flag, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
@@ -338,6 +339,29 @@ function withStrobeTypicals(root: string, steps: Step[]): Step[] {
 
 const ADD_USAGE = `plot device add <job> --block <name> [--sheet B01 --at x,y [--at x,y ...]] [--floor 2] [${FIELD_HELP}]  |  plot device add <job> --from devices.json|devices.csv|-`;
 
+/**
+ * A new ACP takes no door that already lands on a panel: each keeps its panel through its Panel field, as
+ * `panel assign` writes it, in the same undo step. Blind test 01 round 4, bug 2: a second ACP dropped on the
+ * readers' floor took all six doors from the closet's ACP, unasked. Doors that landed nowhere take the nearest panel.
+ */
+function keepDoorsStep(before: () => ReadonlyMap<string, { readonly tag: string; readonly leadId: string }>, had: () => ReadonlySet<string>): Step {
+  return (next) => {
+    const added = next.devices.filter((device) => !had().has(device.id));
+    if (!added.some((device) => isPanelDevice(next.stencil, device))) return [];
+    const now = doorLandings(next);
+    return [...before()].flatMap(([door, was]) => {
+      const after = now.get(door);
+      if (!after || after.tag === was.tag || !next.devices.some((device) => device.id === was.leadId)) return [];
+      return [{ type: "editScheduleField", deviceId: was.leadId, field: "panel", value: was.tag } as PlotAction];
+    });
+  };
+}
+
+/** Each door's panel tag and the Device its Panel field sits on, by the door's name (panels Plot builds). */
+function doorLandings(doc: PlotDocument): Map<string, { tag: string; leadId: string }> {
+  return new Map(panelJob(doc).builds.flatMap((build) => build.landings.map((landing) => [landing.door.name, { tag: build.panel.tag, leadId: landing.door.lead.id }] as const)));
+}
+
 /** Each door's panel by the door's name, built panels and Existing ones alike. */
 function doorPanels(doc: PlotDocument): Map<string, string> {
   const job = panelJob(doc);
@@ -367,12 +391,19 @@ export const DEVICE_COMMANDS: Command[] = [
         }
       });
       const before = doorPanels(openJob(ctx.root, arg(args, 0, "the job")).document);
-      const result = write(ctx, args, () => withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
+      let landed = new Map<string, { tag: string; leadId: string }>();
+      let had = new Set<string>();
+      const keep: Step[] = [(doc) => ((landed = doorLandings(doc)), (had = new Set(doc.devices.map((d) => d.id))), [])];
+      const result = write(ctx, args, () => [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had)], rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
       if (bool(args, "dry-run")) return result;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(openJob(ctx.root, arg(args, 0, "the job")).document);
       const moved = [...after].flatMap(([door, panel]) => (before.has(door) && before.get(door) !== panel ? [`${door} now lands on ${panel} (was ${before.get(door)})`] : []));
-      return moved.length ? { ...result, doorsMoved: moved, note: "Doors land on the nearest ACP. To keep one where it was: plot panel assign <job> <door> --panel <ACP>." } : result;
+      if (moved.length) return { ...result, doorsMoved: moved, note: "Doors land on the nearest ACP. To keep one where it was: plot panel assign <job> <door> --panel <ACP>." };
+      // A new ACP that took no door says how to give it one.
+      const doc = openJob(ctx.root, arg(args, 0, "the job")).document;
+      const empty = doc.devices.filter((device) => !had.has(device.id) && isPanelDevice(doc.stencil, device) && ![...after.values()].includes(device.name));
+      return empty.length && landed.size ? { ...result, note: `${empty.map((device) => device.name).join(", ")} ${empty.length === 1 ? "takes" : "take"} no doors yet: the doors keep their panels. To land one on it: plot panel assign <job> <door> --panel ${empty[0]!.name}.` } : result;
     },
   },
   {

@@ -163,9 +163,13 @@ export function panelJob(host: PanelHost): PanelJob {
     doors: ported.filter((door) => landed.get(door.id) === panel),
     added: addedToExisting(panel, ported.filter((door) => landed.get(door.id) === panel), hands.get(panel.device.id)?.added ?? []),
   }));
+  // A panel with no doors yet keeps the maker of the job's doors: an empty second ACP in a Verkada job turned into a
+  // Mercury LP1502 with two Altronix supplies (blind test 01 round 4, bug 2).
+  const jobFamily = ported.length > 0 ? familyOfDoors(ported) : null;
+  const ownFamily = (panel: JobPanel): JobPanel => (panel.family || !jobFamily || ported.some((door) => landed.get(door.id) === panel) ? panel : { ...panel, family: jobFamily });
   const builds = panels.filter((panel) => !isExisting(panel.device)).map((panel) => withFireTie(host,
     buildPanel(
-      panel,
+      ownFamily(panel),
       ported.filter((door) => landed.get(door.id) === panel),
       locks.flatMap((door) => {
         const gateway = paired.get(door.id);

@@ -254,7 +254,8 @@ function reusedOver(host: Host, row: CableRun): EstimateOver[] {
   const panel = device ? panelFor(host, device) : null;
   // A takeover door (Hardware "Existing, reused") hands its wiring to a panel that takes the old one's place: Mt Holly's
   // new AC62s stood in the Troves' rooms (KAL-699 gap 2). Its 285 ft estimates were false, so it is not asked.
-  if (!device || device.placement.kind !== "placed" || readerSwapOnly(device) || !panel || statusOf(panel) !== "new" || panelAtDoor(panel)) return [];
+  // A panel's own network cable home is no door wire on a panel: a panel outside the closet reused its old drop (KAL-775).
+  if (!device || device.placement.kind !== "placed" || readerSwapOnly(device) || !panel || panel.id === device.id || statusOf(panel) !== "new" || panelAtDoor(panel)) return [];
   // The kept cable's own words (L1 reader, L4 lock): its existing twin says "Existing Cable Reused, ...".
   const own = cableTypeOf(host, row.code);
   const type = own && !isExistingCable(own) ? own : cableTypeOf(host, row.code.replace(/X$/i, "")) ?? own;

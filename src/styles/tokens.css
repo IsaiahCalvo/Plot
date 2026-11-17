@@ -90,6 +90,10 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   /* raised-2: hover on a control that already rests on raised (a grey button) */
   --fill-2: #ebebeb;
   --pressed: #e0e0e0; /* pressed-2 */
+  /* ground-hover, ground-pressed: a control that rests on ground (--desk).
+     --fill is one level off --desk in light, too close to see as a hover. */
+  --hover-ground: #ebebeb;
+  --pressed-ground: #e0e0e0;
   --hairline: #f0f0f0;
   --hairline-mid: #ececec; /* line */
   --hairline-strong: #d4d4d4; /* line-strong */
@@ -191,6 +195,10 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --fill: #242426; /* raised */
   --fill-2: #2c2c2f; /* raised-2 */
   --pressed: #131315; /* ground: the one pressed fill */
+  /* ground-pressed: --pressed IS ground in dark, so a control resting on
+     ground presses one step darker. */
+  --hover-ground: #242426;
+  --pressed-ground: #0b0b0c;
   --hairline: #2c2c2f; /* line */
   --hairline-mid: #2c2c2f; /* line */
   --hairline-strong: #3f3f43; /* line-strong */

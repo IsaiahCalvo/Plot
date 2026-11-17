@@ -304,6 +304,7 @@ import {
   type TypicalAction,
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
+import { withDroppedSpeakerModel } from "./paging-speaker-default.ts";
 import { offsetShapeOn } from "./edit-offset.ts";
 import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
@@ -312,6 +313,7 @@ import { closetChoicesFromOld } from "./wall-fields/closet-choices.ts";
 import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights, type MountingHeightAction } from "./mounting-heights-actions.ts";
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
+import { setSuiteFieldsOn, type SuiteFieldsAction } from "./suite-fields.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
@@ -962,6 +964,7 @@ export type PlotAction =
   | SheetAction
   | ManageAction
   | ClosetAction
+  | SuiteFieldsAction
   | OverrideAction
   | PageStateAction
   | DetachAction
@@ -3326,7 +3329,7 @@ function applyActionCore(input: {
         now: input.now,
       });
     case "dropDevice": {
-      const dropped = withDroppedStrobeMatched(document, dropDeviceActionOn({
+      const placed = withDroppedStrobeMatched(document, dropDeviceActionOn({
         document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         sheetId: action.sheetId,
         blockId: action.blockId,
@@ -3334,6 +3337,8 @@ function applyActionCore(input: {
         yIn: action.yIn,
         now: input.now,
       }));
+      // A speaker dropped on its Block's Typical buys EDC's (paging-speaker-default.ts); one on a Typical of his own keeps none.
+      const dropped = action.ownTypical ? placed : withDroppedSpeakerModel(document, placed);
       const tag = action.tag?.trim();
       const suiteId = action.suiteId?.trim();
       if (!tag && !suiteId) return dropped;
@@ -3355,13 +3360,15 @@ function applyActionCore(input: {
       if (missing.length > 0) throw new PlotDocumentError(`No Block ${missing[0]}.`);
       return withDevices(document, document.devices.map((device) => (ids.has(device.id) && device.placement.kind === "placed" ? { ...device, placement: { kind: "unplaced" as const } } : device)), input.now);
     }
-    case "createUnplacedDevice":
-      return createUnplacedDeviceActionOn({
+    case "createUnplacedDevice": {
+      const made = createUnplacedDeviceActionOn({
         document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         blockId: action.blockId,
         buildingFloor: action.buildingFloor,
         now: input.now,
       });
+      return action.ownTypical ? made : withDroppedSpeakerModel(document, made);
+    }
     case "deleteDevice":
       return deleteDeviceActionOn({
         document,
@@ -3375,6 +3382,8 @@ function applyActionCore(input: {
       return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim, action.labelWidthIn, action.riser);
     case "addGeneralNotes":
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
+    case "setSuiteFields":
+      return setSuiteFieldsOn(document, action, (doc, deviceId, value) => applyActionCore({ document: doc, action: { type: "editScheduleField", deviceId, field: "location", value }, now: input.now }), input.now);
     case "setSheetOwnSite":
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
     case "setSheetNotToScale": {
@@ -4857,6 +4866,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...keptText(value, "wing"),
+    ...keptText(value, "suitePage"),
     ...floorAreasField(value.floorAreas),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
