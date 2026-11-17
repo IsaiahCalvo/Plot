@@ -46,7 +46,7 @@ type Unnumbered = FieldSuggestion extends infer T ? (T extends unknown ? Omit<T,
 
 /** A spot the field moved a Device less than this far on the printed sheet (Arch D inches) is the same spot. */
 const SAME_SPOT_IN = 0.05;
-const FIELD_RED = "d32f2f";
+const FIELD_RED = "#d32f2f";
 
 /** Read a `.kvjob` file's package. */
 export function readFieldPackage(bytes: Uint8Array): FieldPackage {
@@ -80,7 +80,7 @@ const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as F
 /** A red line as a Plot Shape on the Field marks Layer, in its Sheet's plan inches. Null for one Plot can't draw. */
 export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: string): Shape | null {
   const pts = (mark.points ?? []).filter(isFraction).map((p) => planAt(sheet, page, p));
-  const color = /^#?[0-9a-f]{6}$/i.test(clean(mark.color)) ? clean(mark.color).replace("#", "") : FIELD_RED;
+  const color = /^#?[0-9a-f]{6}$/i.test(clean(mark.color)) ? `#${clean(mark.color).replace("#", "")}` : FIELD_RED;
   const stroke = { weightIn: 0.02, dash: [], color };
   const base = { id, layerId: LAYER_FIELD_MARKS, stroke };
   const box = () => ({ a: { xIn: Math.min(...pts.map((p) => p.xIn)), yIn: Math.min(...pts.map((p) => p.yIn)) }, b: { xIn: Math.max(...pts.map((p) => p.xIn)), yIn: Math.max(...pts.map((p) => p.yIn)) } });
@@ -133,18 +133,28 @@ export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage): { s
     const was = clean(locationOf(device, document as never));
     if (newLocation && newLocation !== was) push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"` });
   }
-  let marks = 0;
   for (const raw of pkg.annotations ?? []) {
     const mark = raw as KvjobMarkup;
     if (mark?.kind !== "markup") continue;
     const page = pages.get(clean(mark.pageId));
     const sheet = page ? sheetOfPage(sheets, page) : undefined;
-    const shape = sheet && page ? markupShape(sheet, page, mark, `field-mark-${(marks += 1)}`) : null;
+    // Its id comes from the mark itself, so a red line already accepted is not suggested again.
+    const id = `field-mark-${markKey(mark)}`;
+    if (sheet?.shapes.some((one) => one.id === id)) continue;
+    const shape = sheet && page ? markupShape(sheet, page, mark, id) : null;
     if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${clean(mark.pageId) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
     const who = clean(mark.author);
     push({ kind: "redline", sheetId: sheet.id, shape, sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${clean(mark.text) ? ` "${clean(mark.text)}"` : ""}${who ? ` by ${who}` : ""}` });
   }
   return { suggestions: out, notes };
+}
+
+/** A short stable key for a markup: its page, shape, points and words. */
+function markKey(mark: KvjobMarkup): string {
+  const text = JSON.stringify([mark.pageId, mark.shape, (mark.points ?? []).map((p) => [Number(p.x).toFixed(5), Number(p.y).toFixed(5)]), mark.text ?? ""]);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(36);
 }
 
 function moveOf(device: Device, sheet: Sheet | undefined, page: InPage | undefined, item: InItem, push: (s: Unnumbered) => void): void {

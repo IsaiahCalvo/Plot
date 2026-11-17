@@ -52,10 +52,12 @@ describe("field changes from Survey", () => {
     expect(after.devices).toHaveLength(3);
     const marks = after.sections.flatMap((s: any) => s.sheets).flatMap((s: any) => s.shapes).filter((shape: any) => shape.layerId === LAYER_FIELD_MARKS);
     expect(marks.map((m: any) => m.geom.kind).sort()).toEqual(["cloud", "text"]);
+    expect(marks.every((m: any) => m.stroke.color === "#d32f2f")).toBe(true);
     // Read again, the same file has nothing left but what was not taken: the job matches the field now.
     const again = await ok("job", "field-changes", "F", file);
     expect(again.suggestions.map((s: any) => s.kind)).not.toContain("move");
     expect(again.suggestions.map((s: any) => s.kind)).not.toContain("tag");
+    expect(again.suggestions.map((s: any) => s.kind)).not.toContain("redline");
   }, 180_000);
 
   it("refuses a file that is not a job file", async () => {
