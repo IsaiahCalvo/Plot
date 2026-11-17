@@ -1,3 +1,4 @@
+import { unpackedObjectText } from "./pdf-pack.ts";
 import { unzlibSync, zlibSync } from "fflate";
 import { PDFDocument, PDFName, type PDFPage } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
@@ -235,7 +236,7 @@ export class PdfPageBuilder {
    * (`/BMScreen gs`). The Underlay's levels and fade over a picture plan use it
    * (print.ts), as the vector plan's blend fills do (print-underlay-pdf.ts).
    */
-  blend(mode: "Saturation" | "ColorBurn" | "Screen", alpha = 1): this {
+  blend(mode: "Saturation" | "ColorBurn" | "Screen" | "Multiply", alpha = 1): this {
     // A part-strength blend (the Photo tone's mute) names its alpha; the state then sets it, and a full one sets it back.
     const value = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000;
     const name = value < 1 ? `BM${mode}A${Math.round(value * 1000)}` : `BM${mode}`;
@@ -930,7 +931,8 @@ export function inspectIssuePdf(bytes: Uint8Array): IssuePdfInspection {
   });
   const extracted = pageBodies.map((body) => {
     const contentId = refId(body, "Contents");
-    const content = contentId ? (objects.get(contentId) ?? "") : body;
+    // An issued set's page commands are packed (pdf-pack.ts): read them unpacked.
+    const content = contentId ? unpackedObjectText(objects.get(contentId) ?? "") : body;
     return tjStrings(content).join(" ");
   });
   const hasImage = pageBodies.map((body) => /\/Im\d+\s+\d+\s+0\s+R/.test(body) || /\/XObject\b/.test(body));

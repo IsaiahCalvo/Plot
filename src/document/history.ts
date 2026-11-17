@@ -495,6 +495,8 @@ export function historyLabel(action: PlotAction): string | null {
   if (action.type === "setScheduleInSet") return `${action.on ? "Put" : "Take"} ${printedTitle(action.kind)} ${action.on ? "in" : "off"} the set`;
   if (action.type === "setScheduleAlone") return action.alone ? `Give the ${printedTitle(action.kind)} its own Page` : `Let the ${printedTitle(action.kind)} share a Page`;
   if (action.type === "setTableView") return `Change what the ${printedTitle(action.kind)} prints`;
+  // A Highlighter's stroke is a Pen stroke in its ink, and a highlight to him (KAL-791).
+  if ((action.type === "drawPen" || action.type === "drawLine") && action.stroke?.blend === "multiply") return "Highlight";
   const known = LABELS[action.type];
   if (known !== undefined) {
     return known;

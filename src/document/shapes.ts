@@ -49,7 +49,12 @@ export type StrokeStyle = {
   readonly opacity?: number;
   /** Letters set into a line or polyline, as —C— or —FO— (letter-line.ts). Absent means a plain line. */
   readonly letters?: string;
+  /** "multiply": a Highlighter's ink, laid over the plan so its lines and words stay dark under it. Absent is plain paint. */
+  readonly blend?: "multiply";
 };
+
+/** The Highlighter's ink (Okular, Xournal++ and PDF.js all have one): wide, yellow, see-through, multiplied over the plan. */
+export const HIGHLIGHTER_STROKE: StrokeStyle = { weightIn: MAX_WEIGHT_IN, dash: [], color: "#ffd400", opacity: 0.5, blend: "multiply" };
 
 /** How a head that is on is drawn. Missing means solid, as version 2 drew them. */
 export type HeadStyle = "solid" | "openTriangle" | "openCircle";
@@ -348,7 +353,7 @@ export function defaultStroke(partial?: Partial<StrokeStyle>): StrokeStyle {
     throw new Error("Opacity runs from 0 to 100 percent.");
   }
   const letters = cleanLetters(partial?.letters);
-  return { weightIn, dash, color, ...(opacity !== undefined && opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}), ...(letters ? { letters } : {}) };
+  return { weightIn, dash, color, ...(opacity !== undefined && opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}), ...(letters ? { letters } : {}), ...(partial?.blend === "multiply" ? { blend: "multiply" as const } : {}) };
 }
 
 export function defaultHeads(partial?: Partial<Arrowheads>): Arrowheads {
@@ -1548,6 +1553,7 @@ function parseStroke(value: unknown): StrokeStyle {
     color: typeof value.color === "string" ? value.color : "#16324f",
     ...(typeof value.opacity === "number" && Number.isFinite(value.opacity) && value.opacity >= 0 && value.opacity < 1 ? { opacity: value.opacity } : {}),
     ...(typeof value.letters === "string" ? { letters: value.letters } : {}),
+    ...(value.blend === "multiply" ? { blend: "multiply" as const } : {}),
   });
 }
 
