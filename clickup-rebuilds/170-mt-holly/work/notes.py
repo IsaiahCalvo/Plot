@@ -1,5 +1,6 @@
 # EDC's closet callouts as plan notes, each with its marker at the closet circle (run from the repo root).
 # usage: PLOT_JOBS_ROOT=... python3 -I notes.py <work dir>
+# General note 1 is Plot's own: on these plans it says the old wiring stays (every door is a takeover).
 # Words are EDC's, with "devises" spelt right and Holbein's "new AC62" (a copy slip, its closets get AC42s) put right.
 import json, subprocess, sys
 W = sys.argv[1]; J = 'Mt Holly Schools'
@@ -8,8 +9,6 @@ def plot(*a):
     out = json.loads(r.stdout or '{}')
     if not out.get('ok'): print(' '.join(a[:4]), out.get('error')); sys.exit(1)
     return out['result']
-REUSE = ("Existing door wiring is reused. Land each door's existing cables on the new controller, "
-         "and label both ends of each cable with its cable tag.")
 EXIT = ("Exit devices reuse their existing in-rush power supplies: EDC provides only a contact to trigger each "
         "supply. The new {c} powers the other doors.")
 TROVE = ("{loc}: {seen}{n} doors are controlled through this room. Exit readers are disabled and left unused when "
@@ -32,7 +31,6 @@ NOTES = {
 }
 closets = {(c['sheet'], c['name']): c['at'] for c in json.load(open(f'{W}/closets.json'))}
 for sheet, notes in NOTES.items():
-    plot('sheet', 'notes', J, sheet, '--edit', '1', '--text', REUSE)
     for closet, words in notes:
         res = plot('sheet', 'notes', J, sheet, '--add', words)
         n = len(plot('sheet', 'notes', J, sheet, '--list')['notes'])

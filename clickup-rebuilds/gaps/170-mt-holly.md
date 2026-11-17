@@ -35,3 +35,10 @@ EDC design mistakes and gaps in the design (built as meant, noted here):
 17. OPEN (cost: low) The System Diagram draws a Fire Alarm Panel with a fire alarm release, and panel note 4 asks for the FA relay on FAI; EDC's design has no fire alarm tie-in (the takeover keeps whatever is there). The riser also draws a patch panel (C6) and patch cords in every Trove closet, which nothing buys. `plot page render "Mt Holly Schools" C04`; C01 to C03.
 18. NOTE The PLT is 13.8 MB and the issued set 14 MB for a 1.3 MB design PDF placed on 4 Sheets and 6 small pictures.
 19. NOTE Plot cannot say "the old reader stays, disabled": the inside exit readers are only a plan note.
+
+## FIXED (KAL-699 takeover wiring thread, Nov 17)
+- 2 FIXED: a takeover door (Hardware "Existing, reused", job 161's words) reuses its wiring door by door: each cable prints "(existing, reused)", "Existing cable: not measured" and no length, and no 250 ft warning; no job-wide switch. Issue: no warnings but the closet-wall reminder.
+- 3 FIXED: job check asks no length of a takeover door's cable, nor of a leg of a reused composite; it passes.
+- 9 FIXED: a takeover door's old REX keeps its own power: its Red and Black land on "Existing 12 VDC supply +/−", not the AUX; H01's budget reads "9 readers, 7 locks" and its AUX row is gone.
+- 12 FIXED: `device status <job> B01/ACP-1-01 ... new --reuse-cable` gives a new Device the existing twin of its cable (A1X), a panel's own network drop too; build.sh uses it on the 9 controllers. Builds on KAL-693's `device status --keep ... cable` (same twins, no second flag).
+- 13 FIXED: general note 1 follows the plan's cable: all reused prints "Existing cable stays in place. Re-terminate each cable ...", mixed prints both; notes.py no longer edits it.

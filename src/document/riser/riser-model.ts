@@ -403,10 +403,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       head,
       tags,
       // An existing Device with no cable typed is the owner's run, already there: it says so, not "Cable not set" (job 151 gap 3).
-      codeText: one.length > 0 ? `${codesText(one, host.cableTypes)} (${loop ? "Loop" : "Typ."})` : notWork ? "Existing" : missingCableText(kind),
+      codeText: one.length > 0 ? `${codesText(one, host.cableTypes)} (${loop ? "Loop" : "Typ."}${one.every((item) => findCableType(host.cableTypes, item.cableTypeId)?.existing === true) ? ", existing" : ""})` : notWork ? "Existing" : missingCableText(kind),
       missing: one.length === 0 && kind !== "none" && kind !== "tbd" && !notWork,
       cables,
-      cableText: cables.length > 0 ? cableCountText(cables, host.cableTypes) : notWork ? "Existing" : missingCableText(kind),
+      // Cable every Device here reuses says so, so the riser draws it as existing, not new (KAL-693, Lopatcong MS gym door).
+      cableText: cables.length > 0 ? `${cableCountText(cables, host.cableTypes)}${cables.every((item) => findCableType(host.cableTypes, item.cableTypeId)?.existing === true) ? ", existing" : ""}` : notWork ? "Existing" : missingCableText(kind),
       overrides: bucket.overrides,
     };
   });

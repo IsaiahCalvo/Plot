@@ -57,11 +57,9 @@ python3 -I $H/spots.py $W/doors.json $W/sheets.json $W                 # doors-r
 python3 -I $H/build-job.py $W                                         # 6 closets, 9 controllers, 46 doors
 q $P typical renumber "$J"                                            # A6, A28, B5 -> A1, A2, B1
 q $P closet land-all "$J"                                             # each controller's network drop on its closet switch
-# HAND: a takeover door ("Existing, reused (owner)") reuses its wiring, but its L cables print as new runs with
-# estimated lengths (and 250 ft reader warnings); every door here is one, so mark L existing job-wide.
-q $P cable edit "$J" L --existing yes
-# HAND: the calcs buy no Cat6 for controllers (the old Trove controllers' drops are reused); A1 is only on the ACPs.
-q $P cable edit "$J" A1 --existing yes
+# The calcs buy no Cat6 for the controllers: each new AC62 or AC42 takes the old Trove controller's network drop.
+# (The doors are takeovers, Hardware "Existing, reused (owner)": their wiring is existing door by door by itself.)
+q $P device status "$J" B01/ACP-1-01 B02/ACP-1-01 B02/ACP-1-02 B04/ACP-1-01 B04/ACP-1-02 ACP-1-03 ACP-1-04 ACP-1-05 ACP-1-06 new --reuse-cable
 # Licenses: Plot's 5-year term buys one LIC-AC-5Y-CAP per door. EDC's calcs buy a 3-year plus two 1-year licenses per
 # door for the same five years, $98 a door dearer at Verkada's list prices: a quirk of this quote (gap 11), not built.
 # The AD34 back plates (ACC-AD-BP) come with the readers (gap 10).
