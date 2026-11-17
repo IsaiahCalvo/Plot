@@ -114,6 +114,9 @@ await reset();
   const r = await center(page, label);
   await page.mouse.click(r.x, r.y, { button: "right" });
   await page.waitForTimeout(300);
+  // The Block's own rows sit in the Block submenu (KAL-793).
+  await page.hover('[data-canvas-sub="block"]').catch(() => {});
+  await page.waitForTimeout(300);
   const back = page.getByRole("menuitem", { name: "Put tag back" });
   report("menu-offers-put-back", (await back.count()) === 1);
   if (await back.count()) await back.click();
