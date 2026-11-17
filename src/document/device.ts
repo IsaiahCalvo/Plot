@@ -1060,6 +1060,14 @@ export function numberInTag(device: Pick<Device, "name" | "buildingFloor">): num
   return n > 0 ? n : null;
 }
 
+/**
+ * Whether a Device's tag is the one Plot gave it (C-1-45), not one he typed from the plan or an old set (INT-26).
+ * A tag Plot made that no issued set printed was never anyone's to remove (blind test round 2, Bellmawr bug 3).
+ */
+export function plotMadeTag(device: Pick<Device, "name" | "buildingFloor" | "sequence">, series: Series | undefined): boolean {
+  return !!series && device.name.trim() === formatDeviceName(series, device.buildingFloor, device.sequence);
+}
+
 export function formatDeviceName(series: Series, buildingFloor: number, sequence: number): string {
   return series.pieces
     .map((piece) => {

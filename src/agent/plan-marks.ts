@@ -110,6 +110,22 @@ export function legendOf(spots: readonly MarkSpot[], words: readonly LegendWords
   return { legend, spots: rest };
 }
 
+/**
+ * A legend on one page of a file names the same kind and color of mark on its other pages: Lopatcong's PDF keys its
+ * red dots on page 1, and page 2's red dot is a Key Fob Reader too (blind test round 2, job 01 gap 4). A spot this
+ * page's own legend names keeps that meaning; the first other page with a swatch of its kind and color names the rest.
+ */
+export function withLegendFrom(spots: readonly MarkSpot[], others: readonly { readonly page: number; readonly legend: readonly MarkLegend[] }[]): (MarkSpot & { legendPage?: number })[] {
+  return spots.map((spot) => {
+    if (spot.text || spot.means) return spot;
+    for (const other of others) {
+      const line = other.legend.find((one) => one.kind === spot.kind && one.color === spot.color);
+      if (line) return { ...spot, means: line.text, legendPage: other.page };
+    }
+    return spot;
+  });
+}
+
 /** The marks a viewer shows on one page (1-based). Throws RangeError past the last page. */
 export async function readPdfMarks(bytes: Uint8Array, pageNumber: number): Promise<PlanMark[]> {
   const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as { getDocument(o: Record<string, unknown>): { promise: Promise<MarkPdf> } };

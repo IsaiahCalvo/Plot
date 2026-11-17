@@ -36,6 +36,7 @@ import { findCableType, isExistingCable, type CableType } from "../cable-types.t
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
+import { exitReaderCableCodes } from "../exit-readers.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
@@ -656,12 +657,22 @@ function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
   // On its own Wi-Fi gateway at the pole: no cable home, so no row (Denville, hub job 55).
   if (onOwnGateway(device)) return [];
   // Sent to no closet, a cable still to choose is no cable: no TBD row (Cape May gap 17).
-  const runs = insideCoaxRuns(host, device, device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device));
+  const runs = exitReaderRuns(host, device, insideCoaxRuns(host, device, device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device)));
   // Sent to no closet (a solar camera with its own power and LTE): no cable to choose, so no TBD row (Cape May gap 17).
   if (runs.length > 0 || device.cable?.kind === "none" || device.homeClosetId === NO_HOME_CLOSET || !(CABLED.has(blockOf(host, device)?.categoryId ?? "") || typicalOf(host, device))) return runs;
   // No cable and no Typical yet: the row carries the Device's own tag and says TBD for both.
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device) || "TBD", ...whereOf(host, device, null) };
   return [{ ...base, code: "TBD", composite: "", tag: device.name, to: "", terminations: "", fromWiring: false }];
+}
+
+/**
+ * An exit reader pulls its reader cable alone: the door's lock, contact and REX cables are its door's (blind test round 2
+ * bug 1: both readers at D-1-01 on B5 pulled the lock power and REX cables twice).
+ */
+function exitReaderRuns(host: SetScheduleHost, device: Device, runs: CableRun[]): CableRun[] {
+  if (!panelJob(host as unknown as PanelHost).doors.some((door) => door.exitOf && door.id === device.id)) return runs;
+  const codes = exitReaderCableCodes(typicalOf(host, device));
+  return codes ? runs.filter((run) => codes.has(run.code)) : runs;
 }
 
 /**

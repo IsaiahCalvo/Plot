@@ -24,7 +24,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "../document/mod
 import { planPastViewport, planView } from "./describe.ts";
 import { AgentError, openJob } from "./session.ts";
 import { onSheet, readPdfDrawing, readPdfText, registerOnSheet, type PageText, type Registration } from "./plan-text.ts";
-import { legendOf, readPdfMarks, spotsOf } from "./plan-marks.ts";
+import { legendOf, readPdfMarks, spotsOf, withLegendFrom, type MarkLegend, type PlanMark } from "./plan-marks.ts";
 import { photoPage } from "./photo-page.ts";
 import { countPdfMarks } from "../document/pdf-marks.ts";
 
@@ -40,7 +40,8 @@ type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy
 type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile> } };
 const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
 
-type Inspected = { input: PlaceUnderlayInput; printed: number | null; dpi?: number };
+/** `filePage`: a page of a many-page PDF kept alone, as page 1 of 1; the page and count it had in the file he named. */
+type Inspected = { input: PlaceUnderlayInput; printed: number | null; dpi?: number; filePage?: { page: number; pages: number } };
 
 /**
  * The one page a Sheet shows, as its own PDF (Kent Place: a 44-page set stored
@@ -80,6 +81,7 @@ async function inspectPdf(file: string, bytes: Uint8Array, page: number, whole =
         ? { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(single), page: 1, pageCount: 1, sourceWidth: view.width, sourceHeight: view.height }
         : { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page, pageCount: pdf.numPages, sourceWidth: view.width, sourceHeight: view.height },
       printed: printedScalesIn(text)[0] ?? null,
+      ...(single ? { filePage: { page, pages: pdf.numPages } } : {}),
     };
   } finally {
     await pdf.destroy();
@@ -344,8 +346,12 @@ export const PLAN_COMMANDS: Command[] = [
         ? `--fit kept ${drawingNumberOf(arg(args, 1, ""))}'s Drawing Scale (${job.drawingScale}) and its box (${job.box.w} x ${job.box.h} in at ${job.box.x}, ${job.box.y}), because the page is the same size: it did not refit. Work out sheet scale's --from and --to points from this box, not from an earlier fit. To refit it to the Viewport with every Device riding along, use plot sheet resize-plan <job> ${drawingNumberOf(arg(args, 1, ""))} --fit.`
         : undefined;
       const warning = [past, turnedBack, keptScale, look?.photos].filter(Boolean).join(" ");
-      const notes = [note, look?.marks].filter(Boolean).join(" ");
-      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(look?.markCount ? { customerMarks: look.markCount } : {}), ...(notes ? { note: notes } : {}), ...(warning ? { warning } : {}) };
+      const alone = seen.filePage ? `${drawingNumberOf(arg(args, 1, ""))} holds page ${seen.filePage.page} of ${seen.filePage.pages} of ${seen.input.fileName} on its own, so the job keeps it as page 1 of 1.` : undefined;
+      const notes = [note, alone, look?.marks].filter(Boolean).join(" ");
+      // The page kept alone is page 1 of 1 in the job; the reply also names it as it is in the file he named (job 01 gap 5:
+      // --page 2 said only page 1, so the agent could not tell it got the page it asked for).
+      const plan = job && seen.filePage ? { ...job, filePage: seen.filePage.page, filePages: seen.filePage.pages } : job;
+      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan, ...(look?.markCount ? { customerMarks: look.markCount } : {}), ...(notes ? { note: notes } : {}), ...(warning ? { warning } : {}) };
     },
   },
   {
@@ -730,15 +736,38 @@ async function planText(ctx: Ctx, args: Args) {
  */
 async function marksOn(file: string, page: number, text: PageText, box: number[] | null, registration: Registration | null) {
   const inBox = (x: number, y: number) => !box || (x >= box[0]! * 72 && x <= (box[0]! + box[2]!) * 72 && y >= box[1]! * 72 && y <= (box[1]! + box[3]!) * 72);
-  const all = (await readPdfMarks(new Uint8Array(readFileSync(file)), page)).filter((mark) => inBox(mark.cx, mark.cy));
+  const bytes = new Uint8Array(readFileSync(file));
+  const all = (await readPdfMarks(bytes, page)).filter((mark) => inBox(mark.cx, mark.cy));
   if (all.length === 0) return null;
+  const { legend, spots: own } = pageLegend(all, text);
+  // A spot this page's legend does not name takes its meaning from a legend on another page of the file (job 01 gap 4).
+  const others = own.some((spot) => !spot.text && !spot.means) && text.pageCount > 1 ? await otherLegends(bytes, page, text.pageCount) : [];
+  const spots = withLegendFrom(own, others);
+  const at = <T extends { cx: number; cy: number }>(one: T) => (registration ? { ...one, at: onSheet(registration, one.cx, one.cy) } : one);
+  return { count: all.length, legend: legend.map(at), spots: spots.map(at), items: all.map(at) };
+}
+
+/** One page's legend and spots, read off its marks and its words (and the words in its text boxes). */
+function pageLegend(all: readonly PlanMark[], text: PageText) {
   const words = [
     ...text.lines.filter((line) => !line.angle).map((line) => ({ text: line.text, x: line.x, cy: line.cy, size: line.size })),
     ...all.filter((mark) => mark.kind === "FreeText" && mark.text).map((mark) => ({ text: mark.text!, x: mark.x, cy: mark.cy, size: mark.h })),
   ];
-  const { legend, spots } = legendOf(spotsOf(all), words);
-  const at = <T extends { cx: number; cy: number }>(one: T) => (registration ? { ...one, at: onSheet(registration, one.cx, one.cy) } : one);
-  return { count: all.length, legend: legend.map(at), spots: spots.map(at), items: all.map(at) };
+  return legendOf(spotsOf(all), words);
+}
+
+/** The legends on the file's other pages, nearest page first. A set of drawings keys its marks once, on a page near the front. */
+async function otherLegends(bytes: Uint8Array, page: number, pageCount: number): Promise<{ page: number; legend: MarkLegend[] }[]> {
+  const pages = Array.from({ length: Math.min(pageCount, 40) }, (_, k) => k + 1).filter((n) => n !== page).sort((a, b) => Math.abs(a - page) - Math.abs(b - page) || a - b);
+  const out: { page: number; legend: MarkLegend[] }[] = [];
+  for (const other of pages) {
+    const marks = await readPdfMarks(bytes, other);
+    if (marks.length === 0) continue;
+    const [text] = (await readPdfText(bytes, [other])) as [PageText];
+    const { legend } = pageLegend(marks, text);
+    if (legend.length) out.push({ page: other, legend });
+  }
+  return out;
 }
 
 /** --strokes: the page's stroked lines, kept by color and box, with their corners on the Sheet when registered. */
