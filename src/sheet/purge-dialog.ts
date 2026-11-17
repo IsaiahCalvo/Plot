@@ -115,7 +115,10 @@ export function openPurge(): void {
   });
   dialog.querySelector("[data-purge-cancel]")?.addEventListener("click", close);
   dialog.querySelector("[data-purge-go]")?.addEventListener("click", apply);
-  dialog.addEventListener("click", (event) => { if (event.target === dialog) close(); });
+  // Only a press that starts and ends on the backdrop closes it: a press on a row let go outside is no click.
+  let downOnBackdrop = false;
+  dialog.addEventListener("pointerdown", (event) => { downOnBackdrop = event.target === dialog; });
+  dialog.addEventListener("click", (event) => { if (event.target === dialog && downOnBackdrop) close(); });
   dialog.addEventListener("keydown", (event) => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
     if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); event.stopPropagation(); if (groups.length) apply(); else close(); }
