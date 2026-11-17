@@ -5,6 +5,7 @@ import { newShapeId, type EditPicks } from "./edit-shared.ts";
 import { copyPicks, translation, type EditResult } from "./edit-transform.ts";
 import type { Stencil } from "./device.ts";
 import type { Pathway } from "./pathways.ts";
+import type { Point } from "./geom.ts";
 
 /**
  * Align and Distribute (Rayon's multi-select Align row), Arrange (draw order),
@@ -132,7 +133,15 @@ export type Clip = {
   readonly devices: readonly Device[];
   /** Cable routes, with the Devices they serve by their original ids. */
   readonly pathways?: readonly Pathway[];
+  /** AutoCAD's COPYBASE: the point Paste puts under the pointer. Absent: the middle of the clip. */
+  readonly base?: Point;
 };
+
+/** How far a paste moves the clip so its base point (or middle) lands on `at`. */
+export function pasteShift(clip: Clip, middle: Point, at: Point): { dxIn: number; dyIn: number } {
+  const from = clip.base ?? middle;
+  return { dxIn: at.xIn - from.xIn, dyIn: at.yIn - from.yIn };
+}
 
 export function clipOf(picks: EditPicks): Clip {
   return {

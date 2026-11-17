@@ -1,4 +1,4 @@
-import { clipOf, type Clip } from "../document/edit-arrange.ts";
+import { clipOf, pasteShift, type Clip } from "../document/edit-arrange.ts";
 import { picksOn } from "../document/edit-shared.ts";
 import { middleOf } from "./edit-commit.ts";
 import type { Point } from "../document/geom.ts";
@@ -91,6 +91,27 @@ export function copyPickOn(sheet: Sheet, devices: readonly Device[], items: read
   return count;
 }
 
+/**
+ * AutoCAD's COPYBASE: copy the pick with a base point he clicked. Paste then
+ * puts that point under the pointer, and Paste at point puts it on a click.
+ */
+export function copyWithBase(base: Point): boolean {
+  if (!copySelection() || !clip) return false;
+  clip = { ...clip, base };
+  const count = clip.shapes.length + clip.devices.length + (clip.pathways?.length ?? 0);
+  say(`Copied ${count} with a base point. Paste puts that point under the pointer.`);
+  return true;
+}
+
+/** What Paste would drop now, for a preview; a copied Keynote mark has none. */
+export function clipNow(): Clip | null {
+  return markerClip ? null : clip;
+}
+
+export function clipMiddle(from: Clip): Point {
+  return middleOf({ shapes: [...from.shapes], devices: [...from.devices], pathways: [...(from.pathways ?? [])] });
+}
+
 export function cutSelection(): void {
   if (copySelection()) {
     document.querySelector<HTMLButtonElement>("[data-delete-selected]")?.click();
@@ -119,10 +140,8 @@ export function pasteClip(inPlace: boolean, at: Point | null = pointer): void {
   let dxIn = 0;
   let dyIn = 0;
   if (!inPlace) {
-    const middle = middleOf({ shapes: [...clip.shapes], devices: [...clip.devices], pathways: [...(clip.pathways ?? [])] });
     if (at) {
-      dxIn = at.xIn - middle.xIn;
-      dyIn = at.yIn - middle.yIn;
+      ({ dxIn, dyIn } = pasteShift(clip, clipMiddle(clip), at));
     } else {
       dxIn = 0.25;
       dyIn = 0.25;

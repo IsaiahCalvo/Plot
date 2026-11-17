@@ -1,12 +1,13 @@
 import { cropPlanBlocked, removeCrop, startCropPlan } from "./crop-plan.ts";
 import { isHatchShape, isWordShape, type ArrangeTo } from "../document/edit-arrange.ts";
 import { orderKind } from "./draw-order-kind.ts";
+import { startPasteAt } from "./copy-base.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { icon, type IconName } from "../shell/icons.ts";
 import { armTool } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { currentItems, editDesk, send, sendVerb } from "./edit-command.ts";
-import { copySelection, cutSelection, duplicateSelection, hasClip, pasteClip, zoomToSelection } from "./edit-clipboard.ts";
+import { copySelection, cutSelection, duplicateSelection, clipNow, hasClip, pasteClip, zoomToSelection } from "./edit-clipboard.ts";
 import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/model.ts";
 import { openResizeDialog } from "./desk-tools.ts";
@@ -266,6 +267,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     item("cut", "Cut", cutSelection, { key: keyText("cut"), off: !picked }),
     item("paste", "Paste", () => pasteClip(false, at), { key: keyText("paste"), off: !hasClip() }),
     item("paste-in-place", "Paste in place", () => pasteClip(true), { key: keyText("paste-in-place"), off: !hasClip() }),
+    // COPYBASE's other half: the copy rides the pointer by its base point until a click.
+    item("paste-at", "Paste at point", startPasteAt, { off: !clipNow() }),
     item("duplicate", "Duplicate", duplicateSelection, { key: keyText("duplicate"), off: !picked }),
     item("delete", door ? `Delete ${openingWord(door)}` : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: keyText("delete"), off: !picked }),
     rule,
