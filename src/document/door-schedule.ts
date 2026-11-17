@@ -77,10 +77,24 @@ export function hardwareOfDoors(stencil: Stencil, devices: readonly Device[], sh
     }
   }
   const exits = new Map<string, Device>();
+  const exitWords = (device: Device) => /\b(exit|egress|out(?:side)?\s+reader)\b/i.test(`${deviceField(device, "location")} ${device.description ?? ""}`);
   // A second reader grouped onto a door whose lead is a reader too is that door's exit reader (hub job 129 gap 1).
   for (const [id, lead] of out) {
     const reader = devices.find((device) => device.id === id);
     if (reader && doorRoleOf(stencil, reader) === "reader" && doorRoleOf(stencil, lead) === "reader" && sameSpot(reader, lead)) exits.set(id, lead);
+  }
+  // A Door Block with a reader on each side is one door that reads in and out (Lopatcong MS, KAL-686: EDC calls the
+  // 7th wing door "a reader on both sides of the door", one door; Haledon and Hardyston read in and out at one door).
+  // The second reader is its exit reader, on a reader port of its own: it took no port at all. The one whose words say
+  // exit or egress is the exit reader; when neither says, the later Tag.
+  const readersAt = new Map<Device, Device[]>();
+  for (const [id, lead] of out) {
+    const reader = doorRoleOf(stencil, lead) === "door" ? devices.find((device) => device.id === id) : undefined;
+    if (reader && doorRoleOf(stencil, reader) === "reader") readersAt.set(lead, [...(readersAt.get(lead) ?? []), reader]);
+  }
+  for (const readers of readersAt.values()) {
+    const [first, ...rest] = [...readers].sort((a, b) => Number(exitWords(a)) - Number(exitWords(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    for (const reader of rest) if (sameSpot(reader, first!)) exits.set(reader.id, out.get(reader.id)!);
   }
   const rows = devices.filter((device) => doorRoleOf(stencil, device) !== null && !out.has(device.id));
   for (const reader of rows) {
@@ -99,7 +113,6 @@ export function hardwareOfDoors(stencil: Stencil, devices: readonly Device[], sh
     // Two readers whose Door names the same door: the in/out pair of one door (Hardyston, hub job 129 gaps 1 and 2:
     // twelve DR doors printed twice and bought twelve door licenses too many). The one whose words say exit or
     // egress is the exit reader; when neither says, the later Tag.
-    const exitWords = (device: Device) => /\b(exit|egress|out(?:side)?\s+reader)\b/i.test(`${deviceField(device, "location")} ${device.description ?? ""}`);
     const twin = target ? undefined : rows.find(
       (other) =>
         other !== reader && !exits.has(other.id) && doorRoleOf(stencil, other) === "reader" && sameSpot(other, reader) &&
@@ -113,6 +126,30 @@ export function hardwareOfDoors(stencil: Stencil, devices: readonly Device[], sh
     out.set(reader.id, lead);
   }
   return { attached: out, exits };
+}
+
+/**
+ * Readers that sit at a Door Block but name other doors in their Door field (Lopatcong MS, KAL-686: the 7th wing
+ * door's two readers were typed "7th Wing North" and "7th Wing South", so the set printed two doors and the Door
+ * Block a third, where EDC's design has one door). His typed name stands; Issue says so, and how to join them.
+ */
+export function readersBesideDoors(stencil: Stencil, devices: readonly Device[], sheets: readonly Sheet[] = []): { door: Device; readers: Device[] }[] {
+  const { attached } = hardwareOfDoors(stencil, devices, sheets);
+  const doors = devices.filter((device) => doorRoleOf(stencil, device) === "door");
+  const out = new Map<Device, Device[]>();
+  for (const reader of devices) {
+    if (doorRoleOf(stencil, reader) !== "reader" || !deviceField(reader, "door").trim()) continue;
+    const joined = attached.get(reader.id);
+    if (joined && doorRoleOf(stencil, joined) === "door") continue;
+    let best = DOOR_REACH_IN;
+    let door: Device | undefined;
+    for (const item of doors) {
+      const d = near(reader, item);
+      if (d <= best) [best, door] = [d, item];
+    }
+    if (door) out.set(door, [...(out.get(door) ?? []), reader]);
+  }
+  return [...out].map(([door, readers]) => ({ door, readers }));
 }
 
 function impliedGroups(stencil: Stencil, devices: readonly Device[], claimed: ReadonlyMap<string, Device>, sheets: readonly Sheet[]): DoorGroup[] {
