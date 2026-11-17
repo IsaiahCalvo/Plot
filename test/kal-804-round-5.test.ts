@@ -6,6 +6,8 @@ import { runCommand } from "../src/agent/commands.ts";
 import { openJob } from "../src/agent/session.ts";
 import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
 import type { RiserItem } from "../src/document/riser/riser-items.ts";
+import { drawingListItems, RFI_WRAP_PAD, rfiLayout } from "../src/document/front-layout-list.ts";
+import { table, type FrontItem } from "../src/document/front-layout-kit.ts";
 
 /**
  * KAL-804, blind test round 5 rough spots (Lopatcong MS, Bellmawr, Del Campo).
@@ -57,4 +59,36 @@ describe("item 1: the riser draws a field panel's doors off it (Lopatcong gym do
     expect(atDoor.label).toMatch(/serving \(1\) door$/);
     expect(atDoor.doorBranches).toBeUndefined();
   }, 180_000);
+});
+
+describe("item 2: each Pending RFI row's last line stands clear of the rule under it (Lopatcong A03)", () => {
+  const long = "The door map marks three Fire/Panic Doors with no reader (two on the ground floor, one on the second). We leave them as they are. Confirm they need no new hardware.";
+  // How far a box's bottom sits under the last line of words drawn in it (inches).
+  const clearance = (items: readonly FrontItem[], words: string): number => {
+    const lines = items.filter((item): item is Extract<FrontItem, { kind: "text" }> => item.kind === "text" && words.includes(item.text) && item.text.length > 3);
+    const last = lines.reduce((low, item) => (item.y > low.y ? item : low));
+    const box = items.find((item): item is Extract<FrontItem, { kind: "box" }> => item.kind === "box" && item.y < last.y && item.y + item.h > last.y && item.x <= last.x && item.x + item.w > last.x)!;
+    return box.y + box.h - last.y;
+  };
+
+  it("pads a wrapped row, and draws its rows as tall as the log's layout counts them", () => {
+    const columns = [{ label: "RFI Description", w: 3 }];
+    const plain: FrontItem[] = [];
+    const padded: FrontItem[] = [];
+    const plainBottom = table(plain, { x: 0, y: 0, columns, rows: [[long]], sizePt: 18, rowH: 0.34 });
+    const paddedBottom = table(padded, { x: 0, y: 0, columns, rows: [[long]], sizePt: 18, rowH: 0.34, wrapPad: RFI_WRAP_PAD });
+    expect(paddedBottom - plainBottom).toBeCloseTo(RFI_WRAP_PAD, 6);
+    // 18 pt Arial's descender is about 0.05 in: the plain row left the last line on the rule.
+    expect(clearance(plain, long)).toBeLessThan(0.09);
+    expect(clearance(padded, long)).toBeGreaterThan(0.13);
+    // A one-line row keeps its height.
+    expect(table([], { x: 0, y: 0, columns, rows: [["guess."]], sizePt: 18, rowH: 0.34, wrapPad: RFI_WRAP_PAD })).toBeCloseTo(0.34 * 2, 6);
+  });
+
+  it("lays the A03 log out with the padded rows", () => {
+    const list = { rows: [], issues: [], rfis: [{ gc: "", se: "", description: long }, { gc: "", se: "", description: "Confirm the room of MDF (Tech): it is placed on a guess." }] } as never;
+    const items = drawingListItems(list, 0, 20, 14);
+    expect(clearance(items, long)).toBeGreaterThan(0.13);
+    expect(rfiLayout(list, 20, 14, 1).left).toBe(0);
+  });
 });
