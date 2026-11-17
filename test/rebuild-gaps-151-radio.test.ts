@@ -4,7 +4,6 @@ import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { estimatesOver } from "../src/document/max-run.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
-import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
 import { AT_THE_RADIO } from "../src/document/set-schedules/cable.ts";
 import type { PlotDocument } from "../src/document/model.ts";
 
@@ -12,8 +11,7 @@ import type { PlotDocument } from "../src/document/model.ts";
  * Hub job 151 (Perth Amboy Housing): a site whose buildings are linked to the DVR's building by point-to-point radios.
  * The far radio of a pair is powered from its own PoE adapter at its building (Ubiquiti NS-5AC quick start: radio to
  * the adapter's POE port, the adapter's LAN port to the local network; Cambium the same), so it runs no cable
- * to the DVR closet. A camera landed on that radio draws on the riser at the DVR closet across the wireless link, and
- * stays off the closet's patch panel: its cable lands on the radio.
+ * to the DVR closet. The camera landed on that radio: test/rebuild-gaps-151-riser.test.ts.
  */
 
 const PLAN = path.resolve("scripts/demo/demo-floor-plan.pdf");
@@ -68,32 +66,5 @@ describe("the far radio of a point-to-point pair runs no cable to the closet (hu
     expect(group.tags).toBe("PTP-1-02; Wireless Link PTP-1-02 to PTP-1-01");
     expect(group.cables).toEqual([]);
     expect(group.codeText).toBe("Wireless Link");
-  });
-});
-
-describe("a camera landed on the far radio draws across the link (hub job 151)", () => {
-  it("hangs on the DVR closet's riser on a dashed branch that names the link", async () => {
-    await ok("device", "set", JOB, "C-1-01", "--switch", "PTP-1-02");
-    const model = buildRiserModel(doc() as never);
-    const group = model.groups.find((one) => one.deviceIds.includes(idOf("C-1-01")))!;
-    expect(model.closets.find((one) => one.closet.id === group.closetId)!.closet.name).toBe("DVR-1");
-    expect(group.wireless).toBe(true);
-    expect(group.tags).toBe("C-1-01; over Wireless Link PTP-1-02 to PTP-1-01");
-    const sheet = doc().sections.flatMap((section) => section.sheets).find((one) => one.kind === "riser")!;
-    const items = riserItemsForSheet(doc() as never, sheet as never);
-    const branch = items.find((item) => item.kind === "path" && item.trace?.kind === "group" && item.trace.key === group.key);
-    expect(branch && "dash" in branch && branch.dash).toBeTruthy();
-    const words = items.flatMap((item) => (item.kind === "text" ? [item.text] : [])).join(" ");
-    expect(words).toContain("over Wireless Link PTP-1-02 to PTP-1-01");
-  });
-
-  it("stays off the closet's patch panel: only the near radio's cable comes in", async () => {
-    const before = buildRiserModel(doc() as never).closets.find((one) => one.closet.name === "DVR-1")!;
-    const count = (info: typeof before) => info.bundles.left.reduce((sum, item) => sum + item.count, 0);
-    expect(count(before)).toBe(2);
-    await ok("device", "set", JOB, "C-1-01", "--switch", "PTP-1-02");
-    const after = buildRiserModel(doc() as never).closets.find((one) => one.closet.name === "DVR-1")!;
-    expect(count(after)).toBe(1);
-    expect((after.feedCodes ?? []).join(" ")).not.toContain("A1");
   });
 });
