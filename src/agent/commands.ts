@@ -3,6 +3,7 @@ import { AgentRefError } from "./refs.ts";
 import { AgentError } from "./session.ts";
 import { JOB_COMMANDS } from "./commands-job.ts";
 import { DEVICE_COMMANDS } from "./commands-device.ts";
+import { DEVICE_NOTE_COMMANDS } from "./commands-device-note.ts";
 import { STROBE_TYPICAL_COMMANDS } from "./commands-strobe-typicals.ts";
 import { TYPICAL_COMMANDS } from "./commands-typical.ts";
 import { LIBRARY_COMMANDS } from "./commands-library.ts";
@@ -47,6 +48,7 @@ export const COMMANDS: readonly Command[] = [
   ...NOTES_COMMANDS,
   ...NOTES_LIBRARY_COMMANDS,
   ...DEVICE_COMMANDS,
+  ...DEVICE_NOTE_COMMANDS,
   ...STROBE_TYPICAL_COMMANDS,
   ...TYPICAL_COMMANDS,
   ...HEIGHTS_COMMANDS,
