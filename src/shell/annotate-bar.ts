@@ -7,8 +7,8 @@ import { keyText } from "./keymap.ts";
 /**
  * The command bar for Dimension and Measure, on the same cards as every other
  * command (Rayon §4): one argument pill above-left, the mode toggles above-right,
- * the prompt bar with Done below. Dimension adds Rayon's Single / Chained and
- * Plot's Linear / Aligned; Measure has Distance / Area and a Keep as text.
+ * the prompt bar with Done below. Dimension adds Rayon's Single / Chained,
+ * AutoCAD's Baseline, and Plot's Linear / Aligned; Measure has Distance / Area and a Keep as text.
  *
  * `dimension-ui.ts` binds everything here by its `data-annot-*` names and
  * repaints the prompt, the pill and the readout between full renders.
@@ -31,6 +31,7 @@ export function annotatePromptHtml(text: string): string {
 const GLYPHS: Readonly<Record<string, string>> = {
   single: `<path d="M3 7v10M21 7v10M3 12h18"/>`,
   chained: `<path d="M2 7v10M12 7v10M22 7v10M2 12h20"/>`,
+  baseline: `<path d="M3 4v16M12 12v8M21 6v14M3 15h9M3 9h18"/>`,
   linear: `<path d="M4 21 20 11"/><path d="M4 3v6M20 3v6M4 6h16"/>`,
   aligned: `<path d="M3 17 15 5"/><path d="M9 21 21 9"/><path d="m3 17 6 4M15 5l6 4"/>`,
 };
@@ -61,7 +62,8 @@ function modesHtml(tool: AnnotateTool): string {
   const repeat = chromeState().drawRepeat;
   return `<div class="command-card command-modes">${seg("data-annot-chain", "Dimensions", [
     ["single", "Single", annotateModes.chain === "single"],
-    ["chained", "Chained", annotateModes.chain === "chained"],
+    ["chained", "Chained", annotateModes.chain === "chained", "DCO"],
+    ["baseline", "Baseline", annotateModes.chain === "baseline", "DBA"],
   ])}${RULE}${seg("data-annot-orient", "Direction", [
     ["linear", "Linear", annotateModes.orient === "linear"],
     ["aligned", "Aligned", annotateModes.orient === "aligned"],

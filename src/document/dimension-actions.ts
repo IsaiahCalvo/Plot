@@ -1,4 +1,5 @@
 import {
+  cleanDimensionWords,
   DEFAULT_DIMENSION_OFFSET_IN,
   DEFAULT_DIMENSION_STYLE,
   DIMENSION_WEIGHT_IN,
@@ -34,7 +35,8 @@ export type DimensionAction =
       readonly type: "setDimensionStyle";
       readonly sheetId: string;
       readonly shapeIds: readonly string[];
-      readonly style: Partial<DimensionStyle> & { readonly offsetIn?: number };
+      /** `words`: the text override; an empty string clears it back to the length alone. */
+      readonly style: Partial<DimensionStyle> & { readonly offsetIn?: number; readonly words?: string };
     }
   | { readonly type: "unlinkDimension"; readonly sheetId: string; readonly shapeId: string };
 
@@ -104,7 +106,9 @@ export function setDimensionStyleOn(sheet: Sheet, input: Extract<DimensionAction
     }
     found = true;
     const offsetIn = input.style.offsetIn === undefined ? shape.geom.offsetIn : requireFinite(input.style.offsetIn, "Dimension offset");
-    return { ...shape, geom: { ...shape.geom, ...cleanStyle(input.style, shape.geom), offsetIn } };
+    const { words: was, ...rest } = shape.geom;
+    const words = input.style.words === undefined ? was : cleanDimensionWords(input.style.words);
+    return { ...shape, geom: { ...rest, ...cleanStyle(input.style, shape.geom), offsetIn, ...(words ? { words } : {}) } };
   });
   if (!found) {
     throw new Error("That Dimension is not on this Page");
