@@ -77,3 +77,60 @@ describe("KAL-686: two readers at one door", () => {
     expect(setWarnings(doc() as never).filter((warning) => warning.kind === "readerByDoor")).toEqual([]);
   }, 120_000);
 });
+
+/** Two schools at two addresses, each plan its own site: Amity's Bethany and Orange (blind test 04). */
+async function twoSchools(name: string) {
+  const made = await job(name);
+  await made.ok("sheet", "add", name, "--section", "B", "--floor", "1");
+  for (const [sheet, building, address] of [["B01", "Bethany", "190 Main St"], ["B02", "Orange", "25 Ridge Rd"]] as const) {
+    await made.ok("sheet", "building", name, sheet, "--building", building);
+    await made.ok("sheet", "own-site", name, sheet);
+    await made.ok("sheet", "title", name, sheet, "--field", "address", "--value", address);
+  }
+  return made;
+}
+
+describe("KAL-686: each separate site's first closet is its own MDF", () => {
+  it("names a second school's first closet MDF, and its next IDF 1", async () => {
+    const { ok } = await twoSchools("A");
+    await ok("closet", "add", "A", "--floor", "1", "--building", "Bethany");
+    await ok("riser", "sites", "A", "separate");
+    await ok("closet", "add", "A", "--floor", "1", "--building", "Orange");
+    await ok("closet", "add", "A", "--floor", "1", "--building", "Orange");
+    const names = ((await ok("closet", "list", "A")).closets as { name: string; building?: string }[]).map((closet) => `${closet.name}, ${closet.building}`);
+    // Orange's first closet was IDF 1.
+    expect(names).toEqual(["MDF, Bethany", "MDF, Orange", "IDF 1, Orange"]);
+  }, 120_000);
+
+  it("keeps one MDF on a campus: a second building's first closet is IDF 1", async () => {
+    const { ok } = await job("C");
+    await ok("sheet", "add", "C", "--section", "B", "--floor", "1");
+    await ok("sheet", "building", "C", "B01", "--building", "Main");
+    await ok("sheet", "building", "C", "B02", "--building", "Gym");
+    await ok("closet", "add", "C", "--floor", "1", "--building", "Main");
+    await ok("closet", "add", "C", "--floor", "1", "--building", "Gym");
+    const names = ((await ok("closet", "list", "C")).closets as { name: string }[]).map((closet) => closet.name);
+    expect(names).toEqual(["MDF", "IDF 1"]);
+  }, 120_000);
+});
+
+describe("KAL-686: a classroom station runs to its own school's head end", () => {
+  it("homes Orange's station to Orange's MDF, on Orange's bridge from port 1", async () => {
+    const { ok, doc } = await twoSchools("P");
+    await ok("riser", "sites", "P", "separate");
+    for (const [sheet, building] of [["B01", "Bethany"], ["B02", "Orange"]] as const) {
+      await ok("closet", "add", "P", "--floor", "1", "--building", building, "--name", "MDF");
+      await ok("closet", "spot", "P", `MDF, ${building}`, "--sheet", sheet, "--at", "18,7");
+      await ok("device", "add", "P", "--block", "PA", "--sheet", sheet, "--at", "18.9,6.8", "--typical", "V17");
+      await ok("device", "add", "P", "--block", "SPK", "--sheet", sheet, "--at", "10,10", "--typical", "V14");
+    }
+    const job = doc();
+    const table = setScheduleOf(job, "cable");
+    const at = (header: string) => table.columns.findIndex((column) => column.header === header);
+    const orange = job.devices.find((d) => d.name === "SPK-1-01" && d.placement.kind === "placed" && d.placement.sheetId === "B2")!;
+    const rows = table.groups.flatMap((g) => g.rows).filter((row) => row.deviceIds[0] === orange.id && row.cells.includes("U5"));
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.cells[at("Termination Location")]).toContain("Orange");
+    expect(rows[0]!.cells[at("To")]).toBe("NQ-E7030 Bridge 1, Port 1");
+  }, 120_000);
+});
