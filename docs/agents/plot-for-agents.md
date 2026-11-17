@@ -223,6 +223,8 @@ Isaiah hands you an old set (a PDF Plot or someone else issued) and the architec
     `scripts/agent-rebuild/lengths.mjs` does exactly this on the Sample School. Fix a page through the model (`device set`, `closet edit`, overrides), never by drawing over it. Then `job issue <job>` and read its `warnings`.
 13. **The issue, last.** `front revision <job> --number 0 --date 10/01/26 --description Submittal --basis "..." --by EDC` from the title block's revision row and the Drawing List's Revision Log. Record it only once every Device sits where the old set has it: an issue keeps the door numbers and cable tags it went out with, so a door that moves after it keeps the number it had then.
 
+**Phases.** Plot has no Phase field on Devices (Isaiah, Nov 15). Work built in this contract is New, whatever phase the old set gives it; a later phase not in this contract is `device status <job> <tag> future` (drawn gray, kept off the BOM, cables and panels). When the old set prints which Devices are which phase, print the same words with a plan note: `sheet notes <job> B01 --add "Doors 1 and 2 are Phase 1. Doors 3 to 7 are Phase 2."`, or put the phase in each Device's Location (`device set <job> CR-1-01 --location "Main Entrance (Phase 1)"`) so the schedules carry it.
+
 ## Fidelity rules (`docs/spec/v2/typicals-decisions.md`)
 
 - A typical matches Schneider one to one. Allowed differences: the device itself, vector art for raster, and formatting Isaiah approves. Nothing else without his sign-off.
