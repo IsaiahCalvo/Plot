@@ -231,8 +231,9 @@ export function installFind(input: Wiring): void {
     if (event.defaultPrevented || !wiring?.document()) return;
     const next = matchesShortcut(event, "find-next");
     if (!next && !matchesShortcut(event, "find-prev")) return;
-    const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable='true']") && !event.target.closest("[data-find]");
-    if (inField) return;
+    // Typing, or in a schedule, the keys are not the plan's: a schedule's find again is its own.
+    const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable='true'], [data-schedule]") && !event.target.closest("[data-find]");
+    if (inField || document.querySelector("[data-schedule]")?.contains(document.activeElement)) return;
     event.preventDefault();
     stepFind(next ? 1 : -1);
   });
