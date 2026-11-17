@@ -88,6 +88,8 @@ export const MERCURY_ADDRESSES = 64;
 export const VERKADA_GATEWAYS = 4;
 /** Gateways multi-dropped on one Mercury RS-485 reader port (LP1502 data sheet: up to 8 PIMs). */
 export const MERCURY_GATEWAYS = 8;
+/** Wireless locks one Verkada controller manages, on all its hubs together (AL54 FAQ; ENGAGE integration: "up to 16 wireless locks"). */
+export const VERKADA_WIRELESS_LOCKS = 16;
 /** Verkada controllers that take a PIM400-485. */
 export const VERKADA_WIRELESS = /^AC(12|41|42)$/;
 
@@ -135,6 +137,17 @@ export function gatewayPartOf(spec: TypicalSpec | undefined): PartSpec | null {
 /** The gateway product a wiring draws, or null when it draws none. */
 export function gatewayProductOf(spec: TypicalSpec | undefined): GatewayProduct | null {
   return spec ? gatewayPart(spec)?.product ?? null : null;
+}
+
+/**
+ * A gateway that powers the next one on its chain: a Verkada WH32 gives 36 VDC, 550 mA on its RS-485 Output "when DC
+ * input is present" (WH32 install guide, Technical Specifications), so a second WH32 on an AC12 reader port takes its
+ * power down the chain, not from a supply of its own (job 171 gap 6). A PIM or GWE does not (Verkada: "Each hub must
+ * be powered individually").
+ */
+export function hubChainsPower(spec: TypicalSpec | undefined): boolean {
+  const part = gatewayPartOf(spec);
+  return !!part && /\bWH32\b/i.test(`${part.productId ?? ""} ${part.keyText ?? ""} ${part.label}`);
 }
 
 /** A wiring that draws a gateway: an M4 or M10, or a C2 door with its PIM drawn in. */

@@ -1,6 +1,7 @@
 import type { Closet } from "../closets.ts";
 import type { CableItem } from "../device-links.ts";
 import type { Device } from "../device.ts";
+import { ROOF_FLOOR } from "../floor-label.ts";
 import { boosterRuns } from "../systems/cellular.ts";
 import { findTypical } from "../typicals.ts";
 import type { DirectRun, HeadEnd, RiserGroup, RiserHost } from "./riser-model.ts";
@@ -88,4 +89,47 @@ export function boosterRun(host: RiserHost, heads: readonly HeadEnd[], boosterId
     return typical ? `${head.name} (${typical.family}${typical.number})` : head.name;
   };
   return { code, lines: here.map(typed), here: true, heads: here.map((head) => head.id) };
+}
+
+/**
+ * The donor antennas a head end's Typical holds, once placed on a plan (part-spots.ts: EXT-1 to EXT-8 on Black Horse
+ * Pike's roof aerial), as one branch on the Roof level of the head end's closet: "To Donor Antennas (Typ. of 2):
+ * EXT-1, EXT-2" on "(2) J3", the outdoor donor coax the Cable Schedule prints for them (KAL-698). C01 drew the indoor
+ * trunks alone, so the riser showed no way in for the signal (KAL-709, app walk).
+ */
+export function donorBranches(host: RiserHost, boosters: ReadonlyMap<string, readonly Device[]>, closets: readonly Closet[]): RiserGroup[] {
+  const out: RiserGroup[] = [];
+  for (const [closetId, heads] of boosters) {
+    const closet = closets.find((item) => item.id === closetId);
+    if (!closet) continue;
+    for (const head of heads) {
+      const spots = [...(head.partSpots ?? [])].sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
+      if (spots.length === 0) continue;
+      const typical = head.typical?.kind === "ref" ? findTypical(host.typicals, head.typical.typicalId) : undefined;
+      const code = boosterRuns(typical, 0).donorCode || "J3";
+      const type = host.cableTypes.find((item) => item.code.toUpperCase() === code.toUpperCase());
+      const n = spots.length;
+      const headWords = `To Donor ${n === 1 ? "Antenna" : "Antennas"} (Typ. of ${n}):`;
+      const tags = spots.map((spot) => spot.tag).filter(Boolean).join(", ");
+      out.push({
+        key: `donors|${head.id}`,
+        building: closet.building,
+        floor: ROOF_FLOOR,
+        system: "cellular",
+        side: "left",
+        closetId,
+        // No Blocks of its own: the donors are parts of the head end, which its closet already draws (as existing-zone does).
+        deviceIds: [],
+        label: `${headWords} ${tags}`,
+        head: headWords,
+        tags,
+        codeText: `${code} (Typ.)`,
+        missing: false,
+        cables: type ? [{ cableTypeId: type.id, count: n }] : [],
+        cableText: `(${n}) ${code}`,
+        overrides: 0,
+      });
+    }
+  }
+  return out;
 }

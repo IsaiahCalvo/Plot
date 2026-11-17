@@ -1796,3 +1796,16 @@ html.is-copy-drag * {
   font-size: 12px;
   pointer-events: none;
 }
+
+/* A part of a Device's Typical placed on the plan (desk-part-spots.ts), over the plan and under the Devices. Ink is
+   the printed sheet's own (print-part-spots.ts), not the app's. */
+.part-spots-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  font-family: var(--font-paper);
+}

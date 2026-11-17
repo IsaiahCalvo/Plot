@@ -1,4 +1,4 @@
-import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString } from "pdf-lib";
+import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFEmbeddedPage, PDFHexString, PDFName, PDFObjectCopier, PDFPageEmbedder, PDFPageLeaf, PDFRawStream, PDFRef, PDFStream, PDFString } from "pdf-lib";
 import { countPdfMarks, embedPdfMarks } from "./pdf-marks.ts";
 import { dropTextOutside, type KeepBox } from "./pdf-text-crop.ts";
 import { hideDrawnMarks } from "./pdf-drawn-marks.ts";
@@ -407,6 +407,83 @@ function hideCopiedLayers(out: PDFDocument, formRef: PDFRef, hidden: ReadonlySet
 }
 
 /**
+ * Embeds a plan page as a Form XObject, copying each source page into the set once: every Sheet that shows the same
+ * page (Mt Holly's Folwell plan and its garage inset, cropped from one page of EDC's design) gets its own form, clip
+ * and text crop, but all of them name one copy of the page's pictures and fonts. pdf-lib's `embedPage` copied the
+ * page again each time, so the set carried each of the page's photos once per Sheet (KAL-709, gap 18).
+ */
+function sharedPageEmbedder(out: PDFDocument): (source: PdfUnderlaySource) => Promise<PDFEmbeddedPage> {
+  const copiers = new Map<PDFDocument, PDFObjectCopier>();
+  const copies = new Map<PDFDocument, Map<number, PDFPageLeaf>>();
+  return async (source) => {
+    let copier = copiers.get(source.doc);
+    if (!copier) {
+      copier = PDFObjectCopier.for(source.doc.context, out.context);
+      copiers.set(source.doc, copier);
+    }
+    const byPage = copies.get(source.doc) ?? new Map<number, PDFPageLeaf>();
+    copies.set(source.doc, byPage);
+    let leaf = byPage.get(source.pageIndex);
+    if (!leaf) {
+      leaf = copier.copy(source.doc.getPage(source.pageIndex).node);
+      byPage.set(source.pageIndex, leaf);
+    }
+    const embedded = PDFEmbeddedPage.of(out.context.nextRef(), out, await PDFPageEmbedder.for(leaf, { ...source.box }));
+    await embedded.embed();
+    return embedded;
+  };
+}
+
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((byte, i) => byte === b[i]);
+/** What makes two pictures draw the same. Interpolate is a hint (EDC's page sets it, Plot's copy does not), so it is left out. */
+const PICTURE_KEYS = ["Width", "Height", "ColorSpace", "BitsPerComponent", "Filter", "DecodeParms", "Decode", "SMask", "Mask", "ImageMask", "Intent"];
+
+/**
+ * One copy of each picture in the set. A photo placed beside the plan is often on the plan's own page too, clipped
+ * out of view: Mt Holly's closet photos and aerials went in twice, 1.1 MB (KAL-709, gap 18). Every name of a second,
+ * identical picture (same bytes, drawn the same) is pointed at the first, and the second leaves the file.
+ */
+function shareSamePictures(out: PDFDocument): void {
+  const context = out.context;
+  const kept = new Map<string, [PDFRef, PDFRawStream][]>();
+  const swap = new Map<string, PDFRef>();
+  const gone: PDFRef[] = [];
+  const image = PDFName.of("Image");
+  for (const [ref, object] of context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream) || object.dict.get(PDFName.of("Subtype")) !== image) continue;
+    const key = `${object.contents.length}:${PICTURE_KEYS.map((name) => object.dict.get(PDFName.of(name))?.toString() ?? "").join("|")}`;
+    const group = kept.get(key) ?? [];
+    kept.set(key, group);
+    const twin = group.find(([, other]) => sameBytes(other.contents, object.contents));
+    if (twin) {
+      swap.set(ref.toString(), twin[0]);
+      gone.push(ref);
+    } else group.push([ref, object]);
+  }
+  if (swap.size === 0) return;
+  const walk = (value: unknown): void => {
+    if (value instanceof PDFDict) {
+      for (const [key, item] of value.entries()) {
+        const to = item instanceof PDFRef ? swap.get(item.toString()) : undefined;
+        if (to) value.set(key, to);
+        else walk(item);
+      }
+    } else if (value instanceof PDFArray) {
+      for (let i = 0; i < value.size(); i += 1) {
+        const item = value.get(i);
+        const to = item instanceof PDFRef ? swap.get(item.toString()) : undefined;
+        if (to) value.set(i, to);
+        else walk(item);
+      }
+    } else if (value instanceof PDFStream) {
+      walk(value.dict);
+    }
+  };
+  for (const [, object] of context.enumerateIndirectObjects()) walk(object);
+  for (const ref of gone) context.delete(ref);
+}
+
+/**
  * Attaches each page's Underlay Form XObject and blend states to the built
  * Issue PDF. pdf-lib rewrites the file only when a PDF Underlay prints, and
  * leaves every page's own content stream as it was.
@@ -420,18 +497,15 @@ export async function attachPdfUnderlays(
   }
   const out = await PDFDocument.load(bytes, { updateMetadata: false });
   const pages = out.getPages();
+  const embedPage = sharedPageEmbedder(out);
   for (let index = 0; index < uses.length; index += 1) {
     const use = uses[index];
     const page = pages[index];
     if (!use || !page) {
       continue;
     }
-    const source = use.source.doc.getPage(use.source.pageIndex);
-    const embedded = await out.embedPage(source, { ...use.source.box });
+    const embedded = await embedPage(use.source);
     const hidden = hiddenLayerNames(use.source.doc);
-    if (hidden.size > 0 || use.bold || use.keep) {
-      await embedded.embed();
-    }
     if (use.keep) cropFormText(out, embedded.ref, use.keep);
     if (hidden.size > 0) {
       hideCopiedLayers(out, embedded.ref, hidden);
@@ -460,5 +534,6 @@ export async function attachPdfUnderlays(
     if (use.bold) states.set(PDFName.of(DARK_GS), out.context.obj({ Type: "ExtGState", BM: "Darken" }));
     resources.set(PDFName.of("ExtGState"), states);
   }
+  shareSamePictures(out);
   return out.save({ useObjectStreams: false });
 }

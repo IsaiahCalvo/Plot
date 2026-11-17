@@ -7,6 +7,7 @@ import { abbreviationsFor, legendRows } from "../src/document/front-data.ts";
 import { deviceSymbol, parseSymbolKey } from "../src/document/plan-symbols.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { boosterRuns } from "../src/document/systems/cellular.ts";
+import { ROOF_FLOOR } from "../src/document/floor-label.ts";
 import { closetGear } from "../src/document/wall-fields/gear.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
 import type { PlotDocument } from "../src/document/model.ts";
@@ -100,5 +101,18 @@ describe("gap 6: legs out of a whole-system head end", () => {
       cables: [{ from: "DON", plugTo: "SP", code: "J2" }, { from: "SP", plugTo: "AMP", code: "J2" }, { from: "AMP", plugTo: "TAP", code: "J2" }, { from: "TAP", plugTo: "DM1", code: "J2" }, { plugTo: "AMP", code: "A1" }],
     } };
     expect(boosterRuns(typical as never, 0)).toEqual({ legs: 1, donors: 1, code: "J2", donorCode: "J2" });
+  });
+});
+
+describe("the head end's donor antennas on the riser (KAL-709)", () => {
+  it("hang on the Roof level of its closet once placed on the roof plan, on the donor coax", async () => {
+    ok("sheet", "add", JOB, "--section", "B", "--name", "Roof Plan", "--floor", "R");
+    const head = doc().devices.find((one) => one.name.startsWith("WP"))!.name;
+    ok("device", "part", JOB, head, "DON", "--sheet", "B03", "--at", "6,6", "--aim", "E");
+    ok("device", "part", JOB, head, "DON2", "--sheet", "B03", "--at", "9,6", "--aim", "W");
+    const model = buildRiserModel(doc() as never);
+    const donors = model.groups.filter((group) => group.key.startsWith("donors|"));
+    expect(donors.map((group) => [group.floor, group.head, group.tags, group.cableText])).toEqual([[ROOF_FLOOR, "To Donor Antennas (Typ. of 2):", "EXT-1, EXT-2", expect.stringMatching(/^\(2\) J\d$/)]]);
+    expect(model.buildings.flatMap((building) => building.floors)).toContain(ROOF_FLOOR);
   });
 });

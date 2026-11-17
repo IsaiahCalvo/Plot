@@ -651,7 +651,8 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
   const lanHead: DiagramNode[] = [];
   if (!cellular && !hasSwitchDevice && wired(under).length + above.length > 0) {
     const closets = [...landed].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
-    const lines = closets.slice(0, MAX_LINES).map(([closet, count]) => `${closet} (${count} ${count === 1 ? "Block" : "Blocks"})`);
+    // Each lands on one switch port; "Block" is the app's word and never prints (KAL-709, Mt Holly C04 "Trove Location 1 (3 Blocks)").
+    const lines = closets.slice(0, MAX_LINES).map(([closet, count]) => `${closet} (${count} ${count === 1 ? "port" : "ports"})`);
     if (closets.length > MAX_LINES) lines.push(`and ${closets.length - MAX_LINES} more`);
     const many = Math.max(closets.length, switches.filter((item) => /^SW\b/i.test(item.name)).length) > 1;
     const name = ownSwitch ? (many ? "Network Switches" : "Network Switch") : saidByOthers ? `${many ? "Network Switches" : "Network Switch"} (By Others)` : "Existing Network (By Others)";

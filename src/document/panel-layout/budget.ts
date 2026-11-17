@@ -4,7 +4,7 @@ import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { deviceField, lockPowerValue } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
-import { gatewayPartOf, gatewayProductOf, hasGateway } from "./wireless.ts";
+import { gatewayPartOf, gatewayProductOf, hasGateway, hubChainsPower, isGatewaySpec } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
 import { auxPartsOf, lockSupplyAuxPartsOf } from "./rex-power.ts";
 
@@ -41,6 +41,8 @@ export interface Load {
   readonly kind: "reader" | "rex" | "lock" | "board" | "other";
   /** Powered from the lock power supply's AUX output (A10's motion sensor on E2), not the board. */
   readonly lockSupply?: true;
+  /** A wireless lock hub (a GWE, a PIM): the Power Budget's Feeds names it a hub, not "other" (job 171). */
+  readonly hub?: true;
 }
 
 export interface BudgetRow {
@@ -51,6 +53,12 @@ export interface BudgetRow {
   readonly totalMa: number;
   /** Null: no published capacity (an AC12 on PoE). */
   readonly capacityMa: number | null;
+  /**
+   * Gateways the board's door ports power whose maker publishes no draw at 12 VDC (a WH32 in hub mode: "5 to 750 mA"
+   * over 10 to 36 V). They count in Feeds but add nothing to the load (job 171 gap 6: an AC12 with two hubs read
+   * "Nothing yet, 0 mA").
+   */
+  readonly unratedHubs?: number;
   /** A board's shared 12 V AUX output: the panel check words its overload itself. */
   readonly aux?: true;
 }
@@ -118,10 +126,12 @@ export function doorLoads(landing: Landing): Load[] {
   const gate24 = gatePart ? gatewayProductOf(spec)?.mA24 : undefined;
   // A takeover door's REX is the old one, on its own existing power (hub job 161 gap 2; Mt Holly, KAL-699 gap 9: "7 REX").
   const takeover = landing.door.members.some(readerSwapOnly);
+  const hubPart = gatewayPartOf(spec);
   return spec.parts.filter((p) => !(battery && LOCKS.has(p.kind))).filter((p) => !(takeover && p.kind === "rex")).filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered)
     .map((p) => { const load = loadOf(name, p); return load && onSupply.has(p.id) ? { ...load, lockSupply: true as const } : load; })
     // A gateway the kit feeds 24 VDC draws its 24 VDC figure (build.ts Landing.gatewayVolts).
     .map((load) => (load && gate24 !== undefined && load.what === gatePart?.label ? { ...load, mA: gate24 } : load))
+    .map((load) => (load && hubPart && load.what === hubPart.label ? { ...load, hub: true as const } : load))
     .filter((l): l is Load => l !== null);
 }
 
@@ -136,7 +146,8 @@ function boardRow(board: PlacedBoard, landings: readonly Landing[]): BudgetRow {
   const p = board.product;
   // Verkada prints the box's AC input (60 W, 350 W), not a DC total; each door relay is rated on its own (check.ts).
   const capacityMa = null;
-  return { supply: `${p.model} (Position ${board.position})`, product: `${p.maker} ${p.model}`, loads, totalMa: sum(loads), capacityMa };
+  const unratedHubs = mine.filter((l) => l.door.wiring && isGatewaySpec(l.door.wiring) && !gatewayPartOf(l.door.wiring)?.drawMa && ((l.pimBus ?? 1) === 1 || hubChainsPower(l.door.wiring))).length;
+  return { supply: `${p.model} (Position ${board.position})`, product: `${p.maker} ${p.model}`, loads, totalMa: sum(loads), capacityMa, ...(unratedHubs > 0 ? { unratedHubs } : {}) };
 }
 
 function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {

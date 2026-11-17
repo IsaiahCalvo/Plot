@@ -18,12 +18,13 @@ export function panelNotes(build: PanelBuild, builds: readonly PanelBuild[] = [b
     // A lock on its own supply takes a dry contact (KAL-699 gap 4: Mt Holly's exit devices on their own supplies).
     const locked = builds.flatMap((one) => one.landings).filter((l) => / relay \((wet|dry)\)/.test(lockText(l)));
     const dry = locked.filter((l) => ownLockSupply(l.door));
-    if (dry.length === 0 || dry.length < locked.length) notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");
+    if (locked.length > 0 && dry.length < locked.length) notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");
     if (dry.length > 0 && dry.length === locked.length) notes.push("Each lock runs on its own supply at the door, such as an exit device's power supply. Set each door's voltage switch to None: its relay is a dry contact that triggers that supply.");
     else if (dry.length > 0) notes.push("Where Lock Power says dry, the lock runs on its own supply at the door, such as an exit device's power supply. Set that door's voltage switch to None: its relay is a dry contact that triggers that supply.");
     if (build.supplies.length > 0) notes.push(`Maglocks and other locks marked for a lock power supply land on the Altronix lock power supply beside the controller.${fire ? " Its fire alarm input releases them." : ""}`);
     // The AC12's line only where an AC12 is drawn (bughunt 7: an AC42 page told him about the AC12).
-    const ac12 = build.boards.some((b) => b.product.model === "AC12");
+    // Only where an AC12 relay drives a lock: an AC12 that carries hubs alone has no lock to wire it to (job 171 gap 6).
+    const ac12 = build.boards.some((b) => b.product.model === "AC12") && locked.some((l) => l.board?.product.model === "AC12");
     const faiBoards = build.boards.some((b) => b.product.model !== "AC41" && b.product.model !== "AC12");
     if (!fire) notes.push(NO_FIRE_TIE);
     else if (faiBoards) notes.push(`Wire the fire alarm relay (by others) to the controller's FAI. On a fire alarm the controller cuts its wet lock power: fail-safe locks release, fail-secure strikes stay locked and the lever still lets people out.${ac12 ? " The AC12 has no FAI: put the relay's NC contact in series with the lock." : ""}`);

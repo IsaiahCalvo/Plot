@@ -130,6 +130,7 @@ import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
+import { renderPartSpotLayerHtml } from "./desk-part-spots.ts";
 import { renderRangeLayerHtml } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
@@ -746,6 +747,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 zoom,
               }))}
               ${slot("plan-changes", renderPlanChangesLayerHtml({ sheet: seen, pxPerIn: PX_PER_IN }))}
+              ${slot("part-spots", renderPartSpotLayerHtml({ document: layerDoc, sheet: seen, pxPerIn: PX_PER_IN }))}
               ${slot("pathways", renderPathwayLayerHtml({
                 document: layerDoc,
                 sheet: seen,
@@ -2728,7 +2730,9 @@ export function bindDesk(input: {
       const hit = live.document && isPatchingSheet(sheet) && !wasOpened(event) ? generatedHitAt(desk, event.clientX, event.clientY) : null;
       // A printed schedule cell takes typing right there, or says where its words come from (Isaiah, 2026-11-16:
       // the table slid up from below, with other columns). The title, a header or a band still opens the table.
-      if (hit?.kind === "schedule" && live.document && openPrintedCell(desk, live.document, sheet, event.clientX, event.clientY)) {
+      // G01's Enclosure and Board Schedules and an H Page's tables are drawn pictures whose rows had no hit of their
+      // own (or a door's): a double-click there also went into the Viewport. Any printed cell is found here first.
+      if (live.document && isPatchingSheet(sheet) && !wasOpened(event) && openPrintedCell(desk, live.document, sheet, event.clientX, event.clientY)) {
         event.preventDefault();
         event.stopPropagation();
         clearFramePick();

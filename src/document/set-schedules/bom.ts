@@ -802,6 +802,26 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   if (linked.length && ![...typedItems].some((item) => /^SFK-/.test(item))) {
     parts.set(`sure-fi\u0000${SURE_FI_KIT.part.toLowerCase()}`, { maker: SURE_FI_KIT.maker, part: SURE_FI_KIT.part, description: SURE_FI_KIT.description, qty: linked.length, codes: new Set(linked.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(linked.map((device) => device.id)), systems: new Set<BomSystem>(linked.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
+  // A battery wireless lock EDC buys takes its batteries (Hoboken Jackson St, KAL-710 gap 5: both calcs buy them,
+  // Plot bought none). Verkada AL54: "8xAA L91 lithium batteries" (AL54-MS data sheet; AL54-CY install guide the same),
+  // not in the box; one Energizer L91 8 pack a lock, as EDC's calc buys. Schlage LE: "Uses 4 AA batteries" (LE Series
+  // data sheet 111389); Duracell Procell boxes of 24, EDC's PC1500BKD. A typed battery line stands instead.
+  const lockOf = (device: Device): string => {
+    const typical = typicalOf(host, device);
+    const row = typical ? lockPart(typical) : undefined;
+    if (!row || !isWork(device) || isOwnerFurnished(device) || !boughtFor(host, row, device)) return "";
+    const typed = deviceField(device, "lockModel").trim();
+    return typed || (row.byOthers ? "" : row.partNumber);
+  };
+  const cells = [
+    { pattern: /^(Verkada\s+)?AL54\b/i, maker: "Energizer", part: "L91SBP-8", per: 8, pack: 8, typed: /^(L91|AA\s*L91)/, words: "Ultimate Lithium AA Batteries, 8 Pack, for the AL54 Wireless Locks (8 AA L91 a lock)" },
+    { pattern: /^(Schlage\s+)?LE(B|M|\s|$)/i, maker: "Duracell", part: "PC1500BKD", per: 4, pack: 24, typed: /^PC1500/, words: "Procell AA Batteries, 24 Pack, for the Schlage LE Wireless Locks (4 AA a lock)" },
+  ];
+  for (const cell of cells) {
+    const users = devices.filter((device) => cell.pattern.test(lockOf(device)));
+    if (!users.length || [...typedItems].some((item) => cell.typed.test(item))) continue;
+    parts.set(`${cell.maker.toLowerCase()}\u0000${cell.part.toLowerCase()}`, { maker: cell.maker, part: cell.part, description: cell.words, qty: Math.ceil((users.length * cell.per) / cell.pack), codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
   // Each new LENS head end (LENS IP or LENS-2) takes what EDC's LENS calculator lists with it (Lavallette 131 gap 2, New
   // Hanover 127 gap 7: all by bom add): its 1500a UPS and wall shelf, the non-Mitel phone tie (a lockdown extension),
   // the paging tie when the job pages, and the access control tie when it has doors. A typed line of the same part stands.

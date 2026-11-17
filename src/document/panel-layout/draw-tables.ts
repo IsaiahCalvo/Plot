@@ -78,6 +78,12 @@ function intercomRows(build: PanelBuild, sheetOf: SheetOf): string[][] {
 
 const TERMINATION_FOOT = "Land each conductor as Typical Terminations shows. For the device end, see the door's typical.";
 
+/** The Termination grid's column keys (tables/termination.ts), in print order: a door row types into that grid. */
+const TERMINATION_KEYS = ["position", "board", "door", "port", "typical", "cables", "lock"] as const;
+
+/** Where the Power Budget's and Battery Standby's words come from: no grid holds them. */
+export const BUDGET_WHY = "Plot works this out from the panel's parts and the doors on it. Change the panel's Model or its doors to change it.";
+
 export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
   const intercoms = intercomRows(build, sheetOf);
   const rows = build.landings.map((l) => [
@@ -95,6 +101,7 @@ export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
     rows: rows.length + intercoms.length > 0 ? [...rows, ...intercoms] : [["", "", "No doors land on this panel yet", "", "", "", ""]],
     foot: `${TERMINATION_FOOT}${movedFoot(build)}`,
     rowRefs: [...build.landings.map((l) => l.door), ...(build.intercomLocks ?? []).map((item) => item.door)].map((door) => ({ ref: `device:${door.id}`, label: door.name, shows: door.members.map((member) => member.id) })),
+    cells: { kind: "termination", keys: TERMINATION_KEYS },
   };
 }
 
@@ -122,22 +129,27 @@ export function typeTerminationTable(builds: readonly PanelBuild[], sheetOf: She
     rows: tables.slice(0, kept).flatMap((table, at) => table.rows.map((row) => [builds[at]!.panel.tag, ...row])),
     foot: `${TERMINATION_FOOT}${moved}${left.length && leftOut ? ` ${leftOut(left)}` : ""}`,
     rowRefs: tables.slice(0, kept).flatMap((table) => table.rows.map((_, at) => table.rowRefs?.[at] ?? null)),
+    // The Panel column is the grid's group: Plot's own words.
+    cells: { kind: "termination", keys: ["", ...TERMINATION_KEYS] },
   };
 }
 
 function feedsText(row: BudgetRow): string {
+  const hubs = row.loads.filter((l) => l.hub).length + (row.unratedHubs ?? 0);
   const count = (kind: string, one: string, many: string): string => {
-    const n = row.loads.filter((l) => l.kind === kind).length;
+    const n = row.loads.filter((l) => l.kind === kind && !l.hub).length;
     return n === 0 ? "" : `${n} ${n === 1 ? one : many}`;
   };
-  return [count("board", "board", "boards"), count("reader", "reader", "readers"), count("rex", "REX", "REX"), count("lock", "lock", "locks"), count("other", "other", "others")].filter(Boolean).join(", ") || "Nothing yet";
+  return [count("board", "board", "boards"), count("reader", "reader", "readers"), count("rex", "REX", "REX"), count("lock", "lock", "locks"), count("other", "other", "others"), hubs ? `${hubs} ${hubs === 1 ? "hub" : "hubs"}` : ""].filter(Boolean).join(", ") || "Nothing yet";
 }
 
 export function budgetCells(row: BudgetRow, watts?: number): string[] {
   const estimate = row.loads.some((l) => l.estimate) ? "*" : "";
   const gives = row.capacityMa === null ? (watts ? `Not published (${watts} W input)` : "Not published") : mAText(row.capacityMa);
   const spare = row.capacityMa === null ? "" : /^AMAG/.test(row.product) ? "Unknown: AMAG publishes no board draw" : row.totalMa <= row.capacityMa ? mAText(row.capacityMa - row.totalMa) : `Over by ${mAText(row.totalMa - row.capacityMa)}`;
-  return [row.supply, row.product, feedsText(row), `${mAText(row.totalMa)}${estimate}`, gives, spare];
+  // A hub with no published draw (a WH32): the load says so instead of a bare 0 mA (job 171 gap 6).
+  const hubs = row.unratedHubs ? (row.totalMa === 0 ? "Not published (hubs)" : `${mAText(row.totalMa)}${estimate} plus hubs (not published)`) : "";
+  return [row.supply, row.product, feedsText(row), hubs || `${mAText(row.totalMa)}${estimate}`, gives, spare];
 }
 
 export const BUDGET_HEAD = ["Supply", "Part", "Feeds", "Load at 12 VDC", "Gives", "Spare"] as const;
@@ -146,5 +158,7 @@ export const ESTIMATE_FOOT = "* Includes usual draws for parts whose datasheet g
 export function budgetTable(build: PanelBuild): Table {
   const watts = new Map(build.boards.map((b) => [`${b.product.model} (Position ${b.position})`, b.product.builtInWatts]));
   const rows = powerBudget(build).map((row) => budgetCells(row, watts.get(row.supply)));
-  return { title: "Power Budget", head: [...BUDGET_HEAD], rows: rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]], ...(rows.some((row) => (row[3] ?? "").endsWith("*")) ? { foot: ESTIMATE_FOOT } : {}) };
+  const printed = rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]];
+  const cells = { kind: "", keys: [], why: BUDGET_WHY, devices: printed.map(() => [build.panel.device.id]) };
+  return { title: "Power Budget", head: [...BUDGET_HEAD], rows: printed, ...(rows.some((row) => (row[3] ?? "").endsWith("*")) ? { foot: ESTIMATE_FOOT } : {}), cells };
 }

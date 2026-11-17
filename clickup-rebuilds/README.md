@@ -457,3 +457,6 @@ Checked and left (raster plans or no plan; Ladacin paging and Haledon Municipal 
 
 ## Job 170 (added 2026-11-17, KAL-699)
 170. Mount Holly schools, Trove to Verkada access control at Brainerd, Folwell and Holbein (86adbfff3) - folder 170-mt-holly, job "Mt Holly Schools", gaps/170-mt-holly.md. EDC's 3-page design (one school a page) and three labor calcs: one building per school with tags restarting per building, 46 takeover AD34 doors (35 rim strike, 9 exit device on its own supply, 2 maglock; 3 garage doors on Sure-Fi links), 3 AC62 + 6 AC42 in 6 existing Trove closets; BOM matches the calcs after hand fixes; 29 Pages, check fails on one false "no length" item (gap 3).
+
+## Job 171 (added 2026-11-17, KAL-710)
+171. Hoboken Jackson St Pre-K, a new building priced two ways (86achdvt1) - folder 171-hoboken-jackson, job folder "Hoboken Jackson St" with "Jackson Street Pre-K School Option A.plt" (Verkada AL54 on WH32) and "Option B.plt" (Schlage LEBMS on Verkada GWE), gaps/171-hoboken-jackson.md. Architect's vector CD set (doors placed from the A10.11 door schedule; no source marks them), EDC's raster System Surveyor camera markup fitted to the plans, two AC calcs and a camera calc: 8 AD34 reader doors, 21 wireless locks, 2 AC42 + 2 AC12 in the District's MDF 132, 6 CD53 / CD53-E; 18 and 17 Pages, check passes on both, BOM matches the calcs.

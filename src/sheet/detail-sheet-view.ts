@@ -19,6 +19,8 @@ import { itemsSvg as scheduleItemsSvg, scheduleRowHitsSvg } from "./set-schedule
 import { wallFieldSlots } from "../document/wall-fields/layout.ts";
 import type { WallColumn } from "../document/wall-fields/columns.ts";
 import { gearBoxes } from "../document/where-shown.ts";
+import { placeCellHits } from "./schedule-drawn.ts";
+import { tableData } from "../document/tables/index.ts";
 
 /**
  * A detail Sheet on the desk: the same items the Issue prints
@@ -80,6 +82,25 @@ function tableHit(hit: DrawingHit, k: number): string {
   return `<rect class="ds-hit" stroke-width="0" data-open-row="#table" data-row-schedule="${esc(kind)}" x="${r(hit.x * k)}" y="${r(hit.y * k)}" width="${r(hit.w * k)}" height="${r(hit.h * k)}"><title>${esc(`${hit.label}: double-click to open it in the table`)}</title></rect>`;
 }
 
+/**
+ * A spot per row of a table the page draws, where the row has none of its own (a door row has its door's):
+ * a double-click types in the cell under it or says where its words come from (schedule-inline.ts), a click
+ * picks the row's panel, as a schedule Page's row picks its Devices.
+ */
+function cellRowHits(document: PlotDocument, hits: readonly DrawingHit[], x: number, y: number, k: number): string {
+  return placeCellHits(document, hits, x, y, k)
+    .filter((row) => row.hit.cells.spot)
+    .map((row) => {
+      const device = row.deviceIds[0];
+      const kind = row.kind;
+      const attrs = !kind ? "" : device && row.n > 0 ? ` data-open-row="${esc(device)}" data-row-schedule="${kind}" data-row-n="${row.n}"${showsAttr(row.deviceIds)}` : ` data-open-row="#table" data-row-schedule="${kind}"`;
+      const types = kind ? tableData(document, kind).columns.some((column) => column.edit) : false;
+      const tip = types ? "double-click a cell to change it" : "double-click a cell to see where it comes from";
+      return `<rect class="ds-hit" stroke-width="0"${attrs} x="${r(row.x)}" y="${r(row.y)}" width="${r(row.w)}" height="${r(row.h)}"><title>${esc(`${row.hit.label}: ${tip}`)}</title></rect>`;
+    })
+    .join("");
+}
+
 function panelHits(hits: readonly DrawingHit[], k = 1): string {
   return hits
     .map((hit) => {
@@ -127,6 +148,7 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${generatedColumnSvg({ x: 0, y: 0, scale: PAGE_DRAWING_SCALE, column: panel, typicalId: "" })}
       ${panelHits(panel.drawing.hits ?? [], PAGE_DRAWING_SCALE)}
+      ${cellRowHits(input.document, panel.drawing.hits ?? [], 0, 0, PAGE_DRAWING_SCALE)}
     </svg>`;
     cache.set(input.sheet, { key, svg });
     return svg;
@@ -183,8 +205,10 @@ function wallSheetSvg(document: PlotDocument, sheet: Sheet, box: { w: number; h:
   const columns = isEnclosureScheduleSheet(document, sheet) ? [] : wallColumnsOnSheet(document, sheet);
   const items = wallSheetItems(document, sheet, box.w, box.h);
   const { slots } = wallFieldSlots(columns, box.w, box.h);
-  const table = items.flatMap((item) => (item.kind === "generated" ? (item.column.drawing.hits ?? []).filter((hit) => hit.ref === "table:enclosure").map((hit) => ({ hit, k: item.scale })) : []));
-  const tableHits = table.map(({ hit, k }) => tableHit(hit, k)).join("");
+  // Each table's own hit (a double-click on its title opens it), then a spot per row over it.
+  const drawn = items.flatMap((item) => (item.kind === "generated" ? [item] : []));
+  const tableHits = drawn.flatMap((item) => (item.column.drawing.hits ?? []).filter((hit) => hit.ref.startsWith("table:")).map((hit) => tableHit(hit, item.scale))).join("")
+    + drawn.map((item) => cellRowHits(document, item.column.drawing.hits ?? [], item.x, item.y, item.scale)).join("");
   // The short schedules under the Enclosure Schedule: a hit per row, as on a schedule Sheet.
   const rowHits = items.some((item) => item.kind === "schedule") ? scheduleRowHitsSvg(document, sheet) : "";
   const hits = tableHits + rowHits + columns.map((c, index) => `<rect class="ds-hit" stroke-width="0" data-open-closet="${esc(c.closetKey)}" x="${r(slots[index]!.x)}" y="0" width="${r(slots[index]!.w)}" height="${r(box.h)}"><title>${esc(`${c.title}: double-click for closet settings`)}</title></rect>`).join("");

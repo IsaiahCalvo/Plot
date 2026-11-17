@@ -1,5 +1,6 @@
 import type { PlotDocument } from "./model.ts";
 import { isDeviceHidden } from "./layers.ts";
+import { partSpotsOn } from "./part-spots.ts";
 import { plural } from "./tables/spec.ts";
 import { customKind, customPageOf } from "./tables/custom.ts";
 import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
@@ -12,6 +13,7 @@ import { isPhotoSheet, photoCardsOnSheet } from "./photo-page/photo-sheets.ts";
 import type { DiagramHost, DiagramNode } from "./system-page/diagram-model.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
 import { isWirelessBackbone } from "./riser/riser-wireless.ts";
+import { isGatewaySpec } from "./panel-layout/wireless.ts";
 import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } from "./wall-fields/sheets.ts";
 import { closetsOf } from "./wall-fields/closets.ts";
@@ -223,7 +225,13 @@ function panelSources(doc: PlotDocument, sheet: Sheet): PageSources {
     return made("boardSchedule", "Plot lists every board and supply on every panel.", panels.map((panel) => ({ label: "Panel", words: panel.tag, go: { kind: "device", id: panel.device.id } })), "");
   }
   const builds = page.type.builds;
-  const from: PageLink[] = builds.map((build) => ({ label: "Panel", words: `${build.panel.tag}, ${plural(build.landings.length, "door")}`, go: { kind: "device", id: build.panel.device.id } }));
+  // A hub on a door port is not a door (job 171: "ACP-1-03, 4 doors" for four GWE hubs).
+  const landed = (build: (typeof builds)[number]): string => {
+    const hubs = build.landings.filter((l) => isGatewaySpec(l.door.wiring)).length;
+    const doors = build.landings.length - hubs;
+    return [doors ? plural(doors, "door") : "", hubs ? plural(hubs, "hub") : ""].filter(Boolean).join(", ") || plural(0, "door");
+  };
+  const from: PageLink[] = builds.map((build) => ({ label: "Panel", words: `${build.panel.tag}, ${landed(build)}`, go: { kind: "device", id: build.panel.device.id } }));
   const typicals = [...new Map(builds.flatMap((build) => build.landings.flatMap((landing) => (landing.door.typical ? [[landing.door.typical.id, landing.door.typical] as const] : [])))).values()];
   for (const typical of typicals) from.push({ label: "Typical", words: `${typicalCode(typical)} ${typicalWords(typical)}`.trim(), go: { kind: "typical", id: typical.id } });
   return made("panelType", "Plot builds the panel from the doors that land on it.", from, "Double-click a board or a door's row to open that Block.");
@@ -283,12 +291,17 @@ function sheetSources(doc: PlotDocument, sheet: Sheet): PageSources {
   const here = placedHere.length;
   // Blocks on a hidden Layer are still on the Page; say how many do not show.
   const hidden = placedHere.filter((device) => isDeviceHidden(sheet.layerStates, device)).length;
+  const spots = partSpotsOn(doc.devices, sheet.id).length;
   return {
     recipe: "plan",
     generated: false,
     heading: "Your Page",
     lead: "You draw this plan. Plot reads its Blocks into the riser, schedules and details.",
-    from: [{ label: "Blocks", words: here ? `${here} on this Page${hidden ? `, ${hidden} hidden` : ""}` : "None yet" }],
+    // A roof plan holds parts of Devices placed elsewhere (part-spots.ts: Black Horse Pike's donor antennas), not Blocks.
+    from: [
+      { label: "Blocks", words: here ? `${here} on this Page${hidden ? `, ${hidden} hidden` : ""}` : "None yet" },
+      ...(spots > 0 ? [{ label: "Parts", words: `${plural(spots, "part")} of Blocks on other Pages` }] : []),
+    ],
     hint: "Double-click the plan to work in it.",
   };
 }

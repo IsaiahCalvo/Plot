@@ -6,6 +6,8 @@ import { doorLockFail, fireAlarmWords } from "../typical-gen/lock-fail.ts";
 import type { CableSpec, Conductor, TypicalSpec } from "../typical-gen/types.ts";
 import { portText, type Landing } from "./build.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
+import { ownLockSupply } from "./budget.ts";
+import { hubChainsPower } from "./wireless.ts";
 
 /**
  * The panel end of each home-run conductor, as the board or supply prints
@@ -155,6 +157,8 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   }
   // A second to fourth PIM on Door 1 chains its A and B onto the same RS-485 and takes its power from its
   // own supply: Verkada says "Each hub must be powered individually" (build.ts pimBusBoard).
+  // A second WH32 takes its power down the chain from the first one's RS-485 Output (wireless.ts hubChainsPower).
+  if (named && (landing.pimBus ?? 1) > 1 && hubChainsPower(spec)) return `${port} ${sign(named)} (chained)`;
   if (named && (landing.pimBus ?? 1) > 1) return /^[AB]$/.test(named) ? `${port} ${named} (chained)` : /^[+-]$/.test(named) ? `${hubSupply(spec, landing)} ${sign(named)}` : `${port} ${sign(named)}`;
   // A takeover door's old motion sensor stays on the supply that powers it now, off the new board's AUX (hub job 161
   // gap 2; Mt Holly, KAL-699 gap 9: its Red and Black read "12V+ (AUX1)").
@@ -185,6 +189,25 @@ export interface TerminationRow {
   readonly field: string;
 }
 
+const RELAY_TERMINALS = new Set(["NO", "NC", "COM"]);
+const LOCKING_KINDS = new Set(["lock", "strike", "maglock", "exitDevice"]);
+
+/**
+ * On a Verkada door whose lock has its own supply (budget.ts ownLockSupply: an exit device's in-rush supply, or Lock
+ * Power at door), the door relay is dry and its pair runs to that supply's trigger input, not to the lock. The
+ * Termination Schedule and the panel notes said so (KAL-699 gap 4) while Typical Terminations still drew L4 to the
+ * QEL (KAL-709). The trigger's words are the ones the TD52 and Aiphone typicals give a lock supply: IN and GND.
+ */
+function dryTrigger(spec: TypicalSpec, landing: Landing, cable: CableSpec, k: Conductor): string | null {
+  if (k.spare || landing.lockOutput || landing.board?.product.maker !== "Verkada") return null;
+  const home = cable.homeTerminals?.[k.color];
+  if (!home || !RELAY_TERMINALS.has(home)) return null;
+  if (!k.to.some((t) => LOCKING_KINDS.has(spec.parts.find((p) => p.id === t.part)?.kind ?? ""))) return null;
+  const own = ownLockSupply(landing.door);
+  if (!own) return null;
+  return `${own === "exit" ? "Exit Device Supply" : "Lock Supply at Door"} Trigger ${home === "COM" ? "GND" : "IN"}`;
+}
+
 /** Every home-run conductor of a door, panel end and device end. */
 export function terminationRows(landing: Landing): TerminationRow[] {
   const spec = landing.door.wiring;
@@ -203,7 +226,7 @@ export function terminationRows(landing: Landing): TerminationRow[] {
         cable: c.code,
         color: k.color,
         panel: panelTerminal(spec, landing, c, k) ?? (k.spare ? "Spare" : "Not landed"),
-        field: k.to.length > 0 ? k.to.map((t) => label(t.part, t.terminal)).join(", ") : "Spare, cut in box",
+        field: dryTrigger(spec, landing, c, k) ?? (k.to.length > 0 ? k.to.map((t) => label(t.part, t.terminal)).join(", ") : "Spare, cut in box"),
       })),
     );
 }
