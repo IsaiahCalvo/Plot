@@ -6,6 +6,7 @@ import { boxContains, deviceBox, type Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { interiorShapeUnderPointer, topShapeUnderPointer } from "./hit.ts";
 import { canOffset } from "../document/edit-offset.ts";
+import { deskDocument, deskSheet } from "./object-view.ts";
 
 /**
  * What an edit command works on: the current selection (select, then
@@ -34,8 +35,9 @@ export function offsetPreset(document: PlotDocument | undefined, sheet: Sheet): 
   return shape && canOffset(shape) && !isLayerLocked(sheet.layerStates, shape.layerId) ? shape.id : null;
 }
 
+// Shapes and Devices hidden by Show only these (object-view.ts) are not there to pick.
 function visibleShapes(sheet: Sheet): Shape[] {
-  return sheet.shapes.filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId));
+  return deskSheet(sheet).shapes.filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId));
 }
 
 /** The Shape under the pointer: its stroke first, then a closed Shape's inside. */
@@ -45,7 +47,8 @@ export function shapeAt(sheet: Sheet, point: { xIn: number; yIn: number }, zoom:
 }
 
 /** A Device box or a Shape under the pointer. Devices sit on top, so they win. */
-export function itemAt(document: PlotDocument, sheet: Sheet, point: { xIn: number; yIn: number }, zoom: number): PickItem | null {
+export function itemAt(whole: PlotDocument, sheet: Sheet, point: { xIn: number; yIn: number }, zoom: number): PickItem | null {
+  const document = deskDocument(whole, sheet.id);
   for (let i = document.devices.length - 1; i >= 0; i -= 1) {
     const device = document.devices[i]!;
     const place = device.placement;
@@ -71,8 +74,8 @@ export function clickPick(document: PlotDocument, sheet: Sheet, current: readonl
 /** A drag while the command waits: Window left to right, Crossing right to left, added to the pick. */
 export function dragPick(document: PlotDocument, sheet: Sheet, current: readonly PickItem[], a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }): PickItem[] {
   const picked = pickByMarquee({
-    sheet,
-    devices: document.devices,
+    sheet: deskSheet(sheet),
+    devices: deskDocument(document, sheet.id).devices,
     groups: document.groups,
     existing: current,
     modifiers: {},

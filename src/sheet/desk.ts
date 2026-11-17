@@ -199,6 +199,8 @@ import { bindUnderlayFiles, syncUnderlayDisplay, underlayHostClip } from "./desk
 import { pdfMarksLayerHtml } from "./desk-pdf-marks.ts";
 import { shownUnderlay } from "../document/plan-marks.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
+import { objectIsolateChipHtml } from "./object-isolate-ui.ts";
+import { deskDocument, deskSheet, objectViewOn } from "./object-view.ts";
 
 export type DeskCamera = {
   zoom: number;
@@ -611,6 +613,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
       </div>`;
   }
 
+  // Show only these ends on another Page (object-isolate-ui.ts).
+  objectViewOn(input.sheet.id);
   // The Viewport frame's pick (frame-pick.ts) lives only in Sheet mode with nothing else picked.
   if (input.focus !== "sheet" || (input.document?.selection.kind ?? "none") !== "none") clearFramePick();
   // A floor plan left in its Viewport by a jump to another Sheet still takes the view he left as what prints.
@@ -719,9 +723,11 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
     ? stillDeviceLayerHtml(renderDeviceLayerHtml({ document: input.document, sheetId: sheet.id, selectedDeviceId: input.selectedDeviceId ?? null, pxPerIn: PX_PER_IN, zoom }))
     : undefined;
   // The layers a view hides (AutoCAD's VP Freeze) stay hidden while he works in it.
-  const seen = liveVp ? sheetSeenBy(sheet, liveVp) : sheet;
-  const layerDoc = seen === sheet ? input.document : documentWithSheet(input.document, seen);
-  const underlayOff = seen !== sheet && Boolean(sheet.viewport.underlay) && isLayerHidden(seen.layerStates, sheet.viewport.underlay!.layerId);
+  const viewSeen = liveVp ? sheetSeenBy(sheet, liveVp) : sheet;
+  // Show only these and Hide these (object-isolate-ui.ts) leave things out of the desk alone.
+  const seen = deskSheet(viewSeen);
+  const layerDoc = deskDocument(seen === sheet ? input.document : documentWithSheet(input.document, seen), sheet.id);
+  const underlayOff = viewSeen !== sheet && Boolean(sheet.viewport.underlay) && isLayerHidden(viewSeen.layerStates, sheet.viewport.underlay!.layerId);
   const pendingMarker = Boolean(input.pendingMarkerNoteId);
   return `
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
@@ -730,6 +736,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}${liveVp?.clip.kind === "polygon" ? `;clip-path:${shapeClipCss(liveVp)}` : ""}">
               ${viewportEmptyHtml(input)}
               ${slot("plan-changes-chip", renderPlanChangesChipHtml(sheet))}
+              ${slot("object-iso-chip", objectIsolateChipHtml(sheet, input.document))}
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
               <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.source.kind === "image" ? ` data-underlay-picture="${escapeAttr(`${sheet.viewport.underlay.source.mimeType}:${sheet.viewport.underlay.source.bytesBase64.length}`)}"` : ""}${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
@@ -765,7 +772,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${slot("shapes", renderShapeLayerHtml({
                 sheet: seen,
                 selection: input.document.selection,
-                devices: input.document.devices,
+                devices: layerDoc.devices,
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
@@ -3057,13 +3064,14 @@ export function bindDesk(input: {
         root: input.root,
         // Live, as the Wall tool reads it: a shape drawn is a patch now, not a
         // rebind, and the next one snaps to it (main.ts render).
+        // Hidden by Show only these: no snap lands on it.
         get sheet() {
-          return live.sheet;
+          return deskSheet(live.sheet);
         },
         zoom: () => camera.zoom,
         tool: input.tool ?? "select",
         get document() {
-          return live.document ?? input.document;
+          return deskDocument(live.document ?? input.document, live.sheet.id);
         },
         circleConstruction: input.circleConstruction ?? "radius",
         arcConstruction: input.arcConstruction ?? "3point",
@@ -3098,13 +3106,14 @@ export function bindDesk(input: {
       bindShapeEditing({
         viewport,
         overlay: pickOverlay,
+        // Hidden by Show only these: no marquee, pick or snap takes it.
         get sheet() {
-          return live.sheet;
+          return deskSheet(live.sheet);
         },
         zoom: () => camera.zoom,
         tool: input.tool ?? "select",
         get document() {
-          return live.document;
+          return deskDocument(live.document, live.sheet.id);
         },
         pendingPlacement: Boolean(input.pendingBlockId || input.pendingMarkerNoteId),
         onSelectItems: input.onSelectItems,

@@ -1763,6 +1763,37 @@ html.is-copy-drag * {
   color: var(--ink);
 }
 
+/* Show only these / Hide these (object-isolate-ui.ts): the plan-changes chip's look, bottom left, clear of
+   that chip, the Sheet's notes and the toasts at the top. */
+.object-iso-chip {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 9;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-body);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  transform-origin: bottom left;
+}
+
+.object-iso-chip u {
+  color: var(--accent);
+}
+
+.object-iso-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 /* The degree box at the turn handle (turn-pill.ts): Survey's 60 by 28 px box, in Plot's own chrome. */
 .turn-pill {
   position: fixed;

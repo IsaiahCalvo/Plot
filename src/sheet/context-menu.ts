@@ -33,6 +33,8 @@ import { calloutArrowAt, calloutArrowCount } from "../document/callout-arrows.ts
 import type { Shape } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
+import { hidePick, showAllAgain, showOnlyPick } from "./object-isolate-ui.ts";
+import { objectViewOn } from "./object-view.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -216,6 +218,19 @@ function layerRows(d: ReturnType<typeof editDesk>, pick: readonly PickItem[], la
   ];
 }
 
+/** Show only these, Hide these, and Show all again while something is hidden. */
+function objectRows(pick: readonly PickItem[], sheetId: string | undefined): Row[] {
+  const things = pick.filter((p) => p.kind === "shape" || p.kind === "device" || p.kind === "pathway");
+  if (things.length === 0) return [];
+  const one = things.length === 1;
+  return [
+    rule,
+    item("object-only", one ? "Show only this" : "Show only these", () => void showOnlyPick(things)),
+    item("object-hide", one ? "Hide this" : "Hide these", () => void hidePick(things)),
+    ...(objectViewOn(sheetId) ? [item("object-show-all", "Show all again", () => void showAllAgain())] : []),
+  ];
+}
+
 function pickRows(at: Point | null, deviceId: string | null, pick: readonly PickItem[]): Row[] {
   const d = editDesk();
   const picked = pick.length > 0;
@@ -255,6 +270,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
       // LAYUNISO: only while something is isolated, so the menu stays short.
       ...(d?.sheet.layerIsolation ? [item("unisolate", "Unisolate Layers", unisolateLayers)] : []),
+      // UNISOLATEOBJECTS: only while Show only these or Hide these has hidden something.
+      ...(objectViewOn(d?.sheet.id) ? [item("object-show-all", "Show all again", () => void showAllAgain())] : []),
       rule,
       item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
       // Critique 4, finding 1: moving the architect's plan is its own act.
@@ -302,6 +319,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       item("backward", "Send backward", arrange("backward", "Sent backward")), item("back", "Send to back", arrange("back", "Sent to back")),
     ] },
     ...(door ? openingLayerRows(door) : layerRows(d, pick, layers, locked)),
+    // ISOLATEOBJECTS and HIDEOBJECTS: a look at the desk only, never saved or printed.
+    ...(door ? [] : objectRows(pick, d?.sheet.id)),
     // Bughunt 8: another floor's plan, the same Devices (tag, IP, cable), not a Cut and Paste copy.
     // With no other plan Sheet it is greyed, not a submenu of one dead row.
     ...(pick.some((p) => p.kind === "device") ? [moveToSheetRows(pick).length > 0 ? { kind: "sub" as const, id: "move-sheet", label: "Move to Page", rows: moveToSheetRows(pick) } : { kind: "item" as const, id: "move-sheet", label: "Move to Page", off: true, run: () => {} }] : []),
