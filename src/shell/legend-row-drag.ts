@@ -1,4 +1,5 @@
 import { panelAction, ppKit } from "./selection-panel.ts";
+import { GLIDE, GLIDE_MS as SLIDE_MS, clearGlide, landingStart, openGap, readyGlide, type Slot } from "./drag-glide.ts";
 
 const canEdit = (): boolean => ppKit.canEdit();
 
@@ -16,9 +17,6 @@ const canEdit = (): boolean => ppKit.canEdit();
  * list scrolls under the lifted row when it nears the window's top or foot.
  */
 
-/** The suite's drag glide (--motion-drag and --ease-out in tokens.css; docs/suite/SUITE-RULES.md). */
-const SLIDE_MS = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200;
-const SLIDE_EASE = "cubic-bezier(0.33, 1, 0.68, 1)";
 const HYSTERESIS_PX = 8;
 const ACTIVATE_PX = 6;
 /** How near the scroll box's edge the pointer starts it scrolling, and its top speed a frame. */
@@ -73,8 +71,6 @@ function kindOf(target: EventTarget | null): { kind: Kind; grip: HTMLElement } |
   return null;
 }
 
-type Slot = { readonly top: number; readonly height: number };
-
 type Drag = {
   readonly kind: Kind;
   readonly row: HTMLElement;
@@ -104,40 +100,32 @@ function moveTo(blockId: string, to: number): void {
 }
 
 function place(d: Drag): void {
-  d.rows.forEach((row, index) => {
-    if (row === d.row) return;
-    let shift = 0;
-    if (d.from < d.to && index > d.from && index <= d.to) shift = -d.room;
-    if (d.from > d.to && index < d.from && index >= d.to) shift = d.room;
-    row.style.transform = shift ? `translateY(${shift}px)` : "";
-  });
+  openGap(d.rows, d.from, d.to, d.room, "y");
 }
 
 /** Where the lifted row's top lands in slot `to`, from its own top: the slot's top going up, its foot going down. */
 function landing(d: Drag, to: number): number {
-  const self = d.slots[d.from]!;
-  const slot = d.slots[to]!;
-  return to > d.from ? slot.top + slot.height - self.height - self.top : slot.top - self.top;
+  return landingStart(d.slots, d.from, to) - d.slots[d.from]!.start;
 }
 
 /** The slot the lifted row's middle is over, held at a line until the pointer is a few px past it. */
 function slotAt(d: Drag, dy: number): number {
   const self = d.slots[d.from]!;
-  const middle = self.top + dy + self.height / 2;
+  const middle = self.start + dy + self.size / 2;
   let to = d.to;
   // Walk one line at a time, so a fast drag still passes each line.
   for (;;) {
     const below = d.slots[to + (to >= d.from ? 1 : 0)];
     const above = d.slots[to - (to <= d.from ? 1 : 0)];
-    if (to < d.slots.length - 1 && below && middle > below.top + below.height / 2 + HYSTERESIS_PX) to += 1;
-    else if (to > 0 && above && middle < above.top + above.height / 2 - HYSTERESIS_PX) to -= 1;
+    if (to < d.slots.length - 1 && below && middle > below.start + below.size / 2 + HYSTERESIS_PX) to += 1;
+    else if (to > 0 && above && middle < above.start + above.size / 2 - HYSTERESIS_PX) to -= 1;
     else return to;
   }
 }
 
 function lift(d: Drag): void {
   d.lifted = true;
-  for (const other of d.rows) other.style.transition = other === d.row ? "" : `transform ${SLIDE_MS}ms ${SLIDE_EASE}`;
+  readyGlide(d.rows, d.row);
   // The lifted row is solid: one fill, a shadow, 6px corners (states.css). No see-through copy.
   d.row.classList.add("is-lifted");
 }
@@ -218,16 +206,15 @@ function settle(d: Drag, drop: boolean): void {
   if (!keep) {
     d.to = d.from;
     place(d);
+    // Esc would make Chrome count the grip's focus as from the keys and ring it.
+    if (!drop && d.row.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   }
-  d.row.style.transition = `transform ${SLIDE_MS}ms ${SLIDE_EASE}`;
+  d.row.style.transition = GLIDE;
   d.row.style.transform = `translateY(${landing(d, to)}px)`;
   const done = (): void => {
     const clear = (): void => {
-      for (const row of d.rows) {
-        row.style.transition = "";
-        row.style.transform = "";
-        row.classList.remove("is-lifted");
-      }
+      clearGlide(d.rows);
+      for (const row of d.rows) row.classList.remove("is-lifted");
     };
     if (!keep) return clear();
     // The step lands while every row still shows where it settled, so the
@@ -253,12 +240,12 @@ function onDown(event: PointerEvent): void {
   const origin = list.getBoundingClientRect().top;
   const slots = rows.map((item) => {
     const box = item.getBoundingClientRect();
-    return { top: box.top - origin, height: box.height };
+    return { start: box.top - origin, size: box.height };
   });
   const self = slots[from]!;
   const first = slots[0]!;
   const last = slots[slots.length - 1]!;
-  const gap = Math.max(0, slots[1]!.top - (first.top + first.height));
+  const gap = Math.max(0, slots[1]!.start - (first.start + first.size));
   const scroller = scrollBox(list);
   drag = {
     kind: hit.kind,
@@ -268,9 +255,9 @@ function onDown(event: PointerEvent): void {
     from,
     to: from,
     startY: event.clientY,
-    minY: first.top - self.top,
-    maxY: last.top + last.height - self.height - self.top,
-    room: self.height + gap,
+    minY: first.start - self.start,
+    maxY: last.start + last.size - self.size - self.start,
+    room: self.size + gap,
     pointerId: event.pointerId,
     scroller,
     scrollTop0: scroller?.scrollTop ?? 0,
@@ -299,6 +286,8 @@ function onKey(event: KeyboardEvent): void {
   event.preventDefault();
   const rows = [...(hit.grip.closest(hit.kind.row)?.parentElement?.querySelectorAll<HTMLElement>(`:scope > ${hit.kind.row}`) ?? [])];
   const at = Number(hit.grip.dataset.at);
+  // A grip with no place of its own (the Typical editor's) moves by its own keys.
+  if (!Number.isInteger(at)) return;
   const to = at + (event.key === "ArrowUp" ? -1 : 1);
   if (to < 0 || to >= rows.length) return;
   hit.kind.move(rows, at, to);

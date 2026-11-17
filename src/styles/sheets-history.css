@@ -112,6 +112,8 @@
 }
 
 /* --- Dragging, Survey's page panel -------------------------------------- */
+/* The lifted copy's look (one solid fill, a shadow, 6px corners) and the gap
+   it leaves are in states.css; the rows it passes slide apart (sheet-drag.ts). */
 
 body.is-sheet-dragging,
 body.is-sheet-dragging * {
@@ -119,8 +121,9 @@ body.is-sheet-dragging * {
   user-select: none;
 }
 
-.is-drag-source {
-  opacity: 0.4;
+/* The rows and tabs it passes do not light up under it: only the gap moves. */
+body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
+  pointer-events: none;
 }
 
 .sheet-drag-ghost {
@@ -129,42 +132,14 @@ body.is-sheet-dragging * {
   left: 0;
   z-index: calc(var(--z-popover) + 2);
   margin: 0;
-  border-radius: var(--r-control);
-  background: var(--chrome);
-  box-shadow: var(--shadow-float);
-  opacity: 0.92;
   pointer-events: none;
 }
 
 .sheet-drag-ghost .sl-row,
 .sheet-drag-ghost.sheet-tab {
   background: var(--accent-wash);
-  color: var(--accent);
+  color: var(--ink);
 }
-
-.sheet-drop-line {
-  position: fixed;
-  z-index: calc(var(--z-popover) + 1);
-  border-radius: 1px;
-  background: var(--accent);
-  pointer-events: none;
-}
-
-.sheet-drop-line::before,
-.sheet-drop-line::after {
-  content: "";
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  background: var(--chrome);
-}
-
-.sheet-drop-line.is-row::before { left: -4px; top: -4px; }
-.sheet-drop-line.is-row::after { right: -4px; top: -4px; }
-.sheet-drop-line.is-tab::before { top: -4px; left: -4px; }
-.sheet-drop-line.is-tab::after { bottom: -4px; left: -4px; }
 
 /* --- The Sheet menu and the Add Sheet card ------------------------------- */
 
