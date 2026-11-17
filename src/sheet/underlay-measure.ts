@@ -1,6 +1,7 @@
 import type { Underlay } from "../document/model.ts";
 import { decodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { lineToneRaster, planMeasureOfPixels, type PlanMeasure } from "../document/underlay-display.ts";
+import { inkShareOfPixels, type InkShare } from "../document/ink-box.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 
@@ -91,4 +92,42 @@ export function measureOfUnderlay(underlay: Underlay): Promise<PlanMeasure | und
 /** The line tone of the plan on a Sheet, over the part its crop shows. */
 export async function lineToneOfUnderlay(underlay: Underlay): Promise<number | undefined> {
   return (await measureOfUnderlay(underlay))?.levels;
+}
+
+/**
+ * Trim margins (ink-box.ts): where the drawing sits on the plan's whole page, its crop left out, as shares of the
+ * page. Drawn small, off screen, as the line tone is. Null when it can't be drawn or the page is blank.
+ */
+export async function inkShareOfUnderlay(underlay: Underlay): Promise<InkShare | null> {
+  if (typeof document === "undefined") return null;
+  try {
+    const bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
+    if (underlay.source.kind === "pdf") {
+      const pdf = await pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true }).promise;
+      try {
+        const page = await pdf.getPage(Math.min(Math.max(1, underlay.source.page), pdf.numPages));
+        const unit = page.getViewport({ scale: 1 });
+        const raster = lineToneRaster({ width: unit.width, height: unit.height });
+        const made = canvasOf(raster.widthPx, raster.heightPx);
+        if (!made) return null;
+        await page.render({ canvasContext: made.context, canvas: made.canvas, viewport: page.getViewport({ scale: raster.scale }), ...pdfRenderOptions() }).promise;
+        return inkShareOfPixels(made.context.getImageData(0, 0, raster.widthPx, raster.heightPx).data, raster.widthPx, raster.heightPx);
+      } finally {
+        await pdf.destroy();
+      }
+    }
+    if (typeof createImageBitmap !== "function") return null;
+    const bitmap = await createImageBitmap(new Blob([bytes as BlobPart], { type: underlay.source.mimeType }));
+    try {
+      const raster = lineToneRaster({ width: bitmap.width, height: bitmap.height });
+      const made = canvasOf(raster.widthPx, raster.heightPx);
+      if (!made) return null;
+      made.context.drawImage(bitmap, 0, 0, raster.widthPx, raster.heightPx);
+      return inkShareOfPixels(made.context.getImageData(0, 0, raster.widthPx, raster.heightPx).data, raster.widthPx, raster.heightPx);
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return null;
+  }
 }

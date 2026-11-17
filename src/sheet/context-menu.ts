@@ -1,4 +1,4 @@
-import { cropPlanBlocked, removeCrop, startCropPlan } from "./crop-plan.ts";
+import { cropPlanBlocked, removeCrop, startCropPlan, trimMargins } from "./crop-plan.ts";
 import { isHatchShape, isWordShape, type ArrangeTo } from "../document/edit-arrange.ts";
 import { orderKind } from "./draw-order-kind.ts";
 import { startPasteAt } from "./copy-base.ts";
@@ -299,7 +299,9 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
             item("turn-plan-left", "Rotate plan 90° left", () => void turnPlan(-90), { off: turnPlanBlocked() !== null }),
             // AutoCAD's XCLIP: crop the plan to a window; Delete brings the whole page back.
             item("crop-plan", "Crop plan", startCropPlan, { off: cropPlanBlocked() !== null }),
-            ...(d.sheet.viewport.underlay.clip ? [item("remove-crop", "Remove crop", removeCrop, { off: cropPlanBlocked() !== null })] : []),
+            ...(d.sheet.viewport.underlay.clip
+              ? [item("remove-crop", "Remove crop", removeCrop, { off: cropPlanBlocked() !== null })]
+              : [item("trim-margins", "Trim margins", () => void trimMargins(), { off: cropPlanBlocked() !== null })]),
           ]
         : []),
     );

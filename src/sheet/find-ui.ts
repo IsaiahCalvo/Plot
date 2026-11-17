@@ -34,6 +34,8 @@ type Wiring = {
   readonly rooms?: (document: PlotDocument) => Promise<ReadonlyMap<string, string>>;
   /** The words printed on each Sheet's plan, by Sheet id. */
   readonly planWords?: (document: PlotDocument) => Promise<ReadonlyMap<string, readonly PlanTextBox[]>>;
+  /** Says a line in the status toast: Find next's "2 of 9". */
+  readonly say?: (words: string, tone?: "error") => void;
   /** Make one tracked edit (a `replaceText`); returns why it failed, if it did. */
   readonly send?: (action: PlotAction, done: string) => string | undefined | void;
   /** Undo or redo one step of the job's history. */
@@ -141,6 +143,9 @@ function search(): void {
   paintHits();
 }
 
+/** The hits Find last went to, kept after it closes so Find next steps on through them. */
+let stepping: { query: string; hits: FindHit[]; at: number } | null = null;
+
 /** Work the list out again when the job changed under the box (an undo, an edit on the plan). */
 function refreshIfStale(): void {
   if (!pop || wiring?.document() === seenDoc) return;
@@ -167,8 +172,64 @@ function go(index: number): void {
   }
   const hit = hits[index];
   if (!hit) return;
+  stepping = { query: lastQuery, hits, at: index };
   closeFind();
+  // A hit picked answers an earlier "Find something first".
+  wiring.say?.("");
   wiring.onGo(hit);
+}
+
+/** One hit's name for the toast: its tag, keynote, or words. */
+export function hitLabel(hit: FindHit): string {
+  if (hit.kind === "device") return hit.tag;
+  if (hit.kind === "note") return `Keynote ${hit.number}`;
+  const words = hit.text.length > 40 ? `${hit.text.slice(0, 39)}…` : hit.text;
+  return `“${words}”`;
+}
+
+/** Same hit, found again after the job changed: a Device by id, a keynote or Annotation by id, plan words by spot. */
+function sameHit(a: FindHit, b: FindHit): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "device" && b.kind === "device") return a.deviceId === b.deviceId;
+  if (a.kind === "note" && b.kind === "note") return a.noteId === b.noteId;
+  if (a.kind === "annotation" && b.kind === "annotation") return a.shapeId === b.shapeId;
+  if (a.kind === "plan" && b.kind === "plan") return a.sheetId === b.sheetId && a.box.x0 === b.box.x0 && a.box.y0 === b.box.y0;
+  return false;
+}
+
+/**
+ * Find next (Shift+F4) and the one before (Ctrl+Shift+F4), with Find shut: the next of the hits Find last went
+ * to, searched again on the job as it is now, and "2 of 9" in the toast. With Find open, the same keys move down
+ * or up its list. Open PDF Studio's F3; F3 is Snap in Plot, so the keys are Excel's find again.
+ */
+export function stepFind(by: 1 | -1): void {
+  const job = wiring?.document();
+  if (!wiring || !job) return;
+  if (findOpen()) {
+    const count = replaceOpen ? replaceHits.length : hits.length;
+    if (count > 0) active = (active + (by > 0 ? 1 : count - 1)) % count;
+    paintHits();
+    return;
+  }
+  if (!stepping || !stepping.query.trim()) {
+    wiring.say?.(`Find something first: press ${keyText("find")}, type, and pick a hit.`, "error");
+    return;
+  }
+  const was = stepping.hits[stepping.at];
+  const now = findInProject(job, stepping.query, 40, rooms, planWords);
+  if (now.length === 0) {
+    wiring.say?.(`Nothing matches “${stepping.query.trim()}” now.`, "error");
+    stepping = null;
+    return;
+  }
+  const from = was ? now.findIndex((hit) => sameHit(hit, was)) : -1;
+  const at = from < 0 ? (by > 0 ? 0 : now.length - 1) : (from + by + now.length) % now.length;
+  stepping = { query: stepping.query, hits: now, at };
+  hits = now;
+  active = at;
+  // Going there can open another Page, which clears the toast: say it after.
+  wiring.onGo(now[at]!);
+  wiring.say?.(`${at + 1} of ${now.length}${now.length >= 40 ? " or more" : ""}: ${hitLabel(now[at]!)}`);
 }
 
 /** Replace in the hits named by id, or in every one; true when the job changed. */
@@ -392,6 +453,17 @@ export function installFind(input: Wiring): void {
       openFind(replace);
     }
   }, true);
+  // Bubbling, after a schedule's own find again: Shift+F4 in a schedule finds the next cell there.
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || !wiring?.document()) return;
+    const next = matchesShortcut(event, "find-next");
+    if (!next && !matchesShortcut(event, "find-prev")) return;
+    // Typing, or in a schedule, the keys are not the plan's: a schedule's find again is its own.
+    const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable='true'], [data-schedule]") && !event.target.closest("[data-find]");
+    if (inField || document.querySelector("[data-schedule]")?.contains(document.activeElement)) return;
+    event.preventDefault();
+    stepFind(next ? 1 : -1);
+  });
   registerCommand({
     id: "find-replace",
     label: "Find and replace",

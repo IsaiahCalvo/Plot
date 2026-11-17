@@ -10,8 +10,10 @@ import { largestFittingScale, printedScalesIn } from "../document/printed-scale.
 import { pdfBytesMeasure } from "../document/pdf-measure.ts";
 import { drawingScaleForSheet, formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
-import { planMeasure } from "./plan-tone.ts";
-import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_ERASE_TOLERANCE, DEFAULT_SPECK_IN, encodeScanPng, hexColor, parseErase, flattenPhoto, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
+import { planMeasure, underlayInkShare } from "./plan-tone.ts";
+import { trimClip, trimWorthIt } from "../document/ink-box.ts";
+import { clampTurn, findTilt, MAX_TURN_DEG } from "../document/scan-tilt.ts";
+import { clampDarken, clampGround, clampSpeckIn, cleansTones, cleanScan, turnOnly, DEFAULT_ERASE_TOLERANCE, DEFAULT_SPECK_IN, encodeScanPng, hexColor, parseErase, flattenPhoto, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
 import { sameUnderlaySize } from "../document/underlay-carry.ts";
 import { allSheets, drawingNumber, viewportBoxInches, type Sheet } from "../document/sheet.ts";
@@ -227,7 +229,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\"" [--dpi 300] [--shrunk 51%]] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --fit (the plan already there, as it is) | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\"" [--dpi 300] [--shrunk 51%]] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --crop auto | --fit (the plan already there, as it is) | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
 
 /** The Sheet's own plan written to a scratch file, so `sheet plan` can place it again as it now is (turned, levelled). */
 function planOnSheetFile(ctx: Ctx, args: Args): string {
@@ -260,9 +262,11 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-"Put a floor plan (PDF page, DXF, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A text DXF goes on as a PDF of its model space that stores the scale it is drawn at, so it needs no --printed. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too; a PNG or JPEG scan takes --printed too, sized by --dpi, its pixels per inch, or the dpi its file states); --shrunk says the page shows the architect's sheet smaller than it printed, so its scale note is not the page's (a System Surveyor page over the architect's plan): 51% or 0.51 is how big the page shows it, 24x36 says the page shows a whole 24 x 36 sheet, and the printed scale is shrunk to match (if you can't tell how big, place with --fit and set the scale off two points with sheet scale); --fit fits the page with no scale (set one with sheet scale); on a Sheet that already has a Drawing Scale and a page of the same size, --fit keeps that scale and box and the reply warns so, with the box to measure from (sheet resize-plan --fit refits it, Devices and all). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --fit, --printed or --scale with no --file places the plan already there again as it now is: a plan turned with sheet rotate-plan keeps its turn (the file placed again would put it back as the file is). --remove takes it off.",
+"Put a floor plan (PDF page, DXF, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A text DXF goes on as a PDF of its model space that stores the scale it is drawn at, so it needs no --printed. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too; a PNG or JPEG scan takes --printed too, sized by --dpi, its pixels per inch, or the dpi its file states); --shrunk says the page shows the architect's sheet smaller than it printed, so its scale note is not the page's (a System Surveyor page over the architect's plan): 51% or 0.51 is how big the page shows it, 24x36 says the page shows a whole 24 x 36 sheet, and the printed scale is shrunk to match (if you can't tell how big, place with --fit and set the scale off two points with sheet scale); --fit fits the page with no scale (set one with sheet scale); on a Sheet that already has a Drawing Scale and a page of the same size, --fit keeps that scale and box and the reply warns so, with the box to measure from (sheet resize-plan --fit refits it, Devices and all). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; --crop auto, with no --file, trims the plan already there to its drawing, a little paper kept round it (a scan's blank border, a photo's table edge); with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --fit, --printed or --scale with no --file places the plan already there again as it now is: a plan turned with sheet rotate-plan keeps its turn (the file placed again would put it back as the file is). --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
+      // --crop auto: Trim margins, the plan already there cropped to its drawing (ink-box.ts).
+      if (flag(args, "crop")?.trim().toLowerCase() === "auto") return cropOnly(ctx, args, await trimmedCrop(ctx, args));
       const crop = cropArg(args);
       if (bool(args, "uncrop") || (crop && flag(args, "file") === undefined)) return cropOnly(ctx, args, crop);
       // No --file with --fit, --scale or --printed: the plan already on the Sheet is placed again, as it now is. A plan
@@ -462,9 +466,9 @@ export const PLAN_COMMANDS: Command[] = [
   },
   {
     name: "sheet clean-scan",
-    usage: "plot sheet clean-scan <job> <sheet[,sheet]|all> [--ground auto|50..100] [--speck 0.015] [--darken 0..100] [--photo on|off] [--erase-color ff0000,00a0ff|none] [--tolerance 60]  |  plot sheet clean-scan <job> <sheet[,sheet]|all> --off",
+    usage: "plot sheet clean-scan <job> <sheet[,sheet]|all> [--ground auto|50..100] [--speck 0.015] [--darken 0..100] [--photo on|off] [--erase-color ff0000,00a0ff|none] [--tolerance 60] [--straighten auto|-15..15]  |  plot sheet clean-scan <job> <sheet[,sheet]|all> --off",
     summary:
-      "Clean scan: tidy a scanned or photographed floor plan (a picture plan, PNG or JPEG, or a PDF page that is one scanned picture) so it reads as a line plan. A scanned PDF page gives up its picture, turned as the page shows, and the plan becomes that picture on the same spot with the same crop and scale (a PDF that draws lines or words is a drawn plan: the reply says so, and its look is set with sheet display). Three things, each kept as a setting: --ground makes the paper white (auto measures the paper's own tone; a percent sets the white point by hand, everything that light or lighter turns white and gray line work stays gray); --speck wipes each mark smaller than that many inches on the Sheet that has clear paper all round it (0.015 by default, 0 wipes none; a dot with ink close by, like a decimal point or a dotted line, stays); --darken (0 to 100) moves thin gray lines toward black. --photo on is for a phone photo or a scan marked with highlighter: yellow paper and highlighter turn white, and shade and curl even out, before the three steps (--photo off goes back to plain). --erase-color wipes old markup baked into the picture (Survey tags, cones, callouts in their own colors): every pixel within --tolerance (0 to 255, 60 by default) of one of those colors is filled from the paper and line colors round it, first of all; none takes the setting off. Nothing is lost: the job keeps the picture as it was scanned beside the cleaned one, so the command can be run again with other numbers (it always starts from the scan) and --off puts the scan back. The picture keeps its size, so the crop, the Drawing Scale and every Device stay where they are. One undo step. With no flag on a plan already cleaned, gives its settings. all means every Sheet with a picture plan or a scanned PDF plan. Pen marks and stamps are not specks: cover those with shape wipeout.",
+      "Clean scan: tidy a scanned or photographed floor plan (a picture plan, PNG or JPEG, or a PDF page that is one scanned picture) so it reads as a line plan. A scanned PDF page gives up its picture, turned as the page shows, and the plan becomes that picture on the same spot with the same crop and scale (a PDF that draws lines or words is a drawn plan: the reply says so, and its look is set with sheet display). Three things, each kept as a setting: --ground makes the paper white (auto measures the paper's own tone; a percent sets the white point by hand, everything that light or lighter turns white and gray line work stays gray); --speck wipes each mark smaller than that many inches on the Sheet that has clear paper all round it (0.015 by default, 0 wipes none; a dot with ink close by, like a decimal point or a dotted line, stays); --darken (0 to 100) moves thin gray lines toward black. --photo on is for a phone photo or a scan marked with highlighter: yellow paper and highlighter turn white, and shade and curl even out, before the three steps (--photo off goes back to plain). --erase-color wipes old markup baked into the picture (Survey tags, cones, callouts in their own colors): every pixel within --tolerance (0 to 255, 60 by default) of one of those colors is filled from the paper and line colors round it, first of all; none takes the setting off. Nothing is lost: the job keeps the picture as it was scanned beside the cleaned one, so the command can be run again with other numbers (it always starts from the scan) and --off puts the scan back. The picture keeps its size, so the crop, the Drawing Scale and every Device stay where they are. --straighten turns a crooked scan level: auto reads the tilt off the plan's walls, a number turns it that many degrees (plus turns right, minus left), 0 takes the turn off; given alone on a plan never cleaned, it leaves the tones as scanned. One undo step. With no flag on a plan already cleaned, gives its settings. all means every Sheet with a picture plan or a scanned PDF plan. Pen marks and stamps are not specks: cover those with shape wipeout.",
     run: async (ctx, args) => {
       const off = bool(args, "off");
       const groundWord = flag(args, "ground")?.trim().toLowerCase();
@@ -484,7 +488,12 @@ export const PLAN_COMMANDS: Command[] = [
       const badColor = eraseColorsGiven.find((w) => !hexColor(w));
       if (badColor) throw new ArgsError(`--erase-color takes colors as hex, like "#ff0000,#00a0ff". "${badColor}" is not one.`);
       if (eraseWord !== undefined && eraseWord.trim() === "true") throw new ArgsError('Give --erase-color the colors to wipe, like "#ff0000,#00a0ff", or none.');
-      const asked = groundWord !== undefined || speck !== undefined || darken !== undefined || photoWord !== undefined || eraseWord !== undefined || tolerance !== undefined;
+      // Straighten (scan-tilt.ts): a crooked scan turned level, by the walls or by degrees.
+      const turnWord = flag(args, "straighten")?.trim().toLowerCase();
+      const turnGiven = turnWord === undefined || turnWord === "auto" ? undefined : Number(turnWord.replace(/°$/, ""));
+      if (turnWord !== undefined && turnWord !== "auto" && !(turnGiven !== undefined && Number.isFinite(turnGiven) && Math.abs(turnGiven) <= MAX_TURN_DEG)) throw new ArgsError(`--straighten takes auto or degrees from -${MAX_TURN_DEG} to ${MAX_TURN_DEG}, like 1.5, not "${turnWord}".`);
+      const toneAsked = groundWord !== undefined || speck !== undefined || darken !== undefined || photoWord !== undefined || eraseWord !== undefined || tolerance !== undefined;
+      const asked = toneAsked || turnWord !== undefined;
       if (off && asked) throw new ArgsError("--off goes alone: it puts the scan back as it came in.");
       const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
       const all = ref.trim().toLowerCase() === "all";
@@ -519,7 +528,7 @@ export const PLAN_COMMANDS: Command[] = [
       const rows = (doc: PlotDocument) =>
         sheetsOf(doc).map((s) => {
           const clean = s.viewport.underlay!.source.clean;
-          return { sheet: drawingNumber(s.id), cleaned: Boolean(s.viewport.underlay!.source.asScanned), ...(clean ? { ground: Math.round(clean.ground * 100), speck: clean.speckIn, darken: Math.round(clean.darken * 100), ...(clean.photo ? { photo: true } : {}), ...(clean.erase ? { erase: clean.erase.colors, tolerance: clean.erase.tolerance } : {}) } : {}) };
+          return { sheet: drawingNumber(s.id), cleaned: Boolean(s.viewport.underlay!.source.asScanned), ...(clean ? { ground: Math.round(clean.ground * 100), speck: clean.speckIn, darken: Math.round(clean.darken * 100), ...(clean.photo ? { photo: true } : {}), ...(clean.erase ? { erase: clean.erase.colors, tolerance: clean.erase.tolerance } : {}), ...(clean.turnDeg ? { straighten: clean.turnDeg } : {}) } : {}) };
         });
       if (off) {
         const on = sheetsOf(before).filter((s) => s.viewport.underlay!.source.asScanned);
@@ -547,10 +556,15 @@ export const PLAN_COMMANDS: Command[] = [
           if (!picture) made.set(key, null);
           else {
             // A flag not given keeps what the plan had; a plan never cleaned takes the measured ground and the usual speck.
+            // Straighten alone on a plan never cleaned leaves every tone as scanned.
+            const turnDeg = turnWord === "auto" ? findTilt(picture) : turnGiven !== undefined ? clampTurn(turnGiven) : clampTurn(was?.turnDeg ?? 0);
+            const turnOnlyFirst = !toneAsked && (!was || !cleansTones(was));
             const photo = photoWord !== undefined ? photoWord === "on" : was?.photo === true;
+            // A plan only straightened has its paper as scanned: the first tone clean measures it.
             // The photo mode's paper is white already: the ground is measured on the flattened picture (a new mode, a new ground).
-            const remeasure = groundWord === "auto" || !was || (photoWord !== undefined && photo !== (was.photo === true));
-            const clean: ScanClean = {
+            const remeasure = groundWord === "auto" || !was || !cleansTones(was) || (photoWord !== undefined && photo !== (was.photo === true));
+            const clean: ScanClean = turnOnlyFirst ? turnOnly(turnDeg) : {
+              ...(turnDeg ? { turnDeg } : {}),
               ...(photo ? { photo: true } : {}),
               ground: ground !== undefined ? clampGround(ground / 100) : remeasure ? measureGround(photo ? flattenPhoto(picture) : picture) : was.ground,
               speckIn: clampSpeckIn(speck ?? was?.speckIn ?? DEFAULT_SPECK_IN),
@@ -568,7 +582,7 @@ export const PLAN_COMMANDS: Command[] = [
         }
         const done = made.get(key);
         if (!done) unread.push(drawingNumber(sheet.id));
-        else report.push({ sheet: drawingNumber(sheet.id), ...(pdfScan ? { fromPdf: `${pdfScan.width} x ${pdfScan.height} scan taken out of the PDF page; the plan is that picture now` } : {}), ground: Math.round(done.clean.ground * 100), speck: done.clean.speckIn, darken: Math.round(done.clean.darken * 100), ...(done.clean.photo ? { photo: true } : {}), specksWiped: done.specks, ...(done.clean.erase ? { erase: done.clean.erase.colors, tolerance: done.clean.erase.tolerance, pixelsErased: done.erased ?? 0 } : {}) });
+        else report.push({ sheet: drawingNumber(sheet.id), ...(pdfScan ? { fromPdf: `${pdfScan.width} x ${pdfScan.height} scan taken out of the PDF page; the plan is that picture now` } : {}), ground: Math.round(done.clean.ground * 100), speck: done.clean.speckIn, darken: Math.round(done.clean.darken * 100), ...(done.clean.photo ? { photo: true } : {}), specksWiped: done.specks, ...(done.clean.erase ? { erase: done.clean.erase.colors, tolerance: done.clean.erase.tolerance, pixelsErased: done.erased ?? 0 } : {}), ...(done.clean.turnDeg ? { straighten: done.clean.turnDeg } : {}) });
       }
       if (!report.length) throw new ArgsError(`Plot could not read ${unread.join(", ")} as a PNG or JPEG here, so nothing was cleaned.`);
       const steps = (doc: PlotDocument): PlotAction[] =>
@@ -821,6 +835,19 @@ function checkedCrop(crop: UnderlayClip, input: { sourceWidth: number; sourceHei
     const w = Math.round(input.sourceWidth), h = Math.round(input.sourceHeight);
     throw new ArgsError(`--crop must frame part of the page, which is ${w} by ${h} points (0,0 is its top left as it shows).`);
   }
+}
+
+/** --crop auto: the crop that trims the plan already on the Sheet to its drawing, or a plain refusal. */
+async function trimmedCrop(ctx: Ctx, args: Args): Promise<UnderlayClip> {
+  if (flag(args, "file") !== undefined) throw new ArgsError("--crop auto trims the plan already on the Sheet. Place the plan first, then run --crop auto with no --file.");
+  const ref = arg(args, 1, "the Sheet, like B01");
+  const underlay = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, ref).viewport.underlay;
+  if (!underlay) throw new ArgsError(`${drawingNumberOf(ref)} has no floor plan. Place one first: plot sheet plan --file.`);
+  const share = await underlayInkShare(underlay);
+  if (!share) throw new ArgsError(`Plot can't find a drawing on ${drawingNumberOf(ref)}'s page. Give --crop the corners instead.`);
+  const clip = trimClip(share, underlay.source);
+  if (!clip || !trimWorthIt(clip, underlay.source)) throw new ArgsError(`The drawing fills ${drawingNumberOf(ref)}'s page: there are no margins to trim.`);
+  return clip;
 }
 
 /** --crop with no --file crops the plan already there; --uncrop shows it all again. */
