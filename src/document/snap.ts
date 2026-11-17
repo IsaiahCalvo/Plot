@@ -24,7 +24,7 @@ import type { Underlay } from "./underlay.ts";
  * AutoCAD's object snaps (Autodesk Help, "Object Snap Tab (Drafting Settings Dialog Box)"). Extension and
  * Parallel are guides, not marks: snap-tracking.ts draws them from what the pointer rested on.
  */
-export const SNAP_KINDS = ["endpoint", "midpoint", "center", "gcenter", "intersection", "quadrant", "perpendicular", "tangent", "nearest", "extension", "parallel"] as const;
+export const SNAP_KINDS = ["endpoint", "midpoint", "center", "gcenter", "intersection", "apparent", "quadrant", "perpendicular", "tangent", "nearest", "extension", "parallel"] as const;
 export type SnapKind = (typeof SNAP_KINDS)[number];
 
 export type SnapHit = {
@@ -59,12 +59,13 @@ const PRIORITY: { readonly [Kind in SnapKind]: number } = {
   center: 2,
   gcenter: 3,
   intersection: 4,
-  quadrant: 5,
-  perpendicular: 6,
-  tangent: 7,
-  nearest: 8,
-  extension: 9,
-  parallel: 10,
+  apparent: 5,
+  quadrant: 6,
+  perpendicular: 7,
+  tangent: 8,
+  nearest: 9,
+  extension: 10,
+  parallel: 11,
 };
 
 export function apertureInches(zoom: number, pixels = SNAP_APERTURE_PX): number {
@@ -92,6 +93,8 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
   ends: SnapEnd[];
   segments: SnapSegment[];
   circles: SnapCircle[];
+  /** The straight edges of drawn marks only (no Device boxes, no cut curves): Apparent intersection extends these. */
+  straight: SnapSegment[];
 } {
   const endpoints: Point[] = [];
   const midpoints: Point[] = [];
@@ -100,6 +103,7 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
   const ends: SnapEnd[] = [];
   const segments: SnapSegment[] = [];
   const circles: SnapCircle[] = [];
+  const straight: SnapSegment[] = [];
 
   for (const shape of input.sheet.shapes) {
     if (isLayerHidden(input.sheet.layerStates, shape.layerId)) {
@@ -114,6 +118,7 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
     const gc = geometricCenter(shape);
     if (gc) gcenters.push(gc);
     ends.push(...lineEnds(shape));
+    if (hasStraightEdges(shape)) for (const [a, b] of geomSegments(shape.geom)) straight.push({ a, b });
   }
   for (const device of input.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
@@ -138,7 +143,15 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
     ends,
     segments,
     circles,
+    straight,
   };
+}
+
+/** Marks drawn with straight edges, whose edges mean something extended (a curve's cut pieces do not). */
+function hasStraightEdges(shape: Shape): boolean {
+  const geom = shape.geom;
+  if (geom.kind === "polyline") return geom.region !== "hatch";
+  return geom.kind === "line" || geom.kind === "arrow" || geom.kind === "wall" || geom.kind === "divider" || geom.kind === "matchline" || geom.kind === "rectangle" || geom.kind === "zone";
 }
 
 /** Whether a Shape's edges are not drawn: snapping to them pulls to a spot he cannot see. */
@@ -459,6 +472,8 @@ function snapHits(
     }
   }
 
+  if (kindCounts("apparent")) apparentHits(geom.straight, input.cursor, aperture, consider);
+
   if (input.from) {
     for (const seg of geom.segments) {
       const foot = perpendicularFoot(input.from, seg.a, seg.b);
@@ -486,6 +501,10 @@ function snapHits(
   if (plan) planHits(plan, geom, input, aperture, axis, consider);
 
   hits.sort((left, right) => PRIORITY[left.kind] - PRIORITY[right.kind] || left.distance - right.distance);
+  // A corner left open has both line ends in reach too: pointing right at where the lines would meet
+  // (closer than any of them) takes the Apparent intersection, as AutoCAD takes the nearest mark.
+  const app = hits.findIndex((hit) => hit.kind === "apparent");
+  if (app > 0 && hits.slice(0, app).every((hit) => hit.distance > hits[app]!.distance)) hits.unshift(...hits.splice(app, 1));
   // An Endpoint that ends a line carries the ways it runs on, so resting there starts an Extension.
   for (let i = 0; i < hits.length; i += 1) {
     const hit = hits[i]!;
@@ -499,6 +518,48 @@ function snapHits(
     hits.splice(at < 0 ? hits.length : at, 0, { kind: "tangent", point: deferred.point, distance: distance(deferred.point, input.cursor), tangentTo: deferred.circle });
   }
   return hits;
+}
+
+/** The most drawn edges near the pointer that Apparent intersection pairs up. */
+const APPARENT_NEAR = 48;
+
+/**
+ * Apparent intersection: where two drawn lines near the pointer would cross if they ran on, though
+ * they stop short of each other (a corner left open, a wall that ends before the next).
+ * Ported from CADCraft (storytold/cadcraft), © the ArtCraft Team and the CADCraft contributors, MIT OR Apache-2.0:
+ * crates/engine/src/snap.rs, `mode::APP` in `osnap_with_neighborhood` (lines only; Plot's guides are straight).
+ * In plan view a crossing that looks like one is a real one, which Intersection already takes.
+ */
+export function apparentHits(straight: readonly SnapSegment[], cursor: Point, aperture: number, consider: (kind: SnapKind, point: Point) => void): void {
+  const near: SnapSegment[] = [];
+  for (const seg of straight) {
+    if (distance(seg.a, seg.b) > 1e-9 && distance(cursor, projectOnSegment(cursor, seg.a, seg.b).point) <= aperture) near.push(seg);
+    if (near.length >= APPARENT_NEAR) break;
+  }
+  for (let i = 0; i < near.length; i += 1) {
+    for (let j = i + 1; j < near.length; j += 1) {
+      const a = near[i]!;
+      const b = near[j]!;
+      // Lines that really cross (or meet at a corner) are Intersection's.
+      if (segmentsIntersect(a.a, a.b, b.a, b.b)) continue;
+      const x = lineCross(a, b);
+      if (x && distance(x, cursor) <= aperture) consider("apparent", x);
+    }
+  }
+}
+
+/** Where the lines through two segments cross; null when they run parallel. */
+function lineCross(a: SnapSegment, b: SnapSegment): Point | null {
+  const ux = a.b.xIn - a.a.xIn;
+  const uy = a.b.yIn - a.a.yIn;
+  const vx = b.b.xIn - b.a.xIn;
+  const vy = b.b.yIn - b.a.yIn;
+  const den = ux * vy - uy * vx;
+  // Nearly parallel lines meet far off, past any aperture, or not at all.
+  if (Math.abs(den) <= 1e-12 * Math.hypot(ux, uy) * Math.hypot(vx, vy)) return null;
+  const t = ((b.a.xIn - a.a.xIn) * vy - (b.a.yIn - a.a.yIn) * vx) / den;
+  const x = { xIn: a.a.xIn + ux * t, yIn: a.a.yIn + uy * t };
+  return Number.isFinite(x.xIn) && Number.isFinite(x.yIn) ? x : null;
 }
 
 /**

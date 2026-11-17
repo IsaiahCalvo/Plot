@@ -1,5 +1,6 @@
 // Ported from CADCraft (storytold/cadcraft), © the ArtCraft Team and the CADCraft contributors, MIT OR Apache-2.0
-// Source: crates/engine/src/snap/tracking.rs and its tests (vendor/cadcraft-snap-tracking/README.md).
+// Source: crates/engine/src/snap/tracking.rs and its tests (vendor/cadcraft-snap-tracking/README.md):
+// relative polar angles (`TrackConfig::relative_to`), PolarSnap (`polar_snap`) and Shift-to-acquire too.
 import { angleContains, circleLineIntersections, distance, segmentsIntersect, type Point } from "./geom.ts";
 import type { Device } from "./device.ts";
 import { geometryForSnap, type DeviceSnap, type SnapCircle, type SnapKind, type SnapSegment } from "./snap.ts";
@@ -42,6 +43,8 @@ export type TrackPath = {
   readonly snap: SnapKind | null;
   /** From a temporary track point (TT). */
   readonly temp?: boolean;
+  /** A polar guide measured from the last line: its angle to that line. */
+  readonly relDeg?: number;
 };
 
 /** A point acquired for tracking. */
@@ -75,6 +78,8 @@ export type TrackConfig = {
   readonly extension?: boolean;
   /** A line's angle may be taken for a Parallel guide from the base point. */
   readonly parallel?: boolean;
+  /** Polar angles measured from the last line's direction (CADCraft's POLARMODE bit 1); absent: absolute. */
+  readonly polarFrom?: number;
 };
 
 /** Lines and circles a guide may cross, in the order they count. */
@@ -83,6 +88,12 @@ export type TrackObjects = { readonly segments: readonly SnapSegment[]; readonly
 function norm360(deg: number): number {
   const d = deg % 360;
   return d < 0 ? d + 360 : d;
+}
+
+/** `deg` measured from `from`, 0 to under 360 (a hair under 360 reads 0). */
+function relativeDeg(deg: number, from: number): number {
+  const r = norm360(deg - from);
+  return r > 360 - 1e-7 ? 0 : r;
 }
 
 /** A paper direction as a drafter's angle. */
@@ -118,17 +129,45 @@ export function polarAngles(incDeg: number, additional: readonly number[] = [], 
   return out;
 }
 
-/** The settings as tracking reads them. Acquired points track square unless `trackPolar`. */
-export function trackConfig(input: { otrack: boolean; polar: boolean; polarDeg: number; baseDeg?: number; trackPolar?: boolean; extension?: boolean; parallel?: boolean }): TrackConfig {
+/**
+ * The settings as tracking reads them. Acquired points track square unless `trackPolar`. With
+ * `relative` and `lastDeg` (the direction of the line just drawn, when the base point ends it),
+ * polar guides measure from that line; guides from acquired points stay on the page's angles.
+ */
+export function trackConfig(input: {
+  otrack: boolean;
+  polar: boolean;
+  polarDeg: number;
+  baseDeg?: number;
+  trackPolar?: boolean;
+  extension?: boolean;
+  parallel?: boolean;
+  relative?: boolean;
+  lastDeg?: number | null;
+}): TrackConfig {
   const base = input.baseDeg ?? 0;
-  const polar = polarAngles(input.polarDeg, [], base);
+  const absolute = polarAngles(input.polarDeg, [], base);
+  const from = input.relative && typeof input.lastDeg === "number" && Number.isFinite(input.lastDeg) ? norm360(input.lastDeg) : null;
+  const polar = from === null ? absolute : polarAngles(input.polarDeg, [], from);
   return {
     otrack: input.otrack,
     extension: input.extension === true,
     parallel: input.parallel === true,
     polarDegs: input.polar ? polar : [],
-    trackDegs: input.trackPolar ? polar : polarAngles(90, [], base),
+    trackDegs: input.trackPolar ? absolute : polarAngles(90, [], base),
+    ...(from !== null && input.polar ? { polarFrom: from } : {}),
   };
+}
+
+/**
+ * The direction of the last line, in a drafter's degrees, when `base` is where it ends (CADCraft
+ * `snap_cursor`: "Polar angles relative to the last segment when the base point is where it ends").
+ */
+export function lastLineDeg(base: Point | null, last: { readonly a: Point; readonly b: Point } | null): number | null {
+  if (!base || !last || !finite(base) || !finite(last.a) || !finite(last.b) || !near(base, last.b)) return null;
+  const dx = last.b.xIn - last.a.xIn;
+  const dy = last.b.yIn - last.a.yIn;
+  return Math.hypot(dx, dy) > 1e-9 ? degOf({ xIn: dx, yIn: dy }) : null;
 }
 
 function finite(p: Point): boolean {
@@ -194,6 +233,20 @@ export function along(track: Track | null): { from: Point; dir: Point } | null {
   if (!track || track.object || track.paths.length !== 1) return null;
   const path = track.paths[0]!;
   return { from: path.from, dir: path.dir };
+}
+
+/**
+ * PolarSnap (CADCraft `polar_snap`): a point sliding along one guide moves to the nearest whole
+ * multiple of `stepIn` from where the guide starts, at least one step out. Null at a crossing,
+ * where a guide meets a line, or with no usable step.
+ */
+export function polarSnap(track: Track | null, stepIn: number): Track | null {
+  const on = along(track);
+  if (!track || !on || !(Number.isFinite(stepIn) && stepIn > 1e-9)) return null;
+  const t = (track.point.xIn - on.from.xIn) * on.dir.xIn + (track.point.yIn - on.from.yIn) * on.dir.yIn;
+  const k = Math.max(1, Math.round(t / stepIn));
+  const point = { xIn: on.from.xIn + on.dir.xIn * k * stepIn, yIn: on.from.yIn + on.dir.yIn * k * stepIn };
+  return Number.isFinite(k) && finite(point) ? { ...track, point } : null;
 }
 
 /** Direct distance entry: `distanceIn` paper inches along the guide the pointer is on. */
@@ -315,6 +368,18 @@ export class Tracker {
   }
 
   /**
+   * Shift pressed over `cand`: acquire it (or let it go) at once, without the rest (CADCraft's
+   * `hover` with Shift-to-acquire). Plot takes only the press, so moving with Shift held for
+   * Ortho never picks points up on the way.
+   */
+  acquireNow(cand: Acquired): void {
+    if (!finite(cand.at)) return;
+    this.pending = null;
+    this.toggle(cand);
+    this.toggled = cand;
+  }
+
+  /**
    * The pointer is over `cand` (or no snap point) at `now` milliseconds. Once
    * it has rested there `DWELL_MS`, the point is acquired or let go. True while
    * an acquisition is pending: the desk looks again after the dwell.
@@ -349,7 +414,10 @@ export class Tracker {
       return out;
     }
     if (base && finite(base)) {
-      for (const deg of cfg.polarDegs) out.push({ kind: "polar", from: base, dir: dirOf(deg), deg, snap: null });
+      const rel = cfg.polarFrom;
+      for (const deg of cfg.polarDegs) {
+        out.push({ kind: "polar", from: base, dir: dirOf(deg), deg, snap: null, ...(rel === undefined ? {} : { relDeg: relativeDeg(deg, rel) }) });
+      }
     }
     if (cfg.otrack) {
       for (const a of this.acquired) {

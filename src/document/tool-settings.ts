@@ -70,21 +70,56 @@ export type ToolSettings = {
   readonly polarDeg?: number;
   /** F8, AutoCAD's Ortho: points and moves go only square to the plan. Absent is off. Never on with polar tracking. */
   readonly ortho?: true;
+  /** Polar guides measure from the line just drawn (CADCraft's relative polar). Absent is off. */
+  readonly polarRelative?: true;
+  /** PolarSnap: on a guide the pointer steps by `polarSnapStep`. Absent is off. */
+  readonly polarSnap?: true;
+  /** Which step of `POLAR_SNAP_FEET` (a scaled Page) or `POLAR_SNAP_PAPER_IN` (no scale). Absent is 1. */
+  readonly polarSnapStep?: number;
 };
 
 /** The polar increments offered, as AutoCAD's list. */
 export const POLAR_STEPS: readonly number[] = [90, 45, 30, 22.5, 15, 10, 5];
 export const DEFAULT_POLAR_DEG = 15;
 
+/** PolarSnap steps in real feet on a Page with a Drawing Scale, and in paper inches without one. */
+export const POLAR_SNAP_FEET: readonly number[] = [0.5, 1, 2, 5, 10];
+export const POLAR_SNAP_PAPER_IN: readonly number[] = [1 / 16, 1 / 8, 1 / 4, 1 / 2, 1];
+export const POLAR_SNAP_LABELS = { feet: [`6"`, `1'`, `2'`, `5'`, `10'`], paper: [`1/16"`, `1/8"`, `1/4"`, `1/2"`, `1"`] } as const;
+export const DEFAULT_POLAR_SNAP_STEP = 1;
+
+/** A PolarSnap step in paper inches: real feet through the Drawing Scale, else paper inches. */
+export function polarSnapStepIn(step: number, paperInPerWorldIn: number | null): number {
+  const i = Number.isInteger(step) && step >= 0 && step < POLAR_SNAP_FEET.length ? step : DEFAULT_POLAR_SNAP_STEP;
+  return paperInPerWorldIn && paperInPerWorldIn > 0 ? POLAR_SNAP_FEET[i]! * 12 * paperInPerWorldIn : POLAR_SNAP_PAPER_IN[i]!;
+}
+
 /** The tracking settings as the desk reads them. */
-export function trackingSettings(settings: ToolSettings): { objectTrack: boolean; polarTrack: boolean; polarDeg: number; ortho: boolean } {
+export type TrackingSettings = {
+  objectTrack: boolean;
+  polarTrack: boolean;
+  polarDeg: number;
+  ortho: boolean;
+  polarRelative: boolean;
+  polarSnap: boolean;
+  polarSnapStep: number;
+};
+
+export function trackingSettings(settings: ToolSettings): TrackingSettings {
   return {
+    polarRelative: settings.polarRelative === true,
+    polarSnap: settings.polarSnap === true,
+    polarSnapStep: validSnapStep(settings.polarSnapStep) ?? DEFAULT_POLAR_SNAP_STEP,
     objectTrack: settings.objectTrack !== false,
     // AutoCAD: Ortho and polar tracking are never on together.
     polarTrack: settings.polarTrack !== false && settings.ortho !== true,
     ortho: settings.ortho === true,
     polarDeg: settings.polarDeg ?? DEFAULT_POLAR_DEG,
   };
+}
+
+function validSnapStep(raw: unknown): number | null {
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw < POLAR_SNAP_FEET.length ? raw : null;
 }
 
 export const MAX_TOOL_SETS = 8;
@@ -185,6 +220,9 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     ...(raw.objectTrack === false ? { objectTrack: false as const } : {}),
     ...(raw.polarTrack === false ? { polarTrack: false as const } : {}),
     ...(raw.ortho === true ? { ortho: true as const } : {}),
+    ...(raw.polarRelative === true ? { polarRelative: true as const } : {}),
+    ...(raw.polarSnap === true ? { polarSnap: true as const } : {}),
+    ...(validSnapStep(raw.polarSnapStep) !== null && raw.polarSnapStep !== DEFAULT_POLAR_SNAP_STEP ? { polarSnapStep: raw.polarSnapStep as number } : {}),
     ...(kindsOff.length > 0 ? { snapKindsOff: kindsOff } : {}),
     ...(typeof raw.polarDeg === "number" && POLAR_STEPS.includes(raw.polarDeg) && raw.polarDeg !== DEFAULT_POLAR_DEG ? { polarDeg: raw.polarDeg } : {}),
   };
