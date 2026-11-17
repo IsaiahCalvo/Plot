@@ -7,6 +7,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { Typical } from "./typicals.ts";
+import { wattsText } from "./systems/tap-text.ts";
 
 /**
  * A paging speaker's detail as this job prints it (KAL-737, blind test 05 round 3 gap 2, NWR7):
@@ -83,14 +84,16 @@ export function withPagingSpeakerJob(host: Host, typical: Typical): Typical {
   const swap = !!number && !!lead && number.toUpperCase() !== lead.partNumber.trim().toUpperCase();
   const wiring = typicalWiring(typical);
   const tieIn = wiring && devices.every((device) => tiesIntoExistingPaging(host as never, device)) ? tieInWiring(wiring) : null;
-  if (!swap && !tieIn) return typical;
-  const key = `${swap ? number : ""}|${tieIn ? "tie-in" : ""}`;
+  const tap = wiring ? jobTap(wiring, devices) : null;
+  if (!swap && !tieIn && !tap) return typical;
+  const key = `${swap ? number : ""}|${tieIn ? "tie-in" : ""}|${tap ? `${tap.watts}@${tap.lineV}` : ""}`;
   const was = memo.get(typical);
   if (was?.key === key) return was.out;
   const parts = swap ? typical.parts.map((part) => (part === lead ? { ...part, partNumber: number! } : part)) : typical.parts;
   // The drawn speaker names the bought model too, so `typical show` reads one model (NWR7, blind test 05 round 4 gap 3).
   const drawn = tieIn ?? wiring;
-  const named = swap && drawn ? withLeadModel(drawn, lead!.partNumber.trim(), number!) : drawn;
+  const tapped = tap && drawn ? withJobTap(drawn, tap) : drawn;
+  const named = swap && tapped ? withLeadModel(tapped, lead!.partNumber.trim(), number!) : tapped;
   // The Typical's own notes print over its wiring's (typical-gen-input.ts), so the tie-in words go on both.
   const out: Typical = {
     ...typical,
@@ -112,4 +115,69 @@ function withLeadModel(spec: TypicalSpec, was: string, now: string): TypicalSpec
   // The loop's other speakers draw the same product under the lead's key number.
   const same = (one: (typeof spec.parts)[number]) => one === part || one.productId === part.productId;
   return { ...spec, parts: spec.parts.map((one) => (same(one) ? { ...one, productId: next.productId, ...(one.keyText ? { keyText: renamed(one.keyText) } : {}), ...(one.nameLines ? { nameLines: one.nameLines.map((line) => renamed(line)!) } : {}) } : one)) };
+}
+
+type JobTap = { readonly watts: number; readonly lineV: 70 | 25 };
+
+const TAP_WORDS = /^Tap:\s*([\d/.]+)\s*W\s*@\s*(70|25)\s*V$/i;
+const fraction: Record<string, string> = { "0.5": "1/2", "0.25": "1/4", "0.125": "1/8" };
+const wattWords = (w: number): string => fraction[String(w)] ?? String(Math.round(w * 100) / 100);
+const lineVIn = (text: string): 70 | 25 | null => {
+  const m = /\b(70|25)\s*V\b/i.exec(text);
+  return m ? (Number(m[1]) as 70 | 25) : null;
+};
+
+/** The strip terminal that gives these watts ("1W", "1/2W"), or null when the speaker has none. */
+const tapTerminalFor = (part: TypicalSpec["parts"][number], watts: number): string | null =>
+  part.terminals.find((t) => /W$/i.test(t.name) && wattsText(t.name) === watts)?.name ?? null;
+
+/**
+ * The one tap every speaker on the Typical takes on this job, as the AV and Paging Schedule prints it (its own Tap,
+ * else the lead speaker's), when the drawing's sample speakers show another. NWR7 (blind test 05 round 5 gap 3):
+ * K01 set all 24 speakers to 1 W @ 70 V, but V01's third speaker read "Tap: 2 W @ 70 V", the library's example of a
+ * mixed loop, and an installer could set a 2 W tap from it. Null when the taps differ or the drawing already agrees.
+ */
+function jobTap(spec: TypicalSpec, devices: readonly Device[]): JobTap | null {
+  const lead = spec.parts.find((part) => part.kind === "speaker" && part.role !== "remote" && !part.byOthers);
+  const words = lead?.tapText ? TAP_WORDS.exec(lead.tapText) : null;
+  if (!lead || !words) return null;
+  const leadWatts = lead.tapWatts ?? wattsText(words[1]!);
+  const leadV = Number(words[2]) as 70 | 25;
+  if (leadWatts === null) return null;
+  const watts = new Set(devices.map((device) => wattsText(deviceField(device, "tap")) ?? leadWatts));
+  const volts = new Set(devices.map((device) => lineVIn(deviceField(device, "tap")) ?? leadV));
+  if (watts.size !== 1 || volts.size !== 1) return null;
+  const tap: JobTap = { watts: [...watts][0]!, lineV: [...volts][0]! };
+  return spec.parts.some((part) => retapped(part, tap)) ? tap : null;
+}
+
+/** The part with the job's tap, or null when it already shows it or cannot (no such terminal, other tap words). */
+function retapped(part: TypicalSpec["parts"][number], tap: JobTap): TypicalSpec["parts"][number] | null {
+  if (part.kind !== "speaker" || !part.tapTerminal || !part.tapText || !TAP_WORDS.test(part.tapText)) return null;
+  const terminal = tapTerminalFor(part, tap.watts);
+  const text = `Tap: ${wattWords(tap.watts)} W @ ${tap.lineV} V`;
+  if (!terminal || (terminal === part.tapTerminal && text === part.tapText)) return null;
+  return { ...part, tapTerminal: terminal, tapText: text, ...(part.tapWatts !== undefined ? { tapWatts: tap.watts } : {}) };
+}
+
+/** Every sample speaker set to the job's tap: its words, the screw the line lands on, and the line's landings. */
+function withJobTap(spec: TypicalSpec, tap: JobTap): TypicalSpec {
+  const moved = new Map<string, { from: string; to: string }>();
+  const parts = spec.parts.map((part) => {
+    const next = retapped(part, tap);
+    if (!next) return part;
+    moved.set(part.id, { from: part.tapTerminal!, to: next.tapTerminal! });
+    return next;
+  });
+  if (moved.size === 0) return spec;
+  const land = (partId: string, terminal: string | null) => (terminal && moved.get(partId)?.from === terminal ? moved.get(partId)!.to : terminal);
+  return {
+    ...spec,
+    parts,
+    ...(spec.avLines ? { avLines: spec.avLines.map((line) => ({ ...line, drops: line.drops.map((drop) => ({ ...drop, lands: drop.lands.map((at) => land(drop.part, at)) })) })) } : {}),
+    cables: spec.cables.map((cable) => ({
+      ...cable,
+      conductors: cable.conductors.map((c) => ({ ...c, to: c.to.map((r) => ({ ...r, terminal: land(r.part, r.terminal)! })) })),
+    })),
+  };
 }
