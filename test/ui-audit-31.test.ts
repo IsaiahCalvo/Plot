@@ -9,7 +9,7 @@ describe("a picked door's right-click menu (UI audit 31)", () => {
   const menu = readFileSync("src/sheet/context-menu.ts", "utf8");
 
   it("hides and locks the Openings Layer by name, and offers no Layer move", () => {
-    expect(menu).toContain("...(door ? openingLayerRows(door) : layerRows(d, pick, layers, locked))");
+    expect(menu).toContain(`...(door ? sub("layer", "Layer", openingLayerRows(door)) : layerRows(d, pick, layers, locked))`);
     expect(menu).toContain("`Hide the ${name} Layer`");
     expect(menu).toContain('`${locked ? "Unlock" : "Lock"} the ${name} Layer`');
     const rows = menu.slice(menu.indexOf("function openingLayerRows"), menu.indexOf("function layerRows"));
