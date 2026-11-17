@@ -1862,10 +1862,10 @@ html.is-copy-drag * {
 }
 
 /* Show only these / Hide these (object-isolate-ui.ts): the plan-changes chip's look, on the desk's
-   frame at the top left, so both can show and a zoom does not move it. */
+   frame at the bottom left, clear of that chip, the Page tabs and the dock, and still under a zoom. */
 .object-iso-chip {
   position: absolute;
-  top: var(--sp-3, 12px);
+  bottom: var(--sp-3, 12px);
   left: var(--sp-3, 12px);
   z-index: 9;
   display: flex;
