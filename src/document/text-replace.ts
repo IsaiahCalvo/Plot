@@ -57,6 +57,11 @@ const LIVE_REF = /\{sheets?:[^{}\n]{1,80}\}/g;
 /** A Dimension's stand-in for its measured length. */
 const LENGTH_MARK = /<>/g;
 
+/** What a replace leaves alone in each kind of text, so a preview marks the same words the replace changes. */
+export function replaceGuard(kind: ReplaceIn): RegExp | undefined {
+  return kind === "keynote" ? LIVE_REF : kind === "dimension" ? LENGTH_MARK : undefined;
+}
+
 function sheetHits(sheet: Sheet, query: ReplaceQuery): ReplaceHit[] {
   const out: ReplaceHit[] = [];
   const locked = (layerId: string): { locked?: true } => (isLayerLocked(sheet.layerStates, layerId) ? { locked: true } : {});
