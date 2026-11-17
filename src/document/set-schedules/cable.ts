@@ -949,7 +949,9 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
     run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length || (run.tbd ? LENGTH_TBD : "");
   // Reused cable a row per Device, or none (Adelphi gap 10: 1,392 existing rows over 44 pages). `existingCables`.
   const mode = (host as { existingCables?: "device" | "off" }).existingCables;
-  const reused = (run: CableRun): boolean => isExistingCable(cableTypeOf(host, run.code));
+  // A leg of a reused composite (L1 of LX) is reused too (KAL-693: a kept door's reader cable).
+  const reused = (run: CableRun): boolean => isExistingCable(cableTypeOf(host, run.code)) || (!!run.composite && isExistingCable(cableTypeOf(host, run.composite)));
+  const reusedLeg = (run: CableRun): boolean => !!run.composite && !isExistingCable(cableTypeOf(host, run.code)) && isExistingCable(cableTypeOf(host, run.composite));
   let hidden = 0;
   const hiddenDevices = new Set<string>();
   const rowsOf = (device: (typeof devices)[number]): SetRow[] => {
@@ -973,7 +975,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   };
   const runRow = (device: (typeof devices)[number], run: CableRun): SetRow => ({
       deviceIds: [device.id],
-      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, lengthOf(device, run), run.typical, sheetOf(device)],
+      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : reusedLeg(run) ? " (existing, reused)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, lengthOf(device, run), run.typical, sheetOf(device)],
       ...(run.runId ? { runId: run.runId } : {}),
       // A composite's parts share one run and one typed tag: type it on a plain cable only.
       // Gear in a closet prints its closet, so its Location takes no typing either.
