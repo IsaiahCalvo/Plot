@@ -1,5 +1,7 @@
 # Black Horse Pike Typicals from Northern Valley's (job 106): heads with two donors (east and west, per EDC's band table),
 # this job's calculator parts (tap 859114, surge 859902, panel 311135), and low-profile domes with reflector (314406) upstairs.
+# usage: make-specs.py <work dir holding nv-M1..nv-M6.json>, writes m1..m8.json there. Chain (Nov 17 rebuild, see build-typicals.sh):
+# library M7 -> rewire-103.py -> 106's make-specs.py -> nv-M*.json by `plot spec from` -> this script.
 import json,copy,sys
 W=sys.argv[1]
 def load(m): return json.load(open(f'{W}/nv-{m}.json'))
@@ -69,3 +71,16 @@ def lp(s0,code,sub):
     return s
 json.dump(lp(m3,'M7','Low Profile Dome Antenna with Reflector, -7 dB Tap'),open(f'{W}/m7.json','w'),indent=1)
 json.dump(lp(m4,'M8','Low Profile Dome Antenna with Reflector, End of Run'),open(f'{W}/m8.json','w'),indent=1)
+# Nov 17 rebuild: the copied specs carry their old codes in the title and the THRU home; one pass puts this job's codes in.
+for k in range(1,9):
+    f=f'{W}/m{k}.json'; s=json.load(open(f))
+    s['title']=f'Miscellaneous Type M{k} Layout and Wiring'
+    for c in s['cables']:
+        if c.get('home','').startswith('To Next Dome on the Run'): c['home']='To Next Antenna on the Run (Types M3 to M8)'
+    s['notes']['paragraphs']=[p.replace('ending on a dome (Type M5)','ending on a dome (Type M4)') for p in s['notes']['paragraphs']]
+    if k in (5,6):   # a 15 ft wall panel drew above the 11 ft roof line of the copied dome section (gap 169): a 20 ft gym wall
+        v=s['context']['views'][0]; s['context']['ceilingIn']=v['ceilingIn']=240; v['roofIn']=264
+        v['caption']='Wall Section - '+s['subtitle']
+        for p in s['parts']:
+            if p['id']=='TAP': p['mount']={'heightIn':250,'ref':'floor'}
+    json.dump(s,open(f,'w'),indent=1)
