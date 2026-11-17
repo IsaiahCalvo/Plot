@@ -57,4 +57,16 @@ describe("KAL-777 blind test round 4", () => {
     await ok("device", "set", "Dock2", tag, "--ceilingType", "Metal Panel");
     expect(cameraRows("Dock2")[tag]!["Ceiling Type"]).toBe("Metal Panel");
   });
+
+  it("fills Wall Type from the wall N42's detail draws (Del Campo gap 8)", async () => {
+    await ok("job", "new", "Walls", "--name", "Walls", "--systems", "Cameras");
+    await ok("device", "add", "Walls", "--block", "WV-S25500-V3LN", "--floor", "1", "--location", "Exterior wall", "--typical", "library:N42");
+    const row = Object.values(cameraRows("Walls"))[0]!;
+    expect(row.Surface).toBe("Wall");
+    expect(row["Ceiling Type"]).toBe("N/A");
+    expect(row["Wall Type"]).toBe("Masonry");
+    // A typed wall still wins.
+    await ok("device", "set", "Walls", row["Block Name"]!, "--wallType", "Concrete");
+    expect(Object.values(cameraRows("Walls"))[0]!["Wall Type"]).toBe("Concrete");
+  });
 });

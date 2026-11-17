@@ -283,12 +283,18 @@ export function wallTypeWord(words: string): string {
   return found.length === 1 ? found[0]! : "";
 }
 
-/** Every word a camera's Typical says about its mount: titles, the mount parts, the notes. */
+/**
+ * Every word a camera's Typical says about its mount: titles, the mount parts, the notes, and the words its views
+ * draw on the surface. N42 draws P3's "Stone Wall" but its row left Wall Type blank (Del Campo, blind test 03 round 4,
+ * gap 8); Schneider fills Wall Type for his P3 cameras (SE-011 SEC-N01, page 90, C-1-01: "Stone").
+ */
 function typicalMountWords(host: SetScheduleHost, device: Device): string {
   const typical = typicalOf(host, device);
   if (!typical) return "";
   const mounts = (typical.wiring?.parts ?? []).filter((part) => part.kind === "mountKit").map((part) => part.label ?? "");
-  return [typical.title, typical.subtitle, ...mounts, ...typical.parts.slice(1).map((part) => part.description), ...typical.notes].join(" ");
+  const context = typical.wiring?.context;
+  const surfaces = context?.kind === "ceiling" ? (context.views ?? []).map((view) => view.surfaceLabel ?? "") : [];
+  return [typical.title, typical.subtitle, ...mounts, ...typical.parts.slice(1).map((part) => part.description), ...typical.notes, ...surfaces].join(" ");
 }
 
 /**
