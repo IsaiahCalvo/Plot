@@ -36,6 +36,13 @@ export type RackInput = {
   /** The name Land all will give the closet's first switch ("SW-MDF"); missing is SW-1. */
   readonly firstSwitchName?: string;
   readonly nvr: boolean;
+  /**
+   * The recorder records a new camera, so EDC supplies it even on the owner's network: every new i-PRO, Hanwha or
+   * Eagle Eye system EDC sold bought its recorder (Del Campo, North Plainfield DPW 102, OneKey Highland 133, Calvary 18,
+   * Covenant House 70, Lake Drive 73, Lake Parsippany FD 80, OneKey Omega 85, Brandywine 160). A swap onto the owner's
+   * recorder (Greenwich 150, Replace cameras) keeps it the owner's.
+   */
+  readonly nvrOurs?: boolean;
   /** The recorder's tag, unique in the set (NVR-2 in the second closet that needs one); missing is NVR-1. */
   readonly nvrTag?: string;
   readonly fiber: boolean;
@@ -143,7 +150,7 @@ export function rackFor(input: RackInput): RackOut | null {
   });
   if (left.length) top.push(manager("hcmx"), ...left);
   left = [];
-  if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others));
+  if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others && !input.nvrOurs));
   let bottom = switches.length && !small ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
   const edits = input.edits;
   if (edits && edits.size > 0) {

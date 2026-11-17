@@ -1611,6 +1611,12 @@
   pointer-events: none;
 }
 
+/* A spot nobody has confirmed (device.ts spot): the "?" ring off the top left, as the PDF prints it. */
+.device-spot-mark {
+  left: 0;
+  transform: translate(-65%, -65%);
+}
+
 .device-status-x {
   position: absolute;
   inset: 5%;

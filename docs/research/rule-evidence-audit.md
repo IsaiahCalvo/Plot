@@ -109,4 +109,25 @@ Read again against the gap logs, the calcs they quote, and the makers' words. Ch
 
 The PoE++ extender EDC stocks is EDC's own pick, so no maker document can settle it.
 
+## Settled 2026-11-16 (KAL-677, blind tests 01 to 05)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Recorder for new non-Verkada cameras | **Changed: EDC's, and warns until it has a model** | Every new non-Verkada system EDC sold bought its recorder: Del Campo (blind 03, NVR-RL-1-36TB-V5), Calvary (18), Covenant House (70), jobs 73, 80, 85, 102, 133, 160. Replace-only swaps stay the owner's (Greenwich, 150). Cameras added to an existing server (Bedminster, 141) need `gear set --by others` by hand. |
+| Camera In/Out | **Changed: Location first, then the Typical** | Del Campo's Scope puts CAM-01 to CAM-08 inside the warehouse; the outdoor wall Typical printed them Outdoor. |
+| Replace camera with `--reuse-cable` on an analog unit | **Changed: keeps new CAT 6** | Bellmawr (blind 02, design V3 p1 to p4) ran new CAT6 to every camera marked Analog. Jobs that reused coax (Lodi 125, Hardyston 129, Collier 135) typed a coax Cable Type by hand, which still works. |
+| A spot placed on a guess or in an unknown room | **Added: Spot field, "?" mark, Pending RFI row** | EDC's layouts mark "Assumption Per Seo" (blind 01) and "Location Unknown, Not on Map" (blind 04). |
+| General note 1 on a plan whose cables reach no known closet | **Changed: prints only the labelling half** | NWR7 (blind 05): speakers tie into the owner's system and EDC's plans name no closet. |
+| Access lock default: electric strike | Kept | About 37 of 62 access gap logs lead with strikes (Calvary 18, Berje 136, Clifton Surgery 124, Precision Textiles 91, Livingston 45, Covenant House 70, Varisco 03, Somers Point 148, Nyack 162, Paterson 164, Manchester 32); about 15 with maglocks (St John's Tenafly 38, Linden PAL 97, Clifton AC 35, St Leo's 16, Guardian 137); about 10 with exit devices (Ringwood 96, Denville 156, Frankford 140, Woodland Park 118). |
+
+### Still needs the owner's word (KAL-677)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Camera mount height (wall Typical 96 in) | The rebuild gap logs say the sources give no height: "Mount Height prints 9 ft or 8 ft on every dome from the Typical; the sources give none". No job backs a number. |
+| Closet switch and rack: by others or EDC? | By others: Schneider's default, Great Meadows 163, Lebanon 155, Monarch 166, Ladacin 74, Beaufort, New Hanover. EDC: Del Campo, GFP Haven, Loki, Hopatcong, Manasquan. |
+| NVR storage sizing and auto-pick (15 fps, 30 days, 100% motion) | One job's figures. Plot asks for the model instead of picking one. |
+| LENS adds an expander (EXP) on its own when zones run out | Ruling 2026-10-03 (decisions audit 3, C6) and its tests (`decisions-audit-3-rulings.test.ts`, `systems-lens.test.ts`) keep it. Amity (blind 04) shows its expander per building, which is KAL-672's lane. |
+| Riser and legend show switch and CAT 6 rows on a speaker add-on (NWR7) | The closet's default contents (`SW (By Others)`) and the legend counting an existing AMP's cable. Not changed here. |
+
 Not reachable from the cloud today: the ClickUp calc files (the attachment host is blocked). Haledon's door licence count and a LENS quote's expansion rule stay unread; neither changes a rule above.
