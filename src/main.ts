@@ -100,6 +100,7 @@ import {
   type TitleBlockEdit,
   type PrintScope,
 } from "./document/model.ts";
+import { kvjobZip } from "./document/kvjob.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
 import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
@@ -2818,6 +2819,7 @@ function bind(): void {
       render();
     });
   });
+  document.querySelector("[data-export-kvjob]")?.addEventListener("click", () => void exportKvjob());
   document.querySelector("#print-set")?.addEventListener("click", () => {
     closeChromeMenus();
     openPrintPrompt();
@@ -4455,6 +4457,33 @@ function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void 
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * The job as the suite's job file (KAL-617): the set as it issues, a page a PDF, and each Device with a Category where
+ * it sits, for a Survey Project to open. The same paper Issue prints: blank Locations filled with their rooms.
+ */
+async function exportKvjob(): Promise<void> {
+  if (!state.document) return;
+  try {
+    state.busy = true;
+    render();
+    await sayIssueStep("Reading the plans…");
+    const rooms = await roomsForBlankLocations(state.document).catch(() => []);
+    const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
+    await Promise.all([vendorArtReady(), loadArt()]);
+    const pdf = await renderIssuePdf(printed, { kind: "all" }, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Packing the job file…"));
+    const { bytes, package: pkg } = await kvjobZip(printed, pdf);
+    const base = (state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name).replace(/\.plt$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+    const file = `${base}.kvjob`;
+    downloadBytes(bytes, file, "application/zip");
+    setStatus(`Exported ${file}: ${pkg.items.length} Device${pkg.items.length === 1 ? "" : "s"} on ${pkg.pages.length} page${pkg.pages.length === 1 ? "" : "s"}. Open it in a Survey Project.`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : String(error), "error");
+  } finally {
+    state.busy = false;
+    render();
+  }
 }
 
 async function exportScheduleXlsx(): Promise<void> {
@@ -7963,6 +7992,14 @@ function provideSlots(): void {
     key: keyText("select-all"),
     run: () => selectAllOnSheet(),
     enabled: () => Boolean(selectedSheet()),
+  });
+  registerCommand({
+    id: "export-kvjob",
+    label: "Export for Survey (.kvjob)",
+    icon: "file",
+    words: "survey kvjob suite send hand off field job file export",
+    run: () => void exportKvjob(),
+    enabled: () => Boolean(state.document && !state.busy),
   });
   registerCommand({
     id: "title-block",
