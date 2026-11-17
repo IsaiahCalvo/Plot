@@ -173,7 +173,8 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
   const controller = flag(args, "controller");
   if (controller !== undefined) {
     const tag = controller === "true" || /^none$/i.test(controller) ? "" : panelTagRef(document, controller);
-    if (tag && findPanelRef(document, tag).panel.device.id === id) throw new ArgsError("An ACP cannot be its own controller. Name the ACP whose controller runs this one's boards.");
+    // The controller may be an Existing panel: a new Trove of MR52s on an old controller's RS-485 (Linden, job 173 gap 1).
+    if (tag && (existingPanelRef(document, tag)?.panel ?? findPanelRef(document, tag).panel).device.id === id) throw new ArgsError("An ACP cannot be its own controller. Name the ACP whose controller runs this one's boards.");
     out.push(setField(id, "panel", tag));
   }
   if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03", --controller ACP-1-01, --enclosure MC-T1MK1F4SMC, --battery "12V 5Ah" or --batteries 3');
@@ -194,7 +195,7 @@ export const PANEL_COMMANDS: Command[] = [
   {
     name: "panel set",
     usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LENS|"Brivo ACS6100"|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""]',
-    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller over RS-485 from another closet, and the riser draws the RS-485 run between the two closets (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back.",
+    summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller (a new one or an Existing one) over RS-485, and take no network cable. Between two closets the riser draws the RS-485 run; anywhere else the subpanel gets its own G1 run to its controller on the Cable Schedule (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back.",
     run: (ctx, args) => {
       const result = write(ctx, args, (doc) => panelActions(doc, args));
       if (flag(args, "model") === undefined) return result;
