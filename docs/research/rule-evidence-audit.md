@@ -148,3 +148,19 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | --- | --- |
 | Does a kept REX still load the new controller's AUX output? | Plot keeps the load (the old REX now runs off the new board). Pinelands (161 gap 2) took it off for takeover doors, whose REX keeps its own old supply. Neither job says what the old REX was powered from. |
 | Does a kept lock keep its old lock power supply? | Plot keeps the lock on the new controller's lock output. Lopatcong: "EDC to provide wiring and power to the solenoid" (new power). Pinelands and Lavallette (131 gap 5) kept the old supply; there `--lockPower "at door"` or Hardware "takeover" says so. |
+
+## Settled 2026-11-17 (KAL-708, blind test 03: who supplies a camera job's network)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A closet whose recorder EDC buys (new non-Verkada cameras, the recorder's model named) has EDC's switch, rack, PDU and UPS | **Changed: EDC's**, unless he picks `--network others` or sets the recorder by others | Del Campo (blind 03): the Scope of Work puts "a new cabinet ... for the switch, NVR and wiring" in Office 1, and EDC's BOM buys an Aruba JL684B and an EWR-10-22SD. Covenant House (70: two JL684B with the NVR), Lake Parsippany FD (80: HV-IGS950 switches and the XRN NVR by EDC), Brandywine (160: Eagle Eye switches with the CMVR). Against: North Plainfield DPW (102) was rebuilt with network by others, but the quote it was built from is not in the gap log. A recorder with no model yet changes nothing, so a plain camera Block still defaults to Schneider's "SW (By Others)". |
+| A 12U rack holding gear deeper than 15 in takes the EWR-12-22SD | **Added** | Del Campo's i-PRO rack NVR went in an EWR-10-22SD. The 17 in EWR "fits 15in deep equip"; the 22 in one fits 20 in (Middle Atlantic listings at Markertek and Full Compass, read 2026-11-17). |
+
+### Still needs the owner's word (KAL-708)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Does EDC's i-PRO recorder bring a video workstation (WS-SFL-1-ITG-V5)? | Yes: Del Campo (one, on a wall bracket by the owner's monitor in Office 2), Covenant House (70, workstations and monitors). Not seen: North Plainfield (102), OneKey Highland (133: NVR and monitor by `bom add`, no workstation). Plot adds none; `bom add` buys it. |
+| Which 24-port switch does EDC put with an i-PRO recorder? | Del Campo and Covenant House buy the Instant On JL684B; Plot's 24-port default is the CX 6100 JL677A (Noor-Ul-Iman). Not changed here. |
+| Does that closet buy a UPS and PDU? | The closet's one network setting covers switch, rack, PDU and UPS (ruling 2026-10-03), so Plot buys them. Del Campo's BOM lists no UPS or PDU. |
+

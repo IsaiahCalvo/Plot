@@ -76,6 +76,10 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // A 6U rack was too small for EDC's closet stack anyway: 7U at Rocket (job 146 gap 2), 8U at Stepping Stone (job 152 gap 1).
   RACK6: { id: "RACK6", kind: "rack", label: "Wall Rack, 8U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 8U, 17 in Deep, Solid Door", partNumber: "EWR-8-17SD", size: { h: 21, w: 23.4, d: 17.3 }, units: 8 },
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
+  // The same 12U EWR at 22 in deep, for a rack whose gear is deeper than the 17 in EWR takes (15 in): an i-PRO rack NVR
+  // is 21.5 in. Del Campo (blind test 03) put its i-PRO rack NVR in an EWR-10-22SD. EWR-12-22SD: 28 H x 23.375 W x
+  // 23.25 D in, fits 20 in deep gear, 150 lb (Middle Atlantic EWR listings at Markertek and Full Compass, read 2026-11-17).
+  RACK12D: { id: "RACK12D", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 22 in Deep, Solid Door", partNumber: "EWR-12-22SD", size: { h: 28, w: 23.375, d: 23.25 }, units: 12 },
   // 18U: the rack Gamers Choice (hub job 76 gap 5) bought, Tripp Lite SRW18USDP SmartRack UPS-depth wall-mount
   // enclosure, lockable perforated front door, hinged back. 35.61 H x 23.5 W x 25.98 D in, 250 lb (Tripp Lite SRW18USDP
   // data sheet, read 2026-11-16). No EDC job bought Middle Atlantic's DWR-18. 18U wall racks on EDC jobs: Rocket 146,
