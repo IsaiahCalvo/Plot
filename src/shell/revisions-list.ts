@@ -2,6 +2,7 @@ import { addRevision, moveRevision, revisionsByHand, sheetRevisions, usedRevisio
 import type { PlotAction } from "../document/model.ts";
 import { panelAction } from "./selection-panel.ts";
 import { matchesShortcut } from "./keymap.ts";
+import { GLIDE, GLIDE_MS, clearGlide, landingStart, openGap, readyGlide, translate, type Slot } from "./drag-glide.ts";
 import { openRevision, openRevisionIndex, revisionsIssues, revisionsSectionHtml, revisionsSheet } from "./revisions-panel.ts";
 
 /**
@@ -158,9 +159,21 @@ let dragJustEnded = false;
 
 /**
  * Drag to reorder, as the Sheets list does: the whole row on a mouse, the grip
- * on a finger; a blue line shows where it lands; Esc puts it back.
+ * on a finger. The row lifts and follows the pointer, the rows it passes slide
+ * apart to open its gap (drag-glide.ts), and it glides in on a drop, or home
+ * on Esc.
  */
-type Drag = { from: number; pointerId: number; startY: number; source: HTMLElement; live: boolean; to: number; line: HTMLElement | null };
+type Drag = {
+  from: number;
+  pointerId: number;
+  startY: number;
+  source: HTMLElement;
+  live: boolean;
+  to: number;
+  items: HTMLElement[];
+  slots: Slot[];
+  room: number;
+};
 let drag: Drag | null = null;
 
 function onDown(event: PointerEvent): void {
@@ -172,53 +185,63 @@ function onDown(event: PointerEvent): void {
   // Rows read from the set keep the set's order: nothing to drag.
   if (item.querySelector(".rev-no-grip")) return;
   const index = Number(item.dataset.revItem);
-  drag = { from: index, pointerId: event.pointerId, startY: event.clientY, source: item, live: false, to: index, line: null };
+  drag = { from: index, pointerId: event.pointerId, startY: event.clientY, source: item, live: false, to: index, items: [], slots: [], room: 0 };
 }
 
-function dropIndex(y: number): { to: number; lineY: number; box: DOMRect } | null {
-  const items = [...document.querySelectorAll<HTMLElement>("[data-rev-item]")];
-  if (items.length === 0) return null;
-  let to = items.length - 1;
-  for (let i = 0; i < items.length; i += 1) {
-    const box = items[i]!.getBoundingClientRect();
-    if (y < box.top + box.height / 2) {
-      to = i;
-      break;
-    }
-  }
-  const box = items[to]!.getBoundingClientRect();
-  const below = y >= box.top + box.height / 2;
-  return { to, lineY: below ? box.bottom : box.top, box };
+/** The slot the lifted row's middle is over, from where the rows stood at the pickup. */
+function slotAt(d: Drag, dy: number): number {
+  const self = d.slots[d.from]!;
+  const middle = self.start + dy + self.size / 2;
+  return d.slots.filter((slot, i) => i !== d.from && slot.start + slot.size / 2 < middle).length;
 }
 
 function onMove(event: PointerEvent): void {
-  if (!drag || event.pointerId !== drag.pointerId) return;
-  if (!drag.live) {
-    if (Math.abs(event.clientY - drag.startY) < 4) return;
-    drag.live = true;
-    drag.source.classList.add("is-drag-source");
-    document.body.classList.add("is-sheet-dragging");
-    drag.line = document.createElement("div");
-    drag.line.className = "sheet-drop-line is-row";
-    document.body.append(drag.line);
+  const d = drag;
+  if (!d || event.pointerId !== d.pointerId) return;
+  if (!d.live) {
+    if (Math.abs(event.clientY - d.startY) < 4) return;
+    d.live = true;
+    d.items = [...document.querySelectorAll<HTMLElement>("[data-rev-item]")];
+    d.slots = d.items.map((item) => {
+      const box = item.getBoundingClientRect();
+      return { start: box.top, size: box.height };
+    });
+    const self = d.slots[d.from]!;
+    const next = d.slots[d.from + 1] ?? d.slots[d.from - 1];
+    d.room = self.size + (next ? Math.max(0, next.start > self.start ? next.start - self.start - self.size : self.start - next.start - next.size) : 0);
+    readyGlide(d.items, d.source);
+    d.source.classList.add("is-lifted");
   }
   event.preventDefault();
-  const found = dropIndex(event.clientY);
-  if (!found || !drag.line) return;
-  drag.to = found.to;
-  Object.assign(drag.line.style, { left: `${found.box.left}px`, top: `${found.lineY - 1}px`, width: `${found.box.width}px`, height: "2px" });
+  const first = d.slots[0]!;
+  const last = d.slots[d.slots.length - 1]!;
+  const self = d.slots[d.from]!;
+  const dy = Math.min(Math.max(event.clientY - d.startY, first.start - self.start), last.start + last.size - self.size - self.start);
+  d.source.style.transform = translate("y", dy);
+  const to = slotAt(d, dy);
+  if (to !== d.to) {
+    d.to = to;
+    openGap(d.items, d.from, to, d.room, "y");
+  }
 }
 
 function end(commit: boolean): void {
   const was = drag;
   drag = null;
   if (!was?.live) return;
-  was.source.classList.remove("is-drag-source");
-  document.body.classList.remove("is-sheet-dragging");
-  was.line?.remove();
   dragJustEnded = true;
   window.setTimeout(() => (dragJustEnded = false), 0);
-  if (commit) moveRevisionRow(was.from, was.to);
+  const keep = commit && was.to !== was.from;
+  if (!keep) openGap(was.items, was.from, was.from, was.room, "y");
+  was.source.style.transition = GLIDE;
+  was.source.style.transform = translate("y", landingStart(was.slots, was.from, keep ? was.to : was.from) - was.slots[was.from]!.start);
+  window.setTimeout(() => {
+    if (keep) moveRevisionRow(was.from, was.to);
+    requestAnimationFrame(() => {
+      clearGlide(was.items);
+      was.source.classList.remove("is-lifted");
+    });
+  }, GLIDE_MS);
 }
 
 function onEscape(event: KeyboardEvent): void {

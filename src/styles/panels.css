@@ -314,8 +314,8 @@
 }
 
 .pp-select select:disabled {
-  cursor: default;
-  opacity: 0.4;
+  color: var(--ink-off);
+  cursor: not-allowed;
 }
 
 .pp-caret,
@@ -3020,7 +3020,7 @@ button.sc-sync:hover > span {
 }
 
 .sl-row[aria-current="true"] {
-  background: var(--fill);
+  background: var(--accent-wash);
   color: var(--ink);
   font-weight: var(--weight-medium);
 }
@@ -3689,7 +3689,7 @@ button.sc-sync:hover > span {
 }
 
 #app .fp-words .fp-move:disabled {
-  opacity: 0.35;
+  color: var(--ink-off);
 }
 
 /* The Cable Types the Legend prints: code, then its words. */

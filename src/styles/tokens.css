@@ -97,6 +97,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --ink-body: #4b4b4b; /* text-2 */
   --ink-muted: #666666; /* text-3 */
   --ink-faint: #666666; /* text-3: faint words still read (4.5:1) */
+  --ink-off: #a3a3a3; /* text-off: a control that can't be used now; too faint to read, on purpose */
   --ink-inverse: #ffffff; /* on-coral */
 
   /* Accent: coral, and only coral */
@@ -193,6 +194,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --ink-body: #d2d1cc; /* text-2 */
   --ink-muted: #9a9a97; /* text-3 */
   --ink-faint: #9a9a97; /* text-3 */
+  --ink-off: #5c5c5a; /* text-off */
   --ink-inverse: #131315; /* on-coral */
 
   --accent: #e07a5e; /* coral */

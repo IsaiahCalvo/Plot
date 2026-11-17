@@ -142,7 +142,7 @@
 }
 
 .canvas-menu .menu-item:disabled {
-  opacity: 0.4;
+  color: var(--ink-off);
 }
 
 .canvas-menu .menu-item span {
