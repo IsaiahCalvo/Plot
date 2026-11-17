@@ -153,6 +153,8 @@ const ALL = [
   "setDevicePartSpot",
   // The access control's fire alarm tie-in, for the whole job (KAL-699): plot job fire-alarm.
   "setFireAlarmTieIn",
+  // Find and replace words across the job (AutoCAD's FIND with Replace, KAL-749): plot text replace.
+  "replaceText",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
