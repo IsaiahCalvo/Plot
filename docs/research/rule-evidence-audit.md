@@ -293,3 +293,16 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Should a head end buy its second LENSUPS1500 by itself once its amplifiers pass 10 A? | Amity sells two per school for two NQ-A4120 (about 12 A). Linwood's calculator (hub job 112) buys one for three amplifiers. Tests pin the "plug into the UPS" warning (`test/rebuild-gaps-145.test.ts`, `test/kal705-round2-more.test.ts`), so Plot keeps the warning and you add `gear add <job> <closet> UPSE`. |
 | Head-end switch and closet gear | Amity sells Bogen ADT1531 (12-port PoE) and no TP-Link, rack, PDU or 2000 VA UPS. Plot's V17 draws a TL-SG1016PE (Bethany p3). Default: edit V2's switch row to ADT1531 and leave the closet network by others (no `gear set --by edc`). Say if the V17 should carry ADT1531 for every job. |
 | Extras Plot still buys | An NM2 cable manager and patch panel in a closet the owner networks, and an MA-EWR-10-17SD cabinet where Amity sells the MA SBX7. Not changed here. |
+
+## Settled 2026-11-17 (KAL-775, blind test 01 round 4: Lopatcong MS access)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A riser branch's tick names the cables on that branch | **Changed**: a door leg that starts in its junction box (B5's D1 and E1) leaves the tick, as it already left the home run's count. The plan's tag bubble still names it ("L,D1,E1") | Schneider's callouts name the cables on the run, with counts where a run carries more than one (`docs/reference/schneider/study/risers.md`, "(5)L, (17)D1, (11)C1" into a closet, where those D1s run home). No Schneider riser ticks a leg that stays at the door. Round 3 kept "L,D1,E1" on the tick with no page behind it. |
+| An ACP on a floor with no closet, its Location naming no closet, hangs where its Location says | **Added**: off the closet wall, its own CAT6 home, its doors' cables to it | EDC's Lopatcong MS layout (6/17/2025, p.1): an AC12 in C125 by the gym door and an AC42 above the office ceiling, neither in the network closet. |
+
+### Still needs the owner's word (KAL-775)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Should a panel on the closet's own floor, whose Location names another room, hang outside the closet by itself? | EDC's Lopatcong AC42 above the office ceiling says yes. River Edge (gap 6, `test/closet-none.test.ts`) keeps a "Main Lobby" panel on the closet's floor in the closet until `device set --closet none`. Default kept: the closet's, unless sent to no closet. |

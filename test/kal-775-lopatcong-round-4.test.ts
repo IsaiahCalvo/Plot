@@ -6,6 +6,7 @@ import { runCommand } from "../src/agent/commands.ts";
 import { cropCuts } from "../src/agent/crop-cuts.ts";
 import { openJob } from "../src/agent/session.ts";
 import { issueWarnings } from "../src/agent/issue-warnings.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 
 /**
  * KAL-775, blind test 01 round 4 (Lopatcong MS, access control): the bugs the round found.
@@ -118,5 +119,25 @@ describe("bug 2: a second ACP and the doors already landed", () => {
     const added = await ok("device", "add", "M", "--block", "ACP", "--sheet", "B01", "--at", "2,2");
     expect(added.note).toBeUndefined();
     expect((await ok("panel", "list", "M")).panels[0].doors).toHaveLength(2);
+  }, 120_000);
+});
+
+describe("bug 4: the maglock door's riser branch", () => {
+  it("names only the cables on the branch, not the legs that start in the door's box", async () => {
+    await ok("job", "new", "T", "--name", "T", "--systems", "Access Control");
+    await ok("closet", "add", "T", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "T", "--block", "ACP", "--sheet", "B01", "--at", "2,2", "--location", "MDF");
+    await ok("device", "add", "T", "--block", "D", "--sheet", "B01", "--at", "10,10");
+    await ok("device", "add", "T", "--block", "CR", "--sheet", "B01", "--at", "10.2,9.8", "--at", "10.2,10.2");
+    await ok("device", "set", "T", "CR-1-01", "CR-1-02", "--typical", "B5");
+    const tick = () => buildRiserModel(openJob(root, "T").document as never).groups.find((group) => group.label.includes("CR-1-01"))!;
+    // New wire: the reader's composite only. The bubble keeps "L,D1,E1".
+    expect(tick().codeText).toBe("L (Typ.)");
+    expect((await ok("device", "list", "T")).find((d: any) => d.device === "CR-1-01").cable).toBe("L,D1,E1");
+    // The round's retrofit: the reader cable kept, the push button and maglock legs new at the door.
+    await ok("device", "status", "T", "all", "replace", "--keep", "lock,contact,rex,cable");
+    await ok("device", "status", "T", "CR-1-01", "CR-1-02", "replace", "--keep", "contact,cable");
+    expect(tick().codeText).toBe("LX (Typ., existing)");
+    expect((await ok("riser", "show", "T")).groups.find((group: any) => group.devices.includes("CR-1-01")).cables).toBe("(1) LX, existing");
   }, 120_000);
 });

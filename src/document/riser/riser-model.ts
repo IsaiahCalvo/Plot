@@ -401,9 +401,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // The far radio says which link it is; a camera on a radio says which link it rides.
     const over = bucket.link ? `; ${bucket.link.radio.id === bucket.devices[0]!.id ? "" : "over "}${linkWords(bucket.link)}` : bucket.doorLink ? `; over ${linkWordsOf(bucket.doorLink)}` : "";
     const tags = `${listed}${serving}${atDoors}${over}`;
-    // An exit reader's tick names its reader cable alone: the door's lock, contact and REX cables are its door's.
+    // An exit reader's tick names its reader cable alone: the door's lock, contact and REX cables are its door's. The tick
+    // names the cables on the branch, as the home run's count does: a leg that starts in the door's junction box (B5's D1
+    // and E1, to the push button and maglock) runs at the door, not on the branch (blind test 01 round 4, bug 4).
     const first = bucket.devices[0]!;
-    const one = bucket.link || bucket.doorLink ? [] : exitIds.has(first.id) ? homeRunItems(host, first, specItems(first.cable), true) : homeBound(host, first, specItems(first.cable));
+    const one = bucket.link || bucket.doorLink ? [] : homeRunItems(host, first, specItems(first.cable), exitIds.has(first.id));
     if (bucket.link || bucket.doorLink) {
       return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: bucket.devices.map((device) => device.id), label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
     }

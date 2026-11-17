@@ -24,8 +24,8 @@ export function homeBound(host: { readonly typicals: readonly Typical[]; readonl
 
 /**
  * A door leg that starts in its junction box (SE-011 B4's D1 and E1, to the push button or motion sensor): it runs a few
- * feet at the door, never to a closet. The bubble and the riser's tick still name it ("L,D1"); the home run's count does
- * not (blind test 01, round 3 bug 3).
+ * feet at the door, never to a closet. The bubble still names it ("L,D1"); the riser's count (blind test 01, round 3
+ * bug 3) and its branch tick (round 4 bug 4) do not.
  */
 export function startsAtTheBox(host: { readonly typicals: readonly Typical[] }, device: Device, code: string): boolean {
   const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
