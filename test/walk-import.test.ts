@@ -2,13 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { strToU8, zipSync } from "fflate";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, degrees } from "pdf-lib";
 import { afterAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 import { deviceField } from "../src/document/device.ts";
-import { readWalkFile } from "../src/document/walk-import.ts";
+import { readWalkFile, shownSpot } from "../src/document/walk-import.ts";
 import { renderWalkReviewHtml } from "../src/sheet/walk-review.ts";
 
 /** KAL-616: a walk from Walkthru comes into a Plot job as plan Sheets and Devices. */
@@ -63,7 +63,9 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(dry.pages).toEqual([{ page: "P1", sheet: "B02", title: "Main First Floor Plan" }, { page: "P2", sheet: "B03", title: "Second Floor Plan" }]);
     expect(dry.devices).toBe(5);
     expect(dry.byBlock).toEqual({ "Verkada CD43": 2, CR: 1, "Verkada CD53": 1, WAP: 1 });
-    expect(dry.notInJob).toEqual([{ category: "Fire alarm, Pull station", count: 2, tags: ["FA-1", "FA-2"] }]);
+    expect(dry.notInJob).toMatchObject([{ category: "Fire alarm, Pull station", count: 2, tags: ["FA-1", "FA-2"] }]);
+    // No Fire alarm Category here: any Block in a Category may be picked for it.
+    expect(dry.notInJob[0].blocks).toContain("Verkada CD43");
     expect(dry.alreadyHere).toEqual({ count: 0, tags: [] });
     expect(dry.notes.join(" ")).toMatch(/had no Tag/);
     expect(dry.notes.join(" ")).toMatch(/C-1-01 is taken in this job/);
@@ -113,11 +115,64 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
   it("shows the counts in the desk's review window", () => {
     const html = renderWalkReviewHtml({
       source: "Collier walk",
-      plan: { pages: [{ page: "P1", sheet: "B02", title: "First Floor Plan", isNew: true }], devices: [{ tag: "C-1-01", block: "Verkada CD43", sheet: "B02", suiteId: "sd-1" }], byBlock: [{ block: "Verkada CD43", count: 1 }], notInJob: [{ category: "Fire alarm", count: 2, tags: ["FA-1"] }], alreadyHere: { count: 3, tags: [] }, notes: ["A note"], actions: [{ type: "clearSelection" }] },
+      plan: { pages: [{ page: "P1", sheet: "B02", title: "First Floor Plan", isNew: true }], devices: [{ tag: "C-1-01", block: "Verkada CD43", sheet: "B02", suiteId: "sd-1" }], byBlock: [{ block: "Verkada CD43", count: 1 }], notInJob: [{ category: "Fire alarm", count: 2, tags: ["FA-1"], choices: [{ blockId: "b-fa", name: "FA Pull" }] }], alreadyHere: { count: 3, tags: [] }, notes: ["A note"], actions: [{ type: "clearSelection" }] },
     });
     expect(html).toContain("Not in this job");
     expect(html).toContain("Already here");
     expect(html).toContain("data-wr-import");
     expect(html).toContain("Verkada CD43");
+    expect(html).toContain(`data-wr-pick="Fire alarm"`);
+    expect(html).toContain(`<option value="b-fa">FA Pull</option>`);
+  });
+
+  it("takes a walk as Walkthru sends it: a Category with no Type, a turned page, a picture page and Walkthru's own notes", async () => {
+    await ok("job", "new", "T", "--name", "T");
+    const made = await PDFDocument.create();
+    made.addPage([1224, 792]);
+    made.addPage([792, 612]).setRotation(degrees(90));
+    const pkg = {
+      format: "kalvoe.job", version: 1, sourceApp: "walkthru",
+      job: { suiteJobId: "walk-2", name: "Turned walk", source: src("walk-2") },
+      pages: [
+        { pageId: "P01", file: "pages/P01.pdf", pageIndex: 1, widthPt: 792, heightPt: 612, title: "Level 2", source: src("f1:1") },
+        { pageId: "P02", file: "pages/P02.heic", pageIndex: 0, widthPt: 400, heightPt: 300, title: "Roof", source: src("f2:0") },
+      ],
+      // Walkthru has no Category Types: a Camera comes with its Category alone.
+      items: [item("t-1", "C-2-01", "P01", 0.1, 0.2, { categoryName: "Cameras" }), item("t-2", "WAP-2-01", "P01", 0.1, 0.2, { categoryName: "WAPs" })],
+      annotations: [], media: [],
+      notes: ["P02 (\"Roof\") is a HEIC picture, not a PDF. It is saved as it is: pages/P02.heic."],
+    };
+    const file = path.join(root, "turned.kvjob");
+    writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/P01.pdf": await made.save(), "pages/P02.heic": new Uint8Array([1, 2, 3]) }));
+    const dry = await ok("job", "import-kvjob", "T", file, "--dry-run");
+    expect(dry.notes[0]).toMatch(/is a HEIC picture/);
+    expect(dry.notes.join(" ")).toMatch(/P02 is left out: it is a HEIC picture, and Plot reads PDF pages only/);
+    const cameras = dry.notInJob.find((one: any) => one.category === "Cameras");
+    expect(cameras.blocks).toEqual(expect.arrayContaining(["Verkada CD43", "Verkada CD53"]));
+    expect(cameras.blocks).not.toContain("WAP");
+    expect((await run("job", "import-kvjob", "T", file, "--block", "Cameras=WAP")).ok).toBe(false);
+    expect((await run("job", "import-kvjob", "T", file, "--block", "Doors=CR")).ok).toBe(false);
+
+    const done = await ok("job", "import-kvjob", "T", file, "--block", "Cameras=Verkada CD53");
+    expect(done.byBlock).toEqual({ "Verkada CD53": 1, WAP: 1 });
+    expect(done.notInJob).toMatchObject([{ category: "Cameras", count: 0, block: "Verkada CD53" }]);
+    const d = readPlot(path.join(root, "T", "T.plt")).document;
+    const sheet = allSheets(d).find((one) => one.suitePage === "walkthru:f1:1")!;
+    const plan = sheet.viewport.underlay!.placement;
+    // The page shows turned a quarter, so it stands taller than wide.
+    expect(plan.heightIn).toBeGreaterThan(plan.widthIn);
+    // Walkthru measures on the upright page: 0.1 across and 0.2 down is 0.8 across and 0.1 down as it shows.
+    const at = d.devices.find((one) => one.suiteId === "t-1")!.placement as { xIn: number; yIn: number };
+    expect(d.devices.find((one) => one.suiteId === "t-1")!.name).toBe("C-2-01");
+    expect(at.xIn).toBeCloseTo(plan.xIn + 0.8 * plan.widthIn, 3);
+    expect(at.yIn).toBeCloseTo(plan.yIn + 0.1 * plan.heightIn, 3);
+  });
+
+  it("turns a spot measured on the upright page to the page as it shows", () => {
+    const p = { x: 0.1, y: 0.2 };
+    expect(shownSpot(p, 0)).toEqual(p);
+    expect(shownSpot(p, 90)).toEqual({ x: 0.8, y: 0.1 });
+    expect(shownSpot(p, 180).x).toBeCloseTo(0.9);
+    expect(shownSpot(p, 270)).toEqual({ x: 0.2, y: 0.9 });
   });
 });

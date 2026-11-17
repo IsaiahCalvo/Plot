@@ -24,7 +24,7 @@ type Fraction = { readonly x: number; readonly y: number };
 type Source = { readonly app?: string; readonly nativeId?: string };
 export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source };
 export type WalkItem = { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
-export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly job?: { readonly name?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly unknown[] };
+export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly job?: { readonly name?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly unknown[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
 export type WalkPlan = {
@@ -32,14 +32,21 @@ export type WalkPlan = {
   readonly pages: readonly { readonly page: string; readonly sheet: string; readonly title: string; readonly isNew: boolean }[];
   readonly devices: readonly { readonly tag: string; readonly block: string; readonly sheet: string; readonly suiteId: string }[];
   readonly byBlock: readonly { readonly block: string; readonly count: number }[];
-  /** Items whose Category Plot can't match: not placed. */
-  readonly notInJob: readonly { readonly category: string; readonly count: number; readonly tags: readonly string[] }[];
+  /**
+   * Each Category Plot can't match by itself (Walkthru has no Category Types, so a Category with several Blocks
+   * needs one picked), with the Blocks the user may pick for it. Left out unless `blockId` names the one picked.
+   */
+  readonly notInJob: readonly WalkUnmatched[];
   /** Items whose shared id a Device in the job already has: skipped. */
   readonly alreadyHere: { readonly count: number; readonly tags: readonly string[] };
   readonly notes: readonly string[];
   /** The steps, as one undo step. */
   readonly actions: readonly PlotAction[];
 };
+
+export type WalkUnmatched = { readonly category: string; readonly count: number; readonly tags: readonly string[]; readonly choices: readonly { readonly blockId: string; readonly name: string }[]; readonly blockId?: string; readonly block?: string };
+/** The Block the user picked for each unmatched Category, by its `category` words. */
+export type WalkPicks = Readonly<Record<string, string>>;
 
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "");
 const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
@@ -74,8 +81,34 @@ export function walkPageKey(page: WalkPage): string | undefined {
   return id ? `walkthru:${id}` : undefined;
 }
 
+/**
+ * A spot Walkthru measured on the upright page (before its /Rotate turn, docs/spec/kvjob-walk.md), as a fraction
+ * of the page as it shows, which is the frame Plot places the plan in. `turn` is the page's /Rotate, clockwise.
+ */
+export function shownSpot(p: Fraction, turn: number): Fraction {
+  switch (turn) {
+    case 90: return { x: 1 - p.y, y: p.x };
+    case 180: return { x: 1 - p.x, y: 1 - p.y };
+    case 270: return { x: p.y, y: 1 - p.x };
+    default: return p;
+  }
+}
+
+const quarterTurn = (angle: number): number => ((Math.round(angle / 90) * 90) % 360 + 360) % 360;
+
+/** The page's /Rotate (0, 90, 180 or 270), or 0 when Plot can't read it. */
+async function pageTurn(bytes: Uint8Array | undefined, index: number): Promise<number> {
+  if (!bytes) return 0;
+  try {
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
+    return index >= 0 && index < pdf.getPageCount() ? quarterTurn(pdf.getPage(index).getRotation().angle) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** The page's PDF as one page of its own, with its size as it shows (after /Rotate, as pdf.js reads it). */
-async function onePagePdf(bytes: Uint8Array, index: number): Promise<{ bytes: Uint8Array; width: number; height: number } | string> {
+async function onePagePdf(bytes: Uint8Array, index: number): Promise<{ bytes: Uint8Array; width: number; height: number; turn: number } | string> {
   let pdf: PDFDocument;
   try {
     pdf = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
@@ -93,8 +126,9 @@ async function onePagePdf(bytes: Uint8Array, index: number): Promise<{ bytes: Ui
     out = await alone.save();
   }
   const box = page.getCropBox();
-  const turned = Math.abs(page.getRotation().angle) % 180 === 90;
-  return { bytes: out, width: turned ? box.height : box.width, height: turned ? box.width : box.height };
+  const turn = quarterTurn(page.getRotation().angle);
+  const turned = turn % 180 === 90;
+  return { bytes: out, width: turned ? box.height : box.width, height: turned ? box.width : box.height, turn };
 }
 
 const fileName = (page: WalkPage, label: string): string => {
@@ -106,9 +140,11 @@ const fileName = (page: WalkPage, label: string): string => {
  * What importing this walk would do to the job, and the steps that do it. Nothing is written: the steps go to the
  * job as one undo step (applySteps on the command line, applyBatchWithHistory on the desk).
  */
-export async function planWalkImport(document: PlotDocument, walk: WalkFile): Promise<WalkPlan> {
+export async function planWalkImport(document: PlotDocument, walk: WalkFile, picks: WalkPicks = {}): Promise<WalkPlan> {
   const actions: PlotAction[] = [];
-  const notes: string[] = [];
+  // What Walkthru itself says about the file (a picture page, a drawing it couldn't read) comes first.
+  const notes: string[] = (walk.pkg.notes ?? []).map(clean).filter(Boolean);
+  const turns = new Map<string, number>();
   let work = document;
   const step = (action: PlotAction) => {
     work = applyAction({ document: work, action });
@@ -121,14 +157,18 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile): Pr
     const title = clean(page.title) || clean(page.name);
     const key = walkPageKey(page);
     const had = key ? allSheets(work).find((sheet) => sheet.suitePage === key) : undefined;
+    const pageIndex = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
     if (had) {
       sheetOfPage.set(clean(page.pageId), had);
+      turns.set(clean(page.pageId), await pageTurn(walk.files[clean(page.file)], pageIndex));
       pages.push({ page: label, sheet: drawingNumber(had.id), title: had.name, isNew: false });
       continue;
     }
     const pdf = walk.files[clean(page.file)];
-    const read = pdf ? await onePagePdf(pdf, Number.isInteger(page.pageIndex) ? page.pageIndex! : 0) : "the file has no PDF for it";
+    const picture = /\.(heic|heif|webp|png|jpe?g|gif|tiff?)$/i.exec(clean(page.file))?.[1];
+    const read = picture ? `it is a ${picture.toUpperCase()} picture, and Plot reads PDF pages only` : pdf ? await onePagePdf(pdf, pageIndex) : "the file has no PDF for it";
     if (typeof read === "string") { notes.push(`${label} is left out: ${read}.`); continue; }
+    turns.set(clean(page.pageId), read.turn);
     const floorWords = clean(page.floor);
     const floor = floorWords ? parseFloor(floorWords) : null;
     if (floorWords && floor === null) notes.push(`${label} says floor "${floorWords}", which Plot can't read, so its Sheet is floor 1. Change it with Sheet floor.`);
@@ -143,7 +183,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile): Pr
     sheetOfPage.set(clean(page.pageId), sheet);
     pages.push({ page: label, sheet: drawingNumber(sheet.id), title: sheet.name, isNew: true });
   }
-  const placed = placeItems(document, walk, sheetOfPage, step, notes);
+  const placed = placeItems(document, walk, sheetOfPage, turns, picks, step, notes);
   const annotations = (walk.pkg.annotations ?? []).length;
   if (annotations) notes.push(`${annotations} Walkthru ${annotations === 1 ? "mark stays" : "marks stay"} in Walkthru: Plot doesn't bring marks in yet.`);
   const media = (walk.pkg.items ?? []).reduce((sum, item) => sum + (item.mediaIds?.length ?? 0), 0);
@@ -162,17 +202,30 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile): Pr
     pages,
     devices,
     byBlock: [...counts].map(([block, count]) => ({ block, count })),
-    notInJob: [...placed.notInJob].map(([category, tags]) => ({ category, count: tags.length, tags: tags.filter(Boolean) })),
+    notInJob: [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) })),
     alreadyHere: { count: placed.alreadyHere.length, tags: placed.alreadyHere.filter(Boolean) },
     notes: [...notes, ...placed.notes],
     actions,
   };
 }
 
-type Placed = { list: { suiteId: string; asked: string; block: string; sheet: string }[]; notInJob: Map<string, string[]>; alreadyHere: string[]; notes: string[] };
+type Unmatched = { category: string; tags: string[]; choices: { blockId: string; name: string }[]; blockId?: string; block?: string };
+type Placed = { list: { suiteId: string; asked: string; block: string; sheet: string }[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
+
+/** The words an item's Category goes by in the review: "Cameras", or "Cameras, PTZ" with a Type. */
+export const walkCategoryWords = (item: WalkItem): string => [clean(item.library?.categoryName), clean(item.library?.typeName)].filter(Boolean).join(", ") || "No Category";
+
+/** The Blocks a user may pick for an item: its Category's, when Plot has that Category, else every Block in a Category. */
+function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; name: string }[] {
+  const id = clean(item.library?.categoryEntryId);
+  const name = clean(item.library?.categoryName);
+  const category = (id ? document.stencil.categories.find((one) => one.libraryEntryId === id) : undefined) ?? (name ? document.stencil.categories.find((one) => one.name.trim() === name) : undefined);
+  const blocks = document.stencil.blocks.filter((block) => (category ? block.categoryId === category.id : !!block.categoryId));
+  return blocks.map((block) => ({ blockId: block.id, name: block.name })).sort((a, b) => a.name.localeCompare(b.name));
+}
 
 /** Each item as a dropDevice on its page's Sheet, then its Wing and Location. */
-function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, step: (action: PlotAction) => void, notes: string[]): Placed {
+function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, turns: ReadonlyMap<string, number>, picks: WalkPicks, step: (action: PlotAction) => void, notes: string[]): Placed {
   const out: Placed = { list: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids in the job, with the Tag each goes by here.
   const known = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
@@ -183,18 +236,25 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const suiteId = clean(item.suiteId);
     const name = tag || "A device";
     if (suiteId && known.has(suiteId)) { out.alreadyHere.push(known.get(suiteId) ?? tag); continue; }
-    const block = blockForItem(document, item);
+    let block = blockForItem(document, item);
     if (!block) {
-      const category = [clean(item.library?.categoryName), clean(item.library?.typeName)].filter(Boolean).join(", ") || "No Category";
-      out.notInJob.set(category, [...(out.notInJob.get(category) ?? []), tag]);
-      continue;
+      // No plain match: the Block the user picked for this Category, else it is left out and listed.
+      const category = walkCategoryWords(item);
+      const row = out.notInJob.get(category) ?? { category, tags: [], choices: choicesFor(document, item) };
+      out.notInJob.set(category, row);
+      const picked = picks[category] ? row.choices.find((one) => one.blockId === picks[category]) : undefined;
+      block = picked ? document.stencil.blocks.find((one) => one.id === picked.blockId) : undefined;
+      if (!block) { row.tags.push(tag); continue; }
+      row.blockId = block.id;
+      row.block = block.name;
     }
     if (!suiteId) { notes.push(`${name} has no shared id, so it is left out. Send the walk again from Walkthru.`); continue; }
     const sheet = sheetOfPage.get(clean(item.pageId));
     const plan = sheet?.viewport.underlay;
     if (!sheet || !plan) { notes.push(`${name} is on ${clean(item.pageId) || "no page"}, which this import has no plan for, so it is left out.`); continue; }
     if (!isFraction(item.position)) { notes.push(`${name} has no spot on its page, so it is left out.`); continue; }
-    const at = underlayToViewport({ u: item.position.x, v: item.position.y }, plan.placement);
+    const spot = shownSpot(item.position, turns.get(clean(item.pageId)) ?? 0);
+    const at = underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
     const free = tag && !taken.has(tag.toLowerCase());
     step({ type: "dropDevice", sheetId: sheet.id, blockId: block.id, xIn: at.xIn, yIn: at.yIn, ...(free ? { tag } : {}), suiteId });
     if (free) taken.add(tag.toLowerCase());

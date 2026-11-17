@@ -15,8 +15,10 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
 - `pages[]`: one per walk drawing page.
   - `pageId`: the items name their page by it.
   - `file`, `pageIndex`: the PDF in the zip and the page in it, from 0. A PDF of several pages
-    goes on the Sheet as that one page alone.
-  - `widthPt`, `heightPt`: the page as drawn. Plot sizes the plan from the PDF itself.
+    goes on the Sheet as that one page alone. Walkthru turns a PNG or JPEG plan into a one-page
+    PDF; a HEIC or WebP picture comes as it is, and Plot leaves that page out and says so.
+  - `widthPt`, `heightPt`: the page upright, before its turn. Plot sizes the plan from the PDF
+    itself, as the page shows (after `/Rotate`).
   - `title` (or `name`): the Sheet's title. Absent, the floor's plan title ("Second Floor Plan").
   - `building`, `wing`, `floor`: the Sheet's. `floor` reads as Plot's floors do (2, P1, LL, G,
     M1, R); one Plot can't read makes floor 1 and says so.
@@ -32,16 +34,25 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
     field changes find one (`blockForItem`): the Block whose library id is `typeEntryId`; else
     the Block named `typeName` in the Category (by `categoryEntryId`, else `categoryName`); else,
     with no `typeName`, the Category's one Block when it has only one. Never a guess.
-  - `pageId`, `position {x, y}`: the spot, 0 to 1 from the page's top left. Plot places the
-    Device at that spot of the page under the Sheet, wherever the plan sits.
+    Walkthru has no Category Types, so its items carry `categoryName` (and `categoryEntryId`
+    once linked) only. A Category with several Blocks here waits for you to pick one, once a
+    Category: the review lists it under "Not in this job" with a menu of its Blocks (every Block
+    in a Category when the job has no such Category), and `--block "Cameras=Verkada CD43"` does
+    the same on the command line.
+  - `pageId`, `position {x, y}`: the spot, 0 to 1 from the top left of the page upright, before
+    its `/Rotate` turn (Walkthru's canonical `x_pct`, `y_pct`, as Survey reads them). Plot turns
+    it to the page as it shows (`shownSpot`: a 90° page takes `x, y` to `1 - y, x`) and places
+    the Device at that spot of the plan under the Sheet, wherever the plan sits.
   - `wing`: kept on the Device when it is not its page's Wing. `location`: the Device's Location.
   - `building`, `floor`: the Device takes its page's. One that differs is listed in the notes.
   - `mediaIds`: counted in the notes; photos and notes stay in Walkthru for now.
 - `annotations[]`: Walkthru marks. Counted in the notes; Plot doesn't bring them in yet.
+- `notes[]`: what Walkthru says about the file (a picture page, a drawing it couldn't read).
+  Plot shows them first among its own notes.
 
 ## What Plot does
 
-`plot job import-kvjob <job> <walk.kvjob> [--dry-run]`, or File, Import a walk (.kvjob) on the
+`plot job import-kvjob <job> <walk.kvjob> [--block <Category>=<Block>]... [--dry-run]`, or File, Import a walk (.kvjob) on the
 desk, which shows the same counts with Import and Not now.
 
 | Case | What happens |
@@ -49,7 +60,7 @@ desk, which shows the same counts with Import and Not now.
 | A page no Sheet came from | A new plan Sheet, next free number in Section B, with the page's PDF under it, fitted |
 | A page a Sheet came from (`Sheet.suitePage`) | That Sheet, as it is |
 | An item Plot finds a Block for | A Device on its page's Sheet, with its shared id, Tag, Wing and Location |
-| An item whose Category Plot can't match | Listed under "Not in this job" with its count; not placed |
+| An item whose Category Plot can't match | Listed under "Not in this job" with its count and the Blocks to pick from; not placed until one is picked for its Category |
 | An item whose shared id a Device has | Skipped and counted under "Already here" |
 
 It all lands in one undo step. `--dry-run` lists the pages, the Devices by Block, the items not

@@ -4637,9 +4637,24 @@ async function importWalk(): Promise<void> {
   if (!file || !state.document) return;
   try {
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()));
-    const plan = await planWalkImport(state.document, walk);
     const source = walk.pkg.job?.name?.trim() || "Walkthru";
-    openWalkReview({ plan, source, onImport: () => void landWalk(plan, source) });
+    // A Block picked for a Category Plot can't match by itself plans the walk again with it.
+    const picks: Record<string, string> = {};
+    const show = async (): Promise<void> => {
+      if (!state.document) return;
+      const plan = await planWalkImport(state.document, walk, picks);
+      openWalkReview({
+        plan,
+        source,
+        onImport: () => void landWalk(plan, source),
+        onPick: (category, blockId) => {
+          if (blockId) picks[category] = blockId;
+          else delete picks[category];
+          void show();
+        },
+      });
+    };
+    await show();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
   }
