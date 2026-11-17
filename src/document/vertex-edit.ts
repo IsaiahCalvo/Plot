@@ -2,7 +2,8 @@ import { cloudRing } from "./cloud.ts";
 import type { Point } from "./geom.ts";
 import type { Sheet } from "./sheet.ts";
 import type { Cubic } from "./ink.ts";
-import { calloutAnchor, cloudFromRing, isTurnedRectangle, type Shape, type ShapeGeom } from "./shapes.ts";
+import { addCalloutArrow, moveCalloutArrowTip, removeCalloutArrow } from "./callout-arrows.ts";
+import { calloutAnchor, calloutLeaderRuns, cloudFromRing, isTurnedRectangle, type CalloutGeom, type Shape, type ShapeGeom } from "./shapes.ts";
 
 /**
  * Vertex editing, the model draw.io uses for its waypoints and LibreCAD for its
@@ -24,8 +25,13 @@ export type VertexSpec = {
   readonly min: number;
   /** True when a side's middle takes a new vertex. */
   readonly canInsert: boolean;
-  /** The last point follows the others and has no grip (a callout's box end). */
+  /** The last point of the run follows the others and has no grip (a callout's box end). */
   readonly fixedLast?: true;
+  /**
+   * A Callout's extra arrows (`more`): one entry per tip after the run, the box end that tip's
+   * line leaves from. Those tips are lone grips with no sides.
+   */
+  readonly extraFrom?: readonly Point[];
 };
 
 export type VertexOp =
@@ -33,7 +39,11 @@ export type VertexOp =
   | { readonly op: "insert"; readonly after: number; readonly point: Point }
   | { readonly op: "remove"; readonly index: number }
   /** draw.io's Clear waypoints: an open run keeps only its two ends. */
-  | { readonly op: "clear" };
+  | { readonly op: "clear" }
+  /** A Callout's new arrow, pointing at `point` (AutoCAD's MLEADEREDIT Add leader). */
+  | { readonly op: "addArrow"; readonly point: Point }
+  /** A Callout without arrow `arrow`: 0 is its own tip, 1 on its extra ones. */
+  | { readonly op: "removeArrow"; readonly arrow: number };
 
 export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
   switch (geom.kind) {
@@ -58,9 +68,13 @@ export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
     case "dimension":
       return { points: [geom.a, geom.b], closed: false, min: 2, canInsert: false };
     // Survey's callout: the tip, one bend point, and the box end, which follows the box.
+    // Its extra arrows' tips follow the run, each a grip of its own.
     case "callout": {
       const anchor = calloutAnchor(geom);
-      return { points: geom.knee ? [geom.tip, geom.knee, anchor] : [geom.tip, anchor], closed: false, min: 2, canInsert: !geom.knee, fixedLast: true };
+      const run = geom.knee ? [geom.tip, geom.knee, anchor] : [geom.tip, anchor];
+      const more = geom.more ?? [];
+      const extra = more.length ? { extraFrom: calloutLeaderRuns(geom).slice(1).map((leader) => leader[leader.length - 1]!) } : {};
+      return { points: [...run, ...more.map((leader) => leader.tip)], closed: false, min: 2, canInsert: !geom.knee, fixedLast: true, ...extra };
     }
     // AutoCAD's fit point grips on a Spline: a grip where each span meets the next. The
     // count is fixed: a grip moves, with the curve's handles on both sides, so the curve
@@ -117,16 +131,22 @@ export function hasVertices(shape: Shape): boolean {
   return vertexSpec(shape.geom) !== null;
 }
 
+/** How many points make the run with sides: all of them but a Callout's extra arrow tips. */
+export function vertexRunLength(spec: VertexSpec): number {
+  return spec.points.length - (spec.extraFrom?.length ?? 0);
+}
+
 /** The ghost grips: the middle of every side that can take a vertex. */
 export function vertexMidpoints(spec: VertexSpec): { after: number; point: Point }[] {
   if (!spec.canInsert) {
     return [];
   }
-  const sides = spec.closed ? spec.points.length : spec.points.length - 1;
+  const n = vertexRunLength(spec);
+  const sides = spec.closed ? n : n - 1;
   const out: { after: number; point: Point }[] = [];
   for (let i = 0; i < sides; i += 1) {
     const a = spec.points[i]!;
-    const b = spec.points[(i + 1) % spec.points.length]!;
+    const b = spec.points[(i + 1) % n]!;
     out.push({ after: i, point: { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 } });
   }
   return out;
@@ -134,7 +154,8 @@ export function vertexMidpoints(spec: VertexSpec): { after: number; point: Point
 
 /** True when an open run has bends between its ends to clear. */
 export function canClearVertices(spec: VertexSpec): boolean {
-  return !spec.closed && spec.points.length > 2 && spec.min < spec.points.length;
+  const n = vertexRunLength(spec);
+  return !spec.closed && n > 2 && spec.min < n;
 }
 
 /**
@@ -142,11 +163,12 @@ export function canClearVertices(spec: VertexSpec): boolean {
  * where draw.io's Add waypoint puts the new vertex. Null for a lone point.
  */
 export function nearestSide(spec: VertexSpec, point: Point): { after: number; point: Point; distance: number } | null {
-  const sides = spec.closed ? spec.points.length : spec.points.length - 1;
+  const n = vertexRunLength(spec);
+  const sides = spec.closed ? n : n - 1;
   let best: { after: number; point: Point; distance: number } | null = null;
   for (let i = 0; i < sides; i += 1) {
     const a = spec.points[i]!;
-    const b = spec.points[(i + 1) % spec.points.length]!;
+    const b = spec.points[(i + 1) % n]!;
     const dx = b.xIn - a.xIn;
     const dy = b.yIn - a.yIn;
     const length = dx * dx + dy * dy;
@@ -163,7 +185,10 @@ export function nearestSide(spec: VertexSpec, point: Point): { after: number; po
  * or, for the first vertex of an open run, the one after. Null for a lone tip.
  */
 export function vertexAnchor(spec: VertexSpec, index: number): Point | null {
-  const n = spec.points.length;
+  const n = vertexRunLength(spec);
+  if (index >= n) {
+    return spec.extraFrom?.[index - n] ?? null;
+  }
   if (n < 2) {
     return null;
   }
@@ -225,6 +250,23 @@ export function applyVertexOp(geom: ShapeGeom, op: VertexOp): ShapeGeom {
   const spec = vertexSpec(geom);
   if (!spec) {
     throw new Error("That Annotation has no points to edit");
+  }
+  if (op.op === "addArrow" || op.op === "removeArrow") {
+    if (geom.kind !== "callout") throw new Error("Only a Callout has more than one arrow");
+    return op.op === "addArrow" ? addCalloutArrow(geom, requirePoint(op.point)) : removeCalloutArrow(geom, op.arrow);
+  }
+  if (geom.kind === "callout" && spec.extraFrom) {
+    const run = vertexRunLength(spec);
+    if ((op.op === "move" || op.op === "remove") && op.index >= run) {
+      requireIndex(spec, op.index);
+      const arrow = op.index - run + 1;
+      return op.op === "remove" ? removeCalloutArrow(geom, arrow) : moveCalloutArrowTip(geom, arrow, requirePoint(op.point));
+    }
+    // His own tip, taken away with no bend behind it: the next arrow takes its place.
+    if (op.op === "remove" && op.index === 0 && run === 2) return removeCalloutArrow(geom, 0);
+    // Every other edit is on the first arrow's run; the extra arrows stay as they are.
+    const { more, ...first } = geom;
+    return { ...(applyVertexOp(first, op) as CalloutGeom), more };
   }
   const points = [...spec.points];
   if (op.op === "move") {

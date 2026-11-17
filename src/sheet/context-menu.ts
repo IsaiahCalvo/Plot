@@ -29,6 +29,10 @@ import { openQuickSelect } from "./quick-select.ts";
 import { openOverkill } from "./overkill-dialog.ts";
 import { pickCanWipeout, wipeoutPicked } from "./wipeout-ui.ts";
 import { liveExtraViewport } from "./live-viewport.ts";
+import { calloutArrowAt, calloutArrowCount } from "../document/callout-arrows.ts";
+import type { Shape } from "../document/shapes.ts";
+import { PX_PER_IN } from "./camera.ts";
+import { startAddArrow } from "./callout-arrow-ui.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -134,6 +138,29 @@ function vertexRows(vertex: VertexAt): Row[] {
   if (canClearVertices(spec)) rows.push(item("straighten", "Straighten", edit({ op: "clear" }, "Straightened"), { off: locked }));
   return rows;
 }
+
+/**
+ * AutoCAD's MLEADEREDIT on a Callout: Add arrow, then a click says where it points; Remove arrow on the
+ * arrow under the pointer, while the Callout has more than one. Each is one undo step.
+ */
+function calloutArrowRows(shape: Shape, at: Point | null): Row[] {
+  const d = editDesk();
+  if (!d || shape.geom.kind !== "callout") return [];
+  const locked = isLayerLocked(d.sheet.layerStates, shape.layerId);
+  const rows: Row[] = [item("add-arrow", "Add arrow", () => startAddArrow(shape.id), { off: locked })];
+  const reachIn = ARROW_REACH_PX / (PX_PER_IN * d.zoom());
+  const arrow = at && calloutArrowCount(shape.geom) > 1 ? calloutArrowAt(shape.geom, at, reachIn) : null;
+  if (arrow !== null) {
+    rows.push(item("remove-arrow", "Remove arrow", () => {
+      pickVertex(null);
+      send({ type: "editShapeVertex", sheetId: d.sheet.id, shapeId: shape.id, op: { op: "removeArrow", arrow } }, "Arrow removed", false);
+    }, { off: locked }));
+  }
+  return rows;
+}
+
+/** How near, in screen pixels, a right-click must land to an arrow to offer Remove arrow on it. */
+const ARROW_REACH_PX = 8;
 
 function openingOf(focus: { wallId: string; openingId: string }) {
   const wall = editDesk()?.sheet.shapes.find((shape) => shape.id === focus.wallId);
@@ -251,7 +278,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   if (one && (one.geom.kind === "text" || one.geom.kind === "callout")) {
     // draw.io and Visio: Edit text sits at the top of a text shape's menu.
     const id = one.id;
-    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: keyText("edit-text") }), rule);
+    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: keyText("edit-text") }), ...calloutArrowRows(one, at), rule);
   }
   const layers = layerIdsOfPick(pick);
   const inGroup = (d?.document.groups ?? []).some((group) => group.members.some((member) => pick.some((p) => p.kind === member.kind && p.id === member.id)));

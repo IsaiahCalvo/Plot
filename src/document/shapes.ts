@@ -197,11 +197,19 @@ const TEXT_FACES: readonly TextFace[] = ["regular", "bold", "narrow"];
 export type TextFamily = "calibri" | "arial" | "verdana";
 const TEXT_FAMILIES: readonly TextFamily[] = ["calibri", "arial", "verdana"];
 
+/** One more arrow off a Callout's box: its tip, and a bend point if it has one. */
+export type CalloutLeader = { readonly tip: Point; readonly knee?: Point };
+
 export type CalloutGeom = {
   readonly kind: "callout";
   readonly tip: Point;
   /** The leader's one bend point (Survey's knee). Absent is a straight leader. */
   readonly knee?: Point;
+  /**
+   * Its other arrows, one note pointing at several things (AutoCAD's MLEADER Add leader). Each leaves
+   * the box edge nearest its own tip. Absent: the one arrow every Callout saved before has.
+   */
+  readonly more?: readonly CalloutLeader[];
   /**
    * A closet tag whose arrow aims into the room: the spot cables measure to, apart from the tip
    * (`closetTagPoint`). Absent: they measure to the tip.
@@ -425,6 +433,7 @@ export function geomPoints(geom: ShapeGeom): Point[] {
       return [
         geom.tip,
         ...(geom.knee ? [geom.knee] : []),
+        ...(geom.more ?? []).flatMap((leader) => (leader.knee ? [leader.tip, leader.knee] : [leader.tip])),
         geom.origin,
         { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn },
       ];
@@ -496,9 +505,9 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
       [corners[3]!, corners[0]!],
     ];
     if (geom.kind === "callout") {
-      const knee = calloutKnee(geom);
-      if (knee) segs.push([geom.tip, knee], [knee, calloutAnchor(geom)]);
-      else segs.push([geom.tip, calloutAnchor(geom)]);
+      for (const run of calloutLeaderRuns(geom)) {
+        for (let i = 0; i < run.length - 1; i += 1) segs.push([run[i]!, run[i + 1]!]);
+      }
     }
     return segs;
   }
@@ -515,6 +524,26 @@ export function calloutAnchor(geom: CalloutGeom): Point {
   const x = Math.min(Math.max(toward.xIn, geom.origin.xIn), geom.origin.xIn + geom.widthIn);
   const y = Math.min(Math.max(toward.yIn, geom.origin.yIn), geom.origin.yIn + geom.heightIn);
   return { xIn: x, yIn: y };
+}
+
+/**
+ * Every leader a Callout draws, each a run from its tip, through its bend point if it has one, to the
+ * box edge nearest that bend or tip: its first leader, then each of `more`. The desk, the PDF and
+ * picking all draw from this, so an extra arrow looks and picks the same as the first.
+ */
+export function calloutLeaderRuns(geom: CalloutGeom): Point[][] {
+  const { knee: _knee, more: _more, ...base } = geom;
+  return [geom, ...(geom.more ?? [])].map((leader) => {
+    const one: CalloutGeom = { ...base, tip: leader.tip, ...(leader.knee ? { knee: leader.knee } : {}) };
+    const knee = calloutKnee(one);
+    return knee ? [one.tip, knee, calloutAnchor(one)] : [one.tip, calloutAnchor(one)];
+  });
+}
+
+/** A Callout's extra arrows with every point moved by `map`, ready to spread into the moved Callout. */
+export function mapCalloutMore(geom: CalloutGeom, map: (point: Point) => Point): { more?: CalloutLeader[] } {
+  if (!geom.more?.length) return {};
+  return { more: geom.more.map((leader) => ({ tip: map(leader.tip), ...(leader.knee ? { knee: map(leader.knee) } : {}) })) };
 }
 
 /** Closer than this to the tip or inside the box, a bend point draws as a straight leader (Survey's bad-knee rule). */
@@ -851,6 +880,7 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
         ...geom,
         tip: scalePoint(geom.tip, origin),
         ...(geom.knee ? { knee: scalePoint(geom.knee, origin) } : {}),
+        ...mapCalloutMore(geom, (point) => scalePoint(point, origin)),
         ...(geom.measure ? { measure: scalePoint(geom.measure, origin) } : {}),
         origin: scalePoint(geom.origin, origin),
         widthIn: geom.widthIn * ratio,
@@ -938,7 +968,7 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
     heightIn: Math.max(MIN_SHAPE_IN, Math.abs(far.yIn - origin.yIn)),
   };
   if (geom.kind === "callout") {
-    return fitTextGeom({ ...geom, tip: map(geom.tip), ...(geom.knee ? { knee: map(geom.knee) } : {}), ...(geom.measure ? { measure: map(geom.measure) } : {}), ...box });
+    return fitTextGeom({ ...geom, tip: map(geom.tip), ...(geom.knee ? { knee: map(geom.knee) } : {}), ...mapCalloutMore(geom, map), ...(geom.measure ? { measure: map(geom.measure) } : {}), ...box });
   }
   // Widened by its W field or a side handle, a box Plot had grown to hold wrapped words comes back down to
   // them (hub, 2026-11-10: BOILER ROOM widened and the box stayed 1.9 in tall).
@@ -1663,6 +1693,7 @@ function parseGeom(value: unknown): ShapeGeom {
         tip: requirePoint(value.tip, "Callout tip"),
         ...(isRecord(value.knee) && Number.isFinite(value.knee.xIn) && Number.isFinite(value.knee.yIn) ? { knee: { xIn: value.knee.xIn as number, yIn: value.knee.yIn as number } } : {}),
         ...(isRecord(value.measure) && Number.isFinite(value.measure.xIn) && Number.isFinite(value.measure.yIn) ? { measure: { xIn: value.measure.xIn as number, yIn: value.measure.yIn as number } } : {}),
+        ...parseCalloutMore(value.more),
         origin,
         widthIn,
         heightIn,
@@ -1688,6 +1719,21 @@ function parseGeom(value: unknown): ShapeGeom {
     return parseDimensionGeom(value);
   }
   throw new Error("An Annotation's drawing is damaged.");
+}
+
+function finitePoint(value: unknown): Point | null {
+  return isRecord(value) && Number.isFinite(value.xIn) && Number.isFinite(value.yIn) ? { xIn: value.xIn as number, yIn: value.yIn as number } : null;
+}
+
+/** A Callout's extra arrows; an arrow whose tip is damaged is left out rather than losing the Callout. */
+function parseCalloutMore(value: unknown): { more?: CalloutLeader[] } {
+  if (!Array.isArray(value)) return {};
+  const more = value.flatMap((item: unknown): CalloutLeader[] => {
+    const tip = isRecord(item) ? finitePoint(item.tip) : null;
+    const knee = isRecord(item) ? finitePoint(item.knee) : null;
+    return tip ? [{ tip, ...(knee ? { knee } : {}) }] : [];
+  });
+  return more.length ? { more } : {};
 }
 
 export function parseShape(value: unknown): Shape {
@@ -1793,7 +1839,7 @@ export function stretchShape(shape: Shape, inside: (point: Point) => boolean, dx
     case "callout": {
       const boxed = inside(geom.origin) ? translateShape(shape, dxIn, dyIn) : shape;
       const g = boxed.geom as CalloutGeom;
-      return { ...boxed, geom: { ...g, tip: move(geom.tip), ...(geom.knee ? { knee: move(geom.knee) } : {}), ...(geom.measure ? { measure: move(geom.measure) } : {}) } };
+      return { ...boxed, geom: { ...g, tip: move(geom.tip), ...(geom.knee ? { knee: move(geom.knee) } : {}), ...mapCalloutMore(geom, move), ...(geom.measure ? { measure: move(geom.measure) } : {}) } };
     }
     case "rectangle":
     case "cloud": {
