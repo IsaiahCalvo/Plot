@@ -33,6 +33,7 @@ import {
   type SetTable,
 } from "./table.ts";
 import { findCableType, isExistingCable, type CableType } from "../cable-types.ts";
+import { readerSwapOnly } from "../door-takeover.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
@@ -99,6 +100,8 @@ export type CableRun = {
   readonly pathway: string;
   /** Furnished and pulled by others (the Typical's cable says so): no cable to buy. */
   readonly byOthers?: true;
+  /** Already in the walls: its Cable Type is marked existing, or its Device is a takeover door that keeps its wiring (KAL-699). */
+  readonly existing?: true;
   /**
    * A 70 V line that loops in from the speaker before it (paging-loop.ts): the amplifier channel and closet its zone
    * rides, which the AV and Paging Schedule names as its termination, while "To" names the speaker before it.
@@ -107,7 +110,7 @@ export type CableRun = {
 };
 
 /** What a row adds once its run and closet are known. */
-type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd" | "asked">;
+type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd" | "asked" | "existing">;
 
 /** The codes a composite Cable Type stands for ("L1, L2, L3, L4"), or null when it is a plain cable. */
 export function compositeParts(host: SetScheduleHost, code: string): string[] | null {
@@ -439,13 +442,16 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   // Cable already in the walls is bought and pulled by no one: a guess at its length says nothing, so the row
   // prints none, even where a drawn home run passes its Device (Clifton: three reused cables read 52 to 71 ft off a
   // route drawn for the new ones). A length he typed still shows (Alpine gap 20: six reused cables read 20 to 245 ft).
-  if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId))) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED };
-  if (typed === null) return where;
+  // A takeover door keeps the old panel's wiring and lands it on the new one: no new run (Mt Holly, KAL-699 gap 2: 285 ft estimates).
+  const reused = readerSwapOnly(device) || (!!run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId)));
+  const flag = reused ? { existing: true as const } : {};
+  if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && reused) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED, existing: true };
+  if (typed === null) return { ...where, ...flag };
   // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
   // A typed length answers the TBD a verify-in-field closet owes: Issue said "4 cables print TBD" beside 200 ft (Beaufort, hub job 111 gap 8).
   const { tbd: _owed, ...known } = where;
   void _owed;
-  return { ...known, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
+  return { ...known, ...flag, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
 }
 
 /** The Length of a cable whose closet is still to be found (a closet marked verify in field). */
@@ -551,7 +557,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : whole;
       return {
         ...base,
-        ...(atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(device, typical, cable ?? goes) ?? where),
+        ...(readerSwapOnly(device) ? where : atTheDevice(host, device, (cable ?? goes)?.home) ?? inTheDoorBox(device, typical, cable ?? goes) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
@@ -717,7 +723,7 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
-    ...(atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
+    ...(readerSwapOnly(device) ? {} : atTheDevice(host, device, cable.home) ?? inTheDoorBox(device, typical, cable)),
     code: cable.code,
     composite,
     tag: labelOf(cable, rule, device) ? cableTag(labelOf(cable, rule, device), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule, device))) : "",
@@ -949,9 +955,9 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
     run.length && device.placement.kind === "placed" && notToScale.has(device.placement.sheetId) && run.pathway !== TYPED_LENGTH && !(run.runId && typedRuns.has(run.runId)) && typedCableFeet(deviceField(device, "cableLength")) === null ? `${APPROX_MARK}${run.length}` : run.length || (run.tbd ? LENGTH_TBD : "");
   // Reused cable a row per Device, or none (Adelphi gap 10: 1,392 existing rows over 44 pages). `existingCables`.
   const mode = (host as { existingCables?: "device" | "off" }).existingCables;
-  // A leg of a reused composite (L1 of LX) is reused too (KAL-693: a kept door's reader cable).
-  const reused = (run: CableRun): boolean => isExistingCable(cableTypeOf(host, run.code)) || (!!run.composite && isExistingCable(cableTypeOf(host, run.composite)));
-  const reusedLeg = (run: CableRun): boolean => !!run.composite && !isExistingCable(cableTypeOf(host, run.code)) && isExistingCable(cableTypeOf(host, run.composite));
+  // A leg of a reused composite (L1 of LX) is reused too (KAL-693: a kept door's reader cable), and a takeover door's wiring (KAL-699).
+  const reused = (run: CableRun): boolean => run.existing === true || isExistingCable(cableTypeOf(host, run.code)) || (!!run.composite && isExistingCable(cableTypeOf(host, run.composite)));
+  const reusedLeg = (run: CableRun): boolean => !isExistingCable(cableTypeOf(host, run.code)) && (run.existing === true || (!!run.composite && isExistingCable(cableTypeOf(host, run.composite))));
   let hidden = 0;
   const hiddenDevices = new Set<string>();
   const rowsOf = (device: (typeof devices)[number]): SetRow[] => {

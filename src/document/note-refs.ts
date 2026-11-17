@@ -6,6 +6,8 @@ import { typicalCode, type Typical } from "./typicals.ts";
 import { sameBuilding } from "./closets.ts";
 import { deviceHome, type HomeHost } from "./closet-homes.ts";
 import { isWork } from "./device-status.ts";
+import { plansReuse } from "./reused-wiring.ts";
+import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { wallPageKeyOf, wallRide } from "./wall-fields/sheets.ts";
 import { pageOfFloor } from "./riser/riser-draw-links.ts";
 import type { RiserHost } from "./riser/riser-model.ts";
@@ -54,6 +56,20 @@ export const HOME_RUN_NOTE = "Home run each cable to the closet the Cable Schedu
  * tied into the existing system names no closet (NWR7, blind test 05: EDC's plans print no such note).
  */
 export const NO_HOME_RUN_NOTE = "Label both ends of each cable with its cable tag.";
+/**
+ * General note 1 on a plan whose cable is all already in the walls: takeover doors and reused drops (Mt Holly, KAL-699
+ * gap 13: "Home run each cable" on three schools where EDC lands the old wiring on new controllers). Mixed: both.
+ */
+export const REUSED_NOTE = "Existing cable stays in place. Re-terminate each cable on the new equipment the Cable Schedule names for it, and label both ends with the cable tag.";
+export const MIXED_REUSE_NOTE = "Home run each new cable to the closet the Cable Schedule names for it. Existing cable stays in place: re-terminate it on the new equipment the Cable Schedule names. Label both ends of each cable with its cable tag.";
+
+/** How much of the cable on the plan is reused, or null when the note has no plan or the plan has no cable. */
+function planReuse(host: NoteRefHost, from: NoteFrom | undefined): "all" | "some" | "none" | null {
+  const sheetId = (from as { readonly id?: string } | undefined)?.id;
+  const full = host as unknown as SetScheduleHost;
+  if (!sheetId || !full.cableTypes || !full.stencil) return null;
+  return plansReuse(full, (host.devices ?? []).filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId && isWork(device) && device.cable?.kind !== "none"));
+}
 
 /**
  * True when the plan holds Devices with cable and none of it lands in a closet whose place is known: every one runs
@@ -237,7 +253,10 @@ export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: st
 export function resolveNoteText(host: NoteRefHost, text: string, from?: NoteFrom): { text: string; bad: string[]; drafts: { token: string; sheet: string }[] } {
   // Plot's own general note 3 on a job with no riser page pointed at "the riser", a page the set never has
   // (hub, Rutgers Prep gap 11: reworded by hand on all three plans). It names the Cable Schedule instead.
+  const reuse = text.trim() === HOME_RUN_NOTE ? planReuse(host, from) : null;
+  if (reuse === "all") return { text: REUSED_NOTE, bad: [], drafts: [] };
   if (text.trim() === HOME_RUN_NOTE && noClosetRuns(host, from)) return { text: NO_HOME_RUN_NOTE, bad: [], drafts: [] };
+  if (reuse === "some") return { text: MIXED_REUSE_NOTE, bad: [], drafts: [] };
   if (text.trim() === RISER_NOTE && !resolveRef(host, "sheet", "riser", from).ok && !resolveRef(host, "sheet", "riser", from).draft && resolveRef(host, "sheet", "schedule:cable", from).ok) text = NO_RISER_NOTE;
   const bad: string[] = [];
   const drafts: { token: string; sheet: string }[] = [];

@@ -57,11 +57,9 @@ python3 -I $H/spots.py $W/doors.json $W/sheets.json $W                 # doors-r
 python3 -I $H/build-job.py $W                                         # 6 closets, 9 controllers, 46 doors
 q $P typical renumber "$J"                                            # A6, A28, B5 -> A1, A2, B1
 q $P closet land-all "$J"                                             # each controller's network drop on its closet switch
-# HAND: a takeover door ("Existing, reused (owner)") reuses its wiring, but its L cables print as new runs with
-# estimated lengths (and 250 ft reader warnings); every door here is one, so mark L existing job-wide.
-q $P cable edit "$J" L --existing yes
-# HAND: the calcs buy no Cat6 for controllers (the old Trove controllers' drops are reused); A1 is only on the ACPs.
-q $P cable edit "$J" A1 --existing yes
+# The calcs buy no Cat6 for the controllers: each new AC62 or AC42 takes the old Trove controller's network drop.
+# (The doors are takeovers, Hardware "Existing, reused (owner)": their wiring is existing door by door by itself.)
+q $P device status "$J" B01/ACP-1-01 B02/ACP-1-01 B02/ACP-1-02 B04/ACP-1-01 B04/ACP-1-02 ACP-1-03 ACP-1-04 ACP-1-05 ACP-1-06 new --reuse-cable
 # Licenses as the calcs buy them: a 3-year door license plus two 1-year licenses per door (HAND: Plot buys one term).
 q $P schedule licenses "$J" 3
 q $P bom add "$J" --item "License" --maker Verkada --part LIC-AC-1Y-CAP --description "1-Year Door License, Capacity Increase (two per door, after the 3-year license; EDC calc)" --qty 92 --system "Access Control" --where "Brainerd: 18, Folwell: 32, Holbein: 42"
