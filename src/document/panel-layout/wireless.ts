@@ -88,6 +88,8 @@ export const MERCURY_ADDRESSES = 64;
 export const VERKADA_GATEWAYS = 4;
 /** Gateways multi-dropped on one Mercury RS-485 reader port (LP1502 data sheet: up to 8 PIMs). */
 export const MERCURY_GATEWAYS = 8;
+/** Wireless locks one Verkada controller manages, on all its hubs together (AL54 FAQ; ENGAGE integration: "up to 16 wireless locks"). */
+export const VERKADA_WIRELESS_LOCKS = 16;
 /** Verkada controllers that take a PIM400-485. */
 export const VERKADA_WIRELESS = /^AC(12|41|42)$/;
 

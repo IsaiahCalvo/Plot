@@ -12,6 +12,7 @@ import { VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62, t
 import { zoneRoomsOf } from "../auto-location.ts";
 import { endEquipmentId, equipmentOf, runsOf, type LinkLists } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
+import { gatewayProductOf, VERKADA_GATEWAYS, VERKADA_WIRELESS, VERKADA_WIRELESS_LOCKS } from "./wireless.ts";
 
 /**
  * The job's doors and access control panels, and which panel each door lands
@@ -283,11 +284,18 @@ export function namedPanel(text: string, door: Device, panels: readonly JobPanel
   return hits.find((item) => buildingOf(item.device).toLowerCase() === home) ?? hits[0];
 }
 
-export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = [], closetOf: (device: Device) => string | null = () => null): Map<string, JobPanel> {
+export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = [], closetOf: (device: Device) => string | null = () => null, locksOf: (gateway: JobDoor) => number = () => 0): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
   const access = panels.filter((panel) => panel.family !== "lens");
   const used = new Map<JobPanel, number>();
-  const take = (panel: JobPanel) => used.set(panel, (used.get(panel) ?? 0) + 1);
+  // Verkada runs a controller with wireless locks in wireless mode: it takes no wired door (KAL-710, gap 1).
+  const gatewaysOn = new Map<JobPanel, JobDoor[]>();
+  const wiredOn = new Set<JobPanel>();
+  const take = (panel: JobPanel, door?: JobDoor) => {
+    used.set(panel, (used.get(panel) ?? 0) + 1);
+    if (door?.gateway) gatewaysOn.set(panel, [...(gatewaysOn.get(panel) ?? []), door]);
+    else if (door) wiredOn.add(panel);
+  };
   const free = (panel: JobPanel, n = 1) => (used.get(panel) ?? 0) + n <= roomFor(panel);
   const fixedOf = (door: JobDoor): JobPanel | undefined => {
     const landed = door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : undefined;
@@ -296,7 +304,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   // Doors he landed or named take their ports first.
   for (const door of doors) {
     const fixed = fixedOf(door);
-    if (fixed && !isIntercomDoor(door)) take(fixed);
+    if (fixed && !isIntercomDoor(door)) take(fixed, door);
   }
   const nearOf = (door: JobDoor) => [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
   /** The panel Plot would pick with every port free: on the plan by distance, else by building and floor. */
@@ -338,7 +346,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
         continue;
       }
       for (const door of pair) {
-        take(spot);
+        take(spot, door);
         out.set(door.id, spot);
       }
     }
@@ -347,13 +355,46 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   // hub job 137 gap 1: CR-1-01 on ACP-1-04 and its exit reader CR-1-12 on ACP-1-03). A door Plot places with an exit
   // reader Plot places looks for a panel with two free ports, as a man-trap pair does.
   const exitFor = new Map(doors.filter((door) => door.exitOf && auto.includes(door)).map((door) => [door.exitOf!, door] as const));
-  for (const door of byRegret(doors, auto, exitFor, access, closetOf)) {
+  /**
+   * Verkada's own rules for its controllers in one closet (KAL-710, Hoboken Jackson St gap 1): a controller with
+   * wireless locks on it runs in wireless mode and takes no wired door ("Wired and wireless locks cannot share the
+   * same controller", Verkada Wireless Lock FAQ; "While in Schlage mode, the ACU cannot control traditional wired
+   * doors", ENGAGE Wireless Lock Online Integration). A WH32 hub lands on an AC12 only ("The AL54 is exclusively
+   * compatible with the AC12 controller"); a PIM or GWE on an AC12, AC41 or AC42. One controller takes 4 hubs and
+   * 16 wireless locks. A gateway fills a controller that already has hubs while those numbers allow, then an AC12,
+   * so EDC's "3 WH32 on 2 AC12" lands 2 and 1; a wired door then takes a controller with no hubs.
+   * Undefined: no such pick (a Mercury panel, a door he named, no peer with room), and the old rules stand.
+   */
+  function verkadaPick(door: JobDoor, natural: JobPanel): JobPanel | undefined {
+    const sealed = (panel: JobPanel) => (panel.family === "verkada" || familyOfModel(panel.model) === "verkada") && SEALED.has(panel.model.trim().toUpperCase());
+    if (!sealed(natural)) return undefined;
+    const group = (panel: JobPanel) => closetOf(panel.device) ?? (panel.room || panel.device.id);
+    const peers = access.filter((panel) => sealed(panel) && group(panel) === group(natural) && isWork(panel.device) === isWork(natural.device));
+    const far = (panel: JobPanel) => distance(door.lead, panel.device);
+    const model = (panel: JobPanel) => panel.model.trim().toUpperCase();
+    if (door.gateway) {
+      const line = gatewayProductOf(door.wiring)?.line;
+      const mine = locksOf(door);
+      const fits = peers.filter((panel) => {
+        const on = gatewaysOn.get(panel) ?? [];
+        const locks = on.reduce((sum, one) => sum + locksOf(one), 0);
+        return (line === "vlink" ? model(panel) === "AC12" : VERKADA_WIRELESS.test(model(panel))) && !wiredOn.has(panel) && on.length < VERKADA_GATEWAYS && locks + mine <= VERKADA_WIRELESS_LOCKS;
+      });
+      const rank = (panel: JobPanel) => ((gatewaysOn.get(panel)?.length ?? 0) > 0 ? 0 : model(panel) === "AC12" ? 1 : 2);
+      return fits.sort((a, b) => rank(a) - rank(b) || far(a) - far(b))[0];
+    }
+    if (!gatewaysOn.has(natural) && free(natural)) return undefined;
+    return peers.filter((panel) => !gatewaysOn.has(panel) && free(panel)).sort((a, b) => far(a) - far(b))[0];
+  }
+  // Gateways choose first, so the controllers that take hubs are known before the wired doors fill the rest.
+  const turns = byRegret(doors, auto, exitFor, access, closetOf);
+  for (const door of [...turns.filter((one) => one.gateway), ...turns.filter((one) => !one.gateway)]) {
     if (out.has(door.id)) continue;
     const named = door.panelText.toLowerCase();
     let panel = fixedOf(door);
     const ownDoor = door.exitOf ? out.get(door.exitOf) : undefined;
     if (!panel && !named && ownDoor && free(ownDoor)) {
-      take(ownDoor);
+      take(ownDoor, door);
       out.set(door.id, ownDoor);
       continue;
     }
@@ -362,10 +403,10 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
       const near = natural(door);
       if (near && !(!isWork(door.lead) && isWork(near.device))) {
         const spot = roomy(door, near, 2) ?? (free(near) ? near : roomy(door, near, 1) ?? near);
-        take(spot);
+        take(spot, door);
         out.set(door.id, spot);
         if (free(spot)) {
-          take(spot);
+          take(spot, exit);
           out.set(exit.id, spot);
         }
         continue;
@@ -377,8 +418,10 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
       // (Whippany Actuation, hub job 95: five existing doors filled the new AC43, so the one new door could not land).
       if (panel && !isWork(door.lead) && isWork(panel.device)) continue;
       if (panel && !isIntercomDoor(door)) {
-        if (!free(panel)) panel = roomy(door, panel, 1) ?? panel;
-        take(panel);
+        const verkada = verkadaPick(door, panel);
+        if (verkada) panel = verkada;
+        else if (!free(panel)) panel = roomy(door, panel, 1) ?? panel;
+        take(panel, door);
       }
     }
     if (panel) out.set(door.id, panel);
