@@ -160,13 +160,13 @@ try {
   }
   // A DWG someone renamed .dxf still opens: Plot looks at the bytes, not the name.
   await page.locator("[data-underlay-file]").first().setInputFiles(path.join(bad, "renamed-plan.dxf"));
-  // A second plan on the Page asks whether to keep its scale.
+  // A second plan of another size asks whether to keep the scale; one of the same size goes straight on.
   const keep = page.getByRole("button", { name: /^(Keep|Place at) / });
-  const asked = await keep.first().waitFor({ timeout: 60000 }).then(() => true, () => false);
+  const asked = await keep.first().waitFor({ timeout: 15000 }).then(() => true, () => false);
   await shot(page, "12-dark-renamed-dxf");
   if (asked) await keep.first().click();
   await page.waitForTimeout(2500);
-  check(asked && planOf("Dwg Dark")?.underlay?.source?.fileName === "renamed-plan.dxf", `a DWG named .dxf still opens (${await toast(page)})`);
+  check(planOf("Dwg Dark")?.underlay?.source?.fileName === "renamed-plan.dxf", `a DWG named .dxf still opens (${await toast(page)})`);
   await shot(page, "13-dark-renamed-dxf-placed");
   await page.context().close();
 
