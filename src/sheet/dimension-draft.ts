@@ -6,6 +6,7 @@ import {
   type DimensionGeom,
   type DimensionLink,
 } from "../document/dimension.ts";
+import { angleFromLines } from "../document/dimension-figure.ts";
 import type { Point } from "../document/geom.ts";
 import { annotate, annotateModes } from "./annotate-state.ts";
 
@@ -22,6 +23,9 @@ import { annotate, annotateModes } from "./annotate-state.ts";
 export function draftDimension(cursor: Point | null, typedOffsetIn: number | null = null): DimensionGeom | null {
   const style = annotateModes.style;
   const base = { kind: "dimension" as const, ...style };
+  if (annotateModes.kind !== "length") {
+    return draftMeasure(cursor);
+  }
   if (annotate.chainLine && annotate.a && cursor) {
     const { angleRad, through } = annotate.chainLine;
     const u = dimensionDirection(annotate.a, cursor, angleRad);
@@ -40,6 +44,26 @@ export function draftDimension(cursor: Point | null, typedOffsetIn: number | nul
     offsetIn = (Math.sign(offsetIn) || -1) * typedOffsetIn;
   }
   return { ...base, a, b, angleRad, offsetIn, aLink: annotate.aLink, bLink: annotate.bLink };
+}
+
+/** An angle, radius or diameter at its place step, with the arc or words at `cursor`. */
+function draftMeasure(cursor: Point | null): DimensionGeom | null {
+  if (annotate.step !== "place" || !cursor) {
+    return null;
+  }
+  const base = { kind: "dimension" as const, ...annotateModes.style, angleRad: null, offsetIn: 0, aLink: null, bLink: null };
+  const kind = annotateModes.kind;
+  if (kind === "angle") {
+    const legs = annotate.lines ? angleFromLines(annotate.lines.a, annotate.lines.b, cursor) : annotate.vertex && annotate.a && annotate.b ? { vertex: annotate.vertex, a: annotate.a, b: annotate.b } : null;
+    return legs ? { ...base, measure: "angle", ...legs, at: cursor } : null;
+  }
+  const ring = annotate.ring;
+  if (!ring || kind === "length") {
+    return null;
+  }
+  const len = Math.hypot(cursor.xIn - ring.c.xIn, cursor.yIn - ring.c.yIn);
+  const u = len > 1e-9 ? { xIn: (cursor.xIn - ring.c.xIn) / len, yIn: (cursor.yIn - ring.c.yIn) / len } : { xIn: 1, yIn: 0 };
+  return { ...base, measure: kind, a: ring.c, b: { xIn: ring.c.xIn + u.xIn * ring.r, yIn: ring.c.yIn + u.yIn * ring.r }, at: cursor };
 }
 
 /** For the next link of a chain: the direction the first one settled on, and a point on its line. */

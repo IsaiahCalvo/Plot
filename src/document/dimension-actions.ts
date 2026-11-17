@@ -4,7 +4,9 @@ import {
   DEFAULT_DIMENSION_STYLE,
   DIMENSION_WEIGHT_IN,
   isDimensionEnds,
+  isDimensionMeasure,
   type DimensionGeom,
+  type DimensionMeasure,
   type DimensionLink,
   type DimensionStyle,
 } from "./dimension.ts";
@@ -30,13 +32,17 @@ export type DimensionAction =
       readonly aLink?: DimensionLink | null;
       readonly bLink?: DimensionLink | null;
       readonly style?: Partial<DimensionStyle>;
+      /** An angle, radius or diameter instead of a length (DimensionGeom). */
+      readonly measure?: DimensionMeasure;
+      readonly vertex?: Point;
+      readonly at?: Point;
     }
   | {
       readonly type: "setDimensionStyle";
       readonly sheetId: string;
       readonly shapeIds: readonly string[];
       /** `words`: the text override; an empty string clears it back to the length alone. */
-      readonly style: Partial<DimensionStyle> & { readonly offsetIn?: number; readonly words?: string };
+      readonly style: Partial<DimensionStyle> & { readonly offsetIn?: number; readonly words?: string; readonly roundDeg?: number };
     }
   | { readonly type: "unlinkDimension"; readonly sheetId: string; readonly shapeId: string };
 
@@ -66,6 +72,25 @@ function inView(sheet: Sheet, point: Point, label: string): Point {
   return checked;
 }
 
+/** The angle or radial parts of a new Dimension, checked. A length has none. */
+function measureOf(sheet: Sheet, input: Extract<DimensionAction, { type: "drawDimension" }>, a: Point, b: Point): Partial<DimensionGeom> {
+  if (input.measure === undefined) {
+    return {};
+  }
+  if (!isDimensionMeasure(input.measure)) {
+    throw new Error("Plot does not know that kind of Dimension");
+  }
+  const at = inView(sheet, input.at as Point, "Dimension place");
+  if (input.measure !== "angle") {
+    return { measure: input.measure, at };
+  }
+  const vertex = requirePoint(input.vertex, "Dimension corner");
+  if (distance(vertex, a) < 1e-4 || distance(vertex, b) < 1e-4) {
+    throw new Error("An angle needs two sides that leave its corner");
+  }
+  return { measure: "angle", vertex, at };
+}
+
 export function drawDimensionOn(sheet: Sheet, input: Extract<DimensionAction, { type: "drawDimension" }>): Sheet {
   refuseLocked(sheet);
   const a = inView(sheet, input.a, "Dimension start");
@@ -74,6 +99,7 @@ export function drawDimensionOn(sheet: Sheet, input: Extract<DimensionAction, { 
     throw new Error("A Dimension needs two different points");
   }
   const geom: DimensionGeom = {
+    ...measureOf(sheet, input, a, b),
     kind: "dimension",
     a,
     b,
@@ -108,7 +134,9 @@ export function setDimensionStyleOn(sheet: Sheet, input: Extract<DimensionAction
     const offsetIn = input.style.offsetIn === undefined ? shape.geom.offsetIn : requireFinite(input.style.offsetIn, "Dimension offset");
     const { words: was, ...rest } = shape.geom;
     const words = input.style.words === undefined ? was : cleanDimensionWords(input.style.words);
-    return { ...shape, geom: { ...rest, ...cleanStyle(input.style, shape.geom), offsetIn, ...(words ? { words } : {}) } };
+    const step = input.style.roundDeg;
+    const roundDeg = typeof step === "number" && step > 0 && step <= 15 ? { roundDeg: step } : {};
+    return { ...shape, geom: { ...rest, ...cleanStyle(input.style, shape.geom), offsetIn, ...(words ? { words } : {}), ...roundDeg } };
   });
   if (!found) {
     throw new Error("That Dimension is not on this Page");

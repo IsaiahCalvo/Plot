@@ -1207,32 +1207,44 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   let doc = document;
   const spots = closetSpotsOf(closet).filter((spot) => allSheets(doc).some((sheet) => sheet.id === spot.sheetId));
   // A riser tag (Mt Vernon gap 8) stays one when it is moved; asked for, it must stand on another floor of the closet's building.
-  const riser = riserAsked ?? spots.some((spot) => spot.sheetId === sheetId && spot.riser === true);
-  // On a Sheet of several floors (floor-areas.ts) the tag stands on the floor of its spot.
-  const spotWas = spots.find((spot) => spot.sheetId === sheetId);
-  const plainSize = at ? closetSpotSize(closet, closetSpotPt(doc), closetSpotText(closet)) : null;
-  const tagAt = at && plainSize ? { xIn: at.xIn + plainSize.widthIn / 2, yIn: at.yIn + plainSize.heightIn / 2 } : spotWas ? closetTagPoint(requireSheet(doc, sheetId).shapes.find((shape) => shape.id === spotWas.shapeId)) : null;
   const onSheet = requireSheet(doc, sheetId);
+  const pointOf = (spot: { readonly shapeId: string }) => closetTagPoint(onSheet.shapes.find((shape) => shape.id === spot.shapeId));
+  // On a Sheet of several floors (floor-areas.ts) the tag stands on the floor of its spot, and the closet may have a
+  // tag on each floor's part: its own tag on its floor, a riser tag on another (Bellmawr B01, blind test 02 round 3:
+  // Burke's basement riser moved the MDF's first-floor tag). The tag here is the one on the same floor as the new spot.
+  const plainSize = at ? closetSpotSize(closet, closetSpotPt(doc), closetSpotText(closet)) : null;
+  const asked = at && plainSize ? { xIn: at.xIn + plainSize.widthIn / 2, yIn: at.yIn + plainSize.heightIn / 2 } : null;
+  const floorKey = (p: { readonly xIn: number; readonly yIn: number }) => { const here = sheetAtSpot(onSheet, p); return `${here.buildingFloor}|${(here.building ?? "").trim().toLowerCase()}`; };
+  const sameFloor = (spot: { readonly shapeId: string }): boolean => {
+    if (!hasFloorAreas(onSheet) || !asked) return true;
+    const point = pointOf(spot);
+    return !point || floorKey(point) === floorKey(asked);
+  };
+  const here = (spot: { readonly sheetId: string; readonly shapeId: string }): boolean => spot.sheetId === sheetId && sameFloor(spot);
+  // With no new spot, or a plain tag asked for, the tag already on this Sheet is the one that moves.
+  const spotWas = spots.find(here) ?? (asked && riserAsked === true ? undefined : spots.find((spot) => spot.sheetId === sheetId && (!asked || spot.riser !== true)));
+  const riser = riserAsked ?? (spotWas?.riser === true);
+  const tagAt = asked ?? (spotWas ? pointOf(spotWas) : null);
   const target = tagAt ? sheetAtSpot(onSheet, tagAt) : onSheet;
   const otherBuilding = !!closet.building?.trim() && !!target.building?.trim() && !sameBuildingName(closet.building, target.building);
   if (riser && (otherBuilding || target.buildingFloor === closet.buildingFloor)) {
     throw new PlotDocumentError(`A riser tag goes on a plan of another floor of ${closet.name}'s building, where the riser passes; ${drawingNumber(sheetId)} is ${otherBuilding ? "another building" : `${closet.name}'s own floor`}.`);
   }
   // A tag left on a plan of another floor or building (the closet moved) moves with this one, as before.
-  const gone = spots.filter((spot) => only || spot.sheetId === sheetId || tagIsAway(closet, requireSheet(doc, spot.sheetId), spot));
+  const gone = spots.filter((spot) => only || (spot.sheetId === sheetId ? spot === spotWas || (asked !== null && here(spot)) || (!riser && spot.riser !== true) : tagIsAway(closet, requireSheet(doc, spot.sheetId), spot)));
   // Words moved apart with no new spot: the tag on this Sheet keeps the spot it had, so no length moves.
-  const was = label && !at ? spots.find((spot) => spot.sheetId === sheetId) : undefined;
+  const was = label && !at ? spotWas : undefined;
   const held = was ? closetTagPoint(requireSheet(doc, sheetId).shapes.find((shape) => shape.id === was.shapeId)) : null;
   const words = riser ? riserSpotText(closet, target) : closetSpotText(closet);
   const size = closetSpotSize(closet, closetSpotPt(doc), words);
   const spotAt = held ? { xIn: held.xIn - size.widthIn / 2, yIn: held.yIn - size.heightIn / 2 } : at;
   if (label && !spotAt) throw new PlotDocumentError("Put the closet's tag on this Page first, or give the closet's spot too.");
   for (const spot of gone) doc = updateSheet(doc, spot.sheetId, withoutShape(requireSheet(doc, spot.sheetId), spot.shapeId), now);
-  const before = spots.find((spot) => spot.sheetId === sheetId);
+  const before = spotWas;
   const from = before ? closetTagPoint(requireSheet(document, sheetId).shapes.find((shape) => shape.id === before.shapeId)) : null;
   const made = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, spotAt, closetSpotPt(doc), label, label ? knee : undefined, label ? aim : undefined, label ? labelWidthIn : undefined, words));
   // The tag redrawn on its own Sheet keeps its Shape id, so a script or a link that holds the id still finds it (look pass 16).
-  const sameId = gone.find((spot) => spot.sheetId === sheetId)?.shapeId;
+  const sameId = spotWas && gone.includes(spotWas) ? spotWas.shapeId : undefined;
   const drawn = sameId ? { shapeId: sameId, sheet: { ...made.sheet, shapes: made.sheet.shapes.map((shape) => (shape.id === made.shapeId ? { ...shape, id: sameId } : shape)) } } : made;
   // A drawn route that ended on the old spot ends on the new one: its length is read from its points, and
   // a moved closet left both St Leos home runs stopping at the old place (hub, 2026-11-12).
@@ -4403,6 +4415,7 @@ function applyActionCore(input: {
       }));
     case "addLayer":
     case "deleteLayer":
+    case "mergeLayer":
     case "moveLayer":
     case "setLayerColor":
     case "setLayerPrint":

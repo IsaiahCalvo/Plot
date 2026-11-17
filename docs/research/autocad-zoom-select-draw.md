@@ -510,6 +510,35 @@ point with DIMBASELINE.
   `DCO` (`DIMCONTINUE`) go on from it, as AutoCAD does with the last one.
   The first point's link carries to every Dimension in the run.
 
+## Angle, radius and diameter dimensions (2026-11-17, KAL-749)
+
+AutoCAD's DIMANGULAR, DIMRADIUS and DIMDIAMETER. In the Dimension bar,
+the three buttons after Linear and Aligned pick them, or type `DAN`
+(`DIMANGULAR`), `DRA` (`DIMRADIUS`) or `DDI` (`DIMDIAMETER`). Press the
+lit one again, or Single, Linear or Aligned, to go back to a length.
+
+- **Angle.** Click two lines (Shape lines or the floor plan's own), then
+  place the arc. Two crossing lines make four corners; the one the arc
+  sits in is the one measured, as in AutoCAD. Or click bare paper for the
+  corner, then a point on each side; an arc placed outside those sides
+  measures the angle outside them (over 180°). The text is in degrees,
+  rounded to 1° unless Properties › Round to says 0.5°, 0.1° or 0.01°.
+  Use it for a camera's field of view or an angled corridor.
+- **Radius and diameter.** Click a Circle or an Arc, then place the
+  words. Outside the circle they hang off a leader with its arrow at the
+  circle; inside, they sit on the line from the center (radius) or across
+  the circle (diameter). They read `R 4'-0"` and `Ø 8'-0"` on a scaled
+  Page, and a small cross marks the center.
+- **Editing.** Each is one undo step. Words (`<> TYP.`) work as on a
+  length, with `<>` as the angle or the R / Ø value. Grips move the corner,
+  the sides and the arc (an angle), or the center, the circle and the words.
+- **Where it lives.** Saved as an optional `measure` (`angle`, `radius`,
+  `diameter`) with `vertex` and `at` on the Dimension; a job without it
+  opens as before, and a kind a newer Plot writes is left out on open.
+  One figure (`src/document/dimension-figure.ts`, geometry ported from
+  CADCraft) feeds the desk, the issued PDF and the DXF, where the angle's
+  arc is a real ARC.
+
 ## More Measure modes (2026-11-17, KAL-749)
 
 AutoCAD's MEASUREGEOM measures an angle, keeps a running area total, and
@@ -626,3 +655,29 @@ AutoCAD's `FIND` dialog with Replace, in Plot's Find box.
   as Find does, and the box moves to the plan's top right so the hit is in
   view. Model: `src/document/text-replace.ts`; box: `src/sheet/find-ui.ts`,
   `src/sheet/find-replace-ui.ts`, marks `src/sheet/find-replace.ts`.
+
+## Merge Layers, draw order by kind, copy with base point (2026-11-17, KAL-749)
+
+- **Merge Layers** (`LAYMRG`). A Layer's ⋯ menu › Merge into…, or type
+  `LAYMRG` (it starts on the Layer of what you picked). Pick the Layer it
+  goes into. Every Shape, route and Block on it, on every Page, moves over,
+  the Layer is deleted, and saved Layer sets forget it. One undo step.
+  Plot's own Layers can take things in but can't be merged away
+  (`mergeLayer` in `src/document/layer-actions.ts`,
+  `src/sheet/layer-merge.ts`). Deleting a Layer now also sends its routes
+  on and drops it from saved sets.
+- **Words to front** (`TEXTTOFRONT`) and **Hatches to back**
+  (`HATCHTOBACK`), in the right-click Arrange menu, picked or not. Every
+  Text box, Callout and Dimension on the Page goes above the other
+  Annotations, or every hatch under them, each keeping its own order.
+  Shapes on a locked Layer stay put. One undo step each (`orderKindOn` in
+  `src/document/edit-arrange.ts`). Plot already paints Text boxes and
+  Dimension words over other Annotations on the desk and on paper, so
+  Words to front mostly shows on Callout leaders and in exports; Hatches
+  to back shows at once.
+- **Copy with base point** (`COPYBASE`). Pick, type `COPYBASE`, click the
+  base point (snaps work). Ctrl+V then puts that point under the pointer.
+  **Paste at point** (`PASTEAT`, or the right-click menu) shows the copy
+  on the pointer and drops its base point where you click; with a plain
+  copy it holds the copy by its middle. Esc stops either one
+  (`src/sheet/copy-base.ts`, `pasteShift` in `src/document/edit-arrange.ts`).

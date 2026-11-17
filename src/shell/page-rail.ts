@@ -310,7 +310,7 @@ export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
   const card = pageCardParts(document, sheet);
   const front = frontRailParts(document, sheet);
   const underlay = sheet.viewport.underlay;
-  const underlayRows = underlay ? underlayRowsHtml(sheet) : sheet.kind === "plan" ? ppKit.row("Underlay", ppKit.stat("None", "Place floor plan puts a PDF or a picture here")) : "";
+  const underlayRows = underlay ? underlayRowsHtml(sheet) : sheet.kind === "plan" ? ppKit.row("Underlay", ppKit.stat("None", "Place floor plan puts a PDF, a DXF or a picture here")) : "";
   // A page he draws: one section, with In the set in it. A page Plot draws: its card, then the name.
   const main = card.generated
     ? `${card.main.replace("<div class=\"pp-body\">", `<div class="pp-body">${sheetRows(document, sheet)}`)}`

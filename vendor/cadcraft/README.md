@@ -1,6 +1,6 @@
 # CADCraft curve geometry (ported)
 
-Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, a Callout's extra arrows and the DXF writer port single algorithms, with their tests, from [CADCraft](https://github.com/storytold/cadcraft) (v0.6.2), MIT OR Apache-2.0, Copyright (c) 2026 the ArtCraft Team and the CADCraft contributors. Plot uses it under MIT (see `LICENSE`). No CADCraft code ships as-is: each piece below was rewritten in TypeScript in Plot's paper inches, and each ported file starts with a header line naming its source.
+Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, a Callout's extra arrows, the DXF writer and the DXF floor plan reader port single algorithms, with their tests, from [CADCraft](https://github.com/storytold/cadcraft) (v0.6.2), MIT OR Apache-2.0, Copyright (c) 2026 the ArtCraft Team and the CADCraft contributors. Plot uses it under MIT (see `LICENSE`). No CADCraft code ships as-is: each piece below was rewritten in TypeScript in Plot's paper inches, and each ported file starts with a header line naming its source.
 
 | Plot file | CADCraft source |
 |---|---|
@@ -17,7 +17,15 @@ Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, a Callout's ex
 | `src/document/snap.ts` (`apparentHits` only) | `crates/engine/src/snap.rs` (Apparent Intersection, `mode::APP`); tracking ports are in `vendor/cadcraft-snap-tracking/README.md` |
 | `src/document/layer-sets.ts` | `crates/engine/src/cmd/layer.rs` (`run_state_save`, `run_state_restore`, `run_state_rename`, `run_state_delete`, `restore_layers`) |
 | `src/document/dxf-out.ts` | `crates/io/src/dxf_write.rs` and `dxf_write/{sections,layout,common,entity,objects}.rs` (the R2000 file skeleton: header, tables, the root dictionary and layouts, handles) |
+| `src/document/dimension-figure.ts` | `crates/render/src/dim/variants.rs` (`draw_angular`, `draw_radius_or_diameter`), `crates/engine/src/cmd/annotate/angular.rs` (the quadrant a two-line DIMANGULAR measures) |
 | `src/shell/command-history.ts` | `crates/ui-egui/src/cmdline.rs` (the command line's history, stepped by Up and Down) |
+| `src/document/dxf-tags.ts` | `crates/dxf/src/lib.rs` (`parse_ascii`, `unescape_unicode`, `sections`, `records`) |
+| `src/document/dxf-read.ts` | `crates/io/src/dxf_read.rs` (`read`, `header`, `tables` for layers, `parse_entities`, the INSERT arm with MINSERT) |
+| `src/document/dxf-entities.ts` | `crates/io/src/dxf_read.rs` (`entity`: LINE, CIRCLE, ARC, ELLIPSE, LWPOLYLINE, SOLID, LEADER, and the mirrored-OCS rules) |
+| `src/document/dxf-text.ts` | `crates/io/src/dxf_read.rs` (`text_from`, the MTEXT arm), `crates/io/src/dxf_read/mtext_dxf.rs` (`decode_contents`) |
+| `src/document/dxf-spline.ts` | `crates/io/src/dxf_read.rs` (the SPLINE arm), `crates/geom/src/spline.rs` (`Spline::eval`) |
+| `src/document/dxf-hatch.ts` | `crates/io/src/dxf_read.rs` (`hatch`: the boundary loops only) |
+| `src/document/dxf-geom.ts` | `crates/geom` (bulge arcs, `Ellipse`) |
 
 ## Path array (ARRAYPATH)
 
@@ -47,5 +55,18 @@ Right-click a page tab and choose Export as DXF… to save a drawn Page as a DXF
 - The floor plan, title block, Notes, Markers and view cones are not in the file. Plot says so, and a note at the drawing's foot repeats it.
 
 Files: `src/document/dxf-out.ts` (the writer), `dxf-shapes.ts`, `dxf-devices.ts`, `dxf-page.ts`, `src/sheet/dxf-export.ts`. Tests: `test/dxf-export.test.ts`.
+
+## Open a DXF floor plan
+
+Place floor plan takes a `.dxf` as well as a PDF or a picture: pick it, or drop it on the Viewport. `plot sheet plan <job> B01 --file /full/path/plan.dxf` does the same from the command line.
+
+- Plot reads the DXF's model space and draws it as a one-page PDF of thin black lines and words, named for the DXF. From there it is a PDF plan like any other: Faded and Color, opacity, Set scale, snapping to the plan's own lines, saved in the PLT, and printed when you Issue.
+- The PDF is drawn at a standard scale and stores it, the way AutoCAD's plot to PDF does. A scale note in the drawing's own words ("SCALE: 1/8" = 1'-0"") wins. Without one, Plot takes the largest architect's scale at which the drawing fits an ANSI D sheet (36 x 24 in less an inch round), then an engineer's scale for a big site. Place floor plan then offers the largest standard scale that fits the Viewport, as for any scaled PDF.
+- Units come from the DXF ($INSUNITS). A file that does not say is read in inches (millimeters when it says it is metric), and Plot says so: set the scale off two points if the size looks wrong.
+- Layers that are off, frozen or set not to plot stay out, and so does paper space. Blocks are drawn in place, nested, scaled, turned and mirrored. Hatches show their outline only. Colors are not kept: the plan draws black, like an architect's PDF.
+- Plot opens text DXF, R12 to 2018. A binary DXF or a DWG gets "Plot opens text DXF files. Save it from CAD as DXF (not binary or DWG) and try again." A DXF with lines only on a layout says it has nothing in model space.
+- A huge file stops at 250,000 lines and 25,000 words and says so. A stray shape far off the plan (an old block a mile away) is left out, so it can't shrink the floor to a dot, and Plot says how many.
+
+Files: `src/document/dxf-read.ts` (the reader) and its helpers `dxf-tags.ts`, `dxf-entities.ts`, `dxf-text.ts`, `dxf-spline.ts`, `dxf-hatch.ts`, `dxf-geom.ts`, `dxf-extents.ts`; `src/document/dxf-to-pdf.ts` and `dxf-pdf-text.ts` (the PDF); `src/sheet/dxf-plan.ts` (the desk). Tests: `test/dxf-read.test.ts`, `test/dxf-to-pdf.test.ts`, fixture `test/fixtures/dxf/room-feet.dxf`. On screen: `node scripts/dxf-plan-walk.mjs <out dir>` places the fixture, snaps a Line to its wall corners, issues the set and tries a binary DXF, a DWG named .dxf, an empty file and a layout-only DXF, in light and dark.
 
 Tests ported with them: `test/curve-geom.test.ts`, `test/fillet-curves.test.ts`, `test/curve-actions.test.ts`, `test/snap-curves.test.ts`. Path array's own tests: `test/edit-path-array.test.ts`, `test/agent-cli-path-array.test.ts`. Array with rows: `test/edit-grid-array.test.ts`, `test/agent-cli-grid-array.test.ts`. Plot's own tests for the Layer sets and the command history: `test/layer-sets.test.ts`, `test/command-history.test.ts`.

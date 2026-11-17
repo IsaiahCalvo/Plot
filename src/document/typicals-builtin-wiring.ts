@@ -11,6 +11,7 @@ import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandRe
 import { DOOR_STRIKE } from "./typical-gen/presets/door-strike.ts";
 import { DOOR_RIM_STRIKE } from "./typical-gen/presets/door-rim-exit.ts";
 import { DOOR_RIM_OPERATOR } from "./typical-gen/presets/door-rim-operator.ts";
+import { DOOR_MERCURY_GATE } from "./typical-gen/presets/door-mercury-gate.ts";
 import { EDC_Q5, EDC_Q6 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_S3 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { swapDevices } from "./typical-gen/presets/camera-swap.ts";
@@ -187,6 +188,32 @@ export const BUILTIN_A37: Typical = {
   defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }, { cableTypeId: cableTypeIdFor("E1"), count: 1 }] },
   library: { id: "lib-door-a37", version: 1 },
   wiring: DOOR_RIM_OPERATOR,
+};
+
+/**
+ * A38: a pedestrian gate on a dry-relay panel (Mercury, i-PRO MonitorCast), its electrified lock by the fencing
+ * contractor (City of Linden Municipal Garage, ClickUp job 173 gap 2): A33's MT11 and lock run, a GRI 4460A gate
+ * contact, no exit device and no REX, as EDC's gate add-on buys it.
+ */
+export const BUILTIN_A38: Typical = {
+  ...BUILTIN_A33,
+  id: "lib-door-a38",
+  number: 38,
+  subtitle: "Card Reader Gate, Electrified Gate Lock by Others on the Lock Power Supply, Gate Contact, No REX",
+  parts: [
+    { key: 1, description: "Gate Position Contact, Surface Mount, Aluminum, Closed Loop", maker: "GRI", partNumber: "4460A", byOthers: false },
+    { key: 2, description: "Multi-Technology Mullion Card Reader", maker: "Schlage", partNumber: "MT11", byOthers: false },
+    part(3, "Electrified Gate Lock, 12/24 VDC, from the fencing contractor", true),
+    part(4, "Junction Box", true),
+  ],
+  operation: {
+    ingress: "Valid card read switches the lock power supply's output and releases the gate's lock.",
+    egress: "Free egress by the gate's own hardware (by the fencing contractor). No request-to-exit.",
+    fireAlarm: "The gate's lock stays as its maker set it (fail-safe or fail-secure), by the fencing contractor.",
+  },
+  notes: ["Cable Label: xx-Floor Number, yy-Device Number.", ...(DOOR_MERCURY_GATE.notes?.paragraphs.slice(3) ?? [])],
+  library: { id: "lib-door-a38", version: 1 },
+  wiring: DOOR_MERCURY_GATE,
 };
 
 /** B6: a maglock door on a dry-relay panel (Mercury, AMAG, i-PRO), the lock on a lock supply output (Linden PAL, hub job 97). */

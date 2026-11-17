@@ -1,4 +1,4 @@
-import { rs485Links, rs485Words } from "../riser/riser-rs485.ts";
+import { rs485Links, rs485OnRiser, rs485Words, subpanelController } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
@@ -106,6 +106,11 @@ export type CableRun = {
   /** Already in the walls: its Cable Type is marked existing, or its Device is a takeover door that keeps its wiring (KAL-699). */
   readonly existing?: true;
   /**
+   * Reused cable with no length: how far Plot reckons its new landing is, so Issue can say when the old wire cannot reach
+   * it (blind test 01, round 3 bug 6: the gym door's old wire to a new panel a floor up, about 425 ft). The row prints no length.
+   */
+  readonly reachFt?: number;
+  /**
    * A 70 V line that loops in from the speaker before it (paging-loop.ts): the amplifier channel and closet its zone
    * rides, which the AV and Paging Schedule names as its termination, while "To" names the speaker before it.
    */
@@ -115,7 +120,7 @@ export type CableRun = {
 };
 
 /** What a row adds once its run and closet are known. */
-type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd" | "asked" | "existing">;
+type Where = Pick<CableRun, "closet" | "length" | "feet" | "pathway" | "tbd" | "asked" | "existing" | "reachFt">;
 
 /** The codes a composite Cable Type stands for ("L1, L2, L3, L4"), or null when it is a plain cable. */
 export function compositeParts(host: SetScheduleHost, code: string): string[] | null {
@@ -275,6 +280,9 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
     const amp = amplifierOf(host, device);
     return amp ? words.replace(/^amplifier\b/i, amp) : words;
   }
+  // A subpanel enclosure's RS-485 lands on its controller (Linden, job 173 gap 3).
+  const head = !words ? subpanelHead(host, device) : null;
+  if (head) return isExisting(head) ? `${head.name} (existing), field verify` : head.name;
   // A switch home: the switch the Patching Schedule or the closet names. A panel's own network cable
   // (no Typical to name its home) goes to its closet's switch too (St Leos gap 2).
   if (/switch|poe/i.test(words) || (!words && blockOf(host, device)?.figure === "acp")) {
@@ -450,7 +458,7 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   // A takeover door keeps the old panel's wiring and lands it on the new one: no new run (Mt Holly, KAL-699 gap 2: 285 ft estimates).
   const reused = readerSwapOnly(device) || (!!run?.cableTypeId && isExistingCable(findCableType(host.cableTypes, run.cableTypeId)));
   const flag = reused ? { existing: true as const } : {};
-  if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && reused) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED, existing: true };
+  if (typed === null && !cableLengthTbd(deviceField(device, "cableLength")) && reused) return { closet: where.closet, length: "", feet: null, pathway: EXISTING_NOT_MEASURED, existing: true, ...(where.feet !== null ? { reachFt: where.feet } : {}) };
   if (typed === null) return { ...where, ...flag };
   // A route he drew keeps its name in Pathway; an estimate's words would be false beside a typed length.
   // A typed length answers the TBD a verify-in-field closet owes: Issue said "4 cables print TBD" beside 200 ft (Beaufort, hub job 111 gap 8).
@@ -466,7 +474,8 @@ const TBD_TYPED = "Length to be verified in field";
 function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   // Landed on a Device out on the plan, or patched to one (the Sentry on a solar pole): it terminates
   // there, not in the closet the Device would home to, and measures to it (Camden gap 6).
-  const onDevice = homeDeviceOf(host, device, run);
+  // A subpanel enclosure's RS-485 runs to its controller and measures to it, as a pole's run to its solar unit.
+  const onDevice = homeDeviceOf(host, device, run) ?? subpanelHead(host, device);
   if (onDevice) {
     const location = deviceField(onDevice, "location").trim();
     const measured = run?.lengthFt === undefined ? deviceHomeFeet(host, device, onDevice) : null;
@@ -623,6 +632,15 @@ function lensInputHead(host: SetScheduleHost, device: Device): Device | null {
 function lensLanding(host: SetScheduleHost, device: Device) {
   if (!isStrobe(lensRole(host, device))) return null;
   return lensLandings(() => lensDevices(host), host.devices).get(device.id) ?? null;
+}
+
+/**
+ * The controller a subpanel enclosure's own RS-485 run goes to: a Trove of MR52s out on the plan, wired from the old
+ * Trove (Linden, job 173 gap 3). Null between two closets, where the riser carries the run, and for anything else.
+ */
+function subpanelHead(host: SetScheduleHost, device: Device): Device | null {
+  const head = subpanelController(host as never, device);
+  return head && !rs485OnRiser(host as never, device, head) ? head : null;
 }
 
 /**
@@ -877,7 +895,9 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   // A Verkada alarm bus run already names the board before it, terminal and all ("BE-1-01 RS-485 OUT", Mountainside gap 4):
   // it keeps those words and only counts as a leg of the bus.
   if (chain?.kind === "bus" && run.to.trim()) return { ...run, feed: { to: link.feed, closet: run.closet }, ...measured };
-  return { ...run, to: link.prev.name, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
+  // Off a splitter Device the row names the output too, "SPL-1-02 OUTPUT 1" (hub job 174 gap 4).
+  const to = chain?.out ? `${link.prev.name} ${chain.out}` : link.prev.name;
+  return { ...run, to, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
 }
 
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {

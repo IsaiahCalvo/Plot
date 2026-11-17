@@ -1,6 +1,7 @@
-import { DIMENSION_ROUND_IN, DIMENSION_TEXT_PT, DIMENSION_WORDS_MAX, dimensionLayout, type DimensionEnds, type DimensionGeom, type DimensionStyle } from "../document/dimension.ts";
+import { DIMENSION_ROUND_DEG, DIMENSION_ROUND_IN, DIMENSION_TEXT_PT, DIMENSION_WORDS_MAX, type DimensionEnds, type DimensionGeom, type DimensionStyle } from "../document/dimension.ts";
+import { dimensionMeasured } from "../document/dimension-figure.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
-import { decimalFractions, formatDimensionLength, formatFeetInchesFraction } from "../document/dimension-format.ts";
+import { decimalFractions, formatFeetInchesFraction } from "../document/dimension-format.ts";
 import { parseTypedLength } from "../sheet/canvas-feedback.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -37,13 +38,20 @@ function select(attrs: string, label: string, options: readonly { value: string;
 const ENDS: readonly [DimensionEnds, string][] = [["arrow", "Arrows"], ["tick", "Ticks"], ["dot", "Dots"]];
 const ROUND_WORD = (step: number): string => (step >= 1 ? "1 in" : `1/${Math.round(1 / step)} in`);
 
-function styleRows(style: DimensionStyle, target: string): string {
+function styleRows(style: DimensionStyle, target: string, roundDeg: number | null = null): string {
+  const round =
+    roundDeg === null
+      ? select(`data-dim-style="roundIn" ${target}`, "Round to", DIMENSION_ROUND_IN.map((step) => ({ value: String(step), label: ROUND_WORD(step), on: Math.abs(style.roundIn - step) < 1e-9 })))
+      : select(`data-dim-style="roundDeg" ${target}`, "Round to", DIMENSION_ROUND_DEG.map((step) => ({ value: String(step), label: `${step}°`, on: Math.abs(roundDeg - step) < 1e-9 })));
   return [
     row("Text", select(`data-dim-style="textPt" ${target}`, "Text size", DIMENSION_TEXT_PT.map((pt) => ({ value: String(pt), label: `${pt} pt`, on: style.textPt === pt })))),
     row("Ends", select(`data-dim-style="ends" ${target}`, "Ends", ENDS.map(([value, label]) => ({ value, label, on: style.ends === value })))),
-    row("Round to", select(`data-dim-style="roundIn" ${target}`, "Round to", DIMENSION_ROUND_IN.map((step) => ({ value: String(step), label: ROUND_WORD(step), on: Math.abs(style.roundIn - step) < 1e-9 })))),
+    row("Round to", round),
   ].join("");
 }
+
+/** What the Properties row calls the number, by what the Dimension measures. */
+const MEASURE_WORD = { angle: "Angle", radius: "Radius", diameter: "Diameter" } as const;
 
 function tieWord(geom: DimensionGeom): string {
   if (geom.aLink && geom.bLink) {
@@ -76,20 +84,20 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
   const target = `data-dim-shape="${esc(shape.id)}"`;
   const selection = row("Layer", layerSelectHtml(document, shape.layerId, [{ kind: "shape", id: shape.id }], true));
   const scale = sheetScale(sheet);
-  const offset = row("Offset", dimensionOffsetFieldHtml(geom.offsetIn, scale, target));
-
-  const length = formatDimensionLength(dimensionLayout(geom).lengthIn, scale, geom.roundIn);
+  // An angle or a radius has no offset: its arc or leader is where he placed it.
+  const offset = geom.measure ? "" : row("Offset", dimensionOffsetFieldHtml(geom.offsetIn, scale, target));
+  const length = dimensionMeasured(geom, scale);
   const unlink = geom.aLink || geom.bLink
     ? `<button type="button" class="pp-join" data-dim-unlink ${target} title="Let go of the Annotations it is tied to" aria-label="Unlink">${icon("unlock", 14)}</button>`
     : "";
   const props = [
-    row("Length", `<span class="pp-static num">${esc(length)}</span>`),
+    row(geom.measure ? MEASURE_WORD[geom.measure] : "Length", `<span class="pp-static num">${esc(length)}</span>`),
     row("Words", dimensionWordsFieldHtml(geom.words, target)),
-    scale ? "" : `<p class="pp-note">No Drawing Scale on this Page, so this reads paper inches.</p>`,
+    scale || geom.measure === "angle" ? "" : `<p class="pp-note">No Drawing Scale on this Page, so this reads paper inches.</p>`,
     // With nothing to unlink it reads as plain words, as Length does, not as a field.
     row("Linked", unlink ? `<div class="pp-joined"><span class="pp-static">${tieWord(geom)}</span>${unlink}</div>` : `<span class="pp-static">${tieWord(geom)}</span>`),
   ].join("");
-  return `${section("selection", "Selection", selection, `<span class="pp-kind">Dimension</span>`)}${section("style", "Style", styleRows(geom, target) + offset)}${section("properties", "Properties", props)}<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-delete-selected]">${icon("trash", 14)}Delete</button></div>`;
+  return `${section("selection", "Selection", selection, `<span class="pp-kind">${geom.measure ? `${MEASURE_WORD[geom.measure]} dimension` : "Dimension"}</span>`)}${section("style", "Style", styleRows(geom, target, geom.measure === "angle" ? (geom.roundDeg ?? 1) : null) + offset)}${section("properties", "Properties", props)}<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-delete-selected]">${icon("trash", 14)}Delete</button></div>`;
 }
 
 export function nextDimensionHtml(): string {
@@ -100,9 +108,9 @@ function sheetIdOnDesk(): string {
   return (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
 }
 
-function readStyle(field: HTMLSelectElement): Partial<DimensionStyle> | null {
+function readStyle(field: HTMLSelectElement): (Partial<DimensionStyle> & { roundDeg?: number }) | null {
   const key = field.dataset.dimStyle;
-  if (key === "textPt" || key === "roundIn") {
+  if (key === "textPt" || key === "roundIn" || key === "roundDeg") {
     const value = Number(field.value);
     return Number.isFinite(value) && value > 0 ? { [key]: value } : null;
   }

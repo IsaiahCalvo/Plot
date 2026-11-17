@@ -13,7 +13,7 @@ import { armFrom, armMidBetween, armPointFilter, armSnapOverride, armTempTrack, 
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
 import { recentBoost, rememberCommand } from "./command-history.ts";
 import { setMode } from "../sheet/edit-state.ts";
-import { startDimensionRun } from "../sheet/dimension-run.ts";
+import { startDimensionKind, startDimensionRun } from "../sheet/dimension-run.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -69,7 +69,13 @@ function toolCommands(): Command[] {
   }));
 }
 
-const extra: Command[] = [];
+/**
+ * Commands other modules add. `var`, not `const`: some of those modules sit in an
+ * import cycle with this file and register while it is still loading, and a
+ * `const` would throw there ("Cannot access 'extra' before initialization").
+ */
+// eslint-disable-next-line no-var
+var extra: Command[] | undefined;
 
 /** The job's own things by name (find-commands.ts): Devices by tag, closets by name. `main.ts` provides it. */
 let finder: ((query: string) => FoundCommand[]) | null = null;
@@ -82,11 +88,12 @@ export function registerFinder(find: (query: string) => FoundCommand[]): void {
 
 /** `main.ts` adds the few verbs only it can run (title block, select all). */
 export function registerCommand(command: Command): void {
-  const at = extra.findIndex((item) => item.id === command.id);
+  const list = (extra ??= []);
+  const at = list.findIndex((item) => item.id === command.id);
   if (at >= 0) {
-    extra.splice(at, 1, command);
+    list.splice(at, 1, command);
   } else {
-    extra.push(command);
+    list.push(command);
   }
 }
 
@@ -114,6 +121,10 @@ export function allCommands(): Command[] {
     { id: "tool:patharray-measure", label: "Path array by spacing", icon: "pathArray", key: "ME", alias: "ME", words: "measure along path every spacing", run: () => { setMode("patharray", "spacing"); armTool.peek()?.("patharray"); }, enabled: () => armTool.peek() !== null },
     // AutoCAD's DIMCONTINUE and DIMBASELINE: Dimension in Chained or Baseline, from the picked Dimension.
     { id: "tool:dimension-chained", label: "Chained dimension", icon: "dimension", key: "DCO", alias: "DIMCONTINUE", words: "continue chain string dimension", run: () => startDimensionRun("chained"), enabled: () => armTool.peek() !== null },
+    // AutoCAD's DIMANGULAR, DIMRADIUS and DIMDIAMETER: the Dimension command set to that kind.
+    { id: "tool:dimension-angular", label: "Angle dimension", icon: "dimension", key: "DAN", alias: "DIMANGULAR", words: "angular angle degrees dimension", run: () => startDimensionKind("angle"), enabled: () => armTool.peek() !== null },
+    { id: "tool:dimension-radius", label: "Radius dimension", icon: "dimension", key: "DRA", alias: "DIMRADIUS", words: "radius circle arc dimension", run: () => startDimensionKind("radius"), enabled: () => armTool.peek() !== null },
+    { id: "tool:dimension-diameter", label: "Diameter dimension", icon: "dimension", key: "DDI", alias: "DIMDIAMETER", words: "diameter circle arc dimension", run: () => startDimensionKind("diameter"), enabled: () => armTool.peek() !== null },
     { id: "tool:dimension-baseline", label: "Baseline dimension", icon: "dimension", key: "DBA", alias: "DIMBASELINE", words: "baseline stacked dimension from first point", run: () => startDimensionRun("baseline"), enabled: () => armTool.peek() !== null },
     // AutoCAD's single object snaps, typed at a point prompt: END, MID, INT ... for the next point only.
     ...SNAP_OVERRIDES.map((o): Command => ({
@@ -169,7 +180,7 @@ export function allCommands(): Command[] {
     // The right panel's Next card, by its own words: "next" or "access panel" finds the step it offers now.
     // With the keys alone the card was some forty Tabs from the plan (keys-only walk, fault 43).
     ...nextStepCommand(),
-    forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf image import" }),
+    forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf dxf cad image import" }),
     forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
     forward("notes-frame", "Keynotes frame", "notes", "[data-add-notes]", { key: "N", words: "notes frame" }),
     forward("marker", "Keynote", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk marker balloon bubble" }),
@@ -241,7 +252,7 @@ export function allCommands(): Command[] {
     { id: "object-track", label: "Snap tracking on or off", icon: "crosshair", words: "object snap tracking otrack line up", key: keyText("object-track"), run: toggleObjectTrack },
     { id: "polar-track", label: "Polar tracking on or off", icon: "draftingCompass", words: "polar tracking angle guides", key: keyText("polar-track"), run: togglePolarTrack },
     { id: "ortho", label: "Ortho on or off", icon: "draftingCompass", words: "ortho orthogonal square horizontal vertical orthomode", key: keyText("ortho"), run: toggleOrtho },
-    ...extra,
+    ...(extra ?? []),
   ];
 }
 

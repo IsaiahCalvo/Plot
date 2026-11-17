@@ -888,6 +888,14 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     if (!users.length || [...typedItems].some((item) => cell.typed.test(item))) continue;
     parts.set(`${cell.maker.toLowerCase()}\u0000${cell.part.toLowerCase()}`, { maker: cell.maker, part: cell.part, description: cell.words, qty: Math.ceil((users.length * cell.per) / cell.pack), codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
+  // A Nyquist head end (V17) stands its controller, preamp, I/O controller and ATA on two 1U shelves in its cabinet, as
+  // its elevation draws them. EDC sells them as LENSSHELF1, "Standard EDC Rack Mount Shelf. Supports 4 devices max": two
+  // a school on Amity's paging quote (2025-05-27), and EDC's answer lists "Shelf, Quantity 2 - LENSSHELF1" (blind test
+  // 04, PAGING Bethany p3; paging-design.md 4a). A typed LENSSHELF line stands instead.
+  const shelved = devices.filter((device) => isWork(device) && (() => { const typical = typicalOf(host, device); return !!typical && libraryCodeOf(typical) === "V17"; })());
+  if (shelved.length && ![...typedItems].some((item) => /^LENSSHELF/.test(item)) && ![...parts.values()].some((entry) => /^LENSSHELF/i.test(entry.part.trim()))) {
+    parts.set("edc\u0000lensshelf1", { maker: "EDC", part: "LENSSHELF1", description: "Rack Shelf, 1U, holds up to 4 devices (two in each Nyquist head end cabinet)", qty: 2 * shelved.length, codes: new Set(shelved.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(shelved.map((device) => device.id)), systems: new Set<BomSystem>(shelved.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
   // Each new LENS head end (LENS IP or LENS-2) takes what EDC's LENS calculator lists with it (Lavallette 131 gap 2, New
   // Hanover 127 gap 7: all by bom add): its 1500a UPS and wall shelf, the non-Mitel phone tie (a lockdown extension),
   // the paging tie when the job pages, and the access control tie when it has doors. A typed line of the same part stands.
@@ -1073,10 +1081,22 @@ const CUT_MAX_FT = 400;
 const BOX_FT = 1000;
 const HALF_FT = 500;
 const FIBER = /fiber|fibre|optic|\bOM\d|\bOS\d|single.?mode|multimode/i;
+/**
+ * A cable sold only on its maker's spool says so in its Cable Type: "1/2 in Plenum, 500 ft spool". It is bought in
+ * whole spools, never cut (Demarest ERCES, hub job 174: EDC's Nov 10 BOM buys Wilson's 952003 and 952006 coax as
+ * "[500 ft spool]", one 952006 spool for a 130 ft donor run).
+ */
+const SPOOL = /\b(\d{3,5})\s*(?:ft|')\s*(?:spool|reel)s?\b/i;
 
 /** "; order 9 boxes of 1000 ft", "; order 300 ft, cut length" (a composite: "; order 1 reel of 1000 ft and 1 of 500 ft") once every run is measured (ClickUp rebuild gap 32). */
 export function boxesText(entry: { runs: number; feet: number; measured: number; legsOpen?: number }, words: string, reel = false): string {
   if (entry.measured !== entry.runs || (entry.legsOpen ?? 0) > 0 || entry.feet <= 0 || FIBER.test(words)) return "";
+  const spool = reel ? null : SPOOL.exec(words);
+  if (spool && Number(spool[1]) > 0) {
+    const size = Number(spool[1]);
+    const n = Math.ceil(entry.feet / size);
+    return `; order ${n} spool${n === 1 ? "" : "s"} of ${size} ft`;
+  }
   if (!reel) {
     const cut = Math.ceil(entry.feet / CUT_STEP_FT) * CUT_STEP_FT;
     if (cut <= CUT_MAX_FT) return `; order ${cut} ft, cut length`;
@@ -1427,7 +1447,7 @@ function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGr
 function licenseGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const rows = licenseLines(host, devices).map((line): SetRow => ({
     deviceIds: [...line.ids],
-    cells: [[...line.codes].sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), `${line.ids.size} Block${line.ids.size === 1 ? "" : "s"}`],
+    cells: [[...line.codes].filter(Boolean).sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), `${line.ids.size} Block${line.ids.size === 1 ? "" : "s"}`],
   }));
   return { heading: "Licenses", rows: bySystem(rows, 1) };
 }

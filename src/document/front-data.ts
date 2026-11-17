@@ -2,12 +2,12 @@ import type { Layer } from "./layers.ts";
 import { deviceSite } from "./closet-homes.ts";
 import { unnamedZones } from "./systems/paging-zones.ts";
 import { abbreviationMeaning, abbreviationsInSet, orderAbbreviations } from "./abbreviations.ts";
-import { blockPlainName, isBlockCode, titleWords } from "./block-words.ts";
-import { cellularBlockWord } from "./systems/cellular.ts";
+import { blockPlainName, blockWord, isBlockCode, titleWords } from "./block-words.ts";
+import { cellularBlockWord, CELLULAR_WORDS } from "./systems/cellular.ts";
 import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
-import { deviceField, findBlock, spotToConfirm, type Device, type Series, type Stencil } from "./device.ts";
+import { deviceField, findBlock, spotToConfirm, type Block, type Device, type Series, type Stencil } from "./device.ts";
 import { isWork, statusOf, type DeviceStatus } from "./device-status.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { deviceSymbol, isHornDevice, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
@@ -371,6 +371,9 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
       // A camera always says its kind, side and model, as Schneider names a symbol by what it is: "Fixed camera,
       // interior (CD53)" beside "Bullet camera, exterior (CB53-E)", never a Block's "Verkada CD53" (UI audit 19).
       if (/^camera/.test(parts.id)) return words(key);
+      // A public safety BDA draws the booster's symbol but is no cell signal amplifier (Demarest ERCES, hub job 174).
+      const cell = parts.id === "booster" ? cellularBlockWord(host, block) : null;
+      if (cell && cell !== CELLULAR_WORDS.booster) return cell;
       const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.plotName)) && !horns.get(key);
       if (!plain) return words(key);
       return row.code && row.plotName === row.code ? SYMBOL_WORDS[parts.id] : row.plotName;
@@ -511,9 +514,22 @@ export function labeling(host: FrontHost): Labeling | null {
   const series = [...new Map(used.map((block) => [block.seriesId, host.stencil.series.find((item) => item.id === block.seriesId)])).values()].filter((item): item is Series => Boolean(item));
   if (series.length === 0) return null;
   const types = new Map<string, string>();
+  const under = new Map<string, Block[]>();
   for (const block of used) {
     const prefix = host.stencil.series.find((item) => item.id === block.seriesId)?.pieces.find((piece) => piece.kind === "text");
-    if (prefix?.kind === "text" && !types.has(prefix.value)) types.set(prefix.value, abbreviationMeaning(prefix.value) || rowName.get(block.id) || block.name);
+    if (prefix?.kind !== "text") continue;
+    under.set(prefix.value, [...(under.get(prefix.value) ?? []), block]);
+    if (!types.has(prefix.value)) types.set(prefix.value, abbreviationMeaning(prefix.value) || rowName.get(block.id) || block.name);
+  }
+  // Two Blocks under one prefix name it by what they share: LENS-2 and LENS-3 both tag LENS, and the key read
+  // "LENS LENS-2" on a job whose other school has a LENS-3 (Amity, blind test round 3 gap 4).
+  for (const [code, blocks] of under) {
+    if (abbreviationMeaning(code)) continue;
+    const meanings = [...new Set(blocks.map((block) => rowName.get(block.id) || block.name))];
+    if (meanings.length < 2) continue;
+    const figures = new Set(blocks.map((block) => block.figure));
+    const shared = figures.size === 1 ? blockWord({ name: code, figure: blocks[0]!.figure }, code) : "";
+    types.set(code, shared && shared !== code ? shared : meanings.join(", "));
   }
   const bubbleHost = { devices: host.devices, typicals: host.typicals, cableTypes: host.cableTypes, tagStyle: host.tagStyle };
   const bubble = bubblesOn(bubbleHost);

@@ -10,9 +10,13 @@ import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
 import { tagTakenBy } from "../tag-buildings.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
-import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
+import type { CableSpec as WiringCable, PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
+import { exitReaderWiring } from "../exit-readers.ts";
+import { homeRunItems } from "../door-ends.ts";
+import { cableSpecText } from "../device-links.ts";
 import {
+  bubbleCable,
   bubbleCableText,
   homeRuns,
   homeText,
@@ -80,6 +84,8 @@ export type AccessDoor = {
   readonly door: string;
   /** An intercom on a door Typical (A9): the intercom is the door's own controller, with no panel (bughunt 15). */
   readonly own?: true;
+  /** A door's second reader, its "Exit" point: its reader alone, the door's row has the rest (blind test 01, round 3 bug 4). */
+  readonly exit?: true;
 };
 
 /** The Door Schedule's doors: each lead Device with the hardware the plan gives it. */
@@ -111,7 +117,7 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   for (const exit of exits) {
     const at = doors.findIndex((door) => door.lead.id === exit.exitOf);
     if (at < 0) continue;
-    doors.splice(at + 1, 0, { lead: exit.lead, members: [exit.lead], reader: exit.lead.name, contact: "", rex: "", door: `${doors[at]!.door} Exit` });
+    doors.splice(at + 1, 0, { lead: exit.lead, members: [exit.lead], reader: exit.lead.name, contact: "", rex: "", door: `${doors[at]!.door} Exit`, exit: true });
   }
   // A Verkada intercom door (A9) is an access point too, with its strike, contact and REX, though no
   // panel takes it: I01 left the clinic's lobby door out (bughunt 15).
@@ -379,9 +385,16 @@ function builtIns(part: PartSpec, parts: readonly PartSpec[]): string[] {
   return [...(/\bcard reader\b/i.test(words) && !has("cardReader") ? ["CR"] : []), ...(/\bREX\b/.test(words) && !has("rex") ? ["REX"] : [])];
 }
 
+/** An exit reader's Cables cell: its bubble less the door's own cables ("LX", not "LX, D1X, E1X"). */
+function exitCableText(host: SetScheduleHost, reader: Device): string {
+  const spec = bubbleCable(host, reader);
+  const items = homeRunItems(host, reader, spec.kind === "list" ? spec.items : [], true);
+  return items.length > 0 ? cableSpecText({ kind: "list", items }, host.cableTypes).split(",").join(", ") : bubbleCableText(host, reader);
+}
+
 /** "CR(T1),DC(T1),REX(T1),LU(T1)": the door Typical's hardware, else the tags on the plan. */
-function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
-  const wiring = firstOf(door, (device) => typicalOf(host, device)?.wiring ?? null) || null;
+function deviceListText(host: SetScheduleHost, door: AccessDoor, exitWiring?: TypicalSpec): string {
+  const wiring = exitWiring ?? (firstOf(door, (device) => typicalOf(host, device)?.wiring ?? null) || null);
   const codes = (wiring?.parts ?? []).flatMap((part) => {
     const code = HARDWARE_CODE[part.kind];
     if (!code) return [];
@@ -443,8 +456,10 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
   // A Verkada intercom door (A2, A9) on the plan's door rows is still its own controller: no ACP (Hillsdale 9).
   if (door.own || onOwnController(host, door)) return ownControllerRow(host, door);
   const panel = panelFor(host, door.lead);
-  const cables = doorCables(host, door);
-  const parts = lockParts(host, door);
+  // An exit reader's row is its reader: its reader cable, no lock, contact or REX (the Termination Schedule's "D-1-01 Exit").
+  const exitWiring = door.exit ? exitReaderWiring(typicalOf(host, door.lead)?.wiring) : undefined;
+  const cables = exitWiring ? exitWiring.cables.filter((cable) => !cable.inBox && !cable.inRack && !cable.from) : doorCables(host, door);
+  const parts = exitWiring ? [] : lockParts(host, door);
   const room = firstOf(door, (device) => locationOf(device, host));
   return {
     deviceIds: door.members.map((device) => device.id),
@@ -455,14 +470,14 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       floorLabel(door.lead.buildingFloor),
       room,
       boardName(landingOf(host, door)) || gatewayOf(host, door) || (panel && isExisting(panel) ? (newBoardOn(host, panel) ? `New ${newBoardOn(host, panel)}, field verify` : "Existing, field verify") : ""),
-      deviceListText(host, door),
-      firstOf(door, (device) => bubbleCableText(host, device)),
+      deviceListText(host, door, exitWiring),
+      exitWiring ? exitCableText(host, door.lead) : firstOf(door, (device) => bubbleCableText(host, device)),
       partnerBoardText(host, boardText(cables, landingOf(host, door)), partners.get(door.lead.id)),
       lockPowerText(cables, landingOf(host, door)),
       devicePowerText(landingOf(host, door)),
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
-      lockTypeText(host, door, cables, parts),
-      fireText(host, door, cables, parts),
+      exitWiring ? "" : lockTypeText(host, door, cables, parts),
+      exitWiring ? "" : fireText(host, door, cables, parts),
       existingPanelNote(withRelayNote(host, door, withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id)))), panel, panel ? newBoardOn(host, panel) : ""),
       door.lead.name,
       sheetOf(door.lead),

@@ -1,4 +1,5 @@
 import { requireFinite, requirePoint, type Point } from "./geom.ts";
+import { dimensionFigure, figureOutline, figureSegments } from "./dimension-figure.ts";
 
 /**
  * A Dimension: a Shape that states the distance between two points, drawn the
@@ -20,6 +21,18 @@ export type DimensionLink =
   | { readonly kind: "mid"; readonly shapeId: string; readonly index: number }
   | { readonly kind: "device"; readonly deviceId: string };
 
+/**
+ * What a Dimension measures besides a length (AutoCAD's DIMANGULAR, DIMRADIUS,
+ * DIMDIAMETER). Missing means a length, so every job from before reads as one.
+ */
+export type DimensionMeasure = "angle" | "radius" | "diameter";
+
+export const DIMENSION_MEASURES: readonly DimensionMeasure[] = ["angle", "radius", "diameter"];
+
+export function isDimensionMeasure(value: unknown): value is DimensionMeasure {
+  return value === "angle" || value === "radius" || value === "diameter";
+}
+
 export type DimensionGeom = {
   readonly kind: "dimension";
   readonly a: Point;
@@ -40,6 +53,17 @@ export type DimensionGeom = {
    * the length alone; old jobs have no such field.
    */
   readonly words?: string;
+  /**
+   * Missing: the length from `a` to `b`. "angle": the angle at `vertex`
+   * between the rays out to `a` and `b`, its arc drawn through `at`.
+   * "radius" and "diameter": a circle centered on `a` passing through `b`,
+   * the leader running out to the words at `at`.
+   */
+  readonly measure?: DimensionMeasure;
+  readonly vertex?: Point;
+  readonly at?: Point;
+  /** An angle's rounding step in degrees (AutoCAD's DIMADEC); missing is 1°. */
+  readonly roundDeg?: number;
 };
 
 export type DimensionStyle = Pick<DimensionGeom, "textPt" | "ends" | "roundIn">;
@@ -50,6 +74,7 @@ export const DEFAULT_DIMENSION_STYLE: DimensionStyle = { textPt: 8, ends: "arrow
 export const DEFAULT_DIMENSION_OFFSET_IN = 0.35;
 export const DIMENSION_WEIGHT_IN = 0.008;
 export const DIMENSION_WORDS_MAX = 80;
+export const DIMENSION_ROUND_DEG = [1, 0.5, 0.1, 0.01] as const;
 
 /** Words as saved: trimmed, capped, and undefined when empty so the field stays out of the PLT. */
 export function cleanDimensionWords(value: unknown): string | undefined {
@@ -191,6 +216,9 @@ export function dimensionTextWidthIn(text: string, textPt: number): number {
 
 /** The strokes a Dimension paints, as segments: the dimension line and both extension lines. */
 export function dimensionSegments(geom: DimensionGeom): [Point, Point][] {
+  if (geom.measure) {
+    return figureSegments(dimensionFigure(geom, ""));
+  }
   const layout = dimensionLayout(geom);
   const out: [Point, Point][] = [[layout.lineA, layout.lineB]];
   if (layout.extA) {
@@ -203,7 +231,10 @@ export function dimensionSegments(geom: DimensionGeom): [Point, Point][] {
 }
 
 /** Every point a Dimension covers, text included, so its box holds all of it. */
-export function dimensionOutline(geom: DimensionGeom, text = dimensionWordsText("00'-00 0/0\"", geom.words)): Point[] {
+export function dimensionOutline(geom: DimensionGeom, text = dimensionWordsText(geom.measure === "angle" ? "000.0°" : geom.measure ? "R 00'-00 0/0\"" : "00'-00 0/0\"", geom.words)): Point[] {
+  if (geom.measure) {
+    return figureOutline(dimensionFigure(geom, text), text, geom.textPt);
+  }
   const layout = dimensionLayout(geom);
   const rad = (layout.textDeg * Math.PI) / 180;
   const r = { xIn: Math.cos(rad), yIn: Math.sin(rad) };
@@ -224,6 +255,10 @@ export function dimensionOutline(geom: DimensionGeom, text = dimensionWordsText(
 
 /** Carry a Dimension through any affine move of the page: move, turn, flip, scale. */
 export function mapDimension(geom: DimensionGeom, map: (point: Point) => Point): DimensionGeom {
+  if (geom.measure) {
+    // Every part is a point, so any move of the page carries it whole.
+    return { ...geom, a: map(geom.a), b: map(geom.b), ...(geom.vertex ? { vertex: map(geom.vertex) } : {}), ...(geom.at ? { at: map(geom.at) } : {}) };
+  }
   const layout = dimensionLayout(geom);
   const a = map(geom.a);
   const b = map(geom.b);
@@ -277,6 +312,34 @@ export function isDimensionEnds(value: unknown): value is DimensionEnds {
   return value === "arrow" || value === "tick" || value === "dot";
 }
 
+/**
+ * A saved Dimension of a kind this Plot does not know (a newer Plot's). The
+ * reader leaves it out rather than drawing it as a length or refusing the job.
+ */
+export function isUnknownDimension(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const geom = (value as { geom?: unknown }).geom;
+  if (typeof geom !== "object" || geom === null) {
+    return false;
+  }
+  const g = geom as Record<string, unknown>;
+  return g.kind === "dimension" && g.measure !== undefined && !isDimensionMeasure(g.measure);
+}
+
+function parseMeasure(value: Record<string, unknown>): Pick<DimensionGeom, "measure" | "vertex" | "at" | "roundDeg"> {
+  if (!isDimensionMeasure(value.measure)) {
+    return {};
+  }
+  const at = requirePoint(value.at, "Dimension place");
+  const roundDeg = typeof value.roundDeg === "number" && value.roundDeg > 0 && value.roundDeg <= 15 ? { roundDeg: value.roundDeg } : {};
+  if (value.measure === "angle") {
+    return { measure: "angle", vertex: requirePoint(value.vertex, "Dimension corner"), at, ...roundDeg };
+  }
+  return { measure: value.measure, at };
+}
+
 /** Read a Dimension back out of a PLT. Missing style reads as the default; bad points refuse. */
 export function parseDimensionGeom(value: Record<string, unknown>): DimensionGeom {
   const a = requirePoint(value.a, "Dimension start");
@@ -298,5 +361,6 @@ export function parseDimensionGeom(value: Record<string, unknown>): DimensionGeo
     aLink: parseLink(value.aLink),
     bLink: parseLink(value.bLink),
     ...(words ? { words } : {}),
+    ...parseMeasure(value),
   };
 }

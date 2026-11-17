@@ -226,7 +226,7 @@ function upsLoad(out: SystemFinding[], host: SystemHost, amps: readonly Device[]
     const carries = HEAD_UPS_A + (addedVa * 0.8) / 120;
     if (amperes <= carries) continue;
     const what = addedVa > 0 ? `the head end's 1500 VA UPS and the ${fmt(addedVa, 0)} VA you added carry about ${fmt(carries, 0)} A at 80%` : `the head end's 1500 VA UPS carries about ${fmt(HEAD_UPS_A, 0)} A at 80%`;
-    out.push(finding(P, "warn", "ups", `${tagList(onUps)} plug into the UPS and draw ${fmt(amperes)} A; ${what}. Add a UPS sized for the amplifiers (\`plot gear add\` in their closet), or plug them into building power and change their note.`, onUps));
+    out.push(finding(P, "warn", "ups", `${tagList(onUps)} plug into the UPS and draw ${fmt(amperes)} A; ${what}. Add a UPS sized for the amplifiers in their closet (\`plot gear add <job> <closet> UPSE\` buys one more of EDC's 1500 VA LENSUPS1500), or plug them into building power and change their note.`, onUps));
   }
 }
 

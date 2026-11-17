@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "./device.ts";
-import type { TypicalPart } from "./typicals.ts";
+import type { Typical, TypicalPart } from "./typicals.ts";
 
 /**
  * What of a door stays on a retrofit: its reader, lock, contact or REX is existing and kept, and the new controller lands
@@ -100,4 +100,32 @@ export function keepsRow(device: Pick<Device, "fields">, part: Pick<TypicalPart,
 export function keptSentence(device: Pick<Device, "fields">): string {
   const words = KEPT_PARTS.filter((part) => keptParts(device).has(part)).map((part, index) => (index === 0 || part === "rex" ? KEPT_WORDS[part] : KEPT_WORDS[part].toLowerCase()));
   return words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}
+
+/** The kept part a wiring part is, by its kind; null for a box, a power supply or anything else. */
+function wiringPartRole(kind: string): KeptPart | null {
+  if (kind === "cardReader" || kind === "intercom") return "reader";
+  if (kind === "doorContact") return "contact";
+  if (kind === "rex" || kind === "pushButton") return "rex";
+  if (kind === "lock" || kind === "strike" || kind === "maglock" || kind === "exitDevice" || kind === "powerTransfer") return "lock";
+  return null;
+}
+
+/**
+ * Whether a door's kept cable keeps this cable code. A home run always stays (the old wire to the controller is reused
+ * even for a new lock: Lopatcong MS, EDC p.1 "with existing wiring"). A door-local leg that starts in the junction box
+ * (B5's D1 to the push button, E1 to the motion sensor) stays only when every part it reaches stays: a new maglock or
+ * push button gets new wire from the box (blind test 01, round 3 bug 2).
+ */
+export function keptCableKeeps(kept: ReadonlySet<KeptPart>, typical: Pick<Typical, "wiring"> | null | undefined, code: string): boolean {
+  const wiring = typical?.wiring;
+  const want = code.trim().toUpperCase();
+  const legs = (wiring?.cables ?? []).filter((cable) => cable.code.trim().toUpperCase() === want);
+  if (!wiring || legs.length === 0 || legs.some((cable) => !cable.inBox && !cable.from)) return true;
+  const kinds = new Map(wiring.parts.map((part) => [part.id, part.kind as string]));
+  const roles = legs.flatMap((cable) => [...cable.conductors.flatMap((wire) => wire.to.map((end) => end.part)), ...(cable.plugTo ? [cable.plugTo.split(":")[0]!] : [])]).flatMap((id) => {
+    const role = wiringPartRole(kinds.get(id) ?? "");
+    return role ? [role] : [];
+  });
+  return roles.length === 0 || roles.every((role) => kept.has(role));
 }
