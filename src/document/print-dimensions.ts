@@ -1,4 +1,4 @@
-import { dimensionEndMarks, dimensionLayout, type DimensionGeom } from "./dimension.ts";
+import { dimensionEndMarks, dimensionLayout, dimensionWordsText, type DimensionGeom } from "./dimension.ts";
 import { formatDimensionLength } from "./dimension-format.ts";
 import type { Point } from "./geom.ts";
 import { isLayerHidden } from "./layers.ts";
@@ -84,7 +84,7 @@ export function printDimension(page: PdfPageBuilder, sheet: Sheet, geom: Dimensi
       page.lineWidthIn(style.weightIn);
     }
   }
-  const text = formatDimensionLength(layout.lengthIn, printScaleOf(sheet), geom.roundIn);
+  const text = dimensionWordsText(formatDimensionLength(layout.lengthIn, printScaleOf(sheet), geom.roundIn), geom.words);
   rotatedText(page, { at: o(layout.textAt), deg: layout.textDeg, text, sizePt: geom.textPt, color: style.color });
   page.restore();
 }

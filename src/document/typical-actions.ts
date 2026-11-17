@@ -15,7 +15,7 @@ import {
 import { BLOCK_SYMBOL, FIGURE_IDS, defaultStencil, type Block, type Device, type FigureId, type Stencil } from "./device.ts";
 import { addBlockToStencil } from "./block-add.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
-import { libraryCodeOf, withTypeRefs } from "./typical-numbers.ts";
+import { libraryCodeOf, libraryCopyEdited, withTypeRefs } from "./typical-numbers.ts";
 import { WiringError, type WiringEdit } from "./typical-wiring.ts";
 import { applyWiringEdit } from "./typical-wiring-edit.ts";
 import { parseWiring } from "./typical-wiring-parse.ts";
@@ -382,10 +382,18 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
     case "setBlockDefaultTypical": {
       if (!host.stencil.blocks.some((block) => block.id === action.blockId)) throw new TypicalActionError("That Block is not in this Template");
       if (action.typicalId) requireTypical(host, action.typicalId);
+      const was = host.stencil.blocks.find((block) => block.id === action.blockId)?.defaultTypicalId;
       const blocks = host.stencil.blocks.map((block) =>
         block.id !== action.blockId ? block : action.typicalId ? { ...block, defaultTypicalId: action.typicalId } : withoutDefault(block),
       );
-      return { stencil: { ...host.stencil, blocks } };
+      // The library copy the Block took before, left with no Device and no Block, goes with the swap: an untouched copy
+      // only numbered the next one up (Trenton McKnight, job 172 gap 7: the import's W1 stayed and job check asked to
+      // renumber W1, W5). A copy he edited or pinned stays; so does a Typical of his own.
+      const old = was && was !== action.typicalId ? host.typicals.find((item) => item.id === was) : undefined;
+      const unused = !!old && !old.pinned && !!old.library?.id && !libraryCopyEdited(old)
+        && !blocks.some((block) => block.defaultTypicalId === old.id)
+        && usedBy(host, old.id).length === 0;
+      return { stencil: { ...host.stencil, blocks }, ...(unused ? { typicals: host.typicals.filter((item) => item.id !== old!.id) } : {}) };
     }
     case "addBlock": {
       if (action.typicalId) requireTypical(host, action.typicalId);
