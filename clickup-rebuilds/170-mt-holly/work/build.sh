@@ -62,11 +62,9 @@ q $P closet land-all "$J"                                             # each con
 q $P cable edit "$J" L --existing yes
 # HAND: the calcs buy no Cat6 for controllers (the old Trove controllers' drops are reused); A1 is only on the ACPs.
 q $P cable edit "$J" A1 --existing yes
-# Licenses as the calcs buy them: a 3-year door license plus two 1-year licenses per door (HAND: Plot buys one term).
-q $P schedule licenses "$J" 3
-q $P bom add "$J" --item "License" --maker Verkada --part LIC-AC-1Y-CAP --description "1-Year Door License, Capacity Increase (two per door, after the 3-year license; EDC calc)" --qty 92 --system "Access Control" --where "Brainerd: 18, Folwell: 32, Holbein: 42"
-# HAND: the AD34 back plate the calcs buy at every reader; Plot buys the reader alone.
-q $P bom add "$J" --item "Back plate" --maker Verkada --part ACC-AD-BP --description "AD34 Single Gang Anodized Aluminum Backplate" --qty 46 --system "Access Control" --where "Brainerd: 9, Folwell: 16, Holbein: 21"
+# Licenses: Plot's 5-year term buys one LIC-AC-5Y-CAP per door. EDC's calcs buy a 3-year plus two 1-year licenses per
+# door for the same five years, $98 a door dearer at Verkada's list prices: a quirk of this quote (gap 11), not built.
+# The AD34 back plates (ACC-AD-BP) come with the readers (gap 10).
 # HAND: Plot has no Sure-Fi wireless reader link; the 3 garage doors' kits go in as loose items.
 q $P bom add "$J" --item "Sure-Fi kit" --maker Sure-Fi --description "Access Pro wireless reader link kit, OSDP: Remote Interface at the garage door, Controller Interface at the Trove closet" --qty 3 --system "Access Control" --where "Folwell Equipment Garage, Rdr-1 to Rdr-3"
 python3 -I $H/notes.py $W                                             # EDC's closet callouts, markers at the closets

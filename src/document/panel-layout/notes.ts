@@ -1,7 +1,9 @@
 import type { PanelBuild } from "./build.ts";
+import { ownLockSupply } from "./budget.ts";
+import { lockText } from "./draw-tables.ts";
 
-/** The plain notes printed on a Panel Type page (docs/ui/writing-rules.md). */
-export function panelNotes(build: PanelBuild): string[] {
+/** The plain notes printed on a Panel Type page (docs/ui/writing-rules.md); `builds`, every panel the type stands for. */
+export function panelNotes(build: PanelBuild, builds: readonly PanelBuild[] = [build]): string[] {
   const notes: string[] = [];
   if (build.family === "verkada") {
     // An AC12 runs on PoE with no battery (bughunt 28): a page of AC12s names none.
@@ -9,7 +11,12 @@ export function panelNotes(build: PanelBuild): string[] {
     notes.push(`Each Verkada controller comes as one sealed box: its board${battery ? ", power supply and battery are" : " and power supply are"} inside. Do not open it to add parts.`);
     const hinged = [...new Set(build.boards.map((b) => b.product.model).filter((m) => m !== "AC12"))];
     if (hinged.length > 0) notes.push(`Leave 2 in clear on the left of each ${hinged.length > 1 ? `${hinged.slice(0, -1).join(", ")} and ${hinged.at(-1)}` : hinged[0]} so its door opens.`);
-    notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");
+    // A lock on its own supply takes a dry contact (KAL-699 gap 4: Mt Holly's exit devices on their own supplies).
+    const locked = builds.flatMap((one) => one.landings).filter((l) => / relay \((wet|dry)\)/.test(lockText(l)));
+    const dry = locked.filter((l) => ownLockSupply(l.door));
+    if (dry.length === 0 || dry.length < locked.length) notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");
+    if (dry.length > 0 && dry.length === locked.length) notes.push("Each lock runs on its own supply at the door, such as an exit device's power supply. Set each door's voltage switch to None: its relay is a dry contact that triggers that supply.");
+    else if (dry.length > 0) notes.push("Where Lock Power says dry, the lock runs on its own supply at the door, such as an exit device's power supply. Set that door's voltage switch to None: its relay is a dry contact that triggers that supply.");
     if (build.supplies.length > 0) notes.push("Maglocks and other locks marked for a lock power supply land on the Altronix lock power supply beside the controller. Its fire alarm input releases them.");
     // The AC12's line only where an AC12 is drawn (bughunt 7: an AC42 page told him about the AC12).
     const ac12 = build.boards.some((b) => b.product.model === "AC12");

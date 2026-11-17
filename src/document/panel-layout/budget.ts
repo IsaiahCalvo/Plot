@@ -1,7 +1,7 @@
 import { readerSwapOnly } from "../door-takeover.ts";
 import { withCatalogRoles } from "../circuit/catalog.ts";
 import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
-import { deviceField } from "../device.ts";
+import { deviceField, lockPowerValue } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
 import { gatewayPartOf, gatewayProductOf, hasGateway } from "./wireless.ts";
@@ -80,6 +80,18 @@ export function hasLatchRetraction(spec: Pick<TypicalSpec, "parts"> | undefined)
  */
 export function localExitSupply(door: Pick<JobDoor, "wiring" | "members">): boolean {
   return hasLatchRetraction(door.wiring) && !door.members.some((m) => /^(off|no|none|main)/i.test(deviceField(m, "exitSupply").trim()));
+}
+
+/**
+ * The supply that powers a Verkada door's lock instead of the controller, which then only gives it a dry contact:
+ * "exit", an exit device on its own supply (localExitSupply); "door", a door his Lock Power field says is powered at
+ * the door. Verkada: a crash bar must use an outside supply, the door's voltage switch at None (a dry relay); EDC on
+ * Mt Holly's exit devices: "EDC will only provide a contact to activate the PSU unit" (KAL-699 gap 4: H01 printed
+ * "Door 4 relay (wet)"). Null: the controller's relay powers the lock (wet).
+ */
+export function ownLockSupply(door: Pick<JobDoor, "wiring" | "members">): "exit" | "door" | null {
+  if (localExitSupply(door)) return "exit";
+  return door.members.some((m) => lockPowerValue(deviceField(m, "lockPower")) === "At door") ? "door" : null;
 }
 
 /** Every powered part at one door, from its typical; a door with no wiring gets a reader, a REX and a strike, estimated. */
