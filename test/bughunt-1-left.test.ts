@@ -33,7 +33,8 @@ const open = (doc: PlotDocument) => modelProblems(doc).filter((finding) => /has 
 describe("the Links check and the panel layout agree (finding 12)", () => {
   it("counts a door's cable as landed when the panel layout lands the door on an ACP", () => {
     expect(open(oneDoor(false)).map((finding) => finding.text)).toEqual([expect.stringMatching(/^Not landed: CR-1-01's cable .* \(L\) has no far end/)]);
-    expect(open(oneDoor(true))).toEqual([]);
+    // The door's cables have their far end. The ACP's own A1 drop still waits for a switch (no closet here).
+    expect(open(oneDoor(true)).map((finding) => finding.text)).toEqual(["Not landed: ACP-1-01's A1 cable has no far end. Land it on a switch port."]);
   });
 });
 

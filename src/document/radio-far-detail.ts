@@ -13,13 +13,18 @@ import type { Typical } from "./typicals.ts";
  * - every radio on it is a far end: the home says "To PoE Adapter at the Radio";
  * - both ends use it: the home names the switch port, then the far radio's adapter.
  *
- * Note 2's adapter "beside the switch it uplinks to" says where the far radio's adapter goes too. Only a home that
- * names a PoE switch port changes, so M8 and M9 (the adapter drawn in the IDF) and every other Typical stand.
+ * Note 2's adapter "beside the switch it uplinks to" says where the far radio's adapter goes too. Note 3's cable "from
+ * the switch port to the radio" follows the home the same way: the radio's own adapter when every radio on it is a far
+ * end, both when both ends use it (bughunt Nov 17). Only a home that names a PoE switch port changes, so M8 and M9 (the
+ * adapter drawn in the IDF) and every other Typical stand.
  */
 
 const SWITCH_PORT_HOME = /^To PoE Switch Port\b/;
 const ADAPTER_NOTE = "set the adapter beside the switch it uplinks to";
 const FAR_NOTE = " At the far radio of a link, set its adapter beside the radio, on a 120 VAC outlet: its data rides the link.";
+const SWITCH_RUN = "from the switch port to the radio";
+const FAR_RUN = "from the radio's PoE adapter to the radio";
+const BOTH_RUN = `${SWITCH_RUN} (at the far radio of a link, ${FAR_RUN})`;
 
 type Host = { readonly devices: readonly Device[] };
 
@@ -37,7 +42,8 @@ export function withFarRadioHome(host: Host, typical: Typical): Typical {
   const was = kept.get(typical);
   if (was?.key === key) return was.out;
   const home = (words: string): string => (all ? `To ${FAR_RADIO_TO}` : `${words}; Far Radio: To ${FAR_RADIO_TO}`);
-  const note = (words: string): string => (words.includes(ADAPTER_NOTE) && !words.includes(FAR_NOTE.trim()) ? `${words}${FAR_NOTE}` : words);
+  const run = (words: string): string => (words.includes(SWITCH_RUN) && !words.includes(FAR_RUN) ? words.replace(SWITCH_RUN, all ? FAR_RUN : BOTH_RUN) : words);
+  const note = (words: string): string => run(words.includes(ADAPTER_NOTE) && !words.includes(FAR_NOTE.trim()) ? `${words}${FAR_NOTE}` : words);
   const out: Typical = {
     ...typical,
     notes: typical.notes.map(note),

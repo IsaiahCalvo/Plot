@@ -2,6 +2,7 @@ import type { Device } from "./device.ts";
 import { isWork } from "./device-status.ts";
 import type { SetWarning } from "./issue-checks.ts";
 import { isLayerHidden, LAYER_VIEW_CONES, isDeviceHidden } from "./layers.ts";
+import { unrunDataCables, type CheckHost } from "./links/check.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { drawingNumber, SET_WIDE_TITLE_FIELDS, type Sheet } from "./sheet.ts";
@@ -66,7 +67,9 @@ export function camerasWithNoView(host: { readonly devices: readonly Device[] },
 /** Check 7: cables whose Cable Schedule row names no far end: a blank To and no closet. A switch by others leaves To blank on purpose. */
 export function cablesWithNoEnd(host: SetScheduleHost): SetWarning[] {
   const work = new Map(host.devices.filter(isWork).map((device) => [device.id, device]));
-  const open = cableRunsOf(host).filter((run) => !run.byOthers && !run.part && !run.to.trim() && !run.closet.trim() && run.code !== "TBD" && work.has(run.deviceId));
+  // A panel's network drop with no run already reads "Not landed" in the link problems: one warning, not two.
+  const told = new Set(unrunDataCables(host as unknown as CheckHost).map((item) => item.deviceId));
+  const open = cableRunsOf(host).filter((run) => !run.byOthers && !run.part && !run.to.trim() && !run.closet.trim() && run.code !== "TBD" && work.has(run.deviceId) && !(told.has(run.deviceId) && /^A\d+$/i.test(run.code)));
   if (open.length === 0) return [];
   const tags = [...new Set(open.map((run) => run.tag || run.device))];
   return [{ kind: "noFarEnd", tags, deviceId: open[0]!.deviceId }];

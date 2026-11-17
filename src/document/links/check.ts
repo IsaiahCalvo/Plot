@@ -7,12 +7,13 @@ import { findCableType, isExistingCable } from "../cable-types.ts";
 import { cableSpecText, sameCable } from "../device-links.ts";
 import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } from "../device.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "../typicals.ts";
-import { sameTagGroups } from "../tag-buildings.ts";
+import { sameTagGroups, tagBuildingOf } from "../tag-buildings.ts";
 import { checkRefs, finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
 import { homeClosetOf } from "./closets.ts";
 import { buildingsWithNoCloset } from "./building-homes.ts";
 import { cableTag, deviceTypical, endText, findEquipment, portCountOf, wiringCablesOf } from "./resolve.ts";
-import { closetsOf, equipmentOf, runsOf, type CableRun, type RunEnd } from "./types.ts";
+import { isDataType } from "./slots.ts";
+import { closetsOf, equipmentOf, PATCH_SLOT, runsOf, type CableRun, type RunEnd } from "./types.ts";
 
 export type { CheckHost, FindingLabel, ModelFinding } from "./check-refs.ts";
 
@@ -233,6 +234,28 @@ function checkDevice(host: CheckHost, device: Device, typical: Typical | null, r
 }
 
 /**
+ * A Device whose data cable comes from no cable list of its own: a panel's network drop (an ACP prints A1 with
+ * none typed, St Leos gap 2) or its Typical's default cable. It has a run only while it is patched to a switch
+ * (slots.ts PATCH_SLOT), so a deleted closet took the run with its switch and Issue said nothing, while the
+ * cameras beside it read "Not landed" (bughunt Nov 17). Mirrors bubbleCable in set-schedules/table.ts.
+ */
+export function unrunDataCables(host: CheckHost, devices: ReadonlyMap<string, Device> = new Map(host.devices.map((device) => [device.id, device]))): ModelFinding[] {
+  const withRun = new Set(runsOf(host).flatMap((run) => (run.a.kind === "device" && !run.cord && (run.slot === PATCH_SLOT || isDataType(findCableType(host.cableTypes, run.cableTypeId ?? ""))) ? [run.a.deviceId] : [])));
+  const out: ModelFinding[] = [];
+  for (const device of devices.values()) {
+    // A cable list of its own has its runs, which checkRuns reads.
+    if (device.cable || !isWork(device) || withRun.has(device.id) || isVoiceLink(device)) continue;
+    if (farEndRadio(host as unknown as Parameters<typeof farEndRadio>[0], device) !== null) continue;
+    const spec = deviceTypical(host, device)?.defaultCable ?? (findBlock(host.stencil, device.blockId)?.figure === "acp" ? { kind: "list" as const, items: host.cableTypes.filter((type) => type.code.toUpperCase() === "A1").map((type) => ({ cableTypeId: type.id, count: 1 })) } : undefined);
+    if (spec?.kind !== "list") continue;
+    const type = spec.items.map((item) => findCableType(host.cableTypes, item.cableTypeId)).find((one) => isDataType(one) && !isExistingCable(one));
+    if (!type) continue;
+    out.push(finding("Not landed", `open:${device.id}`, `${device.name}'s ${type.code} cable has no far end. Land it on a switch port.`, { deviceId: device.id }));
+  }
+  return out;
+}
+
+/**
  * A switch drawn on the plan whose closet was deleted (bughunt 14, low 4):
  * its cameras moved to another closet but still land on it, so the Cable
  * Schedule named a closet the switch is not in. Issue says so, with Show me
@@ -269,17 +292,21 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     const run = byId.get(id);
     return run ? cableName(host, run) : "a cable";
   };
-  const out = [...checkRefs(host, runName), ...checkRuns(host, devices), ...switchesInNoCloset(host, devices), ...buildingsWithNoCloset(host)];
+  const out = [...checkRefs(host, runName), ...checkRuns(host, devices), ...unrunDataCables(host, devices), ...switchesInNoCloset(host, devices), ...buildingsWithNoCloset(host)];
   const owned = new Map<string, CableRun[]>();
   for (const run of runsOf(host)) if (run.a.kind === "device") owned.set(run.a.deviceId, [...(owned.get(run.a.deviceId) ?? []), run]);
   for (const device of host.devices) {
     if (isWork(device)) out.push(...checkDevice(host, device, deviceTypical(host, device), owned.get(device.id) ?? []));
   }
+  // A cable tag repeats only across Buildings, as a Device tag does: each building's ACP-1-01 runs its own
+  // ACP-1-01 cable, and the schedules print a Building column (campus bughunt, Nov 17).
   const tags = new Map<string, CableRun[]>();
   for (const run of runsOf(host)) {
     if (run.cord) continue;
     const tag = cableTag(host, run).trim().toUpperCase();
-    if (tag) tags.set(tag, [...(tags.get(tag) ?? []), run]);
+    const owner = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
+    const building = owner ? tagBuildingOf(owner, host.sections).replace(/\s+/g, " ").toUpperCase() : "";
+    if (tag) tags.set(`${building}|${tag}`, [...(tags.get(`${building}|${tag}`) ?? []), run]);
   }
   for (const same of tags.values()) {
     if (same.length < 2) continue;
