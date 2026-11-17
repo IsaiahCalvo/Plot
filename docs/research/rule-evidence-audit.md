@@ -170,3 +170,17 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | --- | --- | --- |
 | A job with Sheets in two or more Buildings prints a Qty column per Building on the Legend | **Changed** (was one job-wide Qty) | Amity (blind 04): EDC's LENS Bethany p1 legend reads "Indoor Strobe - Blue, Quantity: 6; Outdoor Strobe - Blue, Quantity: 4" for that school only, and LENS 3 Orange p2 (the exterior page) counts its own "Outdoor Strobe, Quantity: 2". The plan's own legend (Plan legend Layer) already counted one Sheet. |
 | An exterior Sheet for site gear | Kept: no change | `sheet add` then `sheet plan --file aerial.png` makes one. Amity's inputs hold no aerial, so the round-2 build had none to place. |
+
+## Settled 2026-11-17 (KAL-714, blind tests 02, 03, 04)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A camera detail's switch home follows who furnishes the closet's switch | **Changed**: "To PoE Switch" once every camera on it runs to an EDC closet; "(By Others in IDF 2)" names the closets still by others | Del Campo (blind 03): KAL-708 made the BOM buy the JL684B and the riser say SW (By EDC); the detail still said "(By Others)". |
+| A per-camera note prints on the plan | **Added** `device note`: a red bordered box and an arrow to each camera | Bellmawr design V3 (blind 02): p2 "Remount to Wall not Ceiling" with four arrows to INT-22 to INT-25; p4 "Existing PNM-12082RVD Needs to be replaced. CD53-E". |
+| A closet's room can be assumed or unknown | **Added** `closet edit --place assumed|unknown`: riser words and a Pending RFI row | Amity (blind 04): LENS Bethany p1 "MDF/IDF (Assumption Per Seo) Rm: Tel/Data"; LENS 3 Orange p1 "MDF/IDF (Location Unknown) Not on Map" and p3 "Where is the location of the MDF or IDF ...". |
+
+### Still needs the owner's word (KAL-714)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Whose radio are the LENS-3 wireless parts (LENSWRI1, LENSWRO1, LENSWRPAG, LENSHORN1, LENSSP1/3, LENSANTEXT), so Plot can draw their Typicals? | EDC's quote sells them by EDC number only; EDC's Amity layouts draw no detail for them. Bogen publishes no LENS documents (searched 2026-11-17): Bogen is the paging side only. lens-design.md rates Visiplex "likely" from one EDC call note ("Visiplex replacement"). If it is Visiplex: the VNS2246 solar package (50 W panel, 13.6 V battery, 2 A charger, IP66 14 x 13 x 6 in box) powers a VNS2210 wireless controller and up to two horns and two beacons; the VNS2210 takes a plug-in adapter, two 4 to 32 ohm speaker ports (up to 150 ft) and a relay port (manuals.plus VNS2246 page; manuals.online VNS2210 manual). No terminal drawing or receiver part list ties those to EDC's numbers, so no Typical was drawn. |
