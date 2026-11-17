@@ -293,3 +293,9 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Should a head end buy its second LENSUPS1500 by itself once its amplifiers pass 10 A? | Amity sells two per school for two NQ-A4120 (about 12 A). Linwood's calculator (hub job 112) buys one for three amplifiers. Tests pin the "plug into the UPS" warning (`test/rebuild-gaps-145.test.ts`, `test/kal705-round2-more.test.ts`), so Plot keeps the warning and you add `gear add <job> <closet> UPSE`. |
 | Head-end switch and closet gear | Amity sells Bogen ADT1531 (12-port PoE) and no TP-Link, rack, PDU or 2000 VA UPS. Plot's V17 draws a TL-SG1016PE (Bethany p3). Default: edit V2's switch row to ADT1531 and leave the closet network by others (no `gear set --by edc`). Say if the V17 should carry ADT1531 for every job. |
 | Extras Plot still buys | An NM2 cable manager and patch panel in a closet the owner networks, and an MA-EWR-10-17SD cabinet where Amity sells the MA SBX7. Not changed here. |
+
+## Settled 2026-11-17 (KAL-777, blind tests 02 and 03, round 4)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A camera on a soffit Typical (P4, P10, N19, N38): its Camera Schedule row | **Surface stays Ceiling; Ceiling Type reads "Exterior Soffit"**, the words the detail draws on that face, with no room guess. A Location with outside words (canopy, exterior, outside) is never "Open to Structure" | Del Campo N01 printed C-1-14 at the loading dock canopy as "Open to Structure" beside a P10 detail that says "Surface Soffit Mounted - Exterior". Schneider prints his P4 soffit camera as Ceiling (SE-011 SEC-N01, page 90, C-1-22; P4 detail page 97). Split: Schneider wrote "Unknown" in that row's Ceiling Type, not the detail's "Outdoor Panel". Plot keeps its rule that a Typical which names its ceiling fills the cell (UI audit 14). **Owner's call** if he wants it blank instead. |
