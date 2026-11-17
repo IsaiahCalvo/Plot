@@ -195,7 +195,7 @@ export const RANGE_COMMANDS: Command[] = [
       });
       const doc = openJob(ctx.root, arg(args, 0, "the job")).document;
       if (layerOf(doc, layerRef).id !== LAYER_PLAN_MARKS || flag(args, "hide") === undefined) return result;
-      return { ...result, planMarks: await planMarksRows(sheetsOf(doc)) };
+      return { ...result, planMarks: await planMarksRows(sheetsOf(doc), arg(args, 0, "the job")) };
     },
   },
   {

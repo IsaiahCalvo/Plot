@@ -1,4 +1,4 @@
-import { deviceField, NO_HOME_CLOSET, type Device } from "./device.ts";
+import { deviceField, findBlock, NO_HOME_CLOSET, type Device, type Stencil } from "./device.ts";
 
 /**
  * A panel that hangs at its door, not in a closet (Varisco, S21-3): Verkada's AC12 is a one-door
@@ -29,3 +29,40 @@ const CLOSET_WORDS = /\b(?:MDF|IDF|BDF|closet|telecom|TR|head[\s-]?end|server ro
 
 /** The Pathway of a door cable that runs to its panel over the door. */
 export const TO_THE_DOOR_PANEL = "Estimate: to the controller at the door";
+
+/** What panelOffCloset reads: the Blocks, and the job's closets by name and room. */
+export type PanelPlaceHost = {
+  readonly stencil?: Stencil;
+  readonly closets?: readonly { readonly name: string; readonly room: string; readonly buildingFloor: number }[];
+};
+
+/** "C125 (assumed)" -> "c125": a room's words, less a closing "(assumed)" and the like, however they are typed. */
+const roomKey = (text: string): string => text.replace(/\s*\((?:assumed|unknown|verify[^)]*|field verify[^)]*|tbd)\)\s*$/i, "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * An ACP placed on a plan in a room that is none of the job's closets: EDC's Lopatcong MS layout (6/17/2025, p.1) puts
+ * an AC12 "in C125" by the gym door it runs and an AC42 above the office ceiling, neither in the network closet. It
+ * hangs where its Location says, on its own floor, takes its own CAT6 home to its closet's switch, and its doors' cables
+ * run to it, as a panel at its door does (blind test 01 round 4, bug 1: ACP-1-01 placed in "C125 (assumed)" printed
+ * and drew in "MDF (Tech)" on the floor above). It must sit on a floor with none of the job's closets. A blank
+ * Location, one that names a closet ("MDF (Tech)", "IDF 2"), or a panel sent to a closet by hand stays closet gear.
+ */
+export function panelOutsideCloset(host: PanelPlaceHost, device: Device): boolean {
+  // Only an ACP can be one; ask that first, since every Device's home runs pass here (KAL-775).
+  if (!host.stencil || findBlock(host.stencil, device.blockId)?.figure !== "acp") return false;
+  if (device.placement?.kind !== "placed" || device.homeClosetId) return false;
+  const closets = host.closets ?? [];
+  if (closets.length === 0) return false;
+  const location = deviceField(device, "location").trim();
+  if (!location || CLOSET_WORDS.test(location)) return false;
+  // A panel on a floor that has a closet may hang in it whatever its Location says: River Edge's lobby panel stays the
+  // closet's until he sends it to no closet (`device set --closet none`, gap 6). On a floor with no closet it cannot.
+  if (closets.some((closet) => closet.buildingFloor === device.buildingFloor)) return false;
+  const room = roomKey(location);
+  return !closets.some((closet) => [closet.room, closet.name].some((words) => words.trim() !== "" && roomKey(words) === room));
+}
+
+/** A panel that hangs outside any closet: one at its door (an AC12), or one placed in a room that is no closet. */
+export function panelOffCloset(host: PanelPlaceHost, device: Device): boolean {
+  return panelAtDoor(device) || panelOutsideCloset(host, device);
+}

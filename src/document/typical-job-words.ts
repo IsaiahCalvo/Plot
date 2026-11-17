@@ -5,6 +5,7 @@ import type { Typical } from "./typicals.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import { libraryCodeOf } from "./typical-numbers.ts";
 import { RADIO_NOTE } from "./typical-gen/presets/radio-note.ts";
+import { HEAD_SWITCH_MODEL, headSwitchOf } from "./systems/paging-head-switch.ts";
 
 /**
  * Paging Typicals' words as this job prints them (bughunt 28, made by Claude, Isaiah may overrule).
@@ -14,7 +15,7 @@ import { RADIO_NOTE } from "./typical-gen/presets/radio-note.ts";
  *
  * - The existing-wire words print only when the wire is existing: the job has a V17 head end, or a
  *   paging Device marked Existing, Relocate or Remove. Else V11 reads as new speaker cable.
- * - V18 names V17 and its TL-SG1016PE switch only when the job has a V17. Else its CAT6 goes to
+ * - V18 names V17 and its switch (TL-SG1016PE, or the one its row buys) only when the job has a V17. Else its CAT6 goes to
  *   the closet's network switch, as Land all lands it.
  *
  * Only the library's own words change; words he typed print as he typed them.
@@ -31,34 +32,42 @@ function libraryOf(host: Host, device: Device): string | undefined {
   return deviceTypical({ typicals: host.typicals ?? [], stencil: host.stencil } as never, device)?.library?.id;
 }
 
-/** What the job holds: a V17 head end, and whether any paging wire is existing. */
-function facts(host: Host): { head: boolean; existing: boolean } {
+type Facts = { head: boolean; existing: boolean; switchModel: string };
+
+/** What the job holds: a V17 head end and the switch its row buys, and whether any paging wire is existing. */
+function facts(host: Host): Facts {
   let head = false;
   let existing = false;
+  let switchModel = HEAD_SWITCH_MODEL;
   for (const device of host.devices) {
     const library = libraryOf(host, device);
     if (!library?.startsWith("lib-av-")) continue;
-    if (library === V17 && statusOf(device) !== "remove" && statusOf(device) !== "future") head = true;
+    if (library === V17 && statusOf(device) !== "remove" && statusOf(device) !== "future" && !head) {
+      head = true;
+      switchModel = headSwitchOf(deviceTypical({ typicals: host.typicals ?? [], stencil: host.stencil! } as never, device)).model;
+    }
     if (statusOf(device) !== "new" && statusOf(device) !== "future" && statusOf(device) !== "owner") existing = true;
   }
-  return { head, existing: existing || head };
+  return { head, existing: existing || head, switchModel };
 }
 
 const NEW_WIRE_NOTE = "Loop the speaker line in and out on each speaker's terminals.";
 
-function noteWords(note: string, library: string, job: { head: boolean; existing: boolean }): string {
+function noteWords(note: string, library: string, job: Facts): string {
   let out = note;
   if (!job.existing && library === V11) out = out.replace(/^(\d+\.\s*)Head-end swap on existing wire: .*$/, `$1${NEW_WIRE_NOTE}`);
   if (!job.existing && library === V18) out = out.replace("one channel per existing 70 V zone", "one channel per 70 V zone");
   if (!job.head && library === V18) {
     out = out
       .replace(/The Nyquist system controller \(Type V\d+\) finds/, "The Nyquist system controller finds")
-      .replace("to the TL-SG1016PE switch in the head end cabinet", "to the network switch in the closet");
+      .replace(`to the ${HEAD_SWITCH_MODEL} switch in the head end cabinet`, "to the network switch in the closet");
   }
+  // A head end whose row buys the sale's own switch (Amity's ADT1531) names that switch (blind test round 4 gap 2).
+  if (job.head && library === V18 && job.switchModel !== HEAD_SWITCH_MODEL) out = out.replace(`to the ${HEAD_SWITCH_MODEL} switch in the head end cabinet`, `to the ${job.switchModel} switch in the head end cabinet`);
   return out;
 }
 
-function wiringWords(spec: TypicalSpec, library: string, job: { head: boolean; existing: boolean }): TypicalSpec {
+function wiringWords(spec: TypicalSpec, library: string, job: Facts): TypicalSpec {
   const paragraphs = spec.notes?.paragraphs.map((note) => noteWords(note, library, job));
   let out = spec.notes && paragraphs?.some((note, at) => note !== spec.notes!.paragraphs[at]) ? { ...spec, notes: { ...spec.notes, paragraphs } } : spec;
   const ctx = spec.context;
@@ -217,7 +226,7 @@ function withPagingWords(host: Host, typical: Typical): Typical {
   const wiring = typical.wiring ? wiringWords(typical.wiring, library, job) : undefined;
   if (wiring === typical.wiring && notes.every((note, at) => note === typical.notes[at])) return typical;
   // The same words give the same object, so the drawing's cache (typical-drawing.ts) still holds.
-  const key = `${job.head}|${job.existing}|${notes.join("\n")}`;
+  const key = `${job.head}|${job.existing}|${job.switchModel}|${notes.join("\n")}`;
   const was = seen.get(typical);
   if (was?.key === key) return was.out;
   const out = { ...typical, notes, ...(wiring ? { wiring } : {}) };
