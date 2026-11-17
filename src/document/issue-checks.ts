@@ -210,7 +210,7 @@ export function setWarnings(host: Host): SetWarning[] {
     }
     const off = scaleOffPrinted(sheet);
     if (off) out.push({ kind: "scaleOffPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), off });
-    const soft = blurryPlan(sheet);
+    const soft = blurryPlan(sheet, (host as { printPaper?: "ansiB" }).printPaper);
     if (soft) out.push({ kind: "blurryPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), ppi: soft.ppi });
   }
   for (const sheet of sheets) {

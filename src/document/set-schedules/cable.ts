@@ -898,7 +898,9 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   // A Verkada alarm bus run already names the board before it, terminal and all ("BE-1-01 RS-485 OUT", Mountainside gap 4):
   // it keeps those words and only counts as a leg of the bus.
   if (chain?.kind === "bus" && run.to.trim()) return { ...run, feed: { to: link.feed, closet: run.closet }, ...measured };
-  return { ...run, to: link.prev.name, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
+  // Off a splitter Device the row names the output too, "SPL-1-02 OUTPUT 1" (hub job 174 gap 4).
+  const to = chain?.out ? `${link.prev.name} ${chain.out}` : link.prev.name;
+  return { ...run, to, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
 }
 
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {

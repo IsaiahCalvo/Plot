@@ -8,6 +8,7 @@ import { sameBuilding } from "./closets.ts";
 import { deviceHome, type HomeHost } from "./closet-homes.ts";
 import { isWork } from "./device-status.ts";
 import { plansReuse } from "./reused-wiring.ts";
+import { deviceChains } from "./set-schedules/device-chain.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { wallPageKeyOf, wallRide } from "./wall-fields/sheets.ts";
 import { pageOfFloor } from "./riser/riser-draw-links.ts";
@@ -63,6 +64,22 @@ export const NO_HOME_RUN_NOTE = "Label both ends of each cable with its cable ta
  */
 export const REUSED_NOTE = "Existing cable stays in place. Re-terminate each cable on the new equipment the Cable Schedule names for it, and label both ends with the cable tag.";
 export const MIXED_REUSE_NOTE = "Home run each new cable to the closet the Cable Schedule names for it. Existing cable stays in place: re-terminate it on the new equipment the Cable Schedule names. Label both ends of each cable with its cable tag.";
+
+/**
+ * General note 1 on a plan whose cable is all a booster's coax trunk: it passes splitter to splitter and tap to tap,
+ * never a home run each (Demarest ERCES, hub job 174; Black Horse Pike, job 169 gap 2, edited by hand on every plan).
+ */
+export const TRUNK_NOTE = "The coax runs from the head end as a trunk: through each splitter, then tap to tap, ending on the last antenna of each run. The Cable Schedule names where each cable starts. Label both ends of each cable with its cable tag.";
+
+/** True when every cabled Device on the plan rides a coax trunk, and at least one is an antenna or splitter on it. */
+function allTrunk(host: NoteRefHost, from: NoteFrom | undefined): boolean {
+  const sheetId = (from as { readonly id?: string } | undefined)?.id;
+  const full = host as unknown as SetScheduleHost;
+  if (!sheetId || !full.cableTypes || !full.stencil) return false;
+  const cabled = (host.devices ?? []).filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId && isWork(device) && device.cable?.kind !== "none");
+  const { heads, antennas } = deviceChains(full);
+  return cabled.some((device) => antennas.has(device.id)) && cabled.every((device) => antennas.has(device.id) || heads.has(device.id));
+}
 
 /** How much of the cable on the plan is reused, or null when the note has no plan or the plan has no cable. */
 function planReuse(host: NoteRefHost, from: NoteFrom | undefined): "all" | "some" | "none" | null {
@@ -291,6 +308,7 @@ export function resolveNoteText(host: NoteRefHost, text: string, from?: NoteFrom
   if (reuse === "all") return { text: REUSED_NOTE, bad: [], drafts: [] };
   if (text.trim() === HOME_RUN_NOTE && noClosetRuns(host, from)) return { text: NO_HOME_RUN_NOTE, bad: [], drafts: [] };
   if (reuse === "some") return { text: MIXED_REUSE_NOTE, bad: [], drafts: [] };
+  if (text.trim() === HOME_RUN_NOTE && allTrunk(host, from)) return { text: TRUNK_NOTE, bad: [], drafts: [] };
   if (text.trim() === RISER_NOTE && allTieIn(host, from)) return { text: TIE_IN_NOTE, bad: [], drafts: [] };
   if (text.trim() === RISER_NOTE && !resolveRef(host, "sheet", "riser", from).ok && !resolveRef(host, "sheet", "riser", from).draft && resolveRef(host, "sheet", "schedule:cable", from).ok) text = NO_RISER_NOTE;
   const bad: string[] = [];

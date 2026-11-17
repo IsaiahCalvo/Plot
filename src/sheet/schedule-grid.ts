@@ -1968,7 +1968,7 @@ function onExcelKey(event: KeyboardEvent): void {
     repeatEntry(state);
     return;
   }
-  if (matchesShortcut(event, "grid-find-next") && lastFind.what !== "") {
+  if (matchesShortcut(event, "find-next") && lastFind.what !== "") {
     stopKey(event);
     findNext(state, findScope(state), lastFind.what, lastFind.how);
     return;

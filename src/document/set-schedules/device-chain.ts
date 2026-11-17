@@ -12,7 +12,7 @@ import { homeClosetOf } from "./where.ts";
 import { panelJob } from "../panel-layout/index.ts";
 import type { PanelHost } from "../panel-layout/doors.ts";
 import { cableCodesOf } from "../systems/host.ts";
-import { coaxLegs, insidePorts, portWords } from "./coax-legs.ts";
+import { coaxLegs, coaxLinks, insidePorts } from "./coax-legs.ts";
 
 /**
  * Cable that passes from Device to Device instead of one home run each, as a 70 V speaker line does (paging-loop.ts):
@@ -36,6 +36,8 @@ export type ChainLink = {
   readonly kind: ChainKind;
   /** On a coax leg's first antenna, whose prev is the head end: the port the leg leaves it by, "INSIDE 2". */
   readonly port?: string;
+  /** On a Device fed from a splitter Device: the output it leaves the splitter by, "OUTPUT 2" (coax-legs.ts, hub job 174). */
+  readonly out?: string;
 };
 
 export type Chains = {
@@ -107,11 +109,12 @@ const shared = sharedAnswer((host: SetScheduleHost): Chains => {
       for (const device of group.rest) antennas.add(device.id);
       const ports = head ? insidePorts(host, head, codesOf(host, head).filter((code) => COAX.test(code)).length) : 0;
       const feed = head?.name ?? "";
-      coaxLegs(host, head, group.rest).forEach((leg, n) => {
-        const first = leg[0]!;
-        if (head) links.set(first.id, { prev: head, feed, feet: loopLegFeet(host as never, head, first), code: group.code, kind: "coax", port: portWords(n, ports) });
-        leg.slice(1).forEach((device, i) => links.set(device.id, { prev: leg[i]!, feed: feed || first.name, feet: loopLegFeet(host as never, leg[i]!, device), code: group.code, kind: "coax" }));
-      });
+      // Splitter Devices branch the trunk (hub job 174 gap 4); with none, one leg per INSIDE port as before.
+      const legs = coaxLegs(host, head, group.rest);
+      for (const link of coaxLinks(host, head, group.rest, ports)) {
+        const start = feed || legs.find((leg) => leg.includes(link.device))?.[0]?.name || link.prev.name;
+        links.set(link.device.id, { prev: link.prev, feed: start, feet: loopLegFeet(host as never, link.prev, link.device), code: group.code, kind: "coax", ...(link.port ? { port: link.port } : {}), ...(link.out ? { out: link.out } : {}) });
+      }
       continue;
     }
     const line = zoneLine({ speakers: group.rest.map((device) => ({ device })) as never, ...(head ? { amp: { device: head } } : {}) });

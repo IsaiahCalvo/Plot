@@ -76,10 +76,12 @@ const titleCase = (words: string): string => words.replace(/(^|[\s-])([a-z])/g, 
  * (Alpine, Manchester Phase 3), and "Network Riser" on a cabling job with no security system at all (Rahway: the
  * hub retitled "Security Systems Riser" by hand on both schools). The switch every job has names no system.
  */
-export function riserKindTitle(model: Pick<RiserModel, "hidden"> & { readonly groups?: RiserModel["groups"]; readonly sound?: boolean }): string {
+export function riserKindTitle(model: Pick<RiserModel, "hidden"> & { readonly groups?: RiserModel["groups"]; readonly sound?: boolean; readonly publicSafety?: boolean }): string {
   const drawn = new Set((model.groups ?? []).map((group) => group.system).filter((system) => !model.hidden.includes(system)));
   const real = [...drawn].filter((system) => system !== "network");
   if (model.sound && real.length === 1 && real[0] === "paging") return "Sound System Riser";
+  // A public safety BDA's job is an ERCES, as its Systems Description and Wilson's design call it (Demarest, job 174 gap 11).
+  if (model.publicSafety && real.length === 1 && real[0] === "cellular") return "ERCES Riser";
   if (real.length === 1) return `${titleCase(RISER_SYSTEM_LABELS[real[0]!])} Riser`;
   // No system drawn at all (Linde Alpha, hub job 109 gap 5: closets and their fiber backbones only) is a network riser too.
   if (real.length === 0 && (drawn.has("network") || (model.groups !== undefined && drawn.size === 0))) return "Network Riser";
@@ -376,8 +378,8 @@ function sharedPage(model: RiserModel, names: readonly string[], plains: Readonl
   return best;
 }
 
-export function riserPages(model: RiserModel, units: Units): RiserPage[] {
-  const base = riserKindTitle(model);
+export function riserPages(model: RiserModel, units: Units, job: { readonly publicSafety?: boolean } = {}): RiserPage[] {
+  const base = riserKindTitle({ ...model, ...(job.publicSafety ? { publicSafety: true } : {}) });
   const campus = model.buildings.length > 1;
   // With no backbone between the buildings the campus page would be loose boxes: each building's own page says it all (S27).
   // A radio hop inside one building (a school to its own camera pole) is that building's page's business, not the campus's.

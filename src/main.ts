@@ -241,6 +241,8 @@ import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
+import { openDxfPlan } from "./sheet/dxf-plan.ts";
+import { isDxfFile } from "./document/dxf-tags.ts";
 import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
 import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
@@ -3801,6 +3803,13 @@ async function placeUnderlay(file: File): Promise<void> {
     return;
   }
   try {
+    // A DXF goes on as a PDF of its lines (sheet/dxf-plan.ts); everything after treats it as a PDF plan.
+    let dxfNote = "";
+    if (isDxfFile(file)) {
+      setStatus(`Reading ${file.name}…`);
+      render();
+      ({ file, note: dxfNote } = await openDxfPlan(file));
+    }
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
     const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d");
@@ -3837,11 +3846,13 @@ async function placeUnderlay(file: File): Promise<void> {
     await persistOpen("Placed Underlay");
     const page = (source.pageCount ?? 1) > 1 ? ` page ${source.page}` : "";
     // A kept scale is news; a plain place shows on the canvas (Rayon shows no toast).
-    setStatus(source.placeAt
+    const placed = source.placeAt
       ? `Placed ${source.fileName}${page} at ${source.placeAt.label}`
       : before?.viewport.underlay && after?.viewport.drawingScale
         ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
-        : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`);
+        : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`;
+    // "Placed …" stays quiet (Rayon shows no toast); what Plot read from a DXF is news.
+    setStatus(dxfNote || placed);
     // A re-issued background: mark where it differs from the plan it replaced (sheet/plan-changes.ts).
     const sheetId = state.selectedSheetId;
     const newPlan = after?.viewport.underlay;
@@ -8759,6 +8770,10 @@ installFind({
   onGo: goToFindHit,
   rooms: async (document) => new Map((await roomsForBlankLocations(document).catch(() => [])).map((item) => [item.deviceId, item.room])),
   planWords: planWordsOf,
+  say: (words, tone) => {
+    setStatus(words, tone);
+    render();
+  },
   send: (action, done) => panelAction.peek()?.(action, done, true),
   history: (direction) => (direction === "undo" ? undoStep() : redoStep()),
 });

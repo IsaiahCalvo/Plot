@@ -1,4 +1,4 @@
-import { removeCrop, startCropPlan } from "../sheet/crop-plan.ts";
+import { removeCrop, startCropPlan, trimMargins } from "../sheet/crop-plan.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
@@ -16,7 +16,9 @@ import { printedScaleLabel } from "../document/printed-scale.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { icon } from "./icons.ts";
 import { traceSectionHtml } from "./trace-panel.ts";
-import { DEFAULT_ERASE_TOLERANCE, type ScanClean } from "../document/scan-clean.ts";
+import { cleansTones, DEFAULT_ERASE_TOLERANCE, type ScanClean } from "../document/scan-clean.ts";
+import { clampTurn, MAX_TURN_DEG } from "../document/scan-tilt.ts";
+import type { DeskCleanAsk } from "../sheet/clean-scan-desk.ts";
 import { eraseFromWords } from "../sheet/clean-scan-erase.ts";
 
 /**
@@ -59,7 +61,8 @@ function weightRow(sheet: Sheet, off: string): string {
 function scanRow(sheet: Sheet, off: string): string {
   const underlay = sheet.viewport.underlay;
   if (!underlay || underlay.source.kind !== "image") return "";
-  const cleaned = Boolean(underlay.source.asScanned);
+  // A plan only straightened keeps its tones as scanned, so it reads As scanned here.
+  const cleaned = Boolean(underlay.source.asScanned && underlay.source.clean && cleansTones(underlay.source.clean));
   const options = [
     { value: "scan", label: "As scanned", on: !cleaned },
     { value: "clean", label: "Cleaned", on: cleaned },
@@ -82,6 +85,19 @@ function eraseRows(sheet: Sheet, off: string): string {
     `<label class="pp-input"><input type="text" data-kind="text" ${attrs} spellcheck="false" autocomplete="off" value="${ppKit.esc(value)}" aria-label="${ppKit.esc(label)}" placeholder="${ppKit.esc(placeholder)}" title="${ppKit.esc(title)}" ${off} /></label>`;
   return `${ppKit.row("Erase colors", `<div class="pp-erase">${box("data-underlay-erase", colors, "Erase colors", "None", "Wipes old markup in these colors, like ff0000, 00a0ff, and fills it from the paper round it. Leave blank to keep every color.")}${swatches}</div>`)}
     ${ppKit.row("Tolerance", box(`data-underlay-tolerance inputmode="numeric"`, String(erase?.tolerance ?? DEFAULT_ERASE_TOLERANCE), "Erase tolerance", String(DEFAULT_ERASE_TOLERANCE), "How close a color must be to go, 0 to 255. Raise it when some markup stays."))}`;
+}
+
+/**
+ * Straighten, picture plans only (scan-tilt.ts): the turn in degrees that levels a crooked scan, and Find tilt,
+ * which reads it off the plan's walls. The scan is kept, so 0 puts it back as it came in.
+ */
+function straightenRow(sheet: Sheet, off: string): string {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind !== "image") return "";
+  const turn = clampTurn(underlay.source.clean?.turnDeg ?? 0);
+  const field = `<label class="pp-input pp-input-turn"><input type="text" data-kind="text" data-underlay-turn inputmode="decimal" spellcheck="false" autocomplete="off" value="${turn ? `${turn}°` : ""}" placeholder="0°" aria-label="Straighten, in degrees" title="Turns the plan this many degrees, up to ${MAX_TURN_DEG}. Plus turns it right, minus turns it left. 0 puts it back as scanned." ${off} /></label>`;
+  const find = `<button type="button" class="pp-btn pp-btn-inline" data-underlay-level title="Plot reads the tilt off the plan's walls and turns it level" ${off}>Find tilt</button>`;
+  return ppKit.row("Straighten", `<div class="pp-inline-actions">${field}${find}</div>`);
 }
 
 function percent(opacity: number): string {
@@ -159,6 +175,7 @@ export function underlayMoreHtml(sheet: Sheet): string {
     ${weightRow(sheet, off)}
     ${scanRow(sheet, off)}
     ${eraseRows(sheet, off)}
+    ${straightenRow(sheet, off)}
     ${turnRow(sheet, off)}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Page; your work stays" ${off}>Remove</button></div>`)}`;
   return ppKit.section("underlay-more", "Floor plan", rows) + traceSectionHtml(sheet);
@@ -182,7 +199,8 @@ function cropButtons(sheet: Sheet, off: string): string {
   const cropped = Boolean(sheet.viewport.underlay?.clip);
   const crop = `<button type="button" class="pp-btn pp-btn-inline" data-crop-plan title="Pick two corners. The plan outside them hides, on screen and in print." ${off}>${cropped ? "Crop again" : "Crop plan"}</button>`;
   const remove = cropped ? `<button type="button" class="pp-btn pp-btn-inline" data-remove-crop title="Show the whole page again" ${off}>Remove crop</button>` : "";
-  return `<div class="pp-inline-actions">${crop}${remove}</div>`;
+  const trim = `<button type="button" class="pp-btn pp-btn-inline" data-trim-margins title="Crop to the drawing: the blank paper round it hides" ${off}>Trim margins</button>`;
+  return `<div class="pp-inline-actions">${crop}${cropped ? remove : trim}</div>`;
 }
 
 /**
@@ -288,6 +306,10 @@ function onClick(event: MouseEvent): void {
     startCropPlan();
     return;
   }
+  if (from?.closest("[data-trim-margins]:not(:disabled)")) {
+    void trimMargins();
+    return;
+  }
   if (from?.closest("[data-remove-crop]:not(:disabled)")) {
     removeCrop();
     return;
@@ -295,6 +317,10 @@ function onClick(event: MouseEvent): void {
   if (from?.closest("[data-underlay-replace]:not(:disabled)")) {
     // The dock's own picker places the file, so Replace is the same door as Place.
     document.querySelector<HTMLInputElement>("input[data-underlay-file]")?.click();
+    return;
+  }
+  if (from?.closest("[data-underlay-level]:not(:disabled)")) {
+    void cleanScanNow({ turn: "auto" });
     return;
   }
   if (from?.closest("[data-underlay-levels-auto]:not(:disabled)")) {
@@ -331,25 +357,61 @@ async function autoLevels(): Promise<void> {
   send({ type: "setUnderlayDisplay", sheetId: id, display: { levels } }, `Contrast set from the plan, ${Math.round(levels * 100)}%`);
 }
 
-/** Cleaned: the pass runs here in the browser on the scan at its full size, then one undo step swaps the picture. */
-async function cleanScanNow(erase?: ScanClean["erase"] | null): Promise<void> {
+/** "turned 1.25° right" or "left", from a turn in degrees clockwise. */
+function turnWords(deg: number): string {
+  return `${Math.abs(deg)}° ${deg > 0 ? "right" : "left"}`;
+}
+
+/** Cleaned or Straighten: the pass runs here in the browser on the scan at its full size, then one undo step swaps the picture. */
+async function cleanScanNow(ask: DeskCleanAsk = {}): Promise<void> {
   const id = sheetId();
   const open = currentDocument.peek()?.();
   const underlay = open ? findSheet(open, id)?.viewport.underlay : null;
   if (!underlay) return;
-  showStatus.peek()?.("Cleaning the scan…");
+  showStatus.peek()?.(ask.turn === "auto" ? "Finding the tilt…" : ask.turn !== undefined ? "Turning the plan…" : "Cleaning the scan…");
   // Loaded when chosen: the pass and its PNG writer are no part of opening a job.
   const { cleanedForDesk } = await import("../sheet/clean-scan-desk.ts");
-  const done = await cleanedForDesk(underlay, erase === undefined ? {} : { erase });
+  const done = await cleanedForDesk(underlay, ask);
   if (sheetId() !== id) return;
   if (!done) {
     showStatus.peek()?.("Plot can't clean that picture here. Try plot sheet clean-scan from the command line.", "error");
     return;
   }
+  const turn = done.clean.turnDeg ?? 0;
+  if (ask.turn !== undefined || ask.tones === "off") {
+    const had = clampTurn(underlay.source.clean?.turnDeg ?? 0);
+    if (ask.turn === "auto" && turn === had) {
+      showStatus.peek()?.(turn ? `The plan is level: it is already turned ${turnWords(turn)}` : "Plot found no tilt: the plan's walls are level already");
+      return;
+    }
+    // Nothing left to change: the scan goes back as it came in.
+    if (!turn && !cleansTones(done.clean)) {
+      if (underlay.source.asScanned) send({ type: "restoreUnderlayScan", sheetId: id }, "Plan as scanned");
+      return;
+    }
+    const said = ask.tones === "off" ? `Plan as scanned, still turned ${turnWords(turn)}` : ask.turn === "auto" ? `Plan turned ${turnWords(turn)} to level its walls` : turn ? `Plan turned ${turnWords(turn)}` : "Plan no longer turned";
+    send({ type: "cleanUnderlayScan", sheetId: id, mimeType: "image/png", bytesBase64: done.bytesBase64, clean: done.clean }, said);
+    return;
+  }
+  const erase = ask.erase;
   const said = erase !== undefined
     ? erase ? `Scan cleaned: ${erase.colors.length === 1 ? "1 color" : `${erase.colors.length} colors`} erased` : "Scan cleaned: no color erased"
     : done.specks > 0 ? `Scan cleaned: paper white, ${done.specks} specks out` : "Scan cleaned: paper white";
   send({ type: "cleanUnderlayScan", sheetId: id, mimeType: "image/png", bytesBase64: done.bytesBase64, clean: done.clean }, said);
+}
+
+/** Straighten typed: a turn in degrees, or say what is wrong. */
+function commitTurn(field: HTMLInputElement): void {
+  const words = field.value.replace(/[°\s]|deg(rees?)?/gi, "");
+  const deg = words === "" ? 0 : Number(words);
+  if (!Number.isFinite(deg) || Math.abs(deg) > MAX_TURN_DEG) {
+    showStatus.peek()?.(`Straighten takes degrees from -${MAX_TURN_DEG} to ${MAX_TURN_DEG}, like 1.5 or -0.75.`, "error");
+    return;
+  }
+  const open = currentDocument.peek()?.();
+  const was = open ? findSheet(open, sheetId())?.viewport.underlay : null;
+  if (was?.source.kind !== "image" || clampTurn(deg) === clampTurn(was.source.clean?.turnDeg ?? 0)) return;
+  void cleanScanNow({ turn: deg });
 }
 
 /** Erase colors or Tolerance typed: clean the scan again with them, or say what is wrong. */
@@ -366,7 +428,7 @@ function commitErase(field: HTMLInputElement): void {
   const was = open ? findSheet(open, sheetId())?.viewport.underlay : null;
   const now = was?.source.kind === "image" ? was.source.clean?.erase : undefined;
   if (JSON.stringify(now ?? null) === JSON.stringify(read.erase)) return;
-  void cleanScanNow(read.erase);
+  void cleanScanNow({ erase: read.erase });
 }
 
 /** While a slider moves, the desk shows the new opacity or contrast without a repaint. */
@@ -429,6 +491,10 @@ function commitLevels(field: HTMLInputElement): void {
 
 function onChange(event: Event): void {
   const field = event.target;
+  if (field instanceof HTMLInputElement && field.dataset.underlayTurn !== undefined) {
+    commitTurn(field);
+    return;
+  }
   if (field instanceof HTMLInputElement && (field.dataset.underlayErase !== undefined || field.dataset.underlayTolerance !== undefined)) {
     commitErase(field);
     return;
@@ -458,7 +524,11 @@ function onChange(event: Event): void {
     return;
   }
   if (field instanceof HTMLSelectElement && field.dataset.underlayScan !== undefined) {
-    if (field.value === "clean") void cleanScanNow();
+    const open = currentDocument.peek()?.();
+    const turned = clampTurn((open ? findSheet(open, sheetId())?.viewport.underlay : null)?.source.clean?.turnDeg ?? 0);
+    // A straightened plan stays straight: As scanned takes off only the tones.
+    if (field.value === "clean") void cleanScanNow({ tones: "on" });
+    else if (turned) void cleanScanNow({ tones: "off" });
     else send({ type: "restoreUnderlayScan", sheetId: sheetId() }, "Plan as scanned");
     return;
   }

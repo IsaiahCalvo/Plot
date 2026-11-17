@@ -93,7 +93,7 @@ import {
   type UnderlayPlacement,
   type UnderlaySource,
 } from "./underlay.ts";
-import { clampDarken, clampGround, clampSpeckIn, parseErase, type ScanClean } from "./scan-clean.ts";
+import { normalizeClean, type ScanClean } from "./scan-clean.ts";
 import {
   createUnplacedDeviceOn,
   deleteDeviceOn,
@@ -3444,8 +3444,7 @@ function applyActionCore(input: {
       if (!was || was.source.kind !== "image") throw new PlotDocumentError("Clean scan is for a picture plan (a scan or a photo). This Page has none.");
       if (!action.bytesBase64) throw new PlotDocumentError("The cleaned picture is empty.");
       const asScanned = was.source.asScanned ?? { mimeType: was.source.mimeType, bytesBase64: was.source.bytesBase64 };
-      const erase = parseErase(action.clean.erase);
-      const clean = { ground: clampGround(action.clean.ground), speckIn: clampSpeckIn(action.clean.speckIn), darken: clampDarken(action.clean.darken), ...(action.clean.photo === true ? { photo: true } : {}), ...(erase ? { erase } : {}) };
+      const clean = normalizeClean(action.clean as unknown as Record<string, unknown>);
       const underlay = { ...was, source: { ...was.source, mimeType: action.mimeType, bytesBase64: action.bytesBase64, asScanned, clean } };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
@@ -4615,8 +4614,7 @@ function parseScanKept(kind: string, value: Record<string, unknown>): Pick<Under
   const kept = value.asScanned;
   const clean = value.clean;
   if (kind !== "image" || !isRecord(kept) || typeof kept.mimeType !== "string" || typeof kept.bytesBase64 !== "string" || !kept.bytesBase64 || !isRecord(clean)) return {};
-  const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-  return { asScanned: { mimeType: kept.mimeType, bytesBase64: kept.bytesBase64 }, clean: { ground: clampGround(num(clean.ground) || 1), speckIn: clampSpeckIn(num(clean.speckIn)), darken: clampDarken(num(clean.darken)), ...(clean.photo === true ? { photo: true } : {}), ...(parseErase(clean.erase) ? { erase: parseErase(clean.erase)! } : {}) } };
+  return { asScanned: { mimeType: kept.mimeType, bytesBase64: kept.bytesBase64 }, clean: normalizeClean(clean) };
 }
 
 function parseUnderlayPlacement(value: unknown): UnderlayPlacement {

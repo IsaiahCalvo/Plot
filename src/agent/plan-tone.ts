@@ -1,6 +1,7 @@
 import { lineToneRaster, planMeasureOfPixels, type PlanMeasure } from "../document/underlay-display.ts";
 import { decodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
 import { picturePixels } from "./picture-pixels.ts";
+import { inkShareOfPixels, type InkShare } from "../document/ink-box.ts";
 
 /**
  * A plan's own line tone, measured without a browser, so a plan placed from
@@ -92,4 +93,33 @@ export function underlayMeasure(underlay: Underlay): Promise<PlanMeasure | null>
 /** The line tone of a plan already on a Sheet, over the part its crop shows. */
 export async function underlayLineTone(underlay: Underlay): Promise<number | null> {
   return (await underlayMeasure(underlay))?.levels ?? null;
+}
+
+/** Trim margins (ink-box.ts) without a browser: where the drawing sits on the plan's whole page, as shares of it. */
+export async function underlayInkShare(underlay: Underlay): Promise<InkShare | null> {
+  try {
+    const bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
+    if (underlay.source.kind === "pdf") {
+      const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
+      const { createCanvas } = (await import(/* @vite-ignore */ NODE_CANVAS)) as CanvasModule;
+      const pdf = await pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
+      try {
+        const page = await pdf.getPage(Math.min(Math.max(1, underlay.source.page), pdf.numPages));
+        const unit = page.getViewport({ scale: 1 });
+        const raster = lineToneRaster({ width: unit.width, height: unit.height });
+        const canvas = createCanvas(raster.widthPx, raster.heightPx);
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, raster.widthPx, raster.heightPx);
+        await page.render({ canvasContext: context, canvas, viewport: page.getViewport({ scale: raster.scale }), annotationMode: 0 }).promise;
+        return inkShareOfPixels(context.getImageData(0, 0, raster.widthPx, raster.heightPx).data, raster.widthPx, raster.heightPx);
+      } finally {
+        await pdf.destroy();
+      }
+    }
+    const picture = await picturePixels(underlay.source.mimeType, bytes);
+    return picture ? inkShareOfPixels(picture.rgb, picture.width, picture.height, 3) : null;
+  } catch {
+    return null;
+  }
 }
