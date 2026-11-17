@@ -1,9 +1,10 @@
 # CADCraft curve geometry (ported)
 
-Plot's curve fillet, tangent circles and Tangent and Quadrant snaps port single algorithms, with their tests, from [CADCraft](https://github.com/storytold/cadcraft) (v0.6.2), MIT OR Apache-2.0, Copyright (c) 2026 the ArtCraft Team and the CADCraft contributors. Plot uses it under MIT (see `LICENSE`). No CADCraft code ships as-is: each piece below was rewritten in TypeScript in Plot's paper inches, and each ported file starts with a header line naming its source.
+Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, and a Callout's extra arrows port single algorithms, with their tests, from [CADCraft](https://github.com/storytold/cadcraft) (v0.6.2), MIT OR Apache-2.0, Copyright (c) 2026 the ArtCraft Team and the CADCraft contributors. Plot uses it under MIT (see `LICENSE`). No CADCraft code ships as-is: each piece below was rewritten in TypeScript in Plot's paper inches, and each ported file starts with a header line naming its source.
 
 | Plot file | CADCraft source |
 |---|---|
+| `src/document/callout-arrows.ts` | `crates/engine/src/cmd/mleader_edit.rs` (`add_leaders`, `remove_leaders`, `nearest_leader`) |
 | `src/document/curve-geom.ts` | `crates/geom/src/intersect.rs` (`line_line_infinite`, `line_circle`, `circle_circle`), `crates/geom/src/curve.rs` (`Circle::tangent_points`, `Circle::common_tangents`) |
 | `src/document/curve-tangent.ts` | `crates/engine/src/cmd/curves.rs` (`TanObj`, `ttr`) |
 | `src/document/curve-ttt.ts` | `crates/engine/src/cmd/curves.rs` (`ttt`, `solve3`) |

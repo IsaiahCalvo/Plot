@@ -95,6 +95,8 @@ A Survey callout is its own record, not a Fabric shape. `createCallout` (`src/co
 
 This is markup **on the source PDF page**. It is not a numbered Note in a NOTES list, and it is not a Marker (Plot's triangle that retargets a Note).
 
+**Plot adds more arrows (2026-11-17).** Survey's callout has one tip. Plot's can have more, as AutoCAD's multileader does (MLEADEREDIT Add leader, Remove leader), so one note like "(4) WAPs MOUNTED AT 10'-0" AFF" points at every device it covers. The extra tips sit in `more` on the Callout (absent on older jobs). Each extra arrow leaves the box edge nearest its own tip and looks the same on the desk and in the PDF. Right-click a Callout: Add arrow, then click where it points (snaps apply); on an arrow, Remove arrow. Each tip has its own grip to drag, and Delete or Alt-click on it takes that arrow away. Code: `src/document/callout-arrows.ts`, `src/sheet/callout-arrow-ui.ts`.
+
 ### Arrow (and Line)
 
 A Fabric `Line` with `tool: 'arrow'` (or `'line'`). Commit: `buildLineCommitJSON` (`annotationCreationCommit.js:202-257`). Drag start → end on the SVG (`SHAPE_CREATION_TOOLS` includes `'arrow'`, `SVGAnnotationLayer.jsx:261`). Length under 3 pt is discarded.

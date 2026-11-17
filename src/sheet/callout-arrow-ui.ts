@@ -35,7 +35,8 @@ export function startAddArrow(shapeId: string): void {
   }
   const deskEl = start.desk;
   deskEl.dataset.addArrow = "";
-  say("Click where the new arrow points. Esc cancels.");
+  // Not worded as a tool's prompt ("Click ...", "Tool · ..."): those are left to a command bar and never toast.
+  say("New arrow: click where it points, or press Esc.");
 
   const callout = (): CalloutGeom | null => {
     const shape = editDesk()?.sheet.shapes.find((one) => one.id === shapeId);
@@ -58,7 +59,7 @@ export function startAddArrow(shapeId: string): void {
     if (!d || !geom || !at || !overlay) return;
     const zoom = d.zoom();
     const from = anchorFor(geom, at.point);
-    const line = `<path class="edit-band" stroke-width="${n(px(1.5, zoom))}" d="M${n(from.xIn * PX_PER_IN)} ${n(from.yIn * PX_PER_IN)}L${n(at.point.xIn * PX_PER_IN)} ${n(at.point.yIn * PX_PER_IN)}" />`;
+    const line = `<path class="edit-band" stroke-width="${n(px(1, zoom))}" d="M${n(from.xIn * PX_PER_IN)} ${n(from.yIn * PX_PER_IN)}L${n(at.point.xIn * PX_PER_IN)} ${n(at.point.yIn * PX_PER_IN)}" />`;
     overlay.innerHTML = line + crossSvg(at.point, zoom, 15) + (at.snap ? snapGlyphSvg(at.snap, zoom) : "");
   };
   const end = (): void => {
