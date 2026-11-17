@@ -1,4 +1,5 @@
-import { deviceField, oldUnitIsAnalog, typedCableFeet } from "../document/device.ts";
+import { deviceField, oldUnitIsAnalog, typedCableFeet, type Device } from "../document/device.ts";
+import { keptProblem, keptValue } from "../document/door-kept.ts";
 import { aimOptics } from "../document/view-cone-resolve.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
@@ -36,6 +37,7 @@ import { newStrobeTypicalStep } from "./commands-strobe-typicals.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
 import { statusFromWords } from "../document/device-status.ts";
 import { cameraMounting, cameraView } from "../document/set-schedules/camera.ts";
+import { bubbleCable } from "../document/set-schedules/table.ts";
 
 /** The floor plan a Device goes on; any other Sheet is refused in plain words before any change (bughunt 9). */
 function floorPlanRef(doc: PlotDocument, ref: string, verb: "Place" | "Move") {
@@ -136,13 +138,48 @@ export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: s
   return hit ? typicalCode(hit) : text;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone; an amplifier lists its channels' zones split by commas, and a zone name that holds a comma goes in quotes), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --oldModel "Analog dome" (the unit a Replace Device takes off; an analog or coax one gets new cable, never --reuse-cable), --spot assumed|unknown (a spot nobody has confirmed: the plan prints a ? by the symbol and the Pending RFI Log lists it; blank or known clears it), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again; TBD when nobody knows the length yet: the Length cell prints TBD and Issue says so once), --extender yes (a PoE extender midway on a long CAT6 run: the run may go 590 ft and the BOM buys a TRENDnet TPE-P521ES), --lockPower "at door" (a supply at the door powers this door's lock, as a TD53 strike on a local supply: Plot gives it no panel lock output and its power run is a few feet at the door; blank goes back to the panel's lock supply), --leaves 2 (a pair of doors on a single-door Typical: each Typical row marked one per leaf buys twice; blank is one door), --alarmDelay "Entry/Exit Delay" (an alarm contact or motion's zone type for the Intrusion Zone Schedule: Instant, Entry/Exit Delay, Exit Only, Interior Follower, 24 Hour), --reach cable|cell|wifi (how it reaches the network: the owner's LAN, an LTE modem straight to the cloud, or its own Wi-Fi gateway at the Device such as a Verkada GW31-E on a pole, which homes it to no closet and pulls no cable; blank follows the model, and the System Diagram draws a cell Device under a cell cloud and a Wi-Fi Device on a dashed wireless link; a Device that reaches its closet over a point-to-point link already drawn between buildings takes --switch with the radio at its own building, like --switch PTP-1-02: its cable runs to that radio and measures there), --channel24 1 --channel5 36 --channel6 37 --txPower "14 dBm" --antenna "Omni, down" (a Wi-Fi access point's radio plan from a predictive survey: its channel on each band, transmit power and antenna or aim; the Wi-Fi Schedule prints them once any access point has one), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library; library:V2 takes the library's V2 even when the job has its own V2), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone; an amplifier lists its channels' zones split by commas, and a zone name that holds a comma goes in quotes), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --oldModel "Analog dome" (the unit a Replace Device takes off; an analog or coax one gets new cable, never --reuse-cable), --kept "lock, contact, rex" (what of an access control door stays on a retrofit: reader, lock, contact, REX, all or none; kept parts are not bought; device status --keep sets it with the cable), --spot assumed|unknown (a spot nobody has confirmed: the plan prints a ? by the symbol and the Pending RFI Log lists it; blank or known clears it), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again; TBD when nobody knows the length yet: the Length cell prints TBD and Issue says so once), --extender yes (a PoE extender midway on a long CAT6 run: the run may go 590 ft and the BOM buys a TRENDnet TPE-P521ES), --lockPower "at door" (a supply at the door powers this door's lock, as a TD53 strike on a local supply: Plot gives it no panel lock output and its power run is a few feet at the door; blank goes back to the panel's lock supply), --link sure-fi (a door that reaches its panel over a Sure-Fi wireless reader link: its cables stop at the Sure-Fi Remote Interface at the door, the riser draws it across a wireless link, and the BOM buys one Access Pro kit; blank is wired), --leaves 2 (a pair of doors on a single-door Typical: each Typical row marked one per leaf buys twice; blank is one door), --alarmDelay "Entry/Exit Delay" (an alarm contact or motion's zone type for the Intrusion Zone Schedule: Instant, Entry/Exit Delay, Exit Only, Interior Follower, 24 Hour), --reach cable|cell|wifi (how it reaches the network: the owner's LAN, an LTE modem straight to the cloud, or its own Wi-Fi gateway at the Device such as a Verkada GW31-E on a pole, which homes it to no closet and pulls no cable; blank follows the model, and the System Diagram draws a cell Device under a cell cloud and a Wi-Fi Device on a dashed wireless link; a Device that reaches its closet over a point-to-point link already drawn between buildings takes --switch with the radio at its own building, like --switch PTP-1-02: its cable runs to that radio and measures there), --channel24 1 --channel5 36 --channel6 37 --txPower "14 dBm" --antenna "Omni, down" (a Wi-Fi access point's radio plan from a predictive survey: its channel on each band, transmit power and antenna or aim; the Wi-Fi Schedule prints them once any access point has one), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library; library:V2 takes the library's V2 even when the job has its own V2), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 /** Why --reuse-cable left these Devices on new cable: their old camera ran on coax. */
 export function analogCableNote(tags: readonly string[]): string {
   const list = tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(", ")} and ${tags.at(-1)}`;
   const one = tags.length === 1;
   return `${list} ${one ? "keeps its" : "keep their"} new cable: ${one ? "its" : "their"} old ${one ? "camera is" : "cameras are"} analog, on coax, so the swap runs new CAT 6. To reuse the coax, give ${one ? "it" : "them"} a coax Cable Type by hand.`;
+}
+
+/** A Device whose Typical is a door's: its reader, lock, contact and REX are what --keep names. */
+function isDoorDevice(doc: PlotDocument, device: Device): boolean {
+  return typicalOfDevice(doc, device)?.kind === "door";
+}
+
+/**
+ * The Devices one word of \`device status\` names: a tag, or \`all\` or a Sheet (B01) for every access control door in the
+ * job or on that Sheet, so a whole retrofit is one command (KAL-693: Lopatcong MS keeps every door's lock and cable).
+ */
+function statusRefIds(doc: PlotDocument, ref: string): string[] {
+  if (/^all$/i.test(ref.trim()) && !doc.devices.some((device) => device.name.toLowerCase() === "all")) return doc.devices.filter((device) => isDoorDevice(doc, device)).map((device) => device.id);
+  try {
+    return [findDeviceRef(doc, ref).id];
+  } catch (error) {
+    let sheet;
+    try {
+      sheet = findSheetRef(doc, ref);
+    } catch {
+      throw error;
+    }
+    return doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && isDoorDevice(doc, device)).map((device) => device.id);
+  }
+}
+
+/** Why --keep cannot go on these Devices with this status, thrown; nothing when it can. */
+function keepProblem(doc: PlotDocument, ids: readonly string[], status: string, keep: string): void {
+  const words = keep.replace(/\bcables?\b|\bwiring\b/gi, "").replace(/^[\s,]+|[\s,]+$/g, "");
+  const problem = words && !/^all$/i.test(words.trim()) ? keptProblem(words) : null;
+  if (problem) throw new Error(problem.replace("Kept takes reader", "--keep takes reader").replace("or all, or none", "cable, or all, or none"));
+  if (status !== "new" && status !== "replace") throw new Error("--keep says what of a door stays. Use it with new (a door getting a new controller) or replace (a new reader in place of the old one).");
+  const notDoors = ids.map((id) => doc.devices.find((one) => one.id === id)!).filter((device) => !isDoorDevice(doc, device));
+  if (notDoors.length) throw new Error(`--keep is for access control doors. ${notDoors.map((device) => device.name).join(", ")} ${notDoors.length === 1 ? "has" : "have"} no door Typical.`);
+  if (status === "replace" && /\b(all|readers?|intercoms?|card readers?)\b/i.test(words)) throw new Error("A Replace door gets a new reader, so it cannot keep its old one. Say what else stays, like --keep lock,contact,rex,cable, or use new --keep reader,... when only the controller changes.");
 }
 
 /** A BK22 keypad Typical on RS-485 (library I3 and the job's copies), not the PoE one (I13). */
@@ -171,9 +208,9 @@ function reuseCableActions(doc: PlotDocument, ids: readonly string[]): PlotActio
   };
   for (const id of ids) {
     const device = doc.devices.find((one) => one.id === id)!;
-    const typical = device.typical?.kind === "ref" ? findTypical(doc.typicals, device.typical.typicalId) : undefined;
-    const spec = device.cable ?? typical?.defaultCable ?? null;
-    if (!spec || spec.kind !== "list") continue;
+    // The cable its bubble shows, a panel's own network drop too (Mt Holly, KAL-699 gap 12: the AC62s on the Troves' drops).
+    const spec = bubbleCable(doc as never, device);
+    if (spec.kind !== "list") continue;
     const text = spec.items.flatMap((item) => {
       const type = doc.cableTypes.find((one) => one.id === item.cableTypeId);
       return type ? [`${item.count > 1 ? `(${item.count})` : ""}${twin(type)}`] : [];
@@ -430,8 +467,8 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device status",
-    usage: "plot device status <job> <device...> new|existing|relocate|remove|future|owner|replace [--to x,y] [--from \"IC-1-01 (exterior door)\"] [--reuse-cable]",
-    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot; --from names where it came from when that is not on its plan (another door, another building), printed on the Bill of Materials' Relocate line and the Device's Schedule row. A relocated door Device moves its reader: the door's lock, contact and other parts on the new door are bought. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2). Owner furnished (owner) is EDC's work with the unit not bought (OF). Replace is a new Device where an existing one comes off: EDC's work like New, marked RP, and the old unit goes on the Demolition List; its old back box stays (no junction box or box mount is bought), and --reuse-cable keeps the old cable too: each of its cables becomes the existing, reused version (A1 to A1X, added when the job has none), off the Bill of Materials; a Device whose Old model or Description says analog or coax keeps new cable, since its old cable is coax, and the reply says so. relocate --reuse-cable does the same for a Device moved on its old cable, pulled back or extended: its Relocate line says so instead of new cable.",
+    usage: "plot device status <job> <device...|all|B01> new|existing|relocate|remove|future|owner|replace [--to x,y] [--from \"IC-1-01 (exterior door)\"] [--reuse-cable] [--keep lock,contact,rex,reader,cable]",
+    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot; --from names where it came from when that is not on its plan (another door, another building), printed on the Bill of Materials' Relocate line and the Device's Schedule row. A relocated door Device moves its reader: the door's lock, contact and other parts on the new door are bought. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2). Owner furnished (owner) is EDC's work with the unit not bought (OF). Replace is a new Device where an existing one comes off: EDC's work like New, marked RP, and the old unit goes on the Demolition List; its old back box stays (no junction box or box mount is bought), and --reuse-cable keeps the old cable too: each of its cables becomes the existing, reused version (A1 to A1X, added when the job has none), off the Bill of Materials; a Device whose Old model or Description says analog or coax keeps new cable, since its old cable is coax, and the reply says so. relocate --reuse-cable does the same for a Device moved on its old cable, pulled back or extended: its Relocate line says so instead of new cable. new --reuse-cable does it for a new Device on an old cable, such as a new controller on the old one's network drop (a panel's own drop too). On an access control retrofit, --keep says what of each door stays and the new controller lands: any of reader, lock, contact, rex and cable, or all, or none to clear it. Kept parts are not bought (the junction box stays too when lock, contact and REX all stay), cable is kept as with --reuse-cable, and the Termination Schedule still lands them. replace --keep lock,contact,rex,cable is a new reader on the old door; new --keep reader,lock,contact,rex,cable (or --keep all) is a controller swap where every door stays. In place of tags, all names every access control door in the job and a Sheet (B01) every one on it. Old controllers that come off are device status <job> ACP-1-01 replace.",
     run: (ctx, args) => {
       let analog: string[] = [];
       const result = write(ctx, args, (doc) => {
@@ -440,18 +477,25 @@ export const DEVICE_COMMANDS: Command[] = [
         if (!status) throw new Error("Say the status last: new, existing, relocate, remove, future or owner (owner furnished, EDC installs). Like: plot device status job C-1-01 C-1-02 existing");
         const refs = words.slice(0, -1);
         if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
-        const ids = refs.map((ref) => findDeviceRef(doc, ref).id);
+        const ids = [...new Set(refs.flatMap((ref) => statusRefIds(doc, ref)))];
+        if (ids.length === 0) throw new Error(`${refs.join(", ")} holds no access control door. Name the doors by tag, like CR-1-01.`);
         const to = flag(args, "to") === undefined ? undefined : parsePairArg(args, "to", "the new spot, like 12,8");
         if (to && status !== "relocate") throw new Error("--to is the new spot of a relocated Device. Use it with relocate.");
         if (to && ids.length !== 1) throw new Error("--to moves one Device. Relocate the others one at a time.");
         const from = flag(args, "from");
         if (from !== undefined && status !== "relocate") throw new Error("--from says where a relocated Device came from. Use it with relocate.");
-        const reuse = bool(args, "reuse-cable");
-        if (reuse && status !== "replace" && status !== "relocate") throw new Error("--reuse-cable keeps the old cable. Use it with replace or relocate.");
+        const keep = flag(args, "keep");
+        const keptText = keep === undefined ? undefined : keptValue(keep.replace(/\bcables?\b|\bwiring\b/gi, "").replace(/^[\s,]+|[\s,]+$/g, "") || "none");
+        const keepCable = keep !== undefined && (/\b(cables?|wiring)\b/i.test(keep) || /^\s*all\s*$/i.test(keep));
+        if (keep !== undefined) keepProblem(doc, ids, status, keep);
+        const reuse = bool(args, "reuse-cable") || keepCable;
+        // A new Device on an old cable, as a new controller on the old one's network drop (Mt Holly, KAL-699 gap 12).
+        if (reuse && status !== "replace" && status !== "relocate" && status !== "new") throw new Error("--reuse-cable keeps the old cable. Use it with new, replace or relocate.");
         // An analog old camera ran on coax: its swap takes new CAT 6 (Bellmawr, blind test 02), so it keeps its new cable.
         const reusing = reuse ? ids.filter((id) => !oldUnitIsAnalog(doc.devices.find((one) => one.id === id)!)) : [];
         analog = reuse ? ids.filter((id) => !reusing.includes(id)).map((id) => doc.devices.find((one) => one.id === id)!.name) : [];
-        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}), ...(from !== undefined ? { from } : {}) }, ...(reusing.length ? reuseCableActions(doc, reusing) : [])];
+        const keptSteps: PlotAction[] = keptText === undefined ? [] : ids.map((id) => ({ type: "editScheduleField", deviceId: id, field: "kept", value: keptText }) as PlotAction);
+        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}), ...(from !== undefined ? { from } : {}) }, ...keptSteps, ...(reusing.length ? reuseCableActions(doc, reusing) : [])];
       });
       return analog.length ? { ...result, newCable: analog, note: analogCableNote(analog) } : result;
     },

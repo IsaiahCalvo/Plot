@@ -6,6 +6,7 @@ import { parseDeviceView, type DeviceView } from "./view-cone.ts";
 import { parseDeviceRange, type DeviceRange } from "./range.ts";
 import { parseMovedFrom, parseStatus, type DeviceStatus, type MovedFrom } from "./device-status.ts";
 import { FLOOR_HINT, FLOOR_IN_TAG, floorLabel, parseFloor } from "./floor-label.ts";
+import { parsePartSpots, type PartSpot } from "./part-spots.ts";
 
 
 /** Device.homeClosetId for a Device he sent to no closet: no home run, no closet's wall layout (River Edge gap 6). */
@@ -248,6 +249,11 @@ export type Device = {
   readonly suiteId?: string;
   /** The Wing of the building this Device is in (KAL-584). Kept as read. */
   readonly wing?: string;
+  /**
+   * Parts of its Typical placed on a plan, one spot a part: a booster's donor antennas on the roof, each with its
+   * tag (EXT-1) and aim (part-spots.ts, Black Horse Pike gap 8). Absent: no part has a spot.
+   */
+  readonly partSpots?: readonly PartSpot[];
 };
 
 /** The id other Kal Voe apps know this Device by: its suite id, else its own id. */
@@ -382,7 +388,7 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * `tap` is one 70 V / 25 V speaker's own tap in watts ("4", "1/2"), over its Typical's (Saddle River 6: an
  * exterior cabinet or a loud room needs more than the Typical's 1 W or 2 W).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender", "lockPower", "leaves", "channel24", "channel5", "channel6", "txPower", "antenna", "oldModel", "spot"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender", "lockPower", "leaves", "channel24", "channel5", "channel6", "txPower", "antenna", "oldModel", "spot", "link", "kept"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
@@ -1659,6 +1665,7 @@ function parseDevice(value: unknown): Device {
     ...(value.status === "existing" && typeof value.removedTag === "string" && value.removedTag.trim() ? { removedTag: value.removedTag.trim() } : {}),
     ...keptText(value, "suiteId"),
     ...keptText(value, "wing"),
+    ...parsePartSpots(value.partSpots),
   };
 }
 

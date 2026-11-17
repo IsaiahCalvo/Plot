@@ -39,7 +39,10 @@ $P sheet title "$J" B01 --field address --value "501 Jarvis Rd, Sicklerville, NJ
 $P sheet list "$J" > $S/w/sheets.json
 python3 -I $H/spots.py $S/w/sheets.json $S/spots.json $S/w          # devices.json, closets.json
 python3 -I $H/build-job.py $S/w                                       # 4 closets, riser spots, 45 Devices
-python3 -I $H/roof.py $S/w/sheets.json                                # B03 donor words (HAND, gap 8)
+# B03 donors: each head end's DON and DON2 placed on the roof aerial with EDC's tag and aim (KAL-698, gap 8), and each
+# closet's riser spot at EDC's RA / IDF arrow; the donor runs measure from them (roof spot to riser, down to floor 1).
+python3 -I $H/donors.py $S/w/sheets.json $S/w/donors.json
+$P device part "$J" --from $S/w/donors.json
 # Riser tags on B02 moved off the antennas they covered.
 $P closet spot "$J" "IDF B Corridor" --sheet B02 --at 10.843,15.599 --label 14.834,17.373 --width 2 --riser
 $P closet spot "$J" "IDF D Corridor" --sheet B02 --at 20.836,9.094 --label 24.000,9.981 --width 2 --riser

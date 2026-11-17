@@ -5,6 +5,7 @@ import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, hasExtender, type Device } from "../device.ts";
+import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
@@ -40,6 +41,7 @@ import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
+import { keepsReader, keepsRow } from "../door-kept.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
@@ -374,7 +376,7 @@ function lensCabinet(block: string): Equipment {
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
-  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; lock?: boolean; devices: Device[] }>();
+  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; kept?: boolean; lock?: boolean; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
@@ -394,8 +396,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     const panelBoard = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id)?.boards[0]?.product.model : undefined;
     const model = lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : panelBoard ?? typedModel(device));
     const owner = isOwnerFurnished(device) || (!lockModel && Boolean(lead?.row.byOthers ?? named?.byOthers));
-    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}`;
-    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, lock: !!lockModel, devices: [] };
+    // A door that keeps its own reader on a controller swap: listed, not bought (KAL-693; Norwood, hub job 113 gap 4).
+    const kept = !owner && keepsReader(device);
+    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}\u0000${kept}`;
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, kept, lock: !!lockModel, devices: [] };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
@@ -420,7 +424,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
         const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv) => (wv ? bucket.model : bucket.model.replace(/^WV-/i, "")));
         named = swap(named);
       }
-      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing reader, kept)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
@@ -513,6 +517,8 @@ function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): bo
   // A takeover door keeps its lock, contact, REX, box and wiring and takes only a new reader: Hardware "Existing, reader
   // swap only" buys none of its Typical's rows (Pinelands, hub job 161 gap 1). The reader is the lead row, never listed here.
   if (readerSwapOnly(device) && !/license/i.test(part.description)) return false;
+  // A door's lock, contact or REX said existing and kept (device status ... --keep) is not bought (KAL-693, Lopatcong MS).
+  if (keepsRow(device, part)) return false;
   // A door with no lock buys no lock, transfer or release relay (Paterson, hub job 164 gap 2).
   if (doorHasNoLock(device) && (DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`) || /\brelay\b|ACC-IOX-RELAY/i.test(`${part.description} ${part.partNumber}`))) return false;
   if (/\bby others\b|\blocksmith\b|\bowner\b/i.test(deviceField(device, "hardware")) && DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`)) return false;
@@ -717,6 +723,24 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     }
     parts.set(key, entry);
   }
+  // The AD34's back plate, ACC-AD-BP ("AD34 Single Gang Anodized Aluminum Backplate", $99): sold apart, as the reader's
+  // box holds only its plastic single gang and mullion mount plates (Verkada AD34 datasheet, "Included accessories" and
+  // "Ordering information", read 2026-11-17). EDC's calcs buy one with each new AD34 (Mt Holly 46 of 46, KAL-699 gap 10;
+  // Hardyston 39, Kent Place 27, Union Catholic 14: all bom adds), not on a mullion (Morehead City's calc; Lavallette
+  // buys 5 for 7). A row the Typical keys, or a line typed under Other Items, stands instead.
+  const plates = new Map<Device, number>();
+  for (const device of devices) {
+    const typical = typicalOf(host, device);
+    if (!typical || !isWork(device) || statusOf(device) === "relocate" || isOwnerFurnished(device) || keys(device, /^ACC-AD-BP/i)) continue;
+    const readers = typical.parts.filter((row) => /^verkada$/i.test(row.maker.trim()) && /^AD34\b/i.test(row.partNumber.trim()) && !row.byOthers && !row.existing && !EXISTING_ROW.test(row.description));
+    const mullion = /\bmullion\b/i.test(`${readers.map((row) => row.description).join(" ")} ${typical.subtitle ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")} ${deviceField(device, "surface")} ${device.description ?? ""}`);
+    const count = mullion ? 0 : readers.reduce((sum, row) => sum + partQty(row), 0);
+    if (count > 0) plates.set(device, count);
+  }
+  if (plates.size && !typedItems.has("ACC-AD-BP")) {
+    const users = [...plates.keys()];
+    parts.set("verkada\u0000acc-ad-bp", { maker: "Verkada", part: "ACC-AD-BP", description: "AD34 Single Gang Anodized Aluminum Backplate", qty: [...plates.values()].reduce((sum, n) => sum + n, 0), codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
   // An Aiphone IXG multi-tenant system takes one IXGW-TGW, so door calls reach the tenants' phones (OneKey Highland, hub
   // job 133: bought by bom add). One per job with IXG tenant stations, unless a Typical keys it or a line is typed.
   const ixg = devices.filter((device) => isWork(device) && keys(device, /^IXG-(2C7|DM7)/i));
@@ -765,6 +789,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     };
     add("trendnet\u0000tpe-p521es", "TPE-P521ES", "PoE+ Extender, Gigabit, 1 in 2 out, midway on a run past 295 ft", plus);
     add("trendnet\u0000ti-be200", "TI-BE200", "PoE++ Extender, Gigabit, 802.3bt, IP67, midway on a run past 295 ft", bt);
+  }
+  // A door on a wireless reader link buys its kit: Remote Interface at the door, Controller Interface at the panel
+  // (Mt Holly, KAL-699 gap 6: three Sure-Fi kits went in by bom add). A typed Sure-Fi line stands instead.
+  const linked = devices.filter((device) => isWork(device) && wirelessLinkOf(device) === "Sure-Fi");
+  if (linked.length && ![...typedItems].some((item) => /^SFK-/.test(item))) {
+    parts.set(`sure-fi\u0000${SURE_FI_KIT.part.toLowerCase()}`, { maker: SURE_FI_KIT.maker, part: SURE_FI_KIT.part, description: SURE_FI_KIT.description, qty: linked.length, codes: new Set(linked.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(linked.map((device) => device.id)), systems: new Set<BomSystem>(linked.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
   // Each new LENS head end (LENS IP or LENS-2) takes what EDC's LENS calculator lists with it (Lavallette 131 gap 2, New
   // Hanover 127 gap 7: all by bom add): its 1500a UPS and wall shelf, the non-Mitel phone tie (a lockdown extension),

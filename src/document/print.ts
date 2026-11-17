@@ -55,6 +55,7 @@ import type { PlanTextBox } from "./plan-text.ts";
 import { loadPlanText } from "./plan-text-read.ts";
 import { UNDERLAY_PHOTO_LIFT, UNDERLAY_PHOTO_MUTE, underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
 import { drawDevices } from "./print-devices.ts";
+import { drawPartSpots } from "./print-part-spots.ts";
 import { drawEnlargedPlans, drawKeyView, type DrawPlanContent } from "./print-enlarged.ts";
 import { drawViewCones } from "./print-view-cones.ts";
 import { drawRanges } from "./print-ranges.ts";
@@ -561,6 +562,8 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawShapes(page, sheet, "text");
     drawMatchLineLabels(page, document, sheet);
     // Devices and their tags are the top annotation layer: no arrow or callout prints over a tag.
+    // A Typical's parts placed on the plan (a head end's donor antennas on the roof, part-spots.ts), under the Devices.
+    drawPartSpots(page, document, sheet);
     drawDevices(page, document, sheet, planText);
     drawMarkers(page, sheet);
     page.restore();

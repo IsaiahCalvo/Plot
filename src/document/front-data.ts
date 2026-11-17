@@ -57,6 +57,11 @@ export type CoverFacts = {
    * Sheet's (a campus building's plan with its own address). The cover prints one per line (S21-10).
    */
   readonly moreAddresses: readonly string[];
+  /**
+   * The other sites of a set of several, each its name with its address (Mt Holly, KAL-699 gap 7: three schools,
+   * the cover named the first and printed the other two addresses bare). From own-site Sheets with a site name.
+   */
+  readonly moreSites?: readonly { readonly site: string; readonly address: string }[];
   readonly submittal: string;
   readonly systems: string;
   readonly date: string;
@@ -80,6 +85,8 @@ export function newestIssue(host: Pick<FrontHost, "issues">): SetIssue | null {
   return host.issues && host.issues.length > 0 ? host.issues[host.issues.length - 1]! : null;
 }
 
+const sameSite = (a: string, b: string): boolean => plainAddress(a) === plainAddress(b);
+
 /** "233 Woodside Ave., Newark" and "233 woodside ave newark" are one address. */
 const plainAddress = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -91,13 +98,24 @@ export function coverFacts(host: FrontHost): CoverFacts {
   const row = cover ? sheetRevisions(cover, host.issues).at(-1)?.row : undefined;
   const address = shared(host, (sheet) => sheet.titleBlock.address);
   const seen = new Set([plainAddress(address)]);
-  const own = authoredSheets(host).filter((sheet) => sheet.ownSite).map((sheet) => sheet.titleBlock.address.trim());
-  const moreAddresses = [...(front.addresses ?? []), ...own].filter((line) => line && !seen.has(plainAddress(line)) && seen.add(plainAddress(line)));
+  const site = shared(host, (sheet) => sheet.titleBlock.site);
+  const ownSheets = authoredSheets(host).filter((sheet) => sheet.ownSite);
+  const own = ownSheets.map((sheet) => sheet.titleBlock.address.trim());
+  const typed = (front.addresses ?? []).filter((line) => line && !seen.has(plainAddress(line)) && seen.add(plainAddress(line)));
+  // An own-site Sheet that names its own site prints that name over its address; one with no name of its own prints the address alone.
+  const named = new Map(ownSheets.flatMap((sheet) => {
+    const name = sheet.titleBlock.site.trim();
+    return name && !sameSite(name, site) ? [[plainAddress(sheet.titleBlock.address), name] as const] : [];
+  }));
+  const rest = own.filter((line) => line && !seen.has(plainAddress(line)) && seen.add(plainAddress(line)));
+  const moreSites = rest.filter((line) => named.has(plainAddress(line))).map((line) => ({ site: named.get(plainAddress(line))!, address: line }));
+  const moreAddresses = [...typed, ...rest.filter((line) => !named.has(plainAddress(line)))];
   return {
     projectName: shared(host, (sheet) => sheet.titleBlock.projectName) || host.project.name,
-    site: shared(host, (sheet) => sheet.titleBlock.site),
+    site,
     address,
     moreAddresses,
+    ...(moreSites.length > 0 ? { moreSites } : {}),
     submittal: front.submittalNumber.trim(),
     systems: shared(host, (sheet) => sheet.titleBlock.systemsDescription),
     date: issue?.date ?? row?.date ?? "",

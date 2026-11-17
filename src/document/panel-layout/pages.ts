@@ -1,5 +1,5 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
-import { budgetTable, terminationTable, type SheetOf } from "./draw-tables.ts";
+import { budgetTable, terminationTable, typeTerminationTable, type SheetOf } from "./draw-tables.ts";
 import { h01Tables, type DetailOf } from "./schedules.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, TABLE_TITLE_BASELINE_IN, type Table } from "./draw-kit.ts";
@@ -136,7 +136,7 @@ export function boardScheduleUnder(page: Extract<PanelPage, { kind: "schedule" }
 }
 
 /** Components key and Notes under the panel views, from `y`; returns the y under them. */
-function drawKeyNotes(ink: Ink, key: Key, build: PanelBuild, y: number, leftW: number): number {
+function drawKeyNotes(ink: Ink, key: Key, build: PanelBuild, y: number, leftW: number, builds: readonly PanelBuild[] = [build]): number {
   ink.text(LEFT, y + 0.1, "Components", PT.head, { bold: true });
   y += 0.15;
   for (const item of key.items) {
@@ -145,7 +145,7 @@ function drawKeyNotes(ink: Ink, key: Key, build: PanelBuild, y: number, leftW: n
   }
   ink.text(LEFT, y + 0.35, "Notes", PT.head, { bold: true });
   y += 0.4;
-  panelNotes(build).forEach((note, i) => { y = ink.para(LEFT, y, `${i + 1}. ${note}`, leftW, PT.body) + 0.03; });
+  panelNotes(build, builds).forEach((note, i) => { y = ink.para(LEFT, y, `${i + 1}. ${note}`, leftW, PT.body) + 0.03; });
   return y;
 }
 
@@ -222,16 +222,35 @@ export function typicalFor(panels: readonly { readonly tag: string; readonly roo
   });
 }
 
+/**
+ * The type's Termination Schedule with every panel it stands for, as many whole panels as leave room for the Power
+ * Budget and one row of door type diagrams; the panels past that are named under it (KAL-699 gap 8).
+ */
+function typeTermination(type: PanelType, sheetOf: SheetOf, room: number, kinds: readonly Landing[], standby: Table | null): Table {
+  const builds = type.builds;
+  if (builds.length <= 1) return terminationTable(builds[0]!, sheetOf);
+  const leftOut = (left: readonly PanelBuild[]): string =>
+    `${typicalFor(left.map((b) => b.panel)).join(", ")} ${left.length === 1 ? "lands its doors" : "land their doors"} the same way. The Access Control Point Schedule lists each door's terminations.`;
+  const tall = (table: Table): number => drawTable(new Ink(), 0, 0, table, columnWidths(table)) + 0.35;
+  const left = room - tall(budgetTable(builds[0]!)) - (standby ? tall(standby) : 0) - Math.max(0, ...kinds.map((landing) => wiringHeight(landing, kinds.length > 1) + 0.3));
+  const sizes = builds.map((build) => terminationTable(build, sheetOf).rows.length);
+  for (let kept = builds.length; kept > 1; kept -= 1) {
+    const table = typeTerminationTable(builds, sheetOf, sizes.slice(0, kept).reduce((sum, n) => sum + n, 0), leftOut);
+    if (tall(table) <= left) return table;
+  }
+  return typeTerminationTable(builds, sheetOf, 0, leftOut);
+}
+
 function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: SheetOf): void {
   const build = type.builds[0]!;
   // "ACP-1-01 in MDF (120)": the room may carry its own brackets (first-use ruling 2026-10-03).
   const paraEnd = ink.para(LEFT, 0.42, `${FAMILY_WORDS[build.family]}. Typical for: ${typicalFor(type.builds.map((b) => b.panel)).join(", ")}.`, w * 0.9, PT.body);
-  const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
   const standby = build.family === "lens" ? null : standbyTable(build);
   // Lines the list still wraps to push the page down: three lines printed over the Enclosure label
   // and the Termination Schedule's head (look pass, Nov 9: Cape May PD H02).
   const top = Math.max(0.6, paraEnd + 0.04);
   const kinds = doorTypes(build);
+  const tables = build.family === "lens" ? [] : [typeTermination(type, sheetOf, h - top - 0.3, kinds, standby), budgetTable(build)];
   const narrow = twoColumns(tables, kinds, top, w, h);
   const rightW = Math.max(WIRING_W, narrow ? narrow * 2 + GAP : 0, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
   // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.
@@ -242,10 +261,10 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   const trial = new Ink();
   const trialKey = new Key();
   const firstY = drawViews(trial, build, trialKey, { x: LEFT, y: top, w: leftW, h: h * 0.56 });
-  const words = drawKeyNotes(trial, trialKey, build, firstY, leftW) - firstY;
+  const words = drawKeyNotes(trial, trialKey, build, firstY, leftW, type.builds) - firstY;
   const key = new Key();
   const y = drawViews(ink, build, key, { x: LEFT, y: top, w: leftW, h: Math.max(h * 0.4, h - top - words - 0.8) });
-  const notesEnd = drawKeyNotes(ink, key, build, y, leftW);
+  const notesEnd = drawKeyNotes(ink, key, build, y, leftW, type.builds);
   const rx = LEFT + leftW + 0.6;
   const rw = w - rx - MARGIN;
   let ry = top;

@@ -2,6 +2,7 @@ import { withCatalogRoles } from "../circuit/catalog.ts";
 import type { PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
 import type { Landing } from "./build.ts";
+import { readerSwapOnly } from "../door-takeover.ts";
 
 /**
  * Where a door's motion sensor takes its 12 V when the board's shared 12 V AUX is full (bughunt 13, Left 2;
@@ -76,7 +77,8 @@ export function rexPowerOf(landings: readonly Landing[]): Map<Landing, RexPower>
   for (const board of boards) {
     const p = board.product;
     if (p.maker !== "Verkada" || p.model === "AC41" || !p.auxMa) continue;
-    const mine = landings.filter((l) => l.board === board && !l.aux && (l.pimBus ?? 1) === 1 && l.door.wiring).sort((a, b) => a.port - b.port);
+    // A takeover door's old REX keeps its own power and takes no room on the AUX (KAL-699 gap 9).
+    const mine = landings.filter((l) => l.board === board && !l.aux && (l.pimBus ?? 1) === 1 && l.door.wiring && !l.door.members.some(readerSwapOnly)).sort((a, b) => a.port - b.port);
     let aux = 0;
     let aux2 = 0;
     for (const landing of mine) {

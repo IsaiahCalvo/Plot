@@ -5,6 +5,7 @@ import { isExisting, isOwnerFurnished } from "../device-status.ts";
 import { doorLockFail, fireAlarmWords } from "../typical-gen/lock-fail.ts";
 import type { CableSpec, Conductor, TypicalSpec } from "../typical-gen/types.ts";
 import { portText, type Landing } from "./build.ts";
+import { readerSwapOnly } from "../door-takeover.ts";
 
 /**
  * The panel end of each home-run conductor, as the board or supply prints
@@ -155,6 +156,10 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // A second to fourth PIM on Door 1 chains its A and B onto the same RS-485 and takes its power from its
   // own supply: Verkada says "Each hub must be powered individually" (build.ts pimBusBoard).
   if (named && (landing.pimBus ?? 1) > 1) return /^[AB]$/.test(named) ? `${port} ${named} (chained)` : /^[+-]$/.test(named) ? `${hubSupply(spec, landing)} ${sign(named)}` : `${port} ${sign(named)}`;
+  // A takeover door's old motion sensor stays on the supply that powers it now, off the new board's AUX (hub job 161
+  // gap 2; Mt Holly, KAL-699 gap 9: its Red and Black read "12V+ (AUX1)").
+  const takeoverAux = named && landing.door.members.some(readerSwapOnly) ? /^12V([+-]) \(AUX/.exec(named) : null;
+  if (takeoverAux) return sign(`Existing 12 VDC supply ${takeoverAux[1]}`);
   // The board's 12 V AUX is full: this door's sensor takes AUX2 (AC62) or its own reader + and − (rex-power.ts).
   const aux12 = named && landing.rexPower ? /^12V([+-]) \(AUX/.exec(named) : null;
   if (aux12) return landing.rexPower === "aux2" ? sign(`12V${aux12[1]} (AUX2)`) : `${port} ${sign(aux12[1]!)}`;

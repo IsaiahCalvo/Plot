@@ -35,7 +35,14 @@ def head(m,code,title):
     for r in s.get('rows',[]):
         if '314411' in r['words']: r['description']='Wide Band Directional Donor Antenna, 700-2700 MHz (two per amplifier, east and west; 1 in the kit)'
         if '859902' in r['words']: r['description']='Lightning Surge Protector, N-Female, 50 Ohm (one per donor; 1 in the kit)'
+    # Donor runs (donor to surge to amplifier) are outdoor coax J3, Wilson-400 952301, which EDC buys apart from the
+    # plenum J2 indoors (legend: 900 ft outdoor, 3,300 ft plenum; gap 16).
+    for c in s['cables']:
+        if c['id'].startswith('DN'): c['code']='J3'
+    for r in v['runs']:
+        if r['from'] in ('DON','DON2','SP','SP2') and r.get('to') in ('SP','SP2','AMP') and r.get('words'): r['words']=['J3']
     pp=s['notes']['paragraphs']
+    pp[2]=pp[2].rstrip()+' Donor runs (donor to surge to amplifier) are J3: Wilson-400 outdoor coax, 952301.'
     pp[5]='6. Two donors per amplifier on one pole and non-penetrating roof mount (NP-60-200), each with its own surge protector: one aimed West (Bands 25/4 and 5) and one East (Band 12/13), per the optimization result. Commercial AT&T / T-Mobile / Verizon only: not FirstNet / ERCES.'
     pp[4]=pp[4].replace('LENSUPS1500a','LENSUPS1500')
     return s

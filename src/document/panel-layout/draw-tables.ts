@@ -1,4 +1,4 @@
-import { mAText, powerBudget, type BudgetRow } from "./budget.ts";
+import { mAText, ownLockSupply, powerBudget, type BudgetRow } from "./budget.ts";
 import { portText, type Landing, type PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { distributionName } from "./names.ts";
@@ -19,7 +19,7 @@ function typicalText(landing: Landing, sheetOf: SheetOf): string {
   return `${t.family}${t.number}${sheet ? ` (${sheet})` : ""}`;
 }
 
-function lockText(landing: Landing): string {
+export function lockText(landing: Landing): string {
   if (landing.lockOutput) {
     const { supply, output } = landing.lockOutput;
     const on = supply.product.distribution ? distributionName(supply.tag) : supply.tag;
@@ -33,7 +33,11 @@ function lockText(landing: Landing): string {
   if (!lock) return "No lock";
   // A C2 lock talks to its PIM by radio and runs on its own batteries: no relay powers it (CLI-E2E-2).
   if (hasGateway(spec)) return "None (battery lock)";
-  return landing.board.product.maker === "Verkada" ? `${landing.board.product.portWord} ${landing.port} relay (wet)` : "None";
+  if (landing.board.product.maker !== "Verkada") return "None";
+  // A lock on its own supply takes a dry contact that triggers that supply (KAL-699 gap 4, budget.ts ownLockSupply).
+  const own = ownLockSupply(landing.door);
+  const relay = `${landing.board.product.portWord} ${landing.port} relay`;
+  return own === "exit" ? `${relay} (dry): exit device supply` : own === "door" ? `${relay} (dry): lock supply at door` : `${relay} (wet)`;
 }
 
 function cablesText(landing: Landing): string {
@@ -72,6 +76,8 @@ function intercomRows(build: PanelBuild, sheetOf: SheetOf): string[][] {
   });
 }
 
+const TERMINATION_FOOT = "Land each conductor as Typical Terminations shows. For the device end, see the door's typical.";
+
 export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
   const intercoms = intercomRows(build, sheetOf);
   const rows = build.landings.map((l) => [
@@ -87,8 +93,35 @@ export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
     title: `Termination Schedule (${build.panel.tag})`,
     head: ["Position", "Board", "Door", "Port", "Typical", "Cables", "Lock Power"],
     rows: rows.length + intercoms.length > 0 ? [...rows, ...intercoms] : [["", "", "No doors land on this panel yet", "", "", "", ""]],
-    foot: `Land each conductor as Typical Terminations shows. For the device end, see the door's typical.${movedFoot(build)}`,
+    foot: `${TERMINATION_FOOT}${movedFoot(build)}`,
     rowRefs: [...build.landings.map((l) => l.door), ...(build.intercomLocks ?? []).map((item) => item.door)].map((door) => ({ ref: `device:${door.id}`, label: door.name, shows: door.members.map((member) => member.id) })),
+  };
+}
+
+/**
+ * A Panel Type's Termination Schedule: every panel the type stands for, each row led by its panel (Mt Holly schools,
+ * KAL-699 gap 8: H01 was "Typical for" three AC62s yet printed the first one's 9 doors alone, so Folwell's 16 doors had
+ * no panel table). Panels go in whole while the rows fit in `maxRows`; `leftOut` gets the panels past it, to be named
+ * under the table (the Access Control Point Schedule lists every door's terminations). One panel prints as before.
+ */
+export function typeTerminationTable(builds: readonly PanelBuild[], sheetOf: SheetOf, maxRows = Infinity, leftOut?: (left: readonly PanelBuild[]) => string): Table {
+  if (builds.length <= 1) return terminationTable(builds[0]!, sheetOf);
+  const tables = builds.map((build) => terminationTable(build, sheetOf));
+  let rows = 0;
+  let kept = 0;
+  for (const table of tables) {
+    if (kept > 0 && rows + table.rows.length > maxRows) break;
+    rows += table.rows.length;
+    kept += 1;
+  }
+  const left = builds.slice(kept);
+  const moved = tables.slice(0, kept).map((table) => (table.foot ?? "").slice(TERMINATION_FOOT.length)).join("");
+  return {
+    title: "Termination Schedule",
+    head: ["Panel", ...tables[0]!.head],
+    rows: tables.slice(0, kept).flatMap((table, at) => table.rows.map((row) => [builds[at]!.panel.tag, ...row])),
+    foot: `${TERMINATION_FOOT}${moved}${left.length && leftOut ? ` ${leftOut(left)}` : ""}`,
+    rowRefs: tables.slice(0, kept).flatMap((table) => table.rows.map((_, at) => table.rowRefs?.[at] ?? null)),
   };
 }
 

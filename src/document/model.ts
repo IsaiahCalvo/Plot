@@ -279,6 +279,7 @@ import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-type
 import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
+import { applyPartSpot, type PartSpotInput } from "./part-spot-apply.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { isDeviceFieldKey, keptText, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
@@ -529,6 +530,8 @@ export type PlotDocument = {
   readonly printPaper?: "ansiB";
   /** How the Cable Schedule rounds a run to whole feet (pathways.ts). Missing: up to the next foot. */
   readonly cableRounding?: "upTenth" | "nearest";
+  /** Whether the access control ties into the fire alarm (fire-alarm-tie.ts). Missing: the doors decide. */
+  readonly fireAlarmTieIn?: "yes" | "no";
   /**
    * How the Cable Schedule lists cable the job reuses (Adelphi gap 10: 1,392 existing rows, 44 pages). Missing: a row
    * a cable, as new cable. "device": one row per Device for all its reused cables. "off": none, and one line says so.
@@ -634,6 +637,7 @@ export type PlotAction =
   | { readonly type: "setWallPhoto"; readonly closetKey: string; readonly photo: { readonly image: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string }; readonly scale?: WallPhotoScale; readonly area?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }; readonly boxes: readonly WallPhotoBox[] } | null }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
+  | { readonly type: "setFireAlarmTieIn"; readonly tie: "yes" | "no" | "" }
   | { readonly type: "setExistingCables"; readonly rows: "each" | "device" | "off" }
   | { readonly type: "setLicenseYears"; /** Missing: the job keeps its term (a door or intercom term set on its own). */ readonly years?: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean; /** Hand edits by listed part: a count, the part bought in its place; null puts Plot's line back. */ readonly edits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string } | null>>; /** A system on its own term; null puts it back on the job's term; missing leaves it. */ readonly door?: LicenseYears | null; readonly intercom?: LicenseYears | null }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
@@ -779,6 +783,8 @@ export type PlotAction =
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
   /** A Device's coverage: circle or beam, reach, width, heading (range.ts). A null clears that setting. */
   | { readonly type: "setDeviceRange"; readonly deviceId: string; readonly range: DeviceRangePatch }
+  /** A part of the Device's Typical placed on a plan, with its tag and aim (a donor antenna on the roof, part-spots.ts); null takes it off. */
+  | { readonly type: "setDevicePartSpot"; readonly deviceId: string; readonly partId: string; readonly spot: PartSpotInput | null }
   /** Turn two radios to face each other and pair them, one undo step. */
   | { readonly type: "aimRadios"; readonly deviceId: string; readonly targetId: string }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
@@ -3133,6 +3139,12 @@ function applyActionCore(input: {
       const { existingCables: _was, ...rest } = document;
       return { ...rest, ...(action.rows === "each" ? {} : { existingCables: action.rows }), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
+    case "setFireAlarmTieIn": {
+      if (!["yes", "no", ""].includes(action.tie)) throw new PlotDocumentError("The fire alarm tie-in is yes, no or blank (the doors decide)");
+      if ((document.fireAlarmTieIn ?? "") === action.tie) return document;
+      const { fireAlarmTieIn: _was, ...rest } = document;
+      return { ...rest, ...(action.tie ? { fireAlarmTieIn: action.tie } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setCableRounding": {
       if (!CABLE_ROUNDINGS.includes(action.rounding)) throw new PlotDocumentError("Pick up, up past a tenth, or nearest");
       if ((document.cableRounding ?? "up") === action.rounding) return document;
@@ -3731,6 +3743,8 @@ function applyActionCore(input: {
     }
     case "setDeviceRange":
       return withDevices(document, withDeviceRange(document.devices, action.deviceId, action.range), input.now);
+    case "setDevicePartSpot":
+      return withDevices(document, applyPartSpot(document, action.deviceId, action.partId, action.spot), input.now);
     case "aimRadios":
       return withDevices(document, aimRadioPair(document.devices, action.deviceId, action.targetId), input.now);
     case "setDeviceStatus": {
@@ -4889,6 +4903,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...parseWallPhotos(raw.wallPhotos),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
+    ...(raw.fireAlarmTieIn === "yes" || raw.fireAlarmTieIn === "no" ? { fireAlarmTieIn: raw.fireAlarmTieIn } : {}),
     ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
     ...((years) => (years ? { licenseYears: years } : {}))(savedLicenseYears(raw.licenseYears)),
     ...((years) => (years ? { doorLicenseYears: years } : {}))(savedLicenseYears(raw.doorLicenseYears)),
