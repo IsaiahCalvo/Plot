@@ -8,6 +8,8 @@ import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
 import { pimNumber } from "./pim-number.ts";
+import { cableFollowsTag } from "./own-tag-cable.ts";
+import type { SetIssue } from "../front-matter.ts";
 import { tagNumber } from "./tag-number.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
 import { closetsOf, equipmentOf, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
@@ -334,6 +336,8 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const rule = own ? labelUnderRule(own, ruleText, cables) : ruleText;
   const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
   const head = speakerHead(device, rule.split("-")[0]);
+  // A tag he typed (INT-1, EXT-FE-1) names its cables, as EDC's Bellmawr set does (KAL-692, own-tag-cable.ts).
+  if (tail && head && cableFollowsTag(device.name, head, tail, [code, ...cables.map((cable) => cable.code)]) && !issuedUnderRule(host, device)) return ownTagCable(host, device, code);
   if (tail && head) {
     const order = placeholderOrder(tail);
     const meaning = placeholders(typical ? typicalWiring(typical)?.labelLegend : undefined, order);
@@ -400,9 +404,24 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const twice = mine.length > 0 && mine.every((cable) => !cable.label?.trim()) && cables.some((cable) => !mine.includes(cable) && cable.label?.trim() && labelUnderRule(cable.label.trim(), ruleText, cables) === ruleText);
     return `${head}-${replacePlaceholders(tail, fill)}${twice && code ? `-${code}` : ""}`;
   }
-  // The code joins the tag only when the Device runs more than one kind of cable.
-  const many = new Set(runsOfDevice(host, deviceId).map((item) => item.cableTypeId)).size > 1;
+  return ownTagCable(host, device, code);
+}
+
+/** The Device's tag as its cable's tag. The code joins it only when the Device runs more than one kind of cable. */
+function ownTagCable(host: ResolveHost, device: Device, code: string): string {
+  const many = new Set(runsOfDevice(host, device.id).map((item) => item.cableTypeId)).size > 1;
   return many && code ? `${device.name}-${code}` : device.name;
+}
+
+/**
+ * A set already issued with this Device's cables under its Type's rule keeps them (an issue keeps the cable tags it
+ * went out with): the next issue lists the change only once he retags the Device.
+ */
+function issuedUnderRule(host: ResolveHost, device: Device): boolean {
+  const issued = (host as { readonly issues?: readonly SetIssue[] }).issues?.at(-1)?.cableTags?.[device.id];
+  if (!issued || issued.length === 0) return false;
+  const own = device.name.trim().toUpperCase();
+  return !issued.some((tag) => tag.toUpperCase() === own || tag.toUpperCase().startsWith(`${own}-`));
 }
 
 export type DeviceCable = {

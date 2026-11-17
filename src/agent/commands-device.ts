@@ -15,6 +15,7 @@ import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
 import { arg, bool, flag, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
 import { cableTypeList, deviceList } from "./describe.ts";
 import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
+import { renumberPick } from "./renumber-order.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
@@ -575,9 +576,14 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device renumber",
-    usage: "plot device renumber <job> <device...>",
-    summary: "Renumber these Devices in the order given, as Renumber does.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "renumberDevices", deviceIds: deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id) }]),
+    usage: "plot device renumber <job> <device...> | --block SPK [--order given|old-tag|plan] [--across job|floor]",
+    summary: "Renumber these Devices in the order given, as Renumber does. --across job runs one series through the whole job (SPK-001), and --across floor sets it back to one per floor.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const across = flag(args, "across");
+        if (across !== undefined && across !== "job" && across !== "floor") throw new Error("--across takes job or floor.");
+        return [{ type: "renumberDevices", deviceIds: renumberPick(doc, args), ...(across ? { across } : {}) }];
+      }),
   },
   { name: "cable list", usage: "plot cable list <job>", summary: "The job's Cable Types (codes printed in the bubbles and the Legend).", run: (ctx, args) => read(ctx, args, cableTypeList) },
   {

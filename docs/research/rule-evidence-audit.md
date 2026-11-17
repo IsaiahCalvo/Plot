@@ -132,6 +132,21 @@ The PoE++ extender EDC stocks is EDC's own pick, so no maker document can settle
 
 Not reachable from the cloud today: the ClickUp calc files (the attachment host is blocked). Haledon's door licence count and a LENS quote's expansion rule stay unread; neither changes a rule above.
 
+### Cable tags and tag series (KAL-692)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A cable tag is unique inside its Building | **Changed: Issue and `job check` flag a shared cable tag only inside one Building** | Device tags already restart per Building (KAL-672, owner 2026-11-16). Amity (blind 04) prints PA-01-01 and AMP-01-01 on each school's head end and amplifiers; Bellmawr (blind 02) restarts INT-1 in each school. |
+| A tag he typed names its cables | **Changed: INT-1's cable is INT-1** | Bellmawr (blind 02, EDC design V3 pp.1 to 4) prints "INT-1 / NEW CAT6" beside each camera and no other cable tag. Plot's own tags (C-1-01 gives C-01-01), area tags under the rule's head (C-CH-07, St John's) and door cables (CR-D-xx-yy, Schneider SE-011) keep the rule. A set issued under the old tags keeps them. |
+| One series across the job | **Added: `device renumber --block SPK --across job`** | NWR7 (blind 05, Elements list) runs SPK-001 to SPK-024 across both buildings in sales' order. Amity (blind 04) restarts SPK-001 per campus, one survey each, so per floor stays the default. Three digits from both. |
+
+### Owner's call (KAL-692)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Plot's own cable tags print C-01-01 beside the Device tag C-1-01 (Del Campo, blind 03 gap 6) | Schneider's Typicals print C-yy-zz with a two-digit floor, and every single-building job keeps it. EDC's System Surveyor sets print no cable tags at all. Kept as it is; say if Plot's own cable tags should copy the Device tag instead. |
+| A job-wide series spans Buildings | NWR7 (05) runs one series over two buildings; Amity (04) restarts per campus. `--across job` spans every Building; there is no "across each Building" yet. |
+
 ## Settled 2026-11-17 (KAL-693, blind test 01: existing or new on an access retrofit)
 
 | Rule | Call | Why |
@@ -148,3 +163,16 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | --- | --- |
 | Does a kept REX still load the new controller's AUX output? | Plot keeps the load (the old REX now runs off the new board). Pinelands (161 gap 2) took it off for takeover doors, whose REX keeps its own old supply. Neither job says what the old REX was powered from. |
 | Does a kept lock keep its old lock power supply? | Plot keeps the lock on the new controller's lock output. Lopatcong: "EDC to provide wiring and power to the solenoid" (new power). Pinelands and Lavallette (131 gap 5) kept the old supply; there `--lockPower "at door"` or Hardware "takeover" says so. |
+
+## Settled 2026-11-17 (KAL-700, ClickUp job 170: Mt Holly Schools, three schools)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Door names (D-1-01) on a job of several Buildings | **Numbered in order inside each Building**, as Device tags are (KAL-632) | EDC's Mt Holly set numbers each school's readers from Rdr-1: Brainerd Rdr-1 to Rdr-9, Folwell Rdr-1 to Rdr-16, Holbein Rdr-1 to Rdr-21 (design pages 1 to 3). Counted across the job, Brainerd's doors printed D-1-01, D-1-04, D-1-07 (gap 1). Bellmawr (blind 02) restarts INT-1 and EXT-1 per school the same way. |
+| The BOM Head End's Where when a tag repeats across Buildings | **Each tag says its Building**: "ACP-1-01 in John Brainerd School; ACP-1-01, ACP-1-02 in Gertrude C. Folwell Elementary School" | Tags restart per Building, so "ACP-1-01, ACP-1-02" on a row of three AC62s hid one panel (gap 16). EDC prices each school on its own calculator (brainerd-calc, folwell-calc, holbein-calc), so a school's gear never reads as another's. A job whose tags never repeat keeps the plain tags. |
+
+### Still needs the owner's word (KAL-700)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Should every closet name say its Building on a job of several Buildings, or only a name two Buildings share? | Gap 15: Mt Holly printed "Trove Location 1, Holbein" beside a bare "Trove Location" (Brainerd's only closet) and "Trove Location 3" (Holbein's). Bughunt 15 and 16 set the other way on purpose, and their tests hold it: a campus prints "Wall Layout MDF (120)" bare beside "IDF 1 (120), Building B". EDC's own pages name closets plainly, one school per page. Left as it is until you say; the change is one rule in `closets.ts`, `set-schedules/where.ts` and `wall-fields/closets.ts`, plus those two tests. |
