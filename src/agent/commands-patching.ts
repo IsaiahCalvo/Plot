@@ -13,7 +13,7 @@ import type { Command, Ctx } from "./command-types.ts";
 /**
  * `plot patching apply <job>`: the desk's "Apply the job's Excel", from the command line (decisions audit 6,
  * left item 2). It reads the job's Excel beside the PLT, applies it by Tag with Survey's rules, and says what
- * the desk says: "Imported from Excel. Updated 2 Devices." A cell changed in Plot and in Excel stops it, as the
+ * the desk says, in the desk's word: "Imported from Excel. Updated 2 Blocks." A cell changed in Plot and in Excel stops it, as the
  * desk's "Plot and Excel disagree" does, until --keep says which to keep. Like the desk, the workbook it applied
  * goes to the job's backups as "applied-<time> ...xlsx" and the save writes the job's Excel from the job.
  */

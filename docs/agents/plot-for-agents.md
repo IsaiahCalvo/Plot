@@ -19,7 +19,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 - **Job**: a job folder holding one or more **PLT** files (`Job/Job.plt`). Name a job by its folder when it holds one PLT, else by `Folder/File.plt`.
 - **Sheet**: one page, named by drawing number (`B01`). Section B is floor plans; L, O, K, M, V and T hold the generated detail Sheets.
 - **Viewport**: the drawing area inside the title block. Device and Shape points are Viewport inches, y grows down. `plot sheet list` gives each Sheet's clear area.
-- **Block**: what you drop (C camera, CR card reader, D door, WAP…). `plot block list`. A **Device** is one dropped Block, named by its tag (`C-1-01`). A Device can be on the Schedule only (unplaced).
+- **Block**: what you drop (C camera, CR card reader, D door, WAP…). `plot block list`. A **Device** is one dropped Block, named by its tag (`C-1-01`). A Device can be on the Schedule only (unplaced). The command line keeps the word Device (CONTEXT.md, KAL-592), except where it repeats the desk's own words: the summary of an Excel import of Blocks (`patching apply`, and `schedule import` on the Camera, Door and Patching Schedules) says Block, as the desk's status line does.
 - **Typical**: a numbered install detail (`A1`, `B4`, `N1`). It is drawn from its **wiring**: parts with terminals, cables with conductors landed on terminals. Devices point at a Typical; renumbering never loses them. Giving a Device its first Typical of a kind adds that kind's detail Sheet (L01 for doors); the step's `changes` say so.
 - **Cable Type**: a code from `docs/spec/v2/cable-codes.md` (A1 CAT 6, L1 OSDP reader, L4 lock…).
 - **EDC library**: Typicals and parts saved for every job, in `plot-typicals-library.json` in the jobs root, on top of the ones Plot ships.
@@ -164,7 +164,7 @@ plot patching apply "Oak Ridge"                                                 
 
 The job's Excel (`<job> Patching Schedule.xlsx`, beside the PLT) is written on every save, unless it holds edits the job lacks; then a write's reply says "Your job Excel has edits Plot lacks ... run plot patching apply <job>". `plot patching apply <job>` does what the desk's Apply does:
 
-- It matches rows by Tag with Survey's rules and replies "Imported from Excel. Updated 2 Devices, added 1 Unplaced." A new tag whose prefix names an IP Block comes in as an Unplaced Device; a row Plot can't place is listed under `review`, and `--block C-1-09=CD53` adds it on a second run.
+- It matches rows by Tag with Survey's rules and replies with the desk's own summary, which says Block: "Imported from Excel. Updated 2 Blocks, added 1 Unplaced." A new tag whose prefix names an IP Block comes in as an Unplaced Device; a row Plot can't place is listed under `review`, and `--block C-1-09=CD53` adds it on a second run.
 - A cell changed in Plot and in Excel since the last copy stops it with nothing written: "Plot and Excel disagree on 1 cell ... run it again with --keep plot or --keep excel", with each cell's two values.
 - The workbook it applied goes to the job's backups folder as `applied-<time> <job> Patching Schedule.xlsx`, and the job's Excel is written again from the job. It is one undo step; `--dry-run` shows the changes and writes nothing.
 
