@@ -1861,6 +1861,50 @@ html.is-copy-drag * {
   border-radius: 0 999px 999px 0 !important;
 }
 
+/* Show only these / Hide these (object-isolate-ui.ts): the plan-changes chip's look, on the desk's
+   frame at the bottom left, clear of that chip, the Page tabs and the dock, and still under a zoom. */
+.object-iso-chip {
+  position: absolute;
+  bottom: var(--sp-3, 12px);
+  left: var(--sp-3, 12px);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  outline: 1px solid var(--hairline-mid);
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.object-iso-count {
+  padding: 0 4px 0 8px;
+  color: var(--ink-body);
+}
+
+.object-iso-chip button {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.object-iso-chip button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
 /* The degree box at the turn handle (turn-pill.ts): Survey's 60 by 28 px box, in Plot's own chrome. */
 .turn-pill {
   position: fixed;

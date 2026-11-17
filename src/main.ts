@@ -33,6 +33,7 @@ import { warmSetPrintedWords } from "./document/set-printed-words.ts";
 import { isDeviceHidden, isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
+import { isHiddenOnDesk } from "./sheet/object-view.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
@@ -6139,7 +6140,8 @@ function selectAllOnSheet(): void {
       items.push({ kind: "marker", id: marker.id });
     }
   }
-  void selectItems(items);
+  // Things hidden by Show only these (object-view.ts) stay out of the pick.
+  void selectItems(items.filter((item) => !isHiddenOnDesk(sheet.id, item)));
 }
 
 /** The routes in the pick on the open Sheet, unlocked: they ride a drag or a nudge. */
@@ -6274,7 +6276,8 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   const status = state.status;
   const placing = state.pendingBlockId;
   state.pendingBlockId = null;
-  if (!(items.length === 1 && items[0]!.kind === "device")) {
+  // One Device or Shape keeps the "2 of 3 here" note a stack click just wrote (stack-pick.ts).
+  if (!(items.length === 1 && (items[0]!.kind === "device" || items[0]!.kind === "shape"))) {
     noteStack(null);
   }
   try {

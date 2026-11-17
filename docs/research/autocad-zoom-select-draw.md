@@ -215,6 +215,11 @@ Getting Started: click an empty location, move right or left, click again — th
 - **Delete duplicates** (OVERKILL) also finds doubled Blocks: the same Block, with the same Status, on one spot of one Page, centres under 1/16" apart. A plan pasted twice is the usual cause, and each copy would be a row in the Schedules and the BOM. Different Blocks on one spot (a reader and a REX, a camera pair) stay. It keeps the copy with the most typed in, else the first placed, and deletes the extras in one step. Logic: `src/document/device-doubles.ts`. Issue checks do not flag doubles yet.
 - Walk: `scripts/qselect-doubles-walk.mjs`.
 
+### Show only these, Hide these, and pick cycling (KAL-749)
+
+- **Show only these** (ISOLATEOBJECTS) and **Hide these** (HIDEOBJECTS): pick Blocks or Shapes, right-click, and the rest of the Page (or the pick) hides. **Show all again** (UNISOLATEOBJECTS, the right-click menu, or Show all on the chip at the desk's bottom left, "Showing 6 of 214") brings it back. It is a look at your screen only: nothing goes in the .plt, nothing prints differently, no Undo step. Another Page or a reload ends it. Hidden things can't be picked, boxed, snapped to or taken by Select all. Something you draw after Show only these still shows, as in AutoCAD. Rules: `src/document/object-isolate.ts`; the one view the desk reads: `src/sheet/object-view.ts`; menu, commands and chip: `src/sheet/object-isolate-ui.ts`.
+- **Pick cycling** (AutoCAD's selection cycling) now steps through overlapping Shapes, not just stacked Blocks: click the same spot again (not a double-click), or Alt+click, for the next one down. The order is every Block under the pointer, then every Shape (strokes first, then the closed Shapes the point is inside), each top first. The status strip says "2 of 3 here". `src/sheet/stack-pick.ts`.
+
 ---
 
 ## 3–4. Draw and edit catalog

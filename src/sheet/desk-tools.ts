@@ -16,7 +16,8 @@ import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { inCard, ownsKeys, walksList } from "../shell/own-keys.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import { cycleStackPick, devicesAt } from "./stack-pick.ts";
+import { cycleStackPick, devicesAt, itemOfKey, pickStack, shapesUnder } from "./stack-pick.ts";
+import { deskSheet } from "./object-view.ts";
 import { pickFrame } from "./frame-pick.ts";
 import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
 import { expandGroups, isMemberPick, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
@@ -887,23 +888,24 @@ export function bindUnderlay(input: {
       // A picked Device anywhere in the stack under the press keeps the pick, so
       // one reached by cycling can be dragged. A click that does not travel
       // then cycles (feel audit 10).
-      const stack = devicesAt(event.clientX, event.clientY);
-      const picked = input.document ? selectedDeviceIds(input.document.selection) : [];
-      const held = stack.find((id) => picked.includes(id)) ?? null;
-      const id = held ?? deviceHit.dataset.deviceId;
+      // The Shapes under the Device join the stack after it, so a click reaches them too.
+      const stack = pickStack(devicesAt(event.clientX, event.clientY), shapesUnder(cyclableShapes(input.sheet), pointFromEvent(event), (worldScale() * PX_PER_IN) / 96));
+      const picked = input.document ? selectionItems(input.document.selection).map((item) => `${item.kind}:${item.id}`) : [];
+      const held = stack.find((key) => picked.includes(key)) ?? null;
+      const key = held ?? `device:${deviceHit.dataset.deviceId}`;
       if (!held) {
-        input.onSelectItems?.([{ kind: "device", id }]);
+        input.onSelectItems?.([itemOfKey(key)]);
       }
       const press = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, altKey: event.altKey };
       const onUp = (up: PointerEvent): void => {
         if (up.pointerId !== press.pointerId) return;
         window.removeEventListener("pointerup", onUp, true);
         if (Math.hypot(up.clientX - press.x, up.clientY - press.y) > 3) return;
-        const next = cycleStackPick({ x: press.x, y: press.y, altKey: press.altKey, current: id, stack });
+        const next = cycleStackPick({ x: press.x, y: press.y, altKey: press.altKey, current: key, stack });
         if (next) {
-          input.onSelectItems?.([{ kind: "device", id: next }]);
+          input.onSelectItems?.([itemOfKey(next)]);
         } else if (held && picked.length > 1) {
-          input.onSelectItems?.([{ kind: "device", id }]);
+          input.onSelectItems?.([itemOfKey(key)]);
         }
       };
       window.addEventListener("pointerup", onUp, true);
@@ -1478,6 +1480,19 @@ export function bindShapeEditing(input: {
     kind === "marquee" || kind === "move" || kind === "rotate" || kind === "groupRotate" || kind === "groupScale" || kind === "resize" ? pointFrom(event) : snapped(event);
 
   const shapeOf = (id: string) => input.sheet.shapes.find((shape) => shape.id === id) ?? null;
+
+  /** A click on overlapping Shapes that does not travel: Alt, or a second click on the spot, picks the next one down. */
+  const cycleOnRelease = (event: PointerEvent, current: string, stack: readonly string[]): void => {
+    const press = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, altKey: event.altKey };
+    const onUp = (up: PointerEvent): void => {
+      if (up.pointerId !== press.pointerId) return;
+      window.removeEventListener("pointerup", onUp, true);
+      if (Math.hypot(up.clientX - press.x, up.clientY - press.y) > 3) return;
+      const next = cycleStackPick({ x: press.x, y: press.y, altKey: press.altKey, current, stack });
+      if (next) input.onSelectItems?.([itemOfKey(next)]);
+    };
+    window.addEventListener("pointerup", onUp, true);
+  };
 
   /** A grip's point for this frame: offset held, self left out of snap, Shift at 15 degrees. */
   const gripPoint = (state: { id: string; grab: ScalePoint; anchor: ScalePoint | null }, event: PointerEvent): ScalePoint =>
@@ -2260,7 +2275,13 @@ export function bindShapeEditing(input: {
     const under = domShape && isClosedGeom(domShape.geom) && !shapeUnderPointer(domShape, point, feelZoom()) ? interiorPick(point) : null;
     const underGeom = under ? shapeOf(under)?.geom : undefined;
     const inside = underGeom?.kind === "polyline" && underGeom.region === "hatch" ? under : null;
-    const bodyId = ghostBody ?? inside ?? domId ?? textId ?? (owned ? null : interiorPick(point));
+    const pressedId = ghostBody ?? inside ?? domId ?? textId ?? (owned ? null : interiorPick(point));
+    // Overlapping Shapes cycle as stacked Devices do (stack-pick.ts): a picked one anywhere
+    // under the press keeps the pick, so one reached by cycling can be dragged.
+    const stack = pressedId && !ghostBody && !event.shiftKey ? pickStack([], shapesUnder(cyclableShapes(input.sheet), point, feelZoom())) : [];
+    const pickedKeys = selected().map((item) => `${item.kind}:${item.id}`);
+    const heldKey = stack.find((key) => pickedKeys.includes(key));
+    const bodyId = heldKey ? itemOfKey(heldKey).id : pressedId;
     if (bodyId) {
       const shape = shapeOf(bodyId);
       const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);
@@ -2320,6 +2341,7 @@ export function bindShapeEditing(input: {
       // A press on a Shape picked inside its group keeps that pick, so the drag moves it alone.
       const sheetGroups = liveGroups().filter((group) => group.sheetId === input.sheet.id);
       if (!(already && !event.shiftKey && isMemberPick(sheetGroups, selected()))) input.onSelectItems?.(expandGroups(sheetGroups, next));
+      if (stack.length > 0) cycleOnRelease(event, `shape:${bodyId}`, stack);
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -2596,6 +2618,11 @@ function nearestDeviceMark(clientX: number, clientY: number, radius: number): HT
     }
   }
   return best;
+}
+
+/** The Shapes a click may cycle to: shown, on a Layer that is neither hidden nor locked, and not hidden by Show only these. */
+function cyclableShapes(sheet: Sheet): Shape[] {
+  return deskSheet(sheet).shapes.filter((shape) => !shape.wipeout && !isLayerHidden(sheet.layerStates, shape.layerId) && !isLayerLocked(sheet.layerStates, shape.layerId));
 }
 
 function deviceMarkAt(clientX: number, clientY: number): HTMLElement | null {
