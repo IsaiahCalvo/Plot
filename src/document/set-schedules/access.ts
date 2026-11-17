@@ -8,6 +8,7 @@ import { panelAtDoor } from "../panel-at-door.ts";
 import { doorNameBook, doorPointName } from "../door-schedule.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
+import { tagTakenBy } from "../tag-buildings.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
 import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
@@ -99,8 +100,11 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
     const lead = byId.get(row.deviceId);
     if (!lead) return [];
     const tags = [row.reader, row.contact, row.rex].flatMap((cell) => cell.split(",").map((tag) => tag.trim()).filter(Boolean));
-    const members = [lead, ...tags.map((tag) => byName.get(tag)).filter((device): device is Device => Boolean(device) && device!.id !== lead.id && !exitIds.has(device!.id))];
-    const reader = row.reader.split(",").map((tag) => tag.trim()).filter((tag) => tag && !exitIds.has(byName.get(tag)?.id ?? "")).join(", ");
+    // A tag names a Device in the lead's own Building: on a campus each school has a CR-1-01, and the last one
+    // in the job joined every other school's CR-1-01 door (campus bughunt, Nov 17).
+    const named = (tag: string): Device | undefined => (tag === lead.name ? lead : (tagTakenBy(host.devices, lead, tag, host.sections) ?? byName.get(tag)));
+    const members = [lead, ...tags.map(named).filter((device): device is Device => Boolean(device) && device!.id !== lead.id && !exitIds.has(device!.id))];
+    const reader = row.reader.split(",").map((tag) => tag.trim()).filter((tag) => tag && !exitIds.has(named(tag)?.id ?? "")).join(", ");
     return [{ lead, members, reader, contact: row.contact, rex: row.rex, door: doorPointName(members, row.door, lead, book) }];
   });
   for (const exit of exits) {
