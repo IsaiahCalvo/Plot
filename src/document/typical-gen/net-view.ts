@@ -41,7 +41,7 @@ export function netViews(spec: TypicalSpec, ctx: NetContext, aff: Record<string,
         ? netRack(spec, view, parts, keys, x, 0)
         : view.mount === "outletWall"
           ? netWall(view, ctx, parts, aff, keys, x, 0, cord, spec.parts.find((p) => p.id === "DEV"))
-          : view.mount === "outletCeiling"
+          : view.mount === "outletCeiling" || view.mount === "outletSurface"
             ? netCeilingOutlet(view, ctx, parts, keys, x, 0, cord)
             : netSection(view, ctx, parts, keys, x, 0, cord);
     prims.push(...v.prims);

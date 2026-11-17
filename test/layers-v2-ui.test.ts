@@ -24,6 +24,21 @@ function job(): PlotDocument {
 const panel = (document: PlotDocument) => renderLayersPanelHtml({ document, sheet: findSheet(document, S)! });
 
 describe("the Layers panel, Layers 2", () => {
+  it("folds a system's Layer with no Block on this Page under Not on this Page, and shows it once it is hidden", () => {
+    const html = panel(job());
+    const at = html.indexOf("data-layer-fold-rows");
+    expect(html).toMatch(/Not on this Page \(\d+\)/);
+    // The camera is on this Page, so Cameras stays in the list; Doors has no Block here, so it folds.
+    expect(html.indexOf('data-layer-id="layer-cameras"')).toBeLessThan(at);
+    expect(html.indexOf('data-layer-id="layer-doors"')).toBeGreaterThan(at);
+    expect(html).toMatch(/data-layer-fold-rows hidden/);
+    // A hidden Layer stays in sight, so he can turn it back on.
+    const iso = applyAction({ document: job(), action: { type: "isolateLayers", sheetId: S, layerIds: [LAYER_CAMERAS] } });
+    const hidden = panel(iso);
+    const after = hidden.indexOf("data-layer-fold-rows");
+    expect(after === -1 || hidden.indexOf('data-layer-id="layer-doors"') < after).toBe(true);
+  });
+
   it("gives every row a printer toggle that stays in view while the Layer won't print", () => {
     const before = panel(job());
     expect(before).toContain(`data-layer-print="layer-cameras" aria-pressed="false" aria-label="Don't print Cameras"`);

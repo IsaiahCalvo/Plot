@@ -14,7 +14,8 @@ export type SystemSurveyorPoint = SurveyPoint & { readonly headingDeg?: number }
 export type SystemSurveyorPage = { readonly page: number; readonly width: number; readonly height: number; readonly points: readonly SystemSurveyorPoint[]; readonly pictures?: readonly PagePicture[] };
 
 type Box = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
-export type Fill = Box & { readonly color: string; readonly alpha: number };
+/** stroked: the path is outlined too (fill and stroke in one op), as a stencil icon's white disc with its black ring. */
+export type Fill = Box & { readonly color: string; readonly alpha: number; readonly stroked?: boolean };
 export type Word = { readonly text: string; readonly x: number; readonly y: number };
 
 /** "FCAM-002", "MCAM-001", "AP-12": a System Surveyor tag. */
@@ -47,6 +48,8 @@ function colored(hex: string): boolean {
 export async function pageFills(pdfjs: Pdfjs, page: PdfPage, view: PdfViewport): Promise<Fill[]> {
   const O = pdfjs.OPS;
   const fills = new Set([O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]);
+  const stroked = new Set([O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]);
+  const outlines = new Set([O.stroke, O.closeStroke]);
   const ops = await page.getOperatorList();
   type State = { m: number[]; color: string; alpha: number };
   const times = (m: number[], n: number[]) => [m[0]! * n[0]! + m[2]! * n[1]!, m[1]! * n[0]! + m[3]! * n[1]!, m[0]! * n[2]! + m[2]! * n[3]!, m[1]! * n[2]! + m[3]! * n[3]!, m[0]! * n[4]! + m[2]! * n[5]! + m[4]!, m[1]! * n[4]! + m[3]! * n[5]! + m[5]!];
@@ -65,12 +68,19 @@ export async function pageFills(pdfjs: Pdfjs, page: PdfPage, view: PdfViewport):
       for (const [key, value] of (args?.[0] as [string, unknown][]) ?? []) if (key === "ca" && typeof value === "number") state = { ...state, alpha: value };
     } else if (fn === O.constructPath) {
       const [paint, , mm] = args as [number, unknown, ArrayLike<number> | null];
-      if (!fills.has(paint) || !mm) return;
+      if (!mm || !(fills.has(paint) || outlines.has(paint))) return;
       const m = state.m;
       const corners = [[mm[0]!, mm[1]!], [mm[2]!, mm[1]!], [mm[0]!, mm[3]!], [mm[2]!, mm[3]!]].map(([x, y]) => view.convertToViewportPoint(m[0]! * x! + m[2]! * y! + m[4]!, m[1]! * x! + m[3]! * y! + m[5]!));
       const xs = corners.map((p) => p[0]!);
       const ys = corners.map((p) => p[1]!);
-      out.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), color: state.color.toLowerCase(), alpha: state.alpha });
+      const box = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+      // Visio fills a shape, then strokes the same path as its own op: that outline rings the fill just drawn.
+      const last = out[out.length - 1];
+      if (outlines.has(paint)) {
+        if (last && Math.abs(last.x0 - box.x0) + Math.abs(last.y0 - box.y0) + Math.abs(last.x1 - box.x1) + Math.abs(last.y1 - box.y1) < 2) out[out.length - 1] = { ...last, stroked: true };
+        return;
+      }
+      out.push({ ...box, color: state.color.toLowerCase(), alpha: state.alpha, ...(stroked.has(paint) ? { stroked: true } : {}) });
     }
   });
   return out;
