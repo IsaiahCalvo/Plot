@@ -20,8 +20,9 @@ export function printScaleOf(sheet: Sheet): number | null {
   return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
 }
 
-function rotatedText(page: PdfPageBuilder, input: { at: Point; deg: number; text: string; sizePt: number; color: string }): void {
-  const width = regularWidthIn(input.text, input.sizePt);
+function rotatedText(page: PdfPageBuilder, input: { at: Point; deg: number; text: string; sizePt: number; color: string; anchor?: "start" | "end" }): void {
+  const full = regularWidthIn(input.text, input.sizePt);
+  const width = input.anchor === "start" ? 0 : input.anchor === "end" ? full * 2 : full;
   const rad = (input.deg * Math.PI) / 180;
   // Screen turns are clockwise with y down; the PDF's y runs up, so the turn flips.
   const cos = Math.cos(rad);
@@ -86,7 +87,7 @@ export function printDimension(page: PdfPageBuilder, sheet: Sheet, geom: Dimensi
       page.lineWidthIn(style.weightIn);
     }
   }
-  rotatedText(page, { at: o(fig.textAt), deg: fig.textDeg, text, sizePt: geom.textPt, color: style.color });
+  rotatedText(page, { at: o(fig.textAt), deg: fig.textDeg, text, sizePt: geom.textPt, color: style.color, ...(fig.textAnchor ? { anchor: fig.textAnchor } : {}) });
   page.restore();
 }
 

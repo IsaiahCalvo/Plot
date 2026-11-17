@@ -7,6 +7,7 @@ import { installAnnotateKeys } from "./annotate-keys.ts";
 import { continueRun } from "./dimension-draft.ts";
 import { annotateScreenScale, dimensionClick, liveAnnotate, repaintAnnotate, resolveAnnotatePoint, setLiveAnnotate } from "./dimension-ui.ts";
 import { angleLineAt, measureClick } from "./measure-ui.ts";
+import { kindHover } from "./dimension-kinds.ts";
 import { apertureInches } from "../document/snap.ts";
 import { isCalibrating } from "./calibrate-ui.ts";
 import { armTool } from "../shell/contracts.ts";
@@ -16,13 +17,36 @@ import { armTool } from "../shell/contracts.ts";
  * right after `bindDesk`, every render, with the tool that is armed.
  */
 
+/** A length's choices show pressed only while the next Dimension is a length, and one kind at most. */
+function syncKindButtons(root: HTMLElement): void {
+  const kind = annotateModes.kind;
+  root.querySelectorAll<HTMLElement>("[data-annot-kind]").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.annotKind === kind)));
+  root.querySelectorAll<HTMLElement>("[data-annot-chain]").forEach((item) => item.setAttribute("aria-pressed", String(kind === "length" && item.dataset.annotChain === annotateModes.chain)));
+  root.querySelectorAll<HTMLElement>("[data-annot-orient]").forEach((item) => item.setAttribute("aria-pressed", String(kind === "length" && item.dataset.annotOrient === annotateModes.orient)));
+}
+
 function bindBar(root: HTMLElement): void {
   root.querySelector<HTMLElement>("[data-annotate-stack]")?.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null;
     if (!button) {
       return;
     }
-    const { annotChain, annotOrient, annotMeasure, annotSign } = button.dataset;
+    const { annotChain, annotOrient, annotMeasure, annotSign, annotKind } = button.dataset;
+    if (annotKind === "angle" || annotKind === "radius" || annotKind === "diameter") {
+      // Each is its own command, as in AutoCAD: a second press goes back to a length.
+      annotateModes.kind = annotateModes.kind === annotKind ? "length" : annotKind;
+      resetAnnotate(liveAnnotate()?.sheet.id ?? null);
+      syncKindButtons(root);
+      repaintAnnotate();
+      return;
+    }
+    if (annotChain || annotOrient) {
+      const was = annotateModes.kind;
+      annotateModes.kind = "length";
+      if (was !== "length") {
+        resetAnnotate(liveAnnotate()?.sheet.id ?? null);
+      }
+    }
     if (annotChain === "single" || annotChain === "chained" || annotChain === "baseline") {
       annotateModes.chain = annotChain;
       if (annotChain === "single" && annotate.chainLine) {
@@ -54,6 +78,7 @@ function bindBar(root: HTMLElement): void {
       .closest(".seg")
       ?.querySelectorAll<HTMLElement>(".seg-item")
       .forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+    syncKindButtons(root);
     repaintAnnotate();
   });
   // Done belongs to this command while it runs; the desk's own Done handler must not also fire.
@@ -119,9 +144,12 @@ export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; do
       if (panning() || isCalibrating(sheet.id)) {
         return;
       }
-      const { point, snap } = resolveAnnotatePoint(event);
+      const { point, snap, raw } = resolveAnnotatePoint(event);
       annotate.cursor = point;
       annotate.snap = snap;
+      if (input.tool === "dimension" && annotateModes.kind !== "length") {
+        kindHover({ sheet, point, raw, snap, apertureIn: apertureInches(annotateScreenScale(viewport)) });
+      }
       annotate.snapLink = snap && annotate.chainLine ? findDimensionLink(sheet, input.document.devices, snap.point) : null;
       if (input.tool === "measure" && annotateModes.measure === "angle") {
         // Show which line a click would take: the first, or the second once one is picked.
@@ -141,13 +169,13 @@ export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; do
       }
       event.stopImmediatePropagation();
       event.preventDefault();
-      const { point, snap } = resolveAnnotatePoint(event);
+      const { point, snap, raw } = resolveAnnotatePoint(event);
       if (!inView(sheet, point)) {
         return;
       }
       annotate.cursor = point;
       if (input.tool === "dimension") {
-        dimensionClick(point, snap);
+        dimensionClick(point, snap, raw);
       } else {
         const zoom = annotateScreenScale(viewport);
         measureClick(sheet, point, 8 / 96 / zoom, { snap, apertureIn: apertureInches(zoom) });

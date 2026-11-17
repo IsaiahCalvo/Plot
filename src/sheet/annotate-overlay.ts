@@ -7,6 +7,7 @@ import { PX_PER_IN } from "./camera.ts";
 import { crossSvg, pillSvg, px, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { dimensionBodySvg, linkSquaresSvg, sheetScale } from "./dimension-svg.ts";
 import { draftDimension } from "./dimension-draft.ts";
+import { kindOverlaySvg } from "./dimension-kinds.ts";
 import { anglePoints, angleSvg, angleText, areaRunText, pickedLinesSvg, piecesSvg, quickReading, quickSvg } from "./measure-overlay.ts";
 
 /**
@@ -30,6 +31,13 @@ function dimensionSvg(sheet: Sheet, zoom: number): string {
   const parts: string[] = [];
   const scale = sheetScale(sheet);
   const draft: DimensionGeom | null = draftDimension(annotate.cursor);
+  if (annotateModes.kind !== "length") {
+    parts.push(kindOverlaySvg(zoom));
+    if (draft) {
+      parts.push(dimensionBodySvg({ geom: draft, color: "#131313", weightIn: DIMENSION_WEIGHT_IN, scale, zoom, dashedExtensions: true, cls: "annot-draft" }));
+    }
+    return parts.join("");
+  }
   if (annotate.step === "end" && annotate.a && annotate.cursor && !annotate.chainLine) {
     parts.push(`<path class="annot-rubber" stroke-width="${n(px(1, zoom))}" d="${path([annotate.a, annotate.cursor], false)}" />`);
     parts.push(segmentPillsSvg(annotate.a, annotate.cursor, zoom, scale));

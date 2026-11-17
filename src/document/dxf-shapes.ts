@@ -1,4 +1,5 @@
 import { cloudDelta } from "./cloud-delta.ts";
+import { dimensionTextWidthIn } from "./dimension.ts";
 import { dimensionFigure, dimensionLabel } from "./dimension-figure.ts";
 import { formatDimensionLength } from "./dimension-format.ts";
 import type { DxfEntity, DxfLook, DxfPoint } from "./dxf-out.ts";
@@ -144,7 +145,9 @@ function dimensionEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
     else if (mark.kind === "dot") out.push({ ...look, kind: "hatch", rings: [Array.from({ length: 16 }, (_, i) => ctx.to({ xIn: mark.at.xIn + mark.r * Math.cos((i * Math.PI) / 8), yIn: mark.at.yIn + mark.r * Math.sin((i * Math.PI) / 8) }))] });
     else out.push(line(mark.from, mark.to));
   }
-  out.push({ layer: look.layer, color: shape.stroke.color, kind: "text", at: ctx.to(fig.textAt), height: ctx.len((geom.textPt / 72) * CAP_SHARE), text, rotDeg: -fig.textDeg, align: "center" });
+  // DXF TEXT has no right-hand anchor here, so words ending at a leader go in by their width.
+  const textAt = fig.textAnchor === "end" ? { xIn: fig.textAt.xIn - dimensionTextWidthIn(text, geom.textPt), yIn: fig.textAt.yIn } : fig.textAt;
+  out.push({ layer: look.layer, color: shape.stroke.color, kind: "text", at: ctx.to(textAt), height: ctx.len((geom.textPt / 72) * CAP_SHARE), text, rotDeg: -fig.textDeg, align: fig.textAnchor ? "left" : "center" });
   return out;
 }
 

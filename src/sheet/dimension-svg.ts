@@ -101,7 +101,7 @@ export function dimensionBodySvg(input: {
   const ty = fig.textAt.yIn * PX_PER_IN;
   const size = dimensionLabelSize(geom.textPt, input.zoom);
   parts.push(
-    `<text class="dim-text" x="${n(tx)}" y="${n(ty)}" font-family="${DIMENSION_FONT}" font-size="${n(size)}" text-anchor="middle" fill="${esc(color)}" ${haloAttrs(size)} transform="rotate(${n(fig.textDeg)} ${n(tx)} ${n(ty)})">${esc(text)}</text>`,
+    `<text class="dim-text" x="${n(tx)}" y="${n(ty)}" font-family="${DIMENSION_FONT}" font-size="${n(size)}" text-anchor="${fig.textAnchor ?? "middle"}" fill="${esc(color)}" ${haloAttrs(size)} transform="rotate(${n(fig.textDeg)} ${n(tx)} ${n(ty)})">${esc(text)}</text>`,
   );
   return parts.join("");
 }
@@ -133,7 +133,9 @@ export function svgForDimension(input: { shape: Shape; sheet: Sheet; selected: b
   // The hit box is the label as drawn, so a label shown at its screen floor is as easy to click.
   const tall = dimensionLabelSize(geom.textPt, input.zoom);
   const half = (dimensionTextWidthIn(text, 72) / 2) * tall;
-  const tx = fig.textAt.xIn * PX_PER_IN;
+  // The box sits where the words do: off a leader they start or end at its point.
+  const shift = fig.textAnchor === "start" ? half : fig.textAnchor === "end" ? -half : 0;
+  const tx = fig.textAt.xIn * PX_PER_IN + shift;
   const ty = fig.textAt.yIn * PX_PER_IN;
   const segs = [...fig.lines, ...fig.ext].map(([p, q]) => `M${at(p)} L${at(q)}`).concat(fig.arcs.map(arcPath));
   const hit =

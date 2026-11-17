@@ -39,6 +39,8 @@ export type DimensionFigure = {
   readonly textAt: Point;
   readonly textDeg: number;
   readonly textSizeIn: number;
+  /** Which end of the words sits on `textAt`: words off a leader start at its end. Missing is the middle. */
+  readonly textAnchor?: "start" | "end";
 };
 
 const TAU = Math.PI * 2;
@@ -239,9 +241,10 @@ function radialFigure(geom: DimensionGeom, text: string): DimensionFigure {
     [{ xIn: c.xIn, yIn: c.yIn - m }, { xIn: c.xIn, yIn: c.yIn + m }],
   ];
   const sizeIn = geom.textPt / 72;
-  const half = dimensionTextWidthIn(text, geom.textPt) / 2;
-  const side = outside ? (u.xIn >= 0 ? 1 : -1) * (half + TEXT_GAP_IN * 2) : 0;
-  return { lines, ext, arcs: [], marks, textAt: { xIn: at.xIn + side, yIn: at.yIn + sizeIn * 0.35 }, textDeg: 0, textSizeIn: sizeIn };
+  const right = u.xIn >= 0;
+  const side = outside ? (right ? 1 : -1) * TEXT_GAP_IN * 2 : 0;
+  const anchor = outside ? { textAnchor: right ? ("start" as const) : ("end" as const) } : {};
+  return { lines, ext, arcs: [], marks, textAt: { xIn: at.xIn + side, yIn: at.yIn + sizeIn * 0.35 }, textDeg: 0, textSizeIn: sizeIn, ...anchor };
 }
 
 /** The whole picture of a Dimension. `text` is the label it prints (dimensionLabel). */
@@ -261,7 +264,7 @@ export function dimensionFigure(geom: DimensionGeom, text: string): DimensionFig
 }
 
 /** Points along an arc, for hit tests, boxes and a PDF path. */
-export function arcPoints(arc: DimensionArc, steps = Math.max(8, Math.ceil(arc.sweepRad / (Math.PI / 32)))): Point[] {
+export function arcPoints(arc: DimensionArc, steps = Math.max(16, Math.ceil(arc.sweepRad / (Math.PI / 180)))): Point[] {
   return Array.from({ length: steps + 1 }, (_, i) => polar(arc.c, arc.r, arc.startRad + (arc.sweepRad * i) / steps));
 }
 
@@ -269,7 +272,7 @@ export function arcPoints(arc: DimensionArc, steps = Math.max(8, Math.ceil(arc.s
 export function figureSegments(fig: DimensionFigure): [Point, Point][] {
   const out: [Point, Point][] = [...fig.lines, ...fig.ext].map(([p, q]) => [p, q]);
   for (const arc of fig.arcs) {
-    const pts = arcPoints(arc);
+    const pts = arcPoints(arc, Math.max(8, Math.ceil(arc.sweepRad / (Math.PI / 32))));
     for (let i = 1; i < pts.length; i += 1) out.push([pts[i - 1]!, pts[i]!]);
   }
   return out;
@@ -280,9 +283,10 @@ export function figureTextCorners(fig: DimensionFigure, text: string, textPt: nu
   const rad = (fig.textDeg * Math.PI) / 180;
   const r = { xIn: Math.cos(rad), yIn: Math.sin(rad) };
   const up = { xIn: Math.sin(rad), yIn: -Math.cos(rad) };
-  const half = dimensionTextWidthIn(text, textPt) / 2;
+  const w = dimensionTextWidthIn(text, textPt);
+  const [from, to] = fig.textAnchor === "start" ? [0, w] : fig.textAnchor === "end" ? [-w, 0] : [-w / 2, w / 2];
   const top = along(fig.textAt, up, fig.textSizeIn * 0.8);
-  return [along(fig.textAt, r, -half), along(fig.textAt, r, half), along(top, r, half), along(top, r, -half)];
+  return [along(fig.textAt, r, from), along(fig.textAt, r, to), along(top, r, to), along(top, r, from)];
 }
 
 /** Every point a figure covers, words included, so a box holds all of it. */

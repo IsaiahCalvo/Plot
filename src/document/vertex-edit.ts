@@ -62,10 +62,15 @@ export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
       return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false, min: 2, canInsert: true };
     case "arrow":
       return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false, min: 2, canInsert: geom.mid === null };
+    // An angle's grips: its corner, both sides and the arc (which carries the words);
+    // a radius or diameter's: the center, the circle and the words.
+    case "dimension":
+      if (geom.measure === "angle" && geom.vertex && geom.at) return { points: [geom.vertex, geom.a, geom.b, geom.at], closed: false, min: 4, canInsert: false };
+      if (geom.measure && geom.at) return { points: [geom.a, geom.b, geom.at], closed: false, min: 3, canInsert: false };
+      return { points: [geom.a, geom.b], closed: false, min: 2, canInsert: false };
     case "wall":
     case "divider":
     case "matchline":
-    case "dimension":
       return { points: [geom.a, geom.b], closed: false, min: 2, canInsert: false };
     // Survey's callout: the tip, one bend point, and the box end, which follows the box.
     // Its extra arrows' tips follow the run, each a grip of its own.
@@ -230,6 +235,8 @@ function withPoints(geom: ShapeGeom, points: readonly Point[]): ShapeGeom {
     case "matchline":
       return { ...geom, a: points[0]!, b: points[1]! };
     case "dimension": {
+      if (geom.measure === "angle") return { ...geom, vertex: points[0]!, a: points[1]!, b: points[2]!, at: points[3]! };
+      if (geom.measure) return { ...geom, a: points[0]!, b: points[1]!, at: points[2]! };
       // A dragged end is his point now, not a tie to what it measured.
       const aLink = points[0] === geom.a ? geom.aLink : null;
       const bLink = points[1] === geom.b ? geom.bLink : null;

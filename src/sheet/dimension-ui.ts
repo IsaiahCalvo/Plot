@@ -12,6 +12,8 @@ import { annotatePillLabel, annotatePromptHtml } from "../shell/annotate-bar.ts"
 import { annotate, annotateModes, annotatePrompt, resetAnnotate, type AnnotateTool } from "./annotate-state.ts";
 import { measureReadout, paintAnnotateOverlay } from "./annotate-overlay.ts";
 import { continueRun, draftDimension } from "./dimension-draft.ts";
+import { kindClick } from "./dimension-kinds.ts";
+import { apertureInches } from "../document/snap.ts";
 import { isSnapping } from "./draw-ui.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
 import { paintedScale } from "./viewport-camera.ts";
@@ -73,6 +75,9 @@ function anchor(): Point | null {
     // Both arms of an angle run from its corner.
     return (annotateModes.measure === "angle" ? annotate.points[0] : annotate.points[annotate.points.length - 1]) ?? null;
   }
+  if (annotateModes.kind === "angle") {
+    return annotate.vertex;
+  }
   return annotate.step === "end" ? annotate.a : null;
 }
 
@@ -83,7 +88,7 @@ function linkFor(snap: SnapHit | null): DimensionLink | null {
   return findDimensionLink(live.sheet, live.devices, snap.point);
 }
 
-function resolve(event: PointerEvent | MouseEvent): { point: Point; snap: SnapHit | null } {
+function resolve(event: PointerEvent | MouseEvent): { point: Point; snap: SnapHit | null; raw: Point } {
   const l = live!;
   const raw = viewportInchesFromClient(l.viewport, cameraFor(l.sheet.id).zoom, event.clientX, event.clientY);
   const from = anchor();
@@ -94,7 +99,7 @@ function resolve(event: PointerEvent | MouseEvent): { point: Point; snap: SnapHi
   if (!snap && from && event.shiftKey) {
     point = constrainSegmentTo15(from, point, true);
   }
-  return { point, snap };
+  return { point, snap, raw };
 }
 
 export function repaintAnnotate(): void {
@@ -145,10 +150,13 @@ export function commitDimension(geom: DimensionGeom): void {
     return;
   }
   const id = crypto.randomUUID();
-  const { a, b, angleRad, offsetIn, aLink, bLink } = geom;
-  const draw: PlotAction = { type: "drawDimension", sheetId: l.sheet.id, id, a, b, angleRad, offsetIn, aLink, bLink, style: annotateModes.style };
+  const { a, b, angleRad, offsetIn, aLink, bLink, measure, vertex, at } = geom;
+  const kind = measure ? { measure, ...(vertex ? { vertex } : {}), ...(at ? { at } : {}) } : {};
+  const draw: PlotAction = { type: "drawDimension", sheetId: l.sheet.id, id, a, b, angleRad, offsetIn, aLink, bLink, style: annotateModes.style, ...kind };
   const host = editHost.peek();
-  if (annotateModes.chain === "single" && chromeState().drawRepeat === "once" && host) {
+  // An angle, radius or diameter is one at a time: Chained and Baseline are for lengths.
+  const single = annotateModes.chain === "single" || Boolean(measure);
+  if (single && chromeState().drawRepeat === "once" && host) {
     // Placed, picked and back on Select in one paint: three paints took 640 ms on B01.
     resetAnnotate(l.sheet.id);
     clearAnnotateOverlay();
@@ -156,7 +164,7 @@ export function commitDimension(geom: DimensionGeom): void {
     return;
   }
   send(draw, "Dimension placed");
-  if (annotateModes.chain !== "single") {
+  if (!single && annotateModes.chain !== "single") {
     continueRun(geom, annotateModes.chain);
     repaintAnnotate();
     return;
@@ -170,7 +178,20 @@ export function commitDimension(geom: DimensionGeom): void {
   }
 }
 
-export function dimensionClick(point: Point, snap: SnapHit | null): void {
+export function dimensionClick(point: Point, snap: SnapHit | null, raw: Point = point): void {
+  if (annotateModes.kind !== "length" && live) {
+    if (annotate.step === "place") {
+      const geom = draftDimension(point);
+      if (geom) {
+        commitDimension(geom);
+        return;
+      }
+    } else {
+      kindClick({ sheet: live.sheet, point, raw, snap, apertureIn: apertureInches(screenScale(live.viewport)) });
+    }
+    repaintAnnotate();
+    return;
+  }
   const link = linkFor(snap);
   if (annotate.chainLine && annotate.a) {
     if (Math.hypot(point.xIn - annotate.a.xIn, point.yIn - annotate.a.yIn) < 0.01) {
