@@ -6,6 +6,7 @@ import { withDeviceStatus } from "./device-status-apply.ts";
 import { readerDoorParts } from "./door-parts.ts";
 import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, type CableRun, type Closet, type Equipment, type FloorRule, type LinkAction } from "./links/index.ts";
 import { moveDevicesToSheetOn } from "./move-to-sheet.ts";
+import { floorAreasField, hasFloorAreas, settleFloorAreas, sheetAtSpot, type FloorArea } from "./floor-areas.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
 import { parseUnderlayClip, shownPlacement, withUnderlayClip, type UnderlayClip } from "./underlay-clip.ts";
@@ -281,7 +282,7 @@ import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { applyPartSpot, type PartSpotInput } from "./part-spot-apply.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { isDeviceFieldKey, keptText, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
+import { isDeviceFieldKey, keptText, normalRotation, parsePin, plotMadeTag, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { withDroppedStrobeMatched } from "./systems/lens-strobe-typicals.ts";
@@ -658,7 +659,13 @@ export type PlotAction =
       /** Copy the revision table and For Record. Default no. */
       readonly copyRevisions?: boolean;
     }
-  | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
+  | {
+      readonly type: "setSheetBuildingFloor";
+      readonly sheetId: string;
+      readonly buildingFloor: number;
+      /** The parts of the plan on another floor (floor-areas.ts): a list puts these in place of the Sheet's, [] takes them all off, absent keeps them. */
+      readonly floorAreas?: readonly FloorArea[];
+    }
   | { readonly type: "setLastOpenSheet"; readonly sheetId: string | null }
   | { readonly type: "setViewportViews"; readonly views: Readonly<Record<string, ViewportView>> }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
@@ -1186,7 +1193,12 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   const spots = closetSpotsOf(closet).filter((spot) => allSheets(doc).some((sheet) => sheet.id === spot.sheetId));
   // A riser tag (Mt Vernon gap 8) stays one when it is moved; asked for, it must stand on another floor of the closet's building.
   const riser = riserAsked ?? spots.some((spot) => spot.sheetId === sheetId && spot.riser === true);
-  const target = requireSheet(doc, sheetId);
+  // On a Sheet of several floors (floor-areas.ts) the tag stands on the floor of its spot.
+  const spotWas = spots.find((spot) => spot.sheetId === sheetId);
+  const plainSize = at ? closetSpotSize(closet, closetSpotPt(doc), closetSpotText(closet)) : null;
+  const tagAt = at && plainSize ? { xIn: at.xIn + plainSize.widthIn / 2, yIn: at.yIn + plainSize.heightIn / 2 } : spotWas ? closetTagPoint(requireSheet(doc, sheetId).shapes.find((shape) => shape.id === spotWas.shapeId)) : null;
+  const onSheet = requireSheet(doc, sheetId);
+  const target = tagAt ? sheetAtSpot(onSheet, tagAt) : onSheet;
   const otherBuilding = !!closet.building?.trim() && !!target.building?.trim() && !sameBuildingName(closet.building, target.building);
   if (riser && (otherBuilding || target.buildingFloor === closet.buildingFloor)) {
     throw new PlotDocumentError(`A riser tag goes on a plan of another floor of ${closet.name}'s building, where the riser passes; ${drawingNumber(sheetId)} is ${otherBuilding ? "another building" : `${closet.name}'s own floor`}.`);
@@ -2151,10 +2163,19 @@ function setSheetBuildingFloorOn(input: {
   document: PlotDocument;
   sheetId: string;
   buildingFloor: number;
+  floorAreas?: readonly FloorArea[];
   now?: Date;
 }): PlotDocument {
-  const current = requireSheet(input.document, input.sheetId);
+  const was = requireSheet(input.document, input.sheetId);
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
+  const areas = input.floorAreas === undefined ? was.floorAreas : input.floorAreas.map((area) => ({ ...area, buildingFloor: wrapDeviceError(() => requireBuildingFloor(area.buildingFloor)) }));
+  const { floorAreas: _old, ...bare } = was;
+  const current: Sheet = areas && areas.length > 0 ? { ...bare, floorAreas: areas } : bare;
+  // A Sheet with floor areas: each Device takes the floor of its spot after the step (settleFloorAreas), and a typed tag stays.
+  if (hasFloorAreas(current) || hasFloorAreas(was)) {
+    if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Page can show several floors.");
+    return updateSheet(input.document, input.sheetId, { ...current, buildingFloor }, input.now);
+  }
   const devices = wrapDeviceError(() =>
     retagDevicesOnSheetFloor({
       stencil: input.document.stencil,
@@ -2323,7 +2344,9 @@ export function withTagScope<T>(document: Pick<PlotDocument, "tagCounters" | "se
 
 /** Every edit, then associative Dimensions follow whatever they are tied to. */
 export function applyAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
-  const core = withTagScope(input.document, () => applyActionCore(input));
+  const edited = withTagScope(input.document, () => applyActionCore(input));
+  // A Device on a part of the plan that shows another floor takes that floor (floor-areas.ts, KAL-717).
+  const core = edited === input.document ? edited : withTagScope(edited, () => settleFloorAreas(input.document, edited));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
   return syncStep(input.document, notesOffPlanInStep(input.document, held, input.action), input.action);
@@ -3263,6 +3286,7 @@ function applyActionCore(input: {
         document,
         sheetId: action.sheetId,
         buildingFloor: action.buildingFloor,
+        ...(action.floorAreas !== undefined ? { floorAreas: action.floorAreas } : {}),
         now: input.now,
       });
     case "dropDevice":
@@ -3765,9 +3789,14 @@ function applyActionCore(input: {
       // reader marked Remove took the door's cables off and left DC-1-04 printing as new work. Relocate moves the reader only.
       const parts = action.status === "relocate" ? [] : [...readerDoorParts(document)].filter(([, reader]) => action.deviceIds.includes(reader.id)).map(([id]) => id);
       if (action.from !== undefined && action.status !== "relocate") throw new PlotDocumentError("Where a Block came from goes with relocate.");
-      // A tagged camera set to Existing gives its tag to the Removed box (EDC's Bellmawr set, KAL-685).
+      // A tagged camera set to Existing gives its tag to the Removed box (EDC's Bellmawr set, KAL-685): a tag from the
+      // plan or an old set (INT-26), or one an issued set printed. A tag Plot made for an untagged camera (C-1-45) that
+      // never went out stays its own: EDC's box lists only plan tags (blind test round 2, Bellmawr B04).
       const cameraBlocks = new Set(document.stencil.blocks.filter((block) => block.categoryId === "cameras").map((block) => block.id));
-      const devices = withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to, action.from, (device) => cameraBlocks.has(device.blockId));
+      const seriesById = new Map(document.stencil.series.map((series) => [series.id, series]));
+      const issued = new Set((document.issues ?? []).flatMap((issue) => issue.deviceIds ?? []));
+      const dropsTag = (device: Device): boolean => cameraBlocks.has(device.blockId) && (issued.has(device.id) || !plotMadeTag(device, seriesById.get(device.seriesId)));
+      const devices = withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to, action.from, dropsTag);
       return devices === document.devices ? document : withDevices(document, devices, input.now);
     }
     case "setDeviceRotation": {
@@ -4759,6 +4788,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...keptText(value, "wing"),
+    ...floorAreasField(value.floorAreas),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),
     ...(value.elevation === true ? { elevation: true as const } : {}),

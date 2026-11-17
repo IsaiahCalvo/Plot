@@ -14,12 +14,13 @@ import { POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
-import { edcSoldAs, productNamedIn, systemProduct } from "../systems/products.ts";
+import { edcSoldAs, productNamedIn, systemProduct, type SystemProduct } from "../systems/products.ts";
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { closetNameIn, closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
+import { exitReaderBuys } from "../exit-readers.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { batteryBoxes } from "../panel-layout/build.ts";
 import { BATTERY_7AH, type Product } from "../panel-layout/catalog.ts";
@@ -118,10 +119,21 @@ function doorHardwareIds(host: SetScheduleHost): Set<string> {
   const out = new Set<string>();
   for (const door of accessDoors(host)) {
     const lead = typicalOf(host, door.lead);
-    if (!lead || lead.parts.length === 0) continue;
-    for (const member of door.members) if (member.id !== door.lead.id && !member.typical) out.add(member.id);
+    if (lead && lead.parts.length > 0) {
+      for (const member of door.members) if (member.id !== door.lead.id && !member.typical) out.add(member.id);
+      continue;
+    }
+    // A Door Block whose reader carries the door's Typical is that reader's door: its Typical buys the hardware, and the
+    // Door Block is no Device short a Typical (blind test round 2 bug 1: "Doors, no Typical yet" beside B5's row).
+    if (lead || door.lead.typical) continue;
+    if (door.members.some((member) => member.id !== door.lead.id && typicalOf(host, member)?.kind === "door")) out.add(door.lead.id);
   }
   return out;
+}
+
+/** The exit readers: each a door's second reader, buying its reader only (exit-readers.ts). */
+function exitReaderIdsOf(host: SetScheduleHost): ReadonlySet<string> {
+  return new Set(panelJob(host as unknown as PanelHost).doors.filter((door) => door.exitOf).map((door) => door.id));
 }
 
 /** The job's sites when it has more than one (each school on its own-site Sheet), else none. */
@@ -397,7 +409,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     // An ACP reads its first board as the panel layout builds it: a sub-panel run from another's controller is its MR52,
     // though its Model still says LP1502 (OCVTS Jackson, hub job 168 gap 4).
     const panelBoard = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id)?.boards[0]?.product.model : undefined;
-    const model = lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : panelBoard ?? typedModel(device));
+    // A LENS-3 head end on a Typical drawn on the LENS-2 cabinet (X12's PA tie-in) buys EDC's LENSBASE3A, the LENS-2 board
+    // with the wireless base station, not a LENS-2 (Amity Orange, blind test round 2 bug 6; Amity LENS-3 quote 2025-05-27).
+    const lens3Head = !!named && named.partNumber.trim().toUpperCase() === LENS_2_HEAD.partNumber && isLens3(device);
+    const model = lens3Head ? LENS_3_HEAD.partNumber : lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : panelBoard ?? typedModel(device));
     const owner = isOwnerFurnished(device) || (!lockModel && Boolean(lead?.row.byOthers ?? named?.byOthers));
     // A door that keeps its own reader on a controller swap: listed, not bought (KAL-693; Norwood, hub job 113 gap 4).
     const kept = !owner && keepsReader(device);
@@ -565,6 +580,55 @@ function ownersAccessory(device: Device, part: TypicalPart, lead: TypicalPart | 
   return !!maker && part.maker.trim().toLowerCase() === maker;
 }
 
+/** A Nyquist phone on the plan (NQ-T1000, sold as LENSNQPHONB, or NQ-T1100), by its Model or its Typical's lead part. */
+function isNyquistPhone(host: SetScheduleHost, device: Device): boolean {
+  const phone = (product: SystemProduct): boolean => product.id === "nq-t1000" || product.id === "nq-t1100";
+  if (productNamedIn(deviceField(device, "model"), phone)) return true;
+  const typical = typicalOf(host, device);
+  const lead = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1)) : undefined;
+  return !!lead && !!productNamedIn(lead.partNumber, phone);
+}
+
+type PartEntry = { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; pole: boolean };
+
+/**
+ * The C4000 software bundle each Nyquist system controller is bought with, sized to the zones it pages: B1 up to 3
+ * zones, B2 up to 9, B3 up to 24 (paging-design.md 4a; Bogen 750-00031E). The licence runs on one controller, so two
+ * schools with a controller each buy one bundle each, each sized to its own school's zones: Amity sells one
+ * NQ-C4000-B1 (3 zones) per school (blind test 04, PAGING Bethany p3: "Zones, Quantity 3 - LENSNQ4SB1"; KAL-694),
+ * Linwood's calculator two B1 for two schools (hub job 112), New Hanover's a B2 per school (hub job 107). One
+ * 9-zone B2 for both of Amity's schools was wrong.
+ */
+function c4000Bundles(host: SetScheduleHost, controller: PartEntry, devices: readonly Device[]): [string, PartEntry][] {
+  const users = devices.filter((device) => controller.ids.has(device.id));
+  const one = (zones: number) => systemProduct(zones <= 3 ? "nq-c4000-b1" : zones <= 9 ? "nq-c4000-b2" : "nq-c4000-b3");
+  const plural = (zones: number) => `${zones} zone${zones === 1 ? "" : "s"}`;
+  if (users.length <= 1) {
+    // Existing-wiring zones an amplifier lists count too (Linwood, hub job 112 gap 1).
+    const zones = jobZoneCount(host as never);
+    const bundle = one(zones);
+    return [["bogen\u0000c4000", { ...controller, part: bundle.model, description: `${bundle.description} (${plural(zones)} on the job)`, codes: new Set(controller.codes), ids: new Set(controller.ids), systems: new Set(controller.systems), pole: false }]];
+  }
+  // Each controller pages the zones its own closet's amplifiers list, as Issue's bundle check counts them; with no
+  // closet, the zones of its own site.
+  const closetOf = (device: Device): string => homeClosetOf(host as never, device)?.closet?.id ?? "";
+  const mine = (user: Device) => (amp: Device): boolean => (closetOf(user) && closetOf(amp) ? closetOf(amp) === closetOf(user) : deviceSite(host, amp) === deviceSite(host, user));
+  const byModel = new Map<string, { bundle: SystemProduct; users: Device[]; words: string[] }>();
+  for (const user of users) {
+    const zones = jobZoneCount(host as never, mine(user));
+    const bundle = one(zones);
+    const group = byModel.get(bundle.model) ?? { bundle, users: [], words: [] };
+    group.users.push(user);
+    group.words.push(`${deviceSite(host, user) || user.name}: ${plural(zones)}`);
+    byModel.set(bundle.model, group);
+  }
+  return [...byModel.values()].map(({ bundle, users: mineUsers, words }) => [`bogen\u0000c4000\u0000${bundle.model.toLowerCase()}`, {
+    ...controller, part: bundle.model, qty: mineUsers.length,
+    description: `${bundle.description}, one for each system controller (${words.join("; ")})`,
+    codes: new Set(controller.codes), ids: new Set(mineUsers.map((device) => device.id)), systems: new Set(controller.systems), pole: false,
+  }]);
+}
+
 function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const uses = new Map<string, { typical: Typical; devices: Device[] }>();
   for (const device of devices) {
@@ -574,13 +638,14 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     use.devices.push(device);
     uses.set(typical.id, use);
   }
-  const parts = new Map<string, { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; byOthers: boolean; pole: boolean }>();
+  const parts = new Map<string, PartEntry>();
   // A camera landed on a pole enclosure's own surge protector buys no second one from its Typical (ClickUp rebuild Englewood 16).
   // Only the same part: a radio's own Ubiquiti protector at the dish is a second, different one.
   const boxSurge = enclosureGearOf(host).flatMap((g) => g.wall.filter((item) => item.kind === "surge"));
   const boxSurgeParts = new Set(boxSurge.map((item) => item.partNumber.trim().toUpperCase()));
   const boxSurged = new Set(boxSurge.flatMap((item) => item.lands.map((land) => land.deviceId)));
   const leadControllers: { code: string; users: Device[] }[] = [];
+  const exitReaders = exitReaderIdsOf(host);
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
     // The part the Devices row prints (deviceGroup's lead), even one a typed Model never names (a BR33 panic button).
@@ -614,7 +679,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       // The paging cabinet of an amplifier its Typical puts in the existing rack is not bought (Rumson, hub job 145 gap 1).
       const racked = part.partNumber.trim().toUpperCase() === PAGING_CABINET && inExistingRack(typical) ? [] : mounted;
-      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? racked.filter((device) => !boxSurged.has(device.id)) : racked).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead));
+      // An exit reader buys its reader, never a second lock, contact, REX or box for its door (blind test round 2 bug 1).
+      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? racked.filter((device) => !boxSurged.has(device.id)) : racked).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead) && (!exitReaders.has(device.id) || exitReaderBuys(typical, typed)));
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
@@ -868,10 +934,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     (leadUsers.length ? { maker: "Bogen", part: "NQ-SYSCTRL", description: "", qty: 1, codes: new Set(leadControllers.map((use) => use.code)), ids: new Set(leadUsers.map((device) => device.id)), systems: new Set<BomSystem>(leadUsers.map((device) => deviceSystem(host, device))), byOthers: false, pole: false } : undefined);
   const typedBundle = ((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).some((item) => /^NQ-C4000-B\d/i.test((item.partNumber ?? "").trim()));
   if (controller && !typedBundle && ![...parts.values()].some((entry) => /^NQ-C4000-B\d/i.test(entry.part))) {
-    // Existing-wiring zones an amplifier lists count too (Linwood, hub job 112 gap 1).
-    const zones = jobZoneCount(host as never);
-    const bundle = systemProduct(zones <= 3 ? "nq-c4000-b1" : zones <= 9 ? "nq-c4000-b2" : "nq-c4000-b3");
-    parts.set("bogen\u0000c4000", { ...controller, part: bundle.model, description: `${bundle.description} (${zones} zone${zones === 1 ? "" : "s"} on the job)`, codes: new Set(controller.codes), ids: new Set(controller.ids), systems: new Set(controller.systems), pole: false });
+    for (const [key, entry] of c4000Bundles(host, controller, devices)) parts.set(key, entry);
   }
   const rows = [...parts.values()]
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
@@ -1206,8 +1269,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   // A V17 head end answers its call-in stations on a Nyquist admin phone, and its note's DDU250 desk mic pages from the
   // office: EDC's Nyquist calculators buy both (Berkeley Heights, hub job 139 gap 7; Linwood job 112 typed them in).
   // One typed anywhere (a Device's model, a Typical row in use, Other Items) stands instead.
-  const nyquistHead = host.devices.find((d) => isWork(d) && (() => { const typical = typicalOf(host, d); return !!typical && libraryCodeOf(typical) === "V17"; })());
-  if (nyquistHead) {
+  // Each school's head end buys its own: Linwood's calculator buys two of each for two schools (hub job 112).
+  const nyquistHeads = host.devices.filter((d) => isWork(d) && (() => { const typical = typicalOf(host, d); return !!typical && libraryCodeOf(typical) === "V17"; })());
+  if (nyquistHeads.length) {
     const typedWords = [
       ...((host as { readonly bomItems?: readonly { readonly partNumber?: string; readonly description?: string }[] }).bomItems ?? []).map((item) => `${item.partNumber ?? ""} ${item.description ?? ""}`),
       ...host.devices.map((d) => deviceField(d, "model")),
@@ -1215,11 +1279,20 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     ].join(" | ");
     const desk = PAGING_PRODUCTS.find((p) => p.id === "ddu250")!;
     const phone = PAGING_PRODUCTS.find((p) => p.id === "nq-t1100")!;
-    // The desk mic plugs into the NQ-P0100, which an all-IP job does not buy (Newmark, hub job 142 gap 1).
-    if (!/\bDDU ?250\b/i.test(typedWords) && !allIpPaging(host as never)) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, `Office, with ${nyquistHead.name}`, nyquistHead.id, "Paging");
-    // With or without call-in stations: Linwood (hub job 112) and Rumson (job 145 gap 6), both head end swaps on existing
-    // wiring with no stations, buy the admin phone too.
-    if (!/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, stations.length > 0 ? `Office, answers the call-in stations` : `Office, pages and answers calls`, nyquistHead.id, "Paging");
+    // A Nyquist phone drawn on the plan (Amity's NQ-T1000, sold as LENSNQPHONB) is that school's office station: it pages
+    // and answers calls, so no admin phone or desk mic is added beside it. Amity sells the phone and neither (blind test
+    // 04, PAGING Bethany p3; KAL-694), as Lavallette's 2024 drawing lists the T1000 and no desk mic (hub job 131 note 9).
+    const sites = nyquistHeads.length > 1;
+    const phoneAt = new Set(host.devices.filter((d) => isWork(d) && isNyquistPhone(host, d)).map((d) => deviceSite(host, d)));
+    for (const head of nyquistHeads) {
+      if (phoneAt.has(deviceSite(host, head))) continue;
+      const office = sites && deviceSite(host, head) ? `Office at ${deviceSite(host, head)}` : "Office";
+      // The desk mic plugs into the NQ-P0100, which an all-IP job does not buy (Newmark, hub job 142 gap 1).
+      if (!/\bDDU ?250\b/i.test(typedWords) && !allIpPaging(host as never)) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, `${office}, with ${head.name}`, head.id, "Paging");
+      // With or without call-in stations: Linwood (hub job 112) and Rumson (job 145 gap 6), both head end swaps on existing
+      // wiring with no stations, buy the admin phone too.
+      if (!/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, stations.length > 0 ? `${office}, answers the call-in stations` : `${office}, pages and answers calls`, head.id, "Paging");
+    }
   }
   // Each closet's wall layout and rack are what EDC hangs and buys: the switches, patch panels, cable managers,
   // UPS, PDU, the rack itself, and any box he added (an AL600 for wireless gateways), each by others or not as the

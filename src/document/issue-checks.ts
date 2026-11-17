@@ -15,6 +15,7 @@ import { scaleOffPrinted, type ScaleOffPrinted } from "./printed-check.ts";
 import { planScaleOf, polylineToBox } from "./pathways.ts";
 import { isInSet, setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { wallFieldPlan } from "./wall-fields/columns.ts";
+import { unnamedNvr, unnamedNvrText } from "./wall-fields/gear.ts";
 import { wallClosetKeysOnSheet, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { estimateOverText, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
@@ -49,6 +50,7 @@ import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-
 import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
 import { camerasWithNoView, cablesWithNoEnd, titleLinesThatDiffer } from "./issue-better.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
+import { TIE_IN_PATHWAY } from "./systems/paging-tie-in.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -158,6 +160,8 @@ export type SetWarning =
   | { readonly kind: "noFarEnd"; readonly tags: readonly string[]; readonly deviceId: string }
   /** A rack his choice made too small for the gear in it: the Rack Elevation draws units past its top (Rocket Sports gap 2). */
   | { readonly kind: "rackFull"; readonly closet: string; readonly used: number; readonly holds: number }
+  /** EDC's recorder with no model buys nothing (KAL-677): gear list said so, Issue and job check did not (blind test round 2 bug 5). */
+  | { readonly kind: "nvrNoModel"; readonly closet: string; readonly tag: string }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
   /** Backbones EDC pulls that nothing measures: two buildings' closets no plan shows together (campus bughunt, Nov 17). */
   | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string }[] }
@@ -210,7 +214,8 @@ export function setWarnings(host: Host): SetWarning[] {
     }
   }
   for (const sheet of sheets) {
-    if (sheet.kind !== "plan" || !isBuildingFloor(sheet.buildingFloor)) continue;
+    // A Sheet of several floors (floor-areas.ts) keeps each Device's floor in step with its spot.
+    if (sheet.kind !== "plan" || !isBuildingFloor(sheet.buildingFloor) || sheet.floorAreas?.length) continue;
     const moved = printed.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && isBuildingFloor(device.buildingFloor) && device.buildingFloor !== sheet.buildingFloor);
     const from = [...new Set(moved.map((device) => device.buildingFloor))];
     for (const floor of from) {
@@ -323,7 +328,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host), ...backbonesNoLength(host));
-  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...smallLockSupplies(host));
+  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...nvrsNoModel(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -387,6 +392,15 @@ function racksFull(host: Host): SetWarning[] {
     if (used > holds) out.push({ kind: "rackFull", closet: gear.closet.name, used, holds });
   }
   return out;
+}
+
+/** EDC's recorders with no model yet: the closet's own gear warning, which never reached the Issue box. */
+function nvrsNoModel(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  return wallFieldPlan(host as unknown as Parameters<typeof wallFieldPlan>[0]).gear.flatMap((gear) => {
+    const nvr = unnamedNvr(gear);
+    return nvr ? [{ kind: "nvrNoModel" as const, closet: gear.closet.name, tag: nvr.tag }] : [];
+  });
 }
 
 /** Copper backbones (a CAT cable, A codes) between closets farther apart than a copper channel runs. */
@@ -480,6 +494,8 @@ export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetW
   for (const run of cableRunsOf(host)) {
     const sheetId = sheetOf.get(run.deviceId);
     if (run.length || !run.tag || !sheetId || !sheets.some((sheet) => sheet.id === sheetId)) continue;
+    // A speaker-only add-on's line ties into the owner's paging near it: field measured, no closet to measure to (KAL-695).
+    if (run.pathway === TIE_IN_PATHWAY) continue;
     // Cable already in the walls (a Cable Type marked existing) is bought and pulled by no one: no length to ask for (Watchung gap 11).
     if (isExistingCable(host.cableTypes.find((type) => type.code === run.code))) continue;
     // So is each leg of a reused composite, L1 of LX (KAL-693: a kept door's reader cable; Lavallette, hub job 131 gap 6).
@@ -837,6 +853,8 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.closet}'s wall is marked existing and has no layout: ${warning.number} prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
     case "rackFull":
       return `${warning.closet}'s gear takes ${warning.used}U and its ${warning.holds}U rack holds ${warning.holds}U, so the Rack Elevation runs past the top. Pick a bigger rack: plot closet wall <job> "${warning.closet}" --rack auto (or a size), or hide a box it does not need.`;
+    case "nvrNoModel":
+      return unnamedNvrText(warning.tag, warning.closet);
     case "copperBackbone":
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
     case "backboneNoLength": {

@@ -278,14 +278,18 @@ export function ampProduct(device: Device, host?: AmpHost): SystemProduct | unde
   const typed = deviceField(device, "model").trim();
   const part = host ? ampPartOf(host, device) : undefined;
   const row = part && host ? typicalOfDevice(host, device)?.parts.find((r) => r.partNumber && `${part.productId} ${part.keyText ?? ""}`.toUpperCase().includes(r.partNumber.toUpperCase())) : undefined;
-  for (const text of [typed, part ? `${part.productId} ${part.keyText ?? ""} ${row?.partNumber ?? ""}` : ""]) {
+  // An existing amplifier is the owner's: only a model typed on it names it, never the Block's drawing of a new one
+  // (NWR7, blind test 05 gap 2: "Bogen Nyquist (existing)" printed V18's NQ-A4060-G2, 4.00 A on the wall layout).
+  const existing = !isWork(device);
+  for (const text of [typed, part && !existing ? `${part.productId} ${part.keyText ?? ""} ${row?.partNumber ?? ""}` : ""]) {
     if (!text) continue;
     const known = productNamedIn(text, isAmpProduct);
     if (known) return known;
   }
-  // An existing head end Plot knows nothing of: no rating to check against, one channel per zone it feeds.
-  if (!typed && !part && !isWork(device)) {
-    return { id: "amp:existing", system: "paging", maker: "", model: "Existing PA", description: "Existing paging amplifier", channels: Math.max(1, ampZones(device).length), source: "the school's existing head end" };
+  // An existing head end Plot knows nothing of: no rating to check against, one channel per zone it feeds. The words
+  // typed on it print as they are ("Bogen Nyquist (existing)"); with none, "Existing PA".
+  if (existing) {
+    return { id: "amp:existing", system: "paging", maker: "", model: typed || "Existing PA", description: "Existing paging amplifier", channels: Math.max(1, ampZones(device).length), source: "the school's existing head end" };
   }
   if (typed || part) {
     const words = `${typed} ${part?.keyText ?? ""} ${row?.description ?? ""}`;
@@ -572,6 +576,30 @@ function withPlan(host: SystemHost, amp: { device: Device; channel: number }): N
  * How many zones the job pages: the zones its speakers name, and every zone an amplifier lists, existing-wiring zones
  * with no new speaker too (Linwood, hub job 112 gap 1: eight zones on old speakers counted none).
  */
+/** The words a zone with no name prints in its Name cell (KAL-694). */
+export const UNNAMED_ZONE_WORDS = "Name to confirm";
+
+/**
+ * "3 ?" on an amplifier's Zone list: zone 3, sold but not named yet. A bare "3" stays what it was, a zone the speakers
+ * name (or a spare channel's number), so a job that numbers its amp channels gets no question for each.
+ */
+export const isUnnamedZone = (text: string): boolean => /^\d+\s*\?$/.test(text.trim());
+
+/** The number of a "3 ?" zone. */
+export const unnamedZoneNumber = (text: string): string => text.trim().replace(/\s*\?$/, "");
+
+/**
+ * Zones an amplifier lists as "3 ?", with no speaker naming them (KAL-694): the sale has them (Amity: "three zones
+ * controller", "What are the 3 zones?", PAGING Bethany p3) and nobody has named them yet. Each is a Pending RFI row.
+ */
+export function unnamedZones(host: SystemHost): { readonly amp: Device; readonly channel: number; readonly number: string; readonly site: string }[] {
+  const named = new Set(pagingZones(host).filter((z) => z.name.trim()).map((z) => z.key));
+  return host.devices.filter((d) => isWork(d) && isAmplifier(host, d)).flatMap((amp) => {
+    const site = zoneSite(host, amp);
+    return ampZones(amp).flatMap((text, at) => (isUnnamedZone(text) && !named.has(zoneKey(unnamedZoneNumber(text)) + site) ? [{ amp, channel: at + 1, number: unnamedZoneNumber(text), site }] : []));
+  });
+}
+
 export function jobZoneCount(host: SystemHost, amps?: (amp: Device) => boolean): number {
   const keys = new Set(amps ? [] : pagingZones(host).map((z) => z.key));
   // An amplifier's zone is keyed with its site, as a speaker's is: without it, each of Amity's two schools counted

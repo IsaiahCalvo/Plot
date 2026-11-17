@@ -455,8 +455,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const rack = noRack ? null : net;
   if (rack?.warning) warnings.push(rack.warning);
   // EDC's recorder with no model buys nothing (job 70 gap 8): say so, so the set never goes out without one.
-  const unnamedNvr = rack?.items.find((g) => g.kind === "nvr" && !g.byOthers && !g.partNumber.trim());
-  if (unnamedNvr) warnings.push(`${unnamedNvr.tag} in ${closet.name} records new cameras, so EDC supplies it, but it has no model yet. Pick its model: the Storage and Bandwidth table gives the storage it needs.`);
+  const noModelNvr = rack?.items.find((g) => g.kind === "nvr" && !g.byOthers && !g.partNumber.trim());
+  if (noModelNvr) warnings.push(unnamedNvrText(noModelNvr.tag, closet.name));
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
   // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
   if (rack) {
@@ -501,6 +501,16 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const upsWarning = upsOverload(closet.name, [...(rack?.items ?? []), ...(rack ? wall.filter((g) => g.kind === "ups") : offRack), ...injectorsOnUps(out)]);
   if (upsWarning) warnings.push(upsWarning);
   return out;
+}
+
+/** EDC's recorder with no model in a closet's rack: it buys nothing until he picks one (job 70 gap 8). */
+export function unnamedNvr(gear: ClosetGear): GearItem | undefined {
+  return gear.rack?.items.find((g) => g.kind === "nvr" && !g.byOthers && !g.partNumber.trim());
+}
+
+/** The warning gear list, job issue and job check all give for it (KAL-677, blind test round 2 bug 5). */
+export function unnamedNvrText(tag: string, closetName: string): string {
+  return `${tag} in ${closetName} records new cameras, so EDC supplies it, but it has no model yet. Pick its model: the Storage and Bandwidth table gives the storage it needs.`;
 }
 
 /** A switch that powers 802.3bt (PoE++) cameras on its own ports, by its words or a model known to. */

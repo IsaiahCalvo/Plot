@@ -174,6 +174,9 @@ function installationWord(words: string): string {
   if (/recess|flush|in-?ceiling|embedded/i.test(words)) return "Recessed";
   if (/pendant|pendent/i.test(words)) return "Pendant";
   if (/pole/i.test(words)) return "Pole";
+  // i-PRO's base brackets (WV-QJB501-W, WV-QJB502A-W) hang a dome on a ceiling's face: a wall Typical says so by its views
+  // first. Del Campo's S32402 on N40 printed "Wall" under a ceiling Typical (blind test 03 gap 3).
+  if (/base bracket/i.test(words) && !/wall|arm|corner/i.test(words)) return "Surface";
   if (/wall|arm|bracket|corner/i.test(words)) return "Wall";
   if (/surface|ceiling/i.test(words)) return "Surface";
   // A dome on a junction box hangs on the ceiling or soffit's face (Varisco's CJBOX domes printed a blank).

@@ -38,6 +38,7 @@ import { readerSwapOnly } from "../door-takeover.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
+import { exitReaderCableCodes } from "../exit-readers.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
@@ -45,6 +46,7 @@ import { panelAtDoor, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isHead, isStrobe, lensDevices, lensHeadFor, lensRole } from "../systems/lens-roles.ts";
 import { ampZones, pagingZones, type Zone } from "../systems/paging-zones.ts";
+import { tieInSpeakers, TIE_IN_CLOSET, TIE_IN_PATHWAY, TIE_IN_TO } from "../systems/paging-tie-in.ts";
 import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
@@ -666,12 +668,22 @@ function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
   // On its own Wi-Fi gateway at the pole: no cable home, so no row (Denville, hub job 55).
   if (onOwnGateway(device)) return [];
   // Sent to no closet, a cable still to choose is no cable: no TBD row (Cape May gap 17).
-  const runs = oneTrunkRun(host, device, insideCoaxRuns(host, device, device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device)));
+  const runs = oneTrunkRun(host, device, exitReaderRuns(host, device, insideCoaxRuns(host, device, device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device))));
   // Sent to no closet (a solar camera with its own power and LTE): no cable to choose, so no TBD row (Cape May gap 17).
   if (runs.length > 0 || device.cable?.kind === "none" || device.homeClosetId === NO_HOME_CLOSET || !(CABLED.has(blockOf(host, device)?.categoryId ?? "") || typicalOf(host, device))) return runs;
   // No cable and no Typical yet: the row carries the Device's own tag and says TBD for both.
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device) || "TBD", ...whereOf(host, device, null) };
   return [{ ...base, code: "TBD", composite: "", tag: device.name, to: "", terminations: "", fromWiring: false }];
+}
+
+/**
+ * An exit reader pulls its reader cable alone: the door's lock, contact and REX cables are its door's (blind test round 2
+ * bug 1: both readers at D-1-01 on B5 pulled the lock power and REX cables twice).
+ */
+function exitReaderRuns(host: SetScheduleHost, device: Device, runs: CableRun[]): CableRun[] {
+  if (!panelJob(host as unknown as PanelHost).doors.some((door) => door.exitOf && door.id === device.id)) return runs;
+  const codes = exitReaderCableCodes(typicalOf(host, device));
+  return codes ? runs.filter((run) => codes.has(run.code)) : runs;
 }
 
 /**
@@ -820,9 +832,21 @@ const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
   const links = loopLinks(host);
   const chains = deviceChains(host).links;
   const later = loopRunNumbers(host);
-  if (!links.size && !chains.size && !later.size) return runs;
-  return runs.map((run) => looped(host, laterRun(host, run, later.get(run.deviceId)), links.get(run.deviceId) ?? chains.get(run.deviceId)));
+  const tied = new Set(tieInSpeakers(host as unknown as Parameters<typeof tieInSpeakers>[0]).map((device) => device.id));
+  const tie = (run: CableRun): CableRun => (tied.has(run.deviceId) ? tiedIn(run) : run);
+  if (!links.size && !chains.size && !later.size) return tied.size ? runs.map(tie) : runs;
+  return runs.map((run) => tie(looped(host, laterRun(host, run, later.get(run.deviceId)), links.get(run.deviceId) ?? chains.get(run.deviceId))));
 }, jobKeyLessPlotPages);
+
+/**
+ * A speaker-only add-on's speaker (KAL-695, NWR7 blind test 05): its line ties into the owner's existing paging near
+ * it, so the row names that line and asks for no closet, home run or length. A length he typed or drew stays his.
+ */
+function tiedIn(run: CableRun): CableRun {
+  const own = run.feet !== null && (run.pathway === TYPED_LENGTH || run.pathway === "Drawn route");
+  const { tbd: _tbd, asked: _asked, feed: _feed, ...rest } = run;
+  return { ...rest, closet: TIE_IN_CLOSET, to: TIE_IN_TO, pathway: own ? run.pathway : TIE_IN_PATHWAY, ...(own ? {} : { length: "", feet: null }) };
+}
 
 /**
  * A zone's second home run (its line into another floor or building) reads "ZN-01-01B", the third "C": one tag

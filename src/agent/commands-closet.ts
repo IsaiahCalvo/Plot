@@ -61,6 +61,7 @@ export function closetList(document: PlotDocument) {
       wall: closetChoiceOf(document, closet.id)?.wall ?? "new",
       rack: closetChoiceOf(document, closet.id)?.rack ?? "auto",
       network: closetNetworkBy(document, closet.id),
+      place: closet.verify ? "unknown" : closet.assumed ? "assumed" : "known",
       switches: closetChoiceOf(document, closet.id)?.switchMaker ?? "aruba",
       ...switchPortsOf(document, closet.id),
       ...(backboneText(document, closet.id) ? { backbone: backboneText(document, closet.id) } : {}),
@@ -99,6 +100,15 @@ function closetPatch(args: Args): Partial<Omit<Closet, "id">> {
     if (!/^(|on|off|yes|no|true|false)$/.test(verify)) throw new ArgsError(`--verify is on or off, not "${flag(args, "verify")}"`);
     // Off clears the mark: the patch carries the key with no value, and the closet is saved without it.
     (patch as { verify?: true | undefined }).verify = /^(off|no|false)$/.test(verify) ? undefined : true;
+  }
+  // --place: known, assumed (the room is a guess, EDC's "Assumption Per Seo") or unknown (verify in field), KAL-714.
+  const place = flag(args, "place")?.trim().toLowerCase();
+  if (place !== undefined) {
+    if (verify !== undefined) throw new ArgsError("Give --place or --verify, not both. --place unknown is --verify on.");
+    if (!/^(known|assumed|unknown)$/.test(place)) throw new ArgsError(`--place is known, assumed or unknown, not "${flag(args, "place")}"`);
+    const out = patch as { verify?: true | undefined; assumed?: true | undefined };
+    out.verify = place === "unknown" ? true : undefined;
+    out.assumed = place === "assumed" ? true : undefined;
   }
   return patch;
 }
@@ -142,7 +152,7 @@ export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
   {
     name: "closet add",
-    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"] [--verify on] [--wall new|existing] [--backbone none|existing|new]',
+    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"] [--verify on] [--place assumed|unknown] [--wall new|existing] [--backbone none|existing|new]',
     summary: "Add a closet. --kind pole or outdoor makes it a pole or outdoor enclosure: Section G draws the enclosure with its switch, surge protectors and power, and the Enclosure Schedule lists it. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building. --backbone none adds no backbone (a closet that is already there, on a job that pulls no uplink); --backbone existing draws the owner's cable, Existing (By Others), and buys none. With no --backbone Plot picks by the closet's wall: an existing wall (--wall existing, or later with closet wall) is already on the owner's network, so its backbone is Existing (By Others); a new wall gets the new cable above. The reply says which rule picked it.",
     run: (ctx, args) => {
       const patch = closetPatch(args);
@@ -171,8 +181,8 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet edit",
-    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off] [--backbone none|existing|new]',
-    summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one).",
+    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"] [--verify on|off] [--place known|assumed|unknown] [--backbone none|existing|new]',
+    summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it. A new --building moves the closet to that building on the riser, and a backbone still on Plot's pick follows the uplink rule again (fiber between buildings, CAT6 in one). --place assumed marks a room that is a guess, as EDC's \"Assumption Per Seo\": the riser says assumed and the Pending RFI Log asks to confirm it; --place unknown is --verify on, and the Log asks for the room; --place known clears both.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
@@ -182,7 +192,7 @@ export const CLOSET_COMMANDS: Command[] = [
         if (backbone !== undefined && backbone !== "none" && backbone !== "existing" && backbone !== "new") throw new ArgsError("--backbone takes none, existing or new. Add one with: plot riser backbone add");
         const mine = backbone === undefined ? [] : closetPlanOf(doc).backbones.filter((item) => item.fromClosetId === closet.id);
         if (backbone !== undefined && mine.length === 0 && Object.keys(patch).length === 0) throw new ArgsError(`No backbone leaves ${closet.name}. See them with: plot riser show`);
-        if (backbone === undefined && Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind, --contents, --verify or --backbone");
+        if (backbone === undefined && Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind, --contents, --verify, --place or --backbone");
         return [
           ...(Object.keys(patch).length ? [{ type: "editCloset", closetId: closet.id, patch } as PlotAction] : []),
           // new: EDC pulls it, and it is his choice now, off Plot's rule.

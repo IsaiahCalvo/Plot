@@ -170,6 +170,11 @@ export type Device = {
   readonly name: string;
   readonly sequence: number;
   readonly buildingFloor: number;
+  /**
+   * The Building of the floor area this Device sits in, when the area names one (floor-areas.ts, KAL-717: one
+   * page with two buildings on it). Plot keeps it in step with the spot. Absent: its Sheet's Building.
+   */
+  readonly building?: string;
   readonly layerId: string;
   readonly placement: DevicePlacement;
   readonly description: string;
@@ -1072,6 +1077,14 @@ export function numberInTag(device: Pick<Device, "name" | "buildingFloor">): num
   return n > 0 ? n : null;
 }
 
+/**
+ * Whether a Device's tag is the one Plot gave it (C-1-45), not one he typed from the plan or an old set (INT-26).
+ * A tag Plot made that no issued set printed was never anyone's to remove (blind test round 2, Bellmawr bug 3).
+ */
+export function plotMadeTag(device: Pick<Device, "name" | "buildingFloor" | "sequence">, series: Series | undefined): boolean {
+  return !!series && device.name.trim() === formatDeviceName(series, device.buildingFloor, device.sequence);
+}
+
 export function formatDeviceName(series: Series, buildingFloor: number, sequence: number): string {
   return series.pieces
     .map((piece) => {
@@ -1139,8 +1152,9 @@ export function sheetTagBuilding(sheetId: string | undefined, buildings: SheetBu
 }
 
 /** The building a Device's tag counts in ("" for none). */
-export function deviceTagBuilding(device: Pick<Device, "placement">, buildings: SheetBuildings | undefined = scopedBuildings): string {
-  return device.placement.kind === "placed" ? sheetTagBuilding(device.placement.sheetId, buildings) : "";
+export function deviceTagBuilding(device: Pick<Device, "placement"> & Partial<Pick<Device, "building">>, buildings: SheetBuildings | undefined = scopedBuildings): string {
+  if (device.placement.kind !== "placed") return "";
+  return buildingKey(device.building) || sheetTagBuilding(device.placement.sheetId, buildings);
 }
 
 /** Whether a Device counts toward a tag run in this building: no building counts every Device. */
@@ -1694,6 +1708,7 @@ function parseDevice(value: unknown): Device {
     ...(value.status === "existing" && typeof value.removedTag === "string" && value.removedTag.trim() ? { removedTag: value.removedTag.trim() } : {}),
     ...keptText(value, "suiteId"),
     ...keptText(value, "wing"),
+    ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...parsePartSpots(value.partSpots),
   };
 }

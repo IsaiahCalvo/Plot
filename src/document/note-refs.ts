@@ -1,4 +1,5 @@
 import { typicalSheetOf } from "./detail-sheets.ts";
+import { tiesIntoExistingPaging } from "./systems/paging-tie-in.ts";
 import type { Device } from "./device.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { allSheets, drawingNumber, isInSet, type Sheet } from "./sheet.ts";
@@ -78,9 +79,14 @@ function planReuse(host: NoteRefHost, from: NoteFrom | undefined): "all" | "some
 function noClosetRuns(host: NoteRefHost, from: NoteFrom | undefined): boolean {
   const sheetId = (from as { readonly id?: string } | undefined)?.id;
   if (!sheetId) return false;
-  const cabled = (host.devices ?? []).filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId && isWork(device) && device.cable?.kind !== "none");
+  const work = (host.devices ?? []).filter((device) => device.placement.kind === "placed" && isWork(device) && device.cable?.kind !== "none");
+  const here = work.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId);
+  // A plan with no Devices of its own (NWR7's empty Ag Ed lower level, blind test 05 gap 4) says what the job's plans say.
+  const cabled = here.length ? here : work;
   if (cabled.length === 0) return false;
   return cabled.every((device) => {
+    // A speaker-only add-on's speaker ties into the owner's paging near it, not into a closet (KAL-695).
+    if ("stencil" in host && host.typicals && tiesIntoExistingPaging(host as never, device)) return true;
     const home = deviceHome(host as unknown as HomeHost, device);
     return !home || home.closet.verify === true;
   });
@@ -108,7 +114,19 @@ const bySetOrder = (host: NoteRefHost, test: (sheet: Sheet) => boolean): Sheet |
 };
 
 /** The Sheet a note sits on, so "the riser" can mean its own building's riser page on a campus. */
-export type NoteFrom = Pick<Sheet, "building" | "buildingFloor">;
+export type NoteFrom = Pick<Sheet, "building" | "buildingFloor"> & Partial<Pick<Sheet, "floorAreas">>;
+
+/**
+ * The building a note on this Sheet reads for: the Sheet's own, else the one every floor area names (KAL-719: a page
+ * that shows only Burke's floors, each area named Burke, points at Burke's riser). Areas of two buildings name none.
+ */
+export function noteBuilding(from: NoteFrom | undefined): string | undefined {
+  const own = from?.building?.trim();
+  if (own || !from?.floorAreas?.length) return own;
+  const named = new Set(from.floorAreas.map((area) => area.building?.trim() ?? ""));
+  const [only] = [...named];
+  return named.size === 1 && only ? only : undefined;
+}
 
 /**
  * On a job of several buildings, the riser page that draws this plan's building and floor
@@ -116,7 +134,7 @@ export type NoteFrom = Pick<Sheet, "building" | "buildingFloor">;
  * their own building's riser. Undefined with one building or for a plan with no building.
  */
 function buildingRiserFor(host: NoteRefHost, from: NoteFrom | undefined): Sheet | undefined {
-  const building = from?.building?.trim();
+  const building = noteBuilding(from);
   if (!building) return undefined;
   const full = host as unknown as Partial<RiserHost>;
   if (!full.devices || !full.closets) return undefined;

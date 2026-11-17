@@ -37,7 +37,8 @@ function sheetFloor(host: SetScheduleHost, device: Device): { id: string; floor:
   const sheetId = device.placement.sheetId;
   for (const section of host.sections) {
     const sheet = section.sheets.find((item) => item.id === sheetId);
-    if (sheet) return { id: sheet.id, floor: sheet.buildingFloor };
+    // A Sheet of several floors (floor-areas.ts) keeps each Device's floor in step with its spot.
+    if (sheet) return sheet.floorAreas?.length ? null : { id: sheet.id, floor: sheet.buildingFloor };
   }
   return null;
 }

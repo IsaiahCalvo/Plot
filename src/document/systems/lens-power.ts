@@ -191,6 +191,17 @@ export type LensPlan = LensPower & {
 
 const MAX_AUTO_EXP = 20;
 
+/**
+ * EDC's LENS-2 base package takes up to 14 strobes before it needs an expansion: the LENSBASE2A quote line says "Need
+ * to add LENSEXP-1 and/or LENSEXP-2 to expand beyond 14-24 strobes", and its punch block holds 7 a circuit. Amity's
+ * Bethany design runs 12 RECT-37 on one LENSBASE2A with no expansion (blind test 04, LENS Bethany p2; KAL-694), though
+ * Tomar's 0.79 A each puts the supply just past 100%. Up to here Plot asks, and adds no cabinet the sale does not have.
+ */
+export const LENS2_BASE_STROBES = 14;
+
+/** A LENS-2 base past 100% of its supply on 14 strobes or fewer: EDC sells it so, so it is a question, not an added cabinet. */
+export const baseHoldsStrobes = (load: Pick<SupplyLoad, "supply" | "strobes">): boolean => load.supply.role === "head2" && load.strobes.length <= LENS2_BASE_STROBES;
+
 export const isVirtual = (device: Device): boolean => device.id.startsWith("virtual:");
 
 /** "No EXP" (or "no expansion") in a head end's Model: the user wants no expansion added. */
@@ -234,7 +245,7 @@ export function lensPlan(list: readonly LensDevice[], floorOverride?: number): L
   // A building (or own site) that already has an expansion on the plan keeps it: a supply past 80% there is a warning
   // to move strobes, not a second cabinet EDC's design never drew (job 127 gap 2). Past 100% Plot still adds one.
   const placedExp = new Set(list.filter((x) => x.role === "exp").map((x) => (x.building ?? "").trim().toLowerCase()));
-  const needs = (p: LensPower) => p.loads.find((l) => l.totalA > l.model.ratingA + 1e-9 || l.outputAmps.some((a) => a > l.model.outputA + 1e-9))
+  const needs = (p: LensPower) => p.loads.find((l) => (l.totalA > l.model.ratingA + 1e-9 && !baseHoldsStrobes(l)) || l.outputAmps.some((a) => a > l.model.outputA + 1e-9))
     // A LENS-2 base runs its strobes on its own two 5 A circuits past 80%, as EDC's designs do (Lavallette, hub job 131
     // gap 1: ten RECT-37 on one LENS 2, no expansion): a warning there, an expansion only past 100%.
     ?? p.loads.find((l) => l.totalA > l.model.ratingA * 0.8 + 1e-9 && l.supply.role !== "head2" && !placedExp.has((l.supply.building ?? "").trim().toLowerCase()));

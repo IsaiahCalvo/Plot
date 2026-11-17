@@ -57,6 +57,10 @@ Read 2026-11-16. The owner's rule: Plot's defaults come from what Eastern DataCo
 | A Door Block with a reader on each side is one door; the second reader reads out on its own port (KAL-686) | Lopatcong MS layout ("a reader on both sides of the door", one door); Haledon 98 and Hardyston 129 in and out pairs. Readers typed with two other door names stay apart; Issue says how to join them. |
 | On separate sites each Building's first closet is its own MDF; a campus keeps one (KAL-686) | Amity reports (each school's "MDF/IDF" head-end room); Somers Point 148 and Gaming Labs 90 designs number each building's closets from 1 again |
 | A classroom station homes to its own Building's head end and bridge (KAL-686) | Amity (each school its own Nyquist head end); same rule as KAL-672's homing |
+| An exit reader takes its reader, reader cable and port only; its door buys one lock, contact, REX, box and license, and the Door Block owes no Typical (KAL-691) | Lopatcong MS layout (one door, "a reader on both sides"); Haledon 98 and Hardyston 129 in and out pairs (one door, one license; Plot's Haledon rebuild gives the exit reader the reader-only A13) |
+| The Removed box lists only plan or issued tags, never one Plot made (KAL-691) | Bellmawr design pages 1, 2 and 4: the box lists only the old set's tags (INT-14, INT-4, EXT-11) |
+| A PA tie-in on a LENS-3 head end buys LENSBASE3A (KAL-691) | Amity LENS-3 quote 2025-05-27 (LENSBASE3A, the LENS-2 board with the wireless base station) |
+| A legend on one page of a PDF names the same mark's kind and color on its other pages (KAL-691) | Lopatcong MS map: the legend on page 1 keys the red Fire/Panic Door mark on page 2 |
 | Two or more Verkada hubs on a panel buy an AL175ULX | Norwood calc (AL175UL per hub closet); Verkada: never daisy-chain power from a door port |
 | i-PRO 802.3bt camera takes WJ-PU201P | i-PRO datasheet (Randolph, job 159) |
 | Verkada licences: camera, door, intercom, desk station, viewing station, sensor, alarm site, Command Connector channel; new AX11, BZ11, GC31-E | Verkada, Manage your licenses (help.verkada.com), plus the calcs named in `licences-by-maker.md` |
@@ -198,3 +202,59 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | --- | --- | --- |
 | A job with Sheets in two or more Buildings prints a Qty column per Building on the Legend | **Changed** (was one job-wide Qty) | Amity (blind 04): EDC's LENS Bethany p1 legend reads "Indoor Strobe - Blue, Quantity: 6; Outdoor Strobe - Blue, Quantity: 4" for that school only, and LENS 3 Orange p2 (the exterior page) counts its own "Outdoor Strobe, Quantity: 2". The plan's own legend (Plan legend Layer) already counted one Sheet. |
 | An exterior Sheet for site gear | Kept: no change | `sheet add` then `sheet plan --file aerial.png` makes one. Amity's inputs hold no aerial, so the round-2 build had none to place. |
+
+## Settled 2026-11-17 (KAL-694, blind test 04: the paging parts list buys what was sold)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| C4000 licence | **Changed: one per system controller, each sized to its own closet's zones** | Bogen sells the C4000 bundle for one controller (750-00031E: B1 3 zones, B2 9, B3 24). Amity sells NQ-C4000-B1 (LENSNQ4SB1, "Zones, Quantity 3") at each school (blind 04, PAGING Bethany p3, quote 2025-05-27). Linwood's calculator buys two B1 for two schools (112); New Hanover's a B2 per school (107). Plot bought one 9-zone B2 for both of Amity's schools. |
+| NQ-T1100 admin phone and DDU250 desk mic | **Changed: one of each per school's head end, none where a Nyquist phone is on the plan** | Amity sells an NQ-T1000 phone (LENSNQPHONB) and neither (PAGING Bethany p3). Lavallette's 2024 drawing lists the T1000 and no desk mic (131 note 9). The calculator jobs with no phone drawn buy both (Linwood 112: two each for two schools; New Hanover 107; Berkeley Heights 139). |
+| LENS-2 base strobes before an added expansion | **Changed: up to 14 strobes, Plot warns and adds none** | EDC's LENSBASE2A quote line: "Need to add LENSEXP-1 and/or LENSEXP-2 to expand beyond 14-24 strobes" (Amity quote). Bethany runs 12 RECT-37 on one base, no EXP (blind 04, LENS Bethany p2); Lavallette 10 (131 gap 1). Tomar's 0.79 A each puts 12 just past the AL1012ULXB's 10 A, so the check still warns. Past 14, or past an output's 5 A fuse, Plot adds one as before. |
+| A paging zone sold but not named | **Added: "3 ?" on the amplifier's Zone list prints "Name to confirm" and a Pending RFI row** | Amity sells "three zones controller" and EDC asks "What are the 3 zones?" (PAGING Bethany p3). A bare "3" stays as it was (a spare channel's number, or a zone the speakers name). Plot never picks the zone count: the round 2 builder typed two zones a school. |
+
+### Still needs the owner's word (KAL-694)
+
+| Question | Evidence both ways |
+| --- | --- |
+| HT813 ATA on the V17 head end | Bought: New Hanover (107) and Lavallette (131) calculators; Lavallette's 2024 drawing has a Cisco SPA122. Not bought: Linwood's calculator (112) and Amity's quote, which sells PBX integration over SIP (NQ-C4000PBXI). paging-design.md 4a: "when not SIP". Kept as the default; `typical edit <job> V2 --patch '{"parts":[{"key":5,"qty":0}]}'` leaves it off. |
+| TL-SG1016PE on the head end, and the closet rack | Every EDC job buys one paging switch per head end: the TL-SG1016PE on the calculator (New Hanover 107), an ADT1531 on Amity's quote and Lavallette's drawing. In round 2 the builder typed Amity's ADT1531 as the closet's switch and marked it EDC's, which brought a 12U rack, patch panel, PDU and 2000 VA rack UPS beside the head end's own switch. Swapping the head end's switch row to the sale's switch and leaving the closet's network by others (Plot's default) buys one switch and no rack. Kept as it is. |
+| Second paging UPS when the amplifiers draw more than 10 A | Amity sells two LENSUPS1500 a school for two NQ-A4120 (12 A). Linwood's calculator buys one a school for three amplifiers. Plot buys one and warns. |
+
+## Settled 2026-11-17 (KAL-695, blind tests 03 and 05)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A speaker-only add-on | **Added: when no speaker names a Zone and the job has no new AMP or PA, its new speakers tie into the owner's paging.** No zone, amplifier, closet or home run is asked; the Cable Schedule names the existing line, field verify; `job check` gives a `pagingTieIn` hint | NWR7 (blind 05, SO 118541): EDC's Layouts pp.1 to 4 and Elements list show 24 LENSSPKR2 and no zone, amplifier, riser or cable. Hazlet (ClickUp rebuild 24): "paging additions on each school's existing PA (no new head ends) ... the new speakers tie into existing loops". Jobs that name zones on the old system (Elmwood Park 132, Watchung 19) keep the zone rules. |
+| Existing amplifier or PA head end | **Changed: prints only the model typed on it, else "Existing PA"** | NWR7 (blind 05 gap 2): "Bogen Nyquist (existing)" printed the AMP Block's NQ-A4060-G2, 4.00 A. Nobody named that model. |
+| An outdoor-rated i-PRO dome hung inside | **Added: a WV-S25500-V3LN whose Location reads indoors takes N41 (WV-QJB501-W base bracket, ceiling, no surge)** | Del Campo (blind 03): Scope "CAM-01 to CAM-08 are inside warehouse", layout notes "On Wood Truss", EMT conduit; the i-PRO calculator buys 7 WV-QJB501-W "BASE MOUNT BRACKET FOR OUTDOOR DOME", 7 WV-QJB500-W, 7 WV-QWL500-W and no surge protector. i-PRO: WV-QJB501 operating instructions (PGQX2590ZAC1, C0501: "Mount the camera onto the ceiling or wall using this bracket", for wiring in conduit); "New Camera Brackets series" Ver. 2.00 puts WV-QJB501-W in the ceiling line-up and WV-QWL500-W + WV-QJB500-W as the wall installation for the WV-S25xx and WV-S45xx. |
+| A base bracket's Installation word | **Changed: "Surface", not "Wall"** | Del Campo (blind 03 gap 3): the S32402 on N40, a ceiling Typical, printed Surface "Wall". |
+
+### Owner's call (KAL-695)
+
+| Question | Evidence both ways |
+| --- | --- |
+| A camera with no Location: indoor or outdoor? | The ticket asks for indoor (Del Campo: 9 of 15 cameras inside, and the blind designer left most Locations blank). KAL-677 settled "Location first, then the Typical", and its test pins a blank-Location WV-S25500-V3LN as Outdoor (`test/kal-677-camera-in-out.test.ts`). Not changed here: a blank Location keeps the Block's Typical. Say which wins. |
+| Camera mount height | Still no EDC number. N41 prints 9 ft from N1's ceiling drawing; Del Campo's domes hang on wood trusses whose height no source gives. The wall Typicals keep 8 ft (component primer: 8'-0" under a 9'-0" ceiling). |
+| The outdoor wall mount (N9) buys a Ditek surge protector and no bracket | Del Campo's calculator buys no surge protector for its five exterior domes, and buys WV-QWL500-W + WV-QJB500-W, i-PRO's wall installation. N9's drawing is Rock Center's Q2 (Schneider), which draws the surge. Changing N9's parts and drawing is its own ticket. |
+
+## Settled 2026-11-17 (KAL-714, blind tests 02, 03, 04)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A camera detail's switch home follows who furnishes the closet's switch | **Changed**: "To PoE Switch" once every camera on it runs to an EDC closet; "(By Others in IDF 2)" names the closets still by others | Del Campo (blind 03): KAL-708 made the BOM buy the JL684B and the riser say SW (By EDC); the detail still said "(By Others)". |
+| A per-camera note prints on the plan | **Added** `device note`: a red bordered box and an arrow to each camera | Bellmawr design V3 (blind 02): p2 "Remount to Wall not Ceiling" with four arrows to INT-22 to INT-25; p4 "Existing PNM-12082RVD Needs to be replaced. CD53-E". |
+| A closet's room can be assumed or unknown | **Added** `closet edit --place assumed|unknown`: riser words and a Pending RFI row | Amity (blind 04): LENS Bethany p1 "MDF/IDF (Assumption Per Seo) Rm: Tel/Data"; LENS 3 Orange p1 "MDF/IDF (Location Unknown) Not on Map" and p3 "Where is the location of the MDF or IDF ...". |
+
+### Still needs the owner's word (KAL-714)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Whose radio are the LENS-3 wireless parts (LENSWRI1, LENSWRO1, LENSWRPAG, LENSHORN1, LENSSP1/3, LENSANTEXT), so Plot can draw their Typicals? | EDC's quote sells them by EDC number only; EDC's Amity layouts draw no detail for them. Bogen publishes no LENS documents (searched 2026-11-17): Bogen is the paging side only. lens-design.md rates Visiplex "likely" from one EDC call note ("Visiplex replacement"). If it is Visiplex: the VNS2246 solar package (50 W panel, 13.6 V battery, 2 A charger, IP66 14 x 13 x 6 in box) powers a VNS2210 wireless controller and up to two horns and two beacons; the VNS2210 takes a plug-in adapter, two 4 to 32 ohm speaker ports (up to 150 ft) and a relay port (manuals.plus VNS2246 page; manuals.online VNS2210 manual). No terminal drawing or receiver part list ties those to EDC's numbers, so no Typical was drawn. |
+
+## Settled 2026-11-17 (KAL-717, blind test 02: several floors on one Sheet)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A source page with several floor plans stays one plan Sheet, each part on its own floor | **Added** floor areas (`sheet area add`, `viewport set --floor`); a Sheet with no areas is unchanged | Bellmawr design V3 (blind 02): p1 holds Burke's partial basement, basement, first and second floor plans under one "Proposed Camera Hardware" box; p4 holds Park's first and second floors under one box. Plot made one Sheet per floor (7 plan Sheets to EDC's 4). |
+| A Device takes the floor of the part of the page it sits on | **Added**: tag, cable tag, closet, schedules and cable estimates read that floor | The same pages: EDC's camera tags (INT-n, EXT-n) run across the floors of a school, so the typed tags stay; Plot-made tags take the area's floor, as `sheet floor` gives them. |
+| The camera count box counts the whole Sheet, all its floors | Kept: no change | Bellmawr p1's box reads "(19) Internal 5MP ... (18) External 5MP" for all of Burke's floors together; Plot's re-run prints the same five lines. |

@@ -2,7 +2,7 @@ import { isWork } from "../device-status.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceBuilding, type HomeHost } from "../closet-homes.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
-import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, isUnnamedZone, pagingZones, speakerTap, UNNAMED_ZONE_WORDS, unnamedZoneNumber, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
 import { bubbleCable, byFloorThenTag, cableCodesOf, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -92,9 +92,14 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
     const plan = ampChannelPlan(host as never, amp, ampProduct(amp, host as never));
     ampZones(amp).forEach((name, at) => {
       const channel = at + 1;
-      if (/^\d+$/.test(name.trim()) || zones.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
+      if (zones.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
+      const unnamed = isUnnamedZone(name);
+      if (/^\d+$/.test(name.trim()) && !unnamed) return;
       const rating = plan[at]?.rating;
-      rows.push({ deviceIds: [amp.id], cells: ["", name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "Yes"] });
+      // A zone the amp lists as "3 ?", with no speaker naming it, is a zone the sale has and nobody has named yet
+      // (Amity sells "three zones" a school and asks "What are the 3 zones?", PAGING Bethany p3; KAL-694). It prints, with
+      // a Pending RFI row to name it (front-data.ts zoneRfis).
+      rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : "", unnamed ? UNNAMED_ZONE_WORDS : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "Yes"] });
     });
   }
   const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + (Number(r.cells[5]) || 0), 0)), fmt(rows.reduce((s, r) => s + (Number(r.cells[6]) || 0), 0)), "", "", "", "", "", ""];

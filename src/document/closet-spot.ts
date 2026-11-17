@@ -3,7 +3,8 @@ import { drawCalloutOn, drawTextOn } from "./draw.ts";
 import { segmentsIntersect, type Point } from "./geom.ts";
 import { calloutAnchor, calloutKnee, type CalloutGeom } from "./shapes.ts";
 import { planAxisDeg } from "./set-schedules/route-estimate.ts";
-import { closetSpotsOf, closetsOf, type Closet } from "./links/types.ts";
+import { closetSpotsOf, closetsOf, closetTagPoint, type Closet } from "./links/types.ts";
+import { sheetAtSpot } from "./floor-areas.ts";
 import { boldWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import type { Sheet } from "./sheet.ts";
 import { textBackgroundOf } from "./text-background.ts";
@@ -241,7 +242,9 @@ export function closetSpotsInStep<H extends SpotHost>(host: H, before?: SpotHost
     for (const spot of live) {
       const sheet = sections.flatMap((section) => section.sheets).find((item) => item.id === spot.sheetId)!;
       const shape = sheet.shapes.find((item) => item.id === spot.shapeId)!;
-      const text = spotWords(closet, spot, sheet);
+      // On a Sheet of several floors (floor-areas.ts) a riser tag reads up or down from the floor it stands on.
+      const at = closetTagPoint(shape);
+      const text = spotWords(closet, spot, at ? sheetAtSpot(sheet, at) : sheet);
       if ((shape.geom.kind !== "text" && shape.geom.kind !== "callout") || (shape.geom.text === text && shape.geom.sizePt === sizePt)) continue;
       const geom = { ...shape.geom, text, sizePt, heightIn: Math.max(shape.geom.heightIn, heightFor(sizePt)), widthIn: Math.max(shape.geom.widthIn, widthFor(text, sizePt)) };
       const next: Sheet = { ...sheet, shapes: sheet.shapes.map((item) => (item.id === shape.id ? { ...item, geom } : item)) };

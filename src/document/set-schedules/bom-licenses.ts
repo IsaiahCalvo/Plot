@@ -203,6 +203,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     for (const landing of build.landings) if (!landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf) onVerkada.add(landing.door.lead.id);
     for (const lock of build.wireless) onVerkada.add(lock.door.lead.id);
   }
+  // A reader on a door a Door Block leads: the door took its license on the panel's count above, under the Door Block, so
+  // the reader's own door Typical takes no second (blind test round 2 bug 1: one door, two licenses).
+  const licensedDoorMembers = new Set(job.doors.filter((door) => onVerkada.has(door.lead.id)).flatMap((door) => door.members.filter((member) => member.id !== door.lead.id).map((member) => member.id)));
   // A license line he already typed under Other Items (Hardyston's LIC-VX before Plot counted it) stands: no second one.
   const typedParts = new Set(((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).map((item) => (item.partNumber ?? "").trim().toUpperCase()));
   // Only for the lines Plot began counting after the rebuilds typed them (VX, AX, BZ, GC). A typed door license is an
@@ -230,7 +233,7 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     if (!isOwnerFurnished(device)) for (const license of new Set(found)) if (!typedLine(at(license).part)) add(at(license), device, code, system);
     // A door with Verkada hardware EDC buys takes one even with no panel drawn yet; an intercom that is its
     // door's controller (A9) takes one only on a panel's count above.
-    if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id))) add(at(LIC.door), device, code, system || "Access Control");
+    if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id) && !licensedDoorMembers.has(device.id))) add(at(LIC.door), device, code, system || "Access Control");
   }
   // An existing camera kept on a Verkada Command Connector takes a camera license a channel (Hopatcong PD, hub job 67 gap 3:
   // 27 cameras stay on a CC500). Read off an Existing camera Device whose words say Command Connector or name a CC model.

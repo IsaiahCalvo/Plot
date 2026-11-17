@@ -11,6 +11,7 @@ import { legendRows, placedCounts } from "./front-data.ts";
 import { isFloorPlanSheet, northDegOf, planScaleOf } from "./plan-furniture.ts";
 import { bomSchedule } from "./set-schedules/bom.ts";
 import { cableRunsOf, EXISTING_NOT_MEASURED } from "./set-schedules/cable.ts";
+import { TIE_IN_PATHWAY } from "./systems/paging-tie-in.ts";
 import { isWork } from "./device-status.ts";
 import { isHeadEnd } from "./closet-homes.ts";
 import { doorOfHardware } from "./door-schedule.ts";
@@ -181,7 +182,7 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
     plans,
     camerasWithoutCone,
     ...(noLens.length ? { conesNoLens: noLens } : {}),
-    cables: { rows: runs.length, ...(everyRun.length > runs.length ? { notChecked: everyRun.length - runs.length } : {}), noLength: runs.filter((run) => run.feet === null && !run.tbd && run.pathway !== EXISTING_NOT_MEASURED).map(name), ...(runs.some((run) => run.tbd) ? { tbd: runs.filter((run) => run.tbd).length } : {}), // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
+    cables: { rows: runs.length, ...(everyRun.length > runs.length ? { notChecked: everyRun.length - runs.length } : {}), noLength: runs.filter((run) => run.feet === null && !run.tbd && run.pathway !== EXISTING_NOT_MEASURED && run.pathway !== TIE_IN_PATHWAY).map(name), ...(runs.some((run) => run.tbd) ? { tbd: runs.filter((run) => run.tbd).length } : {}), // A switch by others leaves To blank, and the row still names the closet the cable ends in (Englewood).
       noEnd: runs.filter((run) => !run.to.trim() && !run.closet.trim()).map(name) },
   };
 }
