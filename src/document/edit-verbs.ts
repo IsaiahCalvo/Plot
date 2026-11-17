@@ -5,6 +5,7 @@ import type { PickItem } from "./select.ts";
 import type { Sheet } from "./sheet.ts";
 import { alignPicks, arrangeShapes, pasteClip, type AlignTo, type ArrangeTo, type Clip } from "./edit-arrange.ts";
 import { breakShapeOn, divideShapeOn, type BreakMode } from "./edit-divide.ts";
+import { pathArrayOn, type PathEnds, type PathRef } from "./edit-path-array.ts";
 import { extendShapeOn } from "./edit-extend.ts";
 import { lengthenShapeOn, type LengthenMode } from "./edit-lengthen.ts";
 import { matchPropsOn } from "./edit-matchprop.ts";
@@ -58,6 +59,8 @@ export type EditVerb =
   | { readonly verb: "overkill"; readonly items: readonly PickItem[]; readonly options: OverkillOptions }
   | { readonly verb: "break"; readonly shapeId: string; readonly point: Point; readonly mode: BreakMode; readonly second?: Point }
   | { readonly verb: "divide"; readonly shapeId: string; readonly count?: number; readonly distanceIn?: number }
+  /** Path array: the picked Blocks down `path`, by count or spacing; `reverse` starts at its far end (edit-path-array.ts). */
+  | { readonly verb: "pathArray"; readonly items: readonly PickItem[]; readonly path: PathRef; readonly count?: number; readonly spacingIn?: number; readonly ends?: PathEnds; readonly reverse?: boolean; readonly blockId?: string }
   | { readonly verb: "paste"; readonly clip: Clip; readonly dxIn: number; readonly dyIn: number; readonly duplicate?: true };
 
 export type EditVerbName = EditVerb["verb"];
@@ -68,7 +71,7 @@ type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; lay
 
 const WORD: Readonly<Record<EditVerbName, string>> = {
   move: "move", copy: "copy", stretch: "stretch", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
-  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste",
+  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste", pathArray: "place along a path",
 };
 
 function outcome(result: EditResult): EditOutcome {
@@ -120,6 +123,10 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     refuseLockedPicks(ctx.sheet, ctx.layers, { shapes: [...edit.clip.shapes], devices: [...edit.clip.devices], pathways: [...(edit.clip.pathways ?? [])] }, verb);
     return outcome(pasteClip({ sheet: ctx.sheet, devices: ctx.devices, stencil: ctx.stencil, clip: edit.clip, dxIn: edit.dxIn, dyIn: edit.dyIn }));
   }
+  if (edit.verb === "pathArray" && edit.blockId) {
+    // A Block from the Template: new Devices at every spot, nothing picked to move.
+    return outcome(pathArrayOn({ sheet: ctx.sheet, devices: ctx.devices, stencil: ctx.stencil, path: edit.path, options: edit, blockId: edit.blockId }));
+  }
   const picks = picksOn(ctx.sheet, ctx.devices, edit.items);
   requirePicks(picks, verb);
   refuseLockedPicks(ctx.sheet, ctx.layers, picks, verb);
@@ -142,6 +149,8 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
       return outcome(withOriginals(picks, copies(arrayPlacements(edit.dxIn, edit.dyIn, edit.count))));
     case "polar":
       return outcome(withOriginals(picks, copies(polarPlacements(edit.center, edit.count, edit.fillDeg, edit.turnItems))));
+    case "pathArray":
+      return outcome(pathArrayOn({ ...base, stencil: ctx.stencil, path: edit.path, options: edit }));
     case "align":
       return outcome(alignPicks(ctx.sheet, ctx.devices, picks, edit.to));
     case "match":
