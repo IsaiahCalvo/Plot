@@ -126,3 +126,23 @@ describe("plan note 1 on a coax trunk (hub job 174 gap 6; job 169 gap 2's hand e
     });
   });
 });
+
+describe("an ERCES job's riser title (hub job 174 gap 11)", () => {
+  it("is the ERCES Riser when the booster is a public safety BDA, and stays the Cellular Booster Riser for a cell booster", async () => {
+    const { publicSafetyJob } = await import("../src/document/systems/cellular.ts");
+    const { riserKindTitle } = await import("../src/document/riser/riser-pages.ts");
+    const groups = [{ system: "cellular" }] as never;
+    expect(riserKindTitle({ hidden: [], groups, publicSafety: true })).toBe("ERCES Riser");
+    expect(riserKindTitle({ hidden: [], groups })).toBe("Cellular Booster Riser");
+    await boosterJob(async (ok, root) => {
+      await ok("device", "add", "B", "--block", "BDA", "--sheet", "B01", "--at", "2,2");
+      expect(publicSafetyJob(readPlot(path.join(root, "B", "B.plt")).document as never)).toBe(false);
+      const file = path.join(root, "M6.json");
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(path.join(FIXTURES, "head.json"), "utf8")), code: "M6" }));
+      await ok("typical", "new", "B", "--kind", "misc", "--wiring", file);
+      await ok("block", "add", "B", "--name", "PSB", "--figure", "equipment", "--prefix", "PSB", "--category", "Cellular", "--typical", "M6");
+      await ok("device", "add", "B", "--block", "PSB", "--sheet", "B01", "--at", "2,6");
+      expect(publicSafetyJob(readPlot(path.join(root, "B", "B.plt")).document as never)).toBe(true);
+    });
+  });
+});

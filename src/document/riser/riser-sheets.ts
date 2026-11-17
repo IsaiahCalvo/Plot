@@ -12,6 +12,7 @@ import { refreshPage, type PageWant } from "../recipes/generated.ts";
 import { reconcilePages } from "../recipes/reconcile.ts";
 import { riserClosetOrders, riserClosetPlaces, riserLabelOffsets, riserLabelWords } from "../overrides.ts";
 import { sameBuilding } from "../closets.ts";
+import { publicSafetyJob } from "../systems/cellular.ts";
 
 /**
  * Section C's riser Sheets lay themselves out from the job (riser decisions
@@ -55,7 +56,7 @@ function layRiserOut(host: RiserHost): { model: RiserModel; pages: RiserPage[] }
   // Closets he dragged to another place on their floor (Visio: drag a list member to reorder it).
   const orders = riserClosetOrders(host);
   const model = Object.keys(orders).length === 0 ? worded : { ...worded, closets: worded.closets.map((info) => (info.closet.id in orders ? { ...info, order: orders[info.closet.id] } : info)) };
-  return { model, pages: wantsRiser(host) ? riserPages(model, unitsFor(VIEW.w, VIEW.h)) : [] };
+  return { model, pages: wantsRiser(host) ? riserPages(model, unitsFor(VIEW.w, VIEW.h), { publicSafety: publicSafetyJob(host) }) : [] };
 }
 
 /** The riser's pages by what they show: "riser:1" is its first page. */
