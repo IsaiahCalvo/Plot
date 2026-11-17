@@ -386,6 +386,11 @@ const LABELS: Record<string, string | null> = {
   moveItemsToLayer: "Move to another Layer",
   isolateLayers: "Isolate Layers",
   unisolateLayers: "Unisolate Layers",
+  saveLayerSet: "Save a Layer set",
+  applyLayerSet: "Apply a Layer set",
+  renameLayerSet: "Rename a Layer set",
+  deleteLayerSet: "Delete a Layer set",
+  keepLayerWalk: "Keep the Layer Walk",
 
   // Underlay and scale.
   placeUnderlay: "Place Underlay",

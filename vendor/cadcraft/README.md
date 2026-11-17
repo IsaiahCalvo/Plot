@@ -13,6 +13,8 @@ Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, and a Callout'
 | `src/document/path-chain.ts` | `crates/engine/src/cmd/curves.rs` (`Chain::of`, `Chain::len`, `Chain::at_length_in`) |
 | `src/document/edit-path-array.ts` | `crates/engine/src/cmd/modify2/patharray.rs` (`arraypath`) |
 | `src/document/snap-curves.ts` | `crates/engine/src/snap.rs` (Quadrant, Tangent, deferred tangent, `resolve_deferred`) |
+| `src/document/layer-sets.ts` | `crates/engine/src/cmd/layer.rs` (`run_state_save`, `run_state_restore`, `run_state_rename`, `run_state_delete`, `restore_layers`) |
+| `src/shell/command-history.ts` | `crates/ui-egui/src/cmdline.rs` (the command line's history, stepped by Up and Down) |
 
 ## Path array (ARRAYPATH)
 
@@ -23,4 +25,4 @@ Path array places Blocks along a Line, Polyline, Arc, Circle or Pathway. Pick on
 - The picked Blocks move to the first spot and copies fill the rest. Each copy is a new Device with the next tag in its Series, so tags run in order down the path and the Schedules fill in. Blocks keep their own turn; they do not turn to follow the path.
 - It is one undo step. The agent command line has it as `plot device along`.
 
-Tests ported with them: `test/curve-geom.test.ts`, `test/fillet-curves.test.ts`, `test/curve-actions.test.ts`, `test/snap-curves.test.ts`. Path array's own tests: `test/edit-path-array.test.ts`, `test/agent-cli-path-array.test.ts`.
+Tests ported with them: `test/curve-geom.test.ts`, `test/fillet-curves.test.ts`, `test/curve-actions.test.ts`, `test/snap-curves.test.ts`. Path array's own tests: `test/edit-path-array.test.ts`, `test/agent-cli-path-array.test.ts`. Plot's own tests for the Layer sets and the command history: `test/layer-sets.test.ts`, `test/command-history.test.ts`.

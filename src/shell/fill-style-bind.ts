@@ -6,6 +6,7 @@ import { repaintApp } from "./contracts.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../document/tool-settings.ts";
 import { defaultStroke } from "../document/shapes.ts";
+import { cleanLetters } from "../document/letter-line.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { openColorPopover } from "./color-popover.ts";
 import { OUTLINE_DASHES } from "./fill-style-panel.ts";
@@ -47,6 +48,7 @@ export function describeStyleEdit(edit: ShapeStyleEdit, base?: FillStyle): strin
 
 function describeColorEdit(edit: ShapeStyleEdit, base?: FillStyle): string {
   if (edit.stroke?.color) return `Outline: ${colorWords(edit.stroke.color)}`;
+  if (edit.stroke?.letters !== undefined) return edit.stroke.letters ? `Letters: ${edit.stroke.letters}` : "Letters taken off";
   if (edit.stroke) return "Outline changed";
   const fill = edit.fill;
   if (!fill) return "Style changed";
@@ -180,6 +182,10 @@ function onChange(event: Event): void {
   } else if (field.matches("[data-fs-dash]") && field.value) {
     const dash = OUTLINE_DASHES.find((d) => d.key === field.value)?.dash;
     if (dash) showRefusal(field, applyStyleEdit(field, { stroke: { dash } }));
+  } else if (field.matches("[data-fs-letters]")) {
+    const letters = cleanLetters(field.value);
+    if (letters === (field.dataset.ppWas ?? "")) return;
+    showRefusal(field, applyStyleEdit(field, { stroke: { letters } }));
   } else if (field.matches("[data-fs-scale], [data-fs-angle]")) {
     const text = field.value.trim().replace(/[×x°]$/i, "").trim();
     if (text === "" || text === field.dataset.ppWas) return;
@@ -191,7 +197,7 @@ function onChange(event: Event): void {
 
 function onKey(event: KeyboardEvent): void {
   const field = event.target;
-  if (event.key === "Enter" && field instanceof HTMLInputElement && field.matches("[data-fs-scale], [data-fs-angle]")) {
+  if (event.key === "Enter" && field instanceof HTMLInputElement && field.matches("[data-fs-scale], [data-fs-angle], [data-fs-letters]")) {
     event.preventDefault();
     field.blur();
   }

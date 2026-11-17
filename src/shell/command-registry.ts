@@ -11,6 +11,7 @@ import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
 import { sheetHost } from "../sheet/sheet-manage.ts";
 import { armFrom, armMidBetween, armPointFilter, armSnapOverride, armTempTrack, armTracking, FROM_POINT, MID_BETWEEN, POINT_FILTERS, SNAP_OVERRIDES, TEMP_TRACK, TRACKING } from "../sheet/snap-override.ts";
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
+import { recentBoost, rememberCommand } from "./command-history.ts";
 import { setMode } from "../sheet/edit-state.ts";
 
 /**
@@ -264,6 +265,8 @@ export function searchCommands(query: string, limit = 5): Command[] {
       else if (terms.length > 1 && terms.every((term) => words.some((word) => word.startsWith(term)))) score = 55 - label.length / 100;
       else if (label.includes(q)) score = 40;
       if (score > 0 && command.enabled && !command.enabled()) score -= 30;
+      // One he ran lately comes first among names that match as well (command-history.ts).
+      if (score > 0 && score < 100) score += recentBoost(command.id);
       return { command, score };
     })
     .filter((item) => item.score > 0);
@@ -298,6 +301,7 @@ export function runCommand(command: Command): boolean {
   if (command.enabled && !command.enabled()) {
     return false;
   }
+  rememberCommand(command.id);
   setChromeState({ commandLine: { open: false, query: "", active: 0 }, lastCommand: command.id.startsWith("snap-override:") ? lastCommandId() : command.id.startsWith("panel:") || command.id.startsWith("find:") ? null : command.id });
   command.run();
   return true;

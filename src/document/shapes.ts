@@ -1,6 +1,7 @@
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cloudOutline } from "./cloud.ts";
+import { cleanLetters } from "./letter-line.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT } from "./text-size.ts";
 import { fitTextGeom, shapeTextHeightIn, textHugsWords, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
@@ -46,6 +47,8 @@ export type StrokeStyle = {
   readonly color: string;
   /** 0 to 1; absent is fully opaque (UI audit 20). */
   readonly opacity?: number;
+  /** Letters set into a line or polyline, as —C— or —FO— (letter-line.ts). Absent means a plain line. */
+  readonly letters?: string;
 };
 
 /** How a head that is on is drawn. Missing means solid, as version 2 drew them. */
@@ -344,7 +347,8 @@ export function defaultStroke(partial?: Partial<StrokeStyle>): StrokeStyle {
   if (opacity !== undefined && (typeof opacity !== "number" || !Number.isFinite(opacity) || opacity < 0 || opacity > 1)) {
     throw new Error("Opacity runs from 0 to 100 percent.");
   }
-  return { weightIn, dash, color, ...(opacity !== undefined && opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}) };
+  const letters = cleanLetters(partial?.letters);
+  return { weightIn, dash, color, ...(opacity !== undefined && opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}), ...(letters ? { letters } : {}) };
 }
 
 export function defaultHeads(partial?: Partial<Arrowheads>): Arrowheads {
@@ -1543,6 +1547,7 @@ function parseStroke(value: unknown): StrokeStyle {
     dash: parseDash(value.dash),
     color: typeof value.color === "string" ? value.color : "#16324f",
     ...(typeof value.opacity === "number" && Number.isFinite(value.opacity) && value.opacity >= 0 && value.opacity < 1 ? { opacity: value.opacity } : {}),
+    ...(typeof value.letters === "string" ? { letters: value.letters } : {}),
   });
 }
 
