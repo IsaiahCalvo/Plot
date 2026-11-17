@@ -40,6 +40,7 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | L6 | Wireless lock PIM. One composite cable per hub run, no part number: prints "18/2 + 22/2 twisted pair, shielded". The pair goes to the hub's RS-485, the 18/2 to its power | 18AWG 2 conductors + 22AWG 1 pair, shielded (4) | Wireless lock PIM (C2) | New (2026-10-02; L1 stays the card reader's cable) |
 | N1 | Fiber optic backbone, OM3 multimode, armored. The default uplink between buildings or past 300 ft (Isaiah, 2026-10-02) | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N1, 12 strand) |
 | N2 | Fiber optic backbone, single mode | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N2, 12 strand) |
+| N3 | Fiber optic backbone, single mode OS2, armored, LC | 12 strand, plenum, indoor | Riser and closet to closet backbones in a building | New (2026-11-17, Trenton McKnight job 172 gap 3: EDC's scope and BOM buy 12-strand OS2 armored plenum) |
 | S1 | LENS strobe home run | 18AWG, 2 conductors | LENS (X5, X6, X11): one home run per strobe to the nearest LENS supply, never daisy-chained | New (2026-10-02, lens-design.md 4) |
 | S2 | LENS lockdown station (contact and LED), 2-button box, supervision pair | 22AWG, 4 conductors | LENS (X2, X3, X9, X10) | New (2026-10-02) |
 | S3 | LENS 4-button box, remote status and reset station | 22AWG, 6 conductors | LENS (X4) | New (2026-10-02) |

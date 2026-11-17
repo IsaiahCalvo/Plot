@@ -105,6 +105,8 @@ const EDC_CABLES: readonly Seed[] = [
   ["L6", "18AWG – 2C, 22AWG – 1P, Shielded", "Wireless Lock PIM", "", ""],
   ["N1", "6 Strand, OM3 Multimode, Armored", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   ["N2", "6 Strand, Single Mode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
+  // EDC's Wi-Fi cabling scopes buy 12-strand OS2 armored plenum, LC (Trenton McKnight, job 172 gap 3). N2 stays the 6-strand.
+  ["N3", "12 Strand, Single Mode OS2, Armored", "Fiber Optic Backbone", "", "", "Plenum, Indoor"],
   // LENS lockdown (docs/reference/lens-design.md 4). S is in no Schneider legend. Dry contacts
   // from a LENS relay stay E1 (22/2), the ATS integrator contact E2 (18/2), IP buttons A1.
   // EDC's rule: one 18/2 home run per strobe to the nearest LENS supply, never daisy-chained.

@@ -206,7 +206,8 @@ function contentOf(doc: PDFDocument, pageNode: PDFDict): string {
 }
 
 /** Each page's bookmark title, in page order; "" for a page with none. */
-function bookmarkTitles(doc: PDFDocument): string[] {
+/** Each page's bookmark title, "B01 First Floor Plan", or blank when no bookmark points at it. */
+export function bookmarkTitles(doc: PDFDocument): string[] {
   const pages = doc.getPages();
   const titles = pages.map(() => "");
   const root = doc.catalog.lookupMaybe(PDFName.of("Outlines"), PDFDict);

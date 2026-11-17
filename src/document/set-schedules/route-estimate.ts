@@ -169,8 +169,30 @@ export function backboneFeet(host: Host, from: Closet, to: Closet): number | nul
     }
   }
   const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
-  if (sameBuilding && from.buildingFloor !== to.buildingFloor) return floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT;
+  if (sameBuilding && from.buildingFloor !== to.buildingFloor) return stackedFeet(host, from, to) + floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT;
   return null;
+}
+
+/**
+ * The run across the floor between two closets on stacked plans of one building: a set's floor plans line up on their
+ * pages (Hoboken A1.11 and A1.12, Stair #1 within 3 ft; Trenton's two Visio pages), so the lower closet runs across its
+ * floor to under the upper one, then rises. Only when the plans stack (one scale, placed alike); else 0, the rise alone, as
+ * before (Trenton McKnight, job 172 gap 8: the MDF on B01 and both IDFs on B02 measured 24 ft each).
+ */
+function stackedFeet(host: Host, from: Closet, to: Closet): number {
+  const sheets = host.sections.flatMap((section) => section.sheets);
+  for (const one of sheets) {
+    const scale = planScaleOf(one);
+    const a = scale ? closetPointOn(host, from, one) : null;
+    if (!a || !scale) continue;
+    for (const other of sheets) {
+      if (other.id === one.id) continue;
+      const map = stackMap(one, other);
+      const b = map ? closetPointOn(host, to, other) : null;
+      if (map && b) return square(a, map(b), one) / scale / 12;
+    }
+  }
+  return 0;
 }
 
 /**
@@ -238,7 +260,10 @@ export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, la
   const end = route.kind === "homeRun" ? closetOfLabel(host, route.toLabel, sheet) : null;
   const leg = end && landing ? backboneFeet(host, end, landing) : 0;
   const rise = end ? riseFeet(host, sheet, end) : 0;
-  const feet = routeLengthIn(route.points, at) / scale / 12 + rise + beyondFtOf(sheet.pathways ?? [], route);
+  // Feet he typed past the Page's edge are that leg already.
+  const beyond = beyondFtOf(sheet.pathways ?? [], route);
+  const below = end && rise && !beyond ? legOnClosetFloor(host, sheet, route.points.at(-1)!, end) : 0;
+  const feet = routeLengthIn(route.points, at) / scale / 12 + rise + below + beyond;
   const riser = end ? riseWords(sheet, end, rise) : "";
   // A leg nothing measures (two closets no plan shows together) keeps the drawn part, and says so.
   if (leg === null) return { feet: total(host, feet), pathway: `${label}${riser}${backboneWords(end, landing)} (not counted)`, estimated: false };
@@ -266,7 +291,9 @@ function along(host: Host, sheet: Sheet, pick: Run | undefined, scale: number, a
   const leg = backboneFeet(host, pick.end, landing);
   if (leg === null) return null;
   const rise = riseFeet(host, sheet, pick.end);
-  return { feet: routeLengthIn(pick.run.points, at) / scale / 12 + rise + leg + beyondFtOf(sheet.pathways ?? [], pick.run), words: `Estimate: home run to ${pick.end.name}${riseWords(sheet, pick.end, rise)}${backboneWords(pick.end, landing)}` };
+  const beyond = beyondFtOf(sheet.pathways ?? [], pick.run);
+  const below = rise && !beyond ? legOnClosetFloor(host, sheet, pick.run.points.at(-1)!, pick.end) : 0;
+  return { feet: routeLengthIn(pick.run.points, at) / scale / 12 + rise + below + leg + beyond, words: `Estimate: home run to ${pick.end.name}${riseWords(sheet, pick.end, rise)}${backboneWords(pick.end, landing)}` };
 }
 
 /** Square across to the nearest closet the Sheet shows, then on by backbone. */
@@ -305,6 +332,50 @@ const near = (a: number, b: number, tolerance: number): boolean => Math.abs(a - 
  * placed the same way at the same scale, the floors stack, so the landing closet's tag there marks
  * the riser's spot on this plan too. Square across to that spot, then 14 ft a floor up or down.
  */
+/**
+ * Two floors' plans of one building stack when their pages are one size and draw at one real scale: a set's floor plans
+ * line up on their pages (bughunt 22; Hoboken A1.11 and A1.12, Stair #1 within 3 ft though each page is cropped to its
+ * own part). Hands back the map from a point on the other plan to the same spot on this one, or null.
+ */
+function stackMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
+  const a = one.viewport.underlay;
+  const b = other.viewport.underlay;
+  const scaleA = planScaleOf(one);
+  const scaleB = planScaleOf(other);
+  if (!a || !b || !scaleA || !scaleB) return null;
+  if ((one.building ?? "").trim().toLowerCase() !== (other.building ?? "").trim().toLowerCase()) return null;
+  const pa = a.placement;
+  const pb = b.placement;
+  if (!near(a.source.width, b.source.width, a.source.width * 0.01) || !near(a.source.height, b.source.height, a.source.height * 0.01)) return null;
+  // Real inches a page unit: the page's placed size over its units, over the plan's scale.
+  const realA = pa.widthIn / a.source.width / scaleA;
+  const realB = pb.widthIn / b.source.width / scaleB;
+  if (!near(realA, realB, realA * 0.01)) return null;
+  return (point) => {
+    const u = ((point.xIn - pb.xIn) * b.source.width) / pb.widthIn;
+    const v = ((point.yIn - pb.yIn) * b.source.height) / pb.heightIn;
+    return { xIn: pa.xIn + (u * pa.widthIn) / a.source.width, yIn: pa.yIn + (v * pa.heightIn) / a.source.height };
+  };
+}
+
+/**
+ * The leg on the closet's own floor from where the riser lands to the closet, for a run that ends at the riser on
+ * another floor: the spot the run ends on this plan is the riser's spot on the stacked plan below or above (Hoboken
+ * Jackson St, job 171 gap 4: Lobby #2's run to MDF 132 rode the riser down and stopped at Stair #1). 0 when no
+ * stacked plan of the closet's floor shows the closet.
+ */
+function legOnClosetFloor(host: Host, sheet: Sheet, riser: Point, end: Closet): number {
+  if (sheet.buildingFloor === end.buildingFloor) return 0;
+  const scale = planScaleOf(sheet);
+  if (!scale) return 0;
+  for (const other of host.sections.flatMap((section) => section.sheets)) {
+    const map = other.id === sheet.id || other.buildingFloor !== end.buildingFloor ? null : stackMap(sheet, other);
+    const spot = map ? closetPointOn(host, end, other) : null;
+    if (map && spot) return square(riser, map(spot), sheet) / scale / 12;
+  }
+  return 0;
+}
+
 function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
   const mine = sheet.viewport.underlay?.placement;
   // Two plans of one floor sit side by side, not stacked: a closet on this floor's other plan keeps the
@@ -316,9 +387,10 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
     const otherScale = planScaleOf(other);
     // Two plans of one floor (a store and its warehouse) are side by side, not stacked.
     if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor || other.buildingFloor === sheet.buildingFloor) continue;
-    if (!near(otherScale, scale, scale * 0.01) || !near(theirs.xIn, mine.xIn, 0.1) || !near(theirs.yIn, mine.yIn, 0.1) || !near(theirs.widthIn, mine.widthIn, 0.1)) continue;
-    const spot = closetPointOn(host, landing, other);
-    if (!spot) continue;
+    const map = stackMap(sheet, other);
+    const found = map ? closetPointOn(host, landing, other) : null;
+    if (!map || !found) continue;
+    const spot = map(found);
     const floors = floorsApart(sheet.buildingFloor, landing.buildingFloor, jobFloors(host));
     const way = landing.buildingFloor > sheet.buildingFloor ? "up" : "down";
     const count = floors === 0.5 ? "half a floor" : `${floors} floor${floors === 1 ? "" : "s"}`;
