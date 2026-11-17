@@ -283,7 +283,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),
   );
   // AutoCAD's OVERKILL on the pick's Shapes.
-  if (pick.some((p) => p.kind === "shape")) rows.push(item("overkill", "Delete duplicates…", openOverkill));
+  if (pick.some((p) => p.kind === "shape" || p.kind === "device")) rows.push(item("overkill", "Delete duplicates…", openOverkill));
   // AutoCAD's WIPEOUT, Polyline option: a picked closed Shape hides the plan under it.
   if (pickCanWipeout()) rows.push(item("wipeout", "Make Wipeout", wipeoutPicked));
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
