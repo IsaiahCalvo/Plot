@@ -65,10 +65,10 @@ q $P device status "$J" B01/ACP-1-01 B02/ACP-1-01 B02/ACP-1-02 B04/ACP-1-01 B04/
 # The AD34 back plates (ACC-AD-BP) come with the readers (gap 10).
 python3 -I $H/notes.py $W                                             # EDC's closet callouts, markers at the closets
 # EDC's aerial of each school as its key plan, and EDC's photos of the existing Trove closets.
-q $P sheet key-plan "$J" B01 --file $W/aerial-brainerd.png --width 3
-q $P sheet key-plan "$J" B02 --file $W/aerial-folwell.png --width 3
-q $P sheet key-plan "$J" B04 --file $W/aerial-holbein.png --width 3
-q $P shape picture "$J" B02 --file $W/photo-folwell-loc1.png --box 29.3,8.5,2.7
-q $P shape picture "$J" B02 --file $W/photo-folwell-loc2.png --box 0.4,9.5,4.2
-q $P shape picture "$J" B04 --file $W/photo-holbein-loc1.png --box 0.4,1.0,3.4
+q $P sheet key-plan "$J" B01 --file $W/aerial-brainerd.jpg --width 3
+q $P sheet key-plan "$J" B02 --file $W/aerial-folwell.jpg --width 3
+q $P sheet key-plan "$J" B04 --file $W/aerial-holbein.jpg --width 3
+q $P shape picture "$J" B02 --file $W/photo-folwell-loc1.jpg --box 29.3,8.5,2.7
+q $P shape picture "$J" B02 --file $W/photo-folwell-loc2.jpg --box 0.4,9.5,4.2
+q $P shape picture "$J" B04 --file $W/photo-holbein-loc1.jpg --box 0.4,1.0,3.4
 q $P front revision "$J" --number A --date 11/18/25 --description "Design (EDC Rev A, rebuilt in Plot)" --by EDC
