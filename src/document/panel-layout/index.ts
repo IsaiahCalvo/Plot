@@ -149,8 +149,10 @@ export function panelJob(host: PanelHost): PanelJob {
   const ported = [...doors.filter((door) => !locks.includes(door) && !standalone.includes(door)), ...gateways.filter((g) => !ownControllers.includes(g))];
   const buildingOf = sheetBuildingOf(host);
   const splits: SplitManTrap[] = [];
-  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null);
   const paired = pairLocks(locks, gateways, host.sections.flatMap((section) => section.sheets));
+  const served = new Map<string, number>();
+  for (const gateway of paired.values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
+  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null, (gateway) => served.get(gateway.id) ?? 0);
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
   // The ports the set last went out with: each door keeps its own while it can (bughunt 38).
