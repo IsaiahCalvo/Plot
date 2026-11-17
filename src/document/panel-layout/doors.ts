@@ -347,7 +347,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
   // hub job 137 gap 1: CR-1-01 on ACP-1-04 and its exit reader CR-1-12 on ACP-1-03). A door Plot places with an exit
   // reader Plot places looks for a panel with two free ports, as a man-trap pair does.
   const exitFor = new Map(doors.filter((door) => door.exitOf && auto.includes(door)).map((door) => [door.exitOf!, door] as const));
-  for (const door of doors) {
+  for (const door of byRegret(doors, auto, exitFor, access, closetOf)) {
     if (out.has(door.id)) continue;
     const named = door.panelText.toLowerCase();
     let panel = fixedOf(door);
@@ -384,4 +384,28 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     if (panel) out.set(door.id, panel);
   }
   return out;
+}
+
+/**
+ * The order Plot lands its own doors in when a closet runs out of ports (Mt Holly, KAL-699 gap 5): the door that would
+ * go farthest out of its way to the next closet takes its nearest panel first, and the doors about as near to two
+ * closets spill. In list order, Holbein's first 12 doors by tag filled Trove Location 1's two AC42s and pushed four
+ * from across the building to Location 2. Doors he landed or named, exit readers and their doors, man-trap doors and
+ * intercoms keep their places in the list; the rest take turns among their own places.
+ */
+function byRegret(doors: readonly JobDoor[], auto: readonly JobDoor[], exitFor: ReadonlyMap<string, JobDoor>, access: readonly JobPanel[], closetOf: (device: Device) => string | null): JobDoor[] {
+  const plain = new Set(auto.filter((door) => !door.exitOf && !exitFor.has(door.id) && !isManTrapDoor(door) && !isIntercomDoor(door)));
+  if (plain.size < 2) return [...doors];
+  const groupOf = (panel: JobPanel) => closetOf(panel.device) ?? (panel.room || panel.device.id);
+  const regret = (door: JobDoor): number => {
+    if ((door.lead as Partial<Pick<Device, "homeClosetId">>).homeClosetId) return Number.POSITIVE_INFINITY;
+    const near = access.map((panel) => ({ group: groupOf(panel), d: distance(door.lead, panel.device) })).filter((one) => Number.isFinite(one.d)).sort((a, b) => a.d - b.d);
+    if (near.length === 0) return Number.POSITIVE_INFINITY;
+    const next = near.find((one) => one.group !== near[0]!.group);
+    return next ? next.d - near[0]!.d : Number.POSITIVE_INFINITY;
+  };
+  const keys = new Map([...plain].map((door) => [door.id, regret(door)] as const));
+  const turns = doors.filter((door) => plain.has(door)).map((door, at) => ({ door, at })).sort((a, b) => keys.get(b.door.id)! - keys.get(a.door.id)! || a.at - b.at).map((one) => one.door);
+  let next = 0;
+  return doors.map((door) => (plain.has(door) ? turns[next++]! : door));
 }

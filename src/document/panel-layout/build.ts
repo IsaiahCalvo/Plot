@@ -124,6 +124,8 @@ export interface WirelessLock {
 
 export interface PanelBuild {
   readonly panel: JobPanel;
+  /** Its doors take no fire alarm tie-in: the job says so, or every one is a takeover (fire-alarm-tie.ts, KAL-699). */
+  readonly noFireTie?: true;
   readonly family: PanelFamily;
   /** Null for Verkada: the controller is its own sealed box. */
   readonly enclosure: Enclosure | null;

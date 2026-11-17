@@ -149,6 +149,8 @@ const ALL = [
   "setWallPhoto",
   // A part of a Device's Typical placed on a plan (a booster's donor antenna on the roof, KAL-698): plot device part.
   "setDevicePartSpot",
+  // The access control's fire alarm tie-in, for the whole job (KAL-699): plot job fire-alarm.
+  "setFireAlarmTieIn",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

@@ -120,7 +120,36 @@ export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | nul
   const own = homeOf(plan.homes, device.id);
   const overridden = own ? plan.closets.find((closet) => closet.id === own.closetId) : undefined;
   if (overridden) return { closet: overridden, reason: "override" };
-  return placedFloorHome(host, plan, device);
+  const home = placedFloorHome(host, plan, device);
+  return landedHome(host, plan, device, home) ?? home;
+}
+
+/** The closet a door lands in: the closet of the panel its port is on, told by the panel layouts (panel-layout/index.ts). */
+type LandingCloset = (host: object, device: Device) => { readonly closetId: string; readonly panelClosets: ReadonlySet<string> } | null | undefined;
+let landingClosetOf: LandingCloset | null = null;
+
+/** Panel layouts tell homing where each door lands; kept as a hook so homing does not import the panel layouts. */
+export function setDoorLandingCloset(find: LandingCloset): void {
+  landingClosetOf = find;
+}
+
+/**
+ * A door Plot homes by itself runs to the closet of the panel it lands on (Mt Holly, KAL-699 gap 5). Nearest-closet
+ * homing put 12 Holbein doors on Trove Location 1, whose two AC42s take 8: the panel layouts moved 4 to Location 2,
+ * and the riser drew "(4) L on to Trove Location 2", new cable through a closet for wiring that is reused. EDC
+ * wires each door to a closet whose own panels take it. A door he sent by hand, or by a floor rule, keeps that closet.
+ * A closet with no panel of its own still sends its doors on over the backbone to the panel's closet (UI audit 16).
+ */
+export function landedHome(host: object, plan: ClosetPlan, device: PlacedLike, home: DeviceHomeInfo | null): DeviceHomeInfo | null {
+  if (!landingClosetOf || (home && home.reason !== "nearest" && home.reason !== "main") || !device.id) return null;
+  const landed = landingClosetOf(host, device as Device);
+  const id = landed?.closetId;
+  if (!id || id === home?.closet.id || (home && !landed.panelClosets.has(home.closet.id))) return null;
+  const closet = plan.closets.find((one) => one.id === id);
+  if (!closet) return null;
+  const building = (host as Partial<Pick<HomeHost, "sections">>).sections ? deviceBuilding(host as Pick<HomeHost, "sections">, device as Device) : "";
+  if (building.trim() && closet.building.trim() && !sameBuilding(closet.building, building)) return null;
+  return { closet, reason: "nearest" };
 }
 
 type PlanHost = {

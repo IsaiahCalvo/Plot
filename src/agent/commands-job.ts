@@ -27,6 +27,11 @@ import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
+import { fireAlarmSetting, fireAlarmValue, tiesFireAlarm } from "../document/fire-alarm-tie.ts";
+import { jobDoors, type PanelHost } from "../document/panel-layout/doors.ts";
+
+/** Every door's lead Device on the job. */
+const jobDoorDevices = (doc: PlotDocument) => jobDoors(doc as unknown as PanelHost).map((door) => door.lead);
 import { typicalByCode } from "./commands-block.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
@@ -310,6 +315,18 @@ export const JOB_COMMANDS: Command[] = [
       writeFileSync(file, bytes);
       const number = drawingNumber(sheet.id);
       return { pdf: path.relative(ctx.root, file), sheet: number, pages: inspectIssuePdf(bytes).pageCount, paper: printPaperLabel(setPaper(job.document)), inSet: isInSet(sheet), note: isInSet(sheet) ? `${number} is in the set. This print is marked as a draft all the same.` : `${number} stays a draft. Nothing in the set changed.` };
+    },
+  },
+  {
+    name: "job fire-alarm",
+    usage: "plot job fire-alarm <job> [yes|no|auto]",
+    summary: "Whether the access control ties into the fire alarm (the relay by others on each controller's FAI or lock power supply, the System Diagram's Fire Alarm Panel and the wall layout's tie-in). auto (Plot's way) ties in unless every door is a takeover, which keeps the fire alarm release it has. With no pick it says the job's. One undo step.",
+    run: (ctx, args) => {
+      const named = args.positional[1];
+      if (named === undefined) return read(ctx, args, (doc) => ({ fireAlarm: fireAlarmSetting(doc) || "auto", tiesIn: tiesFireAlarm(doc, jobDoorDevices(doc)) }));
+      const tie = fireAlarmValue(named);
+      if (tie === null) throw new ArgsError(`The fire alarm tie-in is yes, no or auto, not "${named}".`);
+      return write(ctx, args, [{ type: "setFireAlarmTieIn", tie }]);
     },
   },
   {
