@@ -236,7 +236,7 @@ export class PdfPageBuilder {
    * (`/BMScreen gs`). The Underlay's levels and fade over a picture plan use it
    * (print.ts), as the vector plan's blend fills do (print-underlay-pdf.ts).
    */
-  blend(mode: "Saturation" | "ColorBurn" | "Screen", alpha = 1): this {
+  blend(mode: "Saturation" | "ColorBurn" | "Screen" | "Multiply", alpha = 1): this {
     // A part-strength blend (the Photo tone's mute) names its alpha; the state then sets it, and a full one sets it back.
     const value = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000;
     const name = value < 1 ? `BM${mode}A${Math.round(value * 1000)}` : `BM${mode}`;

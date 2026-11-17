@@ -11,7 +11,7 @@ import { EDIT_SYMBOLS, type EditIconName } from "./icons-edit.ts";
 
 export type IconName =
   | "plot" | "undo" | "redo" | "select" | "hand" | "lasso" | "line" | "wall" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "arrow" | "polyline" | "arc"
-  | "square" | "circle" | "polygon" | "cloud" | "hatch" | "pen" | "freehand" | "text" | "callout" | "dimension" | "measure"
+  | "square" | "circle" | "polygon" | "cloud" | "hatch" | "pen" | "highlighter" | "freehand" | "text" | "callout" | "dimension" | "measure"
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
   | "search" | "chev" | "chevs" | "chevLeft" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
@@ -73,6 +73,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   hatch: `<path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/>`,
   pen: `<path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/>`,
   freehand: `<path d="M3 17c3-8 6 4 9-2s4 3 9-4"/>`,
+  // Lucide's highlighter.
+  highlighter: `<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>`,
   // Lucide hand, Survey's Pan tool.
   hand: `<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>`,
   text: `<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>`,
