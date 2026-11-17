@@ -305,6 +305,7 @@ import {
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
 import { withDroppedSpeakerModel } from "./paging-speaker-default.ts";
+import { withBellControllerLinks } from "./systems/bell-controller.ts";
 import { offsetShapeOn } from "./edit-offset.ts";
 import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
@@ -4359,7 +4360,8 @@ function applyActionCore(input: {
           value: action.value,
         }),
       );
-      return withDevices(ready, devices, input.now);
+      // An MC typed as EDC's bell controller leaves the master clock Typical (systems/bell-controller.ts).
+      return withDevices(ready, action.field === "model" ? withBellControllerLinks(ready, devices, action.deviceId) : devices, input.now);
     }
     case "setDevicesBlock": {
       if (action.deviceIds.length === 0) throw new PlotDocumentError("Pick the Blocks to change");

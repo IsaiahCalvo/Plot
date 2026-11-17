@@ -1,4 +1,5 @@
 import { chainNoun } from "./device-chain.ts";
+import { BELL_CONTROLLER_WORDS, isBellController } from "../systems/bell-controller.ts";
 import { deviceSite } from "../closet-homes.ts";
 import { rs485Links } from "../riser/riser-rs485.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
@@ -465,6 +466,8 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // A phone placed as a desk station names its own product ("Nyquist VoIP Staff Phone"), not "no Typical yet".
       const phone = !typical && bucket.model && bucket.devices.every((device) => blockOf(host, device)?.figure === "deskStation") ? productNamedIn(bucket.model) : null;
       if (phone) what = `${bucket.category}: ${phone.description}`;
+      // EDC's bell controller has no Typical by design (bell-controller.ts): it names itself, it is not short one.
+      if (!typical && bucket.devices.every(isBellController)) what = BELL_CONTROLLER_WORDS;
       // A typed model Plot knows takes that product's maker, as its parts row does (Specialty Steel's LENSSPKR8 read Bogen).
       const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker ?? makerOfModel(bucket.model) : undefined;
       // Words typed for the model ("Existing long-range vehicle tag reader") name another product, not the row's maker's:
