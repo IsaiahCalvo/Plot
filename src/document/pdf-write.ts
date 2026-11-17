@@ -4,7 +4,7 @@ import { haloWidthPt } from "./halo.ts";
 import { embedPaperFonts } from "./pdf-paper-fonts.ts";
 import { writeSheetLinks } from "./pdf-links.ts";
 import { layerResourceName, writeOptionalContent, writeSheetNavigation, type IssueLayerName, type IssuePageMeta } from "./pdf-layers.ts";
-import { paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
+import { OHM_CODE, paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 
 export const PT_PER_IN = 72;
@@ -77,7 +77,19 @@ function concat(parts: readonly Uint8Array[]): Uint8Array {
   return out;
 }
 
-export function pdfEscape(text: string): string {
+/** The Times faces are PDF standard fonts, not embedded: plain WinAnsi, no ohm sign. */
+const STANDARD_FACES = new Set(["F3", "F4"]);
+
+/**
+ * The words as a PDF string for one of the page fonts (`font`, F1 when not
+ * named). F1, F2, F5, the narrow face and the halo faces are embedded
+ * Liberation Sans cuts that carry the ohm sign at OHM_CODE (pdf-paper-fonts.ts),
+ * so "50 Ω" on a Cable Type prints as typed (Black Horse Pike, job 169 gap 10:
+ * it printed "50 ?" on the Cable Schedule, BOM and Legend). A Times face has no
+ * Ω: it prints the word "ohm" there.
+ */
+export function pdfEscape(text: string, font: string = "F1"): string {
+  const standard = STANDARD_FACES.has(font);
   return text
     .replaceAll("\\", "\\\\")
     .replaceAll("(", "\\(")
@@ -91,12 +103,18 @@ export function pdfEscape(text: string): string {
     // The minus sign the panel terminals print (12V− (AUX)) is not in WinAnsi.
     .replaceAll("−", "-")
     .replace(/[“”„]/g, '"')
+    // Not in WinAnsi or the cut: ≤ and ≥ print as <= and >=, Greek mu as the micro sign (Latin-1 µ) it looks like.
+    .replaceAll("≤", "<=")
+    .replaceAll("≥", ">=")
+    .replaceAll("μ", "µ")
     // A line break in a one-line cell (a Description typed on two lines) prints
     // as a space, the way the grid shows it, not as "?" (round 7 review).
     .replace(/[\t\n\v\f\r\u2028\u2029]+/g, " ")
     // The fonts are WinAnsi, which matches Latin-1 from 0xA0 up, so the middle
     // dot between phone and site (and any accented letter) prints as itself.
     .replace(/[\u00A0-\u00FF]/g, (ch) => `\\${ch.charCodeAt(0).toString(8)}`)
+    // The ohm sign: Greek capital omega, or the letterlike ohm (U+2126), one glyph in the embedded faces.
+    .replace(standard ? / ?[\u03A9\u2126]/g : /[\u03A9\u2126]/g, standard ? " ohm" : `\\${OHM_CODE.toString(8)}`)
     .replace(/[^\x20-\x7E]/g, "?");
 }
 
@@ -105,7 +123,7 @@ export function pdfEscape(text: string): string {
  * WinAnsi (✓, 日本語, emoji). Each once, in the order typed.
  */
 export function pdfUnprintable(text: string): string[] {
-  const kept = /[\x20-\x7E\u00A0-\u00FF\u2026\u2018\u2019\u2013\u2014\u2212\u201C\u201D\u201E\t\n\v\f\r\u2028\u2029]/u;
+  const kept = /[\x20-\x7E\u00A0-\u00FF\u03A9\u2126\u03BC\u2264\u2265\u2026\u2018\u2019\u2013\u2014\u2212\u201C\u201D\u201E\t\n\v\f\r\u2028\u2029]/u;
   const seen: string[] = [];
   for (const ch of text) {
     if (!kept.test(ch) && !seen.includes(ch)) seen.push(ch);
@@ -365,7 +383,7 @@ export class PdfPageBuilder {
       `/${font} ${n(input.sizePt)} Tf`,
       `${n(scale)} Tz`,
       `${n(pt.x)} ${n(pt.y)} Td`,
-      `(${pdfEscape(input.text)}) Tj`,
+      `(${pdfEscape(input.text, font)}) Tj`,
       "ET",
     );
     if (heavy) this.chunks.push("Q");
@@ -449,7 +467,7 @@ export class PdfPageBuilder {
       `/${font} ${n(input.sizePt)} Tf`,
       `${n(scale)} Tz`,
       "0 0 Td",
-      `(${pdfEscape(input.text)}) Tj`,
+      `(${pdfEscape(input.text, font)}) Tj`,
       "ET",
       "Q",
     );

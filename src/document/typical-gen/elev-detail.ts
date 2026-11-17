@@ -8,7 +8,7 @@ import { findCrossings } from "./check.ts";
 import { elevView } from "./elev-view.ts";
 import type { ElevContext, TypicalSpec } from "./types.ts";
 import type { DetailOptions, TypicalOut } from "./detail.ts";
-import { undrawnConductors } from "./detail.ts";
+import { undrawnConductors, undrawnLandings } from "./detail.ts";
 
 /**
  * One elevation column (M6 intrusion alarm, M7 cellular booster), stacked as
@@ -61,7 +61,7 @@ export function elevTypical(spec: TypicalSpec, ctx: ElevContext, options: Detail
   const all = bounds(prims);
   return {
     drawing: { width: Math.max(W, all.x + all.w + pt(4.5)), height: Math.max(dy + wiring.height, all.y + all.h + pt(4.5)), prims },
-    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: undrawnConductors(spec, wiring.segments) },
+    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: [...undrawnConductors(spec, wiring.segments), ...(spec.avLines ? undrawnLandings(spec) : [])] },
     wiring,
     aff: heights.aff,
   };

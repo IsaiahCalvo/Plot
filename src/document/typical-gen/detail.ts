@@ -49,6 +49,30 @@ export function undrawnConductors(spec: TypicalSpec, segments: readonly { net: s
   return out;
 }
 
+/**
+ * Landings the lines leave off, when the wiring draws its cables as avLines (paging, M6, M7): a conductor's
+ * `to` names a part's terminal that no line's drop or start lands that conductor on, so the detail draws no
+ * wire and no screw there, while the circuit checker counts it landed. The lines are the drawing (the presets
+ * derive each conductor's landings from them), so the two must agree (Black Horse Pike, job 169 gap 15: the
+ * ground wire landed on SP2.GND, no line dropped on SP2, and the second surge protector drew no ground screw).
+ */
+export function undrawnLandings(spec: TypicalSpec): string[] {
+  const out: string[] = [];
+  for (const cable of spec.cables) {
+    const lines = (spec.avLines ?? []).filter((line) => line.cable === cable.id);
+    // A cable no line draws is drawn whole elsewhere (a cord plugged in, a cable inside a rack), or reported undrawn.
+    if (!lines.length) continue;
+    const ends = lines.flatMap((line) => [...(line.from ? [line.from] : []), ...line.drops]);
+    cable.conductors.forEach((conductor, i) => {
+      for (const ref of conductor.to) {
+        if (ends.some((end) => end.part === ref.part && end.lands[i] === ref.terminal)) continue;
+        out.push(`${cable.code || cable.id} ${conductor.color} on ${ref.part} ${ref.terminal}`);
+      }
+    });
+  }
+  return out;
+}
+
 export interface TypicalOut {
   drawing: Drawing;
   report: TypicalReport;
@@ -320,7 +344,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   const move = left < 0 ? pad - left : 0;
   return {
     drawing: { width: Math.max(W, wb.w, right + move + pad), height, prims: move ? shift(prims, move, 0) : prims },
-    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: undrawnConductors(spec, wiring.segments) },
+    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: [...undrawnConductors(spec, wiring.segments), ...(spec.avLines ? undrawnLandings(spec) : [])] },
     wiring,
     aff: heights.aff,
   };

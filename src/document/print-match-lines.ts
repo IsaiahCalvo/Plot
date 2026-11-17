@@ -26,7 +26,7 @@ const DESCENT = 0.299;
 
 /** The words as a PDF string. The em dash is WinAnsi 0227, so it prints as itself, not a hyphen. */
 function pdfText(text: string): string {
-  return text.split("—").map(pdfEscape).join("\\227");
+  return text.split("—").map((part) => pdfEscape(part)).join("\\227");
 }
 
 export type PrintedMatchLabel = { readonly at: Point; readonly angleDeg: number; readonly text: string };

@@ -138,6 +138,8 @@ function landsOnHeadEnd(spec: TypicalSpec): boolean {
 }
 
 const DRY_KINDS = new Set(["pushButton", "doorContact", "rex"]);
+/** A booster's coax parts past the amplifier: antennas, splitters and taps take no power of their own. */
+const PASSIVE_RF = new Set(["donorAntenna", "serverAntenna", "splitter"]);
 const DRY_ROLES = new Set(["relayC", "relayNO", "relayNC", "signal"]);
 
 /**
@@ -153,8 +155,9 @@ function unpowered(spec: TypicalSpec): boolean {
     (DRY_KINDS.has(part.kind) && !part.drawMa && part.terminals.every((t) => !!t.role && DRY_ROLES.has(t.role))) ||
     // Another system's dry relay by others: E3's lockdown system output (Nyack schools, hub job 162 gap 2).
     (part.kind === "other" && part.byOthers === true && !part.drawMa && !part.poe && part.terminals.every((t) => !!t.role && DRY_ROLES.has(t.role))) ||
-    // A cellular antenna: passive, its coax only (Mantua, hub job 117).
-    ((part.kind === "donorAntenna" || part.kind === "serverAntenna") && !part.drawMa && !part.poe) ||
+    // A cellular antenna, splitter or tap: passive RF, its coax only (Mantua, hub job 117; Black Horse Pike's
+    // -7 dB tap 859114, job 169 gap 4).
+    (PASSIVE_RF.has(part.kind) && !part.drawMa && !part.poe && part.terminals.every((t) => !t.role || t.role === "data" || t.role === "ground")) ||
     // A passive loudspeaker or mic plate: audio terminals only, nothing to power (V28, V29; 2026-11-13).
     (!part.drawMa && !part.poe && part.terminals.every((t) => t.role === "audioIn" || t.role === "audioOut" || t.role === "videoIn" || t.role === "videoOut" || t.role === "ground"));
   return parts.length > 0 && parts.every(passive);
