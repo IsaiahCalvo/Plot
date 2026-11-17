@@ -184,3 +184,11 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Question | Evidence both ways |
 | --- | --- |
 | Whose radio are the LENS-3 wireless parts (LENSWRI1, LENSWRO1, LENSWRPAG, LENSHORN1, LENSSP1/3, LENSANTEXT), so Plot can draw their Typicals? | EDC's quote sells them by EDC number only; EDC's Amity layouts draw no detail for them. Bogen publishes no LENS documents (searched 2026-11-17): Bogen is the paging side only. lens-design.md rates Visiplex "likely" from one EDC call note ("Visiplex replacement"). If it is Visiplex: the VNS2246 solar package (50 W panel, 13.6 V battery, 2 A charger, IP66 14 x 13 x 6 in box) powers a VNS2210 wireless controller and up to two horns and two beacons; the VNS2210 takes a plug-in adapter, two 4 to 32 ohm speaker ports (up to 150 ft) and a relay port (manuals.plus VNS2246 page; manuals.online VNS2210 manual). No terminal drawing or receiver part list ties those to EDC's numbers, so no Typical was drawn. |
+
+## Settled 2026-11-17 (KAL-717, blind test 02: several floors on one Sheet)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A source page with several floor plans stays one plan Sheet, each part on its own floor | **Added** floor areas (`sheet area add`, `viewport set --floor`); a Sheet with no areas is unchanged | Bellmawr design V3 (blind 02): p1 holds Burke's partial basement, basement, first and second floor plans under one "Proposed Camera Hardware" box; p4 holds Park's first and second floors under one box. Plot made one Sheet per floor (7 plan Sheets to EDC's 4). |
+| A Device takes the floor of the part of the page it sits on | **Added**: tag, cable tag, closet, schedules and cable estimates read that floor | The same pages: EDC's camera tags (INT-n, EXT-n) run across the floors of a school, so the typed tags stay; Plot-made tags take the area's floor, as `sheet floor` gives them. |
+| The camera count box counts the whole Sheet, all its floors | Kept: no change | Bellmawr p1's box reads "(19) Internal 5MP ... (18) External 5MP" for all of Burke's floors together; Plot's re-run prints the same five lines. |
