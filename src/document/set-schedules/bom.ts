@@ -717,6 +717,24 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     }
     parts.set(key, entry);
   }
+  // The AD34's back plate, ACC-AD-BP ("AD34 Single Gang Anodized Aluminum Backplate", $99): sold apart, as the reader's
+  // box holds only its plastic single gang and mullion mount plates (Verkada AD34 datasheet, "Included accessories" and
+  // "Ordering information", read 2026-11-17). EDC's calcs buy one with each new AD34 (Mt Holly 46 of 46, KAL-699 gap 10;
+  // Hardyston 39, Kent Place 27, Union Catholic 14: all bom adds), not on a mullion (Morehead City's calc; Lavallette
+  // buys 5 for 7). A row the Typical keys, or a line typed under Other Items, stands instead.
+  const plates = new Map<Device, number>();
+  for (const device of devices) {
+    const typical = typicalOf(host, device);
+    if (!typical || !isWork(device) || statusOf(device) === "relocate" || isOwnerFurnished(device) || keys(device, /^ACC-AD-BP/i)) continue;
+    const readers = typical.parts.filter((row) => /^verkada$/i.test(row.maker.trim()) && /^AD34\b/i.test(row.partNumber.trim()) && !row.byOthers && !row.existing && !EXISTING_ROW.test(row.description));
+    const mullion = /\bmullion\b/i.test(`${readers.map((row) => row.description).join(" ")} ${typical.subtitle ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")} ${deviceField(device, "surface")} ${device.description ?? ""}`);
+    const count = mullion ? 0 : readers.reduce((sum, row) => sum + partQty(row), 0);
+    if (count > 0) plates.set(device, count);
+  }
+  if (plates.size && !typedItems.has("ACC-AD-BP")) {
+    const users = [...plates.keys()];
+    parts.set("verkada\u0000acc-ad-bp", { maker: "Verkada", part: "ACC-AD-BP", description: "AD34 Single Gang Anodized Aluminum Backplate", qty: [...plates.values()].reduce((sum, n) => sum + n, 0), codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
   // An Aiphone IXG multi-tenant system takes one IXGW-TGW, so door calls reach the tenants' phones (OneKey Highland, hub
   // job 133: bought by bom add). One per job with IXG tenant stations, unless a Typical keys it or a line is typed.
   const ixg = devices.filter((device) => isWork(device) && keys(device, /^IXG-(2C7|DM7)/i));
