@@ -107,7 +107,7 @@ export async function dxfPlanToPdf(plan: DxfPlan, title: string): Promise<DxfPdf
   return { bytes, scale, pageIn, units, pieces: plan.pieces, texts: plan.texts.length, capped: plan.capped, farOff: plan.farOff };
 }
 
-/** Read a text DXF's bytes and draw it as a one-page PDF. */
+/** Read a DXF's bytes (text or binary) and draw it as a one-page PDF. */
 export async function dxfToPdf(bytes: Uint8Array, title: string): Promise<DxfPdf> {
   return dxfPlanToPdf(readDxf(bytes), title);
 }

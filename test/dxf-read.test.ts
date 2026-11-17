@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pathPoints, type DxfPath } from "../src/document/dxf-geom.ts";
 import { readDxf } from "../src/document/dxf-read.ts";
-import { DXF_SAVE_AS_TEXT } from "../src/document/dxf-tags.ts";
+import { DXF_NOT_DXF, DXF_SAVE_AS_DXF } from "../src/document/dxf-tags.ts";
 import { plainMText } from "../src/document/dxf-text.ts";
 
 const ROOM = new Uint8Array(readFileSync("test/fixtures/dxf/room-feet.dxf"));
@@ -101,11 +101,11 @@ describe("DXF reader", () => {
     expect(plan.extents.maxX).toBe(39);
   });
 
-  it("refuses a binary DXF, a DWG, an empty DXF and one with only paper space", () => {
-    expect(() => readDxf(enc("AutoCAD Binary DXF\r\n\x1a\0rest"))).toThrow(DXF_SAVE_AS_TEXT);
-    expect(() => readDxf(enc("AC1032\0\0\0garbage"))).toThrow(DXF_SAVE_AS_TEXT);
+  it("refuses a DWG, a broken binary DXF, an empty DXF and one with only paper space", () => {
+    expect(() => readDxf(enc("AutoCAD Binary DXF\r\n\x1a\0rest"))).toThrow(DXF_NOT_DXF);
+    expect(() => readDxf(enc("AC1032\0\0\0garbage"))).toThrow(DXF_SAVE_AS_DXF);
     expect(() => readDxf(enc("\n\n  \n"))).toThrow(/empty/);
-    expect(() => readDxf(enc("PK\u0003\u0004 a zip"))).toThrow(DXF_SAVE_AS_TEXT);
+    expect(() => readDxf(enc("PK\u0003\u0004 a zip"))).toThrow(DXF_NOT_DXF);
     expect(() => readDxf(dxf([0, "LINE", 67, 1, 10, 0, 20, 0, 11, 5, 21, 0]))).toThrow(/nothing in model space/);
     expect(() => readDxf(dxf([0, "LINE", 8, "X", 10, 0, 20, 0, 11, 5, 21, 0, 60, 1]))).toThrow(/nothing Plot can draw/);
   });

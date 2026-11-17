@@ -63,8 +63,23 @@ export function transformText(m: Affine, text: DxfText): DxfText {
   const up = { x: -m[0] * Math.sin(text.rotation) + m[2] * Math.cos(text.rotation), y: -m[1] * Math.sin(text.rotation) + m[3] * Math.cos(text.rotation) };
   const across = Math.hypot(dir.x, dir.y) || 1;
   const tall = Math.hypot(up.x, up.y) || 1;
-  // A mirrored block keeps its words readable, as AutoCAD does with MIRRTEXT off.
-  return { ...text, at: apply(m, text.at), rotation: Math.atan2(dir.y, dir.x), height: text.height * tall, widthFactor: text.widthFactor * (across / tall), wrap: text.wrap * across };
+  const sized = { ...text, at: apply(m, text.at), height: text.height * tall, widthFactor: text.widthFactor * (across / tall), wrap: text.wrap * across };
+  if (dir.x * up.y - dir.y * up.x >= 0) return { ...sized, rotation: Math.atan2(dir.y, dir.x) };
+  return { ...sized, ...readableMirror(Math.atan2(dir.y, dir.x), Math.atan2(-up.x, up.y), text) };
+}
+
+/**
+ * Words in a mirrored block stay readable, and cover the spot their mirror image
+ * would: keep the run and hang them below it (a block flipped top to bottom), or
+ * keep which way is up and run them back from the anchor (flipped side to side),
+ * whichever leaves them nearer upright.
+ */
+export function readableMirror(run: number, upright: number, text: Pick<DxfText, "h" | "v">): Pick<DxfText, "rotation" | "h" | "v"> {
+  if (Math.cos(run) >= Math.cos(upright) - 1e-9) {
+    const v = text.v === "top" ? "baseline" : text.v === "middle" ? "middle" : "top";
+    return { rotation: run, h: text.h, v };
+  }
+  return { rotation: upright, h: text.h === "left" ? "right" : text.h === "right" ? "left" : "center", v: text.v };
 }
 
 /**

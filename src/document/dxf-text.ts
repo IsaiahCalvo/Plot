@@ -1,4 +1,4 @@
-import type { DxfText } from "./dxf-geom.ts";
+import { readableMirror, type DxfText } from "./dxf-geom.ts";
 import { Tags } from "./dxf-tags.ts";
 
 /**
@@ -43,7 +43,9 @@ export function plainMText(contents: string): string[] {
       // Stacked: 1/2, 1#2 or 1^2 reads as 1/2.
       const end = s.indexOf(";", i + 1);
       const body = end >= 0 ? s.slice(i + 1, end) : s.slice(i + 1);
-      out += body.replace(/[#^]/g, "/");
+      // 6'-10\S1/2; reads 6'-10 1/2, not 6'-101/2.
+      if (/\d$/.test(out) && /^\s*\d/.test(body)) out += " ";
+      out += body.replace(/[#^]/g, "/").trim();
       i = end >= 0 ? end : s.length;
     } else if ("ACcFfHhQTWpa".includes(next)) {
       // A switch with a value up to its semicolon.
@@ -68,15 +70,21 @@ export function textOf(t: Tags, mirrorX: boolean): DxfText | null {
   const useAlign = !plainStart && hCode !== 3 && hCode !== 5 && t.has(11);
   const x = useAlign ? t.num(11) : t.num(10);
   const y = useAlign ? t.num(21) : t.num(20);
-  const h = hCode === 1 || hCode === 4 ? "center" : hCode === 2 ? "right" : "left";
-  const v = hCode === 4 ? "middle" : vCode === 1 ? "bottom" : vCode === 2 ? "middle" : vCode === 3 ? "top" : "baseline";
-  const rotation = (t.num(50) * Math.PI) / 180;
+  const swap = (side: DxfText["h"]): DxfText["h"] => (side === "left" ? "right" : side === "right" ? "left" : side);
+  let h: DxfText["h"] = hCode === 1 || hCode === 4 ? "center" : hCode === 2 ? "right" : "left";
+  let v: DxfText["v"] = hCode === 4 ? "middle" : vCode === 1 ? "bottom" : vCode === 2 ? "middle" : vCode === 3 ? "top" : "baseline";
+  let rotation = (t.num(50) * Math.PI) / 180;
+  // Backward (2) and upside-down (4) words are drawn readable, over the spot the flipped ones cover; both is a half turn.
+  const flags = t.int(71) & 6;
+  if (flags === 6) rotation += Math.PI;
+  else if (flags === 2) h = swap(h);
+  else if (flags === 4) v = v === "top" ? "baseline" : v === "middle" ? "middle" : "top";
   return {
     at: { x: mirrorX ? -x : x, y },
     height: Math.max(1e-9, Math.abs(t.num(40, 0.2))),
     rotation: mirrorX ? -rotation : rotation,
     lines: [value],
-    h: mirrorX ? (h === "left" ? "right" : h === "right" ? "left" : h) : h,
+    h: mirrorX ? swap(h) : h,
     v,
     widthFactor: t.num(41, 1) > 0 ? t.num(41, 1) : 1,
     wrap: 0,
@@ -97,23 +105,21 @@ export function mtextOf(t: Tags, mirrorX: boolean): DxfText | null {
   if (!lines.some((line) => line.trim())) return null;
   const dx = tags.num(11);
   const dy = tags.num(21);
-  let rotation = dx !== 0 || dy !== 0 ? Math.atan2(dy, dx) : (tags.num(50) * Math.PI) / 180;
-  let attach = Math.min(9, Math.max(1, tags.int(71, 1)));
-  if (mirrorX) {
-    // OCS (0,0,-1): read as CADCraft does, turned round with left and right swapped.
-    rotation += Math.PI;
-    if (attach % 3 === 1) attach += 2;
-    else if (attach % 3 === 0) attach -= 2;
-  }
+  const hasDir = dx !== 0 || dy !== 0;
+  const angle = (tags.num(50) * Math.PI) / 180;
+  const attach = Math.min(9, Math.max(1, tags.int(71, 1)));
   const row = Math.floor((attach - 1) / 3);
+  const placed = { rotation: hasDir ? Math.atan2(dy, dx) : angle, h: H_ALIGN[(attach - 1) % 3]!, v: row === 0 ? "top" : row === 1 ? "middle" : "bottom" } as const;
+  // OCS (0,0,-1) mirrors the words side to side: drawn readable over the spot they cover.
+  const { rotation, h, v } = mirrorX ? readableMirror(hasDir ? placed.rotation : Math.PI - angle, hasDir ? placed.rotation + Math.PI : -angle, placed) : placed;
   return {
     // MTEXT's insertion point is in world coordinates already.
     at: { x: tags.num(10), y: tags.num(20) },
     height: Math.max(1e-9, Math.abs(tags.num(40, 0.2))),
     rotation,
     lines,
-    h: H_ALIGN[(attach - 1) % 3]!,
-    v: row === 0 ? "top" : row === 1 ? "middle" : "bottom",
+    h,
+    v,
     widthFactor: 1,
     wrap: Math.max(0, tags.num(41)),
     spacing: MTEXT_SPACING * (tags.num(44, 1) > 0 ? tags.num(44, 1) : 1),

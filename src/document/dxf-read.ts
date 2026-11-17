@@ -2,11 +2,13 @@ import { compose, IDENTITY, rotate, scaleBy, transformPath, transformText, trans
 import { entityShapes, mirroredOcs, polylinePath } from "./dxf-entities.ts";
 import { DXF_MAX_PIECES, dxfRecords, dxfSections, readDxfTags, Tags, type DxfRecord } from "./dxf-tags.ts";
 import { dxfExtents, dropFarOff, type DxfBox } from "./dxf-extents.ts";
+import { mleaderShapes } from "./dxf-mleader.ts";
+import { unitsByDimensions, unitsOf, type DxfUnits } from "./dxf-units.ts";
 
-export { DXF_MAX_PIECES };
+export { DXF_MAX_PIECES, unitsOf, type DxfUnits };
 
 /**
- * A text DXF's model space as lines and words in the drawing's own units, ready
+ * A DXF's model space as lines and words in the drawing's own units, ready
  * to draw as a floor plan (dxf-to-pdf.ts). Ported from CADCraft v0.6.2
  * `crates/io/src/dxf_read.rs` (`read`, `header`, `tables` for layers,
  * `parse_entities` for POLYLINE/VERTEX and INSERT/ATTRIB runs, the INSERT arm
@@ -14,15 +16,6 @@ export { DXF_MAX_PIECES };
  * Blocks are drawn into place (nested, scaled, turned, mirrored); layers that are
  * off, frozen or set not to plot are skipped; paper space is left out.
  */
-
-export type DxfUnits = {
-  /** $INSUNITS as the file gives it; 0 when it has none. */
-  readonly code: number;
-  readonly name: string;
-  readonly inchesPerUnit: number;
-  /** True when the file does not say and Plot took inches (or millimeters for a metric file). */
-  readonly guessed: boolean;
-};
 
 export type DxfPlan = {
   readonly paths: readonly DxfPath[];
@@ -43,36 +36,6 @@ export const DXF_MAX_TEXTS = 25_000;
 const MAX_INSERTS = 200_000;
 const MAX_DEPTH = 24;
 
-const UNITS: Readonly<Record<number, readonly [string, number]>> = {
-  1: ["inches", 1],
-  2: ["feet", 12],
-  3: ["miles", 63360],
-  4: ["millimeters", 1 / 25.4],
-  5: ["centimeters", 1 / 2.54],
-  6: ["meters", 1 / 0.0254],
-  7: ["kilometers", 1000 / 0.0254],
-  8: ["microinches", 1e-6],
-  9: ["mils", 1e-3],
-  10: ["yards", 36],
-  14: ["decimeters", 1 / 0.254],
-  21: ["US survey feet", 1200 / 3937 / 0.0254],
-};
-
-function headerVar(tags: readonly { code: number; value: string }[], name: string): number | null {
-  const at = tags.findIndex((t) => t.code === 9 && t.value.trim() === name);
-  const next = at >= 0 ? tags[at + 1] : undefined;
-  const n = next ? Number(next.value) : Number.NaN;
-  return Number.isFinite(n) ? n : null;
-}
-
-export function unitsOf(header: readonly { code: number; value: string }[]): DxfUnits {
-  const code = Math.trunc(headerVar(header, "$INSUNITS") ?? 0);
-  const known = UNITS[code];
-  if (known) return { code, name: known[0], inchesPerUnit: known[1], guessed: false };
-  // No units: a metric drawing ($MEASUREMENT 1) is in millimeters, anything else in inches.
-  return headerVar(header, "$MEASUREMENT") === 1 ? { code, name: "millimeters", inchesPerUnit: 1 / 25.4, guessed: true } : { code, name: "inches", inchesPerUnit: 1, guessed: true };
-}
-
 type Layer = { readonly hidden: boolean };
 
 function layersOf(tables: readonly { code: number; value: string }[]): Map<string, Layer> {
@@ -85,6 +48,17 @@ function layersOf(tables: readonly { code: number; value: string }[]): Map<strin
     // Off is a negative color; 1 in the flags is frozen; 290 0 never plots. Defpoints never plots either.
     const hidden = t.int(62, 7) < 0 || (t.int(70) & 1) !== 0 || (t.has(290) && t.int(290) === 0) || name === "DEFPOINTS";
     out.set(name, { hidden });
+  }
+  return out;
+}
+
+function blockNamesOf(tables: readonly { code: number; value: string }[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const record of dxfRecords(tables)) {
+    if (record.type !== "BLOCK_RECORD") continue;
+    const t = new Tags(record.tags);
+    const handle = t.str(5).trim().toUpperCase();
+    if (handle) out.set(handle, t.str(2).trim().toUpperCase());
   }
   return out;
 }
@@ -119,6 +93,8 @@ class Walker {
     private readonly layers: Map<string, Layer>,
     private readonly blocks: Map<string, Block>,
     private readonly maxPieces: number,
+    /** Block names by their BLOCK_RECORD handle, for a multileader's block. */
+    private readonly blockNames: ReadonlyMap<string, string> = new Map(),
   ) {}
 
   /** The layer an entity draws on: one on layer 0 inside a block takes its reference's. */
@@ -169,6 +145,19 @@ class Walker {
       if (type === "POLYLINE") {
         const path = polylinePath(t, followers);
         if (path) this.add([path], [], ctx.m);
+      } else if (type === "ACAD_TABLE") {
+        // A table draws its cells as an anonymous block, placed like an INSERT.
+        const own = tags.findIndex((tag) => tag.code === 100 && tag.value.trim() === "AcDbTable");
+        this.insert("INSERT", own > 0 ? new Tags(tags.slice(0, own)) : t, layer, ctx);
+      } else if (type === "MULTILEADER" || type === "MLEADER") {
+        const shapes = mleaderShapes(tags);
+        this.add(shapes.paths, shapes.texts, ctx.m);
+        const name = shapes.block ? this.blockNames.get(shapes.block.handle) : undefined;
+        if (shapes.block && name) {
+          const { at, scale, rotation } = shapes.block;
+          const place = [[2, name], [10, at.x], [20, at.y], [41, scale.x], [42, scale.y], [50, (rotation * 180) / Math.PI]] as const;
+          this.insert("INSERT", new Tags(place.map(([code, value]) => ({ code, value: String(value) }))), layer, ctx);
+        }
       } else if (type === "INSERT" || type === "DIMENSION") {
         this.insert(type, t, layer, ctx);
         for (const attrib of followers) {
@@ -219,13 +208,16 @@ class Walker {
   }
 }
 
-/** Read a text DXF. Throws plain words for a binary DXF, a DWG, or a file with nothing in model space. */
+/** Read a text or binary DXF. Throws plain words for a DWG, or a file with nothing in model space. */
 export function readDxf(bytes: Uint8Array, options: { maxPieces?: number } = {}): DxfPlan {
   const sections = dxfSections(readDxfTags(bytes));
   const entities = sections.get("ENTITIES");
   if (!entities) throw new Error("Plot can't find a drawing in that DXF. Save the floor plan from CAD as DXF and try again.");
-  const walker = new Walker(layersOf(sections.get("TABLES") ?? []), blocksOf(sections.get("BLOCKS") ?? []), options.maxPieces ?? DXF_MAX_PIECES);
-  walker.walk(dxfRecords(entities), { m: IDENTITY, inherit: null, depth: 0, active: new Set() });
+  const blocks = blocksOf(sections.get("BLOCKS") ?? []);
+  const records = dxfRecords(entities);
+  const tables = sections.get("TABLES") ?? [];
+  const walker = new Walker(layersOf(tables), blocks, options.maxPieces ?? DXF_MAX_PIECES, blockNamesOf(tables));
+  walker.walk(records, { m: IDENTITY, inherit: null, depth: 0, active: new Set() });
   const { paths, texts, farOff } = dropFarOff(walker.out.paths, walker.out.texts);
   const extents = dxfExtents(paths, texts);
   if (!extents) {
@@ -234,5 +226,6 @@ export function readDxf(bytes: Uint8Array, options: { maxPieces?: number } = {})
       : "That DXF has nothing Plot can draw. Check that the floor plan's layers are on and thawed, then save it again.");
   }
   const pieces = paths.reduce((sum, path) => sum + path.segs.length, 0);
-  return { paths, texts, units: unitsOf(sections.get("HEADER") ?? []), extents, pieces, capped: walker.out.capped, farOff };
+  const units = unitsByDimensions(records, (name) => blocks.get(name)?.records, unitsOf(sections.get("HEADER") ?? []));
+  return { paths, texts, units, extents, pieces, capped: walker.out.capped, farOff };
 }
