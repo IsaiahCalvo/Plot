@@ -89,6 +89,7 @@ describe("Measure's Area total", () => {
     expect(measureReadout(sheet)?.text).toBe("Total 20.00 sq in · last +4.00 sq in");
     expect(undoMeasurePoint()).toBe(true);
     expect(annotate.pieces).toHaveLength(1);
+    expect(measureReadout(sheet)?.text).toBe("16.00 sq in");
   });
 
   it("Esc and a mode switch clear the run", () => {

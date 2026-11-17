@@ -504,3 +504,35 @@ point with DIMBASELINE.
   `src/sheet/dimension-draft.ts`). With one Dimension picked, `DBA` and
   `DCO` (`DIMCONTINUE`) go on from it, as AutoCAD does with the last one.
   The first point's link carries to every Dimension in the run.
+
+## More Measure modes (2026-11-17, KAL-749)
+
+AutoCAD's MEASUREGEOM measures an angle, keeps a running area total, and
+has a Quick mode that reads gaps as you hover. Plot's Measure bar now has
+Distance, Area, Angle and Quick.
+
+- **Angle.** Click the corner, then a point on each side. Or click two
+  lines, Shape lines or the floor plan's own lines, and Plot measures
+  where they meet, on the side you clicked. A click on a snapped end or
+  middle sets the corner; a click along a line picks the line, and the
+  line under the pointer shows heavy before you click. The arc and the
+  degrees ("37.5°") follow the pointer. Parallel lines say so.
+- **Area total.** In Area, Add and Subtract pick how the next outline
+  counts. Each closed Shape you click inside, or outline you set, adds to
+  or comes off the total. Pieces taken away show red and dashed. The bar
+  reads the total and the last piece ("Total 1,154 sq ft · last −190 sq
+  ft"). Backspace takes the last piece off; Esc or a mode switch clears
+  the run. Keep as text drops the total.
+- **Quick.** Hover and Plot draws thin guides from the pointer to the
+  nearest line left, right, above and below, with each gap on its guide.
+  The bar reads the width and height between them. It reads Shape lines
+  and the floor plan's own lines (the same lines as the "Floor plan
+  lines" snap), only inside the Viewport, and never snaps the pointer.
+  It reads along the Page's level and upright, not a turned view's.
+- Numbers use the Page's Drawing Scale, as Distance does. Nothing here is
+  saved and nothing makes an Undo step, until you press Keep as text.
+- Math ported from CADCraft (MIT/Apache-2.0; `vertex_angle`,
+  `lines_vertex`, AREA's Add and Subtract): `src/document/measure-geom.ts`.
+  Line lookups: `src/sheet/measure-lines.ts`. Marks:
+  `src/sheet/measure-overlay.ts`. Tests: `test/measure-geom.test.ts`,
+  `test/measure-modes.test.ts`.

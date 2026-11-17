@@ -109,10 +109,14 @@ export function pickedLinesSvg(zoom: number): string {
 }
 
 /** Quick: the four gaps from the pointer, and the width and height they make. */
+let lastQuick: { sheet: Sheet; at: Point; sides: ReturnType<typeof quickSides> } | null = null;
+
 export function quickReading(sheet: Sheet): { sides: ReturnType<typeof quickSides>; text: string } | null {
   const p = annotate.cursor;
   if (!p) return null;
-  const sides = quickSides(sheet, p);
+  // One pointer move asks three times (bar, pill, overlay); read the lines once.
+  if (!lastQuick || lastQuick.sheet !== sheet || lastQuick.at !== p) lastQuick = { sheet, at: p, sides: quickSides(sheet, p) };
+  const sides = lastQuick.sides;
   const scale = sheetScale(sheet);
   const parts: string[] = [];
   if (sides.left && sides.right) parts.push(`Width ${formatDimensionLength(sides.right.xIn - sides.left.xIn, scale, 1 / 8)}`);

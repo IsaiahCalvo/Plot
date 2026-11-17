@@ -72,7 +72,7 @@ export function measureReadout(sheet: Sheet): { text: string; points: Point[]; a
     const run = areaRunText(sheet, live.length >= 3 && annotate.points.length > 0 ? live : null);
     if (annotate.points.length === 0) {
       const last = annotate.pieces[annotate.pieces.length - 1];
-      return run && last ? { text: run, points: [...last.points], area: true } : null;
+      return last ? { text: run ?? formatArea(polygonAreaIn2(last.points), scale), points: [...last.points], area: true } : null;
     }
     return live.length >= 3 ? { text: run ?? formatArea(polygonAreaIn2(live), scale), points: live, area: true } : null;
   }
