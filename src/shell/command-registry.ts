@@ -11,6 +11,7 @@ import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
 import { sheetHost } from "../sheet/sheet-manage.ts";
 import { armFrom, armMidBetween, armPointFilter, armSnapOverride, armTempTrack, armTracking, FROM_POINT, MID_BETWEEN, POINT_FILTERS, SNAP_OVERRIDES, TEMP_TRACK, TRACKING } from "../sheet/snap-override.ts";
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
+import { setMode } from "../sheet/edit-state.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -60,7 +61,7 @@ function toolCommands(): Command[] {
     icon: TOOL_FACTS[tool].icon,
     key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
     alias: TOOL_FACTS[tool].alias ?? null,
-    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : "",
+    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : tool === "patharray" ? "measure divide along path blocks devices speakers strobes corridor spacing" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
   }));
@@ -107,6 +108,8 @@ export function allCommands(): Command[] {
   });
   return [
     ...toolCommands(),
+    // AutoCAD's MEASURE (ME) with a Block: Path array by spacing.
+    { id: "tool:patharray-measure", label: "Path array by spacing", icon: "pathArray", key: "ME", alias: "ME", words: "measure along path every spacing", run: () => { setMode("patharray", "spacing"); armTool.peek()?.("patharray"); }, enabled: () => armTool.peek() !== null },
     // AutoCAD's single object snaps, typed at a point prompt: END, MID, INT ... for the next point only.
     ...SNAP_OVERRIDES.map((o): Command => ({
       id: `snap-override:${o.kind}`,

@@ -50,6 +50,8 @@ export type EditSession = {
   ctrl?: boolean;
   /** The first copy's offset (Move, Stretch) or angle (Rotate): Ctrl snaps the next ones to it (offset and rotation snap). */
   gripStep?: { dx: number; dy: number } | { deg: number };
+  /** Path array: the path he clicked, and whether the tags start from its far end. */
+  path?: { kind: "shape" | "pathway"; id: string; reverse: boolean };
   /** The grip menu's Base Point: the next click is the new base point, not a placement. */
   gripRebase?: boolean;
 };
@@ -62,7 +64,7 @@ let session: EditSession | null = null;
 
 /** Typed values and modes he used last, per tool, so Space repeats them. */
 const remembered: Partial<Record<EditTool, Partial<Record<ArgKey, string>>>> = {};
-const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "gap", divide: "count", alignscale: "no", corners: "corner", lengthen: "delta" };
+const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "gap", divide: "count", alignscale: "no", corners: "corner", lengthen: "delta", patharray: "count", pathends: "half" };
 
 export function editSession(): EditSession | null {
   return session;
@@ -157,5 +159,5 @@ export function promptNow(picked: number): string {
     return `${name(session.tool)} · click to place, Space for ${name(next)}, C or Ctrl to copy`;
   }
   if (session.tool === "break" && session.refirst) return "Click the first break point";
-  return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked, mode: modes.break });
+  return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length || (session.path ? 1 : 0), picked, mode: modes.break });
 }

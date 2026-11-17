@@ -23,6 +23,7 @@ import { editSession, endEdit, modeOf, numberArg, rawArg, setArg, type EditSessi
 import { lassoClick } from "./select-options.ts";
 import { armTool, cameraApi } from "../shell/contracts.ts";
 import { cropPlanTo } from "./crop-plan.ts";
+import { commitPathArray, pathArrayClick } from "./path-array-ui.ts";
 import type { PickItem } from "../document/select.ts";
 
 /**
@@ -131,6 +132,7 @@ export function commitTyped(): boolean {
     sendVerb({ verb: s.tool, items: currentItems() }, s.tool === "join" ? "Joined" : "Exploded");
     return true;
   }
+  if (s.tool === "patharray") return commitPathArray();
   return false;
 }
 
@@ -519,6 +521,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     }
     if (s.tool === "align") alignPoint(at);
     else if (TWO_POINT.includes(s.tool)) pointTool(input, gripSnap(s, at, s.ctrl));
+    else if (s.tool === "patharray") pathArrayClick(input, at);
     else clickTool(input, s.tool, at);
   }, true);
   vp.addEventListener("pointermove", (event) => {
