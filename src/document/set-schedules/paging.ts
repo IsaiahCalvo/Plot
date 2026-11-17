@@ -1,5 +1,6 @@
 import { isWork } from "../device-status.ts";
 import { deviceField, type Device } from "../device.ts";
+import { deviceBuilding, type HomeHost } from "../closet-homes.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
@@ -192,8 +193,10 @@ function stationPortsNow(host: SetScheduleHost): Map<string, { bridge: string; p
   for (const d of stationScheduleDevices(host).sort(byFloorThenTag)) {
     const panel = deviceField(d, "panel");
     const bridge = /bridge\s*(\d+)/i.exec(panel)?.[1] ?? "1";
-    const port = /port\s*(\d+)/i.exec(panel)?.[1] ?? String((next.get(bridge) ?? 0) + 1);
-    next.set(bridge, Math.max(next.get(bridge) ?? 0, Number(port)));
+    // Each Building's head end has its own bridges, so its ports count from 1 again (KAL-686, the KAL-672 leftover).
+    const key = `${deviceBuilding(host as unknown as HomeHost, d).trim().toLowerCase()}|${bridge}`;
+    const port = /port\s*(\d+)/i.exec(panel)?.[1] ?? String((next.get(key) ?? 0) + 1);
+    next.set(key, Math.max(next.get(key) ?? 0, Number(port)));
     out.set(d.id, { bridge, port });
   }
   return out;

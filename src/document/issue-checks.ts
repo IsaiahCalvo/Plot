@@ -30,6 +30,7 @@ import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
 import { drawnPartClashes, drawnPartText, type DrawnPartClash } from "./drawn-part-checks.ts";
 import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
+import { readersBesideDoors } from "./door-schedule.ts";
 import { deviceField } from "./device.ts";
 import { SPOT_BY_OWNER } from "./set-check.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
@@ -136,6 +137,8 @@ export type SetWarning =
   | { readonly kind: "sameDoor"; readonly door: string; readonly tags: readonly string[]; readonly deviceId: string }
   /** Hardware far apart on one Sheet that names one door, as two readers both typed "Room 104": they merge into one door point (Davion gap 8). */
   | { readonly kind: "doorSpread"; readonly door: string; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly feetApart: number | null; readonly deviceId: string }
+  /** Readers at a Door Block whose Door field names other doors, so one opening prints as two or three doors (Lopatcong MS, KAL-686). */
+  | { readonly kind: "readerByDoor"; readonly door: string; readonly tags: readonly string[]; readonly named: readonly string[]; readonly deviceId: string }
   /** A home run that ends away from its closet's tag on the same plan, as when the tag moved (bughunt 30): its cables measure to the run's end. */
   | { readonly kind: "runEndAway"; readonly sheetId: string; readonly number: string; readonly closet: string; readonly feet: number }
   /** A home run whose To names no closet in the job, as from a typo: its cables measure only to its end (bughunt 35). Blank `to`: it names none. */
@@ -301,6 +304,10 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const clash of fireTypedClashes(host as unknown as SetScheduleHost)) out.push({ kind: "fireTyped", clash });
     out.push(...sameDoors(host as unknown as SetScheduleHost));
     out.push(...spreadDoors(host as unknown as SetScheduleHost));
+    for (const { door, readers } of readersBesideDoors(host.stencil, host.devices, host.sections.flatMap((section) => section.sheets))) {
+      const named = [...new Set(readers.map((reader) => deviceField(reader, "door").trim()))];
+      out.push({ kind: "readerByDoor", door: door.name, tags: readers.map((reader) => reader.name), named, deviceId: readers[0]!.id });
+    }
   }
   for (const problem of noteRefProblems(host as unknown as NoteRefHost)) out.push({ kind: "noteRef", problem });
   for (const sheet of sheets) if (isLocked(sheet) && pageOutOfDate(host as unknown as PlotDocument, sheet)) out.push({ kind: "outOfDate", sheetId: sheet.id, number: drawingNumber(sheet.id) });
@@ -768,6 +775,14 @@ export function setWarningText(warning: SetWarning): string {
     case "doorSpread": {
       const apart = warning.feetApart !== null ? `${warning.feetApart} ft apart` : "far apart";
       return `${warning.tags.join(" and ")} on ${warning.number} both name door ${warning.door} but sit ${apart}, so Plot counts them as one door. If they are two doors, give each its own number.`;
+    }
+    case "readerByDoor": {
+      const one = warning.tags.length === 1;
+      const doors = warning.named.length + 1;
+      const count = doors === 2 ? "two" : doors === 3 ? "three" : String(doors);
+      return one
+        ? `${warning.tags[0]} sits at door ${warning.door}, but its Door field names ${warning.named[0]}, so the set prints two doors there. If it is ${warning.door}'s reader, clear its Door field.`
+        : `${warning.tags.join(" and ")} sit at door ${warning.door}, but their Door fields name ${warning.named.join(" and ")}, so the set prints ${count} doors there. If they read in and out of ${warning.door}, clear their Door fields: Plot makes one door, and the second reader reads out.`;
     }
     case "sameDoor": {
       const two = warning.tags.length === 2;
