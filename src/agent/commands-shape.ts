@@ -99,6 +99,7 @@ function textRow(shape: Shape) {
     ...(g.kind === "text" && g.rotDeg ? { rotateDeg: g.rotDeg } : {}),
     ...(g.kind === "text" && g.family ? { font: g.family } : {}),
     ...(g.kind === "text" && g.italic ? { italic: true } : {}),
+    ...(g.kind === "callout" && g.more?.length ? { arrows: 1 + g.more.length } : {}),
   };
 }
 

@@ -106,7 +106,7 @@ _Avoid_: Block geometry. (On screen this is an Annotation; see Suite words above
 
 **Cloud**: scalloped revision-cloud outline around an area. A Shape, not a Marker. Not a Puff.
 
-**Callout**: a Shape. Leader plus text, in the Viewport. Not a numbered Note and not a Marker.
+**Callout**: a Shape. Leader plus text, in the Viewport. Not a numbered Note and not a Marker. One Callout can have several arrows, one note pointing at every thing it covers ("TYP. OF 3"): right-click it for Add arrow and Remove arrow.
 
 **Text box**: free text in the Viewport. Not a numbered Note.
 

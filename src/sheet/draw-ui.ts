@@ -10,7 +10,7 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapOverride, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, textCorners } from "../document/shapes.ts";
+import { calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, textCorners } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
@@ -889,14 +889,13 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       ? `<path ${hit} d="${pathFromPoints(textCorners(geom), px, true)}" />`
       : `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     if (geom.kind === "callout") {
-      const anchor = calloutAnchor(geom);
-      // Survey's callout: tip, one bend point, then the box edge nearest the bend.
-      const knee = calloutKnee(geom);
-      const bend = knee ? ` L${knee.xIn * px} ${knee.yIn * px}` : "";
-      const leader = `M${geom.tip.xIn * px} ${geom.tip.yIn * px}${bend} L${anchor.xIn * px} ${anchor.yIn * px}`;
-      extras += `<path ${hit} d="${leader}" />`;
-      extras += `<path ${attrs} d="${leader}" />`;
-      extras += arrowHead(knee ?? anchor, geom.tip, CALLOUT_HEAD_WEIGHT_IN, px, shape.stroke.color, INK_ZOOM);
+      // Survey's callout: tip, one bend point, then the box edge nearest the bend. Each extra arrow alike.
+      for (const run of calloutLeaderRuns(geom)) {
+        const leader = pathFromPoints(run, px, false);
+        extras += `<path ${hit} d="${leader}" />`;
+        extras += `<path ${attrs} d="${leader}" />`;
+        extras += arrowHead(run[1]!, run[0]!, CALLOUT_HEAD_WEIGHT_IN, px, shape.stroke.color, INK_ZOOM);
+      }
     }
   }
   if (drawsCloud(shape)) {

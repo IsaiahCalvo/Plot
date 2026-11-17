@@ -621,6 +621,8 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     if (action.op.op === "insert") return "Add point";
     if (action.op.op === "remove") return "Delete point";
     if (action.op.op === "clear") return "Straighten";
+    if (action.op.op === "addArrow") return "Add arrow";
+    if (action.op.op === "removeArrow") return "Remove arrow";
     return label;
   }
   if (action.type === "editWalls") {
