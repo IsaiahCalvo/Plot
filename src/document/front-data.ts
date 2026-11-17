@@ -1,4 +1,6 @@
 import type { Layer } from "./layers.ts";
+import { deviceSite } from "./closet-homes.ts";
+import { unnamedZones } from "./systems/paging-zones.ts";
 import { abbreviationMeaning, abbreviationsInSet, orderAbbreviations } from "./abbreviations.ts";
 import { blockPlainName, isBlockCode, titleWords } from "./block-words.ts";
 import { cellularBlockWord } from "./systems/cellular.ts";
@@ -622,8 +624,24 @@ export function drawingList(host: FrontHost): DrawingList {
     marks: issues.map((issue) => issue.sheetIds.includes(sheet.id)),
   }));
   const attached = attachmentsOf(frontOf(host)).map((item): ListRow => ({ number: ATTACHED_WORD, title: item.title, marks: issues.map(() => false), attached: true }));
-  const rfis = [...rfisOf(frontOf(host)), ...spotRfis(host.devices)];
+  // The few zone questions go ahead of the many spot rows, which can run past the page (blind test 04: 39 spots).
+  const rfis = [...rfisOf(frontOf(host)), ...zoneRfis(host), ...spotRfis(host.devices)];
   return { issues, rows: [...rows, ...attached], jobNumber: frontOf(host).jobNumber.trim(), ...(rfis.length ? { rfis } : {}) };
+}
+
+/**
+ * The Pending RFI Log's rows for paging zones an amplifier lists by number with no name yet (KAL-694): Amity sells three
+ * zones a school and EDC asks "What are the 3 zones?" on its notes page (PAGING Bethany p3). Naming the zone takes the
+ * row off.
+ */
+export function zoneRfis(host: FrontHost): PendingRfi[] {
+  if (!host.typicals) return [];
+  const zones = unnamedZones(host as never);
+  const many = new Set(zones.map((zone) => zone.site)).size > 1;
+  return zones.map((zone) => {
+    const site = many ? deviceSite(host as never, zone.amp) : "";
+    return { gc: "", se: "", description: `Name paging zone ${zone.number} (${zone.amp.name}, Ch ${zone.channel})${site ? ` at ${site}` : ""}: the zone has no name yet.`.slice(0, 200) };
+  });
 }
 
 /**
