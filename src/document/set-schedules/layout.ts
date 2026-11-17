@@ -212,16 +212,37 @@ export function columnWidths(table: SetTable, inner: number, typePt: number): nu
     const extra = byWeight(all, inner - total);
     return need.map((width, index) => width + extra.get(index)!);
   }
-  // Water-fill: columns that fit their share keep their need; the rest share what is left.
-  const fixed = new Set<number>();
+  // Water-fill: columns that fit their share keep their need; the rest share what is left. A column never
+  // drops under its longest word while every column's longest word fits across, so "Unplaced" never
+  // breaks into "Unplace" and "d" (Del Campo N01, blind test round 3).
+  const floor = columnFloors(table, typePt);
+  const floors = floor.reduce((sum, width) => sum + width, 0) <= inner;
+  const fixed = new Map<number, number>();
   for (;;) {
     const wide = all.filter((index) => !fixed.has(index));
-    const used = [...fixed].reduce((sum, index) => sum + need[index]!, 0);
+    const used = [...fixed.values()].reduce((sum, width) => sum + width, 0);
     const share = byWeight(wide, inner - used);
     const fits = wide.filter((index) => need[index]! <= share.get(index)!);
-    if (fits.length === 0 || fits.length === wide.length) return need.map((width, index) => (fixed.has(index) ? width : share.get(index)!));
-    for (const index of fits) fixed.add(index);
+    const pinned = floors ? wide.filter((index) => !fits.includes(index) && share.get(index)! < floor[index]!) : [];
+    if (wide.length === 0 || (fits.length === 0 && pinned.length === 0) || fits.length === wide.length) {
+      return need.map((width, index) => (fixed.has(index) ? fixed.get(index)! : fits.includes(index) ? width : share.get(index)!));
+    }
+    for (const index of fits) fixed.set(index, need[index]!);
+    // Pin the short-changed columns only once no column fits its share, so a fitting column frees its room first.
+    if (fits.length === 0) for (const index of pinned) fixed.set(index, floor[index]!);
   }
+}
+
+/** The narrowest each column can print without breaking a word: its longest word, header (bold) or cell, where `wrapCell` may break. */
+function columnFloors(table: SetTable, typePt: number): number[] {
+  const rows = table.groups.flatMap((group) => group.rows);
+  const pad = LEFT_INSET * 2 + 0.02;
+  const longest = (text: string, bold: boolean): number => Math.max(0, ...text.split(/(?<=[ /,])/).map((word) => widthIn(word.trimEnd(), typePt, bold)));
+  return table.columns.map((column, index) => {
+    let words = longest(column.header, true);
+    for (const row of rows) words = Math.max(words, longest(row.cells[index] ?? "", false));
+    return words + pad;
+  });
 }
 
 /**
