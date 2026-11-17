@@ -37,6 +37,23 @@ describe("bug 2: kept cable on a maglock door", () => {
     expect(cable.sync.line).toBe("Matches the plan.");
     const rows = rowsOf(cable).filter((row) => row.From === "CR-1-01");
     expect(rows.map((row) => row.Cable)).toEqual(["L1 (LX)", "L2 (LX)", "L3 (LX)", "L4 (LX)", "D1", "E1"]);
-    for (const row of rows.filter((one) => /^[DE]1$/.test(one.Cable))) expect(row["Cable Type"]).not.toMatch(/existing/i);
+    for (const row of rows.filter((one) => /^[DE]1$/.test(one.Cable ?? ""))) expect(row["Cable Type"]).not.toMatch(/existing/i);
+  }, 120_000);
+});
+
+describe("bug 3: the in/out maglock door on the riser", () => {
+  it("draws no branch for the Door Block or a bare existing door, and the home run carries no box legs", async () => {
+    await maglockDoor("Q");
+    await ok("closet", "add", "Q", "--floor", "1", "--name", "MDF");
+    await ok("device", "add", "Q", "--block", "ACP", "--sheet", "B01", "--at", "2,2", "--location", "MDF");
+    await ok("device", "add", "Q", "--block", "D", "--sheet", "B01", "--at", "20,10");
+    await ok("device", "status", "Q", "D-1-02", "existing");
+    const riser = await ok("riser", "show", "Q");
+    const labels = riser.groups.map((group: any) => group.label).join("\n");
+    expect(labels).not.toMatch(/D-1-0[12]/);
+    expect(riser.groups.map((group: any) => group.cables).join(" ")).not.toMatch(/Cable not set|[DE]1/);
+    expect(riser.closets.find((closet: any) => closet.closet === "MDF").right).toBe("(2)L");
+    // The exit reader's tick names its reader cable alone; the door's own reader keeps Schneider's "L,D1,E1".
+    expect(riser.groups.find((group: any) => group.devices.includes("CR-1-02")).cables).toBe("(1) L");
   }, 120_000);
 });
