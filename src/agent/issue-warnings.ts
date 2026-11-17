@@ -10,7 +10,8 @@ import { typicalGaps, typicalGapText } from "../document/typical-numbers.ts";
 
 /**
  * One finding Issue lists. `owed`: the set prints the gap as TBD or field verify on purpose, so it is said, not a
- * fault (a TBD Typical or cable, a closet marked verify in field, a wall not yet surveyed): job check passes it, as
+ * fault (a TBD Typical or cable, a closet marked verify in field, a wall not yet surveyed; also a school-system
+ * check's note, which is advice): job check passes it, as
  * its cables check passes a length printed TBD. Every other finding fails job check (blind tests 01, 03, 05: job
  * check said ok while Issue warned of a blank plan, three doors with no Typical and a 425 ft reader run).
  */
@@ -18,8 +19,12 @@ export type IssueFinding = { readonly text: string; readonly owed?: true };
 
 const OWED_SET_KINDS = new Set<SetWarning["kind"]>(["closetToVerify", "wallNotSurveyed"]);
 
+/**
+ * A school-system check's "(note)" is advice, not a fault: the clock checker always notes where the bells come from
+ * once a job has a master clock, so a clock job could never pass job check (Dover annex, job 175 gap 2).
+ */
 function owedSetWarning(item: SetWarning): boolean {
-  return OWED_SET_KINDS.has(item.kind) || (item.kind === "noLength" && Boolean(item.asked || item.noSpot));
+  return OWED_SET_KINDS.has(item.kind) || (item.kind === "noLength" && Boolean(item.asked || item.noSpot)) || (item.kind === "system" && item.finding.level === "info");
 }
 
 /**
