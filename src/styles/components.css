@@ -103,8 +103,8 @@
 .p-btn:disabled,
 .dialog-actions button:disabled,
 .calibrate-actions button:disabled {
-  opacity: 0.4;
-  cursor: default;
+  color: var(--ink-off);
+  cursor: not-allowed;
 }
 
 .pp-btn .ic,
@@ -228,8 +228,7 @@
 
 #app .stencil-tab[aria-selected="true"],
 #app .cl-tab[aria-selected="true"] {
-  background: var(--fill);
-  box-shadow: inset 0 0 0 1px var(--hairline-mid);
+  background: var(--accent-wash);
   color: var(--ink);
 }
 

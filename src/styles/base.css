@@ -116,8 +116,8 @@ button {
 }
 
 button:disabled {
-  opacity: 0.55;
-  cursor: wait;
+  color: var(--ink-off);
+  cursor: not-allowed;
 }
 
 button.secondary {
