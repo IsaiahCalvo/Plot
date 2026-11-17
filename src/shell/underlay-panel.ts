@@ -16,6 +16,7 @@ import { printedScaleLabel } from "../document/printed-scale.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { icon } from "./icons.ts";
 import { traceSectionHtml } from "./trace-panel.ts";
+import { planLayersRowHtml } from "./plan-layers-panel.ts";
 import { cleansTones, DEFAULT_ERASE_TOLERANCE, type ScanClean } from "../document/scan-clean.ts";
 import { clampTurn, MAX_TURN_DEG } from "../document/scan-tilt.ts";
 import type { DeskCleanAsk } from "../sheet/clean-scan-desk.ts";
@@ -135,7 +136,8 @@ function underlayParts(sheet: Sheet): { everyday: string; file: string } | null 
     everyday: `
     ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
     ${contrast}
-    ${ppKit.row("Opacity", slider)}`,
+    ${ppKit.row("Opacity", slider)}
+    ${planLayersRowHtml(sheet)}`,
     file,
   };
 }

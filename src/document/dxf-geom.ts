@@ -9,7 +9,7 @@
 export type Pt = { readonly x: number; readonly y: number };
 /** A piece to `to`: straight, or a cubic curve when it has both controls. */
 export type DxfSeg = { readonly to: Pt; readonly c1?: Pt; readonly c2?: Pt };
-export type DxfPath = { readonly from: Pt; readonly segs: readonly DxfSeg[]; readonly closed: boolean };
+export type DxfPath = { readonly from: Pt; readonly segs: readonly DxfSeg[]; readonly closed: boolean; /** The DXF layer it is drawn on, as the file names it. */ readonly layer?: string };
 export type DxfText = {
   readonly at: Pt;
   /** Capital height, drawing units, as DXF stores it. */
@@ -24,6 +24,8 @@ export type DxfText = {
   readonly wrap: number;
   /** Baseline to baseline, as a multiple of the height. */
   readonly spacing: number;
+  /** The DXF layer it is drawn on, as the file names it. */
+  readonly layer?: string;
 };
 
 /** x' = a x + c y + e, y' = b x + d y + f. */

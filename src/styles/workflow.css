@@ -755,6 +755,62 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   padding: 0 var(--sp-2) var(--sp-1);
 }
 
+/* Plan layers (shell/plan-layers-panel.ts): the floor plan's own CAD layers, an eye each, as the Layers panel rows. */
+.plan-layers-btn {
+  max-width: 100%;
+}
+
+.plan-layers-btn .ic {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.plan-layers-menu.popover {
+  width: 248px;
+}
+
+.plan-layers-find {
+  padding: 0 var(--sp-1) var(--sp-05);
+}
+
+.plan-layers-find .p-input {
+  width: 100%;
+}
+
+.plan-layers-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.plan-layer-row span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.plan-layer-row .ic {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+/* Off: the eye swaps and the name fades, so color is never the only sign. */
+.plan-layer-row.is-off span {
+  color: var(--ink-faint);
+}
+
+.plan-layers-all {
+  display: flex;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1) var(--sp-05);
+}
+
+.plan-layers-all .p-btn {
+  flex: 1 1 0;
+}
+
 /* In a view: one quiet line says what the framed eye does. */
 .layer-view-note {
   display: flex;

@@ -407,6 +407,7 @@ const LABELS: Record<string, string | null> = {
   levelPlan: "Turn plan",
   pullIntoViewport: "Pull inside the Viewport",
   setUnderlayDisplay: "Change Underlay display",
+  setPlanLayers: "Plan layers",
   cleanUnderlayScan: "Clean scan",
   swapUnderlayPicture: "Swap plan picture",
   restoreUnderlayScan: "Clean scan off",

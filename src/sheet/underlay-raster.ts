@@ -1,3 +1,4 @@
+import { planLayersRender } from "./plan-layers-pdfjs.ts";
 import type { Underlay } from "../document/model.ts";
 import { UNDERLAY_PDF_ANNOTATION_MODE } from "../document/underlay.ts";
 import { underlayPdfData } from "../document/plan-marks.ts";
@@ -54,6 +55,8 @@ export async function rasterPdfUnderlay(input: {
       canvas: target,
       viewport,
       ...pdfRenderOptions(),
+      // Plan layers he switched off draw nowhere (plan-layers.ts).
+      ...(await planLayersRender(pdf, input.underlay)),
     }).promise;
     if (input.tone) {
       keepRawRaster(input.canvas, target, target.width / Math.max(0.01, input.underlay.placement.widthIn));
