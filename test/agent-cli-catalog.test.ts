@@ -153,6 +153,8 @@ const ALL = [
   "setDevicePartSpot",
   // The access control's fire alarm tie-in, for the whole job (KAL-699): plot job fire-alarm.
   "setFireAlarmTieIn",
+  // Red lines the field drew in Survey, accepted onto the Field marks Layer (KAL-619): plot job field-changes --accept.
+  "addFieldMarks",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

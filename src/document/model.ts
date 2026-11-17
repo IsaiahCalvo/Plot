@@ -885,6 +885,8 @@ export type PlotAction =
   | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string; readonly fillStyle?: FillStyle }
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
   /** `look`: its weight, and for one line its turn, typeface and lean (text-look.ts). */
+  /** Red lines the field drew in Survey, accepted from Import field changes (field-changes.ts): whole Shapes on the Field marks Layer. */
+  | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
@@ -3427,6 +3429,14 @@ function applyActionCore(input: {
       const { asScanned, clean: _clean, ...rest } = was.source;
       const underlay = { ...was, source: { ...rest, mimeType: asScanned.mimeType, bytesBase64: asScanned.bytesBase64 } };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "addFieldMarks": {
+      const current = requireSheet(document, action.sheetId);
+      // Each one read as a saved Shape is, so a damaged one is refused before it lands.
+      const added = parseShapes(action.shapes);
+      const taken = new Set(current.shapes.map((shape) => shape.id));
+      if (added.some((shape) => taken.has(shape.id))) throw new PlotDocumentError("A field mark's id is taken on this Sheet.");
+      return updateSheet(document, action.sheetId, { ...current, shapes: [...current.shapes, ...added] }, input.now);
     }
     case "makeWipeout":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

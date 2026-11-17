@@ -26,6 +26,7 @@ import { journalTimeline } from "./journal.ts";
 import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { kvjobZip } from "../document/kvjob.ts";
+import { acceptActions, fieldSuggestions, readFieldPackage } from "../document/field-changes.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
@@ -155,6 +156,32 @@ export const JOB_COMMANDS: Command[] = [
       const { bytes, package: pkg } = await kvjobZip(settled, await renderIssuePdf(settled, { kind: "all" }));
       writeFileSync(file, bytes);
       return { kvjob: full ? file : path.relative(ctx.root, file), pages: pkg.pages.length, items: pkg.items.length, annotations: pkg.annotations.length };
+    },
+  },
+  {
+    name: "job field-changes",
+    usage: "plot job field-changes <job> <file.kvjob> [--accept all|1,3,4]",
+    summary: "Read what the field changed in Survey from the job file Survey sends back: Devices moved, retagged or with a new Location, Devices the field found, and red lines. Each is a numbered suggestion and nothing changes. --accept takes the ones named (or all) in one undo step: a red line lands on the Field marks Layer. Devices match by their shared id only; a found Device takes the Block named exactly as its Category Type.",
+    run: async (ctx, args) => {
+      const ref = arg(args, 1, "the job file Survey sent back (.kvjob)");
+      const file = path.isAbsolute(ref) ? ref : resolveUnderRoot(ctx.root, ref);
+      const pkg = readFieldPackage(new Uint8Array(readFileSync(file)));
+      const accept = flag(args, "accept");
+      // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
+      const listed = fieldSuggestions(await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document), pkg);
+      const view = (list: typeof listed.suggestions) => list.map((s) => ({ n: s.n, kind: s.kind, words: s.words }));
+      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : "Nothing to change: the job already matches the field." };
+      const wanted = accept.trim().toLowerCase() === "all" ? listed.suggestions : accept.split(",").map((one) => {
+        const n = Number(one.trim());
+        const hit = listed.suggestions.find((s) => s.n === n);
+        if (!hit) throw new ArgsError(`There is no suggestion ${one.trim()}. This file has ${listed.suggestions.length}.`);
+        return hit;
+      });
+      if (wanted.length === 0) return { changed: false, note: "Nothing to change: the job already matches the field." };
+      const flags = new Map(args.flags);
+      if (!flags.has("label")) flags.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
+      const result = write(ctx, { ...args, flags }, (doc) => acceptActions(doc, wanted));
+      return { ...result, accepted: view(wanted) };
     },
   },
   {

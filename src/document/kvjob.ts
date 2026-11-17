@@ -59,6 +59,16 @@ export function pageFraction(paper: { readonly xIn: number; readonly yIn: number
   return { x: clamp((tx + paper.xIn * PT_PER_IN * scale) / widthPt), y: clamp((ty + paper.yIn * PT_PER_IN * scale) / heightPt) };
 }
 
+/** pageFraction the other way: a spot on a page of this size, 0 to 1 from the top left, as a paper point on the layout. */
+export function paperFromFraction(at: { readonly x: number; readonly y: number }, widthPt: number, heightPt: number): { xIn: number; yIn: number } {
+  const w = ARCH_D_WIDTH_IN * PT_PER_IN;
+  const h = ARCH_D_HEIGHT_IN * PT_PER_IN;
+  const scale = Math.min(widthPt / w, heightPt / h);
+  const tx = (widthPt - w * scale) / 2;
+  const ty = (heightPt - h * scale) / 2;
+  return { xIn: (at.x * widthPt - tx) / (PT_PER_IN * scale), yIn: (at.y * heightPt - ty) / (PT_PER_IN * scale) };
+}
+
 const text = (value: string | undefined): string | undefined => (value && value.trim() ? value.trim() : undefined);
 
 /** The page each Sheet prints on in the issued set, read off its bookmarks ("B01 First Floor Plan"). */
