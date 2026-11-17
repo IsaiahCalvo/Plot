@@ -338,6 +338,7 @@ import { frontOf } from "./front-matter.ts";
 import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages, withPatchingHost } from "./schedule-actions.ts";
 import { boardRideOf, PANEL_SECTION } from "./panel-sheets.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
+import { isPurgeAction, purgeOn, PurgeError, type PurgeAction } from "./purge.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
@@ -629,6 +630,8 @@ export type PlotAction =
   | CustomTableAction
   /** Loose items on the Bill of Materials (bom-items.ts). */
   | BomItemAction
+  /** PURGE: take out what nothing in the job uses (purge.ts). */
+  | PurgeAction
   | CellNoteAction
   /** Layouts he draws himself (hand-gear-actions.ts, slice 18). */
   | HandGearAction
@@ -3116,6 +3119,15 @@ function applyActionCore(input: {
     const notes = applyCellNoteAction(document.cellNotes ?? [], action);
     if (notes === (document.cellNotes ?? [])) return document;
     return { ...withCellNotes(document, notes), project: { ...document.project, updatedAt: nowIso(input.now) } };
+  }
+  if (isPurgeAction(action)) {
+    try {
+      const changed = purgeOn(document, action.items);
+      if (Object.keys(changed).length === 0) return document;
+      return { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof PurgeError ? error.message : "Plot can't clean up the job");
+    }
   }
   if (isBomItemAction(action)) {
     try {

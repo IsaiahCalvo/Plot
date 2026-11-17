@@ -542,6 +542,34 @@ Distance, Area, Angle and Quick.
   `src/sheet/measure-overlay.ts`. Tests: `test/measure-geom.test.ts`,
   `test/measure-modes.test.ts`.
 
+## Purge: clean up unused items (2026-11-17, KAL-749)
+
+AutoCAD's PURGE takes out named things a drawing holds that nothing uses.
+Plot's version is **Clean up unused items**: type `PURGE`, or open the File
+menu. It lists, by kind, with a count and a tick box on each:
+
+- **Blocks** in the job's Template that no Device is.
+- **Categories** with no Block left in them.
+- **Typicals** no Device, Block or note names ("Type A3" or a live
+  `{sheet:typical:A3}` keeps it).
+- **Layers** you made with nothing on them on any Page. Hiding or locking a
+  Layer on a Page does not count as use.
+- **Layer sets** that name only Layers you have since deleted.
+
+Every box starts ticked, except a Typical you made or changed and a Block or
+Category linked to the company library. Purge takes the ticked ones out in
+one step, so one Undo brings them all back. A job with nothing to take out
+says "Nothing to clean up."
+
+It never takes Plot's built-in Layers, Blocks or Categories, a pinned
+Typical, or anything the job still names anywhere: each check searches the
+whole job for the item's id, so a Device, Schedule, Riser, Keynote, title
+block or Template that names it keeps it. It only changes the job, never the
+libraries outside it. A Category goes only with its last Block, so keeping a
+Block keeps its Category. Agents run `plot job purge <job> [--dry-run]`.
+Logic: `src/document/purge.ts`. Dialog: `src/sheet/purge-dialog.ts`. Tests:
+`test/purge.test.ts`.
+
 ## Text tools, dash presets and Block verbs (2026-11-17, KAL-749)
 
 Small wins from the Open CAD Studio and CADCraft studies.
