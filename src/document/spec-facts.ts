@@ -215,9 +215,17 @@ function coveredByDoor(host: Host & { readonly stencil: Stencil }, sheets: reado
   const out = new Set<string>();
   for (const group of groups.values()) {
     const kinds = new Set<string>(group.flatMap((d) => deviceTypical(typicals, d)?.wiring?.parts.map((part) => part.kind) ?? []));
+    // A Door Block whose reader carries the door's Typical is drawn by that Typical: it owes no Typical or spec row of its
+    // own (blind test round 2 bug 1: Issue said D-1-01 had no Typical though both its readers had B5).
+    const doorTypical = group.some((d) => deviceTypical(typicals, d)?.kind === "door");
     for (const device of group) {
       if (deviceTypical(typicals, device)) continue;
-      const wants = DOOR_PART[findBlock(host.stencil, device.blockId)?.figure ?? ""] ?? [];
+      const figure = findBlock(host.stencil, device.blockId)?.figure ?? "";
+      if (figure === "door" && doorTypical) {
+        out.add(device.id);
+        continue;
+      }
+      const wants = DOOR_PART[figure] ?? [];
       if (wants.some((kind) => kinds.has(kind))) out.add(device.id);
     }
   }

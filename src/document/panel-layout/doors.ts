@@ -7,6 +7,7 @@ import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
 import type { Sheet } from "../sheet.ts";
 import type { TypicalSpec } from "../typical-gen/types.ts";
+import { exitReaderWiring } from "../exit-readers.ts";
 import { findTypical, type Typical } from "../typicals.ts";
 import { VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62, type PanelFamily } from "./catalog.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
@@ -190,7 +191,8 @@ export function jobDoors(host: PanelHost): JobDoor[] {
     const typical = doorTypical(host, [lead]);
     const panelText = deviceField(lead, "panel").trim() || door.door.panelText;
     const landedOnId = landings.get(lead.id) ?? door.door.landedOnId;
-    const item: JobDoor = { id: lead.id, name: `${door.door.name} Exit`, floor: door.door.floor, lead, members: [lead], typical, wiring: typical?.wiring, panelText, exitOf: door.door.id, ...(landedOnId ? { landedOnId } : {}) };
+    // The exit reader lands its reader alone: the door's lock, contact and REX are its door's (blind test round 2 bug 1).
+    const item: JobDoor = { id: lead.id, name: `${door.door.name} Exit`, floor: door.door.floor, lead, members: [lead], typical, wiring: exitReaderWiring(typical?.wiring), panelText, exitOf: door.door.id, ...(landedOnId ? { landedOnId } : {}) };
     return [{ door: item, order: `${door.order}\u0000exit` }];
   });
   return [...doors, ...exitDoors]

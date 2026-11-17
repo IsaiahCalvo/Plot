@@ -20,6 +20,7 @@ import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText, isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { closetNameIn, closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
+import { exitReaderBuys } from "../exit-readers.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { batteryBoxes } from "../panel-layout/build.ts";
 import { BATTERY_7AH, type Product } from "../panel-layout/catalog.ts";
@@ -118,10 +119,21 @@ function doorHardwareIds(host: SetScheduleHost): Set<string> {
   const out = new Set<string>();
   for (const door of accessDoors(host)) {
     const lead = typicalOf(host, door.lead);
-    if (!lead || lead.parts.length === 0) continue;
-    for (const member of door.members) if (member.id !== door.lead.id && !member.typical) out.add(member.id);
+    if (lead && lead.parts.length > 0) {
+      for (const member of door.members) if (member.id !== door.lead.id && !member.typical) out.add(member.id);
+      continue;
+    }
+    // A Door Block whose reader carries the door's Typical is that reader's door: its Typical buys the hardware, and the
+    // Door Block is no Device short a Typical (blind test round 2 bug 1: "Doors, no Typical yet" beside B5's row).
+    if (lead || door.lead.typical) continue;
+    if (door.members.some((member) => member.id !== door.lead.id && typicalOf(host, member)?.kind === "door")) out.add(door.lead.id);
   }
   return out;
+}
+
+/** The exit readers: each a door's second reader, buying its reader only (exit-readers.ts). */
+function exitReaderIdsOf(host: SetScheduleHost): ReadonlySet<string> {
+  return new Set(panelJob(host as unknown as PanelHost).doors.filter((door) => door.exitOf).map((door) => door.id));
 }
 
 /** The job's sites when it has more than one (each school on its own-site Sheet), else none. */
@@ -397,7 +409,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     // An ACP reads its first board as the panel layout builds it: a sub-panel run from another's controller is its MR52,
     // though its Model still says LP1502 (OCVTS Jackson, hub job 168 gap 4).
     const panelBoard = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id)?.boards[0]?.product.model : undefined;
-    const model = lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : panelBoard ?? typedModel(device));
+    // A LENS-3 head end on a Typical drawn on the LENS-2 cabinet (X12's PA tie-in) buys EDC's LENSBASE3A, the LENS-2 board
+    // with the wireless base station, not a LENS-2 (Amity Orange, blind test round 2 bug 6; Amity LENS-3 quote 2025-05-27).
+    const lens3Head = !!named && named.partNumber.trim().toUpperCase() === LENS_2_HEAD.partNumber && isLens3(device);
+    const model = lens3Head ? LENS_3_HEAD.partNumber : lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : panelBoard ?? typedModel(device));
     const owner = isOwnerFurnished(device) || (!lockModel && Boolean(lead?.row.byOthers ?? named?.byOthers));
     // A door that keeps its own reader on a controller swap: listed, not bought (KAL-693; Norwood, hub job 113 gap 4).
     const kept = !owner && keepsReader(device);
@@ -581,6 +596,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const boxSurgeParts = new Set(boxSurge.map((item) => item.partNumber.trim().toUpperCase()));
   const boxSurged = new Set(boxSurge.flatMap((item) => item.lands.map((land) => land.deviceId)));
   const leadControllers: { code: string; users: Device[] }[] = [];
+  const exitReaders = exitReaderIdsOf(host);
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
     // The part the Devices row prints (deviceGroup's lead), even one a typed Model never names (a BR33 panic button).
@@ -614,7 +630,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       // The paging cabinet of an amplifier its Typical puts in the existing rack is not bought (Rumson, hub job 145 gap 1).
       const racked = part.partNumber.trim().toUpperCase() === PAGING_CABINET && inExistingRack(typical) ? [] : mounted;
-      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? racked.filter((device) => !boxSurged.has(device.id)) : racked).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead));
+      // An exit reader buys its reader, never a second lock, contact, REX or box for its door (blind test round 2 bug 1).
+      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? racked.filter((device) => !boxSurged.has(device.id)) : racked).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead) && (!exitReaders.has(device.id) || exitReaderBuys(typical, typed)));
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with

@@ -57,6 +57,10 @@ Read 2026-11-16. The owner's rule: Plot's defaults come from what Eastern DataCo
 | A Door Block with a reader on each side is one door; the second reader reads out on its own port (KAL-686) | Lopatcong MS layout ("a reader on both sides of the door", one door); Haledon 98 and Hardyston 129 in and out pairs. Readers typed with two other door names stay apart; Issue says how to join them. |
 | On separate sites each Building's first closet is its own MDF; a campus keeps one (KAL-686) | Amity reports (each school's "MDF/IDF" head-end room); Somers Point 148 and Gaming Labs 90 designs number each building's closets from 1 again |
 | A classroom station homes to its own Building's head end and bridge (KAL-686) | Amity (each school its own Nyquist head end); same rule as KAL-672's homing |
+| An exit reader takes its reader, reader cable and port only; its door buys one lock, contact, REX, box and license, and the Door Block owes no Typical (KAL-691) | Lopatcong MS layout (one door, "a reader on both sides"); Haledon 98 and Hardyston 129 in and out pairs (one door, one license; Plot's Haledon rebuild gives the exit reader the reader-only A13) |
+| The Removed box lists only plan or issued tags, never one Plot made (KAL-691) | Bellmawr design pages 1, 2 and 4: the box lists only the old set's tags (INT-14, INT-4, EXT-11) |
+| A PA tie-in on a LENS-3 head end buys LENSBASE3A (KAL-691) | Amity LENS-3 quote 2025-05-27 (LENSBASE3A, the LENS-2 board with the wireless base station) |
+| A legend on one page of a PDF names the same mark's kind and color on its other pages (KAL-691) | Lopatcong MS map: the legend on page 1 keys the red Fire/Panic Door mark on page 2 |
 | Two or more Verkada hubs on a panel buy an AL175ULX | Norwood calc (AL175UL per hub closet); Verkada: never daisy-chain power from a door port |
 | i-PRO 802.3bt camera takes WJ-PU201P | i-PRO datasheet (Randolph, job 159) |
 | Verkada licences: camera, door, intercom, desk station, viewing station, sensor, alarm site, Command Connector channel; new AX11, BZ11, GC31-E | Verkada, Manage your licenses (help.verkada.com), plus the calcs named in `licences-by-maker.md` |
