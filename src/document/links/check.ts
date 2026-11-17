@@ -7,7 +7,7 @@ import { findCableType, isExistingCable } from "../cable-types.ts";
 import { cableSpecText, sameCable } from "../device-links.ts";
 import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } from "../device.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "../typicals.ts";
-import { sameTagGroups } from "../tag-buildings.ts";
+import { sameTagGroups, tagBuildingOf } from "../tag-buildings.ts";
 import { checkRefs, finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
 import { homeClosetOf } from "./closets.ts";
 import { buildingsWithNoCloset } from "./building-homes.ts";
@@ -275,11 +275,15 @@ export function checkModel(host: CheckHost): ModelFinding[] {
   for (const device of host.devices) {
     if (isWork(device)) out.push(...checkDevice(host, device, deviceTypical(host, device), owned.get(device.id) ?? []));
   }
+  // A cable tag repeats only across Buildings, as a Device tag does: each building's ACP-1-01 runs its own
+  // ACP-1-01 cable, and the schedules print a Building column (campus bughunt, Nov 17).
   const tags = new Map<string, CableRun[]>();
   for (const run of runsOf(host)) {
     if (run.cord) continue;
     const tag = cableTag(host, run).trim().toUpperCase();
-    if (tag) tags.set(tag, [...(tags.get(tag) ?? []), run]);
+    const owner = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
+    const building = owner ? tagBuildingOf(owner, host.sections).replace(/\s+/g, " ").toUpperCase() : "";
+    if (tag) tags.set(`${building}|${tag}`, [...(tags.get(`${building}|${tag}`) ?? []), run]);
   }
   for (const same of tags.values()) {
     if (same.length < 2) continue;

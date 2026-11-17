@@ -10,6 +10,7 @@ import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
 import { runsOf, type LinkLists } from "./types.ts";
 import { sharedAnswer } from "../set-schedules/device-reads.ts";
+import { tagBuildingOf } from "../tag-buildings.ts";
 
 /**
  * The number a Device's cable tags carry (the yy in CR-D-xx-yy), unique in the job (cable tag slice,
@@ -162,30 +163,50 @@ function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string
   const byTag = (a: Device, b: Device): number => byTagKey(keyFor(a), keyFor(b));
   const keeps = (device: Device): number => ((doors.get(device.id) ?? keyFor(device).own) === keyFor(device).own ? 0 : 1);
   const typed = new Set(runsOf(host).flatMap((run) => (run.label?.trim() ? [run.label.trim().toUpperCase()] : [])));
-  const taken = new Set<string>();
+  // A cable tag names one cable inside its Building, as a Device tag does (tag-buildings.ts): the Gym's C-1-01 runs
+  // C-01-01 beside North Hall's C-01-01, and the schedules' Building column tells them apart. Read as one job, the
+  // Gym's cables moved past every other building's: its C-1-01 printed C-01-09 (campus bughunt, Nov 17). A Device
+  // with no Building could be in any, so its tags clash with every Building's; a typed tag clashes with all too.
+  const buildings = new Map<Device, string>();
+  const buildingOf = (device: Device): string => {
+    let building = buildings.get(device);
+    if (building === undefined) buildings.set(device, (building = tagBuildingOf(device, host.sections).replace(/\s+/g, " ").toUpperCase()));
+    return building;
+  };
+  const holders = new Map<string, Set<string>>();
+  const taken = {
+    has: (key: string, device: Device | null): boolean => {
+      const held = holders.get(key);
+      const building = device ? buildingOf(device) : "";
+      return !!held && (held.has(building) || held.has("") || (building === "" && held.size > 0));
+    },
+    add: (key: string, device: Device | null): void => {
+      holders.set(key, (holders.get(key) ?? new Set()).add(device ? buildingOf(device) : ""));
+    },
+  };
   const out = new Map<string, number>();
   for (const device of host.devices.filter((item) => pins.has(item.id)).sort(byTag)) {
     const n = pins.get(device.id)!;
     const keys = keysOf(host, device, n);
-    if (keys.some((key) => taken.has(key) || typed.has(key))) continue;
-    for (const key of keys) taken.add(key);
+    if (keys.some((key) => taken.has(key, device) || typed.has(key))) continue;
+    for (const key of keys) taken.add(key, device);
     out.set(device.id, n);
   }
   const order = host.devices.filter((device) => device.typical?.kind === "ref" && !out.has(device.id)).sort((a, b) => keeps(a) - keeps(b) || byTag(a, b));
   const moving: Device[] = [];
   for (const device of order) {
     const keys = keysOf(host, device, ownNumber(device));
-    if (keys.some((key) => taken.has(key))) moving.push(device);
-    else for (const key of keys) taken.add(key);
+    if (keys.some((key) => taken.has(key, device))) moving.push(device);
+    else for (const key of keys) taken.add(key, device);
   }
   // A tag he typed is taken too, so a moved Device never lands on it.
-  for (const key of typed) taken.add(key);
+  for (const key of typed) taken.add(key, null);
   for (const device of moving.sort(byTag)) {
     const door = doors.get(device.id);
-    const free = (n: number): boolean => keysOf(host, device, n).every((key) => !taken.has(key));
+    const free = (n: number): boolean => keysOf(host, device, n).every((key) => !taken.has(key, device));
     let n = door !== undefined && door !== ownNumber(device) && free(door) ? door : ownNumber(device) + 1;
     while (!free(n)) n += 1;
-    for (const key of keysOf(host, device, n)) taken.add(key);
+    for (const key of keysOf(host, device, n)) taken.add(key, device);
     out.set(device.id, n);
   }
   return out;
