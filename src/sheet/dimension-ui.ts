@@ -70,7 +70,8 @@ function screenScale(viewport: HTMLElement): number {
 
 function anchor(): Point | null {
   if (live?.tool === "measure") {
-    return annotate.points[annotate.points.length - 1] ?? null;
+    // Both arms of an angle run from its corner.
+    return (annotateModes.measure === "angle" ? annotate.points[0] : annotate.points[annotate.points.length - 1]) ?? null;
   }
   return annotate.step === "end" ? annotate.a : null;
 }
@@ -86,7 +87,9 @@ function resolve(event: PointerEvent | MouseEvent): { point: Point; snap: SnapHi
   const l = live!;
   const raw = viewportInchesFromClient(l.viewport, cameraFor(l.sheet.id).zoom, event.clientX, event.clientY);
   const from = anchor();
-  const snap = isSnapping() ? snapPoint({ cursor: raw, sheet: l.sheet, devices: l.devices, from, zoom: screenScale(l.viewport) }) : null;
+  // Quick reads the gaps round the pointer itself; a snap would sit it on a line.
+  const quick = l.tool === "measure" && annotateModes.measure === "quick";
+  const snap = isSnapping() && !quick ? snapPoint({ cursor: raw, sheet: l.sheet, devices: l.devices, from, zoom: screenScale(l.viewport) }) : null;
   let point = snap?.point ?? raw;
   if (!snap && from && event.shiftKey) {
     point = constrainSegmentTo15(from, point, true);
@@ -110,6 +113,10 @@ export function repaintAnnotate(): void {
   const read = live.tool === "measure" ? measureReadout(live.sheet) : null;
   if (readout) {
     readout.textContent = read?.text ?? "";
+  }
+  const sign = root.querySelector<HTMLElement>("[data-annot-sign-group]");
+  if (sign) {
+    sign.hidden = !(live.tool === "measure" && annotateModes.measure === "area");
   }
   const keep = root.querySelector<HTMLButtonElement>("[data-annot-keep]");
   if (keep) {
