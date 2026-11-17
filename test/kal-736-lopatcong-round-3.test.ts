@@ -67,3 +67,11 @@ describe("bug 4: the exit reader's Point Schedule row", () => {
     expect(door["Block List"]).toMatch(/LU\(T\d\)/);
   }, 120_000);
 });
+
+describe("bug 5: the door license line names the door's Typical", () => {
+  it("gives a Door Block its reader's Typical code, never a blank one", async () => {
+    const bom = rowsOf(await ok("schedule", "show", "Q", "bom"));
+    const license = bom.find((row) => /^LIC-AC-/.test(row["Part Number"] ?? ""))!;
+    expect(license.Item).toMatch(/^[A-Z]\d+(, [A-Z]\d+)*$/);
+  }, 60_000);
+});

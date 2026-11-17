@@ -1408,7 +1408,7 @@ function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGr
 function licenseGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const rows = licenseLines(host, devices).map((line): SetRow => ({
     deviceIds: [...line.ids],
-    cells: [[...line.codes].sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), `${line.ids.size} Block${line.ids.size === 1 ? "" : "s"}`],
+    cells: [[...line.codes].filter(Boolean).sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), `${line.ids.size} Block${line.ids.size === 1 ? "" : "s"}`],
   }));
   return { heading: "Licenses", rows: bySystem(rows, 1) };
 }
