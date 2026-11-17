@@ -1,5 +1,6 @@
 import type { Point } from "../document/geom.ts";
 import { isLayerLocked } from "../document/layers.ts";
+import { trimClip, trimWorthIt } from "../document/ink-box.ts";
 import { clipFromPoints, cornersTouchPlan, normalizeClip } from "../document/underlay-clip.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { armTool } from "../shell/contracts.ts";
@@ -67,6 +68,35 @@ export function cropPlanTo(a: Point, b: Point): void {
   send({ type: "setUnderlayClip", sheetId: d.sheet.id, clip }, "Plan cropped. Remove crop shows it all again.", true);
 }
 
+/**
+ * Trim margins (ink-box.ts): Crop plan set to where the drawing is on the page, with a little paper round it, so a
+ * scan's blank border or a photo's table edge drops away in one step. Any crop it had is replaced.
+ */
+export async function trimMargins(): Promise<void> {
+  const blocked = cropPlanBlocked();
+  const d = editDesk();
+  const underlay = d?.sheet.viewport.underlay;
+  if (blocked || !d || !underlay) {
+    say(blocked ?? "Place a floor plan first", "error");
+    return;
+  }
+  say("Finding the drawing on the page…");
+  // Loaded when pressed: it draws the page with pdf.js.
+  const { inkShareOfUnderlay } = await import("./underlay-measure.ts");
+  const share = await inkShareOfUnderlay(underlay);
+  if (editDesk()?.sheet.id !== d.sheet.id) return;
+  if (!share) {
+    say("Plot can't find a drawing on that page. Use Crop plan and pick two corners.", "error");
+    return;
+  }
+  const clip = trimClip(share, underlay.source);
+  if (!clip || !trimWorthIt(clip, underlay.source)) {
+    say("The drawing fills the page: there are no margins to trim.");
+    return;
+  }
+  send({ type: "setUnderlayClip", sheetId: d.sheet.id, clip }, "Margins trimmed. Remove crop shows the whole page again.", false);
+}
+
 /** Remove crop: the whole page shows again. */
 export function removeCrop(): void {
   const d = editDesk();
@@ -84,6 +114,15 @@ let installed = false;
 export function installCropPlan(): void {
   if (installed) return;
   installed = true;
+  registerCommand({
+    id: "trim-margins",
+    label: "Trim margins",
+    icon: "crop",
+    alias: null,
+    words: "trim margins white space blank border crop to drawing content auto crop scan photo floor plan underlay",
+    run: () => void trimMargins(),
+    enabled: () => Boolean(editDesk()?.sheet.viewport.underlay),
+  });
   registerCommand({
     id: "remove-crop",
     label: "Remove crop",

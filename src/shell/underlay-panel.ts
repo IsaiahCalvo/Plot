@@ -1,4 +1,4 @@
-import { removeCrop, startCropPlan } from "../sheet/crop-plan.ts";
+import { removeCrop, startCropPlan, trimMargins } from "../sheet/crop-plan.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
@@ -199,7 +199,8 @@ function cropButtons(sheet: Sheet, off: string): string {
   const cropped = Boolean(sheet.viewport.underlay?.clip);
   const crop = `<button type="button" class="pp-btn pp-btn-inline" data-crop-plan title="Pick two corners. The plan outside them hides, on screen and in print." ${off}>${cropped ? "Crop again" : "Crop plan"}</button>`;
   const remove = cropped ? `<button type="button" class="pp-btn pp-btn-inline" data-remove-crop title="Show the whole page again" ${off}>Remove crop</button>` : "";
-  return `<div class="pp-inline-actions">${crop}${remove}</div>`;
+  const trim = `<button type="button" class="pp-btn pp-btn-inline" data-trim-margins title="Crop to the drawing: the blank paper round it hides" ${off}>Trim margins</button>`;
+  return `<div class="pp-inline-actions">${crop}${cropped ? remove : trim}</div>`;
 }
 
 /**
@@ -303,6 +304,10 @@ function onClick(event: MouseEvent): void {
   }
   if (from?.closest("[data-crop-plan]:not(:disabled)")) {
     startCropPlan();
+    return;
+  }
+  if (from?.closest("[data-trim-margins]:not(:disabled)")) {
+    void trimMargins();
     return;
   }
   if (from?.closest("[data-remove-crop]:not(:disabled)")) {

@@ -10,7 +10,8 @@ import { largestFittingScale, printedScalesIn } from "../document/printed-scale.
 import { pdfBytesMeasure } from "../document/pdf-measure.ts";
 import { drawingScaleForSheet, formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
-import { planMeasure } from "./plan-tone.ts";
+import { planMeasure, underlayInkShare } from "./plan-tone.ts";
+import { trimClip, trimWorthIt } from "../document/ink-box.ts";
 import { clampTurn, findTilt, MAX_TURN_DEG } from "../document/scan-tilt.ts";
 import { clampDarken, clampGround, clampSpeckIn, cleansTones, cleanScan, turnOnly, DEFAULT_ERASE_TOLERANCE, DEFAULT_SPECK_IN, encodeScanPng, hexColor, parseErase, flattenPhoto, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
 import { normalizeClip, type UnderlayClip } from "../document/underlay-clip.ts";
@@ -219,7 +220,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\"" [--dpi 300] [--shrunk 51%]] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --fit (the plan already there, as it is) | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\"" [--dpi 300] [--shrunk 51%]] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] [--crop x0,y0,x1,y1] [--whole-file] | --crop auto | --fit (the plan already there, as it is) | --file new.png --swap | --crop x0,y0,x1,y1 | --uncrop | --remove';
 
 /** The Sheet's own plan written to a scratch file, so `sheet plan` can place it again as it now is (turned, levelled). */
 function planOnSheetFile(ctx: Ctx, args: Args): string {
@@ -252,9 +253,11 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too; a PNG or JPEG scan takes --printed too, sized by --dpi, its pixels per inch, or the dpi its file states); --shrunk says the page shows the architect's sheet smaller than it printed, so its scale note is not the page's (a System Surveyor page over the architect's plan): 51% or 0.51 is how big the page shows it, 24x36 says the page shows a whole 24 x 36 sheet, and the printed scale is shrunk to match (if you can't tell how big, place with --fit and set the scale off two points with sheet scale); --fit fits the page with no scale (set one with sheet scale); on a Sheet that already has a Drawing Scale and a page of the same size, --fit keeps that scale and box and the reply warns so, with the box to measure from (sheet resize-plan --fit refits it, Devices and all). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --fit, --printed or --scale with no --file places the plan already there again as it now is: a plan turned with sheet rotate-plan keeps its turn (the file placed again would put it back as the file is). --remove takes it off.",
+"Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale (a plan with no printed scale that you know is about 1\" = 30'-0\": --printed and --scale both 1\" = 30'-0\", in one step; engineering scales work too; a PNG or JPEG scan takes --printed too, sized by --dpi, its pixels per inch, or the dpi its file states); --shrunk says the page shows the architect's sheet smaller than it printed, so its scale note is not the page's (a System Surveyor page over the architect's plan): 51% or 0.51 is how big the page shows it, 24x36 says the page shows a whole 24 x 36 sheet, and the printed scale is shrunk to match (if you can't tell how big, place with --fit and set the scale off two points with sheet scale); --fit fits the page with no scale (set one with sheet scale); on a Sheet that already has a Drawing Scale and a page of the same size, --fit keeps that scale and box and the reply warns so, with the box to measure from (sheet resize-plan --fit refits it, Devices and all). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. --crop x0,y0,x1,y1 keeps only that part of the page (points from its top left as it shows, as plan text gives them), as AutoCAD XCLIP; --crop auto, with no --file, trims the plan already there to its drawing, a little paper kept round it (a scan's blank border, a photo's table edge); with --file the cropped part picks the scale and is centered. --crop alone crops the plan already there, --uncrop shows the whole page again. The reply gives where it sits, the Drawing Scale, and crop and shown when cropped. A page of a many-page PDF goes in as that page alone, so the job does not carry the whole set; --whole-file keeps the whole PDF (then sheet scale --pages all reaches the other Sheets on the same set). --file new.png --swap puts another picture of the same view in place of the picture plan there (a cleaner, sharper or larger copy): the plan keeps its spot, size, crop (carried into the new pixels), Drawing Scale and look, and nothing drawn on it moves; the new picture must have the old one's shape. --fit, --printed or --scale with no --file places the plan already there again as it now is: a plan turned with sheet rotate-plan keeps its turn (the file placed again would put it back as the file is). --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
+      // --crop auto: Trim margins, the plan already there cropped to its drawing (ink-box.ts).
+      if (flag(args, "crop")?.trim().toLowerCase() === "auto") return cropOnly(ctx, args, await trimmedCrop(ctx, args));
       const crop = cropArg(args);
       if (bool(args, "uncrop") || (crop && flag(args, "file") === undefined)) return cropOnly(ctx, args, crop);
       // No --file with --fit, --scale or --printed: the plan already on the Sheet is placed again, as it now is. A plan
@@ -823,6 +826,19 @@ function checkedCrop(crop: UnderlayClip, input: { sourceWidth: number; sourceHei
     const w = Math.round(input.sourceWidth), h = Math.round(input.sourceHeight);
     throw new ArgsError(`--crop must frame part of the page, which is ${w} by ${h} points (0,0 is its top left as it shows).`);
   }
+}
+
+/** --crop auto: the crop that trims the plan already on the Sheet to its drawing, or a plain refusal. */
+async function trimmedCrop(ctx: Ctx, args: Args): Promise<UnderlayClip> {
+  if (flag(args, "file") !== undefined) throw new ArgsError("--crop auto trims the plan already on the Sheet. Place the plan first, then run --crop auto with no --file.");
+  const ref = arg(args, 1, "the Sheet, like B01");
+  const underlay = findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, ref).viewport.underlay;
+  if (!underlay) throw new ArgsError(`${drawingNumberOf(ref)} has no floor plan. Place one first: plot sheet plan --file.`);
+  const share = await underlayInkShare(underlay);
+  if (!share) throw new ArgsError(`Plot can't find a drawing on ${drawingNumberOf(ref)}'s page. Give --crop the corners instead.`);
+  const clip = trimClip(share, underlay.source);
+  if (!clip || !trimWorthIt(clip, underlay.source)) throw new ArgsError(`The drawing fills ${drawingNumberOf(ref)}'s page: there are no margins to trim.`);
+  return clip;
 }
 
 /** --crop with no --file crops the plan already there; --uncrop shows it all again. */
