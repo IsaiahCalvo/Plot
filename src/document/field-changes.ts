@@ -1,5 +1,5 @@
 import { unzipSync, strFromU8 } from "fflate";
-import { deviceSuiteId, findBlock, findCategory, type Device } from "./device.ts";
+import { deviceSuiteId, findBlock, type Block, type Device } from "./device.ts";
 import { paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
@@ -22,7 +22,7 @@ import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 type Fraction = { readonly x: number; readonly y: number };
 export type KvjobMarkup = {
   readonly kind: "markup";
-  readonly shape: "line" | "arrow" | "polyline" | "polygon" | "pen" | "rectangle" | "cloud" | "text";
+  readonly shape: "line" | "arrow" | "polyline" | "polygon" | "pen" | "rectangle" | "ellipse" | "cloud" | "text";
   readonly pageId: string;
   readonly points: readonly Fraction[];
   readonly text?: string;
@@ -31,7 +31,7 @@ export type KvjobMarkup = {
   readonly createdAt?: string;
 };
 type InPage = { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
-type InItem = { readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly library?: { readonly categoryName?: string; readonly typeName?: string } };
+type InItem = { readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[] };
 
 export type FieldSuggestion = { readonly n: number; readonly words: string; readonly tag?: string; readonly sheet?: string } & (
@@ -90,12 +90,20 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
     case "arrow":
       return pts.length >= 2 ? { ...base, geom: { kind: "arrow", a: pts[0]!, b: pts.at(-1)!, mid: null, heads: defaultHeads({ start: false, end: true }) } } : null;
     case "polyline":
-    case "pen":
       return pts.length >= 2 ? { ...base, geom: { kind: "polyline", points: pts, closed: false } } : null;
+    case "pen":
+      return pts.length >= 2 ? { ...base, geom: { kind: "pen", points: pts } } : null;
     case "polygon":
       return pts.length >= 3 ? { ...base, geom: { kind: "polyline", points: pts, closed: true } } : null;
     case "rectangle":
       return pts.length >= 2 ? { ...base, geom: { kind: "rectangle", ...box() } } : null;
+    case "ellipse": {
+      if (pts.length < 2) return null;
+      const { a, b } = box();
+      const cx = (a.xIn + b.xIn) / 2, cy = (a.yIn + b.yIn) / 2, rx = (b.xIn - a.xIn) / 2, ry = (b.yIn - a.yIn) / 2;
+      const ring = Array.from({ length: 48 }, (_, i) => ({ xIn: cx + rx * Math.cos((i / 48) * 2 * Math.PI), yIn: cy + ry * Math.sin((i / 48) * 2 * Math.PI) }));
+      return { ...base, geom: { kind: "polyline", points: ring, closed: true } };
+    }
     case "cloud":
       return pts.length >= 2 ? { ...base, geom: { kind: "cloud", ...box() } } : null;
     case "text": {
@@ -105,6 +113,28 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
     default:
       return null;
   }
+}
+
+/**
+ * The Block a found Device takes, by plain rules (SUITE-RULES: library id first, else exact names): the Block whose
+ * library id is the item's Category Type id; else the Block named the Category Type, inside the Category (by its id,
+ * else its name); else, with no Category Type, the Category's one Block when it has only one. Else none.
+ */
+export function blockForItem(document: PlotDocument, item: InItem): Block | undefined {
+  const lib = item.library ?? {};
+  const blocks = document.stencil.blocks;
+  const typeId = clean(lib.typeEntryId);
+  const byId = typeId ? blocks.find((one) => one.libraryEntryId === typeId) : undefined;
+  if (byId) return byId;
+  const catId = clean(lib.categoryEntryId);
+  const catName = clean(lib.categoryName);
+  const category = (catId ? document.stencil.categories.find((one) => one.libraryEntryId === catId) : undefined)
+    ?? (catName ? document.stencil.categories.find((one) => one.name.trim() === catName) : undefined);
+  if ((catId || catName) && !category) return undefined;
+  const inCategory = category ? blocks.filter((one) => one.categoryId === category.id) : blocks;
+  const typeName = clean(lib.typeName);
+  if (typeName) return inCategory.find((one) => one.name.trim() === typeName);
+  return category && inCategory.length === 1 ? inCategory[0] : undefined;
 }
 
 /** What the field changed, as numbered suggestions. Nothing is written. */
@@ -123,7 +153,7 @@ export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage): { s
     if (!device) {
       if (!sheet || !page || !isFraction(item.position)) { notes.push(`${newTag || "A Device"} is on no page of this job, so it is left out.`); continue; }
       const typeName = clean(item.library?.typeName);
-      const block = document.stencil.blocks.find((one) => one.name.trim() === typeName && (!item.library?.categoryName || (one.categoryId && findCategory(document.stencil, one.categoryId)?.name.trim() === clean(item.library.categoryName))));
+      const block = blockForItem(document, item);
       push({ kind: "new", sheetId: sheet.id, at: planAt(sheet, page, item.position), blockId: block?.id ?? null, newTag, tag: newTag, sheet: drawingNumber(sheet.id), words: block ? `Add ${newTag || "a Device"} (${block.name}) the field found on ${drawingNumber(sheet.id)}` : `The field found ${newTag || "a Device"} (${typeName || "no Category Type"}) on ${drawingNumber(sheet.id)}; no Block is named ${typeName ? `"${typeName}"` : "for it"}, so add it by hand` });
       continue;
     }

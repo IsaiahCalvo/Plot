@@ -19,7 +19,10 @@ Only `package.json` is needed; `pages/*.pdf` may be left out.
   - `pageId`, `position {x, y}`: the Marker's spot now, 0 to 1 from the page's top left, the page
     as drawn. Keep the position Plot sent unless someone moved the Marker; a Marker that landed on
     its tag outline keeps Plot's spot as its position.
-  - `library { categoryName, typeName, categoryEntryId?, typeEntryId? }`.
+  - `library { categoryName, typeName, categoryEntryId?, typeEntryId? }`. A found Device takes
+    the Block whose library id is `typeEntryId`; else the Block named `typeName` in the Category
+    (by `categoryEntryId`, else `categoryName`); else, with no `typeName`, the Category's one
+    Block when it has only one. Else the designer adds it by hand.
 - `annotations[]`: red lines, each a markup:
 
 ```json
@@ -29,8 +32,8 @@ Only `package.json` is needed; `pages/*.pdf` may be left out.
 ```
 
   `shape` is one of `line`, `arrow` (head at the last point), `polyline`, `pen` (a freehand
-  stroke as points), `polygon`, `rectangle` and `cloud` (two corners, or every point of the
-  outline), and `text` (`points[0]` is the top left). Points are page fractions, as items are.
+  stroke: send every point of its path, not just its ends), `polygon`, `rectangle`, `ellipse`
+  and `cloud` (two corners of the box, or every point of the outline), and `text` (`points[0]` is the top left). Points are page fractions, as items are.
   Plot leaves out any other shape and says so.
 
 ## What Plot does

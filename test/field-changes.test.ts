@@ -7,6 +7,8 @@ import { runCommand } from "../src/agent/commands.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { LAYER_FIELD_MARKS } from "../src/document/layers.ts";
 import { renderFieldReviewHtml } from "../src/sheet/field-review.ts";
+import { blockForItem, markupShape } from "../src/document/field-changes.ts";
+import { allSheets } from "../src/document/sheet.ts";
 
 /** KAL-619: Survey's field changes come back to Plot as suggestions the designer accepts. */
 const root = mkdtempSync(path.join(tmpdir(), "plot-field-"));
@@ -67,6 +69,31 @@ describe("field changes from Survey", () => {
     const r = await runCommand(root, ["job", "field-changes", "F", bad]);
     expect(r.ok).toBe(false);
     expect((r as any).error).toMatch(/not a job file/);
+  });
+});
+
+describe("what Survey sends that Plot reads", () => {
+  it("finds a found Device's Block by library id first, then by names, then by a Category's one Block", async () => {
+    const d = doc();
+    const block = d.stencil.blocks.find((b: any) => b.categoryId)!;
+    const category = d.stencil.categories.find((c: any) => c.id === block.categoryId)!;
+    const withIds = { ...d, stencil: { ...d.stencil, blocks: d.stencil.blocks.map((b: any) => (b.id === block.id ? { ...b, libraryEntryId: "lib-type-1" } : b)) } };
+    expect(blockForItem(withIds, { library: { typeEntryId: "lib-type-1", typeName: "Something else" } })?.id).toBe(block.id);
+    expect(blockForItem(d, { library: { categoryName: category.name, typeName: block.name } })?.id).toBe(block.id);
+    expect(blockForItem(d, { library: { categoryName: "No such Category", typeName: block.name } })).toBeUndefined();
+    const inCategory = d.stencil.blocks.filter((b: any) => b.categoryId === category.id);
+    expect(blockForItem(d, { library: { categoryName: category.name } })?.id).toBe(inCategory.length === 1 ? block.id : undefined);
+  });
+
+  it("draws a pen stroke along its whole path and an ellipse as a closed ring", () => {
+    const d = doc();
+    const sheet = allSheets(d).find((s: any) => s.kind === "plan") ?? allSheets(d)[0]!;
+    const page = { pageId: "B01", widthPt: 2592, heightPt: 1728 };
+    const pen = markupShape(sheet, page, { kind: "markup", shape: "pen", pageId: "B01", points: [{ x: 0.2, y: 0.2 }, { x: 0.25, y: 0.22 }, { x: 0.3, y: 0.2 }] }, "p1")!;
+    expect(pen.geom.kind).toBe("pen");
+    expect((pen.geom as any).points).toHaveLength(3);
+    const ring = markupShape(sheet, page, { kind: "markup", shape: "ellipse", pageId: "B01", points: [{ x: 0.2, y: 0.2 }, { x: 0.4, y: 0.3 }] }, "e1")!;
+    expect(ring.geom).toMatchObject({ kind: "polyline", closed: true });
   });
 });
 
