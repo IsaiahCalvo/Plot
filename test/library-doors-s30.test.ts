@@ -43,8 +43,9 @@ describe("library door Typicals A11, A12, A13", { timeout: 120000 }, () => {
     expect(devices.find((r) => r.Item === "A11")?.["Part Number"]).toBe("TD33");
     expect(devices.find((r) => r.Item === "A12")?.Manufacturer).toBe("ButterflyMX");
     const a13 = (await bom("Parts")).filter((r) => (r.Item ?? "").split(", ").includes("A13"));
-    // The reader names the Device and is bought on its Devices row, not again under Parts (Greenwich PD gap 2).
-    expect(a13.map((r) => r.Description).sort()).toEqual(["Junction Box (by others)"]);
+    // The reader names the Device and is bought on its Devices row, not again under Parts (Greenwich PD gap 2);
+    // its AD34 takes the back plate Verkada sells apart (KAL-699 gap 10).
+    expect(a13.map((r) => r.Description).sort()).toEqual(["AD34 Single Gang Anodized Aluminum Backplate", "Junction Box (by others)"]);
     expect(devices.find((r) => r.Item === "A13")?.["Part Number"]).toBeTruthy();
   });
 });
