@@ -22,7 +22,7 @@ import { pickedFloorArea, pickFloorArea } from "./floor-area-layer.ts";
  * capture phase, ahead of the desk's own, and act only on an area's own parts.
  */
 
-type Live = { id: string; handle: string | null; downX: number; downY: number; from: { xIn: number; yIn: number }; box: AreaBox; now: AreaBox; moved: boolean };
+type Live = { id: string; handle: string | null; downX: number; downY: number; from: { xIn: number; yIn: number }; box: AreaBox; now: AreaBox; moved: boolean; fixed: boolean };
 
 let live: Live | null = null;
 
@@ -86,7 +86,7 @@ function resized(live: Live, at: { xIn: number; yIn: number }, event: PointerEve
 }
 
 function onMove(event: PointerEvent): void {
-  if (!live) return;
+  if (!live || live.fixed) return;
   if (!live.moved && Math.hypot(event.clientX - live.downX, event.clientY - live.downY) < DRAG_START_PX) return;
   const sheet = openSheet();
   const at = sheet ? planPoint(sheet, event.clientX, event.clientY) : null;
@@ -102,6 +102,7 @@ function onMove(event: PointerEvent): void {
 }
 
 function stop(): void {
+  document.querySelectorAll(".floor-area .is-pressed").forEach((node) => node.classList.remove("is-pressed"));
   window.removeEventListener("pointermove", onMove, true);
   window.removeEventListener("pointerup", onUp, true);
   window.removeEventListener("pointercancel", onCancel, true);
@@ -116,8 +117,15 @@ function onUp(): void {
   frame?.classList.remove("is-lifted");
   if (frame) showKitSize(frame, null);
   const sheet = openSheet();
-  if (!was.moved || !sheet) return;
-  send(editAreaAction(sheet, was.id, was.now), was.handle ? "Floor area resized" : "Floor area moved");
+  if (!sheet) return;
+  if (!was.moved) {
+    if (pickedFloorArea() !== was.id) pickFloorAreaAndShow(was.id);
+    return;
+  }
+  pickFloorArea(was.id);
+  const action = editAreaAction(sheet, was.id, was.now);
+  if (action) send(action, was.handle ? "Floor area resized" : "Floor area moved");
+  else repaintApp.peek()?.();
 }
 
 function onCancel(): void {
@@ -151,12 +159,13 @@ function onPointerDown(event: PointerEvent): void {
   if (!sheet || !area) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  if (pickedFloorArea() !== id) pickFloorAreaAndShow(id);
-  if (area.viewId) return;
+  // The pick lands on release, as a click does, so the press keeps its own look until then. The press is
+  // prevented (the desk must not see it), so the browser sets no :active: the part wears is-pressed instead.
+  part.classList.add("is-pressed");
   const from = planPoint(sheet, event.clientX, event.clientY);
   if (!from) return;
   const box = { xIn: area.xIn, yIn: area.yIn, widthIn: area.widthIn, heightIn: area.heightIn };
-  live = { id, handle: part.dataset.floorAreaResize ?? null, downX: event.clientX, downY: event.clientY, from, box, now: box, moved: false };
+  live = { id, handle: part.dataset.floorAreaResize ?? null, downX: event.clientX, downY: event.clientY, from, box, now: box, moved: false, fixed: Boolean(area.viewId) };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("pointercancel", onCancel, true);
@@ -170,7 +179,8 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
   const id = pickedFloorArea();
-  if (!id || live || isTextEntryTarget(event.target) || event.altKey) return;
+  // A box picker that is out (a new area, a new view) owns Esc.
+  if (!id || live || isTextEntryTarget(event.target) || event.altKey || document.querySelector(".floor-area-picker, .enlarged-plan-picker")) return;
   const sheet = openSheet();
   const area = sheet ? areaOf(sheet, id) : undefined;
   if (!sheet || !area || !frameOf(id)) return;
