@@ -54,6 +54,9 @@ Read 2026-11-16. The owner's rule: Plot's defaults come from what Eastern DataCo
 | Each TD33 buys its angle mount | Pinelands, Paterson, Kent Place, Somerset, OLSS and more calcs |
 | In and out readers at one door: one door licence | Hardyston calc (27, not 39); Haledon |
 | Takeover door (reader swap) buys only the reader and licence | Pinelands 161, Hardyston 129, Gaming Labs 90 |
+| A Door Block with a reader on each side is one door; the second reader reads out on its own port (KAL-686) | Lopatcong MS layout ("a reader on both sides of the door", one door); Haledon 98 and Hardyston 129 in and out pairs. Readers typed with two other door names stay apart; Issue says how to join them. |
+| On separate sites each Building's first closet is its own MDF; a campus keeps one (KAL-686) | Amity reports (each school's "MDF/IDF" head-end room); Somers Point 148 and Gaming Labs 90 designs number each building's closets from 1 again |
+| A classroom station homes to its own Building's head end and bridge (KAL-686) | Amity (each school its own Nyquist head end); same rule as KAL-672's homing |
 | Two or more Verkada hubs on a panel buy an AL175ULX | Norwood calc (AL175UL per hub closet); Verkada: never daisy-chain power from a door port |
 | i-PRO 802.3bt camera takes WJ-PU201P | i-PRO datasheet (Randolph, job 159) |
 | Verkada licences: camera, door, intercom, desk station, viewing station, sensor, alarm site, Command Connector channel; new AX11, BZ11, GC31-E | Verkada, Manage your licenses (help.verkada.com), plus the calcs named in `licences-by-maker.md` |
@@ -94,6 +97,7 @@ Read again against the gap logs, the calcs they quote, and the makers' words. Ch
 | Question | What the jobs show |
 | --- | --- |
 | Exterior CH63-E / CP63-E injector: 90 W (ACC-POE-90W-NA) or 60 W high surge (ACC-POE-60WHS-NA)? | Split. 90 W: Varisco, Cape May, Fuel One calcs. 60 W HS: GFP Haven, Lodi calcs. Plot keeps the 60 W HS for now. Verkada's CH63-E datasheet (read 2026-11-17) does not settle it: the camera's input is "IEEE 802.3bt Type 3 PoE++" and it draws at most 51.0 W (below 14 °F, IR on), so a 60 W Type 3 injector powers it; the same sheet lists only the 90 W injectors as its recommended accessory, and those are marked "Indoor". Both work, so the pick is EDC's (cost, stock, surge). |
+| A reader run past 250 ft: add a small controller near the door, or heavier reader wire? (KAL-686) | Split. Lopatcong MS: EDC put an AC12 in C125 by the far gym door. Hillsdale 12: EDC's design ran the gym-wing doors 365 to 375 ft to IDF 1 with no flag; the rebuilder chose 18 AWG reader wire (Verkada: 500 ft). South Amboy 20: far takeover doors keep their existing wiring. Plot keeps the warning ("land it on a panel nearer the door") and buys nothing. |
 | Which PoE++ extender does EDC stock? | No EDC calc buys one. Plot uses TRENDnet TPE-P521ES (PoE+) and TI-BE200 (PoE++), both picked by rebuilders. |
 
 ### Settled from the makers' documents (KAL-606 round 3, 2026-11-17)
