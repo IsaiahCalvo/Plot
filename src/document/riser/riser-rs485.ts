@@ -19,6 +19,26 @@ export function isRs485Backbone(backbone: Pick<Backbone, "id">): boolean {
 
 const isAcp = (host: HomeHost, device: Device): boolean => findBlock(host.stencil, device.blockId)?.figure === "acp";
 
+/**
+ * The controller ACP a subpanel enclosure's MR52s run on: the ACP its Panel field names, when that one is not a
+ * subpanel itself (one step only, as the panel build reads it). Null for any other Device.
+ */
+export function subpanelController(host: Pick<HomeHost, "devices" | "stencil">, sub: Device): Device | null {
+  if (isOffJob(sub) || !isAcp(host as HomeHost, sub)) return null;
+  const panels = (host.devices as readonly Device[]).filter((device) => !isOffJob(device) && isAcp(host as HomeHost, device));
+  const named = deviceField(sub, "panel").trim().toLowerCase();
+  const head = named ? panels.find((one) => one.id !== sub.id && one.name.toLowerCase() === named) : undefined;
+  if (!head || panels.some((one) => one.id !== head.id && one.name.toLowerCase() === deviceField(head, "panel").trim().toLowerCase())) return null;
+  return head;
+}
+
+/** True when a subpanel's RS-485 rides the riser between its closet and its controller's (rs485Links draws it). */
+export function rs485OnRiser(host: HomeHost, sub: Device, head: Device): boolean {
+  const from = deviceHome(host, head)?.closet.id;
+  const to = deviceHome(host, sub)?.closet.id;
+  return !!from && !!to && from !== to;
+}
+
 export function rs485Links(host: HomeHost & { readonly cableTypes: readonly CableType[] }, plan: ClosetPlan): Backbone[] {
   if (plan.closets.length < 2) return [];
   const devices = host.devices as readonly Device[];
@@ -26,13 +46,10 @@ export function rs485Links(host: HomeHost & { readonly cableTypes: readonly Cabl
   const g1 = cableTypeByCode(host.cableTypes, "G1");
   const links = new Map<string, { a: string; b: string; pairs: [string, string][] }>();
   for (const sub of panels) {
-    const named = deviceField(sub, "panel").trim().toLowerCase();
-    const head = named ? panels.find((one) => one.id !== sub.id && one.name.toLowerCase() === named) : undefined;
-    // One step only, as the panel build reads it: a controller that is itself a subpanel enclosure runs nothing.
-    if (!head || panels.some((one) => one.id !== head.id && one.name.toLowerCase() === deviceField(head, "panel").trim().toLowerCase())) continue;
-    const from = deviceHome(host, head)?.closet.id;
-    const to = deviceHome(host, sub)?.closet.id;
-    if (!from || !to || from === to) continue;
+    const head = subpanelController(host, sub);
+    if (!head || !rs485OnRiser(host, sub, head)) continue;
+    const from = deviceHome(host, head)!.closet.id;
+    const to = deviceHome(host, sub)!.closet.id;
     const key = `${from}|${to}`;
     const link = links.get(key) ?? { a: from, b: to, pairs: [] };
     link.pairs.push([head.name, sub.name]);

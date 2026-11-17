@@ -14,6 +14,7 @@ import { homeClosetOf } from "./closets.ts";
 import { buildingsWithNoCloset } from "./building-homes.ts";
 import { cableTag, deviceTypical, endText, findEquipment, portCountOf, wiringCablesOf } from "./resolve.ts";
 import { isDataType } from "./slots.ts";
+import { subpanelController } from "../riser/riser-rs485.ts";
 import { closetsOf, equipmentOf, PATCH_SLOT, runsOf, type CableRun, type RunEnd } from "./types.ts";
 
 export type { CheckHost, FindingLabel, ModelFinding } from "./check-refs.ts";
@@ -247,6 +248,8 @@ export function unrunDataCables(host: CheckHost, devices: ReadonlyMap<string, De
     // A cable list of its own has its runs, which checkRuns reads.
     if (device.cable || !isWork(device) || withRun.has(device.id) || isVoiceLink(device)) continue;
     if (farEndRadio(host as unknown as Parameters<typeof farEndRadio>[0], device) !== null) continue;
+    // A subpanel enclosure's MR52s run on RS-485 to their controller, never a switch (Linden, job 173 gap 3).
+    if (subpanelController(host as never, device)) continue;
     const spec = deviceTypical(host, device)?.defaultCable ?? (findBlock(host.stencil, device.blockId)?.figure === "acp" ? { kind: "list" as const, items: host.cableTypes.filter((type) => type.code.toUpperCase() === "A1").map((type) => ({ cableTypeId: type.id, count: 1 })) } : undefined);
     if (spec?.kind !== "list") continue;
     const type = spec.items.map((item) => findCableType(host.cableTypes, item.cableTypeId)).find((one) => isDataType(one) && !isExistingCable(one));

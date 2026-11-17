@@ -17,6 +17,7 @@ import { reconcilePages } from "./recipes/reconcile.ts";
 import { patchingExcelKeys, sortPatchingLines, type PatchingPrintKey } from "./patching-print.ts";
 import { isDataType, patchRunOf, portViewOfEnd, runsOfDevice } from "./links/index.ts";
 import type { SlotHost } from "./links/slots.ts";
+import { subpanelController } from "./riser/riser-rs485.ts";
 
 export const PATCHING_SECTION = "D";
 export const PATCHING_SECTION_TITLE = "Schedules";
@@ -358,6 +359,8 @@ function sortedIpDevices(document: Pick<PatchingHost, "stencil" | "devices">): D
   return document.devices
     // EDC patches its own work: an existing or demolished Device has no row (device-status.ts, ruling 2026-10-07).
     .filter((device) => (hasPatchingRow(document.stencil, device) || isLensIpExpansion(document.devices, device)) && isWork(device))
+    // A subpanel enclosure's MR52s talk RS-485 to their controller and take no switch port (Linden, job 173 gap 3).
+    .filter((device) => !subpanelController(document as never, device))
     .slice()
     .sort((left, right) => {
       if (left.buildingFloor !== right.buildingFloor) {

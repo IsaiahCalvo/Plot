@@ -18,6 +18,7 @@ import { deviceTypical } from "../view-cone-resolve.ts";
 import type { RiserData } from "../closets.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import { closetText, homeClosetOf, panelsInCloset } from "./where.ts";
+import { rs485OnRiser, subpanelController } from "../riser/riser-rs485.ts";
 
 /**
  * The shared shape of the set's schedules (door hardware and access, camera,
@@ -144,7 +145,16 @@ export function bubbleCable(host: SetScheduleHost, device: Device): CableSpec {
   if (own) return own;
   // A panel on the plan runs its own network cable to the closet switch, as its wall box counts a drop
   // (St Leos gap 2: only a typed A1 put it on the Cable Schedule and the BOM). An existing panel's is there.
-  const network = blockOf(host, device)?.figure === "acp" && isWork(device) ? host.cableTypes.find((type) => type.code.toUpperCase() === "A1") : undefined;
+  const acp = blockOf(host, device)?.figure === "acp" && isWork(device);
+  // A subpanel enclosure holds MR52s only: they talk to their controller over RS-485, never the network (Linden,
+  // job 173 gap 3: the new Trove1 read "Not landed" for an A1 it has no use for). Between two closets the riser
+  // carries that RS-485; elsewhere it is the subpanel's own G1 run to its controller.
+  const head = acp ? subpanelController(host as never, device) : null;
+  if (head) {
+    const g1 = host.cableTypes.find((type) => type.code.toUpperCase() === "G1");
+    return g1 && !rs485OnRiser(host as never, device, head) ? { kind: "list", items: [{ cableTypeId: g1.id, count: 1 }] } : { kind: "blank" };
+  }
+  const network = acp ? host.cableTypes.find((type) => type.code.toUpperCase() === "A1") : undefined;
   return network ? { kind: "list", items: [{ cableTypeId: network.id, count: 1 }] } : { kind: "blank" };
 }
 

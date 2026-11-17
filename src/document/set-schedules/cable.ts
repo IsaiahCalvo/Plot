@@ -1,4 +1,4 @@
-import { rs485Links, rs485Words } from "../riser/riser-rs485.ts";
+import { rs485Links, rs485OnRiser, rs485Words, subpanelController } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
@@ -280,6 +280,9 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
     const amp = amplifierOf(host, device);
     return amp ? words.replace(/^amplifier\b/i, amp) : words;
   }
+  // A subpanel enclosure's RS-485 lands on its controller (Linden, job 173 gap 3).
+  const head = !words ? subpanelHead(host, device) : null;
+  if (head) return isExisting(head) ? `${head.name} (existing), field verify` : head.name;
   // A switch home: the switch the Patching Schedule or the closet names. A panel's own network cable
   // (no Typical to name its home) goes to its closet's switch too (St Leos gap 2).
   if (/switch|poe/i.test(words) || (!words && blockOf(host, device)?.figure === "acp")) {
@@ -471,7 +474,8 @@ const TBD_TYPED = "Length to be verified in field";
 function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   // Landed on a Device out on the plan, or patched to one (the Sentry on a solar pole): it terminates
   // there, not in the closet the Device would home to, and measures to it (Camden gap 6).
-  const onDevice = homeDeviceOf(host, device, run);
+  // A subpanel enclosure's RS-485 runs to its controller and measures to it, as a pole's run to its solar unit.
+  const onDevice = homeDeviceOf(host, device, run) ?? subpanelHead(host, device);
   if (onDevice) {
     const location = deviceField(onDevice, "location").trim();
     const measured = run?.lengthFt === undefined ? deviceHomeFeet(host, device, onDevice) : null;
@@ -628,6 +632,15 @@ function lensInputHead(host: SetScheduleHost, device: Device): Device | null {
 function lensLanding(host: SetScheduleHost, device: Device) {
   if (!isStrobe(lensRole(host, device))) return null;
   return lensLandings(() => lensDevices(host), host.devices).get(device.id) ?? null;
+}
+
+/**
+ * The controller a subpanel enclosure's own RS-485 run goes to: a Trove of MR52s out on the plan, wired from the old
+ * Trove (Linden, job 173 gap 3). Null between two closets, where the riser carries the run, and for anything else.
+ */
+function subpanelHead(host: SetScheduleHost, device: Device): Device | null {
+  const head = subpanelController(host as never, device);
+  return head && !rs485OnRiser(host as never, device, head) ? head : null;
 }
 
 /**
