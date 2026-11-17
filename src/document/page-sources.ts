@@ -1,5 +1,6 @@
 import type { PlotDocument } from "./model.ts";
 import { isDeviceHidden } from "./layers.ts";
+import { partSpotsOn } from "./part-spots.ts";
 import { plural } from "./tables/spec.ts";
 import { customKind, customPageOf } from "./tables/custom.ts";
 import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
@@ -283,12 +284,17 @@ function sheetSources(doc: PlotDocument, sheet: Sheet): PageSources {
   const here = placedHere.length;
   // Blocks on a hidden Layer are still on the Page; say how many do not show.
   const hidden = placedHere.filter((device) => isDeviceHidden(sheet.layerStates, device)).length;
+  const spots = partSpotsOn(doc.devices, sheet.id).length;
   return {
     recipe: "plan",
     generated: false,
     heading: "Your Page",
     lead: "You draw this plan. Plot reads its Blocks into the riser, schedules and details.",
-    from: [{ label: "Blocks", words: here ? `${here} on this Page${hidden ? `, ${hidden} hidden` : ""}` : "None yet" }],
+    // A roof plan holds parts of Devices placed elsewhere (part-spots.ts: Black Horse Pike's donor antennas), not Blocks.
+    from: [
+      { label: "Blocks", words: here ? `${here} on this Page${hidden ? `, ${hidden} hidden` : ""}` : "None yet" },
+      ...(spots > 0 ? [{ label: "Parts", words: `${plural(spots, "part")} of Blocks on other Pages` }] : []),
+    ],
     hint: "Double-click the plan to work in it.",
   };
 }
