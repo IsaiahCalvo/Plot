@@ -1,4 +1,7 @@
 import type { CalibrateDrawingScaleInput, Sheet, Underlay } from "../document/model.ts";
+import { PLAN_SNAP_KIND } from "../document/snap.ts";
+import { isSnapKindOn } from "../document/snap-curves.ts";
+import { warmPlanLines } from "./underlay-vector-cache.ts";
 import type { CalibrateSession } from "./calibrate-ui.ts";
 import { paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -336,6 +339,7 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
     host.replaceChildren();
     return;
   }
+  if (isSnapKindOn(PLAN_SNAP_KIND)) warmPlanLines(underlay);
   const key = underlayPaintKey(underlay);
   const existing = host.querySelector<HTMLElement>("[data-underlay]");
   if (existing?.dataset.underlayKey === key) {
