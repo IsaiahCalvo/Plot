@@ -43,7 +43,9 @@ function flow(tables: readonly Table[], rows: number, columns: number): Table[][
     for (let at = 0, part = 0; at < Math.max(1, t.rows.length); part += 1) {
       const take = Math.max(1, rows - 3);
       const slice = t.rows.slice(at, at + take);
-      pieces.push({ table: { ...t, title: part === 0 ? t.title : `${t.title} (continued)`, rows: slice, foot: at + take >= t.rows.length ? t.foot : undefined }, size: slice.length + 3 + (t.foot ? 2 : 0) });
+      // A continued table keeps each row's grid key with it (draw-kit.ts, `TableCells`).
+      const cells = t.cells ? { ...t.cells, ...(t.cells.rows ? { rows: t.cells.rows.slice(at, at + take) } : {}), ...(t.cells.devices ? { devices: t.cells.devices.slice(at, at + take) } : {}) } : undefined;
+      pieces.push({ table: { ...t, title: part === 0 ? t.title : `${t.title} (continued)`, rows: slice, foot: at + take >= t.rows.length ? t.foot : undefined, ...(cells ? { cells } : {}) }, size: slice.length + 3 + (t.foot ? 2 : 0) });
       at += take;
     }
   }

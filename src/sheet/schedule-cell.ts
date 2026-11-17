@@ -13,6 +13,8 @@ import { typicalCode } from "../document/typicals.ts";
 import { cellKindOf, gridViewOf, type GridColumnKey } from "./schedule-grid-map.ts";
 import type { FieldKind } from "../shell/field-kinds.ts";
 import { CAMERA_PRINT_WHY } from "../document/tables/camera.ts";
+import type { OpenScheduleKind } from "../document/schedule.ts";
+import { drawnPrintedRows } from "./schedule-drawn.ts";
 
 /**
  * A cell of a printed schedule, found under the pointer (Isaiah, 2026-11-16:
@@ -24,7 +26,8 @@ import { CAMERA_PRINT_WHY } from "../document/tables/camera.ts";
 
 /** One printed row on this Sheet: where it sits, in Viewport inches, and the grid row it is. */
 export type PrintedRow = {
-  readonly kind: SetScheduleKind;
+  /** The grid the row is; blank for a drawn table no grid holds (an H Page's Power Budget). */
+  readonly kind: OpenScheduleKind | "";
   /** The grid's row key ("id", "id#2", a Cable Type's id); blank when the row writes nothing (a backbone). */
   readonly rowKey: string;
   readonly deviceIds: readonly string[];
@@ -35,6 +38,8 @@ export type PrintedRow = {
   readonly y: number;
   readonly h: number;
   readonly typePt: number;
+  /** Where the words of a row no grid holds come from. */
+  readonly why?: string;
 };
 
 /** One printed cell: its row, its column by place, and its box in Viewport inches. */
@@ -57,7 +62,7 @@ function keysOf(doc: PlotDocument, kind: SetScheduleKind): Map<readonly string[]
   return new Map(flat.map((row, index) => [row.deviceIds, row.target ?? (row.deviceIds[0] ? keys[index]! : "")] as const));
 }
 
-/** Every printed row this Sheet shows, its own schedule's and those that share it, top to bottom. */
+/** Every printed row this Sheet shows: its own schedule's and those that share it, top to bottom, then the tables a G or H Page draws. */
 export function printedRows(doc: PlotDocument, sheet: Sheet): PrintedRow[] {
   const out: PrintedRow[] = [];
   for (const block of setScheduleBlocks(doc, sheet)) {
@@ -81,7 +86,7 @@ export function printedRows(doc: PlotDocument, sheet: Sheet): PrintedRow[] {
       y += line.h;
     });
   }
-  return out;
+  return [...out, ...drawnPrintedRows(doc, sheet)];
 }
 
 function cellOf(row: PrintedRow, col: number): PrintedCell | null {
@@ -92,14 +97,15 @@ function cellOf(row: PrintedRow, col: number): PrintedCell | null {
 
 /** The printed cell under a point in Viewport inches, or null (a title, a header, a band, a gap). */
 export function printedCellAt(doc: PlotDocument, sheet: Sheet, x: number, y: number): PrintedCell | null {
-  const row = printedRows(doc, sheet).find((one) => y >= one.y && y < one.y + one.h);
+  // By its box: an H Page can draw two tables side by side.
+  const row = printedRows(doc, sheet).find((one) => y >= one.y && y < one.y + one.h && x >= (one.lefts[0] ?? 0) && x < (one.lefts.at(-1) ?? 0) + (one.widths.at(-1) ?? 0));
   if (!row) return null;
   const col = row.lefts.findIndex((left, index) => x >= left && x < left + (row.widths[index] ?? 0));
   return col < 0 ? null : cellOf(row, col);
 }
 
 /** The same cell found again after a repaint: by schedule, row key and column key. */
-export function printedCellOf(doc: PlotDocument, sheet: Sheet, kind: SetScheduleKind, rowKey: string, columnKey: string): PrintedCell | null {
+export function printedCellOf(doc: PlotDocument, sheet: Sheet, kind: OpenScheduleKind | "", rowKey: string, columnKey: string): PrintedCell | null {
   const row = printedRows(doc, sheet).find((one) => one.kind === kind && one.rowKey === rowKey && rowKey);
   if (!row) return null;
   return cellOf(row, row.columns.findIndex((column) => column.key === columnKey));
@@ -108,7 +114,7 @@ export function printedCellOf(doc: PlotDocument, sheet: Sheet, kind: SetSchedule
 /** What a double-click on a printed cell does. */
 export type CellPlan =
   /** Type here: the grid's own cell, by its row key and column key. */
-  | { readonly mode: "edit"; readonly kind: SetScheduleKind; readonly rowKey: string; readonly key: GridColumnKey; readonly value: string; readonly title: string; readonly picks?: readonly string[]; readonly fieldKind: FieldKind | null }
+  | { readonly mode: "edit"; readonly kind: OpenScheduleKind; readonly rowKey: string; readonly key: GridColumnKey; readonly value: string; readonly title: string; readonly picks?: readonly string[]; readonly fieldKind: FieldKind | null }
   /** Plot works it out: say from where, and offer to open that. */
   | { readonly mode: "source"; readonly title: string; readonly words: string; readonly go: PageGo | null; readonly button: string }
   /** No cell to land on (a row that writes nothing): the table opens. */
@@ -119,7 +125,7 @@ function sourceOf(doc: PlotDocument, cell: PrintedCell, why: string | undefined,
   const device = doc.devices.find((one) => one.id === cell.row.deviceIds[0]);
   const words = why ?? "Plot works this out from the job.";
   // The Bill of Materials counts many Blocks into one row: its table is where its loose items are typed.
-  if (cell.row.kind === "bom" || !device) return { mode: "source", title, words, go: { kind: "schedule", schedule: cell.row.kind }, button: "Open the table" };
+  if (cell.row.kind === "bom" || !device) return cell.row.kind ? { mode: "source", title, words, go: { kind: "schedule", schedule: cell.row.kind }, button: "Open the table" } : { mode: "source", title, words, go: null, button: "" };
   const typical = deviceTypical(doc, device);
   if (typical && /\bTypical\b/.test(words)) {
     const code = typicalCode(typical);
@@ -135,6 +141,8 @@ function sourceOf(doc: PlotDocument, cell: PrintedCell, why: string | undefined,
 export function cellPlan(doc: PlotDocument, cell: PrintedCell): CellPlan {
   const { row, column } = cell;
   const title = column.header;
+  // A drawn table no grid holds (Power Budget, Battery Standby): Plot's words, and where they come from.
+  if (!row.kind) return sourceOf(doc, cell, row.why, title);
   if (!row.rowKey) return { mode: "table" };
   const view = gridViewOf(doc, row.kind);
   const col = view.columns.findIndex((one) => one.printKey === column.key);

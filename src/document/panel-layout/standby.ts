@@ -117,14 +117,19 @@ export function hoursText(hours: number): string {
 export const STANDBY_HEAD = ["Backs", "Batteries", "Load at 12 VDC", "Standby at This Load"] as const;
 export const STANDBY_FOOT = "Standby is the batteries' energy over the load with every part drawing, and nothing off for supply losses, age or cold. Check it against the hours the spec asks. * as above.";
 
+/** Where Battery Standby's words come from: no grid holds them, so a double-click says so (draw-kit.ts, `TableCells`). */
+export const STANDBY_WHY = "Plot works this out from the panel's batteries and the load on its supplies. Change the panel's Model or its doors to change it.";
+
 export function standbyTable(build: PanelBuild): Table | null {
   const rows = standbyRows(build);
-  if (rows === null) return { title: "Battery Standby", head: [...STANDBY_HEAD], rows: [["", "Plot can't tell which supply each battery backs here", "", "Not worked out"]] };
+  const cells = (count: number) => ({ kind: "", keys: [], why: STANDBY_WHY, devices: Array.from({ length: count }, () => [build.panel.device.id]) });
+  if (rows === null) return { title: "Battery Standby", head: [...STANDBY_HEAD], rows: [["", "Plot can't tell which supply each battery backs here", "", "Not worked out"]], cells: cells(1) };
   if (rows.length === 0) return null;
   return {
     title: "Battery Standby",
     head: [...STANDBY_HEAD],
     rows: rows.map((row) => [row.set.supplies.join(", "), batteriesText(row.set.batteries), row.loadMa > 0 ? `${mAText(row.loadMa)}${row.estimate ? "*" : ""}` : "", row.hours === null ? row.why ?? "" : `${hoursText(row.hours)}${row.estimate ? "*" : ""}`]),
     foot: STANDBY_FOOT,
+    cells: cells(rows.length),
   };
 }

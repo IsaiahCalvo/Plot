@@ -2,7 +2,7 @@ import { typicalSheetOf } from "../detail-sheets.ts";
 import type { PlotDocument } from "../model.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { h01Detail } from "../panel-layout/pages.ts";
-import { boardRows, distributionRows, supplyRows } from "../panel-layout/schedules.ts";
+import { BOARD_KEYS, DISTRIBUTION_KEYS, SUPPLY_KEYS, boardRows, distributionRows, supplyRows } from "../panel-layout/schedules.ts";
 import { plural, rowKeys, type ColumnSpec, type TableRow, type TableSpec } from "./spec.ts";
 
 /**
@@ -32,9 +32,10 @@ export const BOARD_COLUMNS: readonly ColumnSpec[] = [
   col("notes", "Notes", 1.6),
 ];
 
-const BOARD = ["location", "enclosure", "name", "part", "detail", "poweredBy", "output", "address", "notes"];
-const SUPPLY = ["location", "enclosure", "name", "part", "detail", "voltage", "fire", "settings", "notes"];
-const DISTRIBUTION = ["location", "enclosure", "name", "part", "detail", "poweredBy", "fire", "settings", "notes"];
+// The H01 tables' columns by key, the same lists that map a printed cell to this grid (panel-layout/schedules.ts).
+const BOARD = BOARD_KEYS;
+const SUPPLY = SUPPLY_KEYS;
+const DISTRIBUTION = DISTRIBUTION_KEYS;
 
 /** H01's printed row, its cells moved under this table's columns. */
 function spread(cells: readonly string[], keys: readonly string[]): string[] {
