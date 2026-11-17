@@ -11,6 +11,7 @@ import { HEIGHTS_COMMANDS } from "./commands-heights.ts";
 import { CLOSET_COMMANDS } from "./commands-closet.ts";
 import { RISER_COMMANDS } from "./commands-riser.ts";
 import { PATHWAY_COMMANDS } from "./commands-pathway.ts";
+import { PATH_ARRAY_COMMANDS } from "./commands-path-array.ts";
 import { SCHEDULE_COMMANDS } from "./commands-schedule.ts";
 import { TABLE_COMMANDS } from "./commands-table.ts";
 import { FRONT_COMMANDS } from "./commands-front.ts";
@@ -49,6 +50,7 @@ export const COMMANDS: readonly Command[] = [
   ...NOTES_COMMANDS,
   ...NOTES_LIBRARY_COMMANDS,
   ...DEVICE_COMMANDS,
+  ...PATH_ARRAY_COMMANDS,
   ...DEVICE_NOTE_COMMANDS,
   ...STROBE_TYPICAL_COMMANDS,
   ...TYPICAL_COMMANDS,

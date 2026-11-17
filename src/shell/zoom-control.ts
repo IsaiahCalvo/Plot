@@ -1,7 +1,7 @@
 import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
 import { isPolarLock } from "../sheet/draw-ui.ts";
 import { slot } from "./paint-slots.ts";
-import type { SnapKind } from "../document/snap.ts";
+import { PLAN_SNAP_KIND, type SnapKind } from "../document/snap.ts";
 import { isSnapKindOn } from "../document/snap-curves.ts";
 import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomChoice } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
@@ -129,6 +129,7 @@ function snapHtml(): string {
       <div class="popover flyout strip-menu snap-menu" role="menu" aria-label="Snap" ${open ? "" : "hidden"}>
         <p class="menu-group">Snap to</p>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${icon("check", 14)}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-kind="${PLAN_SNAP_KIND}" aria-checked="${isSnapKindOn(PLAN_SNAP_KIND)}" data-tip="Snap to the walls and doors a CAD-made PDF plan draws. A scanned plan has none." data-tip-side="left">${icon("check", 14)}<span>Floor plan lines</span></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${icon("check", 14)}<span>Lock to 45°</span></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-object-track-toggle aria-checked="${track.objectTrack}">${icon("check", 14)}<span>Snap tracking</span><kbd>${keyText("object-track")}</kbd></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-track-toggle aria-checked="${track.polarTrack}">${icon("check", 14)}<span>Polar tracking</span><kbd>${keyText("polar-track")}</kbd></button>

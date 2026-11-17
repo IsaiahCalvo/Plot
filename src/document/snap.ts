@@ -17,6 +17,8 @@ import { isLayerHidden, isDeviceHidden } from "./layers.ts";
 import { deviceBox, geomSegments, rectCorners, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { curveSnapCandidates, deferredTangentAt, isSnapKindOn } from "./snap-curves.ts";
+import { planLinesNear, type PlanSnapGeom, type PlanVectors } from "./underlay-vectors.ts";
+import type { Underlay } from "./underlay.ts";
 
 /**
  * AutoCAD's object snaps (Autodesk Help, "Object Snap Tab (Drafting Settings Dialog Box)"). Extension and
@@ -290,6 +292,28 @@ function kindCounts(kind: SnapKind): boolean {
   return override ? override === kind : isSnapKindOn(kind);
 }
 
+/**
+ * The floor plan's own lines (underlay-vectors.ts), read in the browser and handed in by
+ * `sheet/underlay-vector-cache.ts`: null while a page is still being read, or for a scan.
+ */
+export type PlanLineSource = (sheet: Sheet) => { readonly vectors: PlanVectors; readonly underlay: Underlay } | null;
+let planSource: PlanLineSource | null = null;
+
+export function setPlanLineSource(source: PlanLineSource | null): void {
+  planSource = source;
+}
+
+/** The "Floor plan lines" switch in the Snap menu; kept with the snap marks he turned off. */
+export const PLAN_SNAP_KIND = "plan";
+
+function planGeomFor(sheet: Sheet, cursor: Point, aperture: number): PlanSnapGeom | null {
+  if (!planSource || !isSnapKindOn(PLAN_SNAP_KIND)) return null;
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || underlay.source.kind !== "pdf" || isLayerHidden(sheet.layerStates, underlay.layerId)) return null;
+  const found = planSource(sheet);
+  return found && found.underlay.source === underlay.source ? planLinesNear(found.vectors, underlay, cursor, aperture) : null;
+}
+
 /** A locked direction: the new segment runs from `from` along `angleRad`. */
 export type SnapAxis = { readonly from: Point; readonly angleRad: number };
 
@@ -313,7 +337,8 @@ export function snapPoint(input: {
   }
   if (override === "none") return cycled([]);
   const mode = input.deviceSnap ?? "all";
-  let hits = mode === "all" ? snapHits(input, geometryForSnap(input)) : snapHits(input, geometryForSnap({ sheet: input.sheet, devices: [] }));
+  const plan = planGeomFor(input.sheet, input.cursor, apertureInches(input.zoom ?? 1));
+  let hits = mode === "all" ? snapHits(input, geometryForSnap(input), plan) : snapHits(input, geometryForSnap({ sheet: input.sheet, devices: [] }), plan);
   if (hits.length === 0 && mode === "last") hits = snapHits(input, geometryForSnap({ sheet: { ...input.sheet, shapes: [] }, devices: input.devices }));
   return cycled(hits);
 }
@@ -371,6 +396,7 @@ function axisCrossing(axis: SnapAxis, seg: SnapSegment): Point | null {
 function snapHits(
   input: { cursor: Point; from?: Point | null; zoom?: number; axis?: SnapAxis | null; deferTangent?: boolean },
   geom: ReturnType<typeof geometryForSnap>,
+  plan: PlanSnapGeom | null = null,
 ): SnapHit[] {
   const aperture = apertureInches(input.zoom ?? 1);
   const hits: SnapHit[] = [];
@@ -457,6 +483,8 @@ function snapHits(
     consider("nearest", on);
   }
 
+  if (plan) planHits(plan, geom, input, aperture, axis, consider);
+
   hits.sort((left, right) => PRIORITY[left.kind] - PRIORITY[right.kind] || left.distance - right.distance);
   // An Endpoint that ends a line carries the ways it runs on, so resting there starts an Extension.
   for (let i = 0; i < hits.length; i += 1) {
@@ -471,4 +499,43 @@ function snapHits(
     hits.splice(at < 0 ? hits.length : at, 0, { kind: "tangent", point: deferred.point, distance: distance(deferred.point, input.cursor), tangentTo: deferred.circle });
   }
   return hits;
+}
+
+/**
+ * The floor plan's lines under the pointer: their ends, middles, crossings (with each other and with
+ * what he drew), feet and nearest points. Only the few pieces in reach take part, so a 100,000-line
+ * architect's set costs a pointer move no more than a small drawing does.
+ */
+function planHits(
+  plan: PlanSnapGeom,
+  geom: ReturnType<typeof geometryForSnap>,
+  input: { cursor: Point; from?: Point | null },
+  aperture: number,
+  axis: SnapAxis | null,
+  consider: (kind: SnapKind, point: Point) => void,
+): void {
+  for (const point of plan.endpoints) consider("endpoint", point);
+  for (const point of plan.midpoints) consider("midpoint", point);
+  const near = geom.segments.filter((seg) => distance(input.cursor, projectOnSegment(input.cursor, seg.a, seg.b).point) <= aperture);
+  for (let i = 0; i < plan.segments.length; i += 1) {
+    const left = plan.segments[i]!;
+    for (let j = i + 1; j < plan.segments.length; j += 1) {
+      const right = plan.segments[j]!;
+      const hit = segmentsIntersect(left.a, left.b, right.a, right.b);
+      if (hit) consider("intersection", hit);
+    }
+    for (const right of near) {
+      const hit = segmentsIntersect(left.a, left.b, right.a, right.b);
+      if (hit) consider("intersection", hit);
+    }
+    if (axis) {
+      const cross = axisCrossing(axis, left);
+      if (cross) consider("intersection", cross);
+    }
+    if (input.from) {
+      const foot = perpendicularFoot(input.from, left.a, left.b);
+      if (foot) consider("perpendicular", foot);
+    }
+    consider("nearest", projectOnSegment(input.cursor, left.a, left.b).point);
+  }
 }
