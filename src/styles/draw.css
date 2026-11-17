@@ -1809,3 +1809,21 @@ html.is-copy-drag * {
   pointer-events: none;
   font-family: var(--font-paper);
 }
+
+/* Letters set into a line, as —C— (letter-line.ts): Helvetica, as print sets them, and blue with the line when
+   it is hovered or picked. The white casing over a Color plan leaves them out. */
+.shape-letters {
+  font-family: Helvetica, Arial, sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+
+.desk[data-tool="select"] .shape-mark:hover .shape-letters,
+.shape-mark.is-prehover .shape-letters,
+.shape-mark.is-selected .shape-letters {
+  fill: var(--select);
+}
+
+.plan-casing .shape-letters {
+  display: none;
+}
