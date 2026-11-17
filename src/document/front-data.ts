@@ -3,7 +3,7 @@ import { deviceSite } from "./closet-homes.ts";
 import { unnamedZones } from "./systems/paging-zones.ts";
 import { abbreviationMeaning, abbreviationsInSet, orderAbbreviations } from "./abbreviations.ts";
 import { blockPlainName, blockWord, isBlockCode, titleWords } from "./block-words.ts";
-import { cellularBlockWord } from "./systems/cellular.ts";
+import { cellularBlockWord, CELLULAR_WORDS } from "./systems/cellular.ts";
 import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
@@ -371,6 +371,9 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
       // A camera always says its kind, side and model, as Schneider names a symbol by what it is: "Fixed camera,
       // interior (CD53)" beside "Bullet camera, exterior (CB53-E)", never a Block's "Verkada CD53" (UI audit 19).
       if (/^camera/.test(parts.id)) return words(key);
+      // A public safety BDA draws the booster's symbol but is no cell signal amplifier (Demarest ERCES, hub job 174).
+      const cell = parts.id === "booster" ? cellularBlockWord(host, block) : null;
+      if (cell && cell !== CELLULAR_WORDS.booster) return cell;
       const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.plotName)) && !horns.get(key);
       if (!plain) return words(key);
       return row.code && row.plotName === row.code ? SYMBOL_WORDS[parts.id] : row.plotName;

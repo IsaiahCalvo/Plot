@@ -1,0 +1,151 @@
+{
+ "code": "M11",
+ "title": "Miscellaneous Type M11 Layout and Wiring",
+ "subtitle": "Splitter, 2-Way",
+ "font": "arial",
+ "leadPart": "SPL",
+ "context": {
+  "kind": "elev",
+  "ceilingIn": 108,
+  "views": [
+   {
+    "caption": "Ceiling Section - Splitter, 2-Way",
+    "mount": "section",
+    "widthIn": 96,
+    "ceilingIn": 108,
+    "roofIn": 132,
+    "scale": 0.020833333333333332,
+    "parts": [
+     "SPL"
+    ],
+    "at": {
+     "SPL": 48
+    },
+    "runs": []
+   }
+  ]
+ },
+ "labelLegend": [
+  "Cable Label:",
+  "yy-Floor Number",
+  "zz-Device Number"
+ ],
+ "parts": [
+  {
+   "id": "SPL",
+   "kind": "splitter",
+   "label": "Splitter, 2-Way",
+   "keyText": "Wilson Connectivity, Splitter, 2-Way, 380-4000 MHz, N-Female, 781001",
+   "productId": "Wilson 781001",
+   "stencil": {
+    "model": "wilson/859119",
+    "view": "front"
+   },
+   "size": {
+    "w": 3.4,
+    "h": 3.54,
+    "d": 0.9
+   },
+   "mount": {
+    "heightIn": 118,
+    "ref": "floor"
+   },
+   "slot": "aboveCeiling",
+   "face": "entry",
+   "terminals": [
+    {
+     "name": "IN",
+     "text": "INPUT",
+     "jack": "n",
+     "role": "data"
+    },
+    {
+     "name": "OUT1",
+     "text": "OUTPUT 1",
+     "jack": "n",
+     "role": "data"
+    },
+    {
+     "name": "OUT2",
+     "text": "OUTPUT 2",
+     "jack": "n",
+     "role": "data"
+    }
+   ],
+   "byOthers": false
+  }
+ ],
+ "cables": [
+  {
+   "id": "IN",
+   "code": "J2",
+   "label": "IN-yy-zz",
+   "from": "SPL",
+   "home": "From the BDA SERVICE Port or the Splitter Before It",
+   "connector": "none",
+   "conductors": []
+  },
+  {
+   "id": "OUT1",
+   "code": "J2",
+   "label": "IN-yy-zz",
+   "from": "SPL",
+   "home": "To Branch 1 (see plan)",
+   "connector": "none",
+   "conductors": []
+  },
+  {
+   "id": "OUT2",
+   "code": "J2",
+   "label": "IN-yy-zz",
+   "from": "SPL",
+   "home": "To Branch 2 (see plan)",
+   "connector": "none",
+   "conductors": []
+  }
+ ],
+ "avLines": [
+  {
+   "cable": "IN",
+   "from": {
+    "part": "SPL",
+    "lands": [
+     "IN"
+    ]
+   },
+   "drops": []
+  },
+  {
+   "cable": "OUT1",
+   "from": {
+    "part": "SPL",
+    "lands": [
+     "OUT1"
+    ]
+   },
+   "drops": []
+  },
+  {
+   "cable": "OUT2",
+   "from": {
+    "part": "SPL",
+    "lands": [
+     "OUT2"
+    ]
+   },
+   "drops": []
+  }
+ ],
+ "deviceOrder": [
+  "SPL"
+ ],
+ "notes": {
+  "heading": "Notes:",
+  "paragraphs": [
+   "1. Coax J2: 1/2 in plenum coax 952003, N-male connectors 970014.",
+   "2. Splitter above the ceiling at the plan spot. Each output starts a branch of the DAS."
+  ]
+ },
+ "cableLabelRule": "IN-yy-zz",
+ "defaultCable": "J2"
+}

@@ -83,10 +83,33 @@ export const CELLULAR_WORDS: Readonly<Record<CellularKind, string>> = {
   panel: "Wall panel antenna",
 };
 
+/** A public safety BDA (ERCES, NFPA 1221 / IFC 510), by Wilson's words: "Public Safety BDA, 700/800 MHz, Class B, UL 2524". */
+const PUBLIC_SAFETY = /public safety|\berces\b|\bul 2524\b|\bnfpa 1221\b/i;
+
+/**
+ * A passive DAS's splitter or branch tap Block (Demarest ERCES, hub job 174): its Typical's lead part is a splitter,
+ * with no amplifier and no antenna. Wilson's RoMBoM calls them "2-Way Splitter" (781001) and "Tap".
+ */
+function passiveWord(typical: Typical | null): string | null {
+  const spec = typical?.wiring;
+  if (!spec || spec.parts.some((part) => part.kind === "amplifier" || part.kind === "serverAntenna")) return null;
+  const lead = spec.parts.find((part) => part.id === spec.leadPart) ?? spec.parts[0];
+  if (lead?.kind !== "splitter") return null;
+  return /\btap\b|coupler/i.test(partWords(lead as PartLike)) ? "Coax tap" : "Coax splitter";
+}
+
 /** The booster's Block word: by its Block's default Typical, else its name; null when it is no cellular Block. */
 export function cellularBlockWord(host: Host, block: Block): string | null {
+  const typical = typicalOf(host, { blockId: block.id, typical: null }, block);
   const kind = cellularKind(host, { blockId: block.id, typical: undefined } as never);
-  return kind ? CELLULAR_WORDS[kind] : null;
+  if (!kind) {
+    const category = block.categoryId ? host.stencil.categories?.find((item) => item.id === block.categoryId) : undefined;
+    return CELL.test(`${category?.name ?? ""} ${block.name}`) ? passiveWord(typical) : null;
+  }
+  // An ERCES head end is no cell signal amplifier (hub job 174): Wilson calls it the Public Safety BDA, a bi-directional amplifier.
+  const amp = typical?.wiring?.parts.find((part) => part.kind === "amplifier") as PartLike | undefined;
+  if (kind === "booster" && PUBLIC_SAFETY.test(`${amp ? partWords(amp) : ""} ${typical?.subtitle ?? ""}`)) return "Public safety bi-directional amplifier";
+  return CELLULAR_WORDS[kind];
 }
 
 /** Parts that stay out in the building: a cable from the amplifier to one of these leaves the closet. */
