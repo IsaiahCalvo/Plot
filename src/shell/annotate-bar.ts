@@ -8,7 +8,8 @@ import { keyText } from "./keymap.ts";
  * The command bar for Dimension and Measure, on the same cards as every other
  * command (Rayon §4): one argument pill above-left, the mode toggles above-right,
  * the prompt bar with Done below. Dimension adds Rayon's Single / Chained,
- * AutoCAD's Baseline, and Plot's Linear / Aligned; Measure has Distance / Area and a Keep as text.
+ * AutoCAD's Baseline, and Plot's Linear / Aligned; Measure has Distance /
+ * Area and a Keep as text.
  *
  * `dimension-ui.ts` binds everything here by its `data-annot-*` names and
  * repaints the prompt, the pill and the readout between full renders.

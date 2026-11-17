@@ -173,11 +173,20 @@ export function installDimensionPanel(): void {
     if (event.key === "Enter" && field instanceof HTMLInputElement && (field.dataset.dimOffset !== undefined || field.dataset.dimWords !== undefined)) {
       event.preventDefault();
       field.blur();
-    } else if (event.key === "Escape" && field instanceof HTMLInputElement && field.dataset.dimWords !== undefined) {
-      field.value = field.dataset.was ?? "";
-      field.blur();
     }
   });
+  // Capture, so the old words are back before any other Esc handler blurs the field and saves.
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      const field = event.target;
+      if (event.key === "Escape" && field instanceof HTMLInputElement && field.dataset.dimWords !== undefined) {
+        field.value = field.dataset.was ?? "";
+        field.blur();
+      }
+    },
+    true,
+  );
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-dim-unlink]") : null;
     const shapeId = button?.dataset.dimShape;
