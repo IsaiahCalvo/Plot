@@ -63,7 +63,8 @@ export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
   // The school's existing PA (Hazlet 1): drawn as it is, existing to remain, with nothing made up for it.
   if (product.id === "amp:existing") {
     const { amps: _guess, ...plain } = PAGING_AMP;
-    return { ...plain, id: "existing-pa", label: "Existing PA", maker: "", description: "Existing paging head end (existing to remain)", partNumber: "", power: "Existing" };
+    // A model typed on it prints as typed (NWR7, blind test 05 gap 2); none, and the box says only that it is existing.
+    return { ...plain, id: "existing-pa", label: "Existing PA", maker: "", description: "Existing paging head end (existing to remain)", partNumber: product.model === "Existing PA" ? "" : product.model, power: "Existing" };
   }
   // The amplifier its own Typical draws keeps that drawing's box and words (Specialty Steel gap 1: a TPU600-G2 head
   // end was drawn as an NQ-A4060-G2 cabinet).

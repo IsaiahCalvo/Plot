@@ -1,5 +1,6 @@
 import path from "node:path";
 import { retrofitHint } from "../document/retrofit-hint.ts";
+import { tieInHint } from "../document/systems/paging-tie-in.ts";
 import { readdirSync, statSync } from "node:fs";
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { inspectPlot, renamePlot } from "../document/plot-store.ts";
@@ -146,6 +147,7 @@ export const JOB_COMMANDS: Command[] = [
       const found = await checkIssuedSet(await renderIssuePdf(settled, { kind: "all" }), settled);
       const small = bool(args, "all") ? found.smallText : found.smallText.slice(0, 20);
       const retrofit = retrofitHint(settled);
+      const tieIn = tieInHint(settled as never);
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
@@ -182,6 +184,8 @@ export const JOB_COMMANDS: Command[] = [
         backbones: { ok: true, ...pickedBackbones(settled) },
         // A retrofit where every access Device is New: a hint, never a fault, since the owner may want all new (KAL-693).
         ...(retrofit ? { existingOrNew: { ok: true, hint: retrofit.text } } : {}),
+        // A speaker-only add-on: a hint, never a fault, so a head end left out by mistake still shows (KAL-695).
+        ...(tieIn ? { pagingTieIn: { ok: true, hint: tieIn } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,

@@ -278,14 +278,18 @@ export function ampProduct(device: Device, host?: AmpHost): SystemProduct | unde
   const typed = deviceField(device, "model").trim();
   const part = host ? ampPartOf(host, device) : undefined;
   const row = part && host ? typicalOfDevice(host, device)?.parts.find((r) => r.partNumber && `${part.productId} ${part.keyText ?? ""}`.toUpperCase().includes(r.partNumber.toUpperCase())) : undefined;
-  for (const text of [typed, part ? `${part.productId} ${part.keyText ?? ""} ${row?.partNumber ?? ""}` : ""]) {
+  // An existing amplifier is the owner's: only a model typed on it names it, never the Block's drawing of a new one
+  // (NWR7, blind test 05 gap 2: "Bogen Nyquist (existing)" printed V18's NQ-A4060-G2, 4.00 A on the wall layout).
+  const existing = !isWork(device);
+  for (const text of [typed, part && !existing ? `${part.productId} ${part.keyText ?? ""} ${row?.partNumber ?? ""}` : ""]) {
     if (!text) continue;
     const known = productNamedIn(text, isAmpProduct);
     if (known) return known;
   }
-  // An existing head end Plot knows nothing of: no rating to check against, one channel per zone it feeds.
-  if (!typed && !part && !isWork(device)) {
-    return { id: "amp:existing", system: "paging", maker: "", model: "Existing PA", description: "Existing paging amplifier", channels: Math.max(1, ampZones(device).length), source: "the school's existing head end" };
+  // An existing head end Plot knows nothing of: no rating to check against, one channel per zone it feeds. The words
+  // typed on it print as they are ("Bogen Nyquist (existing)"); with none, "Existing PA".
+  if (existing) {
+    return { id: "amp:existing", system: "paging", maker: "", model: typed || "Existing PA", description: "Existing paging amplifier", channels: Math.max(1, ampZones(device).length), source: "the school's existing head end" };
   }
   if (typed || part) {
     const words = `${typed} ${part?.keyText ?? ""} ${row?.description ?? ""}`;

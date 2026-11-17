@@ -261,6 +261,11 @@ export const MOUNTS: Record<string, Product> = {
   // The S32 and S35 compact domes' base bracket: ø127 x 56.5 mm, 3/4 in NPSM conduit thread, ceiling or wall, onto a
   // two-gang or junction box (WV-QJB502A installation guide PGQP3711XA, 2023). Del Campo's calculator buys one per S32402.
   "WV-QJB502A-W": mnt("i-PRO", "WV-QJB502A-W", "Base Bracket", "iproBaseQJB502A", "box", 5, 2.22),
+  // The S25 outdoor domes' base bracket under a ceiling, a truss or a wall face, for a cable that comes in by conduit or
+  // has no room behind the surface (WV-QJB501 operating instructions PGQX2590ZAC1, control no. C0501; i-PRO's "New
+  // Camera Brackets series" Ver. 2.00 lists it in the ceiling line-up). EDC's Del Campo calculator (2025-06-23) buys
+  // seven, "BASE MOUNT BRACKET FOR OUTDOOR DOME", for its warehouse WV-S25500-V3LN domes. No size drawing read.
+  "WV-QJB501-W": mnt("i-PRO", "WV-QJB501-W", "Base Bracket", "iproBaseQJB501", "box", 6.06, 1.4),
   // i-PRO's US mounts on EDC's calculators (Wildwood, hub job 71). PWM485W is the PS485W pendant shroud on the PWM40W wall
   // bracket, for the S25 domes; PACA4W is a corner adapter under the PWM40W or WV-QWL501-W (PWM485 and PACA4 installation
   // guides, i-pro.com, read 2026-11-14). Their sizes are not published in text, so each draws at its i-PRO equivalent's size.

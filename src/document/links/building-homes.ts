@@ -5,6 +5,7 @@ import { finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
 import { homeClosetOf, type HomeClosetDoc } from "./closets.ts";
 import { deviceTypical } from "./resolve.ts";
 import { closetsOf, sameBuildingName } from "./types.ts";
+import { tiesIntoExistingPaging } from "../systems/paging-tie-in.ts";
 
 /**
  * Plot homes a Device only to a closet in its own Building (KAL-672: Orange's speakers ran to Bethany's MDF in blind
@@ -19,6 +20,8 @@ export function buildingsWithNoCloset(host: CheckHost): ModelFinding[] {
   for (const device of host.devices) {
     if (device.placement.kind !== "placed" || !isWork(device) || device.homeClosetId || onOwnGateway(device)) continue;
     if (!deviceTypical(host, device)) continue;
+    // A speaker-only add-on's speaker ties into the owner's paging near it, not into a closet (KAL-695).
+    if (tiesIntoExistingPaging(host as never, device)) continue;
     const building = deviceBuilding(doc, device).trim();
     if (!building || closets.some((closet) => !(closet.building ?? "").trim() || sameBuildingName(closet.building, building))) continue;
     if (homeClosetOf(doc, device)) continue;

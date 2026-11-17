@@ -46,6 +46,7 @@ import { panelAtDoor, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isHead, isStrobe, lensDevices, lensHeadFor, lensRole } from "../systems/lens-roles.ts";
 import { ampZones, pagingZones, type Zone } from "../systems/paging-zones.ts";
+import { tieInSpeakers, TIE_IN_CLOSET, TIE_IN_PATHWAY, TIE_IN_TO } from "../systems/paging-tie-in.ts";
 import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
@@ -831,9 +832,21 @@ const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
   const links = loopLinks(host);
   const chains = deviceChains(host).links;
   const later = loopRunNumbers(host);
-  if (!links.size && !chains.size && !later.size) return runs;
-  return runs.map((run) => looped(host, laterRun(host, run, later.get(run.deviceId)), links.get(run.deviceId) ?? chains.get(run.deviceId)));
+  const tied = new Set(tieInSpeakers(host as unknown as Parameters<typeof tieInSpeakers>[0]).map((device) => device.id));
+  const tie = (run: CableRun): CableRun => (tied.has(run.deviceId) ? tiedIn(run) : run);
+  if (!links.size && !chains.size && !later.size) return tied.size ? runs.map(tie) : runs;
+  return runs.map((run) => tie(looped(host, laterRun(host, run, later.get(run.deviceId)), links.get(run.deviceId) ?? chains.get(run.deviceId))));
 }, jobKeyLessPlotPages);
+
+/**
+ * A speaker-only add-on's speaker (KAL-695, NWR7 blind test 05): its line ties into the owner's existing paging near
+ * it, so the row names that line and asks for no closet, home run or length. A length he typed or drew stays his.
+ */
+function tiedIn(run: CableRun): CableRun {
+  const own = run.feet !== null && (run.pathway === TYPED_LENGTH || run.pathway === "Drawn route");
+  const { tbd: _tbd, asked: _asked, feed: _feed, ...rest } = run;
+  return { ...rest, closet: TIE_IN_CLOSET, to: TIE_IN_TO, pathway: own ? run.pathway : TIE_IN_PATHWAY, ...(own ? {} : { length: "", feet: null }) };
+}
 
 /**
  * A zone's second home run (its line into another floor or building) reads "ZN-01-01B", the third "C": one tag
