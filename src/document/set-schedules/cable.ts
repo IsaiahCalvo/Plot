@@ -49,6 +49,7 @@ import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../syste
 import { planScaleOf } from "../pathways.ts";
 import { loopLinks, loopRunNumbers, type LoopLink } from "./paging-loop.ts";
 import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
+import { donorRuns, oneTrunkRun } from "./coax-rows.ts";
 import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { speakerHead } from "../links/resolve.ts";
@@ -127,7 +128,7 @@ export function bubbleCodes(host: SetScheduleHost, device: Device): { code: stri
 }
 
 /** The label rule's tail on the wiring's own label head, as the detail prints it (typical-gen-input.ts). */
-function labelOf(cable: WiringCable, rule: string, device?: Device): string {
+export function labelOf(cable: WiringCable, rule: string, device?: Device): string {
   const label = cable.label ?? "";
   const tail = /^[^-]+-(.+)$/.exec(rule.trim())?.[1];
   if (!label || !tail) return label;
@@ -656,7 +657,7 @@ function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
   // On its own Wi-Fi gateway at the pole: no cable home, so no row (Denville, hub job 55).
   if (onOwnGateway(device)) return [];
   // Sent to no closet, a cable still to choose is no cable: no TBD row (Cape May gap 17).
-  const runs = insideCoaxRuns(host, device, device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device));
+  const runs = oneTrunkRun(host, device, insideCoaxRuns(host, device, device.homeClosetId === NO_HOME_CLOSET ? cabledRuns(host, device).filter((run) => run.code !== "TBD") : cabledRuns(host, device)));
   // Sent to no closet (a solar camera with its own power and LTE): no cable to choose, so no TBD row (Cape May gap 17).
   if (runs.length > 0 || device.cable?.kind === "none" || device.homeClosetId === NO_HOME_CLOSET || !(CABLED.has(blockOf(host, device)?.categoryId ?? "") || typicalOf(host, device))) return runs;
   // No cable and no Typical yet: the row carries the Device's own tag and says TBD for both.
@@ -677,7 +678,7 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
   const coax = (wiring?.cables ?? []).filter((cable) => /^J2$/i.test(cable.code) && cable.from && cable.plugTo);
   const at = runs.findIndex((run) => /^J2$/i.test(run.code));
   if (!wiring || coax.length < 2 || at < 0) return runs;
-  if ([...deviceChains(host).links.values()].some((link) => link.kind === "coax" && link.feed === device.name)) return runs;
+  if (deviceChains(host).heads.has(device.id)) return donorRuns(host, device, typical, runs);
   const rule = typical?.cableLabelRule ?? "";
   const names = new Map<string, string>();
   const labelOfPart = (id: string): string => wiring.parts.find((part) => part.id === id)?.label ?? id;
@@ -828,6 +829,9 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   const where = deviceField(link.prev, "location").trim();
   // A gateway leg on no scaled plan still runs from the hub before it, not "to the controller at the door".
   const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name) : `Estimate: 70 V loop from ${link.prev.name}` } : chain?.kind === "gateway" ? { pathway: chainPathway(chain.kind, link.prev.name) } : {};
+  // A coax leg's first antenna runs from the head end's INSIDE port in the closet: one run of its own, not a leg of
+  // another (hub job 169 gap 2), so it keeps its closet and takes no feed.
+  if (chain?.port) return { ...run, to: `${link.prev.name} ${chain.port}`, ...measured };
   // A Verkada alarm bus run already names the board before it, terminal and all ("BE-1-01 RS-485 OUT", Mountainside gap 4):
   // it keeps those words and only counts as a leg of the bus.
   if (chain?.kind === "bus" && run.to.trim()) return { ...run, feed: { to: link.feed, closet: run.closet }, ...measured };

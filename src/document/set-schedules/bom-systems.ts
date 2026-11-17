@@ -50,7 +50,7 @@ const BY_CATEGORY: Readonly<Record<string, BomSystem>> = {
 };
 
 const BY_RISER: Readonly<Record<RiserSystem, BomSystem>> = {
-  access: "Access Control", video: "Video", intercom: "Intercom", paging: "Paging", network: "Network", lens: "LENS", clock: "Clocks", intrusion: "Intrusion",
+  access: "Access Control", video: "Video", intercom: "Intercom", paging: "Paging", network: "Network", lens: "LENS", clock: "Clocks", intrusion: "Intrusion", cellular: "Cellular",
 };
 
 /**

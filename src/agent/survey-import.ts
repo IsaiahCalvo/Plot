@@ -20,7 +20,18 @@ import type { PlotDocument } from "../document/model.ts";
  */
 
 export type SurveyPoint = { readonly x: number; readonly y: number; readonly tag?: string; readonly category: string; readonly location?: string };
-type SurveyPage = { readonly page: number; readonly width: number; readonly height: number; readonly points: readonly SurveyPoint[] };
+/** A picture drawn on a PDF page: its box as it shows, in page points from the top left, and its own pixels. */
+export type PagePicture = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly widthPx: number; readonly heightPx: number };
+type SurveyPage = { readonly page: number; readonly width: number; readonly height: number; readonly points: readonly SurveyPoint[]; readonly pictures?: readonly PagePicture[] };
+type Region = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+
+/** --clip x0,y0,x1,y1: a box on the page in points from its top left, as `plan text` gives them. */
+function clipOf(words: string | undefined): Region | undefined {
+  if (words === undefined) return undefined;
+  const n = words.split(",").map((w) => Number(w.trim()));
+  if (n.length !== 4 || n.some((v) => !Number.isFinite(v)) || n[2]! <= n[0]! || n[3]! <= n[1]!) throw new ArgsError(`--clip takes x0,y0,x1,y1 in page points from the top left, like --clip=-7,305,1287,1351 (with = when it starts with a minus). "${words}" is not one.`);
+  return { x0: n[0]!, y0: n[1]!, x1: n[2]!, y1: n[3]! };
+}
 
 export type SurveySkip = { readonly tag: string; readonly category: string; readonly why: string };
 export type SurveyRows = { readonly rows: Record<string, string>[]; readonly skipped: SurveySkip[]; readonly blocks: Record<string, number> };
@@ -80,7 +91,18 @@ export function surveyRows(doc: PlotDocument, args: Args, pages: readonly Survey
   if (!page) throw new ArgsError(`The Survey file has no page ${want}. It has page${pages.length === 1 ? "" : "s"} ${pages.map((p) => p.page).join(", ")}; pick one with --page.`);
   // The same page, at another resolution, still lines up: only its shape must match.
   const ratio = (a: number, b: number) => Math.abs(Math.log(a / b));
-  if (ratio(page.width / page.height, underlay.source.width / underlay.source.height) > 0.02) {
+  // One page holding several plans (Black Horse Pike, ClickUp job 169 gap 13: two floors and a roof aerial, each its
+  // own picture, on EDC's page 7). A Sheet whose floor plan is a picture takes the points on that picture alone: the
+  // picture on the page with the same pixels, or the --clip box, stretched over the Sheet's plan. On a Sheet whose plan
+  // is the page itself, --clip only leaves out the points outside the box.
+  let region = clipOf(flag(args, "clip"));
+  const picturePlan = underlay.source.kind === "image";
+  if (!region && picturePlan) region = page.pictures?.find((p) => p.widthPx === underlay.source.width && p.heightPx === underlay.source.height);
+  const stretch = picturePlan && region !== undefined;
+  if (stretch && ratio((region!.x1 - region!.x0) / (region!.y1 - region!.y0), underlay.source.width / underlay.source.height) > 0.05) {
+    throw new ArgsError(`The --clip box is ${Math.round(region!.x1 - region!.x0)} x ${Math.round(region!.y1 - region!.y0)}, another shape than ${sheetRef.toUpperCase()}'s plan picture (${underlay.source.width} x ${underlay.source.height}). Give the box the picture fills on the page: plot plan text <file> --page ${page.page} --strokes lists each picture under images as x, y, w, h; give x,y,x+w,y+h.`);
+  }
+  if (!stretch && ratio(page.width / page.height, underlay.source.width / underlay.source.height) > 0.02) {
     throw new ArgsError(`Survey's page ${page.page} is ${page.width} x ${page.height}, another shape than ${sheetRef.toUpperCase()}'s floor plan (${underlay.source.width} x ${underlay.source.height}). Place the page Survey marked on ${sheetRef.toUpperCase()}.`);
   }
   const map = parseCategoryMap(flag(args, "map"));
@@ -93,7 +115,12 @@ export function surveyRows(doc: PlotDocument, args: Args, pages: readonly Survey
   const blocks: Record<string, number> = {};
   for (const point of page.points) {
     const tag = point.tag ?? "";
-    const named = map.get(point.category.toLowerCase());
+    if (region && (point.x < region.x0 || point.x > region.x1 || point.y < region.y0 || point.y > region.y1)) {
+      skipped.push({ tag, category: point.category, why: stretch && !flag(args, "clip") ? `not on ${sheetRef.toUpperCase()}'s plan picture` : "outside --clip" });
+      continue;
+    }
+    // "DM-ANT purple" (a design's letters on icons of two colors, edc-visio.ts) falls back to a map for "DM-ANT".
+    const named = map.get(point.category.toLowerCase()) ?? map.get(point.category.toLowerCase().replace(/ (red|orange|yellow|green|cyan|blue|purple|pink)$/, ""));
     let block: string;
     let model: string | undefined;
     try {
@@ -113,14 +140,17 @@ export function surveyRows(doc: PlotDocument, args: Args, pages: readonly Survey
       skipped.push({ tag, category: point.category, why: "already on the job (its old tag)" });
       continue;
     }
+    // Where it falls on the plan, 0 to 1 across and down.
+    const u = stretch ? (point.x - region!.x0) / (region!.x1 - region!.x0) : point.x / page.width;
+    const v = stretch ? (point.y - region!.y0) / (region!.y1 - region!.y0) : point.y / page.height;
     // In the page's units, scaled to the plan's own: a crop hides what lies outside it.
-    const sx = (point.x / page.width) * underlay.source.width;
-    const sy = (point.y / page.height) * underlay.source.height;
+    const sx = u * underlay.source.width;
+    const sy = v * underlay.source.height;
     if (clip && (sx < clip.x0 || sx > clip.x1 || sy < clip.y0 || sy > clip.y1)) {
       skipped.push({ tag, category: point.category, why: `outside ${sheetRef.toUpperCase()}'s crop` });
       continue;
     }
-    const at = underlayToViewport({ u: point.x / page.width, v: point.y / page.height }, underlay.placement);
+    const at = underlayToViewport({ u, v }, underlay.placement);
     rows.push({
       block,
       sheet: sheetRef,

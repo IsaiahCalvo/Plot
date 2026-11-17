@@ -3,6 +3,7 @@ import { checkCircuit } from "../document/circuit/index.ts";
 import { wiringWarnings } from "../document/typical-wiring-check.ts";
 import { findCollisions, generateTypical, leaderCrossings } from "../document/typical-gen/index.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
+import { outsideBuilding } from "../document/typical-gen/elev-bounds.ts";
 
 /**
  * Every check Plot runs on a Typical, in one report an agent can act on:
@@ -54,7 +55,8 @@ function drawingCheck(spec: TypicalSpec): TypicalCheck["drawing"] {
       // Crossings are advice (Schneider's own pages have some); a conductor left off the drawing is not.
       ok: r.undrawn.length === 0,
       moves: r.moves.map((m) => moveWords(spec, m)),
-      conflicts: r.conflicts.map((c) => conflictWords(spec, c)),
+      // A part a section draws above its roof is outside the building (Black Horse Pike, job 169 gap 14).
+      conflicts: [...r.conflicts.map((c) => conflictWords(spec, c)), ...outsideBuilding(spec, out.aff)],
       crossings: r.crossings,
       undrawn: r.undrawn,
       overlaps: findCollisions(out.drawing)

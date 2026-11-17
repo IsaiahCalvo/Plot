@@ -22,6 +22,7 @@ import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { PAGING_CABINET, pagingCabinetWith, schoolHeads } from "../gear-model/school-heads.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
+import { boosterWall } from "../gear-model/booster-heads.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
 import { addedSwitches, newSwitchName, pagingHeadFor, type LandHost } from "../land-all.ts";
@@ -242,7 +243,11 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const boardsHere = new Set(alarmHeads(host, closet).map((box) => box.deviceId));
   let loops: ReadonlySet<string> | null = null;
   const looped = (device: Device): boolean => (loops ??= loopedSpeakers(host)).has(device.id);
+  // A booster's coax comes in as its head end's legs and donor runs, not a cable per antenna (job 169 gap 6).
+  const cell = boosterWall(host, closet);
+  for (const [code, count] of cell.runs) runs.set(code, (runs.get(code) ?? 0) + count);
   for (const device of closet.field) {
+    if (cell.cellular.has(device.id)) continue;
     // The intrusion alarm's own runs (Type I): its contacts' L3 is no access door, its D3 lands on the alarm panel.
     const intrusion = typicalOf(host, device)?.kind === "alarm";
     const from = intrusion ? alarmFrom.get(device.id) : undefined;
@@ -340,6 +345,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     return words === equipment.description ? equipment : { ...equipment, description: words };
   };
   for (const box of heads) wall.push(item(typedHere(box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
+  // The booster's amplifier, which its Typical buys, and the UPS on its shelf (job 169 gap 6).
+  for (const box of cell.boxes) wall.push({ ...item(box.equipment, `booster:${box.tag}`, box.tag, box.byOthers, [], box.deviceId), ...(box.inTypical ? { inTypical: true as const } : {}) });
   // The classroom stations' NQ-E7030 bridges hang beside the Nyquist head end, each with the U5 home runs that land on
   // it (Berkeley Heights, hub job 139 gap 3: four bought, none on G01). The Bill of Materials buys them by stations.
   const nyquistHere = heads.find((box) => box.equipment.id === PAGING_CABINET.id);

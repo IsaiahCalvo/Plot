@@ -45,16 +45,6 @@ $P closet spot "$J" "IDF B Corridor" --sheet B02 --at 10.843,15.599 --label 14.8
 $P closet spot "$J" "IDF D Corridor" --sheet B02 --at 20.836,9.094 --label 24.000,9.981 --width 2 --riser
 # HAND (gap 2): plan note 1 says home run each cable; a booster's coax is a tap trunk.
 for s in B01 B02 B03; do $P sheet notes "$J" $s --edit 1 --text "Each head end's coax (J2) runs out of its INSIDE ports as a trunk: from tap to tap, a short jumper from each tap to its antenna, ending on the last antenna of the run. Label both ends of each cable with its tag."; done
-# HAND (gap 5): the Legend names the repeater and equipment figures "LENS-3 Antenna", "Clock Repeater", "Gateway".
-$P front legend "$J" BDA show --words "WilsonPro Amplifier (Head End)"
-$P front legend "$J" ANT show --words "Ceiling Mounted Dome Antenna"
-$P front legend "$J" PAN show --words "Wall Mounted Panel Antenna"
-$P front legend "$J" LPA show --words "Low Profile Dome Antenna with Reflector"
-$P front abbreviation "$J" ANT --meaning "Antenna"; $P front abbreviation "$J" PAN --meaning "Panel Antenna"
-$P front abbreviation "$J" WP --meaning "WilsonPro Amplifier"; $P front abbreviation "$J" LPA --meaning "Low Profile Dome Antenna"
-# HAND (gap 6): the riser printed a patch panel and switch in each closet; it now names the head end.
-$P closet edit "$J" MDF --contents "WP-1-03 (M1)"; $P closet edit "$J" "IDF B Corridor" --contents "WP-1-01 (M1)"
-$P closet edit "$J" "IDF C Corridor" --contents "WP-1-02 (M2)"; $P closet edit "$J" "IDF D Corridor" --contents "WP-1-04 (M1)"
 # EDC legend items Plot has no part for.
 $P bom add "$J" --item "Roof Mount Kit" --description "Non-Penetrating Roof Mount Kit for the donor mast (one per head end, EDC legend)" --part NP-60-200 --qty 4 --system Cellular --where "Roof, WP-1 to WP-4"
 $P bom add "$J" --item "Jumper" --maker WilsonPro --description "Wilson-400 Jumper, 2 ft, N-Male to N-Male, tap to antenna (Types M3, M5, M7 note 1)" --part 952302 --qty 28 --system Cellular --where "Each tap"

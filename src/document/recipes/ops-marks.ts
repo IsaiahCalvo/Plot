@@ -48,6 +48,8 @@ function faceOf(font: string): { face: TextFace; family?: TextFamily; italic?: t
 }
 
 const WIN: Record<number, string> = { 0x80: "€", 0x82: "‚", 0x84: "„", 0x85: "…", 0x91: "‘", 0x92: "’", 0x93: "“", 0x94: "”", 0x95: "•", 0x96: "–", 0x97: "—", 0x99: "™" };
+/** A face that prints the ohm sign at OHM_CODE: an embedded paper face, or a page face cut from Liberation Sans (pdf-write.ts). */
+const ohmFace = (font: string) => font.startsWith("PF") || font === "F1" || font === "F2" || font === "F5" || font === "ArialNarrow";
 function decode(bytes: readonly number[], paper: boolean): string {
   return bytes.map((b) => (paper && b === OHM_CODE ? "Ω" : WIN[b] ?? String.fromCharCode(b))).join("");
 }
@@ -119,10 +121,10 @@ export function marksFromOps(content: PdfPageContent, view: { readonly x: number
       const p = toIn(m[4], m[5]);
       const sizePt = st.size * Math.hypot(m[2], m[3]);
       const rot = (Math.atan2(-m[1], m[0]) * 180) / Math.PI;
-      const words = decode([...text].map((ch) => ch.charCodeAt(0)), st.font.startsWith("PF"));
+      const words = decode([...text].map((ch) => ch.charCodeAt(0)), ohmFace(st.font));
       out.push({ k: "text", x: p.xIn, y: p.yIn, text: words, sizePt, face: face.face, ...(face.family && face.family !== "arial" ? { family: face.family } : {}), ...(face.italic ? { italic: true as const } : {}), ...(Math.abs(rot) > 0.01 ? { rot } : {}), color: st.fill, item: itemNow() });
     }
-    const advance = ((face?.width(decode([...text].map((ch) => ch.charCodeAt(0)), st.font.startsWith("PF")), st.size) ?? 0) * PT_PER_IN * st.tz) / 100;
+    const advance = ((face?.width(decode([...text].map((ch) => ch.charCodeAt(0)), ohmFace(st.font)), st.size) ?? 0) * PT_PER_IN * st.tz) / 100;
     tm = mul([1, 0, 0, 1, advance, 0], tm);
   };
   for (const { op, args } of readPdfOps(content.operators)) {

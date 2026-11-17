@@ -20,6 +20,7 @@ const WORDS: { readonly [S in RiserSystem]: string } = {
   lens: "Lockdown Emergency Notification",
   clock: "Clocks",
   intrusion: "Intrusion Alarm",
+  cellular: "Cellular Signal Booster",
 };
 
 type Host = Pick<PlotDocument, "devices" | "stencil" | "typicals">;

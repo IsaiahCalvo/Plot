@@ -60,6 +60,10 @@ const pushButton = (body: string): string => `${square(body)}${line(PEN, "M8 15.
 /** Schneider's motion detector: a diamond with its two lenses. */
 const diamond = (body: string): string => `${shape(PEN, "M12 4.5 L19 12 L12 19.5 L5 12 Z", body)}${line(PEN, "M9.2 7.5 V16.5 M14.8 7.5 V16.5", 1.1)}`;
 
+/** A ceiling dome antenna's cross, and the low-profile dome's smaller one inside its reflector ring. */
+export const CROSS = "M9.8 4 H14.2 V9.8 H20 V14.2 H14.2 V20 H9.8 V14.2 H4 V9.8 H9.8 Z";
+export const SMALL_CROSS = "M10.6 6.4 H13.4 V10.6 H17.6 V13.4 H13.4 V17.6 H10.6 V13.4 H6.4 V10.6 H10.6 Z";
+
 /** A ringed code ("H", "P", "S"). */
 function ringed(word: string, body: string): string {
   return `${ring(PEN, 12, 12, 7.6, body)}${letters(PEN, word, 12, 12, 7, 1.3)}`;
@@ -161,6 +165,17 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
       return boxed("DPC", body);
     case "alarmMotion":
       return `${box(PEN, 4.5, 6, 15, 12.5, body)}${line(PEN, "M4.5 6 L12 18.5 L19.5 6", 1.1)}${letters(PEN, "PIR", 12, 9.4, 3.4, 0.9)}`;
+    // A cellular booster (job 169 gap 5), after EDC's legend: the amplifier boxed with its code, a ceiling dome as a
+    // cross, a low-profile dome as a smaller cross on its round reflector, a wall panel as a triangle off the wall
+    // (the heavy bar is the wall it hangs on). One ink, so each kind reads apart by its shape alone.
+    case "booster":
+      return boxed(/^[A-Z]{2,4}$/.test(model) ? model : "BDA", LINE_OPEN);
+    case "antennaDome":
+      return shape(PEN, CROSS, LINE_FILL);
+    case "antennaLowProfile":
+      return `${ring(PEN, 12, 12, 8.4, LINE_OPEN)}${shape({ ink: LINE_INK, w: 1.2 }, SMALL_CROSS, LINE_FILL)}`;
+    case "antennaPanel":
+      return `${shape(PEN, "M12 5 L18.4 17.2 H5.6 Z", LINE_FILL)}${line({ ink: LINE_INK, w: 2.4 }, "M3.6 19.4 H20.4")}`;
     default:
       return null;
   }

@@ -1,6 +1,7 @@
 import type { Layer } from "./layers.ts";
 import { abbreviationMeaning, abbreviationsInSet, orderAbbreviations } from "./abbreviations.ts";
-import { blockPlainName, isBlockCode } from "./block-words.ts";
+import { blockPlainName, isBlockCode, titleWords } from "./block-words.ts";
+import { cellularBlockWord } from "./systems/cellular.ts";
 import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
@@ -183,7 +184,9 @@ export function legendRows(host: FrontHost): LegendSymbol[] {
     const shown = !(legendRowHidden(host, block.id) ?? placed === 0);
     const code = isBlockCode(block.name) ? block.name.trim() : "";
     const series = host.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
-    const name = series === "PA" && paHeadEnds(host) ? "Paging head end" : blockPlainName(block, series);
+    // A booster's amplifier and antennas read by what they are, never "LENS-3 Antenna" or "Clock Repeater" (job 169 gap 5).
+    const cell = cellularBlockWord(host, block);
+    const name = series === "PA" && paHeadEnds(host) ? "Paging head end" : cell ? titleWords(cell) : blockPlainName(block, series);
     const words = legendRowWords(host, block.id);
     const order = legendRowOrder(host, block.id);
     return { blockId: block.id, figure: block.figure, code, name: words ?? name, plotName: name, reworded: words !== undefined, ...(order !== undefined ? { order } : {}), hidden: !shown, placed };
@@ -510,9 +513,18 @@ function abbreviationsOf(host: FrontHost): Abbreviation[] {
   const front = frontOf(host);
   const hidden = new Set(front.abbreviationsHidden.map((code) => code.toUpperCase()));
   const have = new Set(listed.map((item) => item.code.toUpperCase()));
-  const extra = legendSymbols(host)
+  const rows = legendSymbols(host);
+  const extra = rows
     .filter((row) => row.code && row.name !== row.code && !have.has(row.code) && !hidden.has(row.code))
     .map((row) => ({ code: row.code, meaning: row.name }));
+  // A booster Block's tags carry their own letters (BDA tags WP-1-01): those letters mean the amplifier too (job 169 gap 5).
+  for (const row of rows) {
+    const block = host.stencil.blocks.find((item) => item.id === row.blockId);
+    if (!block || !cellularBlockWord(host, block)) continue;
+    const prefix = host.stencil.series.find((item) => item.id === block.seriesId)?.pieces.find((piece) => piece.kind === "text");
+    const code = prefix?.kind === "text" ? prefix.value.trim().toUpperCase() : "";
+    if (code && /^[A-Z]{2,6}$/.test(code) && code !== row.code && !have.has(code) && !hidden.has(code) && !abbreviationMeaning(code)) extra.push({ code, meaning: row.name });
+  }
   const unique = extra.filter((item, i) => extra.findIndex((other) => other.code === item.code) === i);
   // A PA that is the paging head end (V17) is no paging adapter (Fort Lee gap 6, Watchung gap 8). His own words stay.
   const head = paHeadEnds(host);
