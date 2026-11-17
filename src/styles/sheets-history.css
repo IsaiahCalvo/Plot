@@ -121,6 +121,12 @@ body.is-sheet-dragging * {
   user-select: none;
 }
 
+/* Well off the list nothing takes the Page: letting go glides it home. */
+body.is-sheet-dragging.is-sheet-drag-off,
+body.is-sheet-dragging.is-sheet-drag-off * {
+  cursor: not-allowed !important;
+}
+
 /* The rows and tabs it passes do not light up under it: only the gap moves. */
 body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   pointer-events: none;

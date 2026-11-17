@@ -79,7 +79,7 @@ export function openDeleteSheet(sheetId: string): void {
       <p class="dialog-sub sd-undo">${keyText("undo")} brings it all back.</p>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-sheet-delete-cancel>Cancel</button>
-        <button type="submit" data-sheet-delete-go>${go}</button>
+        <button type="submit" class="is-danger" data-sheet-delete-go>${go}</button>
       </div>
     </form>`;
   document.body.append(wrap);

@@ -75,7 +75,7 @@
 /* Light: the default, and what the paper keeps in dark mode. The suite name
    for each value is in the comment beside it. */
 :root,
-html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) {
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile-fig, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) {
   color-scheme: light;
 
   /* Surfaces */
@@ -183,7 +183,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
    a shadow alone is weak on a dark ground. `.theme-chrome` puts the dark set
    back on a piece of chrome that sits inside the paper. */
 html[data-theme="dark"],
-html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) .theme-chrome {
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile-fig, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) .theme-chrome {
   color-scheme: dark;
 
   --desk: #131315; /* ground */

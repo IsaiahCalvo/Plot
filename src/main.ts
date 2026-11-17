@@ -2810,6 +2810,11 @@ function bind(): void {
   document.querySelector("[data-open-cancel]")?.addEventListener("click", () => {
     closeFileDialog();
   });
+  // An empty Open dialog is not a dead end: it offers New Project (KAL-798).
+  document.querySelector("[data-open-create]")?.addEventListener("click", () => {
+    closeFileDialog();
+    openCreateDialog();
+  });
   document.querySelector("[data-create-dialog]")?.addEventListener("click", (event) => {
     if (event.target instanceof HTMLElement && event.target.dataset.createDialog !== undefined) {
       closeFileDialog();
@@ -3834,6 +3839,12 @@ async function placeUnderlay(file: File): Promise<void> {
       document: state.document,
       action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source, ...(levels ? { levels } : {}), ...(photo ? { tone: "photo" as const } : {}) },
     });
+    // Placed at a standard scale: lock the view as Set the scale does, so a
+    // wheel tick to look closer never prints 1" = 22'-5 3/8" (KAL-798).
+    const atScale = source.placeAt ? findSheet(state.document, state.selectedSheetId) : undefined;
+    if (atScale && viewCommits(atScale) && atScale.viewport.drawingScale && atScale.viewLocked !== true) {
+      state.document = applyTracked({ document: state.document, action: { type: "setViewLocked", sheetId: atScale.id, on: true }, policy: "skip" });
+    }
     const after = findSheet(state.document, state.selectedSheetId);
     if (paper && after && (after.template.paper.widthIn !== paper.widthIn || after.template.paper.heightIn !== paper.heightIn)) {
       throw new Error("Placing an Underlay must not move the paper");
@@ -3980,6 +3991,13 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
       document: state.document,
       action: { type: "calibrateDrawingScale", sheetId: state.selectedSheetId, ...input },
     });
+    // AutoCAD's habit: set the scale, then lock the view. Without it one wheel
+    // tick inside the Viewport turned 1" = 30'-0" into 1" = 22'-5 3/8" (KAL-798).
+    // Rides in the same undo step; the Viewport strip's lock opens it again.
+    const scaled = findSheet(state.document, state.selectedSheetId);
+    if (scaled && viewCommits(scaled) && scaled.viewport.drawingScale && scaled.viewLocked !== true) {
+      state.document = applyTracked({ document: state.document, action: { type: "setViewLocked", sheetId: scaled.id, on: true }, policy: "skip" });
+    }
     const after = findSheet(state.document, state.selectedSheetId);
     if (before && after) {
       if (JSON.stringify(before.titleBlock) !== JSON.stringify(after.titleBlock)) {
@@ -3995,7 +4013,8 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
     render();
     await persistOpen("Saved Drawing Scale");
     const label = after ? after.viewport.drawingScale : null;
-    setStatus(label ? `Drawing Scale ${label} on ${drawingNumber(state.selectedSheetId ?? "")}` : "Drawing Scale set");
+    const locked = after?.viewLocked === true && before?.viewLocked !== true;
+    setStatus(label ? `Drawing Scale ${label} on ${drawingNumber(state.selectedSheetId ?? "")}${locked ? ". View locked, so zooming won't change it" : ""}` : "Drawing Scale set");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't set Drawing Scale", "error");
   }
@@ -8711,6 +8730,10 @@ sheetHost.provide({
   },
   say: (text, tone) => {
     setStatus(text, tone === "error" ? "error" : "ok");
+    render();
+  },
+  offer: (text, label, run) => {
+    setStatus(text, "ok", null, { label, run });
     render();
   },
 });

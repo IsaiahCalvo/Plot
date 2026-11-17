@@ -727,16 +727,22 @@ span.cat-fold {
   padding: var(--sp-2) var(--sp-05) var(--sp-15);
   border: 1px solid var(--hairline-mid);
   border-radius: var(--r-card);
-  background: var(--paper);
+  /* The tile is chrome (panel grey in dark); only the symbol sits on paper. */
+  background: var(--chrome);
   color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   cursor: grab;
-  transition: none;
+  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
 }
 
 [data-stencil] .tile:hover {
   border-color: var(--hairline-strong);
-  background: var(--paper);
+  background: var(--fill);
+}
+
+[data-stencil] .tile:active:not([aria-pressed="true"]) {
+  background: var(--pressed);
+  transition-duration: 0s;
 }
 
 [data-stencil] .tile[aria-pressed="true"] {
@@ -757,6 +763,17 @@ span.cat-fold {
   margin: 0 0 var(--sp-15);
   overflow: visible;
   color: var(--paper-ink);
+}
+
+/* Dark: the symbol keeps its black ink on a small white well of paper, so the
+   tile itself is not the brightest thing on screen. */
+html[data-theme="dark"] [data-stencil] .tile-fig {
+  width: 48px;
+  height: 48px;
+  margin-top: -4px;
+  margin-bottom: var(--sp-1);
+  border-radius: var(--r-small);
+  background: var(--paper);
 }
 
 [data-stencil] .tile-fig svg {

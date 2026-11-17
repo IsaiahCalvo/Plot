@@ -57,6 +57,20 @@
   background: var(--accent-hover);
 }
 
+/* Danger: a delete that can't be taken back by a glance. Red with its own
+   hover and pressed steps (suite rule: a red delete never falls back to the
+   coral or grey ones). Words on it wear on-coral's ink. */
+.p-btn.is-danger,
+.dialog-actions button.is-danger {
+  background: var(--error);
+  color: var(--ink-inverse);
+}
+
+.p-btn.is-danger:hover,
+.dialog-actions button.is-danger:hover {
+  background: var(--error-hover);
+}
+
 /* Ghost: no fill until hover. */
 .p-btn.is-ghost {
   background: transparent;
@@ -187,6 +201,22 @@
 .p-seg-item:hover span,
 .p-seg-btn:hover {
   color: var(--ink-body);
+}
+
+/* An item not chosen takes the hover and press steps of a control resting on
+   raised (the track): raised-2, then pressed-2 (suite rule, KAL-798). */
+@media (hover: hover) {
+  #app .seg-item:hover:not([aria-pressed="true"], [aria-selected="true"], :disabled),
+  .p-seg-item:hover input:not(:checked, :disabled) + span,
+  .p-seg-btn:hover:not([aria-pressed="true"], :disabled) {
+    background: var(--fill-2);
+  }
+}
+
+#app .seg-item:active:not([aria-pressed="true"], [aria-selected="true"], :disabled),
+.p-seg-item:active input:not(:checked, :disabled) + span,
+.p-seg-btn:active:not([aria-pressed="true"], :disabled) {
+  background: var(--pressed);
 }
 
 #app .seg-item[aria-pressed="true"],
