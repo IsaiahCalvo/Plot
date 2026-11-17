@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { LAYER_FIELD_MARKS } from "../src/document/layers.ts";
+import { renderFieldReviewHtml } from "../src/sheet/field-review.ts";
 
 /** KAL-619: Survey's field changes come back to Plot as suggestions the designer accepts. */
 const root = mkdtempSync(path.join(tmpdir(), "plot-field-"));
@@ -66,5 +67,27 @@ describe("field changes from Survey", () => {
     const r = await runCommand(root, ["job", "field-changes", "F", bad]);
     expect(r.ok).toBe(false);
     expect((r as any).error).toMatch(/not a job file/);
+  });
+});
+
+describe("the desk's Field changes window", () => {
+  it("groups the suggestions, ticks the ones it can accept, and says when nothing changed", () => {
+    const html = renderFieldReviewHtml({
+      source: "Survey",
+      notes: [],
+      suggestions: [
+        { n: 1, kind: "move", words: "Move C-1-01 0.40 in on the printed B01, where the field put it", deviceId: "d1", sheetId: "B1", dxIn: 1, dyIn: 0 },
+        { n: 2, kind: "new", words: "The field found X-1 (Widget) on B01; no Block is named \"Widget\", so add it by hand", sheetId: "B1", at: { xIn: 1, yIn: 1 }, blockId: null, newTag: "X-1" },
+      ],
+    });
+    expect(html).toContain("Field changes from Survey");
+    expect(html).toContain("Moved <span class=\"num\">1</span>");
+    expect(html).toContain("Found in the field");
+    expect(html).toMatch(/data-fr-pick="1" checked/);
+    expect(html).toMatch(/data-fr-pick="2" disabled/);
+    expect(html).toContain("Accept 1");
+    const none = renderFieldReviewHtml({ source: "Survey", notes: [], suggestions: [] });
+    expect(none).toContain("the job already matches the field");
+    expect(none).not.toContain("data-fr-accept");
   });
 });
