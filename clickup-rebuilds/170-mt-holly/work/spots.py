@@ -40,6 +40,7 @@ for d in doors:
     row = dict(block='CR', sheet=sheet, at=at(sheet, x, y), oldTag=f"{lab} (EDC)", location=loc,
                hardware='Existing, reused (owner)', _n=int(lab[4:]), _b=bld, _hw=hw)
     if TYP[hw]: row['typical'] = TYP[hw]
+    if sheet == 'B03': row['link'] = 'Sure-Fi'                 # each garage door on its own Sure-Fi Access Pro kit (EDC)
     if sheet == 'B03':   # G1, G2 at Location 1 and G3 at Location 2 (EDC); which garage door is which is assumed
         row['closet'] = ('Trove Location 1' if lab in ('Rdr-1', 'Rdr-2') else 'Trove Location 2') + ', ' + FW
     rows.append(row)

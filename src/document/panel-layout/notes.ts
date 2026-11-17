@@ -1,8 +1,12 @@
 import type { PanelBuild } from "./build.ts";
 
 /** The plain notes printed on a Panel Type page (docs/ui/writing-rules.md). */
+/** A panel whose doors take no fire alarm tie-in (fire-alarm-tie.ts): a takeover keeps the release it has. */
+export const NO_FIRE_TIE = "This job adds no fire alarm tie-in. Any fire alarm release the doors have now stays as it is.";
+
 export function panelNotes(build: PanelBuild): string[] {
   const notes: string[] = [];
+  const fire = !build.noFireTie;
   if (build.family === "verkada") {
     // An AC12 runs on PoE with no battery (bughunt 28): a page of AC12s names none.
     const battery = build.boards.some((b) => b.product.model !== "AC12");
@@ -10,11 +14,12 @@ export function panelNotes(build: PanelBuild): string[] {
     const hinged = [...new Set(build.boards.map((b) => b.product.model).filter((m) => m !== "AC12"))];
     if (hinged.length > 0) notes.push(`Leave 2 in clear on the left of each ${hinged.length > 1 ? `${hinged.slice(0, -1).join(", ")} and ${hinged.at(-1)}` : hinged[0]} so its door opens.`);
     notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");
-    if (build.supplies.length > 0) notes.push("Maglocks and other locks marked for a lock power supply land on the Altronix lock power supply beside the controller. Its fire alarm input releases them.");
+    if (build.supplies.length > 0) notes.push(`Maglocks and other locks marked for a lock power supply land on the Altronix lock power supply beside the controller.${fire ? " Its fire alarm input releases them." : ""}`);
     // The AC12's line only where an AC12 is drawn (bughunt 7: an AC42 page told him about the AC12).
     const ac12 = build.boards.some((b) => b.product.model === "AC12");
     const faiBoards = build.boards.some((b) => b.product.model !== "AC41" && b.product.model !== "AC12");
-    if (faiBoards) notes.push(`Wire the fire alarm relay (by others) to the controller's FAI. On a fire alarm the controller cuts its wet lock power: fail-safe locks release, fail-secure strikes stay locked and the lever still lets people out.${ac12 ? " The AC12 has no FAI: put the relay's NC contact in series with the lock." : ""}`);
+    if (!fire) notes.push(NO_FIRE_TIE);
+    else if (faiBoards) notes.push(`Wire the fire alarm relay (by others) to the controller's FAI. On a fire alarm the controller cuts its wet lock power: fail-safe locks release, fail-secure strikes stay locked and the lever still lets people out.${ac12 ? " The AC12 has no FAI: put the relay's NC contact in series with the lock." : ""}`);
     else if (ac12) notes.push("The AC12 has no FAI. Where a door ties into the fire alarm, put the fire alarm relay's NC contact (by others) in series with the lock.");
     // Bughunt 13: a sensor past the 12 V AUX's rating moves to AUX2 or its own reader port (rex-power.ts).
     const list = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!);
@@ -29,13 +34,14 @@ export function panelNotes(build: PanelBuild): string[] {
     }
     // Verkada's "Fire Alarm Control Panel with AC41" page: no FACP input, so no wet locks where the fire alarm ties in.
     if (build.boards.some((b) => b.product.model === "AC41")) {
-      notes.push("The AC41 has no FAI. Where a door ties into the fire alarm, set its voltage switch to None and power the lock from a lock power supply with a fire alarm input.");
+      if (fire) notes.push("The AC41 has no FAI. Where a door ties into the fire alarm, set its voltage switch to None and power the lock from a lock power supply with a fire alarm input.");
       notes.push("The AC41 has no 12 V AUX output. Power a door's motion sensor from that door's unused Wiegand + and −.");
     }
   } else if (build.family === "amag") {
     notes.push("The panel shop mounts the AMAG controller, its AC8/4 module and the AMAG power supply in the enclosure. The AC8/4 takes the supplies' AC fail and battery fail contacts.");
     notes.push("The transformer feeds the AMAG power supply. Land 120 VAC on the transformer, not the board.");
-    notes.push("Each door's lock relay triggers its output on the Altronix lock power supply beside the panel. Wire the fire alarm relay (by others) to that supply's FACP input.");
+    notes.push(`Each door's lock relay triggers its output on the Altronix lock power supply beside the panel.${fire ? " Wire the fire alarm relay (by others) to that supply's FACP input." : ""}`);
+    if (!fire) notes.push(NO_FIRE_TIE);
     notes.push("AMAG does not publish board current draw or the supply's and transformer's size. They are drawn dashed. Confirm them against AMAG's submittal.");
   } else if (build.family === "lens") {
     notes.push("LENS parts and sizes are to be confirmed. This layout shows names only; confirm the build against the LENS submittal.");
@@ -43,7 +49,7 @@ export function panelNotes(build: PanelBuild): string[] {
     notes.push("The panel shop builds this backplate and wires the boards to the terminal blocks. The field lands each cable on the terminal blocks.");
     if (build.supplies.some((one) => one.role === "lock")) {
       notes.push("Each board's lock relay switches its lock output on the lock power supply. That wiring is pre-wired in the panel shop.");
-      notes.push("Wire the fire alarm relay (by others) to the lock power supply's fire alarm input. A fire alarm then drops every fail-safe lock.");
+      notes.push(fire ? "Wire the fire alarm relay (by others) to the lock power supply's fire alarm input. A fire alarm then drops every fail-safe lock." : NO_FIRE_TIE);
     } else if (build.landings.some((l) => l.pimBus !== undefined)) {
       // A wireless-only panel (Trove1 kit): battery locks, no lock power, nothing for a fire alarm to drop.
       notes.push("Every lock on this panel is a battery wireless lock: no lock power supply and no fire alarm tie-in. The locks stay as they are on a fire alarm, and the inside lever always lets people out.");

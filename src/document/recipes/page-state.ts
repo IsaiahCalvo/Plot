@@ -34,7 +34,7 @@ export function lockedPageIn(source: { readonly sections: readonly { readonly sh
 }
 
 /** The job's optional data a page draws from: absent in an older copy means none then, not today's. */
-const LOCKED_DATA = ["overrides", "closets", "equipment", "cableRuns", "closetFloorRules", "riser", "mountingHeights", "tableViews", "cableRounding", "licenseYears", "doorLicenseYears", "intercomLicenseYears", "licensesOff"] as const;
+const LOCKED_DATA = ["overrides", "closets", "equipment", "cableRuns", "closetFloorRules", "riser", "mountingHeights", "tableViews", "cableRounding", "fireAlarmTieIn", "licenseYears", "doorLicenseYears", "intercomLicenseYears", "licensesOff"] as const;
 
 /** The job copy a locked page draws from, or null (live, or the copy is missing). */
 export function lockedSourceOf(host: SourceHost, sheet: Sheet): PlotDocument | null {

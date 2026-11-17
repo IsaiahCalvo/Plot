@@ -9,6 +9,7 @@ import { drawingNumber } from "../sheet.ts";
 import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceBuilding, deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
 import { FAR_RADIO_TO } from "../radio-words.ts";
+import { REMOTE_INTERFACE_TO, wirelessLinkOf } from "../door-wireless-link.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
@@ -701,7 +702,16 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
 function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
   const runs = cabledRunsNow(host, device);
   // The far radio's cable ends on its own PoE adapter at the radio (job 151), whatever its Typical's home says.
-  return radioAtFarEnd(host, device) ? runs.map((run) => ({ ...run, to: RADIO_ADAPTER })) : runs;
+  if (radioAtFarEnd(host, device)) return runs.map((run) => ({ ...run, to: RADIO_ADAPTER }));
+  // A door on a wireless reader link: every cable that would leave the door stops at its Remote Interface (KAL-699 gap 6).
+  return wirelessLinkOf(device) ? runs.map(toRemoteInterface) : runs;
+}
+
+/** A linked door's cable: a few feet at the door to the Remote Interface. One already at the door stays. */
+function toRemoteInterface(run: CableRun): CableRun {
+  if (run.pathway === AT_THE_DOOR || (!run.closet && !run.to)) return run;
+  const { tbd: _tbd, asked: _asked, ...rest } = run;
+  return { ...rest, closet: REMOTE_INTERFACE_TO, to: REMOTE_INTERFACE_TO, length: `${estimateFeet(0)} ft`, feet: estimateFeet(0), pathway: AT_THE_DOOR };
 }
 
 /** The To of a far-end radio's cable (the M15 detail says the same: radio-far-detail.ts). */

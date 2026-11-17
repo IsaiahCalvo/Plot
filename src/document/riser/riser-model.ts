@@ -36,6 +36,8 @@ import { acrossLink, linkWords, wirelessLinks, type LinkHome } from "./riser-wir
 import { closetsOf as wallClosetsOf, homeRunsOf, type WallFieldHost } from "../wall-fields/closets.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
 import { panelAtDoor } from "../panel-at-door.ts";
+import { closetChoicesOf } from "../wall-fields/closet-choices.ts";
+import { linkWordsOf, wirelessLinkOf, type WirelessLink } from "../door-wireless-link.ts";
 
 /**
  * The riser as data (riser decisions 2, 6, 7): one group per kind of Device,
@@ -178,6 +180,8 @@ export function codesText(items: readonly CableItem[], types: RiserHost["cableTy
 }
 
 const SWITCH_ENTRY = /^\s*SW\b/i;
+/** Plot's own patch panel entry in a closet's words, "PP (C6)". */
+const PATCH_PANEL_ENTRY = /^\s*PP\b/i;
 
 /**
  * The closet's one Switch Device is the switch its "SW (by others)" names, the rack switch G02 draws:
@@ -237,7 +241,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const separate = sitesSeparate(host as SiteHost);
   const isMainOf = (closet: { readonly id: string; readonly building: string }): boolean =>
     closet.id === plan.mainId || (separate && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
-  const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number; link?: LinkHome }>();
+  const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number; link?: LinkHome; doorLink?: WirelessLink }>();
   const headEnd = new Map<string, HeadEnd[]>();
   const onward = new Map<string, Map<string, { cables: CableItem[]; deviceIds: string[] }>>();
   const floorsOf = new Map<string, Set<number>>();
@@ -340,8 +344,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const gatewayKey = gear?.role === "gateway" ? gear.product ?? "" : "";
     // A 70 V speaker groups by its zone's loop, not its kind: the zone is one line (paging-design.md 5a).
     const loop = loops.get(device.id);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : system === "cellular" ? "antennas" : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : "", link ? `link:${link.radio.id}` : ""].join("|");
-    const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0, ...(link ? { link } : {}) };
+    // A door on a Sure-Fi link reaches its closet by radio: its own branch, no cable into the closet (KAL-699 gap 6).
+    const doorLink = system === "access" && !link ? wirelessLinkOf(device) : "";
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : system === "cellular" ? "antennas" : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : "", link ? `link:${link.radio.id}` : doorLink ? `door-link:${doorLink}` : ""].join("|");
+    const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0, ...(link ? { link } : {}), ...(doorLink ? { doorLink } : {}) };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
     // A door's cables land on its panel: when the panel hangs in another closet, they go on over the backbone.
@@ -350,7 +356,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // A PIM400-1501 is its own controller on the network: its cable ends in its closet and goes on to no panel.
     const ownController = device.typical?.kind === "ref" && gatewayProductOf(findTypical(host.typicals, device.typical.typicalId)?.wiring)?.ownController === true;
     const landing = system === "access" ? (ownController || atDoor ? null : landingCloset(host, device)) : station;
-    if (landing && !link && landing.id !== home.closet.id) {
+    if (landing && !link && !doorLink && landing.id !== home.closet.id) {
       const from = onward.get(home.closet.id) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
       const entry = from.get(landing.id) ?? { cables: [], deviceIds: [] };
       const bound = station ? specItems(device.cable) : panelBound(host, device);
@@ -385,10 +391,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const doors = bucket.devices.flatMap((device) => doorsAt.get(device.id) ?? []);
     const atDoors = doors.length > 0 ? `; serving (${doors.length}) door${doors.length === 1 ? "" : "s"}` : "";
     // The far radio says which link it is; a camera on a radio says which link it rides.
-    const over = bucket.link ? `; ${bucket.link.radio.id === bucket.devices[0]!.id ? "" : "over "}${linkWords(bucket.link)}` : "";
+    const over = bucket.link ? `; ${bucket.link.radio.id === bucket.devices[0]!.id ? "" : "over "}${linkWords(bucket.link)}` : bucket.doorLink ? `; over ${linkWordsOf(bucket.doorLink)}` : "";
     const tags = `${listed}${serving}${atDoors}${over}`;
-    const one = bucket.link ? [] : homeBound(host, bucket.devices[0]!, specItems(bucket.devices[0]!.cable));
-    if (bucket.link) {
+    const one = bucket.link || bucket.doorLink ? [] : homeBound(host, bucket.devices[0]!, specItems(bucket.devices[0]!.cable));
+    if (bucket.link || bucket.doorLink) {
       return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: bucket.devices.map((device) => device.id), label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
     }
     return {
@@ -479,8 +485,19 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const plotWords = closet.contents.join("|").toLowerCase() === DEFAULT_CLOSET_CONTENTS.join("|").toLowerCase();
     const boosterOnly = !!cellRun && plotWords && fed.length === 0 && shown.length === 0 && handHeads.length === 0 && !hand.stack.length && !onward.has(closet.id);
     if (boosterOnly) return { closet: { ...closet, contents: [] }, main: isMainOf(closet), headEnd: [], bundles: { left, right: sum("right") }, direct, ...(rightCodes.length > 1 ? { rightCodes } : {}) };
-    return { closet: rack?.closet ?? closet, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
+    // A room that holds only panels buys no rack, so no patch panel (wall-fields/rack-fill.ts): each panel's own drop
+    // joins the building network. The riser drew "PP (C6)" and patch cords in every Trove closet (KAL-699 gap 17).
+    const panelOnly = plotWords && !rack && fed.length === 0 && !hand.stack.length && !newBackboneAt(closet.id) && rackPick(closet.id) === "auto";
+    const kept = panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : closet;
+    return { closet: rack?.closet ?? kept, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
   });
+  function newBackboneAt(closetId: string): boolean {
+    return plan.backbones.some((one) => (one.fromClosetId === closetId || one.toClosetId === closetId) && one.cables.length > 0 && !one.existing && !one.wireless);
+  }
+  function rackPick(closetId: string): string {
+    const pick = closetChoicesOf(host as never).find((one) => one.key === closetId)?.rack ?? "auto";
+    return pick === "none" ? "auto" : pick;
+  }
   function onwardOf(closetId: string): { onward?: Onward[] } {
     const list = [...(onward.get(closetId) ?? new Map()).entries()].flatMap(([id, entry]): Onward[] => {
       const closet = plan.closets.find((item) => item.id === id);

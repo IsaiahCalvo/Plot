@@ -47,7 +47,7 @@ q $P sheet north "$J" B01 --deg 200
 q $P sheet north "$J" B02 --deg 225
 q $P sheet north "$J" B03 --deg 225
 q $P sheet north "$J" B04 --deg 200
-# HAND: EDC's black north arrow sits inside the B01 and B02 plan crops and stays when Plan marks hide.
+# HAND: EDC's black north arrow is pixels inside the B01 and B02 plan pictures, so Plan marks cannot hide it.
 for s in B01 B02; do
   read a b <<< "$(pt $s 1728,1444 1816,1532)"
   q $P shape wipeout "$J" $s --box $(python3 -c "a,b='$a'.split(','),'$b'.split(','); print(f'{a[0]},{a[1]},{float(b[0])-float(a[0]):.3f},{float(b[1])-float(a[1]):.3f}')") --color paper
@@ -67,8 +67,6 @@ q $P schedule licenses "$J" 3
 q $P bom add "$J" --item "License" --maker Verkada --part LIC-AC-1Y-CAP --description "1-Year Door License, Capacity Increase (two per door, after the 3-year license; EDC calc)" --qty 92 --system "Access Control" --where "Brainerd: 18, Folwell: 32, Holbein: 42"
 # HAND: the AD34 back plate the calcs buy at every reader; Plot buys the reader alone.
 q $P bom add "$J" --item "Back plate" --maker Verkada --part ACC-AD-BP --description "AD34 Single Gang Anodized Aluminum Backplate" --qty 46 --system "Access Control" --where "Brainerd: 9, Folwell: 16, Holbein: 21"
-# HAND: Plot has no Sure-Fi wireless reader link; the 3 garage doors' kits go in as loose items.
-q $P bom add "$J" --item "Sure-Fi kit" --maker Sure-Fi --description "Access Pro wireless reader link kit, OSDP: Remote Interface at the garage door, Controller Interface at the Trove closet" --qty 3 --system "Access Control" --where "Folwell Equipment Garage, Rdr-1 to Rdr-3"
 python3 -I $H/notes.py $W                                             # EDC's closet callouts, markers at the closets
 # EDC's aerial of each school as its key plan, and EDC's photos of the existing Trove closets.
 q $P sheet key-plan "$J" B01 --file $W/aerial-brainerd.png --width 3

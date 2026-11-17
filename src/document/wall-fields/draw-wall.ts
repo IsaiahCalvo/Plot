@@ -245,7 +245,7 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   out.push(...box(x0 + MARGIN * R, "20A Dedicated Quad Receptacle (by EC)", "receptacle"));
   if (gear.wall.some(hardWired)) out.push({ t: "text", x: x0 + MARGIN * R, y: by + 7 * R, s: "J: 120 VAC junction box, fed in 3/4\" EMT from a dedicated 20 A circuit (by EC)", size: TEXT.body, tag: "jboxNote" });
   // Battery wireless locks have no lock power for a fire alarm to drop: a wireless-only Trove1 kit takes no tie-in.
-  if (gear.wall.some((g) => (g.kind === "controller" || g.kind === "lockPower" || g.kind === "unified") && !/T1MK1F4/.test(g.partNumber))) out.push(...box(x0 + MARGIN * R, "Fire Alarm Tie-In (by others)", "fireTie").map((p) => ({ ...p, y: (p as { y: number }).y - 6 * R })));
+  if (!gear.noFireTie && gear.wall.some((g) => (g.kind === "controller" || g.kind === "lockPower" || g.kind === "unified") && !/T1MK1F4/.test(g.partNumber))) out.push(...box(x0 + MARGIN * R, "Fire Alarm Tie-In (by others)", "fireTie").map((p) => ({ ...p, y: (p as { y: number }).y - 6 * R })));
   // Floor, the plywood's height above it.
   out.push({ t: "line", x1: x0 - pt(20), y1: floorY, x2: x0 + plyW + pt(10), y2: floorY, w: WEIGHT.box, tag: "floor" });
   out.push({ t: "text", x: x0 - pt(18), y: floorY + pt(7), s: "Finished Floor", size: TEXT.body, bold: true, italic: true });

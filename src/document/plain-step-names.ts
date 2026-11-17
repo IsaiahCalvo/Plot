@@ -79,6 +79,8 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
       if (!action.years) return own.length ? `Buy ${own.join(", ")}` : "Change the Verkada licenses";
       return [`Buy ${action.years}-year Verkada licenses`, ...own].join(", ");
     }
+    case "setFireAlarmTieIn":
+      return action.tie === "yes" ? "Tie the access control into the fire alarm" : action.tie === "no" ? "Leave the fire alarm tie-in out" : "Let the doors decide the fire alarm tie-in";
     case "setCableRounding": {
       const words = CABLE_ROUNDING_WORDS[action.rounding];
       return `Round cable lengths ${words[0]!.toLowerCase()}${words.slice(1)}`;

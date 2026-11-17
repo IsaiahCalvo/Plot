@@ -5,6 +5,7 @@ import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
 import { deviceField, hasExtender, type Device } from "../device.ts";
+import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
@@ -765,6 +766,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     };
     add("trendnet\u0000tpe-p521es", "TPE-P521ES", "PoE+ Extender, Gigabit, 1 in 2 out, midway on a run past 295 ft", plus);
     add("trendnet\u0000ti-be200", "TI-BE200", "PoE++ Extender, Gigabit, 802.3bt, IP67, midway on a run past 295 ft", bt);
+  }
+  // A door on a wireless reader link buys its kit: Remote Interface at the door, Controller Interface at the panel
+  // (Mt Holly, KAL-699 gap 6: three Sure-Fi kits went in by bom add). A typed Sure-Fi line stands instead.
+  const linked = devices.filter((device) => isWork(device) && wirelessLinkOf(device) === "Sure-Fi");
+  if (linked.length && ![...typedItems].some((item) => /^SFK-/.test(item))) {
+    parts.set(`sure-fi\u0000${SURE_FI_KIT.part.toLowerCase()}`, { maker: SURE_FI_KIT.maker, part: SURE_FI_KIT.part, description: SURE_FI_KIT.description, qty: linked.length, codes: new Set(linked.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(linked.map((device) => device.id)), systems: new Set<BomSystem>(linked.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
   // Each new LENS head end (LENS IP or LENS-2) takes what EDC's LENS calculator lists with it (Lavallette 131 gap 2, New
   // Hanover 127 gap 7: all by bom add): its 1500a UPS and wall shelf, the non-Mitel phone tie (a lockdown extension),

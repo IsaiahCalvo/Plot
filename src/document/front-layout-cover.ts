@@ -56,9 +56,12 @@ export function coverLines(facts: CoverFacts): Line[] {
   const lines: Line[] = [
     { value: facts.projectName, sizePt: BIG },
     { value: siteRepeats ? "" : facts.site, sizePt: BODY, pitchIn: NAME_GAP },
-    ...address.map((value) => ({ value, sizePt: BODY })),
+    // Several sites: each name sits over its own address, set tight as one group.
+    ...address.map((value) => (facts.moreSites?.length ? { value, sizePt: BODY, pitchIn: TIGHT } : { value, sizePt: BODY })),
     // A campus: every building's address under the first, each its own line.
     ...(facts.moreAddresses ?? []).map((value) => ({ value, sizePt: BODY, pitchIn: TIGHT })),
+    // A set of several sites: each other school's name over its own address, as the first prints (KAL-699 gap 7).
+    ...(facts.moreSites ?? []).flatMap((one) => [{ value: one.site, sizePt: BODY }, ...addressLines(one.address).map((value) => ({ value, sizePt: BODY, pitchIn: TIGHT }))]),
     // Submittal, Systems and date set tight as one group; the group's first line keeps the body pitch under the address.
     ...[facts.submittal ? `Submittal Number: ${facts.submittal}` : "", facts.systems, longDate(facts.date)]
       .filter((value) => value.trim())
