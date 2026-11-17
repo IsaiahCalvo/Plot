@@ -33,6 +33,8 @@ import { calloutArrowAt, calloutArrowCount } from "../document/callout-arrows.ts
 import type { Shape } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
+import { applyCase } from "./text-tools-ui.ts";
+import { hasWords, TEXT_CASES } from "../document/text-tools.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -309,6 +311,9 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),
   );
+  // AutoCAD's TCASE on the pick's Text boxes and Callouts (text-tools-ui.ts).
+  const worded = pick.filter((p) => p.kind === "shape" && d?.sheet.shapes.some((s) => s.id === p.id && hasWords(s))).length;
+  if (worded > 0) rows.push({ kind: "sub", id: "text-case", label: "Change case", rows: TEXT_CASES.map((c) => item(`case-${c.key}`, c.label, () => applyCase(c.key))) });
   // AutoCAD's OVERKILL on the pick's Shapes.
   if (pick.some((p) => p.kind === "shape" || p.kind === "device")) rows.push(item("overkill", "Delete duplicates…", openOverkill));
   // AutoCAD's WIPEOUT, Polyline option: a picked closed Shape hides the plan under it.

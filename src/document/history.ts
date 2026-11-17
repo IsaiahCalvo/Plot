@@ -459,6 +459,7 @@ const LABELS: Record<string, string | null> = {
 const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"]["verb"], string> = {
   move: "Move", copy: "Copy", stretch: "Stretch", lengthen: "Lengthen", matchProps: "Match properties", overkill: "Delete duplicates", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
   align: "Align", match: "Line up", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste", pathArray: "Path array",
+  textCase: "Change case",
 };
 
 /** A plain-English name for the step, or `null` when it is not a step at all. */
