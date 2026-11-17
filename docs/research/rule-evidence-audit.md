@@ -164,3 +164,9 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Which 24-port switch does EDC put with an i-PRO recorder? | Del Campo and Covenant House buy the Instant On JL684B; Plot's 24-port default is the CX 6100 JL677A (Noor-Ul-Iman). Not changed here. |
 | Does that closet buy a UPS and PDU? | The closet's one network setting covers switch, rack, PDU and UPS (ruling 2026-10-03), so Plot buys them. Del Campo's BOM lists no UPS or PDU. |
 
+## Settled 2026-11-17 (KAL-708, blind test 04: Legend counts per school)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A job with Sheets in two or more Buildings prints a Qty column per Building on the Legend | **Changed** (was one job-wide Qty) | Amity (blind 04): EDC's LENS Bethany p1 legend reads "Indoor Strobe - Blue, Quantity: 6; Outdoor Strobe - Blue, Quantity: 4" for that school only, and LENS 3 Orange p2 (the exterior page) counts its own "Outdoor Strobe, Quantity: 2". The plan's own legend (Plan legend Layer) already counted one Sheet. |
+| An exterior Sheet for site gear | Kept: no change | `sheet add` then `sheet plan --file aerial.png` makes one. Amity's inputs hold no aerial, so the round-2 build had none to place. |

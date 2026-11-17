@@ -18,6 +18,8 @@ import { fitName, FRONT_PAD_IN, heading, lineIn, rule, text, widthOf, wrap, type
 
 export type LegendInput = {
   readonly symbols: readonly LegendSymbol[];
+  /** Two or more Buildings, when the job has them: the Qty column splits into one per Building (front-data.ts legendBuildings). */
+  readonly buildings?: readonly string[];
   /** The job's symbol set (plan-symbols.ts). */
   readonly symbolStyle?: SymbolStyle;
   readonly abbreviations: readonly Abbreviation[];
@@ -54,7 +56,7 @@ const BODY_PT = canvasPt(8.04);
 const LEAD = 0.022;
 
 /** A printed Legend line: a symbol row, or the part of one whose Devices share a status that is not New. */
-export type LegendLine = LegendSymbol & { readonly status?: Exclude<DeviceStatus, "new" | "relocate">; readonly look?: FigureLook };
+export type LegendLine = LegendSymbol & { readonly status?: Exclude<DeviceStatus, "new" | "relocate">; readonly look?: FigureLook; readonly perBuilding?: { readonly [building: string]: number } };
 
 const STATUS_SUFFIX = { existing: "existing", future: "future", remove: "to remove" } as const;
 
@@ -68,17 +70,30 @@ export function legendLines(rows: readonly LegendSymbol[]): LegendLine[] {
   return rows.flatMap((row): LegendLine[] => {
     const by = row.byStatus ?? {};
     const apart = (["existing", "future", "remove"] as const).filter((status) => (by[status] ?? 0) > 0);
-    if (apart.length === 0) return [row];
+    // Each line's count in each Building: this contract's work, or the Devices of one status.
+    const split = (status?: (typeof apart)[number]) => {
+      if (!row.byBuilding) return {};
+      const perBuilding: { [building: string]: number } = {};
+      for (const [building, count] of Object.entries(row.byBuilding)) {
+        const off = count.byStatus ?? {};
+        perBuilding[building] = status ? off[status] ?? 0 : count.placed - apart.reduce((sum, one) => sum + (off[one] ?? 0), 0);
+      }
+      return { perBuilding };
+    };
+    if (apart.length === 0) return [{ ...row, ...split() }];
     const work = row.placed - apart.reduce((sum, status) => sum + (by[status] ?? 0), 0);
     const { byStatus: _all, ...plain } = row;
     return [
-      ...(work > 0 ? [{ ...plain, placed: work }] : []),
-      ...apart.map((status): LegendLine => ({ ...plain, placed: by[status] ?? 0, name: `${row.name}, ${STATUS_SUFFIX[status]}`, status, look: status === "remove" ? { screen: true, dashed: true } : { screen: true } })),
+      ...(work > 0 ? [{ ...plain, placed: work, ...split() }] : []),
+      ...apart.map((status): LegendLine => ({ ...plain, placed: by[status] ?? 0, ...split(status), name: `${row.name}, ${STATUS_SUFFIX[status]}`, status, look: status === "remove" ? { screen: true, dashed: true } : { screen: true } })),
     ];
   });
 }
 
-function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"], coverage?: LegendInput["coverage"]): void {
+/** A Building's Qty heading: its name, or "Other" for Devices on a Sheet with no Building. */
+const buildingHead = (building: string): string => building || "Other";
+
+function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"], coverage?: LegendInput["coverage"], buildings: readonly string[] = []): void {
   let y = heading(out, x, TOP, w, "Symbols", HEAD_PT);
   // The status marks take their rows at the foot of the column, only for the statuses the job uses.
   const marks = statuses.filter((status) => status !== "new");
@@ -108,9 +123,17 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
   const body = Math.min(BODY_PT, Math.max(9, rowH * 36));
   const top = y;
   let bottom = y;
-  // The count column, as EDC's own plan legends carry one beside each symbol.
-  const qtyW = 0.75;
-  for (let col = 0; col < cols; col += 1) out.push(text(x + (col + 1) * colW - (cols > 1 && col < cols - 1 ? 0.3 : 0), TOP + HEAD_PT / 72, "Qty", body, true, "end"));
+  // The count column, as EDC's own plan legends carry one beside each symbol. A job of several Buildings counts each
+  // apart, as EDC prints each school's own legend (Amity, blind test 04): a column a Building, headed by its name.
+  const split = buildings.length >= 2;
+  // Each column is as wide as its longest name, the counts together never more than half the list's width.
+  const eachW = split ? Math.min((colW * 0.5) / buildings.length, Math.max(0.75, ...buildings.map((one) => widthOf(buildingHead(one), body, true) + 0.15))) : 0.75;
+  const qtyW = split ? eachW * buildings.length : 0.75;
+  for (let col = 0; col < cols; col += 1) {
+    const end = x + (col + 1) * colW - (cols > 1 && col < cols - 1 ? 0.3 : 0);
+    if (!split) out.push(text(end, TOP + HEAD_PT / 72, "Qty", body, true, "end"));
+    else buildings.forEach((one, k) => out.push(text(end - (buildings.length - 1 - k) * eachW, TOP + HEAD_PT / 72, fitName(buildingHead(one), eachW - 0.1, body, true), body, true, "end")));
+  }
   rows.forEach((row, index) => {
     const left = x + Math.floor(index / per) * colW;
     const right = left + colW - (cols > 1 && left + colW < x + w - 0.01 ? 0.3 : 0);
@@ -123,7 +146,11 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
     out.push({ kind: "figure", figure: row.figure, style: row.style ?? style, cx: left + 0.35, cy: mid, size, flip: `${flip}:symbol`, ...(row.look ? { look: row.look } : {}) });
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
     out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, right - left - 0.95 - qtyW, body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
-    if (row.placed > 0) out.push({ ...(text(right, mid + (body / 72) * 0.35, String(row.placed), body, false, "end") as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:qty` });
+    if (split) buildings.forEach((one, k) => {
+      const count = row.perBuilding?.[one] ?? 0;
+      if (count > 0) out.push({ ...(text(right - (buildings.length - 1 - k) * eachW, mid + (body / 72) * 0.35, String(count), body, false, "end") as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:qty:${k}` });
+    });
+    else if (row.placed > 0) out.push({ ...(text(right, mid + (body / 72) * 0.35, String(row.placed), body, false, "end") as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:qty` });
   });
   y = bottom;
   if (marks.length > 0) {
@@ -475,7 +502,7 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const c1 = narrow ? w * 0.27 : w * 0.28;
   const c2 = narrow ? w * 0.3 : w * 0.28;
   const c3 = w - c1 - c2 - gap * 2;
-  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses, input.dori, input.coverage);
+  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses, input.dori, input.coverage, input.buildings);
   const x2 = x0 + c1 + gap;
   const below = abbreviationsBlock(out, input.abbreviations, x2, TOP, c2, input.labeling ? h * 0.6 : h - 0.2);
   // Device Labeling sits under the abbreviations; when a long list leaves it no room above the frame's
