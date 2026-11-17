@@ -542,9 +542,13 @@ const OPENING_WORD: Record<string, string> = { door: "Door", double: "Double doo
  * when that is one thing: "Place Device C-1-03", "Add Sheet B02",
  * "Edit the title block: Site", "Delete C-1-02".
  */
-/** The Patching grid's words for its network columns (review 8: "Edit a Patching cell"). */
+/** The Patching grid's words for its network columns (review 8: "Edit a Patching cell"), and the Wi-Fi Schedule's radio plan. */
 const PATCH_FIELD_WORD: Readonly<Record<string, string>> = {
   ip: "IP",
+  channel24: "2.4 GHz channel",
+  channel5: "5 GHz channel",
+  channel6: "6 GHz channel",
+  txPower: "Transmit power",
   mac: "MAC",
   vlan: "VLAN",
   subnetMask: "Subnet mask",

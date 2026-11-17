@@ -39,7 +39,7 @@ const ROUNDING_NAMES: Readonly<Record<string, CableRounding>> = { up: "up", "up-
 export type ScheduleName = Exclude<TableId, "camera"> | "camera-grid" | "camera";
 const GRIDS: Record<"door" | "camera-grid", ScheduleKind> = { door: "door", "camera-grid": "camera" };
 
-/** The 14 tables, in the pane's order, by the name the command line gives each. */
+/** The tables, in the pane's order, by the name the command line gives each. */
 export const TABLE_NAMES: readonly ScheduleName[] = TABLE_SPECS.map((spec) => (spec.id === "camera" ? "camera-grid" : spec.id));
 const NAMES: readonly ScheduleName[] = [...TABLE_NAMES, "camera"];
 

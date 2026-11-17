@@ -2,7 +2,7 @@ import { floorAbove, floorBelow } from "../floor-label.ts";
 import { sameBuilding } from "../closets.ts";
 import { FEED_EDGE_U, FEED_TICK_U, widthU } from "./riser-bands.ts";
 import { codeLabel } from "./riser-box.ts";
-import { drawBackbones, type EdgeNote } from "./riser-draw-backbones.ts";
+import { drawBackbones, WIRELESS_DASH, type EdgeNote } from "./riser-draw-backbones.ts";
 import type { BuildingPage, DrawInput, Placed, PlacedRow } from "./riser-draw.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
@@ -140,9 +140,12 @@ function branchItems(input: DrawInput, page: BuildingPage, trunk: Trunk, row: Pl
   const points: [number, number][] = [[u.x(start), u.x(row.y)], [u.x(trunk.x), u.x(row.y)]];
   // Run on past the bend so the full 7.7 u radius fits; the trunk covers the rest.
   if (bend) points.push([u.x(trunk.x), u.x(row.y + 2 * bend)]);
-  const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace), slash(u, start, row.y, trace)];
+  // A branch across a point-to-point radio link draws dashed, as the link between closets does (job 151).
+  const run = roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace);
+  const out: RiserItem[] = [row.group.wireless ? ({ ...run, dash: [u.x(WIRELESS_DASH[0]), u.x(WIRELESS_DASH[1])] } as RiserItem) : run, slash(u, start, row.y, trace)];
   if (Math.abs(dy) > 2) out.push(line(u.x(start), u.x(row.y), u.x(start + (left ? -3 : 3)), u.x(row.y + dy + 1), u.pt(U.lineW), trace));
-  out.push({ kind: "tick", cx: u.x(tickX), cy: u.x(row.y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
+  // A tick marks a cable; a radio link carries none, so its branch only says which it is.
+  if (!row.group.wireless) out.push({ kind: "tick", cx: u.x(tickX), cy: u.x(row.y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
   out.push(...codeLabel(u, tickX, row.y, row.group.codeText, row.side, trace));
   return out;
 }

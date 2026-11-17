@@ -1,8 +1,8 @@
-import { deviceHome, type HomeHost } from "../closet-homes.ts";
-import type { Backbone, ClosetPlan } from "../closets.ts";
-import { deviceField, findBlock, findCategory, type Device } from "../device.ts";
+import { deviceHome, farEndRadio, typedHomeDevice, type HomeHost } from "../closet-homes.ts";
+import type { Backbone, Closet, ClosetPlan } from "../closets.ts";
+import type { Device } from "../device.ts";
 import { isOffJob } from "../device-status.ts";
-import { deviceTypical } from "../view-cone-resolve.ts";
+import { isRadioDevice } from "../radio-words.ts";
 
 /**
  * Wireless links between closets (Paramus camera poles, gap 5): a point-to-point radio homed to one
@@ -14,9 +14,6 @@ import { deviceTypical } from "../view-cone-resolve.ts";
  * with no such mate draws nothing.
  */
 
-/** A wireless bridge by its words: the same test the System Diagram uses (system-page/diagram-model.ts RADIO). */
-const RADIO = /\bptp\b|point[- ]to[- ]point|wireless bridge|nanostation|\bns-5ac\b|airfiber/i;
-
 export const WIRELESS_ID = "wireless:";
 
 export function isWirelessBackbone(backbone: Pick<Backbone, "id">): boolean {
@@ -24,11 +21,7 @@ export function isWirelessBackbone(backbone: Pick<Backbone, "id">): boolean {
 }
 
 function isRadio(host: HomeHost, device: Device): boolean {
-  const block = findBlock(host.stencil, device.blockId);
-  const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
-  const typical = deviceTypical(host as Parameters<typeof deviceTypical>[0], device);
-  const words = `${block?.name ?? ""} ${category?.name ?? ""} ${deviceField(device, "model")} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
-  return RADIO.test(words);
+  return isRadioDevice(host, device);
 }
 
 export function wirelessLinks(host: HomeHost, plan: ClosetPlan): Backbone[] {
@@ -63,4 +56,37 @@ export function wirelessLinks(host: HomeHost, plan: ClosetPlan): Backbone[] {
 /** "PTP-1-01 to PTP-1-02", or two pairs split by a semicolon. */
 export function wirelessWords(backbone: Backbone): string {
   return (backbone.wireless?.pairs ?? []).map(([a, b]) => `${a} to ${b}`).join("; ");
+}
+
+/** A Device the riser draws across a radio link: the closet the link lands in, the radio at its own end, and its mate. */
+export type LinkHome = { readonly closet: Closet; readonly radio: Device; readonly mate: Device | null };
+
+/**
+ * Where the riser draws a Device that reaches its closet over a point-to-point link (Perth Amboy, hub job 151): the far
+ * end radio itself, and a camera whose Switch names a radio (`--switch PTP-1-02`). Both hang on the closet the link
+ * lands in, on a dashed branch that says which link, and no cable of theirs reaches that closet or its patch panel:
+ * the camera lands on the radio, the radio on its own PoE adapter. Null for anything else.
+ */
+export function acrossLink(host: HomeHost, device: Device): LinkHome | null {
+  const mate = farEndRadio(host, device);
+  if (mate) {
+    const home = deviceHome(host, mate);
+    return home ? { closet: home.closet, radio: device, mate } : null;
+  }
+  const radio = typedHomeDevice(host, device);
+  if (!radio || !isRadio(host, radio)) return null;
+  const far = farEndRadio(host, radio);
+  const home = deviceHome(host, far ?? radio);
+  return home ? { closet: home.closet, radio, mate: far ?? linkedTo(host, radio) } : null;
+}
+
+/** The radio this one is aimed at, or that is aimed at it. */
+function linkedTo(host: HomeHost, radio: Device): Device | null {
+  const devices = host.devices as readonly Device[];
+  return devices.find((other) => other.id !== radio.id && other.id === radio.range?.linkTo) ?? devices.find((other) => other.id !== radio.id && other.range?.linkTo === radio.id) ?? null;
+}
+
+/** "PTP-1-02 to PTP-1-01", the words a branch across a link adds after its tags. */
+export function linkWords(link: LinkHome): string {
+  return link.mate ? `Wireless Link ${link.radio.name} to ${link.mate.name}` : `Wireless Link ${link.radio.name}`;
 }
