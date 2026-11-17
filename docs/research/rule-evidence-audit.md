@@ -131,3 +131,20 @@ The PoE++ extender EDC stocks is EDC's own pick, so no maker document can settle
 | Riser and legend show switch and CAT 6 rows on a speaker add-on (NWR7) | The closet's default contents (`SW (By Others)`) and the legend counting an existing AMP's cable. Not changed here. |
 
 Not reachable from the cloud today: the ClickUp calc files (the attachment host is blocked). Haledon's door licence count and a LENS quote's expansion rule stay unread; neither changes a rule above.
+
+## Settled 2026-11-17 (KAL-693, blind test 01: existing or new on an access retrofit)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A door says which of its reader, lock, contact and REX stay (`device status ... --keep`, the Kept field) | **Added: kept parts are not bought; the new controller still lands them** | Lopatcong MS (blind 01, EDC p.1, 6/17/2025): "AC42 installed above drop ceiling. Replacing existing controllers"; the 7th wing door keeps its exit device and gets a new reader. Norwood (113: reader, contact, lock and wiring kept on a new panel), Our Lady Star of the Sea (138: new AD34, existing strike, contact and wiring), Hardyston (129: AD34 on the existing BEST lock), Berje (136: AC-5 keeps its lock), Somers Point (148: "Existing strike, reused"), Alpine Learning (31 gap 6), South River HS (115 gap 3). |
+| Kept cable | **Same as `--reuse-cable`**: each cable becomes its existing twin (L to LX); the Cable Schedule marks every leg "(existing, reused)", the riser branch ends ", existing", the BOM buys none | Lopatcong ("AC12 for the gym reader. With existing wiring"), South Amboy (20: take-over doors, "REUSE WIRING"), Lavallette (131 gap 5: "reuse lock hardware and cabling"), Pinelands (161). |
+| The junction box on a kept door | **Stays only when the lock, contact and REX all stay** | Pinelands (161 gap 1) bought 47 boxes for doors that kept all but the reader. A door with a new lock or REX still needs a box to splice it. |
+| Controllers replaced | **`device status ACP-1-01 replace`** (new board bought, old one on the Demolition List). No new word. | Lopatcong ("Replacing existing controllers"). |
+| A kept reader | **Listed on the BOM as "(existing reader, kept)", not bought; its door license is still bought** | Norwood (113 gap 4) printed "owner furnished, EDC installs" for reused readers, which reads wrong. A Verkada controller still needs a door license per door. |
+
+### Still needs the owner's word (KAL-693)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Does a kept REX still load the new controller's AUX output? | Plot keeps the load (the old REX now runs off the new board). Pinelands (161 gap 2) took it off for takeover doors, whose REX keeps its own old supply. Neither job says what the old REX was powered from. |
+| Does a kept lock keep its old lock power supply? | Plot keeps the lock on the new controller's lock output. Lopatcong: "EDC to provide wiring and power to the solenoid" (new power). Pinelands and Lavallette (131 gap 5) kept the old supply; there `--lockPower "at door"` or Hardware "takeover" says so. |

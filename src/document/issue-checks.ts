@@ -457,6 +457,8 @@ export function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetW
     if (run.length || !run.tag || !sheetId || !sheets.some((sheet) => sheet.id === sheetId)) continue;
     // Cable already in the walls (a Cable Type marked existing) is bought and pulled by no one: no length to ask for (Watchung gap 11).
     if (isExistingCable(host.cableTypes.find((type) => type.code === run.code))) continue;
+    // So is each leg of a reused composite, L1 of LX (KAL-693: a kept door's reader cable; Lavallette, hub job 131 gap 6).
+    if (run.composite && isExistingCable(host.cableTypes.find((type) => type.code === run.composite))) continue;
     // Its closet is on no plan at all: one warning for the job says so, not one a Sheet (Rahway Franklin: five alike).
     if (run.asked) {
       asked.tags.push(run.tag);
