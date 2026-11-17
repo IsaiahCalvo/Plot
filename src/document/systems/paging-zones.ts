@@ -189,15 +189,19 @@ type FeedHost = Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: 
  * The site a Device's zone belongs to: the building of a Sheet with its own site, else "" (one site). Zones of the
  * same name at two own-site schools are two zones on two amplifiers (Elmwood Park, hub job 132 gap 2: "Classroom"
  * looped speakers of three schools together).
+ * A Sheet of a building whose other plan has its own site is at that site too: North Hall's second floor, left on
+ * the set's site, put its Zone 2 speakers in a zone of their own, apart from the amplifier on the first floor that
+ * lists Zone 2, and Issue asked to feed Zone 2 from an amplifier (campus bughunt, Nov 17).
  */
 function zoneSite(host: { readonly sections?: SiteSections }, device: Device): string {
   if (device.placement.kind !== "placed" || !host.sections) return "";
   const sheetId = device.placement.sheetId;
-  for (const section of host.sections) {
-    const sheet = section.sheets.find((one) => one.id === sheetId);
-    if (sheet) return sheet.ownSite ? `@${((sheet.building ?? "").trim() || sheet.titleBlock?.site?.trim() || sheet.id).toLowerCase()}` : "";
-  }
-  return "";
+  const sheets = host.sections.flatMap((section) => section.sheets);
+  const sheet = sheets.find((one) => one.id === sheetId);
+  if (!sheet) return "";
+  if (sheet.ownSite) return `@${((sheet.building ?? "").trim() || sheet.titleBlock?.site?.trim() || sheet.id).toLowerCase()}`;
+  const building = (sheet.building ?? "").trim().toLowerCase();
+  return building && sheets.some((one) => one.ownSite && (one.building ?? "").trim().toLowerCase() === building) ? `@${building}` : "";
 }
 
 /**
