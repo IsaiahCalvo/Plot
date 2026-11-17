@@ -3851,7 +3851,8 @@ async function placeUnderlay(file: File): Promise<void> {
       : before?.viewport.underlay && after?.viewport.drawingScale
         ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
         : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`;
-    setStatus(dxfNote ? `${placed}. ${dxfNote}` : placed);
+    // "Placed …" stays quiet (Rayon shows no toast); what Plot read from a DXF is news.
+    setStatus(dxfNote || placed);
     // A re-issued background: mark where it differs from the plan it replaced (sheet/plan-changes.ts).
     const sheetId = state.selectedSheetId;
     const newPlan = after?.viewport.underlay;

@@ -7,8 +7,8 @@ import type { DxfPdf } from "../document/dxf-to-pdf.ts";
  */
 
 /** What Plot says after it places a DXF: the units it read, and anything it left out. */
-export function dxfPlacedNote(made: Pick<DxfPdf, "units" | "capped" | "farOff">): string {
-  const words: string[] = [made.units.guessed ? `The DXF does not say its units, so Plot read it in ${made.units.name}. If the plan's size looks wrong, set the scale off two points.` : `Plot read the DXF in ${made.units.name}.`];
+export function dxfPlacedNote(fileName: string, made: Pick<DxfPdf, "units" | "capped" | "farOff">): string {
+  const words: string[] = [made.units.guessed ? `${fileName} does not say its units, so Plot read it in ${made.units.name}. If the plan's size looks wrong, set the scale off two points.` : `Plot read ${fileName} in ${made.units.name}.`];
   if (made.capped) words.push(`It drew the first ${DXF_MAX_PIECES.toLocaleString("en-US")} lines and left the rest out.`);
   if (made.farOff > 0) words.push(`It left out ${made.farOff} ${made.farOff === 1 ? "shape" : "shapes"} far off the plan.`);
   return words.join(" ");
@@ -21,5 +21,5 @@ export async function openDxfPlan(file: File): Promise<{ file: File; note: strin
   const { dxfToPdf } = await import("../document/dxf-to-pdf.ts");
   const made = await dxfToPdf(bytes, file.name);
   const pdf = new File([made.bytes.slice().buffer], file.name, { type: "application/pdf", lastModified: file.lastModified });
-  return { file: pdf, note: dxfPlacedNote(made) };
+  return { file: pdf, note: dxfPlacedNote(file.name, made) };
 }
