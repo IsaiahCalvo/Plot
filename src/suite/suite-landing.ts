@@ -1,0 +1,121 @@
+/**
+ * KAL-580: the Projects page's sign-in and sharing, in HTML.
+ *
+ * Signed out, the bar has Sign in. Signed in, it shows the account and Sign
+ * out; each job row says which Survey Project it is shared in and has Share;
+ * jobs shared by others that are not on this computer get their own list.
+ */
+import { icon } from "../shell/icons.ts";
+import { canEdit, type ElsewhereJob, type SuiteProject } from "./suite-jobs.ts";
+import type { SuiteState } from "./suite-account.ts";
+
+export type SuiteDialog =
+  | { kind: "sign-in"; email: string; error: string; busy: boolean }
+  | { kind: "share"; path: string; name: string; choice: string; error: string; busy: boolean };
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/** The bar's account part: Sign in, or who is signed in and Sign out. */
+export function suiteBarHtml(suite: SuiteState): string {
+  if (!suite.ready) return "";
+  if (!suite.email) {
+    return `<button type="button" class="p-btn is-ghost" data-suite-sign-in>${icon("user", 16)}Sign in</button>`;
+  }
+  return `<span class="landing-account" data-tip="Signed in to your Survey account">${icon("user", 16)}<span class="landing-account-email">${esc(suite.email)}</span></span>
+              <button type="button" class="p-btn is-ghost" data-suite-sign-out>Sign out</button>`;
+}
+
+/** One line under the title when the shared list could not be read. */
+export function suiteNoteHtml(suite: SuiteState): string {
+  return suite.email && suite.problem ? `<p class="landing-note" data-kind="warn" role="status">${esc(suite.problem)}</p>` : "";
+}
+
+/** The jobs shared with you that live on another computer. */
+export function elsewhereHtml(jobs: readonly ElsewhereJob[]): string {
+  if (jobs.length === 0) return "";
+  const rows = jobs
+    .map(
+      (job) => `
+          <li class="landing-row is-elsewhere" data-elsewhere-job="${esc(job.id)}" data-tip="Saved on the computer that shared it. Its file isn't on this computer yet.">
+            <span class="landing-row-ic">${icon("file", 16)}</span>
+            <span class="landing-row-name"><span class="landing-row-title">${esc(job.name)}</span><span class="ip-badge is-shared">${icon("users", 12)}${esc(job.projectName)}</span></span>
+            <span class="landing-row-meta"><span class="landing-row-job">Not on this computer</span><span class="landing-row-when num">${esc(shortWhen(job.savedAt ?? job.updatedAt))}</span></span>
+            <span class="landing-row-go"></span>
+          </li>`,
+    )
+    .join("");
+  return `
+        <section class="landing-elsewhere" aria-labelledby="landing-elsewhere-title">
+          <h2 class="landing-subtitle" id="landing-elsewhere-title">Shared jobs on other computers</h2>
+          <ul class="landing-list is-signed-in" aria-label="Shared jobs on other computers">${rows}
+          </ul>
+        </section>`;
+}
+
+function shortWhen(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  const today = new Date().toDateString() === at.toDateString();
+  return today
+    ? at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : at.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", " + at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+/** The sign-in or Share dialog, or nothing. */
+export function suiteDialogHtml(dialog: SuiteDialog | null, projects: readonly SuiteProject[]): string {
+  if (!dialog) return "";
+  return dialog.kind === "sign-in" ? signInHtml(dialog) : shareHtml(dialog, projects);
+}
+
+function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
+  const off = dialog.busy ? "disabled" : "";
+  return `
+    <div class="dialog-backdrop" data-suite-dialog>
+      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-sign-in-title">
+        <h2 id="suite-sign-in-title">Sign in</h2>
+        <p class="dialog-sub">Use your Survey account. Signed in, you can share jobs in your Survey Projects. Jobs on this computer open either way.</p>
+        <form id="suite-sign-in-form">
+          <label>Email
+            <input id="suite-email" type="email" autocomplete="username" value="${esc(dialog.email)}" ${off} />
+          </label>
+          <label>Password
+            <input id="suite-password" type="password" autocomplete="current-password" ${off} ${dialog.error ? `aria-invalid="true" aria-describedby="suite-sign-in-error"` : ""} />
+            ${dialog.error ? `<span class="field-error" id="suite-sign-in-error" role="alert">${esc(dialog.error)}</span>` : ""}
+          </label>
+          <div class="dialog-actions">
+            <button type="button" class="p-btn" data-suite-cancel ${off}>Cancel</button>
+            <button type="submit" class="p-btn is-primary" ${off}>${dialog.busy ? "Signing in…" : "Sign in"}</button>
+          </div>
+        </form>
+      </div>
+    </div>`;
+}
+
+function shareHtml(dialog: Extract<SuiteDialog, { kind: "share" }>, projects: readonly SuiteProject[]): string {
+  const off = dialog.busy ? "disabled" : "";
+  const editable = projects.filter(canEdit);
+  const option = (value: string, label: string, note: string) => `
+            <label class="suite-choice">
+              <input type="radio" name="suite-share" value="${esc(value)}" ${dialog.choice === value ? "checked" : ""} ${off} />
+              <span class="suite-choice-text"><span>${esc(label)}</span>${note ? `<span class="field-hint">${esc(note)}</span>` : ""}</span>
+            </label>`;
+  const choices = [option("", "Not shared", "Only on this computer."), ...editable.map((project) => option(project.id, project.name, project.role === "owner" ? "You own this Project." : "You can edit in this Project."))].join("");
+  return `
+    <div class="dialog-backdrop" data-suite-dialog>
+      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-share-title">
+        <h2 id="suite-share-title">Share ${esc(dialog.name)}</h2>
+        <p class="dialog-sub">Pick a Survey Project. Everyone in it sees this job in their Plot.</p>
+        <form id="suite-share-form">
+          <fieldset class="suite-choices"><legend class="sr-only">Share in</legend>${choices}</fieldset>
+          ${editable.length === 0 ? `<p class="field-hint">You can't edit in any Survey Project yet. Make one in Survey, or ask a Project's owner to make you an editor.</p>` : ""}
+          ${dialog.error ? `<p class="field-error" role="alert">${esc(dialog.error)}</p>` : ""}
+          <div class="dialog-actions">
+            <button type="button" class="p-btn" data-suite-cancel ${off}>Cancel</button>
+            <button type="submit" class="p-btn is-primary" ${off}>${dialog.busy ? "Saving…" : "Save"}</button>
+          </div>
+        </form>
+      </div>
+    </div>`;
+}
