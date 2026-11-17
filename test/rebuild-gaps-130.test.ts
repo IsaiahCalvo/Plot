@@ -37,8 +37,9 @@ describe("rebuild gap 130-1: --edc-visio on Hillside's small symbols", () => {
       { text: "C-1-07", x: 403, y: 315 }, { text: "C-1-08", x: 503, y: 315 }, { text: "IC-1-01", x: 603, y: 315 },
     ];
     const points = edcVisioMarkersOf(fills, words);
+    // With no legend, one set of letters in three colors is three kinds, named by color (job 169 gap 13).
     expect(points.map((p) => [p.tag, Math.round(p.x), Math.round(p.y), p.category])).toEqual([
-      ["C-1-07", 403, 303, "C-1"], ["C-1-08", 503, 303, "C-1"], ["C-1-10", 377, 183, "C-1"], ["C-1-17", 860, 243, "C-1"], ["IC-1-01", 603, 303, "IC-1"],
+      ["C-1-07", 403, 303, "C-1 yellow"], ["C-1-08", 503, 303, "C-1 yellow"], ["C-1-10", 377, 183, "C-1 orange"], ["C-1-17", 860, 243, "C-1 red"], ["IC-1-01", 603, 303, "IC-1"],
     ]);
   });
 });
