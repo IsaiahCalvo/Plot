@@ -31,8 +31,7 @@ q $P device import "$J" --edc-visio $D --sheet B02 --page 2; cp $W/last.json $W/
 # Scope: Cat 6A to each TPS-supplied WAP, "terminated at the WAP end in a single-port surface-mount biscuit". W5 is that
 # detail (gap 2, FIXED: W3 keyed no jack and no box), its AP keyed as the owner's, by others, so no status is needed.
 q $P block typical "$J" WAP --typical W5
-# The import brought in the Block's default W1; the swap leaves it unused, and job check then asks to renumber. HAND (gap 7).
-q $P typical delete "$J" W1
+# The import brought in the Block's default W1; the swap drops it once nothing takes it (gap 7, FIXED).
 
 # The three closets EDC drew: MDF on floor 1, IDF 1 (west) and IDF 2 (east) on floor 2. Spots are the closet labels'
 # page points through the plan's box (-6.357,-2.162) and 0.037614 in a point: MDF 597.5,514.8; IDF 1 353.1,372.1;
@@ -44,29 +43,30 @@ q $P closet add "$J" --floor 2 --name "IDF 2"
 q $P closet spot "$J" MDF --sheet B01 --at 16.117,17.202
 q $P closet spot "$J" "IDF 1" --sheet B02 --at 6.925,11.834
 q $P closet spot "$J" "IDF 2" --sheet B02 --at 19.119,15.148
-# Fiber: 12-strand OS2 armored plenum, LC (scope 8, EDC BOM). Plot's codes stop at N2, 6-strand single mode. HAND (gap 3).
-# The IDFs are on B02 and the MDF on B01, so Plot measures each backbone as the floor rise only (24 ft). HAND (gap 8):
-# EDC's calc, 350 ft for the two, split even.
-q $P cable add "$J" --code N3 --description "12 Strand, Single Mode OS2, Armored" --application "Fiber Optic Backbone" --installation "Plenum, Indoor"
-q $P riser backbone edit "$J" --from "IDF 1" --cables N3 --length 175
-q $P riser backbone edit "$J" --from "IDF 2" --cables N3 --length 175
+# Fiber: 12-strand OS2 armored plenum, LC (scope 8, EDC BOM): code N3 (gap 3, FIXED).
+# The IDFs are on B02 and the MDF on B01: Plot runs across floor 1 to under each IDF, then up (gap 8, FIXED).
+q $P riser backbone edit "$J" --from "IDF 1" --cables N3
+q $P riser backbone edit "$J" --from "IDF 2" --cables N3
 # The racks are TPS's and so is the switching; EDC puts new fiber and Cat 6A patch panels in them (scope 1 and 2.1).
-# Plot reads an existing rack with network by others as panels by others too. HAND (gap 4).
+# Every new drop goes to an AP, so Plot buys EDC's panels in the owner's racks (gap 4, FIXED).
 for C in MDF "IDF 1" "IDF 2"; do
   q $P closet wall "$J" "$C" --wall existing --rack existing --network others
-  q $P gear set "$J" "$C" PP-1 --by edc
 done
 q $P closet land-all "$J"
 
-# EDC's plans carry no scale and no dimension. HAND (gap 5): a classroom bay, 82.8 pt between corridor walls on page 1,
-# taken as 30 ft so Plot can measure runs; EDC's calc assumes 200 ft a drop instead (15,000 ft for 57 drops with waste).
-q $P sheet scale "$J" B01 --from 10,10 --to 13.114,10 --length "30'"
-q $P sheet scale "$J" B02 --from 10,10 --to 13.114,10 --length "30'"
+# EDC's plans carry no scale and no dimension, and EDC's calc carries one figure a drop: 200 ft (15,000 ft for 57 drops
+# with waste). Both plans print NTS, as EDC's do, and Plot takes the same figure for every drop on a Sheet in one command (gap 5, FIXED), and the calc's
+# 350 ft for the two backbones (175 each), with no scale to measure them on.
+q $P sheet scale "$J" B01 --nts
+q $P sheet scale "$J" B02 --nts
+q $P device set "$J" B01 --cableLength 200
+q $P device set "$J" B02 --cableLength 200
+q $P riser backbone edit "$J" --from "IDF 1" --length 175
+q $P riser backbone edit "$J" --from "IDF 2" --length 175
 
-# Loose items EDC's calc and BOM buy that no Device stands for (gap 6). Fiber: 2 backbones x 12 strands x 2 ends = 48 LC
-# (calc 48); the calc's 3 six-position panels hold 36 of the 48 strands, so 4 twelve-fiber LC panels (EDC mistake 4).
-q $P bom add "$J" --item "Fiber Connector" --description "LC Connector, Single Mode" --qty 48 --system "Structured Cabling"
-q $P bom add "$J" --item "Fiber Adapter Panel" --description "LC Duplex Adapter Panel, 12 Fiber, Single Mode" --qty 4 --system "Structured Cabling"
+# Loose items EDC's calc and BOM buy that no Device stands for (gap 6). Fiber: Plot buys 2 backbones x 12 strands x 2 ends
+# = 48 LC (calc 48) and a 12-fiber LC panel at each end, 4 (the calc's 3 six-position panels hold 36 of the 48 strands,
+# EDC mistake 4) (gap 6, FIXED for fiber). The cords, J-hooks, fire-stop and raceway stay typed: no rule yet.
 q $P bom add "$J" --item "Fiber Patch Cord" --description "LC-LC Duplex Patch Cord, Single Mode, 3 m" --qty 6 --system "Structured Cabling"
 # Copper cords at both ends of each drop, 5 ft and 7 ft. The calc says Cat 6 on a Cat 6A channel: built as Cat 6A (mistake 3).
 q $P bom add "$J" --item "Patch Cord" --description "CAT6A Patch Cord, 5 ft" --qty 58 --system "Structured Cabling"

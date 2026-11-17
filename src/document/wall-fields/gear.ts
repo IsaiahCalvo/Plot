@@ -9,7 +9,7 @@ import type { Typical } from "../typicals.ts";
 import { findGear, GEAR, type Equipment } from "./catalog.ts";
 import { closetsOf, homeRunsOf, isSwitchDevice, modelClosetText, type Closet, type WallFieldHost } from "./closets.ts";
 import { endsAtTheDoor } from "../door-ends.ts";
-import { systemHead, type HomeHost } from "../closet-homes.ts";
+import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { closetPlanOf } from "../closets.ts";
 import { arrivingOver, type RiserHost } from "../riser/riser-model.ts";
 import { rackFor } from "./rack-fill.ts";
@@ -440,7 +440,12 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const modelClosets = linkClosetsOf(host as never);
   const modelCloset = modelClosets.find((item) => item.id === closet.key);
   const firstSwitchName = modelCloset ? newSwitchName(modelCloset, modelClosets) : undefined;
-  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(closet.setting.rack === "existing" && closet.setting.network === "others" ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  // An owner's rack on the owner's network takes EDC's few new drops on the owner's panels (St Leos' doors, Watchung's
+  // speakers). A closet whose new drops all go to network Devices (Wi-Fi access points, data outlets) is a cabling job:
+  // EDC buys its panels for them (Trenton McKnight, job 172 gap 4: "New fiber and Cat 6A patch panels at the closets").
+  const cablingJob = cat6.length + cat6a.length > 0 && [...cat6, ...cat6a].every((d) => deviceSystem(host as unknown as HomeHost, d) === "network");
+  const ownersPanels = closet.setting.rack === "existing" && closet.setting.network === "others" && !cablingJob;
+  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.
   const noRack = closet.setting.rack === "none" && net !== null;

@@ -861,6 +861,7 @@
 
 .snap-glyph,
 .snap-glyph circle,
+.snap-glyph rect,
 .snap-glyph path {
   fill: none;
   stroke: var(--snap-mark);
@@ -894,6 +895,7 @@
 
 .snap-glyph-halo,
 .snap-glyph-halo circle,
+.snap-glyph-halo rect,
 .snap-glyph-halo path {
   fill: none;
   stroke: var(--paper);

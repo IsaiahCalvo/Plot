@@ -11,7 +11,7 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { annotatePillLabel, annotatePromptHtml } from "../shell/annotate-bar.ts";
 import { annotate, annotateModes, annotatePrompt, resetAnnotate, type AnnotateTool } from "./annotate-state.ts";
 import { measureReadout, paintAnnotateOverlay } from "./annotate-overlay.ts";
-import { chainLineOf, draftDimension } from "./dimension-draft.ts";
+import { continueRun, draftDimension } from "./dimension-draft.ts";
 import { isSnapping } from "./draw-ui.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
 import { paintedScale } from "./viewport-camera.ts";
@@ -131,7 +131,7 @@ export function repaintAnnotate(): void {
   }
 }
 
-/** Place one Dimension and move the command on: chain, loop, or back to Select with it picked. */
+/** Place one Dimension and move the command on: chain, baseline, loop, or back to Select with it picked. */
 export function commitDimension(geom: DimensionGeom): void {
   const l = live;
   if (!l) {
@@ -141,7 +141,7 @@ export function commitDimension(geom: DimensionGeom): void {
   const { a, b, angleRad, offsetIn, aLink, bLink } = geom;
   const draw: PlotAction = { type: "drawDimension", sheetId: l.sheet.id, id, a, b, angleRad, offsetIn, aLink, bLink, style: annotateModes.style };
   const host = editHost.peek();
-  if (annotateModes.chain !== "chained" && chromeState().drawRepeat === "once" && host) {
+  if (annotateModes.chain === "single" && chromeState().drawRepeat === "once" && host) {
     // Placed, picked and back on Select in one paint: three paints took 640 ms on B01.
     resetAnnotate(l.sheet.id);
     clearAnnotateOverlay();
@@ -149,13 +149,8 @@ export function commitDimension(geom: DimensionGeom): void {
     return;
   }
   send(draw, "Dimension placed");
-  if (annotateModes.chain === "chained") {
-    annotate.chainLine = chainLineOf(geom);
-    annotate.a = geom.b;
-    annotate.aLink = geom.bLink;
-    annotate.b = null;
-    annotate.bLink = null;
-    annotate.step = "end";
+  if (annotateModes.chain !== "single") {
+    continueRun(geom, annotateModes.chain);
     repaintAnnotate();
     return;
   }

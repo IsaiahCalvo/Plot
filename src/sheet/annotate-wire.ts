@@ -4,6 +4,7 @@ import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { annotate, annotateModes, isAnnotateTool, resetAnnotate } from "./annotate-state.ts";
 import { commitTyped, finishAnnotate, keepMeasure } from "./annotate-bind.ts";
 import { installAnnotateKeys } from "./annotate-keys.ts";
+import { continueRun } from "./dimension-draft.ts";
 import { annotateScreenScale, dimensionClick, liveAnnotate, repaintAnnotate, resolveAnnotatePoint, setLiveAnnotate } from "./dimension-ui.ts";
 import { measureClick } from "./measure-ui.ts";
 import { isCalibrating } from "./calibrate-ui.ts";
@@ -21,10 +22,12 @@ function bindBar(root: HTMLElement): void {
       return;
     }
     const { annotChain, annotOrient, annotMeasure } = button.dataset;
-    if (annotChain === "single" || annotChain === "chained") {
+    if (annotChain === "single" || annotChain === "chained" || annotChain === "baseline") {
       annotateModes.chain = annotChain;
       if (annotChain === "single" && annotate.chainLine) {
         resetAnnotate(liveAnnotate()?.sheet.id ?? null);
+      } else if (annotChain !== "single" && annotate.last) {
+        continueRun(annotate.last, annotChain);
       }
     } else if (annotOrient === "linear" || annotOrient === "aligned") {
       annotateModes.orient = annotOrient;
