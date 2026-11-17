@@ -57,7 +57,7 @@ describe("the System Diagram draws a camera on a radio across the link (hub job 
     // Every Device once; the DVR closet counts the near radio and the wired camera, as its patch panel does.
     const ids = flat([...model.above, ...model.below, ...model.apart]).flatMap((node) => node.deviceIds);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(model.above.find((node) => node.key === "lan|head")!.lines).toEqual(["DVR-1 (2 Blocks)"]);
+    expect(model.above.find((node) => node.key === "lan|head")!.lines).toEqual(["DVR-1 (2 ports)"]);
   });
 
   it("draws the radio link dotted and the legend names it", async () => {
