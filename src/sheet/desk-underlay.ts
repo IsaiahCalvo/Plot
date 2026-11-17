@@ -298,6 +298,16 @@ export function syncUnderlayDisplay(sheet: Sheet): void {
   const underlay = sheet.viewport.underlay;
   const graphic = typeof document === "undefined" ? null : document.querySelector<HTMLElement>("[data-underlay]");
   if (underlay && graphic) {
+    // Another plan altogether: replacing a PDF plan with another PDF lands as
+    // a slot-only paint too, and the old plan stayed on screen under the new
+    // one's Blocks and compare marks until a reload or a Sheet switch.
+    const shown = shownUnderlay(sheet);
+    // Only this Sheet's own desk: a split pane or the whole-set board shows other Sheets' plans.
+    const host = graphic.closest<HTMLElement>(`[data-desk][data-sheet-id="${CSS.escape(sheet.id)}"] [data-underlay-host]`);
+    if (shown && host && graphic instanceof HTMLCanvasElement && shown.source.kind === "pdf" && (graphic.dataset.underlaySource ?? "") !== underlaySourceKey(shown)) {
+      void paintUnderlay(host, shown);
+      return;
+    }
     // Placement too: Move plan and its undo can land as a slot-only paint,
     // and the plan stayed where it was until a reload (critique 4, finding 1).
     applyUnderlayPlacement(graphic, underlay);

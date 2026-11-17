@@ -98,6 +98,7 @@ import {
   type SectionLetter,
   type TitleBlockEdit,
   type PrintScope,
+  type Underlay,
 } from "./document/model.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
@@ -235,7 +236,7 @@ import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure
 import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
 import { devicesAtPlanChanges } from "./document/plan-diff.ts";
-import { clearPlanChanges, comparePlans, showPlanChanges } from "./sheet/plan-changes.ts";
+import { clearPlanChanges, comparePlans, followPlanChanges, showPlanChanges, stepPlanChange } from "./sheet/plan-changes.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
@@ -3833,15 +3834,21 @@ async function placeUnderlay(file: File): Promise<void> {
       const compared = await comparePlans(oldPlan, newPlan);
       const now = state.document ? findSheet(state.document, sheetId) : undefined;
       if (compared && state.document && now?.viewport.underlay === newPlan) {
+        // The re-plot moved the whole drawing on its page: offer to slide it back under the Blocks (sheet/plan-changes.ts).
+        const lineUp = compared.kind !== "other" && compared.shift ? lineUpPlanAction(sheetId, newPlan, compared.shift) : null;
         if (compared.kind === "same") {
-          setStatus(`${source.fileName}${page} draws the same plan as the one it replaced`);
+          setStatus(lineUp ? `${source.fileName}${page} draws the same plan, moved ${lineUp.moved} on its page` : `${source.fileName}${page} draws the same plan as the one it replaced`, "ok", null, lineUp?.action ?? null);
+        } else if (compared.kind === "changed" && lineUp) {
+          showPlanChanges(sheetId, newPlan, compared.boxes, compared.ink);
+          const places = `${compared.boxes.length} ${compared.boxes.length === 1 ? "place" : "places"}`;
+          setStatus(`The new plan's drawing moved ${lineUp.moved} on its page, and it differs in ${places}. Line it up so your Blocks sit on it again.`, "ok", null, lineUp.action);
         } else if (compared.kind === "changed") {
-          showPlanChanges(sheetId, newPlan, compared.boxes);
+          showPlanChanges(sheetId, newPlan, compared.boxes, compared.ink);
           const at = devicesAtPlanChanges(state.document.devices.flatMap((device) => (device.placement.kind === "placed" && device.placement.sheetId === sheetId ? [{ id: device.id, placement: device.placement }] : [])), compared.boxes, newPlan.placement);
           const places = `${compared.boxes.length} ${compared.boxes.length === 1 ? "place" : "places"}`;
           const ids = at.map((device) => device.id);
           setStatus(
-            ids.length > 0 ? `The new plan differs in ${places}, marked in red. ${ids.length} ${ids.length === 1 ? "Block sits" : "Blocks sit"} where it changed.` : `The new plan differs in ${places}, marked in red. No Block sits where it changed.`,
+            ids.length > 0 ? `The new plan differs in ${places}: red is gone, blue is new. ${ids.length} ${ids.length === 1 ? "Block sits" : "Blocks sit"} where it changed.` : `The new plan differs in ${places}: red is gone, blue is new. No Block sits where it changed.`,
             "ok",
             null,
             ids.length > 0 ? { label: ids.length === 1 ? "Pick it" : "Pick them", run: () => { if (!state.document) return; if (sheetId !== state.selectedSheetId) openSheet(sheetId); state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: ids.map((id) => ({ kind: "device" as const, id })) } }); syncSelectedDevice(); render(); } } : null,
@@ -3854,6 +3861,59 @@ async function placeUnderlay(file: File): Promise<void> {
     setStatus(message, "error");
   }
   render();
+}
+
+/**
+ * "Line it up": the new plan's drawing sits `shift` (fractions of its page)
+ * off the old one's, so slide the plan back by that much and every Block lands
+ * on its wall again. One undo step, the same Move plan the drag makes.
+ */
+function lineUpPlanAction(sheetId: string, plan: Underlay, shift: { readonly x: number; readonly y: number }): { moved: string; action: { label: string; run: () => void } } {
+  const xIn = -shift.x * plan.placement.widthIn;
+  const yIn = -shift.y * plan.placement.heightIn;
+  const inches = Math.hypot(xIn, yIn);
+  const moved = inches >= 0.1 ? `${inches.toFixed(1)} in` : "a little";
+  return {
+    moved,
+    action: {
+      label: "Line it up",
+      run: () => {
+        if (!state.document) return;
+        if (sheetId !== state.selectedSheetId) openSheet(sheetId);
+        const at = findSheet(state.document, sheetId)?.viewport.underlay?.placement;
+        if (!at) return;
+        try {
+          // nudgeUnderlay takes where the plan's corner goes, not how far it moves.
+          state.document = applyTracked({ document: state.document, action: { type: "nudgeUnderlay", sheetId, xIn: at.xIn + xIn, yIn: at.yIn + yIn } });
+          const now = findSheet(state.document, sheetId)?.viewport.underlay;
+          if (now) followPlanChanges(sheetId, now);
+          render();
+          void persistOpen("Lined up the new plan");
+          setStatus("Lined the new plan up with the old one. Ctrl+Z puts it back.", "ok");
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Plot can't move that plan", "error");
+        }
+      },
+    },
+  };
+}
+
+/** The plan-change arrows: step to the next or previous change and zoom to it. */
+function stepPlanChangeOn(by: 1 | -1): void {
+  const sheet = state.document && state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : undefined;
+  if (!sheet) return;
+  const at = stepPlanChange(sheet, by);
+  if (at === null) return;
+  // In the Viewport a zoom sets what prints (AutoCAD's viewport); looking at a change must not, so the Sheet zooms instead.
+  if (state.focus === "viewport") state.focus = "sheet";
+  render();
+  const mark = document.querySelector<SVGGraphicsElement>(`[data-plan-change="${at}"]`);
+  const api = cameraApi.peek();
+  if (!mark || !api) return;
+  // A little room round the change, so the walls beside it show what it is.
+  const box = mark.getBoundingClientRect();
+  const pad = 32;
+  api.zoomToClientBox({ left: box.left - pad, top: box.top - pad, right: box.right + pad, bottom: box.bottom + pad });
 }
 
 async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
@@ -7054,6 +7114,8 @@ function bindToastGoSheet(): void {
     if (event.target instanceof Element && event.target.closest("[data-hide-plan-changes]") && clearPlanChanges()) {
       render();
     }
+    const step = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-plan-change-step]") : null;
+    if (step) stepPlanChangeOn(step.dataset.planChangeStep === "-1" ? -1 : 1);
   });
   document.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("[data-toast-action]") && toastAction) {
