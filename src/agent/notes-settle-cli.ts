@@ -10,7 +10,8 @@ import { stretchLuma, underlayDisplayOf, underlayLevelsOf, underlayLuma, underla
 import { viewObstacles } from "../document/view-spot.ts";
 import { notesGrid, NOTES_ROOM_IN } from "../sheet/notes-spot.ts";
 import { picturePixels } from "./picture-pixels.ts";
-import { readPdfDrawing, readPdfText } from "./plan-text.ts";
+import { shownUnderlay, underlayPdfData } from "../document/plan-marks.ts";
+import { readPdfDrawing, readPdfText, type PlanImagePixels } from "./plan-text.ts";
 
 /**
  * Bughunt 22 (made by Claude, Isaiah may overrule): a set issued from `plot`
@@ -26,21 +27,27 @@ import { readPdfDrawing, readPdfText } from "./plan-text.ts";
 /** The desk's ink test: a pixel darker than this, over white paper, is ink (sheet/notes-spot.ts INK_LUMA). */
 const INK_LUMA = 238;
 
+/** The luma an RGB plan pixel paints at on the desk, toned and faded as the desk paints it. */
+function lumaPainter(tone: UnderlayTone, opacity: number, levels = 0): (r: number, g: number, b: number) => number {
+  const matrix = underlayToneMatrix(tone);
+  const m = matrix ? matrix.split(/\s+/).map(Number) : null;
+  return (r, g, b) => {
+    if (m) {
+      if (tone === "faded" && levels > 0) {
+        // The plan's levels stretch first, as the desk paints it (underlay-display.ts).
+        const gray = stretchLuma(underlayLuma(r, g, b) / 255, levels) * 255;
+        [r, g, b] = [gray, gray, gray];
+      }
+      [r, g, b] = [0, 5, 10].map((k) => m[k]! * r + m[k + 1]! * g + m[k + 2]! * b + m[k + 4]! * 255) as [number, number, number];
+    }
+    return 255 - opacity * (255 - (0.299 * r + 0.587 * g + 0.114 * b));
+  };
+}
+
 /** The luma a plan color paints at on the desk, toned and faded as the desk paints it. */
 function paintedLuma(hex: string, tone: UnderlayTone, opacity: number, levels = 0): number {
   const n = Number.parseInt(hex.padEnd(6, "0").slice(0, 6), 16);
-  let [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  const matrix = underlayToneMatrix(tone);
-  if (matrix) {
-    if (tone === "faded" && levels > 0) {
-      // The plan's levels stretch first, as the desk paints it (underlay-display.ts).
-      const gray = stretchLuma(underlayLuma(r, g, b) / 255, levels) * 255;
-      [r, g, b] = [gray, gray, gray];
-    }
-    const m = matrix.split(/\s+/).map(Number);
-    [r, g, b] = [0, 5, 10].map((k) => m[k]! * r + m[k + 1]! * g + m[k + 2]! * b + m[k + 4]! * 255) as [number, number, number];
-  }
-  return 255 - opacity * (255 - (0.299 * r + 0.587 * g + 0.114 * b));
+  return lumaPainter(tone, opacity, levels)((n >> 16) & 255, (n >> 8) & 255, n & 255);
 }
 
 type Clip = readonly [number, number, number, number];
@@ -86,12 +93,14 @@ async function markPlanInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
   const ink = (hex: string) => paintedLuma(hex, display.tone, display.opacity, underlayLevelsOf(display)) < INK_LUMA;
   let bytes: Uint8Array;
   try {
-    bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
+    // The plan as it shows: with the Plan marks Layer off, the old set's marks are out of it on the desk and in
+    // print, so their words and lines leave a corner blank here too (KAL-689, Bellmawr B06).
+    bytes = await underlayPdfData(shownUnderlay(sheet) ?? underlay);
   } catch {
     return false;
   }
   const page = underlay.source.page;
-  const drawing = await readPdfDrawing(bytes, page);
+  const drawing = await readPdfDrawing(bytes, page, { pixels: true });
   // The page's own edge clips everything, as the desk's canvas does; a clip path narrows it (its box).
   // A cropped plan shows only its boundary: the page's title block and notes outside it are not on the Sheet,
   // and counted as ink they filled corners that print blank (Clifton, a re-cropped plan).
@@ -109,10 +118,68 @@ async function markPlanInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
     const ys = fill.points.map(([, y]) => y).filter(Number.isFinite);
     if (xs.length && ys.length) markBox(grid, at, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], meet(pageBox, fill.clip), 1);
   }
-  for (const image of drawing.images) markBox(grid, at, [image.x, image.y, image.x + image.w, image.y + image.h], pageBox, 1);
+  // A picture in the PDF (a scanned or pasted floor plan) is read pixel by pixel, as the desk reads its canvas: as a
+  // box it filled every corner it reached, and Bellmawr B06's notes printed bottom left while the desk set them in the
+  // blank top left (KAL-689). One pdf.js can't decode still counts whole.
+  const painter = lumaPainter(display.tone, display.opacity, underlayLevelsOf(display));
+  for (const image of drawing.images) {
+    if (image.pixels) markImageInk(grid, view, p, sx, sy, image.pixels, meet(pageBox, [image.x, image.y, image.x + image.w, image.y + image.h]), painter);
+    else markBox(grid, at, [image.x, image.y, image.x + image.w, image.y + image.h], pageBox, 1);
+  }
   const [text] = await readPdfText(bytes, [page]);
   for (const line of text?.lines ?? []) markBox(grid, at, [line.x, line.y - line.size, line.x + line.w, line.y + line.size * 0.2], pageBox, 0.3);
   return true;
+}
+
+/**
+ * A PDF picture's ink, cell by cell, as the share of inked samples (sheet/notes-spot.ts readUnderlayInk): each sample
+ * maps back to page points, then through the picture's matrix to its pixel, which is laid on white paper and toned as
+ * the desk paints it. Only the part inside `clip` (page points) counts.
+ */
+function markImageInk(grid: Occupancy, view: { x: number; y: number; w: number; h: number }, p: { xIn: number; yIn: number }, sx: number, sy: number, img: PlanImagePixels, clip: Clip, luma: (r: number, g: number, b: number) => number): void {
+  const [a, b, c, d, e, f] = img.m as [number, number, number, number, number, number];
+  const det = a * d - b * c;
+  if (!det || clip[2] <= clip[0] || clip[3] <= clip[1]) return;
+  const step = grid.cellIn / SUB;
+  const per = SUB * SUB;
+  const lumaAt = (col: number, row: number): number => {
+    const i = row * img.width + col;
+    if (img.kind === 1) {
+      const rowBytes = (img.width + 7) >> 3;
+      const bit = (img.data[row * rowBytes + (col >> 3)]! >> (7 - (col & 7))) & 1;
+      return bit ? luma(255, 255, 255) : luma(0, 0, 0);
+    }
+    const k = img.kind === 3 ? 4 : 3;
+    const alpha = k === 4 ? img.data[i * 4 + 3]! / 255 : 1;
+    // Laid on the white page first, as pdf.js paints it on the desk's canvas.
+    const over = (v: number) => 255 - alpha * (255 - v);
+    return luma(over(img.data[i * k]!), over(img.data[i * k + 1]!), over(img.data[i * k + 2]!));
+  };
+  for (let r = 0; r < grid.rows; r += 1) {
+    for (let col = 0; col < grid.cols; col += 1) {
+      let inked = 0;
+      for (let ky = 0; ky < SUB; ky += 1) {
+        const yIn = grid.area.yIn + r * grid.cellIn + (ky + 0.5) * step;
+        if (yIn < view.y || yIn > view.y + view.h) continue;
+        const py = (yIn - view.y - p.yIn) / sy;
+        if (py < clip[1] || py > clip[3]) continue;
+        for (let kx = 0; kx < SUB; kx += 1) {
+          const xIn = grid.area.xIn + col * grid.cellIn + (kx + 0.5) * step;
+          if (xIn < view.x || xIn > view.x + view.w) continue;
+          const px = (xIn - view.x - p.xIn) / sx;
+          if (px < clip[0] || px > clip[2]) continue;
+          // Page point to the picture's unit square, then to its pixel (row 0 at the top, v = 1).
+          const u = (d * (px - e) - c * (py - f)) / det;
+          const v = (a * (py - f) - b * (px - e)) / det;
+          if (u < 0 || u >= 1 || v <= 0 || v > 1) continue;
+          if (lumaAt(Math.min(img.width - 1, Math.floor(u * img.width)), Math.min(img.height - 1, Math.floor((1 - v) * img.height))) < INK_LUMA) inked += 1;
+        }
+      }
+      if (inked === 0) continue;
+      const cell = r * grid.cols + col;
+      grid.busy[cell] = Math.max(grid.busy[cell]!, inked / per);
+    }
+  }
 }
 
 /** The narrowest a list is made to fit a column of blank paper: under this its lines break every few words. */
