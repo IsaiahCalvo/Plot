@@ -33,6 +33,7 @@ import { warmSetPrintedWords } from "./document/set-printed-words.ts";
 import { isDeviceHidden, isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
+import { isHiddenOnDesk } from "./sheet/object-view.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
@@ -40,6 +41,7 @@ import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/f
 import { jsonBody } from "./document/save-body.ts";
 import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
+  applyBatchWithHistory,
   createHistory,
   historyLabel,
   nameTheStep,
@@ -102,6 +104,8 @@ import {
   type Underlay,
 } from "./document/model.ts";
 import { kvjobZip } from "./document/kvjob.ts";
+import { acceptActions, fieldSuggestions, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
+import { openFieldReview } from "./sheet/field-review.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
 import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
@@ -2824,6 +2828,7 @@ function bind(): void {
     });
   });
   document.querySelector("[data-export-kvjob]")?.addEventListener("click", () => void exportKvjob());
+  document.querySelector("[data-import-field-changes]")?.addEventListener("click", () => void importFieldChanges());
   document.querySelector("#print-set")?.addEventListener("click", () => {
     closeChromeMenus();
     openPrintPrompt();
@@ -4554,6 +4559,60 @@ async function exportKvjob(): Promise<void> {
   }
 }
 
+/** Pick the job file Survey sent back. */
+function pickJobFile(): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".kvjob,application/zip";
+    input.addEventListener("change", () => resolve(input.files?.[0] ?? null), { once: true });
+    input.addEventListener("cancel", () => resolve(null), { once: true });
+    input.click();
+  });
+}
+
+/**
+ * Import field changes (KAL-619): the job file Survey sends back, read into suggestions the designer ticks and
+ * accepts in one undo step. Read against the job as it exports, with its plans' room names, so a Location Plot
+ * sent is no change.
+ */
+async function importFieldChanges(): Promise<void> {
+  if (!state.document || blocksEdits()) return;
+  const file = await pickJobFile();
+  if (!file || !state.document) return;
+  try {
+    const pkg = readFieldPackage(new Uint8Array(await file.arrayBuffer()));
+    const rooms = await roomsForBlankLocations(state.document).catch(() => []);
+    const { suggestions, notes } = fieldSuggestions(withRoomsFilled(state.document, rooms), pkg);
+    const source = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "walkthru" ? "Walkthru" : pkg.sourceApp === "plot" ? "Plot" : file.name;
+    openFieldReview({ suggestions, notes, source, onAccept: (picked) => void acceptFieldChanges(picked) });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : String(error), "error");
+  }
+}
+
+async function acceptFieldChanges(picked: readonly FieldSuggestion[]): Promise<void> {
+  if (!state.document || blocksEdits()) return;
+  try {
+    const label = `Accept ${picked.length} field ${picked.length === 1 ? "change" : "changes"}`;
+    state.document = applyBatchWithHistory({ history, document: state.document, actions: acceptActions(state.document, picked), label });
+    // Show what changed: the first Sheet a taken change lands on.
+    const sheetOf = (s: FieldSuggestion): string | undefined => {
+      if ("sheetId" in s) return s.sheetId;
+      const at = state.document?.devices.find((d) => d.id === s.deviceId)?.placement;
+      return at?.kind === "placed" ? at.sheetId : undefined;
+    };
+    const firstSheet = picked.map(sheetOf).find(Boolean);
+    if (firstSheet && firstSheet !== state.selectedSheetId) turnToSheet(firstSheet);
+    render();
+    await persistOpen("Saved field changes");
+    setStatus(`${label.replace("Accept", "Accepted")}. Ctrl+Z takes them back.`, "ok");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : String(error), "error");
+  }
+  render();
+}
+
 async function exportScheduleXlsx(): Promise<void> {
   const kind = currentScheduleKind();
   if (!state.document || !kind) {
@@ -6139,7 +6198,8 @@ function selectAllOnSheet(): void {
       items.push({ kind: "marker", id: marker.id });
     }
   }
-  void selectItems(items);
+  // Things hidden by Show only these (object-view.ts) stay out of the pick.
+  void selectItems(items.filter((item) => !isHiddenOnDesk(sheet.id, item)));
 }
 
 /** The routes in the pick on the open Sheet, unlocked: they ride a drag or a nudge. */
@@ -6274,7 +6334,8 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   const status = state.status;
   const placing = state.pendingBlockId;
   state.pendingBlockId = null;
-  if (!(items.length === 1 && items[0]!.kind === "device")) {
+  // One Device or Shape keeps the "2 of 3 here" note a stack click just wrote (stack-pick.ts).
+  if (!(items.length === 1 && (items[0]!.kind === "device" || items[0]!.kind === "shape"))) {
     noteStack(null);
   }
   try {
@@ -8116,6 +8177,14 @@ function provideSlots(): void {
     enabled: () => Boolean(state.document && !state.busy),
   });
   registerCommand({
+    id: "import-field-changes",
+    label: "Import field changes from Survey (.kvjob)",
+    icon: "file",
+    words: "survey kvjob field changes red lines redlines as-built as built markup suggestions import back",
+    run: () => void importFieldChanges(),
+    enabled: () => Boolean(state.document && !state.busy),
+  });
+  registerCommand({
     id: "title-block",
     label: "Edit the title block",
     icon: "text",
@@ -8694,6 +8763,8 @@ installFind({
     setStatus(words, tone);
     render();
   },
+  send: (action, done) => panelAction.peek()?.(action, done, true),
+  history: (direction) => (direction === "undo" ? undoStep() : redoStep()),
 });
 installPatchingJump(() => void openSchedule("patching"));
 installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });

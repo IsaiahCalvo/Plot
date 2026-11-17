@@ -78,6 +78,8 @@ export const KEYMAP = {
   // Excel's "Pick From Drop-down List" in a schedule cell (schedule-grid.ts, schedule-link.ts).
   "pick-list": { label: "Pick from list", keys: ["Alt+ArrowDown"] },
   "row-add": { label: "Add a row below", keys: ["$mod+Enter"] },
+  // In the Find box's Replace field the same press replaces every hit (find-ui.ts), as in VS Code.
+  "replace-all": { label: "Replace all", keys: ["$mod+Enter"] },
   "row-delete": { label: "Delete the row", keys: ["$mod+Delete"], also: ["$mod+Backspace"] },
   // Excel's AutoFilter on or off in a schedule (schedule-grid.ts).
   "grid-filter": { label: "Filter", keys: ["Control+Shift+l"] },

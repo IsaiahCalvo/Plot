@@ -54,6 +54,11 @@ export const LAYER_CUSTOMER_MARKS = "layer-customer-marks";
  */
 export const LAYER_PLAN_MARKS = "layer-plan-marks";
 export const LAYER_SHAPES = "layer-shapes";
+/**
+ * Field marks (KAL-619): red lines the field drew in Survey, brought back with Import field changes. Shown and printed,
+ * in their own colors, for the designer to read while making the as-built; hide them to print the clean set.
+ */
+export const LAYER_FIELD_MARKS = "layer-field-marks";
 /** Revision clouds, Wipeouts and pictures, split off Annotations (layers-gap.md): each a real Layer of its own. */
 export const LAYER_CLOUDS = "layer-clouds";
 export const LAYER_WIPEOUTS = "layer-wipeouts";
@@ -113,6 +118,7 @@ export const LAYER_SCHEDULE_TABLE = "layer-schedule-table";
 /** What a built-in Layer covers when that is not plain from its name, for its row's hover hint. */
 const LAYER_HINTS: { readonly [layerId: string]: string } = {
   [LAYER_CUSTOMER_MARKS]: "The marks someone drew on the plan's PDF, like dots, clouds and comments. They show and print in their own colors over the plan.",
+  [LAYER_FIELD_MARKS]: "The red lines the field drew in Survey, brought back with Import field changes. Hide them to print the clean set.",
   [LAYER_PLAN_MARKS]: "The symbols, tags and notes an old set drew over its floor plan picture. Turn it off to keep only the plan. A plan drawn all in lines is left as it is.",
   [LAYER_CAMERA_COUNTS]: "A box on the plan that counts this page's cameras by kind, and the existing ones above them, as EDC's sets print it. It prints while it shows.",
   [LAYER_REMOVED_TAGS]: "A Removed box on the plan with the old tag of each camera you set to Existing here. It prints while it shows.",
@@ -235,6 +241,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_UNDERLAY, name: "Underlay" },
     { id: LAYER_PLAN_MARKS, name: "Plan marks" },
     { id: LAYER_CUSTOMER_MARKS, name: "Customer marks" },
+    { id: LAYER_FIELD_MARKS, name: "Field marks" },
     { id: LAYER_SHAPES, name: "Annotations" },
     { id: LAYER_CLOUDS, name: "Clouds" },
     { id: LAYER_WIPEOUTS, name: "Wipeouts" },
@@ -289,6 +296,7 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_UNDERLAY]: "#7b8290",
   [LAYER_PLAN_MARKS]: "#7b8290",
   [LAYER_CUSTOMER_MARKS]: "#dc2626",
+  [LAYER_FIELD_MARKS]: "#d32f2f",
   [LAYER_SHAPES]: "#131313",
   [LAYER_CLOUDS]: "#dc2626",
   [LAYER_WIPEOUTS]: "#7b8290",

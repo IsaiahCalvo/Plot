@@ -215,6 +215,11 @@ Getting Started: click an empty location, move right or left, click again — th
 - **Delete duplicates** (OVERKILL) also finds doubled Blocks: the same Block, with the same Status, on one spot of one Page, centres under 1/16" apart. A plan pasted twice is the usual cause, and each copy would be a row in the Schedules and the BOM. Different Blocks on one spot (a reader and a REX, a camera pair) stay. It keeps the copy with the most typed in, else the first placed, and deletes the extras in one step. Logic: `src/document/device-doubles.ts`. Issue checks do not flag doubles yet.
 - Walk: `scripts/qselect-doubles-walk.mjs`.
 
+### Show only these, Hide these, and pick cycling (KAL-749)
+
+- **Show only these** (ISOLATEOBJECTS) and **Hide these** (HIDEOBJECTS): pick Blocks or Shapes, right-click, and the rest of the Page (or the pick) hides. **Show all again** (UNISOLATEOBJECTS, the right-click menu, or Show all on the chip at the desk's bottom left, "Showing 6 of 214") brings it back. It is a look at your screen only: nothing goes in the .plt, nothing prints differently, no Undo step. Another Page or a reload ends it. Hidden things can't be picked, boxed, snapped to or taken by Select all. Something you draw after Show only these still shows, as in AutoCAD. Rules: `src/document/object-isolate.ts`; the one view the desk reads: `src/sheet/object-view.ts`; menu, commands and chip: `src/sheet/object-isolate-ui.ts`.
+- **Pick cycling** (AutoCAD's selection cycling) now steps through overlapping Shapes, not just stacked Blocks: click the same spot again (not a double-click), or Alt+click, for the next one down. The order is every Block under the pointer, then every Shape (strokes first, then the closed Shapes the point is inside), each top first. The status strip says "2 of 3 here". `src/sheet/stack-pick.ts`.
+
 ---
 
 ## 3–4. Draw and edit catalog
@@ -537,6 +542,34 @@ Distance, Area, Angle and Quick.
   `src/sheet/measure-overlay.ts`. Tests: `test/measure-geom.test.ts`,
   `test/measure-modes.test.ts`.
 
+## Purge: clean up unused items (2026-11-17, KAL-749)
+
+AutoCAD's PURGE takes out named things a drawing holds that nothing uses.
+Plot's version is **Clean up unused items**: type `PURGE`, or open the File
+menu. It lists, by kind, with a count and a tick box on each:
+
+- **Blocks** in the job's Template that no Device is.
+- **Categories** with no Block left in them.
+- **Typicals** no Device, Block or note names ("Type A3" or a live
+  `{sheet:typical:A3}` keeps it).
+- **Layers** you made with nothing on them on any Page. Hiding or locking a
+  Layer on a Page does not count as use.
+- **Layer sets** that name only Layers you have since deleted.
+
+Every box starts ticked, except a Typical you made or changed and a Block or
+Category linked to the company library. Purge takes the ticked ones out in
+one step, so one Undo brings them all back. A job with nothing to take out
+says "Nothing to clean up."
+
+It never takes Plot's built-in Layers, Blocks or Categories, a pinned
+Typical, or anything the job still names anywhere: each check searches the
+whole job for the item's id, so a Device, Schedule, Riser, Keynote, title
+block or Template that names it keeps it. It only changes the job, never the
+libraries outside it. A Category goes only with its last Block, so keeping a
+Block keeps its Category. Agents run `plot job purge <job> [--dry-run]`.
+Logic: `src/document/purge.ts`. Dialog: `src/sheet/purge-dialog.ts`. Tests:
+`test/purge.test.ts`.
+
 ## Text tools, dash presets and Block verbs (2026-11-17, KAL-749)
 
 Small wins from the Open CAD Studio and CADCraft studies.
@@ -567,3 +600,29 @@ Small wins from the Open CAD Studio and CADCraft studies.
   as picking it in the Template does. Change Block… is the Properties
   panel's Block list as a dialog, for Blocks of one Category; tags stay
   (`src/sheet/block-swap-ui.ts`).
+
+## Find and replace words (2026-11-17, KAL-749)
+
+AutoCAD's `FIND` dialog with Replace, in Plot's Find box.
+
+- **Open it.** `Ctrl H`, typed `REPLACE`, or the chevron at the left of
+  the Find field (`Ctrl F`). A Schedule cell keeps `Ctrl H` for Excel's
+  own Find and Replace. A "Replace with" field opens under Find, with
+  **Match case**, **Whole word**, **Replace** and **Replace all (7)**.
+  Find on its own works as before; the two options show only with Replace.
+- **The list** shows each place the words are, the words you can change:
+  Text boxes, Callouts, Dimension words, Keynotes and a Device's
+  Description, Location, Model, Door and Hardware. Never a Tag. Each row
+  shows the words before (found words struck) and after (new words marked).
+  A hit on a Layer locked on its Page is dimmed and says so; Replace leaves
+  it. One that would leave a box with no words says "Deletes the box".
+  Words printed on the plan PDF can't change: a quiet line under the list
+  counts them.
+- **Replace** (or `Enter` in "Replace with") changes the row you stand on,
+  then goes to the next one. **Replace all** (or `Ctrl ↵`) changes every
+  unlocked one in one step and says "Replaced 7 in 5 places. Ctrl Z undoes
+  it." Right after, `Ctrl Z` in the box undoes it and the list follows.
+- With Replace open the box stays up when you click a hit: it goes there
+  as Find does, and the box moves to the plan's top right so the hit is in
+  view. Model: `src/document/text-replace.ts`; box: `src/sheet/find-ui.ts`,
+  `src/sheet/find-replace-ui.ts`, marks `src/sheet/find-replace.ts`.

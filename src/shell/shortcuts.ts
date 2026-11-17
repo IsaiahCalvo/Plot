@@ -53,6 +53,7 @@ export function shortcutGroups(): readonly Group[] {
         keys("minimap"),
         keys("find"),
         ["Find next, the one before", `${keyText("find-next")}, ${keyText("find-prev")}`],
+        keys("grid-replace", "Find and replace words"),
         ["Next, previous Page", `${keyText("next-sheet")}, ${keyText("prev-sheet")}`],
       ],
     },
