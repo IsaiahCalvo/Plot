@@ -1,5 +1,5 @@
 import { findCableType, type CableType } from "../cable-types.ts";
-import { deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
+import { deviceHome, deviceSystem, farEndRadio, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { closetContentsOf, closetSettingOf, closetSwitchByOthers } from "../closet-network.ts";
 import { closetPlanOf, RISER_SYSTEM_LABELS, type RiserSystem } from "../closets.ts";
 import { deviceField, reachValue, findBlock, findCategory, type Block, type Device } from "../device.ts";
@@ -8,6 +8,8 @@ import type { Equipment } from "../links/types.ts";
 import { deviceSymbol, parseSymbolKey, symbolStyleOf, SYMBOL_WORDS, type BlockSymbolStyles, type PlanSymbolId, type SymbolKey, type SymbolStyle } from "../plan-symbols.ts";
 import { deviceCoverage, isWirelessLock } from "../range-resolve.ts";
 import { specItems } from "../riser/riser-words.ts";
+import { acrossLink } from "../riser/riser-wireless.ts";
+import { RADIO_WORDS } from "../radio-words.ts";
 import type { Typical } from "../typicals.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
 
@@ -117,8 +119,8 @@ const HEAD_NAMES: Record<SystemHead, Names> = {
 const ON_NETWORK = new Set<PlanSymbolId>(["camera", "cameraBullet", "cameraPtz", "cameraDual", "camera180", "camera270", "camera360", "intercom", "wap", "switch", "clockIp", "dataOutlet", "viewingStation", "deskStation", "airSensor"]);
 /** Workstations sit over the bar with the servers, as SEC-D01's do. */
 const DESK = new Set<PlanSymbolId>(["viewingStation", "deskStation"]);
-/** A wireless bridge that carries the network to a pole or an outbuilding. */
-const RADIO = /\bptp\b|point[- ]to[- ]point|wireless bridge|nanostation|\bns-5ac\b|airfiber/i;
+/** A wireless bridge that carries the network to a pole or an outbuilding: the riser's test (radio-words.ts). */
+const RADIO = RADIO_WORDS;
 /** What stands at a door: it lands on the door's panel, even when its Typical also holds a network part. */
 const AT_DOOR = new Set<PlanSymbolId>(["cardReader", "door", "contact", "rex", "keypad", "lock"]);
 /**
@@ -186,6 +188,12 @@ type Fact = {
   /** Its Typical's own words. */
   readonly said: string;
   readonly typical: Typical | undefined;
+  /**
+   * It reaches its closet across a point-to-point radio link, as the riser draws it (Perth Amboy, hub job 151): "far" is
+   * the far radio itself, "on" a Device landed on a radio (`--switch PTP-1-02`). `via` is the radio it hangs from: the
+   * far radio's mate, or the radio the Device lands on.
+   */
+  readonly across?: { readonly kind: "far" | "on"; readonly via: Device };
 };
 
 function systemOf(host: DiagramHost, device: Device, id: PlanSymbolId): RiserSystem | null {
@@ -213,6 +221,8 @@ function factOf(host: DiagramHost, device: Device): Fact | null {
   if (!system) return null;
   const category = block.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
   const codes = specItems(device.cable).flatMap((item) => findCableType(host.cableTypes, item.cableTypeId)?.code ?? []);
+  const link = acrossLink(host, device);
+  const across = !link ? undefined : link.radio.id === device.id ? (link.mate ? { kind: "far" as const, via: link.mate } : undefined) : { kind: "on" as const, via: link.radio };
   return {
     device,
     block,
@@ -229,7 +239,16 @@ function factOf(host: DiagramHost, device: Device): Fact | null {
     said: `${typical?.title ?? ""} ${typical?.subtitle ?? ""}`,
     typical: typical ?? undefined,
     words: `${block.name} ${category?.name ?? ""} ${deviceField(device, "model")} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`,
+    ...(across ? { across } : {}),
   };
+}
+
+/** Which group a Device across a radio link joins: the far radios on their own, and what lands on a far or a near radio apart from both. */
+function acrossKey(host: DiagramHost, fact: Fact): string {
+  const across = fact.across;
+  if (!across) return "";
+  if (across.kind === "far") return "far";
+  return `on ${farEndRadio(host, across.via) ? "far" : "near"}${isExisting(across.via) ? " existing" : ""}`;
 }
 
 /** What the Device is, in a product's words: its typed Model, a Block named for a product, else the product its Typical names last. */
@@ -251,7 +270,8 @@ function namesOf(fact: Fact, host: DiagramHost): Names {
     if (/\bnvr\b|recorder/i.test(fact.words) && !/\bsvr\b|server/i.test(fact.block?.name ?? "")) return ["Network Video Recorder", "Network Video Recorders"];
     if (SERVER.test(fact.words)) return [`${title(RISER_SYSTEM_LABELS[fact.system])} Server`, `${title(RISER_SYSTEM_LABELS[fact.system])} Servers`];
   }
-  if (fact.id === "equipment" && RADIO.test(fact.words)) return ["Point-to-Point Radio", "Point-to-Point Radios"];
+  // EDC's PTP Block draws the gateway figure: a radio still reads as one, never as a lock gateway (job 151).
+  if ((fact.id === "equipment" || (fact.id === "gateway" && !fact.gateway)) && RADIO.test(fact.words)) return ["Point-to-Point Radio", "Point-to-Point Radios"];
   // A solar kit filed under its system's Category (Camden's "SOL" Block) still reads as what it is.
   if (fact.id === "equipment" && /^sol\b/i.test(fact.block?.name ?? "")) return ["Solar Power", "Solar Power"];
   if (fact.id === "hub" && fact.system === "access") return ["Wireless Lock Hub", "Wireless Lock Hubs"];
@@ -416,7 +436,7 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     systems.add(fact.system);
     for (const [maker, service] of CLOUDS) if (maker.test(fact.words)) clouds.add(service);
     const names = namesOf(fact, host);
-    const key = [fact.system, names[0], fact.existing ? "existing" : "new", radioOf(fact), ...(fact.cell ? ["cell"] : [])].join("|");
+    const key = [fact.system, names[0], fact.existing ? "existing" : "new", radioOf(fact), ...(fact.cell ? ["cell"] : []), ...(fact.across ? [acrossKey(host, fact)] : [])].join("|");
     const hit = groups.get(key);
     if (hit) hit.facts.push(fact);
     else groups.set(key, { key, facts: [fact], names });
@@ -429,6 +449,16 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
   // Doors hang from their panel, never from the bar (look pass 2, Hillsdale): a door Typical with a PoE part still lands on the panel.
   const hasPanel = all.some((group) => group.facts[0]!.system === "access" && group.facts[0]!.isHead && links.get(group)!.onBar);
   if (hasPanel) for (const group of all) if (group.facts[0]!.system === "access" && AT_DOOR.has(group.facts[0]!.id) && !links.get(group)!.wireless) links.set(group, { onBar: false, wireless: false });
+  // Across a radio link (job 151), as the riser draws it: the far radio hangs from its mate by a radio link, and what
+  // lands on a radio hangs from that radio on its own cable. Neither runs to the bar, so neither counts in a closet.
+  const acrossParent = new Map<Group, { parent: Group; link: LinkKind }>();
+  for (const group of all) {
+    const across = group.facts[0]!.across;
+    const parent = across ? all.find((one) => one !== group && one.facts.some((fact) => fact.device.id === across.via.id)) : undefined;
+    if (!across || !parent) continue;
+    acrossParent.set(group, { parent, link: across.kind === "far" ? "wireless" : "cable" });
+    links.set(group, { onBar: false, wireless: across.kind === "far" });
+  }
   const childrenOf = new Map<Group, { group: Group; link: LinkKind }[]>();
   const roots: Group[] = [];
   const hang = (parent: Group, group: Group, link: LinkKind): void => void childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), { group, link }]);
@@ -444,6 +474,11 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
   const cellGateways = all.filter((group) => group.facts.every((fact) => fact.cell && CELL_GATEWAY.test(`${fact.block?.name ?? ""} ${deviceField(fact.device, "model")}`)));
   for (const group of all) {
     const link = links.get(group)!;
+    const over = acrossParent.get(group);
+    if (over) {
+      hang(over.parent, group, over.link);
+      continue;
+    }
     const gateway = cellGateways.length > 0 && !cellGateways.includes(group) && group.facts.every((fact) => fact.cell) ? cellGateways[0] : undefined;
     if (gateway) {
       hang(gateway, group, "cable");
@@ -470,7 +505,9 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     // No head end of its own (a solar power kit beside its cameras): it hangs off the system's main gear on the network, never loose on the page.
     const main = peers.filter((one) => links.get(one)!.onBar && !isAbove(one)).sort((a, b) => b.facts.length - a.facts.length)[0];
     // Solar power feeds the radio at its pole (Englewood Parks), whatever system the radio is filed under.
-    const radio = /\bsolar\b/i.test(first.words) ? all.find((one) => one !== group && links.get(one)!.onBar && RADIO.test(one.facts[0]!.words)) : undefined;
+    // At the far end of a link the solar kit feeds the far radio beside it.
+    const radios = all.filter((one) => one !== group && RADIO.test(one.facts[0]!.words) && (links.get(one)!.onBar || one.facts[0]!.across?.kind === "far"));
+    const radio = /\bsolar\b/i.test(first.words) ? radios.find((one) => one.facts[0]!.across?.kind === "far") ?? radios[0] : undefined;
     // A cell kit (a solar LTE power kit) hangs under the cell gear it serves, not under the wired cameras.
     const cellMain = first.cell ? peers.filter((one) => one !== group && one.facts[0]!.cell && links.get(one)!.onBar).sort((a, b) => b.facts.length - a.facts.length)[0] : undefined;
     const parent = radio ?? cellMain ?? heads[0] ?? main;
