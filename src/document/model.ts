@@ -350,6 +350,7 @@ import { applyHandGearAction, HandGearError, isHandGearAction, type HandGearActi
 import { handLayoutField } from "./hand-gear.ts";
 import { withCustomPages } from "./tables/custom-pages.ts";
 import { isBuildingFloor } from "./floor-label.ts";
+import { replaceTextOn } from "./text-replace.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -888,6 +889,11 @@ export type PlotAction =
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
+  /**
+   * Find and replace words across the job in one step (AutoCAD's FIND with Replace, text-replace.ts):
+   * Text boxes, Callouts, Dimension words, Keynotes and a Device's free text fields. `hitIds`: only those hits.
+   */
+  | { readonly type: "replaceText"; readonly find: string; readonly with: string; readonly matchCase?: boolean; readonly wholeWord?: boolean; readonly hitIds?: readonly string[] }
   | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[] }
   | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly zoom?: number }
   | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint }
@@ -4102,6 +4108,12 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => editShapeTextOn(sheet, action)),
       }));
+    case "replaceText": {
+      const result = wrapDrawError(() => replaceTextOn(document, action, action.hitIds));
+      if (result.done.length === 0) return document;
+      const touched: PlotDocument = { ...document, sections: result.sections, project: { ...document.project, updatedAt: nowIso(input.now) } };
+      return result.devices === document.devices ? pruneDocument(touched) : withDevices(touched, result.devices, input.now);
+    }
     case "partialErase":
       return pruneDocument(
         withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
