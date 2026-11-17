@@ -12,12 +12,16 @@ import { FLOOR_IN_TAG } from "../floor-label.ts";
  * - a tag in Plot's form, head, floor, number (C-1-01, SPK-P1-003), on any floor;
  * - a tag with area letters under the rule's own head (C-CH-07, St John's gap 2);
  * - a door's cables (CR-D-xx-yy), which are named for the door, not the reader (Schneider SE-011);
- * - a zone line (ZN) or a PIM run, which are named for the amplifier or the PIM.
+ * - a zone line (ZN) or a PIM run, which are named for the amplifier or the PIM;
+ * - a cellular booster's coax (J codes), which runs in legs through taps and splitters: EDC's Black Horse Pike
+ *   set tags its antennas DM-ANT-13 and PAN-ANT-13 yet prints their coax IN-01-xx (hub job 169 gap 11).
  */
+const COAX = /^J\d+$/i;
 const PLOT_FORM = new RegExp(`^[A-Za-z][A-Za-z0-9]*-(?:${FLOOR_IN_TAG})-\\d{1,4}$`);
 
-export function cableFollowsTag(name: string, head: string, tail = ""): boolean {
+export function cableFollowsTag(name: string, head: string, tail = "", cableCodes: readonly string[] = []): boolean {
   const tag = name.trim();
+  if (cableCodes.some((code) => COAX.test(code.trim()))) return false;
   if (!tag || !head || /^(PIM|ZN)$/i.test(head) || /^D-/i.test(tail)) return false;
   if (PLOT_FORM.test(tag)) return false;
   const area = /^([A-Za-z]+)-[A-Za-z][A-Za-z0-9]*-\d+$/.exec(tag);

@@ -337,7 +337,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
   const head = speakerHead(device, rule.split("-")[0]);
   // A tag he typed (INT-1, EXT-FE-1) names its cables, as EDC's Bellmawr set does (KAL-692, own-tag-cable.ts).
-  if (tail && head && cableFollowsTag(device.name, head, tail) && !issuedUnderRule(host, device)) return ownTagCable(host, device, code);
+  if (tail && head && cableFollowsTag(device.name, head, tail, [code, ...cables.map((cable) => cable.code)]) && !issuedUnderRule(host, device)) return ownTagCable(host, device, code);
   if (tail && head) {
     const order = placeholderOrder(tail);
     const meaning = placeholders(typical ? typicalWiring(typical)?.labelLegend : undefined, order);

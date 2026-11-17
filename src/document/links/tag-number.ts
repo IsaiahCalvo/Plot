@@ -61,7 +61,7 @@ function numberedLabels(host: TagHost, device: Device): { label: string; legend:
     return !!head && head !== own && heads.has(head);
   };
   // A label that names its cable after a tag he typed (INT-1's cable is INT-1) carries no number to keep apart (KAL-692).
-  const typed = (label: string): boolean => cableFollowsTag(device.name, label.split("-")[0]!, label.slice(label.indexOf("-") + 1));
+  const typed = (label: string): boolean => cableFollowsTag(device.name, label.split("-")[0]!, label.slice(label.indexOf("-") + 1), cables.map((cable) => cable.code));
   return [...new Set(labels)].filter((label) => /^[^-]+-.+/.test(label) && !isPimRule(label) && !anothers(label) && !typed(label) && keyOf(label, legend, 0, 1) !== null).map((label) => ({ label, legend }));
 }
 
