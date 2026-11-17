@@ -14,7 +14,7 @@ import { ampZones, isAmplifier, isStationSpeaker, pagingZones, zoneFeeds, zoneLi
 import { fmt } from "../systems/host.ts";
 import { closetPlanOf, DEFAULT_CLOSET_CONTENTS, riserStatusesOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
 import { cellularKind } from "../systems/cellular.ts";
-import { boosterRun, cellularBranches } from "./riser-cellular.ts";
+import { boosterRun, cellularBranches, donorBranches } from "./riser-cellular.ts";
 import { CELL_GATEWAY, reachIsCell } from "../system-page/diagram-model.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
@@ -419,6 +419,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   });
   // A booster's antennas: each floor's branch carries the legs its trunks take, not a cable per antenna (job 169 gap 6).
   if (boosters.size > 0 || groups.some((group) => group.system === "cellular")) groups.splice(0, groups.length, ...cellularBranches(host, groups, boosters, plan.closets));
+  // Its donor antennas, once placed on the roof plan, hang on the Roof level of the head end's closet (KAL-709).
+  if (!hidden.has("cellular")) for (const group of donorBranches(host, boosters, plan.closets)) {
+    addFloor(group.building, group.floor);
+    groups.push(group);
+  }
   // A zone an amplifier lists by name with no new speaker runs on the school's existing 70 V wiring: a branch for
   // it from the amp's closet, so the riser shows every zone (New Hanover and Linwood, hub jobs 107 gap 2, 112 gap 3).
   const zoneOrder = new Map<string, string>();
