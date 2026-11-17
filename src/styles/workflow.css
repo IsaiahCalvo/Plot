@@ -188,7 +188,8 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   display: none;
 }
 
-.page-filter {
+/* A plain dialog field: the dialog's own input look, with room under it. */
+.dialog-backdrop .dialog input.page-filter {
   margin: 0 0 var(--sp-2);
 }
 

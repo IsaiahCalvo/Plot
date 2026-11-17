@@ -98,13 +98,11 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
         <span class="page-name" data-page-name>${esc(name.name)}</span><span class="page-num num">${n}</span>
       </button>`;
   }).join("");
-  const SEARCH = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
   host.innerHTML = `
     <div class="dialog page-picker" role="dialog" aria-modal="true" aria-labelledby="page-picker-title">
       <div class="dialog-head"><h2 id="page-picker-title">Place which page?</h2></div>
       <p class="dialog-sub">${esc(input.fileName)} has ${input.pageCount} pages. Pick the one to place.</p>
-      <label class="p-search page-filter">${SEARCH}<span class="sr-only">Find a page</span>
-        <input type="search" data-page-filter placeholder="Find a page, like E-101 or power" autocomplete="off" spellcheck="false" /></label>
+      <input type="search" class="page-filter" data-page-filter aria-label="Find a page" placeholder="Find a page, like E-101 or power" autocomplete="off" spellcheck="false" />
       <div class="page-grid" role="listbox" aria-label="Pages">${cards}<p class="page-none" data-page-none hidden>No page matches. Try the sheet number, like E-101.</p></div>
       <div class="dialog-actions"><button type="button" class="secondary" data-page-cancel>Cancel</button></div>
     </div>`;
