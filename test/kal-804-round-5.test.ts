@@ -127,3 +127,46 @@ describe("item 3: Cable Schedule backbone rows on a campus of NTS plans (Bellmaw
     expect(typed.cells.Length).toBe("150 ft");
   }, 180_000);
 });
+
+describe("item 4: camera detail words (Del Campo N1, N2, N3)", () => {
+  const shown = async (job: string, code: string): Promise<any> => ok("typical", "show", job, code);
+  const drawn = async (job: string, code: string): Promise<string> => {
+    const svg = path.join(root, `${job}-${code}.svg`);
+    await ok("typical", "render", job, code, "--out", svg);
+    return (await import("node:fs")).readFileSync(svg, "utf8");
+  };
+
+  it("prints no mount note on a detail that draws one mount, and Schneider's on one that draws two", async () => {
+    await ok("job", "new", "D", "--name", "D", "--systems", "Cameras");
+    await ok("device", "add", "D", "--block", "i-PRO WV-S32402-F2L");
+    await ok("device", "add", "D", "--block", "Verkada CD43");
+    const typicals = await ok("typical", "list", "D");
+    const one = typicals.find((t: any) => /Base Bracket, Surface Ceiling/.test(t.heading)).typical;
+    const two = typicals.find((t: any) => /Recessed or Surface Ceiling/.test(t.heading)).typical;
+    // One mount drawn: nothing for the Camera Schedule to pick, so no note and no lone "Note:" heading.
+    expect((await shown("D", one)).notesAsPrinted).toEqual([]);
+    const svg = await drawn("D", one);
+    expect(svg).not.toContain("each way to mount");
+    expect(svg).not.toMatch(/>Notes?:</);
+    // Two mounts drawn (recessed and surface): Schneider's note sends you to the Camera Schedule.
+    expect((await shown("D", two)).notesAsPrinted).toEqual(["Reference to the Camera Schedule for mounting type."]);
+  }, 180_000);
+
+  it("draws an EDC wall camera on P3 with EDC's words, and leaves Schneider's P3 as he drew it", async () => {
+    await ok("job", "new", "W", "--name", "W", "--systems", "Cameras");
+    await ok("device", "add", "W", "--block", "C", "--model", "WV-S25500-V3LN", "--typical", "library:N42");
+    const svg = await drawn("W", "N42");
+    expect(svg).toContain("Wall Mounted - Exterior");
+    expect(svg).toContain("Masonry Wall");
+    expect(svg).toContain("Exterior Soffit");
+    expect(svg).not.toMatch(/Podium|Stone Wall|Outdoor Panel/);
+    // The Camera Schedule still reads its wall as Masonry (KAL-777).
+    const rows = (await ok("schedule", "show", "W", "camera")).groups.flatMap((group: any) => group.rows.map((row: any) => row.cells));
+    expect(rows[0]["Wall Type"]).toBe("Masonry");
+    const { sceneDrawing } = await import("../src/document/typical-gen/scene-typical.ts");
+    const { RC_P3 } = await import("../src/document/typical-gen/presets/camera-rock-center.ts");
+    const words = sceneDrawing(RC_P3).prims.flatMap((prim: any) => (prim.t === "text" ? [prim.s] : []));
+    expect(words).toContain("Wall Mounted – Exterior (Podium)");
+    expect(words).toContain("Stone Wall");
+  }, 180_000);
+});

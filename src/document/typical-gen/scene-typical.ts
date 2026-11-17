@@ -1,10 +1,11 @@
 import { CAMERAS, MOUNTS } from "./camera-catalog.ts";
 import { keyBubbleScale, withByOthers } from "./annotate.ts";
-import { digitBaseline, pt, wrap, type Drawing, type Face, type PathSeg, type Prim } from "./geometry.ts";
+import { digitBaseline, pt, textWidth, wrap, type Drawing, type Face, type PathSeg, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import { placeArt, placeStack } from "./scene-art.ts";
 import { boundValue, rebind, type Text } from "./scene-bind.ts";
 import { sceneById } from "./scenes/index.ts";
+import { sceneWordsOf } from "./scene-words.ts";
 import type { Scene, SceneExtra } from "./scenes/types.ts";
 import type { TypicalSpec } from "./types.ts";
 
@@ -136,6 +137,7 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
   const slots = new Map<string, number>();
   const stack = spec.sceneStack;
   const drop = new Set(spec.sceneDrop ?? []);
+  const words = sceneWordsOf(spec);
   const moved = new Map<number, [number, number]>();
   for (const m of spec.sceneMove ?? []) for (const k of m.items) moved.set(k, m.by);
   let stacked = false;
@@ -185,7 +187,9 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
       });
       continue;
     }
-    const [, tx, ty, s, size, face, rot, len] = it;
+    const [, tx, ty, said, size, face, rot, saidLen] = it;
+    const s = words?.[said] ?? said;
+    const len = s === said ? saidLen : textWidth(s, size, faceOf(face));
     const title = x.tag === "title";
     const p: Text = { t: "text", x: title ? tx + len / 2 : tx, y: ty, s, size, ...faceOf(face), ...(rot ? { rot } : {}), len, ...(title ? { anchor: "middle" as const } : {}), ...(x.tag ? { tag: x.tag } : {}) };
     const src = x.bind?.[0] ?? (title ? "title" : undefined);
@@ -222,7 +226,10 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
   }
   const extraNote = extraNotes(spec, scene, groups);
   later.push(...extraNote);
-  let kept = lifted.filter((_, k) => !dropped.has(k));
+  // A detail with no note left to print (a one-mount camera, typical-note-refs.ts) drops its "Note:" heading too: a lone
+  // heading tells the installer nothing (Del Campo O01, blind test 03 round 5).
+  const noNotes = !spec.notes?.paragraphs.length && [...groups.keys()].some((k) => k.startsWith("note:"));
+  let kept = lifted.filter((p, k) => !dropped.has(k) && !(noNotes && p.t === "text" && /^Notes?:$/.test(p.s.trim())));
   const keys0 = extraKeys(spec, scene, groups);
   // A key or note whose words now take more lines than Schneider's pushes the rows under it down.
   const flow = reflow(groups, drawnBy, kept);
