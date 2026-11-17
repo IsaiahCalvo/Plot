@@ -9,6 +9,7 @@ import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.t
 import { findTypical, type Typical } from "../typicals.ts";
 import { pimNumber } from "./pim-number.ts";
 import { cableFollowsTag } from "./own-tag-cable.ts";
+import { borrowedHeadNumber } from "./borrowed-head.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { tagNumber } from "./tag-number.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
@@ -365,9 +366,11 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const ownTag = /^PIM$|^ZN$/i.test(head) || !shaped || !device.name.trim().toUpperCase().startsWith(`${head.toUpperCase()}-`) ? null : shaped;
     const floorWord = ownTag ? ownTag[1]!.toUpperCase() : floorTwo(device.buildingFloor);
     const seqWord = ownTag ? two(Number(ownTag[2])) : two(seq);
+    // A tie-in cable under another Device's letters (a LENS's PA-yy-zz beside head end PA-1-01) numbers after them (borrowed-head.ts).
+    const borrowed = ownTag ? null : borrowedHeadNumber(host, device, head);
     const byPlace = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
-      return at === order.length - 1 ? seqWord : at === order.length - 2 ? floorWord : ph;
+      return at === order.length - 1 ? (borrowed === null ? seqWord : two(borrowed)) : at === order.length - 2 ? floorWord : ph;
     };
     // A placeholder whose meaning Plot cannot fill yet (the head end's own rack and port) goes by
     // its place too, so the schedule never prints "PA-yy-zz" (Schneider fidelity audit).
