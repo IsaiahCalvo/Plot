@@ -133,5 +133,5 @@ Left out, for want of a source: Typicals for the receiver, horn, solar panel and
 
 ## Amity paging extras
 
-- Bell controller: Amity's paging quote sells LENSBELLWM, "ASAPLING Wall Mount Bell Controller". It names Sapling but no model, so Plot adds no part for it.
+- Bell controller: Amity's paging quote sells LENSBELLWM, "ASAPLING Wall Mount Bell Controller". It names Sapling but no model, so Plot adds no part for it. EDC's answer lists it with the head end, "Wall Mount Bell Controller, Quantity 1 - LENSBELL WM" (PAGING Bethany p3), and draws no detail for it. An MC typed LENSBELLWM takes no Typical (not the Z1 Sapling SMA 3000 master clock), keeps one CAT 6 (A1) to a switch port, and lists as "Sapling, Wall Mount Bell Controller, LENSBELLWM" on the Bill of Materials and the wall layout (KAL-805). `--typical Z1` puts the master clock back.
 - VoIP phone: LENSNQPHONB is Bogen NQ-T1000, "Nyquist VoIP Phone - LCD Display". Added as paging product `nq-t1000` from Bogen's sheet 750-00028A: 802.3af Class 2 (1.8 to 2.3 W), LAN and PC RJ45 ports, desk or wall. A Device typed LENSNQPHONB or NQ-T1000 buys it. No Block or Typical: the job places none on a plan.
