@@ -5,7 +5,7 @@ import { COL_N2, COL_N3, COL_O2 } from "./camera-columbia.ts";
 import { swapDevices } from "./camera-swap.ts";
 import { EDC_POLE_PTZ_LPR } from "./camera-pole-ptz-lpr.ts";
 import { KEY_STEP, onP3Wall, P3_CORNER } from "./camera-p3-wall.ts";
-import { EDC_MOUNT_CAMERAS, EDC_N19, EDC_N40, EDC_N41 } from "./camera-mounts.ts";
+import { EDC_MOUNT_CAMERAS, EDC_N19, EDC_N40, EDC_N41, EDC_N42 } from "./camera-mounts.ts";
 
 /**
  * EDC's camera typical library: the lines EDC sells (Verkada, i-PRO, Hanwha)
@@ -272,4 +272,4 @@ export const EDC_P11 = recam(P4_INSIDE, "P11", "i-PRO S4576LA 12MP Fisheye with 
 // KAL-606, Marine Park (hub job 166 gap 4): the CD63-E on the ARM-1 with the ACC-MNT-8 cap, as N24 hangs the CD52-E.
 export const EDC_N39: TypicalSpec = { ...swapDevices(EDC_N24, "N39", "Verkada CD63-E Outdoor Dome – Wall Arm, ACC-MNT-8 Cap", { CAM: "CD63-E" }), sceneSwap: EDC_N24.sceneSwap! };
 
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_P7, EDC_P10, EDC_P11, EDC_P12, EDC_N40, EDC_N41, EDC_N39, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_P7, EDC_P10, EDC_P11, EDC_P12, EDC_N40, EDC_N41, EDC_N42, EDC_N39, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
