@@ -69,4 +69,17 @@ describe("KAL-777 blind test round 4", () => {
     await ok("device", "set", "Walls", row["Block Name"]!, "--wallType", "Concrete");
     expect(Object.values(cameraRows("Walls"))[0]!["Wall Type"]).toBe("Concrete");
   });
+
+  it("says it added a riser tag, not that the closet moved (Bellmawr riser reply)", { timeout: 120_000 }, async () => {
+    await ok("job", "new", "R", "--name", "R");
+    await ok("sheet", "area", "add", "R", "B01", "--rect", "0,0,8,6", "--floor", "P1", "--name", "Basement");
+    await ok("closet", "add", "R", "--floor", "1", "--room", "101");
+    expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "20,12")).label).toBe("Show closet on plan");
+    expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "5,4", "--riser")).label).toBe("Add riser tag for MDF on B01");
+    expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "6,4")).label).toBe("Move riser tag for MDF on B01");
+    expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "22,12")).label).toBe("Move MDF on B01");
+    // --label stands the words apart; the reply names the step, never the words' spot.
+    expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "22,12", "--label", "25,10")).label).toBe("Add leader");
+  });
 });
+

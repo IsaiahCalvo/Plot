@@ -334,7 +334,8 @@ export const CLOSET_COMMANDS: Command[] = [
         const dodge = clear ? { label: { xIn: clear.x - size.widthIn / 2, yIn: clear.y - size.heightIn / 2 } } : {};
         return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only, ...label, ...dodge, ...riserFlag }];
       };
-      return write(ctx, args, place);
+      // --label here is where the words stand, not the step's name: the reply read "3,2" (KAL-777).
+      return write(ctx, { ...args, flags: new Map([...args.flags].filter(([key]) => key !== "label")) }, place);
     },
   },
   {
