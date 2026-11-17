@@ -451,3 +451,6 @@ Checked and left (raster plans or no plan; Ladacin paging and Haledon Municipal 
 
 ## Job 168 (added 2026-11-15)
 168. OCVTS Jackson campus access control add-on (86abfc0qq) - folder 168-ocvts-jackson, job "OCVTS Jackson", gaps/168-ocvts-jackson.md. Mercury Trove: 7 doors over EDC's phase 1 and 2, LP1502 + MR52 in the IDF with an MR52 sub-panel for door 5, an LP1502 in the upper IDF; NTS plan; 15 Pages, check passes.
+
+## Job 169 (added 2026-11-15, finished 2026-11-17)
+169. Black Horse Pike / Timber Creek Regional HS off-air cellular repeater (86ab4kr7z) - folder 169-black-horse-pike, job "Black Horse Pike Timber Creek", gaps/169-black-horse-pike.md. EDC's WilsonPro design page (Rev A): 3 WilsonPro 4330 + 1 1300 head ends with 2 donors each, 27 domes, 10 low-profile domes, 4 wall panels, 28 -7 dB taps on two floor Sheets plus a roof aerial; Typicals rebuilt by the chain library M7 -> 103 -> 106 -> 169; 16 Pages, 45 Devices; check fails on "No voltage" on the tap antennas only.
