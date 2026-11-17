@@ -15,7 +15,7 @@ import { artGeneration } from "../typical-gen/art.ts";
 import { jobKey, sameJob } from "../job-key.ts";
 import { describeEnclosure, ENCLOSURE_KINDS, enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf } from "../gear-model/enclosure-schedule.ts";
 import { accessBoxes, type AccessBox } from "../gear-model/access.ts";
-import { panelAtDoor } from "../panel-at-door.ts";
+import { panelOffCloset } from "../panel-at-door.ts";
 import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
 import { boardRideColumn, boardRideOf, panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
 import { handEnclosureRows, withHandRows } from "../hand-gear-feed.ts";
@@ -154,7 +154,7 @@ export function enclosureScheduleRowCount(host: Omit<WallFieldHost, "sections"> 
 function atDoorBoxes(host: Omit<WallFieldHost, "sections"> & { readonly sections?: readonly SectionLike[] }): { device: (typeof host.devices)[number]; box: AccessBox }[] {
   const loose = new Set(loosePanels(host).map((device) => device.id));
   return panelJob((host.sections ? host : { ...host, sections: [] }) as unknown as PanelHost)
-    .builds.filter((build) => panelAtDoor(build.panel.device) && !loose.has(build.panel.device.id))
+    .builds.filter((build) => panelOffCloset(host, build.panel.device) && !loose.has(build.panel.device.id))
     .flatMap((build) => accessBoxes(build, false).filter((box) => ENCLOSURE_KINDS.has(box.equipment.kind)).map((box) => ({ device: build.panel.device, box })));
 }
 
