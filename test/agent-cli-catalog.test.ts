@@ -161,6 +161,8 @@ const ALL = [
   "replaceText",
   // Take out what nothing in the job uses (AutoCAD's PURGE, KAL-749): plot job purge.
   "purgeUnused",
+  // A walk's Wing, Location and source page, set on its Sheets and Devices (KAL-616): plot job import-kvjob.
+  "setSuiteFields",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

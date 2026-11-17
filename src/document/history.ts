@@ -1,5 +1,5 @@
 import { typicalCode } from "./typicals.ts";
-import { closetSpotOn } from "./links/types.ts";
+import { closetSpotOn, closetSpotsOf } from "./links/types.ts";
 import { applyAction, type PlotAction, type PlotDocument, type PlotSelection } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
@@ -271,6 +271,7 @@ const LABELS: Record<string, string | null> = {
   duplicateSheet: "Duplicate Page",
   setSheetBuildingFloor: "Change floor",
   setSheetOwnSite: "Change site and address",
+  setSuiteFields: "Set Wing and Location",
   setSheetNotToScale: "Mark plan not to scale",
   setOwnKeyPlan: "Key plan",
   offsetDeviceSymbol: "Move symbol off its spot",
@@ -661,15 +662,28 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   if (action.type === "placeClosetSpot") {
     // A closet already on this plan moves; "Show closet on plan" named a step that showed nothing new (Hazlet walk).
     const closet = (before.closets ?? []).find((item) => item.id === action.closetId);
-    const spot = closet ? closetSpotOn(closet, action.sheetId) : undefined;
-    if (!closet || !spot) return label;
+    if (!closet) return label;
+    // On a Sheet of several floors a riser tag stands beside the closet's own tag: the reply says it added one, not
+    // that the closet moved (Bellmawr B01, blind test 02 round 4: "Move MDF on B01" for a new riser tag).
+    const after = (next.closets ?? []).find((item) => item.id === action.closetId);
+    const was = closetSpotsOf(closet).filter((one) => one.sheetId === action.sheetId);
+    const now = after ? closetSpotsOf(after).filter((one) => one.sheetId === action.sheetId) : [];
+    const sheetName = drawingNumber(action.sheetId);
+    const added = now.find((one) => !was.some((old) => old.shapeId === one.shapeId));
+    if (added?.riser && now.length > was.length) return `Add riser tag for ${closet.name} on ${sheetName}`;
+    if (was.length === 0) return label;
+    const tagIn = (doc: PlotDocument, id: string) => allSheets(doc).find((sheet) => sheet.id === action.sheetId)?.shapes.find((shape) => shape.id === id);
+    // The tag this step changed: the one kept by id whose drawing differs, else the first on this Sheet.
+    const changed = now.find((one) => was.some((old) => old.shapeId === one.shapeId) && JSON.stringify(tagIn(before, one.shapeId) ?? null) !== JSON.stringify(tagIn(next, one.shapeId) ?? null));
+    const spot = was.find((old) => old.shapeId === changed?.shapeId) ?? closetSpotOn(closet, action.sheetId)!;
+    if (changed?.riser && spot.riser !== true) return `Make ${closet.name}'s tag on ${sheetName} a riser tag`;
     // Its words pulled off the spot on a leader, or put back: named as the desk's buttons name them, so Undo and
     // the toast say the same thing ("Leader added" was undone as "Move MDF on B01").
-    const tag = before.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === action.sheetId)?.shapes.find((shape) => shape.id === spot.shapeId);
-    const onLeader = tag?.geom.kind === "callout";
+    const onLeader = tagIn(before, spot.shapeId)?.geom.kind === "callout";
     if (action.label && !onLeader) return "Add leader";
     if (!action.label && onLeader) return "Remove leader";
-    return `Move ${closet.name} on ${drawingNumber(action.sheetId)}`;
+    // A riser tag moved is still a riser tag: the closet's own tag stays where it was.
+    return (changed ?? spot).riser || (!changed && action.riser === true) ? `Move riser tag for ${closet.name} on ${sheetName}` : `Move ${closet.name} on ${sheetName}`;
   }
   if (action.type === "setDevicesField") {
     const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);

@@ -293,3 +293,30 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Should a head end buy its second LENSUPS1500 by itself once its amplifiers pass 10 A? | Amity sells two per school for two NQ-A4120 (about 12 A). Linwood's calculator (hub job 112) buys one for three amplifiers. Tests pin the "plug into the UPS" warning (`test/rebuild-gaps-145.test.ts`, `test/kal705-round2-more.test.ts`), so Plot keeps the warning and you add `gear add <job> <closet> UPSE`. |
 | Head-end switch and closet gear | Amity sells Bogen ADT1531 (12-port PoE) and no TP-Link, rack, PDU or 2000 VA UPS. Plot's V17 draws a TL-SG1016PE (Bethany p3). Default: edit V2's switch row to ADT1531 and leave the closet network by others (no `gear set --by edc`). Say if the V17 should carry ADT1531 for every job. |
 | Extras Plot still buys | An NM2 cable manager and patch panel in a closet the owner networks, and an MA-EWR-10-17SD cabinet where Amity sells the MA SBX7. Not changed here. |
+
+## Settled 2026-11-17 (KAL-776, blind tests 04 and 05 round 4)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A new SPK with no Model | **Added: a speaker dropped on its Block's Typical (V11) with no Model takes LENSSPKR2, EDC's number for the Bogen S86T725PG8WVR.** A typed Model wins; a speaker dropped on another Typical gets none | NWR7's Elements list (SO 118541, 2025-11-06) prints all 24 speakers as LENSSPKR2, BOG-S86T725PG8WVR. Amity's paging quote (2025-05-27) sells LENSSPKR2, "Indoor Ceiling Speaker w/ Vol Control (Off-White)". No EDC job we hold sells the S86T725PG8WBR; it is only Plot's library part (paging-design.md 4a says so). V11's drawing still draws the BR strip, since Bogen publishes no VR lead names (lens.md). |
+| The head end's own switch | **Changed: every word that names the head end's switch reads its row** (drawing, cabinet board, amplifier note, cable To cell, riser) | Amity's quote sells an ADT1531 (PAGING Bethany p3); after the switch swap the set still said TL-SG1016PE (round 4 gap 2). |
+
+## Settled 2026-11-17 (KAL-777, blind tests 02 and 03, round 4)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A camera on a soffit Typical (P4, P10, N19, N38): its Camera Schedule row | **Surface stays Ceiling; Ceiling Type reads "Exterior Soffit"**, the words the detail draws on that face, with no room guess. A Location with outside words (canopy, exterior, outside) is never "Open to Structure" | Del Campo N01 printed C-1-14 at the loading dock canopy as "Open to Structure" beside a P10 detail that says "Surface Soffit Mounted - Exterior". Schneider prints his P4 soffit camera as Ceiling (SE-011 SEC-N01, page 90, C-1-22; P4 detail page 97). Split: Schneider wrote "Unknown" in that row's Ceiling Type, not the detail's "Outdoor Panel". Plot keeps its rule that a Typical which names its ceiling fills the cell (UI audit 14). **Owner's call** if he wants it blank instead. |
+| Wall Type on a camera whose detail draws its wall (N42 and the other P3 wall details: N4, N26, R6, N20, N24, N39) | **Reads the wall the detail draws**: P3's "Stone Wall" prints Masonry, as Plot already maps stone walls. A typed value still wins | Del Campo N01 left Wall Type blank on its five N42 wall domes; the tour shows block outside walls (gap 8). Split: Schneider prints his P3 cameras as "Stone" (SE-011 SEC-N01, page 90, C-1-01, C-1-19); Plot keeps its Concrete, Masonry, Gypsum words. **Owner's call** if he wants "Stone". N9 and Q2 draw no named wall and stay blank. |
+
+## Settled 2026-11-17 (KAL-775, blind test 01 round 4: Lopatcong MS access)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A riser branch's tick names the cables on that branch | **Changed**: a door leg that starts in its junction box (B5's D1 and E1) leaves the tick, as it already left the home run's count. The plan's tag bubble still names it ("L,D1,E1") | Schneider's callouts name the cables on the run, with counts where a run carries more than one (`docs/reference/schneider/study/risers.md`, "(5)L, (17)D1, (11)C1" into a closet, where those D1s run home). No Schneider riser ticks a leg that stays at the door. Round 3 kept "L,D1,E1" on the tick with no page behind it. |
+| An ACP on a floor with no closet, its Location naming no closet, hangs where its Location says | **Added**: off the closet wall, its own CAT6 home, its doors' cables to it | EDC's Lopatcong MS layout (6/17/2025, p.1): an AC12 in C125 by the gym door and an AC42 above the office ceiling, neither in the network closet. |
+
+### Still needs the owner's word (KAL-775)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Should a panel on the closet's own floor, whose Location names another room, hang outside the closet by itself? | EDC's Lopatcong AC42 above the office ceiling says yes. River Edge (gap 6, `test/closet-none.test.ts`) keeps a "Main Lobby" panel on the closet's floor in the closet until `device set --closet none`. Default kept: the closet's, unless sent to no closet. |

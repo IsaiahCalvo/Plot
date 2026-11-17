@@ -6,7 +6,8 @@ import { closetsOf, equipmentOf, hasPatchText, homeClosetOf, isCoaxReuseType, is
 import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
 import { closetSwitchByOthers } from "./closet-network.ts";
-import { typicalCodeOf } from "./systems/host.ts";
+import { typicalCodeOf, typicalOfDevice } from "./systems/host.ts";
+import { headSwitchOf } from "./systems/paging-head-switch.ts";
 import { isPoeKeypad, isWirelessPanel } from "./systems/intrusion-points.ts";
 import { isAmplifier } from "./systems/paging-zones.ts";
 import { isPoleCloset, landPoles, poleLandAction, poleLands } from "./pole-switch.ts";
@@ -234,7 +235,7 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
   const ampLands = head ? pagingPorts(host, head, amps.length).map((port, index) => ({ runId: amps[index]!.id, port, on: { deviceId: head.id, closetId: null } as LandTarget })) : [];
   if (runs.length === 0 && panels.length === 0) {
     if (!head || ampLands.length === 0) return null;
-    return { closet, switchName: `${head.name} TL-SG1016PE`, isNew: false, count: ampLands.length, action: { type: "landRuns", on: ampLands[0]!.on, lands: ampLands } };
+    return { closet, switchName: `${head.name} ${headSwitchOf(host.typicals ? typicalOfDevice({ typicals: host.typicals, stencil: host.stencil }, head) : null).model}`, isNew: false, count: ampLands.length, action: { type: "landRuns", on: ampLands[0]!.on, lands: ampLands } };
   }
   const sw = closetSwitch(host, closet);
   if (isPoleCloset(closet) && ampLands.length === 0) {

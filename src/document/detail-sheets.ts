@@ -323,8 +323,17 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
     if (raw) return typical;
     const part = typical.wiring?.sheetPart;
     const named = part ? withOtherPage(typical, pageNumber(part.part === 1 ? index + 1 : index - 1)) : typical;
-    return withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, named))))));
+    return typicalAsPrinted(host, named);
   });
+}
+
+/**
+ * A Typical with this job's words, as its detail prints: page references, paging's wire words, the scheduled lock,
+ * the far radio's and EDC switch's homes, and a paging speaker's bought model and tie-in. `typical show` reports the
+ * same (NWR7, blind test 05 round 4 gap 3: it listed the zone words a tie-in V01 does not print).
+ */
+export function typicalAsPrinted(host: Pick<DetailHost, "typicals" | "devices" | "sections">, typical: Typical): Typical {
+  return withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, typical))))));
 }
 
 /** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */

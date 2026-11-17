@@ -107,6 +107,8 @@ import { kvjobZip } from "./document/kvjob.ts";
 import { acceptActions, fieldSuggestions, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
+import { openWalkReview } from "./sheet/walk-review.ts";
+import { planWalkImport, readWalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
 import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
@@ -2832,6 +2834,7 @@ function bind(): void {
   });
   document.querySelector("[data-export-kvjob]")?.addEventListener("click", () => void exportKvjob());
   document.querySelector("[data-import-field-changes]")?.addEventListener("click", () => void importFieldChanges());
+  document.querySelector("[data-import-walk]")?.addEventListener("click", () => void importWalk());
   document.querySelector("#print-set")?.addEventListener("click", () => {
     closeChromeMenus();
     openPrintPrompt();
@@ -4622,6 +4625,59 @@ async function acceptFieldChanges(picked: readonly FieldSuggestion[]): Promise<v
     render();
     await persistOpen("Saved field changes");
     setStatus(`${label.replace("Accept", "Accepted")}. Ctrl+Z takes them back.`, "ok");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : String(error), "error");
+  }
+  render();
+}
+
+/**
+ * Import a walk (KAL-616): the job file Walkthru writes, read into plan Sheets and Devices. The review lists what it
+ * adds, what Plot can't match and what is already here; Import lands it all in one undo step.
+ */
+async function importWalk(): Promise<void> {
+  if (!state.document || blocksEdits()) return;
+  const file = await pickJobFile();
+  if (!file || !state.document) return;
+  try {
+    const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()));
+    const source = walk.pkg.job?.name?.trim() || "Walkthru";
+    // A Block picked for a Category Plot can't match by itself plans the walk again with it.
+    const picks: Record<string, string> = {};
+    const show = async (): Promise<void> => {
+      if (!state.document) return;
+      const plan = await planWalkImport(state.document, walk, picks);
+      openWalkReview({
+        plan,
+        source,
+        onImport: () => void landWalk(plan, source),
+        onPick: (category, blockId) => {
+          if (blockId) picks[category] = blockId;
+          else delete picks[category];
+          void show();
+        },
+      });
+    };
+    await show();
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : String(error), "error");
+  }
+}
+
+async function landWalk(plan: WalkPlan, source: string): Promise<void> {
+  if (!state.document || blocksEdits()) return;
+  try {
+    const label = `Import walk ${source}`;
+    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...plan.actions], label });
+    // Show what came in: the first Sheet the walk added.
+    const first = allSheets(state.document).find((sheet) => drawingNumber(sheet.id) === plan.pages.find((page) => page.isNew)?.sheet);
+    if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);
+    render();
+    await persistOpen("Saved the walk");
+    // Say what came in: a walk of plans alone brings no devices.
+    const sheets = plan.pages.filter((page) => page.isNew).length;
+    const parts = [sheets ? `${sheets} plan ${sheets === 1 ? "Sheet" : "Sheets"}` : "", plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : ""].filter(Boolean);
+    setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}. Ctrl+Z takes it back.`, "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
   }
@@ -8197,6 +8253,14 @@ function provideSlots(): void {
     icon: "file",
     words: "survey kvjob field changes red lines redlines as-built as built markup suggestions import back",
     run: () => void importFieldChanges(),
+    enabled: () => Boolean(state.document && !state.busy),
+  });
+  registerCommand({
+    id: "import-walk",
+    label: "Import a walk from Walkthru (.kvjob)",
+    icon: "file",
+    words: "walkthru walk kvjob suite import nodes devices pages sales survey site walk",
+    run: () => void importWalk(),
     enabled: () => Boolean(state.document && !state.busy),
   });
   registerCommand({

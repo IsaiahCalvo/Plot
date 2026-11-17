@@ -25,6 +25,8 @@ import { markDiff, pageChanges } from "../document/recipes/compare.ts";
 import { hasMarks } from "../document/recipes/page-marks.ts";
 import { canDetach } from "../document/recipes/detach.ts";
 import { pdfPageToPng } from "./render.ts";
+import { readPdfText } from "./plan-text.ts";
+import { cropCuts, cropCutsNote } from "./crop-cuts.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { pageItems } from "./page-items.ts";
@@ -241,6 +243,8 @@ export async function pageRender(ctx: Ctx, args: Args) {
   if (pdfFile) writeFileSync(pdfFile, pdf);
   const picture = pngFile ? await pdfPageToPng(pdf, { dpi, ...(crop ? { crop } : {}) }) : null;
   if (pngFile && picture) writeFileSync(pngFile, picture.png);
+  // A crop that starts inside a table column shows a wrapped row a line short (blind test 01, rounds 3 and 4): say so.
+  const cuts = crop ? cropCuts((await readPdfText(pdf, [1]))[0]?.lines ?? [], crop, paper) : null;
   return {
     sheet: number,
     title: sheet.titleBlock.drawingTitle || sheet.name,
@@ -248,6 +252,7 @@ export async function pageRender(ctx: Ctx, args: Args) {
     paper: { widthIn: +paper.widthIn.toFixed(3), heightIn: +paper.heightIn.toFixed(3) },
     ...(pngFile && picture ? { png: pngFile, dpi, widthPx: picture.widthPx, heightPx: picture.heightPx } : {}),
     ...(crop ? { crop } : {}),
+    ...(cuts ? { cropCuts: { lines: cuts.lines, wider: cuts.wider }, note: cropCutsNote(cuts) } : {}),
     ...(pdfFile ? { pdf: pdfFile } : {}),
   };
 }

@@ -283,12 +283,18 @@ export function wallTypeWord(words: string): string {
   return found.length === 1 ? found[0]! : "";
 }
 
-/** Every word a camera's Typical says about its mount: titles, the mount parts, the notes. */
+/**
+ * Every word a camera's Typical says about its mount: titles, the mount parts, the notes, and the words its views
+ * draw on the surface. N42 draws P3's "Stone Wall" but its row left Wall Type blank (Del Campo, blind test 03 round 4,
+ * gap 8); Schneider fills Wall Type for his P3 cameras (SE-011 SEC-N01, page 90, C-1-01: "Stone").
+ */
 function typicalMountWords(host: SetScheduleHost, device: Device): string {
   const typical = typicalOf(host, device);
   if (!typical) return "";
   const mounts = (typical.wiring?.parts ?? []).filter((part) => part.kind === "mountKit").map((part) => part.label ?? "");
-  return [typical.title, typical.subtitle, ...mounts, ...typical.parts.slice(1).map((part) => part.description), ...typical.notes].join(" ");
+  const context = typical.wiring?.context;
+  const surfaces = context?.kind === "ceiling" ? (context.views ?? []).map((view) => view.surfaceLabel ?? "") : [];
+  return [typical.title, typical.subtitle, ...mounts, ...typical.parts.slice(1).map((part) => part.description), ...typical.notes, ...surfaces].join(" ");
 }
 
 /**
@@ -336,8 +342,23 @@ export function inGarage(host: SetScheduleHost, device: Device): boolean {
  * "open to structure". A tile mount's "Acoustical" guess is wrong there, as in a garage.
  */
 const OPEN_STRUCTURE = /\b(warehouse|production|manufacturing|factory|shop floor|plant floor|loading dock|hangar)\b/i;
+/** Location words for a spot outside the building's walls: no roof deck over it, whatever the room beside it is. */
+const OUTSIDE = /\b(canopy|overhang|soffit|exterior|outdoors?|outside)\b/i;
 export function inOpenStructure(host: SetScheduleHost, device: Device): boolean {
+  // "Exterior, loading dock canopy" is under the canopy, not under the warehouse's deck (Del Campo, blind test 03 round 4, gap 7).
+  if (OUTSIDE.test(deviceField(device, "location"))) return false;
   return OPEN_STRUCTURE.test(`${deviceField(device, "location")} ${locationOf(device, host)}`);
+}
+
+/**
+ * True when the Typical hangs the camera under an exterior soffit: a ceiling view whose caption or surface words
+ * say soffit (P4, P10: "Surface Soffit Mounted - Exterior", surface "Exterior Soffit"; N19, N38). A soffit view
+ * drawn on a window wall's head (Galaxy N6) is a wall view, so its row reads Wall and never comes here.
+ */
+function underSoffit(typical: Typical | null): boolean {
+  const context = typical?.wiring?.context;
+  const views = context?.kind === "ceiling" ? (context.views ?? []) : [];
+  return views.length > 0 && views.every((view) => view.exterior && /soffit/i.test(`${view.caption} ${view.surfaceLabel ?? ""}`));
 }
 
 /**
@@ -350,9 +371,19 @@ export function cameraMounting(host: SetScheduleHost, device: Device): [string, 
   const typed = (key: "surface" | "ceilingType" | "wallType"): string => deviceField(device, key).trim();
   // A pole is neither ceiling nor wall: both types are N/A (bughunt 14, ruled 2026-10-07).
   const surface = typed("surface") || (/recessed|pendant|surface/i.test(installation) ? "Ceiling" : /^pole$/i.test(installation) ? "Pole" : /wall/i.test(installation) ? "Wall" : "");
-  const ceiling = typed("ceilingType") || (/^(wall|pole)$/i.test(surface) ? "N/A" : /^ceiling$/i.test(surface) ? (ceilingTypeWord(typicalMountWords(host, device)) || garageCeiling(host, device)) : "");
+  const ceiling = typed("ceilingType") || (/^(wall|pole)$/i.test(surface) ? "N/A" : /^ceiling$/i.test(surface) ? (ceilingTypeWord(typicalMountWords(host, device)) || soffitCeiling(host, device) || garageCeiling(host, device)) : "");
   const wall = typed("wallType") || (/^(ceiling|pole)$/i.test(surface) ? "N/A" : /^wall$/i.test(surface) ? wallTypeWord(typicalMountWords(host, device)) : "");
   return [surface, ceiling, wall];
+}
+
+/**
+ * A Typical that hangs the camera under an exterior soffit names its ceiling: the row reads "Exterior Soffit", the
+ * words its detail draws on that face, and no room guess. Del Campo's fisheye at the loading dock canopy read "Open
+ * to Structure" beside a P10 detail that says "Surface Soffit Mounted - Exterior" (blind test 03 round 4, gap 7).
+ * Surface stays Ceiling: Schneider prints his P4 soffit camera as Ceiling (SE-011 SEC-N01, page 90, C-1-22).
+ */
+function soffitCeiling(host: SetScheduleHost, device: Device): string {
+  return underSoffit(typicalOf(host, device)) ? "Exterior Soffit" : "";
 }
 
 /** The mount's ceiling guess, but Concrete Slab in a garage and Open to Structure in a warehouse. */
