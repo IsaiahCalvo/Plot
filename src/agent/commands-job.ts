@@ -189,7 +189,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "job check",
     usage: "plot job check <job> [--all]",
-    summary: "Read the set as Issue would print it and check what a machine can: links to other Sheets, a bookmark for every page, no drawing text under 4.5 pt on 11x17, no template words, title block lines that agree on every Sheet, a north arrow and bar scale on every plan, a cone on every camera, a length and far end on every cable, every placed tag found on its plan and on one other page, and every warning job issue gives (issue.failing; a TBD or field verify the set prints on purpose is listed under issue.noted and passes). Writes nothing. --all lists every small text, not the first 20.",
+    summary: "Read the set as Issue would print it and check what a machine can: links to other Sheets, a bookmark for every page, no drawing text under 4.5 pt on 11x17, no template words, title block lines that agree on every Sheet, a north arrow and bar scale on every plan, a cone on every camera, a length and far end on every cable, every placed tag found on its plan and on one other page, and every warning job issue gives (issue.failing; a TBD or field verify the set prints on purpose, or a LENS, paging or clock note, is listed under issue.noted and passes). Writes nothing. --all lists every small text, not the first 20.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       const settled = await withPlanRoomsCli(await settleNotesForIssue(job.document));
