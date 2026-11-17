@@ -2,6 +2,7 @@ import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { planScaleOf } from "../document/pathways.ts";
 import type { FieldKind } from "./field-kinds.ts";
 import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
+import { areaFieldAction } from "../document/floor-area-edit.ts";
 import { kindWord } from "./kind-word.ts";
 import { DEVICE_STATUSES, isDeviceStatus, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import { zoneRoomsOf } from "../document/auto-location.ts";
@@ -1365,6 +1366,14 @@ function actionFor(field: PanelField): Edit | string | null {
       return floor !== null
         ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: "Floor changed" }
         : FLOOR_HINT;
+    }
+    case "area-floor":
+    case "area-building":
+    case "area-name": {
+      // A floor area's field (floors-on-this-Page rail, KAL-719): one step with the Sheet's whole list of areas.
+      const host = panelPinHost?.document;
+      const onSheet = host?.sections.flatMap((section) => section.sheets).find((item) => item.id === field.dataset.sheetId);
+      return onSheet ? areaFieldAction(onSheet, field.dataset.areaId ?? "", edit, field.value) : null;
     }
     case "sheet-building":
       return { action: { type: "setSheetBuilding", sheetId: field.dataset.sheetId ?? "", building: field.value.trim() }, done: field.value.trim() ? `This plan is in ${field.value.trim()}` : "This plan is in the main building" };

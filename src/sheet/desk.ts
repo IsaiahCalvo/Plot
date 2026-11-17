@@ -132,6 +132,7 @@ import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
 import { renderRangeLayerHtml } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
+import { renderFloorAreaLayerHtml } from "./floor-area-layer.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDiagramPage } from "../document/diagram-page.ts";
@@ -776,6 +777,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
               }))}
+              ${slot("floor-areas", renderFloorAreaLayerHtml({ sheet: seen, pxPerIn: PX_PER_IN }))}
               ${slot("shape-handles", renderShapeHandlesHtml({
                 sheet: seen,
                 selection: input.document.selection,

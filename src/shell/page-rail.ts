@@ -11,6 +11,7 @@ import { pageCardParts } from "./page-card.ts";
 import { frontRailParts } from "./front-panel.ts";
 import { underlayMoreHtml, underlayNeedsLook, underlayRowsHtml } from "./underlay-panel.ts";
 import { titleBlockPanelHtml } from "./title-block-panel.ts";
+import { floorAreasRailHtml } from "./floor-areas-rail.ts";
 import { moreHtml } from "./rail-more.ts";
 import { allSheets, drawingNumber, setSheets } from "../document/sheet.ts";
 import { deviceMarksOf } from "../document/new-device-clouds.ts";
@@ -316,5 +317,5 @@ export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
     : `${card.main.replace("<div class=\"pp-body\">", `<div class="pp-body">${sheetRows(document, sheet)}${underlayRows}`)}`;
   const moreBody = `${card.more}${front.more}${ppKit.section("page-more", "This Page", forRecordRow(sheet) + duplicateHtml(document, sheet))}${underlayMoreHtml(sheet)}`;
   const names = [underlay ? "Floor plan, Trace" : "", "For Record", card.generated ? "How it is made" : "Duplicate"].filter(Boolean);
-  return `${nextStepHtml(document, sheet)}${main}${front.main}${moreHtml("page", "More about this Page", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
+  return `${nextStepHtml(document, sheet)}${main}${card.generated ? "" : floorAreasRailHtml(document, sheet)}${front.main}${moreHtml("page", "More about this Page", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
 }

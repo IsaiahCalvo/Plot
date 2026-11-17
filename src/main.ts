@@ -177,6 +177,8 @@ import { closetsOf } from "./document/links/types.ts";
 import { liveLayersOf } from "./sheet/live-viewport.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { addPlanView, installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
+import { installFloorAreaCommand } from "./sheet/floor-area-command.ts";
+import { installFloorAreaDesk } from "./sheet/floor-area-bind.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
@@ -7930,6 +7932,8 @@ function provideSlots(): void {
   setPlainScale.provide((label) => void setPlainDrawingScale(label));
   // Enlarged closet plans (G14): the command, and each change as one undo step.
   installEnlargedPlanCommand();
+  installFloorAreaCommand();
+  installFloorAreaDesk();
   installMenuCommands({
     picked: () => currentItems(),
     rowsFor: (deviceId, pick) => rowsFor(null, deviceId, pick, null),
