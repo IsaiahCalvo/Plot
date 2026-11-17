@@ -38,3 +38,15 @@ Extension, Parallel and Apparent Intersection snaps, AutoCAD's `TT` and `TK` tem
 `docs/ui/tracking/`, made by `node scripts/tracking-look.mjs <dev server> docs/ui/tracking 1366 768` (and `390 844`; the `-1440` set is the first run at 1440 x 900): picking up a point, two guides crossing, a polar guide, a length typed on a guide, and the Snap menu. The Snap menu fits a 768 px window.
 
 Checked by hand in the app on 2026-10-13, after the restart: Shift still holds a Line to 15° steps with no tracking tip; resting on a picked-up point again lets it go; Esc drops every picked-up point; F10 off and on hides and brings back the polar guide; Move picks up the polar guide from its base point, and a typed 1 moves the Line 1'-0" along it.
+
+## Snap to the floor plan's lines (2026-11-17, KAL-749)
+
+A CAD-made PDF plan carries its walls, doors and grid as lines. Plot now snaps to them as to its own marks: ends, middles, crossings (with each other and with what you drew), the foot from your last point, and nearest. Tracking picks them up too. A scanned plan has no lines, so nothing changes there. AutoCAD calls this PDFOSNAP; CADCraft and Open CAD Studio snap to an underlay the same way. Plot's code is its own (Open CAD Studio is GPL).
+
+- `src/document/underlay-vectors.ts` reads the page's drawing operators (pdf.js `getOperatorList`) once, flattens them to straight pieces in the page's units, drops pieces under 3 points long (hatching and glyph strokes) and lines drawn twice, and puts them in a 256-cell grid. Curves give pieces to slide along and their two ends only. Hoboken's architect set (job 171, 99,000 drawn lines on page 1) reads in about 0.13 s and keeps 25,500 pieces; a pointer move looks at two or three.
+- `src/sheet/underlay-vector-cache.ts` reads a page in the background when the desk paints it, and keeps the last six pages.
+- `src/document/snap.ts` asks for the pieces in reach of the pointer only, so the plan never slows a move. The crop (Crop plan) hides its ends, and a hidden floor plan Layer gives nothing.
+- The Snap menu has a "Floor plan lines" switch, on until you turn it off; it is kept with the snap marks you turned off.
+- Tests: `test/underlay-vectors.test.ts`.
+
+Most plans in the blind tests and ClickUp rebuilds are scans or pictures inside a PDF; snapping to their edges is a separate job (Trace already does it on a picture).
