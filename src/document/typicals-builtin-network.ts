@@ -35,6 +35,7 @@ const SUBTITLES: Record<string, string> = {
   W2: "Wi-Fi Access Point, Wall, CAT6",
   W3: "Wi-Fi Access Point, Ceiling (Grid and Hard Lid), CAT6A",
   W4: "Wi-Fi Access Point, Wall, CAT6A",
+  W5: "Owner's Wi-Fi Access Point, Surface Box, CAT6A",
   U1: "IDF Rack, Two-Post",
   U2: "IDF Rack, Four-Post",
 };
