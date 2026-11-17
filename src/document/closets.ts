@@ -1,5 +1,5 @@
 import type { CableItem } from "./device-links.ts";
-import { closetContentsOf } from "./closet-network.ts";
+import { closetContentsOf, findingRecorderClosets } from "./closet-network.ts";
 import type { Device } from "./device.ts";
 import { DEVICE_STATUSES, isDeviceStatus, type DeviceStatus } from "./device-status.ts";
 import type { Closet as LinkCloset, FloorRule as LinkFloorRule } from "./links/types.ts";
@@ -171,7 +171,8 @@ export function closetPlanOf(host: ClosetSource): ClosetPlan {
   const homes = (host.devices ?? []).flatMap((device) => (device.homeClosetId && ids.has(device.homeClosetId) ? [{ deviceId: device.id, closetId: device.homeClosetId }] : []));
   const backbones = (riser.backbones ?? []).filter((item) => ids.has(item.fromClosetId) && ids.has(item.toClosetId));
   const plan: ClosetPlan = closets.length === 0 && !host.riser ? emptyClosetPlan() : { closets, mainId, floorRules, homes, backbones, hiddenSystems: riser.hiddenSystems ?? [] };
-  last = { key, plan };
+  // A plan read while the recorder closets are found carries the riser words before that rule (closet-network.ts).
+  if (!findingRecorderClosets()) last = { key, plan };
   return plan;
 }
 

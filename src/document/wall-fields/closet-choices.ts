@@ -40,12 +40,22 @@ export function choiceValueOk(prop: ChoiceProp, value: unknown): boolean {
   return SWITCH_MAKERS.includes(value as SwitchMaker);
 }
 
-/** Plot's choice. Network: Schneider's "SW (By Others)" for a closet of the job, EDC's for one Plot finds from the plan. */
-export function plotChoice(prop: ChoiceProp, ownCloset: boolean): string {
+/**
+ * Plot's choice. Network: Schneider's "SW (By Others)" for a closet of the job, EDC's for one Plot finds from the plan,
+ * and EDC's for a closet of the job whose recorder EDC supplies (closet-network.ts hands that rule in as `recorderNetwork`).
+ */
+export function plotChoice(prop: ChoiceProp, ownCloset: boolean, host?: OverrideHost, closetKey?: string): string {
   if (prop === "wall") return "new";
   if (prop === "rack") return "auto";
   if (prop === "switches") return "aruba";
+  if (ownCloset && host && closetKey && recorderNetwork?.(host, closetKey)) return "edc";
   return ownCloset ? "others" : "edc";
+}
+
+let recorderNetwork: ((host: OverrideHost, closetKey: string) => boolean) | null = null;
+/** closet-network.ts hands in its rule here, so this module imports none of the wall fields. */
+export function setRecorderNetwork(rule: (host: OverrideHost, closetKey: string) => boolean): void {
+  recorderNetwork = rule;
 }
 
 const FIELD: Record<ChoiceProp, keyof Omit<ClosetSetting, "key">> = { wall: "wall", network: "network", rack: "rack", switches: "switchMaker" };
@@ -97,7 +107,7 @@ export function choiceActions(host: ChoiceHost, closetKey: string, patch: Choice
   return wants.flatMap(([prop, value]): OverrideAction[] => {
     if (value === undefined || !choiceValueOk(prop, value)) return [];
     const at = choiceKey(key, prop);
-    if (value === plotChoice(prop, own)) return at in store ? [{ type: "setOverride", key: at, by }] : [];
+    if (value === plotChoice(prop, own, host, key)) return at in store ? [{ type: "setOverride", key: at, by }] : [];
     return store[at]?.value === value ? [] : [{ type: "setOverride", key: at, value, by }];
   });
 }

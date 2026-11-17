@@ -176,3 +176,25 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Question | Evidence both ways |
 | --- | --- |
 | Should every closet name say its Building on a job of several Buildings, or only a name two Buildings share? | Gap 15: Mt Holly printed "Trove Location 1, Holbein" beside a bare "Trove Location" (Brainerd's only closet) and "Trove Location 3" (Holbein's). Bughunt 15 and 16 set the other way on purpose, and their tests hold it: a campus prints "Wall Layout MDF (120)" bare beside "IDF 1 (120), Building B". EDC's own pages name closets plainly, one school per page. Left as it is until you say; the change is one rule in `closets.ts`, `set-schedules/where.ts` and `wall-fields/closets.ts`, plus those two tests. |
+
+## Settled 2026-11-17 (KAL-708, blind test 03: who supplies a camera job's network)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A closet whose recorder EDC buys (new non-Verkada cameras, the recorder's model named) has EDC's switch, rack, PDU and UPS | **Changed: EDC's**, unless he picks `--network others` or sets the recorder by others | Del Campo (blind 03): the Scope of Work puts "a new cabinet ... for the switch, NVR and wiring" in Office 1, and EDC's BOM buys an Aruba JL684B and an EWR-10-22SD. Covenant House (70: two JL684B with the NVR), Lake Parsippany FD (80: HV-IGS950 switches and the XRN NVR by EDC), Brandywine (160: Eagle Eye switches with the CMVR). Against: North Plainfield DPW (102) was rebuilt with network by others, but the quote it was built from is not in the gap log. A recorder with no model yet changes nothing, so a plain camera Block still defaults to Schneider's "SW (By Others)". |
+| A 12U rack holding gear deeper than 15 in takes the EWR-12-22SD | **Added** | Del Campo's i-PRO rack NVR went in an EWR-10-22SD. The 17 in EWR "fits 15in deep equip"; the 22 in one fits 20 in (Middle Atlantic listings at Markertek and Full Compass, read 2026-11-17). |
+
+### Still needs the owner's word (KAL-708)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Does EDC's i-PRO recorder bring a video workstation (WS-SFL-1-ITG-V5)? | Yes: Del Campo (one, on a wall bracket by the owner's monitor in Office 2), Covenant House (70, workstations and monitors). Not seen: North Plainfield (102), OneKey Highland (133: NVR and monitor by `bom add`, no workstation). Plot adds none; `bom add` buys it. |
+| Which 24-port switch does EDC put with an i-PRO recorder? | Del Campo and Covenant House buy the Instant On JL684B; Plot's 24-port default is the CX 6100 JL677A (Noor-Ul-Iman). Not changed here. |
+| Does that closet buy a UPS and PDU? | The closet's one network setting covers switch, rack, PDU and UPS (ruling 2026-10-03), so Plot buys them. Del Campo's BOM lists no UPS or PDU. |
+
+## Settled 2026-11-17 (KAL-708, blind test 04: Legend counts per school)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A job with Sheets in two or more Buildings prints a Qty column per Building on the Legend | **Changed** (was one job-wide Qty) | Amity (blind 04): EDC's LENS Bethany p1 legend reads "Indoor Strobe - Blue, Quantity: 6; Outdoor Strobe - Blue, Quantity: 4" for that school only, and LENS 3 Orange p2 (the exterior page) counts its own "Outdoor Strobe, Quantity: 2". The plan's own legend (Plan legend Layer) already counted one Sheet. |
+| An exterior Sheet for site gear | Kept: no change | `sheet add` then `sheet plan --file aerial.png` makes one. Amity's inputs hold no aerial, so the round-2 build had none to place. |

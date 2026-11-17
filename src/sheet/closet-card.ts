@@ -54,7 +54,7 @@ function cardHtml(key: string): string | null {
   const own = (doc.closets ?? []).some((c) => c.id === key);
   const field = (prop: ChoiceProp, label: string, select: string): string => {
     const set = mine?.[prop === "switches" ? "switchMaker" : prop] !== undefined;
-    const plot = CHOICE_WORDS[prop].values[plotChoice(prop, own)] ?? "";
+    const plot = CHOICE_WORDS[prop].values[plotChoice(prop, own, doc, key)] ?? "";
     const dot = set ? `<span class="ov-dot" aria-label="Set by you" title="Set by you"></span>` : "";
     const back = set ? `<button type="button" class="pp-btn cc-plot" data-closet-plot="${prop}" title="${esc(`Plot's choice: ${plot}`)}">Use Plot's choice</button>` : "";
     return `<div class="menu-field cc-field${set ? " is-mine" : ""}"><span class="cc-label">${dot}<label for="cc-${prop}">${esc(label)}</label>${back}</span>${select}</div>`;

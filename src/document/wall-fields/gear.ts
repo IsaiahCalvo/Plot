@@ -29,6 +29,7 @@ import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.t
 import { addedSwitches, newSwitchName, pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetsOf as linkClosetsOf } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
+import { setEdcRecorderClosets } from "../closet-network.ts";
 import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 import { addedItems, editBox, type PlotPick } from "./gear-edit.ts";
 import { injectedCameras, injectorFor, poePlusPlusWarning, typicalInjectedCameras, typicalInjector } from "./poe-injectors.ts";
@@ -204,6 +205,29 @@ function recorderClosets(host: WallFieldHost, all: readonly Closet[]): Set<strin
   }
   return new Set([...best.values()].map((item) => item.key));
 }
+
+/**
+ * The closets whose recorder EDC buys: it records new non-Verkada cameras (rackFor's nvrOurs), he has named its
+ * model, so it is on EDC's BOM, and he has not set it by others or hidden it. A camera system EDC sells with its own
+ * recorder runs on its own switch in its own rack, so that closet's network gear is EDC's too unless he says otherwise
+ * (closet-network.ts; Del Campo, blind test 03: "a new cabinet ... for the switch, NVR and wiring", and EDC's BOM
+ * buys the JL684B and the EWR-10-22SD). A recorder with no model yet changes nothing: Plot still asks for it.
+ */
+export function edcRecorderClosets(host: WallFieldHost): Set<string> {
+  const all = closetsOf(host);
+  const keep = recorderClosets(host, all);
+  return new Set(all.filter((c) => {
+    if (!keep.has(c.key)) return false;
+    if (!c.field.some((d) => nonVerkadaCamera(host, d) && statusOf(d) === "new")) return false;
+    const edits = closetEdits(host as OverrideHost, c.key);
+    const nvr = edits.get("nvr");
+    if (nvr?.model && !nvr.hidden && nvr.byOthers !== true) return true;
+    // A recorder he added himself with its model (`gear add MDF NVRRL`, a shelf NVR on the wall).
+    return [...edits.values()].some((edit) => edit.box && !edit.hidden && edit.byOthers !== true && GEAR[edit.box.id]?.kind === "nvr" && (GEAR[edit.box.id]!.partNumber.trim() || edit.model));
+  }).map((c) => c.key));
+}
+
+setEdcRecorderClosets(edcRecorderClosets);
 
 /** A data line to the owner's network: its Patching's switch says so ("School network (by others)"), or none is typed and its Typical sends it there ("(By Others)"). */
 function othersNetwork(host: WallFieldHost, device: Device, code: string): boolean {
