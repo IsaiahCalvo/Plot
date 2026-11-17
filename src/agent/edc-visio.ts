@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { ArgsError } from "./args.ts";
-import { pageFills, pageWords, type Fill, type Pdfjs, type SystemSurveyorPage, type SystemSurveyorPoint, type Word } from "./system-surveyor.ts";
+import { pageFills, pageWords, type Fill, type Pdfjs, type PdfPage, type PdfViewport, type SystemSurveyorPage, type SystemSurveyorPoint, type Word } from "./system-surveyor.ts";
+import type { PagePicture } from "./survey-import.ts";
 
 /**
  * `plot device import --edc-visio design.pdf` (Hawthorne Library, hub job 84 gap 1): EDC's own Visio design PDF read
@@ -46,6 +47,61 @@ export function joinRuns(words: readonly Word[]): Word[] {
   return out.map((o) => ({ text: o.text, x: (o.x0 + o.x1) / 2, y: o.y }));
 }
 
+/**
+ * A tag Visio wrapped onto two lines joined back (Black Horse Pike, ClickUp job 169 gap 13): "DM-" right above
+ * "ANT-12", or just left of it on its line, is "DM-ANT-12". The short word ends in "-" and holds no digit; each
+ * rest takes the nearest one. The joined tag sits between the two pieces.
+ */
+export function joinSplitTags(words: readonly Word[]): Word[] {
+  const heads = words.filter((w) => /^[A-Z]{1,5}-$/.test(w.text));
+  const used = new Set<Word>();
+  const joined = new Map<Word, Word>();
+  const pairs = words
+    .filter((w) => /^[A-Z]/.test(w.text))
+    .flatMap((rest) =>
+      heads
+        .filter((h) => h !== rest && TAG.test(h.text + rest.text))
+        .map((h) => ({ h, rest, dx: rest.x - h.x, dy: rest.y - h.y }))
+        // Above: the next line down, the two centered within a short word's width. Beside: same line, close.
+        .filter(({ dx, dy }) => (dy > 3 && dy <= 14 && Math.abs(dx) <= 14) || (Math.abs(dy) < 1.5 && dx > 0 && dx <= 30))
+        .map((p) => ({ ...p, far: Math.hypot(p.dx, p.dy) })),
+    )
+    .sort((a, b) => a.far - b.far);
+  for (const { h, rest } of pairs) {
+    if (used.has(h) || joined.has(rest)) continue;
+    used.add(h);
+    joined.set(rest, { text: h.text + rest.text, x: (h.x + rest.x) / 2, y: (h.y + rest.y) / 2 });
+  }
+  return words.filter((w) => !used.has(w)).map((w) => joined.get(w) ?? w);
+}
+
+/** A plain name for a mark's color by its hue: "blue" for EDC's #0070c0, "purple" for #7e649e. */
+export function hueName(hex: string): string {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return "gray";
+  const [r, g, b] = [m[1]!, m[2]!, m[3]!].map((h) => parseInt(h, 16) / 255) as [number, number, number];
+  const hi = Math.max(r, g, b);
+  const lo = Math.min(r, g, b);
+  if (hi - lo < 0.16) return hi < 0.2 ? "black" : hi > 0.85 ? "white" : "gray";
+  const hue = (hi === r ? ((g - b) / (hi - lo) + 6) % 6 : hi === g ? (b - r) / (hi - lo) + 2 : (r - g) / (hi - lo) + 4) * 60;
+  const names: [number, string][] = [[15, "red"], [45, "orange"], [70, "yellow"], [165, "green"], [195, "cyan"], [255, "blue"], [290, "purple"], [340, "pink"], [360, "red"]];
+  return names.find(([top]) => hue < top)![1];
+}
+
+/**
+ * The page's repeated icons bigger than a dot: opaque colored fills 18 to 40 pt across, no more than half again as
+ * long as wide, whose color and size (either way round: a panel triangle turns) show up twice or more.
+ */
+export function stencilIcons(fills: readonly Fill[]): Fill[] {
+  const long = (f: Box) => Math.max(width(f), height(f));
+  const short = (f: Box) => Math.min(width(f), height(f));
+  const look = (f: Fill) => `${f.color} ${Math.round(long(f) / 2)} ${Math.round(short(f) / 2)}`;
+  const big = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && long(f) > 18 && long(f) <= 40 && long(f) <= short(f) * 1.5));
+  const count = new Map<string, number>();
+  for (const f of big) count.set(look(f), (count.get(look(f)) ?? 0) + 1);
+  return big.filter((f) => count.get(look(f))! >= 2);
+}
+
 /** Each legend color's models: a dot with words on its line, or the lines beside it, and no tag near it. */
 export function legendOf(dots: readonly Fill[], words: readonly Word[]): Map<string, string[]> {
   const legend = new Map<string, string[]>();
@@ -72,7 +128,7 @@ function modelOf(models: readonly string[] | undefined, tag: string): string {
 
 /** The points on one page: each tag at its dot, its model from the legend, and its aim from its one cone. */
 export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Word[]): SystemSurveyorPoint[] {
-  const words = joinRuns(rawWords);
+  const words = joinSplitTags(joinRuns(rawWords));
   const round = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && width(f) >= 6 && width(f) <= 18 && height(f) / width(f) > 0.8 && height(f) / width(f) < 1.25));
   // A dot drawn on a bigger dot of its color is that one symbol (Hillside's CY63-E: a 6 pt dot on a 12 pt one), so a
   // second tag nearby cannot take half of it.
@@ -90,7 +146,23 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
     .sort((a, b) => a.far - b.far);
   const usedTags = new Set<Word>();
   const usedDots = new Set<Fill>();
-  const points: ({ -readonly [K in keyof SystemSurveyorPoint]: SystemSurveyorPoint[K] } & { color?: string })[] = [];
+  const points: ({ -readonly [K in keyof SystemSurveyorPoint]: SystemSurveyorPoint[K] } & { color?: string; fromTag?: boolean })[] = [];
+  // Icons bigger than a dot that the page repeats come first (Black Horse Pike, ClickUp job 169 gap 13: 26 pt dome
+  // crosses and 36 pt panel triangles, each label 26 to 36 pt off): the nearest within 40 pt. A long thin mark (the
+  // tap box beside each antenna) is not one, nor a fill touching a dot of its color (that dot's cone).
+  const icons = stencilIcons(fills.filter((f) => !dots.some((d) => touches(f, d))));
+  const usedIcons = new Set<Fill>();
+  const iconPairs = tags
+    .flatMap((t) => icons.map((d) => ({ t, d, far: Math.hypot(center(d).x - t.x, center(d).y - t.y) })))
+    .filter((p) => p.far <= 40)
+    .sort((a, b) => a.far - b.far);
+  for (const { t, d } of iconPairs) {
+    if (usedTags.has(t) || usedIcons.has(d)) continue;
+    usedTags.add(t);
+    usedIcons.add(d);
+    const at = center(d);
+    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color, fromTag: legend.get(d.color)?.length !== 1 });
+  }
   for (const { t, d } of pairs) {
     if (usedTags.has(t) || usedDots.has(d)) continue;
     usedTags.add(t);
@@ -102,12 +174,12 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
       const c = center(own[0]!);
       if (Math.hypot(c.x - at.x, c.y - at.y) > 2) headingDeg = Math.round(((Math.atan2(c.x - at.x, -(c.y - at.y)) * 180) / Math.PI + 360) % 360);
     }
-    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color, ...(headingDeg !== undefined ? { headingDeg } : {}) });
+    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color, fromTag: legend.get(d.color)?.length !== 1, ...(headingDeg !== undefined ? { headingDeg } : {}) });
   }
   // A tag left over sits by a camera drawn as a filled symbol, not a round dot (Collier, hub job 135 gap 1): the nearest
   // colored fill of symbol size no other tag took. A tag in the notes has none near it and is skipped.
   // Hillside (hub job 130 gap 1) draws its CH63-E as a 3 pt orange mark, so 3 pt counts.
-  const symbols = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && Math.max(width(f), height(f)) >= 3 && Math.max(width(f), height(f)) <= 32 && ![...usedDots].some((u) => u === f || touches(f, u))));
+  const symbols = unique(fills.filter((f) => f.alpha >= 0.99 && colored(f.color) && Math.max(width(f), height(f)) >= 3 && Math.max(width(f), height(f)) <= 32 && !usedIcons.has(f) && ![...usedDots].some((u) => u === f || touches(f, u))));
   const rest = tags
     .filter((t) => !usedTags.has(t) && !points.some((p) => p.tag === t.text))
     .flatMap((t) => symbols.map((d) => ({ t, d, far: Math.hypot(center(d).x - t.x, center(d).y - t.y) })))
@@ -122,7 +194,7 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
     for (const f of group) symbolUsed.add(f);
     const box = { x0: Math.min(...group.map((f) => f.x0)), y0: Math.min(...group.map((f) => f.y0)), x1: Math.max(...group.map((f) => f.x1)), y1: Math.max(...group.map((f) => f.y1)) };
     const at = center(box);
-    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color });
+    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color, fromTag: legend.get(d.color)?.length !== 1 });
   }
   // A tag whose letters few of its color's tags share is another kind of device drawn in a camera's color
   // (Hillside's IC-1-01 intercom in the CD53's yellow): its category is its letters, so --map can tell it apart.
@@ -130,10 +202,55 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
   for (const p of points) {
     const same = points.filter((o) => o.color === p.color);
     const mine = same.filter((o) => letters(o.tag) === letters(p.tag)).length;
-    if (mine * 2 < same.length) p.category = (p.tag ?? "").replace(/-\d+$/, "");
+    if (mine * 2 < same.length) {
+      p.category = (p.tag ?? "").replace(/-\d+$/, "");
+      p.fromTag = true;
+    }
   }
-  for (const p of points) delete p.color;
+  // One set of letters on icons of two colors is two kinds (Black Horse Pike: DM-ANT on blue domes and on purple
+  // low-profile domes): each takes its color's name, "DM-ANT blue" and "DM-ANT purple", so --map can tell them apart.
+  // A legend's model already names the kind. --map "DM-ANT=ANT" still maps both (survey-import.ts).
+  for (const p of points) {
+    if (!p.fromTag) continue;
+    const kin = points.filter((o) => o.fromTag && o.category === p.category);
+    if (new Set(kin.map((o) => hueName(o.color ?? ""))).size > 1) for (const o of kin) o.category = `${o.category} ${hueName(o.color ?? "")}`;
+  }
+  for (const p of points) {
+    delete p.color;
+    delete p.fromTag;
+  }
   return points.sort((a, b) => (a.tag ?? "").localeCompare(b.tag ?? "", undefined, { numeric: true }));
+}
+
+/**
+ * Every picture the page draws, its box as it shows (page points from the top left) and its own pixels, so a Sheet
+ * whose floor plan is one of them takes that picture's points (Black Horse Pike, ClickUp job 169 gap 13).
+ */
+export async function pagePictures(pdfjs: Pdfjs, page: PdfPage, view: PdfViewport): Promise<PagePicture[]> {
+  const O = pdfjs.OPS;
+  const ops = await page.getOperatorList();
+  const times = (m: number[], n: number[]) => [m[0]! * n[0]! + m[2]! * n[1]!, m[1]! * n[0]! + m[3]! * n[1]!, m[0]! * n[2]! + m[2]! * n[3]!, m[1]! * n[2]! + m[3]! * n[3]!, m[0]! * n[4]! + m[2]! * n[5]! + m[4]!, m[1]! * n[4]! + m[3]! * n[5]! + m[5]!];
+  let m = [1, 0, 0, 1, 0, 0];
+  const stack: number[][] = [];
+  const out: PagePicture[] = [];
+  ops.fnArray.forEach((fn, i) => {
+    const args = ops.argsArray[i] as unknown[];
+    if (fn === O.save || fn === O.paintFormXObjectBegin) {
+      stack.push(m);
+      if (fn === O.paintFormXObjectBegin && Array.isArray(args?.[0])) m = times(m, args[0] as number[]);
+    } else if (fn === O.restore || fn === O.paintFormXObjectEnd) m = stack.pop() ?? m;
+    else if (fn === O.transform) m = times(m, args as number[]);
+    else if (fn === O.paintImageXObject || fn === O.paintInlineImageXObject) {
+      const inline = args?.[0] as { width?: number; height?: number } | undefined;
+      const [w, h] = fn === O.paintImageXObject ? [Number(args?.[1]), Number(args?.[2])] : [Number(inline?.width), Number(inline?.height)];
+      if (!(w > 0 && h > 0)) return;
+      const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => view.convertToViewportPoint(m[0]! * x! + m[2]! * y! + m[4]!, m[1]! * x! + m[3]! * y! + m[5]!));
+      const xs = corners.map((p) => p[0]!);
+      const ys = corners.map((p) => p[1]!);
+      out.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), widthPx: w, heightPx: h });
+    }
+  });
+  return out;
 }
 
 export async function readEdcVisioPages(file: string): Promise<SystemSurveyorPage[]> {
@@ -155,7 +272,7 @@ export async function readEdcVisioPages(file: string): Promise<SystemSurveyorPag
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const view = page.getViewport({ scale: 1 });
-      pages.push({ page: n, width: view.width, height: view.height, points: edcVisioMarkersOf(await pageFills(pdfjs, page, view), await pageWords(page, view)) });
+      pages.push({ page: n, width: view.width, height: view.height, points: edcVisioMarkersOf(await pageFills(pdfjs, page, view), await pageWords(page, view)), pictures: await pagePictures(pdfjs, page, view) });
     }
     if (pages.every((p) => p.points.length === 0)) throw new ArgsError(`${file} holds no design markers: no tag like INT-2 beside a colored dot. Is it the design page saved from Visio as a PDF (vectors, not a scan)?`);
     return pages;

@@ -3,11 +3,15 @@ import { nConnectorUp, roundRect } from "../drawn.ts";
 
 /**
  * WilsonPro coax splitters and taps, 50 ohm, N-female, 600-4000 MHz:
- * 2-way splitter 859105 (-3 dB) and the -10 dB tap 859119 share one look,
+ * 2-way splitter 859105 (-3 dB), the -10 dB tap 859119 and the -7 dB taps
+ * 859120 and 859114 share one look,
  * a cast body with the input on one end and two outputs on the other
  * (Wilson Connectivity "Splitters and Taps"). Wilson publishes no body size;
  * the 859105's carton is 4.1 x 3.8 x 1 in, so the body is drawn 3.4 x 2.4 x
  * 0.9 in inside it. Front: body, the input up, the two outputs down.
+ * The library's -7 dB tap (TAP_7DB) named wilson/859120 with no model here and
+ * its Typical failed to draw (Black Horse Pike, ClickUp job 169); that job's
+ * calculator buys the wide-band 859114.
  */
 const W = 3.4;
 const H = 2.4;
@@ -16,7 +20,7 @@ const C = 0.57;
 const stencil: ProductStencil = {
   id: "wilson/splitter-859105",
   maker: "WilsonPro",
-  model: "859105 / 859119",
+  model: "859105 / 859119 / 859120 / 859114",
   name: "Coax splitter or tap, 50 ohm, N-female",
   kind: "rf-splitter",
   method: "drawn",
@@ -42,6 +46,8 @@ const stencil: ProductStencil = {
   models: [
     { model: "859105", name: "Splitter, 2-way, -3 dB", published: { w: W, h: H, d: 0.9 } },
     { model: "859119", name: "Tap, -10 dB", published: { w: W, h: H, d: 0.9 } },
+    { model: "859120", name: "Tap, -7 dB", published: { w: W, h: H, d: 0.9 } },
+    { model: "859114", name: "Tap, -7 dB, wide band", published: { w: W, h: H, d: 0.9 } },
   ],
 };
 export default stencil;

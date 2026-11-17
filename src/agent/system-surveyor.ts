@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { ArgsError } from "./args.ts";
-import type { SurveyPoint } from "./survey-import.ts";
+import type { PagePicture, SurveyPoint } from "./survey-import.ts";
 
 /**
  * `plot device import --system-surveyor layout.pdf` (Greenwich PD gap 4): a System Surveyor layout export read as
@@ -11,7 +11,7 @@ import type { SurveyPoint } from "./survey-import.ts";
  */
 
 export type SystemSurveyorPoint = SurveyPoint & { readonly headingDeg?: number };
-export type SystemSurveyorPage = { readonly page: number; readonly width: number; readonly height: number; readonly points: readonly SystemSurveyorPoint[] };
+export type SystemSurveyorPage = { readonly page: number; readonly width: number; readonly height: number; readonly points: readonly SystemSurveyorPoint[]; readonly pictures?: readonly PagePicture[] };
 
 type Box = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
 export type Fill = Box & { readonly color: string; readonly alpha: number };

@@ -193,7 +193,7 @@ const VERKADA_BZ11: PartSpec = {
   label: "Horn Speaker",
   keyText: "Verkada, Network Horn Speaker, PoE+ (802.3at), IP66, on its Mount Bracket, BZ11",
   productId: "Verkada BZ11",
-  stencil: { model: "verkada/horn-bz11", view: "side" },
+  stencil: { model: "verkada/BZ11", view: "side" },
   size: { w: 11.3, h: 7.8, d: 10.8 },
   mount: { heightIn: 144, ref: "floor" },
   slot: "wall",
