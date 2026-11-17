@@ -569,6 +569,25 @@ export const DEVICE_COMMANDS: Command[] = [
       }),
   },
   {
+    name: "device cable-tag",
+    usage: "plot device cable-tag <job> <device> <tag|auto> [--cable U4] [--n 2]",
+    summary: "Type one cable's own tag, as the Cable Schedule's Cable Tag cell does: it wins over the tag Plot makes from the Typical's label rule. --cable picks which of the Device's cables (all of them when left out), --n the second or third of the same code. auto hands the tag back to Plot.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const [, ref, text] = args.positional;
+        if (!ref || text === undefined || !text.trim()) throw new Error("Name the Device and the tag, like: plot device cable-tag job LENS-1-01 PA-01-02 --cable U4");
+        const device = findDeviceRef(doc, ref);
+        const label = /^(auto|none|blank)$/i.test(text.trim()) ? "" : text.trim();
+        const code = flag(args, "cable");
+        const typeId = code === undefined ? null : findCableTypeRef(doc, code).id;
+        const n = num(args, "n") ?? null;
+        const mine = runsOfDevice(doc, device.id).filter((run) => !run.cord && run.cableTypeId !== null && (typeId === null || run.cableTypeId === typeId));
+        const runs = n === null ? mine : mine.filter((run) => run.slot === `${run.cableTypeId}#${n}`);
+        if (runs.length === 0) throw new Error(`${device.name} has no ${code ? `${code} ` : ""}cable${n === null ? "" : ` number ${n}`} of its own to tag.`);
+        return runs.map((run) => ({ type: "setRunLabel", runId: run.id, label }) as PlotAction);
+      }),
+  },
+  {
     name: "device cable-port",
     usage: 'plot device cable-port <job> <device> <port|none> [--cable A1] [--n 2] [--switch "SW-MDF"]',
     summary: "Land one of a Device's data cables on a switch port: the second jack of a two-jack outlet, which --switchPort never reaches (it moves the first cable). --n picks the second or third cable of the same code, --cable the code when the Device has more than one data cable type. --switch names the switch; left out, the cable stays on its switch, or takes the Device's first cable's. none takes the cable off its port.",

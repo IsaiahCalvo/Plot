@@ -277,6 +277,7 @@ const LABELS: Record<string, string | null> = {
   setNorthArrow: "Turn north arrow",
   placeClosetSpot: "Show closet on plan",
   setRunLength: "Type cable length",
+  setRunLabel: "Type cable tag",
   addGeneralNotes: "Add general notes",
   resizeSheetByRatio: "Resize everything by ratio",
   buildPatchingSchedule: "Build the Patching Schedule",

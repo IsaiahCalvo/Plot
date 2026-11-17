@@ -2,12 +2,12 @@ import type { Layer } from "./layers.ts";
 import { deviceSite } from "./closet-homes.ts";
 import { unnamedZones } from "./systems/paging-zones.ts";
 import { abbreviationMeaning, abbreviationsInSet, orderAbbreviations } from "./abbreviations.ts";
-import { blockPlainName, isBlockCode, titleWords } from "./block-words.ts";
+import { blockPlainName, blockWord, isBlockCode, titleWords } from "./block-words.ts";
 import { cellularBlockWord } from "./systems/cellular.ts";
 import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
-import { deviceField, findBlock, spotToConfirm, type Device, type Series, type Stencil } from "./device.ts";
+import { deviceField, findBlock, spotToConfirm, type Block, type Device, type Series, type Stencil } from "./device.ts";
 import { isWork, statusOf, type DeviceStatus } from "./device-status.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { deviceSymbol, isHornDevice, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
@@ -511,9 +511,22 @@ export function labeling(host: FrontHost): Labeling | null {
   const series = [...new Map(used.map((block) => [block.seriesId, host.stencil.series.find((item) => item.id === block.seriesId)])).values()].filter((item): item is Series => Boolean(item));
   if (series.length === 0) return null;
   const types = new Map<string, string>();
+  const under = new Map<string, Block[]>();
   for (const block of used) {
     const prefix = host.stencil.series.find((item) => item.id === block.seriesId)?.pieces.find((piece) => piece.kind === "text");
-    if (prefix?.kind === "text" && !types.has(prefix.value)) types.set(prefix.value, abbreviationMeaning(prefix.value) || rowName.get(block.id) || block.name);
+    if (prefix?.kind !== "text") continue;
+    under.set(prefix.value, [...(under.get(prefix.value) ?? []), block]);
+    if (!types.has(prefix.value)) types.set(prefix.value, abbreviationMeaning(prefix.value) || rowName.get(block.id) || block.name);
+  }
+  // Two Blocks under one prefix name it by what they share: LENS-2 and LENS-3 both tag LENS, and the key read
+  // "LENS LENS-2" on a job whose other school has a LENS-3 (Amity, blind test round 3 gap 4).
+  for (const [code, blocks] of under) {
+    if (abbreviationMeaning(code)) continue;
+    const meanings = [...new Set(blocks.map((block) => rowName.get(block.id) || block.name))];
+    if (meanings.length < 2) continue;
+    const figures = new Set(blocks.map((block) => block.figure));
+    const shared = figures.size === 1 ? blockWord({ name: code, figure: blocks[0]!.figure }, code) : "";
+    types.set(code, shared && shared !== code ? shared : meanings.join(", "));
   }
   const bubbleHost = { devices: host.devices, typicals: host.typicals, cableTypes: host.cableTypes, tagStyle: host.tagStyle };
   const bubble = bubblesOn(bubbleHost);

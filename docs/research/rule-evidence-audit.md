@@ -278,3 +278,18 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | --- | --- | --- |
 | An i-PRO WV-S25500-V3LN on an outside wall | **Added N42**: WV-QJB500-W adapter box on the wall, WV-QWL500-W bracket on it, the camera on the bracket, home run to the switch, no surge. **Owner's call: N9 stays the default.** | Del Campo's calculator (2025-06-23) buys 7 WV-QWL500-W, 7 WV-QJB500-W and no surge protector. i-PRO: WV-QWL500-W instructions (Fs0320-1042) list the outdoor dome WV-S25xx series; WV-QJB500 instructions (avs1222-0, C0501, C0502) mount it on a wall, take a 3/4 in conduit and carry the WV-QWL500. Making N42 the default for outside words breaks `test/kal-695-addon-indoor.test.ts`, which pins "Exterior wall" to N9's DTK-MRJPOES, so the default waits for the owner. |
 | An outdoor fisheye's ceiling detail | **Changed P4 and P10** to "Surface Soffit Mounted - Exterior" with an exterior soffit; indoor Locations take P11 or P12 (R1's inside ceiling) | Del Campo O02 printed "Interior" and a finished ceiling for C-1-14 at the loading dock canopy. N19's words for an outside soffit. Parts unchanged. Split: EDC's Del Campo layout moves CAM-14 to "center of wall on loading dock wall" and buys a wall pair for it, so on a wall the fisheye takes the wall mounts, not P10. |
+
+## Settled 2026-11-17 (KAL-737, blind test 04 round 3: the paging parts list)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Each Nyquist head end (V17) buys two LENSSHELF1 1U shelves | **Added** to the BOM, two per head end, unless a LENSSHELF line is already typed or existing | Amity's quote (blind 04 inputs) sells LENSSHELF1 x 4 for two schools. PAGING Bethany p3 draws the head end with two 1U shelves. paging-design.md 4a. |
+| A second head-end UPS is one gear entry away | **Added** gear `UPSE`: EDC's LENSUPS1500, 1500 VA, on a wall shelf. The UPS warning now names it | Amity's quote sells six LENSUPS1500 across the two schools. Plot bought one per head end plus a 2000 VA APC per closet (`UPSW`), 12 UPS to 6. |
+
+### Still needs the owner's word (KAL-737)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Should a head end buy its second LENSUPS1500 by itself once its amplifiers pass 10 A? | Amity sells two per school for two NQ-A4120 (about 12 A). Linwood's calculator (hub job 112) buys one for three amplifiers. Tests pin the "plug into the UPS" warning (`test/rebuild-gaps-145.test.ts`, `test/kal705-round2-more.test.ts`), so Plot keeps the warning and you add `gear add <job> <closet> UPSE`. |
+| Head-end switch and closet gear | Amity sells Bogen ADT1531 (12-port PoE) and no TP-Link, rack, PDU or 2000 VA UPS. Plot's V17 draws a TL-SG1016PE (Bethany p3). Default: edit V2's switch row to ADT1531 and leave the closet network by others (no `gear set --by edc`). Say if the V17 should carry ADT1531 for every job. |
+| Extras Plot still buys | An NM2 cable manager and patch panel in a closet the owner networks, and an MA-EWR-10-17SD cabinet where Amity sells the MA SBX7. Not changed here. |
