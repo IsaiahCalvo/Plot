@@ -2416,8 +2416,9 @@ function deleteDialogHtmlNow(): string {
   return deleteTargets.length > 0 && state.document
     ? renderDeleteDialogHtml({
         name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Blocks`,
-        // A set that went out: the box leads with Leave a gap until he has chosen for this issue.
-        mode: state.document.issues?.length && !deleteModeChosen() ? "gap" : state.document.deviceDeleteMode,
+        // The box leads with Leave a gap, the choice that changes no other tag, until he has chosen
+        // (real-user audit, Nov 17: Enter renumbered); a set that went out also says why.
+        mode: !deleteModeChosen() ? "gap" : state.document.deviceDeleteMode,
         ...(state.document.issues?.length ? { issued: state.document.issues.at(-1)!.number } : {}),
         landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
       })

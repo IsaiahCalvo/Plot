@@ -17,6 +17,7 @@ import { esc } from "./typicals-pane.ts";
 import { landAllPlan } from "../document/land-all.ts";
 import { landAllButton, rememberLinksDocument } from "./links-panel.ts";
 import { floorsHtml, selectionHtml, sheetsHtml, systemsHtml } from "./closets-pane-parts.ts";
+import { closetsOf as wallClosetsOf, type WallFieldHost } from "../document/wall-fields/closets.ts";
 
 /**
  * The Closets panel (left rail): the job's closets, their backbone cables,
@@ -39,9 +40,55 @@ export function closetOptions(closets: readonly Closet[], selected: string | nul
 function statusHtml(document: PlotDocument): string {
   const plan = closetPlanOf(document);
   const risers = document.sections.flatMap((section) => section.sheets).filter(isRiserSheet).map((sheet) => drawingNumber(sheet.id));
-  if (plan.closets.length === 0) return `<p class="ty-hint">Add the main closet (MDF) first, then each IDF. Once Blocks are placed, Plot draws the riser on the C Pages.</p>`;
-  if (risers.length === 0) return `<p class="ty-hint">Place a Block and Plot draws the riser for this closet.</p>`;
-  return `<p class="ty-hint">Plot draws the riser on ${esc(risers.join(", "))} from the Blocks. It changes when they do.</p>`;
+  if (plan.closets.length === 0) return foundClosetsHtml(document) || `<p class="ty-hint">Add the main closet (MDF) first, then each IDF. Once Blocks are placed, Plot draws the riser on the C Pages.</p>`;
+  const more = foundClosetsHtml(document);
+  if (risers.length === 0) return `<p class="ty-hint">Place a Block and Plot draws the riser for this closet.</p>${more}`;
+  return `<p class="ty-hint">Plot draws the riser on ${esc(risers.join(", "))} from the Blocks. It changes when they do.</p>${more}`;
+}
+
+/**
+ * A job with no closets of its own still has the rooms its panels and switches
+ * sit in, and the G Pages draw them ("Floor 1 closet"). The panel names each
+ * one and adds it in a click, instead of asking for a closet the job already
+ * shows (real-user audit, Nov 17).
+ */
+function foundClosetsHtml(document: PlotDocument): string {
+  let found: ReturnType<typeof wallClosetsOf> = [];
+  try {
+    // Read as if the job had no closets, so the ones not added yet still show once one is.
+    const bare = { ...document, closets: [], closetFloorRules: [], riser: undefined } as unknown as WallFieldHost;
+    found = wallClosetsOf(bare).filter((closet) => !closet.implicit && closet.headEnds.length > 0);
+  } catch {
+    return "";
+  }
+  const key = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
+  const have = new Set(closetPlanOf(document).closets.flatMap((closet) => [closet.name, closet.room ?? "", closetLabel(closet), `${closet.name} ${closet.room ?? ""}`].map(key)).filter(Boolean));
+  const closets = closetPlanOf(document).closets;
+  const ids = new Set(closets.map((closet) => closet.id));
+  // Already in the job: its name or room matches one ("IDF 110" is IDF 1 in room 110), or its panels are homed in one.
+  const covered = (item: ReturnType<typeof wallClosetsOf>[number]): boolean =>
+    have.has(key(item.name)) ||
+    closets.some((closet) => closet.room && key(item.name).split(" ").includes(key(closet.room))) ||
+    item.headEnds.every((device) => device.homeClosetId && ids.has(device.homeClosetId));
+  const left = found
+    .filter((closet) => !covered(closet))
+    // The MDF first: the first closet added is the main one.
+    .sort((a, b) => Number(/^mdf\b/i.test(b.name)) - Number(/^mdf\b/i.test(a.name)));
+  if (left.length === 0) return "";
+  const first = closetPlanOf(document).closets.length === 0;
+  const rows = left.map((closet) => {
+    const gear = closet.headEnds.slice(0, 3).map((device) => device.name).join(", ") + (closet.headEnds.length > 3 ? "…" : "");
+    // "IDF 110" names the closet; "Floor 1 closet" is only Plot's stand-in, so that one takes Plot's next name (MDF, IDF 1…).
+    const name = /\bcloset$/i.test(closet.name) ? "" : closet.name;
+    return `<div class="clo-found" data-cl-found>
+        <span class="clo-found-name">${esc(closet.name)}</span>
+        <span class="ty-hint">${esc(gear)}</span>
+        <button type="button" class="p-btn" data-cl-adopt="${closet.floor}" data-cl-adopt-name="${esc(name)}">${icon("plus", 14)}Add it</button>
+      </div>`;
+  });
+  const words = left.length === 1 ? "this closet" : "these closets";
+  const how = first ? ` Add ${left.length === 1 ? "it" : "each one"} here to name it and draw the riser. The first one you add is the main closet.` : ` Add ${left.length === 1 ? "it" : "each one"} so the riser shows ${left.length === 1 ? "it" : "them"} too.`;
+  return `<p class="ty-hint">The G Pages draw ${words} from where the panels sit.${how}</p>${rows.join("")}`;
 }
 
 function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): string {

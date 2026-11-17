@@ -95,10 +95,29 @@ export function cameraGridTable(document: PlotDocument, data: TableData, opts: {
   return { ...data, rows, gridColumns: plan.map((item) => item.column) };
 }
 
-/** The Camera Schedule as Excel and Copy take it: the grid's header row, then one row per camera. */
+/**
+ * The Camera Schedule as Excel and Copy take it: the grid's header row, then
+ * one row per camera, with the same words the grid and N01 show. A blank Model
+ * or Mount height goes out as the Typical's part and height, so the GC's copy
+ * names the camera (real-user audit, Nov 17); those words coming back in are
+ * no edit (`cameraPrintedWords`, applyScheduleExcel).
+ */
 export function cameraExcelRows(document: PlotDocument): string[][] {
-  const table = cameraGridTable(document, cameraSpec.data(document), { printed: false });
+  const table = cameraGridTable(document, cameraSpec.data(document));
   return [table.gridColumns.map((column) => column.title), ...table.rows.map((row) => [...row.cells])];
+}
+
+/** What N01 prints for each camera's Model (Camera Part Number) and Mount height, by Device id. */
+export function cameraPrintedWords(document: PlotDocument): Map<string, { readonly model: string; readonly mountHeight: string }> {
+  const printed = setScheduleOf(document, "camera");
+  const part = printed.columns.findIndex((column) => column.key === "part");
+  const mount = printed.columns.findIndex((column) => column.key === "mount");
+  const words = new Map<string, { model: string; mountHeight: string }>();
+  for (const row of printed.groups.flatMap((group) => group.rows)) {
+    const id = row.deviceIds[0];
+    if (id) words.set(id, { model: part >= 0 ? row.cells[part] ?? "" : "", mountHeight: mount >= 0 ? row.cells[mount] ?? "" : "" });
+  }
+  return words;
 }
 
 export function serializeCameraScheduleXlsx(document: PlotDocument): Uint8Array {

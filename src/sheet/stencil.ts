@@ -617,6 +617,7 @@ function startBlockDrag(input: {
   document.body.append(node);
 
   const move = (event: PointerEvent): void => {
+    if (Math.hypot(event.clientX - input.clientX, event.clientY - input.clientY) > 4) document.body.classList.add("is-block-dragging");
     node.style.left = `${event.clientX}px`;
     node.style.top = `${event.clientY}px`;
     const target = dropTargetAt(event.clientX, event.clientY, input.clientX, input.clientY);
@@ -624,13 +625,27 @@ function startBlockDrag(input: {
     document.querySelector("[data-unplaced-well]")?.classList.toggle("is-drop", target === "unplaced");
   };
 
-  const finish = (event: PointerEvent): void => {
+  const stop = (): void => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
+    window.removeEventListener("keydown", cancel, true);
     node.remove();
+    document.body.classList.remove("is-block-dragging");
     document.querySelector("[data-viewport]")?.classList.remove("is-drop");
     document.querySelector("[data-unplaced-well]")?.classList.remove("is-drop");
+  };
+
+  // Escape drops nothing (suite drag rule 7; real-user audit, Nov 17: the Block landed anyway).
+  const cancel = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    stop();
+  };
+
+  const finish = (event: PointerEvent): void => {
+    stop();
     const viewport = document.querySelector<HTMLElement>("[data-viewport]");
     const target = dropTargetAt(event.clientX, event.clientY, input.clientX, input.clientY);
     if (target === "unplaced") {
@@ -666,6 +681,7 @@ function startBlockDrag(input: {
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", finish);
   window.addEventListener("pointercancel", finish);
+  window.addEventListener("keydown", cancel, true);
 }
 
 function dropTargetAt(clientX: number, clientY: number, startX: number, startY: number) {

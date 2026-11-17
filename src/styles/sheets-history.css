@@ -920,3 +920,9 @@ body.is-row-drag .sl-drop-hint {
     grid-template-columns: 1fr;
   }
 }
+
+/* A Block dragged from the Template: grabbing over anything for the whole drag (suite drag rule 2). */
+body.is-block-dragging,
+body.is-block-dragging * {
+  cursor: grabbing !important;
+}
