@@ -48,6 +48,44 @@ export function polylinePath(head: Tags, vertices: readonly Tags[]): DxfPath | n
   return bulgePath(verts, (flags & 1) !== 0);
 }
 
+/**
+ * MLINE (old AutoCAD walls) as one path per element: each element sits its distance
+ * along the vertex's miter (the first group 41 after each 74). Follows CADCraft v0.6.2
+ * `crates/io/src/dxf_mline.rs` (`read_entity`); breaks and end caps are left out.
+ */
+export function mlinePaths(tags: readonly DxfTag[]): DxfPath[] {
+  type V = { p: { x: number; y: number }; miter: { x: number; y: number }; offsets: number[] };
+  const verts: V[] = [];
+  let first41 = false;
+  let closed = false;
+  for (const tag of tags) {
+    const n = Number(tag.value);
+    const v = Number.isFinite(n) ? n : 0;
+    const last = verts[verts.length - 1];
+    if (tag.code === 71) closed = (v & 2) !== 0;
+    else if (tag.code === 11) {
+      if (verts.length >= 10_000) break;
+      verts.push({ p: { x: v, y: 0 }, miter: { x: 0, y: 0 }, offsets: [] });
+    } else if (!last) continue;
+    else if (tag.code === 21) last.p.y = v;
+    else if (tag.code === 13) last.miter.x = v;
+    else if (tag.code === 23) last.miter.y = v;
+    else if (tag.code === 74) first41 = true;
+    else if (tag.code === 41 && first41) {
+      if (last.offsets.length < 64) last.offsets.push(v);
+      first41 = false;
+    }
+  }
+  const elements = verts[0]?.offsets.length ?? 0;
+  const out: DxfPath[] = [];
+  for (let e = 0; e < elements; e += 1) {
+    const pts = verts.map((vert) => ({ x: vert.p.x + vert.miter.x * (vert.offsets[e] ?? 0), y: vert.p.y + vert.miter.y * (vert.offsets[e] ?? 0) }));
+    const path = bulgePath(pts.map((p) => ({ ...p, bulge: 0 })), closed);
+    if (path) out.push(path);
+  }
+  return out;
+}
+
 /** The shapes of one plain entity, or null for a kind Plot does not draw. */
 export function entityShapes(type: string, tags: readonly DxfTag[]): DxfShapes | null {
   const t = new Tags(tags);
@@ -99,6 +137,8 @@ export function entityShapes(type: string, tags: readonly DxfTag[]): DxfShapes |
       if (pts.length < 2) return null;
       return one({ from: pts[0]!, segs: pts.slice(1).map((to) => ({ to })), closed: false });
     }
+    case "MLINE":
+      return { paths: mlinePaths(tags), texts: [] };
     case "HATCH":
       return { paths: hatchPaths(tags, mirror), texts: [] };
     case "TEXT":
