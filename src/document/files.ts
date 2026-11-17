@@ -3,6 +3,7 @@ import path from "node:path";
 import { PLOT_EXTENSION, type PlotDocument } from "./model.ts";
 import { readPlot, writePlot } from "./plot-store.ts";
 import { issueFileName, renderDraftPdf, renderIssuePdf, type PrintScope } from "./print.ts";
+import { packPdf } from "./pdf-pack.ts";
 
 export function ensurePlotPath(filePath: string): string {
   return filePath.endsWith(PLOT_EXTENSION) ? filePath : `${filePath}${PLOT_EXTENSION}`;
@@ -39,7 +40,8 @@ export async function issuePlot(input: { document: PlotDocument; path: string; s
     ? input.path
     : path.join(path.dirname(input.path), issueFileName(input.document.project.name));
   mkdirSync(path.dirname(outPath), { recursive: true });
-  writeFileSync(outPath, input.draftSheetId ? await renderDraftPdf(input.document, input.draftSheetId) : await renderIssuePdf(input.document, input.scope));
+  // The file that goes out is packed (pdf-pack.ts): the same pages, a fraction of the size.
+  writeFileSync(outPath, await packPdf(input.draftSheetId ? await renderDraftPdf(input.document, input.draftSheetId) : await renderIssuePdf(input.document, input.scope)));
   return outPath;
 }
 

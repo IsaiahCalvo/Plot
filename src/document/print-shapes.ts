@@ -287,6 +287,9 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
         paintOsmCredit(page, shape, o.dx, o.dy);
         // An outline under 100 percent opacity prints see-through, as the desk shows it (UI audit 20).
         const alpha = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? shape.stroke.opacity : null;
+        // A Highlighter's ink multiplies over the plan, as the desk shows it: the plan's lines stay dark under it.
+        const multiply = shape.stroke.blend === "multiply";
+        if (multiply) page.save().blend("Multiply");
         if (alpha !== null) page.save().strokeAlpha(alpha).fillAlpha(alpha);
         page.strokeRgb(shape.stroke.color).lineWidthIn(weightIn);
         for (const path of inkPaths(shape)) {
@@ -295,6 +298,7 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
         paintCloudDelta(page, shape, o);
         paintLetters(page, shape, o);
         if (alpha !== null) page.restore().roundStroke();
+        if (multiply) page.restore().roundStroke();
       });
     };
     if (under.size > 0) {
