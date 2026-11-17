@@ -6,7 +6,7 @@ import { withDeviceStatus } from "./device-status-apply.ts";
 import { readerDoorParts } from "./door-parts.ts";
 import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, type CableRun, type Closet, type Equipment, type FloorRule, type LinkAction } from "./links/index.ts";
 import { moveDevicesToSheetOn } from "./move-to-sheet.ts";
-import { floorAreasField, hasFloorAreas, settleFloorAreas, type FloorArea } from "./floor-areas.ts";
+import { floorAreasField, hasFloorAreas, settleFloorAreas, sheetAtSpot, type FloorArea } from "./floor-areas.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
 import { parseUnderlayClip, shownPlacement, withUnderlayClip, type UnderlayClip } from "./underlay-clip.ts";
@@ -1193,7 +1193,12 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   const spots = closetSpotsOf(closet).filter((spot) => allSheets(doc).some((sheet) => sheet.id === spot.sheetId));
   // A riser tag (Mt Vernon gap 8) stays one when it is moved; asked for, it must stand on another floor of the closet's building.
   const riser = riserAsked ?? spots.some((spot) => spot.sheetId === sheetId && spot.riser === true);
-  const target = requireSheet(doc, sheetId);
+  // On a Sheet of several floors (floor-areas.ts) the tag stands on the floor of its spot.
+  const spotWas = spots.find((spot) => spot.sheetId === sheetId);
+  const plainSize = at ? closetSpotSize(closet, closetSpotPt(doc), closetSpotText(closet)) : null;
+  const tagAt = at && plainSize ? { xIn: at.xIn + plainSize.widthIn / 2, yIn: at.yIn + plainSize.heightIn / 2 } : spotWas ? closetTagPoint(requireSheet(doc, sheetId).shapes.find((shape) => shape.id === spotWas.shapeId)) : null;
+  const onSheet = requireSheet(doc, sheetId);
+  const target = tagAt ? sheetAtSpot(onSheet, tagAt) : onSheet;
   const otherBuilding = !!closet.building?.trim() && !!target.building?.trim() && !sameBuildingName(closet.building, target.building);
   if (riser && (otherBuilding || target.buildingFloor === closet.buildingFloor)) {
     throw new PlotDocumentError(`A riser tag goes on a plan of another floor of ${closet.name}'s building, where the riser passes; ${drawingNumber(sheetId)} is ${otherBuilding ? "another building" : `${closet.name}'s own floor`}.`);

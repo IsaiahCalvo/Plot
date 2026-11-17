@@ -92,6 +92,20 @@ describe("several floors on one Sheet", () => {
     expect(closetTagsAway(docOf("C"), allSheets(docOf("C")))).toEqual([]);
   });
 
+  it("puts a riser tag on the basement area of the closet's own Sheet, reading up to it", { timeout: 120_000 }, async () => {
+    // Bellmawr B01: Burke's MDF is on the first floor; the basement plan on the same page shows where the riser rises.
+    await ok("job", "new", "R", "--name", "R");
+    await ok("sheet", "area", "add", "R", "B01", "--rect", "0,0,8,6", "--floor", "P1");
+    await ok("closet", "add", "R", "--floor", "1", "--room", "101");
+    await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "4,3", "--riser");
+    const doc = docOf("R");
+    const words = allSheets(doc).flatMap((sheet) => sheet.shapes).map((shape) => (shape.geom as { text?: string }).text ?? "");
+    expect(words.some((text) => /RISER UP TO MDF/.test(text))).toBe(true);
+    // On the first floor part of the same Sheet it is the closet's own floor: no riser tag there.
+    const own = await run("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "14,10", "--riser");
+    expect(own.ok).toBe(false);
+  });
+
   it("ties an added view to a floor with viewport set --floor", { timeout: 120_000 }, async () => {
     await ok("job", "new", "V", "--name", "V");
     await ok("viewport", "add", "V", "--sheet", "B01", "--crop", "1,1,4,3");
