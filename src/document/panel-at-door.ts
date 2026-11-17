@@ -48,8 +48,9 @@ const roomKey = (text: string): string => text.replace(/\s*\((?:assumed|unknown|
  * Location, one that names a closet ("MDF (Tech)", "IDF 2"), or a panel sent to a closet by hand stays closet gear.
  */
 export function panelOutsideCloset(host: PanelPlaceHost, device: Device): boolean {
-  if (device.placement.kind !== "placed" || device.homeClosetId) return false;
+  // Only an ACP can be one; ask that first, since every Device's home runs pass here (KAL-775).
   if (!host.stencil || findBlock(host.stencil, device.blockId)?.figure !== "acp") return false;
+  if (device.placement?.kind !== "placed" || device.homeClosetId) return false;
   const closets = host.closets ?? [];
   if (closets.length === 0) return false;
   const location = deviceField(device, "location").trim();
