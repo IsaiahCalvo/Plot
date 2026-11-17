@@ -1,6 +1,6 @@
-import { DEFAULT_DIMENSION_STYLE, dimensionEndMarks, dimensionWordsText, dimensionLayout, dimensionTextWidthIn, type DimensionGeom, type DimensionLink } from "../document/dimension.ts";
+import { DEFAULT_DIMENSION_STYLE, dimensionTextWidthIn, type DimensionGeom, type DimensionLink } from "../document/dimension.ts";
+import { dimensionFigure, dimensionLabel, type DimensionArc } from "../document/dimension-figure.ts";
 import { haloAttrs } from "./halo.ts";
-import { formatDimensionLength } from "../document/dimension-format.ts";
 import type { Point } from "../document/geom.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -36,7 +36,20 @@ export function sheetScale(sheet: Sheet): number | null {
 }
 
 export function dimensionText(geom: DimensionGeom, scale: number | null): string {
-  return dimensionWordsText(formatDimensionLength(dimensionLayout(geom).lengthIn, scale, geom.roundIn), geom.words);
+  return dimensionLabel(geom, scale);
+}
+
+/** An arc as an SVG path; the page's y runs down, so a growing angle is SVG's sweep 1. */
+function arcPath(arc: DimensionArc): string {
+  const p0 = { xIn: arc.c.xIn + Math.cos(arc.startRad) * arc.r, yIn: arc.c.yIn + Math.sin(arc.startRad) * arc.r };
+  const end = arc.startRad + arc.sweepRad;
+  const p1 = { xIn: arc.c.xIn + Math.cos(end) * arc.r, yIn: arc.c.yIn + Math.sin(end) * arc.r };
+  const r = n(arc.r * PX_PER_IN);
+  if (arc.sweepRad >= Math.PI * 2 - 1e-6) {
+    const mid = { xIn: 2 * arc.c.xIn - p0.xIn, yIn: 2 * arc.c.yIn - p0.yIn };
+    return `M${at(p0)} A${r} ${r} 0 1 1 ${at(mid)} A${r} ${r} 0 1 1 ${at(p0)}`;
+  }
+  return `M${at(p0)} A${r} ${r} 0 ${arc.sweepRad > Math.PI ? 1 : 0} 1 ${at(p1)}`;
 }
 
 /** The strokes, ends and text of one Dimension as SVG, in the shape layer's px units. */
@@ -62,18 +75,20 @@ export function dimensionBodySvg(input: {
   cls?: string;
 }): string {
   const { geom, color } = input;
-  const layout = dimensionLayout(geom);
+  const text = dimensionText(geom, input.scale);
+  const fig = dimensionFigure(geom, text);
   const width = Math.max(input.weightIn * PX_PER_IN, screen(1, input.zoom));
   const stroke = `fill="none" stroke="${esc(color)}" stroke-width="${n(width)}" stroke-linecap="butt"`;
   const extDash = input.dashedExtensions ? ` stroke-dasharray="${n(screen(2, input.zoom))} ${n(screen(3, input.zoom))}"` : "";
   const cls = `class="shape-stroke ${input.cls ?? ""}"`;
-  const parts: string[] = [`<path ${cls} ${stroke} d="M${at(layout.lineA)} L${at(layout.lineB)}" />`];
-  for (const ext of [layout.extA, layout.extB]) {
-    if (ext) {
-      parts.push(`<path ${cls} ${stroke}${extDash} d="M${at(ext[0])} L${at(ext[1])}" />`);
-    }
+  const parts: string[] = fig.lines.map(([p, q]) => `<path ${cls} ${stroke} d="M${at(p)} L${at(q)}" />`);
+  for (const arc of fig.arcs) {
+    parts.push(`<path ${cls} ${stroke} d="${arcPath(arc)}" />`);
   }
-  for (const mark of dimensionEndMarks(layout, geom.ends)) {
+  for (const ext of fig.ext) {
+    parts.push(`<path ${cls} ${stroke}${extDash} d="M${at(ext[0])} L${at(ext[1])}" />`);
+  }
+  for (const mark of fig.marks) {
     if (mark.kind === "arrow") {
       parts.push(`<path class="shape-head" fill="${esc(color)}" d="M${at(mark.points[0])} L${at(mark.points[1])} L${at(mark.points[2])} Z" />`);
     } else if (mark.kind === "dot") {
@@ -82,12 +97,11 @@ export function dimensionBodySvg(input: {
       parts.push(`<path ${cls} fill="none" stroke="${esc(color)}" stroke-width="${n(width * 2)}" d="M${at(mark.from)} L${at(mark.to)}" />`);
     }
   }
-  const text = dimensionText(geom, input.scale);
-  const tx = layout.textAt.xIn * PX_PER_IN;
-  const ty = layout.textAt.yIn * PX_PER_IN;
+  const tx = fig.textAt.xIn * PX_PER_IN;
+  const ty = fig.textAt.yIn * PX_PER_IN;
   const size = dimensionLabelSize(geom.textPt, input.zoom);
   parts.push(
-    `<text class="dim-text" x="${n(tx)}" y="${n(ty)}" font-family="${DIMENSION_FONT}" font-size="${n(size)}" text-anchor="middle" fill="${esc(color)}" ${haloAttrs(size)} transform="rotate(${n(layout.textDeg)} ${n(tx)} ${n(ty)})">${esc(text)}</text>`,
+    `<text class="dim-text" x="${n(tx)}" y="${n(ty)}" font-family="${DIMENSION_FONT}" font-size="${n(size)}" text-anchor="middle" fill="${esc(color)}" ${haloAttrs(size)} transform="rotate(${n(fig.textDeg)} ${n(tx)} ${n(ty)})">${esc(text)}</text>`,
   );
   return parts.join("");
 }
@@ -113,18 +127,18 @@ export function svgForDimension(input: { shape: Shape; sheet: Sheet; selected: b
   }
   const geom = shape.geom;
   const scale = sheetScale(input.sheet);
-  const layout = dimensionLayout(geom);
   const hitW = screen(12, input.zoom);
   const text = dimensionText(geom, scale);
+  const fig = dimensionFigure(geom, text);
   // The hit box is the label as drawn, so a label shown at its screen floor is as easy to click.
   const tall = dimensionLabelSize(geom.textPt, input.zoom);
   const half = (dimensionTextWidthIn(text, 72) / 2) * tall;
-  const tx = layout.textAt.xIn * PX_PER_IN;
-  const ty = layout.textAt.yIn * PX_PER_IN;
-  const segs = [`M${at(layout.lineA)} L${at(layout.lineB)}`, ...[layout.extA, layout.extB].filter(Boolean).map((e) => `M${at(e![0])} L${at(e![1])}`)];
+  const tx = fig.textAt.xIn * PX_PER_IN;
+  const ty = fig.textAt.yIn * PX_PER_IN;
+  const segs = [...fig.lines, ...fig.ext].map(([p, q]) => `M${at(p)} L${at(q)}`).concat(fig.arcs.map(arcPath));
   const hit =
     `<path fill="none" stroke="transparent" stroke-width="${n(hitW)}" d="${segs.join(" ")}" />` +
-    `<rect fill="transparent" x="${n(tx - half)}" y="${n(ty - tall)}" width="${n(half * 2)}" height="${n(tall * 1.2)}" transform="rotate(${n(layout.textDeg)} ${n(tx)} ${n(ty)})" />`;
+    `<rect fill="transparent" x="${n(tx - half)}" y="${n(ty - tall)}" width="${n(half * 2)}" height="${n(tall * 1.2)}" transform="rotate(${n(fig.textDeg)} ${n(tx)} ${n(ty)})" />`;
   const body = dimensionBodySvg({ geom, color: shape.stroke.color, weightIn: shape.stroke.weightIn, scale, zoom: input.zoom });
   const links = input.selected ? linkSquaresSvg([{ point: geom.a, link: geom.aLink }, { point: geom.b, link: geom.bLink }], input.zoom) : "";
   return `<g class="shape-mark dimension-mark ${input.selected ? "is-selected" : ""}" data-shape-id="${esc(shape.id)}">${hit}${body}${links}</g>`;
