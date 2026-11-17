@@ -4416,6 +4416,7 @@ function applyActionCore(input: {
       }));
     case "addLayer":
     case "deleteLayer":
+    case "mergeLayer":
     case "moveLayer":
     case "setLayerColor":
     case "setLayerPrint":

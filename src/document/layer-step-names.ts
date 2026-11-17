@@ -42,6 +42,11 @@ export function layerStepName(action: PlotAction, before: PlotDocument, next: Pl
       const name = nameIn(before, action.layerId);
       return name ? `Delete ${name}` : null;
     }
+    case "mergeLayer": {
+      const name = nameIn(before, action.layerId);
+      const into = nameIn(before, action.into);
+      return name && into ? `Merge ${name} into ${into}` : null;
+    }
     case "renameLayer": {
       const name = nameIn(before, action.layerId);
       const to = nameIn(next, action.layerId);

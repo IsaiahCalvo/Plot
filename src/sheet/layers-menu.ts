@@ -7,6 +7,7 @@ import { floatBeside } from "../shell/float.ts";
 import { installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
+import { openMergeLayer } from "./layer-merge.ts";
 import { isolateLayers, layerViewName, layerViewOf, setViewLayers, unisolateLayers } from "./layer-view.ts";
 
 /**
@@ -87,6 +88,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
       ${item("up", "Move up", icon("arrowUp", 14), index === 0)}
       ${item("down", "Move down", icon("arrowDown", 14), index === layers.length - 1)}
       <div class="menu-rule" role="separator"></div>
+      ${item("merge", isBuiltinLayer(layer.id) ? "Merge into… (Plot's own Layer)" : "Merge into…", icon("layers", 14), isBuiltinLayer(layer.id) || layers.length < 2)}
       ${item("delete", isBuiltinLayer(layer.id) ? "Delete (Plot's own Layer)" : "Delete…", icon("trash", 14), isBuiltinLayer(layer.id))}`;
   const menu = document.createElement("div");
   menu.className = "popover layer-menu";
@@ -137,6 +139,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     if (what === "select") editHost.peek()?.run({ type: "selectItems", sheetId: desk.sheet.id, items: onIt }, `Picked ${onIt.length} on ${layer.name}. Delete removes them.`);
     if (what === "up") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index - 1 }, "Layer moved up");
     if (what === "down") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index + 1 }, "Layer moved down");
+    if (what === "merge") openMergeLayer(layer.id);
     if (what === "delete") openDeleteLayer(layer.id);
   });
 }

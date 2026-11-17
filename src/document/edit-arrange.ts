@@ -5,6 +5,7 @@ import { newShapeId, type EditPicks } from "./edit-shared.ts";
 import { copyPicks, translation, type EditResult } from "./edit-transform.ts";
 import type { Stencil } from "./device.ts";
 import type { Pathway } from "./pathways.ts";
+import type { Point } from "./geom.ts";
 
 /**
  * Align and Distribute (Rayon's multi-select Align row), Arrange (draw order),
@@ -97,13 +98,50 @@ export function arrangeShapes(sheet: Sheet, shapeIds: readonly string[], to: Arr
   return { ...sheet, shapes: order };
 }
 
+/** AutoCAD's TEXTTOFRONT and HATCHTOBACK: one kind of Annotation across the whole Page. */
+export type KindOrder = "words-front" | "hatches-back";
+
+/** Text boxes, Callouts and Dimensions: what TEXTTOFRONT lifts. */
+export function isWordShape(shape: Shape): boolean {
+  return shape.geom.kind === "text" || shape.geom.kind === "callout" || shape.geom.kind === "dimension";
+}
+
+/** A fill region the Hatch tool made (hatch-fill.ts). */
+export function isHatchShape(shape: Shape): boolean {
+  return shape.geom.kind === "polyline" && shape.geom.region === "hatch";
+}
+
+/**
+ * Every word Annotation on the Page above the other Shapes, or every hatch
+ * under them, each keeping its order among its own kind. Shapes on a locked
+ * Layer stay where they are, as AutoCAD leaves locked ones alone.
+ */
+export function orderKindOn(sheet: Sheet, to: KindOrder, locked: (layerId: string) => boolean = () => false): Sheet {
+  const words = to === "words-front";
+  const moving = sheet.shapes.filter((shape) => (words ? isWordShape(shape) : isHatchShape(shape)) && !locked(shape.layerId));
+  if (moving.length === 0) {
+    throw new Error(words ? "No Text, Callouts or Dimensions to bring forward on this Page" : "No hatches to send back on this Page");
+  }
+  const ids = new Set(moving.map((shape) => shape.id));
+  const rest = sheet.shapes.filter((shape) => !ids.has(shape.id));
+  return { ...sheet, shapes: words ? [...rest, ...moving] : [...moving, ...rest] };
+}
+
 /** What Copy holds: Shapes as they were, and each Device as its Block at its spot. */
 export type Clip = {
   readonly shapes: readonly Shape[];
   readonly devices: readonly Device[];
   /** Cable routes, with the Devices they serve by their original ids. */
   readonly pathways?: readonly Pathway[];
+  /** AutoCAD's COPYBASE: the point Paste puts under the pointer. Absent: the middle of the clip. */
+  readonly base?: Point;
 };
+
+/** How far a paste moves the clip so its base point (or middle) lands on `at`. */
+export function pasteShift(clip: Clip, middle: Point, at: Point): { dxIn: number; dyIn: number } {
+  const from = clip.base ?? middle;
+  return { dxIn: at.xIn - from.xIn, dyIn: at.yIn - from.yIn };
+}
 
 export function clipOf(picks: EditPicks): Clip {
   return {
