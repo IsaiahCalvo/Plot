@@ -88,3 +88,35 @@ describe("bug 1: a panel placed outside the closet", () => {
     expect((await ok("panel", "list", "Q")).panels.find((one: any) => one.panel === "ACP-2-02").room).toBe("MDF (Tech)");
   }, 120_000);
 });
+
+describe("bug 2: a second ACP and the doors already landed", () => {
+  it("takes no door that lands on a panel, and an empty panel keeps the job's maker", async () => {
+    await twoFloors("N");
+    const before = (await ok("panel", "list", "N")).panels;
+    expect(before.map((one: any) => [one.panel, one.doors.length])).toEqual([["ACP-2-01", 3]]);
+    const added = await ok("device", "add", "N", "--block", "ACP", "--sheet", "B01", "--at", "29,15");
+    expect(added.doorsMoved).toBeUndefined();
+    expect(added.note).toBe("ACP-1-01 takes no doors yet: the doors keep their panels. To land one on it: plot panel assign <job> <door> --panel ACP-1-01.");
+    const panels = (await ok("panel", "list", "N")).panels;
+    const empty = panels.find((one: any) => one.panel === "ACP-1-01");
+    expect(empty.doors).toEqual([]);
+    expect(empty.family).toBe("Verkada");
+    expect(empty.supplies).toEqual([]);
+    expect(panels.find((one: any) => one.panel === "ACP-2-01")).toMatchObject({ family: "Verkada", doors: ["D-1-01", "D-1-02", "D-1-03"] });
+    // One undo puts the panel and the doors' Panel fields back together.
+    await ok("undo", "N");
+    expect((await ok("panel", "list", "N")).panels.map((one: any) => one.panel)).toEqual(["ACP-2-01"]);
+    // He lands the door he wants on it.
+    await ok("redo", "N");
+    await ok("panel", "assign", "N", "CR-1-01", "--panel", "ACP-1-01");
+    expect((await ok("panel", "list", "N")).panels.find((one: any) => one.panel === "ACP-1-01").doors).toEqual(["D-1-01"]);
+  }, 180_000);
+
+  it("still lands doors that had no panel on the first ACP", async () => {
+    await ok("job", "new", "M", "--name", "M", "--systems", "Access Control");
+    await ok("device", "add", "M", "--block", "CR", "--sheet", "B01", "--typical", "A6", "--at", "14,8", "--at", "16,8");
+    const added = await ok("device", "add", "M", "--block", "ACP", "--sheet", "B01", "--at", "2,2");
+    expect(added.note).toBeUndefined();
+    expect((await ok("panel", "list", "M")).panels[0].doors).toHaveLength(2);
+  }, 120_000);
+});
