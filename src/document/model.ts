@@ -313,6 +313,7 @@ import { closetChoicesFromOld } from "./wall-fields/closet-choices.ts";
 import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights, type MountingHeightAction } from "./mounting-heights-actions.ts";
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
+import { setSuiteFieldsOn, type SuiteFieldsAction } from "./suite-fields.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
@@ -963,6 +964,7 @@ export type PlotAction =
   | SheetAction
   | ManageAction
   | ClosetAction
+  | SuiteFieldsAction
   | OverrideAction
   | PageStateAction
   | DetachAction
@@ -3380,6 +3382,8 @@ function applyActionCore(input: {
       return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim, action.labelWidthIn, action.riser);
     case "addGeneralNotes":
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
+    case "setSuiteFields":
+      return setSuiteFieldsOn(document, action, (doc, deviceId, value) => applyActionCore({ document: doc, action: { type: "editScheduleField", deviceId, field: "location", value }, now: input.now }), input.now);
     case "setSheetOwnSite":
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
     case "setSheetNotToScale": {
@@ -4862,6 +4866,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...keptText(value, "wing"),
+    ...keptText(value, "suitePage"),
     ...floorAreasField(value.floorAreas),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
     ...(value.notToScale === true ? { notToScale: true as const } : {}),

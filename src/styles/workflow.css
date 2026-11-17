@@ -448,8 +448,36 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   background: transparent;
 }
 
+/* Import a walk (walk-review.ts): one line of words a row, full width. */
+.ir-rows li.wr-li {
+  display: flex;
+  align-items: center;
+  line-height: var(--lh-sm);
+}
+
 .dialog select.ir-pick {
   min-width: 112px;
+}
+
+.ir-rows li.wr-pick {
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.ir-rows li.wr-pick .ir-why {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ir-rows li.wr-pick select {
+  flex: 0 0 auto;
+  width: 180px;
+}
+
+.ir-group .wr-hint {
+  margin: 0 0 var(--sp-1);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
 }
 
 /* --- Duplicate Sheet: floor, title, and what comes along --------------- */
