@@ -3,7 +3,7 @@ import { deviceCoverage, deviceCoverageShape } from "./range-resolve.ts";
 import type { ViewPurpose } from "./view-cone.ts";
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import { DEVICE_STATUSES, statusOf } from "./device-status.ts";
-import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbolRows, typicalIndex, type DrawingList, type FrontHost } from "./front-data.ts";
+import { legendBuildings, abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbolRows, typicalIndex, type DrawingList, type FrontHost } from "./front-data.ts";
 import { FRONT_PAD_IN, type FrontItem } from "./front-layout-kit.ts";
 import { coverItems } from "./front-layout-cover.ts";
 import { drawingListItems, leftOverWords, listTableWidth, planList, rfiLayout, rfiLeftWords } from "./front-layout-list.ts";
@@ -51,8 +51,10 @@ function legendInput(host: FrontHost): LegendInput {
   const legend = legendSymbolRows(host);
   const dori = doriInSet(host);
   const coverage = coverageInSet(host);
+  const buildings = legendBuildings(host, legend.rows);
   return {
     symbols: legend.rows,
+    ...(buildings.length > 0 ? { buildings } : {}),
     symbolStyle: legend.style,
     abbreviations: abbreviationsFor(host),
     labeling: labeling(host),

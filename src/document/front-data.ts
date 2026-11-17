@@ -154,7 +154,49 @@ export type LegendSymbol = {
   readonly lines?: number;
   /** How many of `placed` are not New, by status: the Legend counts and draws them apart (existing in gray). */
   readonly byStatus?: StatusCounts;
+  /** `placed` split by the Building of the Sheet each Device is on, with its own status counts ("" for none). */
+  readonly byBuilding?: BuildingCounts;
 };
+
+export type BuildingCounts = { readonly [building: string]: { readonly placed: number; readonly byStatus?: StatusCounts } };
+
+function addBuildings(a: BuildingCounts | undefined, b: BuildingCounts | undefined): BuildingCounts | undefined {
+  if (!a || !b) return a ?? b;
+  const out: { [building: string]: { placed: number; byStatus?: StatusCounts } } = { ...a };
+  for (const [building, count] of Object.entries(b)) {
+    const was = out[building];
+    const byStatus = addStatus(was?.byStatus, count.byStatus);
+    out[building] = { placed: (was?.placed ?? 0) + count.placed, ...(byStatus ? { byStatus } : {}) };
+  }
+  return out;
+}
+
+/** The Building a Device on a Sheet counts in: its Sheet's Building as typed, "" for none or unplaced. */
+function sheetBuildingOf(host: FrontHost, device: Device): string {
+  if (device.placement.kind !== "placed") return "";
+  const sheetId = device.placement.sheetId;
+  for (const section of host.sections) {
+    const sheet = section.sheets.find((item) => item.id === sheetId);
+    if (sheet) return (sheet.building ?? "").trim().replace(/\s+/g, " ");
+  }
+  return "";
+}
+
+/**
+ * The Buildings the Legend counts apart, in the order their Sheets come in the set: two or more, or none. EDC prints
+ * each school's own counts (Amity, blind test 04: Bethany's LENS legend "Indoor Strobe, Quantity: 6", Orange's
+ * exterior page "Outdoor Strobe, Quantity: 2"), so a job of several Buildings gets a Qty column for each.
+ */
+export function legendBuildings(host: FrontHost, rows: readonly LegendSymbol[]): string[] {
+  const counted = new Set(rows.flatMap((row) => Object.entries(row.byBuilding ?? {}).filter(([, count]) => count.placed > 0).map(([building]) => building)));
+  const named = [...counted].filter(Boolean);
+  if (named.length < 2) return [];
+  const order = authoredSheets(host).map((sheet) => (sheet.building ?? "").trim().replace(/\s+/g, " "));
+  const at = (building: string) => { const index = order.indexOf(building); return index < 0 ? order.length : index; };
+  const out = named.sort((a, b) => at(a) - at(b));
+  // Devices on a Sheet with no Building still count, under a column of their own at the end.
+  return counted.has("") ? [...out, ""] : out;
+}
 
 export type StatusCounts = { readonly [Key in Exclude<DeviceStatus, "new">]?: number };
 
@@ -270,6 +312,7 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
     // Whether each printed key's Devices are all horns (Fort Lee gap 6, Specialty Steel gap 9): "Horn", not "Speaker".
     const horns = new Map<string, boolean>();
     const statuses = new Map<string, { [key: string]: number }>();
+    const buildings = new Map<string, { [building: string]: { placed: number; byStatus?: { [key: string]: number } } }>();
     const take = (device: Device): void => {
       const raw = deviceSymbol(host, device, block);
       const printed = styleKey(raw, symbolStyleOf(host, block.id));
@@ -281,6 +324,14 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
         const counts = statuses.get(key) ?? {};
         counts[status] = (counts[status] ?? 0) + 1;
         statuses.set(key, counts);
+      }
+      if (!onlySheet) {
+        const split = buildings.get(key) ?? {};
+        const building = sheetBuildingOf(host, device);
+        const one = (split[building] ??= { placed: 0 });
+        one.placed += 1;
+        if (status !== "new") (one.byStatus ??= {})[status] = (one.byStatus[status] ?? 0) + 1;
+        buildings.set(key, split);
       }
       if (parseSymbolKey(printed).id === "speaker") horns.set(key, (horns.get(key) ?? true) && isHornDevice(host, device));
       if (!full.has(key)) full.set(key, raw);
@@ -332,7 +383,7 @@ function symbolRowsOf(host: FrontHost, merge: boolean, onlySheet?: string): Symb
     return [...keys].map(([key, placed]) => {
       const name = named(key);
       const plotName = plotNamed(key);
-      return { ...row, figure: figureOf(key), symbol: full.get(key) ?? figureOf(key), placed, name, plotName, reworded: name !== plotName, lines: keys.size, style: symbolStyleOf(host, block.id), ...(statuses.has(key) ? { byStatus: statuses.get(key) as StatusCounts } : {}) };
+      return { ...row, figure: figureOf(key), symbol: full.get(key) ?? figureOf(key), placed, name, plotName, reworded: name !== plotName, lines: keys.size, style: symbolStyleOf(host, block.id), ...(statuses.has(key) ? { byStatus: statuses.get(key) as StatusCounts } : {}), ...(buildings.has(key) ? { byBuilding: buildings.get(key) as BuildingCounts } : {}) };
     });
   });
   // The panel lists each Block's own rows (merge: false), so a twin he drags or rewords is still his to find.
@@ -375,9 +426,10 @@ function sameSymbolOnce(rows: readonly LegendSymbol[]): LegendSymbol[] {
       else out.splice(last + 1, 0, row);
     } else {
       const byStatus = addStatus(out[twin]!.byStatus, row.byStatus);
+      const byBuilding = addBuildings(out[twin]!.byBuilding, row.byBuilding);
       // The counted row's symbol is the one on the drawings.
       const base = out[twin]!.placed === 0 && row.placed > 0 ? { ...row, ...(out[twin]!.order !== undefined ? { order: out[twin]!.order } : {}) } : out[twin]!;
-      out[twin] = { ...base, placed: out[twin]!.placed + row.placed, ...(byStatus ? { byStatus } : {}) };
+      out[twin] = { ...base, placed: out[twin]!.placed + row.placed, ...(byStatus ? { byStatus } : {}), ...(byBuilding ? { byBuilding } : {}) };
     }
   }
   return out;

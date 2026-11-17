@@ -1,7 +1,8 @@
 import type { Closet as LinkCloset } from "./links/types.ts";
 import type { ClosetSetting, NetworkBy } from "./wall-fields/closets.ts";
-import { choiceKey, choiceKeyParts, closetChoiceOf } from "./wall-fields/closet-choices.ts";
+import { choiceKey, choiceKeyParts, closetChoiceOf, setRecorderNetwork } from "./wall-fields/closet-choices.ts";
 import { overridesOf, withOverride, type Overrides } from "./overrides.ts";
+import type { WallFieldHost } from "./wall-fields/closets.ts";
 
 /**
  * Who furnishes a closet's switch, rack, UPS and PDU: one setting (ruling
@@ -16,6 +17,11 @@ import { overridesOf, withOverride, type Overrides } from "./overrides.ts";
  * Inside words with no SW entry at all mean EDC's, as G02 always drew.
  * A closet Plot finds from the plan (no closets of its own) has no riser
  * words, so it is EDC's until he says otherwise.
+ *
+ * Plot's "SW (By Others)" gives way in a closet whose recorder EDC supplies
+ * for new non-Verkada cameras: that camera system is EDC's own network
+ * (Del Campo, blind test 03; Covenant House 70; Lake Parsippany FD 80;
+ * Brandywine 160). His choice, or the recorder set by others, still wins.
  */
 
 export const DEFAULT_SWITCH_ENTRY = "SW (By Others)";
@@ -59,18 +65,57 @@ export function closetNetworkBy(host: NetworkHost, closetId: string): NetworkBy 
   if (chosen) return chosen;
   const closet = (host.closets ?? []).find((item) => item.id === closetId);
   if (!closet) return "edc";
-  return switchByOfContents(closet.contents ?? [DEFAULT_SWITCH_ENTRY]) ?? "edc";
+  const by = switchByOfContents(closet.contents ?? [DEFAULT_SWITCH_ENTRY]) ?? "edc";
+  return by === "others" && recorderClosets(host).has(closet.id) ? "edc" : by;
+}
+
+/** wall-fields/gear.ts hands in its rule, so this module imports none of the wall fields (an import loop there broke start-up order). */
+let edcRecorderClosets: ((host: WallFieldHost) => ReadonlySet<string>) | null = null;
+export function setEdcRecorderClosets(rule: (host: WallFieldHost) => ReadonlySet<string>): void {
+  edcRecorderClosets = rule;
+}
+
+const recorderCache = new WeakMap<object, ReadonlySet<string>>();
+const finding = new WeakSet<object>();
+let depth = 0;
+
+/** True while the recorder closets are being found: a closet plan read then has the raw riser words, so it must not be kept. */
+export function findingRecorderClosets(): boolean {
+  return depth > 0;
+}
+
+/** The closets whose recorder EDC supplies (wall-fields/gear.ts), once per document. Finding them reads the closets again, which then take the riser words as they are. */
+function recorderClosets(host: NetworkHost): ReadonlySet<string> {
+  const full = host as Partial<WallFieldHost>;
+  // A partial host (the riser's closets only, a Device being dropped) cannot say: the riser words stand.
+  if (!edcRecorderClosets || !full.devices || !full.stencil || !full.typicals || !full.cableTypes || finding.has(host)) return new Set();
+  const known = recorderCache.get(host);
+  if (known) return known;
+  finding.add(host);
+  depth += 1;
+  try {
+    const found = edcRecorderClosets(host as WallFieldHost);
+    recorderCache.set(host, found);
+    return found;
+  } finally {
+    finding.delete(host);
+    depth -= 1;
+  }
 }
 
 export function closetSwitchByOthers(host: NetworkHost, closetId: string): boolean {
   return closetNetworkBy(host, closetId) === "others";
 }
 
+// Plot's own network choice for a closet follows the same rule, so choosing "by others" there is kept as his choice.
+setRecorderNetwork((host, closetKey) => recorderClosets(host).has(closetKey));
+
 /** The Inside words as the riser prints them: the switch entry follows the closet card's choice. */
 export function closetContentsOf(host: NetworkHost, closet: Pick<LinkCloset, "id" | "contents">, fallback: readonly string[]): readonly string[] {
   const contents = closet.contents ?? fallback;
   const chosen = closetSettingOf(host, closet.id)?.network;
-  return chosen ? withSwitchBy(contents, chosen) : contents;
+  if (chosen) return withSwitchBy(contents, chosen);
+  return switchByOfContents(contents) === "others" && recorderClosets(host).has(closet.id) ? withSwitchBy(contents, "edc") : contents;
 }
 
 /** A closet id any case and spacing, as the wall fields key closets (closetKeyOf). */

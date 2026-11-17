@@ -76,6 +76,9 @@ export type RackInput = {
 
 export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string };
 
+/** The deepest gear a 17 in deep Middle Atlantic EWR holds: "fits 15in deep equip" (EWR-12-17SD listings). */
+const EWR17_FITS_IN = 15;
+
 const asDrop = (d: Device): Drop => ({ deviceId: d.id, tag: d.name, typedPanel: d.patch.patchPanelPort.trim() || undefined, typedSwitch: d.patch.switchPort.trim() || undefined, typedSwitchName: d.patch.switch.trim() || undefined });
 
 const landing = (drop: Drop, code: string, at: string): Landing => ({ deviceId: drop.deviceId ?? "", tag: drop.tag, code, at });
@@ -167,7 +170,10 @@ export function rackFor(input: RackInput): RackOut | null {
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
   const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
-  const picked = small ? (choice === "3" ? GEAR.RACK3! : GEAR.RACK4!) : choice === "3" || choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "18f" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
+  let picked = small ? (choice === "3" ? GEAR.RACK3! : GEAR.RACK4!) : choice === "3" || choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "18f" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
+  // Gear deeper than the 17 in EWR's 15 in (an i-PRO rack NVR, 21.5 in) takes the 22 in deep EWR of the same size.
+  const deep = [...top, ...bottom].some((g) => (g.size?.d ?? 0) > EWR17_FITS_IN);
+  if (deep && picked.id === GEAR.RACK12!.id) picked = GEAR.RACK12D!;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
   const frameEq = choice === "existing" || ownersSmall ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);
