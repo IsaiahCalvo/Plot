@@ -55,7 +55,9 @@ export function boosterWall(host: WallFieldHost, closet: Closet): BoosterWall {
     const typical = typicalOf(host, device);
     const found = boosterRuns(typical, antennas);
     antennas -= found.legs;
-    if (found.code) runs.set(found.code, (runs.get(found.code) ?? 0) + found.legs + found.donors);
+    // The donor runs come in on their own outdoor coax (J3) when the Typical says so: "(3) J2, (2) J3" (KAL-698).
+    if (found.code && found.legs) runs.set(found.code, (runs.get(found.code) ?? 0) + found.legs);
+    if (found.donorCode && found.donors) runs.set(found.donorCode, (runs.get(found.donorCode) ?? 0) + found.donors);
     boxes.push({ equipment: amplifierOf(typical), tag: device.name, deviceId: device.id, byOthers: false, inTypical: true });
     const ups = upsOf(typical);
     if (ups) boxes.push({ equipment: ups.equipment, tag: `UPS-${at + 1}`, byOthers: ups.byOthers, inTypical: ups.inTypical });

@@ -49,7 +49,7 @@ import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../syste
 import { planScaleOf } from "../pathways.ts";
 import { loopLinks, loopRunNumbers, type LoopLink } from "./paging-loop.ts";
 import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
-import { donorRuns, oneTrunkRun } from "./coax-rows.ts";
+import { BOOSTER_COAX, donorRuns, oneTrunkRun } from "./coax-rows.ts";
 import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { speakerHead } from "../links/resolve.ts";
@@ -104,6 +104,8 @@ export type CableRun = {
    * rides, which the AV and Paging Schedule names as its termination, while "To" names the speaker before it.
    */
   readonly feed?: { readonly to: string; readonly closet: string };
+  /** A booster's donor run: the donor part it starts at in the head end's Typical ("DON2"; coax-rows.ts). */
+  readonly donorPart?: string;
 };
 
 /** What a row adds once its run and closet are known. */
@@ -675,8 +677,8 @@ function runsOfDevice(host: SetScheduleHost, device: Device): CableRun[] {
 function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[]): CableRun[] {
   const typical = typicalOf(host, device);
   const wiring = typical?.wiring;
-  const coax = (wiring?.cables ?? []).filter((cable) => /^J2$/i.test(cable.code) && cable.from && cable.plugTo);
-  const at = runs.findIndex((run) => /^J2$/i.test(run.code));
+  const coax = (wiring?.cables ?? []).filter((cable) => BOOSTER_COAX.test(cable.code) && cable.from && cable.plugTo);
+  const at = runs.findIndex((run) => BOOSTER_COAX.test(run.code));
   if (!wiring || coax.length < 2 || at < 0) return runs;
   if (deviceChains(host).heads.has(device.id)) return donorRuns(host, device, typical, runs);
   const rule = typical?.cableLabelRule ?? "";
@@ -695,7 +697,7 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
     const to = names.get(cable.plugTo!) ?? labelOfPart(cable.plugTo!);
     return { ...first, code: cable.code, composite: "", tag, to, terminations: `${from} to ${to}`, fromWiring: true, length: "", feet: null, pathway: "Inside the booster's Typical: field measure", runId: undefined, part: undefined, tbd: undefined, asked: undefined };
   });
-  return [...runs.slice(0, at), ...inside, ...runs.slice(at + 1).filter((run) => !/^J2$/i.test(run.code))];
+  return [...runs.slice(0, at), ...inside, ...runs.slice(at + 1).filter((run) => !BOOSTER_COAX.test(run.code))];
 }
 
 function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
