@@ -46,12 +46,26 @@ function healedRow(description: string, maker: string, partNumber: string): Pick
   return hit ? { maker: hit[1]!, description: hit[2]!, partNumber: hit[3]! } : { description, maker, partNumber };
 }
 
+/**
+ * N12 and Q3 once shipped their pole box row as "Weatherproof Junction Box, NEMA 4X (by others)" with its By others
+ * box empty: the drawing said by others, the box said not, and ticking it did nothing (Isaiah, Nov 17). A row with no
+ * maker or part number whose words end "(by others)" opens with the box ticked and the words without it. A bought
+ * row keeps its words ("TD53 on a gooseneck pedestal (by others)" means the pedestal).
+ */
+const BY_OTHERS_TAIL = /\s*\(by others\)\s*$/i;
+
+function healedByOthers(row: Pick<TypicalPart, "description" | "maker" | "partNumber">, byOthers: boolean): { row: Pick<TypicalPart, "description" | "maker" | "partNumber">; byOthers: boolean } {
+  if (row.maker.trim() || row.partNumber.trim() || !BY_OTHERS_TAIL.test(row.description)) return { row, byOthers };
+  const description = row.description.replace(BY_OTHERS_TAIL, "").trim();
+  return description ? { row: { ...row, description }, byOthers: true } : { row, byOthers };
+}
+
 function parsePart(value: unknown, index: number): TypicalPart {
   if (!isRecord(value)) throw new TypicalError("A part in a Typical is damaged.");
   const key = typeof value.key === "number" && Number.isInteger(value.key) && value.key >= 1 ? value.key : index + 1;
   const qty = typeof value.qty === "number" && Number.isInteger(value.qty) && (value.qty >= 2 || value.qty === 0) && value.qty <= 999 ? value.qty : undefined;
-  const row = healedRow(text(value.description), text(value.maker), text(value.partNumber));
-  return { key, ...row, byOthers: value.byOthers === true, ...(qty !== undefined ? { qty } : {}), ...(value.existing === true ? { existing: true } : {}), ...(value.perLeaf === true ? { perLeaf: true } : {}), ...(value.partOfLock === true ? { partOfLock: true } : {}) };
+  const healed = healedByOthers(healedRow(text(value.description), text(value.maker), text(value.partNumber)), value.byOthers === true);
+  return { key, ...healed.row, byOthers: healed.byOthers, ...(qty !== undefined ? { qty } : {}), ...(value.existing === true ? { existing: true } : {}), ...(value.perLeaf === true ? { perLeaf: true } : {}), ...(value.partOfLock === true ? { partOfLock: true } : {}) };
 }
 
 function parseOperation(value: unknown): TypicalOperation {

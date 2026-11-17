@@ -1,3 +1,4 @@
+import { boxLabel } from "./box-label.ts";
 import { DASH, TEXT, WEIGHT, getBodyFace, pt, textWidth, wrap, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { PLUG, cableTick, dashedBox, jack, labelBox, labelBoxHeight, plug } from "./symbols.ts";
@@ -194,7 +195,7 @@ function drawJunctionBox(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen
   const box = { x: (x0 + x1) / 2 - w / 2, y: b.jbTop, w, h: SE.jbH };
   pen.prims.push(dashedBox(box.x, box.y, box.w, box.h));
   const calibri = getBodyFace() === "calibri";
-  pen.prims.push({ t: "text", x: box.x - (spec.layout?.jbLabelGap !== undefined ? pt(spec.layout.jbLabelGap) : calibri ? pt(1.86) : pt(3)), y: b.jbBottom - pt(3.9), s: jb.label, size: calibri ? TEXT.name : TEXT.body, rot: -90, tag: "jbLabel" });
+  pen.prims.push({ t: "text", x: box.x - (spec.layout?.jbLabelGap !== undefined ? pt(spec.layout.jbLabelGap) : calibri ? pt(1.86) : pt(3)), y: b.jbBottom - pt(3.9), s: boxLabel(jb), size: calibri ? TEXT.name : TEXT.body, rot: -90, tag: "jbLabel" });
   return box;
 }
 
