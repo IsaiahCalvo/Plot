@@ -7,6 +7,7 @@ import { PX_PER_IN } from "./camera.ts";
 import { crossSvg, pillSvg, px, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { dimensionBodySvg, linkSquaresSvg, sheetScale } from "./dimension-svg.ts";
 import { draftDimension } from "./dimension-draft.ts";
+import { anglePoints, angleSvg, angleText, areaRunText, pickedLinesSvg, piecesSvg, quickReading, quickSvg } from "./measure-overlay.ts";
 
 /**
  * What the two annotate commands paint while they run, in the draw overlay:
@@ -43,40 +44,89 @@ function dimensionSvg(sheet: Sheet, zoom: number): string {
   return parts.join("");
 }
 
-/** The number Measure shows now: the run so far plus the leg to the cursor, or the closed area. */
-export function measureReadout(sheet: Sheet): { text: string; points: Point[]; area: boolean } | null {
+/**
+ * The number Measure shows now: the run so far plus the leg to the cursor, the closed area or the
+ * Area run's total, the angle, or Quick's width and height.
+ */
+export function measureReadout(sheet: Sheet): { text: string; points: Point[]; area: boolean; angle?: boolean } | null {
   const scale = sheetScale(sheet);
+  const mode = annotateModes.measure;
+  if (mode === "quick") {
+    const quick = quickReading(sheet);
+    return quick?.text ? { text: quick.text, points: [], area: false } : null;
+  }
+  if (mode === "angle") {
+    const got = anglePoints();
+    const text = angleText();
+    return got && text ? { text, points: [got.v, got.a, got.b], area: false, angle: true } : null;
+  }
   if (annotate.done) {
     const pts = annotate.done.points;
-    return annotate.done.kind === "area"
-      ? { text: formatArea(polygonAreaIn2(pts), scale), points: pts, area: true }
-      : { text: formatDimensionLength(runLengthIn(pts), scale, 1 / 8), points: pts, area: false };
+    if (annotate.done.kind === "area") {
+      return { text: areaRunText(sheet, null) ?? formatArea(polygonAreaIn2(pts), scale), points: pts, area: true };
+    }
+    return { text: formatDimensionLength(runLengthIn(pts), scale, 1 / 8), points: pts, area: false };
   }
   const live = annotate.cursor ? [...annotate.points, annotate.cursor] : annotate.points;
+  if (mode === "area") {
+    const run = areaRunText(sheet, live.length >= 3 && annotate.points.length > 0 ? live : null);
+    if (annotate.points.length === 0) {
+      const last = annotate.pieces[annotate.pieces.length - 1];
+      return run && last ? { text: run, points: [...last.points], area: true } : null;
+    }
+    return live.length >= 3 ? { text: run ?? formatArea(polygonAreaIn2(live), scale), points: live, area: true } : null;
+  }
   if (annotate.points.length === 0) {
     return null;
-  }
-  if (annotateModes.measure === "area") {
-    return live.length >= 3 ? { text: formatArea(polygonAreaIn2(live), scale), points: live, area: true } : null;
   }
   return { text: `Total ${formatDimensionLength(runLengthIn(live), scale, 1 / 8)}`, points: live, area: false };
 }
 
 function measureSvg(sheet: Sheet, zoom: number): string {
+  const mode = annotateModes.measure;
+  if (mode === "quick") {
+    const quick = quickReading(sheet);
+    return quick ? quickSvg(sheet, zoom, quick.sides) : "";
+  }
+  if (mode === "angle") {
+    const got = anglePoints();
+    const text = angleText();
+    const parts = [pickedLinesSvg(zoom)];
+    if (got && text) {
+      parts.push(angleSvg(zoom, got, text));
+    } else if (annotate.points[0] && annotate.cursor) {
+      parts.push(`<path class="annot-run" stroke-width="${n(px(1.5, zoom))}" d="${path([annotate.points[0], annotate.cursor], false)}" />`);
+    }
+    for (const point of annotate.done ? [] : annotate.points) {
+      parts.push(crossSvg(point, zoom));
+    }
+    return parts.join("");
+  }
   const parts: string[] = [];
   const read = measureReadout(sheet);
+  const area = mode === "area";
+  const run = area && annotate.pieces.length > 0;
   const live = annotate.done ? annotate.done.points : annotate.cursor ? [...annotate.points, annotate.cursor] : annotate.points;
-  const area = annotate.done ? annotate.done.kind === "area" : annotateModes.measure === "area";
-  if (live.length >= 2) {
-    parts.push(`<path class="${area ? "annot-area" : "annot-run"}" stroke-width="${n(px(1.5, zoom))}" d="${path(live, area && live.length >= 3)}" />`);
+  if (area) {
+    parts.push(piecesSvg(sheet, zoom));
+  }
+  // An Area run paints its finished pieces itself; the outline being drawn is the only live one.
+  const drawLive = annotate.done ? !run : live.length >= 2 && annotate.points.length > 0;
+  if (drawLive && live.length >= 2) {
+    const cls = area ? (annotateModes.areaSign === "subtract" && !annotate.done ? "annot-area is-subtract" : "annot-area") : "annot-run";
+    const dash = cls.includes("is-subtract") ? ` stroke-dasharray="${n(px(5, zoom))} ${n(px(3, zoom))}"` : "";
+    parts.push(`<path class="${cls}" stroke-width="${n(px(1.5, zoom))}"${dash} d="${path(live, area && live.length >= 3)}" />`);
   }
   for (const point of annotate.done ? (annotate.done.kind === "area" ? [] : annotate.done.points) : annotate.points) {
     parts.push(crossSvg(point, zoom));
   }
-  if (read) {
+  // The pill names this outline; with a run going, each piece wears its own pill and the bar holds the total.
+  const pillShown = read && !(run && (annotate.done || annotate.points.length === 0));
+  if (read && pillShown) {
     const anchor = read.area ? polygonCentroid(read.points) : read.points[read.points.length - 1]!;
     const lift = read.area ? 0 : px(18, zoom);
-    parts.push(pillSvg({ x: anchor.xIn * PX_PER_IN, y: anchor.yIn * PX_PER_IN - lift }, read.text.replace(/^Total /, ""), 0, zoom));
+    const text = run ? formatArea(polygonAreaIn2(read.points), sheetScale(sheet)) : read.text.replace(/^Total /, "");
+    parts.push(pillSvg({ x: anchor.xIn * PX_PER_IN, y: anchor.yIn * PX_PER_IN - lift }, text, 0, zoom));
   }
   return parts.join("");
 }
