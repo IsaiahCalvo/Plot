@@ -1,4 +1,5 @@
 import { floorLabel } from "../floor-label.ts";
+import { keptSentence } from "../door-kept.ts";
 import type { Device } from "../device.ts";
 import { blockPlainName } from "../block-words.ts";
 import { isHeadEnd } from "../closet-homes.ts";
@@ -43,6 +44,8 @@ function deviceWords(host: SetScheduleHost, device: Device): string {
  * for ACP-1-02 in IDF 1 (bughunt 37).
  */
 function workWords(host: SetScheduleHost, device: Device): string {
+  // A door that keeps its lock, contact or REX loses only its reader (KAL-693, Lopatcong MS).
+  if (isReplacement(device) && keptSentence(device)) return `Remove the existing reader and turn it over to the owner. Keep the door's ${keptSentence(device).toLowerCase().replace("rex", "REX")}: the new controller lands ${keptSentence(device).includes(" and ") ? "them" : "it"}.`;
   if (isReplacement(device)) return "Remove the existing unit at this spot and turn it over to the owner. The new Block goes in its place; reuse its cable only where the Cable Schedule says so.";
   if (isHeadEnd(host, device)) return "Remove the Block from the closet. Turn it over to the owner.";
   return "Remove the Block and its cable back to the closet. Turn it over to the owner.";
