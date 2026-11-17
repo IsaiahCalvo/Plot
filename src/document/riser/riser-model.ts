@@ -12,7 +12,9 @@ import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, systemHead, type DeviceHomeInfo, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { ampZones, isAmplifier, isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { fmt } from "../systems/host.ts";
-import { closetPlanOf, riserStatusesOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
+import { closetPlanOf, DEFAULT_CLOSET_CONTENTS, riserStatusesOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
+import { cellularKind } from "../systems/cellular.ts";
+import { boosterRun, cellularBranches } from "./riser-cellular.ts";
 import { CELL_GATEWAY, reachIsCell } from "../system-page/diagram-model.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
@@ -205,7 +207,7 @@ function rackSwitch(host: RiserHost, closet: Closet, heads: readonly HeadEnd[]):
 export function riserSystemsOnJob(host: RiserHost): RiserSystem[] {
   const found = new Set<RiserSystem>();
   for (const device of host.devices) {
-    const system = deviceSystem(host, device);
+    const system: RiserSystem | null = cellularKind(host, device) ? "cellular" : deviceSystem(host, device);
     if (!system || found.has(system) || !(deviceHome(host, device) || acrossLink(host, device))) continue;
     if (!isHeadEnd(host, device) && (device.cable?.kind === "none" || readerDoorOf(host, device))) continue;
     found.add(system);
@@ -256,10 +258,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // left out 18 locks and the three existing hubs seven of them talk to).
   const served = new Map<string, number>();
   const doorsAt = new Map<string, Device[]>();
+  const boosters = new Map<string, Device[]>();
   const radioLocks = jobDoors(host as never).filter((door) => isWork(door.lead) && isWirelessDoor(door));
   if (radioLocks.length > 0) for (const gateway of pairLocks(radioLocks, jobGateways(host as never), host.sections.flatMap((section) => section.sheets) as never).values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
   for (const device of host.devices) {
-    const system = deviceSystem(host, device);
+    // A cellular booster and its antennas are their own system (job 169 gap 6): the amplifier is closet gear.
+    const cell = cellularKind(host, device);
+    const system: RiserSystem | null = cell ? "cellular" : deviceSystem(host, device);
     if (!system || hidden.has(system)) continue;
     // A Device across a point-to-point link (the far radio, a camera landed on a radio) hangs on the closet the link
     // lands in, on a dashed branch with no cable into that closet (Perth Amboy, hub job 151).
@@ -276,7 +281,8 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // An AC12 hangs over its door (panel-at-door.ts): it takes its CAT6 home like a camera, so it is a branch out
     // to the doors, not a box in the closet (Adelphi C05 drew 13 gate AC12s inside the Panel Room, job 40 gap 7).
     const atDoor = isHeadEnd(host, device) && panelAtDoor(device);
-    if (isHeadEnd(host, device) && !fieldExpander && !atDoor) {
+    if ((isHeadEnd(host, device) || cell === "booster") && !fieldExpander && !atDoor) {
+      if (cell === "booster") boosters.set(home.closet.id, [...(boosters.get(home.closet.id) ?? []), device]);
       const system = systemHead(host, device);
       headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
       // An alarm board whose RS-485 bus comes from a board in another closet: that cable goes on to that closet
@@ -326,14 +332,15 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       doorsAt.set(doorPanel.id, [...(doorsAt.get(doorPanel.id) ?? []), device]);
       continue;
     }
-    const cableKey = cableSpecText(device.cable, host.cableTypes);
+    // A floor's antennas, taps and ends of run alike, are one branch off its booster's trunks (riser-cellular.ts).
+    const cableKey = system === "cellular" ? "trunk" : cableSpecText(device.cable, host.cableTypes);
     // PIMs and GWEs share a GW tag series but are not the same gateway: each gets its own group and
     // heading (Avon, Nov 9 audit: "To Schlage GWE Gateways" listed two PIM400s).
     const gear = deviceCoverage(host, device);
     const gatewayKey = gear?.role === "gateway" ? gear.product ?? "" : "";
     // A 70 V speaker groups by its zone's loop, not its kind: the zone is one line (paging-design.md 5a).
     const loop = loops.get(device.id);
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : "", link ? `link:${link.radio.id}` : ""].join("|");
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : system === "cellular" ? "antennas" : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : "", link ? `link:${link.radio.id}` : ""].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0, ...(link ? { link } : {}) };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
@@ -403,6 +410,8 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       overrides: bucket.overrides,
     };
   });
+  // A booster's antennas: each floor's branch carries the legs its trunks take, not a cable per antenna (job 169 gap 6).
+  if (boosters.size > 0 || groups.some((group) => group.system === "cellular")) groups.splice(0, groups.length, ...cellularBranches(host, groups, boosters, plan.closets));
   // A zone an amplifier lists by name with no new speaker runs on the school's existing 70 V wiring: a branch for
   // it from the amp's closet, so the riser shows every zone (New Hanover and Linwood, hub jobs 107 gap 2, 112 gap 3).
   const zoneOrder = new Map<string, string>();
@@ -429,6 +438,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const feeds = zoneFeeds(host);
   const feeders = new Set([...feeds.values()].map((device) => device.id));
   const headHome = new Map([...headEnd].flatMap(([closetId, list]) => list.map((head) => [head.id, closetId] as const)));
+  const boosterIds = new Set([...boosters.values()].flat().map((device) => device.id));
   const closets = plan.closets.map((closet): RiserClosetInfo => {
     const mine = groups.filter((group) => group.closetId === closet.id);
     const sum = (side: RiserSide): CableItem[] => mine.filter((group) => group.side === side).reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
@@ -448,7 +458,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const ampHeads = heads.map((head) => (head.system === "pa" && feeders.has(head.id) ? { ...head, system: "amp" as const } : head));
     const dcCodes = dcCables.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code && !patched(x.code));
     const dcRun: DirectRun[] = dcCodes.length ? [{ code: dcCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply (24 VDC)"], here: true }] : [];
-    const direct = withExistingZones([...directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome), ...dcRun, ...intrusionRuns(mine, heads, headEnd, plan.closets, host.cableTypes)], mine, heads);
+    // The booster's legs land on the amplifier, not the patch panel (job 169 gap 6).
+    const cellRun = boosterRun(host, heads, boosterIds, left);
+    const direct = withExistingZones([...directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome), ...dcRun, ...intrusionRuns(mine, heads, headEnd, plan.closets, host.cableTypes), ...(cellRun ? [cellRun] : [])], mine, heads);
     const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
     const rack = rackSwitch(host, closet, heads);
     if (rack) drawn.add(rack.head.id);
@@ -461,6 +473,12 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const fed = addCables(direct.length ? left.filter((item) => patched(codeAt(item.cableTypeId))) : [...left], patchedRight);
     const feedCodes = fed.map((item) => `(${item.count}) ${codeAt(item.cableTypeId) || "?"}`);
     const rightCodes = sum("right").map((item) => `(${item.count}) ${codeAt(item.cableTypeId) || "?"}`);
+    // A closet that holds a booster and nothing on the network draws no patch panel or switch: Plot's own
+    // "PP (C6)" and "SW (By Others)" go, words he typed stay (job 169 gap 6).
+    // A new closet is written with Plot's words, so they read as Plot's: any other words are his.
+    const plotWords = closet.contents.join("|").toLowerCase() === DEFAULT_CLOSET_CONTENTS.join("|").toLowerCase();
+    const boosterOnly = !!cellRun && plotWords && fed.length === 0 && shown.length === 0 && handHeads.length === 0 && !hand.stack.length && !onward.has(closet.id);
+    if (boosterOnly) return { closet: { ...closet, contents: [] }, main: isMainOf(closet), headEnd: [], bundles: { left, right: sum("right") }, direct, ...(rightCodes.length > 1 ? { rightCodes } : {}) };
     return { closet: rack?.closet ?? closet, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
   });
   function onwardOf(closetId: string): { onward?: Onward[] } {

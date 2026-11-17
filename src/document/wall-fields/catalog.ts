@@ -16,7 +16,9 @@ export type GearKind =
   | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead" | "masterClock"
   | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr" | "gateway" | "poeInjector"
   // A pole or outdoor enclosure's own gear (enclosure-gear.ts).
-  | "outdoorEnclosure" | "surge" | "dcSupply";
+  | "outdoorEnclosure" | "surge" | "dcSupply"
+  // A cellular booster's amplifier on the plywood (gear-model/booster-heads.ts).
+  | "booster";
 
 export type Equipment = {
   readonly id: string;

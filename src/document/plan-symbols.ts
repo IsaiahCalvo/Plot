@@ -1,9 +1,10 @@
-import { deviceField, FIGURE_IDS, type Block, type Device, type FigureId } from "./device.ts";
+import { deviceField, FIGURE_IDS, type Block, type Category, type Device, type FigureId } from "./device.ts";
 import { productNamedIn } from "./systems/products.ts";
 import type { Typical } from "./typicals.ts";
 import { deviceTypical, typicalCamera } from "./view-cone-resolve.ts";
 import { lensForProduct, modelOfStorageSku } from "./typical-gen/camera-lens.ts";
 import { CAMERAS, type CameraForm } from "./typical-gen/camera-catalog.ts";
+import { cellularKind, CELLULAR_WORDS, type CellularKind } from "./systems/cellular.ts";
 
 /**
  * The plan symbol a Device draws (docs/ui/build-v4/PLAN-SYMBOLS.md). A Block's
@@ -13,10 +14,16 @@ import { CAMERAS, type CameraForm } from "./typical-gen/camera-catalog.ts";
  */
 
 export const CAMERA_SYMBOLS = ["cameraBullet", "cameraPtz", "cameraDual", "camera180", "camera270", "camera360"] as const;
-/** Kinds only a Typical picks: a wireless lock or reader, a wireless panel interface, and a horn (a speaker Block whose sounding part is a horn). */
-export const WORD_SYMBOLS = ["wirelessLock", "pim", "horn"] as const;
+/**
+ * Kinds only a Typical picks: a wireless lock or reader, a wireless panel interface, a horn (a speaker Block whose
+ * sounding part is a horn), and a cellular booster's amplifier and its three antennas (job 169 gap 5).
+ */
+export const WORD_SYMBOLS = ["wirelessLock", "pim", "horn", "booster", "antennaDome", "antennaLowProfile", "antennaPanel"] as const;
 export const PLAN_SYMBOL_IDS = [...FIGURE_IDS, ...CAMERA_SYMBOLS, ...WORD_SYMBOLS] as const;
 export type PlanSymbolId = (typeof PLAN_SYMBOL_IDS)[number];
+
+/** The plan symbol of each cellular kind (systems/cellular.ts). */
+export const CELLULAR_SYMBOL: Readonly<Record<CellularKind, PlanSymbolId>> = { booster: "booster", dome: "antennaDome", lowProfile: "antennaLowProfile", panel: "antennaPanel" };
 /**
  * A symbol, its side and its model: `camera`, `camera-ext`, `camera@CD53`,
  * `camera-ext@CD43-E`. The Line set reads the side (filled inside, outlined
@@ -131,7 +138,7 @@ export function styleKey(key: SymbolKey, style: SymbolStyle): SymbolKey {
 }
 
 /** Kinds drawn as a box with 2 to 4 capitals in it, in both sets. */
-const BOXED = new Set<PlanSymbolId>(["equipment", "switch", "alarmPanel"]);
+const BOXED = new Set<PlanSymbolId>(["equipment", "switch", "alarmPanel", "booster"]);
 
 /** The Legend's words for each symbol. */
 export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
@@ -145,6 +152,7 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
   gateway: "Gateway", airSensor: "Air quality sensor", dataOutlet: "Data outlet",
   alarmPanel: "Alarm panel", siren: "Siren strobe", alarmContact: "Alarm door contact", alarmMotion: "Alarm motion sensor",
   deskStation: "Intercom desk station", viewingStation: "Video viewing station", lock: "Electronic lock",
+  booster: CELLULAR_WORDS.booster, antennaDome: CELLULAR_WORDS.dome, antennaLowProfile: CELLULAR_WORDS.lowProfile, antennaPanel: CELLULAR_WORDS.panel,
 };
 
 export function symbolWords(key: SymbolKey): string {
@@ -155,7 +163,8 @@ export function symbolWords(key: SymbolKey): string {
   const marked = [marks?.t1, marks?.t2].flatMap((mark) => (mark && meaning[mark] && !base.toLowerCase().includes(meaning[mark]!) ? [meaning[mark]!] : []));
   const side = TWO_FILL.has(id) ? `${base}, ${exterior ? "exterior" : "interior"}` : base;
   const words = marked.length ? `${side}, ${marked.join(", ")}` : side;
-  return model ? `${words} (${model})` : words;
+  // The booster's box letters are its Block's code, already in the Legend's code column: "Cell signal amplifier", not "(BDA)".
+  return model && id !== "booster" ? `${words} (${model})` : words;
 }
 
 /** The camera schedule's In/Out rule: the Typical's words, or an outdoor cable (A7). */
@@ -223,7 +232,7 @@ function refine(figure: FigureId, words: string): PlanSymbolId {
   return figure;
 }
 
-type Doc = { readonly typicals?: readonly Typical[]; readonly stencil: { readonly blocks: readonly Block[] } };
+type Doc = { readonly typicals?: readonly Typical[]; readonly stencil: { readonly blocks: readonly Block[]; readonly categories?: readonly Category[] } };
 
 /** "OSDP card reader (e.g. HID Signo, Verkada AD34)", "Card reader, SE-011 terminal strip (OSDP, +24 VDC)": words, not a model. */
 const GENERIC_PRODUCT = /[,()]|\be\.g\./i;
@@ -250,14 +259,17 @@ const marksFor = cornerMarks;
 export function deviceSymbol(document: Doc, device: Device, block: Block): SymbolKey {
   const typical = deviceTypical(document, device);
   const said = `${block.name} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
-  const refined = block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
+  // A booster's amplifier and antennas draw their own symbols, never the clock repeater or the Wi-Fi gateway their
+  // figure would (job 169 gap 5: "Clock Repeater" for a wall panel, "Gateway" for the BDA).
+  const cell = block.figure === "camera" ? null : cellularKind(document, { blockId: block.id, typical: device.typical } as Device);
+  const refined = cell ? CELLULAR_SYMBOL[cell] : block.figure === "camera" ? cameraSymbol(typical) : refine(block.figure, `${block.name} ${typical?.subtitle ?? ""}`);
   // A horn throws sound one way: its own symbol shows which (look pass 2: "horns show no aim").
   const id: PlanSymbolId = refined === "speaker" && isHornDevice(document, device) ? "horn" : refined;
   const sounds = id === "speaker" || id === "horn";
   // A head-end box prints its Block's code in the EDC set ("AMP", "IDF").
   // His own symbol words win (River Edge gap 3: "Existing ACP" printed AMP).
   const named = block.symbol ?? (/^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "");
-  const code = id === "equipment" || id === "switch" || id === "alarmPanel" ? named : "";
+  const code = id === "equipment" || id === "switch" || id === "alarmPanel" || id === "booster" ? named : "";
   // A speaker or horn the plan puts outside ("Exterior, Entrance 2") is an exterior one, though its Typical serves
   // both (Fort Lee gap 6: the SPT15A at the entrance read "Speaker, interior").
   // A horn made for outdoors (the SPT15A) reads exterior with no Location word (Fort Lee gap 6).
