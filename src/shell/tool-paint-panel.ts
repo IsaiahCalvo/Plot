@@ -1,5 +1,6 @@
 import "../styles/tool-sets.css";
 import { defaultStroke } from "../document/shapes.ts";
+import { DASH_PRESETS, dashKeyOf } from "../document/dash-presets.ts";
 import { TEXT_BACKGROUNDS, parseTextBackground } from "../document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, parseTextSize, textSizeChoices } from "../document/text-size.ts";
 import { FILL_TOOLS, isPaintTool, paintForTool, QUICK_COLORS, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
@@ -19,16 +20,7 @@ import { installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
  * hands the armed tool's paint to the desk.
  */
 
-const DASH_CHOICES = [
-  { key: "solid", label: "Solid" },
-  { key: "dash", label: "Dashed" },
-  { key: "dashdot", label: "Dash-dot" },
-] as const;
-
-function dashKeyOf(dash: readonly number[]): string {
-  if (dash.length === 0) return "solid";
-  return dash.length >= 4 ? "dashdot" : "dash";
-}
+const DASH_CHOICES = DASH_PRESETS;
 
 /** Survey's quick style row: a few colors to tap, and one to pick. */
 function colorRowHtml(tool: PaintTool, color: string): string {

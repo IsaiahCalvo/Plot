@@ -33,6 +33,9 @@ import { calloutArrowAt, calloutArrowCount } from "../document/callout-arrows.ts
 import type { Shape } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
+import { applyCase, openTextCount } from "./text-tools-ui.ts";
+import { blockChoices, openChangeBlock, pickedBlockId, placeAnother } from "./block-swap-ui.ts";
+import { hasWords, TEXT_CASES } from "../document/text-tools.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -309,11 +312,20 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),
   );
+  // AutoCAD's TCASE and TCOUNT on the pick's Text boxes and Callouts (text-tools-ui.ts).
+  const worded = pick.filter((p) => p.kind === "shape" && d?.sheet.shapes.some((s) => s.id === p.id && hasWords(s))).length;
+  if (worded > 0) rows.push({ kind: "sub", id: "text-case", label: "Change case", rows: TEXT_CASES.map((c) => item(`case-${c.key}`, c.label, () => applyCase(c.key))) });
+  if (worded > 1) rows.push(item("text-count", "Number text boxes…", openTextCount));
   // AutoCAD's OVERKILL on the pick's Shapes.
   if (pick.some((p) => p.kind === "shape" || p.kind === "device")) rows.push(item("overkill", "Delete duplicates…", openOverkill));
   // AutoCAD's WIPEOUT, Polyline option: a picked closed Shape hides the plan under it.
   if (pickCanWipeout()) rows.push(item("wipeout", "Make Wipeout", wipeoutPicked));
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
+  // AutoCAD's ADDSELECTED: arm the drop with this one's Block, as picking it in the Template does.
+  const sameBlock = d ? pickedBlockId(d.document, pick, deviceId) : null;
+  if (sameBlock) rows.push(item("place-another", "Place another", () => placeAnother(sameBlock)));
+  // The Properties panel's Block field as a dialog: any Block of the pick's Category.
+  if (d && blockChoices(d.document, pick).blocks.length > 1) rows.push(item("change-block", "Change Block…", () => openChangeBlock(pick)));
   // Visio's Number Shapes: tags in walking order, with a preview.
   if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber()));
   // A tag he dragged stays put until he hands it back to Plot's layout.
