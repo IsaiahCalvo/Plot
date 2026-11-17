@@ -280,7 +280,8 @@ import { editBarHtml, LEAVE_MODE_CODE, provideViewLock } from "./sheet/edit-mode
 import { nextFloor, sheetHost } from "./sheet/sheet-manage.ts";
 import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
-import { bindMarkupsPanel } from "./sheet/markups-panel.ts";
+import { writeXlsxSheet } from "./document/xlsx.ts";
+import { bindMarkupsPanel, markupsSummaryRows } from "./sheet/markups-panel.ts";
 import { bindLinksPanel, showLinkedDevice } from "./sheet/links-panel.ts";
 import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
 import {
@@ -4533,6 +4534,15 @@ async function closeSchedule(): Promise<void> {
     const active = document.activeElement;
     if (!active || active === document.body || !active.isConnected) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
   });
+}
+
+/** Every markup in the job as one Excel file, named for the job so he finds it in Downloads. */
+function exportMarkupsXlsx(job: PlotDocument): void {
+  const safe = job.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+  const file = `${safe} Markups.xlsx`;
+  const rows = markupsSummaryRows(job);
+  downloadBytes(writeXlsxSheet({ sheetName: "Markups", rows, textColumns: [0, 2] }), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  setStatus(`Exported ${file}`);
 }
 
 function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void {
@@ -8798,6 +8808,10 @@ provideKeyPlace({
 });
 bindHistoryPanel();
 bindMarkupsPanel();
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("[data-export-markups]") || !state.document) return;
+  exportMarkupsXlsx(state.document);
+});
 bindLinksPanel();
 
 provideSlots();
