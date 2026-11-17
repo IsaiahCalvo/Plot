@@ -313,6 +313,7 @@ import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import { withoutDanglingPanelNames } from "./panel-layout/dangling.ts";
+import { withTagRefsFollowing } from "./tag-refs.ts";
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
@@ -1688,7 +1689,8 @@ function withDevices(
     pruneDocument({
       ...document,
       project: { ...document.project, updatedAt: nowIso(now) },
-      devices,
+      // A Panel or switch that names a Device by tag follows a renamed tag (tag-refs.ts).
+      devices: withTagRefsFollowing(document.devices, devices),
       deviceDeleteMode: extra?.deviceDeleteMode ?? document.deviceDeleteMode,
     }),
   );
