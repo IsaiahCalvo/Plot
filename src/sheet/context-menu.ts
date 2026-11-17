@@ -1,5 +1,6 @@
 import { cropPlanBlocked, removeCrop, startCropPlan } from "./crop-plan.ts";
-import type { ArrangeTo } from "../document/edit-arrange.ts";
+import { isHatchShape, isWordShape, type ArrangeTo } from "../document/edit-arrange.ts";
+import { orderKind } from "./draw-order-kind.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { icon, type IconName } from "../shell/icons.ts";
 import { armTool } from "../shell/contracts.ts";
@@ -240,6 +241,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   const picked = pick.length > 0;
   const arm = (tool: DeskTool) => () => armTool.peek()?.(tool);
   const arrange = (to: ArrangeTo, word: string) => () => sendVerb({ verb: "arrange", items: currentItems(), to }, word, false);
+  // TEXTTOFRONT and HATCHTOBACK work on the whole Page, picked or not.
+  const kindRows = [item("words-front", "Words to front", () => orderKind("words-front"), { off: !d?.sheet.shapes.some(isWordShape) }), item("hatches-back", "Hatches to back", () => orderKind("hatches-back"), { off: !d?.sheet.shapes.some(isHatchShape) })];
   const states = d?.sheet.layerStates ?? [];
   const anyHidden = states.some((s) => s.hidden);
   const anyLocked = states.some((s) => s.locked);
@@ -280,6 +283,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       // Open PDF Studio's snapshot: what shows of the Page, drawn as it prints, onto the clipboard.
       item("copy-picture", "Copy picture of this view", () => copyPictureNow.peek()?.()),
       rule,
+      { kind: "sub", id: "arrange", label: "Arrange", rows: kindRows },
       item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
       // Critique 4, finding 1: moving the architect's plan is its own act.
       ...(d?.sheet.viewport.underlay
@@ -324,6 +328,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     { kind: "sub", id: "arrange", label: "Arrange", rows: [
       item("front", "Bring to front", arrange("front", "Brought to front")), item("forward", "Bring forward", arrange("forward", "Brought forward")),
       item("backward", "Send backward", arrange("backward", "Sent backward")), item("back", "Send to back", arrange("back", "Sent to back")),
+      rule, ...kindRows,
     ] },
     ...(door ? openingLayerRows(door) : layerRows(d, pick, layers, locked)),
     // ISOLATEOBJECTS and HIDEOBJECTS: a look at the desk only, never saved or printed.
