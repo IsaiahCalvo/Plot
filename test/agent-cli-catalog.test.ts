@@ -147,6 +147,8 @@ const ALL = [
   "setSheetElevation",
   // An existing closet wall traced from its photo (KAL-499): plot closet photo.
   "setWallPhoto",
+  // A part of a Device's Typical placed on a plan (a booster's donor antenna on the roof, KAL-698): plot device part.
+  "setDevicePartSpot",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

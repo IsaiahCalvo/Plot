@@ -81,8 +81,12 @@ const EDC_CABLES: readonly Seed[] = [
   ["G1", "22AWG – 1P", "RS-485/422 Data, Audio", "Belden", "82761"],
   ["G4", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP)", "Remee", "725936"],
   ["J1", "18AWG – RG6/U", "Coax, Cellular Repeater / DAS", "", ""],
-  // WilsonPro boosters are 50 ohm with N connectors: 1/2 in plenum coax (heliax) for the donor and indoor runs.
-  ["J2", "1/2 in, 50 Ω, Plenum", "Coax, Cellular Booster (Donor and Indoor Runs)", "", ""],
+  // WilsonPro boosters are 50 ohm with N connectors: 1/2 in plenum coax (heliax) for the indoor runs.
+  ["J2", "1/2 in, 50 Ω, Plenum", "Coax, Cellular Booster (Indoor Runs)", "", ""],
+  // The donor run, roof antenna to surge to amplifier, is outdoor coax EDC buys apart (Black Horse Pike, hub job 169
+  // gap 16: "Wilson Outdoor Cable Run" 900 ft beside "Wilson Plenum Indoor Cable Run" 3,300 ft). Wilson-400, Wilson's
+  // LMR-400 class 50 ohm cable for indoor or outdoor use, on the 1000 ft black spool 952301 (wilsonconnectivity.com).
+  ["J3", "Wilson-400, 50 Ω, Outdoor", "Coax, Cellular Booster (Donor Runs)", "WilsonPro", "952301", "Outdoor, Roof"],
   // AV (Riverdale board room, job 108 gap 2): K is Schneider's video letter (550 Madison K1 22/1P twisted-pair video, not used here).
   // K2 an active optical HDMI cable, a fixed length with HDMI plugs at both ends, the run a cord the BOM buys by length.
   // K3 the HDBaseT run between an extender's transmitter and receiver: shielded CAT6 (HDBaseT Alliance asks shielded, 100 m).

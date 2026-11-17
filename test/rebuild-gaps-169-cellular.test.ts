@@ -99,6 +99,6 @@ describe("gap 6: legs out of a whole-system head end", () => {
       parts: [{ id: "DON", kind: "donorAntenna" }, { id: "SP", kind: "surgeProtector" }, { id: "AMP", kind: "amplifier" }, { id: "TAP", kind: "splitter" }, { id: "DM1", kind: "serverAntenna" }],
       cables: [{ from: "DON", plugTo: "SP", code: "J2" }, { from: "SP", plugTo: "AMP", code: "J2" }, { from: "AMP", plugTo: "TAP", code: "J2" }, { from: "TAP", plugTo: "DM1", code: "J2" }, { plugTo: "AMP", code: "A1" }],
     } };
-    expect(boosterRuns(typical as never, 0)).toEqual({ legs: 1, donors: 1, code: "J2" });
+    expect(boosterRuns(typical as never, 0)).toEqual({ legs: 1, donors: 1, code: "J2", donorCode: "J2" });
   });
 });

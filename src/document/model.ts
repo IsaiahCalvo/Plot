@@ -279,6 +279,7 @@ import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-type
 import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
+import { applyPartSpot, type PartSpotInput } from "./part-spot-apply.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { isDeviceFieldKey, keptText, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
@@ -779,6 +780,8 @@ export type PlotAction =
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
   /** A Device's coverage: circle or beam, reach, width, heading (range.ts). A null clears that setting. */
   | { readonly type: "setDeviceRange"; readonly deviceId: string; readonly range: DeviceRangePatch }
+  /** A part of the Device's Typical placed on a plan, with its tag and aim (a donor antenna on the roof, part-spots.ts); null takes it off. */
+  | { readonly type: "setDevicePartSpot"; readonly deviceId: string; readonly partId: string; readonly spot: PartSpotInput | null }
   /** Turn two radios to face each other and pair them, one undo step. */
   | { readonly type: "aimRadios"; readonly deviceId: string; readonly targetId: string }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
@@ -3731,6 +3734,8 @@ function applyActionCore(input: {
     }
     case "setDeviceRange":
       return withDevices(document, withDeviceRange(document.devices, action.deviceId, action.range), input.now);
+    case "setDevicePartSpot":
+      return withDevices(document, applyPartSpot(document, action.deviceId, action.partId, action.spot), input.now);
     case "aimRadios":
       return withDevices(document, aimRadioPair(document.devices, action.deviceId, action.targetId), input.now);
     case "setDeviceStatus": {

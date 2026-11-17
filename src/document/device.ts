@@ -6,6 +6,7 @@ import { parseDeviceView, type DeviceView } from "./view-cone.ts";
 import { parseDeviceRange, type DeviceRange } from "./range.ts";
 import { parseMovedFrom, parseStatus, type DeviceStatus, type MovedFrom } from "./device-status.ts";
 import { FLOOR_HINT, FLOOR_IN_TAG, floorLabel, parseFloor } from "./floor-label.ts";
+import { parsePartSpots, type PartSpot } from "./part-spots.ts";
 
 
 /** Device.homeClosetId for a Device he sent to no closet: no home run, no closet's wall layout (River Edge gap 6). */
@@ -248,6 +249,11 @@ export type Device = {
   readonly suiteId?: string;
   /** The Wing of the building this Device is in (KAL-584). Kept as read. */
   readonly wing?: string;
+  /**
+   * Parts of its Typical placed on a plan, one spot a part: a booster's donor antennas on the roof, each with its
+   * tag (EXT-1) and aim (part-spots.ts, Black Horse Pike gap 8). Absent: no part has a spot.
+   */
+  readonly partSpots?: readonly PartSpot[];
 };
 
 /** The id other Kal Voe apps know this Device by: its suite id, else its own id. */
@@ -1659,6 +1665,7 @@ function parseDevice(value: unknown): Device {
     ...(value.status === "existing" && typeof value.removedTag === "string" && value.removedTag.trim() ? { removedTag: value.removedTag.trim() } : {}),
     ...keptText(value, "suiteId"),
     ...keptText(value, "wing"),
+    ...parsePartSpots(value.partSpots),
   };
 }
 

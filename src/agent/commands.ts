@@ -20,6 +20,7 @@ import { PLAN_COMMANDS } from "./commands-plan.ts";
 import { SHAPE_COMMANDS } from "./commands-shape.ts";
 import { BREAK_LINE_COMMANDS } from "./commands-breakline.ts";
 import { RANGE_COMMANDS } from "./commands-range.ts";
+import { PART_SPOT_COMMANDS } from "./commands-part-spot.ts";
 import { NOTES_COMMANDS } from "./commands-notes.ts";
 import { NOTES_LIBRARY_COMMANDS } from "./commands-notes-library.ts";
 import { PATCHING_COMMANDS } from "./commands-patching.ts";
@@ -65,6 +66,7 @@ export const COMMANDS: readonly Command[] = [
   ...PANEL_HAND_COMMANDS,
   ...BLOCK_COMMANDS,
   ...RANGE_COMMANDS,
+  ...PART_SPOT_COMMANDS,
   // Pages for agents: list, show and render one page as Issue prints it.
   ...PAGE_COMMANDS,
   // Several viewports on one Sheet (docs/ui/viewports/DESIGN.md).
