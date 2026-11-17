@@ -38,7 +38,7 @@ export type FieldSuggestion = { readonly n: number; readonly words: string; read
   | { readonly kind: "move"; readonly deviceId: string; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number }
   | { readonly kind: "tag"; readonly deviceId: string; readonly newTag: string }
   | { readonly kind: "location"; readonly deviceId: string; readonly newLocation: string }
-  | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string }
+  | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string; readonly suiteId?: string }
   | { readonly kind: "redline"; readonly sheetId: string; readonly shape: Shape }
 );
 
@@ -154,7 +154,7 @@ export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage): { s
       if (!sheet || !page || !isFraction(item.position)) { notes.push(`${newTag || "A Device"} is on no page of this job, so it is left out.`); continue; }
       const typeName = clean(item.library?.typeName);
       const block = blockForItem(document, item);
-      push({ kind: "new", sheetId: sheet.id, at: planAt(sheet, page, item.position), blockId: block?.id ?? null, newTag, tag: newTag, sheet: drawingNumber(sheet.id), words: block ? `Add ${newTag || "a Device"} (${block.name}) the field found on ${drawingNumber(sheet.id)}` : `The field found ${newTag || "a Device"} (${typeName || "no Category Type"}) on ${drawingNumber(sheet.id)}; no Block is named ${typeName ? `"${typeName}"` : "for it"}, so add it by hand` });
+      push({ kind: "new", sheetId: sheet.id, at: planAt(sheet, page, item.position), blockId: block?.id ?? null, newTag, ...(clean(item.suiteId) ? { suiteId: clean(item.suiteId) } : {}), tag: newTag, sheet: drawingNumber(sheet.id), words: block ? `Add ${newTag || "a Device"} (${block.name}) the field found on ${drawingNumber(sheet.id)}` : `The field found ${newTag || "a Device"} (${[clean(item.library?.categoryName), typeName].filter(Boolean).join(", ") || "no Category"}) on ${drawingNumber(sheet.id)}. No Block in this job matches it, so add it by hand` });
       continue;
     }
     moveOf(device, sheet, page, item, push);
@@ -210,7 +210,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     else if (s.kind === "location") actions.push({ type: "editScheduleField", deviceId: s.deviceId, field: "location", value: s.newLocation });
     else if (s.kind === "new") {
       if (!s.blockId) throw new Error(`${s.words}.`);
-      actions.push({ type: "dropDevice", sheetId: s.sheetId, blockId: s.blockId, xIn: s.at.xIn, yIn: s.at.yIn });
+      actions.push({ type: "dropDevice", sheetId: s.sheetId, blockId: s.blockId, xIn: s.at.xIn, yIn: s.at.yIn, ...(s.newTag ? { tag: s.newTag } : {}), ...(s.suiteId ? { suiteId: s.suiteId } : {}) });
     } else marks.set(s.sheetId, [...(marks.get(s.sheetId) ?? []), s.shape]);
   }
   for (const [sheetId, shapes] of marks) {

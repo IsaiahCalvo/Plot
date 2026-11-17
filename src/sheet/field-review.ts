@@ -33,7 +33,7 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
     <section class="ir-group">
       <h3>${group.title} <span class="num">${rows.length}</span></h3>
       <ul class="ir-rows">${rows.map((s) => `
-        <li><label class="fr-row"><input type="checkbox" data-fr-pick="${s.n}" ${canAccept(s) ? "checked" : "disabled"} /><span>${escapeHtml(s.words)}</span></label></li>`).join("")}</ul>
+        <li class="fr-li"><label class="p-check fr-row"><input type="checkbox" data-fr-pick="${s.n}" ${canAccept(s) ? "checked" : "disabled"} /><span>${escapeHtml(s.words)}</span></label></li>`).join("")}</ul>
     </section>`;
   }).join("");
   const notes = input.notes.length === 0 ? "" : `

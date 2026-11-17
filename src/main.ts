@@ -4527,6 +4527,14 @@ async function acceptFieldChanges(picked: readonly FieldSuggestion[]): Promise<v
   try {
     const label = `Accept ${picked.length} field ${picked.length === 1 ? "change" : "changes"}`;
     state.document = applyBatchWithHistory({ history, document: state.document, actions: acceptActions(state.document, picked), label });
+    // Show what changed: the first Sheet a taken change lands on.
+    const sheetOf = (s: FieldSuggestion): string | undefined => {
+      if ("sheetId" in s) return s.sheetId;
+      const at = state.document?.devices.find((d) => d.id === s.deviceId)?.placement;
+      return at?.kind === "placed" ? at.sheetId : undefined;
+    };
+    const firstSheet = picked.map(sheetOf).find(Boolean);
+    if (firstSheet && firstSheet !== state.selectedSheetId) turnToSheet(firstSheet);
     render();
     await persistOpen("Saved field changes");
     setStatus(`${label.replace("Accept", "Accepted")}. Ctrl+Z takes them back.`, "ok");

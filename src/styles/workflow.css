@@ -394,6 +394,37 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   color: var(--ink-body);
 }
 
+/* Field changes from Survey (field-review.ts): one ticked row a change (the shared .p-check box), the words
+   wrapping beside the box. */
+.ir-rows li.fr-li {
+  display: block;
+  padding: 0;
+}
+
+.dialog-backdrop .dialog label.p-check.fr-row {
+  align-items: flex-start;
+  min-height: 36px;
+  padding: var(--sp-1) var(--sp-25);
+  color: var(--ink-body);
+  line-height: var(--lh-sm);
+}
+
+.dialog-backdrop .dialog label.p-check.fr-row input {
+  flex: none;
+  margin-top: 2px;
+}
+
+.dialog-backdrop .dialog label.p-check.fr-row:has(input:disabled),
+.dialog-backdrop .dialog label.p-check.fr-row input:disabled {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.dialog-backdrop .dialog label.p-check.fr-row input:disabled {
+  border-color: var(--hairline-mid);
+  background: transparent;
+}
+
 .dialog select.ir-pick {
   min-width: 112px;
 }

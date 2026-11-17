@@ -32,7 +32,7 @@ describe("field changes from Survey", () => {
       items: [
         { ...one, position: { x: one.position.x + 0.05, y: one.position.y } },
         { ...two, tag: "C-1-09", location: "Gym" },
-        { tag: "C-1-10", library: { categoryName: one.library.categoryName, typeName: one.library.typeName }, pageId: page.pageId, position: { x: 0.5, y: 0.5 }, mediaIds: [] },
+        { suiteId: "survey-marker-10", tag: "C-1-10", library: { categoryName: one.library.categoryName, typeName: one.library.typeName }, pageId: page.pageId, position: { x: 0.5, y: 0.5 }, mediaIds: [], source: { app: "survey" } },
       ],
       annotations: [
         { kind: "markup", shape: "cloud", pageId: page.pageId, points: [{ x: 0.2, y: 0.2 }, { x: 0.3, y: 0.3 }], author: "Field tech" },
@@ -53,6 +53,8 @@ describe("field changes from Survey", () => {
     expect(moved.xIn).toBeGreaterThan(before.xIn);
     expect(after.devices.some((d: any) => d.name === "C-1-09")).toBe(true);
     expect(after.devices).toHaveLength(3);
+    // The found Device keeps the Tag and the shared id Survey gave it, so reading the file again does not add it twice.
+    expect(after.devices.find((d: any) => d.name === "C-1-10")?.suiteId).toBe("survey-marker-10");
     const marks = after.sections.flatMap((s: any) => s.sheets).flatMap((s: any) => s.shapes).filter((shape: any) => shape.layerId === LAYER_FIELD_MARKS);
     expect(marks.map((m: any) => m.geom.kind).sort()).toEqual(["cloud", "text"]);
     expect(marks.every((m: any) => m.stroke.color === "#d32f2f")).toBe(true);
@@ -61,6 +63,7 @@ describe("field changes from Survey", () => {
     expect(again.suggestions.map((s: any) => s.kind)).not.toContain("move");
     expect(again.suggestions.map((s: any) => s.kind)).not.toContain("tag");
     expect(again.suggestions.map((s: any) => s.kind)).not.toContain("redline");
+    expect(again.suggestions.map((s: any) => s.kind)).not.toContain("new");
   }, 180_000);
 
   it("refuses a file that is not a job file", async () => {
@@ -104,7 +107,7 @@ describe("the desk's Field changes window", () => {
       notes: [],
       suggestions: [
         { n: 1, kind: "move", words: "Move C-1-01 0.40 in on the printed B01, where the field put it", deviceId: "d1", sheetId: "B1", dxIn: 1, dyIn: 0 },
-        { n: 2, kind: "new", words: "The field found X-1 (Widget) on B01; no Block is named \"Widget\", so add it by hand", sheetId: "B1", at: { xIn: 1, yIn: 1 }, blockId: null, newTag: "X-1" },
+        { n: 2, kind: "new", words: "The field found X-1 (Widget) on B01. No Block in this job matches it, so add it by hand", sheetId: "B1", at: { xIn: 1, yIn: 1 }, blockId: null, newTag: "X-1" },
       ],
     });
     expect(html).toContain("Field changes from Survey");
