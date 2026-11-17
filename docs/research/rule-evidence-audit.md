@@ -163,3 +163,16 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | --- | --- |
 | Does a kept REX still load the new controller's AUX output? | Plot keeps the load (the old REX now runs off the new board). Pinelands (161 gap 2) took it off for takeover doors, whose REX keeps its own old supply. Neither job says what the old REX was powered from. |
 | Does a kept lock keep its old lock power supply? | Plot keeps the lock on the new controller's lock output. Lopatcong: "EDC to provide wiring and power to the solenoid" (new power). Pinelands and Lavallette (131 gap 5) kept the old supply; there `--lockPower "at door"` or Hardware "takeover" says so. |
+
+## Settled 2026-11-17 (KAL-700, ClickUp job 170: Mt Holly Schools, three schools)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Door names (D-1-01) on a job of several Buildings | **Numbered in order inside each Building**, as Device tags are (KAL-632) | EDC's Mt Holly set numbers each school's readers from Rdr-1: Brainerd Rdr-1 to Rdr-9, Folwell Rdr-1 to Rdr-16, Holbein Rdr-1 to Rdr-21 (design pages 1 to 3). Counted across the job, Brainerd's doors printed D-1-01, D-1-04, D-1-07 (gap 1). Bellmawr (blind 02) restarts INT-1 and EXT-1 per school the same way. |
+| The BOM Head End's Where when a tag repeats across Buildings | **Each tag says its Building**: "ACP-1-01 in John Brainerd School; ACP-1-01, ACP-1-02 in Gertrude C. Folwell Elementary School" | Tags restart per Building, so "ACP-1-01, ACP-1-02" on a row of three AC62s hid one panel (gap 16). EDC prices each school on its own calculator (brainerd-calc, folwell-calc, holbein-calc), so a school's gear never reads as another's. A job whose tags never repeat keeps the plain tags. |
+
+### Still needs the owner's word (KAL-700)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Should every closet name say its Building on a job of several Buildings, or only a name two Buildings share? | Gap 15: Mt Holly printed "Trove Location 1, Holbein" beside a bare "Trove Location" (Brainerd's only closet) and "Trove Location 3" (Holbein's). Bughunt 15 and 16 set the other way on purpose, and their tests hold it: a campus prints "Wall Layout MDF (120)" bare beside "IDF 1 (120), Building B". EDC's own pages name closets plainly, one school per page. Left as it is until you say; the change is one rule in `closets.ts`, `set-schedules/where.ts` and `wall-fields/closets.ts`, plus those two tests. |
