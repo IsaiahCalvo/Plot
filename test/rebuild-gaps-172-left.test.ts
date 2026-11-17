@@ -73,3 +73,59 @@ describe("rebuild gap 171-4: a home run that rides the riser down to its closet'
     expect(feet).toBeGreaterThan(130);
   }, 120_000);
 });
+
+describe("rebuild gap 172-4: new drops in an owner's rack", () => {
+  const panelBy = async (job: string): Promise<string> => {
+    const view = await ok("gear", "list", job, "MDF");
+    const boxes = (Array.isArray(view) ? view : view.closets?.[0]?.boxes ?? view.boxes ?? []) as any[];
+    const pp = boxes.find((box) => box.tag === "PP-1");
+    if (!pp) throw new Error(JSON.stringify(view).slice(0, 1500));
+    return String(pp.by ?? pp.furnishedBy ?? (pp.byOthers ? "others" : "edc"));
+  };
+  const build = async (job: string, block: string, typical?: string) => {
+    await ok("job", "new", job, "--name", job);
+    if (typical) await ok("block", "typical", job, block, "--typical", typical);
+    await ok("closet", "add", job, "--floor", "1", "--name", "MDF");
+    await ok("closet", "spot", job, "MDF", "--sheet", "B01", "--at", "4,4");
+    await ok("device", "add", job, "--block", block, "--sheet", "B01", "--at", "6,6", "--at", "8,6", "--at", "10,6");
+    await ok("closet", "wall", job, "MDF", "--wall", "existing", "--rack", "existing", "--network", "others");
+    await ok("closet", "land-all", job);
+  };
+  it("buys EDC's panels when every new drop goes to a Wi-Fi access point", async () => {
+    await build("W", "WAP", "W5");
+    expect(await panelBy("W")).toMatch(/edc/i);
+  }, 120_000);
+  it("lands a camera job's few drops on the owner's panels, as before", async () => {
+    await build("C", "block-c");
+    expect(await panelBy("C")).toMatch(/others/i);
+  }, 120_000);
+});
+
+describe("rebuild gap 172-6: a new fiber backbone's ends", () => {
+  it("buys two LC connectors a strand and a 12-fiber adapter panel per 12 strands at each end", async () => {
+    await ok("job", "new", "F", "--name", "F");
+    await ok("closet", "add", "F", "--floor", "1", "--name", "MDF");
+    await ok("closet", "add", "F", "--floor", "2", "--name", "IDF 2");
+    await ok("riser", "backbone", "edit", "F", "--from", "IDF 2", "--cables", "N3");
+    const bom = await ok("schedule", "show", "F", "bom");
+    const rows = bom.groups.flatMap((group: any) => group.rows.map((row: any) => Object.values(row.cells).map(String)));
+    const row = (item: string) => rows.find((cells: string[]) => cells[0] === item);
+    expect(row("Fiber Connector")?.[2]).toBe("LC Connector, Single Mode");
+    expect(row("Fiber Connector")?.[5]).toBe("24");
+    expect(row("Fiber Adapter Panel")?.[5]).toBe("2");
+    expect(row("Fiber Connector")?.[6]).toBe("IDF 2 to MDF (N3)");
+  }, 120_000);
+});
+
+describe("rebuild gap 172-5: one cable length for every drop on a plan with no scale", () => {
+  it("takes a Sheet in place of tags in device set", async () => {
+    await ok("job", "new", "L", "--name", "L");
+    await ok("closet", "add", "L", "--floor", "1", "--name", "MDF");
+    await ok("closet", "spot", "L", "MDF", "--sheet", "B01", "--at", "4,4");
+    await ok("device", "add", "L", "--block", "WAP", "--sheet", "B01", "--at", "6,6", "--at", "8,6");
+    await ok("sheet", "scale", "L", "B01", "--nts");
+    await ok("device", "set", "L", "B01", "--cableLength", "200");
+    const lengths = doc("L").devices.map((d: any) => d.fields?.cableLength ?? d.cableLength);
+    expect(lengths).toEqual(["200", "200"]);
+  }, 120_000);
+});
