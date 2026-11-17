@@ -1,0 +1,268 @@
+import { cloudDelta } from "./cloud-delta.ts";
+import { dimensionEndMarks, dimensionLayout } from "./dimension.ts";
+import { formatDimensionLength } from "./dimension-format.ts";
+import type { DxfEntity, DxfLook, DxfPoint } from "./dxf-out.ts";
+import { fillOf, fillRing } from "./fill-style.ts";
+import type { Point } from "./geom.ts";
+import { hatchPattern } from "./hatch.ts";
+import { letterLayoutOf } from "./letter-line.ts";
+import { shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
+import { SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN } from "./print-text.ts";
+import type { Shape } from "./shapes.ts";
+import { parseSymbolPath, symbolMapper } from "./symbols.ts";
+import { textBackgroundOf } from "./text-background.ts";
+import { textCentered, textSizeOf } from "./text-size.ts";
+import { openingMarks } from "./openings.ts";
+import { wallOutline } from "./wall-geometry.ts";
+import type { WallGeom } from "./walls.ts";
+import { zoneLabelPoint, zoneRoomLabel } from "./zones.ts";
+
+/**
+ * One Shape as DXF entities (dxf-page.ts gives the frame). Lines, polylines,
+ * rectangles and clouds are LWPOLYLINEs; circles and arcs stay true CIRCLEs and
+ * ARCs; curves and scallops are polylines through the curve; words are MTEXT
+ * or TEXT; arrowheads are SOLIDs; a Dimension is its lines, ends and length as
+ * text, not a DIMENSION entity, so it reads the same in every program.
+ */
+
+export type DxfShapeCtx = {
+  /** A Viewport point to the file's coordinates (y flipped, scaled). */
+  readonly to: (p: Point) => DxfPoint;
+  /** A paper length to the file's units. */
+  readonly len: (paperIn: number) => number;
+  /** The Shape's layer, color, weight and dash. */
+  readonly look: (shape: Shape, undashed?: boolean) => DxfLook;
+  /** A Plot Layer id to its DXF layer name. */
+  readonly layer: (layerId: string) => string;
+  /** Canvas inches per real inch, for a Dimension's words; null with no scale. */
+  readonly scale: number | null;
+};
+
+/** Cap height of Arial against its type size: DXF text height is the height of a capital. */
+export const CAP_SHARE = 0.72;
+
+function cubicPoints(p0: Point, c1: Point, c2: Point, p1: Point, steps = 12): Point[] {
+  const out: Point[] = [];
+  for (let i = 1; i <= steps; i += 1) {
+    const t = i / steps;
+    const u = 1 - t;
+    out.push({
+      xIn: u * u * u * p0.xIn + 3 * u * u * t * c1.xIn + 3 * u * t * t * c2.xIn + t * t * t * p1.xIn,
+      yIn: u * u * u * p0.yIn + 3 * u * u * t * c1.yIn + 3 * u * t * t * c2.yIn + t * t * t * p1.yIn,
+    });
+  }
+  return out;
+}
+
+/** A printed path's points, its curves walked in short straight steps. */
+export function pathPoints(path: Pick<PrintPath, "start" | "segments">): Point[] {
+  const pts: Point[] = [path.start];
+  for (const seg of path.segments) {
+    const from = pts[pts.length - 1]!;
+    if (seg.kind === "L") pts.push(seg.to);
+    else pts.push(...cubicPoints(from, seg.c1, seg.c2, seg.to));
+  }
+  return pts;
+}
+
+/** A filled path: a SOLID when it has three or four corners (an arrowhead), else a solid HATCH. */
+function filled(points: readonly DxfPoint[], look: DxfLook): DxfEntity {
+  const { linetype: _drop, ...plain } = look;
+  return points.length <= 4 ? { ...plain, kind: "solid", points } : { ...plain, kind: "hatch", rings: [points] };
+}
+
+function pathEntities(paths: readonly PrintPath[], shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
+  return paths.map((path) => {
+    const allLines = path.segments.every((seg) => seg.kind === "L");
+    const pts = pathPoints(path).map(ctx.to);
+    if (path.paint === "fill") return filled(pts, ctx.look(shape, true));
+    if (path.closed && pts.length > 2 && !allLines) {
+      const first = pts[0]!;
+      const last = pts[pts.length - 1]!;
+      if (Math.hypot(first.x - last.x, first.y - last.y) < 1e-9) pts.pop();
+    }
+    return { ...ctx.look(shape, path.undashed), kind: "polyline", points: pts, closed: path.closed };
+  });
+}
+
+/** A clockwise-on-screen arc (y down) from `startRad` through `sweep` as a DXF ARC (counterclockwise, y up). */
+export function arcEntity(look: DxfLook, center: DxfPoint, r: number, startRad: number, sweep: number): DxfEntity {
+  const deg = (rad: number): number => (((rad * 180) / Math.PI) % 360 + 360) % 360;
+  return { ...look, kind: "arc", center, r, startDeg: deg(-startRad - Math.max(sweep, 0)), endDeg: deg(-startRad - Math.min(sweep, 0)) };
+}
+
+/** A closed Shape's Fill: a solid HATCH, or the Hatch's own pattern lines at the file's scale. */
+function fillEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
+  const fill = fillOf(shape);
+  if (fill.kind === "none") return [];
+  const geom = shape.geom;
+  const outer = fillRing(shape);
+  if (!outer || outer.length < 3) return [];
+  const holes = geom.kind === "polyline" ? (geom.holes ?? []) : [];
+  const rings = [outer, ...holes].map((ring) => ring.map(ctx.to));
+  const look: DxfLook = { layer: ctx.look(shape).layer, color: fill.color };
+  if (fill.kind === "solid") return [{ ...look, kind: "hatch", rings }];
+  const pattern = hatchPattern(fill.pattern);
+  if (!pattern) return [{ ...look, kind: "hatch", rings }];
+  return [{ ...look, kind: "hatch", rings, pattern: { name: pattern.name, lines: pattern.lines, scale: ctx.len(fill.scale), angleDeg: fill.angleDeg } }];
+}
+
+/** A Text box's or Callout's words as MTEXT in its box, from the top left (or top center for a closet tag). */
+function wordsEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
+  const geom = shape.geom;
+  if (geom.kind !== "text" && geom.kind !== "callout") return [];
+  const out: DxfEntity[] = [];
+  const { layer } = ctx.look(shape);
+  if (textBackgroundOf(geom) === "border") {
+    const o = geom.origin;
+    const corners = [o, { xIn: o.xIn + geom.widthIn, yIn: o.yIn }, { xIn: o.xIn + geom.widthIn, yIn: o.yIn + geom.heightIn }, { xIn: o.xIn, yIn: o.yIn + geom.heightIn }];
+    out.push({ ...ctx.look(shape, true), kind: "polyline", points: corners.map(ctx.to), closed: true });
+  }
+  if (!geom.text.trim()) return out;
+  const sizeIn = textSizeOf(geom) / 72;
+  const centered = textCentered(geom);
+  const rotDeg = geom.kind === "text" && geom.rotDeg ? -geom.rotDeg : 0;
+  const at = { xIn: geom.origin.xIn + (centered ? geom.widthIn / 2 : SHAPE_TEXT_PAD_X_IN), yIn: geom.origin.yIn + SHAPE_TEXT_PAD_Y_IN };
+  // A Callout's words print navy whatever its leader's color (print-shapes.ts); a Text box's in its own color.
+  const color = geom.kind === "text" ? shape.stroke.color : "#16324f";
+  out.push({ layer, color, kind: "mtext", at: ctx.to(at), height: ctx.len(sizeIn * CAP_SHARE), width: ctx.len(Math.max(0.1, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2)), text: geom.text, attach: centered ? 2 : 1, rotDeg });
+  return out;
+}
+
+/** A Dimension as lines, its ends, and its length as TEXT turned along it. */
+function dimensionEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
+  const geom = shape.geom;
+  if (geom.kind !== "dimension") return [];
+  const look = ctx.look(shape, true);
+  const layout = dimensionLayout(geom);
+  const line = (a: Point, b: Point): DxfEntity => ({ ...look, kind: "line", a: ctx.to(a), b: ctx.to(b) });
+  const out: DxfEntity[] = [line(layout.lineA, layout.lineB)];
+  for (const ext of [layout.extA, layout.extB]) if (ext) out.push(line(ext[0], ext[1]));
+  for (const mark of dimensionEndMarks(layout, geom.ends)) {
+    if (mark.kind === "arrow") out.push(filled(mark.points.map(ctx.to), look));
+    else if (mark.kind === "dot") out.push({ ...look, kind: "hatch", rings: [Array.from({ length: 16 }, (_, i) => ctx.to({ xIn: mark.at.xIn + mark.r * Math.cos((i * Math.PI) / 8), yIn: mark.at.yIn + mark.r * Math.sin((i * Math.PI) / 8) }))] });
+    else out.push(line(mark.from, mark.to));
+  }
+  const text = formatDimensionLength(layout.lengthIn, ctx.scale, geom.roundIn);
+  out.push({ layer: look.layer, color: shape.stroke.color, kind: "text", at: ctx.to(layout.textAt), height: ctx.len((geom.textPt / 72) * CAP_SHARE), text, rotDeg: -layout.textDeg, align: "center" });
+  return out;
+}
+
+/** A library symbol (furniture, a door swing drawn as a symbol): each part's outline, its fills as solid hatches. */
+function symbolEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
+  const geom = shape.geom;
+  if (geom.kind !== "symbol") return [];
+  const map = symbolMapper(geom);
+  const look = ctx.look(shape, true);
+  const out: DxfEntity[] = [];
+  for (const part of geom.parts) {
+    type Sub = { start: Point; segments: PrintPath["segments"][number][]; closed: boolean };
+    let current: Sub | null = null;
+    const subs: Sub[] = [];
+    for (const cmd of parseSymbolPath(part.d)) {
+      if (cmd.c === "M") subs.push((current = { start: map(cmd.p[0], cmd.p[1]), segments: [], closed: false }));
+      else if (cmd.c === "L" && current) current.segments.push({ kind: "L", to: map(cmd.p[0], cmd.p[1]) });
+      else if (cmd.c === "C" && current) current.segments.push({ kind: "C", c1: map(cmd.p[0], cmd.p[1]), c2: map(cmd.p[2], cmd.p[3]), to: map(cmd.p[4], cmd.p[5]) });
+      else if (cmd.c === "Z" && current) current.closed = true;
+    }
+    for (const sub of subs) {
+      if (sub.segments.length === 0) continue;
+      const pts = pathPoints(sub).map(ctx.to);
+      if (part.fill === "ink" && sub.closed) out.push({ layer: look.layer, color: shape.stroke.color, kind: "hatch", rings: [pts] });
+      if (part.stroke !== false) out.push({ ...look, kind: "polyline", points: pts, closed: sub.closed });
+    }
+  }
+  return out;
+}
+
+/** A lettered line (—C—): its runs between the letters, and the letters as TEXT turned with it. */
+function letteredEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] | null {
+  const layout = letterLayoutOf(shape);
+  if (!layout) return null;
+  const look = ctx.look(shape);
+  const out: DxfEntity[] = layout.runs.map((run) => ({ ...look, kind: "polyline", points: run.map(ctx.to), closed: false }));
+  for (const label of layout.labels) {
+    out.push({ layer: look.layer, color: shape.stroke.color, kind: "text", at: ctx.to(label.start), height: ctx.len((layout.sizePt / 72) * CAP_SHARE), text: layout.text, rotDeg: -label.angleDeg });
+  }
+  return out;
+}
+
+/** A cloud's revision triangle and number. */
+function deltaEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
+  const delta = cloudDelta(shape);
+  if (!delta) return [];
+  const look = ctx.look(shape, true);
+  return [
+    { ...look, kind: "polyline", points: delta.points.map(ctx.to), closed: true },
+    { layer: look.layer, color: shape.stroke.color, kind: "text", at: ctx.to(delta.textAt), height: ctx.len((delta.sizePt / 72) * CAP_SHARE), text: delta.label, align: "center" },
+  ];
+}
+
+/** A Zone: its outline and its room name (and number) at the label point. */
+function zoneEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
+  const geom = shape.geom;
+  if (geom.kind !== "zone" || geom.points.length < 3) return [];
+  const look = ctx.look(shape);
+  const out: DxfEntity[] = [{ ...look, kind: "polyline", points: geom.points.map(ctx.to), closed: true }];
+  const label = zoneRoomLabel(geom);
+  if (label.trim()) out.push({ layer: look.layer, color: shape.stroke.color, kind: "mtext", at: ctx.to(zoneLabelPoint(geom.points)), height: ctx.len((8 / 72) * CAP_SHARE), width: ctx.len(2), text: label, attach: 5 });
+  return out;
+}
+
+/**
+ * Every DXF entity for one Shape, or null for a kind the file can't carry (a picture, a Wipeout).
+ * Walls go through wallEntities, all of a layer's walls at once, so their corners join.
+ */
+export function shapeEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] | null {
+  const geom = shape.geom;
+  if (shape.wipeout || geom.kind === "image") return null;
+  if (geom.kind === "divider" || geom.kind === "wall") return [];
+  if (geom.kind === "dimension") return dimensionEntities(shape, ctx);
+  if (geom.kind === "symbol") return symbolEntities(shape, ctx);
+  if (geom.kind === "zone") return zoneEntities(shape, ctx);
+  const out = fillEntities(shape, ctx);
+  const lettered = letteredEntities(shape, ctx);
+  if (lettered) return [...out, ...lettered];
+  if (geom.kind === "circle" && shape.border !== "cloud") {
+    out.push({ ...ctx.look(shape), kind: "circle", center: ctx.to({ xIn: geom.cx, yIn: geom.cy }), r: ctx.len(geom.r) });
+  } else if (geom.kind === "arc") {
+    let sweep = geom.endRad - geom.startRad;
+    if (sweep <= 0) sweep += Math.PI * 2;
+    out.push(arcEntity(ctx.look(shape), ctx.to({ xIn: geom.cx, yIn: geom.cy }), ctx.len(geom.r), geom.startRad, sweep));
+  } else {
+    let paths = shapePrintPaths(shape);
+    // A Text box or Callout outlines its box only with a border; wordsEntities draws that one.
+    if (geom.kind === "text" || geom.kind === "callout") paths = paths.slice(0, -1);
+    if (geom.kind === "polyline" && geom.region === "hatch") paths = [];
+    out.push(...pathEntities(paths, shape, ctx));
+  }
+  out.push(...wordsEntities(shape, ctx), ...deltaEntities(shape, ctx));
+  return out;
+}
+
+/** One layer's Walls as their joined outlines (rooms left open), each Fill over them, and each door and window mark. */
+export function wallEntities(walls: readonly Shape[], ctx: DxfShapeCtx): DxfEntity[] {
+  const own = walls.filter((shape): shape is Shape & { readonly geom: WallGeom } => shape.geom.kind === "wall");
+  const first = own[0];
+  if (!first) return [];
+  const outline = wallOutline(own.map((shape) => ({ id: shape.id, geom: shape.geom, paint: { kind: "none" as const } })));
+  const look = ctx.look(first);
+  const fill = fillOf(first);
+  const out: DxfEntity[] = [];
+  for (const body of outline.bodies) {
+    const rings = body.rings.map((ring) => ring.map(ctx.to));
+    if (fill.kind === "solid") out.push({ layer: look.layer, color: fill.color, kind: "hatch", rings });
+    for (const ring of rings) out.push({ ...look, kind: "polyline", points: ring, closed: true });
+  }
+  for (const shape of own) {
+    for (const opening of shape.geom.openings) {
+      const markLook: DxfLook = { ...ctx.look(shape, true), layer: ctx.layer(opening.layerId) };
+      for (const mark of openingMarks(shape.geom, opening)) {
+        if (mark.kind === "line") out.push({ ...markLook, kind: "line", a: ctx.to(mark.a), b: ctx.to(mark.b) });
+        else if (mark.kind === "panel") out.push({ ...markLook, kind: "polyline", points: mark.points.map(ctx.to), closed: true });
+        else out.push(arcEntity(markLook, ctx.to({ xIn: mark.cx, yIn: mark.cy }), ctx.len(mark.r), mark.startRad, mark.sweepRad));
+      }
+    }
+  }
+  return out;
+}
