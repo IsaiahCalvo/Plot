@@ -4,6 +4,7 @@ import { fireAlarmWords, releasesOnFire } from "../typical-gen/lock-fail.ts";
 import type { Landing, PanelBuild, PlacedSupply } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
+import { lockText } from "./draw-tables.ts";
 
 /**
  * Section H01 as Schneider prints it (SE-011 SEC-H01 and H02, Columbia and
@@ -95,6 +96,18 @@ export function supplyCheckNote(p: { readonly maker: string; readonly check?: bo
   return `Verify ratings against ${p.maker ? `the ${p.maker}` : "the maker's"} data sheet`;
 }
 
+/**
+ * A Verkada board's door voltage switches: 12VDC, but None on a door whose relay only triggers a supply of its own
+ * (exit device or lock supply at the door) or opens a door operator: "Door voltage switches: 12VDC; Doors 4, 6: None (dry)" (KAL-699 gap 4;
+ * Verkada AC62 guide: set the switch to None for a dry contact). G01 said 12VDC for every door.
+ */
+export function voltageSwitches(landings: readonly Landing[]): string {
+  const dry = landings.filter((l) => /\(dry\)/.test(lockText(l))).map((l) => l.port).sort((a, z) => a - z);
+  if (dry.length === 0) return "Door voltage switches: 12VDC";
+  const doors = dry.length === 1 ? `Door ${dry[0]}` : `Doors ${dry.join(", ")}`;
+  return `Door voltage switches: 12VDC; ${doors}: None (dry)`;
+}
+
 export const SUPPLY_HEAD = ["Location", "Enclosure Name", "Power Supply Board Name", "Part Number", "Typical Wiring Detail", "Output Voltage", "Fire Alarm Tie-In", "Dip Switch & Jumper Settings", "Notes"] as const;
 
 export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
@@ -102,13 +115,18 @@ export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): str
     const own = b.family === "verkada"
       ? b.boards.map((x) => {
         const fai = x.product.fai;
-        return [where(b), verkadaBoxTag(b, x), `${boardName(b, x)} (built in)`, `${x.product.maker} ${x.product.model}`, detail(b, b.landings.filter((l) => l.board === x)), "12", fai ? "Yes" : "No", "Door voltage switches: 12VDC", fai ? "" : x.product.model === "AC41" ? "No FAI: power fire alarm locks from a lock power supply" : "No FAI: put the fire alarm relay's NC in series with the lock"];
+        const mine = b.landings.filter((l) => l.board === x);
+        // A job with no fire alarm tie-in (every door a takeover, or `job fire-alarm no`) marks no board Yes: H01's
+        // notes say "This job adds no fire alarm tie-in" (KAL-699 gap 17; Mt Holly G01 still said Yes on all 9 boards).
+        const fire = b.noFireTie ? "No" : fai ? "Yes" : "No";
+        const note = b.noFireTie || fai ? "" : x.product.model === "AC41" ? "No FAI: power fire alarm locks from a lock power supply" : "No FAI: put the fire alarm relay's NC in series with the lock";
+        return [where(b), verkadaBoxTag(b, x), `${boardName(b, x)} (built in)`, `${x.product.maker} ${x.product.model}`, detail(b, mine), "12", fire, voltageSwitches(mine), note];
       })
       : [];
     const rows = b.supplies.map((s) => {
       const p = s.product;
       const enclosure = enclosureOf(b, s);
-      const fa = p.fai ? "Yes" : p.distribution?.fai ? `No (on ${p.distribution.model})` : "No";
+      const fa = b.noFireTie ? "No" : p.fai ? "Yes" : p.distribution?.fai ? `No (on ${p.distribution.model})` : "No";
       return [where(b), enclosure, s.tag, `${p.maker} ${p.board ?? p.model}`, detail(b, []), "12", fa, p.voltageSetting ?? "N/A", supplyCheckNote(p)];
     });
     return [...own, ...rows];
@@ -123,7 +141,7 @@ export function distributionRows(builds: readonly PanelBuild[], detail: DetailOf
       const d = s.product.distribution!;
       const enclosure = enclosureOf(b, s);
       const settings = d.model === "ACM8" ? acmSwitches(b, s) : /^M8/.test(d.model) ? "Zones set in NetLink: FAI on each lock zone" : "N/A";
-      return [where(b), enclosure, distributionName(s.tag), `${s.product.maker} ${d.model}`, detail(b, []), s.tag, d.fai ? "Yes" : "No", settings, ""];
+      return [where(b), enclosure, distributionName(s.tag), `${s.product.maker} ${d.model}`, detail(b, []), s.tag, d.fai && !b.noFireTie ? "Yes" : "No", settings, ""];
     }),
   );
 }
@@ -133,9 +151,12 @@ export function h01Tables(builds: readonly PanelBuild[], detail: DetailOf): Tabl
   // A job with no distribution board (every Verkada job) leaves its table out
   // rather than printing an empty header row (bughunt 4).
   const distribution = distributionRows(builds, detail);
+  const supply = supplyRows(builds, detail);
+  const fireCol = SUPPLY_HEAD.indexOf("Fire Alarm Tie-In");
+  const foot = supply.some((row) => row[fireCol] === "Yes") ? "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes." : undefined;
   return [
     { title: "Access Control System Board Schedule", head: [...BOARD_HEAD], rows: boardRows(builds, detail), tableRef: "table:board" },
-    { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supplyRows(builds, detail), foot: "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes.", tableRef: "table:board" },
+    { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supply, ...(foot ? { foot } : {}), tableRef: "table:board" },
     ...(distribution.length > 0 ? [{ title: "Power Distribution Board Schedule", head: [...DISTRIBUTION_HEAD], rows: distribution, tableRef: "table:board" }] : []),
   ];
 }
