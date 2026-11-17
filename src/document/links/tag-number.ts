@@ -6,6 +6,7 @@ import { jobDoors, type PanelHost } from "../panel-layout/doors.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import { findTypical, type Typical } from "../typicals.ts";
 import { isPimRule } from "./pim-number.ts";
+import { cableFollowsTag } from "./own-tag-cable.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { issuedNumbers } from "../issued-numbers.ts";
 import { runsOf, type LinkLists } from "./types.ts";
@@ -58,7 +59,9 @@ function numberedLabels(host: TagHost, device: Device): { label: string; legend:
     const head = /^([A-Za-z][A-Za-z0-9]*)-[a-z]{2}-[a-z]{2}$/.exec(label)?.[1]?.toUpperCase();
     return !!head && head !== own && heads.has(head);
   };
-  return [...new Set(labels)].filter((label) => /^[^-]+-.+/.test(label) && !isPimRule(label) && !anothers(label) && keyOf(label, legend, 0, 1) !== null).map((label) => ({ label, legend }));
+  // A label that names its cable after a tag he typed (INT-1's cable is INT-1) carries no number to keep apart (KAL-692).
+  const typed = (label: string): boolean => cableFollowsTag(device.name, label.split("-")[0]!, label.slice(label.indexOf("-") + 1));
+  return [...new Set(labels)].filter((label) => /^[^-]+-.+/.test(label) && !isPimRule(label) && !anothers(label) && !typed(label) && keyOf(label, legend, 0, 1) !== null).map((label) => ({ label, legend }));
 }
 
 /** "BP" of BP-1-01: the head a Device's own tag starts with, upper case. */
@@ -162,33 +165,70 @@ function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string
   const byTag = (a: Device, b: Device): number => byTagKey(keyFor(a), keyFor(b));
   const keeps = (device: Device): number => ((doors.get(device.id) ?? keyFor(device).own) === keyFor(device).own ? 0 : 1);
   const typed = new Set(runsOf(host).flatMap((run) => (run.label?.trim() ? [run.label.trim().toUpperCase()] : [])));
-  const taken = new Set<string>();
+  const taken = new TakenTags(host);
   const out = new Map<string, number>();
   for (const device of host.devices.filter((item) => pins.has(item.id)).sort(byTag)) {
     const n = pins.get(device.id)!;
     const keys = keysOf(host, device, n);
-    if (keys.some((key) => taken.has(key) || typed.has(key))) continue;
-    for (const key of keys) taken.add(key);
+    if (keys.some((key) => taken.has(device, key) || typed.has(key))) continue;
+    for (const key of keys) taken.add(device, key);
     out.set(device.id, n);
   }
   const order = host.devices.filter((device) => device.typical?.kind === "ref" && !out.has(device.id)).sort((a, b) => keeps(a) - keeps(b) || byTag(a, b));
   const moving: Device[] = [];
   for (const device of order) {
     const keys = keysOf(host, device, ownNumber(device));
-    if (keys.some((key) => taken.has(key))) moving.push(device);
-    else for (const key of keys) taken.add(key);
+    if (keys.some((key) => taken.has(device, key))) moving.push(device);
+    else for (const key of keys) taken.add(device, key);
   }
-  // A tag he typed is taken too, so a moved Device never lands on it.
-  for (const key of typed) taken.add(key);
+  // A tag he typed is taken too, in every Building, so a moved Device never lands on it.
+  for (const key of typed) taken.addEverywhere(key);
   for (const device of moving.sort(byTag)) {
     const door = doors.get(device.id);
-    const free = (n: number): boolean => keysOf(host, device, n).every((key) => !taken.has(key));
+    const free = (n: number): boolean => keysOf(host, device, n).every((key) => !taken.has(device, key));
     let n = door !== undefined && door !== ownNumber(device) && free(door) ? door : ownNumber(device) + 1;
     while (!free(n)) n += 1;
-    for (const key of keysOf(host, device, n)) taken.add(key);
+    for (const key of keysOf(host, device, n)) taken.add(device, key);
     out.set(device.id, n);
   }
   return out;
+}
+
+/**
+ * The cable tags already given out, each with the Buildings it is in. A cable tag names one cable inside its
+ * Building, as a Device tag does (tag-buildings.ts, KAL-672): PA-1-01 in each school prints PA-01-01 in each
+ * (blind test 04). A Device with no Building could be anywhere, so its tags clash with every Building's (KAL-692).
+ */
+class TakenTags {
+  private readonly where = new Map<string, Set<string>>();
+  private readonly bySheet = new Map<string, string>();
+
+  constructor(host: TagHost) {
+    for (const section of host.sections ?? []) for (const sheet of section.sheets) this.bySheet.set(sheet.id, (sheet.building ?? "").trim().toUpperCase());
+  }
+
+  private buildingOf(device: Device): string {
+    return device.placement.kind === "placed" ? this.bySheet.get(device.placement.sheetId) ?? "" : "";
+  }
+
+  has(device: Device, key: string): boolean {
+    const found = this.where.get(key);
+    if (!found || found.size === 0) return false;
+    const building = this.buildingOf(device);
+    return !building || found.has(building) || found.has("");
+  }
+
+  add(device: Device, key: string): void {
+    const found = this.where.get(key) ?? new Set<string>();
+    found.add(this.buildingOf(device));
+    this.where.set(key, found);
+  }
+
+  addEverywhere(key: string): void {
+    const found = this.where.get(key) ?? new Set<string>();
+    found.add("");
+    this.where.set(key, found);
+  }
 }
 
 let plain = 0;

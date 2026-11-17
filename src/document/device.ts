@@ -76,6 +76,12 @@ export type Series = {
   readonly id: string;
   readonly name: string;
   readonly pieces: readonly SeriesPiece[];
+  /**
+   * One run of numbers through the whole job, every floor and Building, with no floor in the tag: EDC's NWR7
+   * add-on numbers its speakers SPK-001 to SPK-024 across both buildings in sales' order (blind test 05, EDC
+   * Elements list). Absent: each floor of each Building counts on its own, as before (KAL-692).
+   */
+  readonly acrossJob?: true;
 };
 
 export type Category = {
@@ -1153,6 +1159,7 @@ export function nextSequence(
   counters: TagCounters | undefined = scopedCounters,
   building = "",
 ): number {
+  if (series?.acrossJob) return nextAcrossJob(devices, series, counters);
   const used = devicesOfSeriesOnFloor(devices, seriesId, buildingFloor, building).map((device) => device.sequence);
   // The saved high-water mark: a number once given is never given again,
   // even after the Device that held it is deleted (critique 8).
@@ -1166,6 +1173,22 @@ export function nextSequence(
     }
   }
   return used.length === 0 ? 1 : Math.max(...used) + 1;
+}
+
+/** The next number of a Series that runs across the whole job: past every Device of it, on any floor or Building. */
+function nextAcrossJob(devices: readonly Device[], series: Series, counters: TagCounters | undefined): number {
+  const used = devices.filter((device) => device.seriesId === series.id).map((device) => device.sequence);
+  for (const device of devices) {
+    const named = sequenceInName(device.name, series, device.buildingFloor);
+    if (named !== null) used.push(named);
+  }
+  for (const [key, high] of Object.entries(counters ?? {})) if (key.replace(/^.*\//, "").startsWith(`${series.id}@`) && high >= 1) used.push(high);
+  return used.length === 0 ? 1 : Math.max(...used) + 1;
+}
+
+/** The Devices that share a Series's run of numbers with this one: its floor and Building, or the whole job. */
+export function seriesRunOf(devices: readonly Device[], series: Series, device: Pick<Device, "seriesId" | "buildingFloor">, building = ""): Device[] {
+  return series.acrossJob ? devices.filter((item) => item.seriesId === series.id) : devicesOfSeriesOnFloor(devices, series.id, device.buildingFloor, building);
 }
 
 /**
@@ -1385,8 +1408,8 @@ export function deleteDeviceOn(input: {
   }
   const series = requireSeries(input.stencil, current.seriesId);
   // A building's run closes only its own gap (job 150 gap 3): another building's tags never move.
-  const building = deviceTagBuilding(current);
-  const siblings = devicesOfSeriesOnFloor(remaining, current.seriesId, current.buildingFloor)
+  const building = series.acrossJob ? "" : deviceTagBuilding(current);
+  const siblings = seriesRunOf(remaining, series, current)
     .filter((device) => device.sequence > current.sequence && (!building || deviceTagBuilding(device) === building))
     .sort((left, right) => left.sequence - right.sequence);
   const shifted = new Map<string, Device>();
@@ -1423,6 +1446,11 @@ export function retagDevicesOnSheetFloor(input: {
   const renamed: Device[] = [];
   for (const [seriesId, group] of bySeries) {
     const series = requireSeries(input.stencil, seriesId);
+    // A run across the job has no floor in its tags: a floor change keeps them.
+    if (series.acrossJob) {
+      for (const device of group) renamed.push({ ...device, buildingFloor: floor });
+      continue;
+    }
     const ordered = [...group].sort((left, right) => left.sequence - right.sequence);
     let next = nextSequence(staying.concat(renamed), seriesId, floor, series, undefined, sheetTagBuilding(input.sheetId));
     for (const device of ordered) {
@@ -1527,6 +1555,7 @@ function parseSeries(value: unknown): Series {
     id: requireString(value.id, "A Series's id"),
     name: requireString(value.name, "A Series's name"),
     pieces: value.pieces.map(parsePiece),
+    ...(value.acrossJob === true ? { acrossJob: true as const } : {}),
   };
 }
 

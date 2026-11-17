@@ -64,3 +64,18 @@ export function sameTagGroups<T extends Tagged>(devices: readonly T[], sections:
   }
   return out;
 }
+
+/**
+ * Items that share one tag, split by Building: a cable tag repeats only inside one Building, as a Device tag does
+ * (KAL-692: PA-01-01 on each school's head end, blind test 04). An item with no Building joins every group.
+ */
+export function byBuilding<T>(items: readonly T[], buildingOf: (item: T) => string): T[][] {
+  const loose = items.filter((item) => !buildingOf(item).trim());
+  const named = new Map<string, T[]>();
+  for (const item of items) {
+    const building = key(buildingOf(item));
+    if (building) named.set(building, [...(named.get(building) ?? []), item]);
+  }
+  if (named.size === 0) return [loose];
+  return [...named.values()].map((group) => [...group, ...loose]);
+}
