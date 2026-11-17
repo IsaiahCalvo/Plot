@@ -1,10 +1,10 @@
 import { floorsApart } from "../floor-label.ts";
-import { sheetAtSpot } from "../floor-areas.ts";
+import { hasFloorAreas, sheetAtSpot } from "../floor-areas.ts";
 import { closetPlanOf } from "../closets.ts";
 import { deviceField, type Device } from "../device.ts";
 import { parseHeightIn } from "../systems/clock-heights.ts";
 import type { Point } from "../geom.ts";
-import { closetSpotOn, closetsOf, closetTagPoint, equipmentOf, type Closet } from "../links/types.ts";
+import { closetSpotOn, closetSpotsOf, closetsOf, closetTagPoint, equipmentOf, type Closet } from "../links/types.ts";
 import { beyondFtOf, nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
 import { viewportBoxInches, type Sheet } from "../sheet.ts";
 import { normalizeAxisDeg, sheetAxisDeg } from "../trace.ts";
@@ -88,8 +88,11 @@ function sheetById(host: Host, id: string): Sheet | null {
 }
 
 /** Where the closet sits on this Sheet, Viewport inches, or null when the Sheet does not show it. */
-export function closetPointOn(host: Host, closet: Closet, sheet: Sheet): Point | null {
-  const spot = closetSpotOn(closet, sheet.id);
+export function closetPointOn(host: Host, closet: Closet, sheet: Sheet, floorOnly = false): Point | null {
+  const tag = floorOnly && hasFloorAreas(sheet) ? tagOnFloor(closet, sheet, sheetById(host, sheet.id) ?? sheet) : undefined;
+  if (tag) return tag;
+  // Every tag here is on another floor's part: find the closet the other ways, never by those tags.
+  const spot = tag === null ? undefined : closetSpotOn(closet, sheet.id);
   if (spot) {
     const shape = sheet.shapes.find((item) => item.id === spot.shapeId);
     const at = closetTagPoint(shape);
@@ -104,6 +107,23 @@ export function closetPointOn(host: Host, closet: Closet, sheet: Sheet): Point |
     if (at?.kind === "placed" && at.sheetId === sheet.id) return { xIn: at.xIn, yIn: at.yIn };
   }
   return closetSpotOnCut(host.sections.flatMap((section) => section.sheets), closet, sheet);
+}
+
+/**
+ * On a Sheet of several floors, `sheet` is the part a Device sits on (sheetAtSpot): the closet's tag there is the one
+ * on that floor's part, its own tag or a riser tag. A tag on another floor's part is not a place to measure to: the
+ * page between two floor plans is no building (Bellmawr B01, blind test 02 round 3: Burke's basement camera measured
+ * 180 ft across the page to the first-floor MDF, where the riser makes it about 50). Undefined when the closet has no
+ * tag on this Sheet, so the other ways of finding it still run; null when every tag here is on another floor.
+ */
+function tagOnFloor(closet: Closet, sheet: Sheet, whole: Sheet): Point | null | undefined {
+  const points = closetSpotsOf(closet)
+    .filter((spot) => spot.sheetId === sheet.id)
+    .flatMap((spot) => { const at = closetTagPoint(sheet.shapes.find((item) => item.id === spot.shapeId)); return at ? [at] : []; });
+  if (points.length === 0) return undefined;
+  const key = (one: Pick<Sheet, "buildingFloor" | "building">) => `${one.buildingFloor}|${(one.building ?? "").trim().toLowerCase()}`;
+  // Read each tag's floor off the Sheet as stored: `sheet` already carries the Device's floor.
+  return points.find((point) => key(sheetAtSpot(whole, point)) === key(sheet)) ?? null;
 }
 
 const axes = new WeakMap<Sheet, number>();
@@ -300,7 +320,7 @@ function along(host: Host, sheet: Sheet, pick: Run | undefined, scale: number, a
 function viaNearestCloset(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
   const shown = closetsOf(host)
     .flatMap((closet) => {
-      const spot = closetPointOn(host, closet, sheet);
+      const spot = closetPointOn(host, closet, sheet, true);
       const leg = spot ? backboneFeet(host, closet, landing) : null;
       return spot && leg !== null ? [{ closet, feet: square(at, spot, sheet) / scale / 12 + riseFeet(host, sheet, closet) + leg }] : [];
     })
@@ -317,7 +337,7 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   const runs = homeRunsNear(host, sheet, at);
   const own = along(host, sheet, runs.find((item) => item.end.id === landing.id), scale, at, landing);
   if (own) return own;
-  const spot = closetPointOn(host, landing, sheet);
+  const spot = closetPointOn(host, landing, sheet, true);
   // A riser tag on another floor (Mt Vernon gap 8): square across to it, then down the riser.
   const rise = spot ? riseFeet(host, sheet, landing) : 0;
   if (spot) return { feet: square(at, spot, sheet) / scale / 12 + rise, words: `Estimate: no route drawn${riseWords(sheet, landing, rise)}` };

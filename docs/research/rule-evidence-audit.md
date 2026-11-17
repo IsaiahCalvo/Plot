@@ -271,3 +271,10 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Question | Evidence both ways |
 | --- | --- |
 | Does a takeover door (Hardware "Existing, reused") get the same warning? Plot says no for now. | Mt Holly (KAL-699 gap 2): the new AC62s stood in the old Troves' rooms, so the 285 ft estimates were false. Lopatcong MS (EDC p.1): EDC moved a controller to the gym door to reach its old wire. Plot cannot tell where the old controller was; a Replace panel says it stands there. |
+
+## Settled 2026-11-17 (KAL-738, blind tests 02 and 03, round 3)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| An i-PRO WV-S25500-V3LN on an outside wall | **Added N42**: WV-QJB500-W adapter box on the wall, WV-QWL500-W bracket on it, the camera on the bracket, home run to the switch, no surge. **Owner's call: N9 stays the default.** | Del Campo's calculator (2025-06-23) buys 7 WV-QWL500-W, 7 WV-QJB500-W and no surge protector. i-PRO: WV-QWL500-W instructions (Fs0320-1042) list the outdoor dome WV-S25xx series; WV-QJB500 instructions (avs1222-0, C0501, C0502) mount it on a wall, take a 3/4 in conduit and carry the WV-QWL500. Making N42 the default for outside words breaks `test/kal-695-addon-indoor.test.ts`, which pins "Exterior wall" to N9's DTK-MRJPOES, so the default waits for the owner. |
+| An outdoor fisheye's ceiling detail | **Changed P4 and P10** to "Surface Soffit Mounted - Exterior" with an exterior soffit; indoor Locations take P11 or P12 (R1's inside ceiling) | Del Campo O02 printed "Interior" and a finished ceiling for C-1-14 at the loading dock canopy. N19's words for an outside soffit. Parts unchanged. Split: EDC's Del Campo layout moves CAM-14 to "center of wall on loading dock wall" and buys a wall pair for it, so on a wall the fisheye takes the wall mounts, not P10. |
