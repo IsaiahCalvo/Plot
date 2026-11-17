@@ -114,6 +114,7 @@ export function renderFileMenuHtml(input: {
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" id="save-plot" ${input.busy ? "disabled" : ""}>${icon("save")}<span>Save now</span><kbd>${keyText("save")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Page</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-export-kvjob ${input.busy ? "disabled" : ""}>${icon("file")}<span>Export for Survey (.kvjob)</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("file")}<span>New Project…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another job…</span></button>

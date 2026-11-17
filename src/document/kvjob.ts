@@ -81,7 +81,8 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     const pageId = sheet ? drawingNumber(sheet.id) : `P${index + 1}`;
     const floor = sheet?.kind === "plan" || sheet?.viewport.underlay ? String(sheet.buildingFloor) : undefined;
     return {
-      pageId, file: `pages/${pageId}.pdf`, pageIndex: index, widthPt: page.widthPt, heightPt: page.heightPt,
+      // One page a file: its index is in its own file (KAL-558), 0.
+      pageId, file: `pages/${pageId}.pdf`, pageIndex: 0, widthPt: page.widthPt, heightPt: page.heightPt,
       ...(text(sheet?.building) ? { building: text(sheet?.building) } : {}),
       ...(text(sheet?.wing) ? { wing: text(sheet?.wing) } : {}),
       ...(floor ? { floor } : {}),
@@ -157,9 +158,9 @@ export async function kvjobZip(document: PlotDocument, setPdf: Uint8Array, expor
   const printed = set.getPages().map((page, index) => ({ title: titles[index] ?? "", widthPt: page.getWidth(), heightPt: page.getHeight() }));
   const pkg = kvjobPackage(document, printed, exportedAt);
   const files: Record<string, Uint8Array> = {};
-  for (const page of pkg.pages) {
+  for (const [index, page] of pkg.pages.entries()) {
     const one = await PDFDocument.create();
-    const [copied] = await one.copyPages(set, [page.pageIndex]);
+    const [copied] = await one.copyPages(set, [index]);
     one.addPage(copied!);
     files[page.file] = await one.save();
   }
