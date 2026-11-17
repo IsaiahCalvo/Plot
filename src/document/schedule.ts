@@ -40,6 +40,8 @@ import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { serializeCameraScheduleTsv, serializeCameraScheduleXlsx } from "./tables/camera-grid.ts";
 import type { PlotDocument } from "./model.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
+import { cameraMounting } from "./set-schedules/camera.ts";
+import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, sharedTagSkip, sharedTags, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
@@ -649,6 +651,10 @@ export function applyScheduleExcelOn(input: {
         continue;
       }
       const mine = scheduleValueOf(stencil, existing, field);
+      // The Camera Schedule's export fills a blank Surface, Ceiling type or Wall type with the words N01 reads off
+      // the mount. Those words coming back are no edit: an untouched export and import typed "Ceiling" and
+      // "Acoustical" into every camera, and they stuck when its Typical changed (campus bughunt, Nov 17).
+      if (input.kind === "camera" && !mine && raw === shownMounting(input.document, existing, field)) continue;
       const excel = field === "type" ? (raw.length > 0 ? block.name : mine) : field === "location" ? excelLocation(raw, existing.id, input.rooms, base.autoLocation) : raw;
       const decision = decideField(baseValueOf(base, field), mine, excel);
       if (decision === "same" || decision === "mine") {
@@ -688,6 +694,19 @@ export function applyScheduleExcelOn(input: {
       skipped,
     },
   };
+}
+
+const MOUNT_FIELDS = ["surface", "ceilingType", "wallType"] as const;
+
+/** The words the Camera Schedule shows for a camera's Surface, Ceiling type or Wall type; null for other fields. */
+function shownMounting(document: ScheduleHost, device: Device, field: ScheduleField): string | null {
+  const at = MOUNT_FIELDS.indexOf(field as (typeof MOUNT_FIELDS)[number]);
+  if (at < 0 || !("typicals" in document)) return null;
+  try {
+    return cameraMounting(document as unknown as SetScheduleHost, device)[at] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Why a file's cell can't be used, or null. Only Mount Height is checked, as the desk checks it. */
