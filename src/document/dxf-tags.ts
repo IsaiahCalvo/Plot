@@ -11,6 +11,9 @@ export type DxfRecord = { readonly type: string; readonly tags: readonly DxfTag[
 /** What a text DXF a person can save from any CAD program holds; past this a file is not a floor plan. */
 export const DXF_MAX_LINES = 40_000_000;
 
+/** Pieces a DXF plan draws at most: a full architect's floor is 50,000 to 150,000. */
+export const DXF_MAX_PIECES = 250_000;
+
 export const DXF_SAVE_AS_TEXT = "Plot opens text DXF files. Save it from CAD as DXF (not binary or DWG) and try again.";
 
 const BINARY_SENTINEL = "AutoCAD Binary DXF";

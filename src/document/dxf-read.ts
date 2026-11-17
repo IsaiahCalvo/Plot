@@ -1,7 +1,9 @@
 import { compose, IDENTITY, rotate, scaleBy, transformPath, transformText, translate, type Affine, type DxfPath, type DxfText } from "./dxf-geom.ts";
 import { entityShapes, mirroredOcs, polylinePath } from "./dxf-entities.ts";
-import { dxfRecords, dxfSections, readDxfTags, Tags, type DxfRecord } from "./dxf-tags.ts";
+import { DXF_MAX_PIECES, dxfRecords, dxfSections, readDxfTags, Tags, type DxfRecord } from "./dxf-tags.ts";
 import { dxfExtents, dropFarOff, type DxfBox } from "./dxf-extents.ts";
+
+export { DXF_MAX_PIECES };
 
 /**
  * A text DXF's model space as lines and words in the drawing's own units, ready
@@ -36,8 +38,6 @@ export type DxfPlan = {
   readonly farOff: number;
 };
 
-/** Pieces drawn at most: a full architect's floor is 50,000 to 150,000. */
-export const DXF_MAX_PIECES = 250_000;
 export const DXF_MAX_TEXTS = 25_000;
 /** Block references drawn at most, so an empty block in a huge MINSERT can't hang the page. */
 const MAX_INSERTS = 200_000;
