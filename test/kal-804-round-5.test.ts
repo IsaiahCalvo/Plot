@@ -92,3 +92,38 @@ describe("item 2: each Pending RFI row's last line stands clear of the rule unde
     expect(rfiLayout(list, 20, 14, 1).left).toBe(0);
   });
 });
+
+describe("item 3: Cable Schedule backbone rows on a campus of NTS plans (Bellmawr)", () => {
+  const rowsOf = (table: any): { heading?: string; cells: Record<string, string> }[] => table.groups.flatMap((group: any) => group.rows.map((row: any) => ({ heading: group.heading, cells: row.cells })));
+  it("prints the Building, the closet's full name and a ± length, and a typed length stays plain", async () => {
+    await ok("job", "new", "B", "--name", "B", "--systems", "Video Surveillance");
+    await ok("sheet", "add", "B", "--section", "B", "--name", "Bell Oaks", "--floor", "1");
+    // Each school its own riser, so each has its own MDF (Bellmawr's round 5 steps).
+    await ok("riser", "sites", "B", "separate");
+    for (const [sheet, school] of [["B01", "Burke"], ["B02", "Bell Oaks"]] as const) {
+      await ok("sheet", "building", "B", sheet, "--building", school);
+      await ok("sheet", "scale", "B", sheet, "--scale", "1\" = 20'-0\"");
+      await ok("sheet", "scale", "B", sheet, "--nts");
+    }
+    for (const school of ["Burke", "Bell Oaks"]) {
+      await ok("closet", "add", "B", "--floor", "1", "--building", school, "--room", `${school} Office`);
+      await ok("closet", "add", "B", "--floor", "1", "--building", school);
+    }
+    for (const [sheet, school] of [["B01", "Burke"], ["B02", "Bell Oaks"]] as const) {
+      await ok("closet", "spot", "B", `MDF, ${school}`, "--sheet", sheet, "--at", "5,5");
+      await ok("closet", "spot", "B", `IDF 1, ${school}`, "--sheet", sheet, "--at", "20,12");
+      await ok("device", "add", "B", "--block", "C", "--sheet", sheet, "--at", "8,8");
+      await ok("riser", "backbone", "edit", "B", "--from", `IDF 1, ${school}`, "--existing", "on");
+    }
+    const backbones = rowsOf(await ok("schedule", "show", "B", "cable")).filter((row) => row.heading === "Backbones");
+    expect(backbones.map((row) => [row.cells.Building, row.cells.From, row.cells.To])).toEqual([
+      ["Burke", "IDF 1, Burke", "MDF, Burke"],
+      ["Bell Oaks", "IDF 1, Bell Oaks", "MDF, Bell Oaks"],
+    ]);
+    for (const row of backbones) expect(row.cells.Length).toMatch(/^±\d+ ft$/);
+    // A length he typed is his own figure: no ±.
+    await ok("riser", "backbone", "edit", "B", "--from", "IDF 1, Burke", "--length", "150");
+    const typed = rowsOf(await ok("schedule", "show", "B", "cable")).find((row) => row.heading === "Backbones" && row.cells.Building === "Burke")!;
+    expect(typed.cells.Length).toBe("150 ft");
+  }, 180_000);
+});

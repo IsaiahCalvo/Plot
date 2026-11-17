@@ -80,6 +80,8 @@ export type SetRow = {
   readonly locked?: readonly string[];
   /** What the row's white cells write when it is not a Device: a loose item's row key, "bom-item:bi1". */
   readonly target?: string;
+  /** The Building a row of no Device prints in the Building column: a backbone's closets' (building-column.ts). */
+  readonly building?: string;
 };
 
 export type SetGroup = {
