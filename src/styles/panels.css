@@ -4145,6 +4145,11 @@ button.sc-sync:hover > span {
   flex: 1;
   min-width: 0;
 }
+/* Straighten: a short degrees box beside Find tilt. */
+.pp-inline-actions > .pp-input-turn {
+  flex: 0 0 64px;
+  min-width: 0;
+}
 .pp-erase-swatches {
   display: inline-flex;
   gap: 2px;

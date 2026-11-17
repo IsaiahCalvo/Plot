@@ -25,7 +25,7 @@ export type ReplaceView = { readonly with: string; readonly matchCase: boolean; 
 export function replaceSectionHtml(view: ReplaceView, open: boolean): string {
   return `<div class="find-replace" data-find-replace ${open ? "" : "hidden"}>
       <div class="find-field find-with-field">${WITH_SVG}
-        <input type="text" class="find-input" data-find-with placeholder="Replace with" aria-label="Replace with" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${escapeHtml(view.with)}" />
+        <input type="text" class="find-input" data-find-with data-kind="text" placeholder="Replace with" aria-label="Replace with" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${escapeHtml(view.with)}" />
       </div>
       <div class="find-replace-bar">
         <button type="button" class="p-btn is-ghost find-opt" data-find-case aria-pressed="${view.matchCase}" data-tip="Only the same capitals: CAT6 doesn’t find cat6" data-tip-side="bottom">Match case</button>

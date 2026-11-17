@@ -14,7 +14,12 @@ import { clockDevices, clockProduct, isClockFace, isIpClock, isWireless, type Cl
  */
 
 const C = "clock";
-const GYM = /\b(gym|gymnasium|multipurpose|multi-purpose|locker|field ?house)\b/i;
+const GYM = /\b(gym|gymnasium|locker|field ?house)\b/i;
+/**
+ * A multipurpose room may or may not see ball play. EDC's Dover annex layout (job 175) hangs two plain Sapling 16 in
+ * clocks in its multipurpose room and buys no guard, so there a guard is a question for the designer, not a must.
+ */
+const MULTIPURPOSE = /\bmulti-?purpose\b/i;
 
 export function clockChecks(host: SystemHost): SystemFinding[] {
   const list = clockDevices(host);
@@ -33,8 +38,11 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
     if (/SMA-3R|rack/i.test(deviceField(m.device, "model"))) out.push(finding(C, "warn", "antenna", `Use the remote antenna on ${m.device.name}: a master in a rack or cabinet needs its antenna outside the metal.`, [m.device]));
   }
   for (const { device, role } of list) {
-    if (isClockFace(role) && role !== "cwg" && GYM.test(room(device)) && !/G\b|guard/i.test(`${deviceField(device, "model")} ${device.name}`)) {
+    const unguarded = isClockFace(role) && role !== "cwg" && !/G\b|guard/i.test(`${deviceField(device, "model")} ${device.name}`);
+    if (unguarded && GYM.test(room(device))) {
       out.push(finding(C, "fail", "guard", `Put a wire guard on ${device.name} in ${room(device)}: every gym clock needs one (Sapling SAG-1200). Use the CWG Block.`, [device]));
+    } else if (unguarded && MULTIPURPOSE.test(room(device))) {
+      out.push(finding(C, "info", "guard", `${device.name} hangs in ${room(device)}: if the room is used as a gym, put a wire guard on it (Sapling SAG-1200, the CWG Block).`, [device]));
     }
     if (role === "cw2" || role === "cp2") {
       const center = parseHeightIn(deviceField(device, "mountHeight"));

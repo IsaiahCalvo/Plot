@@ -8770,6 +8770,10 @@ installFind({
   onGo: goToFindHit,
   rooms: async (document) => new Map((await roomsForBlankLocations(document).catch(() => [])).map((item) => [item.deviceId, item.room])),
   planWords: planWordsOf,
+  say: (words, tone) => {
+    setStatus(words, tone);
+    render();
+  },
   send: (action, done) => panelAction.peek()?.(action, done, true),
   history: (direction) => (direction === "undo" ? undoStep() : redoStep()),
 });
