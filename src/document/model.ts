@@ -269,6 +269,7 @@ import {
   PatchingClashError,
   snapshotPatching,
   type PatchingClashResolution,
+  type PatchingCopyRow,
   type PatchingExcelRow,
   type PatchingField,
   type PatchingTableStyle,
@@ -312,6 +313,7 @@ import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import { withoutDanglingPanelNames } from "./panel-layout/dangling.ts";
+import { withTagRefsFollowing } from "./tag-refs.ts";
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
@@ -913,6 +915,8 @@ export type PlotAction =
       readonly resolutions?: readonly PatchingClashResolution[];
       readonly blocks?: Readonly<Record<string, string>>;
       readonly rooms?: AutoRooms;
+      /** The job's Excel cells as Plot last wrote them: the base copy for an Apply of that workbook. */
+      readonly baseline?: readonly PatchingCopyRow[];
     }
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
@@ -1685,7 +1689,8 @@ function withDevices(
     pruneDocument({
       ...document,
       project: { ...document.project, updatedAt: nowIso(now) },
-      devices,
+      // A Panel or switch that names a Device by tag follows a renamed tag (tag-refs.ts).
+      devices: withTagRefsFollowing(document.devices, devices),
       deviceDeleteMode: extra?.deviceDeleteMode ?? document.deviceDeleteMode,
     }),
   );
@@ -4145,6 +4150,7 @@ function applyActionCore(input: {
           resolutions: action.resolutions,
           blocks: action.blocks,
           rooms: autoRoomsFor(document, action.rooms),
+          ...(action.baseline ? { baseline: action.baseline } : {}),
         });
         const next = pruneDocument({
           ...document,

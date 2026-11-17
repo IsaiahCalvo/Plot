@@ -99,7 +99,9 @@ export const JOB_COMMANDS: Command[] = [
       // A full path writes there, as page render --png does (Rutgers gap 14); a name goes in the job folder (bughunt 24, left 3).
       const full = out !== undefined && path.isAbsolute(out);
       if (out !== undefined && !full && path.win32.isAbsolute(out)) throw new ArgsError(`"${out}" is a Windows path; give a file name, like Set.pdf, or a full path on this computer.`);
-      const name = out ?? plotFileName(job.document.project.name).replace(/\.plt$/i, ".pdf");
+      // Named for the PLT, as the desk names its download: two PLTs of one project in a job folder (a phase, an
+      // alternate) each keep their own set. By the project's name the second issue wrote over the first (bughunt nov17).
+      const name = out ?? path.basename(job.path).replace(/\.plt$/i, ".pdf");
       const pdfName = name.endsWith(".pdf") ? name : `${name}.pdf`;
       if (full) mkdirSync(path.dirname(pdfName), { recursive: true });
       const file = full ? path.resolve(pdfName) : resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), pdfName));

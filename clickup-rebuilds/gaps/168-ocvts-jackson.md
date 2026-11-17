@@ -22,3 +22,7 @@
 ## FIXED (KAL-606 hand-fix thread, Nov 16)
 
 3. Fixed: library A37, A33 (MT11, GRI 4400A, rim exit device with RX through an EPT-2, HES 9500) plus the existing handicap operator. The lock power supply's second output, set dry and triggered with the strike's, runs E1 (OP-D) to the operator's activate input and common, as A35 does on Daybright. Use it on doors 4 and 5. 5 still open (design call). Test: test/rebuild-gaps-168-operator.test.ts.
+
+## FIXED (KAL-606 hand-fix thread, round 4)
+
+5. Closed by Isaiah's ruling (Nov 15): "No Phase field on Devices." No code. Both phases are built in this contract, so all 7 doors stay New and all are bought. The gap asks only for a tag to split schedules and the BOM by, which the ruling rules out. If the drawing must say which doors are which phase, as EDC's design does, use what exists: a plan note (`plot sheet notes <job> B01 --add "Doors 1 and 2 are Phase 1. Doors 3 to 7 are Phase 2."`), or the phase in each door's Location (`device set <job> CR-1-01 --location "... (Phase 1)"`), which the schedules print. The agent guide says the same under "Phases".

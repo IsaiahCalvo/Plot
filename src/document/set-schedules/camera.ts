@@ -1,7 +1,7 @@
 import { floorLabel } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
-import type { Typical } from "../typicals.ts";
+import { partQty, type Typical } from "../typicals.ts";
 import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
 
@@ -203,7 +203,9 @@ function cameraHalf(subtitle: string): string {
 
 function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form: string; installation: string; maker: string; part: string; part1: string; part2: string; part3: string; inOut: string; home: string } {
   const typical = typicalOf(host, device);
-  const keyed = [...(typical?.parts ?? [])].sort((a, b) => a.key - b.key);
+  // A drawn row kept at qty 0 ("(not used)": the Ditek surge EDC's Verkada jobs never buy) is no part to install:
+  // the Bill of Materials leaves it off, so the schedule does too (bughunt nov17: Q1 listed DTK-MRJPOES).
+  const keyed = [...(typical?.parts ?? [])].filter((part) => partQty(part) > 0).sort((a, b) => a.key - b.key);
   const [first, second, third] = keyed;
   const mount = typical?.wiring?.parts.find((part) => part.kind === "mountKit");
   const words = `${typical?.title ?? ""} ${typical?.subtitle ?? ""} ${typical?.cableLabelRule ?? ""}`;

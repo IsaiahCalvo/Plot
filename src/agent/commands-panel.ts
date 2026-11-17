@@ -19,7 +19,10 @@ import { noLockSupplyWhy } from "./panel-lock-why.ts";
  */
 
 function typeOf(document: PlotDocument, build: PanelBuild): { type: string; sheet: string | null } {
-  const type = panelJob(document).types.find((item) => item.builds.includes(build));
+  // By the panel's id, not the build object: panelTypeSheet works the panel job out again for other hosts, so the
+  // one-entry cache hands back new builds and a second panel matched none (bughunt nov17: ACP-2-01 had no type).
+  const id = build.panel.device.id;
+  const type = panelJob(document).types.find((item) => item.builds.some((one) => one.panel.device.id === id));
   const letter = type?.letter ?? "";
   return { type: letter, sheet: letter ? panelTypeSheet(document, letter, (id) => typicalSheetOf(document, id)) : null };
 }

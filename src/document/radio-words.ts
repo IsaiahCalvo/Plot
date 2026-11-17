@@ -18,3 +18,6 @@ export function isRadioDevice(host: RadioHost, device: Device): boolean {
   const words = `${block?.name ?? ""} ${category?.name ?? ""} ${deviceField(device, "model")} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
   return RADIO_WORDS.test(words);
 }
+
+/** Where the far radio of a link has its cable end: its own PoE adapter beside it (job 151). The cable row's To. */
+export const FAR_RADIO_TO = "PoE Adapter at the Radio";
