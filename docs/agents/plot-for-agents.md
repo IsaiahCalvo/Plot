@@ -199,6 +199,8 @@ plot schedule set "Oak Ridge" cable --row C-1-01 --col Location --value "Corrido
 
 Panels: a Verkada AC42 (or AC12) takes up to four PIM400-485s (C2 doors, M4 gateways), all chained on Door 1's RS-485 (Reader 1 on the AC12). Wired doors then take Doors 2 to 4; a fifth PIM warns. The AC41 takes its PIMs on the AUX cassette. An AC62 or AC43 takes no PIM; `panel list` and `job issue` say so.
 
+A panel outside the closet: an ACP placed on a plan, on a floor with none of the job's closets, whose Location names a room that is no closet (`device add <job> --block ACP --sheet B01 --at 12,12.35 --location "C125 (assumed)"`), hangs there. Its room prints on H01, the Point Schedule, the Cable Schedule and the Enclosure Schedule; the riser draws it on its own floor as "To Door Controller ... serving (n) doors"; its doors' cables run to it. Give it its own CAT6 home (`device set <job> ACP-1-01 --cable A1`); Issue asks until it has one. On a floor that has a closet, a panel stays the closet's whatever its Location says; `device set <job> ACP-1-01 --closet none` takes it out.
+
 Wireless locks and radios need a Block of their own, and coverage needs a scaled plan:
 
 ```sh

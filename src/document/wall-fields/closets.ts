@@ -1,6 +1,6 @@
 import { floorsApart, floorText } from "../floor-label.ts";
 import { isOffJob, isWork } from "../device-status.ts";
-import { panelAtDoor } from "../panel-at-door.ts";
+import { panelOffCloset } from "../panel-at-door.ts";
 import { deviceField, findBlock, isIpDevice, type Device, type Stencil } from "../device.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import type { CableType } from "../cable-types.ts";
@@ -100,13 +100,13 @@ export function isSwitchDevice(stencil: Stencil, device: Device): boolean {
 }
 
 /** The cable codes a Device brings home, with counts: its own cable, else one CAT6 for an IP Device. */
-export function homeRunsOf(host: Pick<WallFieldHost, "stencil" | "cableTypes">, device: Device): { code: string; count: number }[] {
+export function homeRunsOf(host: Pick<WallFieldHost, "stencil" | "cableTypes" | "closets">, device: Device): { code: string; count: number }[] {
   const cable = device.cable;
   if (cable?.kind === "list" && cable.items.length > 0) {
     return cable.items.map((item) => ({ code: host.cableTypes.find((type) => type.id === item.cableTypeId)?.code ?? "", count: item.count })).filter((run) => run.code);
   }
   // An AC12 at its door takes its own CAT6 home like a camera (Berje Carteret, hub job 136 gap 4: none until --cable A1).
-  if (cable?.kind !== "none" && panelAtDoor(device)) return [{ code: "A1", count: 1 }];
+  if (cable?.kind !== "none" && panelOffCloset(host, device)) return [{ code: "A1", count: 1 }];
   return isIpDevice(host.stencil, device) ? [{ code: "A1", count: 1 }] : [];
 }
 
@@ -159,7 +159,7 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
   const drafts: Draft[] = model.map((c) => ({ key: c.id, name: modelClosetText(c, model), floor: c.buildingFloor, implicit: false, headEnds: [], field: [], ...(c.kind === "pole" || c.kind === "outdoor" ? { enclosure: c.kind } : {}) }));
   const byId = (id: string | undefined) => drafts.find((d) => d.key === id);
   // A panel that hangs at its door (an AC12, S21-3) is no closet gear: its CAT6 home run lands on the switch like a camera's.
-  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isOffJob(d) && !panelAtDoor(d)).sort(byTag)) {
+  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isOffJob(d) && !panelOffCloset(host, d)).sort(byTag)) {
     const room = closetKeyOf(roomOf(device, zones));
     // A panel whose Location says "IDF 1" hangs in its own building's IDF 1, not the first IDF 1 on the
     // campus: ACP-1-02 in Building B printed on G01 in Building C's closet (bughunt 15).
@@ -170,7 +170,7 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
     const home = device.homeClosetId ? byId(device.homeClosetId) : undefined;
     (home ?? byId(named?.id) ?? byId(homeOfDevice(host, device)?.closet.id))?.headEnds.push(device);
   }
-  for (const device of host.devices.filter((d) => (!isHeadEnd(host.stencil, d) || panelAtDoor(d)) && isWork(d) && homeRunsOf(host, d).length > 0).sort(byTag)) {
+  for (const device of host.devices.filter((d) => (!isHeadEnd(host.stencil, d) || panelOffCloset(host, d)) && isWork(d) && homeRunsOf(host, d).length > 0).sort(byTag)) {
     const home = homeOfDevice(host, device);
     const sw = device.patch.switch.trim().toLowerCase();
     const bySwitch = (home?.reason === "nearest" || home?.reason === "main") && sw ? drafts.find((d) => d.headEnds.some((h) => h.name.toLowerCase() === sw)) : undefined;

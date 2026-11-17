@@ -36,7 +36,7 @@ import { closetsOf } from "../links/types.ts";
 import { acrossLink, linkWords, wirelessLinks, type LinkHome } from "./riser-wireless.ts";
 import { closetsOf as wallClosetsOf, homeRunsOf, type WallFieldHost } from "../wall-fields/closets.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
-import { panelAtDoor } from "../panel-at-door.ts";
+import { panelOffCloset } from "../panel-at-door.ts";
 import { closetChoicesOf } from "../wall-fields/closet-choices.ts";
 import { linkWordsOf, wirelessLinkOf, type WirelessLink } from "../door-wireless-link.ts";
 
@@ -292,7 +292,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const fieldExpander = systemHead(host, device) === "be" && !expanderInCloset(device, home.closet);
     // An AC12 hangs over its door (panel-at-door.ts): it takes its CAT6 home like a camera, so it is a branch out
     // to the doors, not a box in the closet (Adelphi C05 drew 13 gate AC12s inside the Panel Room, job 40 gap 7).
-    const atDoor = isHeadEnd(host, device) && panelAtDoor(device);
+    const atDoor = isHeadEnd(host, device) && panelOffCloset(host, device);
     if ((isHeadEnd(host, device) || cell === "booster") && !fieldExpander && !atDoor) {
       if (cell === "booster") boosters.set(home.closet.id, [...(boosters.get(home.closet.id) ?? []), device]);
       const system = systemHead(host, device);
@@ -340,7 +340,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // A door on a controller at the door runs its cables a few feet to it, none to the closet: the controller's
     // branch counts it ("serving (2) doors"), as the Cable Schedule's "to the controller at the door" rows say.
     const doorPanel = system === "access" && !atDoor ? panelFor(host as unknown as SetScheduleHost, device) : undefined;
-    if (doorPanel && doorPanel.id !== device.id && panelAtDoor(doorPanel)) {
+    if (doorPanel && doorPanel.id !== device.id && panelOffCloset(host, doorPanel)) {
       doorsAt.set(doorPanel.id, [...(doorsAt.get(doorPanel.id) ?? []), device]);
       continue;
     }
@@ -390,7 +390,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // Analog phone links ride their own branch to the 66 block, named as such (Mt Vernon gap 7).
     const voice = isVoiceLink(bucket.devices[0]!);
     const n = bucket.devices.length;
-    const named = voice ? `To ${n === 1 ? "Phone Link" : "Phone Links"} (Typ. of ${n}):` : panelAtDoor(bucket.devices[0]!) && isHeadEnd(host, bucket.devices[0]!) ? `To ${n === 1 ? "Door Controller" : "Door Controllers"} (Typ. of ${n}):` : groupHead(host, bucket.devices);
+    const named = voice ? `To ${n === 1 ? "Phone Link" : "Phone Links"} (Typ. of ${n}):` : panelOffCloset(host, bucket.devices[0]!) && isHeadEnd(host, bucket.devices[0]!) ? `To ${n === 1 ? "Door Controller" : "Door Controllers"} (Typ. of ${n}):` : groupHead(host, bucket.devices);
     const head = loop ? zoneHead(loop.zone, bucket.devices) : isWork(bucket.devices[0]!) ? named : named.replace(/^To /, `To ${NOT_WORK_WORD[statusOf(bucket.devices[0]!)] ?? "Existing"} `);
     // A zone mixes kinds (horns, speakers, volume controls): each kind's tags run on their own, "HRN-1-01 thru HRN-1-13, SPK-1-01".
     const locks = bucket.devices.reduce((sum, device) => sum + (served.get(device.id) ?? 0), 0);
@@ -606,7 +606,7 @@ function switchBound(host: RiserHost, deviceId: string): CableItem[] {
   const device = (host.devices as readonly Device[]).find((item) => item.id === deviceId);
   if (!device) return [];
   // A controller at its door takes its own CAT6 home to the switch: none of its cables land on a panel.
-  const panel = new Set(isHeadEnd(host, device) && panelAtDoor(device) ? [] : panelBound(host, device).map((item) => item.cableTypeId));
+  const panel = new Set(isHeadEnd(host, device) && panelOffCloset(host, device) ? [] : panelBound(host, device).map((item) => item.cableTypeId));
   return homeBound(host, device, specItems(device.cable)).filter((item) => !panel.has(item.cableTypeId) && patched(findCableType(host.cableTypes, item.cableTypeId)?.code ?? ""));
 }
 
