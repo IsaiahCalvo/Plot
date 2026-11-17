@@ -127,9 +127,12 @@ function kindRow(document: PlotDocument, closet: Closet, who: string, edit: bool
 function placeRow(document: PlotDocument, closet: Closet, who: string, edit: boolean): string {
   const raw = (document.closets ?? []).find((item) => item.id === closet.id);
   const marked = raw?.verify === true;
-  if (!marked && raw && closetSpotsOf(raw).length > 0) return "";
-  const options = [["no", "Known"], ["yes", "Not known yet (verify in field)"]].map(([value, words]) => `<option value="${value}" ${(value === "yes") === marked ? "selected" : ""}>${esc(words!)}</option>`).join("");
-  const hint = marked ? `<p class="ty-hint clo-inside-hint">The riser says verify in field, and its cables print TBD for length until a plan shows it.</p>` : "";
+  // A room that is a guess (EDC's "Assumption Per Seo", Amity Bethany): it may stand on a plan, so the row stays.
+  const assumed = !marked && raw?.assumed === true;
+  if (!marked && !assumed && raw && closetSpotsOf(raw).length > 0) return "";
+  const now = marked ? "yes" : assumed ? "assumed" : "no";
+  const options = [["no", "Known"], ["assumed", "Assumed: the room is a guess"], ["yes", "Not known yet (verify in field)"]].map(([value, words]) => `<option value="${value}" ${value === now ? "selected" : ""}>${esc(words!)}</option>`).join("");
+  const hint = marked ? `<p class="ty-hint clo-inside-hint">The riser says verify in field, and its cables print TBD for length until a plan shows it.</p>` : assumed ? `<p class="ty-hint clo-inside-hint">The riser says assumed, and the Pending RFI Log asks to confirm the room.</p>` : "";
   return `<div class="clo-row"><span class="clo-cap">Place</span><span class="pp-select"><select ${who} data-cl-field="verify" data-cl-key="${esc(closet.id)}-verify" aria-label="Whether this closet's place is known" ${edit ? "" : "disabled"}>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></div>${hint}`;
 }
 

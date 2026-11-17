@@ -622,8 +622,24 @@ export function drawingList(host: FrontHost): DrawingList {
     marks: issues.map((issue) => issue.sheetIds.includes(sheet.id)),
   }));
   const attached = attachmentsOf(frontOf(host)).map((item): ListRow => ({ number: ATTACHED_WORD, title: item.title, marks: issues.map(() => false), attached: true }));
-  const rfis = [...rfisOf(frontOf(host)), ...spotRfis(host.devices)];
+  const rfis = [...rfisOf(frontOf(host)), ...closetRfis(host.closets ?? []), ...spotRfis(host.devices)];
   return { issues, rows: [...rows, ...attached], jobNumber: frontOf(host).jobNumber.trim(), ...(rfis.length ? { rfis } : {}) };
+}
+
+/**
+ * The Pending RFI Log's rows for closets whose room nobody has confirmed (KAL-714, Amity, blind test 04). EDC's LENS
+ * layouts mark "MDF/IDF (Assumption Per Seo) Rm: Tel/Data" at Bethany and "MDF/IDF (Location Unknown) Not on Map"
+ * at Orange, and the Orange notes ask "Where is the location of the MDF or IDF where the Head-end and UPS will be
+ * installed?". One row per closet marked assumed or verify in field, before the Devices' rows.
+ */
+export function closetRfis(closets: NonNullable<FrontHost["closets"]>): PendingRfi[] {
+  return closets.flatMap((closet): PendingRfi[] => {
+    const name = [closet.name, closet.building?.trim()].filter(Boolean).join(", ");
+    const room = closet.room.trim();
+    if (closet.verify) return [{ gc: "", se: "", description: `Name the room for ${name}: the room is not known yet.`.slice(0, 200) }];
+    if (closet.assumed) return [{ gc: "", se: "", description: `Confirm the room of ${name}${room ? ` (${room})` : ""}: it is placed on a guess.`.slice(0, 200) }];
+    return [];
+  });
 }
 
 /**

@@ -111,9 +111,11 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       return {
         closets: closets.map((item) => {
           if (item.id !== action.closetId) return item;
-          const { verify, ...next } = { ...item, ...action.patch, ...(name ? { name } : {}) };
-          // "Verify in field" is there or it is not: switched off, the closet is saved without the key.
-          return verify === true ? { ...next, verify } : next;
+          const { verify, assumed, ...next } = { ...item, ...action.patch, ...(name ? { name } : {}) };
+          // "Verify in field" and "assumed" are there or not: switched off, the closet is saved without the key.
+          // One rules out the other: a room that is a guess is not unknown (KAL-714).
+          const known = "verify" in action.patch && action.patch.verify === true ? "verify" : "assumed" in action.patch && action.patch.assumed === true ? "assumed" : verify === true ? "verify" : assumed === true ? "assumed" : null;
+          return known === "verify" ? { ...next, verify: true as const } : known === "assumed" ? { ...next, assumed: true as const } : next;
         }),
       };
     }
