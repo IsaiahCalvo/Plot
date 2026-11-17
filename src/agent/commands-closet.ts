@@ -334,7 +334,9 @@ export const CLOSET_COMMANDS: Command[] = [
         const dodge = clear ? { label: { xIn: clear.x - size.widthIn / 2, yIn: clear.y - size.heightIn / 2 } } : {};
         return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at, ...only, ...label, ...dodge, ...riserFlag }];
       };
-      return write(ctx, args, place);
+      // --label here is where the words stand, not the undo step's name: the reply's label read "27.44,13.0" (Amity,
+      // blind test round 4 gap 7).
+      return write(ctx, { ...args, flags: new Map([...args.flags].filter(([name]) => name !== "label")) }, place);
     },
   },
   {

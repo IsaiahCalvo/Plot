@@ -119,6 +119,14 @@ export function findClosetRef(document: PlotDocument, ref: string, near?: { read
   const partial = full.length || !where ? [] : closets.filter((closet) => norm(closet.name) === namePart && norm(closet.building ?? "").includes(where));
   const named = full.length ? full : partial.length ? partial : closets.filter((closet) => norm(closet.name) === want || (closet.room !== "" && norm(closet.room) === want));
   if (named.length === 1) return named[0]!;
+  // gear list names a closet with its room, "MDF (403), Bethany Campus", and gear add takes it: so does every closet
+  // command (Amity, blind test round 4 gap 7: closet spot said "There is no closet").
+  const roomed = named.length ? null : /^(.*?)\s*\(([^()]+)\)\s*(?:,(.*))?$/.exec(ref.trim());
+  if (roomed) {
+    const [, name, room, building] = roomed;
+    const hits = closets.filter((closet) => norm(closet.name) === norm(name!) && norm(closet.room) === norm(room!) && (!building?.trim() || norm(closet.building ?? "").includes(norm(building))));
+    if (hits.length === 1) return hits[0]!;
+  }
   const buildings = [...new Set((near?.buildings ?? []).map(norm))];
   const here = buildings.length === 1 ? named.filter((closet) => norm(closet.building ?? "") === buildings[0]) : [];
   if (here.length === 1) return here[0]!;
