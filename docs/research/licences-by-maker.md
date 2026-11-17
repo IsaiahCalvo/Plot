@@ -39,8 +39,8 @@ Verkada SKUs: [LIC-AX-3Y](https://www.bhphotovideo.com/c/product/1844880-REG/ver
 
 ### i-PRO Video Insight (IPSVC-UL)
 
-- Rule kept: a non-Verkada camera added to an existing Video Insight server buys one IPSVC-UL (Bedminster gap 4).
-- The NVR-RL-2 datasheet says "VI Server Activation Included" and names no camera licences ([datasheet](https://assets.i-pro.com/m/5fdfb357c70c7015/original/NVR-RL-2-176TB-240TB.pdf)). **Open:** whether a new VI server (Calvary's "VI Server 4") includes its cameras. Plot does not buy for it today; no EDC calc in the repo settles it.
+- **Changed 2026-11-17:** a third-party camera on a Video Insight server buys one IPSVC-UL; an i-PRO or ADVIDIA camera buys none. i-PRO: "With VideoInsight VMS, there are no camera license fees when using i-PRO and Advidia cameras" ([VMS Solution](https://i-pro.com/products_and_solutions/us-en/surveillance/products/video-management-software/vms-solution)). It was every non-Verkada camera (Bedminster gap 4, whose 16 were i-PRO).
+- The NVR-RL-2 datasheet says "VI Server Activation Included" and names no camera licences ([datasheet](https://assets.i-pro.com/m/5fdfb357c70c7015/original/NVR-RL-2-176TB-240TB.pdf)). Settled: new server or old, the camera's maker decides, as above (rule-evidence-audit.md).
 
 ### ButterflyMX
 

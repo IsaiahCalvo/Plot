@@ -51,8 +51,8 @@ const LIC = {
   // gap 2). Brivo sells it through dealers by quote and publishes no part number, so the row names it in words.
   brivo: { part: "Brivo Access Door", description: "Brivo Access Cloud Subscription, per Door (term and tier per Brivo quote)", maker: "Brivo" },
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
-  // A camera added to an existing Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
-  // hub job 141 gap 4: typed by hand as "confirm part"). IPSVC-UL is i-PRO's single camera license and maintenance for Video Insight.
+  // A third-party camera on a Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
+  // hub job 141 gap 4: typed by hand as "confirm part"); an i-PRO or ADVIDIA camera comes with its own (licenseLines).
   // Eagle Eye Cloud VMS, one PR1 30-day licence per camera (Brandywine, hub job 160 gap 1: 38 domes buy 38). Eagle Eye:
   // "All subscriptions are priced per camera"; PR1 records the preview stream to the cloud, D30 keeps 30 days (AN045, een.com).
   // The SKU names the term in months, so a 3-year job buys EN-PR1-D30-36 and a 5-year one EN-PR1-D30-60.
@@ -66,7 +66,7 @@ const LIC = {
   // ButterflyMX bills its software a property a year, priced by units or employees (butterflymx.com/cost, read 2026-11-16);
   // EDC's River Edge calc buys one "Commercial Intercom Software, 9-15 suites, 1 year" line (hub job 2 gap 20). No dealer SKU.
   butterflyMx: { part: "Commercial Intercom Software", description: "ButterflyMX Commercial Intercom Software, per property, 1 year (tier by suites per ButterflyMX quote)", maker: "ButterflyMX" },
-  videoInsight: { part: "IPSVC-UL", description: "Video Insight Single Camera License and Maintenance, on the existing Video Insight server", maker: "i-PRO" },
+  videoInsight: { part: "IPSVC-UL", description: "Video Insight Single Camera License and Maintenance, for a third-party camera on the Video Insight server", maker: "i-PRO" },
 } as const satisfies Record<string, License>;
 
 /** Door licenses a MonitorCast board comes with, by its part (i-PRO's own words on EDC's calcs). */
@@ -238,12 +238,15 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     if (!typedLine(at(LIC.camera).part)) add(at(LIC.camera), device, "CC", "Video");
   }
   // Cameras that record to a Video Insight server: the job says so on a closet's contents, a gear edit (the NVR's model)
-  // or a Device's words. Each non-Verkada camera EDC buys takes one camera license; a typed line stands.
+  // or a Device's words. Each third-party camera EDC buys takes one camera license; a typed line stands. An i-PRO or
+  // ADVIDIA camera takes none, on a new server or an old one: "With VideoInsight VMS, there are no camera license fees
+  // when using i-PRO and Advidia cameras" (i-pro.com, VMS Solution, read 2026-11-17; rule-evidence-audit.md).
   if (videoInsightJob(host) && !typedParts.has(LIC.videoInsight.part)) {
     for (const device of devices) {
       if (blockOf(host, device)?.categoryId !== "cameras" || isOwnerFurnished(device) || isExisting(device)) continue;
       const typical = typicalOf(host, device);
       if (typical?.parts.some((part) => isVerkada(part.maker)) || /verkada/i.test(deviceField(device, "model"))) continue;
+      if (viLicensedCamera(typical?.parts ?? [], deviceField(device, "model"))) continue;
       add(LIC.videoInsight, device, typical ? typicalCode(typical) : "", "Video");
     }
   }
@@ -340,6 +343,13 @@ function eagleEyeCamera(parts: readonly { readonly maker: string; readonly byOth
   if (/^\s*EN-[A-Z]{2,6}-/i.test(model)) return true;
   if (model.trim()) return false;
   return parts.some((part) => /eagle ?eye/i.test(part.maker) && !part.byOthers);
+}
+
+/** An i-PRO (Panasonic) or ADVIDIA camera, which comes with its Video Insight license: by its typed model, else its Typical's camera. */
+function viLicensedCamera(parts: readonly { readonly maker: string; readonly partNumber: string; readonly description?: string; readonly byOthers?: boolean }[], model: string): boolean {
+  const own = /i-?pro|panasonic|advidia/i;
+  if (model.trim()) return /^\s*WV-/i.test(model) || own.test(model);
+  return parts.some((part) => own.test(part.maker) && !part.byOthers && (/^WV-/i.test(part.partNumber.trim()) || /camera/i.test(part.description ?? "")));
 }
 
 /** The job records to a Video Insight server: a closet's contents, a gear edit or a Device's words name it. */
