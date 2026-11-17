@@ -57,6 +57,8 @@ _Avoid_: project number, proposal number, quote number, contract number, APP col
 
 **Viewport**: the drawing window inside the title-block frame. The Underlay, placed Devices, Shapes, Markers, and text boxes sit here. Double-click in to work them. Double-click outside to work the title block on the Sheet. What sits on the plan belongs inside it: a Device, Shape or Marker is always held whole inside the frame, never cut by it.
 
+**Floor area** (code: FloorArea, `Sheet.floorAreas`): a box on a plan Sheet's Viewport that shows another floor, or another Building, than the Sheet's, for a source page with several floor plans on it (EDC keeps one Sheet per page). A Device in it takes its floor and Building; outside every area a Device takes the Sheet's. A Sheet with no areas is one floor.
+
 **Move plan**: slide the Viewport's contents inside the frame. Every unlocked Layer moves together, the Underlay and the work on it. A locked Layer stays: Lock plan (the Underlay's Layer lock) keeps the PDF still while the work moves, and locking the work lines a replaced plan up under it.
 
 **Location** (code: Zone): a named room on the plan, found by one click inside Walls or Zone dividers. Its name is the Location a Device inside it shows on the Schedules.
