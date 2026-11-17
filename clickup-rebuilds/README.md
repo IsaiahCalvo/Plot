@@ -454,3 +454,6 @@ Checked and left (raster plans or no plan; Ladacin paging and Haledon Municipal 
 
 ## Job 169 (added 2026-11-15, finished 2026-11-17)
 169. Black Horse Pike / Timber Creek Regional HS off-air cellular repeater (86ab4kr7z) - folder 169-black-horse-pike, job "Black Horse Pike Timber Creek", gaps/169-black-horse-pike.md. EDC's WilsonPro design page (Rev A): 3 WilsonPro 4330 + 1 1300 head ends with 2 donors each, 27 domes, 10 low-profile domes, 4 wall panels, 28 -7 dB taps on two floor Sheets plus a roof aerial; Typicals rebuilt by the chain library M7 -> 103 -> 106 -> 169; 16 Pages, 45 Devices; check fails on "No voltage" on the tap antennas only.
+
+## Job 170 (added 2026-11-17, KAL-699)
+170. Mount Holly schools, Trove to Verkada access control at Brainerd, Folwell and Holbein (86adbfff3) - folder 170-mt-holly, job "Mt Holly Schools", gaps/170-mt-holly.md. EDC's 3-page design (one school a page) and three labor calcs: one building per school with tags restarting per building, 46 takeover AD34 doors (35 rim strike, 9 exit device on its own supply, 2 maglock; 3 garage doors on Sure-Fi links), 3 AC62 + 6 AC42 in 6 existing Trove closets; BOM matches the calcs after hand fixes; 29 Pages, check fails on one false "no length" item (gap 3).
