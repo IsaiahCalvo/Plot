@@ -99,7 +99,7 @@ export function matchTagCase<Row extends { readonly tag: string }>(rows: readonl
   });
 }
 
-export function firstRowPerTag<Row extends { readonly tag: string }>(rows: readonly Row[]): { rows: Row[]; skipped: SkippedRow[] } {
+export function firstRowPerTag<Row extends { readonly tag: string }>(rows: readonly Row[], placeOf: (row: Row) => string = () => ""): { rows: Row[]; skipped: SkippedRow[] } {
   const seen = new Set<string>();
   const kept: Row[] = [];
   const skipped: SkippedRow[] = [];
@@ -108,11 +108,13 @@ export function firstRowPerTag<Row extends { readonly tag: string }>(rows: reado
     if (tag.length === 0) {
       continue;
     }
-    if (seen.has(tag)) {
+    // A tag on two rows of two Buildings is two Devices: tags restart in each Building (campus bughunt, Nov 17).
+    const key = `${placeOf(row).trim().toUpperCase()}|${tag}`;
+    if (seen.has(key)) {
       skipped.push({ tag, reason: "duplicate", why: "This tag is in the file twice. Plot used the first row." });
       continue;
     }
-    seen.add(tag);
+    seen.add(key);
     kept.push({ ...row, tag });
   }
   return { rows: kept, skipped };
@@ -129,6 +131,7 @@ export function sharedTags(devices: readonly { readonly name: string }[]): Set<s
   return shared;
 }
 
-export function sharedTagSkip(tag: string): SkippedRow {
+export function sharedTagSkip(tag: string, byBuilding = false): SkippedRow {
+  if (byBuilding) return { tag, reason: "two-buildings", why: "Two buildings both have this tag, and the row's Building cell names neither. Type its Building as the export wrote it, or change it in Plot." };
   return { tag, reason: "two-buildings", why: "Two buildings both have this tag, so Plot can't tell which one the row means. Change it in Plot." };
 }
