@@ -3,6 +3,7 @@ import { deviceField } from "../device.ts";
 import { fireAlarmWords, releasesOnFire } from "../typical-gen/lock-fail.ts";
 import type { Landing, PanelBuild, PlacedSupply } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
+import { rowKeys } from "../tables/spec.ts";
 import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
 import { lockText } from "./draw-tables.ts";
 
@@ -146,17 +147,33 @@ export function distributionRows(builds: readonly PanelBuild[], detail: DetailOf
   );
 }
 
+/** Each H01 table's columns as the Board grid's keys (tables/board.ts), in print order. */
+export const BOARD_KEYS = ["location", "enclosure", "name", "part", "detail", "poweredBy", "output", "address", "notes"] as const;
+export const SUPPLY_KEYS = ["location", "enclosure", "name", "part", "detail", "voltage", "fire", "settings", "notes"] as const;
+export const DISTRIBUTION_KEYS = ["location", "enclosure", "name", "part", "detail", "poweredBy", "fire", "settings", "notes"] as const;
+
+type RowsOf = (builds: readonly PanelBuild[], detail: DetailOf) => string[][];
+
+/** Each row's panel, one build at a time, as the Board grid reads them. */
+function panelsOf(builds: readonly PanelBuild[], detail: DetailOf, rows: RowsOf): string[][] {
+  return builds.flatMap((build) => rows([build], detail).map(() => [build.panel.device.id]));
+}
+
 /** The three H01 tables, Schneider's order. */
 export function h01Tables(builds: readonly PanelBuild[], detail: DetailOf): Table[] {
   // A job with no distribution board (every Verkada job) leaves its table out
   // rather than printing an empty header row (bughunt 4).
   const distribution = distributionRows(builds, detail);
   const supply = supplyRows(builds, detail);
+  const board = boardRows(builds, detail);
   const fireCol = SUPPLY_HEAD.indexOf("Fire Alarm Tie-In");
   const foot = supply.some((row) => row[fireCol] === "Yes") ? "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes." : undefined;
+  // The Board grid's row keys, as tables/board.ts makes them: by board name, the three tables in a row.
+  const keys = rowKeys([...board, ...supply, ...distribution].map((row) => ({ first: `board:${row[2] ?? ""}` })));
+  const cells = (from: number, count: number, names: readonly string[], rows: RowsOf) => ({ kind: "board", keys: names, rows: keys.slice(from, from + count), devices: panelsOf(builds, detail, rows) });
   return [
-    { title: "Access Control System Board Schedule", head: [...BOARD_HEAD], rows: boardRows(builds, detail), tableRef: "table:board" },
-    { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supply, ...(foot ? { foot } : {}), tableRef: "table:board" },
-    ...(distribution.length > 0 ? [{ title: "Power Distribution Board Schedule", head: [...DISTRIBUTION_HEAD], rows: distribution, tableRef: "table:board" }] : []),
+    { title: "Access Control System Board Schedule", head: [...BOARD_HEAD], rows: board, tableRef: "table:board", cells: cells(0, board.length, BOARD_KEYS, boardRows) },
+    { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supply, ...(foot ? { foot } : {}), tableRef: "table:board", cells: cells(board.length, supply.length, SUPPLY_KEYS, supplyRows) },
+    ...(distribution.length > 0 ? [{ title: "Power Distribution Board Schedule", head: [...DISTRIBUTION_HEAD], rows: distribution, tableRef: "table:board", cells: cells(board.length + supply.length, distribution.length, DISTRIBUTION_KEYS, distributionRows) }] : []),
   ];
 }

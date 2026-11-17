@@ -108,7 +108,49 @@ export interface Table {
   readonly rowRefs?: readonly ({ readonly ref: string; readonly label: string; readonly shows?: readonly string[] } | null)[];
   /** With no row refs, the table a double-click on it opens ("table:<schedule kind>"). */
   readonly tableRef?: string;
+  /** What each printed cell is in the table's grid, so a double-click types in it or says where it comes from. */
+  readonly cells?: TableCells;
 }
+
+/**
+ * A printed table's cells, mapped to its grid (Isaiah, 2026-11-16: a double-click on G01 slid the Enclosure
+ * table up from below; he wanted to type where he clicked). Never printed.
+ */
+export interface TableCells {
+  /** The grid the rows are ("enclosure", "board", "termination"); blank when no grid holds them (Power Budget). */
+  readonly kind: string;
+  /** Per printed column, the grid column's key (tables/*.ts); blank for a column the grid has none for. */
+  readonly keys: readonly string[];
+  /** Per row, the grid row's key; a row with a row ref is keyed by its Device. */
+  readonly rows?: readonly string[];
+  /** Per row, the Devices behind it, when the row has no row ref. */
+  readonly devices?: readonly (readonly string[])[];
+  /** Where the words come from, for a table no grid holds. */
+  readonly why?: string;
+}
+
+/** One printed row's cells, in the drawing's inches: the desk finds the cell under a double-click from these. */
+export interface DrawnCells {
+  readonly kind: string;
+  readonly key: string;
+  readonly devices: readonly string[];
+  readonly keys: readonly string[];
+  readonly heads: readonly string[];
+  readonly texts: readonly string[];
+  readonly lefts: readonly number[];
+  readonly widths: readonly number[];
+  readonly typePt: number;
+  readonly why?: string;
+  /** The row's place in its grid, when the drawing has no key for it (the Enclosure Schedule prints the grid's rows in order). */
+  readonly row?: number;
+  /** True when the row has no spot of its own (a door row has one), so the desk draws one. */
+  readonly spot: boolean;
+}
+
+/** A row's cells riding the drawing's hits, under a ref the desk's other hits never read. */
+export type CellHit = DrawingHit & { readonly cells: DrawnCells };
+
+export const isCellHit = (hit: DrawingHit): hit is CellHit => "cells" in hit && hit.ref.startsWith("cells:");
 
 /** Schneider's schedule rows measure 11.25 pt; Plot's 8.5 pt words need 11.5 pt. */
 export const ROW_IN = 0.16;
@@ -158,6 +200,7 @@ export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: 
     const hit = table.rowRefs?.[index];
     if (hit) ink.hit(x, top + index * ROW_IN, total, ROW_IN, hit.ref, hit.label, hit.shows);
   });
+  if (table.cells) cellHits(ink, x, top, table, widths);
   for (const cells of table.rows) {
     cx = x;
     cells.forEach((cell, i) => {
@@ -176,4 +219,20 @@ export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: 
   if (table.tableRef && !table.rowRefs) ink.hit(x, y, total, top - y, table.tableRef, table.title);
   if (table.foot) top = ink.para(x, top + 0.04, table.foot, Math.max(total, 4), PT.small) + 0.08;
   return top;
+}
+
+/** A hit per printed row with its cells (`TableCells`), over the table's own hit. */
+function cellHits(ink: Ink, x: number, top: number, table: Table, widths: readonly number[]): void {
+  const cells = table.cells!;
+  const total = widths.reduce((s, w) => s + w, 0);
+  const lefts = widths.map((_, i) => x + widths.slice(0, i).reduce((s, w) => s + w, 0));
+  table.rows.forEach((row, index) => {
+    const ref = table.rowRefs?.[index];
+    const own = ref?.ref.startsWith("device:") ? ref.ref.slice("device:".length) : "";
+    const key = cells.rows?.[index] ?? own;
+    const devices = own ? [own] : [...(cells.devices?.[index] ?? [])];
+    const drawn: DrawnCells = { kind: cells.kind, key, devices, keys: cells.keys, heads: table.head, texts: row, lefts, widths, typePt: PT.body, spot: !ref, ...(cells.why ? { why: cells.why } : {}) };
+    const hit: CellHit = { x, y: top + index * ROW_IN, w: total, h: ROW_IN, ref: `cells:${cells.kind}`, label: row.find((cell) => cell.trim()) ?? table.title, cells: drawn };
+    ink.hits.push(hit);
+  });
 }

@@ -2,7 +2,7 @@ import { floorLabel } from "../floor-label.ts";
 import { isExisting } from "../device-status.ts";
 import { deviceField } from "../device.ts";
 import type { Drawing } from "../typical-gen/geometry.ts";
-import { FACE, GRID, Ink, widthOf } from "../panel-layout/draw-kit.ts";
+import { FACE, GRID, Ink, widthOf, type CellHit } from "../panel-layout/draw-kit.ts";
 import { SCHEDULE_LEFT_IN11, SCHEDULE_TABLE_TOP_IN11, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT11 } from "../schedule-title.ts";
 import { ENCLOSURE_SCHEDULE_PT } from "../paper-tokens.ts";
 import type { ClosetGear, GearItem } from "../wall-fields/gear.ts";
@@ -86,6 +86,9 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layou
   return rows;
 }
 
+/** The Enclosure grid's column keys (tables/enclosure.ts), in print order. */
+const ENCLOSURE_KEYS = ["floor", "location", "name", "description", "partNumber", "panelType", "drawing", "notes"] as const;
+
 /** Laid out in 11x17 inches and points (placed at `PAGE_DRAWING_SCALE`): Schneider's G01 rows of 11.25 pt, a two-line header of 22.5 pt, 8.26 pt words. */
 const ROW = 11.25 / 72;
 const HEAD = 22.5 / 72;
@@ -136,5 +139,13 @@ export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: numbe
   // The title and table, one double-click target that opens the Enclosure table (the one double-click rule).
   const titleTop = SCHEDULE_TITLE_BASELINE_IN11 - 0.2;
   const hits = [{ x: x0, y: titleTop, w: total, h: y - titleTop, ref: "table:enclosure", label: "Enclosure Schedule" }];
+  // Over it, a hit per row with its cells: a double-click on a cell says where its words come from (schedule-inline.ts).
+  const heads = ENCLOSURE_HEAD.map((head) => head.join(" "));
+  const lefts = xs.slice(0, -1);
+  const rowHits = rows.map((r, n): CellHit => ({
+    x: x0, y: top + HEAD + ROW * n, w: total, h: ROW, ref: "cells:enclosure", label: r.name || r.location,
+    cells: { kind: "enclosure", key: "", row: n, devices: [], keys: ENCLOSURE_KEYS, heads, texts: cells(r), lefts, widths, typePt: BODY_PT, spot: true },
+  }));
+  hits.push(...rowHits);
   return { width: w, height: h, prims: ink.prims, face: FACE, hits };
 }

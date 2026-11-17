@@ -25,8 +25,11 @@ export function closeInlineCell(commit = true): void {
 /** The schedule SVG under the pointer, inside this desk. */
 function scheduleSvgAt(desk: HTMLElement, x: number, y: number): SVGSVGElement | null {
   for (const node of document.elementsFromPoint(x, y)) {
-    // A schedule Page, or a G Page whose short schedules print under its Enclosure Schedule: the row hits' own SVG.
-    const svg = node instanceof SVGElement && node.matches("rect.ds-hit[data-row-schedule]") ? node.ownerSVGElement : null;
+    // His own Shapes and Notes on top win, as the double-click rule has it (desk.ts, generatedHitAt).
+    if (desk.contains(node) && node.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return null;
+    // A schedule Page, a G Page with its Enclosure Schedule and the schedules under it, an H Page's tables: the hits' own SVG.
+    // A door row on an H Page is the door's own spot (data-open-device); the cell under it is found by the model.
+    const svg = node instanceof SVGElement && node.matches("rect.ds-hit") ? node.ownerSVGElement : null;
     if (svg && desk.contains(svg)) return svg;
   }
   return null;
@@ -74,7 +77,7 @@ function reopen(desk: HTMLElement, sheet: Sheet, cell: PrintedCell, pick: (doc: 
   const key = { kind: cell.row.kind, rowKey: cell.row.rowKey, column: cell.column.key };
   window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
     const doc = currentDocument.peek()?.();
-    const svg = desk.querySelector<SVGRectElement>("rect.ds-hit[data-row-schedule]")?.ownerSVGElement ?? null;
+    const svg = desk.querySelector<SVGRectElement>("rect.ds-hit")?.ownerSVGElement ?? null;
     if (!doc || !svg || open) return;
     const live = sheet.id ? doc.sections.flatMap((one) => one.sheets).find((one) => one.id === sheet.id) : undefined;
     if (!live) return;
