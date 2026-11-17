@@ -16,12 +16,12 @@ export const GENERAL_NOTES_WIDTH_IN = 6.4;
  * as it is now, and follows the riser when its Sheets renumber. Before there
  * is a riser it prints "See the riser for ...".
  */
-import { RISER_NOTE } from "./note-refs.ts";
+import { HOME_RUN_NOTE, RISER_NOTE } from "./note-refs.ts";
 export { RISER_NOTE };
 
 export function generalNoteTexts(_document?: PlotLike): string[] {
   return [
-    "Home run each cable to the closet the Cable Schedule names for it. Label both ends with the cable tag.",
+    HOME_RUN_NOTE,
     "Mount each device at the height its typical detail shows, unless noted otherwise.",
     RISER_NOTE,
   ];

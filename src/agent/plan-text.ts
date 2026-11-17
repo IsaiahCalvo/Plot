@@ -105,7 +105,8 @@ function joinRuns(runs: Run[]): PlanLine[] {
 export type PlanStroke = { color: string; width: number; dash?: number[]; inPlaced?: true; clip?: Clip; points: [number, number][] };
 
 type OpList = { fnArray: number[]; argsArray: unknown[][] };
-type OpPage = PdfPage & { getOperatorList(): Promise<OpList> };
+type PdfObjs = { get(id: string, callback: (data: unknown) => void): void };
+type OpPage = PdfPage & { getOperatorList(): Promise<OpList>; objs: PdfObjs; commonObjs: PdfObjs };
 type Mat = [number, number, number, number, number, number];
 const times = (m: Mat, n: Mat): Mat => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 // pdf.js's operator numbers (OPS) and its path codes (DrawOPS), version 5.
@@ -138,14 +139,46 @@ const FILLS = new Set([22, 23, 24, 25, 26, 27]);
 /** A filled shape (an arrowhead, a solid symbol): its fill color and corners. */
 export type PlanFill = { color: string; inPlaced?: true; clip?: Clip; points: [number, number][] };
 
-/** A picture on the page (a photo, a scanned plan): its box in points from the top left. */
-export type PlanImage = { x: number; y: number; w: number; h: number };
+/**
+ * A picture's decoded pixels, as pdf.js gives them: `kind` 1 is one bit per pixel (grey, rows padded to a byte),
+ * 2 is RGB and 3 is RGBA. `m` maps the picture's unit square to page points (row 0 at v = 1).
+ */
+export type PlanImagePixels = { readonly width: number; readonly height: number; readonly kind: number; readonly data: Uint8Array | Uint8ClampedArray; readonly m: readonly number[] };
+
+/** A picture on the page (a photo, a scanned plan): its box in points from the top left, and its pixels when asked for. */
+export type PlanImage = { x: number; y: number; w: number; h: number; pixels?: PlanImagePixels };
+
+/** How long to wait for pdf.js to decode one picture before taking its box alone. */
+const DECODE_WAIT_MS = 10_000;
+
+/** A picture's decoded pixels from pdf.js, or null when it gives none (no raw data, or it takes too long). */
+function decodedImage(page: OpPage, arg: unknown, m: Mat): Promise<PlanImagePixels | null> {
+  const take = (data: unknown): PlanImagePixels | null => {
+    const img = data as { width?: number; height?: number; kind?: number; data?: Uint8Array | Uint8ClampedArray } | null;
+    if (!img || !img.width || !img.height || !img.data || ![1, 2, 3].includes(img.kind ?? 0)) return null;
+    return { width: img.width, height: img.height, kind: img.kind!, data: img.data, m: [...m] };
+  };
+  if (typeof arg !== "string") return Promise.resolve(take(arg));
+  const objs = arg.startsWith("g_") ? page.commonObjs : page.objs;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), DECODE_WAIT_MS);
+    try {
+      objs.get(arg, (data) => {
+        clearTimeout(timer);
+        resolve(take(data));
+      });
+    } catch {
+      clearTimeout(timer);
+      resolve(null);
+    }
+  });
+}
 
 /**
  * Every stroked line on a page, curves cut to their ends (walls, conduits,
  * home runs, match lines), and the box of every picture on it.
  */
-export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number): Promise<{ strokes: PlanStroke[]; fills: PlanFill[]; images: PlanImage[] }> {
+export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number, options: { readonly pixels?: boolean } = {}): Promise<{ strokes: PlanStroke[]; fills: PlanFill[]; images: PlanImage[] }> {
   const pdf = await openPdf(bytes);
   try {
     if (pageNumber < 1 || pageNumber > pdf.numPages) throw new RangeError(`page ${pageNumber} of ${pdf.numPages}`);
@@ -160,6 +193,7 @@ export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number): Pro
     const stack: State[] = [];
     const out: PlanStroke[] = [];
     const images: PlanImage[] = [];
+    const decoding: Promise<void>[] = [];
     ops.fnArray.forEach((fn, i) => {
       const args = ops.argsArray[i] as unknown[];
       if (fn === OP.save) stack.push({ ...state });
@@ -188,8 +222,13 @@ export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number): Pro
         if (STROKES.has(Number(args[0]))) out.push(...strokesOf(state, data).map((one) => ({ ...one, ...clip })));
         if (FILLS.has(Number(args[0]))) fills.push(...strokesOf(state, data).map(({ points, inPlaced }) => ({ color: state.fill, ...(inPlaced ? { inPlaced } : {}), ...clip, points })));
       }
-      else if (fn === OP.image || fn === OP.inlineImage) images.push(boxOf(state.m));
+      else if (fn === OP.image || fn === OP.inlineImage) {
+        const image = boxOf(state.m);
+        images.push(image);
+        if (options.pixels) decoding.push(decodedImage(page, args[0], state.m).then((pixels) => { if (pixels) image.pixels = pixels; }));
+      }
     });
+    await Promise.all(decoding);
     return { strokes: out, fills, images };
   } finally {
     await pdf.destroy();

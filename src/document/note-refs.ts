@@ -4,6 +4,8 @@ import { frontSheetOf } from "./front-sheets.ts";
 import { allSheets, drawingNumber, isInSet, type Sheet } from "./sheet.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
 import { sameBuilding } from "./closets.ts";
+import { deviceHome, type HomeHost } from "./closet-homes.ts";
+import { isWork } from "./device-status.ts";
 import { wallPageKeyOf, wallRide } from "./wall-fields/sheets.ts";
 import { pageOfFloor } from "./riser/riser-draw-links.ts";
 import type { RiserHost } from "./riser/riser-model.ts";
@@ -45,6 +47,29 @@ export type NoteRefHost = {
  * with its cover, Legend and Drawing List, so a note that points at one he
  * deleted warns (bughunt 13).
  */
+/** General note 1 as Plot writes it (general-notes.ts). */
+export const HOME_RUN_NOTE = "Home run each cable to the closet the Cable Schedule names for it. Label both ends with the cable tag.";
+/**
+ * What general note 1 prints on a plan none of whose cables lands in a closet shown on a plan: a speaker add-on
+ * tied into the existing system names no closet (NWR7, blind test 05: EDC's plans print no such note).
+ */
+export const NO_HOME_RUN_NOTE = "Label both ends of each cable with its cable tag.";
+
+/**
+ * True when the plan holds Devices with cable and none of it lands in a closet whose place is known: every one runs
+ * to no closet, or to a closet marked verify in field.
+ */
+function noClosetRuns(host: NoteRefHost, from: NoteFrom | undefined): boolean {
+  const sheetId = (from as { readonly id?: string } | undefined)?.id;
+  if (!sheetId) return false;
+  const cabled = (host.devices ?? []).filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId && isWork(device) && device.cable?.kind !== "none");
+  if (cabled.length === 0) return false;
+  return cabled.every((device) => {
+    const home = deviceHome(host as unknown as HomeHost, device);
+    return !home || home.closet.verify === true;
+  });
+}
+
 /** General note 3 as Plot writes it (general-notes.ts). */
 export const RISER_NOTE = "See {sheet:riser} for closets, backbones and head-end equipment.";
 /** What general note 3 prints on a job with no riser page. */
@@ -212,6 +237,7 @@ export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: st
 export function resolveNoteText(host: NoteRefHost, text: string, from?: NoteFrom): { text: string; bad: string[]; drafts: { token: string; sheet: string }[] } {
   // Plot's own general note 3 on a job with no riser page pointed at "the riser", a page the set never has
   // (hub, Rutgers Prep gap 11: reworded by hand on all three plans). It names the Cable Schedule instead.
+  if (text.trim() === HOME_RUN_NOTE && noClosetRuns(host, from)) return { text: NO_HOME_RUN_NOTE, bad: [], drafts: [] };
   if (text.trim() === RISER_NOTE && !resolveRef(host, "sheet", "riser", from).ok && !resolveRef(host, "sheet", "riser", from).draft && resolveRef(host, "sheet", "schedule:cable", from).ok) text = NO_RISER_NOTE;
   const bad: string[] = [];
   const drafts: { token: string; sheet: string }[] = [];
@@ -246,7 +272,12 @@ export function draftRefWords(token: string, sheet: string): string {
 
 /** A note's words as they print. */
 export function noteText(host: NoteRefHost, text: string, from?: NoteFrom): string {
-  return hasNoteRefs(text) ? resolveNoteText(host, text, from).text : text;
+  return printsOtherwise(text) ? resolveNoteText(host, text, from).text : text;
+}
+
+/** True when a note's printed words can differ from its typed ones: it holds a reference, or it is general note 1. */
+export function printsOtherwise(text: string): boolean {
+  return hasNoteRefs(text) || text.trim() === HOME_RUN_NOTE;
 }
 
 /** `yours`: the token names a page he draws by its number ({sheet:B04}), which a reference cannot follow. */

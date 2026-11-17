@@ -1,4 +1,4 @@
-import { isWork } from "../device-status.ts";
+import { isWork, statusOf } from "../device-status.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { isCoaxReuseType, isDataType } from "../links/slots.ts";
@@ -234,7 +234,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const warnings: string[] = [];
   const runs = new Map<string, number>();
   const doors: Device[] = [], cat6: Device[] = [], reusedData: Device[] = [], coaxData: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
-  let fiber = false, nvr = false;
+  let fiber = false, nvr = false, nvrNew = false;
   // Where each alarm Device's own run starts: a zone on an expander out in the building, or an expander
   // chained off the one before it, never reaches this closet (Mountainside gap 16).
   const alarmFrom = new Map(closet.field.some((device) => typicalOf(host, device)?.kind === "alarm") ? intrusionPoints(host as never).map((p) => [p.device.id, p.from] as const) : []);
@@ -294,7 +294,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       else if (run.code === "D3" && alarmGear(host, device)) alarm.push(device);
       else if (/^N\d$/.test(run.code)) fiber = true;
     }
-    if (nonVerkadaCamera(host, device)) nvr = true;
+    if (nonVerkadaCamera(host, device)) {
+      nvr = true;
+      if (statusOf(device) === "new") nvrNew = true;
+    }
   }
   const switches = closet.headEnds.filter((d) => isSwitchDevice(host.stencil, d));
   const wall: GearItem[] = [];
@@ -410,7 +413,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const modelClosets = linkClosetsOf(host as never);
   const modelCloset = modelClosets.find((item) => item.id === closet.key);
   const firstSwitchName = modelCloset ? newSwitchName(modelCloset, modelClosets) : undefined;
-  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(closet.setting.rack === "existing" && closet.setting.network === "others" ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(closet.setting.rack === "existing" && closet.setting.network === "others" ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.
   const noRack = closet.setting.rack === "none" && net !== null;
@@ -424,6 +427,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   }
   const rack = noRack ? null : net;
   if (rack?.warning) warnings.push(rack.warning);
+  // EDC's recorder with no model buys nothing (job 70 gap 8): say so, so the set never goes out without one.
+  const unnamedNvr = rack?.items.find((g) => g.kind === "nvr" && !g.byOthers && !g.partNumber.trim());
+  if (unnamedNvr) warnings.push(`${unnamedNvr.tag} in ${closet.name} records new cameras, so EDC supplies it, but it has no model yet. Pick its model: the Storage and Bandwidth table gives the storage it needs.`);
   // A box he added on the wall took the next free tag before the rack was filled, so a UPS on a wall shelf
   // read UPS-1 beside the rack's own UPS-1 (Davion gap 7). The rack keeps Plot's tags; the added box steps on.
   if (rack) {

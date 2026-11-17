@@ -5,7 +5,7 @@ import { cellularBlockWord } from "./systems/cellular.ts";
 import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
-import { findBlock, type Device, type Series, type Stencil } from "./device.ts";
+import { deviceField, findBlock, spotToConfirm, type Device, type Series, type Stencil } from "./device.ts";
 import { isWork, statusOf, type DeviceStatus } from "./device-status.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { deviceSymbol, isHornDevice, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
@@ -552,6 +552,22 @@ export function drawingList(host: FrontHost): DrawingList {
     marks: issues.map((issue) => issue.sheetIds.includes(sheet.id)),
   }));
   const attached = attachmentsOf(frontOf(host)).map((item): ListRow => ({ number: ATTACHED_WORD, title: item.title, marks: issues.map(() => false), attached: true }));
-  const rfis = rfisOf(frontOf(host));
+  const rfis = [...rfisOf(frontOf(host)), ...spotRfis(host.devices)];
   return { issues, rows: [...rows, ...attached], jobNumber: frontOf(host).jobNumber.trim(), ...(rfis.length ? { rfis } : {}) };
+}
+
+/**
+ * The Pending RFI Log's own rows for spots nobody has confirmed (device.ts `spot`; blind tests 01 and 04): EDC's
+ * layouts print "Assumption Per Seo" and "Location Unknown, Not on Map" and ask on a notes page. One row per
+ * Device, after the RFIs he typed; clearing the Spot takes the row off.
+ */
+export function spotRfis(devices: readonly Device[]): PendingRfi[] {
+  return devices.flatMap((device): PendingRfi[] => {
+    const spot = spotToConfirm(device);
+    if (!spot || statusOf(device) === "remove") return [];
+    const room = deviceField(device, "location").trim();
+    const where = room ? ` (${room})` : "";
+    const description = spot === "Assumed" ? `Confirm the spot of ${device.name}${where}: it is placed on a guess.` : `Name the room for ${device.name}${where}: the room is not known yet.`;
+    return [{ gc: "", se: "", description: description.slice(0, 200) }];
+  });
 }

@@ -7,6 +7,19 @@ import { deviceField } from "../device.ts";
 
 /** Location words for a spot out in the weather, under a roof or not: a portico, canopy, soffit, exterior wall. */
 const OUT_IN_THE_WEATHER = /\b(portico|canopy|overhang|soffit|exterior|outdoors?|outside|parking|light pole|pole)\b/i;
+/**
+ * A Location that names a room or says inside: the camera is indoors whatever its model is rated for. EDC hangs
+ * outdoor-rated domes inside too: Del Campo's WV-S25500-V3LN went on eight warehouse trusses and five outside walls
+ * (blind test 03, EDC's Scope of Work: "CAM-01 to CAM-08 are inside warehouse"). Weather words win over these.
+ */
+export const INDOORS = /\b(inside|interior|indoors?|warehouse|office|hall(way)?|corridor|class ?room|lobby|vestibule|gym(nasium)?|cafeteria|library|stair(well|way|s)?|closet|rest ?room|bathroom|locker|kitchen|room|suite|lab|auditorium|mezzanine|freezer|cooler|truss)\b/i;
+
+/** In/Out: the Location first (weather words, then room words), else the Typical's own kind. */
+export function inOutWord(location: string, typicalOutdoor: boolean): "Outdoor" | "Indoor" {
+  if (OUT_IN_THE_WEATHER.test(location)) return "Outdoor";
+  if (INDOORS.test(location)) return "Indoor";
+  return typicalOutdoor ? "Outdoor" : "Indoor";
+}
 import { lensRange } from "../typical-gen/camera-lens.ts";
 import { DEFAULT_HEADING_DEG, headHeadingsDeg, purposeOf, viewAngleDeg } from "../view-cone.ts";
 import { floorReachM } from "../view-cone-geometry.ts";
@@ -219,8 +232,9 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
     part1: garageSurface && TILE_MOUNTS.has((second?.partNumber ?? "").toUpperCase()) ? "" : second?.partNumber ?? "",
     part2: third?.partNumber ?? "",
     part3: keyed.slice(3).map((row) => row.partNumber.trim()).filter(Boolean).join(", "),
-    // An indoor detail hung under a portico or canopy is still out in the weather: the Location says so (Harrington Park gap 6).
-    inOut: typical ? (outdoor || OUT_IN_THE_WEATHER.test(deviceField(device, "location")) ? "Outdoor" : "Indoor") : "",
+    // The Location says where the camera is before the Typical does: an indoor detail under a portico is out in the
+    // weather (Harrington Park gap 6), and an outdoor dome in a warehouse is indoors (Del Campo, blind test 03).
+    inOut: typical ? inOutWord(deviceField(device, "location"), outdoor) : "",
     home: homeText(run?.home),
   };
 }

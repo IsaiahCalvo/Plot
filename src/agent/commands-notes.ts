@@ -4,7 +4,7 @@ import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
-import { badRefWords, hasNoteRefs, resolveNoteText } from "../document/note-refs.ts";
+import { badRefWords, hasNoteRefs, printsOtherwise, resolveNoteText } from "../document/note-refs.ts";
 import { libraryNoteText } from "./commands-notes-library.ts";
 import { liveAskWords, liveMadeWords, makeLivePlan, type LiveFind } from "../document/note-refs-live.ts";
 
@@ -32,7 +32,7 @@ function listNotes(document: PlotDocument, args: Args) {
     frame: sheet.notes ? { x: r(sheet.notes.xIn), y: r(sheet.notes.yIn), w: r(sheet.notes.widthIn), h: r(sheet.notes.heightIn) } : null,
     notes: (sheet.notes?.notes ?? []).map((note) => {
       // A live reference ({sheet:riser}) is kept as typed; `prints` is what the PDF says now.
-      const refs = hasNoteRefs(note.text) ? resolveNoteText(document, note.text, sheet) : null;
+      const refs = printsOtherwise(note.text) ? resolveNoteText(document, note.text, sheet) : null;
       return {
         number: note.number,
         text: note.text,

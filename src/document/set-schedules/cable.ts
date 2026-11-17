@@ -41,7 +41,7 @@ import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { panelAtDoor, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
-import { isHead, isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
+import { isHead, isStrobe, lensDevices, lensHeadFor, lensRole } from "../systems/lens-roles.ts";
 import { ampZones, pagingZones, type Zone } from "../systems/paging-zones.ts";
 import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
@@ -595,11 +595,17 @@ function terminationsText(host: SetScheduleHost, device: Device, code: string, c
   return /^S2$/i.test(code) && !cable?.home && lensInputHead(host, device) ? "Input" : "";
 }
 
-/** The LENS head end a wired station or button box lands on, when the job has one on the plan. */
+/**
+ * The LENS head end a wired station or button box lands on, when the job has one on the plan: its own school's, as the
+ * wall layout lands it (gear-model/lens-head.ts). Orange's lockdown button read "To LENS-1-01", Bethany's head end
+ * (Amity, blind test 04; KAL-689).
+ */
 function lensInputHead(host: SetScheduleHost, device: Device): Device | null {
   const role = lensRole(host, device);
   if (role !== "ldbWired" && role !== "bb2" && role !== "bb4" && role !== "rss") return null;
-  return lensDevices(host).find((one) => isHead(one.role))?.device ?? null;
+  const list = lensDevices(host);
+  const self = list.find((one) => one.device.id === device.id);
+  return lensHeadFor(list.filter((one) => isHead(one.role)), self ?? {})?.device ?? null;
 }
 
 /** The LENS cabinet and output a strobe lands on, as the wall layout hangs it; null for anything else. */

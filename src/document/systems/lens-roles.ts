@@ -101,6 +101,18 @@ export function lensDevices(host: Pick<SystemHost, "stencil" | "typicals" | "dev
   return out;
 }
 
+/**
+ * The head end a LENS Device belongs to: the one in its own Building on its own site, else on its own site, else the
+ * first. Each school on its own site has its own head end (Amity: LENS-2 at Bethany, LENS-3 at Orange; Great Meadows,
+ * hub job 163), so a wired station or button box lands on, and draws from, its own school's head end.
+ */
+export function lensHeadFor<T extends Pick<LensDevice, "building" | "site">>(heads: readonly T[], x: Pick<LensDevice, "building" | "site">): T | undefined {
+  if (heads.length <= 1) return heads[0];
+  const site = x.site ?? "";
+  const building = x.building ?? "";
+  return heads.find((h) => (h.site ?? "") === site && (h.building ?? "") === building) ?? heads.find((h) => (h.site ?? "") === site) ?? heads[0];
+}
+
 export const LENS_ROLE_WORDS: Readonly<Record<LensRole, string>> = {
   headIp: "LENS IP Head End",
   head2: "LENS-2 Controller",

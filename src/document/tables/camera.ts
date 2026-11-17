@@ -57,7 +57,7 @@ const FROM_TYPICAL = "Plot reads this from the camera's Typical.";
 export const CAMERA_PRINT_WHY: Readonly<Record<string, string>> = {
   floor: "Plot reads this from the Block's floor.",
   type: FROM_TYPICAL,
-  inOut: FROM_TYPICAL,
+  inOut: "Plot reads this from the Location (outside words, then room words), else the camera's Typical.",
   installation: FROM_TYPICAL,
   maker: FROM_TYPICAL,
   part1: FROM_TYPICAL,
