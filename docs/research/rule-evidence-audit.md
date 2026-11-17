@@ -320,3 +320,9 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Question | Evidence both ways |
 | --- | --- |
 | Should a panel on the closet's own floor, whose Location names another room, hang outside the closet by itself? | EDC's Lopatcong AC42 above the office ceiling says yes. River Edge (gap 6, `test/closet-none.test.ts`) keeps a "Main Lobby" panel on the closet's floor in the closet until `device set --closet none`. Default kept: the closet's, unless sent to no closet. |
+
+## Settled 2026-11-17 (KAL-804, blind tests 01 to 03, round 5)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A panel in a room that is no closet: its doors on the riser | **Added**: each kind of door on it draws as a branch off the panel's branch, with its own tick and cable code. The label keeps "serving (n) doors". An AC12 over its own door draws as before | EDC's Lopatcong MS layout (6/17/2025, p.1) puts the gym door's AC12 in C125, apart from its door. Schneider's risers name every Device a branch reaches (`docs/reference/schneider/study/risers.md`); round 5 found CR-1-06 named nowhere on C01. |
