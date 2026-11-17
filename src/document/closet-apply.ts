@@ -49,7 +49,9 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
     case "addCloset": {
       const given = action.closet;
       const building = cleanText(given.building ?? "", "building name", 40);
-      const name = given.name === undefined ? nextName(plan, building) : requireClosetName(given.name);
+      // The new closet counts: its Building may be the one that makes the sites separate.
+      const ownMain = sitesSeparate({ ...host, closets: [...(host.closets ?? []), { ...given, building }] } as Parameters<typeof sitesSeparate>[0]);
+      const name = given.name === undefined ? nextName(plan, building, ownMain) : requireClosetName(given.name);
       uniqueName(plan, name, building, null);
       if (given.id && plan.closets.some((item) => item.id === given.id)) throw new ClosetError("That closet is already in the job");
       const closet = {

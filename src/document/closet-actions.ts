@@ -96,9 +96,14 @@ function uniqueName(plan: ClosetPlan, name: string, building: string, selfId: st
   if (clash) throw new ClosetError(`${building ? `${building} already has` : "This job already has"} a closet named ${clash.name}`);
 }
 
-/** MDF for the first, then IDF 1, IDF 2 ... the next free one. */
-function nextName(plan: ClosetPlan, building: string): string {
+/**
+ * MDF for the first, then IDF 1, IDF 2 ... the next free one. On separate sites each Building has its own network,
+ * so its first closet is its own MDF (KAL-686: EDC's Amity reports name each school's head-end room "MDF/IDF", and
+ * EDC's Somers Point and Gaming Labs designs number each building's closets from 1 again). A campus keeps one MDF.
+ */
+function nextName(plan: ClosetPlan, building: string, ownMain = false): string {
   if (plan.closets.length === 0) return "MDF";
+  if (ownMain && building && !plan.closets.some((closet) => sameBuilding(closet.building, building))) return "MDF";
   for (let n = 1; ; n += 1) {
     const name = `IDF ${n}`;
     if (!plan.closets.some((closet) => sameBuilding(closet.building, building) && closet.name.toLowerCase() === name.toLowerCase())) return name;
