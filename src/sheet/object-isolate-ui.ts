@@ -67,10 +67,13 @@ export function showAllAgain(): boolean {
   return true;
 }
 
-/** The chip on the frame while some things are hidden: how many show, and a way back. */
+/** The chip on the desk while some things are hidden: how many show, and the way back. */
 export function objectIsolateChipHtml(sheet: Sheet, document: PlotDocument): string {
   if (!objectViewOn(sheet.id)) return "";
-  return `<button type="button" class="object-iso-chip" data-object-show-all title="Only hidden on your screen. Every thing still prints.">${shownWord(sheet, document)}<span aria-hidden="true"> · </span><u>Show all</u></button>`;
+  return `<div class="object-iso-chip" role="status" aria-label="Some things are hidden on your screen">
+    <span class="object-iso-count num" data-tip="Hidden on your screen only. Everything still prints.">${shownWord(sheet, document)}</span>
+    <button type="button" data-object-show-all>Show all</button>
+  </div>`;
 }
 
 if (typeof window !== "undefined") {

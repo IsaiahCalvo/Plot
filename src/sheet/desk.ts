@@ -130,6 +130,7 @@ import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
+import { renderFindMarkHtml } from "./find-mark.ts";
 import { renderPartSpotLayerHtml } from "./desk-part-spots.ts";
 import { renderRangeLayerHtml } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
@@ -694,6 +695,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <div class="scroll-rails" data-scroll-rails="true" aria-hidden="true"></div>
     ${underlayToneDefsHtml(input.sheet)}
     ${calibrateCardHtml(input.sheet)}
+    ${slot("plan-changes-chip", renderPlanChangesChipHtml(input.sheet))}
+    ${slot("object-iso-chip", input.document ? objectIsolateChipHtml(input.sheet, input.document) : "")}
     </div>`;
 }
 
@@ -735,8 +738,6 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${sheet.inSet === false ? `<div class="paper-draft" data-paper-draft role="note">Draft — not in the set</div>` : ""}
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}${liveVp?.clip.kind === "polygon" ? `;clip-path:${shapeClipCss(liveVp)}` : ""}">
               ${viewportEmptyHtml(input)}
-              ${slot("plan-changes-chip", renderPlanChangesChipHtml(sheet))}
-              ${slot("object-iso-chip", objectIsolateChipHtml(sheet, input.document))}
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
               <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.source.kind === "image" ? ` data-underlay-picture="${escapeAttr(`${sheet.viewport.underlay.source.mimeType}:${sheet.viewport.underlay.source.bytesBase64.length}`)}"` : ""}${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
@@ -755,6 +756,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 zoom,
               }))}
               ${slot("plan-changes", renderPlanChangesLayerHtml({ sheet: seen, pxPerIn: PX_PER_IN }))}
+              ${slot("find-mark", renderFindMarkHtml({ sheet: seen, pxPerIn: PX_PER_IN }))}
               ${slot("part-spots", renderPartSpotLayerHtml({ document: layerDoc, sheet: seen, pxPerIn: PX_PER_IN }))}
               ${slot("pathways", renderPathwayLayerHtml({
                 document: layerDoc,

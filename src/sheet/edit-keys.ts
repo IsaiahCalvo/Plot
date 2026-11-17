@@ -9,6 +9,8 @@ import { MODES, MORE_MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
 import { installSelectPrevious, selectPrevious } from "./select-previous.ts";
 import { installQuickSelect } from "./quick-select.ts";
 import { installOverkill } from "./overkill-dialog.ts";
+import { installTextTools } from "./text-tools-ui.ts";
+import { installBlockSwap } from "./block-swap-ui.ts";
 import { installWipeout } from "./wipeout-ui.ts";
 import { installPlacePicture } from "./picture-ui.ts";
 import { selectOptionEnter, selectOptionEscape, selectOptionKey } from "./select-options.ts";
@@ -228,6 +230,8 @@ export function bindEditKeys(): void {
   installSelectPrevious();
   installQuickSelect();
   installOverkill();
+  installTextTools();
+  installBlockSwap();
   installWipeout();
   installPlacePicture();
   installCropPlan();
