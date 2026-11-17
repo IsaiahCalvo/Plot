@@ -446,7 +446,6 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   }
   const order = (group: RiserGroup) => zoneOrder.get(group.key) ?? group.label;
   groups.sort((a, b) => a.floor - b.floor || a.side.localeCompare(b.side) || order(a).localeCompare(order(b), undefined, { numeric: true }));
-  const lens = lensHead(host);
   const feeds = zoneFeeds(host);
   const feeders = new Set([...feeds.values()].map((device) => device.id));
   const headHome = new Map([...headEnd].flatMap(([closetId, list]) => list.map((head) => [head.id, closetId] as const)));
@@ -472,6 +471,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const dcRun: DirectRun[] = dcCodes.length ? [{ code: dcCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply (24 VDC)"], here: true }] : [];
     // The booster's legs land on the amplifier, not the patch panel (job 169 gap 6).
     const cellRun = boosterRun(host, heads, boosterIds, left);
+    const lens = lensHead(host, closet.building);
     const direct = withExistingZones([...directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome), ...dcRun, ...intrusionRuns(mine, heads, headEnd, plan.closets, host.cableTypes), ...(cellRun ? [cellRun] : [])], mine, heads);
     const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
     const rack = rackSwitch(host, closet, heads);
@@ -625,9 +625,16 @@ export function landingCloset(host: RiserHost, device: Device): Closet | null {
   return found ? closetPlanOf(host).closets.find((closet) => closet.id === found.id) ?? null : null;
 }
 
-/** The job's LENS head end and the Closet it is homed to, if any. */
-function lensHead(host: RiserHost): { name: string; closetId: string | null } {
-  const head = (host.devices as readonly Device[]).find((d) => d.blockId === "block-lens-ip" || d.blockId === "block-lens-2" || d.blockId === "block-lens-3" || /^LENS-\d/.test(d.name));
+/**
+ * The LENS head end a closet's strobes land on, and the Closet it is homed to, if any: the one homed in that closet's
+ * Building first. Two schools each with their own head end read the first school's: Orange's riser printed "To LENS-2"
+ * beside its own LENS-3 (Amity, blind test round 3 gap 4).
+ */
+function lensHead(host: RiserHost, building?: string): { name: string; closetId: string | null } {
+  const isLensHead = (d: Device): boolean => d.blockId === "block-lens-ip" || d.blockId === "block-lens-2" || d.blockId === "block-lens-3" || /^LENS-\d/.test(d.name);
+  const all = (host.devices as readonly Device[]).filter(isLensHead);
+  const same = (a: string | undefined, b: string | undefined): boolean => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+  const head = (building !== undefined ? all.find((d) => same(deviceHome(host, d)?.closet.building, building)) : undefined) ?? all[0];
   const two = !!head && (head.blockId === "block-lens-2" || /lens-?2/i.test(head.fields?.model ?? ""));
   return { name: head && isLens3(head) ? "LENS-3" : two ? "LENS-2" : "LENS IP", closetId: head ? deviceHome(host, head)?.closet.id ?? null : null };
 }
