@@ -57,3 +57,13 @@ describe("bug 3: the in/out maglock door on the riser", () => {
     expect(riser.groups.find((group: any) => group.devices.includes("CR-1-02")).cables).toBe("(1) L");
   }, 120_000);
 });
+
+describe("bug 4: the exit reader's Point Schedule row", () => {
+  it("lists its reader and reader cable alone, and the door's row keeps the lock", async () => {
+    const points = rowsOf(await ok("schedule", "show", "Q", "access"));
+    const exit = points.find((row) => /Exit/.test(row["Point Name"] ?? ""))!;
+    expect([exit["Block List"], exit.Cables, exit["Lock Type (Fail Safe/Secure)"], exit["Unlock on FA"]]).toEqual(["CR(T1)", "L", "", ""]);
+    const door = points.find((row) => row["Point Name"] === "D-1-01")!;
+    expect(door["Block List"]).toMatch(/LU\(T\d\)/);
+  }, 120_000);
+});
