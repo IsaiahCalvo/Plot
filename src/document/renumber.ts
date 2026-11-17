@@ -1,5 +1,5 @@
 import { isBuildingFloor } from "./floor-label.ts";
-import { deviceTagBuilding, devicesOfSeriesOnFloor, formatDeviceName, nextSequence, requireSeries, withTagBuildings, type Device, type SheetBuildings, type Stencil } from "./device.ts";
+import { deviceTagBuilding, devicesOfSeriesOnFloor, formatDeviceName, nextSequence, requireSeries, withTagBuildings, type Device, type Series, type SheetBuildings, type Stencil } from "./device.ts";
 
 /**
  * Visio's Number Shapes, for Plot's tags: pick Devices, choose an order, and
@@ -11,7 +11,38 @@ import { deviceTagBuilding, devicesOfSeriesOnFloor, formatDeviceName, nextSequen
 
 export type RenumberOrder = "rows" | "columns" | "click";
 
-export type RenumberAction = { readonly type: "renumberDevices"; readonly deviceIds: readonly string[] };
+/**
+ * `across`: "job" sets each picked Series to run one series of numbers through the whole job with no floor in the
+ * tag (SPK-001), and numbers the pick in the order given; "floor" sets it back to a run per floor (SPK-1-01).
+ * Absent: the Series keeps its setting (KAL-692).
+ */
+export type RenumberAction = { readonly type: "renumberDevices"; readonly deviceIds: readonly string[]; readonly across?: "job" | "floor" };
+
+/** EDC's job-wide tags carry three digits: SPK-001 to SPK-024 (blind test 05), SPK-001 to SPK-012 (blind test 04). */
+const JOB_WIDTH = 3;
+
+/** The Series with its run set across the job or per floor. A Series already set that way is returned as it was. */
+export function seriesAcross(series: Series, across: "job" | "floor"): Series {
+  if ((across === "job") === (series.acrossJob === true)) return series;
+  const { acrossJob: _was, ...rest } = series;
+  if (across === "job") {
+    const pieces = series.pieces.filter((piece) => piece.kind !== "floor").map((piece) => (piece.kind === "sequence" ? { ...piece, width: Math.max(piece.width, JOB_WIDTH) } : piece));
+    return { ...rest, pieces, acrossJob: true };
+  }
+  const at = series.pieces.findIndex((piece) => piece.kind === "sequence");
+  const pieces = series.pieces.map((piece) => (piece.kind === "sequence" ? { ...piece, width: 2 } : piece));
+  pieces.splice(at < 0 ? pieces.length : at, 0, { kind: "floor" });
+  return { ...rest, pieces };
+}
+
+/** The Stencil with the picked Devices' Series set across the job or per floor. */
+export function stencilAcross(stencil: Stencil, devices: readonly Device[], deviceIds: readonly string[], across: "job" | "floor" | undefined): Stencil {
+  if (!across) return stencil;
+  const picked = new Set(deviceIds);
+  const ids = new Set(devices.filter((device) => picked.has(device.id)).map((device) => device.seriesId));
+  if (ids.size === 0) return stencil;
+  return { ...stencil, series: stencil.series.map((series) => (ids.has(series.id) ? seriesAcross(series, across) : series)) };
+}
 
 type Spot = { readonly id: string; readonly xIn: number; readonly yIn: number };
 
@@ -76,7 +107,8 @@ function planNumbers(input: {
     const device = byId.get(id);
     if (!device) throw new Error("That Block is not in this Project");
     // Each building takes its numbers on its own (job 150 gap 3): Broad St's C-1 run starts at 01 too.
-    const key = `${device.seriesId}\u0000${floorOf(device, input.sheetFloors)}\u0000${deviceTagBuilding(device)}`;
+    // A Series across the job is one run (KAL-692).
+    const key = requireSeries(input.stencil, device.seriesId).acrossJob ? device.seriesId : `${device.seriesId}\u0000${floorOf(device, input.sheetFloors)}\u0000${deviceTagBuilding(device)}`;
     groups.set(key, [...(groups.get(key) ?? []), device]);
   }
   const plan = new Map<string, { sequence: number; name: string; buildingFloor: number }>();
@@ -84,6 +116,10 @@ function planNumbers(input: {
     const first = group[0]!;
     const floor = floorOf(first, input.sheetFloors);
     const series = requireSeries(input.stencil, first.seriesId);
+    if (series.acrossJob) {
+      jobRun(input.devices, series, group, input.sheetFloors).forEach((value, id) => plan.set(id, value));
+      continue;
+    }
     const building = deviceTagBuilding(first);
     const all = devicesOfSeriesOnFloor(input.devices, first.seriesId, floor, building).filter((device) => !building || deviceTagBuilding(device) === building);
     // A Device coming from another floor holds no number on this one: it takes the next free one.
@@ -101,6 +137,18 @@ function planNumbers(input: {
     });
   }
   return plan;
+}
+
+/** A Series across the job: the pick takes 1, 2, 3 … when it holds the whole Series, else the numbers it holds. */
+function jobRun(devices: readonly Device[], series: Series, group: readonly Device[], sheetFloors: SheetFloors | undefined): Map<string, { sequence: number; name: string; buildingFloor: number }> {
+  const all = devices.filter((device) => device.seriesId === series.id);
+  const pool = all.length === group.length ? group.map((_, index) => index + 1) : group.map((device) => device.sequence).sort((a, b) => a - b);
+  const out = new Map<string, { sequence: number; name: string; buildingFloor: number }>();
+  group.forEach((device, index) => {
+    const floor = floorOf(device, sheetFloors);
+    out.set(device.id, { sequence: pool[index]!, name: formatDeviceName(series, floor, pool[index]!), buildingFloor: floor });
+  });
+  return out;
 }
 
 export function renumberDevicesOn(input: {
