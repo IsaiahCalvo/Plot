@@ -510,6 +510,35 @@ point with DIMBASELINE.
   `DCO` (`DIMCONTINUE`) go on from it, as AutoCAD does with the last one.
   The first point's link carries to every Dimension in the run.
 
+## Angle, radius and diameter dimensions (2026-11-17, KAL-749)
+
+AutoCAD's DIMANGULAR, DIMRADIUS and DIMDIAMETER. In the Dimension bar,
+the three buttons after Linear and Aligned pick them, or type `DAN`
+(`DIMANGULAR`), `DRA` (`DIMRADIUS`) or `DDI` (`DIMDIAMETER`). Press the
+lit one again, or Single, Linear or Aligned, to go back to a length.
+
+- **Angle.** Click two lines (Shape lines or the floor plan's own), then
+  place the arc. Two crossing lines make four corners; the one the arc
+  sits in is the one measured, as in AutoCAD. Or click bare paper for the
+  corner, then a point on each side; an arc placed outside those sides
+  measures the angle outside them (over 180°). The text is in degrees,
+  rounded to 1° unless Properties › Round to says 0.5°, 0.1° or 0.01°.
+  Use it for a camera's field of view or an angled corridor.
+- **Radius and diameter.** Click a Circle or an Arc, then place the
+  words. Outside the circle they hang off a leader with its arrow at the
+  circle; inside, they sit on the line from the center (radius) or across
+  the circle (diameter). They read `R 4'-0"` and `Ø 8'-0"` on a scaled
+  Page, and a small cross marks the center.
+- **Editing.** Each is one undo step. Words (`<> TYP.`) work as on a
+  length, with `<>` as the angle or the R / Ø value. Grips move the corner,
+  the sides and the arc (an angle), or the center, the circle and the words.
+- **Where it lives.** Saved as an optional `measure` (`angle`, `radius`,
+  `diameter`) with `vertex` and `at` on the Dimension; a job without it
+  opens as before, and a kind a newer Plot writes is left out on open.
+  One figure (`src/document/dimension-figure.ts`, geometry ported from
+  CADCraft) feeds the desk, the issued PDF and the DXF, where the angle's
+  arc is a real ARC.
+
 ## More Measure modes (2026-11-17, KAL-749)
 
 AutoCAD's MEASUREGEOM measures an angle, keeps a running area total, and

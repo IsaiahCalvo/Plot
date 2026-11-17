@@ -4,7 +4,7 @@ import { cloudOutline } from "./cloud.ts";
 import { cleanLetters } from "./letter-line.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT } from "./text-size.ts";
 import { fitTextGeom, shapeTextHeightIn, textHugsWords, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
-import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
+import { dimensionOutline, dimensionSegments, isUnknownDimension, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
 import { LAYER_SHAPES, shapeLayerFor } from "./layers.ts";
 import {
@@ -1800,7 +1800,7 @@ export function parseShapes(value: unknown): Shape[] {
   if (!Array.isArray(value)) {
     throw new Error("The Annotations are damaged.");
   }
-  return value.map(parseShape);
+  return value.filter((item) => !isUnknownDimension(item)).map(parseShape);
 }
 
 /** A Cloud with its own ring, its box kept in step so older readers still see its extent. */

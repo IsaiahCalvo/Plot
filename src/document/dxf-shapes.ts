@@ -1,5 +1,6 @@
 import { cloudDelta } from "./cloud-delta.ts";
-import { dimensionEndMarks, dimensionLayout } from "./dimension.ts";
+import { dimensionTextWidthIn } from "./dimension.ts";
+import { dimensionFigure, dimensionLabel } from "./dimension-figure.ts";
 import { formatDimensionLength } from "./dimension-format.ts";
 import type { DxfEntity, DxfLook, DxfPoint } from "./dxf-out.ts";
 import { fillOf, fillRing } from "./fill-style.ts";
@@ -134,17 +135,19 @@ function dimensionEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   const geom = shape.geom;
   if (geom.kind !== "dimension") return [];
   const look = ctx.look(shape, true);
-  const layout = dimensionLayout(geom);
+  const text = dimensionLabel(geom, ctx.scale);
+  const fig = dimensionFigure(geom, text);
   const line = (a: Point, b: Point): DxfEntity => ({ ...look, kind: "line", a: ctx.to(a), b: ctx.to(b) });
-  const out: DxfEntity[] = [line(layout.lineA, layout.lineB)];
-  for (const ext of [layout.extA, layout.extB]) if (ext) out.push(line(ext[0], ext[1]));
-  for (const mark of dimensionEndMarks(layout, geom.ends)) {
+  const out: DxfEntity[] = [...fig.lines, ...fig.ext].map(([a, b]) => line(a, b));
+  for (const arc of fig.arcs) out.push(arcEntity(look, ctx.to(arc.c), ctx.len(arc.r), arc.startRad, arc.sweepRad));
+  for (const mark of fig.marks) {
     if (mark.kind === "arrow") out.push(filled(mark.points.map(ctx.to), look));
     else if (mark.kind === "dot") out.push({ ...look, kind: "hatch", rings: [Array.from({ length: 16 }, (_, i) => ctx.to({ xIn: mark.at.xIn + mark.r * Math.cos((i * Math.PI) / 8), yIn: mark.at.yIn + mark.r * Math.sin((i * Math.PI) / 8) }))] });
     else out.push(line(mark.from, mark.to));
   }
-  const text = formatDimensionLength(layout.lengthIn, ctx.scale, geom.roundIn);
-  out.push({ layer: look.layer, color: shape.stroke.color, kind: "text", at: ctx.to(layout.textAt), height: ctx.len((geom.textPt / 72) * CAP_SHARE), text, rotDeg: -layout.textDeg, align: "center" });
+  // DXF TEXT has no right-hand anchor here, so words ending at a leader go in by their width.
+  const textAt = fig.textAnchor === "end" ? { xIn: fig.textAt.xIn - dimensionTextWidthIn(text, geom.textPt), yIn: fig.textAt.yIn } : fig.textAt;
+  out.push({ layer: look.layer, color: shape.stroke.color, kind: "text", at: ctx.to(textAt), height: ctx.len((geom.textPt / 72) * CAP_SHARE), text, rotDeg: -fig.textDeg, align: fig.textAnchor ? "left" : "center" });
   return out;
 }
 
