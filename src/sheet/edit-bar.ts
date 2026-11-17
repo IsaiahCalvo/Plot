@@ -23,7 +23,8 @@ function pillHtml(key: ArgKey, scaled: boolean): string {
   const s = editSession();
   const value = s?.values[key] ?? "";
   const active = s?.active === key;
-  const facts = ARGS[key];
+  // Array's count is its Columns, beside the Rows pill (ARRAYRECT's COLumns and Rows).
+  const facts = s?.tool === "array" && key === "count" ? { ...ARGS[key], label: "Columns" } : ARGS[key];
   // A bare number is feet on a scaled Sheet; the empty field says so, since 0.5 read as six inches surprised him.
   const ghost = facts.fallback || (facts.unit === "length" && scaled ? `feet, or 6"` : "");
   // The feet hint is longer than a number: its pill is wider, so the hint shows whole (polish 3).
