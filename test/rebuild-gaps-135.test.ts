@@ -109,7 +109,8 @@ describe("rebuild gaps 135 (CLI)", () => {
     const switches = gear.boxes.filter((b) => b.kind === "networkSwitch");
     expect(switches.find((b) => b.model === "NV-CLR-024-10G")).toMatchObject({ tag: "SW-2", maker: "NVT Phybridge", description: "CLEER 24-Port EoC PoE+ Switch, 10G Uplink", why: "You added it. Switches 16 drops" });
     expect(switches.find((b) => b.model === "NV-EC-10")).toMatchObject({ tag: "SW-1", why: "You added it. Switches 10 drops" });
-    expect(gear.warnings).toEqual([]);
+    // KAL-677: an NVR EDC supplies for new cameras, with no model yet, now asks for its model (Isaiah OK'd this change, 2026-11-17).
+    expect(gear.warnings).toEqual(["NVR-1 in MDF records new cameras, so EDC supplies it, but it has no model yet. Pick its model: the Storage and Bandwidth table gives the storage it needs."]);
   }, 90_000);
 
   it("gap 1: --edc-visio reads C-1-01 tags beside filled camera symbols, not only round dots", async () => {
