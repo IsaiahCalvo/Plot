@@ -72,6 +72,7 @@ function find(list: readonly Row[], id: string): Row | undefined {
 function openSub(button: HTMLElement): void {
   document.querySelectorAll(".canvas-menu.is-sub").forEach((node) => node.remove());
   open?.querySelectorAll("[data-canvas-sub]").forEach((node) => node.setAttribute("aria-expanded", "false"));
+  if (button.matches(":disabled")) return;
   const row = find(rows, button.dataset.canvasSub ?? "");
   if (!row || row.kind !== "sub") return;
   button.setAttribute("aria-expanded", "true");

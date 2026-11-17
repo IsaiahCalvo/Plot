@@ -41,8 +41,9 @@ import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts
 import { exitReaderCableCodes } from "../exit-readers.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
+import { headSwitchOf } from "../systems/paging-head-switch.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
-import { panelAtDoor, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
+import { panelAtDoor, panelOffCloset, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isHead, isStrobe, lensDevices, lensHeadFor, lensRole } from "../systems/lens-roles.ts";
 import { ampZones, pagingZones, type Zone } from "../systems/paging-zones.ts";
@@ -163,10 +164,12 @@ const POWER_HOME = /power supply|\blps\b|power distribution/i;
  * (ACP-1-01); lock power names the supply in that panel. Anything else keeps
  * the Typical's words (PoE Switch (By Others)).
  */
-/** An amplifier on the paging head end's own switch reads "PA-1-01 TL-SG1016PE port 7" (CLI-E2E-2). */
+/** An amplifier on the paging head end's own switch reads "PA-1-01 TL-SG1016PE port 7" (CLI-E2E-2), or the switch its row buys ("ADT1531", Amity). */
 function onPagingHead(host: SetScheduleHost, device: Device, text: string): string {
   const head = pagingHeadFor(host as unknown as LandHost, device);
-  return head && text.startsWith(`${head.name} port `) ? text.replace(`${head.name} port `, `${head.name} TL-SG1016PE port `) : text;
+  if (!head || !text.startsWith(`${head.name} port `)) return text;
+  const model = headSwitchOf(typicalOfDevice(host as never, head)).model;
+  return text.replace(`${head.name} port `, `${head.name} ${model} port `);
 }
 
 /** Each host's paging zones, read once per layout pass. */
@@ -418,14 +421,14 @@ function inTheDoorBox(device: Device, typical: Typical | null | undefined, cable
  * plan from the Device to the panel with slack, not back to the panel's closet. Null for any other cable.
  */
 function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | null): Where | null {
-  if (device.placement.kind !== "placed" || panelAtDoor(device)) return null;
+  if (device.placement.kind !== "placed" || panelOffCloset(host, device)) return null;
   if (run && runClosetOf(host, run)) return null;
   if (deviceSystem(host as unknown as HomeHost, device) !== "access" && landingOfDevice(host, device) === null) return null;
   const panel = panelFor(host, device);
   if (!panel || panel.placement.kind !== "placed" || panel.placement.sheetId !== device.placement.sheetId) return null;
   // A gateway landed on an AC12 placed on its plan runs to the AC12's spot, even one whose Location names a room:
   // the WH32 hub over the IDF Room door read 310 ft to the MDF beside AC12-2 a foot away (Berje, hub job 136 gap 1).
-  if (!panelAtDoor(panel) && !(isAc12(panel) && landingOfDevice(host, device)?.door.gateway)) return null;
+  if (!panelOffCloset(host, panel) && !(isAc12(panel) && landingOfDevice(host, device)?.door.gateway)) return null;
   const sheetId = device.placement.sheetId;
   const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
   const scale = sheet ? planScaleOf(sheet) : null;

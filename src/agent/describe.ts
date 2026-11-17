@@ -11,7 +11,7 @@ import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { frameOf } from "../document/frame-hold.ts";
 import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
-import { withJobWords } from "../document/typical-job-words.ts";
+import { typicalAsPrinted } from "../document/detail-sheets.ts";
 import { pendingTypicalCode } from "../document/block-defaults.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 
@@ -193,24 +193,35 @@ export function wiringView(spec: TypicalSpec) {
 export function typicalView(document: PlotDocument, typical: Typical) {
   const wiring = typicalWiring(typical);
   const users = document.devices.filter((device) => device.typical?.kind === "ref" && device.typical.typicalId === typical.id).map((device) => device.name);
-  // The page words a note with this job's own names (its one closet for "the IDF", its Typical numbers). The kept
-  // note read as a fault on a job whose closet is "IT Rack" (hub, Rahway, 2026-11-12): say what prints beside it.
-  const printed = withJobWords(document, typical).notes;
-  const reworded = printed.some((line, at) => line !== typical.notes[at]);
+  // What the page prints beside what the Typical holds: its notes with this job's own names (its one closet for "the
+  // IDF", its Typical numbers; hub, Rahway, 2026-11-12), a paging speaker's bought model and a tie-in's words (NWR7,
+  // blind test 05 round 4 gap 3: an agent that read the job got the zone words V01 does not print).
+  const shown = typicalAsPrinted(document, typical);
+  const partLines = (of: Typical) => of.parts.map((part) => `${part.key}. ${keyWords({ ...part, qty: 1 }) || [part.maker, part.partNumber].filter(Boolean).join(", ")}${part.byOthers ? " (by others)" : ""}${part.qty === 0 ? " (not used)" : part.qty && part.qty > 1 ? ` (Qty ${part.qty})` : ""}`);
+  const parts = partLines(typical);
+  const printedParts = partLines(shown);
+  const printed = shown.notes;
+  const reworded = printed.length !== typical.notes.length || printed.some((line, at) => line !== typical.notes[at]);
+  const shownWiring = typicalWiring(shown);
+  const wiringNow = wiring ? wiringView(wiring) : null;
+  const wiringShown = shownWiring && shownWiring !== wiring ? wiringView(shownWiring) : null;
   return {
     typical: typicalCode(typical),
     id: typical.id,
     heading: typicalHeading(typical),
     kind: typical.kind,
     drawing: typical.drawing.kind,
-    parts: typical.parts.map((part) => `${part.key}. ${keyWords({ ...part, qty: 1 }) || [part.maker, part.partNumber].filter(Boolean).join(", ")}${part.byOthers ? " (by others)" : ""}${part.qty === 0 ? " (not used)" : part.qty && part.qty > 1 ? ` (Qty ${part.qty})` : ""}`),
+    parts,
+    ...(printedParts.join("\n") !== parts.join("\n") ? { partsAsPrinted: printedParts } : {}),
     operation: typical.operation,
     notes: typical.notes,
     ...(reworded ? { notesAsPrinted: printed } : {}),
     defaultCable: cableSpecText(typical.defaultCable, document.cableTypes) || null,
     cableLabelRule: typical.cableLabelRule,
+    ...(shown.cableLabelRule !== typical.cableLabelRule ? { cableLabelRuleAsPrinted: shown.cableLabelRule } : {}),
     devices: users,
-    wiring: wiring ? wiringView(wiring) : null,
+    wiring: wiringNow,
+    ...(wiringShown && JSON.stringify(wiringShown) !== JSON.stringify(wiringNow) ? { wiringAsPrinted: wiringShown } : {}),
     // The summary above is for reading; the wiring to change and send back is another shape (Mt Vernon gap 9).
     ...(wiring ? { wiringToEdit: `plot spec from <job> ${typicalCode(typical)} --out wiring.json` } : {}),
   };

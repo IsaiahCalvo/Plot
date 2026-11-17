@@ -95,8 +95,10 @@ export type Sheet = {
    * basement, first and second floors side by side (floor-areas.ts, KAL-717). Absent: the whole Sheet is one floor.
    */
   readonly floorAreas?: readonly FloorArea[];
-  /** The Wing of the building this Sheet shows (KAL-584). Kept as read; Plot does not set it yet. */
+  /** The Wing of the building this Sheet shows (KAL-584). A walk import sets it (suite-fields.ts). */
   readonly wing?: string;
+  /** The page of another app this Sheet was made from, "walkthru:<page id>" (KAL-616), so a second import finds it. */
+  readonly suitePage?: string;
   /**
    * True: this Sheet prints its own site and address, not the set's. One set
    * can cover several schools, page after page (Isaiah, 2026-10-02). Absent:

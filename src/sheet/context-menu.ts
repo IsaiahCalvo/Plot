@@ -44,11 +44,12 @@ import { hasWords, TEXT_CASES } from "../document/text-tools.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
- * words. Empty desk: Copy and Cut (off), Paste, Paste in place, Delete (off),
- * Show all Layers, Unlock all Layers. With a pick it adds Select similar,
- * Transform, Group, Arrange, Hide and Lock of the pick's Layer, and Plot's
- * own Resize of a Block. 180 wide, radius 11, 28 px rows, opens at the
- * cursor + 2 px and flips to fit.
+ * words. Empty desk: the Paste rows, Select all, Copy picture, then Layers,
+ * Arrange and Plan as submenus (KAL-793: rows that can't run are left out
+ * and rarer ones sit one level down, so the menu fits on screen). With a pick
+ * it adds Copy, Cut, Duplicate, Delete, Select similar, Transform, Group,
+ * Arrange, the pick's Layer, and Plot's own Resize of a Block. 180 wide,
+ * radius 11, 28 px rows, opens at the cursor + 2 px and flips to fit.
  */
 
 /** A right-click on a picked Shape's point, or on one of its sides at `point`. */
@@ -58,11 +59,23 @@ type VertexAt =
 
 type Row =
   | { kind: "item"; id: string; label: string; key?: string; icon?: IconName; off?: boolean; run: () => void }
-  | { kind: "sub"; id: string; label: string; rows: Row[] }
+  | { kind: "sub"; id: string; label: string; rows: Row[]; off?: boolean }
   | { kind: "rule" };
 
 const item = (id: string, label: string, run: () => void, extra: { key?: string; icon?: IconName; off?: boolean } = {}): Row => ({ kind: "item", id, label, run, ...extra });
 const rule: Row = { kind: "rule" };
+
+/**
+ * Rarer rows behind one row (KAL-793: the menu must fit on screen). No rows:
+ * nothing. One row: that row. Every row off: the submenu row is off too.
+ */
+function sub(id: string, label: string, rows: Row[]): Row[] {
+  const live = rows.filter((row, i) => row.kind !== "rule" || (i > 0 && i < rows.length - 1));
+  const real = live.filter((row) => row.kind !== "rule");
+  if (real.length === 0) return [];
+  if (real.length === 1) return real;
+  return [{ kind: "sub", id, label, rows: live, off: real.every((row) => row.kind === "item" && row.off) }];
+}
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -206,7 +219,8 @@ function openingLayerRows(focus: { wallId: string; openingId: string }): Row[] {
 
 /** Hide, Lock, Isolate, Match and Move to Layer for a pick's own Layers. */
 function layerRows(d: ReturnType<typeof editDesk>, pick: readonly PickItem[], layers: readonly string[], locked: boolean): Row[] {
-  return [
+  // Move to Layer stays on the menu itself: a submenu can't open one of its own.
+  return [...sub("layer", "Layer", [
     item("hide", layers.length > 1 ? "Hide their Layers" : "Hide its Layer", () => setLayers(layers, "hidden", true, "Layer hidden on this Page")),
     item("lock", locked ? (layers.length > 1 ? "Unlock their Layers" : "Unlock its Layer") : layers.length > 1 ? "Lock their Layers" : "Lock its Layer", () => setLayers(layers, "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Page")),
     // LAYISO: only the pick's Layers show (the floor plan stays); Unisolate brings the rest back.
@@ -218,6 +232,7 @@ function layerRows(d: ReturnType<typeof editDesk>, pick: readonly PickItem[], la
     })] : []),
     // LAYMCH: the pick goes onto the Layer of the next thing he clicks.
     item("match-layer", "Match Layer…", () => startMatchLayer()),
+  ]),
     // Visio's Assign to Layer, Rayon's Layer select: every Layer, the current one ticked.
     { kind: "sub", id: "move-layer", label: "Move to Layer", rows: (d?.document.layers ?? []).map((layer) =>
       item(`to-layer:${layer.id}`, layer.name, () => moveToLayer(pick, layer.id), { icon: layers.length === 1 && layers[0] === layer.id ? "check" : undefined, off: layers.length === 1 && layers[0] === layer.id })) },
@@ -229,12 +244,11 @@ function objectRows(pick: readonly PickItem[], sheetId: string | undefined): Row
   const things = pick.filter((p) => p.kind === "shape" || p.kind === "device" || p.kind === "pathway");
   if (things.length === 0) return [];
   const one = things.length === 1;
-  return [
-    rule,
+  return sub("show-hide", "Show or hide", [
     item("object-only", one ? "Show only this" : "Show only these", () => void showOnlyPick(things)),
     item("object-hide", one ? "Hide this" : "Hide these", () => void hidePick(things)),
     ...(objectViewOn(sheetId) ? [item("object-show-all", "Show all again", () => void showAllAgain())] : []),
-  ];
+  ]);
 }
 
 function pickRows(at: Point | null, deviceId: string | null, pick: readonly PickItem[]): Row[] {
@@ -262,48 +276,62 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   }
   // A picked door or window goes on its own, as the Del key takes it (wall-gestures.ts); its Wall stays.
   const door = focusedOpening();
+  // Nothing picked: Copy, Cut, Duplicate and Delete could never run, so the
+  // empty desk's menu leaves them out and stays short (KAL-793).
   const rows: Row[] = [
-    item("copy", "Copy", copySelection, { key: keyText("copy"), off: !picked }),
-    item("cut", "Cut", cutSelection, { key: keyText("cut"), off: !picked }),
+    ...(picked ? [item("copy", "Copy", copySelection, { key: keyText("copy") }), item("cut", "Cut", cutSelection, { key: keyText("cut") })] : []),
     item("paste", "Paste", () => pasteClip(false, at), { key: keyText("paste"), off: !hasClip() }),
-    item("paste-in-place", "Paste in place", () => pasteClip(true), { key: keyText("paste-in-place"), off: !hasClip() }),
-    // COPYBASE's other half: the copy rides the pointer by its base point until a click.
-    item("paste-at", "Paste at point", startPasteAt, { off: !clipNow() }),
-    item("duplicate", "Duplicate", duplicateSelection, { key: keyText("duplicate"), off: !picked }),
-    item("delete", door ? `Delete ${openingWord(door)}` : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: keyText("delete"), off: !picked }),
+    // Paste in place and Paste at point live on the empty desk's menu, where a
+    // paste lands; with a pick the menu keeps to Paste (Ctrl Shift V still works).
+    ...(picked
+      ? []
+      : [
+          item("paste-in-place", "Paste in place", () => pasteClip(true), { key: keyText("paste-in-place"), off: !hasClip() }),
+          // COPYBASE's other half: the copy rides the pointer by its base point until a click.
+          item("paste-at", "Paste at point", startPasteAt, { off: !clipNow() }),
+        ]),
+    ...(picked
+      ? [
+          item("duplicate", "Duplicate", duplicateSelection, { key: keyText("duplicate") }),
+          item("delete", door ? `Delete ${openingWord(door)}` : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: keyText("delete") }),
+        ]
+      : []),
     rule,
   ];
   if (!picked) {
     rows.push(
       item("select-all", "Select all", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })), { key: keyText("select-all") }),
-      item("show-all", "Show all Layers", () => setLayers(states.filter((s) => s.hidden).map((s) => s.layerId), "hidden", false, "Every Layer shows"), { off: !anyHidden }),
-      item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
-      // LAYUNISO: only while something is isolated, so the menu stays short.
-      ...(d?.sheet.layerIsolation ? [item("unisolate", "Unisolate Layers", unisolateLayers)] : []),
-      // UNISOLATEOBJECTS: only while Show only these or Hide these has hidden something.
-      ...(objectViewOn(d?.sheet.id) ? [item("object-show-all", "Show all again", () => void showAllAgain())] : []),
-      rule,
       // Open PDF Studio's snapshot: what shows of the Page, drawn as it prints, onto the clipboard.
       item("copy-picture", "Copy picture of this view", () => copyPictureNow.peek()?.()),
       rule,
-      { kind: "sub", id: "arrange", label: "Arrange", rows: kindRows },
-      item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
+      ...sub("layers", "Layers", [
+        item("show-all", "Show all Layers", () => setLayers(states.filter((s) => s.hidden).map((s) => s.layerId), "hidden", false, "Every Layer shows"), { off: !anyHidden }),
+        item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
+        // LAYUNISO: only while something is isolated.
+        ...(d?.sheet.layerIsolation ? [item("unisolate", "Unisolate Layers", unisolateLayers)] : []),
+        // UNISOLATEOBJECTS: only while Show only these or Hide these has hidden something.
+        ...(objectViewOn(d?.sheet.id) ? [item("object-show-all", "Show all again", () => void showAllAgain())] : []),
+      ]),
+      { kind: "sub", id: "arrange", label: "Arrange", rows: kindRows, off: kindRows.every((row) => row.kind === "item" && row.off) },
       // Critique 4, finding 1: moving the architect's plan is its own act.
       ...(d?.sheet.viewport.underlay
-        ? [
+        ? sub("plan", "Plan", [
             item("move-plan", "Move plan", startMovePlan, { off: movePlanBlocked() !== null }),
             // The owner's "freeze that layer": the Underlay's own lock, as the Layers panel shows it.
             item("plan-lock", isPlanLocked() ? "Unlock plan" : "Lock plan", togglePlanLock),
+            rule,
             // AutoCAD ROTATE on an underlay, Bluebeam's Rotate Pages: the plan and everything on it, a quarter turn (Davion gap 24).
             item("turn-plan-right", "Rotate plan 90° right", () => void turnPlan(90), { off: turnPlanBlocked() !== null }),
             item("turn-plan-left", "Rotate plan 90° left", () => void turnPlan(-90), { off: turnPlanBlocked() !== null }),
+            rule,
             // AutoCAD's XCLIP: crop the plan to a window; Delete brings the whole page back.
             item("crop-plan", "Crop plan", startCropPlan, { off: cropPlanBlocked() !== null }),
             ...(d.sheet.viewport.underlay.clip
               ? [item("remove-crop", "Remove crop", removeCrop, { off: cropPlanBlocked() !== null })]
               : [item("trim-margins", "Trim margins", () => void trimMargins(), { off: cropPlanBlocked() !== null })]),
-          ]
+          ])
         : []),
+      item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
     );
     return rows;
   }
@@ -335,7 +363,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       item("backward", "Send backward", arrange("backward", "Sent backward")), item("back", "Send to back", arrange("back", "Sent to back")),
       rule, ...kindRows,
     ] },
-    ...(door ? openingLayerRows(door) : layerRows(d, pick, layers, locked)),
+    ...(door ? sub("layer", "Layer", openingLayerRows(door)) : layerRows(d, pick, layers, locked)),
     // ISOLATEOBJECTS and HIDEOBJECTS: a look at the desk only, never saved or printed.
     ...(door ? [] : objectRows(pick, d?.sheet.id)),
     // Bughunt 8: another floor's plan, the same Devices (tag, IP, cable), not a Cut and Paste copy.
@@ -353,19 +381,22 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   if (pick.some((p) => p.kind === "shape" || p.kind === "device")) rows.push(item("overkill", "Delete duplicates…", openOverkill));
   // AutoCAD's WIPEOUT, Polyline option: a picked closed Shape hides the plan under it.
   if (pickCanWipeout()) rows.push(item("wipeout", "Make Wipeout", wipeoutPicked));
-  if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
+  const blockRows: Row[] = [];
+  if (deviceId) blockRows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
   // AutoCAD's ADDSELECTED: arm the drop with this one's Block, as picking it in the Template does.
   const sameBlock = d ? pickedBlockId(d.document, pick, deviceId) : null;
-  if (sameBlock) rows.push(item("place-another", "Place another", () => placeAnother(sameBlock)));
+  if (sameBlock) blockRows.push(item("place-another", "Place another", () => placeAnother(sameBlock)));
   // The Properties panel's Block field as a dialog: any Block of the pick's Category.
-  if (d && blockChoices(d.document, pick).blocks.length > 1) rows.push(item("change-block", "Change Block…", () => openChangeBlock(pick)));
+  if (d && blockChoices(d.document, pick).blocks.length > 1) blockRows.push(item("change-block", "Change Block…", () => openChangeBlock(pick)));
   // Visio's Number Shapes: tags in walking order, with a preview.
-  if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber()));
+  if (pick.some((p) => p.kind === "device")) blockRows.push(item("renumber", "Renumber…", () => startRenumber()));
   // A tag he dragged stays put until he hands it back to Plot's layout.
   const pinned = pick.filter((p) => p.kind === "device" && d?.document.devices.find((x) => x.id === p.id)?.tagAt).map((p) => p.id);
   if (pinned.length > 0) {
-    rows.push(item("tag-back", pinned.length > 1 ? "Put tags back" : "Put tag back", () => send({ type: "setDeviceTag", deviceIds: pinned, at: null }, pinned.length > 1 ? "Tags put back" : "Tag put back", false)));
+    blockRows.push(item("tag-back", pinned.length > 1 ? "Put tags back" : "Put tag back", () => send({ type: "setDeviceTag", deviceIds: pinned, at: null }, pinned.length > 1 ? "Tags put back" : "Tag put back", false)));
   }
+  // The Block's own acts sit one level down, so a picked Block's menu fits on screen (KAL-793).
+  rows.push(...sub("block", "Block", blockRows));
   return rows;
 }
 
@@ -376,7 +407,7 @@ function rowsHtml(rows: readonly Row[]): string {
   return rows
     .map((row) => {
       if (row.kind === "rule") return `<div class="menu-rule" role="separator"></div>`;
-      if (row.kind === "sub") return `<button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-canvas-sub="${row.id}"><span>${escapeHtml(row.label)}</span>${icon("chev", 12)}</button>`;
+      if (row.kind === "sub") return `<button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-canvas-sub="${row.id}" ${row.off ? "disabled" : ""}><span>${escapeHtml(row.label)}</span>${icon("chev", 12)}</button>`;
       return `<button type="button" class="menu-item" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}>${row.icon ? icon(row.icon) : space}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
     })
     .join("");

@@ -5,6 +5,7 @@ import { tiesIntoExistingPaging } from "./systems/paging-tie-in.ts";
 import type { CableType } from "./cable-types.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
+import { keyNumbers } from "./typical-gen/parts.ts";
 import type { Typical } from "./typicals.ts";
 
 /**
@@ -24,6 +25,8 @@ type Host = { readonly devices: readonly Device[]; readonly typicals?: readonly 
 
 export const TIE_IN_HOME = "From Existing Paging Line (Field Verify)";
 export const TIE_IN_OPERATION = "The owner's existing paging system drives the new speakers. They hang in parallel on its speaker line; no end-of-line device.";
+/** A tie-in speaker's cable takes the speaker's own tag (links/resolve.ts), so SPK-021 runs SPK-021: no zone rule. */
+export const TIE_IN_LABEL_RULE = "The speaker's tag";
 export const TIE_IN_NOTES = [
   "1. Loop the speaker line in and out on each speaker's terminals.",
   "2. Tie each new speaker into the nearest existing speaker line. Field verify the line's voltage (25 V or 70 V) and that its amplifier has the watts for the new taps.",
@@ -85,8 +88,28 @@ export function withPagingSpeakerJob(host: Host, typical: Typical): Typical {
   const was = memo.get(typical);
   if (was?.key === key) return was.out;
   const parts = swap ? typical.parts.map((part) => (part === lead ? { ...part, partNumber: number! } : part)) : typical.parts;
+  // The drawn speaker names the bought model too, so `typical show` reads one model (NWR7, blind test 05 round 4 gap 3).
+  const drawn = tieIn ?? wiring;
+  const named = swap && drawn ? withLeadModel(drawn, lead!.partNumber.trim(), number!) : drawn;
   // The Typical's own notes print over its wiring's (typical-gen-input.ts), so the tie-in words go on both.
-  const out: Typical = { ...typical, parts, ...(tieIn ? { wiring: tieIn, notes: TIE_IN_NOTES } : {}) };
+  const out: Typical = {
+    ...typical,
+    parts,
+    ...(named && named !== wiring ? { wiring: named } : {}),
+    ...(tieIn ? { notes: TIE_IN_NOTES, cableLabelRule: TIE_IN_LABEL_RULE } : {}),
+  };
   memo.set(typical, { key, out });
   return out;
+}
+
+/** The wiring with its key 1 part named as the model bought: "Bogen S86T725PG8WBR" becomes "Bogen S86T725PG8WVR". */
+function withLeadModel(spec: TypicalSpec, was: string, now: string): TypicalSpec {
+  const lead = [...keyNumbers(spec)].find(([, key]) => key === 1)?.[0];
+  const part = spec.parts.find((one) => one.id === lead);
+  if (!part || !was || !(part.productId ?? "").includes(was)) return spec;
+  const renamed = (text: string | undefined) => text?.split(was).join(now);
+  const next = { productId: renamed(part.productId)! };
+  // The loop's other speakers draw the same product under the lead's key number.
+  const same = (one: (typeof spec.parts)[number]) => one === part || one.productId === part.productId;
+  return { ...spec, parts: spec.parts.map((one) => (same(one) ? { ...one, productId: next.productId, ...(one.keyText ? { keyText: renamed(one.keyText) } : {}), ...(one.nameLines ? { nameLines: one.nameLines.map((line) => renamed(line)!) } : {}) } : one)) };
 }
