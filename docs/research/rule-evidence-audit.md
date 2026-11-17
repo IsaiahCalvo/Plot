@@ -258,3 +258,18 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | A source page with several floor plans stays one plan Sheet, each part on its own floor | **Added** floor areas (`sheet area add`, `viewport set --floor`); a Sheet with no areas is unchanged | Bellmawr design V3 (blind 02): p1 holds Burke's partial basement, basement, first and second floor plans under one "Proposed Camera Hardware" box; p4 holds Park's first and second floors under one box. Plot made one Sheet per floor (7 plan Sheets to EDC's 4). |
 | A Device takes the floor of the part of the page it sits on | **Added**: tag, cable tag, closet, schedules and cable estimates read that floor | The same pages: EDC's camera tags (INT-n, EXT-n) run across the floors of a school, so the typed tags stay; Plot-made tags take the area's floor, as `sheet floor` gives them. |
 | The camera count box counts the whole Sheet, all its floors | Kept: no change | Bellmawr p1's box reads "(19) Internal 5MP ... (18) External 5MP" for all of Burke's floors together; Plot's re-run prints the same five lines. |
+
+## Settled 2026-11-17 (KAL-737, blind test 04 round 3: the paging parts list)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Each Nyquist head end (V17) buys two LENSSHELF1 1U shelves | **Added** to the BOM, two per head end, unless a LENSSHELF line is already typed or existing | Amity's quote (blind 04 inputs) sells LENSSHELF1 x 4 for two schools. PAGING Bethany p3 draws the head end with two 1U shelves. paging-design.md 4a. |
+| A second head-end UPS is one gear entry away | **Added** gear `UPSE`: EDC's LENSUPS1500, 1500 VA, on a wall shelf. The UPS warning now names it | Amity's quote sells six LENSUPS1500 across the two schools. Plot bought one per head end plus a 2000 VA APC per closet (`UPSW`), 12 UPS to 6. |
+
+### Still needs the owner's word (KAL-737)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Should a head end buy its second LENSUPS1500 by itself once its amplifiers pass 10 A? | Amity sells two per school for two NQ-A4120 (about 12 A). Linwood's calculator (hub job 112) buys one for three amplifiers. Tests pin the "plug into the UPS" warning (`test/rebuild-gaps-145.test.ts`, `test/kal705-round2-more.test.ts`), so Plot keeps the warning and you add `gear add <job> <closet> UPSE`. |
+| Head-end switch and closet gear | Amity sells Bogen ADT1531 (12-port PoE) and no TP-Link, rack, PDU or 2000 VA UPS. Plot's V17 draws a TL-SG1016PE (Bethany p3). Default: edit V2's switch row to ADT1531 and leave the closet network by others (no `gear set --by edc`). Say if the V17 should carry ADT1531 for every job. |
+| Extras Plot still buys | An NM2 cable manager and patch panel in a closet the owner networks, and an MA-EWR-10-17SD cabinet where Amity sells the MA SBX7. Not changed here. |
