@@ -1,5 +1,6 @@
 import { hasNoteRefs, resolveNoteText, resolveRef, type NoteRefHost } from "./note-refs.ts";
 import type { Typical } from "./typicals.ts";
+import { PLAIN_SEC_N } from "./camera-note.ts";
 
 /**
  * A Typical's notes as its detail page prints them (UI audit 13, Left 6, made by Claude,
@@ -28,12 +29,29 @@ export function liveNoteText(host: NoteRefHost, text: string): string {
   return hasNoteRefs(named) ? resolveNoteText(host, named).text : named;
 }
 
+/** Schneider's camera note (SE-011 Rev2, SEC-O01, page 95), as liveNoteText prints it with this set's pages. */
+const SCHNEIDER_SEC_N = "Reference to SEC-N series drawings for mounting type.";
+
+/**
+ * The plain camera note as it prints (blind test 03 round 5, gap 7: "The N details show each way to mount the camera."
+ * said nothing on N1 and N2, which draw one mount each). Schneider's note sends you to the Camera Schedule for which of a
+ * detail's mounts a camera takes: on a detail that draws two or more, it prints in his words with this set's pages;
+ * on a detail that draws one there is nothing to pick, and it prints nothing, as EDC's sets carry no such note.
+ */
+function plainCameraNote(typical: Typical): string | null {
+  const views = typical.wiring?.context?.kind === "ceiling" ? (typical.wiring.context.views?.length ?? 0) : 0;
+  return views > 1 ? SCHNEIDER_SEC_N : null;
+}
+
 const seen = new WeakMap<Typical, { key: string; out: Typical }>();
 
 /** The Typical with its notes as they print; the same object when nothing in them points at a page. */
 export function withLiveNotes(host: NoteRefHost, typical: Typical): Typical {
-  const notes = typical.notes.map((note) => liveNoteText(host, note));
-  if (notes.every((note, at) => note === typical.notes[at])) return typical;
+  const notes = typical.notes.flatMap((note) => {
+    const said = note === PLAIN_SEC_N ? plainCameraNote(typical) : note;
+    return said === null ? [] : [liveNoteText(host, said)];
+  });
+  if (notes.length === typical.notes.length && notes.every((note, at) => note === typical.notes[at])) return typical;
   // The same words give the same object, so the drawing's cache (typical-drawing.ts) still holds.
   const key = notes.join("\n");
   const was = seen.get(typical);
