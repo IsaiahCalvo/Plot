@@ -1,5 +1,6 @@
 import type { Underlay } from "../document/model.ts";
-import { decodeUnderlayBytes, UNDERLAY_PDF_ANNOTATION_MODE } from "../document/underlay.ts";
+import { UNDERLAY_PDF_ANNOTATION_MODE } from "../document/underlay.ts";
+import { underlayPdfData } from "../document/plan-marks.ts";
 import { pdfjs } from "./pdfjs.ts";
 import type { UnderlayTone } from "../document/underlay-display.ts";
 import { keepRawRaster, paintTone } from "./underlay-tone.ts";
@@ -28,7 +29,8 @@ export async function rasterPdfUnderlay(input: {
   if (input.underlay.source.kind !== "pdf") {
     throw new Error("Image Underlays skip pdf.js");
   }
-  const bytes = decodeUnderlayBytes(input.underlay.source.bytesBase64).slice();
+  // With the Plan marks Layer off, the copy with the old set's marks taken out (plan-marks.ts).
+  const bytes = await underlayPdfData(input.underlay);
   const task = pdfjs.getDocument({ data: bytes, disableAutoFetch: true, disableStream: true });
   const pdf = await task.promise;
   try {

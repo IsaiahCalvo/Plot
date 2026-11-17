@@ -66,6 +66,8 @@ import { drawHandLayoutSheet } from "./print-hand-gear.ts";
 import { isHandLayoutSheet } from "./hand-gear.ts";
 import { planFurniture } from "./plan-furniture.ts";
 import { planLegend } from "./plan-legend.ts";
+import { planBoxes } from "./plan-boxes.ts";
+import { planMarksKey, shownUnderlay } from "./plan-marks.ts";
 import { drawFrontItems } from "./print-front.ts";
 import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { drawRiserSheet } from "./riser/print-riser.ts";
@@ -589,6 +591,14 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
         drawFrontItems(page, legend.items, view);
       });
     }
+    // EDC's camera count box and Removed box, each on its own Layer (plan-boxes.ts): white under them too.
+    for (const planBox of planBoxes(document as unknown as FrontHost, sheet)) {
+      const view = viewportBoxInches(sheet);
+      page.inLayer(planBox.layerId, () => {
+        page.fillRgb("#ffffff").rectIn(view.x + planBox.box.x, view.y + planBox.box.y, planBox.box.w, planBox.box.h, "f");
+        drawFrontItems(page, planBox.items, view);
+      });
+    }
   }
   return { page: page.build(), use };
 }
@@ -605,11 +615,12 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
   const live = new Set<string>();
   const out = new Map<string, PdfUnderlaySource | null>();
   for (const sheet of sheets) {
-    const underlay = sheet.viewport.underlay;
+    // With the Plan marks Layer off, the plan's page loses the old set's marks (plan-marks.ts).
+    const underlay = shownUnderlay(sheet);
     if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isHandLayoutSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
       continue;
     }
-    const key = `${underlay.source.page}:${underlay.source.bytesBase64}`;
+    const key = `${underlay.source.page}${planMarksKey(underlay)}:${underlay.source.bytesBase64}`;
     live.add(key);
     if (!byBytes.has(key)) {
       byBytes.set(key, loadPdfUnderlay(underlay));

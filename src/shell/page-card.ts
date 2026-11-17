@@ -17,7 +17,7 @@ import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { plotBusy, printDraftNow } from "./print-draft-slot.ts";
 import { CABLE_ROUNDINGS, CABLE_ROUNDING_WORDS, roundingOf, SLACK_FT } from "../document/pathways.ts";
-import { isDeviceHidden, isLayerHidden, LAYER_COVERAGE, LAYER_DORI, LAYER_PLAN_LEGEND, LAYER_VIEW_CONES } from "../document/layers.ts";
+import { isDeviceHidden, isLayerHidden, LAYER_COVERAGE, LAYER_DORI, LAYER_CAMERA_COUNTS, LAYER_PLAN_LEGEND, LAYER_VIEW_CONES } from "../document/layers.ts";
 import { deviceCoverage } from "../document/range-resolve.ts";
 
 /**
@@ -210,6 +210,7 @@ export function coverageShowHtml(document: PlotDocument, sheet: Sheet): string {
     cameras > 0 ? box(LAYER_DORI, "DORI bands", null, conesOff ? "Turn Camera views on first. The bands split each view cone." : "Splits each view cone into Identify, Recognize and Observe distances, darker toward the camera (IEC 62676-4). It prints while it shows.", conesOff) : "",
     gear > 0 ? box(LAYER_COVERAGE, "Gateway reach", gear, "Each wireless gateway's reach circle, from the product's data sheet. It prints while it shows.") : "",
     box(LAYER_PLAN_LEGEND, "Legend", null, "A legend on this plan: each symbol on it and how many. The Legend page lists the whole set either way. It prints while it shows."),
+    cameras > 0 ? box(LAYER_CAMERA_COUNTS, "Camera counts", null, "A box on this plan that counts its cameras by kind, as EDC's sets print it. It prints while it shows.") : "",
   ].join("");
   return ppKit.row("Show", `<div class="pc-checks" role="group" aria-label="What this plan shows">${boxes}</div>`);
 }
@@ -356,8 +357,8 @@ export function installPageCard(): void {
     } else if (field instanceof HTMLInputElement && field.dataset.pcLayerShow && field.dataset.pcSheet) {
       const layerId = field.dataset.pcLayerShow;
       const cones = layerId === LAYER_VIEW_CONES;
-      const words = cones ? "Camera views" : layerId === LAYER_DORI ? "DORI bands" : layerId === LAYER_PLAN_LEGEND ? "Legend" : "Gateway reach";
-      panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Page. ${layerId === LAYER_PLAN_LEGEND ? (field.checked ? "It prints" : "It does not print") : field.checked ? "They print" : "They do not print"}.`);
+      const words = cones ? "Camera views" : layerId === LAYER_DORI ? "DORI bands" : layerId === LAYER_PLAN_LEGEND ? "Legend" : layerId === LAYER_CAMERA_COUNTS ? "Camera counts" : "Gateway reach";
+      panelAction.peek()?.({ type: "setSheetLayerHidden", sheetId: field.dataset.pcSheet, layerId, hidden: !field.checked }, `${words} ${field.checked ? "shown" : "hidden"} on this Page. ${layerId === LAYER_PLAN_LEGEND || layerId === LAYER_CAMERA_COUNTS ? (field.checked ? "It prints" : "It does not print") : field.checked ? "They print" : "They do not print"}.`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcNts) {
       const on = field.checked;
       panelAction.peek()?.({ type: "setSheetNotToScale", sheetId: field.dataset.pcNts, on }, on ? "This plan prints NTS. Its lengths are marked approximate." : "This plan prints its scale again");

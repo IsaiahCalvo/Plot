@@ -3749,7 +3749,9 @@ function applyActionCore(input: {
       // reader marked Remove took the door's cables off and left DC-1-04 printing as new work. Relocate moves the reader only.
       const parts = action.status === "relocate" ? [] : [...readerDoorParts(document)].filter(([, reader]) => action.deviceIds.includes(reader.id)).map(([id]) => id);
       if (action.from !== undefined && action.status !== "relocate") throw new PlotDocumentError("Where a Block came from goes with relocate.");
-      const devices = action.from === undefined ? withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to) : withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to, action.from);
+      // A tagged camera set to Existing gives its tag to the Removed box (EDC's Bellmawr set, KAL-685).
+      const cameraBlocks = new Set(document.stencil.blocks.filter((block) => block.categoryId === "cameras").map((block) => block.id));
+      const devices = withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to, action.from, (device) => cameraBlocks.has(device.blockId));
       return devices === document.devices ? document : withDevices(document, devices, input.now);
     }
     case "setDeviceRotation": {

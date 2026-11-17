@@ -27,11 +27,29 @@ function keyOf(underlay: Underlay): string {
   return `m${hash.toString(36)}${b64.length.toString(36)}`;
 }
 
+/** Per plan file and page: the one-page PDF that holds only the marks (pdf-marks.ts), null when there are none. */
+const marksPdf = new Map<string, Promise<Uint8Array | null>>();
+
+/**
+ * The marks alone as a PDF the plan page's size, made once per plan file and page. The enlarged views draw it
+ * over their crop of the plan, as the issued set does (KAL-685). A fresh copy each call: pdf.js takes it.
+ */
+export async function pdfMarksPdf(underlay: Underlay): Promise<Uint8Array | null> {
+  const key = keyOf(underlay);
+  let got = marksPdf.get(key);
+  if (!got) {
+    got = import("../document/pdf-marks.ts").then(({ pdfMarksOnly }) => pdfMarksOnly(decodeUnderlayBytes(underlay.source.bytesBase64), underlay.source.page)).catch(() => null);
+    marksPdf.set(key, got);
+    while (marksPdf.size > 8) marksPdf.delete(marksPdf.keys().next().value!);
+  }
+  return (await got)?.slice() ?? null;
+}
+
 async function drawMarks(key: string, underlay: Underlay): Promise<void> {
   let url: string | null = null;
   try {
-    const [{ pdfMarksOnly }, { pdfjs }] = await Promise.all([import("../document/pdf-marks.ts"), import("./pdfjs.ts")]);
-    const only = await pdfMarksOnly(decodeUnderlayBytes(underlay.source.bytesBase64), underlay.source.page);
+    const { pdfjs } = await import("./pdfjs.ts");
+    const only = await pdfMarksPdf(underlay);
     if (only) {
       const pdf = await pdfjs.getDocument({ data: only, disableAutoFetch: true, disableStream: true }).promise;
       try {
@@ -56,13 +74,31 @@ async function drawMarks(key: string, underlay: Underlay): Promise<void> {
     url = null;
   }
   drawn.set(key, url);
-  // The paint that asked for it left an empty picture in place: fill it now, with no repaint.
-  if (url) {
-    document.querySelectorAll<HTMLImageElement>(`img[data-pdf-marks="${key}"]`).forEach((image) => {
-      image.src = url!;
+  if (url) fillPdfMarks(key, url);
+}
+
+/**
+ * The paint that asked for the marks left an empty picture in place: fill it now, with no repaint. A split view
+ * pane or a whole set page draws its paper in a shadow root, which the page's own search never reaches (KAL-685).
+ */
+export function fillPdfMarks(key: string, url: string): void {
+  for (const root of [document, ...paneRoots]) {
+    if (root !== document && !(root as ShadowRoot).host.isConnected) {
+      paneRoots.delete(root as ShadowRoot);
+      continue;
+    }
+    root.querySelectorAll<HTMLImageElement>(`img[data-pdf-marks="${key}"]`).forEach((image) => {
+      image.src = url;
       image.hidden = false;
     });
   }
+}
+
+/** The shadow roots that draw paper (split-pane.ts, set-page.ts), so a marks picture drawn later fills there too. */
+const paneRoots = new Set<ShadowRoot>();
+
+export function watchPdfMarks(root: ShadowRoot): void {
+  paneRoots.add(root);
 }
 
 /** The marks' slot on the desk: empty when the plan or the Customer marks Layer is off, or the page has none. */

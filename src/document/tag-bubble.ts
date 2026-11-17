@@ -206,6 +206,8 @@ export function loneHalfOf(host: BubbleHost): "cable" | "typical" | null {
  * `bubbles` is bubblesOn(host), passed in when a caller asks for many Devices.
  */
 export function tagsOnPlan(host: BubbleHost, device: Device, bubbles: boolean = bubblesOn(host)): boolean {
+  // A tagged camera found to be existing gave its tag to the Removed box (removed-tags.ts): none on the plan.
+  if (device.removedTag && device.status === "existing") return false;
   const text = bubbleTextOf(host, device);
   if (text.cable || text.typical) return true;
   if (isDoorPartHost(host) && readerDoorOf(host, device)) return false;

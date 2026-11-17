@@ -4,10 +4,10 @@ import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
-import { closetPlanOf, type ClosetSource } from "../closets.ts";
+import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
 import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
-import { deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
+import { deviceBuilding, deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
 import { FAR_RADIO_TO } from "../radio-words.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
@@ -207,10 +207,19 @@ function zoneTypeWords(host: SetScheduleHost, words: string, fed: string): strin
   return coded ? words.replace(/\(Type [A-Z]{1,3}\d{1,3}\)/, `(${list})`) : `${words.trimEnd()} (${list})`;
 }
 
-/** The paging head end a classroom station's bridge sits with (the riser draws the NQ-E7030s there), or null. */
+/**
+ * The paging head end a classroom station's bridge sits with (the riser draws the NQ-E7030s there), or null.
+ * Its own Building's, as every other home is (KAL-686, the KAL-672 leftover): Orange's stations ran to Bethany's.
+ */
 function stationHeadOf(host: SetScheduleHost, device: Device): Device | null {
   if (!stationPorts(host).has(device.id)) return null;
-  return host.devices.find((item) => typicalCodeOf(host as never, item) === "V17") ?? null;
+  const here = pagingBuildingOf(host, device);
+  return host.devices.find((item) => typicalCodeOf(host as never, item) === "V17" && sameBuilding(pagingBuildingOf(host, item), here)) ?? null;
+}
+
+/** A Device's Building: its plan's, or for one on the schedules only, its closet's. */
+function pagingBuildingOf(host: SetScheduleHost, device: Device): string {
+  return device.placement.kind === "placed" ? deviceBuilding(host as unknown as HomeHost, device) : homeClosetOf(host, device)?.building ?? "";
 }
 
 /** The amplifier a 70 V speaker's zone runs back to, or null. */

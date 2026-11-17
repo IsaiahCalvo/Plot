@@ -1,6 +1,8 @@
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString } from "pdf-lib";
 import { countPdfMarks, embedPdfMarks } from "./pdf-marks.ts";
 import { dropTextOutside, type KeepBox } from "./pdf-text-crop.ts";
+import { hideDrawnMarks } from "./pdf-drawn-marks.ts";
+import { planMarksOff } from "./plan-marks.ts";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { FADED_DISPLAY, UNDERLAY_PHOTO_LIFT, UNDERLAY_PHOTO_MUTE, clampUnderlayWeight, underlayLevelsOf, underlayWeightOffsets, type UnderlayDisplay } from "./underlay-display.ts";
@@ -132,6 +134,8 @@ export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySo
     if (pageIndex < 0) {
       return null;
     }
+    // The Plan marks Layer off: the old set's marks leave the page before it is copied (pdf-drawn-marks.ts).
+    if (planMarksOff(underlay)) hideDrawnMarks(doc, pageIndex);
     const page = doc.getPage(pageIndex);
     const media = boxOf(page.node.MediaBox(), doc);
     const crop = boxOf(page.node.CropBox(), doc) ?? media;

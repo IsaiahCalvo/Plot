@@ -1,4 +1,5 @@
 import { clipUv } from "../document/underlay-clip.ts";
+import { shownUnderlay } from "../document/plan-marks.ts";
 import type { Sheet } from "../document/model.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { MIN_VIEW_IN, underlayOriginInView } from "../document/sheet-view.ts";
@@ -32,7 +33,7 @@ export function renderSheetViewsHtml(input: { sheet: Sheet; pxPerIn: number; liv
 
 
 export async function paintSheetViewCrops(root: ParentNode, sheet: Sheet): Promise<void> {
-  const underlay = sheet.viewport.underlay;
+  const underlay = shownUnderlay(sheet);
   const hidden = underlay ? isLayerHidden(sheet.layerStates, underlay.layerId) : true;
   const box = viewportBoxInches(sheet);
   for (const frame of root.querySelectorAll<HTMLElement>("[data-sheet-view]")) {
