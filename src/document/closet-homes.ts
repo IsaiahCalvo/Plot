@@ -66,7 +66,11 @@ export function floorHome(plan: ClosetPlan, building: string, floor: number): De
   const above = here.filter((closet) => closet.buildingFloor > floor).sort((a, b) => a.buildingFloor - b.buildingFloor || mainFirst(plan, a, b));
   const near = below[0] ?? above[0];
   if (near) return { closet: near, reason: "nearest" };
-  const main = rooms.find((closet) => closet.id === plan.mainId) ?? rooms[0];
+  // Auto homing stays in the Device's Building (KAL-672): Orange's speakers went to Bethany's MDF (blind test 04),
+  // Ag Ed's to the Main Building (05). A Building with no closet of its own leaves its Devices unhomed, and Issue
+  // says so; a closet with no Building typed still takes them.
+  const open = building.trim() ? rooms.filter((closet) => !closet.building.trim() || sameBuilding(closet.building, building)) : rooms;
+  const main = open.find((closet) => closet.id === plan.mainId) ?? open[0];
   return main ? { closet: main, reason: "main" } : null;
 }
 
@@ -314,7 +318,7 @@ export function isHeadEnd(host: Pick<HomeHost, "stencil">, device: Device): bool
 export type SystemHead = "lens" | "amp" | "pa" | "mc" | "bp" | "be";
 
 const HEAD_BLOCKS: Readonly<Record<string, SystemHead>> = {
-  "block-lens-ip": "lens", "block-lens-2": "lens", "block-exp": "lens", "block-amp": "amp", "block-pa": "pa", "block-mc": "mc", "block-bp": "bp", "block-be": "be",
+  "block-lens-ip": "lens", "block-lens-2": "lens", "block-lens-3": "lens", "block-exp": "lens", "block-amp": "amp", "block-pa": "pa", "block-mc": "mc", "block-bp": "bp", "block-be": "be",
 };
 const HEAD_PREFIXES: Readonly<Record<string, SystemHead>> = { LENS: "lens", EXP: "lens", AMP: "amp", PA: "pa", MC: "mc", BP: "bp", BE: "be" };
 

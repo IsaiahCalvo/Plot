@@ -1,6 +1,6 @@
 import { rs485Links, rs485Words } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
-import { deviceById, deviceNamed } from "../device-index.ts";
+import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
@@ -46,7 +46,7 @@ import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
 import { planScaleOf } from "../pathways.ts";
-import { loopLinks, type LoopLink } from "./paging-loop.ts";
+import { loopLinks, loopRunNumbers, type LoopLink } from "./paging-loop.ts";
 import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
 import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
@@ -171,6 +171,11 @@ function zonesOf(host: SetScheduleHost): Zone[] {
 const lineZones = new WeakMap<Zone[], Map<string, Zone>>();
 
 function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
+  const zone = zoneOfSpeaker(host, device);
+  return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
+}
+
+function zoneOfSpeaker(host: SetScheduleHost, device: Device): Zone | undefined {
   const zones = zonesOf(host);
   let byDevice = lineZones.get(zones);
   if (!byDevice) {
@@ -178,8 +183,7 @@ function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
     for (const z of zones) for (const s of z.speakers) if (!s.ip && !s.station && !byDevice.has(s.device.id)) byDevice.set(s.device.id, z);
     lineZones.set(zones, byDevice);
   }
-  const zone = byDevice.get(device.id);
-  return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
+  return byDevice.get(device.id);
 }
 
 /**
@@ -210,8 +214,8 @@ function stationHeadOf(host: SetScheduleHost, device: Device): Device | null {
 
 /** The amplifier a 70 V speaker's zone runs back to, or null. */
 function zoneAmpOf(host: SetScheduleHost, device: Device): Device | null {
-  const name = zoneFeedOf(host, device)?.split(", Ch ")[0];
-  return name ? deviceNamed(host.devices, name) ?? null : null;
+  // The zone's own amplifier, not the first Device of that name: two schools may each have AMP-1-01 (KAL-672).
+  return zoneOfSpeaker(host, device)?.amp?.device ?? null;
 }
 
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
@@ -780,9 +784,20 @@ const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
   const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
   const links = loopLinks(host);
   const chains = deviceChains(host).links;
-  if (!links.size && !chains.size) return runs;
-  return runs.map((run) => looped(host, run, links.get(run.deviceId) ?? chains.get(run.deviceId)));
+  const later = loopRunNumbers(host);
+  if (!links.size && !chains.size && !later.size) return runs;
+  return runs.map((run) => looped(host, laterRun(host, run, later.get(run.deviceId)), links.get(run.deviceId) ?? chains.get(run.deviceId)));
 }, jobKeyLessPlotPages);
+
+/**
+ * A zone's second home run (its line into another floor or building) reads "ZN-01-01B", the third "C": one tag
+ * for each home run, and the speakers looped off it carry it too (NWR7, blind test 05). A tag he typed stays his.
+ */
+function laterRun(host: SetScheduleHost, run: CableRun, at: number | undefined): CableRun {
+  if (!at || run.part || !/^U1/.test(run.code) || !/^ZN-/i.test(run.tag)) return run;
+  if (run.runId && linkRunsOf(host, run.deviceId).find((one) => one.id === run.runId)?.label) return run;
+  return { ...run, tag: `${run.tag}${String.fromCharCode(65 + Math.min(at, 25))}` };
+}
 
 /**
  * A speaker's 70 V line after the first on its zone's loop runs from the Device before it, not home to the

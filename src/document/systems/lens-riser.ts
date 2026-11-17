@@ -1,7 +1,7 @@
 import { floorText } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { tagList, type SystemHost } from "./host.ts";
-import { isHead, lensDevices, type LensRole } from "./lens-roles.ts";
+import { isHead, isLens3, lensDevices, type LensRole } from "./lens-roles.ts";
 import { lensPlan } from "./lens-power.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
 
@@ -25,6 +25,7 @@ export function lensRiser(host: SystemHost): SystemRiser {
   const lens2 = list.some((x) => x.role === "head2") && !list.some((x) => x.role === "headIp");
   const heads = list.filter((x) => isHead(x.role));
   const head = heads[0]?.device.name ?? "LENS";
+  const lens3 = lens2 && heads.some((x) => isLens3(x.device));
   // The same expansion count as the checker, schedule and wall layout: Plot's own EXPs are drawn too.
   const power = lensPlan(list);
   const exps = [...list.filter((x) => x.role === "exp"), ...power.added.map((device) => ({ device, role: "exp" as const }))];
@@ -42,7 +43,8 @@ export function lensRiser(host: SystemHost): SystemRiser {
   }
   const signs = list.filter((x) => x.role === "ats").map((x) => x.device);
   if (lens2) {
-    boxes.push({ id: "head", col: 1, text: `${head} LENS-2 Controller: 66 block, Viking DNA-510 announcer, Viking K-202-DVA dialer, AL1012ULXB 12 V supply` });
+    // LENS-3 is the same board with EDC's wireless notification base station (LENSBASE3A); the base station's maker is not published.
+    boxes.push({ id: "head", col: 1, text: `${head} ${lens3 ? "LENS-3" : "LENS-2"} Controller: 66 block, Viking DNA-510 announcer, Viking K-202-DVA dialer, AL1012ULXB 12 V supply${lens3 ? ", wireless notification base station (LENSBASE3A)" : ""}` });
   } else {
     boxes.push({ id: "head", col: 1, text: `${head} LENS IP Head End: InformaCast Fusion server (AC adapter on the UPS), IP-1522LR "AC Power and Battery" and "Reset and Strobes", K-202-DVA dialer, D-1384 fuses, AL400ULXB2 + 9 Ah battery` });
     boxes.push({ id: "switch", col: 1, text: "PoE switch (by others): lockdown buttons on their own ports" });
@@ -73,7 +75,7 @@ export function lensRiser(host: SystemHost): SystemRiser {
   }
   links.push({ from: "head", to: "power", label: "120 VAC" });
   return {
-    title: lens2 ? "LENS-2 Riser" : "LENS IP Riser",
+    title: lens3 ? "LENS-3 Riser" : lens2 ? "LENS-2 Riser" : "LENS IP Riser",
     columns: ["Field", "Head End", "Outside and Other Systems"],
     boxes,
     links,

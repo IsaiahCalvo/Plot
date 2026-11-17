@@ -13,6 +13,9 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "nq-c4000-b3", system: "paging", maker: "Bogen", model: "NQ-C4000-B3", description: "Nyquist C4000 Software Bundle, 24 Zones", rating: 24, source: "paging-design.md 4a" },
   { id: "nq-e7010", system: "paging", maker: "Bogen", model: "NQ-E7010", description: "Nyquist I/O Controller (8 Contact Inputs, 8 Outputs)", poeW: 15.4, source: "paging-demo-wall.md 2d" },
   { id: "nq-t1100", system: "paging", maker: "Bogen", model: "NQ-T1100", description: "Nyquist Admin Phone", poeW: 15.4, source: "paging-design.md 4a" },
+  // Amity's paging quote (2025-05-27) sells LENSNQPHONB, "NQ-T1000 Nyquist VoIP Phone - LCD Display". Bogen's NQ-T1000 sheet
+  // (750-00028A): 802.3af Class 2, 1.8 to 2.3 W, LAN and PC RJ45 ports, desk or wall. The budget is Class 2's 6.49 W.
+  { id: "nq-t1000", system: "paging", maker: "Bogen", model: "NQ-T1000", edcPart: "LENSNQPHONB", aliases: ["LENSNQPHONB"], description: "Nyquist VoIP Staff Phone, LCD Display", poeW: 6.49, source: "Bogen NQ-T1000 spec sheet 750-00028A; Amity paging quote 2025-05-27" },
   { id: "nq-p0100", system: "paging", maker: "Bogen", model: "NQ-P0100", description: "Nyquist 4-Channel Matrix Mixer Preamp", source: "paging-design.md 4a" },
   { id: "nq-a4060", system: "paging", maker: "Bogen", model: "NQ-A4060-G2", description: "Nyquist Amplifier, 2 x 120 W at 70 V (Bridged)", rating: 120, channels: 2, unbridged: 4, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
   { id: "nq-a4120", system: "paging", maker: "Bogen", model: "NQ-A4120-G2", description: "Nyquist Amplifier, 2 x 240 W at 70 V (Bridged)", rating: 240, channels: 2, unbridged: 4, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
@@ -42,8 +45,14 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "a6t", system: "paging", maker: "Bogen", model: "A6T", aliases: ["A6TBLK", "A6TWHT"], outdoor: true, description: "6.5 in All-Weather Cabinet Speaker, 70 V", source: "Bogen A2T/A4T/A6T spec sheet (A6T taps 32/16/8 W, IP-rated cabinet)" },
   { id: "a2t", system: "paging", maker: "Bogen", model: "A2T", aliases: ["A2TBLK", "A2TWHT"], outdoor: true, description: "5.25 in All-Weather Cabinet Speaker, 70 V", source: "Bogen A2T/A4T/A6T spec sheet (A2T taps 16/8/4 W, IP-rated cabinet)" },
   { id: "s5t", system: "paging", maker: "Bogen", model: "S5T", aliases: ["S5TW", "S5TB"], description: "5.25 in Foreground Speaker on Wall Bracket, 70 V", source: "Bogen (NEAR) S5/S5T owner's guide (taps 32/16/8/4/2/1 W at 70 V)" },
+  // EDC's LENSSPKR2 is this Bogen speaker: NWR7's System Surveyor Elements list (SO 118541, 2025-11-06) prints all 24 rows
+  // "LENSSPKR2 - Off-White Flush mount 25V/70V Ceiling Speaker with Volume Control", Bogen, BOG-S86T725PG8WVR; Amity's
+  // paging quote (2025-05-27) sells LENSSPKR2 as "Indoor Ceiling Speaker w/ Vol Control (Off-White)". Bogen's grille sheet
+  // (54-7777-08A): W off-white, VR recessed volume control, no screw strip (that is BR); taps 4 to 1/8 W at 25 or 70 V.
+  { id: "lensspkr2", system: "paging", maker: "Bogen", model: "S86T725PG8WVR", edcPart: "LENSSPKR2", aliases: ["LENSSPKR2", "BOG-S86T725PG8WVR"], description: "8 in Ceiling Speaker with Recessed Volume Control, 25/70 V, Off-White", source: "NWR7 Elements list (SO 118541); Bogen ceiling speaker grille sheet 54-7777-08A" },
   // EDC's own stock part: the LENS Paging Calculator's "Angled Metal Wall Speaker with Volume Control (EDC Preferred Speaker)"
-  // (Specialty Steel quote-paging.xlsm). The calculator names no maker, taps or size.
+  // (Specialty Steel quote-paging.xlsm). The calculator names no maker, taps or size. NWR7's meeting notes (ClickUp, 2025-06-11)
+  // agree: "Wall Speakers ... Model Type: LENSSPKR8", beside LENSSPKR12 for "Outdoor Horns"; neither names a maker part.
   { id: "lensspkr8", system: "paging", maker: "Eastern DataComm", model: "LENSSPKR8", description: "Angled Metal Wall Speaker with Volume Control", source: "EDC LENS Paging Calculator, Speakers & Horns (Specialty Steel quote, 2026-11-10)" },
   { id: "algo8180", system: "paging", maker: "Algo", model: "8180", description: "PoE IP Speaker and Audio Alerter", poeW: 12.95, source: "Algo 8180 guide (802.3af Class 0)" },
 ];

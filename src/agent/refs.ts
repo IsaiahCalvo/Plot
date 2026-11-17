@@ -70,9 +70,11 @@ export function findBlockRef(document: PlotDocument, ref: string): Block {
   // "CW-2" still finds the two-sided clock, now named CWD (bughunt 19): its id is block-cw2.
   const hit = blocks.find((block) => block.id === ref.trim() || norm(block.name) === want || norm(block.id.replace(/^block-/, "")) === want.replace(/-/g, ""));
   if (hit) return hit;
-  // A camera Block by its model alone: CD53 is "Verkada CD53", CB53 and CB53-E are "Verkada CB53-E" (CLI-E2E-2).
-  const model = (block: Block): string => norm(block.name).replace(/^VERKADA\s+/, "");
-  const bare = want.replace(/^VERKADA\s+/, "");
+  // A camera Block by its model alone: CD53 is "Verkada CD53", CB53 and CB53-E are "Verkada CB53-E" (CLI-E2E-2);
+  // WV-S4576LA is "i-PRO WV-S4576LA" and QNV-C8083R "Hanwha QNV-C8083R" (blind test 03 gap 7).
+  const maker = /^(VERKADA|I-PRO|HANWHA)\s+/;
+  const model = (block: Block): string => norm(block.name).replace(maker, "");
+  const bare = want.replace(maker, "");
   // The exact model wins: CD53 is the indoor CD53 even beside the CD53-E (Varisco, 2026-11-03).
   const exact = blocks.filter((block) => model(block) === bare);
   if (exact.length === 1) return exact[0]!;

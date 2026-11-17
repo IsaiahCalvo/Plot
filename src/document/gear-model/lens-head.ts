@@ -2,7 +2,7 @@ import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import { EXP_CAB, LENS_CAB, LENS2_CAB } from "../typical-gen/presets/lens-parts.ts";
-import { isHead, lensDevices, type LensDevice } from "../systems/lens-roles.ts";
+import { isHead, isLens3, lensDevices, type LensDevice } from "../systems/lens-roles.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { deviceHome, type HomeHost } from "../closet-homes.ts";
 
@@ -29,6 +29,14 @@ export const LENS_IP_HEAD: Equipment = {
 
 export const LENS_2_HEAD: Equipment = {
   ...LENS_IP_HEAD, id: "LENS-2", label: "LENS-2", description: "LENS-2 Controller Cabinet (Altronix-Built)", partNumber: "LENS-2", size: { h: LENS2_CAB.size.h, w: LENS2_CAB.size.w, d: LENS2_CAB.size.d ?? 8 }, drops: 1,
+};
+
+/**
+ * LENS-3: EDC's LENSBASE3A, the LENS-2 controller cabinet with the wireless notification base station (Amity LENS-3
+ * quote, 2025-05-27). Drawn at the LENS-2 cabinet's size: the base station's size is not published.
+ */
+export const LENS_3_HEAD: Equipment = {
+  ...LENS_2_HEAD, id: "LENS-3", label: "LENS-3", description: "LENS-3 Controller Cabinet with Wireless Notification Base Station", partNumber: "LENSBASE3A",
 };
 
 export const LENS_EXP: Equipment = {
@@ -80,7 +88,7 @@ export function lensWall<C extends ClosetLike>(host: Host, closets: readonly C[]
   // An expansion on the plan hangs in the closet it is homed to; one the power math added hangs beside its head end.
   const closetOf = (x: LensDevice) => closets.find((c) => c.key === homeOf(x.device))?.key ?? headCloset(headFor(x).device);
   const wiredAll = list.filter((x) => x.role === "ldbWired" || x.role === "bb2" || x.role === "bb4" || x.role === "rss");
-  const boxes: LensBox[] = realHeads.map((h) => ({ equipment: h.role === "head2" ? LENS_2_HEAD : LENS_IP_HEAD, tag: h.device.name, ...real(h.device), closetKey: headCloset(h.device), lands: [...wired.filter((w) => headFor(wiredAll.find((x) => x.device.id === w.deviceId)!) === h), ...lands(h.device)] }));
+  const boxes: LensBox[] = realHeads.map((h) => ({ equipment: h.role === "head2" ? (isLens3(h.device) ? LENS_3_HEAD : LENS_2_HEAD) : LENS_IP_HEAD, tag: h.device.name, ...real(h.device), closetKey: headCloset(h.device), lands: [...wired.filter((w) => headFor(wiredAll.find((x) => x.device.id === w.deviceId)!) === h), ...lands(h.device)] }));
   for (const x of power.loads.filter((l) => l.supply.role === "exp")) boxes.push({ equipment: LENS_EXP, tag: x.supply.device.name, ...real(x.supply.device), closetKey: closetOf(x.supply), lands: lands(x.supply.device) });
   return { closetKey: closet.key, boxes };
 }

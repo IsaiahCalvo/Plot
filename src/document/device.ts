@@ -733,6 +733,9 @@ export const IPRO_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])
   ["block-ip-s2536", "WV-S2536LNA", "lib-camera-ip-n37"],
   ["block-ip-s4556la", "WV-S4556LA", "lib-camera-ip-p7"],
   ["block-ip-x66700", "WV-X66700-Z3S", "lib-camera-ip-s6"],
+  // KAL-670, Del Campo Foods (blind test 03): the AI fisheye on the loading dock and the indoor compact dome.
+  ["block-ip-s4576la", "WV-S4576LA", "lib-camera-ip-p10"],
+  ["block-ip-s32402", "WV-S32402-F2L", "lib-camera-ip-n40"],
 ];
 
 /** The Hanwha camera Blocks: id, model, and the library Typical each takes (typicals-builtin-cameras.ts HANWHA_CAMERA_BLOCKS). */
@@ -769,7 +772,7 @@ export function defaultStencil(): Stencil {
       // LENS lockdown, EDC's tags (docs/reference/lens-design.md 0.10). LENS IP is the default head end;
       // its PoE lockdown buttons and the head end are IP Devices (Patching rows), the wired parts are not.
       defaultCategory({ id: "lens-ip", name: "LENS IP", ip: true, seriesIds: ["series-ldb", "series-lens"] }),
-      defaultCategory({ id: "lens", name: "LENS", ip: false, seriesIds: ["series-st-e", "series-st-i", "series-exp", "series-bb", "series-lds", "series-rss", "series-ats"] }),
+      defaultCategory({ id: "lens", name: "LENS", ip: false, seriesIds: ["series-st-e", "series-st-i", "series-exp", "series-bb", "series-lds", "series-rss", "series-ats", "series-wr", "series-whn", "series-spc", "series-ant"] }),
       // Clocks (clock-design.md 4a). Sapling wireless is the default; the master and the PoE clocks are IP Devices.
       defaultCategory({ id: "clocks", name: "Clocks", ip: false, seriesIds: ["series-cw", "series-cwg", "series-cw2", "series-dw", "series-cl", "series-rpt", "series-cb"] }),
       defaultCategory({ id: "clocks-ip", name: "Clocks IP", ip: true, seriesIds: ["series-cp", "series-cp2", "series-mc"] }),
@@ -816,6 +819,11 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-rss", "RSS"),
       defaultSeries("series-ats", "ATS"),
       defaultSeries("series-lds", "LDS"),
+      // LENS-3 wireless (KAL-670, Amity Orange): RF receiver, wireless horn, solar panel charger, antenna.
+      defaultSeries("series-wr", "WR"),
+      defaultSeries("series-whn", "WHN"),
+      defaultSeries("series-spc", "SPC"),
+      defaultSeries("series-ant", "ANT"),
       defaultSeries("series-cw", "CW"),
       defaultSeries("series-cwg", "CWG"),
       // A one-word prefix (bughunt 19): "CW-2-1-01" read like a clock on floor 2. Old jobs keep their CW-2 Series.
@@ -881,6 +889,13 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-pa", name: "PA", categoryId: "paging", seriesId: "series-pa", figure: "equipment" }),
       defaultBlock({ id: "block-lens-ip", name: "LENS IP", categoryId: "lens-ip", seriesId: "series-lens", figure: "lensPanel" }),
       defaultBlock({ id: "block-lens-2", name: "LENS-2", categoryId: "lens", seriesId: "series-lens", figure: "lensPanel" }),
+      // LENS-3 (KAL-670, Amity Orange, blind test 04): EDC's LENSBASE3A, the LENS-2 board with the wireless base station, and the
+      // wireless parts its quote sells by EDC's number. No maker publishes their terminals, so none has a Typical yet.
+      defaultBlock({ id: "block-lens-3", name: "LENS-3", categoryId: "lens", seriesId: "series-lens", figure: "lensPanel" }),
+      defaultBlock({ id: "block-lens3-wr", name: "WR", categoryId: "lens", seriesId: "series-wr", figure: "equipment" }),
+      defaultBlock({ id: "block-lens3-horn", name: "WHN", categoryId: "lens", seriesId: "series-whn", figure: "speaker" }),
+      defaultBlock({ id: "block-lens3-solar", name: "SPC", categoryId: "lens", seriesId: "series-spc", figure: "equipment" }),
+      defaultBlock({ id: "block-lens3-ant", name: "ANT", categoryId: "lens", seriesId: "series-ant", figure: "equipment" }),
       defaultBlock({ id: "block-exp", name: "EXP", categoryId: "lens", seriesId: "series-exp", figure: "lensPanel" }),
       defaultBlock({ id: "block-ldb", name: "LDB", categoryId: "lens-ip", seriesId: "series-ldb", figure: "lockdown" }),
       defaultBlock({ id: "block-ldb-wired", name: "LDS", categoryId: "lens", seriesId: "series-lds", figure: "lockdown" }),

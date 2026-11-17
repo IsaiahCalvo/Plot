@@ -1104,7 +1104,10 @@ function editTitleBlockOn(input: {
     const own = sheet.titleBlock[wide];
     // Only the site and address belong to a building; Systems and the company lines read the same across a
     // campus's buildings (Hazlet gap 5: Systems typed on B01 changed only B01 on a four-school job).
-    const same = own === was && (!isSiteField(wide) || (sheet.building ?? "") === building);
+    // A Sheet of no building (the cover, the riser, a schedule) speaks for the set: every Sheet that read the same
+    // follows it, of any building. A value a building's Sheet took while blank could not be changed or blanked
+    // from the cover (NWR7, blind test 05: B03 kept the first address through every edit but its own).
+    const same = own === was && (!isSiteField(wide) || !building.trim() || (sheet.building ?? "") === building);
     if (!same && own.trim() !== "") return sheet;
     return { ...sheet, titleBlock: { ...sheet.titleBlock, [wide]: titleBlock[wide] } };
   };

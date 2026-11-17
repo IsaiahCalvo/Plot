@@ -18,7 +18,7 @@ import {
   allSheets,
   type Sheet,
 } from "./sheet.ts";
-import { LAYER_PLAN_LEGEND, defaultLayers, isLayerHidden } from "./layers.ts";
+import { LAYER_CUSTOMER_MARKS, LAYER_PLAN_LEGEND, defaultLayers, isLayerHidden } from "./layers.ts";
 import { sheetBookmarkTitle } from "./pdf-layers.ts";
 import { sheetAsPrinted } from "./layer-print.ts";
 import { underlayPrints } from "./trace.ts";
@@ -94,6 +94,7 @@ import {
   type PdfUnderlaySource,
   type PdfUnderlayUse,
   underlayKeepBox,
+  drawPdfMarks,
 } from "./print-underlay-pdf.ts";
 import { onPaper, type PrintPaper } from "./print-paper.ts";
 import { printedUnderlayName } from "./map-sources.ts";
@@ -258,6 +259,24 @@ function intersectRect(a: { x: number; y: number; w: number; h: number }, b: { x
 
 /** Under this many pixels to the paper inch a picture's pixels show as squares on a plotter unless the viewer smooths them. */
 const SMOOTH_UNDER_PX_PER_IN = 200;
+
+/**
+ * The customer's marks on the plan's PDF (pdf-marks.ts), over the plan and cut as the plan is cut. They print
+ * while the plan prints and the Customer marks Layer is on. True when it drew any.
+ */
+function drawCustomerMarks(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): boolean {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || !pdfSource?.marks || underlay.source.kind !== "pdf" || !underlayPrints(sheet) || isLayerHidden(sheet.layerStates, LAYER_CUSTOMER_MARKS)) return false;
+  const view = viewportBoxInches(sheet);
+  const place = underlay.placement;
+  const shown = shownPlacement(underlay);
+  const cut = { x: view.x + shown.xIn, y: view.y + shown.yIn, w: shown.widthIn, h: shown.heightIn };
+  let drew = false;
+  page.inLayer(LAYER_CUSTOMER_MARKS, () => {
+    drew = drawPdfMarks(page, pdfSource, underlay.clip ? intersectRect(view, cut) : view, { x: view.x + place.xIn, y: view.y + place.yIn, w: place.widthIn, h: place.heightIn });
+  });
+  return drew;
+}
 
 function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): PdfUnderlayUse | null {
   const underlay = sheet.viewport.underlay;
@@ -525,6 +544,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     page.inLayer(sheet.viewport.underlay?.layerId, () => {
       use = drawUnderlay(page, sheet, pdfSource);
     });
+    if (use && drawCustomerMarks(page, sheet, pdfSource)) use = { ...(use as PdfUnderlayUse), marks: true };
     // Wipeouts hide the picture, and only the picture (wipeout.ts).
     drawWipeouts(page, sheet);
     // Camera view cones sit on the plan, under walls, Shapes and Devices, as on the desk.
@@ -545,18 +565,20 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawViewportEdge(page, sheet);
     // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
     // Each added view draws the plan with the same code, through its own transform (docs/ui/viewports/DESIGN.md).
-    const drawPlanIn: DrawPlanContent = (inner, seen) => {
+    const planIn = (marks: boolean): DrawPlanContent => (inner, seen) => {
       inner.inLayer(seen.viewport.underlay?.layerId, () => drawUnderlay(inner, seen, use ? pdfSource : null));
+      if (use && marks) drawCustomerMarks(inner, seen, pdfSource);
       drawShapes(inner, seen, "strokes", planText, document.devices);
       drawPathways(inner, document, seen, runsLeavingFloor(document, seen));
       drawShapes(inner, seen, "text");
     };
-    drawEnlargedPlans(page, document, sheet, drawPlanIn);
+    // An enlarged view shows the customer's marks too; the small key plan leaves them out.
+    drawEnlargedPlans(page, document, sheet, planIn(true));
     drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)), notesWords(document, sheet));
     // The north arrow and key plan, in the frame's lower right corner (plan-furniture.ts).
     const furniture = planFurniture(document, sheet);
     // The key plan's view of the whole floor, under its lines (key-plan-view.ts).
-    if (furniture?.keyView) drawKeyView(page, sheet, furniture.keyView.vp, drawPlanIn);
+    if (furniture?.keyView) drawKeyView(page, sheet, furniture.keyView.vp, planIn(false));
     if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
     // The plan's own legend, when its box is on in the Show row (plan-legend.ts): white under it, so the plan does not show through.
     const legend = planLegend(document as unknown as FrontHost, sheet);

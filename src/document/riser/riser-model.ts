@@ -1,4 +1,6 @@
+import { isLens3 } from "../systems/lens-roles.ts";
 import { isVoiceLink } from "../voice-link.ts";
+import { sitesSeparate, type SiteHost } from "../site-split.ts";
 import { isSitePlanSheet } from "../plan-furniture.ts";
 import { isPlainFloor } from "../floor-label.ts";
 import { isExisting, isOffJob, isWork, statusOf, type DeviceStatus } from "../device-status.ts";
@@ -230,8 +232,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const hidden = new Set(plan.hiddenSystems);
   const shownStatus = new Set<DeviceStatus>(riserStatusesOf(host as { riser?: import("../closets.ts").RiserData }));
   // Separate sites (S33-3): each building's first closet is that site's main one.
+  const separate = sitesSeparate(host as SiteHost);
   const isMainOf = (closet: { readonly id: string; readonly building: string }): boolean =>
-    closet.id === plan.mainId || ((host as { riser?: { separateSites?: true } }).riser?.separateSites === true && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
+    closet.id === plan.mainId || (separate && plan.closets.find((one) => sameBuilding(one.building, closet.building))?.id === closet.id);
   const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number; link?: LinkHome }>();
   const headEnd = new Map<string, HeadEnd[]>();
   const onward = new Map<string, Map<string, { cables: CableItem[]; deviceIds: string[] }>>();
@@ -583,9 +586,9 @@ export function landingCloset(host: RiserHost, device: Device): Closet | null {
 
 /** The job's LENS head end and the Closet it is homed to, if any. */
 function lensHead(host: RiserHost): { name: string; closetId: string | null } {
-  const head = (host.devices as readonly Device[]).find((d) => d.blockId === "block-lens-ip" || d.blockId === "block-lens-2" || /^LENS-\d/.test(d.name));
+  const head = (host.devices as readonly Device[]).find((d) => d.blockId === "block-lens-ip" || d.blockId === "block-lens-2" || d.blockId === "block-lens-3" || /^LENS-\d/.test(d.name));
   const two = !!head && (head.blockId === "block-lens-2" || /lens-?2/i.test(head.fields?.model ?? ""));
-  return { name: two ? "LENS-2" : "LENS IP", closetId: head ? deviceHome(host, head)?.closet.id ?? null : null };
+  return { name: head && isLens3(head) ? "LENS-3" : two ? "LENS-2" : "LENS IP", closetId: head ? deviceHome(host, head)?.closet.id ?? null : null };
 }
 
 /**

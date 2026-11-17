@@ -144,7 +144,7 @@ export function parseTypedLength(text: string, paperInPerWorldIn: number | null)
 }
 
 /** A typed length that may be zero or carry a leading minus, for one part of a coordinate. */
-function parseSignedLength(text: string, paperInPerWorldIn: number | null): number | null {
+export function parseSignedLength(text: string, paperInPerWorldIn: number | null): number | null {
   const raw = text.trim();
   const negative = raw.startsWith("-");
   const body = negative ? raw.slice(1).trim() : raw;

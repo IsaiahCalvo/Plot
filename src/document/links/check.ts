@@ -7,8 +7,10 @@ import { findCableType, isExistingCable } from "../cable-types.ts";
 import { cableSpecText, sameCable } from "../device-links.ts";
 import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } from "../device.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "../typicals.ts";
+import { sameTagGroups } from "../tag-buildings.ts";
 import { checkRefs, finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
 import { homeClosetOf } from "./closets.ts";
+import { buildingsWithNoCloset } from "./building-homes.ts";
 import { cableTag, deviceTypical, endText, findEquipment, portCountOf, wiringCablesOf } from "./resolve.ts";
 import { closetsOf, equipmentOf, runsOf, type CableRun, type RunEnd } from "./types.ts";
 
@@ -267,14 +269,11 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     const run = byId.get(id);
     return run ? cableName(host, run) : "a cable";
   };
-  const out = [...checkRefs(host, runName), ...checkRuns(host, devices), ...switchesInNoCloset(host, devices)];
+  const out = [...checkRefs(host, runName), ...checkRuns(host, devices), ...switchesInNoCloset(host, devices), ...buildingsWithNoCloset(host)];
   const owned = new Map<string, CableRun[]>();
   for (const run of runsOf(host)) if (run.a.kind === "device") owned.set(run.a.deviceId, [...(owned.get(run.a.deviceId) ?? []), run]);
-  const seen = new Map<string, Device[]>();
   for (const device of host.devices) {
     if (isWork(device)) out.push(...checkDevice(host, device, deviceTypical(host, device), owned.get(device.id) ?? []));
-    const key = device.name.trim().toUpperCase();
-    seen.set(key, [...(seen.get(key) ?? []), device]);
   }
   const tags = new Map<string, CableRun[]>();
   for (const run of runsOf(host)) {
@@ -313,8 +312,9 @@ export function checkModel(host: CheckHost): ModelFinding[] {
       : " Give each its own label.";
     out.push(finding("Tag", `ctag:${first.id}`, `${countWord(same.length)} cables share tag ${cableTag(host, first)}.${why}`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
   }
-  for (const same of seen.values()) {
-    if (same.length > 1) out.push(finding("Tag", `twice:${same[0]!.id}`, `${same.length} Blocks are tagged ${same[0]!.name}.`, { deviceId: same[0]!.id }));
+  // A tag repeats only inside one Building: C-1-01 in two schools is two tags (blind test 02, KAL-672).
+  for (const { building, devices: same } of sameTagGroups(host.devices, host.sections)) {
+    out.push(finding("Tag", `twice:${same[0]!.id}`, `${same.length} Blocks${building ? ` in ${building}` : ""} are tagged ${same[0]!.name}.`, { deviceId: same[0]!.id }));
   }
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "problem" ? -1 : 1));
 }

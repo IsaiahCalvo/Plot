@@ -63,7 +63,7 @@ describe("default Stencil", () => {
       // EDC mostly installs Verkada: its cameras lead (first-use ruling 2026-10-03).
       ...["CD43", "CD53", "CD63", "CD43-E", "CD52-E", "CD53-E", "CD63-E", "CM42", "CM41-E", "CB53-E", "CB52-E", "CB62-E", "CB62-TE", "CB63-E", "CH52-E", "CH53-E", "CH63-E", "CY53-E", "CY63-E", "CP63-E", "CP52-E", "CF83-E", "CR63-E"].map((model) => `Verkada ${model}`),
       // The i-PRO camera line (ClickUp rebuilds, 2026-11-03).
-      ...["WV-S22500-F3L", "WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S4556L", "WV-S15500-V3LN", "WV-S4176A", "WV-S8543", "WV-S8544L", "WV-S4576L", "WV-U31401-F2L", "WV-U2540LA", "WV-U85402-V2L", "WV-U65301-Z1", "WV-S1536LA", "WV-U22750-F3L", "WV-S66700-Z3", "WV-X15302-Z1L", "WV-S2236LA", "WV-S2536LNA", "WV-S4556LA", "WV-X66700-Z3S"].map((model) => `i-PRO ${model}`),
+      ...["WV-S22500-F3L", "WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S4556L", "WV-S15500-V3LN", "WV-S4176A", "WV-S8543", "WV-S8544L", "WV-S4576L", "WV-U31401-F2L", "WV-U2540LA", "WV-U85402-V2L", "WV-U65301-Z1", "WV-S1536LA", "WV-U22750-F3L", "WV-S66700-Z3", "WV-X15302-Z1L", "WV-S2236LA", "WV-S2536LNA", "WV-S4556LA", "WV-X66700-Z3S", "WV-S4576LA", "WV-S32402-F2L"].map((model) => `i-PRO ${model}`),
       // Hanwha cameras (jobs 79, 80).
       ...["XND-C6083RV", "QNV-C8011R", "QNV-C9011R", "QNV-6082R1", "QNV-C8083R", "QNF-C9010", "PNM-7000VD"].map((model) => `Hanwha ${model}`),
       // The generic fisheye and bullet (job 165 gap 2).
@@ -94,6 +94,11 @@ describe("default Stencil", () => {
       "PA",
       "LENS IP",
       "LENS-2",
+      "LENS-3",
+      "WR",
+      "WHN",
+      "SPC",
+      "ANT",
       "EXP",
       "LDB",
       "LDS",

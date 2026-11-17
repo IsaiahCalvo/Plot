@@ -10,20 +10,9 @@ import { isLayerHidden } from "../document/layers.ts";
 import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf } from "../document/underlay-display.ts";
 import { levelsMark, paintTone, syncToneFilter } from "./underlay-tone.ts";
 import { plainLoadWords } from "../shell/load-failure.ts";
-import { shownPlacement } from "../document/underlay-clip.ts";
+import { underlayHostClip } from "./underlay-host-clip.ts";
 
-/**
- * Crop plan (underlay-clip.ts): the host cuts the plan to its boundary with a
- * clip-path, so the same drawn canvas stays and nothing is drawn again. The
- * desk's HTML carries it inline (desk.ts) and each paint sets it again, so no
- * frame ever shows the whole page.
- */
-export function underlayHostClip(underlay: Underlay | null): string {
-  if (!underlay?.clip) return "none";
-  const s = shownPlacement(underlay);
-  const [x0, y0, x1, y1] = [s.xIn, s.yIn, s.xIn + s.widthIn, s.yIn + s.heightIn].map((v) => `${Math.round(v * PX_PER_IN * 100) / 100}px`);
-  return `polygon(${x0} ${y0}, ${x1} ${y0}, ${x1} ${y1}, ${x0} ${y1})`;
-}
+export { underlayHostClip };
 
 function applyHostClip(host: HTMLElement | null | undefined, underlay: Underlay | null): void {
   if (!host) return;

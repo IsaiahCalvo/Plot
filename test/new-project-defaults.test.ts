@@ -64,7 +64,7 @@ describe("a new Project", () => {
       "i-PRO WV-S4556L": "lib-camera-ip-p2", "i-PRO WV-S8543": "lib-camera-ip-r10", "i-PRO WV-S8544L": "lib-camera-ip-r3",
       "i-PRO WV-S4576L": "lib-camera-ip-p4",
       "i-PRO WV-U31401-F2L": "lib-camera-ip-n31", "i-PRO WV-U2540LA": "lib-camera-ip-n32", "i-PRO WV-U85402-V2L": "lib-camera-ip-r19",
-      "i-PRO WV-U65301-Z1": "lib-camera-ip-s4", "i-PRO WV-S1536LA": "lib-camera-ip-q8", "i-PRO WV-U22750-F3L": "lib-camera-ip-n35", "i-PRO WV-S66700-Z3": "lib-camera-ip-s5", "i-PRO WV-X15302-Z1L": "lib-camera-ip-q13", "i-PRO WV-S2236LA": "lib-camera-ip-n36", "i-PRO WV-S2536LNA": "lib-camera-ip-n37", "i-PRO WV-S4556LA": "lib-camera-ip-p7", "i-PRO WV-X66700-Z3S": "lib-camera-ip-s6",
+      "i-PRO WV-U65301-Z1": "lib-camera-ip-s4", "i-PRO WV-S1536LA": "lib-camera-ip-q8", "i-PRO WV-U22750-F3L": "lib-camera-ip-n35", "i-PRO WV-S66700-Z3": "lib-camera-ip-s5", "i-PRO WV-X15302-Z1L": "lib-camera-ip-q13", "i-PRO WV-S2236LA": "lib-camera-ip-n36", "i-PRO WV-S2536LNA": "lib-camera-ip-n37", "i-PRO WV-S4556LA": "lib-camera-ip-p7", "i-PRO WV-X66700-Z3S": "lib-camera-ip-s6", "i-PRO WV-S4576LA": "lib-camera-ip-p10", "i-PRO WV-S32402-F2L": "lib-camera-ip-n40",
       // The Hanwha camera line (Luxfer job 47, Lake Parsippany FD job 80).
       "Hanwha XND-C6083RV": "lib-camera-hw-n11", "Hanwha QNV-C8011R": "lib-camera-hw-n27", "Hanwha QNV-C9011R": "lib-camera-hw-n28",
       "Hanwha QNV-6082R1": "lib-camera-hw-n29", "Hanwha QNV-C8083R": "lib-camera-hw-n30", "Hanwha QNF-C9010": "lib-camera-hw-p6", "Hanwha PNM-7000VD": "lib-camera-hw-r4",

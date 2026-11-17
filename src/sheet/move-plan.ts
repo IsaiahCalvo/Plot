@@ -120,7 +120,7 @@ function previewTargets(): HTMLElement[] {
     devices.some((device) => locked(device.layerId)) || d.sheet.shapes.some((shape) => locked(shape.layerId)) || d.sheet.markers.some((marker) => locked(marker.layerId));
   const host = w.querySelector<HTMLElement>(":scope > [data-underlay-host]");
   if (!workLocked) {
-    return [...w.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !(planLocked && el === host));
+    return [...w.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !(planLocked && (el === host || el.matches("[data-pdf-marks-host]"))));
   }
   const free = new Set<string>([
     ...devices.filter((device) => !locked(device.layerId)).map((device) => device.id),
@@ -131,7 +131,9 @@ function previewTargets(): HTMLElement[] {
     const id = el.dataset.deviceId ?? el.dataset.shapeId ?? el.dataset.textShape ?? el.dataset.markerId ?? "";
     return free.has(id);
   });
-  return [...(host && !planLocked ? [host] : []), ...marks];
+  // The customer's marks on the plan's PDF go where the plan goes (desk-pdf-marks.ts).
+  const customer = w.querySelector<HTMLElement>(":scope > [data-pdf-marks-host]");
+  return [...(host && !planLocked ? [host, ...(customer ? [customer] : [])] : []), ...marks];
 }
 
 let moved: HTMLElement[] = [];

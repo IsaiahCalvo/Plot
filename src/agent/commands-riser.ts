@@ -1,4 +1,5 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { sitesSeparate } from "../document/site-split.ts";
 import { cableSpecText, parseCableText, type CableItem } from "../document/device-links.ts";
 import { closetPlanOf, isRiserSystem, riserStatusesOf, RISER_STATUS_DEFAULT, RISER_SYSTEMS, type Backbone, type RiserSystem } from "../document/closets.ts";
 import { buildRiserModel, type RiserHost } from "../document/riser/riser-model.ts";
@@ -41,7 +42,7 @@ export function riserView(document: PlotDocument) {
     sheets: allSheets(document).filter(isRiserSheet).map((sheet) => ({ sheet: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
     hidden: plan.hiddenSystems,
     statuses: riserStatusesOf(document),
-    sites: document.riser?.separateSites ? "separate" : "campus",
+    sites: sitesSeparate(document) ? "separate" : "campus",
     systems: RISER_SYSTEMS,
     buildings: model.buildings,
     closets: model.closets.map((info) => ({ closet: name(info.closet.id), floor: info.closet.buildingFloor, main: info.main, headEnd: info.headEnd, left: cablesText(document, info.bundles.left), right: cablesText(document, info.bundles.right) })),
@@ -134,7 +135,7 @@ export const RISER_COMMANDS: Command[] = [
   {
     name: "riser sites",
     usage: "plot riser sites <job> separate|campus",
-    summary: "separate: each building is its own site with its own network (several schools under one job): no backbone runs between buildings, each building's first closet is its main one, and no Campus Backbone Riser. campus (the default) puts every building on one network, backbones to the MDF.",
+    summary: "separate: each building is its own site with its own network (several schools under one job): no backbone runs between buildings, each building's first closet is its main one, and no Campus Backbone Riser. campus puts every building on one network, backbones to the MDF. Until you say, buildings whose plans each have their own site and address (sheet own-site), no two the same, are separate; buildings on the set's one site are a campus.",
     run: (ctx, args) =>
       write(ctx, args, () => {
         const word = arg(args, 1, "separate or campus").toLowerCase();

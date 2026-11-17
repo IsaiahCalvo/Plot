@@ -570,7 +570,9 @@ function withPlan(host: SystemHost, amp: { device: Device; channel: number }): N
  */
 export function jobZoneCount(host: SystemHost, amps?: (amp: Device) => boolean): number {
   const keys = new Set(amps ? [] : pagingZones(host).map((z) => z.key));
-  for (const amp of host.devices.filter((d) => isAmplifier(host, d) && (!amps || amps(d)))) for (const name of ampZones(amp)) keys.add(zoneKey(name));
+  // An amplifier's zone is keyed with its site, as a speaker's is: without it, each of Amity's two schools counted
+  // its zones twice (blind test 04, KAL-672).
+  for (const amp of host.devices.filter((d) => isAmplifier(host, d) && (!amps || amps(d)))) for (const name of ampZones(amp)) keys.add(zoneKey(name) + zoneSite(host, amp));
   return keys.size;
 }
 

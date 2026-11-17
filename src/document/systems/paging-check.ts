@@ -206,8 +206,17 @@ const HEAD_UPS_A = (1500 * 0.8) / 120;
  * NQ-A4060-G2 at 4 A each in the existing rack, V2 note 4 "into a UPS receptacle", and nothing warned).
  */
 function upsLoad(out: SystemFinding[], host: SystemHost, amps: readonly Device[]): void {
-  const onUps = amps.filter((amp) => isWork(amp) && (typicalOfDevice(host, amp)?.notes ?? []).some((note) => /\binto (a|the) UPS\b/i.test(note)));
-  const amperes = onUps.reduce((sum, amp) => sum + (ampEquipment(amp, host as never).amps ?? 0), 0);
-  if (amperes <= HEAD_UPS_A) return;
-  out.push(finding(P, "warn", "ups", `${tagList(onUps)} plug into the UPS and draw ${fmt(amperes)} A; the head end's 1500 VA UPS carries about ${fmt(HEAD_UPS_A, 0)} A at 80%. Add a UPS sized for the amplifiers (\`plot gear add\` in their closet), or plug them into building power and change their note.`, onUps));
+  const plugged = amps.filter((amp) => isWork(amp) && (typicalOfDevice(host, amp)?.notes ?? []).some((note) => /\binto (a|the) UPS\b/i.test(note)));
+  // Each closet's amplifiers load that closet's UPS: Amity's two schools added all four onto one (blind test 04, KAL-672).
+  const closets = (host as { closets?: unknown }).closets;
+  const byCloset = new Map<string, Device[]>();
+  for (const amp of plugged) {
+    const key = (closets ? homeClosetOf(host as never, amp)?.closet?.id : undefined) ?? "";
+    byCloset.set(key, [...(byCloset.get(key) ?? []), amp]);
+  }
+  for (const onUps of byCloset.values()) {
+    const amperes = onUps.reduce((sum, amp) => sum + (ampEquipment(amp, host as never).amps ?? 0), 0);
+    if (amperes <= HEAD_UPS_A) continue;
+    out.push(finding(P, "warn", "ups", `${tagList(onUps)} plug into the UPS and draw ${fmt(amperes)} A; the head end's 1500 VA UPS carries about ${fmt(HEAD_UPS_A, 0)} A at 80%. Add a UPS sized for the amplifiers (\`plot gear add\` in their closet), or plug them into building power and change their note.`, onUps));
+  }
 }

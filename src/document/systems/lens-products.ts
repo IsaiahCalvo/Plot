@@ -4,6 +4,17 @@ import type { SystemProduct } from "./products.ts";
 export const LENS_PRODUCTS: readonly SystemProduct[] = [
   { id: "lens-ip", system: "lens", maker: "Eastern DataComm", model: "LENS IP", description: "LENS IP Head End Cabinet (Altronix-built, TED1 backplate)", source: "lens-design.md 5.1" },
   { id: "lens-2", system: "lens", maker: "Eastern DataComm", model: "LENS-2 Rev 3", description: "LENS-2 Controller Cabinet (LENS I, II, III packages)", source: "lens-design.md 2.1" },
+  // LENS-3 (KAL-670, Amity Orange, blind test 04). EDC's LENS-3 quote (Amity Regional SD 5 Solution Summary, 2025-05-27)
+  // sells these by EDC's number only; no maker, model, size or terminal is published for any of them (lens.md, LENS-3).
+  // The LENS-3 controller is the LENS-2 board (EDC's flowcharts call it the "LENS3 CONTROLLER", lens-design.md 7).
+  { id: "lens-3", system: "lens", maker: "Eastern DataComm", model: "LENS-3", edcPart: "LENSBASE3A", description: "LENS-3 Controller with Wireless Notification Base Station", source: "Amity LENS-3 quote 2025-05-27: LENSBASE3A, LENS 3 Bundle (controller, wireless notification base station, Stopper station, ATS signboard and integrator)" },
+  { id: "lensantext", system: "lens", maker: "Eastern DataComm", model: "LENSANTEXT", edcPart: "LENSANTEXT", description: "LENS-3 Large Antenna Assembly", source: "Amity LENS-3 quote 2025-05-27; NWR7 notes 2025-06-11 (\"LENS-3 Large Antenna Assembly\")" },
+  { id: "lenswri1", system: "lens", maker: "Eastern DataComm", model: "LENSWRI1", edcPart: "LENSWRI1", description: "LENS-3 Indoor RF Receiver", source: "Amity LENS-3 quote 2025-05-27" },
+  { id: "lenswro1", system: "lens", maker: "Eastern DataComm", model: "LENSWRO1", edcPart: "LENSWRO1", description: "LENS-3 Outdoor RF Receiver", source: "Amity LENS-3 quote 2025-05-27; Amity Orange survey legend \"LENS 3 Wireless Receiver (Pole)\"" },
+  { id: "lenswrpag", system: "lens", maker: "Eastern DataComm", model: "LENSWRPAG", edcPart: "LENSWRPAG", description: "LENS-3 Indoor RF Receiver for Paging Integration", source: "Amity LENS-3 quote 2025-05-27" },
+  { id: "lenssp1", system: "lens", maker: "Eastern DataComm", model: "LENSSP1", edcPart: "LENSSP1", description: "LENS-3 Small Solar Panel Charger", source: "Amity LENS-3 quote 2025-05-27" },
+  { id: "lenssp3", system: "lens", maker: "Eastern DataComm", model: "LENSSP3", edcPart: "LENSSP3", description: "LENS-3 Large Solar Panel Charger", source: "Amity LENS-3 quote 2025-05-27; Amity Orange survey legend \"LENS 3 Pole Solar Panel\"" },
+  { id: "lenshorn1", system: "lens", maker: "Eastern DataComm", model: "LENSHORN1", edcPart: "LENSHORN1", description: "LENS-3 Wireless Horn Speaker (Indoor/Outdoor)", source: "Amity LENS-3 quote 2025-05-27; Amity Orange survey legend \"LENS 3 Wireless Horn\"" },
   { id: "lens-exp", system: "lens", maker: "Eastern DataComm", model: "LENSEXP-2", edcPart: "LENSEXP-2", description: "LENS Expansion: Altronix AL1012ULXB and ACM8 in a BC400 box", source: "lens-design.md 5.1" },
   { id: "al400", system: "lens", maker: "Altronix", model: "AL400ULXB2", description: "Power Supply/Charger, set to 12 VDC", rating: 4, source: "lens-design.md 5.1, 8" },
   { id: "al1012", system: "lens", maker: "Altronix", model: "AL1012ULXB", description: "Power Supply/Charger, 12 VDC 10 A", rating: 10, source: "lens-demo-wall.md 1.1" },
@@ -25,3 +36,14 @@ export const LENS_PRODUCTS: readonly SystemProduct[] = [
   { id: "ats", system: "lens", maker: "American Time", model: "EverAlert 22 in Display", edcPart: "LENSEADV3", description: "ATS Signboard (Wi-Fi, 120 VAC)", source: "lens-design.md 0.4" },
   { id: "ats-int", system: "lens", maker: "American Time", model: "EverAlert Integrator", edcPart: "LENSEAIV3", description: "ATS EverAlert Integrator (Contact In, own 9 VDC Adapter)", rating: 1, source: "EverAlert Integrator quick start: 9 VDC wall plug; output relay 1 A" },
 ];
+
+/**
+ * The LENS-3 wireless Blocks and the EDC parts each can be (Amity LENS-3 quote, 2025-05-27). One part is the Block's
+ * own; with more than one, the Device's Model picks it, as the quote sells indoor, outdoor and paging receivers.
+ */
+export const LENS3_BLOCK_PARTS: Readonly<Record<string, readonly string[]>> = {
+  "block-lens3-wr": ["lenswri1", "lenswro1", "lenswrpag"],
+  "block-lens3-horn": ["lenshorn1"],
+  "block-lens3-solar": ["lenssp1", "lenssp3"],
+  "block-lens3-ant": ["lensantext"],
+};

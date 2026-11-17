@@ -35,6 +35,7 @@ import {
   type Series,
   type Stencil,
 } from "./device.ts";
+import { tagBuildingOf, tagTakenBy } from "./tag-buildings.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { serializeCameraScheduleTsv, serializeCameraScheduleXlsx } from "./tables/camera-grid.ts";
 import type { PlotDocument } from "./model.ts";
@@ -713,7 +714,7 @@ export function editScheduleFieldOn(input: {
     throw new Error("That Block is not in this Project");
   }
   if (input.field === "tag") {
-    return renameDeviceOn(input.document.devices, device, input.value);
+    return renameDeviceOn(input.document.devices, device, input.value, input.document.sections);
   }
   if (input.field === "description") {
     return input.document.devices.map((item) =>
@@ -747,7 +748,7 @@ export function editScheduleFieldOn(input: {
  * Schedule show the new name, because they are the same Device. The Tag is
  * Excel's identity, so it cannot be blank or used by another Device.
  */
-function renameDeviceOn(devices: readonly Device[], device: Device, value: string): Device[] {
+function renameDeviceOn(devices: readonly Device[], device: Device, value: string, sections?: ScheduleHost["sections"]): Device[] {
   const tag = normalizeTag(value);
   if (tag.length === 0) {
     throw new Error("Type a Tag");
@@ -755,10 +756,12 @@ function renameDeviceOn(devices: readonly Device[], device: Device, value: strin
   if (tag === device.name) {
     return [...devices];
   }
-  // C-1-01 and c-1-01 read as one tag to the installer, to Find and to plot (bughunt 5).
-  const taken = devices.find((item) => item.id !== device.id && item.name.toLowerCase() === tag.toLowerCase());
+  // C-1-01 and c-1-01 read as one tag to the installer, to Find and to plot (bughunt 5). A tag need only be unique
+  // in its Building: EDC's Bellmawr set restarts INT-1 and EXT-1 in each school (blind test 02, KAL-672).
+  const taken = tagTakenBy(devices, device, tag, sections);
   if (taken) {
-    throw new Error(`${taken.name} is already a Block in this Project`);
+    const building = tagBuildingOf(taken, sections);
+    throw new Error(building ? `${taken.name} is already a tag in ${building}. Pick another tag.` : `${taken.name} is already a Block in this Project`);
   }
   return devices.map((item) => (item.id === device.id ? { ...item, name: tag } : item));
 }

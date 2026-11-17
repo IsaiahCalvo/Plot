@@ -74,11 +74,12 @@ describe("bughunt 5: More cameras counts what it hides", () => {
     const document = newProjectDocument({ name: "Fold" } as never);
     const cameras = document.stencil.blocks.filter((block) => block.categoryId === "cameras");
     // 53 plus the Existing camera (by others) Block (job 151 gap 3), and the generic
-    // Fisheye and Bullet camera Blocks (jobs 165 and 166).
-    expect(cameras.length).toBe(56);
+    // Fisheye and Bullet camera Blocks (jobs 165 and 166), and the i-PRO
+    // WV-S4576LA and WV-S32402-F2L Blocks (blind test 03).
+    expect(cameras.length).toBe(58);
     const last = cameras.at(-1)!.id;
-    expect(renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null })).toContain("More cameras (50)");
-    expect(renderStencilHtml({ document, pendingBlockId: last, selectedDeviceId: null })).toContain("More cameras (49)");
+    expect(renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null })).toContain("More cameras (52)");
+    expect(renderStencilHtml({ document, pendingBlockId: last, selectedDeviceId: null })).toContain("More cameras (51)");
   });
 });
 
