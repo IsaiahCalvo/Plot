@@ -44,10 +44,9 @@ q $P closet spot "$J" MDF --sheet B01 --at 16.117,17.202
 q $P closet spot "$J" "IDF 1" --sheet B02 --at 6.925,11.834
 q $P closet spot "$J" "IDF 2" --sheet B02 --at 19.119,15.148
 # Fiber: 12-strand OS2 armored plenum, LC (scope 8, EDC BOM): code N3 (gap 3, FIXED).
-# The IDFs are on B02 and the MDF on B01, so Plot measures each backbone as the floor rise only (24 ft). HAND (gap 8):
-# EDC's calc, 350 ft for the two, split even.
-q $P riser backbone edit "$J" --from "IDF 1" --cables N3 --length 175
-q $P riser backbone edit "$J" --from "IDF 2" --cables N3 --length 175
+# The IDFs are on B02 and the MDF on B01: Plot runs across floor 1 to under each IDF, then up (gap 8, FIXED).
+q $P riser backbone edit "$J" --from "IDF 1" --cables N3
+q $P riser backbone edit "$J" --from "IDF 2" --cables N3
 # The racks are TPS's and so is the switching; EDC puts new fiber and Cat 6A patch panels in them (scope 1 and 2.1).
 # Plot reads an existing rack with network by others as panels by others too. HAND (gap 4).
 for C in MDF "IDF 1" "IDF 2"; do
