@@ -1,5 +1,5 @@
 import { deviceField, oldUnitIsAnalog, typedCableFeet, type Device } from "../document/device.ts";
-import { keptProblem, keptValue } from "../document/door-kept.ts";
+import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
 import { aimOptics } from "../document/view-cone-resolve.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
@@ -223,8 +223,10 @@ function rs485Keypad(typical: Typical | undefined): boolean {
  * once from A1's words), so a forklift swap on the old wire is one command, not a hand Cable Type and --cable on every
  * Device (Greenwich Twp, hub job 150 gap 5).
  */
-function reuseCableActions(doc: PlotDocument, ids: readonly string[]): PlotAction[] {
+function reuseCableActions(doc: PlotDocument, ids: readonly string[], keptText?: string): PlotAction[] {
   const out: PlotAction[] = [];
+  // An existing twin back to the cable it was made from (D1X to D1), so a second --keep starts over from the new cable.
+  const baseOf = (type: CableType): CableType => (isExistingCable(type) && /X$/i.test(type.code) ? doc.cableTypes.find((one) => !isExistingCable(one) && one.code.toUpperCase() === type.code.slice(0, -1).toUpperCase()) ?? type : type);
   const made = new Map<string, string>();
   const twin = (type: CableType): string => {
     if (isExistingCable(type)) return type.code;
@@ -241,9 +243,15 @@ function reuseCableActions(doc: PlotDocument, ids: readonly string[]): PlotActio
     // The cable its bubble shows, a panel's own network drop too (Mt Holly, KAL-699 gap 12: the AC62s on the Troves' drops).
     const spec = bubbleCable(doc as never, device);
     if (spec.kind !== "list") continue;
+    // A door retrofit: a leg from the junction box to a new lock or push button gets new wire (blind test 01, round 3 bug 2).
+    const kept = keptText === undefined ? keptParts(device) : keptParts({ fields: { kept: keptText } });
+    const typical = kept.size > 0 ? typicalOfDevice(doc, device) : null;
     const text = spec.items.flatMap((item) => {
-      const type = doc.cableTypes.find((one) => one.id === item.cableTypeId);
-      return type ? [`${item.count > 1 ? `(${item.count})` : ""}${twin(type)}`] : [];
+      const found = doc.cableTypes.find((one) => one.id === item.cableTypeId);
+      if (!found) return [];
+      const type = baseOf(found);
+      const code = !typical || keptCableKeeps(kept, typical, type.code) ? twin(type) : type.code;
+      return [`${item.count > 1 ? `(${item.count})` : ""}${code}`];
     }).join(", ");
     if (text) out.push({ type: "setDeviceLinkText", deviceId: id, field: "cable", text });
   }
@@ -535,7 +543,7 @@ export const DEVICE_COMMANDS: Command[] = [
         const reusing = reuse ? ids.filter((id) => !oldUnitIsAnalog(doc.devices.find((one) => one.id === id)!)) : [];
         analog = reuse ? ids.filter((id) => !reusing.includes(id)).map((id) => doc.devices.find((one) => one.id === id)!.name) : [];
         const keptSteps: PlotAction[] = keptText === undefined ? [] : ids.map((id) => ({ type: "editScheduleField", deviceId: id, field: "kept", value: keptText }) as PlotAction);
-        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}), ...(from !== undefined ? { from } : {}) }, ...keptSteps, ...(reusing.length ? reuseCableActions(doc, reusing) : [])];
+        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}), ...(from !== undefined ? { from } : {}) }, ...keptSteps, ...(reusing.length ? reuseCableActions(doc, reusing, keptText) : [])];
       });
       return analog.length ? { ...result, newCable: analog, note: analogCableNote(analog) } : result;
     },

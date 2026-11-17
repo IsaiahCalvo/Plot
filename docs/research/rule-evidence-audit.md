@@ -258,3 +258,16 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | A source page with several floor plans stays one plan Sheet, each part on its own floor | **Added** floor areas (`sheet area add`, `viewport set --floor`); a Sheet with no areas is unchanged | Bellmawr design V3 (blind 02): p1 holds Burke's partial basement, basement, first and second floor plans under one "Proposed Camera Hardware" box; p4 holds Park's first and second floors under one box. Plot made one Sheet per floor (7 plan Sheets to EDC's 4). |
 | A Device takes the floor of the part of the page it sits on | **Added**: tag, cable tag, closet, schedules and cable estimates read that floor | The same pages: EDC's camera tags (INT-n, EXT-n) run across the floors of a school, so the typed tags stay; Plot-made tags take the area's floor, as `sheet floor` gives them. |
 | The camera count box counts the whole Sheet, all its floors | Kept: no change | Bellmawr p1's box reads "(19) Internal 5MP ... (18) External 5MP" for all of Burke's floors together; Plot's re-run prints the same five lines. |
+
+## Settled 2026-11-17 (KAL-736, blind test 01 round 3: access retrofit)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A kept door's home runs stay existing; a leg from the junction box to a new lock part is new | **Changed**: `--keep ... cable` keeps a box leg (B5's D1, E1) only when every part it reaches stays | Lopatcong MS, EDC p.1: "Current MagLock replaced with new M420 ... Maglock" and a new push button on the 7th Wing door, while the door's wiring stays. |
+| Reused cable that cannot reach a new panel is said on Issue | **Added**: a `--keep ... cable` door on a New panel farther than its cable goes warns, as round 1 did for CR-1-06 (about 425 ft, past 250 ft) | Lopatcong MS, EDC p.1: an AC12 by the gym door "with existing wiring", not the main controller. |
+
+### Still needs the owner's word (KAL-736)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Does a takeover door (Hardware "Existing, reused") get the same warning? Plot says no for now. | Mt Holly (KAL-699 gap 2): the new AC62s stood in the old Troves' rooms, so the 285 ft estimates were false. Lopatcong MS (EDC p.1): EDC moved a controller to the gym door to reach its old wire. Plot cannot tell where the old controller was; a Replace panel says it stands there. |

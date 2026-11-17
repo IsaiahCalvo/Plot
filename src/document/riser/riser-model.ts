@@ -7,7 +7,8 @@ import { isExisting, isOffJob, isWork, statusOf, type DeviceStatus } from "../de
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
 import { expanderInCloset, intrusionPoints } from "../systems/intrusion-points.ts";
-import { homeBound } from "../door-ends.ts";
+import { homeBound, homeRunItems } from "../door-ends.ts";
+import { deviceTypical } from "../links/resolve.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, systemHead, type DeviceHomeInfo, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { ampZones, isAmplifier, isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
@@ -264,6 +265,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const doorsAt = new Map<string, Device[]>();
   const boosters = new Map<string, Device[]>();
   const radioLocks = jobDoors(host as never).filter((door) => isWork(door.lead) && isWirelessDoor(door));
+  // A Door Block with no cable or Typical of its own is drawn by its reader's branch, and an existing one with no reader
+  // is a door with no work: neither is a branch (blind test 01, round 3 bug 3: "Cable not set / To Door: D-1-01", the
+  // door its two readers join, and "To Existing Door" for the bare fire doors).
+  const doorList = jobDoors(host as never);
+  const exitIds = new Set(doorList.filter((door) => door.exitOf).map((door) => door.id));
+  const bareDoor = (device: Device): boolean => findBlock(host.stencil, device.blockId)?.figure === "door" && specItems(device.cable).length === 0 && device.cable?.kind !== "tbd" && !deviceTypical(host as never, device);
+  const offRiserDoors = new Set(doorList.flatMap((door) => door.members.filter((member) => bareDoor(member) && (door.members.length > 1 || !isWork(member))).map((member) => member.id)));
   if (radioLocks.length > 0) for (const gateway of pairLocks(radioLocks, jobGateways(host as never), host.sections.flatMap((section) => section.sheets) as never).values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
   for (const device of host.devices) {
     // A cellular booster and its antennas are their own system (job 169 gap 6): the amplifier is closet gear.
@@ -328,7 +336,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       chained.add(device.id);
     }
     // A contact or REX on a reader door rides the door's composite cable: the reader's group counts it (door-parts.ts).
-    if (readerDoorOf(host, device)) continue;
+    if (readerDoorOf(host, device) || offRiserDoors.has(device.id)) continue;
     // A door on a controller at the door runs its cables a few feet to it, none to the closet: the controller's
     // branch counts it ("serving (2) doors"), as the Cable Schedule's "to the controller at the door" rows say.
     const doorPanel = system === "access" && !atDoor ? panelFor(host as unknown as SetScheduleHost, device) : undefined;
@@ -346,7 +354,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const loop = loops.get(device.id);
     // A door on a Sure-Fi link reaches its closet by radio: its own branch, no cable into the closet (KAL-699 gap 6).
     const doorLink = system === "access" && !link ? wirelessLinkOf(device) : "";
-    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : system === "cellular" ? "antennas" : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : "", link ? `link:${link.radio.id}` : doorLink ? `door-link:${doorLink}` : ""].join("|");
+    const key = [building.toLowerCase(), floor, system, home.closet.id, loop ? `zone:${loop.zone.key}` : system === "cellular" ? "antennas" : device.seriesId, cableKey, gatewayKey + (atDoor ? "at-door" : ""), isWork(device) ? "" : statusOf(device), isVoiceLink(device) ? "voice" : "", exitIds.has(device.id) ? "exit" : "", link ? `link:${link.radio.id}` : doorLink ? `door-link:${doorLink}` : ""].join("|");
     const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0, ...(link ? { link } : {}), ...(doorLink ? { doorLink } : {}) };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
@@ -376,7 +384,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const lead = loop ? bucket.devices.reduce((best, device) => (loops.get(device.id)!.at < loops.get(best.id)!.at ? device : best)) : undefined;
     const homeRun = (device: Device) => !lead || device.id === lead.id;
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
-    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeBound(host, device, specItems(device.cable)))), []);
+    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeRunItems(host, device, specItems(device.cable), exitIds.has(device.id)))), []);
     const kind = bucket.devices[0]!.cable?.kind;
     const notWork = !isWork(bucket.devices[0]!);
     // Analog phone links ride their own branch to the 66 block, named as such (Mt Vernon gap 7).
@@ -393,7 +401,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // The far radio says which link it is; a camera on a radio says which link it rides.
     const over = bucket.link ? `; ${bucket.link.radio.id === bucket.devices[0]!.id ? "" : "over "}${linkWords(bucket.link)}` : bucket.doorLink ? `; over ${linkWordsOf(bucket.doorLink)}` : "";
     const tags = `${listed}${serving}${atDoors}${over}`;
-    const one = bucket.link || bucket.doorLink ? [] : homeBound(host, bucket.devices[0]!, specItems(bucket.devices[0]!.cable));
+    // An exit reader's tick names its reader cable alone: the door's lock, contact and REX cables are its door's.
+    const first = bucket.devices[0]!;
+    const one = bucket.link || bucket.doorLink ? [] : exitIds.has(first.id) ? homeRunItems(host, first, specItems(first.cable), true) : homeBound(host, first, specItems(first.cable));
     if (bucket.link || bucket.doorLink) {
       return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: bucket.devices.map((device) => device.id), label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
     }
