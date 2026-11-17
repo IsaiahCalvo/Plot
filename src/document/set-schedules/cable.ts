@@ -7,7 +7,7 @@ import { backboneCableFeet, deviceHomeFeet, estimateFeet, namesCloset, squareAcr
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
 import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
-import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
+import { deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isExisting, isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
@@ -447,6 +447,8 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
     const length = run?.lengthFt !== undefined ? { length: `${run.lengthFt} ft`, feet: run.lengthFt, pathway: run.pathway ? "Drawn route" : "" } : measured?.feet != null ? { length: `${measured.feet} ft`, feet: measured.feet, pathway: measured.pathway } : { length: "", feet: null, pathway: run?.pathway ? "Drawn route" : "" };
     return { closet: location ? `${onDevice.name}, ${location}` : onDevice.name, ...length };
   }
+  const radio = run && runClosetOf(host, run) ? null : radioAtFarEnd(host, device);
+  if (radio) return radio;
   const door = atTheDoorPanel(host, device, run);
   if (door) return door;
   const hop = run && run.b.kind !== "open" ? null : alarmHopOf(host, device);
@@ -467,6 +469,21 @@ function whereMeasured(host: SetScheduleHost, device: Device, run: LinkRun | nul
   const verify = !route.length && closet?.verify === true;
   const tbd = verify || (!route.length && closet !== null && closetSpotsOf(closet).length === 0 && plan !== undefined && planScaleOf(plan) !== null && !drawnTo(closet));
   return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway || (verify ? TBD_PATHWAY : ""), ...(tbd ? { tbd: true as const } : {}) };
+}
+
+/** The Pathway of a far-end radio's own cable: to its PoE adapter at its building, not to a closet. */
+export const AT_THE_RADIO = "Estimate: to its PoE adapter at the radio";
+
+/**
+ * The far end of a point-to-point radio link (job 151): powered from its own PoE adapter beside it, its data riding
+ * the link to its mate, so its cable ends at that adapter, a few feet off, not 1,000 ft back at the closet.
+ */
+function radioAtFarEnd(host: SetScheduleHost, device: Device): Where | null {
+  const mate = farEndRadio(host as unknown as Parameters<typeof farEndRadio>[0], device);
+  if (!mate) return null;
+  const location = deviceField(device, "location").trim();
+  const feet = estimateFeet(0);
+  return { closet: `PoE adapter at ${location ? `${device.name}, ${location}` : device.name}`, length: `${feet} ft`, feet, pathway: AT_THE_RADIO };
 }
 
 /** The rows from model-linking's runs, or null when the links hold none for this Device. */
@@ -661,6 +678,15 @@ function insideCoaxRuns(host: SetScheduleHost, device: Device, runs: CableRun[])
 }
 
 function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
+  const runs = cabledRunsNow(host, device);
+  // The far radio's cable ends on its own PoE adapter at the radio (job 151), whatever its Typical's home says.
+  return radioAtFarEnd(host, device) ? runs.map((run) => ({ ...run, to: RADIO_ADAPTER })) : runs;
+}
+
+/** The To of a far-end radio's cable. */
+const RADIO_ADAPTER = "PoE Adapter at the Radio";
+
+function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
   const linked = linkedRows(host, device, { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: typicalText(host, device) }, typicalOf(host, device)?.cableLabelRule ?? "");
   if (linked) return linked;
   const typical = typicalOf(host, device);
