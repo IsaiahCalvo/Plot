@@ -319,12 +319,18 @@ export function setPlanLineSource(source: PlanLineSource | null): void {
 /** The "Floor plan lines" switch in the Snap menu; kept with the snap marks he turned off. */
 export const PLAN_SNAP_KIND = "plan";
 
-function planGeomFor(sheet: Sheet, cursor: Point, aperture: number): PlanSnapGeom | null {
-  if (!planSource || !isSnapKindOn(PLAN_SNAP_KIND)) return null;
+/** The floor plan's read lines and its Underlay, whatever the snap switch says: null for a scan, a hidden plan, or one still being read. */
+export function planLinesFor(sheet: Sheet): { readonly vectors: PlanVectors; readonly underlay: Underlay } | null {
   const underlay = sheet.viewport.underlay;
-  if (!underlay || underlay.source.kind !== "pdf" || isLayerHidden(sheet.layerStates, underlay.layerId)) return null;
+  if (!planSource || !underlay || underlay.source.kind !== "pdf" || isLayerHidden(sheet.layerStates, underlay.layerId)) return null;
   const found = planSource(sheet);
-  return found && found.underlay.source === underlay.source ? planLinesNear(found.vectors, underlay, cursor, aperture) : null;
+  return found && found.underlay.source === underlay.source ? { vectors: found.vectors, underlay } : null;
+}
+
+function planGeomFor(sheet: Sheet, cursor: Point, aperture: number): PlanSnapGeom | null {
+  if (!isSnapKindOn(PLAN_SNAP_KIND)) return null;
+  const found = planLinesFor(sheet);
+  return found ? planLinesNear(found.vectors, found.underlay, cursor, aperture) : null;
 }
 
 /** A locked direction: the new segment runs from `from` along `angleRad`. */

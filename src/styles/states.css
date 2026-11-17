@@ -133,7 +133,8 @@
   }
 
   /* Buttons that float over the plan or sit on a card, white at rest. */
-  :is(#app, body) .plan-changes-chip:hover,
+  :is(#app, body) .plan-changes-chip button:hover,
+  :is(#app, body) .object-iso-chip button:hover,
   :is(#app, body) .viewport-card-button:hover:not(:disabled),
   :is(#app, body) .enlarged-plan-delete:hover,
   :is(#app, body) .split-empty .btn:hover:not(:disabled) {
@@ -213,6 +214,7 @@
 /* The buttons on the plan's own cards are chrome that happens to sit on the
    paper, so the pressed rule above leaves them out. They are named here. */
 :is(#app, body) .plan-changes-chip:active,
+:is(#app, body) .object-iso-chip button:active,
 :is(#app, body) .viewport-card-button:active:not(:disabled),
 :is(#app, body) .enlarged-plan-delete:active {
   background-color: var(--pressed);

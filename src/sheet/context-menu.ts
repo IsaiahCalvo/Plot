@@ -29,10 +29,16 @@ import { openQuickSelect } from "./quick-select.ts";
 import { openOverkill } from "./overkill-dialog.ts";
 import { pickCanWipeout, wipeoutPicked } from "./wipeout-ui.ts";
 import { liveExtraViewport } from "./live-viewport.ts";
+import { copyPictureNow } from "./copy-picture.ts";
 import { calloutArrowAt, calloutArrowCount } from "../document/callout-arrows.ts";
 import type { Shape } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
+import { hidePick, showAllAgain, showOnlyPick } from "./object-isolate-ui.ts";
+import { objectViewOn } from "./object-view.ts";
+import { applyCase, openTextCount } from "./text-tools-ui.ts";
+import { blockChoices, openChangeBlock, pickedBlockId, placeAnother } from "./block-swap-ui.ts";
+import { hasWords, TEXT_CASES } from "../document/text-tools.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -216,6 +222,19 @@ function layerRows(d: ReturnType<typeof editDesk>, pick: readonly PickItem[], la
   ];
 }
 
+/** Show only these, Hide these, and Show all again while something is hidden. */
+function objectRows(pick: readonly PickItem[], sheetId: string | undefined): Row[] {
+  const things = pick.filter((p) => p.kind === "shape" || p.kind === "device" || p.kind === "pathway");
+  if (things.length === 0) return [];
+  const one = things.length === 1;
+  return [
+    rule,
+    item("object-only", one ? "Show only this" : "Show only these", () => void showOnlyPick(things)),
+    item("object-hide", one ? "Hide this" : "Hide these", () => void hidePick(things)),
+    ...(objectViewOn(sheetId) ? [item("object-show-all", "Show all again", () => void showAllAgain())] : []),
+  ];
+}
+
 function pickRows(at: Point | null, deviceId: string | null, pick: readonly PickItem[]): Row[] {
   const d = editDesk();
   const picked = pick.length > 0;
@@ -255,6 +274,11 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
       // LAYUNISO: only while something is isolated, so the menu stays short.
       ...(d?.sheet.layerIsolation ? [item("unisolate", "Unisolate Layers", unisolateLayers)] : []),
+      // UNISOLATEOBJECTS: only while Show only these or Hide these has hidden something.
+      ...(objectViewOn(d?.sheet.id) ? [item("object-show-all", "Show all again", () => void showAllAgain())] : []),
+      rule,
+      // Open PDF Studio's snapshot: what shows of the Page, drawn as it prints, onto the clipboard.
+      item("copy-picture", "Copy picture of this view", () => copyPictureNow.peek()?.()),
       rule,
       item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
       // Critique 4, finding 1: moving the architect's plan is its own act.
@@ -302,6 +326,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       item("backward", "Send backward", arrange("backward", "Sent backward")), item("back", "Send to back", arrange("back", "Sent to back")),
     ] },
     ...(door ? openingLayerRows(door) : layerRows(d, pick, layers, locked)),
+    // ISOLATEOBJECTS and HIDEOBJECTS: a look at the desk only, never saved or printed.
+    ...(door ? [] : objectRows(pick, d?.sheet.id)),
     // Bughunt 8: another floor's plan, the same Devices (tag, IP, cable), not a Cut and Paste copy.
     // With no other plan Sheet it is greyed, not a submenu of one dead row.
     ...(pick.some((p) => p.kind === "device") ? [moveToSheetRows(pick).length > 0 ? { kind: "sub" as const, id: "move-sheet", label: "Move to Page", rows: moveToSheetRows(pick) } : { kind: "item" as const, id: "move-sheet", label: "Move to Page", off: true, run: () => {} }] : []),
@@ -309,11 +335,20 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),
   );
+  // AutoCAD's TCASE and TCOUNT on the pick's Text boxes and Callouts (text-tools-ui.ts).
+  const worded = pick.filter((p) => p.kind === "shape" && d?.sheet.shapes.some((s) => s.id === p.id && hasWords(s))).length;
+  if (worded > 0) rows.push({ kind: "sub", id: "text-case", label: "Change case", rows: TEXT_CASES.map((c) => item(`case-${c.key}`, c.label, () => applyCase(c.key))) });
+  if (worded > 1) rows.push(item("text-count", "Number text boxes…", openTextCount));
   // AutoCAD's OVERKILL on the pick's Shapes.
   if (pick.some((p) => p.kind === "shape" || p.kind === "device")) rows.push(item("overkill", "Delete duplicates…", openOverkill));
   // AutoCAD's WIPEOUT, Polyline option: a picked closed Shape hides the plan under it.
   if (pickCanWipeout()) rows.push(item("wipeout", "Make Wipeout", wipeoutPicked));
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
+  // AutoCAD's ADDSELECTED: arm the drop with this one's Block, as picking it in the Template does.
+  const sameBlock = d ? pickedBlockId(d.document, pick, deviceId) : null;
+  if (sameBlock) rows.push(item("place-another", "Place another", () => placeAnother(sameBlock)));
+  // The Properties panel's Block field as a dialog: any Block of the pick's Category.
+  if (d && blockChoices(d.document, pick).blocks.length > 1) rows.push(item("change-block", "Change Block…", () => openChangeBlock(pick)));
   // Visio's Number Shapes: tags in walking order, with a preview.
   if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber()));
   // A tag he dragged stays put until he hands it back to Plot's layout.

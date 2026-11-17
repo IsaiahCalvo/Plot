@@ -38,6 +38,7 @@ import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer, isDeviceHidden, statusLayerOf } from "./layers.ts";
 import { geomBox } from "./shapes.ts";
 import { textInkBoxes } from "./text-ink.ts";
+import { blurryPlan, blurryPlanText } from "./picture-sharpness.ts";
 import { notesFrameAsPrinted } from "./notes-fit.ts";
 import { notesBackingBox } from "./print-notes.ts";
 import { panelAtDoor } from "./panel-at-door.ts";
@@ -87,6 +88,8 @@ export type SetWarning =
   | { readonly kind: "matchDraft"; readonly sheetId: string; readonly number: string; readonly target: string }
   /** A plan Sheet with Devices and no floor plan: they print on blank paper (bughunt 13). Count 0: nothing on it at all (bughunt 26). */
   | { readonly kind: "noPlan"; readonly sheetId: string; readonly number: string; readonly count: number }
+  /** A picture plan stretched past its pixels prints blurry (picture-sharpness.ts). */
+  | { readonly kind: "blurryPlan"; readonly sheetId: string; readonly number: string; readonly ppi: number }
   /** A school-system check (LENS, paging, clocks): systems/index.ts. */
   | { readonly kind: "system"; readonly finding: SystemFinding }
   /** A routed cable longer than its cable allows (CAT 6 past 295 ft). Only on a scaled plan. */
@@ -207,6 +210,8 @@ export function setWarnings(host: Host): SetWarning[] {
     }
     const off = scaleOffPrinted(sheet);
     if (off) out.push({ kind: "scaleOffPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), off });
+    const soft = blurryPlan(sheet);
+    if (soft) out.push({ kind: "blurryPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), ppi: soft.ppi });
   }
   for (const sheet of sheets) {
     for (const stack of stacksOn(printed, sheet.id)) {
@@ -709,6 +714,8 @@ export function setWarningText(warning: SetWarning): string {
       return `The Notes list on ${warning.number} prints over about ${warning.squareIn} sq in of the picture plan, on white, so that part of the plan is hidden. ${warning.room ? "There is blank paper beside the plan: drag the list there." : "Crop the plan (plot sheet plan <job> " + warning.number + " --crop ...) or place it at a smaller scale to leave the list room, or drag the list over a part nobody needs."}`;
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
+    case "blurryPlan":
+      return blurryPlanText(warning.number, warning.ppi);
     case "noPlan": {
       if (warning.count === 0) return `${warning.number} is empty, so it prints a blank page. Place a floor plan on ${warning.number}, or take it out of the set.`;
       const one = warning.count === 1;

@@ -14,6 +14,7 @@ import { wiringStepName } from "./typical-wiring.ts";
 import { layerStepName } from "./layer-step-names.ts";
 import { plainStepName } from "./plain-step-names.ts";
 import { printedTitle } from "./schedule-actions.ts";
+import { findReplaceHits, hitsToReplace, replaceCount, replaceStepName } from "./text-replace.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 
 /**
@@ -349,6 +350,7 @@ const LABELS: Record<string, string | null> = {
   drawCallout: "Add Callout",
   dropTestShape: "Add Annotation",
   editShapeText: "Edit text",
+  replaceText: "Replace text",
   setShapeStroke: "Change Stroke",
   setCloudRevision: "Change cloud revision",
   bendShape: "Bend Annotation",
@@ -460,6 +462,7 @@ const LABELS: Record<string, string | null> = {
 const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"]["verb"], string> = {
   move: "Move", copy: "Copy", stretch: "Stretch", lengthen: "Lengthen", matchProps: "Match properties", overkill: "Delete duplicates", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
   align: "Align", match: "Line up", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste", pathArray: "Path array",
+  textCase: "Change case", textCount: "Number text",
 };
 
 /** A plain-English name for the step, or `null` when it is not a step at all. */
@@ -566,6 +569,9 @@ const PATCH_FIELD_WORD: Readonly<Record<string, string>> = {
 };
 
 export function nameTheStep(label: string, action: PlotAction, before: PlotDocument, next: PlotDocument): string {
+  if (action.type === "replaceText") {
+    return replaceStepName(action.find, action.with, replaceCount(hitsToReplace(findReplaceHits(before, action), action.hitIds)));
+  }
   const revision = revisionStepName(action, before, next);
   if (revision) return revision;
   const layer = layerStepName(action, before, next);

@@ -1,5 +1,6 @@
 import { DEFAULT_DIMENSION_STYLE, type DimensionGeom, type DimensionLink, type DimensionStyle } from "../document/dimension.ts";
 import type { Point } from "../document/geom.ts";
+import type { AreaPiece, Seg } from "../document/measure-geom.ts";
 import type { SnapHit } from "../document/snap.ts";
 
 /**
@@ -17,18 +18,22 @@ export function isAnnotateTool(tool: string): tool is AnnotateTool {
 
 export type DimensionChain = "single" | "chained" | "baseline";
 export type DimensionOrient = "aligned" | "linear";
-export type MeasureMode = "distance" | "area";
+export type MeasureMode = "distance" | "area" | "angle" | "quick";
+export type AreaSign = "add" | "subtract";
 
 /** The choices he makes once and keeps: the mode card and the next Dimension's style. */
 export const annotateModes: {
   chain: DimensionChain;
   orient: DimensionOrient;
   measure: MeasureMode;
+  /** Area: whether the next closed outline adds to the running total or takes away from it. */
+  areaSign: AreaSign;
   style: DimensionStyle;
 } = {
   chain: "single",
   orient: "linear",
   measure: "distance",
+  areaSign: "add",
   style: { ...DEFAULT_DIMENSION_STYLE },
 };
 
@@ -51,7 +56,15 @@ export type AnnotateSession = {
   last: DimensionGeom | null;
   /** Measure: the picked points, and a finished outline or run he can keep. */
   points: Point[];
-  done: { kind: "distance" | "area"; points: Point[] } | null;
+  done: { kind: "distance" | "area" | "angle"; points: Point[] } | null;
+  /** Area: the outlines measured so far in this run, each added or taken away. */
+  pieces: AreaPiece[];
+  /** Angle: the first line he clicked, and where on it. */
+  line: { seg: Seg; pick: Point } | null;
+  /** Angle: the line under the pointer while he looks for the second one. */
+  hoverLine: Seg | null;
+  /** A short word on the last click that did nothing, such as two parallel lines. */
+  note: string | null;
 };
 
 export const annotate: AnnotateSession = blank(null);
@@ -71,6 +84,10 @@ function blank(sheetId: string | null): AnnotateSession {
     last: null,
     points: [],
     done: null,
+    pieces: [],
+    line: null,
+    hoverLine: null,
+    note: null,
   };
 }
 
@@ -81,7 +98,7 @@ export function resetAnnotate(sheetId: string | null = null): void {
 
 /** True while there is something Esc would throw away. */
 export function annotateInProgress(): boolean {
-  return annotate.step !== "start" || annotate.points.length > 0 || annotate.done !== null || annotate.chainLine !== null;
+  return annotate.step !== "start" || annotate.points.length > 0 || annotate.done !== null || annotate.chainLine !== null || annotate.pieces.length > 0 || annotate.line !== null;
 }
 
 /** Rayon's prompts, with "Set" for a point as the draw tools say it (UI audit 31). */
@@ -98,12 +115,34 @@ export function annotatePrompt(tool: AnnotateTool): string {
     }
     return "Set the start point";
   }
-  if (annotate.done) {
-    return annotate.done.kind === "area" ? "Area measured. Keep as text or click to start again" : "Distance measured. Keep as text or click to start again";
+  if (annotate.note) {
+    return annotate.note;
   }
-  if (annotateModes.measure === "area") {
+  const mode = annotateModes.measure;
+  if (mode === "quick") {
+    return "Point at a space to read its width and height";
+  }
+  if (mode === "angle") {
+    if (annotate.done) {
+      return "Angle measured. Keep as text or click to start again";
+    }
+    if (annotate.line) {
+      return "Click the second line";
+    }
+    return annotate.points.length === 0 ? "Click the corner, or click a line" : annotate.points.length === 1 ? "Set a point on one side" : "Set a point on the other side";
+  }
+  if (annotate.done) {
+    if (annotate.done.kind === "area") {
+      return annotate.pieces.length > 1 ? "Area totaled. Keep as text, or measure the next area" : "Area measured. Keep as text, or measure the next area";
+    }
+    return "Distance measured. Keep as text or click to start again";
+  }
+  if (mode === "area") {
+    const verb = annotateModes.areaSign === "subtract" ? "take away" : "add";
     return annotate.points.length === 0
-      ? "Click inside a closed shape, or set the first point"
+      ? annotate.pieces.length > 0
+        ? `Click inside a closed shape to ${verb} it, or set the first point`
+        : "Click inside a closed shape, or set the first point"
       : annotate.points.length < 3
         ? "Set the next point"
         : "Set the next point, or the first point to close";

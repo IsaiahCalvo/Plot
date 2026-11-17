@@ -5,6 +5,7 @@ import { readdirSync, statSync } from "node:fs";
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { inspectPlot, renamePlot } from "../document/plot-store.ts";
 import { applyAction } from "../document/model.ts";
+import { defaultPurgePicks, purgeList } from "../document/purge.ts";
 import { clearJournal } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
@@ -378,6 +379,18 @@ export const JOB_COMMANDS: Command[] = [
       const tie = fireAlarmValue(named);
       if (tie === null) throw new ArgsError(`The fire alarm tie-in is yes, no or auto, not "${named}".`);
       return write(ctx, args, [{ type: "setFireAlarmTieIn", tie }]);
+    },
+  },
+  {
+    name: "job purge",
+    usage: "plot job purge <job> [--dry-run] [--all]",
+    summary: "AutoCAD's PURGE, as the desk's Clean up unused items: takes out Blocks no Device is, Categories left with no Block, Typicals no Device, Block or note names, empty Layers you made and Layer sets that name only deleted Layers, in one undo step. Built-in Layers, Blocks and Categories, pinned Typicals and anything the job still names stay. A Typical you made or changed and a library link are listed under `kept` and stay unless you add --all. --dry-run lists them and saves nothing.",
+    run: (ctx, args) => {
+      const groups = read(ctx, args, purgeList);
+      const unused = Object.fromEntries(groups.map((group) => [group.kind, group.items.map(({ id, name, risky }) => ({ id, name, ...(risky ? { kept: risky } : {}) }))]));
+      const picks = bool(args, "all") ? groups.flatMap((group) => group.items.map(({ kind, id }) => ({ kind, id }))) : defaultPurgePicks(groups);
+      if (picks.length === 0) return { purged: 0, unused, note: groups.length ? "Plot keeps what is listed unless you add --all." : "Nothing to clean up." };
+      return { ...write(ctx, args, [{ type: "purgeUnused", items: picks }], "Purge unused"), purged: picks.length, unused };
     },
   },
   {

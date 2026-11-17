@@ -1,5 +1,6 @@
 import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { planScaleOf } from "../document/pathways.ts";
+import { DASH_PRESETS, dashKeyOf, dashOfKey } from "../document/dash-presets.ts";
 import type { FieldKind } from "./field-kinds.ts";
 import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
 import { areaFieldAction } from "../document/floor-area-edit.ts";
@@ -220,18 +221,8 @@ function layerValue(document: PlotDocument, layerId: string | null, items: reado
 const WEIGHT_CHOICES: readonly number[] = [0.008, 0.01, 0.012, 0.015, 0.02, 0.03, 0.05];
 
 /** Dash patterns, in inches on paper. The keys match what `desk.ts` reads for the next Shape. */
-const DASHES: readonly { key: string; label: string; dash: readonly number[] }[] = [
-  { key: "solid", label: "Solid", dash: [] },
-  { key: "dash", label: "Dashed", dash: [0.08, 0.05] },
-  { key: "dashdot", label: "Dash-dot", dash: [0.12, 0.04, 0.02, 0.04] },
-];
-
-function dashKey(dash: readonly number[]): string {
-  if (dash.length === 0) {
-    return "solid";
-  }
-  return dash.length >= 4 ? "dashdot" : "dash";
-}
+const DASHES = DASH_PRESETS;
+const dashKey = dashKeyOf;
 
 function weightOptions(weightIn: number): { value: string; label: string; on: boolean }[] {
   const list = WEIGHT_CHOICES.includes(weightIn) ? WEIGHT_CHOICES : [...WEIGHT_CHOICES, weightIn].sort((a, b) => a - b);
@@ -287,7 +278,7 @@ function headRows(shapeId: string, heads: Arrowheads): string {
 }
 
 export function dashPattern(key: string): readonly number[] | null {
-  return DASHES.find((d) => d.key === key)?.dash ?? null;
+  return dashOfKey(key);
 }
 
 const TYPED_CATEGORIES = new Set(["cameras", "doors"]);

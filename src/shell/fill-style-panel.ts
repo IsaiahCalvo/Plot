@@ -2,6 +2,7 @@ import { canFill, fillOf, fillWord, type FillStyle } from "../document/fill-styl
 import { HATCH_PATTERNS } from "../document/hatch.ts";
 import type { Shape, StrokeStyle } from "../document/shapes.ts";
 import { LETTERS_MAX, letterPath } from "../document/letter-line.ts";
+import { DASH_PRESETS, dashKeyOf } from "../document/dash-presets.ts";
 import { hatchPreviewSvg } from "./fill-type-menu.ts";
 import { ppKit } from "./selection-panel.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
@@ -15,16 +16,8 @@ import { installFillStyleListeners } from "./fill-style-bind.ts";
  */
 
 export const OUTLINE_WEIGHTS: readonly number[] = [0.008, 0.01, 0.012, 0.015, 0.02, 0.03, 0.05];
-export const OUTLINE_DASHES: readonly { key: string; label: string; dash: readonly number[] }[] = [
-  { key: "solid", label: "Solid", dash: [] },
-  { key: "dash", label: "Dashed", dash: [0.08, 0.05] },
-  { key: "dashdot", label: "Dash-dot", dash: [0.12, 0.04, 0.02, 0.04] },
-];
-
-export function dashKeyOf(dash: readonly number[]): string {
-  if (dash.length === 0) return "solid";
-  return dash.length >= 4 ? "dashdot" : "dash";
-}
+export const OUTLINE_DASHES = DASH_PRESETS;
+export { dashKeyOf };
 
 function trim(value: number): string {
   return String(Math.round(value * 1000) / 1000);

@@ -33,6 +33,7 @@ import { warmSetPrintedWords } from "./document/set-printed-words.ts";
 import { isDeviceHidden, isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
+import { isHiddenOnDesk } from "./sheet/object-view.ts";
 import type { PickTransform } from "./sheet/desk-tools.ts";
 import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
@@ -100,6 +101,7 @@ import {
   type SectionLetter,
   type TitleBlockEdit,
   type PrintScope,
+  type Underlay,
 } from "./document/model.ts";
 import { kvjobZip } from "./document/kvjob.ts";
 import { acceptActions, fieldSuggestions, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
@@ -163,7 +165,10 @@ import { layoutViewTags } from "./sheet/view-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer, renderDeviceLayerHtml } from "./sheet/device-layer.ts";
 import { holdPaperTags, holdTagFit, paperTagsFor, tagDropFor, tagFitOf, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
-import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
+import { loadPlanText, planTextNow, planTextPending } from "./document/plan-text-read.ts";
+import type { PlanTextBox } from "./document/plan-text.ts";
+import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
+import { copyPictureNow, copyViewPicture, pagePdfForPicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
 import { inCard } from "./shell/own-keys.ts";
@@ -240,7 +245,7 @@ import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure
 import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
 import { devicesAtPlanChanges } from "./document/plan-diff.ts";
-import { clearPlanChanges, comparePlans, showPlanChanges } from "./sheet/plan-changes.ts";
+import { clearPlanChanges, comparePlans, followPlanChanges, showPlanChanges, stepPlanChange } from "./sheet/plan-changes.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
@@ -3661,6 +3666,14 @@ async function confirmPrint(): Promise<void> {
   }
 }
 
+/** One Sheet as its draft PDF prints it, rooms filled as Issue fills them. Nothing is recorded. */
+async function draftOf(doc: PlotDocument, sheetId: string): Promise<{ printed: PlotDocument; bytes: Uint8Array }> {
+  const rooms = await roomsForBlankLocations(doc).catch(() => []);
+  const printed = withLockedCopies(withRoomsFilled(doc, rooms), (copy) => withRoomsFilled(copy, rooms));
+  await Promise.all([vendorArtReady(), loadArt()]);
+  return { printed, bytes: await renderDraftPdf(printed, sheetId) };
+}
+
 /**
  * "Print this draft" (slice 19): one Sheet to its own PDF, marked "DRAFT —
  * NOT FOR CONSTRUCTION" in its title block. Nothing is recorded and no count
@@ -3675,10 +3688,7 @@ async function printDraft(sheetId: string): Promise<void> {
     state.busy = true;
     setStatus(`Printing ${number} as a draft`);
     render();
-    const rooms = await roomsForBlankLocations(doc).catch(() => []);
-    const printed = withLockedCopies(withRoomsFilled(doc, rooms), (copy) => withRoomsFilled(copy, rooms));
-    await Promise.all([vendorArtReady(), loadArt()]);
-    const bytes = await renderDraftPdf(printed, sheetId);
+    const { printed, bytes } = await draftOf(doc, sheetId);
     const fileName = draftPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : doc.project.name, sheetId);
     downloadBytes(bytes, fileName, "application/pdf");
     if (!state.openPath) {
@@ -3840,15 +3850,21 @@ async function placeUnderlay(file: File): Promise<void> {
       const compared = await comparePlans(oldPlan, newPlan);
       const now = state.document ? findSheet(state.document, sheetId) : undefined;
       if (compared && state.document && now?.viewport.underlay === newPlan) {
+        // The re-plot moved the whole drawing on its page: offer to slide it back under the Blocks (sheet/plan-changes.ts).
+        const lineUp = compared.kind !== "other" && compared.shift ? lineUpPlanAction(sheetId, newPlan, compared.shift) : null;
         if (compared.kind === "same") {
-          setStatus(`${source.fileName}${page} draws the same plan as the one it replaced`);
+          setStatus(lineUp ? `${source.fileName}${page} draws the same plan, moved ${lineUp.moved} on its page` : `${source.fileName}${page} draws the same plan as the one it replaced`, "ok", null, lineUp?.action ?? null);
+        } else if (compared.kind === "changed" && lineUp) {
+          showPlanChanges(sheetId, newPlan, compared.boxes, compared.ink);
+          const places = `${compared.boxes.length} ${compared.boxes.length === 1 ? "place" : "places"}`;
+          setStatus(`The new plan's drawing moved ${lineUp.moved} on its page, and it differs in ${places}. Line it up so your Blocks sit on it again.`, "ok", null, lineUp.action);
         } else if (compared.kind === "changed") {
-          showPlanChanges(sheetId, newPlan, compared.boxes);
+          showPlanChanges(sheetId, newPlan, compared.boxes, compared.ink);
           const at = devicesAtPlanChanges(state.document.devices.flatMap((device) => (device.placement.kind === "placed" && device.placement.sheetId === sheetId ? [{ id: device.id, placement: device.placement }] : [])), compared.boxes, newPlan.placement);
           const places = `${compared.boxes.length} ${compared.boxes.length === 1 ? "place" : "places"}`;
           const ids = at.map((device) => device.id);
           setStatus(
-            ids.length > 0 ? `The new plan differs in ${places}, marked in red. ${ids.length} ${ids.length === 1 ? "Block sits" : "Blocks sit"} where it changed.` : `The new plan differs in ${places}, marked in red. No Block sits where it changed.`,
+            ids.length > 0 ? `The new plan differs in ${places}: red is gone, blue is new. ${ids.length} ${ids.length === 1 ? "Block sits" : "Blocks sit"} where it changed.` : `The new plan differs in ${places}: red is gone, blue is new. No Block sits where it changed.`,
             "ok",
             null,
             ids.length > 0 ? { label: ids.length === 1 ? "Pick it" : "Pick them", run: () => { if (!state.document) return; if (sheetId !== state.selectedSheetId) openSheet(sheetId); state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: ids.map((id) => ({ kind: "device" as const, id })) } }); syncSelectedDevice(); render(); } } : null,
@@ -3861,6 +3877,59 @@ async function placeUnderlay(file: File): Promise<void> {
     setStatus(message, "error");
   }
   render();
+}
+
+/**
+ * "Line it up": the new plan's drawing sits `shift` (fractions of its page)
+ * off the old one's, so slide the plan back by that much and every Block lands
+ * on its wall again. One undo step, the same Move plan the drag makes.
+ */
+function lineUpPlanAction(sheetId: string, plan: Underlay, shift: { readonly x: number; readonly y: number }): { moved: string; action: { label: string; run: () => void } } {
+  const xIn = -shift.x * plan.placement.widthIn;
+  const yIn = -shift.y * plan.placement.heightIn;
+  const inches = Math.hypot(xIn, yIn);
+  const moved = inches >= 0.1 ? `${inches.toFixed(1)} in` : "a little";
+  return {
+    moved,
+    action: {
+      label: "Line it up",
+      run: () => {
+        if (!state.document) return;
+        if (sheetId !== state.selectedSheetId) openSheet(sheetId);
+        const at = findSheet(state.document, sheetId)?.viewport.underlay?.placement;
+        if (!at) return;
+        try {
+          // nudgeUnderlay takes where the plan's corner goes, not how far it moves.
+          state.document = applyTracked({ document: state.document, action: { type: "nudgeUnderlay", sheetId, xIn: at.xIn + xIn, yIn: at.yIn + yIn } });
+          const now = findSheet(state.document, sheetId)?.viewport.underlay;
+          if (now) followPlanChanges(sheetId, now);
+          render();
+          void persistOpen("Lined up the new plan");
+          setStatus("Lined the new plan up with the old one. Ctrl+Z puts it back.", "ok");
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Plot can't move that plan", "error");
+        }
+      },
+    },
+  };
+}
+
+/** The plan-change arrows: step to the next or previous change and zoom to it. */
+function stepPlanChangeOn(by: 1 | -1): void {
+  const sheet = state.document && state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : undefined;
+  if (!sheet) return;
+  const at = stepPlanChange(sheet, by);
+  if (at === null) return;
+  // In the Viewport a zoom sets what prints (AutoCAD's viewport); looking at a change must not, so the Sheet zooms instead.
+  if (state.focus === "viewport") state.focus = "sheet";
+  render();
+  const mark = document.querySelector<SVGGraphicsElement>(`[data-plan-change="${at}"]`);
+  const api = cameraApi.peek();
+  if (!mark || !api) return;
+  // A little room round the change, so the walls beside it show what it is.
+  const box = mark.getBoundingClientRect();
+  const pad = 32;
+  api.zoomToClientBox({ left: box.left - pad, top: box.top - pad, right: box.right + pad, bottom: box.bottom + pad });
 }
 
 async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
@@ -4999,11 +5068,50 @@ function goToFindHit(hit: FindHit): void {
     showDevice(hit.deviceId);
     return;
   }
+  if (hit.kind === "annotation" || hit.kind === "plan") {
+    goToFoundWords(hit);
+    return;
+  }
   if (hit.sheetId !== state.selectedSheetId) openSheet(hit.sheetId);
   if (!state.document) return;
   state.document = applyTracked({ document: state.document, action: { type: "selectNote", sheetId: hit.sheetId, noteId: hit.noteId } });
   render();
   showNoteCard(hit.sheetId, hit.noteId);
+}
+
+/** Words found by Find on a Page: an Annotation is picked, words on the plan get a ring; either way the view zooms to them. */
+function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>): void {
+  if (!state.document) return;
+  const moved = hit.sheetId !== state.selectedSheetId;
+  if (moved) turnToSheet(hit.sheetId);
+  // In the Viewport a zoom sets what prints; looking at found words must not, so the Sheet zooms instead.
+  if (state.focus === "viewport") state.focus = "sheet";
+  if (hit.kind === "annotation") {
+    state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: hit.sheetId, items: [{ kind: "shape", id: hit.shapeId }] } });
+  } else {
+    markFoundWords(hit.sheetId, hit.box);
+  }
+  render();
+  window.setTimeout(() => {
+    if (hit.kind === "annotation") {
+      zoomToSelection();
+      return;
+    }
+    const ring = document.querySelector<SVGGraphicsElement>("[data-find-mark]");
+    const api = cameraApi.peek();
+    if (!ring || !api) return;
+    // Room round the words, so the walls and doors beside them say where on the floor they are.
+    const box = ring.getBoundingClientRect();
+    const pad = Math.max(120, Math.max(box.width, box.height) * 2);
+    api.zoomToClientBox({ left: box.left - pad, top: box.top - pad, right: box.right + pad, bottom: box.bottom + pad });
+  }, moved ? 260 : 0);
+}
+
+/** The words printed on every plan PDF in the job, by Sheet id, for Find. A picture plan has no words to read. */
+async function planWordsOf(document: PlotDocument): Promise<ReadonlyMap<string, readonly PlanTextBox[]>> {
+  const sheets = allSheets(document).filter((sheet) => sheet.viewport.underlay?.source.kind === "pdf");
+  const words = await Promise.all(sheets.map((sheet) => loadPlanText(sheet).catch(() => [])));
+  return new Map(sheets.map((sheet, index) => [sheet.id, words[index]!]));
 }
 
 function chooseClash(tag: string, field: string, choice: ScheduleClashChoice): void {
@@ -6090,7 +6198,8 @@ function selectAllOnSheet(): void {
       items.push({ kind: "marker", id: marker.id });
     }
   }
-  void selectItems(items);
+  // Things hidden by Show only these (object-view.ts) stay out of the pick.
+  void selectItems(items.filter((item) => !isHiddenOnDesk(sheet.id, item)));
 }
 
 /** The routes in the pick on the open Sheet, unlocked: they ride a drag or a nudge. */
@@ -6225,7 +6334,8 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   const status = state.status;
   const placing = state.pendingBlockId;
   state.pendingBlockId = null;
-  if (!(items.length === 1 && items[0]!.kind === "device")) {
+  // One Device or Shape keeps the "2 of 3 here" note a stack click just wrote (stack-pick.ts).
+  if (!(items.length === 1 && (items[0]!.kind === "device" || items[0]!.kind === "shape"))) {
     noteStack(null);
   }
   try {
@@ -7142,7 +7252,14 @@ function bindToastGoSheet(): void {
     if (event.target instanceof Element && event.target.closest("[data-hide-plan-changes]") && clearPlanChanges()) {
       render();
     }
+    const step = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-plan-change-step]") : null;
+    if (step) stepPlanChangeOn(step.dataset.planChangeStep === "-1" ? -1 : 1);
   });
+  // Find's ring round plan words goes at the next press anywhere but Find itself.
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-find]")) return;
+    if (clearFoundWords()) render();
+  }, true);
   document.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("[data-toast-action]") && toastAction) {
       const run = toastAction.run;
@@ -8268,6 +8385,15 @@ function provideSlots(): void {
   printDraftNow.provide((sheetId) => {
     void printDraft(sheetId);
   });
+  pagePdfForPicture.provide(async (sheetId) => {
+    if (!state.document) throw new Error("No job is open");
+    return (await draftOf(state.document, sheetId)).bytes;
+  });
+  copyPictureNow.provide(() => {
+    const sheetId = state.selectedSheetId;
+    if (!state.document || !sheetId) return;
+    copyViewPicture({ sheetId, number: drawingNumber(sheetId), say: (words, tone) => setStatus(words, tone) });
+  });
   showTitleField.provide((sheetId, field) => {
     openSheet(sheetId);
     // What was picked is let go, so the panel shows the title block's own rows and not the picked thing's.
@@ -8632,6 +8758,7 @@ installFind({
   document: () => state.document,
   onGo: goToFindHit,
   rooms: async (document) => new Map((await roomsForBlankLocations(document).catch(() => [])).map((item) => [item.deviceId, item.room])),
+  planWords: planWordsOf,
 });
 installPatchingJump(() => void openSchedule("patching"));
 installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });
