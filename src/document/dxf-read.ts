@@ -6,7 +6,7 @@ import { dxfExtents, dropFarOff, type DxfBox } from "./dxf-extents.ts";
 export { DXF_MAX_PIECES };
 
 /**
- * A text DXF's model space as lines and words in the drawing's own units, ready
+ * A DXF's model space as lines and words in the drawing's own units, ready
  * to draw as a floor plan (dxf-to-pdf.ts). Ported from CADCraft v0.6.2
  * `crates/io/src/dxf_read.rs` (`read`, `header`, `tables` for layers,
  * `parse_entities` for POLYLINE/VERTEX and INSERT/ATTRIB runs, the INSERT arm
@@ -219,7 +219,7 @@ class Walker {
   }
 }
 
-/** Read a text DXF. Throws plain words for a binary DXF, a DWG, or a file with nothing in model space. */
+/** Read a text or binary DXF. Throws plain words for a DWG, or a file with nothing in model space. */
 export function readDxf(bytes: Uint8Array, options: { maxPieces?: number } = {}): DxfPlan {
   const sections = dxfSections(readDxfTags(bytes));
   const entities = sections.get("ENTITIES");
