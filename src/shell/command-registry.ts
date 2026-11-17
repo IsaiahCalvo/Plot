@@ -13,6 +13,7 @@ import { armFrom, armMidBetween, armPointFilter, armSnapOverride, armTempTrack, 
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
 import { recentBoost, rememberCommand } from "./command-history.ts";
 import { setMode } from "../sheet/edit-state.ts";
+import { startDimensionRun } from "../sheet/dimension-run.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -111,6 +112,9 @@ export function allCommands(): Command[] {
     ...toolCommands(),
     // AutoCAD's MEASURE (ME) with a Block: Path array by spacing.
     { id: "tool:patharray-measure", label: "Path array by spacing", icon: "pathArray", key: "ME", alias: "ME", words: "measure along path every spacing", run: () => { setMode("patharray", "spacing"); armTool.peek()?.("patharray"); }, enabled: () => armTool.peek() !== null },
+    // AutoCAD's DIMCONTINUE and DIMBASELINE: Dimension in Chained or Baseline, from the picked Dimension.
+    { id: "tool:dimension-chained", label: "Chained dimension", icon: "dimension", key: "DCO", alias: "DIMCONTINUE", words: "continue chain string dimension", run: () => startDimensionRun("chained"), enabled: () => armTool.peek() !== null },
+    { id: "tool:dimension-baseline", label: "Baseline dimension", icon: "dimension", key: "DBA", alias: "DIMBASELINE", words: "baseline stacked dimension from first point", run: () => startDimensionRun("baseline"), enabled: () => armTool.peek() !== null },
     // AutoCAD's single object snaps, typed at a point prompt: END, MID, INT ... for the next point only.
     ...SNAP_OVERRIDES.map((o): Command => ({
       id: `snap-override:${o.kind}`,

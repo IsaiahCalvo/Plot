@@ -43,7 +43,8 @@ function focusPill(key: ArgKey | null, append?: string): boolean {
     if (s && fresh) s.typed = [...(s.typed ?? []), key!];
     field.value = fresh ? append : field.value + append;
     setArg(key!, field.value);
-    paintPreview();
+    if (key === "rows") repaint();
+    else paintPreview();
   }
   field.setSelectionRange(field.value.length, field.value.length);
   return true;
@@ -172,7 +173,9 @@ function onInput(event: Event): void {
   if (s && !(s.typed ?? []).includes(key)) s.typed = [...(s.typed ?? []), key];
   setArg(field.dataset.editArg as ArgKey, field.value);
   field.closest("[data-edit-args]")?.querySelectorAll(".arg-pill").forEach((pill) => pill.classList.toggle("is-active", pill.contains(field)));
-  paintPreview();
+  // Array's Rows changes what the prompt asks for (a cell corner once there are rows).
+  if (key === "rows") repaint();
+  else paintPreview();
 }
 
 function onClick(event: MouseEvent): void {

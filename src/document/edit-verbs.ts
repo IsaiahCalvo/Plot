@@ -5,6 +5,7 @@ import type { PickItem } from "./select.ts";
 import type { Sheet } from "./sheet.ts";
 import { alignPicks, arrangeShapes, pasteClip, type AlignTo, type ArrangeTo, type Clip } from "./edit-arrange.ts";
 import { breakShapeOn, divideShapeOn, type BreakMode } from "./edit-divide.ts";
+import { gridPlacements } from "./edit-grid-array.ts";
 import { pathArrayOn, type PathEnds, type PathRef } from "./edit-path-array.ts";
 import { extendShapeOn } from "./edit-extend.ts";
 import { lengthenShapeOn, type LengthenMode } from "./edit-lengthen.ts";
@@ -43,7 +44,8 @@ export type EditVerb =
   /** `ratioY`: a free stretch, another factor down the page (Survey's pick box). */
   | { readonly verb: "scale"; readonly items: readonly PickItem[]; readonly ratio: number; readonly origin: Point; readonly copy?: boolean; readonly ratioY?: number; /** Mirrored through the origin, across or down: a pick box grip dragged through its held side. */ readonly flipX?: boolean; readonly flipY?: boolean }
   | { readonly verb: "mirror"; readonly items: readonly PickItem[]; readonly a: Point; readonly b: Point; readonly copy: boolean }
-  | { readonly verb: "array"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly count: number }
+  /** `count` columns `dxIn`, `dyIn` apart; with `rows` above 1, a grid whose rows step `rowDxIn`, `rowDyIn` (edit-grid-array.ts). */
+  | { readonly verb: "array"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly count: number; readonly rows?: number; readonly rowDxIn?: number; readonly rowDyIn?: number }
   | { readonly verb: "polar"; readonly items: readonly PickItem[]; readonly center: Point; readonly count: number; readonly fillDeg: number; readonly turnItems: boolean }
   | { readonly verb: "align"; readonly items: readonly PickItem[]; readonly to: AlignTo }
   /** Line up: two points on the pick land on two points on the Sheet (a starter outline onto the photo). */
@@ -146,7 +148,9 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "mirror":
       return outcome(edit.copy ? copies([reflection(edit.a, edit.b)]) : transformPicks({ ...base, placement: reflection(edit.a, edit.b) }));
     case "array":
-      return outcome(withOriginals(picks, copies(arrayPlacements(edit.dxIn, edit.dyIn, edit.count))));
+      return outcome(withOriginals(picks, copies((edit.rows ?? 1) > 1
+        ? gridPlacements({ dxIn: edit.dxIn, dyIn: edit.dyIn }, edit.count, { dxIn: edit.rowDxIn ?? 0, dyIn: edit.rowDyIn ?? 0 }, edit.rows!)
+        : arrayPlacements(edit.dxIn, edit.dyIn, edit.count))));
     case "polar":
       return outcome(withOriginals(picks, copies(polarPlacements(edit.center, edit.count, edit.fillDeg, edit.turnItems))));
     case "pathArray":

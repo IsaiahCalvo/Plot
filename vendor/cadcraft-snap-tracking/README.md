@@ -5,11 +5,20 @@
 - `crates/engine/src/snap/tracking.rs` (acquire by resting, at most seven points, horizontal and vertical or polar guides, crossings first, then a guide crossing an object, then sliding along a guide, direct distance along a guide)
 - its tests `crates/engine/tests/snap_tracking.rs` and `crates/engine/tests/temp_tracking.rs`
 
-Source: [storytold/cadcraft](https://github.com/storytold/cadcraft) v0.6.2, read from a local clone on 2026-10-13. Licensed MIT OR Apache-2.0; Plot takes it under MIT.
+Ported on 2026-11-17 (KAL-749), with `test/snap-tracking-more.test.ts` and `test/snap-apparent.test.ts`:
+
+- polar angles measured from the last line (`TrackConfig::relative_to`, POLARMODE bit 1): `trackConfig({ relative, lastDeg })` and `lastLineDeg`
+- PolarSnap steps along a guide (`polar_snap`): `polarSnap`
+- Shift-to-acquire (`Tracker::hover` with `shift_acquire`): `Tracker.acquireNow`. Plot takes only the key press, since Shift held also flips Ortho
+- the Apparent Intersection running snap (`crates/engine/src/snap.rs`, `mode::APP` in `osnap_with_neighborhood`): `apparentHits` in `src/document/snap.ts`, lines only
+
+Source: [storytold/cadcraft](https://github.com/storytold/cadcraft) v0.6.2, read from a local clone on 2026-10-13, and the current `main` (shallow clone) on 2026-11-17. Licensed MIT OR Apache-2.0; Plot takes it under MIT.
 
 Copyright (c) 2026 the ArtCraft Team and the CADCraft contributors.
 
-Not ported: Extension, Parallel and Apparent Intersection paths, the `TT` and `TK` temporary tracking points, PolarSnap steps, polar angles relative to the last segment, and Shift-to-acquire. Plot keeps its own units (paper inches), words and snap rules. Why and how: `docs/research/tracking.md`.
+Extension, Parallel, and the `TT` and `TK` temporary tracking points were added on the same model in October and November 2026 (`src/document/snap-tracking.ts`, `src/sheet/snap-override.ts`).
+
+Not ported: the extended Apparent Intersection that comes from resting on a line or circle to pick up its whole extension (`Acquired::Apparent`), arc and ellipse extension paths, additional polar angles (POLARADDANG), and grid and isometric snap. Plot keeps its own units (paper inches), words and snap rules. Why and how: `docs/research/tracking.md`.
 
 ## MIT License
 

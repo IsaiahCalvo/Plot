@@ -61,7 +61,7 @@ import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, sidePillSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
 import type { DeferredTangent } from "../document/snap-curves.ts";
-import { clearTracking, dropTrack, guideUnderPointer, lastTrack, noteSnap, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
+import { clearTracking, dropTrack, guideUnderPointer, lastTrack, lockedStep, noteLastLine, noteSnap, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
@@ -1525,6 +1525,9 @@ export function onAxis(axis: SnapAxis, cursor: Point): Point {
   return { xIn: axis.from.xIn + dx * t, yIn: axis.from.yIn + dy * t };
 }
 
+/** The tools that draw straight segments from point to point: polar guides and Shift's lock start from their last point. */
+const SEGMENT_TOOLS: ReadonlySet<string> = new Set(["line", "divider", "matchline", "wall", "arrow", "polyline", "polygon", "pathway"]);
+
 export function resolveDrawPoint(input: {
   cursor: Point;
   sheet: Sheet;
@@ -1534,8 +1537,7 @@ export function resolveDrawPoint(input: {
 }): { point: Point; snap: SnapHit | null } {
   const live = session;
   const from = live?.points[live.points.length - 1] ?? null;
-  const segmentTool =
-    live?.tool === "line" || live?.tool === "divider" || live?.tool === "matchline" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon" || live?.tool === "pathway";
+  const segmentTool = SEGMENT_TOOLS.has(live?.tool ?? "");
   // Axis first: Shift locks to 15° steps; without it, a segment within 5° of
   // square locks square. Only snaps on that axis count, so a room stays square.
   // Tracing with no building axis yet, the first edge is free: it sets the axis.
@@ -1582,6 +1584,7 @@ export function resolveDrawPoint(input: {
     : null;
   // Object snap tracking (F11) and polar tracking (F10), after the snaps: tracking-ui.ts.
   const trackBase = segmentTool && !freeFirstEdge && !sliding ? from : null;
+  if (segmentTool && live && live.points.length >= 2) noteLastLine(live.points[live.points.length - 2]!, live.points[live.points.length - 1]!);
   noteSnap(snap, snapping && !matchPick, { cursor: input.cursor, sheet: input.sheet, devices: input.devices, zoom: input.zoom, base: trackBase, deviceSnap });
   const guided =
     snap || matchPick || (ortho && axis)
@@ -1618,6 +1621,9 @@ export function resolveDrawPoint(input: {
       // Landing on a corner of this run (closing the room) is an endpoint.
       const corner = (live?.points ?? []).some((p) => samePoint(p, track, 1e-6));
       hit = { kind: corner ? "endpoint" : "perpendicular", point: track, distance: distance(track, input.cursor) };
+    } else if (!traceMode && lockedStep(input.cursor)) {
+      // Steps along guides: the locked segment is measured as a polar guide, so its length steps too.
+      point = lockedStep(input.cursor)!;
     } else if (traceMode && snapping) {
       // Trace: the corner lands on the photo's edge across this side, still on the axis.
       warmEdgeField(input.sheet);
@@ -1738,6 +1744,8 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
   const pts = session.points;
   const stroke = session.stroke;
   const tool = session.tool;
+  // The line just finished: a new one started at its end measures relative polar angles from it.
+  if (SEGMENT_TOOLS.has(tool) && pts.length >= 2) noteLastLine(pts[pts.length - 2]!, pts[pts.length - 1]!);
   if (tool === "divider" && pts[0] && pts[1]) {
     const commit = { type: "drawZoneDivider" as const, a: pts[0], b: pts[1] };
     resetDrawSession();

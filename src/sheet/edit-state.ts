@@ -159,5 +159,6 @@ export function promptNow(picked: number): string {
     return `${name(session.tool)} · click to place, Space for ${name(next)}, C or Ctrl to copy`;
   }
   if (session.tool === "break" && session.refirst) return "Click the first break point";
-  return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length || (session.path ? 1 : 0), picked, mode: modes.break });
+  const grid = session.tool === "array" ? { mode: modes.array, rows: numberArg("rows") } : { mode: modes.break };
+  return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length || (session.path ? 1 : 0), picked, ...grid });
 }

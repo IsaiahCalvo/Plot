@@ -1,4 +1,4 @@
-import { DEFAULT_DIMENSION_STYLE, dimensionEndMarks, dimensionLayout, dimensionTextWidthIn, type DimensionGeom, type DimensionLink } from "../document/dimension.ts";
+import { DEFAULT_DIMENSION_STYLE, dimensionEndMarks, dimensionWordsText, dimensionLayout, dimensionTextWidthIn, type DimensionGeom, type DimensionLink } from "../document/dimension.ts";
 import { haloAttrs } from "./halo.ts";
 import { formatDimensionLength } from "../document/dimension-format.ts";
 import type { Point } from "../document/geom.ts";
@@ -36,7 +36,7 @@ export function sheetScale(sheet: Sheet): number | null {
 }
 
 export function dimensionText(geom: DimensionGeom, scale: number | null): string {
-  return formatDimensionLength(dimensionLayout(geom).lengthIn, scale, geom.roundIn);
+  return dimensionWordsText(formatDimensionLength(dimensionLayout(geom).lengthIn, scale, geom.roundIn), geom.words);
 }
 
 /** The strokes, ends and text of one Dimension as SVG, in the shape layer's px units. */

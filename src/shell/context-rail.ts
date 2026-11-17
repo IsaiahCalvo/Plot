@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { allSheets, drawingScaleLabel } from "../document/sheet.ts";
+import { pageScaleOf } from "../document/scale.ts";
 import { renderSelectionSectionHtml } from "./selection-panel.ts";
 import { renderSaveStateHtml } from "./title-bar.ts";
 import { renderBottomStripHtml } from "./zoom-control.ts";
@@ -62,6 +63,6 @@ export function renderContextRailHtml(input: RailInput): string {
         ${slot("props", renderSelectionSectionHtml({ document: input.document, sheet, tool: input.tool }))}
       </div>
       ${slot("project-window", projectWindowHtml(input.document))}
-      ${renderBottomStripHtml({ scaleLabel: scale, hasUnderlay: Boolean(sheet?.viewport.underlay), ...(sheet?.kind === "plan" && !sheet.viewport.underlay ? { plainScale: { current: sheet.viewport.drawingScale } } : {}) })}
+      ${renderBottomStripHtml({ scaleLabel: scale, hasUnderlay: Boolean(sheet?.viewport.underlay), pageScaled: Boolean(sheet?.viewport.underlay && pageScaleOf(sheet.viewport.underlay)), ...(sheet?.kind === "plan" && !sheet.viewport.underlay ? { plainScale: { current: sheet.viewport.drawingScale } } : {}) })}
     </aside>`;
 }
