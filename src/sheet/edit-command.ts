@@ -22,6 +22,7 @@ import { translation, twoPointMatch, type Placement } from "../document/edit-tra
 import { anyLocked, editableItems, offsetPreset } from "./edit-pick.ts";
 import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
 import { editSession, endEdit, GRIP_MODES, modeOf, onEditEnd, promptNow, startEdit, type EditSession, type GripMode } from "./edit-state.ts";
+import { deskDocument, deskSheet } from "./object-view.ts";
 
 /**
  * The edit command flow, Rayon's way (live study section 7): select then
@@ -80,16 +81,18 @@ export function snapped(raw: Point, shift: boolean): Point {
   if (!desk || !s) return raw;
   const from = s.points[s.points.length - 1] ?? null;
   const snapOn = statusFacts.get().snapOn;
-  const devices = desk.document.devices;
-  const hit = snapOn || snapOverride() ? snapPoint({ cursor: raw, sheet: desk.sheet, devices, from, zoom: desk.zoom(), deviceSnap: "last" }) : null;
-  noteSnap(hit, snapOn, { cursor: raw, sheet: desk.sheet, devices, zoom: desk.zoom(), base: from, deviceSnap: "last" });
+  // Nothing hidden by Show only these (object-view.ts) takes a snap.
+  const sheet = deskSheet(desk.sheet);
+  const devices = deskDocument(desk.document, sheet.id).devices;
+  const hit = snapOn || snapOverride() ? snapPoint({ cursor: raw, sheet, devices, from, zoom: desk.zoom(), deviceSnap: "last" }) : null;
+  noteSnap(hit, snapOn, { cursor: raw, sheet, devices, zoom: desk.zoom(), base: from, deviceSnap: "last" });
   editSnap = hit;
   if (hit) return hit.point;
   // Ortho (F8, Shift flips it): square from the base point, as AutoCAD's MOVE and COPY under ORTHOMODE.
   const axis = from && orthoNow(shift) ? segmentAxis(from, raw, true) : null;
   const held = axis ? onAxis(axis, raw) : null;
   if (held) return held;
-  const guided = trackPoint({ cursor: raw, sheet: desk.sheet, devices, zoom: desk.zoom(), base: from, axis, deviceSnap: "last", snapOn });
+  const guided = trackPoint({ cursor: raw, sheet, devices, zoom: desk.zoom(), base: from, axis, deviceSnap: "last", snapOn });
   return guided?.point ?? held ?? raw;
 }
 

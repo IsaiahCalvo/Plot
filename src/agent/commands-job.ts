@@ -5,6 +5,7 @@ import { readdirSync, statSync } from "node:fs";
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { inspectPlot, renamePlot } from "../document/plot-store.ts";
 import { applyAction } from "../document/model.ts";
+import { defaultPurgePicks, purgeList } from "../document/purge.ts";
 import { clearJournal } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
@@ -26,6 +27,7 @@ import { journalTimeline } from "./journal.ts";
 import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { kvjobZip } from "../document/kvjob.ts";
+import { acceptActions, fieldSuggestions, readFieldPackage } from "../document/field-changes.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
@@ -155,6 +157,32 @@ export const JOB_COMMANDS: Command[] = [
       const { bytes, package: pkg } = await kvjobZip(settled, await renderIssuePdf(settled, { kind: "all" }));
       writeFileSync(file, bytes);
       return { kvjob: full ? file : path.relative(ctx.root, file), pages: pkg.pages.length, items: pkg.items.length, annotations: pkg.annotations.length };
+    },
+  },
+  {
+    name: "job field-changes",
+    usage: "plot job field-changes <job> <file.kvjob> [--accept all|1,3,4]",
+    summary: "Read what the field changed in Survey from the job file Survey sends back: Devices moved, retagged or with a new Location, Devices the field found, and red lines. Each is a numbered suggestion and nothing changes. --accept takes the ones named (or all) in one undo step: a red line lands on the Field marks Layer. Devices match by their shared id only; a found Device takes the Block named exactly as its Category Type.",
+    run: async (ctx, args) => {
+      const ref = arg(args, 1, "the job file Survey sent back (.kvjob)");
+      const file = path.isAbsolute(ref) ? ref : resolveUnderRoot(ctx.root, ref);
+      const pkg = readFieldPackage(new Uint8Array(readFileSync(file)));
+      const accept = flag(args, "accept");
+      // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
+      const listed = fieldSuggestions(await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document), pkg);
+      const view = (list: typeof listed.suggestions) => list.map((s) => ({ n: s.n, kind: s.kind, words: s.words }));
+      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : "Nothing to change: the job already matches the field." };
+      const wanted = accept.trim().toLowerCase() === "all" ? listed.suggestions : accept.split(",").map((one) => {
+        const n = Number(one.trim());
+        const hit = listed.suggestions.find((s) => s.n === n);
+        if (!hit) throw new ArgsError(`There is no suggestion ${one.trim()}. This file has ${listed.suggestions.length}.`);
+        return hit;
+      });
+      if (wanted.length === 0) return { changed: false, note: "Nothing to change: the job already matches the field." };
+      const flags = new Map(args.flags);
+      if (!flags.has("label")) flags.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
+      const result = write(ctx, { ...args, flags }, (doc) => acceptActions(doc, wanted));
+      return { ...result, accepted: view(wanted) };
     },
   },
   {
@@ -351,6 +379,18 @@ export const JOB_COMMANDS: Command[] = [
       const tie = fireAlarmValue(named);
       if (tie === null) throw new ArgsError(`The fire alarm tie-in is yes, no or auto, not "${named}".`);
       return write(ctx, args, [{ type: "setFireAlarmTieIn", tie }]);
+    },
+  },
+  {
+    name: "job purge",
+    usage: "plot job purge <job> [--dry-run] [--all]",
+    summary: "AutoCAD's PURGE, as the desk's Clean up unused items: takes out Blocks no Device is, Categories left with no Block, Typicals no Device, Block or note names, empty Layers you made and Layer sets that name only deleted Layers, in one undo step. Built-in Layers, Blocks and Categories, pinned Typicals and anything the job still names stay. A Typical you made or changed and a library link are listed under `kept` and stay unless you add --all. --dry-run lists them and saves nothing.",
+    run: (ctx, args) => {
+      const groups = read(ctx, args, purgeList);
+      const unused = Object.fromEntries(groups.map((group) => [group.kind, group.items.map(({ id, name, risky }) => ({ id, name, ...(risky ? { kept: risky } : {}) }))]));
+      const picks = bool(args, "all") ? groups.flatMap((group) => group.items.map(({ kind, id }) => ({ kind, id }))) : defaultPurgePicks(groups);
+      if (picks.length === 0) return { purged: 0, unused, note: groups.length ? "Plot keeps what is listed unless you add --all." : "Nothing to clean up." };
+      return { ...write(ctx, args, [{ type: "purgeUnused", items: picks }], "Purge unused"), purged: picks.length, unused };
     },
   },
   {
