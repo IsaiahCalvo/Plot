@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { boosterJob, coaxRows, type Ok } from "./rebuild-gaps-169-job.ts";
 import { readPlot } from "../src/document/plot-store.ts";
-import { legendRows } from "../src/document/front-data.ts";
+import { legendRows, legendSymbolRows } from "../src/document/front-data.ts";
 import { missingFacts } from "../src/document/spec-facts.ts";
 import { boxesText } from "../src/document/set-schedules/bom.ts";
 import type { PlotDocument } from "../src/document/model.ts";
@@ -42,6 +42,10 @@ describe("an ERCES job's Legend words (hub job 174 gap 3)", () => {
       expect(names.get("PSB")).toBe("public safety bi-directional amplifier");
       expect(names.get("SPL")).toBe("coax splitter");
       expect(names.get("BDA")).toBe("cell signal amplifier");
+      // The Symbols list as A02 prints it: the PSB draws the booster's symbol, and still says what it is.
+      const printed = new Map(legendSymbolRows(d as never).rows.map((row) => [d.stencil.blocks.find((b) => b.id === row.blockId)?.name, row.name.toLowerCase()]));
+      expect(printed.get("PSB")).toBe("public safety bi-directional amplifier");
+      expect(printed.get("BDA")).toBe("cell signal amplifier");
     });
   });
 });
