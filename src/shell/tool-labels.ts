@@ -29,6 +29,7 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   polygon: { label: "Polygon", icon: "polygon", key: null, alias: "POL" },
   cloud: { label: "Cloud", icon: "cloud", key: "G" },
   pen: { label: "Pen", icon: "pen", key: "P" },
+  highlighter: { label: "Highlighter", icon: "highlighter", key: "HL" },
   freehand: { label: "Freehand", icon: "freehand", key: null },
   // AutoCAD's SPLINE (SPL): fit points or control vertices.
   spline: { label: "Spline", icon: "spline", key: null, alias: "SPL" },
@@ -94,7 +95,7 @@ export const TOOL_KEYS: Readonly<Record<string, DeskTool>> = Object.fromEntries(
 export const SPLIT_FAMILIES = {
   line: ["line", "wall", "arrow", "polyline", "arc"],
   shape: ["rectangle", "circle", "polygon", "cloud"],
-  ink: ["pen", "freehand"],
+  ink: ["pen", "highlighter", "freehand"],
   text: ["text", "callout"],
 } as const satisfies Record<string, readonly DeskTool[]>;
 

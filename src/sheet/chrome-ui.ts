@@ -215,7 +215,7 @@ export function renderViewportEmptyHtml(): string {
       <div class="viewport-empty-card">
         <p>${EMPTY_VIEWPORT_COPY}</p>
         <label class="p-btn is-primary viewport-file-btn">Place floor plan
-          <input type="file" class="sr-file" data-underlay-file accept=".pdf,.dxf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" />
+          <input type="file" class="sr-file" data-underlay-file accept=".pdf,.dxf,.dwg,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" />
         </label>
       </div>
     </div>`;

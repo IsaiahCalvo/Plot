@@ -106,6 +106,7 @@ import {
 import { kvjobZip } from "./document/kvjob.ts";
 import { acceptActions, fieldSuggestions, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
+import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
 import { planWalkImport, readWalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
@@ -244,7 +245,7 @@ import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { openDxfPlan } from "./sheet/dxf-plan.ts";
-import { isDxfFile } from "./document/dxf-tags.ts";
+import { isDwgFile, isDxfFile } from "./document/dxf-tags.ts";
 import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
 import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
@@ -3619,7 +3620,9 @@ async function confirmPrint(): Promise<void> {
     // A locked page's copy of the job fills its blank Locations the same way (slice 13).
     const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
     await Promise.all([vendorArtReady(), loadArt()]);
-    const bytes = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Putting the plans in…"));
+    const drawn = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Putting the plans in…"));
+    // The set goes out packed (pdf-pack.ts): the same pages, a fraction of the size to email.
+    const bytes = await packPdf(drawn);
     const inspection = inspectIssuePdf(bytes);
     // The count names Sheets; the Drawing List's Attached PDFs ride at the end of a whole set (slice 19).
     const extra = scope.kind === "all" ? attachedPageCount(state.document.front?.attachments) : 0;
@@ -3693,7 +3696,8 @@ async function printDraft(sheetId: string): Promise<void> {
     state.busy = true;
     setStatus(`Printing ${number} as a draft`);
     render();
-    const { printed, bytes } = await draftOf(doc, sheetId);
+    const { printed, bytes: drawn } = await draftOf(doc, sheetId);
+    const bytes = await packPdf(drawn);
     const fileName = draftPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : doc.project.name, sheetId);
     downloadBytes(bytes, fileName, "application/pdf");
     if (!state.openPath) {
@@ -3806,9 +3810,9 @@ async function placeUnderlay(file: File): Promise<void> {
     return;
   }
   try {
-    // A DXF goes on as a PDF of its lines (sheet/dxf-plan.ts); everything after treats it as a PDF plan.
+    // A DXF or DWG goes on as a PDF of its lines (sheet/dxf-plan.ts); everything after treats it as a PDF plan.
     let dxfNote = "";
-    if (isDxfFile(file)) {
+    if (isDxfFile(file) || isDwgFile(file)) {
       setStatus(`Reading ${file.name}…`);
       render();
       ({ file, note: dxfNote } = await openDxfPlan(file));
@@ -4670,7 +4674,10 @@ async function landWalk(plan: WalkPlan, source: string): Promise<void> {
     if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);
     render();
     await persistOpen("Saved the walk");
-    setStatus(`Imported ${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"} from ${source}. Ctrl+Z takes them back.`, "ok");
+    // Say what came in: a walk of plans alone brings no devices.
+    const sheets = plan.pages.filter((page) => page.isNew).length;
+    const parts = [sheets ? `${sheets} plan ${sheets === 1 ? "Sheet" : "Sheets"}` : "", plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : ""].filter(Boolean);
+    setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}. Ctrl+Z takes it back.`, "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
   }

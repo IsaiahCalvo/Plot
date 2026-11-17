@@ -83,6 +83,9 @@ export async function checkPlanLockMenus(ctx, page, file) {
   const spot = vp.at(31.5, 22.5);
   await page.mouse.click(spot.x, spot.y, { button: "right" });
   await page.waitForTimeout(250);
+  // The plan rows sit in the Plan submenu (KAL-793).
+  await page.hover('[data-canvas-sub="plan"]').catch(() => {});
+  await page.waitForTimeout(250);
   const menu = await page.textContent('[data-canvas-item="plan-lock"]').catch(() => "");
   await ctx.shot(page, "plan-menu-lock");
   await page.click('[data-canvas-item="plan-lock"]').catch(() => {});
