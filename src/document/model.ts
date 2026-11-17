@@ -280,7 +280,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { isDeviceFieldKey, keptText, normalRotation, parsePin, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
+import { isDeviceFieldKey, keptText, normalRotation, parsePin, plotMadeTag, parseTagAt, requireViewportPoint, SYMBOL_AT_MAX_IN, SYMBOL_AT_MIN_IN, type DeviceFieldKey, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { withDroppedStrobeMatched } from "./systems/lens-strobe-typicals.ts";
@@ -3751,9 +3751,14 @@ function applyActionCore(input: {
       // reader marked Remove took the door's cables off and left DC-1-04 printing as new work. Relocate moves the reader only.
       const parts = action.status === "relocate" ? [] : [...readerDoorParts(document)].filter(([, reader]) => action.deviceIds.includes(reader.id)).map(([id]) => id);
       if (action.from !== undefined && action.status !== "relocate") throw new PlotDocumentError("Where a Block came from goes with relocate.");
-      // A tagged camera set to Existing gives its tag to the Removed box (EDC's Bellmawr set, KAL-685).
+      // A tagged camera set to Existing gives its tag to the Removed box (EDC's Bellmawr set, KAL-685): a tag from the
+      // plan or an old set (INT-26), or one an issued set printed. A tag Plot made for an untagged camera (C-1-45) that
+      // never went out stays its own: EDC's box lists only plan tags (blind test round 2, Bellmawr B04).
       const cameraBlocks = new Set(document.stencil.blocks.filter((block) => block.categoryId === "cameras").map((block) => block.id));
-      const devices = withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to, action.from, (device) => cameraBlocks.has(device.blockId));
+      const seriesById = new Map(document.stencil.series.map((series) => [series.id, series]));
+      const issued = new Set((document.issues ?? []).flatMap((issue) => issue.deviceIds ?? []));
+      const dropsTag = (device: Device): boolean => cameraBlocks.has(device.blockId) && (issued.has(device.id) || !plotMadeTag(device, seriesById.get(device.seriesId)));
+      const devices = withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to, action.from, dropsTag);
       return devices === document.devices ? document : withDevices(document, devices, input.now);
     }
     case "setDeviceRotation": {
