@@ -3,6 +3,7 @@ import { AgentRefError } from "./refs.ts";
 import { AgentError } from "./session.ts";
 import { JOB_COMMANDS } from "./commands-job.ts";
 import { DEVICE_COMMANDS } from "./commands-device.ts";
+import { DEVICE_NOTE_COMMANDS } from "./commands-device-note.ts";
 import { STROBE_TYPICAL_COMMANDS } from "./commands-strobe-typicals.ts";
 import { TYPICAL_COMMANDS } from "./commands-typical.ts";
 import { LIBRARY_COMMANDS } from "./commands-library.ts";
@@ -26,6 +27,7 @@ import { NOTES_LIBRARY_COMMANDS } from "./commands-notes-library.ts";
 import { PATCHING_COMMANDS } from "./commands-patching.ts";
 import { PAGE_COMMANDS } from "./commands-page.ts";
 import { VIEWPORT_COMMANDS } from "./commands-viewport.ts";
+import { FLOOR_AREA_COMMANDS } from "./commands-floor-area.ts";
 import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import { GEAR_COMMANDS } from "./commands-gear.ts";
 import { HAND_GEAR_COMMANDS } from "./commands-hand-gear.ts";
@@ -47,6 +49,7 @@ export const COMMANDS: readonly Command[] = [
   ...NOTES_COMMANDS,
   ...NOTES_LIBRARY_COMMANDS,
   ...DEVICE_COMMANDS,
+  ...DEVICE_NOTE_COMMANDS,
   ...STROBE_TYPICAL_COMMANDS,
   ...TYPICAL_COMMANDS,
   ...HEIGHTS_COMMANDS,
@@ -71,6 +74,7 @@ export const COMMANDS: readonly Command[] = [
   ...PAGE_COMMANDS,
   // Several viewports on one Sheet (docs/ui/viewports/DESIGN.md).
   ...VIEWPORT_COMMANDS,
+  ...FLOOR_AREA_COMMANDS,
   // His hand changes to the pages Plot draws (slice 8).
   ...OVERRIDE_COMMANDS,
 ];

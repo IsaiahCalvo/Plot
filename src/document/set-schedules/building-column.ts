@@ -27,7 +27,7 @@ export function withBuildings(host: SetScheduleHost, table: SetTable): SetTable 
   const names = [...new Set(rows.map(of).filter(Boolean))];
   if (names.length < 2) return table;
   // Buildings in the order their plans come in the set: Burke's rows, then Bell Oaks'.
-  const order = new Map(host.sections.flatMap((section) => section.sheets).map((sheet) => (sheet.building ?? "").trim()).filter(Boolean).map((name, i) => [name.toUpperCase(), i] as const).reverse());
+  const order = new Map(host.sections.flatMap((section) => section.sheets).flatMap((sheet) => [sheet.building ?? "", ...(sheet.floorAreas ?? []).map((area) => area.building ?? "")]).map((name) => name.trim()).filter(Boolean).map((name, i) => [name.toUpperCase(), i] as const).reverse());
   const rank = (row: SetRow): number => order.get(of(row).toUpperCase()) ?? (of(row) ? Number.MAX_SAFE_INTEGER - 1 : Number.MAX_SAFE_INTEGER);
   const tag = table.columns.findIndex((column) => column.key === "tag" || column.key === "point");
   const at = Math.max(0, tag);

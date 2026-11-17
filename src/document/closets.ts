@@ -54,6 +54,8 @@ export type Closet = {
   readonly contents: readonly string[];
   /** Its place is not known yet (links/types.ts `verify`): its own label on the riser says so. */
   readonly verify?: true;
+  /** Its room is a guess (links/types.ts `assumed`): its own label on the riser says so. */
+  readonly assumed?: true;
   /** A pole enclosure: it takes only the Devices sent to it, never a floor's nearest-closet ones (Bedminster, hub job 141 gap 2). */
   readonly pole?: true;
 };
@@ -155,7 +157,7 @@ export type ClosetSource = {
 
 /** A model-linking Closet as the riser reads it: building blank and the default contents when unset. */
 export function riserCloset(closet: LinkCloset): Closet {
-  return { id: closet.id, name: closet.name, room: closet.room, buildingFloor: closet.buildingFloor, building: closet.building ?? "", contents: closet.contents ?? DEFAULT_CLOSET_CONTENTS, ...(closet.verify ? { verify: true as const } : {}), ...(closet.kind === "pole" ? { pole: true as const } : {}) };
+  return { id: closet.id, name: closet.name, room: closet.room, buildingFloor: closet.buildingFloor, building: closet.building ?? "", contents: closet.contents ?? DEFAULT_CLOSET_CONTENTS, ...(closet.verify ? { verify: true as const } : closet.assumed ? { assumed: true as const } : {}), ...(closet.kind === "pole" ? { pole: true as const } : {}) };
 }
 
 let last: { key: readonly unknown[]; plan: ClosetPlan } | null = null;
@@ -191,6 +193,8 @@ export function closetLabel(closet: Closet): string {
  * place is not known (Rahway: the hub typed the words into the closet's name). Elsewhere it keeps its plain label.
  */
 export function closetOwnLabel(closet: Closet): string {
+  // A room that is a guess: "MDF (Tel/Data 403, assumed)", as EDC's "Assumption Per Seo" (Amity Bethany, KAL-714).
+  if (closet.assumed && !closet.verify) return closet.room ? `${closet.name} (${closet.room}, assumed)` : `${closet.name} (Room assumed)`;
   if (!closet.verify) return closetLabel(closet);
   return closet.room ? `${closet.name} (${closet.room}, verify in field)` : `${closet.name} (Verify in field)`;
 }

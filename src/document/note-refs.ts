@@ -114,7 +114,19 @@ const bySetOrder = (host: NoteRefHost, test: (sheet: Sheet) => boolean): Sheet |
 };
 
 /** The Sheet a note sits on, so "the riser" can mean its own building's riser page on a campus. */
-export type NoteFrom = Pick<Sheet, "building" | "buildingFloor">;
+export type NoteFrom = Pick<Sheet, "building" | "buildingFloor"> & Partial<Pick<Sheet, "floorAreas">>;
+
+/**
+ * The building a note on this Sheet reads for: the Sheet's own, else the one every floor area names (KAL-719: a page
+ * that shows only Burke's floors, each area named Burke, points at Burke's riser). Areas of two buildings name none.
+ */
+export function noteBuilding(from: NoteFrom | undefined): string | undefined {
+  const own = from?.building?.trim();
+  if (own || !from?.floorAreas?.length) return own;
+  const named = new Set(from.floorAreas.map((area) => area.building?.trim() ?? ""));
+  const [only] = [...named];
+  return named.size === 1 && only ? only : undefined;
+}
 
 /**
  * On a job of several buildings, the riser page that draws this plan's building and floor
@@ -122,7 +134,7 @@ export type NoteFrom = Pick<Sheet, "building" | "buildingFloor">;
  * their own building's riser. Undefined with one building or for a plan with no building.
  */
 function buildingRiserFor(host: NoteRefHost, from: NoteFrom | undefined): Sheet | undefined {
-  const building = from?.building?.trim();
+  const building = noteBuilding(from);
   if (!building) return undefined;
   const full = host as unknown as Partial<RiserHost>;
   if (!full.devices || !full.closets) return undefined;

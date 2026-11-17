@@ -9,6 +9,9 @@ import { calloutTag } from "../document/view-callout.ts";
 import { ArgsError, arg, bool, flag, flags, need, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { viewFloorStep } from "./commands-floor-area.ts";
+import { floorAreasOf } from "../document/floor-areas.ts";
+import { floorLabel } from "../document/floor-label.ts";
 
 /**
  * Several viewports on one Sheet (docs/ui/viewports/DESIGN.md), named by the
@@ -39,12 +42,20 @@ function describe(document: PlotDocument, sheet: Sheet, vp: PlotViewport) {
     // Its callout on the main plan, and the tag the callout and the view's title both carry.
     callout: vp.callout ?? "none",
     ...(vp.kind === "main" ? {} : { tag: calloutTag(sheet, vp) }),
+    // The floor (and Building) the part it shows is on, when `viewport set --floor` tied it to one (floor-areas.ts).
+    ...floorOfView(sheet, vp),
     shape: vp.clip.kind === "polygon" ? vp.clip.points.map((p) => [round(p.xIn), round(p.yIn)]) : "rectangle",
     // The Devices it shows. Each is still one Device: schedules and counts read the job, not the views.
     devices: document.devices
       .filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheet.id && !isDeviceHidden(sheet.layerStates, d) && !vp.hiddenLayerIds.includes(d.layerId) && viewShows(vp, d.placement))
       .map((d) => d.name),
   };
+}
+
+function floorOfView(sheet: Sheet, vp: PlotViewport): { floor?: string; building?: string } {
+  if (vp.kind === "main") return { floor: floorLabel(sheet.buildingFloor), ...(sheet.building ? { building: sheet.building } : {}) };
+  const area = floorAreasOf(sheet).find((item) => item.viewId === vp.id);
+  return area ? { floor: floorLabel(area.buildingFloor), ...(area.building ? { building: area.building } : {}) } : {};
 }
 
 /** The key plan's view of the floor (key-plan-view.ts), when the Sheet has one: worked out, not stored, so it has no set. */
@@ -214,15 +225,17 @@ export const VIEWPORT_COMMANDS: Command[] = [
   },
   {
     name: "viewport set",
-    usage: `plot viewport set <job> <B01/2> [--title ..] [--scale 1/4"] [--at x,y] [--size w,h] [--center x,y] [--rotate 90] [--lock|--unlock] [--hide-layer L,..] [--show-layer L,..] [--shape "x,y x,y x,y .." | --notch tr[,w,h] | --rect] [--callout box|cloud|none]`,
-    summary: "Change an added view: its name, scale, frame on the paper, the plan point at its middle, its turn, its lock, the layers it hides, its outline (--shape points in paper inches, --notch a corner, --rect back to a rectangle; the plan holds still on the paper), and its callout on the main plan (--callout box or cloud: drawn around what the view shows, tagged like 1/B01, the same tag its title carries; none takes it off). The main view (B01/1) keeps the template's frame and the plan's own scale.",
+    usage: `plot viewport set <job> <B01/2> [--title ..] [--scale 1/4"] [--at x,y] [--size w,h] [--center x,y] [--rotate 90] [--lock|--unlock] [--hide-layer L,..] [--show-layer L,..] [--shape "x,y x,y x,y .." | --notch tr[,w,h] | --rect] [--callout box|cloud|none] [--floor 2|none] [--building X]`,
+    summary: "Change an added view: its name, scale, frame on the paper, the plan point at its middle, its turn, its lock, the layers it hides, its outline (--shape points in paper inches, --notch a corner, --rect back to a rectangle; the plan holds still on the paper), and its callout on the main plan (--callout box or cloud: drawn around what the view shows, tagged like 1/B01, the same tag its title carries; none takes it off), and the floor the part it shows is on (--floor 2, with --building when the page shows another Building: the Devices it shows take that floor, as with sheet area add; --floor none unties it). The main view (B01/1) keeps the template's frame and the plan's own scale.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const { sheet, vp } = findViewportRef(doc, arg(args, 1, "the view, like B01/2"));
+        if (vp.kind === "main" && (flag(args, "floor") !== undefined || flag(args, "building") !== undefined)) throw new ArgsError(`${viewportRef(sheet, vp)} is the main view: it shows the Sheet's floor. Set it with sheet floor and sheet building, or mark part of it with sheet area add.`);
         if (vp.kind === "main") throw new ArgsError(`${viewportRef(sheet, vp)} is the main view. Its frame is the template's and its scale is the plan's own; change the plan's scale with calibrate, or add a view.`);
         const ops = setOps(doc, args, vp);
-        if (ops.length === 0) throw new ArgsError("Say what to change: --title, --scale, --at, --size, --center, --rotate, --lock, --unlock, --hide-layer, --show-layer, --shape, --notch, --rect or --callout");
-        return ops.map((op) => action(sheet, op));
+        const floor = viewFloorStep(sheet, vp.id, args);
+        if (ops.length === 0 && !floor) throw new ArgsError("Say what to change: --title, --scale, --at, --size, --center, --rotate, --lock, --unlock, --hide-layer, --show-layer, --shape, --notch, --rect, --callout, --floor or --building");
+        return [...ops.map((op) => action(sheet, op)), ...(floor ? [floor] : [])];
       }, "Change a view"),
   },
   {

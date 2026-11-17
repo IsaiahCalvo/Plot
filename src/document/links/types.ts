@@ -46,6 +46,11 @@ export type Closet = {
    * length until a plan shows it or a length is typed, and Issue says so once, not once a Sheet.
    */
   readonly verify?: true;
+  /**
+   * Its room is a guess: EDC's Bethany layout marks "MDF/IDF (Assumption Per Seo) Rm: Tel/Data" (Amity, blind test 04).
+   * The riser says "assumed" beside the room and the Pending RFI Log asks to confirm it. Never with `verify`.
+   */
+  readonly assumed?: true;
 };
 
 /** Every tag a closet has on the plans, the first one first. */

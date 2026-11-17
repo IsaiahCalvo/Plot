@@ -1,0 +1,247 @@
+/* Floor areas on the desk (floor-area-layer.ts, KAL-719): a dashed box over each
+   part of the plan on another floor, with a tag naming its floor. Desk only.
+   The layer sits in the plan's world, which both cameras scale, so screen sizes
+   divide by both zooms (--fa-k). The kit's grabbers read --desk-zoom, so the
+   box hands them --fa-k under that name. */
+
+.floor-area-layer {
+  --fa-k: calc(var(--desk-zoom, 1) * var(--plan-zoom, 1));
+  position: absolute;
+  inset: 0;
+  /* Over the floor plan (the Underlay is 1), under the Devices and their tags (6), as a crop mark would sit. */
+  z-index: 5;
+  pointer-events: none;
+}
+
+.floor-area {
+  --desk-zoom: var(--fa-k);
+  position: absolute;
+  box-sizing: border-box;
+  border: calc(1.5px / var(--fa-k)) dashed var(--ink-muted);
+  pointer-events: none;
+}
+
+.floor-area.is-picked {
+  border-style: solid;
+  border-color: var(--select);
+  background: var(--marquee-fill);
+}
+
+/* The edges and the tag take a press only in Viewport mode (Sheet mode picks the frame). */
+.floor-area-side,
+.floor-area-tag,
+.floor-area-handle {
+  pointer-events: none;
+}
+
+.viewport-hit.is-live .floor-area-side,
+.viewport-hit.is-live .floor-area-tag,
+.viewport-hit.is-live .floor-area-handle {
+  pointer-events: auto;
+}
+
+/* Sheet mode: the picked box shows its outline, not grabbers it cannot use there. */
+.viewport-hit:not(.is-live) .floor-area-handle {
+  display: none;
+}
+
+.floor-area-side {
+  position: absolute;
+  --fa-hit: calc(8px / var(--fa-k));
+}
+
+.viewport-hit.is-live .floor-area:not(.is-fixed) .floor-area-side {
+  cursor: grab;
+}
+
+/* Hover on an edge or the tag shows which box it holds; a press darkens the edge. */
+.viewport-hit.is-live .floor-area-side:hover {
+  background: var(--marquee-fill);
+}
+
+.viewport-hit.is-live .floor-area-side:active,
+.viewport-hit.is-live .floor-area-side.is-pressed {
+  background: var(--marquee-line);
+  transition-duration: 0s;
+}
+
+.viewport-hit.is-live .floor-area:has(.floor-area-side:hover, .floor-area-tag:hover) {
+  border-color: var(--select);
+}
+
+.floor-area-side.is-top,
+.floor-area-side.is-bottom {
+  left: 0;
+  right: 0;
+  height: var(--fa-hit);
+}
+
+.floor-area-side.is-left,
+.floor-area-side.is-right {
+  top: 0;
+  bottom: 0;
+  width: var(--fa-hit);
+}
+
+.floor-area-side.is-top { top: calc(var(--fa-hit) / -2); }
+.floor-area-side.is-bottom { bottom: calc(var(--fa-hit) / -2); }
+.floor-area-side.is-left { left: calc(var(--fa-hit) / -2); }
+.floor-area-side.is-right { right: calc(var(--fa-hit) / -2); }
+
+/* The tag: 12 px words on a small chip, one size on screen at any zoom. */
+.floor-area-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transform: translate(calc(4px / var(--fa-k)), calc(4px / var(--fa-k))) scale(calc(1 / var(--fa-k)));
+  max-width: 280px;
+  overflow: hidden;
+  padding: 2px 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink-body);
+  font: 500 12px/16px var(--font-ui);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: default;
+  transition:
+    background-color var(--motion-state) var(--ease-out),
+    border-color var(--motion-state) var(--ease-out);
+}
+
+.viewport-hit.is-live .floor-area-tag {
+  cursor: pointer;
+}
+
+.viewport-hit.is-live .floor-area:not(.is-fixed) .floor-area-tag {
+  cursor: grab;
+}
+
+.viewport-hit.is-live .floor-area:not(.is-picked) .floor-area-tag:hover {
+  background: var(--fill);
+}
+
+.viewport-hit.is-live .floor-area .floor-area-tag:active,
+.viewport-hit.is-live .floor-area .floor-area-tag.is-pressed {
+  /* A press is also a hover: pressed wins over it, and over the picked fill (states.css says why). */
+  background: var(--pressed) !important;
+  transition-duration: 0s;
+}
+
+.floor-area-tag:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.floor-area.is-picked .floor-area-tag {
+  border-color: var(--select);
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+
+/* Picked up: the tag reads as held, and the cursor is grabbing everywhere (states.css .is-lifted). */
+.floor-area.is-lifted .floor-area-tag {
+  background: var(--drag-lift-bg);
+  box-shadow: var(--drag-lift-shadow);
+}
+
+/* The box he drags out to draw a new area. */
+.floor-area-picker {
+  position: fixed;
+  z-index: 1000;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.floor-area-band {
+  position: absolute;
+  border: 1px dashed var(--marquee-line);
+  background: var(--marquee-fill);
+  pointer-events: none;
+}
+
+.floor-area-hint {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--ink-inverse);
+  font: 12px var(--font-ui);
+  pointer-events: none;
+}
+
+/* Floors on this Page in the right rail (floor-areas-rail.ts): one box of fields per area. */
+.fa-row {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
+}
+
+.fa-row:hover:not(.is-picked) {
+  background: var(--fill);
+}
+
+.fa-row:active:not(:has(input:active, button:active, label:active)) {
+  background: var(--pressed);
+  transition-duration: 0s;
+}
+
+.fa-row.is-picked {
+  border-color: var(--select);
+  background: var(--accent-wash);
+}
+
+.fa-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font: 500 12px/16px var(--font-ui);
+  color: var(--ink);
+}
+
+.fa-count {
+  flex: 1;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.fa-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.fa-remove:hover:not(:disabled) {
+  background: var(--fill);
+  color: var(--error);
+}
+
+.fa-remove:active:not(:disabled) {
+  background: var(--pressed);
+  transition-duration: 0s;
+}
+
+.fa-remove:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.fa-remove:disabled {
+  color: var(--ink-off);
+  cursor: not-allowed;
+}

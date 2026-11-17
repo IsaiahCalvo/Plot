@@ -1,4 +1,5 @@
 import { floorsApart } from "../floor-label.ts";
+import { sheetAtSpot } from "../floor-areas.ts";
 import { closetPlanOf } from "../closets.ts";
 import { deviceField, type Device } from "../device.ts";
 import { parseHeightIn } from "../systems/clock-heights.ts";
@@ -229,7 +230,8 @@ function backboneWords(end: Closet | null, landing: Closet | null): string {
 export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, label: string, landing: Closet | null): RouteFeet | null {
   const at = device.placement;
   if (at.kind !== "placed") return null;
-  const sheet = sheetById(host, at.sheetId);
+  const onSheet = sheetById(host, at.sheetId);
+  const sheet = onSheet ? sheetAtSpot(onSheet, at) : undefined;
   const route = sheet?.pathways?.find((item) => item.id === pathwayId);
   const scale = sheet ? planScaleOf(sheet) : null;
   if (!sheet || !route || !scale) return null;
@@ -329,7 +331,8 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
 export function estimatedRouteFeet(host: Host, device: Device, landing: Closet | null): RouteFeet | null {
   const at = device.placement;
   if (at.kind !== "placed" || !landing) return null;
-  const sheet = sheetById(host, at.sheetId);
+  const onSheet = sheetById(host, at.sheetId);
+  const sheet = onSheet ? sheetAtSpot(onSheet, at) : undefined;
   const scale = sheet ? planScaleOf(sheet) : null;
   if (!sheet || !scale) return null;
   const point = { xIn: at.xIn, yIn: at.yIn };

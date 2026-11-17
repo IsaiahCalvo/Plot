@@ -71,8 +71,9 @@ export function orderByPosition(spots: readonly Spot[], order: "rows" | "columns
 /** Each plan Sheet's building floor, by Sheet id: a Device moved to another floor's Sheet takes that floor. */
 export type SheetFloors = ReadonlyMap<string, number>;
 
-export function sheetFloorsOf(sections: readonly { readonly sheets: readonly { readonly id: string; readonly kind: string; readonly buildingFloor: number }[] }[]): SheetFloors {
-  return new Map(sections.flatMap((section) => section.sheets.filter((sheet) => sheet.kind === "plan").map((sheet) => [sheet.id, sheet.buildingFloor] as const)));
+export function sheetFloorsOf(sections: readonly { readonly sheets: readonly { readonly id: string; readonly kind: string; readonly buildingFloor: number; readonly floorAreas?: readonly unknown[] }[] }[]): SheetFloors {
+  // A Sheet with floor areas (floor-areas.ts) holds several floors: each Device there keeps its own, which Plot keeps in step with its spot.
+  return new Map(sections.flatMap((section) => section.sheets.filter((sheet) => sheet.kind === "plan" && !sheet.floorAreas?.length).map((sheet) => [sheet.id, sheet.buildingFloor] as const)));
 }
 
 /**

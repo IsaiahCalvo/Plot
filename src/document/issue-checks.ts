@@ -214,7 +214,8 @@ export function setWarnings(host: Host): SetWarning[] {
     }
   }
   for (const sheet of sheets) {
-    if (sheet.kind !== "plan" || !isBuildingFloor(sheet.buildingFloor)) continue;
+    // A Sheet of several floors (floor-areas.ts) keeps each Device's floor in step with its spot.
+    if (sheet.kind !== "plan" || !isBuildingFloor(sheet.buildingFloor) || sheet.floorAreas?.length) continue;
     const moved = printed.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && isBuildingFloor(device.buildingFloor) && device.buildingFloor !== sheet.buildingFloor);
     const from = [...new Set(moved.map((device) => device.buildingFloor))];
     for (const floor of from) {
