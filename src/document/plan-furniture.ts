@@ -4,6 +4,7 @@ import { contentHash, inkBox, type GeneratedColumn } from "./typical-drawing.ts"
 import { allSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { pageScaleOf, scaleOfLabel } from "./scale.ts";
 import { keyAreaOnPaper, keyPlanView, type KeyPlanView } from "./key-plan-view.ts";
+import { floorAreasOf } from "./floor-areas.ts";
 
 /**
  * A floor plan Sheet's furniture, drawn by Plot in the lower right corner of
@@ -58,12 +59,26 @@ export function isSitePlanSheet(sheet: Pick<Sheet, "name" | "titleBlock">): bool
   return site.test(sheet.name) || site.test(sheet.titleBlock?.drawingTitle ?? "");
 }
 
-/** The plan Sheets of this Sheet's floor (and building), in set order, when there are two or more. A site plan is on no floor's key plan. */
+/**
+ * The floors a plan Sheet shows, as "building|floor" keys: its own, and each floor area's (floor-areas.ts). The
+ * page outside every area is on the Sheet's floor, so that one always counts.
+ */
+export function sheetFloorKeys(sheet: Sheet): Set<string> {
+  const key = (building: string | undefined, floor: number): string => `${(building ?? "").trim().toLowerCase()}|${floor}`;
+  const out = new Set([key(sheet.building, sheet.buildingFloor)]);
+  for (const area of floorAreasOf(sheet)) out.add(key(area.building?.trim() || sheet.building, area.buildingFloor));
+  return out;
+}
+
+/**
+ * The plan Sheets of this Sheet's floor (and building), in set order, when there are two or more. A site plan is on no floor's key plan.
+ * A Sheet of several floors (KAL-719) is on each of its floors' key plans: Bellmawr B01 holds Burke's basement and
+ * first floor, so a Sheet of Burke's first floor keys B01 beside itself.
+ */
 export function keyPlanSheets(document: PlotLike, sheet: Sheet): Sheet[] {
   if (!isFloorPlanSheet(sheet) || isSitePlanSheet(sheet) || ownKeyPlanOf(sheet)) return [];
-  const same = allSheets(document).filter(
-    (one) => isFloorPlanSheet(one) && !isSitePlanSheet(one) && one.buildingFloor === sheet.buildingFloor && (one.building ?? "") === (sheet.building ?? ""),
-  );
+  const mine = sheetFloorKeys(sheet);
+  const same = allSheets(document).filter((one) => isFloorPlanSheet(one) && !isSitePlanSheet(one) && [...sheetFloorKeys(one)].some((key) => mine.has(key)));
   return same.length > 1 ? same : [];
 }
 
