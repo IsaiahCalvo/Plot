@@ -32,6 +32,7 @@ import { FLOOR_AREA_COMMANDS } from "./commands-floor-area.ts";
 import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import { GEAR_COMMANDS } from "./commands-gear.ts";
 import { HAND_GEAR_COMMANDS } from "./commands-hand-gear.ts";
+import { TEXT_COMMANDS } from "./commands-text.ts";
 import type { Command } from "./command-types.ts";
 import { settlePatchingRooms } from "./patching-rooms.ts";
 
@@ -49,6 +50,8 @@ export const COMMANDS: readonly Command[] = [
   ...BREAK_LINE_COMMANDS,
   ...NOTES_COMMANDS,
   ...NOTES_LIBRARY_COMMANDS,
+  // Find and replace words across the job (KAL-749).
+  ...TEXT_COMMANDS,
   ...DEVICE_COMMANDS,
   ...PATH_ARRAY_COMMANDS,
   ...DEVICE_NOTE_COMMANDS,
