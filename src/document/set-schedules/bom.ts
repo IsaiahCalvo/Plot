@@ -1081,10 +1081,22 @@ const CUT_MAX_FT = 400;
 const BOX_FT = 1000;
 const HALF_FT = 500;
 const FIBER = /fiber|fibre|optic|\bOM\d|\bOS\d|single.?mode|multimode/i;
+/**
+ * A cable sold only on its maker's spool says so in its Cable Type: "1/2 in Plenum, 500 ft spool". It is bought in
+ * whole spools, never cut (Demarest ERCES, hub job 174: EDC's Nov 10 BOM buys Wilson's 952003 and 952006 coax as
+ * "[500 ft spool]", one 952006 spool for a 130 ft donor run).
+ */
+const SPOOL = /\b(\d{3,5})\s*(?:ft|')\s*(?:spool|reel)s?\b/i;
 
 /** "; order 9 boxes of 1000 ft", "; order 300 ft, cut length" (a composite: "; order 1 reel of 1000 ft and 1 of 500 ft") once every run is measured (ClickUp rebuild gap 32). */
 export function boxesText(entry: { runs: number; feet: number; measured: number; legsOpen?: number }, words: string, reel = false): string {
   if (entry.measured !== entry.runs || (entry.legsOpen ?? 0) > 0 || entry.feet <= 0 || FIBER.test(words)) return "";
+  const spool = reel ? null : SPOOL.exec(words);
+  if (spool && Number(spool[1]) > 0) {
+    const size = Number(spool[1]);
+    const n = Math.ceil(entry.feet / size);
+    return `; order ${n} spool${n === 1 ? "" : "s"} of ${size} ft`;
+  }
   if (!reel) {
     const cut = Math.ceil(entry.feet / CUT_STEP_FT) * CUT_STEP_FT;
     if (cut <= CUT_MAX_FT) return `; order ${cut} ft, cut length`;

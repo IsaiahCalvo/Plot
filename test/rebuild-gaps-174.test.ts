@@ -7,6 +7,7 @@ import { boosterJob, coaxRows, type Ok } from "./rebuild-gaps-169-job.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { legendRows } from "../src/document/front-data.ts";
 import { missingFacts } from "../src/document/spec-facts.ts";
+import { boxesText } from "../src/document/set-schedules/bom.ts";
 import type { PlotDocument } from "../src/document/model.ts";
 
 const FIXTURES = path.join(import.meta.dirname, "fixtures", "erces-174");
@@ -79,6 +80,16 @@ describe("splitter Devices branch a booster's coax trunk (hub job 174 gap 4)", (
       expect(Object.values(to).filter((cell) => /^SPL-1-01 OUTPUT [12]$/.test(cell ?? ""))).toHaveLength(2);
       expect(Object.values(to)).toContain("SPL-1-01 OUTPUT, needs a bigger splitter (2 outputs)");
     });
+  });
+});
+
+describe("coax sold by the spool is bought by the spool (hub job 174 gap 2)", () => {
+  it("orders whole 500 ft spools of a Cable Type that names its spool, never a cut length or a 1000 ft box", () => {
+    const words = "Coax, ERCES (Donor Run) 1/2 in, 50 Ω, Outdoor Foam, 500 ft spool";
+    expect(boxesText({ runs: 1, feet: 130, measured: 1 }, words)).toBe("; order 1 spool of 500 ft");
+    expect(boxesText({ runs: 1, feet: 3470, measured: 1 }, "1/2 in, 50 Ω, Plenum, 500 ft spool")).toBe("; order 7 spools of 500 ft");
+    // With no spool named, the old rule stands.
+    expect(boxesText({ runs: 1, feet: 130, measured: 1 }, "1/2 in, 50 Ω, Outdoor")).toBe("; order 200 ft, cut length");
   });
 });
 
