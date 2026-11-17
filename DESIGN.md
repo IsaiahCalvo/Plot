@@ -328,8 +328,10 @@ shadow.
   out, pressed back to hover, and selected take 150ms on ease out (`--motion-state`, `--ease-out`,
   `cubic-bezier(0.33, 1, 0.68, 1)`). A press lands at once, on `--pressed`.
 - A dragged row or tab lifts as one solid `--accent-wash` with a soft shadow and 6px corners
-  (`--drag-lift-*`), and the cursor is `grabbing` over the whole window. The rows it passes slide
-  apart, and it settles, in 200ms (`--motion-drag`).
+  (`--drag-lift-*`), and the cursor is `grabbing` over the whole window. The rows or tabs it passes
+  slide apart to open its gap, and it settles, in 200ms (`--motion-drag`). No drop line. Every reorder
+  list (Pages, page tabs, Legend, Layers, Abbreviations, Typical and revision rows) moves on
+  `src/shell/drag-glide.ts`.
 - Menus, the dock group menu and the context menu fade in and rise 3px in 75ms (`plot-pop-up`).
   Toasts and select popovers drop 3px (`plot-pop-down`).
 - Tooltips wait about 700ms, then swap instantly between neighbors, with no fade.
@@ -346,7 +348,8 @@ shadow.
 
 - **Buttons.** Primary: accent fill, white 12/500, radius 7, 28 tall, `0 12px`. Secondary: `--fill`.
   Ghost icon: 28 x 28, `--ink-muted` glyph, `--fill` on hover. Pressed: `--pressed` (`#e0e0e0`); the
-  primary presses to `--accent-press`. Disabled: opacity 0.4, no hover, cursor `not-allowed`.
+  primary presses to `--accent-press`. Disabled: dimmed ink (`--ink-off`) on the control's own fill, a coral
+  or red button on `--fill`; no hover, cursor `not-allowed`.
 - **Inputs.** `--fill`, 1px transparent border, radius 7; hover border `--hairline-strong`; focus
   border `--accent`, no ring. Keyboard focus elsewhere: `--focus-ring` (2px `#9FC1F4`), shown on
   `:focus-visible` only.

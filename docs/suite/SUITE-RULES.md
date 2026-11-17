@@ -234,7 +234,7 @@ Words drawn on a page keep the font their mark picked.
 | line, line-strong | `--border` | `--border-1`, `--border-2`, `--rule`, `--rule-strong` | `--hairline-mid`, `--hairline-strong` |
 | edge | `--border-strong` | `--edge` | `--edge` |
 | text, text-2, text-3 | `--text-1`, `--text-2`, `--text-3` | `--text-primary`, `--text-secondary`, `--text-muted`, `--ink`, `--ink-soft`, `--ink-muted` | `--ink`, `--ink-body`, `--ink-muted` |
-| text-off | `--text-disabled` | `--text-off` | to add |
+| text-off | `--text-disabled` | `--text-off` | `--ink-off` |
 | coral | `--accent` | `--accent` | `--accent` |
 | on-coral | `--accent-text` | `--on-accent` | `--ink-inverse` |
 | danger | `--danger`, `--danger-text` | `--destructive`, `--danger-text`; words on a red fill `--on-destructive` | `--error`, `--error-text` |

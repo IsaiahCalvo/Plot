@@ -89,7 +89,7 @@ try {
   await states("rail button", page.locator(".rail-btn").nth(1), { pseudo: "::before" });
   await states("page tab", page.locator(".sheet-tab[aria-selected='false']").first(), { drags: true });
   const tabCursor = await states("page tab, selected", page.locator(".sheet-tab[aria-selected='true']").first(), { selected: true, drags: true });
-  check(tabCursor === "default", `page tab, selected: the cursor is default (${tabCursor})`);
+  check(tabCursor === "grab", `page tab, selected: the cursor is grab, as the tab is what a drag holds (${tabCursor})`);
   await states("primary button", page.locator(".p-btn.is-primary").first());
   await states("Page card button", page.locator(".pp-more-btn").first());
 
