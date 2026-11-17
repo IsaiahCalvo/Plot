@@ -1,6 +1,6 @@
 import { keepKeysOn } from "../shell/keep-keys.ts";
 import "../styles/workflow.css";
-import { isBuiltinLayer, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor, layerHint } from "../document/layers.ts";
+import { isBuiltinLayer, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor, layerHint, LAYER_ACP, LAYER_BUTTONS, LAYER_CAMERAS, LAYER_CLOCKS, LAYER_DATA, LAYER_DOORS, LAYER_INTERCOMS, LAYER_INTRUSION, LAYER_LENS, LAYER_MOTIONS, LAYER_PAGING, LAYER_RADIOS, LAYER_SENSORS, LAYER_SOLAR, LAYER_SWITCHES, LAYER_WAPS } from "../document/layers.ts";
 import type { PlotViewport } from "../document/viewports.ts";
 import type { Layer, PlotDocument, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
@@ -47,12 +47,29 @@ export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sh
     if (id) picked.add(id);
   }
   const vp = layerViewOf(input.sheet);
-  const rows = input.document.layers.map((layer) => layerRowHtml(layer, input.sheet, input.document.layers, picked.has(layer.id), vp)).join("");
+  // A system's Layer with no Block on this Page folds away under the list (Sample School's B01 listed 46 Layers,
+  // Paging, LENS, Clocks and Solar among them, on a cameras and doors job). It stays one click off, and opens again
+  // the moment a Block lands on it.
+  const onPage = new Set(input.document.devices.filter((d) => d.placement.kind === "placed" && d.placement.sheetId === input.sheet.id).map((d) => d.layerId));
+  const folds = (layer: Layer): boolean => SYSTEM_LAYERS.has(layer.id) && !onPage.has(layer.id) && !picked.has(layer.id) && layerFocus.id !== layer.id
+    && !isLayerHidden(input.sheet.layerStates, layer.id) && !isLayerLocked(input.sheet.layerStates, layer.id);
+  const row = (layer: Layer): string => layerRowHtml(layer, input.sheet, input.document.layers, picked.has(layer.id), vp);
+  const shown = input.document.layers.filter((layer) => !folds(layer));
+  const folded = input.document.layers.filter(folds);
+  const fold = folded.length === 0 ? "" : `<button type="button" class="layer-fold" data-layer-fold aria-expanded="${foldOpen}">${icon("chev", 14)}<span>Not on this Page (${folded.length})</span></button><div class="layer-fold-rows" data-layer-fold-rows${foldOpen ? "" : " hidden"}>${folded.map(row).join("")}</div>`;
+  // The fold sits where the systems' Layers end, so the drawing Layers below keep their place.
+  const lastSystem = shown.reduce((at, layer, i) => (SYSTEM_LAYERS.has(layer.id) ? i : at), -1);
+  const rows = `${shown.slice(0, lastSystem + 1).map(row).join("")}${fold}${shown.slice(lastSystem + 1).map(row).join("")}`;
   const head = `${isolationBarHtml(input.document, input.sheet)}${vp ? `<p class="layer-view-note" data-layer-view-note>${icon("viewEye", 14)}<span>Framed eye: hide in ${escapeAttr(layerViewName(input.sheet, vp))} only</span></p>` : ""}`;
   // The phone drawer hides the panel head, so the list carries its own add row there.
   const addRow = `<button type="button" class="layer-add-row" data-layer-add>${icon("plus", 14)}<span>New Layer</span></button>`;
   return `${head}<div class="layer-list" data-layers role="list">${rows}</div>${addRow}`;
 }
+
+/** Each system's own Layer of Blocks: the ones that fold away on a Page with none of its Blocks. */
+const SYSTEM_LAYERS = new Set([LAYER_CAMERAS, LAYER_DOORS, LAYER_MOTIONS, LAYER_BUTTONS, LAYER_ACP, LAYER_INTERCOMS, LAYER_SWITCHES, LAYER_WAPS, LAYER_PAGING, LAYER_LENS, LAYER_CLOCKS, LAYER_INTRUSION, LAYER_DATA, LAYER_SOLAR, LAYER_RADIOS, LAYER_SENSORS]);
+/** The fold stays as he left it while he works, across the panel's redraws. */
+let foldOpen = false;
 
 /** While Layers are isolated: what is kept, and the way back. */
 function isolationBarHtml(document: PlotDocument, sheet: Sheet): string {
@@ -202,6 +219,12 @@ export function bindLayersPanel(input: {
   onRename?: (layerId: string, name: string) => void;
 }): void {
   const rename = (layerId: string, name: string): void => input.onRename?.(layerId, name);
+  input.root.querySelector<HTMLElement>("[data-layer-fold]")?.addEventListener("click", (event) => {
+    foldOpen = !foldOpen;
+    const button = event.currentTarget as HTMLElement;
+    button.setAttribute("aria-expanded", String(foldOpen));
+    input.root.querySelector<HTMLElement>("[data-layer-fold-rows]")?.toggleAttribute("hidden", !foldOpen);
+  });
   input.root.querySelectorAll<HTMLElement>(".layer-row[data-layer-id]").forEach((row) => {
     // A name cut short by the row's buttons shows whole on hover; one that fits
     // gets no tip (UI audit 35, as round 26 did for Typical names).

@@ -849,6 +849,56 @@ span.cat-fold {
   text-overflow: ellipsis;
 }
 
+/* Systems with no Block on this Page fold under the list (layers-panel.ts). */
+.layer-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-state) cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.layer-fold:hover {
+  background: var(--fill);
+}
+
+.layer-fold:active {
+  background: var(--pressed);
+}
+
+.layer-fold:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.layer-fold svg {
+  transform: rotate(-90deg);
+  transition: transform var(--motion-state) cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.layer-fold[aria-expanded="true"] svg {
+  transform: none;
+}
+
+.layer-fold-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding-left: var(--sp-3);
+}
+
+.layer-fold-rows[hidden] {
+  display: none;
+}
+
 /* Rename in place: the name becomes a field the same size. */
 .layer-row .layer-name-edit {
   flex: 1 1 auto;
