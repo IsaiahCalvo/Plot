@@ -304,6 +304,7 @@ import {
   type TypicalAction,
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
+import { withDroppedSpeakerModel } from "./paging-speaker-default.ts";
 import { offsetShapeOn } from "./edit-offset.ts";
 import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
@@ -3326,7 +3327,7 @@ function applyActionCore(input: {
         now: input.now,
       });
     case "dropDevice": {
-      const dropped = withDroppedStrobeMatched(document, dropDeviceActionOn({
+      const placed = withDroppedStrobeMatched(document, dropDeviceActionOn({
         document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         sheetId: action.sheetId,
         blockId: action.blockId,
@@ -3334,6 +3335,8 @@ function applyActionCore(input: {
         yIn: action.yIn,
         now: input.now,
       }));
+      // A speaker dropped on its Block's Typical buys EDC's (paging-speaker-default.ts); one on a Typical of his own keeps none.
+      const dropped = action.ownTypical ? placed : withDroppedSpeakerModel(document, placed);
       const tag = action.tag?.trim();
       const suiteId = action.suiteId?.trim();
       if (!tag && !suiteId) return dropped;
@@ -3355,13 +3358,15 @@ function applyActionCore(input: {
       if (missing.length > 0) throw new PlotDocumentError(`No Block ${missing[0]}.`);
       return withDevices(document, document.devices.map((device) => (ids.has(device.id) && device.placement.kind === "placed" ? { ...device, placement: { kind: "unplaced" as const } } : device)), input.now);
     }
-    case "createUnplacedDevice":
-      return createUnplacedDeviceActionOn({
+    case "createUnplacedDevice": {
+      const made = createUnplacedDeviceActionOn({
         document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         blockId: action.blockId,
         buildingFloor: action.buildingFloor,
         now: input.now,
       });
+      return action.ownTypical ? made : withDroppedSpeakerModel(document, made);
+    }
     case "deleteDevice":
       return deleteDeviceActionOn({
         document,

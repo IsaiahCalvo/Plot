@@ -293,3 +293,10 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Should a head end buy its second LENSUPS1500 by itself once its amplifiers pass 10 A? | Amity sells two per school for two NQ-A4120 (about 12 A). Linwood's calculator (hub job 112) buys one for three amplifiers. Tests pin the "plug into the UPS" warning (`test/rebuild-gaps-145.test.ts`, `test/kal705-round2-more.test.ts`), so Plot keeps the warning and you add `gear add <job> <closet> UPSE`. |
 | Head-end switch and closet gear | Amity sells Bogen ADT1531 (12-port PoE) and no TP-Link, rack, PDU or 2000 VA UPS. Plot's V17 draws a TL-SG1016PE (Bethany p3). Default: edit V2's switch row to ADT1531 and leave the closet network by others (no `gear set --by edc`). Say if the V17 should carry ADT1531 for every job. |
 | Extras Plot still buys | An NM2 cable manager and patch panel in a closet the owner networks, and an MA-EWR-10-17SD cabinet where Amity sells the MA SBX7. Not changed here. |
+
+## Settled 2026-11-17 (KAL-776, blind tests 04 and 05 round 4)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A new SPK with no Model | **Added: a speaker dropped on its Block's Typical (V11) with no Model takes LENSSPKR2, EDC's number for the Bogen S86T725PG8WVR.** A typed Model wins; a speaker dropped on another Typical gets none | NWR7's Elements list (SO 118541, 2025-11-06) prints all 24 speakers as LENSSPKR2, BOG-S86T725PG8WVR. Amity's paging quote (2025-05-27) sells LENSSPKR2, "Indoor Ceiling Speaker w/ Vol Control (Off-White)". No EDC job we hold sells the S86T725PG8WBR; it is only Plot's library part (paging-design.md 4a says so). V11's drawing still draws the BR strip, since Bogen publishes no VR lead names (lens.md). |
+| The head end's own switch | **Changed: every word that names the head end's switch reads its row** (drawing, cabinet board, amplifier note, cable To cell, riser) | Amity's quote sells an ADT1531 (PAGING Bethany p3); after the switch swap the set still said TL-SG1016PE (round 4 gap 2). |

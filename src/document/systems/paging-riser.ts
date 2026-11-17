@@ -4,6 +4,7 @@ import { systemHead } from "../closet-homes.ts";
 import { homeClosetOf } from "../links/index.ts";
 import { fmt, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { closetSwitchWords } from "./closet-switch-name.ts";
+import { HEAD_SWITCH_MODEL, headSwitchOf } from "./paging-head-switch.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
 import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
@@ -85,7 +86,14 @@ export function pagingRiser(host: SystemHost): SystemRiser {
     : named.length ? `${named.join(", ")}${enclosure ? ` (${productWords(enclosure.productId)})` : ""}` : "Paging head end";
   boxes.push({ id: "head", col: 1, text: headName ? `${headName}: ${headText}` : headText });
   if (hasSwitch) {
-    boxes.push({ id: "switch", col: 1, text: `${switchPart ? productWords(switchPart.productId).replace(/^TP-Link\s+/i, "") : "TL-SG1016PE"} switch, 8 PoE+ ports` });
+    // A head end whose row buys the sale's own switch names it (Amity's ADT1531, blind test round 4 gap 2).
+    const switchHead = heads.find((d) => partsOf(d).some((p) => p.kind === "networkSwitch")) ?? heads[0];
+    const own = headSwitchOf(switchHead ? typicalOfDevice(host, switchHead) : null);
+    const ports = /(\d+)-port( PoE\+?)?/i.exec(own.description);
+    const text = own.model !== HEAD_SWITCH_MODEL
+      ? `${[own.maker, own.model].filter(Boolean).join(" ")} switch${ports ? `, ${ports[1]}${ports[2] ?? ""} ports` : ""}`
+      : `${switchPart ? productWords(switchPart.productId).replace(/^TP-Link\s+/i, "") : HEAD_SWITCH_MODEL} switch, 8 PoE+ ports`;
+    boxes.push({ id: "switch", col: 1, text });
     links.push({ from: "switch", to: "head", label: "A1" });
   }
   for (const a of amps.filter((x) => !headIds.has(x.id))) {
