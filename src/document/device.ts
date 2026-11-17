@@ -377,9 +377,45 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * `tap` is one 70 V / 25 V speaker's own tap in watts ("4", "1/2"), over its Typical's (Saddle River 6: an
  * exterior cabinet or a loud room needs more than the Typical's 1 W or 2 W).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender", "lockPower", "leaves"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone", "tap", "oldTag", "lockModel", "recordKbps", "fps", "motion", "recordDays", "reach", "cableLength", "alarmDelay", "extender", "lockPower", "leaves", "oldModel", "spot"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
+
+/**
+ * `oldModel` is the unit a Replace Device takes off ("Analog dome", "Hanwha PNM-12082RVD"). An analog or coax one
+ * runs on coax, so its swap takes new CAT 6: EDC ran new cable to every camera Bellmawr's plan marked "Analog"
+ * (blind test 02, design V3, 2026-02-24). Reused coax stays a Cable Type of its own (Lodi, Hardyston, Collier).
+ */
+export const ANALOG_WORDS = /\banalog(ue)?\b|\bcoax(ial)?\b|\bbnc\b|\b(rg-?59|rg-?6)\b/i;
+
+/** True when the Device's old unit is analog: its Old model says so, or its Description does. */
+export function oldUnitIsAnalog(device: Partial<Pick<Device, "fields" | "description">>): boolean {
+  return ANALOG_WORDS.test(device.fields?.oldModel ?? "") || ANALOG_WORDS.test(device.description ?? "");
+}
+
+/**
+ * `spot`: a Device whose spot nobody has confirmed (blind tests 01 and 04): "Assumed" (placed where someone guessed,
+ * as EDC's "Assumption Per Seo") or "Room unknown" (EDC's "Location Unknown, Not on Map"). It follows a closet's
+ * verify in field: the plan prints a "?" by the symbol and the Pending RFI Log lists it until someone clears it.
+ */
+export const SPOT_VALUES = ["Assumed", "Room unknown"] as const;
+export type SpotValue = (typeof SPOT_VALUES)[number];
+
+export function spotValue(text: string): SpotValue | "" {
+  const want = text.trim().toLowerCase();
+  if (!want || /^(no|off|known|confirmed|clear|none)$/.test(want)) return "";
+  if (/assum|guess/.test(want)) return "Assumed";
+  return /unknown|not known|verify|vif|confirm|tbd|\?/.test(want) ? "Room unknown" : "";
+}
+
+export function spotProblem(text: string): string | null {
+  return !text.trim() || spotValue(text) || /^(no|off|known|confirmed|clear|none)$/i.test(text.trim()) ? null : 'Spot takes "assumed" (placed on a guess) or "unknown" (room unknown); blank or "known" clears it.';
+}
+
+/** The Device's spot is unconfirmed: Assumed or Room unknown. */
+export function spotToConfirm(device: Partial<Pick<Device, "fields">>): SpotValue | "" {
+  return spotValue(device.fields?.spot ?? "");
+}
 
 /**
  * "Reaches the network by": Cable (the owner's LAN), Cell (an LTE modem straight to the cloud), or Wi-Fi (its own
