@@ -296,7 +296,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil) {
     const over = listOverflow(host as FrontHost);
-    if (over.sheets > 0 || over.attached > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets, attached: over.attached, words: over.words });
+    if (over.sheets > 0 || over.attached > 0 || over.rfis > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets, attached: over.attached, words: over.words });
   }
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const finding of systemChecks(host as unknown as SystemHost)) out.push({ kind: "system", finding });
