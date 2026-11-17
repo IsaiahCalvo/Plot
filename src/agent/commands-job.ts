@@ -6,13 +6,13 @@ import { applyAction } from "../document/model.ts";
 import { clearJournal } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { PlotAction, SectionLetter } from "../document/model.ts";
 import { allSheets, drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, ArgsError, bool, flag, need, num, floorFlag, parsePairArg, words, type Args } from "./args.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
-import { draftPdfName, renderDraftPdf, renderIssuePdf, setPaper } from "../document/print.ts";
+import { draftPdfName, issuedPdfName, renderDraftPdf, renderIssuePdf, setPaper } from "../document/print.ts";
 import { checkIssuedSet, MIN_TEXT_PT } from "../document/set-check.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
@@ -91,7 +91,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "job issue",
     usage: "plot job issue <job> [--out name.pdf | /full/path.pdf] [--from 1 --to 4] [--paper 11x17]",
-    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does (--out with a full path writes it there instead). Every page prints on the set's paper: 11x17, the layout size, or Arch D, the same page scaled up (a new Project prints on 11x17). --paper 11x17 or --paper arch-d changes the Project's pick (one undo step), then prints.",
+    summary: "Print the set (or a page range) to one PDF in the job folder, named for the PLT, as Issue does (--out with a full path writes it there instead). A whole set issued after front revision records one also keeps a copy named by that revision, \"<PLT> Rev 1.pdf\", so past issues stay. Every page prints on the set's paper: 11x17, the layout size, or Arch D, the same page scaled up (a new Project prints on 11x17). --paper 11x17 or --paper arch-d changes the Project's pick (one undo step), then prints.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       await settlePlansCli(job);
@@ -121,7 +121,13 @@ export const JOB_COMMANDS: Command[] = [
       // Every gap the desk's Issue lists before the PDF goes out: warnings, never a stop.
       // Read off the set as it prints: notes settled into their blank corner no longer sit over Devices.
       const warnings = issueWarnings(settled);
-      return { pdf: full ? issued : path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
+      // The newest set keeps its one name, and a whole set under a recorded revision also keeps a copy by it, as the
+      // desk names its download ("<PLT> Rev B.pdf"): the next revision's issue no longer writes over this one
+      // (bughunt nov17). A name he gives with --out, or a page range, writes only that file.
+      const revision = out === undefined && from === undefined ? (job.document.issues ?? []).at(-1)?.number.trim() : undefined;
+      const kept = revision ? path.join(path.dirname(issued), issuedPdfName(path.basename(job.path), revision)) : undefined;
+      if (kept) copyFileSync(issued, kept);
+      return { pdf: full ? issued : path.relative(ctx.root, issued), ...(kept ? { revisionPdf: path.relative(ctx.root, kept) } : {}), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
     },
   },
   {

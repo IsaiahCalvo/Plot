@@ -1228,13 +1228,15 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   });
   // Two closets in two own-site buildings are two sites with their own networks: no backbone between the schools
   // (Elmwood Park, hub job 132 gap 3), as `riser sites separate` says. Set once; he can turn it off.
+  // A job he said is one campus (`riser sites campus`) stays one: spotting its closets cut the fiber between its
+  // buildings and dropped the Campus Backbone Riser (campus bughunt, Nov 17).
   const ownBuilding = (item: (typeof closets)[number]) => {
     const on = item.spot ? findSheet(doc, item.spot.sheetId) : undefined;
     return on?.ownSite && (item.building ?? "").trim() ? (item.building ?? "").trim().toLowerCase() : "";
   };
   const sites = new Set(closets.map(ownBuilding).filter(Boolean));
   const riserData = doc.riser ?? {};
-  const separate = sites.size > 1 && !riserData.separateSites && closets.filter((item) => (item.building ?? "").trim()).every((item) => ownBuilding(item));
+  const separate = sites.size > 1 && !riserData.separateSites && !riserData.sharedCampus && closets.filter((item) => (item.building ?? "").trim()).every((item) => ownBuilding(item));
   return { ...doc, closets, ...(separate ? { riser: { ...riserData, separateSites: true as const } } : {}), selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };
 }
 

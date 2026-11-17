@@ -30,23 +30,29 @@ const printed = (raw = false): Typical[] => {
 };
 const m15 = (raw = false): Typical => printed(raw).find((typical) => `${typical.family}${typical.number}` === "M15")!;
 const homeOf = (typical: Typical): string => typical.wiring!.cables.find((cable) => cable.id === "PTP")!.home!;
+const noteThree = (typical: Typical): string => typical.wiring!.notes!.paragraphs.find((words) => words.startsWith("3."))!;
 
 describe("M15's detail follows the far radio's cable row (hub job 151)", () => {
   it("names both ends when both radios of the link use it (the PTP Block's own Typical)", () => {
     expect(homeOf(m15(true))).toBe(SWITCH_PORT);
     expect(homeOf(m15())).toBe(`${SWITCH_PORT}; Far Radio: To PoE Adapter at the Radio`);
     expect(m15().wiring!.notes!.paragraphs.join(" ")).toContain("At the far radio of a link, set its adapter beside the radio");
+    // Note 3's cable run says both ends too (bughunt Nov 17: it said only the switch port).
+    expect(noteThree(m15())).toBe("3. Outdoor cable A7 from the switch port to the radio (at the far radio of a link, from the radio's PoE adapter to the radio), with shielded RJ45 plugs. Bond the bracket to the pole or building ground.");
+    expect(m15().notes.find((words) => words.startsWith("3."))).toBe(noteThree(m15()));
   });
 
   it("says the far radio's PoE adapter when only far radios use it", async () => {
     await ok("device", "set", JOB, "PTP-1-01", "--typical", "M8");
     expect(homeOf(m15())).toBe("To PoE Adapter at the Radio");
+    expect(noteThree(m15())).toBe("3. Outdoor cable A7 from the radio's PoE adapter to the radio, with shielded RJ45 plugs. Bond the bracket to the pole or building ground.");
   });
 
   it("keeps the switch port when no radio on it is a far end", async () => {
     await ok("device", "set", JOB, "PTP-1-02", "--closet", "DVR-1");
     expect(homeOf(m15())).toBe(SWITCH_PORT);
     expect(m15().wiring!.notes!.paragraphs.join(" ")).not.toContain("far radio");
+    expect(noteThree(m15())).toContain("from the switch port to the radio, with");
   });
 
   it("changes no other Typical on the job", () => {
