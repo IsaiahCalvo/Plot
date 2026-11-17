@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
-
+import { systemChecks } from "../src/document/systems/index.ts";
 import { isVerkadaDeskModel } from "../src/document/desk-station.ts";
 
 /** KAL-705: smaller bugs from blind test round 2 (04 Amity). */
@@ -53,5 +53,20 @@ describe("KAL-705: a phone placed as a desk station is not a Verkada iPad", () =
     rows = bomCells(await ok("schedule", "show", "J", "bom"));
     expect(rows.find((row) => row["Part Number"] === "ACCX-TBL-STD-1")?.Qty).toBe("1");
     expect(rows.find((row) => /^LIC-TX-/.test(row["Part Number"] ?? ""))?.Qty).toBe("1");
+  }, 120_000);
+});
+
+describe("KAL-705: a UPS you add carries the amplifiers too", () => {
+  it("drops the paging UPS warning once a wall UPS is added to the amplifiers' closet", async () => {
+    const { ok, doc } = await job();
+    await ok("device", "add", "J", "--block", "PA", "--sheet", "B01", "--at", "3,2", "--model", "NQ-SYSCTRL");
+    await ok("device", "add", "J", "--block", "AMP", "--sheet", "B01", "--at", "3,3", "--model", "NQ-A4120", "--zone", "1 Halls");
+    await ok("device", "add", "J", "--block", "SPK", "--sheet", "B01", "--at", "8,3", "--zone", "1 Halls");
+    await ok("device", "add", "J", "--block", "AMP", "--sheet", "B01", "--at", "3,4", "--model", "NQ-A4120", "--zone", "2 Rooms");
+    await ok("device", "add", "J", "--block", "SPK", "--sheet", "B01", "--at", "8,4", "--zone", "2 Rooms");
+    const ups = () => systemChecks(doc()).filter((f) => f.key.includes("ups") && f.text.includes("plug into the UPS"));
+    expect(ups().length).toBe(1);
+    await ok("gear", "add", "J", "MDF", "UPSW");
+    expect(ups()).toEqual([]);
   }, 120_000);
 });

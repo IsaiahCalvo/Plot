@@ -8,6 +8,8 @@ import { homeClosetOf } from "../links/index.ts";
 import { longestOf } from "../set-schedules/paging.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { ampEquipment } from "../gear-model/paging-feeds.ts";
+import { wallFieldPlan } from "../wall-fields/columns.ts";
+import { findGear } from "../wall-fields/catalog.ts";
 import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
@@ -216,7 +218,29 @@ function upsLoad(out: SystemFinding[], host: SystemHost, amps: readonly Device[]
   }
   for (const onUps of byCloset.values()) {
     const amperes = onUps.reduce((sum, amp) => sum + (ampEquipment(amp, host as never).amps ?? 0), 0);
-    if (amperes <= HEAD_UPS_A) continue;
-    out.push(finding(P, "warn", "ups", `${tagList(onUps)} plug into the UPS and draw ${fmt(amperes)} A; the head end's 1500 VA UPS carries about ${fmt(HEAD_UPS_A, 0)} A at 80%. Add a UPS sized for the amplifiers (\`plot gear add\` in their closet), or plug them into building power and change their note.`, onUps));
+    // UPSs he added to the amplifiers' closet (`gear add UPSW`) carry them too (Amity, blind test 04 round 2 gap 5: three
+    // wall UPSs a school and the warning still named only the head end's). APC rates the SMT1500C at 1440 VA (gear catalog).
+    const addedVa = addedUpsVa(host, onUps);
+    const carries = HEAD_UPS_A + (addedVa * 0.8) / 120;
+    if (amperes <= carries) continue;
+    const what = addedVa > 0 ? `the head end's 1500 VA UPS and the ${fmt(addedVa, 0)} VA you added carry about ${fmt(carries, 0)} A at 80%` : `the head end's 1500 VA UPS carries about ${fmt(HEAD_UPS_A, 0)} A at 80%`;
+    out.push(finding(P, "warn", "ups", `${tagList(onUps)} plug into the UPS and draw ${fmt(amperes)} A; ${what}. Add a UPS sized for the amplifiers (\`plot gear add\` in their closet), or plug them into building power and change their note.`, onUps));
   }
+}
+
+/** The output of the UPSs he added (`gear add`) to the closet these amplifiers live in, in VA. A UPS by others or with no rating counts nothing. */
+function addedUpsVa(host: SystemHost, amps: readonly Device[]): number {
+  if (!(host as { closets?: unknown }).closets) return 0;
+  let plan: ReturnType<typeof wallFieldPlan>;
+  try {
+    plan = wallFieldPlan(host as never);
+  } catch {
+    return 0;
+  }
+  const ids = new Set(amps.map((amp) => amp.id));
+  const named = amps.map((amp) => homeClosetOf(host as never, amp)?.closet?.name?.trim().toLowerCase()).find(Boolean);
+  const gear = plan.gear.find((one) => [...one.closet.field, ...one.closet.headEnds].some((device) => ids.has(device.id))) ?? (named ? plan.gear.find((one) => one.closet.name.trim().toLowerCase() === named) : undefined);
+  if (!gear) return 0;
+  const boxes = [...gear.wall, ...(gear.rack?.items ?? [])].filter((item) => item.kind === "ups" && item.added && !item.byOthers);
+  return boxes.reduce((sum, item) => sum + (findGear(item.partNumber)?.outputVa ?? 0), 0);
 }
