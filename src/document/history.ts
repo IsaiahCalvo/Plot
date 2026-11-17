@@ -392,6 +392,7 @@ const LABELS: Record<string, string | null> = {
   applyLayerSet: "Apply a Layer set",
   renameLayerSet: "Rename a Layer set",
   deleteLayerSet: "Delete a Layer set",
+  mergeLayer: "Merge Layers",
   keepLayerWalk: "Keep the Layer Walk",
 
   // Underlay and scale.
