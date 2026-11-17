@@ -9,7 +9,7 @@
      pressed    --pressed, at once; a coloured button uses its own --press-fill
      selected   --accent-wash; hover does not repaint it, a press still shows
      focus      --focus-ring, 2px, on :focus-visible only
-     disabled   dimmed, no hover, no press, cursor not-allowed
+     disabled   dimmed ink (--ink-off), no hover, no press, cursor not-allowed
      drag       grab, then grabbing over everything; the item lifts
                 (--drag-lift-*), a place that takes it shows --drop-outline
 
@@ -23,7 +23,9 @@
    Why `!important` on the pressed fill: a press is also a hover, and the
    components' hover rules are spread over forty sheets, some loaded after
    this one and some with an `#app` in front. Pressed must win over all of
-   them, always, or a press reads as a hover again. It is the only flag here. */
+   them, always, or a press reads as a hover again. The disabled ink and the
+   drag cursor carry it for the same reason: they must win over every
+   component's own ink and cursor. */
 
 /* --------------------------------------------------------------------------
    1. Timing. Hover in and out, pressed back to hover, and selected take
@@ -44,9 +46,10 @@
 
 /* --------------------------------------------------------------------------
    2. Pressed. One rule for every button, tab, option, menu item and row.
-      --press-fill is how a coloured control names its own pressed step.
+      --press-fill is how a coloured control names its own pressed step. A
+      lifted row is held, not pressed: the buttons in it keep the lift.
    -------------------------------------------------------------------------- */
-:is(#app, body) :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn):active:not(:disabled, [aria-disabled="true"], .sw, .paint-swatch, .cp-alpha, .rail-btn, .layer-pill, .paper *) {
+:is(#app, body) :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn):active:not(:disabled, [aria-disabled="true"], .sw, .paint-swatch, .cp-alpha, .rail-btn, .layer-pill, .paper *, .is-lifted *) {
   background-color: var(--press-fill, var(--pressed)) !important;
   transition-duration: 0s;
 }
@@ -246,12 +249,34 @@
 }
 
 /* --------------------------------------------------------------------------
-   6. Disabled. Dimmed (chrome.css), no hover, no press, and the cursor says no.
+   6. Disabled. Dimmed ink, not a see-through control: the words and the icon
+      take --ink-off (the suite's text-off), whatever colour they had, and the
+      control keeps its own fill. No hover, no press, and the cursor says no.
+      A native checkbox greys itself. A coloured button drops to the grey fill.
    -------------------------------------------------------------------------- */
 :is(#app, body) :is(button, input, select, textarea):disabled,
 :is(#app, body) [aria-disabled="true"],
 :is(#app, body) label:has(> input:disabled) {
   cursor: not-allowed;
+}
+
+:is(#app, body) :is(button:disabled, [aria-disabled="true"], select:disabled, textarea:disabled, input:disabled:not([type="checkbox"], [type="radio"], [type="range"])):not(.paper *) {
+  color: var(--ink-off) !important;
+  opacity: 1;
+}
+
+:is(#app, body) :is(button:disabled, [aria-disabled="true"]):not(.paper *) * {
+  color: inherit !important;
+}
+
+:is(#app, body) :is(input, textarea):disabled::placeholder {
+  color: var(--ink-off);
+}
+
+:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled,
+:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled:hover {
+  border-color: transparent;
+  background-color: var(--fill);
 }
 
 :is(#app, body) .p-btn:disabled:not(.is-primary, .is-ghost, .is-icon, .is-on, [aria-pressed="true"]):hover,
@@ -293,8 +318,11 @@
 }
 
 
-:is(#app, body) .p-btn.is-primary:disabled:hover {
-  background-color: var(--accent);
+/* The command line's field holds the caret the whole time it is open, so it
+   always shows the text field's focus look: the accent edge. */
+:is(#app, body) .cl-input:focus {
+  border-radius: var(--r-control);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 /* --------------------------------------------------------------------------
@@ -310,6 +338,14 @@
   cursor: grab;
 }
 
+/* A page tab has no grip: the whole tab is what a drag holds, so it shows
+   grab, the chosen tab too (it still drags). A Patching Schedule page keeps
+   its place, so its tab keeps the hand. A Page row's grip shows grab and the
+   row keeps the hand, as it opens the Page on a click. */
+:is(#app, body) .sheet-tab[data-sheet-tab]:not([data-patching="true"]) {
+  cursor: grab;
+}
+
 /* A row's own buttons and fields keep their own cursor. */
 :is(#app, body) .layer-row[data-layer-id] :is(button, input) {
   cursor: pointer;
@@ -322,8 +358,8 @@
 /* Picked up: grabbing for the whole drag, over anything. Each drag leaves a
    mark in the page while it runs (a lifted row, a ghost on the body, the
    Devices' drag layer), and that mark is what this reads. */
-html:has(.is-lifted, body > .device-ghost, body > .lib-ghost, .device-drag-layer, .device-mark.is-dragging, .marker-mark.is-dragging, .te-row.is-dragging),
-html:has(.is-lifted, body > .device-ghost, body > .lib-ghost, .device-drag-layer, .device-mark.is-dragging, .marker-mark.is-dragging, .te-row.is-dragging) * {
+html:has(.is-lifted, body > .device-ghost, body > .lib-ghost, body > .sheet-drag-ghost, .device-drag-layer, .device-mark.is-dragging, .marker-mark.is-dragging),
+html:has(.is-lifted, body > .device-ghost, body > .lib-ghost, body > .sheet-drag-ghost, .device-drag-layer, .device-mark.is-dragging, .marker-mark.is-dragging) * {
   cursor: grabbing !important;
   user-select: none;
 }
@@ -339,6 +375,7 @@ html:has(body > .device-ghost, body > .lib-ghost) :is(.props-panel, .dock-slot, 
 :is(#app, body) .layer-row.is-lifted,
 :is(#app, body) .fp-words.is-lifted,
 :is(#app, body) .fp-row.fp-abbr.is-lifted,
+:is(#app, body) .rev-item.is-lifted,
 body > .sheet-drag-ghost,
 body > .sheet-drag-ghost .sl-row,
 body > .sheet-drag-ghost.sheet-tab {
@@ -352,6 +389,11 @@ body > .sheet-drag-ghost.sheet-tab {
 
 body > .sheet-drag-ghost .sl-row {
   box-shadow: none;
+}
+
+/* A lifted revision row's own button lets the lift show through. */
+:is(#app, body) .rev-item.is-lifted .sl-row {
+  background: transparent;
 }
 
 /* Where it came from is a gap, not a faint copy. */
@@ -374,7 +416,23 @@ body > .sheet-drag-ghost .sl-row {
   outline-style: solid;
 }
 
-/* A row in the Typical editor lands above the row it is over. */
-.te-row.is-dragging td {
+/* A Typical editor row is a table row: its cells carry the fill, and the
+   shadow and corners go on the row. */
+:is(#app, body) .te-row.is-lifted {
+  position: relative;
+  z-index: 1;
+  border-radius: var(--drag-lift-radius);
+  box-shadow: var(--drag-lift-shadow);
+}
+
+:is(#app, body) .te-row.is-lifted td {
   background: var(--drag-lift-bg);
+}
+
+:is(#app, body) .te-row.is-lifted td:first-child {
+  border-radius: var(--drag-lift-radius) 0 0 var(--drag-lift-radius);
+}
+
+:is(#app, body) .te-row.is-lifted td:last-child {
+  border-radius: 0 var(--drag-lift-radius) var(--drag-lift-radius) 0;
 }
