@@ -115,6 +115,8 @@ const ALL = [
   "drawSpline",
   // Crop plan (AutoCAD XCLIP): plot sheet plan --crop and --uncrop.
   "setUnderlayClip", "clearUnderlayClip",
+  // Plan layers: the floor plan's own CAD layers off on a Page (PLANLAYERS): plot sheet plan-layers.
+  "setPlanLayers",
   // Loose items on the Bill of Materials: plot bom add, set and remove.
   "setBomItems", "deleteBomItems",
   "setCellNote",

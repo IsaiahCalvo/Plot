@@ -1,3 +1,4 @@
+import { planLayersRender } from "./plan-layers-pdfjs.ts";
 import type { Underlay } from "../document/model.ts";
 import { underlayPdfData } from "../document/plan-marks.ts";
 import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf, type UnderlayTone } from "../document/underlay-display.ts";
@@ -170,7 +171,9 @@ async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: num
     if (!context || !wanted()) return null;
     context.fillStyle = "#fff";
     context.fillRect(0, 0, raw.width, raw.height);
-    const task = page.render({ canvasContext: context, canvas: raw, viewport, ...pdfRenderOptions() });
+    const layers = await planLayersRender(pdf, underlay);
+    if (!wanted()) return null;
+    const task = page.render({ canvasContext: context, canvas: raw, viewport, ...pdfRenderOptions(), ...layers });
     drawing = task;
     try {
       await task.promise;

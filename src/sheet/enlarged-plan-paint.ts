@@ -1,3 +1,5 @@
+import { planLayersRender } from "./plan-layers-pdfjs.ts";
+import { planLayersKey } from "../document/plan-layers.ts";
 import { findViewport, viewportCrop, type PlotViewport } from "../document/viewports.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { planMarksKey, underlayPdfData, viewShownUnderlay } from "../document/plan-marks.ts";
@@ -51,7 +53,7 @@ function keyOf(underlay: Underlay, vp: PlotViewport): string {
   const { crop, widthIn, heightIn } = boxOf(vp);
   const p = underlay.placement;
   const bytes = underlay.source.bytesBase64;
-  return [bytes.length, bytes.slice(0, 64), bytes.slice(-64), underlay.source.page, p.xIn, p.yIn, p.widthIn, p.heightIn, crop.xIn, crop.yIn, widthIn, heightIn, vp.k, underlayWeightOf(underlay)].join("|") + planMarksKey(underlay);
+  return [bytes.length, bytes.slice(0, 64), bytes.slice(-64), underlay.source.page, p.xIn, p.yIn, p.widthIn, p.heightIn, crop.xIn, crop.yIn, widthIn, heightIn, vp.k, underlayWeightOf(underlay)].join("|") + planMarksKey(underlay) + planLayersKey(underlay);
 }
 
 async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCanvasElement | null> {
@@ -80,7 +82,7 @@ async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCan
       offsetX: (underlay.placement.xIn - crop.xIn) * k * scalePx,
       offsetY: (underlay.placement.yIn - crop.yIn) * k * scalePx,
     });
-    await page.render({ canvasContext: context, canvas, viewport, ...pdfRenderOptions() }).promise;
+    await page.render({ canvasContext: context, canvas, viewport, ...pdfRenderOptions(), ...(await planLayersRender(pdf, underlay)) }).promise;
   } finally {
     await pdf.destroy();
   }

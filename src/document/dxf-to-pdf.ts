@@ -4,6 +4,7 @@ import { readDxf, type DxfPlan, type DxfUnits } from "./dxf-read.ts";
 import { printedScalesIn } from "./printed-scale.ts";
 import { formatPhysicalScale } from "./scale.ts";
 import { dxfPdfText } from "./dxf-pdf-text.ts";
+import { layerResourceName, writeOptionalContent } from "./pdf-layers.ts";
 
 /**
  * A DXF floor plan as a one-page vector PDF, so it goes down the same road as
@@ -15,6 +16,11 @@ import { dxfPdfText } from "./dxf-pdf-text.ts";
  * in the drawing's own words wins when it fits, else the largest architect's
  * scale that fits an ANSI D sheet, else an engineer's scale. Place floor plan
  * then offers the largest standard scale that fits the Viewport, as for a PDF.
+ *
+ * Each DXF layer is a PDF layer (an optional content group) named like it, all
+ * on, as AutoCAD's plot to PDF writes them: Plan layers on the Page panel can
+ * then switch the architect's furniture or dimensions off. One marked run per
+ * layer, not per shape, so the file stays small.
  */
 
 export type DxfPdf = {
@@ -27,6 +33,8 @@ export type DxfPdf = {
   readonly texts: number;
   readonly capped: boolean;
   readonly farOff: number;
+  /** The PDF layers, one per DXF layer that drew something, as the file names them. */
+  readonly layers: readonly string[];
 };
 
 /** Printed inches per real inch: an architect's rule, then an engineer's. */
@@ -57,10 +65,11 @@ const num = (v: number): string => {
 };
 
 /** The lines as one content stream: thin, black, round ends. */
-function lineOps(plan: DxfPlan, at: (x: number, y: number) => string): string {
+function lineOps(paths: DxfPlan["paths"], at: (x: number, y: number) => string): string {
+  if (paths.length === 0) return "";
   const out: string[] = [`q 0 0 0 RG ${LINE_PT} w 1 J 1 j`];
   let batch = 0;
-  for (const path of plan.paths) {
+  for (const path of paths) {
     out.push(`${at(path.from.x, path.from.y)} m`);
     for (const s of path.segs) out.push(s.c1 && s.c2 ? `${at(s.c1.x, s.c1.y)} ${at(s.c2.x, s.c2.y)} ${at(s.to.x, s.to.y)} c` : `${at(s.to.x, s.to.y)} l`);
     if (path.closed) out.push("h");
@@ -92,9 +101,16 @@ export async function dxfPlanToPdf(plan: DxfPlan, title: string): Promise<DxfPdf
   const page = pdf.addPage([pageIn.w * 72, pageIn.h * 72]);
   const font: PDFFont = await pdf.embedFont(StandardFonts.Helvetica);
   const fontKey = page.node.newFontDictionary(font.name, font.ref);
-  const words = dxfPdfText(plan.texts, font, fontKey.toString(), (x, y) => [m + (x - box.minX) * k, m + (y - box.minY) * k], k);
+  const toPage = (x: number, y: number): [number, number] => [m + (x - box.minX) * k, m + (y - box.minY) * k];
+  const layers = plan.layers.length > 0 ? plan.layers : ["0"];
+  const on = (layer: string, one: { readonly layer?: string }): boolean => (one.layer ?? "0") === layer;
+  const runs = layers.map((layer, index) => {
+    const body = [lineOps(plan.paths.filter((p) => on(layer, p)), at), dxfPdfText(plan.texts.filter((t) => on(layer, t)), font, fontKey.toString(), toPage, k)].filter(Boolean).join("\n");
+    return `/OC /${layerResourceName(index)} BDC\n${body}\nEMC`;
+  });
   const ctx = pdf.context;
-  page.node.set(PDFName.of("Contents"), ctx.register(ctx.flateStream(`${lineOps(plan, at)}\n${words}`)));
+  page.node.set(PDFName.of("Contents"), ctx.register(ctx.flateStream(runs.join("\n"))));
+  writeOptionalContent(pdf, [{ page, layers }], layers.map((name) => ({ id: name, name })));
   // The scale, as a measure viewport over the drawing (ISO 32000-1, 12.9), in feet.
   const feet = ctx.obj({ Type: "NumberFormat", C: 1 / (72 * scale.paperInPerWorldIn * 12), D: 100 });
   feet.set(PDFName.of("U"), PDFString.of("ft"));
@@ -104,7 +120,7 @@ export async function dxfPlanToPdf(plan: DxfPlan, title: string): Promise<DxfPdf
   viewport.set(PDFName.of("Name"), PDFString.of("Floor plan"));
   page.node.set(PDFName.of("VP"), ctx.obj([viewport]));
   const bytes = await pdf.save({ useObjectStreams: false });
-  return { bytes, scale, pageIn, units, pieces: plan.pieces, texts: plan.texts.length, capped: plan.capped, farOff: plan.farOff };
+  return { bytes, scale, pageIn, units, pieces: plan.pieces, texts: plan.texts.length, capped: plan.capped, farOff: plan.farOff, layers };
 }
 
 /** Read a DXF's bytes (text or binary) and draw it as a one-page PDF. */
