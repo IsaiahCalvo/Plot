@@ -29,6 +29,7 @@ import { openQuickSelect } from "./quick-select.ts";
 import { openOverkill } from "./overkill-dialog.ts";
 import { pickCanWipeout, wipeoutPicked } from "./wipeout-ui.ts";
 import { liveExtraViewport } from "./live-viewport.ts";
+import { copyPictureNow } from "./copy-picture.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -228,6 +229,9 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
       // LAYUNISO: only while something is isolated, so the menu stays short.
       ...(d?.sheet.layerIsolation ? [item("unisolate", "Unisolate Layers", unisolateLayers)] : []),
+      rule,
+      // Open PDF Studio's snapshot: what shows of the Page, drawn as it prints, onto the clipboard.
+      item("copy-picture", "Copy picture of this view", () => copyPictureNow.peek()?.()),
       rule,
       item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
       // Critique 4, finding 1: moving the architect's plan is its own act.

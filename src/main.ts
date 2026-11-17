@@ -162,6 +162,7 @@ import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { loadPlanText, planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import type { PlanTextBox } from "./document/plan-text.ts";
 import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
+import { copyPictureNow, copyViewPicture, pagePdfForPicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
 import { inCard } from "./shell/own-keys.ts";
@@ -3657,6 +3658,14 @@ async function confirmPrint(): Promise<void> {
   }
 }
 
+/** One Sheet as its draft PDF prints it, rooms filled as Issue fills them. Nothing is recorded. */
+async function draftOf(doc: PlotDocument, sheetId: string): Promise<{ printed: PlotDocument; bytes: Uint8Array }> {
+  const rooms = await roomsForBlankLocations(doc).catch(() => []);
+  const printed = withLockedCopies(withRoomsFilled(doc, rooms), (copy) => withRoomsFilled(copy, rooms));
+  await Promise.all([vendorArtReady(), loadArt()]);
+  return { printed, bytes: await renderDraftPdf(printed, sheetId) };
+}
+
 /**
  * "Print this draft" (slice 19): one Sheet to its own PDF, marked "DRAFT —
  * NOT FOR CONSTRUCTION" in its title block. Nothing is recorded and no count
@@ -3671,10 +3680,7 @@ async function printDraft(sheetId: string): Promise<void> {
     state.busy = true;
     setStatus(`Printing ${number} as a draft`);
     render();
-    const rooms = await roomsForBlankLocations(doc).catch(() => []);
-    const printed = withLockedCopies(withRoomsFilled(doc, rooms), (copy) => withRoomsFilled(copy, rooms));
-    await Promise.all([vendorArtReady(), loadArt()]);
-    const bytes = await renderDraftPdf(printed, sheetId);
+    const { printed, bytes } = await draftOf(doc, sheetId);
     const fileName = draftPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : doc.project.name, sheetId);
     downloadBytes(bytes, fileName, "application/pdf");
     if (!state.openPath) {
@@ -8271,6 +8277,15 @@ function provideSlots(): void {
   });
   printDraftNow.provide((sheetId) => {
     void printDraft(sheetId);
+  });
+  pagePdfForPicture.provide(async (sheetId) => {
+    if (!state.document) throw new Error("No job is open");
+    return (await draftOf(state.document, sheetId)).bytes;
+  });
+  copyPictureNow.provide(() => {
+    const sheetId = state.selectedSheetId;
+    if (!state.document || !sheetId) return;
+    copyViewPicture({ sheetId, number: drawingNumber(sheetId), say: (words, tone) => setStatus(words, tone) });
   });
   showTitleField.provide((sheetId, field) => {
     openSheet(sheetId);
