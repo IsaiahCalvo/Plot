@@ -167,7 +167,9 @@ export function h01Tables(builds: readonly PanelBuild[], detail: DetailOf): Tabl
   const supply = supplyRows(builds, detail);
   const board = boardRows(builds, detail);
   const fireCol = SUPPLY_HEAD.indexOf("Fire Alarm Tie-In");
-  const foot = supply.some((row) => row[fireCol] === "Yes") ? "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes." : undefined;
+  // An ACM8 marked Yes takes the relay too (Sample School: every supply "No (on ACM8)", the ACM8s Yes).
+  const distFire = DISTRIBUTION_HEAD.indexOf("Fire Alarm Tie-In");
+  const foot = supply.some((row) => row[fireCol] === "Yes") || distribution.some((row) => row[distFire] === "Yes") ? "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes." : undefined;
   // The Board grid's row keys, as tables/board.ts makes them: by board name, the three tables in a row.
   const keys = rowKeys([...board, ...supply, ...distribution].map((row) => ({ first: `board:${row[2] ?? ""}` })));
   const cells = (from: number, count: number, names: readonly string[], rows: RowsOf) => ({ kind: "board", keys: names, rows: keys.slice(from, from + count), devices: panelsOf(builds, detail, rows) });
