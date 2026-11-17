@@ -71,15 +71,15 @@ export function rfiRowCount(list: DrawingList): number {
   return Math.max(RFI_ROWS, (list.rfis?.length ?? 0) + 1);
 }
 /** The Pending RFI Log under the Revision Log: gap, title, a two-line header and its rows. */
-const rfiHeight = (list: DrawingList): number => 0.45 + 0.5 + 0.7 + rfiRowCount(list) * 0.34;
+const rfiHeight = (list: DrawingList, rows = rfiRowCount(list)): number => 0.45 + 0.5 + 0.7 + rows * 0.34;
 
 /**
  * The logs print from the first day, the Revision Log with one blank row until the set is issued: a new
  * job's Drawing List was five rows in the corner of a bare Sheet, and the page changed its form at the
  * first issue (first-use walk, 2026-11-10). SE-011 A04 carries both logs on every issue.
  */
-function logHeight(list: DrawingList): number {
-  return 0.75 + (Math.max(1, list.issues.length) + 1) * 0.64 + rfiHeight(list);
+function logHeight(list: DrawingList, rfiRows = rfiRowCount(list)): number {
+  return 0.75 + (Math.max(1, list.issues.length) + 1) * 0.64 + rfiHeight(list, rfiRows);
 }
 
 /** Rows into tables, tables into pages; then where the Revision Log goes. */
@@ -102,7 +102,9 @@ function planAt(list: DrawingList, size: Size, w: number, h: number, pages: numb
     out.push(page);
   }
   if (out.length === 0) out.push({ tables: [{ x: 0, from: 0, to: 0 }], log: null, used: [0] });
-  const logH = logHeight(list);
+  // A long Pending RFI Log carries on in the next column or on the next Page (rfiLayout): the log goes where its
+  // Revision Log and the RFI log's first rows fit.
+  const logH = logHeight(list, Math.min(rfiRowCount(list), RFI_ROWS));
   let logPlaced = logH === 0;
   const last = out.at(-1)!;
   if (!logPlaced && at >= heights.length) {
@@ -203,7 +205,8 @@ function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: 
  * SE-011's three columns: the RFIs typed on the Drawing List panel or with `plot front rfi`, then
  * blank rows to write in (UI audit 5, made by Claude 2026-10-06, Isaiah may overrule).
  */
-function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: number }, w: number): void {
+/** The Revision Log's title and table; returns its table's bottom. */
+function revisionLog(out: FrontItem[], list: DrawingList, at: { x: number; y: number }, w: number): number {
   const pt = SIZES[0]!.pt;
   const rowH = SIZES[0]!.rowH;
   out.push(text(at.x, at.y + 0.5 - CAPTION_UP, "Revision Log", pt, true));
@@ -222,20 +225,89 @@ function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: numbe
   const bottom = table(out, { x: at.x, y: at.y + 0.5, columns, rows, sizePt: pt, rowH, headH: rowH * 2 });
   // The hint sits beside the log's title, where the first row will be written.
   if (list.issues.length === 0) out.push({ kind: "hint", x: at.x + 2.2, y: at.y + 0.5 - CAPTION_UP, text: "No issue yet. Issue the set and revision 0 gets an X for each Page.", sizePt: 18 });
-  const rfiY = bottom + 0.45;
-  out.push(text(at.x, rfiY + 0.5 - CAPTION_UP, "Pending RFI Log", pt, true));
-  const rfi = [
-    { label: "GC RFI Number", w: w * 0.18, align: "middle" as const },
-    // SE-011 heads this "SE RFI Number": Schneider Electric's own initials. On an Eastern DataComm set it is EDC's.
-    { label: "EDC RFI Number", w: w * 0.18, align: "middle" as const },
-    { label: "RFI Description", w: w * 0.64 },
-  ];
-  table(out, { x: at.x, y: rfiY + 0.5, columns: rfi, rows: rfiRows(list), sizePt: pt, rowH, headH: rowH * 2 });
+  return bottom;
+}
+
+const rfiColumns = (w: number) => [
+  { label: "GC RFI Number", w: w * 0.18, align: "middle" as const },
+  // SE-011 heads this "SE RFI Number": Schneider Electric's own initials. On an Eastern DataComm set it is EDC's.
+  { label: "EDC RFI Number", w: w * 0.18, align: "middle" as const },
+  { label: "RFI Description", w: w * 0.64 },
+];
+
+/** One run of the Pending RFI Log: rows `from` to `to` in a column at x, its title's line at y. */
+export type RfiChunk = { readonly page: number; readonly x: number; readonly y: number; readonly w: number; readonly from: number; readonly to: number };
+
+/** How far down a page the log may run: clear of the frame and of the hint line at its foot. */
+const RFI_FOOT = 0.4;
+/** Room between the log and its next column: no delta sits between them, as one does between list tables. */
+const RFI_GAP = 0.6;
+
+/**
+ * Where the Pending RFI Log's rows go. It starts under the Revision Log and runs down the page; rows that do not fit
+ * carry on in a column beside it, then on the next Drawing List Page, each run under its own title and header. Amity
+ * (blind test 04, round 2) had 31 spots to confirm and the log ran off the bottom of A03.
+ */
+export function rfiLayout(given: DrawingList, w: number, h: number, pages: number): { readonly chunks: readonly RfiChunk[]; readonly left: number } {
+  const plan = planList(given, w, h, pages);
+  const list = plan.descIn === undefined ? given : { ...given, descIn: plan.descIn };
+  const rows = rfiRows(list);
+  const at = plan.pages.findIndex((page) => page.log);
+  if (at < 0) return { chunks: [], left: rows.length };
+  const log = plan.pages[at]!.log!;
+  const logW = Math.min(Math.max(listTableWidth(list), 10), w - log.x);
+  const pt = SIZES[0]!.pt;
+  const rowH = SIZES[0]!.rowH;
+  const step = lineIn(pt, 1.2);
+  const heightsAt = (colW: number): number[] => {
+    const columns = rfiColumns(colW);
+    return rows.map((row) => rowH + (Math.max(1, ...row.map((value, i) => wrap(value, columns[i]!.w - PAD * 2, pt, false).length)) - 1) * step);
+  };
+  const chunks: RfiChunk[] = [];
+  let page = at;
+  let x = log.x;
+  let colW = logW;
+  let heights = heightsAt(colW);
+  let y = revisionLog([], list, log, logW) + 0.45;
+  let next = 0;
+  while (next < rows.length) {
+    let bottom = y + 0.5 + rowH * 2;
+    const from = next;
+    while (next < rows.length && bottom + heights[next]! <= h - RFI_FOOT) bottom += heights[next++]!;
+    if (next > from) chunks.push({ page, x, y, w: colW, from, to: next });
+    if (next >= rows.length) break;
+    // The next column on this page, a little narrower if it must be, else the top of the next Drawing List Page.
+    const beside = x + colW + RFI_GAP;
+    if (Math.min(logW, w - beside) >= logW * 0.75) {
+      x = beside;
+      colW = Math.min(logW, w - beside);
+    } else if (page + 1 < pages) {
+      page += 1;
+      x = 0;
+      colW = Math.min(logW, w);
+    } else break;
+    heights = heightsAt(colW);
+    y = LOG_TOP;
+  }
+  return { chunks, left: rows.length - next };
+}
+
+function rfiItems(out: FrontItem[], list: DrawingList, chunk: RfiChunk, x0: number, first: boolean): void {
+  const pt = SIZES[0]!.pt;
+  const rowH = SIZES[0]!.rowH;
+  const x = x0 + chunk.x;
+  out.push(text(x, chunk.y + 0.5 - CAPTION_UP, first ? "Pending RFI Log" : "Pending RFI Log (continued)", pt, true));
+  table(out, { x, y: chunk.y + 0.5, columns: rfiColumns(chunk.w), rows: rfiRows(list).slice(chunk.from, chunk.to), sizePt: pt, rowH, headH: rowH * 2 });
 }
 
 function rfiRows(list: DrawingList): string[][] {
   const typed = (list.rfis ?? []).map((rfi) => [rfi.gc, rfi.se, rfi.description]);
   return [...typed, ...Array.from({ length: rfiRowCount(list) - typed.length }, () => ["", "", ""])];
+}
+
+/** "4 Pending RFI rows": the log's rows left off. */
+export function rfiLeftWords(count: number): string {
+  return `${count} Pending RFI row${count === 1 ? "" : "s"}`;
 }
 
 /** The rows left off, Sheets and Attached documents counted apart: an Attached row is not a Sheet. */
@@ -255,6 +327,13 @@ export function drawingListItems(given: DrawingList, x0: number, w: number, h: n
   const list = plan.descIn === undefined ? given : { ...given, descIn: plan.descIn };
   const out: FrontItem[] = [];
   const mine = plan.pages[page];
+  const rfi = rfiLayout(given, w, h, pages);
+  const runs = rfi.chunks.filter((chunk) => chunk.page === page);
+  for (const chunk of runs) rfiItems(out, list, chunk, x0, chunk === rfi.chunks[0]);
+  if (!mine && runs.length > 0) {
+    if (page === pages - 1 && rfi.left > 0) out.push({ kind: "hint", x: x0, y: h - 0.15, text: `${rfiLeftWords(rfi.left)} ${rfi.left === 1 ? "does" : "do"} not fit. Add a Drawing List Page for the rest.`, sizePt: 18 });
+    return out;
+  }
   if (!mine) {
     out.push({ kind: "hint", x: x0, y: 1, text: "The list fits on the Pages before this one. Delete this Page or leave it blank.", sizePt: 18 });
     return out;
@@ -266,12 +345,15 @@ export function drawingListItems(given: DrawingList, x0: number, w: number, h: n
     out.push({ kind: "hint", x: x0, y: bottom + 0.45, text: "No issue yet. Issue the set and revision 0 gets an X for each Page.", sizePt: 18 });
   }
   // The log reads wider than a narrow list, up to the frame's edge.
-  if (mine.log) logItems(out, list, { x: x0 + mine.log.x, y: mine.log.y }, Math.min(Math.max(listTableWidth(list), 10), w - mine.log.x));
+  if (mine.log) revisionLog(out, list, { x: x0 + mine.log.x, y: mine.log.y }, Math.min(Math.max(listTableWidth(list), 10), w - mine.log.x));
   const last = page === pages - 1;
   if (last && (plan.unplaced > 0 || !plan.logPlaced)) {
     const what = plan.unplaced > 0 ? `${leftOverWords(list.rows.slice(list.rows.length - plan.unplaced))} and the Revision Log do not fit.` : "The Revision Log does not fit.";
     const fix = combined ? "Give the Drawing List its own Page." : "Add a Drawing List Page for the rest.";
     out.push({ kind: "hint", x: x0, y: h - 0.15, text: `${what} ${fix}`, sizePt: 18 });
+  } else if (last && rfi.left > 0) {
+    const fix = combined ? "Give the Drawing List its own Page." : "Add a Drawing List Page for the rest.";
+    out.push({ kind: "hint", x: x0, y: h - 0.15, text: `${rfiLeftWords(rfi.left)} ${rfi.left === 1 ? "does" : "do"} not fit. ${fix}`, sizePt: 18 });
   }
   return out;
 }

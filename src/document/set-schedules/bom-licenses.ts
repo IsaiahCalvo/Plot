@@ -7,6 +7,7 @@ import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { deviceBuilding } from "../closet-homes.ts";
 import { isExisting, isOwnerFurnished } from "../device-status.ts";
 import { deviceField } from "../device.ts";
+import { isVerkadaDesk } from "../desk-station.ts";
 
 /**
  * Verkada's cloud licenses, which every Verkada camera, door, intercom and
@@ -214,7 +215,8 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       if (onVerkada.has(device.id)) add(at(LIC.door), device, "", "Access Control");
       // The iPad desk station runs Verkada's Desk Station app, one license each: "One Desk Station license per iPad running
       // the Verkada Desk Station app" (help.verkada.com/command/licensing/manage-your-licenses); Hillsdale's calc, S26-7.
-      if (blockOf(host, device)?.figure === "deskStation") add(at(LIC.desk), device, blockOf(host, device)?.name ?? "DS", "Intercom");
+      // Not a phone of another maker's placed with the same figure (a Nyquist NQ-T1000: blind test 04, round 2 gap 8).
+      if (blockOf(host, device)?.figure === "deskStation" && isVerkadaDesk(device)) add(at(LIC.desk), device, blockOf(host, device)?.name ?? "DS", "Intercom");
       continue;
     }
     // A desk station drawn with a Typical of his own still runs the app: one license, unless the Typical keys LIC-TX itself.

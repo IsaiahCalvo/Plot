@@ -157,9 +157,9 @@ function listRows(document: PlotDocument): string {
   const front = frontOf(document);
   const list = issues.length === 0 ? `<p class="pp-note">No issue yet. Issue the set and the Drawing List marks its revision column.</p>` : issues.map((issue) => row(`Rev ${issue.number}`, stat(`${issue.date} ${issue.description}`.trim()))).join("");
   const over = listOverflow(document);
-  const short = over.sheets > 0 || over.attached > 0 || !over.log;
+  const short = over.sheets > 0 || over.attached > 0 || over.rfis > 0 || !over.log;
   // An Attached row is not a Sheet: "2 Sheets, 1 attached document do not fit."
-  const left = over.words ? `${over.words.replace(/ more /g, " ")} ${over.sheets + over.attached === 1 ? "does" : "do"} not fit on the list.` : "The Revision Log does not fit.";
+  const left = over.words ? `${over.words.replace(/ more /g, " ")} ${over.sheets + over.attached + over.rfis === 1 ? "does" : "do"} not fit on the list.` : "The Revision Log does not fit.";
   const fix = !short ? "" : front.combineLegendAndList
     ? `<p class="pp-note is-warn">${left} Pick Own Page to give the list more room.</p>`
     : `<p class="pp-note is-warn">${left} Add a Page and the list runs on to it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-front-add-list ${canEdit() ? "" : "disabled"}>Add a Drawing List Page</button></div>`;

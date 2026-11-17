@@ -42,6 +42,7 @@ import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
 import { keepsReader, keepsRow } from "../door-kept.ts";
+import { isVerkadaDesk } from "../desk-station.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
@@ -318,7 +319,9 @@ function deskIpad(model: string): { maker: string; part: string; description: st
   return { maker: /^ACCX-TBL/i.test(typed) || /ipad/i.test(typed) ? DESK_IPAD.maker : "", part: typed, description: "Intercom desk station" };
 }
 const DESK_STAND = { maker: "Verkada", part: "ACCX-TBL-STD-1", description: "Stouchi Tablet Stand" };
-const isDeskStation = (host: SetScheduleHost, device: Device): boolean => !typicalOf(host, device) && blockOf(host, device)?.figure === "deskStation";
+// A desk station whose Model names another maker's product (a Nyquist NQ-T1000 phone) is not Verkada's iPad station:
+// it buys no stand and no license, and its row is that product's (desk-station.ts; blind test 04, round 2 gap 8).
+const isDeskStation = (host: SetScheduleHost, device: Device): boolean => !typicalOf(host, device) && blockOf(host, device)?.figure === "deskStation" && isVerkadaDesk(device);
 
 /**
  * The row a typed Model stands for: the part that names the Device, with the drawn part's kind (Somerset: a door
@@ -444,6 +447,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       if (!typical && bucket.devices.every((device) => isDeskStation(host, device))) {
         return { deviceIds: bucket.devices.map((device) => device.id), cells: [bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${bucket.category}: ${deskIpad(bucket.model).description}`, deskIpad(bucket.model).maker, deskIpad(bucket.model).part, String(bucket.devices.length), floorsText(bucket.devices, host)] };
       }
+      // A phone placed as a desk station names its own product ("Nyquist VoIP Staff Phone"), not "no Typical yet".
+      const phone = !typical && bucket.model && bucket.devices.every((device) => blockOf(host, device)?.figure === "deskStation") ? productNamedIn(bucket.model) : null;
+      if (phone) what = `${bucket.category}: ${phone.description}`;
       // A typed model Plot knows takes that product's maker, as its parts row does (Specialty Steel's LENSSPKR8 read Bogen).
       const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker ?? makerOfModel(bucket.model) : undefined;
       // Words typed for the model ("Existing long-range vehicle tag reader") name another product, not the row's maker's:
