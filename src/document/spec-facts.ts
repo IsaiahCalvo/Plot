@@ -80,8 +80,10 @@ function hasCable(device: Device, typical: Typical | null): boolean {
  * (a cabinet, a backboard, a weatherproof box) is the box the device is in.
  */
 // A cellular antenna mounts on its own bracket or through the tile with its own nut, and takes only its coax: no box
-// (Mantua, hub job 117: ANT-1-01/02 asked for a back box and a voltage).
-const HOUSED = new Set(["lock", "exitDevice", "rack", "donorAntenna", "serverAntenna"]);
+// (Mantua, hub job 117: ANT-1-01/02 asked for a back box and a voltage). A coax splitter or tap is in-line on the
+// trunk above the ceiling, held by its own flange tabs: no box either (Demarest ERCES, hub job 174: Wilson's 781001
+// splitters S1 to S5 asked for one; EDC's Black Horse Pike details draw their taps with none).
+const HOUSED = new Set(["lock", "exitDevice", "rack", "donorAntenna", "serverAntenna", "splitter"]);
 
 /** The cables that leave the device for the field: a code, and not a cord or a wire inside a cabinet. */
 function fieldCables(spec: TypicalSpec): TypicalSpec["cables"] {

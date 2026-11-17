@@ -4,6 +4,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { boosterJob, coaxRows, type Ok } from "./rebuild-gaps-169-job.ts";
+import { readPlot } from "../src/document/plot-store.ts";
+import { legendRows } from "../src/document/front-data.ts";
+import { missingFacts } from "../src/document/spec-facts.ts";
+import type { PlotDocument } from "../src/document/model.ts";
 
 const FIXTURES = path.join(import.meta.dirname, "fixtures", "erces-174");
 
@@ -20,6 +24,26 @@ async function addSplitter(ok: Ok, root: string): Promise<void> {
 async function feeds(ok: Ok): Promise<Record<string, string>> {
   return Object.fromEntries((await coaxRows(ok)).filter((row) => !/^WP-/.test(row.From ?? "")).map((row) => [row.From, row.To]));
 }
+
+describe("an ERCES job's Legend words (hub job 174 gap 3)", () => {
+  it("names a public safety BDA and a splitter for what they are, not a cell signal amplifier and a clock repeater", async () => {
+    await boosterJob(async (ok, root) => {
+      await addSplitter(ok, root);
+      const file = path.join(root, "M6.json");
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(path.join(FIXTURES, "head.json"), "utf8")), code: "M6" }));
+      await ok("typical", "new", "B", "--kind", "misc", "--wiring", file);
+      await ok("block", "add", "B", "--name", "PSB", "--figure", "equipment", "--prefix", "PSB", "--category", "Cellular", "--typical", "M6");
+      await ok("device", "add", "B", "--block", "BDA", "--sheet", "B01", "--at", "2,2");
+      await ok("device", "add", "B", "--block", "PSB", "--sheet", "B01", "--at", "2,6");
+      await ok("device", "add", "B", "--block", "SPL", "--sheet", "B01", "--at", "4,2");
+      const d = readPlot(path.join(root, "B", "B.plt")).document as PlotDocument;
+      const names = new Map(legendRows(d as never).map((row) => [d.stencil.blocks.find((b) => b.id === row.blockId)?.name, row.name.toLowerCase()]));
+      expect(names.get("PSB")).toBe("public safety bi-directional amplifier");
+      expect(names.get("SPL")).toBe("coax splitter");
+      expect(names.get("BDA")).toBe("cell signal amplifier");
+    });
+  });
+});
 
 describe("splitter Devices branch a booster's coax trunk (hub job 174 gap 4)", () => {
   it("feeds the first splitter from the head end, the next from its outputs, and each leg from the nearest free output", async () => {
@@ -54,6 +78,18 @@ describe("splitter Devices branch a booster's coax trunk (hub job 174 gap 4)", (
       expect(to["SPL-1-01"]).toBe("WP-1-01 INSIDE 1");
       expect(Object.values(to).filter((cell) => /^SPL-1-01 OUTPUT [12]$/.test(cell ?? ""))).toHaveLength(2);
       expect(Object.values(to)).toContain("SPL-1-01 OUTPUT, needs a bigger splitter (2 outputs)");
+    });
+  });
+});
+
+describe("a coax splitter Device asks for no back box (hub job 174 gap 5)", () => {
+  it("leaves Wilson's 2-way splitter off the back box list: it hangs in-line on its own tabs", async () => {
+    await boosterJob(async (ok, root) => {
+      await addSplitter(ok, root);
+      await ok("device", "add", "B", "--block", "SPL", "--sheet", "B01", "--at", "4,2");
+      const d = readPlot(path.join(root, "B", "B.plt")).document as PlotDocument;
+      const spl = d.devices.find((device) => device.name === "SPL-1-01")!;
+      expect(missingFacts(d as never, spl)).not.toContain("backBox");
     });
   });
 });
