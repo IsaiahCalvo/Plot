@@ -108,3 +108,21 @@ describe("a coax splitter Device asks for no back box (hub job 174 gap 5)", () =
     });
   });
 });
+
+describe("plan note 1 on a coax trunk (hub job 174 gap 6; job 169 gap 2's hand edit)", () => {
+  it("says the coax runs as a trunk, not 'home run each cable', on a plan of trunk Devices only", async () => {
+    await boosterJob(async (ok, root) => {
+      await addSplitter(ok, root);
+      await ok("sheet", "add", "B", "--section", "B", "--name", "Second", "--floor", "1");
+      await ok("device", "add", "B", "--block", "BDA", "--sheet", "B02", "--at", "2,2");
+      await ok("device", "add", "B", "--block", "SPL", "--sheet", "B01", "--at", "4,2");
+      await ok("device", "add", "B", "--block", "ANT", "--sheet", "B01", "--at", "8,2");
+      await ok("device", "add", "B", "--block", "END", "--sheet", "B01", "--at", "12,2", "--at", "4,6");
+      const first = async (sheet: string) => (await ok("sheet", "notes", "B", sheet, "--list")).notes[0];
+      expect((await first("B01")).prints).toMatch(/^The coax runs from the head end as a trunk/);
+      // The head end's own plan keeps the home run note: its cables start in its closet.
+      const head = await first("B02");
+      expect(head.prints ?? head.text).toMatch(/^Home run each cable/);
+    });
+  });
+});
