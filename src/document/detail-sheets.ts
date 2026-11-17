@@ -1,3 +1,4 @@
+import { withFeedingAmps, withHeadEndAmps } from "./paging-head-amps.ts";
 import { withJobWords } from "./typical-job-words.ts";
 import { withScheduledLock } from "./lock-scheduled.ts";
 import { withFarRadioHome } from "./radio-far-detail.ts";
@@ -333,7 +334,7 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
  * same (NWR7, blind test 05 round 4 gap 3: it listed the zone words a tie-in V01 does not print).
  */
 export function typicalAsPrinted(host: Pick<DetailHost, "typicals" | "devices" | "sections">, typical: Typical): Typical {
-  return withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, typical))))));
+  return withFeedingAmps(host, withHeadEndAmps(host, withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, typical))))))));
 }
 
 /** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */

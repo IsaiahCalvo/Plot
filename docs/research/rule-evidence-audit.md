@@ -320,3 +320,18 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Question | Evidence both ways |
 | --- | --- |
 | Should a panel on the closet's own floor, whose Location names another room, hang outside the closet by itself? | EDC's Lopatcong AC42 above the office ceiling says yes. River Edge (gap 6, `test/closet-none.test.ts`) keeps a "Main Lobby" panel on the closet's floor in the closet until `device set --closet none`. Default kept: the closet's, unless sent to no closet. |
+
+## Settled 2026-11-17 (KAL-805, blind tests 04 and 05 round 5)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The sample speakers on a speaker detail | **Changed: when every speaker on the Typical takes one tap, every sample speaker prints that tap.** Mixed taps keep the library's example | NWR7's AV and Paging Schedule set all 24 speakers to 1 W @ 70 V; V01's third sample speaker read 2 W (round 5 gap 3). The detail must not tell an installer another tap than the schedule. |
+| An MC typed LENSBELLWM | **Changed: no Typical, so no Z01 master clock detail; one CAT 6 (A1); lists as "Sapling, Wall Mount Bell Controller, LENSBELLWM"** | Amity's paging quote (2025-05-27) sells "ASAPLING Wall Mount Bell Controller" with no model; EDC's answer lists "Wall Mount Bell Controller, Quantity 1 - LENSBELL WM" with the head end and draws no detail (PAGING Bethany p3). Plot printed the SMA 3000 900 MHz master clock (round 5 gap 1). |
+| The head end's drawn amplifier when AMP Devices replace it | **Changed: the printed V17 draws the AMPs' model in the amplifier's space, and in the spare when its closet has two. An amplifier detail (V18) prints its bought model's own watts and cabinet board, and a speaker detail's far amplifier is the model that feeds its zone** | Amity sells two NQ-A4120 a school (PAGING Bethany p3, "Amps, Quantity 2 - LENSNQA4120"); the BOM already bought only those, and they ride in the head end's cabinet (bom-cabinets.ts). V02 drew an NQ-A4060-G2 (round 5 gap 2). |
+| The one more LENSUPS1500 (`gear add UPSE`) on the BOM | **Changed: System Paging, not Network** | EDC lists "UPS (Battery Backups), Quantity 2 - LENSUPS1500" with the Nyquist gear (PAGING Bethany p3). |
+
+### Owner's call (KAL-805)
+
+| Question | Evidence both ways |
+| --- | --- |
+| The Nyquist head end's wall cabinet: Middle Atlantic MA-EWR-10-17SD (10U) or SBX-7 (7U)? | Amity's sale and EDC's answer name LENSNQMASBX7, "MA SBX7 Wall Mount Cabinet" (PAGING Bethany p3). Middle Atlantic's SBX-7 sheet: 7 spaces, 15.5 H x 22.3 W x 17 D in, locking door. EDC's ClickUp paging quotes (paging-design.md 0), CPC High Point (hub job 23) and Rumson (hub job 145) name the MA-EWR-10-17SD. V17's drawn stack (switch, two shelves, vent, two 2U amplifiers) is 8U, more than the SBX-7 holds. Default kept: MA-EWR-10-17SD. Say if a LENS-bundled Nyquist sale should take the SBX-7. |

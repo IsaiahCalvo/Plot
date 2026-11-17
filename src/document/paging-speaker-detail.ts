@@ -8,6 +8,7 @@ import { typicalWiring } from "./typical-gen-input.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { Typical } from "./typicals.ts";
 import { wattsText } from "./systems/tap-text.ts";
+import { withAmpModelWords } from "./systems/amp-words.ts";
 
 /**
  * A paging speaker's detail as this job prints it (KAL-737, blind test 05 round 3 gap 2, NWR7):
@@ -89,7 +90,7 @@ export function withPagingSpeakerJob(host: Host, typical: Typical): Typical {
   const key = `${swap ? number : ""}|${tieIn ? "tie-in" : ""}|${tap ? `${tap.watts}@${tap.lineV}` : ""}`;
   const was = memo.get(typical);
   if (was?.key === key) return was.out;
-  const parts = swap ? typical.parts.map((part) => (part === lead ? { ...part, partNumber: number! } : part)) : typical.parts;
+  const parts = swap ? typical.parts.map((part) => (part === lead ? { ...part, partNumber: number!, description: withAmpModelWords(part.description, lead.partNumber.trim(), number!) } : part)) : typical.parts;
   // The drawn speaker names the bought model too, so `typical show` reads one model (NWR7, blind test 05 round 4 gap 3).
   const drawn = tieIn ?? wiring;
   const tapped = tap && drawn ? withJobTap(drawn, tap) : drawn;
@@ -110,11 +111,20 @@ function withLeadModel(spec: TypicalSpec, was: string, now: string): TypicalSpec
   const lead = [...keyNumbers(spec)].find(([, key]) => key === 1)?.[0];
   const part = spec.parts.find((one) => one.id === lead);
   if (!part || !was || !(part.productId ?? "").includes(was)) return spec;
-  const renamed = (text: string | undefined) => text?.split(was).join(now);
+  // An amplifier's watts follow its model too (Amity V03, blind test 04 round 5 gap 2).
+  const renamed = (text: string | undefined) => (text === undefined ? undefined : withAmpModelWords(text, was, now));
   const next = { productId: renamed(part.productId)! };
   // The loop's other speakers draw the same product under the lead's key number.
   const same = (one: (typeof spec.parts)[number]) => one === part || one.productId === part.productId;
-  return { ...spec, parts: spec.parts.map((one) => (same(one) ? { ...one, productId: next.productId, ...(one.keyText ? { keyText: renamed(one.keyText) } : {}), ...(one.nameLines ? { nameLines: one.nameLines.map((line) => renamed(line)!) } : {}) } : one)) };
+  const ids = new Set(spec.parts.filter(same).map((one) => one.id));
+  // A cabinet's board names it as well: V18's "NQ-A4060-G2" board under an NQ-A4120-G2 key.
+  const context = spec.context as { views?: { layout?: { part?: string; words: string; w: number; h: number }[][] }[] };
+  const views = context.views?.map((view) => (!view.layout ? view : { ...view, layout: view.layout.map((row) => row.map((cell) => (cell.part && ids.has(cell.part) ? { ...cell, words: renamed(cell.words)! } : cell))) }));
+  return {
+    ...spec,
+    ...(views ? { context: { ...spec.context, views } as TypicalSpec["context"] } : {}),
+    parts: spec.parts.map((one) => (same(one) ? { ...one, productId: next.productId, ...(one.keyText ? { keyText: renamed(one.keyText) } : {}), ...(one.nameLines ? { nameLines: one.nameLines.map((line) => renamed(line)!) } : {}) } : one)),
+  };
 }
 
 type JobTap = { readonly watts: number; readonly lineV: 70 | 25 };
