@@ -294,7 +294,7 @@ export function pathwayScene(
   const named = (sheet.shapes ?? []).flatMap((shape) => {
     const g = shape.geom;
     if (g.kind !== "callout" || isLayerHidden(sheet.layerStates, shape.layerId)) return [];
-    return [{ words: g.text.trim().toUpperCase(), tips: [g.tip, ...(g.measure ? [g.measure] : [])] }];
+    return [{ words: g.text.trim().toUpperCase(), tips: [g.tip, ...(g.measure ? [g.measure] : []), ...(g.more ?? []).map((leader) => leader.tip)] }];
   });
   const risers = (sheet.shapes ?? []).flatMap((shape) => {
     const g = shape.geom;

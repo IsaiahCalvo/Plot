@@ -89,6 +89,8 @@ const ALL = [
   "setDeviceStatus",
   // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.
   "setLayerPrint", "isolateLayers", "unisolateLayers",
+  // Saved Layer sets (AutoCAD's Layer States), from the Layers panel's Layer sets menu. plot act only.
+  "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk",
   // Curve fillet: every corner of a Polyline, and a Circle tangent to two or three Shapes.
   "filletPolyline", "chamferPolyline", "drawTangentCircle",
   // Legend symbols panel: one Block in the Line set or EDC colors (Isaiah, 2026-10-20). plot act only.

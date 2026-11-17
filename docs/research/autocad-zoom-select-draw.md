@@ -209,6 +209,12 @@ Getting Started: click an empty location, move right or left, click again — th
 
 - [https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-Core/files/GUID-C20C24AD-81F5-4E4A-A414-B1A2BC71E041.htm](https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-Core/files/GUID-C20C24AD-81F5-4E4A-A414-B1A2BC71E041.htm)
 
+### Plot's QSELECT and OVERKILL on Blocks (KAL-749)
+
+- **Quick Select** (QSELECT) picks Blocks by Status, Category, Typical, Closet (home run), Floor, Location and Mount height, as well as Layer and Block. Equals and Not equal to offer only the values the job holds; Is empty and Is not empty find the gaps. "Closet is empty" finds the Blocks with no home run. Logic: `src/document/device-filter.ts`.
+- **Delete duplicates** (OVERKILL) also finds doubled Blocks: the same Block, with the same Status, on one spot of one Page, centres under 1/16" apart. A plan pasted twice is the usual cause, and each copy would be a row in the Schedules and the BOM. Different Blocks on one spot (a reader and a REX, a camera pair) stay. It keeps the copy with the most typed in, else the first placed, and deletes the extras in one step. Logic: `src/document/device-doubles.ts`. Issue checks do not flag doubles yet.
+- Walk: `scripts/qselect-doubles-walk.mjs`.
+
 ---
 
 ## 3–4. Draw and edit catalog
@@ -467,3 +473,14 @@ AutoCAD 2026 Help unless noted.
 - OFFSET, RECTANG: 2025 AutoCAD LT Help (same Autodesk command pages)
 - About Creating Leaders: https://help.autodesk.com/cloudhelp/2027/ENU/AutoCAD-Core/files/GUID-8E2FF7CD-1DF9-49F8-AA10-A614C7E63F68.htm
 - Getting Started — Properties / Annotate: URLs inline above
+
+## Line styles with letters (2026-11-17, KAL-749)
+
+AutoCAD's lettered linetypes mark a run's kind in the line itself, as —C—
+for cable and —FO— for fibre. In Plot, pick a Line or Polyline and type
+up to 8 letters in Style › Letters. The line breaks about every 2 in of
+paper and the letters sit in each gap, 8 pt Helvetica in the line's
+colour. They turn with the line but never read upside down, and they never
+sit across a corner. A leg too short for them stays whole. The desk and
+print lay them out from one place (`src/document/letter-line.ts`), so the
+sheet matches the screen. Clear the field to go back to a plain line.

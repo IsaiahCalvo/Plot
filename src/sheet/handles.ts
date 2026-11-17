@@ -1,7 +1,7 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
 import { quietRoundVertices, quietSide } from "../document/round-grips.ts";
-import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
+import { vertexMidpoints, vertexRunLength, vertexSpec } from "../document/vertex-edit.ts";
 import { armPx, kitFactor, kitFrame, kitTier, padBasePx, pinPoint, type Pin } from "./handle-kit.ts";
 
 /**
@@ -244,11 +244,12 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
   const spec = vertexSpec(geom);
   // A Dimension has no box to scale: its ends are the only grips it has.
   if (spec && (input.boxMode !== true || geom.kind === "dimension")) {
-    const gripped = spec.fixedLast ? spec.points.slice(0, -1) : spec.points;
+    // The run's fixed end (a Callout's box end) has no grip; a Callout's extra arrow tips after it do.
+    const fixed = spec.fixedLast ? vertexRunLength(spec) - 1 : -1;
     // A Polyline's rounded corner keeps AutoCAD's three arc grips, not one per step.
     const quiet = geom.kind === "polyline" ? quietRoundVertices(spec.points, spec.closed) : new Set<number>();
-    const grips: Handle[] = gripped.flatMap((point, index) =>
-      quiet.has(index) ? [] : [{ id: `v${index}` as HandleId, shape: "vertex" as HandleShape, xIn: point.xIn, yIn: point.yIn }],
+    const grips: Handle[] = spec.points.flatMap((point, index) =>
+      quiet.has(index) || index === fixed ? [] : [{ id: `v${index}` as HandleId, shape: "vertex" as HandleShape, xIn: point.xIn, yIn: point.yIn }],
     );
     const sides = vertexMidpoints(spec).filter((mid) => !quietSide(quiet, mid.after, spec.points.length));
     const ghosts: Handle[] = sides.map((mid) => ({

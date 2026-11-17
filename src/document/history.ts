@@ -386,6 +386,11 @@ const LABELS: Record<string, string | null> = {
   moveItemsToLayer: "Move to another Layer",
   isolateLayers: "Isolate Layers",
   unisolateLayers: "Unisolate Layers",
+  saveLayerSet: "Save a Layer set",
+  applyLayerSet: "Apply a Layer set",
+  renameLayerSet: "Rename a Layer set",
+  deleteLayerSet: "Delete a Layer set",
+  keepLayerWalk: "Keep the Layer Walk",
 
   // Underlay and scale.
   placeUnderlay: "Place Underlay",
@@ -453,7 +458,7 @@ const LABELS: Record<string, string | null> = {
 /** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */
 const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"]["verb"], string> = {
   move: "Move", copy: "Copy", stretch: "Stretch", lengthen: "Lengthen", matchProps: "Match properties", overkill: "Delete duplicates", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
-  align: "Align", match: "Line up", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste",
+  align: "Align", match: "Line up", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste", pathArray: "Path array",
 };
 
 /** A plain-English name for the step, or `null` when it is not a step at all. */
@@ -616,6 +621,8 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     if (action.op.op === "insert") return "Add point";
     if (action.op.op === "remove") return "Delete point";
     if (action.op.op === "clear") return "Straighten";
+    if (action.op.op === "addArrow") return "Add arrow";
+    if (action.op.op === "removeArrow") return "Remove arrow";
     return label;
   }
   if (action.type === "editWalls") {

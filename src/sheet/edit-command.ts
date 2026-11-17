@@ -16,6 +16,7 @@ import { repaintEditBar } from "./edit-bar.ts";
 import { planFor, targetPoint } from "./edit-commit.ts";
 import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay, shapePath } from "./edit-preview.ts";
 import { gapCut } from "../document/edit-divide.ts";
+import { paintPathArray } from "./path-array-ui.ts";
 import { lassoSvg } from "./select-options.ts";
 import { translation, twoPointMatch, type Placement } from "../document/edit-transform.ts";
 import { anyLocked, editableItems, offsetPreset } from "./edit-pick.ts";
@@ -127,6 +128,10 @@ export function paintPreview(): void {
     paintEditOverlay(overlay, "", lassoSvg(s, zoom), zoom);
     return;
   }
+  if (s.tool === "patharray" && !s.picking) {
+    paintPathArray(desk);
+    return;
+  }
   if (s.picking || !base) {
     paintEditOverlay(overlay, "", tracking, zoom);
     return;
@@ -216,6 +221,10 @@ export function finishPicking(): void {
     say("Pick at least one Annotation or Block first");
     return;
   }
+  if (s.tool === "patharray" && !items.some((item) => item.kind === "device")) {
+    say("Pick a Block to place along the path");
+    return;
+  }
   s.picking = false;
   if (s.tool === "join") {
     sendVerb({ verb: "join", items }, "Joined");
@@ -259,6 +268,10 @@ export function syncEditCommand(next: EditDesk, tool: string): void {
       // Stretch needs the crossing round the points to move: it always asks for one, from a clean pick.
       editSession()!.picking = true;
       queueMicrotask(() => setPicks([]));
+    }
+    if (tool === "patharray" && preselected && !currentItems().some((item) => item.kind === "device")) {
+      // Path array places Blocks: a pick of Annotations alone asks for a Block first.
+      editSession()!.picking = true;
     }
     if (needsPick && preselected && (tool === "join" || tool === "explode")) {
       const s = editSession()!;

@@ -11,7 +11,7 @@ import type { Sheet } from "./sheet.ts";
  */
 export type ShapeStyleEdit = {
   readonly fill?: FillStyleInput;
-  readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[]; readonly opacity?: number };
+  readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[]; readonly opacity?: number; readonly letters?: string };
 };
 
 function withFill(shape: Shape, fill: FillStyle): Shape {
@@ -29,8 +29,9 @@ function withFill(shape: Shape, fill: FillStyle): Shape {
 function withStroke(stroke: StrokeStyle, edit: NonNullable<ShapeStyleEdit["stroke"]>): StrokeStyle {
   const color = edit.color !== undefined ? requireHex(edit.color, "outline color") : stroke.color;
   const opacity = edit.opacity !== undefined ? requireOpacity(edit.opacity) : stroke.opacity;
-  const { opacity: _old, ...rest } = stroke;
-  return defaultStroke({ ...rest, ...(edit.weightIn !== undefined ? { weightIn: edit.weightIn } : {}), ...(edit.dash ? { dash: [...edit.dash] } : {}), color, ...(opacity !== undefined ? { opacity } : {}) });
+  const { opacity: _old, letters: oldLetters, ...rest } = stroke;
+  const letters = edit.letters !== undefined ? edit.letters : oldLetters;
+  return defaultStroke({ ...rest, ...(edit.weightIn !== undefined ? { weightIn: edit.weightIn } : {}), ...(edit.dash ? { dash: [...edit.dash] } : {}), color, ...(opacity !== undefined ? { opacity } : {}), ...(letters ? { letters } : {}) });
 }
 
 export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: ShapeStyleEdit): Sheet {

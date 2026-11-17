@@ -23,6 +23,7 @@ import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { parseLayerIsolation } from "./layer-isolate.ts";
+import { parseLayerSets, type LayerSet } from "./layer-sets.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
 import { applyCurveAction, type CurveAction } from "./curve-actions.ts";
 import { defaultLicenseYears, LICENSE_YEARS, licenseYearsOf, savedLicenseYears, type LicenseYears } from "./set-schedules/license-years.ts";
@@ -492,6 +493,8 @@ export type PlotDocument = {
   readonly devices: readonly Device[];
   readonly deviceDeleteMode: DeviceDeleteMode;
   readonly layers: readonly Layer[];
+  /** Saved Layer sets (layer-sets.ts). Absent in a job from before them. */
+  readonly layerSets?: readonly LayerSet[];
   readonly groups: readonly Group[];
   readonly selection: PlotSelection;
   readonly duplicateBringDevices: boolean;
@@ -2954,7 +2957,7 @@ function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument
   return shape(synced) === shape(after) ? after : synced;
 }
 
-const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align", "match"]);
+const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "pathArray", "paste", "align", "match"]);
 
 /**
  * The edits that put a Device, Shape or Marker somewhere, and how the frame
@@ -4356,6 +4359,11 @@ function applyActionCore(input: {
     case "setLayerPrint":
     case "isolateLayers":
     case "unisolateLayers":
+    case "saveLayerSet":
+    case "applyLayerSet":
+    case "renameLayerSet":
+    case "deleteLayerSet":
+    case "keepLayerWalk":
     case "moveItemsToLayer": {
       const changed = wrapSelectError(() => applyLayerAction(document, action));
       // Isolate from the Layers panel, or a move to a hidden Layer, can hide what is picked: the pick goes with it.
@@ -4944,6 +4952,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.licensesOff === true ? { licensesOff: true as const } : {}),
     ...(isRecord(raw.licenseEdits) ? { licenseEdits: Object.fromEntries(Object.entries(raw.licenseEdits).flatMap(([part, edit]) => (isRecord(edit) ? [[part, { ...(typeof edit.qty === "number" && Number.isInteger(edit.qty) && edit.qty >= 0 ? { qty: edit.qty } : {}), ...(typeof edit.part === "string" && edit.part.trim() ? { part: edit.part.trim() } : {}) }]] : []))) } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
+    ...((sets) => (sets.length > 0 ? { layerSets: sets } : {}))(parseLayerSets(raw.layerSets)),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
     ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.

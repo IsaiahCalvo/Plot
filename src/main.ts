@@ -1,6 +1,7 @@
 import { frontOf } from "./document/front-matter.ts";
 import { rehomedWords } from "./document/closet-homes.ts";
 import { pointPromptActive } from "./sheet/snap-override.ts";
+import { installPlanLineSnap } from "./sheet/underlay-vector-cache.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
@@ -8573,6 +8574,8 @@ bindScrollAreas();
 // The plan's words for Zone tags (plan-text-read.ts): read with the app's own
 // pdf.js, and paint again once a plan's words are in, so a tag steps off the label.
 usePdfjs(async () => (await import("./sheet/pdfjs.ts")).pdfjs as unknown as PdfjsLike);
+// Snap to the floor plan's own lines (underlay-vectors.ts): a PDF plan's vectors, read once per page.
+installPlanLineSnap();
 // A scanned plan has no text layer: its words are found as ink in its pixels (plan-ink-words.ts), read off the main paint.
 usePicturePixels(async (mimeType, bytes) => (await import("./sheet/picture-pixels-browser.ts")).browserPicturePixels(mimeType, bytes));
 onPlanTextRead(() => {

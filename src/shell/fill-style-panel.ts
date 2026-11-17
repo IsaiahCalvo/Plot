@@ -1,6 +1,7 @@
 import { canFill, fillOf, fillWord, type FillStyle } from "../document/fill-style.ts";
 import { HATCH_PATTERNS } from "../document/hatch.ts";
 import type { Shape, StrokeStyle } from "../document/shapes.ts";
+import { LETTERS_MAX, letterPath } from "../document/letter-line.ts";
 import { hatchPreviewSvg } from "./fill-type-menu.ts";
 import { ppKit } from "./selection-panel.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
@@ -83,7 +84,18 @@ export function fillRowsFor(fills: readonly FillStyle[], target: string, off: st
 /** Outline: color and weight on one line, dash under it, for every picked shape. */
 export function outlineRowHtml(shapes: readonly Shape[]): string {
   if (shapes.length === 0) return "";
-  return outlineRowFor(shapes.map((shape) => shape.stroke), `data-fs-ids="${ppKit.esc(shapes.map((shape) => shape.id).join(","))}"`, ppKit.canEdit() ? "" : "disabled");
+  const target = `data-fs-ids="${ppKit.esc(shapes.map((shape) => shape.id).join(","))}"`;
+  const off = ppKit.canEdit() ? "" : "disabled";
+  const outline = outlineRowFor(shapes.map((shape) => shape.stroke), target, off);
+  return shapes.every((shape) => letterPath(shape)) ? `${outline}${lettersRowHtml(shapes, target, off)}` : outline;
+}
+
+/** Letters set into a line, as —C— marks a cable run (letter-line.ts). Empty is a plain line. */
+function lettersRowHtml(shapes: readonly Shape[], target: string, off: string): string {
+  const now = common(shapes.map((shape) => shape.stroke.letters ?? ""));
+  const value = now ?? "";
+  const field = `<label class="pp-input"><input type="text" data-kind="text" spellcheck="false" autocomplete="off" maxlength="${LETTERS_MAX}" data-fs-letters ${target} value="${ppKit.esc(value)}" data-pp-was="${ppKit.esc(value)}" placeholder="${now === null ? "Mixed" : "None, or C, FO"}" aria-label="Letters in the line" ${off ? "readonly" : ""} /></label>`;
+  return ppKit.row("Letters", field);
 }
 
 export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, off: string): string {
