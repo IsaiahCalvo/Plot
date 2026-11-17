@@ -1,12 +1,14 @@
 import { MASTER_ABBREVIATIONS } from "./abbreviations.ts";
 import { editShapeTextOn } from "./draw.ts";
 import { requireShape } from "./edit-shared.ts";
+import { orderByPosition } from "./renumber.ts";
 import type { Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
- * One of AutoCAD's Express text tools for Text boxes and Callouts (KAL-749, from the Open CAD Studio study):
- * TCASE changes the case of the words. It is a single edit, so one Undo brings every box back.
+ * Two of AutoCAD's Express text tools for Text boxes and Callouts (KAL-749, from the Open CAD Studio study):
+ * TCASE changes the case of the words, and TCOUNT numbers the picked boxes 1, 2, 3 in reading order or the
+ * order you picked them. Either one is a single edit, so one Undo brings every box back.
  */
 
 export type TextCase = "upper" | "lower" | "title" | "sentence";
@@ -95,3 +97,66 @@ export function textCaseOn(sheet: Sheet, shapeIds: readonly string[], to: TextCa
   return next;
 }
 
+/** Where TCOUNT puts each number: in place of the words, in front of them, or behind them. */
+export type CountPlace = "replace" | "front" | "behind";
+/** The order the boxes take their numbers: left to right then down, top to bottom then right, or as picked. */
+export type CountOrder = "rows" | "columns" | "pick";
+
+export type TextCountOptions = {
+  readonly start: number;
+  readonly step: number;
+  readonly place: CountPlace;
+  /** Words around each number, as "RM " and "A" make RM 101A. */
+  readonly prefix?: string;
+  readonly suffix?: string;
+  /** Pad every number to this many figures with leading zeros (01, 02). */
+  readonly digits?: number;
+};
+
+export function requireCountOptions(options: TextCountOptions): TextCountOptions {
+  if (!Number.isInteger(options.start) || !Number.isInteger(options.step)) throw new Error("Type whole numbers for Start and Step");
+  if (options.step === 0) throw new Error("Step can't be 0. Type 1 to count up");
+  if (!["replace", "front", "behind"].includes(options.place)) throw new Error("Pick where the number goes");
+  const digits = options.digits ?? 0;
+  if (!Number.isInteger(digits) || digits < 0 || digits > 6) throw new Error("Pad the number to 6 figures or fewer");
+  return options;
+}
+
+/** The label the box at `index` (0 first) gets: prefix, number, suffix. */
+export function countLabel(index: number, options: TextCountOptions): string {
+  const value = options.start + index * options.step;
+  const figures = String(Math.abs(value)).padStart(options.digits ?? 0, "0");
+  return `${options.prefix ?? ""}${value < 0 ? "-" : ""}${figures}${options.suffix ?? ""}`;
+}
+
+/** The box's words once its number is in. */
+export function countedText(text: string, index: number, options: TextCountOptions): string {
+  const label = countLabel(index, options);
+  const words = text.trim();
+  if (options.place === "replace" || words === "") return label;
+  return options.place === "front" ? `${label} ${words}` : `${words} ${label}`;
+}
+
+/** The boxes in counting order. `pick` keeps the order given; rows and columns read their middles like Renumber. */
+export function orderWordShapes(shapes: readonly Shape[], order: CountOrder): string[] {
+  const boxes = shapes.filter(hasWords).flatMap((shape) => {
+    const geom = shape.geom;
+    if (geom.kind !== "text" && geom.kind !== "callout") return [];
+    return [{ id: shape.id, xIn: geom.origin.xIn + geom.widthIn / 2, yIn: geom.origin.yIn + geom.heightIn / 2, h: geom.heightIn }];
+  });
+  if (order === "pick") return boxes.map((box) => box.id);
+  const heights = boxes.map((box) => box.h).sort((a, b) => a - b);
+  // Boxes whose middles sit within most of a box's height share a row, as Renumber bands Blocks.
+  const band = Math.max(0.05, (heights[Math.floor(heights.length / 2)] ?? 0.2) * 0.75);
+  return orderByPosition(boxes, order, band);
+}
+
+/** TCOUNT: number the boxes in the order given. Anything that isn't a Text box or a Callout is skipped. */
+export function textCountOn(sheet: Sheet, shapeIds: readonly string[], options: TextCountOptions): Sheet {
+  const clean = requireCountOptions(options);
+  let next = sheet;
+  requireWordShapes(sheet, shapeIds).forEach((shape, index) => {
+    next = editShapeTextOn(next, { shapeId: shape.id, text: countedText(wordsOf(shape), index, clean) });
+  });
+  return next;
+}

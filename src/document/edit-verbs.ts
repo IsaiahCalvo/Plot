@@ -11,7 +11,7 @@ import { lengthenShapeOn, type LengthenMode } from "./edit-lengthen.ts";
 import { matchPropsOn } from "./edit-matchprop.ts";
 import { overkillOn, type OverkillOptions } from "./edit-overkill.ts";
 import { stretchPicks } from "./edit-stretch.ts";
-import { textCaseOn, type TextCase } from "./text-tools.ts";
+import { textCaseOn, textCountOn, type TextCase, type TextCountOptions } from "./text-tools.ts";
 import { explodeShapesOn, joinShapesOn } from "./edit-path.ts";
 import { picksOn, pickItemsOf, refuseLockedPicks, requirePicks, requireShape, type EditPicks } from "./edit-shared.ts";
 import {
@@ -64,7 +64,9 @@ export type EditVerb =
   | { readonly verb: "pathArray"; readonly items: readonly PickItem[]; readonly path: PathRef; readonly count?: number; readonly spacingIn?: number; readonly ends?: PathEnds; readonly reverse?: boolean; readonly blockId?: string }
   | { readonly verb: "paste"; readonly clip: Clip; readonly dxIn: number; readonly dyIn: number; readonly duplicate?: true }
   /** AutoCAD's TCASE on the picked Text boxes and Callouts (text-tools.ts). */
-  | { readonly verb: "textCase"; readonly items: readonly PickItem[]; readonly to: TextCase };
+  | { readonly verb: "textCase"; readonly items: readonly PickItem[]; readonly to: TextCase }
+  /** AutoCAD's TCOUNT: the picked Text boxes and Callouts numbered in the order of `items` (text-tools.ts). */
+  | { readonly verb: "textCount"; readonly items: readonly PickItem[]; readonly options: TextCountOptions };
 
 export type EditVerbName = EditVerb["verb"];
 
@@ -74,7 +76,7 @@ type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; lay
 
 const WORD: Readonly<Record<EditVerbName, string>> = {
   move: "move", copy: "copy", stretch: "stretch", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
-  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste", pathArray: "place along a path", textCase: "change the case of",
+  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste", pathArray: "place along a path", textCase: "change the case of", textCount: "number",
 };
 
 function outcome(result: EditResult): EditOutcome {
@@ -130,11 +132,11 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     // A Block from the Template: new Devices at every spot, nothing picked to move.
     return outcome(pathArrayOn({ sheet: ctx.sheet, devices: ctx.devices, stencil: ctx.stencil, path: edit.path, options: edit, blockId: edit.blockId }));
   }
-  if (edit.verb === "textCase") {
+  if (edit.verb === "textCase" || edit.verb === "textCount") {
     const ids = edit.items.filter((item) => item.kind === "shape").map((item) => item.id);
     const shapes = picksOn(ctx.sheet, ctx.devices, edit.items).shapes;
     refuseLockedPicks(ctx.sheet, ctx.layers, { shapes, devices: [] }, verb);
-    const sheet = textCaseOn(ctx.sheet, ids, edit.to);
+    const sheet = edit.verb === "textCase" ? textCaseOn(ctx.sheet, ids, edit.to) : textCountOn(ctx.sheet, ids, edit.options);
     return { sheet, devices: ctx.devices, items: [...edit.items] };
   }
   const picks = picksOn(ctx.sheet, ctx.devices, edit.items);

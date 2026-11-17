@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, findSheet, type PlotAction, type PlotDocument } from "../src/document/index.ts";
 import { applyWithHistory, createHistory, historyLabel } from "../src/document/history.ts";
-import { changeCase } from "../src/document/text-tools.ts";
+import { changeCase, countLabel, countedText, orderWordShapes, requireCountOptions, type TextCountOptions } from "../src/document/text-tools.ts";
 import type { Shape } from "../src/document/shapes.ts";
 
 const S = "B1";
@@ -59,3 +59,52 @@ describe("Change case (TCASE)", () => {
   });
 });
 
+describe("Number Text boxes (TCOUNT)", () => {
+  const base: TextCountOptions = { start: 1, step: 1, place: "replace" };
+  it("formats the number with start, step, padding, prefix and suffix", () => {
+    expect([0, 1, 2].map((i) => countLabel(i, base))).toEqual(["1", "2", "3"]);
+    expect([0, 1, 2].map((i) => countLabel(i, { ...base, start: 101, step: 2, prefix: "RM ", suffix: "A" }))).toEqual(["RM 101A", "RM 103A", "RM 105A"]);
+    expect(countLabel(0, { ...base, digits: 2 })).toBe("01");
+    expect(countLabel(3, { ...base, start: 2, step: -1 })).toBe("-1");
+  });
+
+  it("puts the number in place of, in front of, or behind the words", () => {
+    expect(countedText("CLASSROOM", 0, base)).toBe("1");
+    expect(countedText("CLASSROOM", 1, { ...base, place: "front" })).toBe("2 CLASSROOM");
+    expect(countedText("CLASSROOM ", 2, { ...base, place: "behind" })).toBe("CLASSROOM 3");
+  });
+
+  it("refuses a step of 0 and parts of numbers", () => {
+    expect(() => requireCountOptions({ ...base, step: 0 })).toThrow("Step can't be 0");
+    expect(() => requireCountOptions({ ...base, start: 1.5 })).toThrow("whole numbers");
+  });
+
+  it("orders boxes across then down, down then across, or as picked", () => {
+    // A row of two at the top (the right one sits a hair lower), then one below on the left.
+    const doc = run(blank(), text(5, 1.02, "B"), text(1, 1, "A"), text(1, 3, "C"));
+    const [b, a, c] = shapes(doc).map((s) => s.id);
+    expect(orderWordShapes(shapes(doc), "rows")).toEqual([a, b, c]);
+    expect(orderWordShapes(shapes(doc), "columns")).toEqual([a, c, b]);
+    expect(orderWordShapes(shapes(doc), "pick")).toEqual([b, a, c]);
+  });
+
+  it("numbers the boxes in the order given, as one undo step", () => {
+    let doc = run(blank(), text(5, 1, "OFFICE"), text(1, 1, "OFFICE"), text(1, 3, "OFFICE"));
+    const order = orderWordShapes(shapes(doc), "rows");
+    const history = createHistory();
+    history.reset(doc);
+    const action: PlotAction = { type: "editVerb", sheetId: S, edit: { verb: "textCount", items: order.map((id) => ({ kind: "shape", id })), options: { ...base, start: 101, place: "behind" } } };
+    expect(historyLabel(action)).toBe("Number text");
+    doc = applyWithHistory({ history, document: doc, action, label: "Number text" });
+    expect(shapes(doc).map(words)).toEqual(["OFFICE 102", "OFFICE 101", "OFFICE 103"]);
+    const back = history.undo();
+    expect(back && shapes(back.document).map(words)).toEqual(["OFFICE", "OFFICE", "OFFICE"]);
+  });
+
+  it("will not number a box on a locked Layer", () => {
+    let doc = run(blank(), text(1, 1, "A"));
+    const layerId = shapes(doc)[0]!.layerId;
+    doc = run(doc, { type: "setSheetLayerLocked", sheetId: S, layerId, locked: true });
+    expect(() => run(doc, { type: "editVerb", sheetId: S, edit: { verb: "textCount", items: items(doc), options: base } })).toThrow(/locked/);
+  });
+});
