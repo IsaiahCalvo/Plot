@@ -65,11 +65,11 @@ export function nextStep(host: NextStepHost): NextStep | null {
   if (plans.length === 0) return null;
   const bare = plans.find((sheet) => !sheet.viewport.underlay);
   if (bare && plans.every((sheet) => !sheet.viewport.underlay)) {
-    return { kind: "plan", label: "Place the floor plan", why: "A PDF or a picture from the architect.", sheetId: bare.id };
+    return { kind: "plan", label: "Place the floor plan", why: "A PDF, DXF or picture from the architect.", sheetId: bare.id };
   }
   // A second floor added later (2026-11-09): the card on its blank Sheet said "Issue the set".
   if (host.barePlanHere && plans.some((sheet) => sheet.id === host.barePlanHere && !sheet.viewport.underlay)) {
-    return { kind: "plan", label: "Place this floor's plan", why: "A PDF or a picture from the architect.", sheetId: host.barePlanHere };
+    return { kind: "plan", label: "Place this floor's plan", why: "A PDF, DXF or picture from the architect.", sheetId: host.barePlanHere };
   }
   const unscaled = plans.find((sheet) => sheet.viewport.underlay && !sheet.viewport.drawingScale?.trim());
   if (unscaled) {

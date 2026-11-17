@@ -180,7 +180,7 @@ export function allCommands(): Command[] {
     // The right panel's Next card, by its own words: "next" or "access panel" finds the step it offers now.
     // With the keys alone the card was some forty Tabs from the plan (keys-only walk, fault 43).
     ...nextStepCommand(),
-    forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf image import" }),
+    forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf dxf cad image import" }),
     forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
     forward("notes-frame", "Keynotes frame", "notes", "[data-add-notes]", { key: "N", words: "notes frame" }),
     forward("marker", "Keynote", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk marker balloon bubble" }),
