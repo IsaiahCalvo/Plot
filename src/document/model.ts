@@ -758,7 +758,8 @@ export type PlotAction =
    */
   | { readonly type: "setDrawingScale"; readonly sheetId: string; readonly label: string | null }
   /** `ownTypical`: the drop names its own Typical next, so the Block's library default stays out of the job (bughunt 19). */
-  | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number; readonly ownTypical?: boolean }
+  /** `tag` and `suiteId`: a Device the field found (KAL-619) keeps the Tag and shared id Survey gave it. */
+  | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number; readonly ownTypical?: boolean; readonly tag?: string; readonly suiteId?: string }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
   /** Take placed Devices off their plans and back to the Schedule: a spot the owner designates later (Daybright gap 4). */
   | { readonly type: "unplaceDevices"; readonly deviceIds: readonly string[] }
@@ -889,6 +890,8 @@ export type PlotAction =
   | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string; readonly fillStyle?: FillStyle }
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
   /** `look`: its weight, and for one line its turn, typeface and lean (text-look.ts). */
+  /** Red lines the field drew in Survey, accepted from Import field changes (field-changes.ts): whole Shapes on the Field marks Layer. */
+  | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
@@ -3322,8 +3325,8 @@ function applyActionCore(input: {
         ...(action.floorAreas !== undefined ? { floorAreas: action.floorAreas } : {}),
         now: input.now,
       });
-    case "dropDevice":
-      return withDroppedStrobeMatched(document, dropDeviceActionOn({
+    case "dropDevice": {
+      const dropped = withDroppedStrobeMatched(document, dropDeviceActionOn({
         document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         sheetId: action.sheetId,
         blockId: action.blockId,
@@ -3331,6 +3334,21 @@ function applyActionCore(input: {
         yIn: action.yIn,
         now: input.now,
       }));
+      const tag = action.tag?.trim();
+      const suiteId = action.suiteId?.trim();
+      if (!tag && !suiteId) return dropped;
+      const before = new Set(document.devices.map((device) => device.id));
+      const added = dropped.devices.find((device) => !before.has(device.id));
+      if (!added) return dropped;
+      const kept = suiteId ? { ...dropped, devices: dropped.devices.map((device) => (device.id === added.id ? { ...device, suiteId } : device)) } : dropped;
+      if (!tag || tag === added.name) return kept;
+      try {
+        return applyActionCore({ document: kept, action: { type: "editScheduleField", deviceId: added.id, field: "tag", value: tag }, now: input.now });
+      } catch {
+        // A Tag the job already uses: the Device keeps the next free one, and the checker names the clash to fix.
+        return kept;
+      }
+    }
     case "unplaceDevices": {
       const ids = new Set(action.deviceIds);
       const missing = action.deviceIds.filter((id) => !document.devices.some((device) => device.id === id));
@@ -3457,6 +3475,14 @@ function applyActionCore(input: {
       const { asScanned, clean: _clean, ...rest } = was.source;
       const underlay = { ...was, source: { ...rest, mimeType: asScanned.mimeType, bytesBase64: asScanned.bytesBase64 } };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "addFieldMarks": {
+      const current = requireSheet(document, action.sheetId);
+      // Each one read as a saved Shape is, so a damaged one is refused before it lands.
+      const added = parseShapes(action.shapes);
+      const taken = new Set(current.shapes.map((shape) => shape.id));
+      if (added.some((shape) => taken.has(shape.id))) throw new PlotDocumentError("A field mark's id is taken on this Sheet.");
+      return updateSheet(document, action.sheetId, { ...current, shapes: [...current.shapes, ...added] }, input.now);
     }
     case "makeWipeout":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

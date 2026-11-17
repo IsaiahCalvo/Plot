@@ -1966,7 +1966,7 @@ html.is-copy-drag * {
 /* Letters set into a line, as —C— (letter-line.ts): Helvetica, as print sets them, and blue with the line when
    it is hovered or picked. The white casing over a Color plan leaves them out. */
 .shape-letters {
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: var(--font-paper-helvetica);
   pointer-events: none;
   user-select: none;
 }
