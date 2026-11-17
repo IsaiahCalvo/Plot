@@ -206,7 +206,7 @@ export function renderEmptyDeskActionsHtml(_kind: "project"): string {
 
 /** §10 — the line inside an empty Viewport. */
 export const EMPTY_VIEWPORT_COPY =
-  "Drop a floor-plan PDF or picture here, or pick one.";
+  "Drop a floor-plan PDF, DXF or picture here, or pick one.";
 
 export function renderViewportEmptyHtml(): string {
   return `
@@ -214,7 +214,7 @@ export function renderViewportEmptyHtml(): string {
       <div class="viewport-empty-card">
         <p>${EMPTY_VIEWPORT_COPY}</p>
         <label class="p-btn is-primary viewport-file-btn">Place floor plan
-          <input type="file" class="sr-file" data-underlay-file accept=".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" />
+          <input type="file" class="sr-file" data-underlay-file accept=".pdf,.dxf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" />
         </label>
       </div>
     </div>`;

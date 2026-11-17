@@ -25,7 +25,7 @@ export { paintCommandPrompt } from "./command-bar.ts";
  */
 
 const FILE_ACCEPT =
-  ".pdf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp";
+  ".pdf,.dxf,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp";
 
 /** One control in the dock: a tool it arms, or a verb it forwards to. */
 type Entry =
