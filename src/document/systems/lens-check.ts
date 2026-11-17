@@ -1,7 +1,7 @@
 import { deviceField, type Device } from "../device.ts";
 import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, type SystemFinding, type SystemHost } from "./host.ts";
 import { isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
-import { batteryNeedAh, isVirtual, lensPlan, voltageDrop, type LensPlan, type SupplyLoad } from "./lens-power.ts";
+import { baseHoldsStrobes, batteryNeedAh, isVirtual, LENS2_BASE_STROBES, lensPlan, voltageDrop, type LensPlan, type SupplyLoad } from "./lens-power.ts";
 import { sameTagGroups } from "../tag-buildings.ts";
 import { lensWiringFindings } from "./lens-wiring-check.ts";
 import { strobeTypicalSwaps } from "./lens-strobe-typicals.ts";
@@ -115,7 +115,9 @@ function supplyChecks(out: SystemFinding[], load: SupplyLoad, power: LensPlan): 
     ? "Move strobes off it, or take \"No EXP\" out of its Model so Plot adds an expansion"
     : supply.role === "exp" || hasExp ? "Move strobes to another expansion" : "Add a LENS expansion (EXP) for the extra strobes";
   const words = `${tag} carries ${fmt(load.totalA)} A on its ${fmt(model.ratingA, 0)} A ${model.psu} (${fmt(pct, 0)}%).`;
-  if (pct > 100) out.push(finding(L, "fail", "psu", `${words} ${fix}.${est}`, real([supply.device, ...load.strobes])));
+  // A LENS-2 base on 14 strobes or fewer is as EDC sells it (lens-power.ts baseHoldsStrobes): a question, not a must-fix.
+  if (pct > 100 && baseHoldsStrobes(load) && !power.loads.some((l) => l.supply.role === "exp" && (l.supply.building ?? "") === (supply.building ?? ""))) out.push(finding(L, "warn", "psu", `${words} EDC's LENS-2 base takes up to ${LENS2_BASE_STROBES} strobes with no expansion, so Plot adds none. Check the strobes' current with the maker, or put an EXP on the plan.${est}`, real([supply.device, ...load.strobes])));
+  else if (pct > 100) out.push(finding(L, "fail", "psu", `${words} ${fix}.${est}`, real([supply.device, ...load.strobes])));
   else if (pct > 80) out.push(finding(L, "warn", "psu", `${words} Keep it at 80% or less: ${fix[0]!.toLowerCase()}${fix.slice(1)}.${est}`, real([supply.device, ...load.strobes])));
   load.outputAmps.forEach((amps, i) => {
     if (amps > model.outputA) out.push(finding(L, "fail", `output${i + 1}`, `${tag} output ${i + 1} carries ${fmt(amps)} A of strobes, over its ${fmt(model.outputA)} A limit (${model.outputWords}). Spread the strobes or add an expansion.`, real([supply.device])));

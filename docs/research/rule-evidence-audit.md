@@ -167,3 +167,20 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | --- | --- |
 | Does a kept REX still load the new controller's AUX output? | Plot keeps the load (the old REX now runs off the new board). Pinelands (161 gap 2) took it off for takeover doors, whose REX keeps its own old supply. Neither job says what the old REX was powered from. |
 | Does a kept lock keep its old lock power supply? | Plot keeps the lock on the new controller's lock output. Lopatcong: "EDC to provide wiring and power to the solenoid" (new power). Pinelands and Lavallette (131 gap 5) kept the old supply; there `--lockPower "at door"` or Hardware "takeover" says so. |
+
+## Settled 2026-11-17 (KAL-694, blind test 04: the paging parts list buys what was sold)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| C4000 licence | **Changed: one per system controller, each sized to its own closet's zones** | Bogen sells the C4000 bundle for one controller (750-00031E: B1 3 zones, B2 9, B3 24). Amity sells NQ-C4000-B1 (LENSNQ4SB1, "Zones, Quantity 3") at each school (blind 04, PAGING Bethany p3, quote 2025-05-27). Linwood's calculator buys two B1 for two schools (112); New Hanover's a B2 per school (107). Plot bought one 9-zone B2 for both of Amity's schools. |
+| NQ-T1100 admin phone and DDU250 desk mic | **Changed: one of each per school's head end, none where a Nyquist phone is on the plan** | Amity sells an NQ-T1000 phone (LENSNQPHONB) and neither (PAGING Bethany p3). Lavallette's 2024 drawing lists the T1000 and no desk mic (131 note 9). The calculator jobs with no phone drawn buy both (Linwood 112: two each for two schools; New Hanover 107; Berkeley Heights 139). |
+| LENS-2 base strobes before an added expansion | **Changed: up to 14 strobes, Plot warns and adds none** | EDC's LENSBASE2A quote line: "Need to add LENSEXP-1 and/or LENSEXP-2 to expand beyond 14-24 strobes" (Amity quote). Bethany runs 12 RECT-37 on one base, no EXP (blind 04, LENS Bethany p2); Lavallette 10 (131 gap 1). Tomar's 0.79 A each puts 12 just past the AL1012ULXB's 10 A, so the check still warns. Past 14, or past an output's 5 A fuse, Plot adds one as before. |
+| A paging zone sold but not named | **Added: "3 ?" on the amplifier's Zone list prints "Name to confirm" and a Pending RFI row** | Amity sells "three zones controller" and EDC asks "What are the 3 zones?" (PAGING Bethany p3). A bare "3" stays as it was (a spare channel's number, or a zone the speakers name). Plot never picks the zone count: the round 2 builder typed two zones a school. |
+
+### Still needs the owner's word (KAL-694)
+
+| Question | Evidence both ways |
+| --- | --- |
+| HT813 ATA on the V17 head end | Bought: New Hanover (107) and Lavallette (131) calculators; Lavallette's 2024 drawing has a Cisco SPA122. Not bought: Linwood's calculator (112) and Amity's quote, which sells PBX integration over SIP (NQ-C4000PBXI). paging-design.md 4a: "when not SIP". Kept as the default; `typical edit <job> V2 --patch '{"parts":[{"key":5,"qty":0}]}'` leaves it off. |
+| TL-SG1016PE on the head end, and the closet rack | Every EDC job buys one paging switch per head end: the TL-SG1016PE on the calculator (New Hanover 107), an ADT1531 on Amity's quote and Lavallette's drawing. In round 2 the builder typed Amity's ADT1531 as the closet's switch and marked it EDC's, which brought a 12U rack, patch panel, PDU and 2000 VA rack UPS beside the head end's own switch. Swapping the head end's switch row to the sale's switch and leaving the closet's network by others (Plot's default) buys one switch and no rack. Kept as it is. |
+| Second paging UPS when the amplifiers draw more than 10 A | Amity sells two LENSUPS1500 a school for two NQ-A4120 (12 A). Linwood's calculator buys one a school for three amplifiers. Plot buys one and warns. |
