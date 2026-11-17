@@ -17,6 +17,7 @@ Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, a Callout's ex
 | `src/document/snap.ts` (`apparentHits` only) | `crates/engine/src/snap.rs` (Apparent Intersection, `mode::APP`); tracking ports are in `vendor/cadcraft-snap-tracking/README.md` |
 | `src/document/layer-sets.ts` | `crates/engine/src/cmd/layer.rs` (`run_state_save`, `run_state_restore`, `run_state_rename`, `run_state_delete`, `restore_layers`) |
 | `src/document/dxf-out.ts` | `crates/io/src/dxf_write.rs` and `dxf_write/{sections,layout,common,entity,objects}.rs` (the R2000 file skeleton: header, tables, the root dictionary and layouts, handles) |
+| `src/document/dimension-figure.ts` | `crates/render/src/dim/variants.rs` (`draw_angular`, `draw_radius_or_diameter`), `crates/engine/src/cmd/annotate/angular.rs` (the quadrant a two-line DIMANGULAR measures) |
 | `src/shell/command-history.ts` | `crates/ui-egui/src/cmdline.rs` (the command line's history, stepped by Up and Down) |
 
 ## Path array (ARRAYPATH)
