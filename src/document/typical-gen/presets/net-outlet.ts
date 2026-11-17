@@ -1,4 +1,4 @@
-import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
+import type { CableSpec, NetContext, PartSpec, TypicalSpec } from "../types.ts";
 import { NET_LEGEND, catWord, type Cat } from "./net-parts.ts";
 
 /**
@@ -154,6 +154,51 @@ export const INTERCOM_K1: TypicalSpec = (() => {
         "1. Mount the tenant station with its center 48\" AFF unless the architect's elevations say otherwise; the IXG-FMK-2C7 sets it flush on a 2-gang box.",
         ...base.notes!.paragraphs.slice(1),
         "4. The station runs on PoE (802.3af Class 0, 5.9 W). Program it with the IXG Support Tool.",
+      ],
+    },
+  };
+})();
+
+/**
+ * W5: an owner-furnished Wi-Fi access point fed by one CAT6A jack in a surface box beside it (Trenton McKnight ES,
+ * ClickUp rebuild job 172 gap 2). EDC's scope: "horizontal cabling is Cat 6A copper, terminated at the WAP end in a
+ * single-port surface-mount biscuit and at the rack in a new CAT 6A patch panel"; the WAPs are "supplied by TPS". EDC's
+ * calc buys 57 surface boxes and 57 Cat 6A inserts for 57 WAPs. W3 keys neither (its outlet is an unkeyed "CAT6 jack on
+ * faceplate" in a 4 in box), so the BOM bought no jack and no box. Parts: Leviton QuickPort surface mount box, plenum,
+ * 1-port, 41089-1WP, 2.22 x 1.42 x 1.10 in (Leviton spec sheet), and the Atlas-X1 CAT6A QuickPort jack the J family
+ * keys. The AP is the owner's: keyed, by others.
+ */
+export const NET_W5: TypicalSpec = (() => {
+  const base = dataOutlet("W5", 1, "A4", "ceiling");
+  const at = { heightIn: 0, ref: "ceiling" } as const;
+  const ap: PartSpec = {
+    id: "AP", kind: "accessPoint", label: "Wireless Access Point", keyText: "Wireless Access Point, Owner Furnished", productId: "Access point by owner",
+    byOthers: true, keyed: true, role: "remote", size: { w: 8.66, h: 2.01, d: 8.66 }, mount: at, slot: "ceiling", face: "both",
+    terminals: [{ name: "E0", jack: "rj45", role: "data", text: "E0 (PoE)" }],
+  };
+  const surface: PartSpec = {
+    id: "SB", kind: "junctionBox", label: "Surface Box", keyText: "Leviton, QuickPort Surface Mount Box, Plenum, 1-Port, 41089-1WP", productId: "Leviton 41089-1WP",
+    role: "enclosure", size: { w: 2.22, h: 1.42, d: 1.1 }, mount: at, slot: "ceiling", face: "both", terminals: [],
+  };
+  const jack: PartSpec = { ...base.parts.find((p) => p.id === "JK1")!, mount: at, within: "SB" };
+  return {
+    ...base,
+    context: {
+      ...(base.context as NetContext),
+      views: [{ mount: "outletSurface", caption: "Ceiling Mounted - Surface Box", parts: ["SB", "JK1"] }],
+      cableCallout: ["CAT6A Cable (A4)", "to Patch Panel in IDF"],
+    },
+    parts: [ap, surface, jack],
+    cables: [
+      { id: "A1", code: "A4", label: "W-yy-zz", home: "To Patch Panel in IDF", plugTo: "JK1", conductors: [] },
+      { id: "PC", code: "PC", tickText: "CAT6A Patch Cord", from: "JK1", plugTo: "AP", conductors: [] },
+    ],
+    notes: {
+      heading: "Notes:",
+      paragraphs: [
+        "1. Fasten the surface box to the ceiling beside the AP, the jack facing down. Bring the cable into the box back through the ceiling.",
+        "2. Terminate the cable on the jack, T568B, and on its CAT6A patch panel port in the IDF. Label both ends.",
+        "3. Test every link to CAT6A (permanent link) and keep the report. The owner supplies the AP; take it down and put it back.",
       ],
     },
   };

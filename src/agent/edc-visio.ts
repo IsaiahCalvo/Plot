@@ -102,6 +102,45 @@ export function stencilIcons(fills: readonly Fill[]): Fill[] {
   return big.filter((f) => count.get(look(f))! >= 2);
 }
 
+/**
+ * EDC's Wi-Fi access point stencil (Trenton McKnight, ClickUp job 172 gap 1): a white disc 18 to 40 pt across with a
+ * black ring and black Wi-Fi arcs inside, its tag in a red box beside it. It has no colored fill, so the dots and
+ * stencilIcons miss it. A ringed white round fill with a dark mark inside, whose size the page repeats.
+ */
+export function ringIcons(fills: readonly Fill[]): Fill[] {
+  const inked = inkedDiscs(fills);
+  const look = (f: Fill) => `${Math.round(width(f) / 2)} ${Math.round(height(f) / 2)}`;
+  const count = new Map<string, number>();
+  for (const f of inked) count.set(look(f), (count.get(look(f)) ?? 0) + 1);
+  return inked.filter((f) => count.get(look(f))! >= 2);
+}
+
+/** Every ringed white disc 18 to 40 pt across with a dark mark inside, repeated or not (a legend draws its one bigger). */
+function inkedDiscs(fills: readonly Fill[]): Fill[] {
+  const rgbOf = (hex: string) => (/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)?.slice(1) ?? []).map((h) => parseInt(h, 16));
+  const light = (hex: string) => { const c = rgbOf(hex); return c.length === 3 && Math.min(...c) >= 230; };
+  const dark = (hex: string) => { const c = rgbOf(hex); return c.length === 3 && Math.max(...c) <= 90; };
+  const discs = unique(fills.filter((f) => f.stroked && f.alpha >= 0.99 && light(f.color) && width(f) >= 18 && width(f) <= 40 && height(f) / width(f) > 0.8 && height(f) / width(f) < 1.25));
+  return discs.filter((d) => fills.some((g) => dark(g.color) && width(g) < width(d) / 2 && g.x0 >= d.x0 && g.x1 <= d.x1 && g.y0 >= d.y0 && g.y1 <= d.y1));
+}
+
+/**
+ * What the legend calls a ring icon: the words on the line beside a ringed disc that no tag sits by
+ * ("Exisitng WAP"), cut to its short capital word when it has one ("WAP", the Block's name). Undefined with no legend.
+ */
+function ringLegend(rings: readonly Fill[], tagged: (f: Fill) => boolean, words: readonly Word[]): string | undefined {
+  for (const ring of rings.filter((r) => !tagged(r))) {
+    const at = center(ring);
+    const line = words
+      .filter((w) => !TAG.test(w.text) && Math.abs(w.y - at.y) <= 10 && Math.abs(w.x - at.x) <= 160 && Math.abs(w.x - at.x) > width(ring) / 2)
+      .sort((a, b) => Math.abs(a.x - at.x) - Math.abs(b.x - at.x))[0];
+    if (!line) continue;
+    const short = line.text.split(/\s+/).filter((w) => /^[A-Z]{2,5}$/.test(w)).pop();
+    return short ?? line.text;
+  }
+  return undefined;
+}
+
 /** Each legend color's models: a dot with words on its line, or the lines beside it, and no tag near it. */
 export function legendOf(dots: readonly Fill[], words: readonly Word[]): Map<string, string[]> {
   const legend = new Map<string, string[]>();
@@ -151,6 +190,9 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
   // crosses and 36 pt panel triangles, each label 26 to 36 pt off): the nearest within 40 pt. A long thin mark (the
   // tap box beside each antenna) is not one, nor a fill touching a dot of its color (that dot's cone).
   const icons = stencilIcons(fills.filter((f) => !dots.some((d) => touches(f, d))));
+  const rings = ringIcons(fills);
+  const ringName = ringLegend(inkedDiscs(fills), (r) => tags.some((t) => Math.hypot(center(r).x - t.x, center(r).y - t.y) <= 80), words);
+  icons.push(...rings);
   const usedIcons = new Set<Fill>();
   const iconPairs = tags
     .flatMap((t) => icons.map((d) => ({ t, d, far: Math.hypot(center(d).x - t.x, center(d).y - t.y) })))
@@ -161,7 +203,8 @@ export function edcVisioMarkersOf(fills: readonly Fill[], rawWords: readonly Wor
     usedTags.add(t);
     usedIcons.add(d);
     const at = center(d);
-    points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color, fromTag: legend.get(d.color)?.length !== 1 });
+    if (rings.includes(d) && ringName) points.push({ x: at.x, y: at.y, tag: t.text, category: ringName, color: d.color, fromTag: false });
+    else points.push({ x: at.x, y: at.y, tag: t.text, category: modelOf(legend.get(d.color), t.text), color: d.color, fromTag: legend.get(d.color)?.length !== 1 });
   }
   for (const { t, d } of pairs) {
     if (usedTags.has(t) || usedDots.has(d)) continue;

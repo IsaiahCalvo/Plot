@@ -93,7 +93,7 @@ describe("network typicals", () => {
   it("ships in the library as kind network, section T, and draws from the Typical", () => {
     expect(TYPICAL_KIND_INFO.network.section).toBe("T");
     const lib = builtinTypicalsLibrary().typicals.filter((t) => t.kind === "network");
-    expect(lib.map((t) => `${t.family}${t.number}`)).toEqual(["J1", "J2", "J3", "J4", "J5", "W1", "W2", "W3", "W4", "U1", "U2"]);
+    expect(lib.map((t) => `${t.family}${t.number}`)).toEqual(["J1", "J2", "J3", "J4", "J5", "W1", "W2", "W3", "W4", "W5", "U1", "U2"]);
     for (const t of lib) {
       const spec = typicalGenInput(t)!;
       expect(spec.title.startsWith(`Network Type ${t.family}${t.number}`)).toBe(true);

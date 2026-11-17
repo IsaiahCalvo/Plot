@@ -838,7 +838,8 @@ export interface AvView {
  * outlets, Wi-Fi access points, IDF racks), side by side. Inches.
  * apGrid / apHardLid: an access point under a lay-in tile on the T-bar, or on
  * a box in a gypsum ceiling. outletWall / outletCeiling: a data outlet in a
- * wall box with mud ring and faceplate, or in a ceiling. rack2 / rack4: a rack
+ * wall box with mud ring and faceplate, or in a ceiling. outletSurface: one jack
+ * in a surface box under the ceiling, beside the AP it feeds (W5). rack2 / rack4: a rack
  * elevation, two-post or four-post, items as Schneider's labeled bars.
  */
 export interface NetContext {
@@ -851,7 +852,7 @@ export interface NetContext {
 }
 
 export interface NetView {
-  mount: "apGrid" | "apHardLid" | "outletWall" | "outletCeiling" | "rack2" | "rack4";
+  mount: "apGrid" | "apHardLid" | "outletWall" | "outletCeiling" | "outletSurface" | "rack2" | "rack4";
   caption: string;
   /** Parts drawn in this view, by id. Omitted: every part whose slot suits the view. */
   parts?: string[];
