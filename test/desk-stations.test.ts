@@ -58,7 +58,8 @@ describe("a UPS on a wall shelf", () => {
     const eq = findGear("smt1500c")!;
     expect([eq.id, eq.kind, eq.units, eq.size, eq.outputVa]).toEqual(["UPSW", "ups", undefined, { h: 8.62, w: 6.73, d: 17.28 }, 1440]);
     expect(swapsFor({ kind: "ups", units: 2 }).map((one) => one.id)).not.toContain("UPSW");
-    expect(swapsFor({ kind: "ups" }).map((one) => one.id)).toEqual(["UPSW"]);
+    // EDC's LENSUPS1500 shelf UPS (UPSE, KAL-737) is a wall UPS too; Isaiah OK'd listing it here, 2026-11-17.
+    expect(swapsFor({ kind: "ups" }).map((one) => one.id)).toEqual(["UPSW", "UPSE"]);
   });
 
   it("plot gear add puts it on the plywood on a shelf with no conduit, and a rack UPS refuses it in plain words", async () => {
