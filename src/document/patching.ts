@@ -1025,12 +1025,16 @@ export function applyPatchingExcelOn(input: {
   blocks?: BlockChoices;
   /** The room the plan gives each Device: a Location equal to it stays automatic. */
   rooms?: AutoRooms;
+  /** The job's Excel as Plot last wrote it (plot-store.ts): the base copy for its rows, ahead of the last export. */
+  baseline?: readonly PatchingCopyRow[];
 }): { devices: Device[]; copies: readonly PatchingCopyRow[]; report: ImportReport } {
   const { stencil } = input.document;
   const retagged = retagPatchingRows(parsePatchingRows(input.rows).filter((row) => row.tag !== ""), input.document.devices);
   const unique = firstRowPerTag(matchTagCase(retagged.rows, input.document.devices.map((device) => device.name)));
   const skipped: SkippedRow[] = [...untaggedPatchingRows(input.rows), ...retagged.skipped, ...unique.skipped];
-  const copies = input.document.scheduleCopies.patching;
+  // The workbook Plot wrote is newer than any export: its cells win for the tags it holds (bughunt nov17).
+  const written = new Set((input.baseline ?? []).map((row) => row.tag));
+  const copies = [...(input.baseline ?? []), ...input.document.scheduleCopies.patching.filter((row) => !written.has(row.tag))];
   const byTag = new Map(input.document.devices.map((device) => [device.name, device]));
   const clashes: PatchingClash[] = [];
   const resolutions = input.resolutions ?? [];

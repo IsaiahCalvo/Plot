@@ -28,7 +28,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
-import { PATCHING_TITLE, patchingExcelIdsOf, patchingTableOf, patchingXlsxPathFor } from "./patching.ts";
+import { PATCHING_TITLE, patchingExcelIdsOf, patchingTableOf, patchingXlsxPathFor, snapshotPatching, type PatchingCopyRow } from "./patching.ts";
 import { excelHoldsEdits, workbookRows } from "./patching-sidecar.ts";
 import { writeXlsxSheet } from "./xlsx.ts";
 import { autoRoomsFor, planRoomsStillTrue, roomsOfEntries, withAutoLocations, type PlanRoomEntries } from "./auto-location.ts";
@@ -321,8 +321,22 @@ export function writePatchingSidecar(filePath: string, document: PlotDocument, p
   }
   writeFileAtomic(target, writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: table }));
   // Each tag's Device too: a delete that closes the gap renumbers tags while his workbook keeps the old ones (bughunt 30).
-  writeFileAtomic(record, JSON.stringify({ rows: table, ids: patchingExcelIdsOf(document, table), planRooms: rooms }));
+  // The cells as written are the last copy his edits are weighed against (bughunt nov17): without them a cell Plot
+  // filled (a port Land all gave, a room) read as changed in Plot too, and his first edit to it stopped Apply.
+  const copies = snapshotPatching(document, autoRoomsFor(document, roomsOfEntries(rooms)));
+  writeFileAtomic(record, JSON.stringify({ rows: table, ids: patchingExcelIdsOf(document, table), planRooms: rooms, copies }));
   return false;
+}
+
+/** The job's Excel cells as Plot last wrote them, the base copy Apply weighs his edits against; null for an older record. */
+export function patchingExcelCopies(filePath: string): PatchingCopyRow[] | null {
+  try {
+    const record = patchingRecordFor(filePath);
+    const copies = existsSync(record) ? (JSON.parse(readFileSync(record, "utf8")) as { copies?: PatchingCopyRow[] }).copies : undefined;
+    return Array.isArray(copies) ? copies : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Each tag's Device in the job's Excel as Plot last wrote it, or null for a record from before bughunt 30. */

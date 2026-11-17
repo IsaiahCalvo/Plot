@@ -269,6 +269,7 @@ import {
   PatchingClashError,
   snapshotPatching,
   type PatchingClashResolution,
+  type PatchingCopyRow,
   type PatchingExcelRow,
   type PatchingField,
   type PatchingTableStyle,
@@ -913,6 +914,8 @@ export type PlotAction =
       readonly resolutions?: readonly PatchingClashResolution[];
       readonly blocks?: Readonly<Record<string, string>>;
       readonly rooms?: AutoRooms;
+      /** The job's Excel cells as Plot last wrote them: the base copy for an Apply of that workbook. */
+      readonly baseline?: readonly PatchingCopyRow[];
     }
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
@@ -4143,6 +4146,7 @@ function applyActionCore(input: {
           resolutions: action.resolutions,
           blocks: action.blocks,
           rooms: autoRoomsFor(document, action.rooms),
+          ...(action.baseline ? { baseline: action.baseline } : {}),
         });
         const next = pruneDocument({
           ...document,
