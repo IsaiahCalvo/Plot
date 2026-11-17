@@ -44,6 +44,7 @@ import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetsOf } from "./links/types.ts";
 import { backboneFeet, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
+import { closetNameIn } from "./closets.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
 import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
 import { camerasWithNoView, cablesWithNoEnd, titleLinesThatDiffer } from "./issue-better.ts";
@@ -158,6 +159,8 @@ export type SetWarning =
   /** A rack his choice made too small for the gear in it: the Rack Elevation draws units past its top (Rocket Sports gap 2). */
   | { readonly kind: "rackFull"; readonly closet: string; readonly used: number; readonly holds: number }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
+  /** Backbones EDC pulls that nothing measures: two buildings' closets no plan shows together (campus bughunt, Nov 17). */
+  | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string }[] }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
@@ -317,7 +320,7 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const move of portsMovedSinceIssue(host as never)) out.push({ kind: "portMoved", deviceId: move.deviceId, move });
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
-  out.push(...copperBackbones(host));
+  out.push(...copperBackbones(host), ...backbonesNoLength(host));
   out.push(...wallsNotSurveyed(host), ...racksFull(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
@@ -402,6 +405,26 @@ function copperBackbones(host: Host): SetWarning[] {
     if (feet !== null && feet > UPLINK_COPPER_MAX_FT) out.push({ kind: "copperBackbone", from: from.name, to: to.name, code: copper.code, feet: Math.round(feet / 5) * 5 });
   }
   return out;
+}
+
+/**
+ * Backbones EDC pulls with no length: closets in two buildings that no plan shows together, with none typed. The
+ * Cable Schedule printed a blank Length and the BOM bought the fiber with no feet, and Issue said nothing (campus
+ * bughunt, Nov 17: two fiber runs between three buildings).
+ */
+function backbonesNoLength(host: Host): SetWarning[] {
+  if (!host.cableTypes) return [];
+  const plan = closetPlanOf(host as never);
+  const closets = closetsOf(host as never);
+  const lines: { from: string; to: string }[] = [];
+  for (const line of plan.backbones) {
+    if (line.existing || line.cables.length === 0 || line.lengthFt) continue;
+    const from = closets.find((closet) => closet.id === line.fromClosetId);
+    const to = closets.find((closet) => closet.id === line.toClosetId);
+    if (!from || !to || backboneFeet(host as never, from, to) !== null) continue;
+    lines.push({ from: closetNameIn(from, closets), to: closetNameIn(to, closets) });
+  }
+  return lines.length > 0 ? [{ kind: "backboneNoLength", lines }] : [];
 }
 
 /**
@@ -810,6 +833,12 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.closet}'s gear takes ${warning.used}U and its ${warning.holds}U rack holds ${warning.holds}U, so the Rack Elevation runs past the top. Pick a bigger rack: plot closet wall <job> "${warning.closet}" --rack auto (or a size), or hide a box it does not need.`;
     case "copperBackbone":
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
+    case "backboneNoLength": {
+      const first = warning.lines[0]!;
+      const which = warning.lines.length === 1 ? `The backbone from ${first.from} to ${first.to} has` : `${warning.lines.length} backbones have`;
+      const list = warning.lines.length === 1 ? "" : ` (${warning.lines.slice(0, 4).map((line) => `${line.from} to ${line.to}`).join("; ")}${warning.lines.length > 4 ? `; and ${warning.lines.length - 4} more` : ""})`;
+      return `${which} no length${list}: no plan shows both closets, so the Cable Schedule prints no feet and the Bill of Materials buys none. Type the measured length: plot riser backbone edit <job> --from "${first.from}" --to "${first.to}" --length 400.`;
+    }
     case "runNoCloset":
       return warning.to
         ? `A home run on ${warning.number} goes to "${warning.to}", and no closet has that name, so its cables measure only to where it ends. Type a closet's name in its To field.`
