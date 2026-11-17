@@ -10,6 +10,7 @@ import { findTypical, type Typical } from "../typicals.ts";
 import { pimNumber } from "./pim-number.ts";
 import { cableFollowsTag } from "./own-tag-cable.ts";
 import { borrowedHeadNumber } from "./borrowed-head.ts";
+import { tiesIntoExistingPaging } from "../systems/paging-tie-in.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { tagNumber } from "./tag-number.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
@@ -329,6 +330,9 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const deviceId = run.a.deviceId;
   const device = deviceById(host.devices, deviceId);
   if (!device) return code;
+  // A speaker-only add-on's speaker has no amplifier or zone (paging-tie-in.ts): its cable takes its own tag, so SPK-021
+  // runs SPK-021 after a job-wide renumber, not ZN-LL-21 (NWR7, blind test 05 round 3 gap 4).
+  if ("stencil" in host && tiesIntoExistingPaging(host as never, device) && !issuedUnderRule(host, device)) return ownTagCable(host, device, code);
   const typical = deviceTypical(host, device);
   const own = zoneChannelLabel(device, zoneLineLabel(host, run, device, wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.trim()));
   // The label the detail prints for this cable (typical-gen-input.ts): the rule's tail, unless the label is different on purpose (A9's IC-xx-yy).
