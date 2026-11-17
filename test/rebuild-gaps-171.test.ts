@@ -9,6 +9,7 @@ let root = "";
 beforeAll(() => { root = mkdtempSync(path.join(tmpdir(), "plot-171-")); });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const run = (...argv: string[]) => runCommand(root, argv) as Promise<any>;
+const rowsOf = (table: any): Record<string, string>[] => table.groups.flatMap((group: any) => group.rows.map((row: any) => row.cells));
 const ok = async (...argv: string[]): Promise<any> => { const r = await run(...argv); expect(r.ok, JSON.stringify(r)).toBe(true); return r.result; };
 
 /** One closet with 2 AC42 and 2 AC12 (EDC's calc), 8 reader doors and the hubs, each hub with its own locks round it. */
@@ -47,5 +48,20 @@ describe("rebuild gaps 171", () => {
     const ac12 = panels.filter((p) => p.model === "AC12");
     expect(ac12.map((p) => p.doors.length)).toEqual([4, 4]);
     expect(panels.filter((p) => p.model === "AC42").flatMap((p) => p.doors).every((d) => /^EX/.test(d))).toBe(true);
+  }, 120_000);
+
+  it("5: the BOM buys each bought wireless lock's batteries, AL54 by the 8 pack and Schlage LE by the box of 24", async () => {
+    await ok("job", "new", "V", "--name", "V");
+    await ok("closet", "add", "V", "--floor", "1", "--name", "MDF");
+    for (const x of [4, 5, 6]) await ok("device", "add", "V", "--block", "D", "--sheet", "B01", "--typical", "library:C4", "--at", `${x},5`);
+    // Seven typed LE locks need 28 AA: two boxes. An owner-furnished LE comes with its own.
+    for (const x of [4, 5, 6, 7, 8, 9, 10]) await ok("device", "add", "V", "--block", "D", "--sheet", "B01", "--typical", "library:C3", "--at", `${x},8`, "--lockModel", "LEBMS-GRW-P6-06-626");
+    await ok("device", "add", "V", "--block", "D", "--sheet", "B01", "--typical", "library:C3", "--at", "11,8");
+    const bom = rowsOf(await ok("schedule", "show", "V", "bom"));
+    expect(bom.find((row) => row["Part Number"] === "L91SBP-8")?.Qty).toBe("3");
+    expect(bom.find((row) => row["Part Number"] === "PC1500BKD")?.Qty).toBe("2");
+    await ok("bom", "add", "V", "--description", "AA batteries", "--part", "PC1500BKD", "--qty", "5");
+    const typed = rowsOf(await ok("schedule", "show", "V", "bom")).filter((row) => row["Part Number"] === "PC1500BKD");
+    expect(typed.map((row) => row.Qty)).toEqual(["5"]);
   }, 120_000);
 });

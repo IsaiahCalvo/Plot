@@ -128,3 +128,4 @@
 - Ocean Co Tech (86abfc0qq) = job 168 (thread claude/project-thread-6eyjgg, Nov 15)
 - Peapack (86ab8ym8f) skipped: no files (jack termination quote). Black Horse Pike Timber Creek (86ab4kr7z) = job 169, cellular (thread claude/project-thread-6eyjgg, Nov 15): HALF DONE, stopped on wrap-up; see 169-black-horse-pike/STATUS.md
 - Mount Holly schools access control, Brainerd + Folwell + Holbein (86adbfff3) = job 170 (KAL-699 thread, Nov 17)
+- Hoboken Jackson St Pre-K, new building priced two ways (86achdvt1) = job 171 (KAL-710 thread, Nov 17)
