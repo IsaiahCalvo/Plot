@@ -31,8 +31,7 @@ q $P device import "$J" --edc-visio $D --sheet B02 --page 2; cp $W/last.json $W/
 # Scope: Cat 6A to each TPS-supplied WAP, "terminated at the WAP end in a single-port surface-mount biscuit". W5 is that
 # detail (gap 2, FIXED: W3 keyed no jack and no box), its AP keyed as the owner's, by others, so no status is needed.
 q $P block typical "$J" WAP --typical W5
-# The import brought in the Block's default W1; the swap leaves it unused, and job check then asks to renumber. HAND (gap 7).
-q $P typical delete "$J" W1
+# The import brought in the Block's default W1; the swap drops it once nothing takes it (gap 7, FIXED).
 
 # The three closets EDC drew: MDF on floor 1, IDF 1 (west) and IDF 2 (east) on floor 2. Spots are the closet labels'
 # page points through the plan's box (-6.357,-2.162) and 0.037614 in a point: MDF 597.5,514.8; IDF 1 353.1,372.1;
