@@ -13,7 +13,7 @@ import {
   currentItems, editDesk, finishPicking, paintPreview, repaint, say, scaleOf, send, sendVerb, setPicks, snapped, syncEditCommand, type EditDesk,
   lastEditSnap,
 } from "./edit-command.ts";
-import { planFor } from "./edit-commit.ts";
+import { arrayRefusal, planFor } from "./edit-commit.ts";
 import { clickPick, dragPick, itemAt, shapeAt } from "./edit-pick.ts";
 import { editOverlay, paintEditOverlay } from "./edit-preview.ts";
 import { isEditTool, type EditTool } from "./edit-spec.ts";
@@ -101,10 +101,15 @@ export function commitTyped(): boolean {
       say("Type an angle in degrees, like 90", "error");
       return true;
     }
+    const grid = s.tool === "array" ? arrayRefusal(scaleOf(d.sheet)) : null;
+    if (grid) {
+      say(grid, "error");
+      return true;
+    }
     const items = currentItems();
     const plan = planFor({ tool: s.tool, items, picks: picksOn(d.sheet, d.document.devices, items), base, cursor: s.cursor, scale: scaleOf(d.sheet) });
     if (!plan) {
-      say(s.tool === "scale" ? "Type a scale factor above 0" : s.tool === "array" || s.tool === "polar" ? "Count runs from 2 to 100" : "Type a value in the pill, or click a point", "error");
+      say(s.tool === "scale" ? "Type a scale factor above 0" : s.tool === "array" && Math.round(numberArg("rows")) !== 1 ? (modeOf("array") === "distribute" ? "Pick the far corner of the grid, or type the gaps" : "Pick the corner of the next cell, or type the gaps") : s.tool === "array" || s.tool === "polar" ? "Count runs from 2 to 100" : "Type a value in the pill, or click a point", "error");
       return true;
     }
     // FROM's offset was read into the plan: its base is spent.

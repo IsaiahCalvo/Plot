@@ -10,6 +10,7 @@ import {
   translation,
   type Placement,
 } from "../document/edit-transform.ts";
+import { gridPlacements, gridRefusal } from "../document/edit-grid-array.ts";
 import { deviceBox, geomBox } from "../document/shapes.ts";
 import { splitStretch, stretching } from "../document/edit-stretch.ts";
 import type { Point } from "../document/geom.ts";
@@ -139,6 +140,9 @@ export function planFor(input: {
     const copy = editSession()?.grip ? gripCopying() : modeOf("mirror") !== "move";
     return { placements: [reflection(base, to)], verb: { verb: "mirror", items, a: base, b: to, copy } };
   }
+  if (tool === "array" && Math.round(numberArg("rows")) !== 1) {
+    return gridPlan(input);
+  }
   if (tool === "array") {
     const count = Math.round(numberArg("count"));
     if (!(count >= 2) || count > 100) return null;
@@ -162,4 +166,61 @@ export function planFor(input: {
     return { placements: [translation(dx, dy)], verb: { verb: tool === "move" && gripCopying() ? "copy" : tool, items, dxIn: dx, dyIn: dy } };
   }
   return null;
+}
+
+/** Why the Array's Columns, Rows or Row gap can't be read, or null. Rows 1 is the straight Array's own check. */
+export function arrayRefusal(scale: number | null): string | null {
+  const rows = Math.round(numberArg("rows"));
+  if (rows === 1) return null;
+  const cols = Math.round(numberArg("count"));
+  if (!Number.isFinite(rows) || !Number.isFinite(cols)) return "Type whole numbers for Columns and Rows";
+  const size = gridRefusal(cols, rows);
+  if (size) return size;
+  const gap = rawArg("rowgap");
+  const len = gap === "" ? null : parseTypedLength(gap, scale);
+  if (gap !== "" && (len === null || !(len > 0))) return "Type a row gap above 0, like 20'";
+  return null;
+}
+
+/**
+ * ARRAYRECT: Columns along the Angle (0, across the page, unless typed) and
+ * Rows square to it, down the page. Blank gaps come from the pointer, as
+ * AutoCAD's Unit cell: the corner of the next cell, or in Distribute the far
+ * corner of the grid. One typed gap with the other blank makes a square grid.
+ * Which side of the base the grid grows to follows the pointer.
+ */
+function gridPlan(input: { items: readonly PickItem[]; base: Point; cursor: Point | null; scale: number | null }): Plan {
+  const { items, base, scale } = input;
+  if (arrayRefusal(scale)) return null;
+  const cols = Math.round(numberArg("count"));
+  const rows = Math.round(numberArg("rows"));
+  const angleRaw = rawArg("angle");
+  const deg = angleRaw === "" ? 0 : Number(angleRaw);
+  if (!Number.isFinite(deg)) return null;
+  const typedPoint = /[,<@#]/.test(rawArg("distance"));
+  const pointer = typedPoint ? targetPoint(base, input.cursor, scale, null) : input.cursor;
+  const colTyped = typedPoint ? null : parseTypedLength(rawArg("distance"), scale);
+  const rowTyped = parseTypedLength(rawArg("rowgap"), scale);
+  const rad = (deg * Math.PI) / 180;
+  const u = { x: Math.cos(rad), y: -Math.sin(rad) };
+  const v = { x: Math.sin(rad), y: Math.cos(rad) };
+  const dx = pointer ? pointer.xIn - base.xIn : 0;
+  const dy = pointer ? pointer.yIn - base.yIn : 0;
+  const along = dx * u.x + dy * u.y;
+  const down = dx * v.x + dy * v.y;
+  const spread = modeOf("array") === "distribute";
+  const colSplit = spread ? Math.max(1, cols - 1) : 1;
+  const rowSplit = spread ? Math.max(1, rows - 1) : 1;
+  const free = colTyped === null && rowTyped === null;
+  const colGap = (free ? Math.abs(along) : (colTyped ?? rowTyped!)) / colSplit;
+  const rowGap = (free ? Math.abs(down) : (rowTyped ?? colTyped!)) / rowSplit;
+  if ((cols > 1 && colGap < 1e-3) || (rows > 1 && rowGap < 1e-3)) return null;
+  const sx = along < 0 ? -1 : 1;
+  const sy = down < 0 ? -1 : 1;
+  const col = { dxIn: u.x * sx * colGap, dyIn: u.y * sx * colGap };
+  const row = { dxIn: v.x * sy * rowGap, dyIn: v.y * sy * rowGap };
+  return {
+    placements: gridPlacements(col, cols, row, rows),
+    verb: { verb: "array", items, dxIn: col.dxIn, dyIn: col.dyIn, count: cols, rows, rowDxIn: row.dxIn, rowDyIn: row.dyIn },
+  };
 }

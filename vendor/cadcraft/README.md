@@ -12,6 +12,7 @@ Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, a Callout's ex
 | `src/document/fillet-polyline-all.ts` | `crates/engine/src/cmd/modify2.rs` (`fillet_polyline`) |
 | `src/document/path-chain.ts` | `crates/engine/src/cmd/curves.rs` (`Chain::of`, `Chain::len`, `Chain::at_length_in`) |
 | `src/document/edit-path-array.ts` | `crates/engine/src/cmd/modify2/patharray.rs` (`arraypath`) |
+| `src/document/edit-grid-array.ts` | `crates/engine/src/cmd/array.rs` (`arrayrect`: columns, rows and a spacing for each) |
 | `src/document/snap-curves.ts` | `crates/engine/src/snap.rs` (Quadrant, Tangent, deferred tangent, `resolve_deferred`) |
 | `src/document/snap.ts` (`apparentHits` only) | `crates/engine/src/snap.rs` (Apparent Intersection, `mode::APP`); tracking ports are in `vendor/cadcraft-snap-tracking/README.md` |
 | `src/document/layer-sets.ts` | `crates/engine/src/cmd/layer.rs` (`run_state_save`, `run_state_restore`, `run_state_rename`, `run_state_delete`, `restore_layers`) |
@@ -27,6 +28,16 @@ Path array places Blocks along a Line, Polyline, Arc, Circle or Pathway. Pick on
 - The picked Blocks move to the first spot and copies fill the rest. Each copy is a new Device with the next tag in its Series, so tags run in order down the path and the Schedules fill in. Blocks keep their own turn; they do not turn to follow the path.
 - It is one undo step. The agent command line has it as `plot device along`.
 
+## Array with rows (ARRAYRECT)
+
+Array (`AR`) makes a grid as well as a row, for ceiling speakers, WAPs in an open office or a grid of smoke detectors. Pick the Blocks and Annotations, choose Array, and click the base point. Then set **Rows** above 1 in the pills beside **Columns**.
+
+- With the gaps blank, the pointer sets the grid: it marks the corner of the next cell, the way AutoCAD's Unit cell does. In **Distribute** (D) it marks the far corner of the whole grid instead. The preview shows every spot as you move.
+- Or type the gaps: **Distance** is the gap between columns and **Row gap** the gap between rows (`25'`, `20'-6"` on a scaled Page). Type one and leave the other blank for a square grid. Columns run across the page and rows run down, toward the side the pointer is on; **Angle** turns the whole grid.
+- Rows 1 is the straight Array it always was.
+- Each copied Block is a new Device with the next tag in its Series, handed out in reading order: top row first, left to right, the way Path array numbers down its path. Annotations copy too. It is one undo step, and up to 400 spots at once.
+- The agent command line has it as `plot device grid`.
+
 ## Export as DXF
 
 Right-click a page tab and choose Export as DXF… to save a drawn Page as a DXF an architect or engineer opens in AutoCAD. `plot page dxf <job> B01` does the same from the command line. The file is R2000 (AC1015) ASCII: older R12 has no lightweight polylines, multi-line text, true colors or line weights, and every CAD program since 2000 reads R2000.
@@ -37,4 +48,4 @@ Right-click a page tab and choose Export as DXF… to save a drawn Page as a DXF
 
 Files: `src/document/dxf-out.ts` (the writer), `dxf-shapes.ts`, `dxf-devices.ts`, `dxf-page.ts`, `src/sheet/dxf-export.ts`. Tests: `test/dxf-export.test.ts`.
 
-Tests ported with them: `test/curve-geom.test.ts`, `test/fillet-curves.test.ts`, `test/curve-actions.test.ts`, `test/snap-curves.test.ts`. Path array's own tests: `test/edit-path-array.test.ts`, `test/agent-cli-path-array.test.ts`. Plot's own tests for the Layer sets and the command history: `test/layer-sets.test.ts`, `test/command-history.test.ts`.
+Tests ported with them: `test/curve-geom.test.ts`, `test/fillet-curves.test.ts`, `test/curve-actions.test.ts`, `test/snap-curves.test.ts`. Path array's own tests: `test/edit-path-array.test.ts`, `test/agent-cli-path-array.test.ts`. Array with rows: `test/edit-grid-array.test.ts`, `test/agent-cli-grid-array.test.ts`. Plot's own tests for the Layer sets and the command history: `test/layer-sets.test.ts`, `test/command-history.test.ts`.
