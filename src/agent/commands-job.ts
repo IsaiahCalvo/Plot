@@ -25,6 +25,7 @@ import { unmeasuredPlanSteps } from "../document/underlay-settle.ts";
 import { journalTimeline } from "./journal.ts";
 import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
+import { kvjobZip } from "../document/kvjob.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
@@ -135,6 +136,25 @@ export const JOB_COMMANDS: Command[] = [
       const kept = revision ? path.join(path.dirname(issued), issuedPdfName(path.basename(job.path), revision)) : undefined;
       if (kept) copyFileSync(issued, kept);
       return { pdf: full ? issued : path.relative(ctx.root, issued), ...(kept ? { revisionPdf: path.relative(ctx.root, kept) } : {}), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
+    },
+  },
+  {
+    name: "job export-kvjob",
+    usage: "plot job export-kvjob <job> [--out name.kvjob | /full/path.kvjob]",
+    summary: "Write the job as a Kal Voe job file (.kvjob) a Survey Project opens: each page of the set as it issues, and each placed Device with a Category as an item with its shared id, Tag, Category, Block, Building, Wing, Floor and Location. Blocks with no Category go as annotations. Named for the PLT, in the job folder.",
+    run: async (ctx, args) => {
+      const job = openJob(ctx.root, jobArg(args));
+      await settlePlansCli(job);
+      const out = flag(args, "out");
+      const full = out !== undefined && path.isAbsolute(out);
+      const name = out ?? path.basename(job.path).replace(/\.plt$/i, ".kvjob");
+      const fileName = name.endsWith(".kvjob") ? name : `${name}.kvjob`;
+      if (full) mkdirSync(path.dirname(fileName), { recursive: true });
+      const file = full ? path.resolve(fileName) : resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), fileName));
+      const settled = await withPlanRoomsCli(await settleNotesForIssue(job.document));
+      const { bytes, package: pkg } = await kvjobZip(settled, await renderIssuePdf(settled, { kind: "all" }));
+      writeFileSync(file, bytes);
+      return { kvjob: full ? file : path.relative(ctx.root, file), pages: pkg.pages.length, items: pkg.items.length, annotations: pkg.annotations.length };
     },
   },
   {
