@@ -55,6 +55,25 @@ export function layerStepName(action: PlotAction, before: PlotDocument, next: Pl
       const names = action.layerIds.map((id) => nameIn(before, id)).filter((name): name is string => name !== null);
       return names.length === 1 ? `Isolate ${names[0]} on ${drawingNumber(action.sheetId)}` : null;
     }
+    case "saveLayerSet":
+      return `Save the Layer set ${action.name.trim()}`;
+    case "applyLayerSet": {
+      const set = before.layerSets?.find((item) => item.id === action.setId);
+      if (!set) return null;
+      return action.sheetId === null ? `Apply ${set.name} to every plan Page` : `Apply ${set.name} to ${drawingNumber(action.sheetId)}`;
+    }
+    case "renameLayerSet": {
+      const set = before.layerSets?.find((item) => item.id === action.setId);
+      return set ? `Rename the Layer set ${set.name} to ${action.name.trim()}` : null;
+    }
+    case "deleteLayerSet": {
+      const set = before.layerSets?.find((item) => item.id === action.setId);
+      return set ? `Delete the Layer set ${set.name}` : null;
+    }
+    case "keepLayerWalk": {
+      const names = action.layerIds.map((id) => nameIn(before, id)).filter((name): name is string => name !== null);
+      return names.length === 1 ? `Show only ${names[0]} on ${drawingNumber(action.sheetId)}` : `Show ${names.length} Layers on ${drawingNumber(action.sheetId)}`;
+    }
     default:
       return null;
   }
