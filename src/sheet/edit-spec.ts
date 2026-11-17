@@ -31,7 +31,7 @@ export const PICK_TOOLS: readonly EditTool[] = ["move", "copy", "stretch", "rota
 /** Tools that act on one clicked Shape and stay armed for the next, like Trim. */
 export const CLICK_TOOLS: readonly EditTool[] = ["extend", "break", "divide", "offset", "fillet", "chamfer", "ttr", "ttt", "lengthen", "matchprop"];
 
-export type ArgKey = "distance" | "angle" | "factor" | "count" | "fill" | "radius" | "length" | "change" | "percent" | "total" | "spacing";
+export type ArgKey = "distance" | "angle" | "factor" | "count" | "fill" | "radius" | "length" | "change" | "percent" | "total" | "spacing" | "rows" | "rowgap";
 
 export type ArgFacts = { label: string; unit: "length" | "°" | "×" | "%" | ""; fallback: string };
 
@@ -48,6 +48,9 @@ export const ARGS: Readonly<Record<ArgKey, ArgFacts>> = {
   percent: { label: "Percent", unit: "%", fallback: "" },
   total: { label: "Total", unit: "length", fallback: "" },
   spacing: { label: "Spacing", unit: "length", fallback: "" },
+  // ARRAYRECT's rows. Rows 1 is the straight Array; blank, the gap comes from the pointer or matches the Distance.
+  rows: { label: "Rows", unit: "", fallback: "1" },
+  rowgap: { label: "Row gap", unit: "length", fallback: "" },
 };
 
 /** Which pills show at each step (step 0 is before the first point). */
@@ -68,7 +71,7 @@ export function argsFor(tool: EditTool, step: number, modes: Readonly<Record<str
     case "scale":
       return step >= 1 ? ["factor"] : [];
     case "array":
-      return step >= 1 ? ["count", "distance", "angle"] : [];
+      return step >= 1 ? ["count", "distance", "angle", "rows", "rowgap"] : [];
     case "polar":
       return step >= 1 ? ["count", "fill"] : [];
     case "offset":
@@ -119,7 +122,7 @@ export const ALIGN_ROW: readonly (readonly [string, string])[] = [
 ];
 
 /** The one-line prompt. Nouns Rayon sets in bold are wrapped by the command bar. */
-export function editPromptText(tool: EditTool, input: { picking: boolean; step: number; picked: number; mode?: string }): string {
+export function editPromptText(tool: EditTool, input: { picking: boolean; step: number; picked: number; mode?: string; rows?: number }): string {
   if (input.picking && tool === "stretch") {
     // AutoCAD: "Select objects to stretch by crossing-window or crossing-polygon".
     return input.picked > 0 ? `Drag another crossing or press Enter (${input.picked} picked)` : "Drag a crossing window round the points to stretch, then press Enter";
@@ -141,6 +144,10 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
     case "mirror":
       return s === 0 ? "Pick the first point of the mirror line" : "Pick the second point";
     case "array":
+      if (s > 0 && (input.rows ?? 1) > 1) {
+        // ARRAYRECT's Unit cell, or the far corner when the grid is spread over a distance.
+        return input.mode === "distribute" ? "Pick the far corner of the grid, or type the gaps" : "Pick the corner of the next cell, or type the gaps";
+      }
       return s === 0 ? "Pick the base point" : "Pick the spacing point or type a distance";
     case "polar":
       return s === 0 ? "Pick the center point" : "Type the count and angle, then press Enter";
