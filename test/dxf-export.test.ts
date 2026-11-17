@@ -159,6 +159,13 @@ describe("a Page as DXF", () => {
     expect(groups(text).find(([, v], i) => groups(text)[i - 1]?.[1] === "$LUNITS")?.[1]).toBe("2");
   });
 
+  it("keeps every byte plain ASCII, so the code page never garbles a word", () => {
+    const doc = job(true);
+    const { text, report } = pageDxf({ ...doc, project: { ...doc.project, name: "Café Annex" } }, "B1");
+    expect(/^[\x20-\x7e\r\n]*$/.test(text)).toBe(true);
+    expect(report.fileName).toBe("Café Annex B01.dxf");
+  });
+
   it("offers the export on drawn Pages only", () => {
     const doc = job(true);
     const sheets = doc.sections.flatMap((s) => s.sheets);

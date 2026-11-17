@@ -1,6 +1,6 @@
 # CADCraft curve geometry (ported)
 
-Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, and a Callout's extra arrows port single algorithms, with their tests, from [CADCraft](https://github.com/storytold/cadcraft) (v0.6.2), MIT OR Apache-2.0, Copyright (c) 2026 the ArtCraft Team and the CADCraft contributors. Plot uses it under MIT (see `LICENSE`). No CADCraft code ships as-is: each piece below was rewritten in TypeScript in Plot's paper inches, and each ported file starts with a header line naming its source.
+Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, a Callout's extra arrows and the DXF writer port single algorithms, with their tests, from [CADCraft](https://github.com/storytold/cadcraft) (v0.6.2), MIT OR Apache-2.0, Copyright (c) 2026 the ArtCraft Team and the CADCraft contributors. Plot uses it under MIT (see `LICENSE`). No CADCraft code ships as-is: each piece below was rewritten in TypeScript in Plot's paper inches, and each ported file starts with a header line naming its source.
 
 | Plot file | CADCraft source |
 |---|---|
@@ -14,6 +14,7 @@ Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, and a Callout'
 | `src/document/edit-path-array.ts` | `crates/engine/src/cmd/modify2/patharray.rs` (`arraypath`) |
 | `src/document/snap-curves.ts` | `crates/engine/src/snap.rs` (Quadrant, Tangent, deferred tangent, `resolve_deferred`) |
 | `src/document/layer-sets.ts` | `crates/engine/src/cmd/layer.rs` (`run_state_save`, `run_state_restore`, `run_state_rename`, `run_state_delete`, `restore_layers`) |
+| `src/document/dxf-out.ts` | `crates/io/src/dxf_write.rs` and `dxf_write/{sections,layout,common,entity,objects}.rs` (the R2000 file skeleton: header, tables, the root dictionary and layouts, handles) |
 | `src/shell/command-history.ts` | `crates/ui-egui/src/cmdline.rs` (the command line's history, stepped by Up and Down) |
 
 ## Path array (ARRAYPATH)
@@ -24,5 +25,15 @@ Path array places Blocks along a Line, Polyline, Arc, Circle or Pathway. Pick on
 - **Block on each end** puts one on each end. With a spacing, the rest sit evenly between, never farther apart than the spacing.
 - The picked Blocks move to the first spot and copies fill the rest. Each copy is a new Device with the next tag in its Series, so tags run in order down the path and the Schedules fill in. Blocks keep their own turn; they do not turn to follow the path.
 - It is one undo step. The agent command line has it as `plot device along`.
+
+## Export as DXF
+
+Right-click a page tab and choose Export as DXF… to save a drawn Page as a DXF an architect or engineer opens in AutoCAD. `plot page dxf <job> B01` does the same from the command line. The file is R2000 (AC1015) ASCII: older R12 has no lightweight polylines, multi-line text, true colors or line weights, and every CAD program since 2000 reads R2000.
+
+- A Page with a Drawing Scale is in real inches of the building (INSUNITS inches, shown as feet and inches), so a 20 ft wall measures 20'-0". A Page with no scale is in paper inches. Up is up.
+- Each Plot Layer is a DXF layer in its color, off where the Page hides it. Each Block is a DXF block, inserted at its spot with its Tag, Cable and Typical as attributes. Shapes keep their color, weight and dash. Walls, Locations and clouds are outlines; Dimensions are lines and words.
+- The floor plan, title block, Notes, Markers and view cones are not in the file. Plot says so, and a note at the drawing's foot repeats it.
+
+Files: `src/document/dxf-out.ts` (the writer), `dxf-shapes.ts`, `dxf-devices.ts`, `dxf-page.ts`, `src/sheet/dxf-export.ts`. Tests: `test/dxf-export.test.ts`.
 
 Tests ported with them: `test/curve-geom.test.ts`, `test/fillet-curves.test.ts`, `test/curve-actions.test.ts`, `test/snap-curves.test.ts`. Path array's own tests: `test/edit-path-array.test.ts`, `test/agent-cli-path-array.test.ts`. Plot's own tests for the Layer sets and the command history: `test/layer-sets.test.ts`, `test/command-history.test.ts`.
