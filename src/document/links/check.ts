@@ -9,6 +9,7 @@ import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } f
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "../typicals.ts";
 import { sameTagGroups, tagBuildingOf } from "../tag-buildings.ts";
 import { checkRefs, finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
+import { trunkRun, trunkTagFindings } from "./check-trunk-tags.ts";
 import { homeClosetOf } from "./closets.ts";
 import { buildingsWithNoCloset } from "./building-homes.ts";
 import { cableTag, deviceTypical, endText, findEquipment, portCountOf, wiringCablesOf } from "./resolve.ts";
@@ -301,8 +302,10 @@ export function checkModel(host: CheckHost): ModelFinding[] {
   // A cable tag repeats only across Buildings, as a Device tag does: each building's ACP-1-01 runs its own
   // ACP-1-01 cable, and the schedules print a Building column (campus bughunt, Nov 17).
   const tags = new Map<string, CableRun[]>();
+  const onTrunk = trunkRun(host);
+  out.push(...trunkTagFindings(host, countWord));
   for (const run of runsOf(host)) {
-    if (run.cord) continue;
+    if (run.cord || onTrunk(run)) continue;
     const tag = cableTag(host, run).trim().toUpperCase();
     const owner = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
     const building = owner ? tagBuildingOf(owner, host.sections).replace(/\s+/g, " ").toUpperCase() : "";

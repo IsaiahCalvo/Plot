@@ -978,10 +978,14 @@ export function boxesText(entry: { runs: number; feet: number; measured: number;
 }
 
 /** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
-function runsText(entry: { runs: number; feet: number; measured: number; legs?: number; legsOpen?: number }, code = ""): string {
+function runsText(entry: { runs: number; feet: number; measured: number; legs?: number; legsOpen?: number; ids?: ReadonlySet<string> }, code = ""): string {
   const legs = entry.legs ?? 0;
   // "8 runs looped through 106 speakers": the zone lines, and every speaker on them (antennas on a coax trunk, devices on a bus).
-  const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}${legs ? ` looped through ${entry.runs + legs} ${chainNoun(code)}` : ""}`;
+  // Blocks are counted as Blocks, not rows: a booster's donor runs are rows of one Block, and "82 Blocks" on a job of
+  // 45 counted the Cable Schedule's rows (Black Horse Pike, hub job 169 gap 16).
+  const noun = chainNoun(code);
+  const through = noun === "Blocks" && entry.ids?.size ? entry.ids.size : entry.runs + legs;
+  const runs = `${entry.runs} run${entry.runs === 1 ? "" : "s"}${legs ? ` looped through ${through} ${noun}` : ""}`;
   if (entry.measured === 0) return runs;
   const feet = `${entry.feet.toLocaleString("en-US")} ft`;
   const open = entry.runs - entry.measured + (entry.legsOpen ?? 0);
