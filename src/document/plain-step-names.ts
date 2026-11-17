@@ -73,8 +73,12 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
       if (hid.length + showed.length !== 1) return "Change what the riser shows";
       return hid.length ? `Hide ${RISER_SYSTEM_LABELS[hid[0]!]} on the riser` : `Show ${RISER_SYSTEM_LABELS[showed[0]!]} on the riser`;
     }
-    case "setLicenseYears":
-      return `Buy ${action.years}-year Verkada licenses`;
+    case "setLicenseYears": {
+      // A system on its own term says so: "Buy 3-year Verkada licenses, 5-year intercom licenses" (Paterson gap 3).
+      const own = (["door", "intercom"] as const).flatMap((system) => (action[system] === undefined ? [] : [action[system] ? `${action[system]}-year ${system} licenses` : `${system} licenses at the job's term`]));
+      if (!action.years) return own.length ? `Buy ${own.join(", ")}` : "Change the Verkada licenses";
+      return [`Buy ${action.years}-year Verkada licenses`, ...own].join(", ");
+    }
     case "setCableRounding": {
       const words = CABLE_ROUNDING_WORDS[action.rounding];
       return `Round cable lengths ${words[0]!.toLowerCase()}${words.slice(1)}`;

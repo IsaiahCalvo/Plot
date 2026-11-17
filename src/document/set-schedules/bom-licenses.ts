@@ -1,5 +1,5 @@
 import type { Device } from "../device.ts";
-import { licenseYearsOf, type LicenseYears } from "./license-years.ts";
+import { licenseTermsOf, type LicenseYears } from "./license-years.ts";
 import { partQty, typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
@@ -124,11 +124,13 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
   // The job lists no licenses (`plot schedule licenses <job> none`).
   if ((host as { readonly licensesOff?: true }).licensesOff) return [];
   const lines = new Map<string, { part: string; description: string; maker: string; qty: number; codes: Set<string>; ids: Set<string>; systems: Set<BomSystem>; sites?: Set<string> }>();
-  // The job's license term (Camden gap 5); EDC's default is five years (license-years.ts).
-  const years = licenseYearsOf(host as { readonly licenseYears?: LicenseYears });
+  // The job's license term (Camden gap 5); EDC's default is five years (license-years.ts). Doors, and intercoms with their
+  // desk stations, may each take their own (Paterson gap 3: LIC-TD-5Y-CAP beside 3-year cameras).
+  const terms = licenseTermsOf(host as never);
+  const at = (license: License): License => forTerm(license, license === LIC.door ? terms.door : license === LIC.intercom || license === LIC.desk ? terms.intercom : terms.job);
   const add = (license: License, device: Device, code: string, system: BomSystem): void => {
     const line = lines.get(license.part) ?? { part: license.part, description: license.description, maker: license.maker ?? "Verkada", qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
-    if (license.part === forTerm(LIC.alarms, years).part) {
+    if (license.part === at(LIC.alarms).part) {
       // One a site: a second panel in the same building adds its tag, not a second license.
       const site = deviceBuilding(host as never, device).trim().toLowerCase();
       line.sites ??= new Set<string>();
@@ -204,36 +206,36 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
   const typedParts = new Set(((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).map((item) => (item.partNumber ?? "").trim().toUpperCase()));
   // Only for the lines Plot began counting after the rebuilds typed them (VX, AX, BZ, GC). A typed door license is an
   // extra on top of Plot's count (Hillsdale's 90), so it never stands in for Plot's line.
-  const standsAlone = new Set([LIC.viewer, LIC.ioController, LIC.horn, LIC.cellGateway].map((license) => forTerm(license, years).part));
+  const standsAlone = new Set([LIC.viewer, LIC.ioController, LIC.horn, LIC.cellGateway].map((license) => at(license).part));
   const typedLine = (part: string): boolean => standsAlone.has(part) && typedParts.has(part);
   for (const device of devices) {
     const typical = typicalOf(host, device);
     if (!typical) {
-      if (onVerkada.has(device.id)) add(forTerm(LIC.door, years), device, "", "Access Control");
+      if (onVerkada.has(device.id)) add(at(LIC.door), device, "", "Access Control");
       // The iPad desk station runs Verkada's Desk Station app, one license each: "One Desk Station license per iPad running
       // the Verkada Desk Station app" (help.verkada.com/command/licensing/manage-your-licenses); Hillsdale's calc, S26-7.
-      if (blockOf(host, device)?.figure === "deskStation") add(forTerm(LIC.desk, years), device, blockOf(host, device)?.name ?? "DS", "Intercom");
+      if (blockOf(host, device)?.figure === "deskStation") add(at(LIC.desk), device, blockOf(host, device)?.name ?? "DS", "Intercom");
       continue;
     }
     // A desk station drawn with a Typical of his own still runs the app: one license, unless the Typical keys LIC-TX itself.
-    if (blockOf(host, device)?.figure === "deskStation" && !typical.parts.some((part) => /^LIC-TX-/i.test(part.partNumber.trim()))) add(forTerm(LIC.desk, years), device, typicalCode(typical), "Intercom");
+    if (blockOf(host, device)?.figure === "deskStation" && !typical.parts.some((part) => /^LIC-TX-/i.test(part.partNumber.trim()))) add(at(LIC.desk), device, typicalCode(typical), "Intercom");
     const code = typicalCode(typical);
     const system = typicalSystem(typical);
     const verkada = typical.parts.filter((part) => isVerkada(part.maker) && !part.byOthers && partQty(part) > 0);
     const found = verkada.flatMap((part) => partLicense(part.partNumber) ?? []);
     // An owner-furnished camera or intercom comes with its own license: the owner buys the unit and its seat (Schweid, hub job 101 gap 2,
     // a cable-and-terminate job bought five camera licenses). A door's license below still counts, whoever furnishes the reader.
-    if (!isOwnerFurnished(device)) for (const license of new Set(found)) if (!typedLine(forTerm(license, years).part)) add(forTerm(license, years), device, code, system);
+    if (!isOwnerFurnished(device)) for (const license of new Set(found)) if (!typedLine(at(license).part)) add(at(license), device, code, system);
     // A door with Verkada hardware EDC buys takes one even with no panel drawn yet; an intercom that is its
     // door's controller (A9) takes one only on a panel's count above.
-    if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id))) add(forTerm(LIC.door, years), device, code, system || "Access Control");
+    if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id))) add(at(LIC.door), device, code, system || "Access Control");
   }
   // An existing camera kept on a Verkada Command Connector takes a camera license a channel (Hopatcong PD, hub job 67 gap 3:
   // 27 cameras stay on a CC500). Read off an Existing camera Device whose words say Command Connector or name a CC model.
   for (const device of host.devices) {
     if (!isExisting(device) || blockOf(host, device)?.categoryId !== "cameras") continue;
     if (!/command connector|\bCC\d{3}\b/i.test(`${device.description ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")}`)) continue;
-    if (!typedLine(forTerm(LIC.camera, years).part)) add(forTerm(LIC.camera, years), device, "CC", "Video");
+    if (!typedLine(at(LIC.camera).part)) add(at(LIC.camera), device, "CC", "Video");
   }
   // Cameras that record to a Video Insight server: the job says so on a closet's contents, a gear edit (the NVR's model)
   // or a Device's words. Each non-Verkada camera EDC buys takes one camera license; a typed line stands.
@@ -247,7 +249,7 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
   }
   // An Eagle Eye camera EDC buys takes one PR1 licence; so does an existing camera moved onto the job's CMVR, read off its
   // words (Arbor Terrace, hub job 165 gap 4: 7 new + 9 existing domes buy 16). A typed EN-PR1 line stands.
-  const eagleEyeLicense = forTerm(LIC.eagleEye, years);
+  const eagleEyeLicense = at(LIC.eagleEye);
   const typedEagleEye = [...typedParts].some((part) => part.startsWith("EN-PR1-"));
   if (!typedEagleEye) {
     let any = false;
@@ -271,7 +273,7 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
   // An AX11 IO controller he typed under Other Items (St John's, hub job 38 item 6; Adelphi, job 40 item 6: Plot draws no AX11
   // box) takes its controller license, one each, unless he typed the license too.
   const ioItems = ((host as { readonly bomItems?: readonly { readonly partNumber?: string; readonly maker?: string; readonly qty?: number; readonly id?: string }[] }).bomItems ?? []).filter((item) => /^AX11\b/i.test((item.partNumber ?? "").trim()));
-  const ioLicense = forTerm(LIC.ioController, years);
+  const ioLicense = at(LIC.ioController);
   if (ioItems.length && ![...typedParts].some((part) => /^LIC-AX-/.test(part))) {
     const qty = ioItems.reduce((sum, item) => sum + (Number.isFinite(item.qty) && item.qty! > 0 ? item.qty! : 1), 0);
     const line = lines.get(ioLicense.part) ?? { part: ioLicense.part, description: ioLicense.description, maker: "Verkada", qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>() };
@@ -318,7 +320,7 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     }
     lines.set(line.part, line);
   }
-  const order: string[] = Object.values(LIC).map((license) => forTerm(license, years).part);
+  const order: string[] = Object.values(LIC).map((license) => at(license).part);
   // His own counts and parts (`plot schedule licenses --count, --part`): the estimate's word over Plot's rule.
   const edits = (host as { readonly licenseEdits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string }>> }).licenseEdits ?? {};
   return [...lines.values()]

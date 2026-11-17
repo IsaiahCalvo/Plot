@@ -30,3 +30,7 @@
 ## FIXED (KAL-606 hand-fix thread, round 2)
 
 1. The two-scans case is now covered too (see 163 item 9, round 2): B01 placed or measured at its own scale keeps it when B02 is scaled, and the sheet scale reply names any other Sheet of the same page it did change. Test: test/rebuild-gaps-163-scale.test.ts.
+
+## FIXED (KAL-606 hand-fix thread, round 3)
+
+3. Intercom licence term fixed: the intercoms (and the iPad desk station that answers them) can buy their own term. `plot schedule licenses <job> 3 --intercom 5` buys LIC-CAM-3Y-CAP for the cameras and LIC-TD-5Y-CAP and LIC-TX-5Y-CAP for the intercom side, as Paterson's calculator does. `--door 3` does the same for the door licences (LIC-AC), which Precision Textiles (job 91 gap 6) needed. `same` puts a system back on the job's term. A job with no own term follows the job's term, so old jobs buy what they did. The desk has the same two picks under the job's term, on the BOM page card and in the Project window. Why: Verkada sells every licence in 1, 3, 5 and 10-year terms with its own SKU for each kind (LIC-TD-1Y to LIC-TD-10Y; help.verkada.com, Manage your licenses), and the org's licences then share one end date, a weighted average, so a mixed order is normal. Test: test/rebuild-gaps-164-term.test.ts.
