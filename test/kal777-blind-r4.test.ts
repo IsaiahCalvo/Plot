@@ -6,6 +6,23 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { cameraSchedule } from "../src/document/set-schedules/camera.ts";
+import { writeFileSync } from "node:fs";
+import { PDFDocument, PDFName } from "pdf-lib";
+
+/** A picture plan (one gray JPEG-sized image over the page) with one purple circle drawn on it in a PDF viewer. */
+async function markedPlan(file: string): Promise<void> {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([600, 400]);
+  const W = 60;
+  const H = 40;
+  const image = doc.context.register(doc.context.flateStream(new Uint8Array(W * H * 3).fill(230), { Type: "XObject", Subtype: "Image", Width: W, Height: H, ColorSpace: "DeviceRGB", BitsPerComponent: 8 }));
+  page.node.setXObject(PDFName.of("Plan"), image);
+  page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream("q 600 0 0 400 0 0 cm /Plan Do Q")));
+  const look = doc.context.register(doc.context.flateStream("0.5 0 0.8 RG 2 w 5 5 30 30 re S", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 40, 40] }));
+  const circle = doc.context.register(doc.context.obj({ Type: "Annot", Subtype: "Circle", Rect: [100, 100, 140, 140], F: 4, AP: { N: look } }));
+  page.node.set(PDFName.of("Annots"), doc.context.obj([circle]));
+  writeFileSync(file, await doc.save());
+}
 
 let root = "";
 
@@ -80,6 +97,20 @@ describe("KAL-777 blind test round 4", () => {
     expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "22,12")).label).toBe("Move MDF on B01");
     // --label stands the words apart; the reply names the step, never the words' spot.
     expect((await ok("closet", "spot", "R", "MDF", "--sheet", "B01", "--at", "22,12", "--label", "25,10")).label).toBe("Add leader");
+  });
+
+  it("names the Customer marks Layer when Plan marks goes and the customer's marks still print (Bellmawr gap 2)", { timeout: 120_000 }, async () => {
+    const file = path.join(root, "marked.pdf");
+    await markedPlan(file);
+    await ok("job", "new", "Marks", "--name", "Marks");
+    await ok("sheet", "plan", "Marks", "B01", "--file", file, "--page", "1");
+    const off = await ok("sheet", "layer", "Marks", "B01", "Plan marks", "--hide");
+    expect(off.planMarks[0].customerMarks).toBe(1);
+    expect(off.planMarks[0].note).toContain('plot sheet layer "Marks" B01 "Customer marks" --hide');
+    await ok("sheet", "layer", "Marks", "B01", "Customer marks", "--hide");
+    const again = await ok("sheet", "layer", "Marks", "B01", "Plan marks", "--hide");
+    expect(again.planMarks[0].customerMarks).toBeUndefined();
+    expect(again.planMarks[0].note ?? "").not.toContain("Customer marks");
   });
 });
 
