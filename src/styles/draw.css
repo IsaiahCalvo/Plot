@@ -1708,6 +1708,26 @@ html.is-copy-drag * {
   }
 }
 
+/* Where Find landed on the plan's own words (sheet/find-mark.ts): the desk's own ring, never printed. */
+.find-mark-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.find-mark {
+  /* See-through: --accent-wash is solid on the panel and would hide the words it rings. */
+  fill: var(--accent);
+  fill-opacity: 0.12;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
 /* Where a replaced plan differs from the one before it (sheet/plan-changes.ts): the desk's own marks, never printed. */
 .plan-changes-layer {
   position: absolute;

@@ -159,7 +159,9 @@ import { layoutViewTags } from "./sheet/view-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer, renderDeviceLayerHtml } from "./sheet/device-layer.ts";
 import { holdPaperTags, holdTagFit, paperTagsFor, tagDropFor, tagFitOf, tagSpotsToKeep } from "./document/print-devices.ts";
 import type { TagDropPreview } from "./sheet/device-drag.ts";
-import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
+import { loadPlanText, planTextNow, planTextPending } from "./document/plan-text-read.ts";
+import type { PlanTextBox } from "./document/plan-text.ts";
+import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
 import { inCard } from "./shell/own-keys.ts";
@@ -4971,11 +4973,50 @@ function goToFindHit(hit: FindHit): void {
     showDevice(hit.deviceId);
     return;
   }
+  if (hit.kind === "annotation" || hit.kind === "plan") {
+    goToFoundWords(hit);
+    return;
+  }
   if (hit.sheetId !== state.selectedSheetId) openSheet(hit.sheetId);
   if (!state.document) return;
   state.document = applyTracked({ document: state.document, action: { type: "selectNote", sheetId: hit.sheetId, noteId: hit.noteId } });
   render();
   showNoteCard(hit.sheetId, hit.noteId);
+}
+
+/** Words found by Find on a Page: an Annotation is picked, words on the plan get a ring; either way the view zooms to them. */
+function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>): void {
+  if (!state.document) return;
+  const moved = hit.sheetId !== state.selectedSheetId;
+  if (moved) turnToSheet(hit.sheetId);
+  // In the Viewport a zoom sets what prints; looking at found words must not, so the Sheet zooms instead.
+  if (state.focus === "viewport") state.focus = "sheet";
+  if (hit.kind === "annotation") {
+    state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: hit.sheetId, items: [{ kind: "shape", id: hit.shapeId }] } });
+  } else {
+    markFoundWords(hit.sheetId, hit.box);
+  }
+  render();
+  window.setTimeout(() => {
+    if (hit.kind === "annotation") {
+      zoomToSelection();
+      return;
+    }
+    const ring = document.querySelector<SVGGraphicsElement>("[data-find-mark]");
+    const api = cameraApi.peek();
+    if (!ring || !api) return;
+    // Room round the words, so the walls and doors beside them say where on the floor they are.
+    const box = ring.getBoundingClientRect();
+    const pad = Math.max(120, Math.max(box.width, box.height) * 2);
+    api.zoomToClientBox({ left: box.left - pad, top: box.top - pad, right: box.right + pad, bottom: box.bottom + pad });
+  }, moved ? 260 : 0);
+}
+
+/** The words printed on every plan PDF in the job, by Sheet id, for Find. A picture plan has no words to read. */
+async function planWordsOf(document: PlotDocument): Promise<ReadonlyMap<string, readonly PlanTextBox[]>> {
+  const sheets = allSheets(document).filter((sheet) => sheet.viewport.underlay?.source.kind === "pdf");
+  const words = await Promise.all(sheets.map((sheet) => loadPlanText(sheet).catch(() => [])));
+  return new Map(sheets.map((sheet, index) => [sheet.id, words[index]!]));
 }
 
 function chooseClash(tag: string, field: string, choice: ScheduleClashChoice): void {
@@ -7117,6 +7158,11 @@ function bindToastGoSheet(): void {
     const step = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-plan-change-step]") : null;
     if (step) stepPlanChangeOn(step.dataset.planChangeStep === "-1" ? -1 : 1);
   });
+  // Find's ring round plan words goes at the next press anywhere but Find itself.
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-find]")) return;
+    if (clearFoundWords()) render();
+  }, true);
   document.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("[data-toast-action]") && toastAction) {
       const run = toastAction.run;
@@ -8590,6 +8636,7 @@ installFind({
   document: () => state.document,
   onGo: goToFindHit,
   rooms: async (document) => new Map((await roomsForBlankLocations(document).catch(() => [])).map((item) => [item.deviceId, item.room])),
+  planWords: planWordsOf,
 });
 installPatchingJump(() => void openSchedule("patching"));
 installDeviceCard({ document: () => state.document, send: (action, done) => void panelAction.peek()?.(action, done) });

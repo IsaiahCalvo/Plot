@@ -130,6 +130,7 @@ import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
+import { renderFindMarkHtml } from "./find-mark.ts";
 import { renderPartSpotLayerHtml } from "./desk-part-spots.ts";
 import { renderRangeLayerHtml } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
@@ -748,6 +749,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 zoom,
               }))}
               ${slot("plan-changes", renderPlanChangesLayerHtml({ sheet: seen, pxPerIn: PX_PER_IN }))}
+              ${slot("find-mark", renderFindMarkHtml({ sheet: seen, pxPerIn: PX_PER_IN }))}
               ${slot("part-spots", renderPartSpotLayerHtml({ document: layerDoc, sheet: seen, pxPerIn: PX_PER_IN }))}
               ${slot("pathways", renderPathwayLayerHtml({
                 document: layerDoc,
