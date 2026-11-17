@@ -66,6 +66,7 @@ import { drawHandLayoutSheet } from "./print-hand-gear.ts";
 import { isHandLayoutSheet } from "./hand-gear.ts";
 import { planFurniture } from "./plan-furniture.ts";
 import { planLegend } from "./plan-legend.ts";
+import { planBoxes } from "./plan-boxes.ts";
 import { planMarksKey, shownUnderlay } from "./plan-marks.ts";
 import { drawFrontItems } from "./print-front.ts";
 import { drawGeneratedColumn } from "./print-typical-gen.ts";
@@ -588,6 +589,14 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
       page.inLayer(LAYER_PLAN_LEGEND, () => {
         page.fillRgb("#ffffff").rectIn(view.x + legend.box.x, view.y + legend.box.y, legend.box.w, legend.box.h, "f");
         drawFrontItems(page, legend.items, view);
+      });
+    }
+    // EDC's camera count box and Removed box, each on its own Layer (plan-boxes.ts): white under them too.
+    for (const planBox of planBoxes(document as unknown as FrontHost, sheet)) {
+      const view = viewportBoxInches(sheet);
+      page.inLayer(planBox.layerId, () => {
+        page.fillRgb("#ffffff").rectIn(view.x + planBox.box.x, view.y + planBox.box.y, planBox.box.w, planBox.box.h, "f");
+        drawFrontItems(page, planBox.items, view);
       });
     }
   }

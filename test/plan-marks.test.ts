@@ -50,7 +50,7 @@ async function linePlan(): Promise<Uint8Array> {
 function pageOps(doc: PDFDocument): string[] {
   const contents = doc.getPage(0).node.get(PDFName.of("Contents"));
   const one = contents instanceof PDFRef ? doc.context.lookup(contents) : contents;
-  const streams = one instanceof PDFStream ? [one] : (one as { asArray(): unknown[] }).asArray().map((ref) => doc.context.lookup(ref as PDFRef) as PDFStream);
+  const streams = one instanceof PDFStream ? [one] : (one as unknown as { asArray(): unknown[] }).asArray().map((ref) => doc.context.lookup(ref as PDFRef) as PDFStream);
   const text = streams.map((s) => latin1Text(s instanceof PDFRawStream ? decodePDFRawStream(s).decode() : s.getContents())).join("\n");
   return contentOps(text).map((op) => op.op);
 }

@@ -92,6 +92,13 @@ export const LAYER_DORI = "layer-dori";
  * Display only, and off on every Sheet until he turns it on: the key's home is the Legend page.
  */
 export const LAYER_PLAN_LEGEND = "layer-plan-legend";
+/**
+ * The camera count box on a plan (plan-boxes.ts): this Sheet's cameras counted as EDC's Visio sets print
+ * "Proposed Camera Hardware". Display only, and off until he turns it on, as the Plan legend is.
+ */
+export const LAYER_CAMERA_COUNTS = "layer-camera-counts";
+/** The Removed box on a plan (plan-boxes.ts): the old tags of the cameras set to Existing here. Display only, shown. */
+export const LAYER_REMOVED_TAGS = "layer-removed-tags";
 /** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
 export const LAYER_PATHWAYS = "layer-pathways";
 /** Enlarged views: every added view on a Sheet, its frame, title and the callout to it. Display only, shown. */
@@ -107,6 +114,8 @@ export const LAYER_SCHEDULE_TABLE = "layer-schedule-table";
 const LAYER_HINTS: { readonly [layerId: string]: string } = {
   [LAYER_CUSTOMER_MARKS]: "The marks someone drew on the plan's PDF, like dots, clouds and comments. They show and print in their own colors over the plan.",
   [LAYER_PLAN_MARKS]: "The symbols, tags and notes an old set drew over its floor plan picture. Turn it off to keep only the plan. A plan drawn all in lines is left as it is.",
+  [LAYER_CAMERA_COUNTS]: "A box on the plan that counts this page's cameras by kind, and the existing ones above them, as EDC's sets print it. It prints while it shows.",
+  [LAYER_REMOVED_TAGS]: "A Removed box on the plan with the old tag of each camera you set to Existing here. It prints while it shows.",
   [LAYER_SCHEDULE_TABLE]: "Hides a schedule table you placed on a plan page. A schedule page always prints its table. To leave that page out, turn off In the set.",
 };
 
@@ -169,11 +178,11 @@ export function deviceInkLayer(device: LayeredDevice): string {
 }
 
 /** Layers that start hidden on a Sheet, so a new feature changes no drawing until asked for. */
-const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_COVERAGE, LAYER_DORI, LAYER_PLAN_LEGEND]);
+const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES, LAYER_COVERAGE, LAYER_DORI, LAYER_PLAN_LEGEND, LAYER_CAMERA_COUNTS]);
 
 /** Layers that hold no items, so nothing can be moved onto them. */
 export function isDisplayOnlyLayer(layerId: string): boolean {
-  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_CUSTOMER_MARKS || layerId === LAYER_PLAN_MARKS || layerId === LAYER_TAGS || layerId === LAYER_VIEWS || layerId === LAYER_SCHEDULE_TABLE || layerId === LAYER_PLAN_FURNITURE || STATUS_LAYERS.has(layerId);
+  return layerId === LAYER_VIEW_CONES || layerId === LAYER_COVERAGE || layerId === LAYER_DORI || layerId === LAYER_PLAN_LEGEND || layerId === LAYER_CAMERA_COUNTS || layerId === LAYER_REMOVED_TAGS || layerId === LAYER_CUSTOMER_MARKS || layerId === LAYER_PLAN_MARKS || layerId === LAYER_TAGS || layerId === LAYER_VIEWS || layerId === LAYER_SCHEDULE_TABLE || layerId === LAYER_PLAN_FURNITURE || STATUS_LAYERS.has(layerId);
 }
 
 const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
@@ -238,6 +247,8 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_COVERAGE, name: "Coverage" },
     { id: LAYER_DORI, name: "DORI bands" },
     { id: LAYER_PLAN_LEGEND, name: "Plan legend" },
+    { id: LAYER_CAMERA_COUNTS, name: "Camera counts" },
+    { id: LAYER_REMOVED_TAGS, name: "Removed tags" },
     { id: LAYER_PATHWAYS, name: "Pathways" },
     { id: LAYER_HOME_RUNS, name: "Home runs" },
     { id: LAYER_TAGS, name: "Tags" },
@@ -290,6 +301,8 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_COVERAGE]: "#15803d",
   [LAYER_DORI]: "#0891b2",
   [LAYER_PLAN_LEGEND]: "#4b5563",
+  [LAYER_CAMERA_COUNTS]: "#dc2626",
+  [LAYER_REMOVED_TAGS]: "#131313",
   [LAYER_PATHWAYS]: "#ea580c",
   [LAYER_HOME_RUNS]: "#16324f",
   [LAYER_TAGS]: "#131313",
