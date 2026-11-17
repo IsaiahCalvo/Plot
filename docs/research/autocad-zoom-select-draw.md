@@ -484,3 +484,23 @@ colour. They turn with the line but never read upside down, and they never
 sit across a corner. A leg too short for them stays whole. The desk and
 print lay them out from one place (`src/document/letter-line.ts`), so the
 sheet matches the screen. Clear the field to go back to a plain line.
+
+## Dimension words and baseline dimensions (2026-11-17, KAL-749)
+
+AutoCAD lets you type over a dimension's number, with `<>` standing for
+the measured length (text override), and stacks dimensions off one first
+point with DIMBASELINE.
+
+- **Words.** Pick a Dimension and type in Properties › Words. `<>` is the
+  live length, so `<> TYP.` reads `12'-6" TYP.` and still follows the
+  ends. Words alone, such as `VIF`, replace the number. Clear the field to
+  show the length alone. The desk and the issued PDF read the same text
+  (`dimensionWordsText` in `src/document/dimension.ts`). Saved as an
+  optional `words` field in the `.plt`; older jobs open as before.
+- **Baseline.** In the Dimension bar pick Baseline next to Chained, or
+  type `DBA` (`DIMBASELINE`). Each next click measures from the run's
+  first point, and each new line sits one step farther out: 3/8 in of
+  paper, AutoCAD's DIMDLI, or more for big text (`baselineLineOf` in
+  `src/sheet/dimension-draft.ts`). With one Dimension picked, `DBA` and
+  `DCO` (`DIMCONTINUE`) go on from it, as AutoCAD does with the last one.
+  The first point's link carries to every Dimension in the run.

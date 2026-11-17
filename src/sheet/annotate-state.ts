@@ -1,4 +1,4 @@
-import { DEFAULT_DIMENSION_STYLE, type DimensionLink, type DimensionStyle } from "../document/dimension.ts";
+import { DEFAULT_DIMENSION_STYLE, type DimensionGeom, type DimensionLink, type DimensionStyle } from "../document/dimension.ts";
 import type { Point } from "../document/geom.ts";
 import type { SnapHit } from "../document/snap.ts";
 
@@ -15,7 +15,7 @@ export function isAnnotateTool(tool: string): tool is AnnotateTool {
   return tool === "dimension" || tool === "measure";
 }
 
-export type DimensionChain = "single" | "chained";
+export type DimensionChain = "single" | "chained" | "baseline";
 export type DimensionOrient = "aligned" | "linear";
 export type MeasureMode = "distance" | "area";
 
@@ -47,6 +47,8 @@ export type AnnotateSession = {
   snapLink: DimensionLink | null;
   /** After the first Dimension of a chain: the held direction and a point on the shared line. */
   chainLine: { angleRad: number; through: Point } | null;
+  /** The run's last placed Dimension, so a switch between Chained and Baseline goes on from it. */
+  last: DimensionGeom | null;
   /** Measure: the picked points, and a finished outline or run he can keep. */
   points: Point[];
   done: { kind: "distance" | "area"; points: Point[] } | null;
@@ -66,6 +68,7 @@ function blank(sheetId: string | null): AnnotateSession {
     bLink: null,
     snapLink: null,
     chainLine: null,
+    last: null,
     points: [],
     done: null,
   };
