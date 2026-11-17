@@ -4670,7 +4670,10 @@ async function landWalk(plan: WalkPlan, source: string): Promise<void> {
     if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);
     render();
     await persistOpen("Saved the walk");
-    setStatus(`Imported ${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"} from ${source}. Ctrl+Z takes them back.`, "ok");
+    // Say what came in: a walk of plans alone brings no devices.
+    const sheets = plan.pages.filter((page) => page.isNew).length;
+    const parts = [sheets ? `${sheets} plan ${sheets === 1 ? "Sheet" : "Sheets"}` : "", plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : ""].filter(Boolean);
+    setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}. Ctrl+Z takes it back.`, "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
   }
