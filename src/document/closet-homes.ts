@@ -28,6 +28,8 @@ export type DeviceHomeInfo = { readonly closet: Closet; readonly reason: HomeRea
 /** The building a Device is in: its plan Sheet's. Unplaced Devices sit in the first building. */
 export function deviceBuilding(host: Pick<HomeHost, "sections">, device: Device): string {
   if (device.placement.kind !== "placed") return "";
+  // A part of the plan that shows another Building (floor-areas.ts) names it on the Device.
+  if (device.building?.trim()) return device.building.trim();
   const sheetId = device.placement.sheetId;
   for (const section of host.sections) {
     const sheet = section.sheets.find((item) => item.id === sheetId);

@@ -14,6 +14,7 @@ import { STRIP_HEIGHT_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts"
 import type { Underlay } from "./underlay.ts";
 import type { CustomPage, CustomTable } from "./tables/custom.ts";
 import type { HandLayout } from "./hand-gear.ts";
+import type { FloorArea } from "./floor-areas.ts";
 import { scaleOf } from "./hand-scale.ts";
 
 export const AUTHORED_SHEET_KINDS = [
@@ -89,6 +90,11 @@ export type Sheet = {
   readonly buildingFloor: number;
   /** The building on a campus job ("Gym"). Absent on a one-building job. */
   readonly building?: string;
+  /**
+   * Parts of this plan that show another floor (or Building) than the Sheet's, as a source page with the
+   * basement, first and second floors side by side (floor-areas.ts, KAL-717). Absent: the whole Sheet is one floor.
+   */
+  readonly floorAreas?: readonly FloorArea[];
   /** The Wing of the building this Sheet shows (KAL-584). Kept as read; Plot does not set it yet. */
   readonly wing?: string;
   /**

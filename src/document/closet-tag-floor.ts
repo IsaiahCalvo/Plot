@@ -1,7 +1,8 @@
 import { floorLabel, floorText } from "./floor-label.ts";
 import { closetNameIn, sameBuilding } from "./closets.ts";
 import { closetSpotText } from "./closet-spot.ts";
-import { closetSpotsOf, closetsOf, type Closet } from "./links/types.ts";
+import { closetSpotsOf, closetsOf, closetTagPoint, type Closet } from "./links/types.ts";
+import { floorAt, hasFloorAreas } from "./floor-areas.ts";
 import { isSitePlanSheet } from "./plan-furniture.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 
@@ -26,12 +27,22 @@ export type ClosetTagAway = {
   readonly sheetBuilding?: string;
 };
 
+/** The floor and Building where a closet's tag sits: the Sheet's, or on a Sheet of several floors the part of the plan it is on (floor-areas.ts). */
+function tagPlace(sheet: Sheet, shapeId: string | undefined): { buildingFloor: number; building?: string } {
+  if (!hasFloorAreas(sheet) || !shapeId) return { buildingFloor: sheet.buildingFloor, ...(sheet.building ? { building: sheet.building } : {}) };
+  const at = closetTagPoint(sheet.shapes.find((shape) => shape.id === shapeId));
+  const here = at ? floorAt(sheet, at) : { buildingFloor: sheet.buildingFloor };
+  const building = here.building ?? sheet.building;
+  return { buildingFloor: here.buildingFloor, ...(building ? { building } : {}) };
+}
+
 /** Whether a closet's tag on this plan Sheet sits on another floor or building than the closet (a site plan never does). */
-export function tagIsAway(closet: Pick<Closet, "building" | "buildingFloor" | "kind">, sheet: Sheet, spot?: { readonly riser?: true }): boolean {
+export function tagIsAway(closet: Pick<Closet, "building" | "buildingFloor" | "kind">, sheet: Sheet, spot?: { readonly riser?: true; readonly shapeId?: string }): boolean {
   if (spot?.riser) return false;
   if (isSitePlanSheet(sheet) || (closet.kind && closet.kind !== "room")) return false;
-  const otherBuilding = !!closet.building?.trim() && !!sheet.building?.trim() && !sameBuilding(closet.building, sheet.building);
-  return otherBuilding || closet.buildingFloor !== sheet.buildingFloor;
+  const place = tagPlace(sheet, spot?.shapeId);
+  const otherBuilding = !!closet.building?.trim() && !!place.building?.trim() && !sameBuilding(closet.building, place.building);
+  return otherBuilding || closet.buildingFloor !== place.buildingFloor;
 }
 
 export function closetTagsAway(host: { readonly closets?: readonly Closet[] }, sheets: readonly Sheet[]): ClosetTagAway[] {
@@ -42,14 +53,15 @@ export function closetTagsAway(host: { readonly closets?: readonly Closet[] }, s
     // A riser tag stands on another floor on purpose (Mt Vernon gap 8).
     if (!sheet || spot.riser || isSitePlanSheet(sheet) || (closet.kind && closet.kind !== "room")) return [];
     // A building left blank on either side matches any: only two named buildings can differ.
-    const otherBuilding = !!closet.building?.trim() && !!sheet.building?.trim() && !sameBuilding(closet.building, sheet.building);
-    if (!otherBuilding && closet.buildingFloor === sheet.buildingFloor) return [];
+    const place = tagPlace(sheet, spot.shapeId);
+    const otherBuilding = !!closet.building?.trim() && !!place.building?.trim() && !sameBuilding(closet.building, place.building);
+    if (!otherBuilding && closet.buildingFloor === place.buildingFloor) return [];
     const label = closetSpotText(closet);
     const twin = closetNameIn(closet, closets) !== closet.name;
     return [{
       sheetId: sheet.id, number: drawingNumber(sheet.id), shapeId: spot.shapeId, closet: twin ? `${label}, ${closet.building!.trim()}` : label, name: closet.name,
-      closetFloor: closet.buildingFloor, sheetFloor: sheet.buildingFloor,
-      ...(otherBuilding ? { building: closet.building!.trim(), sheetBuilding: sheet.building!.trim() } : {}),
+      closetFloor: closet.buildingFloor, sheetFloor: place.buildingFloor,
+      ...(otherBuilding ? { building: closet.building!.trim(), sheetBuilding: place.building!.trim() } : {}),
     }];
   }));
 }

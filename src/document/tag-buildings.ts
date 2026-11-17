@@ -8,7 +8,7 @@ import type { Device } from "./device.ts";
  */
 
 type Sections = readonly { readonly sheets: readonly { readonly id: string; readonly building?: string }[] }[];
-type Tagged = Pick<Device, "id" | "name"> & { readonly placement?: Device["placement"] };
+type Tagged = Pick<Device, "id" | "name"> & { readonly placement?: Device["placement"]; readonly building?: string };
 
 const key = (name: string | undefined): string => (name ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 
@@ -22,7 +22,9 @@ function buildingsBySheet(sections: Sections | undefined): Map<string, string> {
 /** A Device's Building as typed on its Sheet, "" for none. */
 export function tagBuildingOf(device: Tagged, sections: Sections | undefined, bySheet = buildingsBySheet(sections)): string {
   const place = device.placement;
-  return place?.kind === "placed" ? bySheet.get(place.sheetId) ?? "" : "";
+  if (place?.kind !== "placed") return "";
+  // A part of the plan that shows another Building (floor-areas.ts) names it on the Device.
+  return device.building?.trim() || bySheet.get(place.sheetId) || "";
 }
 
 /** Whether two Devices' tags must differ: the same Building, or either has none. */

@@ -174,6 +174,8 @@ function addBuildings(a: BuildingCounts | undefined, b: BuildingCounts | undefin
 /** The Building a Device on a Sheet counts in: its Sheet's Building as typed, "" for none or unplaced. */
 function sheetBuildingOf(host: FrontHost, device: Device): string {
   if (device.placement.kind !== "placed") return "";
+  // A part of the plan that shows another Building (floor-areas.ts) names it on the Device.
+  if (device.building?.trim()) return device.building.trim().replace(/\s+/g, " ");
   const sheetId = device.placement.sheetId;
   for (const section of host.sections) {
     const sheet = section.sheets.find((item) => item.id === sheetId);
@@ -191,7 +193,7 @@ export function legendBuildings(host: FrontHost, rows: readonly LegendSymbol[]):
   const counted = new Set(rows.flatMap((row) => Object.entries(row.byBuilding ?? {}).filter(([, count]) => count.placed > 0).map(([building]) => building)));
   const named = [...counted].filter(Boolean);
   if (named.length < 2) return [];
-  const order = authoredSheets(host).map((sheet) => (sheet.building ?? "").trim().replace(/\s+/g, " "));
+  const order = authoredSheets(host).flatMap((sheet) => [sheet.building ?? "", ...(sheet.floorAreas ?? []).map((area) => area.building ?? "")]).map((name) => name.trim().replace(/\s+/g, " "));
   const at = (building: string) => { const index = order.indexOf(building); return index < 0 ? order.length : index; };
   const out = named.sort((a, b) => at(a) - at(b));
   // Devices on a Sheet with no Building still count, under a column of their own at the end.

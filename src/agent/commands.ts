@@ -27,6 +27,7 @@ import { NOTES_LIBRARY_COMMANDS } from "./commands-notes-library.ts";
 import { PATCHING_COMMANDS } from "./commands-patching.ts";
 import { PAGE_COMMANDS } from "./commands-page.ts";
 import { VIEWPORT_COMMANDS } from "./commands-viewport.ts";
+import { FLOOR_AREA_COMMANDS } from "./commands-floor-area.ts";
 import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import { GEAR_COMMANDS } from "./commands-gear.ts";
 import { HAND_GEAR_COMMANDS } from "./commands-hand-gear.ts";
@@ -73,6 +74,7 @@ export const COMMANDS: readonly Command[] = [
   ...PAGE_COMMANDS,
   // Several viewports on one Sheet (docs/ui/viewports/DESIGN.md).
   ...VIEWPORT_COMMANDS,
+  ...FLOOR_AREA_COMMANDS,
   // His hand changes to the pages Plot draws (slice 8).
   ...OVERRIDE_COMMANDS,
 ];
