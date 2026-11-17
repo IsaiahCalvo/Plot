@@ -7,6 +7,7 @@ import type { CableSpec, Conductor, TypicalSpec } from "../typical-gen/types.ts"
 import { portText, type Landing } from "./build.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
 import { ownLockSupply } from "./budget.ts";
+import { hubChainsPower } from "./wireless.ts";
 
 /**
  * The panel end of each home-run conductor, as the board or supply prints
@@ -156,6 +157,8 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   }
   // A second to fourth PIM on Door 1 chains its A and B onto the same RS-485 and takes its power from its
   // own supply: Verkada says "Each hub must be powered individually" (build.ts pimBusBoard).
+  // A second WH32 takes its power down the chain from the first one's RS-485 Output (wireless.ts hubChainsPower).
+  if (named && (landing.pimBus ?? 1) > 1 && hubChainsPower(spec)) return `${port} ${sign(named)} (chained)`;
   if (named && (landing.pimBus ?? 1) > 1) return /^[AB]$/.test(named) ? `${port} ${named} (chained)` : /^[+-]$/.test(named) ? `${hubSupply(spec, landing)} ${sign(named)}` : `${port} ${sign(named)}`;
   // A takeover door's old motion sensor stays on the supply that powers it now, off the new board's AUX (hub job 161
   // gap 2; Mt Holly, KAL-699 gap 9: its Red and Black read "12V+ (AUX1)").

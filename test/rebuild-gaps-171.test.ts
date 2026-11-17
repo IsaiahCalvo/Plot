@@ -3,6 +3,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runCommand } from "../src/agent/commands.ts";
+import { openJob } from "../src/agent/session.ts";
+import { panelJob } from "../src/document/panel-layout/index.ts";
+import { budgetTable } from "../src/document/panel-layout/draw-tables.ts";
+import { panelNotes } from "../src/document/panel-layout/notes.ts";
+import { terminationRows } from "../src/document/panel-layout/terminals.ts";
 
 /** ClickUp rebuild job 171 (Hoboken Jackson St Pre-K: 8 Verkada reader doors, 21 wireless locks, priced two ways). */
 let root = "";
@@ -63,5 +68,18 @@ describe("rebuild gaps 171", () => {
     await ok("bom", "add", "V", "--description", "AA batteries", "--part", "PC1500BKD", "--qty", "5");
     const typed = rowsOf(await ok("schedule", "show", "V", "bom")).filter((row) => row["Part Number"] === "PC1500BKD");
     expect(typed.map((row) => row.Qty)).toEqual(["5"]);
+  }, 120_000);
+  it("6: an AC12 with WH32 hubs counts them on its Power Budget, and its page prints no lock notes", async () => {
+    // Job "A" from the first test: 3 WH32 on the two AC12s, two of them chained on one port.
+    const builds = panelJob(openJob(root, "A").document).builds.filter((b) => b.boards.some((x) => x.product.model === "AC12"));
+    const two = builds.find((b) => b.landings.length === 2)!;
+    const row = budgetTable(two).rows[0]!;
+    expect(row[2]).toBe("2 hubs");
+    expect(row[3]).toBe("Not published (hubs)");
+    for (const build of builds) expect(panelNotes(build).join(" ")).not.toMatch(/Locks are wet|in series with the lock/);
+    // The second WH32 takes its power down the chain (WH32 RS-485 Output, 36 VDC 550 mA), not from a supply Plot never buys.
+    const chained = two.landings.flatMap((l) => terminationRows(l)).filter((r: any) => JSON.stringify(r).includes("chained"));
+    expect(JSON.stringify(chained)).not.toMatch(/Separate 12 VDC supply/);
+    expect(JSON.stringify(chained)).toMatch(/\+ \(chained\)/);
   }, 120_000);
 });

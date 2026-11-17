@@ -4,7 +4,7 @@ import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { deviceField, lockPowerValue } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
-import { gatewayPartOf, gatewayProductOf, hasGateway } from "./wireless.ts";
+import { gatewayPartOf, gatewayProductOf, hasGateway, hubChainsPower, isGatewaySpec } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
 import { auxPartsOf, lockSupplyAuxPartsOf } from "./rex-power.ts";
 
@@ -51,6 +51,12 @@ export interface BudgetRow {
   readonly totalMa: number;
   /** Null: no published capacity (an AC12 on PoE). */
   readonly capacityMa: number | null;
+  /**
+   * Gateways the board's door ports power whose maker publishes no draw at 12 VDC (a WH32 in hub mode: "5 to 750 mA"
+   * over 10 to 36 V). They count in Feeds but add nothing to the load (job 171 gap 6: an AC12 with two hubs read
+   * "Nothing yet, 0 mA").
+   */
+  readonly unratedHubs?: number;
   /** A board's shared 12 V AUX output: the panel check words its overload itself. */
   readonly aux?: true;
 }
@@ -136,7 +142,8 @@ function boardRow(board: PlacedBoard, landings: readonly Landing[]): BudgetRow {
   const p = board.product;
   // Verkada prints the box's AC input (60 W, 350 W), not a DC total; each door relay is rated on its own (check.ts).
   const capacityMa = null;
-  return { supply: `${p.model} (Position ${board.position})`, product: `${p.maker} ${p.model}`, loads, totalMa: sum(loads), capacityMa };
+  const unratedHubs = mine.filter((l) => l.door.wiring && isGatewaySpec(l.door.wiring) && !gatewayPartOf(l.door.wiring)?.drawMa && ((l.pimBus ?? 1) === 1 || hubChainsPower(l.door.wiring))).length;
+  return { supply: `${p.model} (Position ${board.position})`, product: `${p.maker} ${p.model}`, loads, totalMa: sum(loads), capacityMa, ...(unratedHubs > 0 ? { unratedHubs } : {}) };
 }
 
 function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {

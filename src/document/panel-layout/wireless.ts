@@ -139,6 +139,17 @@ export function gatewayProductOf(spec: TypicalSpec | undefined): GatewayProduct 
   return spec ? gatewayPart(spec)?.product ?? null : null;
 }
 
+/**
+ * A gateway that powers the next one on its chain: a Verkada WH32 gives 36 VDC, 550 mA on its RS-485 Output "when DC
+ * input is present" (WH32 install guide, Technical Specifications), so a second WH32 on an AC12 reader port takes its
+ * power down the chain, not from a supply of its own (job 171 gap 6). A PIM or GWE does not (Verkada: "Each hub must
+ * be powered individually").
+ */
+export function hubChainsPower(spec: TypicalSpec | undefined): boolean {
+  const part = gatewayPartOf(spec);
+  return !!part && /\bWH32\b/i.test(`${part.productId ?? ""} ${part.keyText ?? ""} ${part.label}`);
+}
+
 /** A wiring that draws a gateway: an M4 or M10, or a C2 door with its PIM drawn in. */
 export function hasGateway(spec: TypicalSpec | undefined): boolean {
   return !!spec && gatewayPart(spec) !== null;

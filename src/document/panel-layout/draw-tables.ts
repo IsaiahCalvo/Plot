@@ -139,14 +139,16 @@ function feedsText(row: BudgetRow): string {
     const n = row.loads.filter((l) => l.kind === kind).length;
     return n === 0 ? "" : `${n} ${n === 1 ? one : many}`;
   };
-  return [count("board", "board", "boards"), count("reader", "reader", "readers"), count("rex", "REX", "REX"), count("lock", "lock", "locks"), count("other", "other", "others")].filter(Boolean).join(", ") || "Nothing yet";
+  return [count("board", "board", "boards"), count("reader", "reader", "readers"), count("rex", "REX", "REX"), count("lock", "lock", "locks"), count("other", "other", "others"), row.unratedHubs ? `${row.unratedHubs} ${row.unratedHubs === 1 ? "hub" : "hubs"}` : ""].filter(Boolean).join(", ") || "Nothing yet";
 }
 
 export function budgetCells(row: BudgetRow, watts?: number): string[] {
   const estimate = row.loads.some((l) => l.estimate) ? "*" : "";
   const gives = row.capacityMa === null ? (watts ? `Not published (${watts} W input)` : "Not published") : mAText(row.capacityMa);
   const spare = row.capacityMa === null ? "" : /^AMAG/.test(row.product) ? "Unknown: AMAG publishes no board draw" : row.totalMa <= row.capacityMa ? mAText(row.capacityMa - row.totalMa) : `Over by ${mAText(row.totalMa - row.capacityMa)}`;
-  return [row.supply, row.product, feedsText(row), `${mAText(row.totalMa)}${estimate}`, gives, spare];
+  // A hub with no published draw (a WH32): the load says so instead of a bare 0 mA (job 171 gap 6).
+  const hubs = row.unratedHubs ? (row.totalMa === 0 ? "Not published (hubs)" : `${mAText(row.totalMa)}${estimate} plus hubs (not published)`) : "";
+  return [row.supply, row.product, feedsText(row), hubs || `${mAText(row.totalMa)}${estimate}`, gives, spare];
 }
 
 export const BUDGET_HEAD = ["Supply", "Part", "Feeds", "Load at 12 VDC", "Gives", "Spare"] as const;
