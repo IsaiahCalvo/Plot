@@ -448,6 +448,13 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   background: transparent;
 }
 
+/* Import a walk (walk-review.ts): one line of words a row, full width. */
+.ir-rows li.wr-li {
+  display: flex;
+  align-items: center;
+  line-height: var(--lh-sm);
+}
+
 .dialog select.ir-pick {
   min-width: 112px;
 }

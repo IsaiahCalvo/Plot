@@ -16,7 +16,7 @@ function group(title: string, count: number, rows: readonly string[]): string {
   return `
     <section class="ir-group">
       <h3>${title} <span class="num">${count}</span></h3>
-      <ul class="ir-rows">${rows.map((row) => `<li><span class="ir-why">${escapeHtml(row)}</span></li>`).join("")}</ul>
+      <ul class="ir-rows">${rows.map((row) => `<li class="wr-li"><span class="ir-why">${escapeHtml(row)}</span></li>`).join("")}</ul>
     </section>`;
 }
 
