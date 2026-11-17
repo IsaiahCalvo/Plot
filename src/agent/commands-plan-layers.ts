@@ -14,7 +14,7 @@ import { AgentError } from "./session.ts";
  * CAD layers, listed, and switched off or on for one Page.
  */
 
-const USAGE = "plot sheet plan-layers <job> <sheet> [--list] [--off A-FURN,A-ANNO-DIMS] [--on A-FURN] [--all on|off]";
+const USAGE = "plot sheet plan-layers <job> <sheet> [--list] [--hide A-FURN,A-ANNO-DIMS] [--show A-FURN] [--all on|off]";
 
 /** The plan's layers as its PDF names them, read off the placed page. */
 async function layersOf(underlay: Underlay): Promise<PlanLayer[]> {
@@ -44,14 +44,14 @@ export const PLAN_LAYERS_COMMANDS: Command[] = [
     name: "sheet plan-layers",
     usage: USAGE,
     summary:
-      "Plan layers: list a plan Sheet's floor plan layers (the CAD layers an architect's PDF keeps, or the DXF or DWG layers Plot wrote when it opened the file) and switch them off or on for this Page, as AutoCAD freezes an xref's furniture or dimensions. Names as --list gives them, comma separated; --all on|off sets every layer. Off layers do not show on the desk, give no snaps, and stay hidden in the issued set. One undo step. With no flag, or --list, gives the layers and which show.",
+      "Plan layers: list a plan Sheet's floor plan layers (the CAD layers an architect's PDF keeps, or the DXF or DWG layers Plot wrote when it opened the file) and hide or show them on this Page (--hide and --show take names), as AutoCAD freezes an xref's furniture or dimensions. Names as --list gives them, comma separated; --all on|off sets every layer. Off layers do not show on the desk, give no snaps, and stay hidden in the issued set. One undo step. With no flag, or --list, gives the layers and which show.",
     run: async (ctx, args) => {
       const ref = arg(args, 1, "the Sheet, like B01");
-      const offWords = flag(args, "off");
-      const onWords = flag(args, "on");
+      const offWords = flag(args, "hide");
+      const onWords = flag(args, "show");
       const all = flag(args, "all")?.trim().toLowerCase();
       if (all !== undefined && all !== "on" && all !== "off") throw new ArgsError("--all takes on or off.");
-      if (all !== undefined && (offWords !== undefined || onWords !== undefined)) throw new ArgsError("Give --all alone, or --off and --on with names.");
+      if (all !== undefined && (offWords !== undefined || onWords !== undefined)) throw new ArgsError("Give --all alone, or --hide and --show with names.");
       const underlay = read(ctx, args, (doc) => pdfPlanOf(findSheetRef(doc, ref)));
       const layers = await layersOf(underlay);
       const sheetId = read(ctx, args, (doc) => findSheetRef(doc, ref).id);

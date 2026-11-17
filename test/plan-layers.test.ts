@@ -153,3 +153,27 @@ describe("plan layers on the desk (pdf.js)", () => {
     await pdf.destroy();
   });
 });
+
+describe("plot sheet plan-layers", () => {
+  it("lists, hides, shows and refuses a name the plan lacks, one undo step each", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "plot-plan-layers-"));
+    try {
+      const run = async (...argv: string[]) => (await runCommand(root, argv)) as { ok: boolean; result?: { layers: { name: string; shows: boolean }[] }; error?: string };
+      await run("job", "new", "Layers", "--name", "Layers");
+      expect((await run("sheet", "plan", "Layers", "B01", "--file", path.resolve("test/fixtures/dxf/layered-office.dxf"))).ok).toBe(true);
+      const shows = (reply: Awaited<ReturnType<typeof run>>) => Object.fromEntries(reply.result!.layers.map((layer) => [layer.name, layer.shows]));
+      expect(shows(await run("sheet", "plan-layers", "Layers", "B01", "--list"))).toMatchObject({ "A-FURN": true, "A-WALL": true });
+      expect(shows(await run("sheet", "plan-layers", "Layers", "B01", "--hide", "A-FURN,A-ANNO-DIMS"))).toMatchObject({ "A-FURN": false, "A-ANNO-DIMS": false, "A-WALL": true });
+      expect(shows(await run("sheet", "plan-layers", "Layers", "B01", "--show", "A-FURN"))).toMatchObject({ "A-FURN": true, "A-ANNO-DIMS": false });
+      expect((await run("sheet", "plan-layers", "Layers", "B01", "--hide", "NOPE")).error).toMatch(/no layer named NOPE/);
+      await run("undo", "Layers");
+      expect(shows(await run("sheet", "plan-layers", "Layers", "B01"))).toMatchObject({ "A-FURN": false, "A-ANNO-DIMS": false });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30000);
+});
