@@ -9,6 +9,8 @@ import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.t
 import { findTypical, type Typical } from "../typicals.ts";
 import { pimNumber } from "./pim-number.ts";
 import { cableFollowsTag } from "./own-tag-cable.ts";
+import { borrowedHeadNumber } from "./borrowed-head.ts";
+import { tiesIntoExistingPaging } from "../systems/paging-tie-in.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { tagNumber } from "./tag-number.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
@@ -328,6 +330,9 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const deviceId = run.a.deviceId;
   const device = deviceById(host.devices, deviceId);
   if (!device) return code;
+  // A speaker-only add-on's speaker has no amplifier or zone (paging-tie-in.ts): its cable takes its own tag, so SPK-021
+  // runs SPK-021 after a job-wide renumber, not ZN-LL-21 (NWR7, blind test 05 round 3 gap 4).
+  if ("stencil" in host && tiesIntoExistingPaging(host as never, device) && !issuedUnderRule(host, device)) return ownTagCable(host, device, code);
   const typical = deviceTypical(host, device);
   const own = zoneChannelLabel(device, zoneLineLabel(host, run, device, wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.trim()));
   // The label the detail prints for this cable (typical-gen-input.ts): the rule's tail, unless the label is different on purpose (A9's IC-xx-yy).
@@ -365,9 +370,11 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const ownTag = /^PIM$|^ZN$/i.test(head) || !shaped || !device.name.trim().toUpperCase().startsWith(`${head.toUpperCase()}-`) ? null : shaped;
     const floorWord = ownTag ? ownTag[1]!.toUpperCase() : floorTwo(device.buildingFloor);
     const seqWord = ownTag ? two(Number(ownTag[2])) : two(seq);
+    // A tie-in cable under another Device's letters (a LENS's PA-yy-zz beside head end PA-1-01) numbers after them (borrowed-head.ts).
+    const borrowed = ownTag ? null : borrowedHeadNumber(host, device, head);
     const byPlace = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
-      return at === order.length - 1 ? seqWord : at === order.length - 2 ? floorWord : ph;
+      return at === order.length - 1 ? (borrowed === null ? seqWord : two(borrowed)) : at === order.length - 2 ? floorWord : ph;
     };
     // A placeholder whose meaning Plot cannot fill yet (the head end's own rack and port) goes by
     // its place too, so the schedule never prints "PA-yy-zz" (Schneider fidelity audit).

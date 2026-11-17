@@ -140,6 +140,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // "Wall mount shelf for 1500a UPS"). APC's sheet: 8.62 H x 6.73 W x 17.28 D in, 1440 VA / 1000 W out. It stands
   // on the shelf with its narrow face out, and plugs in, so no conduit runs up from it.
   UPSW: { id: "UPSW", kind: "ups", label: "UPS on Shelf", maker: "APC", description: "Smart-UPS 1500VA LCD 120V Tower, on a Wall Shelf", partNumber: "SMT1500C", size: { h: 8.62, w: 6.73, d: 17.28 }, outputVa: 1440 },
+  // EDC's own 1500 VA UPS on a wall shelf, as EDC sells it with a Nyquist head end: Amity's paging quote (2025-05-27)
+  // buys two LENSUPS1500 "Battery Backup" a school for two NQ-A4120, and EDC's answer lists "UPS (Battery Backups),
+  // Quantity 2 - LENSUPS1500" (blind test 04, PAGING Bethany p3). The head end's Typical buys the first; `gear add UPSE`
+  // buys each one more. Drawn and rated as the head end's own (paging-check.ts: 1500 VA, about 10 A at 80%).
+  UPSE: { id: "UPSE", kind: "ups", label: "UPS on Shelf", maker: "EDC", description: "1500 VA UPS on a Wall Shelf", partNumber: "LENSUPS1500", size: { h: 8.62, w: 6.73, d: 17.28 }, outputVa: 1500 },
   UPS3000: rackItem("UPS3000", "ups", "UPS", "APC", "Smart-UPS 3000VA LCD RM 2U 120V", "SMT3000RM2U", 2, { outputVa: 2880 }),
   // The site's gateway/router (Davion gap 12: a UniFi Gateway Lite had to go in as a switch typed over). Ubiquiti's
   // data sheet: 98 x 98 x 30 mm (3.9 x 3.9 x 1.2 in), 3.83 W max on a 5 V 3 A USB-C adapter, so 0.03 A at 120 VAC.

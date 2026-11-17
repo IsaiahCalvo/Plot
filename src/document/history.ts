@@ -278,6 +278,7 @@ const LABELS: Record<string, string | null> = {
   setNorthArrow: "Turn north arrow",
   placeClosetSpot: "Show closet on plan",
   setRunLength: "Type cable length",
+  setRunLabel: "Type cable tag",
   addGeneralNotes: "Add general notes",
   resizeSheetByRatio: "Resize everything by ratio",
   buildPatchingSchedule: "Build the Patching Schedule",
@@ -342,6 +343,7 @@ const LABELS: Record<string, string | null> = {
   drawCircle: "Draw Circle",
   drawPolygon: "Draw Polygon",
   drawCloud: "Draw Cloud",
+  addFieldMarks: "Accept field red lines",
   drawPen: "Draw Pen",
   drawFreehand: "Draw Freehand",
   drawSpline: "Draw Spline",
@@ -392,6 +394,7 @@ const LABELS: Record<string, string | null> = {
   applyLayerSet: "Apply a Layer set",
   renameLayerSet: "Rename a Layer set",
   deleteLayerSet: "Delete a Layer set",
+  mergeLayer: "Merge Layers",
   keepLayerWalk: "Keep the Layer Walk",
 
   // Underlay and scale.
@@ -460,7 +463,7 @@ const LABELS: Record<string, string | null> = {
 /** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */
 const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"]["verb"], string> = {
   move: "Move", copy: "Copy", stretch: "Stretch", lengthen: "Lengthen", matchProps: "Match properties", overkill: "Delete duplicates", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
-  align: "Align", match: "Line up", arrange: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste", pathArray: "Path array",
+  align: "Align", match: "Line up", arrange: "Arrange", drawOrder: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste", pathArray: "Path array",
   textCase: "Change case", textCount: "Number text",
 };
 
@@ -468,6 +471,7 @@ const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"][
 export function historyLabel(action: PlotAction): string | null {
   if (action.type === "editVerb") {
     // Ctrl+D pastes a copy of the pick beside it; History calls it what he did.
+    if (action.edit.verb === "drawOrder") return action.edit.to === "words-front" ? "Words to front" : "Hatches to back";
     return action.edit.verb === "paste" && action.edit.duplicate ? "Duplicate" : EDIT_VERB_LABEL[action.edit.verb];
   }
   // Slice 17: a custom table's step says what it did ("Paste 300 rows into Owner Equipment").

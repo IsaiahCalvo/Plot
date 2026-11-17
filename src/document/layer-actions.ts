@@ -10,6 +10,7 @@ import {
 } from "./layers.ts";
 import { isolateLayersOn, unisolateLayersOn } from "./layer-isolate.ts";
 import { keepLayerWalkOn } from "./layer-walk.ts";
+import { pathwayLayerFor } from "./pathways.ts";
 import { applyLayerSetPrint, applyLayerSetToSheet, deleteLayerSet, renameLayerSet, requireLayerSet, saveLayerSet, type LayerSet } from "./layer-sets.ts";
 import type { PickItem } from "./select.ts";
 import type { Section } from "./model.ts";
@@ -25,6 +26,8 @@ import type { Sheet } from "./sheet.ts";
 export type LayerAction =
   | { readonly type: "addLayer"; readonly id?: string; readonly name?: string; readonly color?: string }
   | { readonly type: "deleteLayer"; readonly layerId: string; readonly moveTo: string | null }
+  /** AutoCAD's LAYMRG: everything on one of his Layers, on every Page, moves to `into`, and the Layer goes. */
+  | { readonly type: "mergeLayer"; readonly layerId: string; readonly into: string }
   | { readonly type: "moveLayer"; readonly layerId: string; readonly toIndex: number }
   | { readonly type: "setLayerColor"; readonly layerId: string; readonly color: string }
   | { readonly type: "moveItemsToLayer"; readonly sheetId: string; readonly items: readonly PickItem[]; readonly layerId: string }
@@ -43,7 +46,7 @@ export type LayerAction =
   /** Layer Walk's Keep: the Page shows the picked Layers and hides the rest it walked (layer-walk.ts). */
   | { readonly type: "keepLayerWalk"; readonly sheetId: string; readonly layerIds: readonly string[] };
 
-export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "moveLayer", "setLayerColor", "moveItemsToLayer", "setLayerPrint", "isolateLayers", "unisolateLayers", "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk"] as const;
+export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "mergeLayer", "moveLayer", "setLayerColor", "moveItemsToLayer", "setLayerPrint", "isolateLayers", "unisolateLayers", "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk"] as const;
 
 /** The parts of a Project a Layer edit touches. */
 export type LayerHost = {
@@ -158,6 +161,9 @@ function deleteLayer(host: LayerHost, layerId: string, moveTo: string | null): P
     markers: moveTo === null
       ? sheet.markers.filter((marker) => marker.layerId !== layerId)
       : sheet.markers.map((marker) => (marker.layerId === layerId ? { ...marker, layerId: moveTo } : marker)),
+    ...(sheet.pathways?.some((pathway) => pathway.layerId === layerId)
+      ? { pathways: sheet.pathways.map((pathway) => (pathway.layerId === layerId ? { ...pathway, layerId: to(pathwayLayerFor(pathway.kind)) } : pathway)) }
+      : {}),
     shapes: (moveTo === null ? sheet.shapes.filter((shape) => shape.layerId !== layerId) : sheet.shapes.map((shape) => (shape.layerId === layerId ? { ...shape, layerId: moveTo } : shape)))
       .map((shape) => relayerOpenings(shape, layerId, to(LAYER_OPENINGS))),
     layerStates: sheet.layerStates.filter((state) => state.layerId !== layerId),
@@ -168,7 +174,20 @@ function deleteLayer(host: LayerHost, layerId: string, moveTo: string | null): P
   const devices = moveTo === null
     ? host.devices.filter((device) => device.layerId !== layerId)
     : host.devices.map((device) => (device.layerId === layerId ? { ...device, layerId: moveTo } : device));
-  return { layers: host.layers.filter((item) => item.id !== layerId), devices, sections };
+  // A saved Layer set forgets the Layer, so applying it later names nothing that is gone.
+  const layerSets = host.layerSets?.some((set) => set.layers.some((entry) => entry.layerId === layerId))
+    ? { layerSets: host.layerSets.map((set) => ({ ...set, layers: set.layers.filter((entry) => entry.layerId !== layerId) })) }
+    : {};
+  return { layers: host.layers.filter((item) => item.id !== layerId), devices, sections, ...layerSets };
+}
+
+/** LAYMRG: one of his Layers into any other. Plot's own Layers can take things in but never go. */
+function mergeLayer(host: LayerHost, layerId: string, into: string): Partial<LayerHost> {
+  const layer = requireLayerIn(host.layers, layerId);
+  requireLayerIn(host.layers, into);
+  if (isBuiltinLayer(layerId)) throw new Error(`${layer.name} is one of Plot's own Layers, so it stays. Merge one of your Layers into it instead`);
+  if (into === layerId) throw new Error("Pick another Layer to merge into");
+  return deleteLayer(host, layerId, into);
 }
 
 /** Rayon's Layer select on a pick, and Visio's Assign to Layer. */
@@ -209,6 +228,8 @@ export function applyLayerAction(host: LayerHost, action: LayerAction): Partial<
       return addLayer(host, action);
     case "deleteLayer":
       return deleteLayer(host, action.layerId, action.moveTo);
+    case "mergeLayer":
+      return mergeLayer(host, action.layerId, action.into);
     case "moveLayer":
       return moveLayer(host, action.layerId, action.toIndex);
     case "setLayerColor":

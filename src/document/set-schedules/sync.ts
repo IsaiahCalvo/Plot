@@ -78,9 +78,18 @@ function cableIssues(host: SetScheduleHost, device: Device): SyncIssue[] {
     if (!cableTypeOf(host, code)) out.push({ deviceId: device.id, tag: device.name, text: `${device.name}'s cable ${code} is not in this job's Cable Types.` });
   }
   const wiring = homeRuns(typical).map((cable) => cable.code);
+  // A kept door's reused cable (D1X, made by device status --keep ... cable) is still the Typical's D1 (blind test 01, round 3 bug 2).
+  const base = (code: string): string => {
+    const type = cableTypeOf(host, code);
+    return type?.existing && /X$/i.test(code) && cableTypeOf(host, code.slice(0, -1)) ? code.slice(0, -1) : code;
+  };
+  // A leg that starts in the junction box (B5's D1 and E1) rides the bubble but runs no home run.
+  const home = new Set(wiring.map((code) => code.toUpperCase()));
+  const local = new Set((typical?.wiring?.cables ?? []).map((cable) => cable.code.toUpperCase()).filter((code) => !home.has(code)));
+  const runs = bubble.map(base).filter((code) => !local.has(code.toUpperCase()));
   // A CAT run swapped to another CAT cable (A7 outdoor between buildings) is still the Typical's data run (S17-3).
   const family = (code: string): string => (/^Ethernet\b/i.test(cableTypeOf(host, code)?.application ?? "") ? "CAT" : code);
-  if (typical && wiring.length > 0 && device.cable?.override && device.cable.kind === "list" && !sameCodes(bubble.map(family), wiring.map(family))) {
+  if (typical && wiring.length > 0 && device.cable?.override && device.cable.kind === "list" && !sameCodes(runs.map(family), wiring.map(family))) {
     out.push({ deviceId: device.id, tag: device.name, text: `${device.name}'s bubble says ${codesText(bubble)}, but its Typical ${typicalCode(typical)} runs ${codesText(wiring)}.` });
   }
   return out;

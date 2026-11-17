@@ -163,14 +163,19 @@ const PAGING_SWITCH_PORTS = 16;
 export function pagingHeadFor(host: LandHost, device: Device): Device | null {
   if (!host.typicals || !isAmplifier(host, device)) return null;
   const typicals = host.typicals;
-  const head = host.devices.find((d) => d.id !== device.id && typicalCodeOf({ typicals, stencil: host.stencil }, d) === "V17") ?? null;
+  const heads = host.devices.filter((d) => d.id !== device.id && typicalCodeOf({ typicals, stencil: host.stencil }, d) === "V17");
+  if (heads.length === 0) return null;
+  const mine = homeClosetOf(host, device)?.closet.id;
+  // The head end in the amplifier's own closet: two schools each with a head end read the first school's, so the
+  // second school's amplifiers went to its closet switch while the first's went to the head end (Amity, blind test
+  // round 3 gap 10).
+  const same = mine ? heads.find((head) => homeClosetOf(host, head)?.closet.id === mine) : undefined;
+  if (same) return same;
+  const head = heads[0]!;
   // An amplifier out in an IDF patches to that closet's own switch, not to a port across the building on the head
   // end's (Watchung gap 5: ten IDF amplifiers piled onto PA-1-01, each "Wrong closet").
-  if (head) {
-    const mine = homeClosetOf(host, device)?.closet.id;
-    const theirs = homeClosetOf(host, head)?.closet.id;
-    if (mine && theirs && mine !== theirs) return null;
-  }
+  const theirs = homeClosetOf(host, head)?.closet.id;
+  if (mine && theirs && mine !== theirs) return null;
   return head;
 }
 

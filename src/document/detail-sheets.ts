@@ -2,6 +2,7 @@ import { withJobWords } from "./typical-job-words.ts";
 import { withScheduledLock } from "./lock-scheduled.ts";
 import { withFarRadioHome } from "./radio-far-detail.ts";
 import { withEdcSwitchHome } from "./switch-home-detail.ts";
+import { withPagingSpeakerJob } from "./paging-speaker-detail.ts";
 import { withLiveNotes } from "./typical-note-refs.ts";
 import type { NoteRefHost } from "./note-refs.ts";
 import type { Device, Stencil } from "./device.ts";
@@ -322,7 +323,7 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
     if (raw) return typical;
     const part = typical.wiring?.sheetPart;
     const named = part ? withOtherPage(typical, pageNumber(part.part === 1 ? index + 1 : index - 1)) : typical;
-    return withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, named)))));
+    return withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, named))))));
   });
 }
 

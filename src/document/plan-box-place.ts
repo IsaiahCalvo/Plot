@@ -1,6 +1,8 @@
 import { isDeviceHidden } from "./layers.ts";
 import type { FrontHost } from "./front-data.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { notesFrameAsPrinted } from "./notes-fit.ts";
+import { noteText, type NoteRefHost } from "./note-refs.ts";
 
 /**
  * Where a box printed on the plan goes (KAL-685: the camera count box and the Removed box, after the plan legend's
@@ -27,7 +29,11 @@ export function placePlanBox(host: FrontHost, sheet: Sheet, w: number, h: number
     const p = device.placement;
     return p.kind === "placed" && p.sheetId === sheet.id && !isDeviceHidden(sheet.layerStates, device) ? [{ x: p.xIn - p.widthIn / 2 - KEEP_IN, y: p.yIn - p.heightIn / 2 - KEEP_IN, w: p.widthIn + 2 * KEEP_IN, h: p.heightIn + 2 * KEEP_IN }] : [];
   });
-  const notes = sheet.notes ? [{ x: sheet.notes.xIn - view.x, y: sheet.notes.yIn - view.y, w: sheet.notes.widthIn, h: sheet.notes.heightIn }] : [];
+  // The notes as they print: a live note ("{sheet:riser}", the retrofit's own words for note 1) can print longer than
+  // it was typed, and the frame grows to hold it. Bellmawr B02 and B04 (blind test 02, round 3): the Removed box sat
+  // on note 3 because it kept off the typed frame only.
+  const printed = sheet.notes ? notesFrameAsPrinted(sheet, (words) => noteText(host as unknown as NoteRefHost, words, sheet)) : null;
+  const notes = printed ? [{ x: printed.xIn - view.x, y: printed.yIn - view.y, w: printed.widthIn, h: printed.heightIn }] : [];
   const keepOff = [...avoid, ...notes];
   let best = spots[0] ?? { x: x0, y: EDGE_IN };
   let fewest = Infinity;

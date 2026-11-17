@@ -47,7 +47,7 @@ function nameHtml(set: LayerSet | undefined): string {
   const head = set ? `Rename ${set.name}` : "Save these as a set";
   return `<p class="popover-head">${esc(head)}</p>
     <form class="layer-set-form" data-set-form>
-      <input class="p-input" data-set-name maxlength="60" autocomplete="off" spellcheck="false" aria-label="Layer set name" placeholder="Cameras only" value="${esc(set?.name ?? "")}" />
+      <input class="p-input" data-kind="name" data-set-name maxlength="60" autocomplete="off" spellcheck="false" aria-label="Layer set name" placeholder="Cameras only" value="${esc(set?.name ?? "")}" />
       <button type="submit" class="p-btn is-primary">${set ? "Rename" : "Save"}</button>
     </form>
     <p class="field-error layer-set-why" id="layer-set-why" role="alert" hidden></p>`;

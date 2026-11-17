@@ -1,6 +1,6 @@
 import { deviceField, type Device } from "../device.ts";
 import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, type SystemFinding, type SystemHost } from "./host.ts";
-import { isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
+import { headName, isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
 import { baseHoldsStrobes, batteryNeedAh, isVirtual, LENS2_BASE_STROBES, lensPlan, voltageDrop, type LensPlan, type SupplyLoad } from "./lens-power.ts";
 import { sameTagGroups } from "../tag-buildings.ts";
 import { lensWiringFindings } from "./lens-wiring-check.ts";
@@ -79,7 +79,9 @@ function policePath(out: SystemFinding[], heads: readonly LensDevice[], buttons:
     return;
   }
   if (heads.every((h) => h.role === "head2")) {
-    out.push(finding(L, "warn", "police-one", "Only the dialer calls police on this LENS-2 job. Keep its phone line live, or add an InformaCast 911 call as a second path.", heads.map((h) => h.device)));
+    // LENS-3 is the LENS-2 board with a wireless base: the same one dialer. It reads as itself (Amity Orange, blind test round 3 gap 4).
+    const names = [...new Set(heads.map((h) => headName(h.device, h.role)))].sort().join(" and ");
+    out.push(finding(L, "warn", "police-one", `Only the dialer calls police on this ${names} job. Keep its phone line live, or add an InformaCast 911 call as a second path.`, heads.map((h) => h.device)));
   }
 }
 

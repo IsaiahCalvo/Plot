@@ -92,6 +92,22 @@ function noClosetRuns(host: NoteRefHost, from: NoteFrom | undefined): boolean {
   });
 }
 
+/**
+ * True when every cabled Device on the plan (the job's, on a plan with none) is a speaker that ties into the owner's
+ * existing paging: no closet or head end of EDC's for general note 3 to point at (NWR7, blind test 05 round 3 gap 3).
+ */
+function allTieIn(host: NoteRefHost, from: NoteFrom | undefined): boolean {
+  const sheetId = (from as { readonly id?: string } | undefined)?.id;
+  if (!sheetId || !("stencil" in host) || !host.typicals) return false;
+  const work = (host.devices ?? []).filter((device) => device.placement.kind === "placed" && isWork(device) && device.cable?.kind !== "none");
+  const here = work.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId);
+  const cabled = here.length ? here : work;
+  return cabled.length > 0 && cabled.every((device) => tiesIntoExistingPaging(host as never, device));
+}
+
+/** General note 3 on a speaker-only add-on: where the new speakers tie in, in place of the closets. */
+export const TIE_IN_NOTE = "Tie each new speaker into the nearest existing paging line. Field verify the line before you connect it.";
+
 /** General note 3 as Plot writes it (general-notes.ts). */
 export const RISER_NOTE = "See {sheet:riser} for closets, backbones and head-end equipment.";
 /** What general note 3 prints on a job with no riser page. */
@@ -275,6 +291,7 @@ export function resolveNoteText(host: NoteRefHost, text: string, from?: NoteFrom
   if (reuse === "all") return { text: REUSED_NOTE, bad: [], drafts: [] };
   if (text.trim() === HOME_RUN_NOTE && noClosetRuns(host, from)) return { text: NO_HOME_RUN_NOTE, bad: [], drafts: [] };
   if (reuse === "some") return { text: MIXED_REUSE_NOTE, bad: [], drafts: [] };
+  if (text.trim() === RISER_NOTE && allTieIn(host, from)) return { text: TIE_IN_NOTE, bad: [], drafts: [] };
   if (text.trim() === RISER_NOTE && !resolveRef(host, "sheet", "riser", from).ok && !resolveRef(host, "sheet", "riser", from).draft && resolveRef(host, "sheet", "schedule:cable", from).ok) text = NO_RISER_NOTE;
   const bad: string[] = [];
   const drafts: { token: string; sheet: string }[] = [];

@@ -220,6 +220,22 @@ export const EDC_N40 = onCjbox("N40", "i-PRO S32402 Indoor Compact Dome – Base
 export const EDC_N41 = onCjbox("N41", "i-PRO S25500 Dome – Base Bracket, Surface Ceiling", "WV-S25500-V3LN", undefined, "WV-QJB501-W");
 
 /**
+ * N42 (KAL-738): i-PRO's WV-S25500-V3LN dome on an outside wall the way i-PRO and EDC hang it: the WV-QJB500-W adapter
+ * box on the wall (it takes a 3/4 in conduit and carries a wall mount bracket: WV-QJB500 operating instructions,
+ * avs1222-0, control nos. C0501 and C0502), the WV-QWL500-W wall mount bracket on it (WV-QWL500-W operating
+ * instructions, Fs0320-1042: for the outdoor dome WV-S25xx series) and the camera on the bracket. Del Campo Foods
+ * (blind test 03): EDC's i-PRO calculator (2025-06-23) buys seven WV-QWL500-W and seven WV-QJB500-W for its wall
+ * cameras, and no surge protector; Plot's N9 bought a Ditek DTK-MRJPOES and no bracket. N26's drawing, P3's outside wall,
+ * with these two mounts, its home run to the switch (no Ditek in the IT room).
+ */
+export const EDC_N42 = toSwitch(onP3Wall(swapDevices(RC_P3, "N42", "i-PRO S25500 Outdoor Dome – Wall Mount Bracket, Adapter Box", { CAM: "WV-S25500-V3LN", MK1: "WV-QWL500-W", MK2: "WV-QJB500-W" }), ["MK2", "MK1", "CAM"], [
+  { items: [57, 58], by: [0.257, -0.533] },
+  // Bubble 2 over the bracket's arm, bubble 3 over the adapter box on the wall face.
+  { items: [81, 82], by: [0.512, -0.49] },
+  { items: [83, 84], by: [0.407, -0.27] },
+]));
+
+/**
  * R24: CY53-E flat to an exterior wall on its own mounting plate, with no mount box (Manasquan DPW, hub job 77 gap 1:
  * EDC's SOW says "included hardware, no junction box" for the camera). Verkada's CY53-E install guide: the mounting
  * plate is the drilling template, four 25 mm wall screws and anchors come in the box, and the Ethernet cable passes

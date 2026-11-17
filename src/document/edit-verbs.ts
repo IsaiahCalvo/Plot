@@ -3,7 +3,8 @@ import type { Point } from "./geom.ts";
 import type { Layer } from "./layers.ts";
 import type { PickItem } from "./select.ts";
 import type { Sheet } from "./sheet.ts";
-import { alignPicks, arrangeShapes, pasteClip, type AlignTo, type ArrangeTo, type Clip } from "./edit-arrange.ts";
+import { alignPicks, arrangeShapes, orderKindOn, pasteClip, type AlignTo, type ArrangeTo, type Clip, type KindOrder } from "./edit-arrange.ts";
+import { isLayerLocked } from "./layers.ts";
 import { breakShapeOn, divideShapeOn, type BreakMode } from "./edit-divide.ts";
 import { gridPlacements } from "./edit-grid-array.ts";
 import { pathArrayOn, type PathEnds, type PathRef } from "./edit-path-array.ts";
@@ -52,6 +53,8 @@ export type EditVerb =
   /** Line up: two points on the pick land on two points on the Sheet (a starter outline onto the photo). */
   | { readonly verb: "match"; readonly items: readonly PickItem[]; readonly from: readonly [Point, Point]; readonly to: readonly [Point, Point]; readonly scale?: boolean }
   | { readonly verb: "arrange"; readonly items: readonly PickItem[]; readonly to: ArrangeTo }
+  /** TEXTTOFRONT or HATCHTOBACK on the whole Page; `items` is the pick, left as it was. */
+  | { readonly verb: "drawOrder"; readonly items: readonly PickItem[]; readonly to: KindOrder }
   | { readonly verb: "extend"; readonly shapeId: string; readonly point: Point }
   /** AutoCAD's LENGTHEN at the end nearest `point` (edit-lengthen.ts). */
   | { readonly verb: "lengthen"; readonly shapeId: string; readonly point: Point; readonly mode: LengthenMode; readonly value: number }
@@ -78,7 +81,7 @@ type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; lay
 
 const WORD: Readonly<Record<EditVerbName, string>> = {
   move: "move", copy: "copy", stretch: "stretch", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
-  align: "align", match: "line up", arrange: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste", pathArray: "place along a path", textCase: "change the case of", textCount: "number",
+  align: "align", match: "line up", arrange: "arrange", drawOrder: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste", pathArray: "place along a path", textCase: "change the case of", textCount: "number",
 };
 
 function outcome(result: EditResult): EditOutcome {
@@ -133,6 +136,10 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
   if (edit.verb === "pathArray" && edit.blockId) {
     // A Block from the Template: new Devices at every spot, nothing picked to move.
     return outcome(pathArrayOn({ sheet: ctx.sheet, devices: ctx.devices, stencil: ctx.stencil, path: edit.path, options: edit, blockId: edit.blockId }));
+  }
+  if (edit.verb === "drawOrder") {
+    const sheet = orderKindOn(ctx.sheet, edit.to, (layerId) => isLayerLocked(ctx.sheet.layerStates, layerId));
+    return { sheet, devices: ctx.devices, items: [...edit.items] };
   }
   if (edit.verb === "textCase" || edit.verb === "textCount") {
     const ids = edit.items.filter((item) => item.kind === "shape").map((item) => item.id);
