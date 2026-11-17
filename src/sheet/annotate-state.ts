@@ -18,6 +18,8 @@ export function isAnnotateTool(tool: string): tool is AnnotateTool {
 
 export type DimensionChain = "single" | "chained" | "baseline";
 export type DimensionOrient = "aligned" | "linear";
+/** What the next Dimension measures: a length, or AutoCAD's DIMANGULAR, DIMRADIUS, DIMDIAMETER. */
+export type DimensionKind = "length" | "angle" | "radius" | "diameter";
 export type MeasureMode = "distance" | "area" | "angle" | "quick";
 export type AreaSign = "add" | "subtract";
 
@@ -25,6 +27,7 @@ export type AreaSign = "add" | "subtract";
 export const annotateModes: {
   chain: DimensionChain;
   orient: DimensionOrient;
+  kind: DimensionKind;
   measure: MeasureMode;
   /** Area: whether the next closed outline adds to the running total or takes away from it. */
   areaSign: AreaSign;
@@ -32,6 +35,7 @@ export const annotateModes: {
 } = {
   chain: "single",
   orient: "linear",
+  kind: "length",
   measure: "distance",
   areaSign: "add",
   style: { ...DEFAULT_DIMENSION_STYLE },
@@ -65,7 +69,16 @@ export type AnnotateSession = {
   hoverLine: Seg | null;
   /** A short word on the last click that did nothing, such as two parallel lines. */
   note: string | null;
+  /** Angle dimension: the corner he set, or both lines he clicked. */
+  vertex: Point | null;
+  lines: { a: Seg; b: Seg } | null;
+  /** Radius or diameter: the Circle or Arc he clicked, and the one under the pointer. */
+  ring: Ring | null;
+  hoverRing: Ring | null;
 };
+
+/** A Circle, or an Arc with its sweep, that a radius or diameter measures. */
+export type Ring = { c: Point; r: number; startRad?: number; sweepRad?: number };
 
 export const annotate: AnnotateSession = blank(null);
 
@@ -88,6 +101,10 @@ function blank(sheetId: string | null): AnnotateSession {
     line: null,
     hoverLine: null,
     note: null,
+    vertex: null,
+    lines: null,
+    ring: null,
+    hoverRing: null,
   };
 }
 
@@ -98,11 +115,14 @@ export function resetAnnotate(sheetId: string | null = null): void {
 
 /** True while there is something Esc would throw away. */
 export function annotateInProgress(): boolean {
-  return annotate.step !== "start" || annotate.points.length > 0 || annotate.done !== null || annotate.chainLine !== null || annotate.pieces.length > 0 || annotate.line !== null;
+  return annotate.step !== "start" || annotate.points.length > 0 || annotate.done !== null || annotate.chainLine !== null || annotate.pieces.length > 0 || annotate.line !== null || annotate.vertex !== null || annotate.ring !== null;
 }
 
 /** Rayon's prompts, with "Set" for a point as the draw tools say it (UI audit 31). */
 export function annotatePrompt(tool: AnnotateTool): string {
+  if (tool === "dimension" && annotateModes.kind !== "length") {
+    return kindPrompt(annotateModes.kind);
+  }
   if (tool === "dimension") {
     if (annotate.chainLine) {
       return "Set the next point or press Done";
@@ -148,4 +168,24 @@ export function annotatePrompt(tool: AnnotateTool): string {
         : "Set the next point, or the first point to close";
   }
   return annotate.points.length === 0 ? "Set the first point" : "Set the next point or press Done";
+}
+
+/** The steps of an angle, radius or diameter, in AutoCAD's order. */
+function kindPrompt(kind: Exclude<DimensionKind, "length">): string {
+  if (annotate.note) {
+    return annotate.note;
+  }
+  if (kind !== "angle") {
+    return annotate.step === "place" ? "Place the words" : "Click a circle or an arc";
+  }
+  if (annotate.step === "place") {
+    return "Place the arc";
+  }
+  if (annotate.line) {
+    return "Click the second line";
+  }
+  if (annotate.vertex) {
+    return annotate.a ? "Set a point on the other side" : "Set a point on one side";
+  }
+  return "Click a line, or set the corner";
 }

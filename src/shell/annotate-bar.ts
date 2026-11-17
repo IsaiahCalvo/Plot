@@ -20,7 +20,7 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-const NOUNS = new Set(["point", "distance", "dimension", "offset", "shape", "done", "text", "first", "corner", "line"]);
+const NOUNS = new Set(["point", "distance", "dimension", "offset", "shape", "done", "text", "first", "corner", "line", "arc", "circle", "words"]);
 
 export function annotatePromptHtml(text: string): string {
   return text
@@ -36,6 +36,9 @@ const GLYPHS: Readonly<Record<string, string>> = {
   baseline: `<path d="M3 4v16M12 12v8M21 6v14M3 15h9M3 9h18"/>`,
   linear: `<path d="M4 21 20 11"/><path d="M4 3v6M20 3v6M4 6h16"/>`,
   aligned: `<path d="M3 17 15 5"/><path d="M9 21 21 9"/><path d="m3 17 6 4M15 5l6 4"/>`,
+  angle: `<path d="M4 20 20 4M4 20h17"/><path d="M13 20a9 9 0 0 0-2.6-6.4"/>`,
+  radius: `<circle cx="12" cy="12" r="9"/><path d="M12 12 18.4 5.6"/><circle cx="12" cy="12" r="1" fill="currentColor"/>`,
+  diameter: `<circle cx="12" cy="12" r="9"/><path d="M5.6 18.4 18.4 5.6"/>`,
 };
 
 function glyph(name: string): string {
@@ -52,13 +55,20 @@ const MEASURE_TIPS: Readonly<Record<string, string>> = {
   subtract: "Take the next area off the total",
 };
 
+/** The three other kinds of Dimension, each AutoCAD's own command. */
+const KIND_TIPS: Readonly<Record<string, string>> = {
+  angle: "Angle: click two lines, or set a corner and two points",
+  radius: "Radius: click a circle or an arc",
+  diameter: "Diameter: click a circle or an arc",
+};
+
 function seg(attr: string, label: string, items: readonly [string, string, boolean, string?][]): string {
   const buttons = items
     .map(([value, text, on, key]) => {
       const tipKey = key ? ` data-tip-key="${esc(key)}"` : "";
       const face = GLYPHS[value] ? glyph(value) : esc(text);
       const cls = GLYPHS[value] ? "seg-item is-glyph" : "seg-item";
-      const tip = attr === "data-annot-measure" || attr === "data-annot-sign" ? (MEASURE_TIPS[value] ?? text) : text;
+      const tip = attr === "data-annot-kind" ? (KIND_TIPS[value] ?? text) : attr === "data-annot-measure" || attr === "data-annot-sign" ? (MEASURE_TIPS[value] ?? text) : text;
       return `<button type="button" class="${cls}" ${attr}="${value}" aria-pressed="${on}" aria-label="${esc(text)}" data-tip="${esc(tip)}"${tipKey}>${face}</button>`;
     })
     .join("");
@@ -84,13 +94,19 @@ function modesHtml(tool: AnnotateTool): string {
     return `<div class="command-card command-modes">${modes}${sign}</div>`;
   }
   const repeat = chromeState().drawRepeat;
+  const kind = annotateModes.kind;
+  const length = kind === "length";
   return `<div class="command-card command-modes">${seg("data-annot-chain", "Dimensions", [
-    ["single", "Single", annotateModes.chain === "single"],
-    ["chained", "Chained", annotateModes.chain === "chained", "DCO"],
-    ["baseline", "Baseline", annotateModes.chain === "baseline", "DBA"],
+    ["single", "Single", length && annotateModes.chain === "single"],
+    ["chained", "Chained", length && annotateModes.chain === "chained", "DCO"],
+    ["baseline", "Baseline", length && annotateModes.chain === "baseline", "DBA"],
   ])}${RULE}${seg("data-annot-orient", "Direction", [
-    ["linear", "Linear", annotateModes.orient === "linear"],
-    ["aligned", "Aligned", annotateModes.orient === "aligned"],
+    ["linear", "Linear", length && annotateModes.orient === "linear"],
+    ["aligned", "Aligned", length && annotateModes.orient === "aligned"],
+  ])}${RULE}${seg("data-annot-kind", "Measure", [
+    ["angle", "Angle", kind === "angle", "DAN"],
+    ["radius", "Radius", kind === "radius", "DRA"],
+    ["diameter", "Diameter", kind === "diameter", "DDI"],
   ])}${RULE}${seg("data-draw-repeat", "After one Dimension", [
     ["once", "Once", repeat === "once"],
     ["loop", "Loop", repeat === "loop"],
@@ -99,7 +115,7 @@ function modesHtml(tool: AnnotateTool): string {
 
 /** The pill's word for the current step, or null when no number is asked for. */
 export function annotatePillLabel(tool: AnnotateTool): string | null {
-  if (tool !== "dimension" || annotate.chainLine) {
+  if (tool !== "dimension" || annotate.chainLine || annotateModes.kind !== "length") {
     return null;
   }
   return annotate.step === "end" ? "Distance" : annotate.step === "place" ? "Offset" : null;

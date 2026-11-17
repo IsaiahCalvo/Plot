@@ -1,5 +1,5 @@
-import { dimensionEndMarks, dimensionLayout, dimensionWordsText, type DimensionGeom } from "./dimension.ts";
-import { formatDimensionLength } from "./dimension-format.ts";
+import type { DimensionGeom } from "./dimension.ts";
+import { arcPoints, dimensionFigure, dimensionLabel } from "./dimension-figure.ts";
 import type { Point } from "./geom.ts";
 import { isLayerHidden } from "./layers.ts";
 import { haloFontOf, n, pageToPdf, pdfEscape, rgb, type PdfPageBuilder } from "./pdf-write.ts";
@@ -20,8 +20,9 @@ export function printScaleOf(sheet: Sheet): number | null {
   return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
 }
 
-function rotatedText(page: PdfPageBuilder, input: { at: Point; deg: number; text: string; sizePt: number; color: string }): void {
-  const width = regularWidthIn(input.text, input.sizePt);
+function rotatedText(page: PdfPageBuilder, input: { at: Point; deg: number; text: string; sizePt: number; color: string; anchor?: "start" | "end" }): void {
+  const full = regularWidthIn(input.text, input.sizePt);
+  const width = input.anchor === "start" ? 0 : input.anchor === "end" ? full * 2 : full;
   const rad = (input.deg * Math.PI) / 180;
   // Screen turns are clockwise with y down; the PDF's y runs up, so the turn flips.
   const cos = Math.cos(rad);
@@ -61,17 +62,19 @@ function shift(point: Point, dx: number, dy: number): Point {
 export function printDimension(page: PdfPageBuilder, sheet: Sheet, geom: DimensionGeom, style: { color: string; weightIn: number }): void {
   const view = viewportBoxInches(sheet);
   const o = (point: Point): Point => shift(point, view.x, view.y);
-  const layout = dimensionLayout(geom);
+  const text = dimensionLabel(geom, printScaleOf(sheet));
+  const fig = dimensionFigure(geom, text);
   page.save();
   page.strokeRgb(style.color).lineWidthIn(style.weightIn).dashIn([]);
   page.raw("0 J");
-  page.lineIn(o(layout.lineA).xIn, o(layout.lineA).yIn, o(layout.lineB).xIn, o(layout.lineB).yIn);
-  for (const ext of [layout.extA, layout.extB]) {
-    if (ext) {
-      page.lineIn(o(ext[0]).xIn, o(ext[0]).yIn, o(ext[1]).xIn, o(ext[1]).yIn);
-    }
+  for (const [p, q] of [...fig.lines, ...fig.ext]) {
+    page.lineIn(o(p).xIn, o(p).yIn, o(q).xIn, o(q).yIn);
   }
-  for (const mark of dimensionEndMarks(layout, geom.ends)) {
+  for (const arc of fig.arcs) {
+    const pts = arcPoints(arc).map(o);
+    page.pathIn(pts[0]!, pts.slice(1).map((to) => ({ kind: "L" as const, to })), "S");
+  }
+  for (const mark of fig.marks) {
     if (mark.kind === "arrow") {
       const [tip, left, right] = mark.points.map(o) as [Point, Point, Point];
       page.fillRgb(style.color).pathIn(tip, [{ kind: "L", to: left }, { kind: "L", to: right }], "f");
@@ -84,8 +87,7 @@ export function printDimension(page: PdfPageBuilder, sheet: Sheet, geom: Dimensi
       page.lineWidthIn(style.weightIn);
     }
   }
-  const text = dimensionWordsText(formatDimensionLength(layout.lengthIn, printScaleOf(sheet), geom.roundIn), geom.words);
-  rotatedText(page, { at: o(layout.textAt), deg: layout.textDeg, text, sizePt: geom.textPt, color: style.color });
+  rotatedText(page, { at: o(fig.textAt), deg: fig.textDeg, text, sizePt: geom.textPt, color: style.color, ...(fig.textAnchor ? { anchor: fig.textAnchor } : {}) });
   page.restore();
 }
 
