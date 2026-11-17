@@ -7,7 +7,7 @@ import { planPartPng } from "./plan-part.ts";
 import { ownKeyPlanBox } from "../document/plan-furniture.ts";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
-import { formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
+import { drawingScaleForSheet, formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { planMeasure } from "./plan-tone.ts";
 import { clampDarken, clampGround, clampSpeckIn, cleanScan, DEFAULT_ERASE_TOLERANCE, DEFAULT_SPECK_IN, encodeScanPng, hexColor, parseErase, flattenPhoto, MAX_SPECK_IN, measureGround, type ScanClean } from "../document/scan-clean.ts";
@@ -619,7 +619,14 @@ export const PLAN_COMMANDS: Command[] = [
         if (["scale", "from", "to", "length", "snap", "pages"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("--nts goes alone: plot sheet scale <job> <sheet> --nts, or --nts off.");
         const on = !/^(off|false|no)$/i.test(nts.trim());
         const result = write(ctx, args, (doc) => [{ type: "setSheetNotToScale", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, on }], on ? "Mark plan not to scale" : "Plan prints its scale again");
-        return { ...result, note: on ? `${drawingNumberOf(arg(args, 1, ""))} prints NTS with no bar scale. Its working scale stays, so cones and cable lengths still measure; the Cable Schedule marks those lengths approximate (±).` : `${drawingNumberOf(arg(args, 1, ""))} prints its scale and bar scale again.` };
+        const number = drawingNumberOf(arg(args, 1, ""));
+        // A plan with no scale at all (Black Horse Pike's roof aerial, job 169 gap 7): NTS is recorded, so Issue stops
+        // asking for a scale, but nothing measures on it.
+        const scaled = !!drawingScaleForSheet(findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "")));
+        const onNote = scaled
+          ? `${number} prints NTS with no bar scale. Its working scale stays, so cones and cable lengths still measure; the Cable Schedule marks those lengths approximate (±).`
+          : `${number} prints NTS with no bar scale, and Issue no longer asks for its scale. It has no working scale, so type the cable lengths of Devices on it.`;
+        return { ...result, notToScale: on, note: on ? onNote : `${number} prints its scale and bar scale again.` };
       }
       const typed = flag(args, "scale");
       if (typed !== undefined) {

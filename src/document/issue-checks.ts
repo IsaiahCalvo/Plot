@@ -196,7 +196,9 @@ export function setWarnings(host: Host): SetWarning[] {
     if (!scaleOnly && (count > 0 || sheet.shapes.length === 0)) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
   }
   for (const sheet of sheets) {
-    if (sheet.viewport.underlay && !drawingScaleForSheet(sheet)) {
+    // A plan he marked not to scale (`sheet scale --nts`) prints NTS on purpose, with a working scale or none
+    // (Black Horse Pike's roof aerial, job 169 gap 7).
+    if (sheet.viewport.underlay && !drawingScaleForSheet(sheet) && !sheet.notToScale) {
       out.push({ kind: "noScale", sheetId: sheet.id, number: drawingNumber(sheet.id) });
     }
     const off = scaleOffPrinted(sheet);
