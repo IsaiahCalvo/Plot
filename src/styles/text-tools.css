@@ -15,6 +15,6 @@
   overflow-wrap: anywhere;
 }
 
-.tt-preview.is-error {
+.dialog-backdrop .dialog > .tt-preview.is-error {
   color: var(--error-text);
 }

@@ -34,6 +34,7 @@ import type { Shape } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
 import { applyCase, openTextCount } from "./text-tools-ui.ts";
+import { blockChoices, openChangeBlock, pickedBlockId, placeAnother } from "./block-swap-ui.ts";
 import { hasWords, TEXT_CASES } from "../document/text-tools.ts";
 
 /**
@@ -320,6 +321,11 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   // AutoCAD's WIPEOUT, Polyline option: a picked closed Shape hides the plan under it.
   if (pickCanWipeout()) rows.push(item("wipeout", "Make Wipeout", wipeoutPicked));
   if (deviceId) rows.push(item("resize-block", "Resize this Block…", () => openResizeDialog("block", deviceId)));
+  // AutoCAD's ADDSELECTED: arm the drop with this one's Block, as picking it in the Template does.
+  const sameBlock = d ? pickedBlockId(d.document, pick, deviceId) : null;
+  if (sameBlock) rows.push(item("place-another", "Place another", () => placeAnother(sameBlock)));
+  // The Properties panel's Block field as a dialog: any Block of the pick's Category.
+  if (d && blockChoices(d.document, pick).blocks.length > 1) rows.push(item("change-block", "Change Block…", () => openChangeBlock(pick)));
   // Visio's Number Shapes: tags in walking order, with a preview.
   if (pick.some((p) => p.kind === "device")) rows.push(item("renumber", "Renumber…", () => startRenumber()));
   // A tag he dragged stays put until he hands it back to Plot's layout.
