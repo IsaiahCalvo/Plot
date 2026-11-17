@@ -1,6 +1,6 @@
 import { icon, type IconName } from "../shell/icons.ts";
 import { platformKeys } from "../shell/keymap.ts";
-import { ALIGN_ROW, ARGS, MODES, isEditTool, type ArgKey } from "./edit-spec.ts";
+import { ALIGN_ROW, ARGS, MODES, MORE_MODES, isEditTool, type ArgKey, type ModeGroup } from "./edit-spec.ts";
 import { currentArgs, editSession, modeOf, promptNow } from "./edit-state.ts";
 
 /**
@@ -59,11 +59,18 @@ export function editModesCardHtml(): string {
   }
   const group = MODES[s.tool];
   if (!group) return "";
+  // A command that is still waiting for its pick has nothing to choose yet.
+  const more = MORE_MODES[s.tool];
+  const groups = [group, ...(more && !s.picking ? [more] : [])];
+  return `<div class="command-card command-modes" data-edit-modes>${groups.map(segHtml).join("")}</div>`;
+}
+
+function segHtml(group: ModeGroup): string {
   const on = modeOf(group.key);
   const items = group.items
     .map(([value, label]) => `<button type="button" class="seg-item" data-edit-mode="${group.key}" data-mode-value="${value}" aria-pressed="${on === value}" data-tip="${escapeHtml(label)}" data-tip-key="${group.letter}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`)
     .join("");
-  return `<div class="command-card command-modes" data-edit-modes><div class="seg" role="group" aria-label="${escapeHtml(group.label)}">${items}</div></div>`;
+  return `<div class="seg" role="group" aria-label="${escapeHtml(group.label)}">${items}</div>`;
 }
 
 /** The cards row, or "" when the command has neither pills nor modes yet. */

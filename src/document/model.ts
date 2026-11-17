@@ -2957,7 +2957,7 @@ function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument
   return shape(synced) === shape(after) ? after : synced;
 }
 
-const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align", "match"]);
+const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "pathArray", "paste", "align", "match"]);
 
 /**
  * The edits that put a Device, Shape or Marker somewhere, and how the frame

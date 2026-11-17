@@ -10,14 +10,14 @@ import type { DeskTool } from "./draw-ui.ts";
 
 /** The tools this slice adds to the desk. The rest were already there. */
 /** `ttr` and `ttt`: a Circle tangent to two Shapes and a radius, or to three (AutoCAD's CIRCLE TTR and TTT). */
-export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt" | "stretch" | "zoomwindow" | "cropplan" | "lengthen" | "matchprop";
+export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt" | "stretch" | "zoomwindow" | "cropplan" | "lengthen" | "matchprop" | "patharray";
 
 export type EditTool =
   | "move" | "copy" | "rotate" | "scale" | "mirror" | "array" | "offset" | "fillet" | "chamfer"
   | NewEditTool;
 
 export const EDIT_TOOLS: readonly EditTool[] = [
-  "move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "align", "offset", "fillet", "chamfer",
+  "move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "patharray", "align", "offset", "fillet", "chamfer",
   "extend", "join", "explode", "break", "divide", "ttr", "ttt", "zoomwindow", "cropplan", "lengthen", "matchprop",
 ];
 
@@ -26,12 +26,12 @@ export function isEditTool(tool: DeskTool | string): boolean {
 }
 
 /** Tools that work on a pick of Shapes and Devices: select first, or pick after arming. */
-export const PICK_TOOLS: readonly EditTool[] = ["move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "align", "join", "explode"];
+export const PICK_TOOLS: readonly EditTool[] = ["move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar", "patharray", "align", "join", "explode"];
 
 /** Tools that act on one clicked Shape and stay armed for the next, like Trim. */
 export const CLICK_TOOLS: readonly EditTool[] = ["extend", "break", "divide", "offset", "fillet", "chamfer", "ttr", "ttt", "lengthen", "matchprop"];
 
-export type ArgKey = "distance" | "angle" | "factor" | "count" | "fill" | "radius" | "length" | "change" | "percent" | "total";
+export type ArgKey = "distance" | "angle" | "factor" | "count" | "fill" | "radius" | "length" | "change" | "percent" | "total" | "spacing";
 
 export type ArgFacts = { label: string; unit: "length" | "°" | "×" | "%" | ""; fallback: string };
 
@@ -47,6 +47,7 @@ export const ARGS: Readonly<Record<ArgKey, ArgFacts>> = {
   change: { label: "Change", unit: "length", fallback: "" },
   percent: { label: "Percent", unit: "%", fallback: "" },
   total: { label: "Total", unit: "length", fallback: "" },
+  spacing: { label: "Spacing", unit: "length", fallback: "" },
 };
 
 /** Which pills show at each step (step 0 is before the first point). */
@@ -79,6 +80,8 @@ export function argsFor(tool: EditTool, step: number, modes: Readonly<Record<str
       return ["distance"];
     case "divide":
       return modes.divide === "length" ? ["length"] : ["count"];
+    case "patharray":
+      return step < 0 ? [] : modes.patharray === "spacing" ? ["spacing"] : ["count"];
     default:
       return [];
   }
@@ -94,11 +97,19 @@ export const MODES: Partial<Record<EditTool, ModeGroup>> = {
   // ALIGN's "Scale objects based on alignment points? [Yes/No]" (Autodesk Help, "ALIGN (Command)").
   align: { key: "alignscale", label: "Scale", letter: "S", items: [["no", "Don't scale"], ["yes", "Scale to fit"]] },
   divide: { key: "divide", label: "Divide by", letter: "D", items: [["count", "Count"], ["length", "Length"]] },
+  // ARRAYPATH's Method: Divide (a count) or Measure (a spacing).
+  patharray: { key: "patharray", label: "Place by", letter: "M", items: [["count", "Count"], ["spacing", "Spacing"]] },
   // LENGTHEN's options: DElta, Percent, Total (Autodesk Help, "LENGTHEN (Command)").
   lengthen: { key: "lengthen", label: "Change by", letter: "D", items: [["delta", "Delta"], ["percent", "Percent"], ["total", "Total"]] },
   // AutoCAD's Polyline option: one click rounds or cuts every corner (curve fillet slice).
   fillet: { key: "corners", label: "Corners", letter: "P", items: [["corner", "One corner"], ["polyline", "Whole Polyline"]] },
   chamfer: { key: "corners", label: "Corners", letter: "P", items: [["corner", "One corner"], ["polyline", "Whole Polyline"]] },
+};
+
+/** A second toggle beside the first, for the few commands with two choices. */
+export const MORE_MODES: Partial<Record<EditTool, ModeGroup>> = {
+  // Half a gap at each end is how installers space speakers and strobes down a corridor.
+  patharray: { key: "pathends", label: "Ends", letter: "E", items: [["half", "Half gap at ends"], ["ends", "Block on each end"]] },
 };
 
 export const ALIGN_ROW: readonly (readonly [string, string])[] = [
@@ -152,6 +163,9 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
       return s === 0 ? "Click the Annotation at the first break point" : "Click the second break point · F for a new first point, @ for no gap";
     case "divide":
       return "Click the Annotation to divide";
+    case "patharray":
+      // AutoCAD's MEASURE starts at the end nearer the pick: the tags run from there.
+      return s === 0 ? "Click the path near the end where the tags start: a Line, Polyline, Arc or Pathway" : "Type the count or spacing, then press Enter";
     case "offset":
       return s === 0 ? "Click the Annotation to offset, or type a distance first" : "Click the side for the copy";
     case "fillet":
