@@ -8,9 +8,13 @@ const LETTER = 0.6 / 0.718;
 
 /** The corners a text covers, roughly: enough to keep it on the page. */
 export function textCorners(text: DxfText): Pt[] {
+  const letter = text.height * LETTER * text.widthFactor;
   const longest = Math.max(...text.lines.map((line) => line.length));
-  const w = text.wrap > 0 ? Math.min(text.wrap, longest * text.height * LETTER * text.widthFactor) : longest * text.height * LETTER * text.widthFactor;
-  const h = text.height + (text.lines.length - 1) * text.height * text.spacing;
+  const w = text.wrap > 0 ? Math.min(text.wrap, longest * letter) : longest * letter;
+  // MTEXT wraps each line to its box: count the lines it breaks into, so the last ones stay on the page.
+  const perLine = text.wrap > 0 ? Math.max(1, Math.floor(text.wrap / letter)) : Infinity;
+  const count = text.lines.reduce((n, line) => n + Math.max(1, Math.ceil(line.length / perLine)), 0);
+  const h = text.height + (count - 1) * text.height * text.spacing;
   const x0 = text.h === "left" ? 0 : text.h === "center" ? -w / 2 : -w;
   const y1 = text.v === "top" ? 0 : text.v === "middle" ? h / 2 : text.v === "bottom" ? h : text.height;
   const [c, s] = [Math.cos(text.rotation), Math.sin(text.rotation)];

@@ -1,9 +1,11 @@
 /**
  * DXF group codes, read from a text DXF: ported from CADCraft v0.6.2
  * `crates/dxf/src/lib.rs` (`parse_ascii`, `unescape_unicode`, `sections`, `records`),
- * MIT OR Apache-2.0 (vendor/cadcraft/README.md). Plot reads text DXF only: a binary DXF
- * or a DWG is refused with words that say how to save one Plot opens.
+ * MIT OR Apache-2.0 (vendor/cadcraft/README.md). A binary DXF gives the same codes
+ * (dxf-binary.ts); a DWG is refused with words that say how to save one Plot opens.
  */
+
+import { BINARY_SENTINEL, readBinaryTags } from "./dxf-binary.ts";
 
 export type DxfTag = { readonly code: number; readonly value: string };
 export type DxfRecord = { readonly type: string; readonly tags: readonly DxfTag[] };
@@ -14,9 +16,11 @@ export const DXF_MAX_LINES = 40_000_000;
 /** Pieces a DXF plan draws at most: a full architect's floor is 50,000 to 150,000. */
 export const DXF_MAX_PIECES = 250_000;
 
-export const DXF_SAVE_AS_TEXT = "Plot opens text DXF files. Save it from CAD as DXF (not binary or DWG) and try again.";
+export const DXF_SAVE_AS_DXF = "Plot opens DXF files, not DWG. Save it from CAD as DXF and try again.";
 
-const BINARY_SENTINEL = "AutoCAD Binary DXF";
+export const DXF_NOT_DXF = "Plot can't read that file as a DXF. Save the floor plan from CAD as DXF and try again.";
+
+const TOO_BIG = "That DXF is too big for Plot to open. Save just the floor plan from CAD and try again.";
 
 /** True when a file name or type says DXF. */
 export function isDxfFile(input: { readonly name: string; readonly type?: string }): boolean {
@@ -57,12 +61,22 @@ export function unescapeUnicode(text: string): string {
   });
 }
 
-/** Every group code of a text DXF, in order, up to EOF. Throws plain words for a file Plot can't read. */
+/** A string's value as the text reader gives it: text codes keep their spaces and lose \\U+ escapes. */
+function textValue(code: number, raw: string): string {
+  return (code >= 0 && code <= 9) || (code >= 300 && code <= 309) || code === 1000 ? unescapeUnicode(raw) : raw.trim();
+}
+
+/** Every group code of a text or binary DXF, in order, up to EOF. Throws plain words for a file Plot can't read. */
 export function readDxfTags(bytes: Uint8Array): DxfTag[] {
-  if (startsWithText(bytes, BINARY_SENTINEL) || looksLikeDwg(bytes)) throw new Error(DXF_SAVE_AS_TEXT);
+  if (looksLikeDwg(bytes)) throw new Error(DXF_SAVE_AS_DXF);
+  if (startsWithText(bytes, BINARY_SENTINEL)) {
+    const tags = readBinaryTags(bytes.subarray(BINARY_SENTINEL.length), DXF_MAX_LINES / 2, textValue, TOO_BIG);
+    if (tags.length === 0) throw new Error(DXF_NOT_DXF);
+    return tags;
+  }
   const text = decodeText(bytes);
   const lines = text.split(/\r\n|\n|\r/);
-  if (lines.length > DXF_MAX_LINES) throw new Error("That DXF is too big for Plot to open. Save just the floor plan from CAD and try again.");
+  if (lines.length > DXF_MAX_LINES) throw new Error(TOO_BIG);
   const tags: DxfTag[] = [];
   let i = 0;
   while (i < lines.length) {
@@ -72,13 +86,13 @@ export function readDxfTags(bytes: Uint8Array): DxfTag[] {
     const code = Number(head);
     if (!Number.isInteger(code)) {
       // Not group codes at all: a binary file with another name, or not CAD.
-      if (tags.length === 0) throw new Error(DXF_SAVE_AS_TEXT);
+      if (tags.length === 0) throw new Error(DXF_NOT_DXF);
       break;
     }
     if (i >= lines.length) break;
     const raw = lines[i]!;
     i += 1;
-    const value = code >= 0 && code <= 9 || (code >= 300 && code <= 309) || code === 1000 ? unescapeUnicode(raw) : raw.trim();
+    const value = textValue(code, raw);
     tags.push({ code, value });
     if (code === 0 && value.trim() === "EOF") break;
   }
