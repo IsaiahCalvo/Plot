@@ -12,6 +12,7 @@ import { homeClosetOf } from "./where.ts";
 import { panelJob } from "../panel-layout/index.ts";
 import type { PanelHost } from "../panel-layout/doors.ts";
 import { cableCodesOf } from "../systems/host.ts";
+import { coaxLegs, insidePorts, portWords } from "./coax-legs.ts";
 
 /**
  * Cable that passes from Device to Device instead of one home run each, as a 70 V speaker line does (paging-loop.ts):
@@ -21,6 +22,7 @@ import { cableCodesOf } from "../systems/host.ts";
  * - a panel's wireless lock gateways, one RS-485 line hub to hub ("GWE-1 -> 2 -> 3 -> 4"), not a home run each
  *   (Somers Point, hub job 148 gap 1: 53 home runs, 9,760 ft, where EDC's calculator buys 5,500 ft).
  * The first Device on a chain runs home to the head as before; each next one runs from the one before it.
+ * A booster's trunk runs in legs, one per INSIDE port, each from the head end itself (coax-legs.ts, hub job 169 gap 2).
  */
 
 export type ChainKind = "coax" | "bus" | "gateway";
@@ -32,6 +34,8 @@ export type ChainLink = {
   readonly feet: number | null;
   readonly code: string;
   readonly kind: ChainKind;
+  /** On a coax leg's first antenna, whose prev is the head end: the port the leg leaves it by, "INSIDE 2". */
+  readonly port?: string;
 };
 
 export type Chains = {
@@ -39,6 +43,10 @@ export type Chains = {
   readonly links: ReadonlyMap<string, ChainLink>;
   /** Every Device on a chain, the head and the first included: their coax or bus ends on gear Plot draws. */
   readonly members: ReadonlySet<string>;
+  /** The boosters that head a coax trunk of antenna Devices, by id. */
+  readonly heads: ReadonlySet<string>;
+  /** The antennas on a coax trunk, by id: each runs one coax in, its tap's THRU being the next one's in. */
+  readonly antennas: ReadonlySet<string>;
 };
 
 const COAX = /^J2$/i;
@@ -76,6 +84,8 @@ function roleOf(host: SetScheduleHost, device: Device): { kind: ChainKind; code:
 const shared = sharedAnswer((host: SetScheduleHost): Chains => {
   const links = new Map<string, ChainLink>();
   const members = new Set<string>();
+  const heads = new Set<string>();
+  const antennas = new Set<string>();
   const groups = new Map<string, { kind: ChainKind; code: string; heads: Device[]; rest: Device[] }>();
   for (const device of host.devices) {
     if (!isWork(device)) continue;
@@ -92,6 +102,18 @@ const shared = sharedAnswer((host: SetScheduleHost): Chains => {
     if (group.heads.length === 0 && group.rest.length < 2) continue;
     const head = group.heads[0];
     for (const device of [...group.heads, ...group.rest]) members.add(device.id);
+    if (group.kind === "coax") {
+      if (head && group.rest.length > 0) heads.add(head.id);
+      for (const device of group.rest) antennas.add(device.id);
+      const ports = head ? insidePorts(host, head, codesOf(host, head).filter((code) => COAX.test(code)).length) : 0;
+      const feed = head?.name ?? "";
+      coaxLegs(host, head, group.rest).forEach((leg, n) => {
+        const first = leg[0]!;
+        if (head) links.set(first.id, { prev: head, feed, feet: loopLegFeet(host as never, head, first), code: group.code, kind: "coax", port: portWords(n, ports) });
+        leg.slice(1).forEach((device, i) => links.set(device.id, { prev: leg[i]!, feed: feed || first.name, feet: loopLegFeet(host as never, leg[i]!, device), code: group.code, kind: "coax" }));
+      });
+      continue;
+    }
     const line = zoneLine({ speakers: group.rest.map((device) => ({ device })) as never, ...(head ? { amp: { device: head } } : {}) });
     const feed = head?.name ?? line[0]!.name;
     line.slice(1).forEach((device, i) => links.set(device.id, { prev: line[i]!, feed, feet: loopLegFeet(host as never, line[i]!, device), code: group.code, kind: group.kind }));
@@ -106,7 +128,7 @@ const shared = sharedAnswer((host: SetScheduleHost): Chains => {
     for (const device of line) members.add(device.id);
     line.slice(1).forEach((device, i) => links.set(device.id, { prev: line[i]!, feed: build.panel.tag, feet: loopLegFeet(host as never, line[i]!, device), code, kind: "gateway" }));
   }
-  return { links, members };
+  return { links, members, heads, antennas };
 }, jobKeyLessPlotPages);
 
 export function deviceChains(host: SetScheduleHost): Chains {

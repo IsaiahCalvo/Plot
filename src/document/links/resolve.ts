@@ -353,7 +353,12 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const seq = /^PIM$/i.test(head) ? pimNumber(host, device) : /^ZN$/i.test(head) && isZoneAmp(device) ? ampNumber(host.devices, device) : tagNumber(host, device);
     // A Device tagged with letters for its floor or area (C-CH-01 in the church, C-C-10 on floor "C") keeps them, and its
     // own number, in its cable's tag: they printed C-01-29 and C-LL-10 (St John's gap 2).
-    const ownTag = /^PIM$|^ZN$/i.test(head) ? null : /^[A-Z]+-([A-Z][A-Z0-9]*)-(\d+)$/i.exec(device.name.trim());
+    // Only when the cable's tag starts as the Device's does (C-CH-07's camera cable C-xx-yy): there the Device tags,
+    // which never repeat, keep its cable tags apart. A tag typed in another shape says nothing of its floor: EDC's
+    // DM-ANT-13 and PAN-ANT-13 on IN-yy-zz both printed IN-ANT-13, "ANT" read as the floor (hub job 169 gap 11).
+    // Those take the floor and Plot's own number, which tag-number.ts keeps apart.
+    const shaped = /^[A-Z]+-([A-Z][A-Z0-9]*)-(\d+)$/i.exec(device.name.trim());
+    const ownTag = /^PIM$|^ZN$/i.test(head) || !shaped || !device.name.trim().toUpperCase().startsWith(`${head.toUpperCase()}-`) ? null : shaped;
     const floorWord = ownTag ? ownTag[1]!.toUpperCase() : floorTwo(device.buildingFloor);
     const seqWord = ownTag ? two(Number(ownTag[2])) : two(seq);
     const byPlace = (ph: string): string => {
