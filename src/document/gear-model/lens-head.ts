@@ -2,7 +2,7 @@ import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import { EXP_CAB, LENS_CAB, LENS2_CAB } from "../typical-gen/presets/lens-parts.ts";
-import { isHead, isLens3, lensDevices, type LensDevice } from "../systems/lens-roles.ts";
+import { isHead, isLens3, lensDevices, lensHeadFor, type LensDevice } from "../systems/lens-roles.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { deviceHome, type HomeHost } from "../closet-homes.ts";
 
@@ -84,7 +84,7 @@ export function lensWall<C extends ClosetLike>(host: Host, closets: readonly C[]
   const homeOf = (d: Device) => (d.id.startsWith("virtual:") ? undefined : deviceHome(host as unknown as HomeHost, d)?.closet.id);
   const headCloset = (d: Device) => closets.find((c) => c.headEnds.some((h) => h.id === d.id) || c.field.some((f) => f.id === d.id))?.key ?? closets.find((c) => c.key === homeOf(d))?.key ?? closet.key;
   const realHeads: LensDevice[] = heads.length ? heads : [{ device: headDevice as Device, role: head2 ? "head2" : "headIp" }];
-  const headFor = (x: { readonly site?: string; readonly building?: string }) => (realHeads.length === 1 ? realHeads[0]! : realHeads.find((h) => (h.site ?? "") === (x.site ?? "") && (h.building ?? "") === (x.building ?? "")) ?? realHeads.find((h) => (h.site ?? "") === (x.site ?? "")) ?? realHeads[0]!);
+  const headFor = (x: { readonly site?: string; readonly building?: string }) => lensHeadFor(realHeads, x)!;
   // An expansion on the plan hangs in the closet it is homed to; one the power math added hangs beside its head end.
   const closetOf = (x: LensDevice) => closets.find((c) => c.key === homeOf(x.device))?.key ?? headCloset(headFor(x).device);
   const wiredAll = list.filter((x) => x.role === "ldbWired" || x.role === "bb2" || x.role === "bb4" || x.role === "rss");

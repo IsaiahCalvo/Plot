@@ -1,7 +1,7 @@
 import { floorLabel } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { systemProduct } from "./products.ts";
-import { isStrobe, isSupply, strobeProduct, type LensDevice, type LensRole } from "./lens-roles.ts";
+import { isStrobe, isSupply, lensHeadFor, strobeProduct, type LensDevice, type LensRole } from "./lens-roles.ts";
 
 /**
  * The LENS power model (docs/reference/lens-design.md 5 and 8): each head end
@@ -141,8 +141,13 @@ export function lensPower(list: readonly LensDevice[]): LensPower {
     if (target) add(target, device, amps, "strobe");
     else orphans.push(device);
   }
-  const head = loads.find((l) => l.supply.role !== "exp");
-  for (const x of list) if (x.role === "ldbWired" && head) add(head, x.device, systemProduct("ldb-wired").steadyA!, "led");
+  // A wired Stopper's LED draws from its own school's head end, not the first in the job (KAL-689).
+  const heads = loads.filter((l) => l.supply.role !== "exp");
+  const headOf = (x: LensDevice) => lensHeadFor(heads.map((l) => ({ load: l, building: l.supply.building, site: l.supply.site })), x)?.load;
+  for (const x of list) {
+    const head = x.role === "ldbWired" ? headOf(x) : undefined;
+    if (head) add(head, x.device, systemProduct("ldb-wired").steadyA!, "led");
+  }
   return { loads, chained, unknown, orphans };
 }
 
