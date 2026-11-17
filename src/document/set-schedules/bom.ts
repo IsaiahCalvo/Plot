@@ -41,6 +41,7 @@ import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
+import { keepsReader, keepsRow } from "../door-kept.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
@@ -386,7 +387,7 @@ function lensCabinet(block: string): Equipment {
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
-  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; lock?: boolean; devices: Device[] }>();
+  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; kept?: boolean; lock?: boolean; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
@@ -409,8 +410,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     const lens3Head = !!named && named.partNumber.trim().toUpperCase() === LENS_2_HEAD.partNumber && isLens3(device);
     const model = lens3Head ? LENS_3_HEAD.partNumber : lockModel || (typical ? boughtModel(device, lead?.row, lead?.kind) : panelBoard ?? typedModel(device));
     const owner = isOwnerFurnished(device) || (!lockModel && Boolean(lead?.row.byOthers ?? named?.byOthers));
-    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}`;
-    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, lock: !!lockModel, devices: [] };
+    // A door that keeps its own reader on a controller swap: listed, not bought (KAL-693; Norwood, hub job 113 gap 4).
+    const kept = !owner && keepsReader(device);
+    const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}\u0000${kept}`;
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, kept, lock: !!lockModel, devices: [] };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
@@ -435,7 +438,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
         const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv) => (wv ? bucket.model : bucket.model.replace(/^WV-/i, "")));
         named = swap(named);
       }
-      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing reader, kept)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
@@ -528,6 +531,8 @@ function boughtFor(host: SetScheduleHost, part: TypicalPart, device: Device): bo
   // A takeover door keeps its lock, contact, REX, box and wiring and takes only a new reader: Hardware "Existing, reader
   // swap only" buys none of its Typical's rows (Pinelands, hub job 161 gap 1). The reader is the lead row, never listed here.
   if (readerSwapOnly(device) && !/license/i.test(part.description)) return false;
+  // A door's lock, contact or REX said existing and kept (device status ... --keep) is not bought (KAL-693, Lopatcong MS).
+  if (keepsRow(device, part)) return false;
   // A door with no lock buys no lock, transfer or release relay (Paterson, hub job 164 gap 2).
   if (doorHasNoLock(device) && (DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`) || /\brelay\b|ACC-IOX-RELAY/i.test(`${part.description} ${part.partNumber}`))) return false;
   if (/\bby others\b|\blocksmith\b|\bowner\b/i.test(deviceField(device, "hardware")) && DOOR_HARDWARE_ROW.test(`${part.description} ${part.partNumber}`)) return false;
