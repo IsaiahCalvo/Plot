@@ -1,7 +1,9 @@
 import { findViewport, viewportCrop, type PlotViewport } from "../document/viewports.ts";
 import { isLayerHidden } from "../document/layers.ts";
+import { planMarksKey, underlayPdfData, viewShownUnderlay } from "../document/plan-marks.ts";
+import { pdfMarksPdf } from "./desk-pdf-marks.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { decodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
+import type { Underlay } from "../document/underlay.ts";
 import { underlayDisplayOf, underlayWeightOf } from "../document/underlay-display.ts";
 import { thickenRaster } from "./underlay-tone.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -41,11 +43,15 @@ const cache = new Map<string, Promise<HTMLCanvasElement | null>>();
 /** The canvas last put on screen for each render: a full paint drops it, and the next paint moves it back instead of copying it again. */
 const shownCanvas = new Map<string, HTMLCanvasElement>();
 
+function viewUnderlay(sheet: Sheet, vp: PlotViewport): { underlay: Underlay | null; marks: boolean } {
+  return viewShownUnderlay(sheet, vp.hiddenLayerIds);
+}
+
 function keyOf(underlay: Underlay, vp: PlotViewport): string {
   const { crop, widthIn, heightIn } = boxOf(vp);
   const p = underlay.placement;
   const bytes = underlay.source.bytesBase64;
-  return [bytes.length, bytes.slice(0, 64), bytes.slice(-64), underlay.source.page, p.xIn, p.yIn, p.widthIn, p.heightIn, crop.xIn, crop.yIn, widthIn, heightIn, vp.k, underlayWeightOf(underlay)].join("|");
+  return [bytes.length, bytes.slice(0, 64), bytes.slice(-64), underlay.source.page, p.xIn, p.yIn, p.widthIn, p.heightIn, crop.xIn, crop.yIn, widthIn, heightIn, vp.k, underlayWeightOf(underlay)].join("|") + planMarksKey(underlay);
 }
 
 async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCanvasElement | null> {
@@ -63,7 +69,7 @@ async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCan
   if (!context) return null;
   // No white fill here: pdf.js fills the page white itself (beginDrawing). Ours ran
   // on the paint's own turn, 100 ms on a big view, before the render even started.
-  const task = pdfjs.getDocument({ data: decodeUnderlayBytes(underlay.source.bytesBase64).slice(), disableAutoFetch: true, disableStream: true });
+  const task = pdfjs.getDocument({ data: await underlayPdfData(underlay), disableAutoFetch: true, disableStream: true });
   const pdf = await task.promise;
   try {
     const page = await pdf.getPage(underlay.source.page);
@@ -91,14 +97,47 @@ async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCan
 }
 
 /**
+ * The customer's marks over a view's crop (KAL-671 leftover, KAL-685): the marks-only PDF (desk-pdf-marks.ts)
+ * drawn on a clear canvas the size of the plan's own, at the same scale and offset. Its own canvas, so the
+ * plan's tone never grays them: they keep their colors, as on the main view and in print. Null with no marks.
+ */
+async function renderMarksCrop(underlay: Underlay, vp: PlotViewport, size: { width: number; height: number }): Promise<HTMLCanvasElement | null> {
+  const only = await pdfMarksPdf(underlay);
+  if (!only) return null;
+  const { crop, widthIn } = boxOf(vp);
+  const scalePx = size.width / Math.max(1e-9, widthIn);
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const pdf = await pdfjs.getDocument({ data: only, disableAutoFetch: true, disableStream: true }).promise;
+  try {
+    const page = await pdf.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({
+      scale: (underlay.placement.widthIn * vp.k * scalePx) / base.width,
+      offsetX: (underlay.placement.xIn - crop.xIn) * vp.k * scalePx,
+      offsetY: (underlay.placement.yIn - crop.yIn) * vp.k * scalePx,
+    });
+    await page.render({ canvasContext: context, canvas, viewport, background: "rgba(0,0,0,0)" }).promise;
+  } finally {
+    await pdf.destroy();
+  }
+  return canvas;
+}
+
+const marksCache = new Map<string, Promise<HTMLCanvasElement | null>>();
+
+/**
  * The main view's picture, drawn ahead in idle time on a Sheet with added views:
  * the double-click into one shows it in place of the live plan, and drawing it
  * then left the main plan blank for half a second (control check 2026-10-22).
  */
 let warmTimer = 0;
 function warmMainPicture(sheet: Sheet): void {
-  const underlay = sheet.viewport.underlay;
   const main = findViewport(sheet, "main");
+  const underlay = main ? viewUnderlay(sheet, main).underlay : null;
   if (!underlay || underlay.source.kind === "image" || !main || (sheet.enlargedPlans?.length ?? 0) === 0) return;
   const key = keyOf(underlay, main);
   if (cache.has(key)) return;
@@ -121,7 +160,8 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
     // The key plan's view is worked out, not stored: the desk hands it in.
     const plan = findViewport(sheet, id) ?? extra.find((vp) => vp.id === id);
     if (!crop || !plan) continue;
-    const shown = underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) && !plan.hiddenLayerIds.includes(underlay.layerId) ? underlay : null;
+    const seen = viewUnderlay(sheet, plan);
+    const shown = underlay && seen.underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) && !plan.hiddenLayerIds.includes(underlay.layerId) ? seen.underlay : null;
     clipCrop(crop, shown, plan);
     if (!shown) {
       crop.replaceChildren();
@@ -170,7 +210,20 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
     canvas.dataset.tone = display.tone;
     const size = boxOf(plan);
     canvas.style.cssText = `left:0;top:0;width:${size.widthIn * PX_PER_IN}px;height:${size.heightIn * PX_PER_IN}px;opacity:${display.opacity}`;
-    if (crop.firstChild !== canvas || crop.childElementCount !== 1) crop.replaceChildren(canvas);
+    // The customer's marks over the plan, on their own clear canvas, when the Customer marks Layer is on.
+    const marksKey = `${key}|customer`;
+    if (seen.marks && !marksCache.has(marksKey)) {
+      marksCache.set(marksKey, renderMarksCrop(shown, plan, { width: source.width, height: source.height }).catch(() => null));
+      while (marksCache.size > 24) marksCache.delete(marksCache.keys().next().value!);
+    }
+    const marks = seen.marks ? await marksCache.get(marksKey)! : null;
+    if (!crop.isConnected) continue;
+    if (marks) {
+      marks.className = "enlarged-marks";
+      marks.style.cssText = `position:absolute;left:0;top:0;width:${size.widthIn * PX_PER_IN}px;height:${size.heightIn * PX_PER_IN}px;pointer-events:none`;
+    }
+    const want = marks ? [canvas, marks] : [canvas];
+    if (crop.childElementCount !== want.length || want.some((node, index) => crop.children[index] !== node)) crop.replaceChildren(...want);
   }
 }
 
@@ -185,7 +238,7 @@ function seedLiveDetail(root: ParentNode, sheet: Sheet): void {
   const hit = root.querySelector<HTMLElement>("[data-live-viewport]");
   const host = hit?.querySelector<HTMLElement>("[data-underlay-host]");
   const vp = hit ? findViewport(sheet, hit.dataset.liveViewport ?? "") : null;
-  const underlay = sheet.viewport.underlay;
+  const underlay = vp ? viewUnderlay(sheet, vp).underlay : null;
   if (!host || !vp || underlay?.source.kind !== "pdf" || host.querySelector(".underlay-detail")) return;
   if (isLayerHidden(sheet.layerStates, underlay.layerId) || vp.hiddenLayerIds.includes(underlay.layerId)) return;
   const picture = shownCanvas.get(keyOf(underlay, vp));

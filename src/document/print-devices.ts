@@ -5,6 +5,7 @@ import { isLayerHidden, LAYER_PATHWAYS, LAYER_TAGS, LAYER_VIEW_CONES, LAYER_WALL
 import { deviceViewCone } from "./view-cone-resolve.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { planLegend, planLegendOn } from "./plan-legend.ts";
+import { planBoxes } from "./plan-boxes.ts";
 import type { FrontHost } from "./front-data.ts";
 import { allSheets, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
@@ -695,9 +696,10 @@ function planIsCrowded(sheet: Sheet, tagged: readonly Placed[], diameterIn: numb
 
 /** The on-plan legend's box (plan-legend.ts), as words of Plot's own: a bubble never sits on it. */
 function planLegendBox(document: TagDocument, sheet: Sheet): PlanTextBox[] {
-  if (!planLegendOn(sheet)) return [];
-  const box = planLegend(document as unknown as FrontHost, sheet)?.box;
-  return box ? [{ text: "LEGEND", own: true, x0: box.x, y0: box.y, x1: box.x + box.w, y1: box.y + box.h }] : [];
+  // The camera count box and the Removed box too (plan-boxes.ts).
+  const box = planLegendOn(sheet) ? planLegend(document as unknown as FrontHost, sheet)?.box : undefined;
+  const boxes = planBoxes(document as unknown as FrontHost, sheet).map((one) => ({ text: one.layerId, own: true, x0: one.box.x, y0: one.box.y, x1: one.box.x + one.box.w, y1: one.box.y + one.box.h }));
+  return [...(box ? [{ text: "LEGEND", own: true, x0: box.x, y0: box.y, x1: box.x + box.w, y1: box.y + box.h }] : []), ...boxes];
 }
 
 /**

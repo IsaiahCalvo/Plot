@@ -2,7 +2,8 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { DeviceRangePatch } from "../document/range.ts";
 import { deviceCoverage, isWirelessLock } from "../document/range-resolve.ts";
 import { coverageGapsOn, coverageGapText } from "../document/range-checks.ts";
-import { isLayerHidden, isLayerLocked, LAYER_COVERAGE, LAYER_VIEW_CONES } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, LAYER_COVERAGE, LAYER_PLAN_MARKS, LAYER_VIEW_CONES } from "../document/layers.ts";
+import { planMarksRows } from "./plan-marks-cli.ts";
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, type Args } from "./args.ts";
 import { findDeviceRef, findSheetRef, AgentRefError } from "./refs.ts";
@@ -164,26 +165,37 @@ export const RANGE_COMMANDS: Command[] = [
   },
   {
     name: "sheet layer",
-    usage: "plot sheet layer <job> <sheet> [<layer> --show|--hide|--lock|--unlock|--print|--no-print|--isolate] [--unisolate]",
-    summary: "Show or hide a Layer on one Sheet (Coverage and View cones start hidden), or lock it. --no-print keeps a Layer on the desk and off every printed page (--print undoes it). --isolate hides every other Layer on the Sheet but the floor plan; --unisolate puts them back as they were. With no layer, lists the Sheet's Layers.",
-    run: (ctx, args) => {
+    usage: "plot sheet layer <job> <sheet[,sheet]|all> [<layer> --show|--hide|--lock|--unlock|--print|--no-print|--isolate] [--unisolate]",
+    summary: "Show or hide a Layer on one Sheet, a list like B01,B02, or all (every plan Sheet), one undo step (Coverage and View cones start hidden), or lock it. --no-print keeps a Layer on the desk and off every printed page (--print undoes it). --isolate hides every other Layer on the Sheet but the floor plan; --unisolate puts them back as they were. With no layer, lists the Sheet's Layers. \"Plan marks\" --hide takes an old set's symbols, tags and notes off a floor plan picture, such as a flattened Visio PDF, and keeps the plan: the reply says how many marks each Sheet loses.",
+    run: async (ctx, args) => {
       const layerRef = args.positional[2];
+      const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
+      const sheetsOf = (doc: PlotDocument): Sheet[] => {
+        if (ref.trim().toLowerCase() !== "all") return ref.split(",").map((one) => findSheetRef(doc, one.trim()));
+        const plans = allSheets(doc).filter((sheet) => sheet.kind === "plan");
+        if (!plans.length) throw new ArgsError("This job has no plan Sheet yet.");
+        return plans;
+      };
       if (layerRef === undefined && bool(args, "unisolate")) {
-        return write(ctx, args, (doc) => [{ type: "unisolateLayers", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }]);
+        return write(ctx, args, (doc) => sheetsOf(doc).map((sheet) => ({ type: "unisolateLayers" as const, sheetId: sheet.id })));
       }
-      if (layerRef === undefined) return read(ctx, args, (doc) => layerList(doc, findSheetRef(doc, arg(args, 1, "the Sheet, like B01"))));
-      return write(ctx, args, (doc) => {
-        const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+      if (layerRef === undefined) return read(ctx, args, (doc) => layerList(doc, sheetsOf(doc)[0]!));
+      const result = write(ctx, args, (doc) => {
         const layer = layerOf(doc, layerRef);
         const steps: PlotAction[] = [];
-        if (flag(args, "show") !== undefined || flag(args, "hide") !== undefined) steps.push({ type: "setSheetLayerHidden", sheetId: sheet.id, layerId: layer.id, hidden: flag(args, "hide") !== undefined });
-        if (bool(args, "lock") || bool(args, "unlock")) steps.push({ type: "setSheetLayerLocked", sheetId: sheet.id, layerId: layer.id, locked: bool(args, "lock") });
+        for (const sheet of sheetsOf(doc)) {
+          if (flag(args, "show") !== undefined || flag(args, "hide") !== undefined) steps.push({ type: "setSheetLayerHidden", sheetId: sheet.id, layerId: layer.id, hidden: flag(args, "hide") !== undefined });
+          if (bool(args, "lock") || bool(args, "unlock")) steps.push({ type: "setSheetLayerLocked", sheetId: sheet.id, layerId: layer.id, locked: bool(args, "lock") });
+          if (bool(args, "isolate")) steps.push({ type: "isolateLayers", sheetId: sheet.id, layerIds: [layer.id] });
+          if (bool(args, "unisolate")) steps.push({ type: "unisolateLayers", sheetId: sheet.id });
+        }
         if (bool(args, "print") || bool(args, "no-print")) steps.push({ type: "setLayerPrint", layerId: layer.id, print: bool(args, "print") });
-        if (bool(args, "isolate")) steps.push({ type: "isolateLayers", sheetId: sheet.id, layerIds: [layer.id] });
-        if (bool(args, "unisolate")) steps.push({ type: "unisolateLayers", sheetId: sheet.id });
-        if (!steps.length) throw new ArgsError(`Say --show, --hide, --lock, --unlock, --print, --no-print or --isolate for ${layer.name} on ${drawingNumber(sheet.id)}.`);
+        if (!steps.length) throw new ArgsError(`Say --show, --hide, --lock, --unlock, --print, --no-print or --isolate for ${layer.name}.`);
         return steps;
       });
+      const doc = openJob(ctx.root, arg(args, 0, "the job")).document;
+      if (layerOf(doc, layerRef).id !== LAYER_PLAN_MARKS || flag(args, "hide") === undefined) return result;
+      return { ...result, planMarks: await planMarksRows(sheetsOf(doc)) };
     },
   },
   {

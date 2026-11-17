@@ -10,6 +10,8 @@ import { paperTagsFor } from "../document/print-devices.ts";
 import { planTextNow } from "../document/plan-text-read.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { isLayerHidden } from "../document/layers.ts";
+import { shownUnderlay } from "../document/plan-marks.ts";
+import { watchPdfMarks } from "./desk-pdf-marks.ts";
 import { paneSheetStyles } from "./split-pane-styles.ts";
 import { samePaper } from "./split-pane-paper.ts";
 
@@ -61,6 +63,7 @@ export class SheetPane {
     this.host = host;
     this.root = host.attachShadow({ mode: "open" });
     this.root.adoptedStyleSheets = paneSheetStyles();
+    watchPdfMarks(this.root);
     this.root.innerHTML = `<div id="app"><div class="app is-desk has-project has-sheet sp-app"><div class="desk sp-desk" data-desk="sheet" data-focus="sheet" data-tool="select"><div class="sp-world"></div></div></div></div>`;
     this.view = this.root.querySelector<HTMLElement>(".sp-desk")!;
     this.world = this.root.querySelector<HTMLElement>(".sp-world")!;
@@ -105,7 +108,7 @@ export class SheetPane {
     this.view.style.setProperty("--desk-zoom", String(zoom));
     this.view.querySelector<HTMLElement>("[data-viewport-world]")?.style.setProperty("--plan-zoom", "1");
     const host = this.world.querySelector<HTMLElement>("[data-underlay-host]");
-    const underlay = sheet.viewport.underlay;
+    const underlay = shownUnderlay(sheet);
     if (host && underlay && !isLayerHidden(sheet.layerStates, underlay.layerId)) {
       if (keep && keep.dataset.underlayKey) host.append(keep);
       void paintUnderlay(host, underlay).then(() => this.sharpenSoon());
@@ -173,7 +176,7 @@ export class SheetPane {
 
   private sharpenSoon(): void {
     const sheet = this.painted ? findSheet(this.painted.document, this.painted.sheetId) : undefined;
-    if (sheet && this.host.isConnected) refreshUnderlayDetail(this.view, sheet.viewport.underlay);
+    if (sheet && this.host.isConnected) refreshUnderlayDetail(this.view, shownUnderlay(sheet));
   }
 
   /** What the pane shows, in paper inches, for the desk to take over. */

@@ -9,6 +9,7 @@ import { noteProjectSheets } from "./match-line-svg.ts";
 import { isFloorPlanSheet, planFurniture } from "../document/plan-furniture.ts";
 import { findSheet } from "../document/sheet.ts";
 import { planLegend } from "../document/plan-legend.ts";
+import { planBoxes } from "../document/plan-boxes.ts";
 import { frontItemSvg } from "./front-sheet-view.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
@@ -194,6 +195,7 @@ export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
 import { bindUnderlayFiles, syncUnderlayDisplay, underlayHostClip } from "./desk-underlay.ts";
 import { pdfMarksLayerHtml } from "./desk-pdf-marks.ts";
+import { shownUnderlay } from "../document/plan-marks.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 export type DeskCamera = {
@@ -796,6 +798,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
             ${planFurnitureHtml(input.document, sheet)}
             ${planLegendHtml(input.document, sheet)}
+            ${planBoxesHtml(input.document, sheet)}
             <div class="notes-slot">${slot(
               "notes",
               sheet.notes
@@ -1283,7 +1286,7 @@ export function bindDesk(input: {
     holdUnderlayDetail();
     window.clearTimeout(sharpenTimer);
     sharpenTimer = window.setTimeout(() => {
-      if (desk.isConnected) refreshUnderlayDetail(desk, live.sheet.viewport.underlay);
+      if (desk.isConnected) refreshUnderlayDetail(desk, shownUnderlay(live.sheet));
     }, SHARPEN_MS);
   };
   // A plan just drawn sharpens as a resting zoom does, so the first look at fit zoom keeps its thin lines.
@@ -3510,6 +3513,16 @@ function planLegendHtml(document: PlotDocument, sheet: Sheet): string {
   const k = PX_PER_IN;
   const b = legend.box;
   return `<svg class="front-sheet plan-legend" data-plan-legend aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}"><rect class="fs-paper" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>${legend.items.map(frontItemSvg).join("")}</svg>`;
+}
+
+/** EDC's camera count box and Removed box, when their Layers show, as the Issue prints them (plan-boxes.ts). */
+function planBoxesHtml(document: PlotDocument, sheet: Sheet): string {
+  const boxes = planBoxes(document, sheet);
+  if (boxes.length === 0) return "";
+  const view = viewportBoxInches(sheet);
+  const k = PX_PER_IN;
+  const body = boxes.map((one) => `<g data-plan-box="${one.layerId}"><rect class="fs-paper" x="${one.box.x}" y="${one.box.y}" width="${one.box.w}" height="${one.box.h}"/>${one.items.map(frontItemSvg).join("")}</g>`).join("");
+  return `<svg class="front-sheet plan-legend" data-plan-boxes aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}">${body}</svg>`;
 }
 
 /** The north arrow and key plan over the plan, as the Issue prints them (plan-furniture.ts). */
