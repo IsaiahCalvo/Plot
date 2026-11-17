@@ -1,0 +1,123 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { strToU8, zipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
+import { afterAll, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { readPlot } from "../src/document/plot-store.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
+import { deviceField } from "../src/document/device.ts";
+import { readWalkFile } from "../src/document/walk-import.ts";
+import { renderWalkReviewHtml } from "../src/sheet/walk-review.ts";
+
+/** KAL-616: a walk from Walkthru comes into a Plot job as plan Sheets and Devices. */
+const root = mkdtempSync(path.join(tmpdir(), "plot-walk-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+const run = (...argv: string[]) => runCommand(root, argv) as Promise<any>;
+const ok = async (...argv: string[]): Promise<any> => { const r = await run(...argv); expect(r.ok, JSON.stringify(r)).toBe(true); return r.result; };
+const doc = () => readPlot(path.join(root, "W", "W.plt")).document;
+
+/** A PDF of `count` pages, 17 x 11 in, as Walkthru's walk pages are. */
+async function pdf(count: number): Promise<Uint8Array> {
+  const made = await PDFDocument.create();
+  for (let i = 0; i < count; i += 1) made.addPage([1224, 792]).drawText(`Walk page ${i + 1}`, { x: 72, y: 700, size: 24 });
+  return made.save();
+}
+
+const src = (nativeId: string) => ({ app: "walkthru", nativeId });
+const item = (suiteId: string, tag: string, pageId: string, x: number, y: number, library: Record<string, string>, more: Record<string, unknown> = {}) => ({ suiteId, tag, library, pageId, position: { x, y }, mediaIds: [], source: src(`node-${suiteId}`), ...more });
+
+/** What Walkthru writes for a walk of two pages: page 1 its own PDF, page 2 the second page of a two-page PDF. */
+async function walkFile(): Promise<string> {
+  const pkg = {
+    format: "kalvoe.job", version: 1, sourceApp: "walkthru", exportedAt: "2026-11-17T12:00:00Z",
+    job: { suiteJobId: "walk-1", name: "Collier walk", source: src("walk-1") },
+    pages: [
+      { pageId: "P1", file: "pages/first.pdf", pageIndex: 0, widthPt: 1224, heightPt: 792, building: "Main", wing: "North", floor: "1", title: "First Floor Plan", source: src("page-a") },
+      { pageId: "P2", file: "pages/set.pdf", pageIndex: 1, widthPt: 1224, heightPt: 792, floor: "2", source: src("page-b") },
+    ],
+    items: [
+      item("sd-1", "C-1-01", "P1", 0.25, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }, { location: "Lobby", wing: "East", mediaIds: ["m1"] }),
+      item("sd-2", "CR-1-01", "P1", 0.75, 0.5, { categoryName: "Doors", typeName: "CR" }, { wing: "North" }),
+      item("sd-3", "", "P1", 0.5, 0.25, { categoryName: "Cameras", typeName: "Verkada CD53" }),
+      item("sd-4", "C-1-01", "P2", 0.5, 0.5, { categoryName: "Cameras", typeName: "Verkada CD43" }),
+      item("sd-5", "WAP-2-01", "P2", 0.2, 0.2, { categoryName: "WAPs" }),
+      item("sd-6", "FA-1", "P1", 0.1, 0.1, { categoryName: "Fire alarm", typeName: "Pull station" }),
+      item("sd-7", "FA-2", "P2", 0.1, 0.9, { categoryName: "Fire alarm", typeName: "Pull station" }),
+    ],
+    annotations: [{ kind: "markup", shape: "pen", pageId: "P1", points: [{ x: 0.1, y: 0.1 }, { x: 0.2, y: 0.2 }] }],
+    media: [],
+  };
+  const file = path.join(root, "walk.kvjob");
+  writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/first.pdf": await pdf(1), "pages/set.pdf": await pdf(2) }));
+  return file;
+}
+
+describe("plot job import-kvjob: a walk from Walkthru", () => {
+  it("lists what it would do on a dry run, then brings the pages and Devices in, once", async () => {
+    await ok("job", "new", "W", "--name", "W");
+    const file = await walkFile();
+    const dry = await ok("job", "import-kvjob", "W", file, "--dry-run");
+    expect(dry.dryRun).toBe(true);
+    expect(dry.pages).toEqual([{ page: "P1", sheet: "B02", title: "Main First Floor Plan" }, { page: "P2", sheet: "B03", title: "Second Floor Plan" }]);
+    expect(dry.devices).toBe(5);
+    expect(dry.byBlock).toEqual({ "Verkada CD43": 2, CR: 1, "Verkada CD53": 1, WAP: 1 });
+    expect(dry.notInJob).toEqual([{ category: "Fire alarm, Pull station", count: 2, tags: ["FA-1", "FA-2"] }]);
+    expect(dry.alreadyHere).toEqual({ count: 0, tags: [] });
+    expect(dry.notes.join(" ")).toMatch(/had no Tag/);
+    expect(dry.notes.join(" ")).toMatch(/C-1-01 is taken in this job/);
+    expect(dry.notes.join(" ")).toMatch(/1 Walkthru mark stays in Walkthru/);
+    expect(doc().devices).toHaveLength(0);
+
+    const done = await ok("job", "import-kvjob", "W", file);
+    expect(done.changed).toBe(true);
+    expect(done.label).toBe("Import walk Collier walk");
+    const after = doc();
+    const b02 = allSheets(after).find((s) => drawingNumber(s.id) === "B02")!;
+    const b03 = allSheets(after).find((s) => drawingNumber(s.id) === "B03")!;
+    expect([b02.building, b02.wing, b02.buildingFloor, b02.suitePage]).toEqual(["Main", "North", 1, "walkthru:page-a"]);
+    expect([b03.buildingFloor, b03.suitePage]).toEqual([2, "walkthru:page-b"]);
+    expect(b02.viewport.underlay?.source.fileName).toBe("first.pdf");
+    expect(b03.viewport.underlay?.source.pageCount).toBe(1);
+    expect(after.devices).toHaveLength(5);
+    const bySuite = (id: string) => after.devices.find((d) => d.suiteId === id)!;
+    expect(bySuite("sd-1").name).toBe("C-1-01");
+    expect(deviceField(bySuite("sd-1"), "location")).toBe("Lobby");
+    expect(bySuite("sd-1").wing).toBe("East");
+    expect(bySuite("sd-2").wing).toBeUndefined();
+    expect(bySuite("sd-4").name).not.toBe("C-1-01");
+    expect(bySuite("sd-3").name).toMatch(/^C-1-/);
+    // The spot on the page lands on the same spot of the plan placed under it.
+    const plan = b02.viewport.underlay!.placement;
+    const at = bySuite("sd-1").placement as { xIn: number; yIn: number };
+    expect(at.xIn).toBeCloseTo(plan.xIn + 0.25 * plan.widthIn, 3);
+    expect(at.yIn).toBeCloseTo(plan.yIn + 0.5 * plan.heightIn, 3);
+
+    const again = await ok("job", "import-kvjob", "W", file);
+    expect(again.changed).toBe(false);
+    expect(again.alreadyHere.count).toBe(5);
+    expect(again.alreadyHere.tags).toEqual(["C-1-01", "CR-1-01", bySuite("sd-3").name, bySuite("sd-4").name, "WAP-2-01"]);
+    expect(again.pages.every((p: any) => p.already)).toBe(true);
+    expect(allSheets(doc()).length).toBe(allSheets(after).length);
+    expect(doc().devices).toHaveLength(5);
+  });
+
+  it("refuses a file that is not a Walkthru walk, with a plain reason", async () => {
+    expect(() => readWalkFile(zipSync({ "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", sourceApp: "survey" })) }))).toThrow(/comes from Survey, not Walkthru/);
+    expect(() => readWalkFile(strToU8("not a zip"))).toThrow(/not a job file/);
+    const bad = await run("job", "import-kvjob", "W", path.join(root, "missing.kvjob"));
+    expect(bad.ok).toBe(false);
+  });
+
+  it("shows the counts in the desk's review window", () => {
+    const html = renderWalkReviewHtml({
+      source: "Collier walk",
+      plan: { pages: [{ page: "P1", sheet: "B02", title: "First Floor Plan", isNew: true }], devices: [{ tag: "C-1-01", block: "Verkada CD43", sheet: "B02", suiteId: "sd-1" }], byBlock: [{ block: "Verkada CD43", count: 1 }], notInJob: [{ category: "Fire alarm", count: 2, tags: ["FA-1"] }], alreadyHere: { count: 3, tags: [] }, notes: ["A note"], actions: [{ type: "clearSelection" }] },
+    });
+    expect(html).toContain("Not in this job");
+    expect(html).toContain("Already here");
+    expect(html).toContain("data-wr-import");
+    expect(html).toContain("Verkada CD43");
+  });
+});

@@ -271,6 +271,7 @@ const LABELS: Record<string, string | null> = {
   duplicateSheet: "Duplicate Page",
   setSheetBuildingFloor: "Change floor",
   setSheetOwnSite: "Change site and address",
+  setSuiteFields: "Set Wing and Location",
   setSheetNotToScale: "Mark plan not to scale",
   setOwnKeyPlan: "Key plan",
   offsetDeviceSymbol: "Move symbol off its spot",

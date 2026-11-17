@@ -28,6 +28,7 @@ import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { kvjobZip } from "../document/kvjob.ts";
 import { acceptActions, fieldSuggestions, readFieldPackage } from "../document/field-changes.ts";
+import { planWalkImport, readWalkFile } from "../document/walk-import.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
@@ -183,6 +184,37 @@ export const JOB_COMMANDS: Command[] = [
       if (!flags.has("label")) flags.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
       const result = write(ctx, { ...args, flags }, (doc) => acceptActions(doc, wanted));
       return { ...result, accepted: view(wanted) };
+    },
+  },
+  {
+    name: "job import-kvjob",
+    usage: "plot job import-kvjob <job> <walk.kvjob> [--dry-run]",
+    summary: "Bring a walk from Walkthru into the job, from the job file (.kvjob) Walkthru writes. Each walk page becomes a new plan Sheet in Section B with that page's PDF under it, and its Building, Wing and floor. Each Node with a Category becomes a Device at its spot, keeping its shared id, Tag (a blank or taken Tag gets Plot's next one, and the reply says so), Wing and Location. Its Block is found by library id, else by the exact Category and Category Type names: a Node Plot can't match is listed under notInJob and left out. A Node whose shared id is already on a Device is skipped (alreadyHere), and a page imported before keeps its Sheet, so a second import adds nothing. Walkthru marks stay in Walkthru. All in one undo step; --dry-run lists what would happen and writes nothing. Format in docs/spec/kvjob-walk.md.",
+    run: async (ctx, args) => {
+      const ref = arg(args, 1, "the job file Walkthru wrote (.kvjob)");
+      const file = path.isAbsolute(ref) ? ref : resolveUnderRoot(ctx.root, ref);
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(readFileSync(file));
+      } catch {
+        throw new ArgsError(`There is no file ${ref}. Give the .kvjob Walkthru wrote.`);
+      }
+      const walk = readWalkFile(bytes);
+      const plan = await planWalkImport(openJob(ctx.root, jobArg(args)).document, walk);
+      const byBlock = Object.fromEntries(plan.byBlock.map((one) => [one.block, one.count]));
+      const summary = {
+        from: "walkthru",
+        ...(walk.pkg.job?.name ? { walk: walk.pkg.job.name } : {}),
+        pages: plan.pages.map((one) => ({ page: one.page, sheet: one.sheet, title: one.title, ...(one.isNew ? {} : { already: true }) })),
+        devices: plan.devices.length,
+        byBlock,
+        notInJob: plan.notInJob,
+        alreadyHere: plan.alreadyHere,
+        ...(plan.notes.length ? { notes: plan.notes } : {}),
+      };
+      if (plan.actions.length === 0) return { ...summary, changed: false, note: "Nothing to add: the job already has this walk." };
+      const result = write(ctx, args, [...plan.actions], `Import walk${walk.pkg.job?.name ? ` ${walk.pkg.job.name}` : ""}`);
+      return { ...result, ...summary };
     },
   },
   {
