@@ -37,10 +37,10 @@ q $P typical delete "$J" W1
 # The three closets EDC drew: MDF on floor 1, IDF 1 (west) and IDF 2 (east) on floor 2. Spots are the closet labels'
 # page points through the plan's box (-6.357,-2.162) and 0.037614 in a point: MDF 597.5,514.8; IDF 1 353.1,372.1;
 # IDF 2 677.3,460.2. The nearest-closet split gives 23 / 23 / 12 WAPs, one 24-port panel each, as EDC's 3 panels.
-# A closet's riser words default to "PP (C6)" though its panel takes CAT6A. HAND (gap 9): typed "PP (C6A)".
-q $P closet add "$J" --floor 1 --name MDF --contents "PP (C6A)" --contents "SW (By Others)"
-q $P closet add "$J" --floor 2 --name "IDF 1" --contents "PP (C6A)" --contents "SW (By Others)"
-q $P closet add "$J" --floor 2 --name "IDF 2" --contents "PP (C6A)" --contents "SW (By Others)"
+# Plot's own riser words name a panel whose copper drops are all CAT 6A "PP (C6A)" (gap 9, FIXED).
+q $P closet add "$J" --floor 1 --name MDF
+q $P closet add "$J" --floor 2 --name "IDF 1"
+q $P closet add "$J" --floor 2 --name "IDF 2"
 q $P closet spot "$J" MDF --sheet B01 --at 16.117,17.202
 q $P closet spot "$J" "IDF 1" --sheet B02 --at 6.925,11.834
 q $P closet spot "$J" "IDF 2" --sheet B02 --at 19.119,15.148

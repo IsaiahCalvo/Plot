@@ -71,3 +71,30 @@ describe("rebuild gap 172-2: W5, the owner's AP on a Cat 6A surface box", () => 
     expect(tags).not.toContain("faceplate");
   });
 });
+
+describe("rebuild gap 172-9: a CAT6A panel's riser words", () => {
+  it("prints Plot's own patch panel words as PP (C6A) when every copper drop is CAT 6A, and leaves typed words alone", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const { runCommand } = await import("../src/agent/commands.ts");
+    const { readPlot } = await import("../src/document/plot-store.ts");
+    const { buildRiserModel } = await import("../src/document/riser/riser-model.ts");
+    const root = mkdtempSync(path.join(tmpdir(), "plot-172-9-"));
+    try {
+      const ok = async (...argv: string[]) => { const r = await runCommand(root, argv); expect(r.ok, JSON.stringify(r)).toBe(true); };
+      const words = (job: string) => (buildRiserModel(readPlot(path.join(root, job, `${job}.plt`)).document as never).closets as readonly { closet: { contents: readonly string[] } }[]).map((c) => c.closet.contents.join(", "));
+      for (const job of ["A", "B"]) {
+        await ok("job", "new", job, "--name", job);
+        await ok("closet", "add", job, "--floor", "1", "--name", "MDF", ...(job === "B" ? ["--contents", "PP (C6),SW (Owner)"] : []));
+        for (const x of ["5", "6"]) await ok("device", "add", job, "--block", "WAP", "--sheet", "B01", "--at", `${x},5`, "--typical", "W5");
+        await ok("closet", "land-all", job);
+      }
+      expect(words("A")).toEqual(["PP (C6A), SW (By Others)"]);
+      // Words he typed are his: they stay as typed.
+      expect(words("B")).toEqual(["PP (C6), SW (Owner)"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 90_000);
+});

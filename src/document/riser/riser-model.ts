@@ -494,7 +494,12 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // A room that holds only panels buys no rack, so no patch panel (wall-fields/rack-fill.ts): each panel's own drop
     // joins the building network. The riser drew "PP (C6)" and patch cords in every Trove closet (KAL-699 gap 17).
     const panelOnly = plotWords && !rack && fed.length === 0 && !hand.stack.length && !newBackboneAt(closet.id) && rackPick(closet.id) === "auto";
-    const kept = panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : closet;
+    // Plot's own "PP (C6)" names the panel's cable: a panel every copper drop of which is CAT 6A says "PP (C6A)"
+    // (Trenton McKnight, job 172 gap 9: C01 printed C6 beside each CAT6A panel). Words he typed stay.
+    const copper = fed.map((item) => findCableType(host.cableTypes, item.cableTypeId)?.application ?? "").filter((app) => /\bCAT\s?\d/i.test(app));
+    const cat6a = plotWords && copper.length > 0 && copper.every((app) => /\bCAT\s?6A\b/i.test(app));
+    const panelWords = cat6a ? { ...closet, contents: closet.contents.map((item) => (/^\s*PP\s*\(C6\)\s*$/i.test(item) ? "PP (C6A)" : item)) } : closet;
+    const kept = panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : panelWords;
     return { closet: rack?.closet ?? kept, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
   });
   function newBackboneAt(closetId: string): boolean {
