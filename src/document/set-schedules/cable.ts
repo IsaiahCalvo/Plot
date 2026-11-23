@@ -6,7 +6,7 @@ import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, backboneOffNts, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
-import { cableLengthTbd, deviceField, findBlock, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
+import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceBuilding, deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
 import { FAR_RADIO_TO } from "../radio-words.ts";
 import { REMOTE_INTERFACE_TO, wirelessLinkOf } from "../door-wireless-link.ts";
@@ -36,7 +36,6 @@ import {
 import { findCableType, isExistingCable, type CableType } from "../cable-types.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
-import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { exitReaderCableCodes } from "../exit-readers.ts";
@@ -171,18 +170,6 @@ function onPagingHead(host: SetScheduleHost, device: Device, text: string): stri
   if (!head || !text.startsWith(`${head.name} port `)) return text;
   const model = headSwitchOf(typicalOfDevice(host as never, head)).model;
   return text.replace(`${head.name} port `, `${head.name} ${model} port `);
-}
-
-/**
- * A camera on a PoE++ injector in its closet: the cable lands on the injector, whose data port takes the switch port
- * (G01's Terminations: "INJ-1 thru INJ-4: C-1-01 thru C-1-04"). Land all's switch port alone read as if the camera
- * skipped its injector (blind test 2, job 03 bug 2: "To SW-MDF port 1" where the Typical said "To PoE++ Injector").
- */
-function viaInjector(host: SetScheduleHost, device: Device, run: LinkRun, text: string): string {
-  if (run.b.kind !== "port" || findBlock(host.stencil, device.blockId)?.categoryId !== "cameras") return text;
-  const plan = wallFieldPlan(host as unknown as WallFieldHost);
-  const injector = plan.gear.flatMap((g) => g.wall).find((g) => g.kind === "poeInjector" && g.lands.some((land) => land.deviceId === device.id));
-  return injector?.tag ? `${injector.tag} (PoE++ Injector), then ${text}` : text;
 }
 
 /** Each host's paging zones, read once per layout pass. */
@@ -591,7 +578,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
-        to: boxAtTheDoor(typical, cable ?? goes) || (spare ? SPARE_LEG : landed ? viaInjector(host, device, run, onPagingHead(host, device, endText(host, run.b))) : enclosureText(host, device, (cable ?? goes)?.home) || oneEnd),
+        to: boxAtTheDoor(typical, cable ?? goes) || (spare ? SPARE_LEG : landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, (cable ?? goes)?.home) || oneEnd),
         terminations: spare ? SPARE_LEG_ENDS : terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         ...(cable?.byOthers ? { byOthers: true as const } : {}),
