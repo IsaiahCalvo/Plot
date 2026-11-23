@@ -38,7 +38,7 @@ export function elsewhereHtml(jobs: readonly ElsewhereJob[]): string {
   const rows = jobs
     .map(
       (job) => `
-          <li class="landing-row is-elsewhere" data-elsewhere-job="${esc(job.id)}" data-tip="Saved on the computer that shared it. Its file isn't on this computer yet.">
+          <li class="landing-elsewhere-row" data-elsewhere-job="${esc(job.id)}" data-tip="Saved on the computer that shared it. Its file isn't on this computer yet.">
             <span class="landing-row-ic">${icon("file", 16)}</span>
             <span class="landing-row-name"><span class="landing-row-title">${esc(job.name)}</span><span class="ip-badge is-shared">${icon("users", 12)}${esc(job.projectName)}</span></span>
             <span class="landing-row-meta"><span class="landing-row-job">Not on this computer</span><span class="landing-row-when num">${esc(shortWhen(job.savedAt ?? job.updatedAt))}</span></span>
@@ -78,7 +78,7 @@ function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
         <p class="dialog-sub">Use your Survey account. Signed in, you can share jobs in your Survey Projects. Jobs on this computer open either way.</p>
         <form id="suite-sign-in-form">
           <label>Email
-            <input id="suite-email" type="email" autocomplete="username" value="${esc(dialog.email)}" ${off} />
+            <input id="suite-email" type="email" data-kind="text" autocomplete="username" value="${esc(dialog.email)}" ${off} />
           </label>
           <label>Password
             <input id="suite-password" type="password" autocomplete="current-password" ${off} ${dialog.error ? `aria-invalid="true" aria-describedby="suite-sign-in-error"` : ""} />

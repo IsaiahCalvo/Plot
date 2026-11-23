@@ -91,12 +91,16 @@
   font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
-/* Listed so you know it exists; it opens on the computer that has its file. */
-#app .landing-row.is-elsewhere {
+/* Listed so you know it exists; it opens on the computer that has its file.
+   Not a button: the same grid as a job row, with no hover or press. */
+.landing-elsewhere-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) minmax(88px, auto) 16px;
+  align-items: center;
+  column-gap: var(--sp-25);
   height: 36px;
-  padding-right: calc(var(--sp-25) + 32px);
+  padding: 0 calc(var(--sp-25) + 32px) 0 var(--sp-25);
   color: var(--ink-muted);
-  cursor: default;
 }
 
 .landing-note[data-kind="warn"] {
@@ -131,6 +135,10 @@
   background: var(--fill);
 }
 
+.dialog-backdrop .dialog label.suite-choice:active {
+  background: var(--pressed);
+}
+
 .dialog-backdrop .dialog .suite-choice input {
   flex: none;
   width: 14px;
@@ -150,6 +158,16 @@
 
 @media (max-width: 767px) {
   .landing-account-email {
+    display: none;
+  }
+
+  .landing-elsewhere-row {
+    grid-template-columns: 16px minmax(0, 1fr);
+    padding-right: var(--sp-25);
+  }
+
+  .landing-elsewhere-row .landing-row-meta,
+  .landing-elsewhere-row .landing-row-go {
     display: none;
   }
 }
