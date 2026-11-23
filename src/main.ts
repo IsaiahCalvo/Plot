@@ -26,7 +26,7 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
-import { deskScaleLabel, liveCamFor, liveViewScaleLabel } from "./sheet/live-viewport.ts";
+import { deskScaleLabel, liveCamFor, liveViewScaleLabel, nearestStandardScale } from "./sheet/live-viewport.ts";
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
@@ -3491,7 +3491,25 @@ onPlanViewLeft((sheetId, cam) => {
     saveSoon("Saved");
     const sheet = findSheet(state.document, sheetId);
     const scale = sheet ? deskScaleLabel(sheet, state.document.printPaper, false) : "";
-    setStatus(scale && scale !== "None" ? `The Viewport prints as you left it, at ${scale}` : "The Viewport prints as you left it");
+    const near = scale && scale !== "None" ? nearestStandardScale(scale) : null;
+    if (near) {
+      // An odd scale from a wheel roll: one press puts the nearest standard one back, round the same spot.
+      setStatus(`The Viewport prints as you left it, at ${scale}`, "ok", null, {
+        label: `Use ${near.label}`,
+        run: () => {
+          if (!state.document) return;
+          try {
+            state.document = applyTracked({ document: state.document, action: { type: "setPlanView", sheetId, zoom: cam.zoom * near.factor, xIn: cam.xIn, yIn: cam.yIn } });
+            saveSoon("Saved");
+            const now = findSheet(state.document, sheetId);
+            setStatus(`The Viewport prints at ${now ? deskScaleLabel(now, state.document.printPaper, false) : near.label}`);
+          } catch (error) {
+            setStatus(error instanceof Error ? error.message : "Plot can't set that scale", "error");
+          }
+          render();
+        },
+      });
+    } else setStatus(scale && scale !== "None" ? `The Viewport prints as you left it, at ${scale}` : "The Viewport prints as you left it");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't keep that view", "error");
   }
@@ -4193,10 +4211,14 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
   }
   try {
     const before = state.document.devices.length;
+    const pagesBefore = new Set(state.document.sections.flatMap((section) => section.sheets.map((one) => one.id)));
     state.document = applyTracked({
       document: state.document,
       action: { type: "dropDevice", sheetId: state.selectedSheetId, blockId, xIn, yIn },
     });
+    // A first Block of a kind brings its Pages (riser, details, schedule). Say which, so the set
+    // doesn't grow from 4 Pages to 11 with no word (real-user audit, Nov 17).
+    const pagesAdded = state.document.sections.flatMap((section) => section.sheets).filter((one) => !pagesBefore.has(one.id)).map((one) => drawingNumber(one.id));
     const created = state.document.devices[state.document.devices.length - 1];
     // Visio's stamp, Rayon's Loop: a clicked tile stays armed until Esc (audit 7).
     if (!(state.pendingBlockId === blockId && placeMode.repeat === "loop")) state.pendingBlockId = null;
@@ -4212,10 +4234,11 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     }
     const sheet = selectedSheet();
     const hidden = created && sheet ? isLayerHidden(sheet.layerStates, created.layerId) : false;
+    const added = pagesAdded.length > 0 ? ` · added ${pagesAdded.length === 1 ? "Page" : "Pages"} ${pagesAdded.join(", ")} for it` : "";
     const said = created
       ? hidden
         ? `Dropped ${created.name} · that Layer is hidden on this Page`
-        : `Dropped ${created.name}`
+        : `Dropped ${created.name}${added}`
       : `Dropped Block (${before + 1})`;
     // Paint first, then write, as a move does: the Device shows under the
     // click at once. Waiting on the disk left a slow save (OneDrive, a busy

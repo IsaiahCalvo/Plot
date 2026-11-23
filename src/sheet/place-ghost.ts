@@ -2,7 +2,7 @@ import { dropSizeInches, findBlock } from "../document/device.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { figureSvg } from "./figures.ts";
+import { blockFigureKey, figureSvg } from "./figures.ts";
 
 /**
  * While a Block is armed, its symbol rides the pointer at the size it will
@@ -31,7 +31,7 @@ export function paintPlaceGhost(input: { viewport: HTMLElement; document: PlotDo
     ghost.setAttribute("aria-hidden", "true");
     ghost.style.setProperty("--w", `${size.widthIn * PX_PER_IN}px`);
     ghost.style.setProperty("--h", `${size.heightIn * PX_PER_IN}px`);
-    ghost.innerHTML = figureSvg(block.figure);
+    ghost.innerHTML = figureSvg(blockFigureKey(block));
     layer.append(ghost);
   }
   ghost.style.left = `${input.xIn * PX_PER_IN}px`;
