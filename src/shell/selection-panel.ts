@@ -704,6 +704,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
     layerRow,
     sameKindEarly ? manyBlockRows(document, sameKindEarly) : "",
     other === 0 && shapeIds.length === 0 && devices >= 2 ? pagingRows(document, items.flatMap((item) => document.devices.find((device) => device.id === item.id) ?? [])) : "",
+    other === 0 && shapeIds.length === 0 && devices >= 2 ? manyStatusRows(items.flatMap((item) => document.devices.find((device) => device.id === item.id) ?? [])) : "",
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Blocks again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const kindWord = devices ? "Blocks" : shapeIds.length ? "Annotations" : "items";
@@ -727,6 +728,23 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const sameKind = sameKindEarly;
   const links = sameKind ? deviceLinksSection(document, sameKind) : "";
   return `${section("selection", "Selection", rows, count)}${links}${align}${style}${deleteRow()}`;
+}
+
+/**
+ * Status and Location for many Blocks at once (real-user audit, Nov 17): Status sat behind a hammer on
+ * the floating bar and Location had no way at all but one Block at a time. Mixed values show "Mixed";
+ * what he picks or types goes to every Block picked, one undo step.
+ */
+function manyStatusRows(devices: readonly Device[]): string {
+  if (devices.length < 2 || !canEdit()) return "";
+  const ids = esc(devices.map((device) => device.id).join(","));
+  const statuses = new Set(devices.map((device) => statusOf(device)));
+  const status = statuses.size === 1 ? [...statuses][0]! : null;
+  const options = [...(status === null ? [{ value: "", label: "Mixed", on: true }] : []), ...DEVICE_STATUSES.map((value) => ({ value, label: STATUS_WORDS[value], on: status === value }))];
+  const rooms = new Set(devices.map((device) => deviceField(device, "location")));
+  const room = rooms.size === 1 ? [...rooms][0]! : null;
+  return `${row("Status", selectBox(`data-pp-status data-device-ids="${ids}"`, options, "Status"))}
+    ${row("Location", input({ edit: "devices-location", value: room ?? "", label: "Location", placeholder: room === null ? "Mixed" : "Type the room", data: `data-device-ids="${ids}"` }))}`;
 }
 
 /**
@@ -1175,9 +1193,11 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
       field: { value: field.value, deviceId: field.dataset.deviceId, shapeId: field.dataset.shapeIdEdit },
     });
     if (action) send(action, "Pin moved");
-  } else if (field.dataset.ppStatus !== undefined && field.dataset.deviceId && isDeviceStatus(field.value)) {
+  } else if (field.dataset.ppStatus !== undefined && (field.dataset.deviceId || field.dataset.deviceIds) && isDeviceStatus(field.value)) {
     const status = field.value;
-    send({ type: "setDeviceStatus", deviceIds: [field.dataset.deviceId], status }, status === "relocate" ? "Marked to relocate. Drag it to the new spot; the old spot stays dashed." : `Marked ${STATUS_WORDS[status]}`);
+    const deviceIds = field.dataset.deviceId ? [field.dataset.deviceId] : (field.dataset.deviceIds ?? "").split(",").filter(Boolean);
+    const many = deviceIds.length > 1 ? ` on ${deviceIds.length} Blocks` : "";
+    send({ type: "setDeviceStatus", deviceIds, status }, status === "relocate" ? "Marked to relocate. Drag it to the new spot; the old spot stays dashed." : `Marked ${STATUS_WORDS[status]}${many}`);
   } else if (field.dataset.ppBlock !== undefined && field.dataset.deviceId) {
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
   } else if (field.dataset.ppBlockMany !== undefined && field.value) {
@@ -1282,6 +1302,12 @@ function actionFor(field: PanelField): Edit | string | null {
       return { action: { type: "editScheduleField", deviceId, field: "cableLength", value: field.value.trim() }, done: field.value.trim() ? "Cable length saved" : "Plot measures the cable again" };
     case "device-lock-model":
       return { action: { type: "editScheduleField", deviceId, field: "lockModel", value: field.value.trim() }, done: field.value.trim() ? "This door's lock saved" : "The lock follows its Typical" };
+    case "devices-location": {
+      const deviceIds = (field.dataset.deviceIds ?? "").split(",").filter(Boolean);
+      if (deviceIds.length === 0) return null;
+      const value = field.value.trim();
+      return { action: { type: "setDevicesField", deviceIds, field: "location", value }, done: value ? `Location set on ${deviceIds.length} Blocks` : `Location cleared on ${deviceIds.length} Blocks` };
+    }
     case "devices-zone":
     case "devices-tap": {
       const deviceIds = (field.dataset.deviceIds ?? "").split(",").filter(Boolean);

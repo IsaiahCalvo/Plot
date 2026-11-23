@@ -44,3 +44,22 @@ describe("real-user audit, batch 4: plan placing and the panel scale", () => {
     expect(readFileSync("src/shell/status-strip.ts", "utf8")).toContain('querySelectorAll<HTMLElement>("[data-scale-live]")');
   });
 });
+
+describe("real-user audit, batch 5", () => {
+  it("Scale grows a Text box's words with the box, as AutoCAD's SCALE does", async () => {
+    const { scaleShapeAbout, defaultStroke } = await import("../src/document/shapes.ts");
+    const text = { id: "t1", layerId: "shapes", geom: { kind: "text" as const, origin: { xIn: 1, yIn: 1 }, widthIn: 2, heightIn: 0.5, text: "NOTE", sizePt: 6.3 }, stroke: defaultStroke() };
+    const scaled = scaleShapeAbout(text, 2, { xIn: 1, yIn: 1 });
+    expect(scaled.geom.kind === "text" && scaled.geom.sizePt).toBe(12.6);
+    expect(scaled.geom.kind === "text" && scaled.geom.widthIn).toBe(4);
+  });
+});
+
+describe("real-user audit, batch 5: many Blocks at once", () => {
+  it("gives a pick of many Blocks a Status and a Location row", () => {
+    const source = readFileSync("src/shell/selection-panel.ts", "utf8");
+    expect(source).toContain("manyStatusRows(items.flatMap(");
+    expect(source).toContain('case "devices-location": {');
+    expect(source).toContain('{ value: "", label: "Mixed", on: true }');
+  });
+});
