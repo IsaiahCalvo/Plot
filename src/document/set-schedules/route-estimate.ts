@@ -251,6 +251,16 @@ export function backboneCableFeet(host: Host, line: { readonly fromClosetId: str
   return leg === null ? null : total(host, leg);
 }
 
+/**
+ * A backbone length measured on a plan marked not to scale: either closet stands on such a plan. A typed length is his
+ * own figure and never is (Bellmawr, blind test 02 round 5: BB-05 printed "520 ft" where every camera row printed "±").
+ */
+export function backboneOffNts(host: Host, line: { readonly fromClosetId: string; readonly toClosetId: string; readonly lengthFt?: number }): boolean {
+  if (line.lengthFt !== undefined) return false;
+  const ends = closetsOf(host).filter((closet) => closet.id === line.fromClosetId || closet.id === line.toClosetId);
+  return host.sections.some((section) => section.sheets.some((sheet) => (sheet as { notToScale?: true }).notToScale === true && ends.some((closet) => closetPointOn(host, closet, sheet) !== null)));
+}
+
 /** An estimate claims no foot: with slack, up to the next 5 ft; a tenth of a foot over stays (a plan read off a PDF). */
 export const ESTIMATE_STEP_FT = 5;
 export function estimateFeet(feet: number): number {

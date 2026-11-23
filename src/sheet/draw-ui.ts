@@ -1,4 +1,6 @@
 import { planTextNow } from "../document/plan-text-read.ts";
+import { wordHighlight, type WordBand } from "../document/word-highlight.ts";
+import { steadyInk } from "../document/ink-steady.ts";
 import { letterLayoutOf, type LetterLayout } from "../document/letter-line.ts";
 import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./edit-spec.ts";
 import { editSession, promptNow } from "./edit-state.ts";
@@ -1061,6 +1063,10 @@ function casedShape(shape: Shape): boolean {
 
 /** The Devices the last full paint passed, so a drag's quick repaint sets room labels the same way. */
 let lastDevices: Parameters<typeof wordsAndGlyphs>[2];
+/** The Sheet the last paint drew, so a Highlighter stroke can find the plan's words it ran over. */
+let lastSheet: Sheet | null = null;
+/** The zoom of the last paint: a Pen stroke's shake is measured in screen pixels (ink-steady.ts). */
+let lastZoom = 1;
 
 export function renderShapeLayerHtml(input: {
   sheet: Sheet;
@@ -1071,6 +1077,8 @@ export function renderShapeLayerHtml(input: {
   devices?: Parameters<typeof wordsAndGlyphs>[2];
 }): string {
   if (input.devices) lastDevices = input.devices;
+  lastSheet = input.sheet;
+  lastZoom = input.zoom ?? 1;
   const selected = new Set(
     selectionItems(input.selection)
       .filter((item) => item.kind === "shape")
@@ -1842,7 +1850,12 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
   }
   if (tool === "pen" || tool === "highlighter") {
     const shape = session.inkShape;
-    const commit = shape ? inkShapeCommit(shape, stroke) : { type: "drawPen" as const, points: pts, stroke };
+    const band = !shape && tool === "highlighter" ? planWordBand(session.sheetId, pts) : null;
+    const commit = shape
+      ? inkShapeCommit(shape, stroke)
+      : band
+        ? { type: "drawPen" as const, points: [band.a, band.b], stroke: { ...stroke, weightIn: band.weightIn } }
+        : { type: "drawPen" as const, points: steadyInk(pts, 96 * Math.max(lastZoom, 0.04)), stroke };
     resetDrawSession();
     return commit;
   }
@@ -2069,6 +2082,13 @@ function inkShapeGeom(shape: InkShape): ShapeGeom {
   if (shape.kind === "line") return { kind: "line", a: shape.a, b: shape.b, mid: null };
   if (shape.kind === "circle") return { kind: "circle", cx: shape.center.xIn, cy: shape.center.yIn, r: shape.r, construction: "radius" };
   return shape.turnDeg ? { kind: "polyline", points: turnedRectangleCorners(shape.a, shape.b, shape.turnDeg), closed: true } : { kind: "rectangle", a: shape.a, b: shape.b };
+}
+
+/** A Highlighter stroke over the plan's own words, as the clean band over them (word-highlight.ts); null when it isn't. */
+function planWordBand(sheetId: string, points: readonly Point[]): WordBand | null {
+  if (!lastSheet || lastSheet.id !== sheetId) return null;
+  const words = planTextNow(lastSheet);
+  return words && words.length > 0 ? wordHighlight(points, words) : null;
 }
 
 /** The held Pen stroke kept as the Line, Rectangle or Circle it became, in the Pen's own stroke. */

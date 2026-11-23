@@ -47,7 +47,8 @@ describe("the Patching Schedule's Tag stays put (UI audit 32)", () => {
 describe("Export names the file it saved (UI audit 32)", () => {
   it("says the file's name, not just the schedule's", () => {
     const main = readFileSync("src/main.ts", "utf8");
-    expect(main.match(/setStatus\(`Exported \$\{file\}`\)/g)?.length).toBe(2);
+    // Both schedule exports, and the Markups export (markups-panel.ts).
+    expect(main.match(/setStatus\(`Exported \$\{file\}`\)/g)?.length).toBe(3);
     expect(main).not.toContain("Exported ${scheduleStatusName(kind)}");
   });
 });

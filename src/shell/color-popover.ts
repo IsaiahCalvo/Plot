@@ -1,15 +1,17 @@
 import "../styles/fill-style.css";
 import "../styles/color-picker.css";
 import { FILL_PRESETS, normalizeHex, parseHexAlpha } from "../document/fill-style.ts";
-import { alphaAt, alphaBarHtml, alphaKey, bottomRowHtml, paintAlphaBar, parsePercent, pickFromScreen } from "./color-popover-parts.ts";
+import { alphaAt, alphaBarHtml, alphaKey, bottomRowHtml, gridColors, paintAlphaBar, parsePercent, pickFromScreen, viewSwitchHtml, type ColorView } from "./color-popover-parts.ts";
 import { floatBeside } from "./float.ts";
 import { installSwatchKeys, markSwatch, swatchGroupHtml, type Swatch } from "./swatch-picker.ts";
 
 /**
  * The color popover behind every Fill and Outline swatch (and the Next shape
- * "More colors"): the drafting colors and the last colors you used as round
- * swatches (swatch-picker.ts), the saturation square and hue bar of
- * vanilla-colorful (MIT, vendor/vanilla-colorful), an opacity bar, and a row
+ * "More colors"): the drafting colors and the last colors you used as
+ * swatches (swatch-picker.ts); then, as in Survey's picker (KAL-792), either
+ * its 8 by 6 color grid or the saturation square and hue bar of
+ * vanilla-colorful (MIT, vendor/vanilla-colorful), switched in the head; an
+ * opacity bar, and a row
  * with the eyedropper, the hex field and the opacity field, after Kibo UI's
  * color picker (UI audit 20). Every control shows the others' changes. A
  * swatch, a typed hex or opacity, an eyedropper pick or one arrow key commits
@@ -70,12 +72,16 @@ export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity">
   const current = normalizeHex(pick.value);
   const color = current ?? "#000000";
   const alpha = pick.opacity === undefined ? null : (pick.opacity ?? 1);
+  const view: ColorView = "grid";
   return `
-    <div class="fs-pop-head">${pick.label}</div>
+    <div class="cp-head"><div class="fs-pop-head">${pick.label}</div>${viewSwitchHtml(view)}</div>
     ${groupHtml("Drafting colors", FILL_PRESETS, current)}
     ${recent.length ? `<div class="fs-pop-sub">Recent</div>${groupHtml("Recent colors", recent.map((value) => ({ value, label: value })), current)}` : ""}
-    <hex-color-picker class="fs-picker"></hex-color-picker>
-    ${alpha === null ? "" : alphaBarHtml(color, alpha)}
+    <div class="cp-view" data-view="${view}">
+      ${swatchGroupHtml({ label: "Preset colors", swatches: gridColors().map((value) => ({ value, label: value })), current, attrsOf: (s) => `data-pick="${s.value}"`, cls: "fs-chip", groupCls: "cp-grid" })}
+      <hex-color-picker class="fs-picker"></hex-color-picker>
+    </div>
+    ${alpha === null ? "" : `<div class="fs-pop-sub">Opacity</div>${alphaBarHtml(color, alpha)}`}
     ${bottomRowHtml(current ?? "", alpha)}
     <p class="fs-pop-error" role="alert" hidden></p>`;
 }
@@ -167,6 +173,12 @@ export function openColorPopover(pick: ColorPick): void {
     const target = event.target as Element;
     const chip = target.closest<HTMLElement>("[data-pick]");
     if (chip) commit(normalizeHex(chip.dataset.pick) ?? color, alpha);
+    const tab = target.closest<HTMLElement>("[data-cp-view]");
+    if (tab) {
+      const view = tab.dataset.cpView as ColorView;
+      root.querySelector<HTMLElement>(".cp-view")!.dataset.view = view;
+      root.querySelectorAll("[data-cp-view]").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+    }
     if (target.closest("[data-cp-dropper]")) void pickFromScreen().then((hex) => hex && normalizeHex(hex) && commit(normalizeHex(hex)!, alpha));
   });
   // A drag in the square or on the hue bar previews; letting go commits once.

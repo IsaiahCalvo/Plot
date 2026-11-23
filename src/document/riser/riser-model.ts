@@ -36,7 +36,7 @@ import { closetsOf } from "../links/types.ts";
 import { acrossLink, linkWords, wirelessLinks, type LinkHome } from "./riser-wireless.ts";
 import { closetsOf as wallClosetsOf, homeRunsOf, type WallFieldHost } from "../wall-fields/closets.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
-import { panelOffCloset } from "../panel-at-door.ts";
+import { panelOffCloset, panelOutsideCloset } from "../panel-at-door.ts";
 import { closetChoicesOf } from "../wall-fields/closet-choices.ts";
 import { linkWordsOf, wirelessLinkOf, type WirelessLink } from "../door-wireless-link.ts";
 
@@ -79,7 +79,15 @@ export type RiserGroup = {
   readonly overrides: number;
   /** Across a point-to-point radio link: the branch draws dashed, and none of its cable reaches the closet. */
   readonly wireless?: true;
+  /**
+   * A panel hung in a room that is no closet: its doors, drawn as branches off its own branch, since their cables run
+   * to it there, not to the closet (blind test 01 round 5, bug 1: the Lopatcong gym reader on ACP-1-01 in C125).
+   */
+  readonly doorBranches?: readonly DoorBranch[];
 };
+
+/** One kind of door Device on a field panel's branch: "LX (Typ., existing)", "To Card Reader (Typ. of 1):", "CR-1-06". */
+export type DoorBranch = { readonly head: string; readonly tags: string; readonly codeText: string; readonly cables: readonly CableItem[]; readonly deviceIds: readonly string[] };
 
 /** What a branch across a radio link says at its tick, in place of a cable code. */
 export const LINK_WORDS = "Wireless Link";
@@ -173,6 +181,28 @@ function groupHead(host: RiserHost, devices: readonly Device[]): string {
   // (Clifton access: WH-1-01 read "Wireless Hub with PIM").
   const word = gear?.role !== "gateway" ? plain : wiring && !isGatewaySpec(wiring) ? (hasGateway(wiring) ? `${plain} with PIM` : plain) : `${gear.product || "Wireless"} Gateways`;
   return `To ${devices.length === 1 ? singularWord(word) : word} (Typ. of ${devices.length}):`;
+}
+
+/**
+ * A field panel's doors, one branch per kind, cable and status, as the closet's own branches group them: "To Card
+ * Reader (Typ. of 1):" "CR-1-06" with the tick "LX (Typ., existing)".
+ */
+function doorBranchesOf(host: RiserHost, doors: readonly Device[]): DoorBranch[] {
+  const kinds = new Map<string, Device[]>();
+  for (const door of doors) {
+    const key = [door.seriesId, cableSpecText(door.cable, host.cableTypes), isWork(door) ? "" : statusOf(door)].join("|");
+    kinds.set(key, [...(kinds.get(key) ?? []), door]);
+  }
+  return [...kinds.values()].map((devices): DoorBranch => {
+    const first = devices[0]!;
+    const named = groupHead(host, devices);
+    const head = isWork(first) ? named : named.replace(/^To /, `To ${NOT_WORK_WORD[statusOf(first)] ?? "Existing"} `);
+    const one = homeRunItems(host, first, specItems(first.cable));
+    const existing = one.length > 0 && one.every((item) => findCableType(host.cableTypes, item.cableTypeId)?.existing === true);
+    const codeText = one.length > 0 ? `${codesText(one, host.cableTypes)} (Typ.${existing ? ", existing" : ""})` : isWork(first) ? missingCableText(first.cable?.kind) : "Existing";
+    const cables = devices.reduce<CableItem[]>((sum, device) => addCables(sum, homeRunItems(host, device, specItems(device.cable))), []);
+    return { head, tags: tagRange(devices), codeText, cables, deviceIds: devices.map((device) => device.id) };
+  }).sort((a, b) => a.head.localeCompare(b.head, undefined, { numeric: true }));
 }
 
 /** "A1", "L,D1", "(2) A1": one Device's codes, as the tick on its branch says them. */
@@ -398,6 +428,8 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const listed = loop ? [...new Set(bucket.devices.map((d) => d.seriesId))].map((id) => bucket.devices.filter((d) => d.seriesId === id)).sort((a, b) => a[0]!.name.localeCompare(b[0]!.name, undefined, { numeric: true })).map(tagRange).join(", ") : tagRange(bucket.devices);
     const doors = bucket.devices.flatMap((device) => doorsAt.get(device.id) ?? []);
     const atDoors = doors.length > 0 ? `; serving (${doors.length}) door${doors.length === 1 ? "" : "s"}` : "";
+    // A panel in a room (C125) stands apart from its doors, so the riser draws them off it; an AC12 over its door is its door.
+    const branches = doors.length > 0 && bucket.devices.every((device) => panelOutsideCloset(host, device)) ? doorBranchesOf(host, doors) : [];
     // The far radio says which link it is; a camera on a radio says which link it rides.
     const over = bucket.link ? `; ${bucket.link.radio.id === bucket.devices[0]!.id ? "" : "over "}${linkWords(bucket.link)}` : bucket.doorLink ? `; over ${linkWordsOf(bucket.doorLink)}` : "";
     const tags = `${listed}${serving}${atDoors}${over}`;
@@ -427,6 +459,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       // Cable every Device here reuses says so, so the riser draws it as existing, not new (KAL-693, Lopatcong MS gym door).
       cableText: cables.length > 0 ? `${cableCountText(cables, host.cableTypes)}${cables.every((item) => findCableType(host.cableTypes, item.cableTypeId)?.existing === true) ? ", existing" : ""}` : notWork ? "Existing" : missingCableText(kind),
       overrides: bucket.overrides,
+      ...(branches.length > 0 ? { doorBranches: branches } : {}),
     };
   });
   // A booster's antennas: each floor's branch carries the legs its trunks take, not a cable per antenna (job 169 gap 6).
