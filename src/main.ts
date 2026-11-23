@@ -194,7 +194,8 @@ import { installFloorAreaCommand } from "./sheet/floor-area-command.ts";
 import { installFloorAreaDesk } from "./sheet/floor-area-bind.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { commandPrompt, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { setPolylineArc } from "./sheet/polyline-command.ts";
+import { commandPrompt, currentDrawSession, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -6839,7 +6840,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
   }
   if (commit.type === "drawPolyline") {
-    return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke };
+    return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.bulges ? { bulges: commit.bulges } : {}) };
   }
   if (commit.type === "drawPolygon") {
     return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : nextFill("polygon")) };
@@ -7333,6 +7334,12 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     return false;
   }
   event.preventDefault();
+  // A Polyline under way: A draws arcs from here on, L lines again (AutoCAD's PLINE options).
+  if (state.tool === "polyline" && (key === "a" || key === "l") && (currentDrawSession()?.points.length ?? 0) > 0) {
+    setPolylineArc(key === "a");
+    repaintApp.peek()?.();
+    return true;
+  }
   // Inside any command that shows Once / Loop (Shapes, Wall, Dimension...), L is
   // Rayon's toggle, not the Line tool.
   if (matchesShortcut(event, "place-repeat") && (isDrawTool(state.tool) || repeatToggleShown())) {

@@ -1,4 +1,5 @@
 import { distance, normalizeAngle, pointOnCircle, sweepCcw, type Point } from "./geom.ts";
+import { bulgesOf } from "./polyline-arcs.ts";
 import type { Shape, ShapeGeom } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { circleHitAngles, rayHits, requireShape } from "./edit-shared.ts";
@@ -69,6 +70,8 @@ export function extendedGeom(shape: Shape, click: Point, others: readonly ShapeG
     const first = points[0]!;
     const last = points[points.length - 1]!;
     const atLast = distance(click, last) <= distance(click, first);
+    // An arc end would need the arc carried on round; Extend leaves it as it is.
+    if ((bulgesOf(geom)?.[atLast ? points.length - 2 : 0] ?? 0) !== 0) return null;
     const hit = atLast ? reach(last, points[points.length - 2]!, others) : reach(first, points[1]!, others);
     if (!hit) return null;
     if (atLast) points[points.length - 1] = hit;

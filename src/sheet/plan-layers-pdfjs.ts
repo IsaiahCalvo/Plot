@@ -81,8 +81,8 @@ async function readLayers(source: UnderlaySource): Promise<PlanLayer[]> {
     // A one-page file's layers are all this page's; a set's are shared by every sheet, so ask the page which it draws.
     if (pdf.numPages <= 1) return groupPlanLayers(groups);
     const page = await pdf.getPage(Math.min(Math.max(1, source.page), pdf.numPages));
-    const used = usedGroupIds(await page.getOperatorList(), pdfjs.OPS.beginMarkedContentProps);
-    return groupPlanLayers(groups, used.size > 0 ? used : undefined);
+    // A page that draws in no group has no layers, though the set's other pages do (Bellmawr's cover plan).
+    return groupPlanLayers(groups, usedGroupIds(await page.getOperatorList(), pdfjs.OPS.beginMarkedContentProps));
   } finally {
     await pdf.destroy();
   }

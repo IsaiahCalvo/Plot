@@ -1,5 +1,6 @@
 import { distance, samePoint, type Point } from "./geom.ts";
 import { rectCorners, type Shape, type ShapeGeom } from "./shapes.ts";
+import { bulgeArc, hasArcs, polylinePath, polySegments } from "./polyline-arcs.ts";
 import type { Sheet } from "./sheet.ts";
 import { newShapeId, requireShape } from "./edit-shared.ts";
 
@@ -17,7 +18,8 @@ export function pathOf(geom: ShapeGeom): Path | null {
     return { points: [geom.a, geom.b], closed: false };
   }
   if (geom.kind === "polyline") {
-    return { points: geom.points, closed: geom.closed };
+    // Arc segments come as fine chords here, so Join, Break and Divide keep the curve's shape.
+    return { points: polylinePath(geom), closed: geom.closed };
   }
   if (geom.kind === "rectangle") {
     return { points: rectCorners(geom.a, geom.b), closed: true };
@@ -69,6 +71,17 @@ export function explodeShapesOn(sheet: Sheet, shapeIds: readonly string[]): { sh
     if (!path || shape.geom.kind === "line" || shape.geom.kind === "arrow") continue;
     const pts = walk(path);
     const lines: Shape[] = [];
+    if (shape.geom.kind === "polyline" && hasArcs(shape.geom)) {
+      // AutoCAD's EXPLODE: each straight segment a Line, each arc segment an Arc.
+      for (const seg of polySegments(shape.geom)) {
+        const arc = bulgeArc(seg.a, seg.b, seg.bulge);
+        if (arc) lines.push({ ...shape, id: newShapeId(), geom: { kind: "arc", cx: arc.cx, cy: arc.cy, r: arc.r, startRad: arc.startRad, endRad: arc.endRad, construction: "3point" } });
+        else if (distance(seg.a, seg.b) >= 1e-6) lines.push({ ...shape, id: newShapeId(), geom: { kind: "line", a: seg.a, b: seg.b, mid: null } });
+      }
+      next = replaceWith(next, [id], lines);
+      made.push(...lines);
+      continue;
+    }
     for (let i = 1; i < pts.length; i += 1) {
       if (distance(pts[i - 1]!, pts[i]!) < 1e-6) continue;
       lines.push({ ...shape, id: newShapeId(), geom: { kind: "line", a: pts[i - 1]!, b: pts[i]!, mid: null } });

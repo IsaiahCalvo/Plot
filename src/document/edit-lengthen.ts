@@ -1,4 +1,5 @@
 import { distance, normalizeAngle, pointOnCircle, sweepCcw, type Point } from "./geom.ts";
+import { bulgesOf, polylineLength } from "./polyline-arcs.ts";
 import type { Shape, ShapeGeom } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { requireShape } from "./edit-shared.ts";
@@ -17,11 +18,7 @@ const MIN_IN = 1e-3;
 /** The length LENGTHEN reports on a pick, or null for a Shape it cannot change. */
 export function lengthOf(geom: ShapeGeom): number | null {
   if ((geom.kind === "line" || geom.kind === "arrow") && geom.mid === null) return distance(geom.a, geom.b);
-  if (geom.kind === "polyline" && !geom.closed && geom.points.length >= 2) {
-    let total = 0;
-    for (let i = 1; i < geom.points.length; i++) total += distance(geom.points[i - 1]!, geom.points[i]!);
-    return total;
-  }
+  if (geom.kind === "polyline" && !geom.closed && geom.points.length >= 2) return polylineLength(geom);
   if (geom.kind === "arc") return geom.r * sweepCcw(geom.startRad, geom.endRad);
   return null;
 }
@@ -54,6 +51,7 @@ export function lengthenedGeom(shape: Shape, click: Point, mode: LengthenMode, v
     const n = points.length;
     const atLast = distance(click, points[n - 1]!) <= distance(click, points[0]!);
     const [tipAt, backAt] = atLast ? [n - 1, n - 2] : [0, 1];
+    if ((bulgesOf(geom)?.[Math.min(tipAt, backAt)] ?? 0) !== 0) throw new Error("Lengthen works on a straight end. This end of the Polyline is an arc.");
     const end = distance(points[backAt]!, points[tipAt]!);
     if (end + grow < MIN_IN) throw new Error("That takes off more than the end segment. Pick a smaller change.");
     points[tipAt] = along(points[backAt]!, points[tipAt]!, grow);

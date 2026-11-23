@@ -7,8 +7,8 @@
  */
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { onSuiteChange, refreshSuite, removeJob, sendJobs, signIn, signOut, startSuite, suiteState } from "./suite-account.ts";
-import { canEdit, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
+import { downloadJobFile, onSuiteChange, refreshSuite, removeJob, sendJobs, signIn, signOut, startSuite, suiteState, uploadJobFile } from "./suite-account.ts";
+import { canEdit, filesToUpload, folderFor, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
 
 type Hooks = {
@@ -24,6 +24,14 @@ let hooks: Hooks | null = null;
 let dialog: SuiteDialog | null = null;
 let sending = false;
 const told = new Set<string>();
+/** KAL-581: when each job's file last went online, and why uploads stopped this session. */
+const uploadedAt = new Map<string, number>();
+const noUpload = new Set<string>();
+let uploadsOff = false;
+const UPLOAD_EVERY_MS = 5 * 60_000;
+/** Jobs being copied to this computer, so a second click waits. */
+const copying = new Set<string>();
+
 /** New Project's "Share in" pick: kept here, as every paint draws the dialog afresh. */
 let createChoice = "";
 
@@ -85,8 +93,79 @@ export async function sendShared(listAgain = false): Promise<void> {
     const fresh = failed.filter((each) => !told.has(`${each.path}\n${each.problem}`));
     for (const each of fresh) told.add(`${each.path}\n${each.problem}`);
     if (fresh.length > 0) hooks.status(`${fresh[0]!.path} isn't shared yet: ${fresh[0]!.problem}`, "error");
+    await uploadFiles(local);
   } finally {
     sending = false;
+  }
+}
+
+/** Put each shared job's newest save online (at most every five minutes a job), so others can open it. */
+async function uploadFiles(local: readonly LocalJob[]): Promise<void> {
+  const suite = suiteState();
+  for (const file of filesToUpload(local, suite.jobs, suite.projects)) {
+    if (uploadsOff || noUpload.has(file.jobId) || Date.now() - (uploadedAt.get(file.jobId) ?? 0) < UPLOAD_EVERY_MS) continue;
+    const text = await readRaw(file.path);
+    if (text === null) continue;
+    uploadedAt.set(file.jobId, Date.now());
+    const answer = await uploadJobFile(file.jobId, file.revision, text);
+    if (answer.stored) continue;
+    if (answer.stop) {
+      // "Full" and "not set up" hold for every job; the rest for this one.
+      if (/used up|isn't set up/.test(answer.problem)) uploadsOff = true;
+      else noUpload.add(file.jobId);
+      // Not set up is no news to the designer: the job works as it always did.
+      if (/isn't set up/.test(answer.problem)) continue;
+    }
+    const said = `${file.path}\n${answer.problem}`;
+    if (!told.has(said)) {
+      told.add(said);
+      hooks?.status(answer.problem, "error");
+    }
+  }
+}
+
+async function readRaw(path: string): Promise<string | null> {
+  try {
+    const reply = await fetch("/api/plots/raw", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+    return reply.ok ? await reply.text() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Copy a job shared from another computer into this computer's jobs folder. */
+async function copyHere(jobId: string): Promise<void> {
+  const job = suiteState().jobs.find((each) => each.id === jobId);
+  if (!hooks || !job || copying.has(jobId)) return;
+  copying.add(jobId);
+  hooks.status(`Copying ${job.name} to this computer…`);
+  try {
+    const got = await downloadJobFile(jobId);
+    if ("problem" in got) return hooks.status(got.problem, "error");
+    let document: unknown;
+    try {
+      document = JSON.parse(got.text);
+    } catch {
+      return hooks.status(`${job.name} came back damaged. Ask whoever shared it to save it again.`, "error");
+    }
+    const base = folderFor(job.name);
+    for (const folder of [base, `${base} (2)`, `${base} (3)`]) {
+      const reply = await fetch("/api/plots/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobFolder: folder, fileName: job.fileName.toLowerCase().endsWith(".plt") ? folderFor(job.fileName) : `${folderFor(job.name)}.plt`, document, create: true }),
+      });
+      if (reply.status === 409) continue;
+      if (!reply.ok) {
+        const body = (await reply.json().catch(() => ({}))) as { error?: string };
+        return hooks.status(body.error ?? `Plot couldn't save ${job.name} on this computer.`, "error");
+      }
+      await hooks.refreshPlots();
+      return hooks.status(`${job.name} is on this computer now, in the ${folder} folder.`, "ok");
+    }
+    hooks.status(`Plot already has folders named ${base}. Rename one, then copy again.`, "error");
+  } finally {
+    copying.delete(jobId);
   }
 }
 
@@ -113,6 +192,9 @@ export function bindSuiteLanding(root: ParentNode): void {
     void signOut().then(() => hooks?.status("Signed out. Your job files stay on this computer.", "ok"));
   });
   bindShareButtons(root);
+  root.querySelectorAll<HTMLButtonElement>("[data-suite-copy]").forEach((button) => {
+    button.addEventListener("click", () => void copyHere(button.dataset.suiteCopy ?? ""));
+  });
   root.querySelector<HTMLSelectElement>("#create-share")?.addEventListener("change", (event) => {
     createChoice = (event.target as HTMLSelectElement).value;
   });

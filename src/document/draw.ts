@@ -1,4 +1,5 @@
 import { textGeomWithLook, type TextLook } from "./text-look.ts";
+import { parseBulges } from "./polyline-arcs.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
 import { canCloud, drawsCloud } from "./cloud-border.ts";
@@ -122,9 +123,15 @@ export function drawArrowOn(
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
+/** A drawn Polyline's arc segments (polyline-arcs.ts), kept when there is one bulge per point. */
+function polylineBulgesOf(bulges: readonly number[] | undefined, count: number): { bulges?: readonly number[] } {
+  const list = parseBulges(bulges, count);
+  return list ? { bulges: list } : {};
+}
+
 export function drawPolylineOn(
   sheet: Sheet,
-  input: { points: readonly Point[]; closed?: boolean; stroke?: DrawStrokeInput; fill?: PolylineFill; source?: "osm" },
+  input: { points: readonly Point[]; closed?: boolean; stroke?: DrawStrokeInput; fill?: PolylineFill; source?: "osm"; bulges?: readonly number[] },
 ): Sheet {
   refuseLocked(sheet, "draw");
   if (!Array.isArray(input.points) || input.points.length < 2) {
@@ -150,6 +157,7 @@ export function drawPolylineOn(
       closed: input.closed === true,
       ...(input.closed && parsePolylineFill(input.fill) ? { fill: input.fill } : {}),
       ...(input.closed && input.source === "osm" ? { source: "osm" as const } : {}),
+      ...polylineBulgesOf(input.bulges, points.length),
     },
 
   };

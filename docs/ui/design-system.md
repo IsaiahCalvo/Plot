@@ -51,27 +51,27 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 
 | Component | Classes | Where | Rayon measurement it copies |
 |---|---|---|---|
-| Button, secondary (default) | `.p-btn` (alias `.pp-btn`; a `.secondary` button in `.dialog-actions` / `.calibrate-actions`) | components.css | 28 tall, `#f5f5f5`, ink 12/500, radius 7, padding 0 12, gap 4; hover `--fill-2` #ebebeb in 150ms; pressed `#e0e0e0`, at once |
-| Button, primary | `.p-btn.is-primary` (a bare button in `.dialog-actions` / `.calibrate-actions`) | components.css | `--accent`, `--ink-inverse` 12/500; hover `--accent-hover` in 150ms; pressed `--accent-press`, at once |
-| Button, ghost | `.p-btn.is-ghost` | components.css | no fill; hover `#f5f5f5` |
+| Button, secondary (default) | `.p-btn` (alias `.pp-btn`; a `.secondary` button in `.dialog-actions` / `.calibrate-actions`) | components.css | Survey's outlined button (KAL-810): 28 tall, no fill, 1px `--edge` line, 11/600, radius 6, padding 0 8, gap 6, 11px icon; hover `--fill`; pressed `--pressed`, at once |
+| Button, primary | `.p-btn.is-primary` (a bare button in `.dialog-actions` / `.calibrate-actions`) | components.css | coral line and fill, `--ink-inverse` 11/600; hover `--accent-hover`; pressed `--accent-press`, at once; off: `--panel` fill in a `--hairline-mid` line |
+| Button, ghost | `.p-btn.is-ghost` | components.css | Survey's tertiary: no box, `--ink-body`; hover firms the word to `--ink` |
 | Button, ghost icon | `.p-btn.is-icon`, `.icon-btn` (28), `.icon-btn.is-small` (20, radius 4) | components.css, chrome.css | 28 square, glyph `#737373`; hover `#f5f5f5`, glyph `#4b4b4b` |
 | Button, on | `.p-btn.is-on`, `.p-btn[aria-pressed="true"]` | components.css | tinted: `--accent-wash` fill, `--accent` text |
 | Disabled, focus | `:disabled` opacity .4; `:focus-visible` `--focus-ring` | components.css, chrome.css | opacity 0.4; `0 0 0 2px var(--accent-mid)` |
-| Segmented toggle | `.seg` > `.seg-item` (inline, in bars); `.p-seg` > `.p-seg-btn` or `label.p-seg-item > input + span` (fills a row) | components.css | track `#f5f5f5` radius 7 padding 1 gap 2; items 26 tall radius 6, idle `#737373` 12/400, hover `#4b4b4b`; chosen white 12/500 with the float shadow |
+| Segmented toggle | `.seg` > `.seg-item` (inline, in bars); `.p-seg` > `.p-seg-btn` or `label.p-seg-item > input + span` (fills a row) | components.css | Survey's ButtonGroup (KAL-810): `--panel`, 1px `--hairline-mid` line round the row and between items, radius 6; items 26 tall, 13/500 `--ink-body`; hover `--fill`; chosen `--fill-2`, `--ink` at 600 |
 | Tabs | `.stencil-tab`, `.cl-tab` (in `.stencil-tabs`, `.cl-tabs`) | components.css | 28 tall, padding 2 12, radius 7, 12/**400** `#737373`; open tab `#f5f5f5` + `inset 0 0 0 1px #ececec`, ink (re-measured 2026-09-29) |
-| Text input | `.pp-input input`, `.p-field input`, `.pp-input.pp-text textarea` | panels.css | `#f5f5f5`, 1px transparent border, radius 7, padding 4 6; hover border `#d4d4d4`; focus border `--accent`, no ring |
+| Text input | `.pp-input input`, `.p-field input`, `.pp-input.pp-text textarea` | panels.css | Survey's field (KAL-810): `--panel`, 1px `--edge` line, radius 6, padding 4 6; hover `--fill`; focus `--ink-muted` line on `--fill-2`, never coral |
 | Select | `.pp-select > select` + `.pp-caret` | panels.css | `#f5f5f5`, radius 7, padding 2 7 2 8, chevron right |
-| Checkbox | `label.p-check > input` | panels.css | 16 x 16, `#f5f5f5`, 1px `#d4d4d4`, radius 4 |
+| Checkbox | `label.p-check > input` | panels.css | Survey's row check (KAL-810): 14 x 14, no fill, 1.4px `--edge` line, radius 3; ticked coral; hover line `--ink-body` |
 | Menu | `.popover` > `.menu-item` (`.is-check`, `kbd` for the shortcut) | chrome.css | white, radius 8, padding 4, gap 2, float shadow; items 28 tall, 13 px, padding 0 10, gap 6, hover `#f5f5f5` radius 5; check items pad left 25; shortcut Geist Mono `#999` |
 | Canvas menu | `.canvas-menu` > `.menu-item` (`data-canvas-item`, `data-canvas-sub`) | edit.css, context-menu-rows.ts | 220 wide; each row a 14 px glyph in `--ink-muted`, gap 10, before its words, as Survey's mark menu (KAL-792); a row with no glyph keeps its room; Delete red |
 | Color popover | `.fs-color-pop` | color-picker.css, color-popover.ts | 224 wide; drafting, recent and Survey's 8 by 6 grid in eight columns of 20 px swatches; a grid / spectrum switch in the head, the grid in the spectrum's 148 px; Opacity bar; eyedropper, hex and % row |
-| Tooltip | `[data-tip]` on the anchor; one `.tooltip` node (`src/shell/tooltip.ts`) | chrome.css | white, 1px `#ececec`, radius 8, padding 5 9, no shadow, 12/500 `#363636`; ~700ms open, instant swap, no fade |
+| Tooltip | `[data-tip]` on the anchor; one `.tooltip` node (`src/shell/tooltip.ts`) | chrome.css | Survey's chip (KAL-810): `--panel`, 1px `--hairline-mid`, radius 6, padding 4 8, `--shadow-tip`, 11.5/400 `--ink-body`, wraps at 320px; ~700ms open, instant swap, no fade |
 | Dialog | `.dialog-backdrop` > `.dialog` (`.dialog-head`, `.dialog-sub`, `.dialog-actions`, `.dialog-foot`) | chrome.css, panels.css | radius 15, float shadow, overlay black at 0.1; title 12/600, description 12/400 `#737373`; primary first in markup, last on the right |
 | Card (floating) | `.command-card` (dock slot), `.sc-card` (Schedules list), `.lib-card` (Libraries), the Schedule card | chrome.css, panels.css, library.css | float shadow; radius 12 (bars), 9 (template cards `#f9f9f9`), 15 (side popovers) |
 | List row | `.sl-row` (Sheets), `.layer-row` (Layers), `.hl-row` (History), Notes and Markups rows | panels.css, sheets-history.css | 28 tall, radius 7, padding 0 12 0 8; hover `#f5f5f5`; current row `#f5f5f5` 12/500 |
 | Property row | `.pp-row` (label, value), `.p-row` (in dialogs and cards) | panels.css | 28 tall rows, 76px label column `#737373`, value column 65%, 6px gap, 34px pitch |
 | Panel header | `.panel-head` > `h2` + `.icon-btn` | chrome.css | 48 tall, title 12/600, 10px inset |
-| Toast | `.toast-stack` > `.toast` | chrome.css | top center 8px down, radius 11, padding 5 5 5 8, gap 6, 12/500 `#4b4b4b`; slides down 3px in 75ms |
+| Toast | `.toast-stack` > `.toast` | chrome.css | Survey's toast card (KAL-810): `--panel`, 1px `--hairline-mid`, radius 8, padding 7 14, `--shadow-tip`, 13/500 `--ink`; trouble and caution a wash inside a 45% red or amber edge. Top centre under the Sheet tabs, so it never covers the dock |
 | Badge | `.ip-badge`, `.renumber-badge` | chrome.css, workflow.css | 9/600 uppercase, radius 9, padding 0 5 |
 | Scroll area | automatic on every scroller; `.scroll-rail` > `.scroll-thumb` | scroll.css, scroll-area.ts | see below |
 
@@ -80,6 +80,7 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 Rayon uses one component for every scroller: Radix ScrollArea with `type="scroll"`, restyled (study §11). Plot copies it exactly and paints it on every scroller without anyone opting in.
 
 - **Overlay.** The browser's bar is hidden everywhere in the chrome (`scrollbar-width: none`), so content never reflows for a bar. What is drawn on the Sheet (a Notes list, a table on the paper) keeps the browser's bar and its width, so no paper geometry moves.
+- **Lists, panels and menus (KAL-810):** no bar at all, as in Survey. `scroll-area.ts` still adds its rails, but `.scroll-rail.is-floating` never paints. Only the desk shows the pill below.
 - **At rest:** nothing.
 - **Scrolling:** an 8px track appears at once, flush to the scroller's right (or bottom) edge, full length. Inside it, 2px from every side, a 4px `#d4d4d4` pill, radius 8. Length is `viewport / content x (track - 4)`, never under 18px. Its hit area is at least 22px.
 - **Hover or drag:** the whole track tints `rgba(0, 0, 0, 0.1)` over 160ms ease-out. The thumb does not grow or darken. Pressing the track jumps the thumb's center there and keeps dragging.

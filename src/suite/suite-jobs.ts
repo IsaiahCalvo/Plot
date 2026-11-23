@@ -25,6 +25,8 @@ export type SuiteJob = {
   readonly revision: string | null;
   readonly savedAt: string | null;
   readonly updatedAt: string;
+  /** Where its file is in Plot's file store (KAL-581), once uploaded. */
+  readonly fileKey?: string | null;
 };
 
 /** What the listing knows of one local .plt. */
@@ -133,6 +135,7 @@ export function readSuiteJob(row: Record<string, unknown>): SuiteJob | null {
     revision: typeof row.revision === "string" ? row.revision : null,
     savedAt: typeof row.saved_at === "string" ? row.saved_at : null,
     updatedAt: typeof row.updated_at === "string" ? row.updated_at : "",
+    fileKey: typeof row.file_key === "string" ? row.file_key : null,
   };
 }
 
@@ -152,4 +155,34 @@ export function jobsToTakeOut(local: readonly LocalJob[], remote: readonly Suite
   const shared = new Set(local.flatMap((job) => (job.share?.suite ? [job.share.suite.jobId] : [])));
   const editable = new Set(projects.filter(canEdit).map((project) => project.id));
   return remote.filter((job) => unshared.has(job.id) && !shared.has(job.id) && editable.has(job.projectId)).map((job) => job.id);
+}
+
+/** The key Plot's file store gives one save of a job (Survey's plot-job-file makes the same). */
+export function plotFileKey(jobId: string, revision: string | null): string {
+  const name = String(revision ?? "file").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "file";
+  return `jobs/${jobId.toLowerCase()}/${name}.plt`;
+}
+
+/** One shared job whose file should go online: Survey has this save's row but not its file. */
+export type FileToUpload = { readonly path: string; readonly jobId: string; readonly revision: string };
+
+export function filesToUpload(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[]): FileToUpload[] {
+  const byId = new Map(remote.map((job) => [job.id, job]));
+  const editable = new Set(projects.filter(canEdit).map((project) => project.id));
+  const out: FileToUpload[] = [];
+  for (const job of local) {
+    const suite = job.share?.suite;
+    if (!suite || !editable.has(suite.projectId)) continue;
+    const there = byId.get(suite.jobId);
+    // Only the save Survey lists, so a "my copy" file never uploads over the newer one.
+    if (!there || there.revision !== job.share!.revision || there.projectId !== suite.projectId) continue;
+    if (there.fileKey === plotFileKey(suite.jobId, there.revision)) continue;
+    out.push({ path: job.path, jobId: suite.jobId, revision: job.share!.revision });
+  }
+  return out;
+}
+
+/** A folder name from a job's name: no slashes or other marks a folder can't hold. */
+export function folderFor(name: string): string {
+  return name.replace(/[\\/:*?"<>|]+/g, "-").replace(/^[.\s]+|[.\s]+$/g, "").slice(0, 120) || "Shared job";
 }

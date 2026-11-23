@@ -136,3 +136,59 @@ export async function removeJob(jobId: string): Promise<string | null> {
   await refreshSuite();
   return null;
 }
+
+/** What Plot's file store said about one job file (KAL-581). */
+export type FileAnswer = { readonly stored: true; readonly bytes?: number } | { readonly stored: false; readonly problem: string; readonly stop: boolean };
+
+/** Plain words for why a job file isn't in Plot's file store; `stop` means don't try again this session. */
+export function fileWords(reason: string): { problem: string; stop: boolean } {
+  if (reason === "full") return { problem: "Plot's online file space for this month is used up, so the file stays on this computer.", stop: true };
+  if (reason === "off") return { problem: "Plot's online file store isn't set up yet, so the file stays on this computer.", stop: true };
+  if (reason === "too_big") return { problem: "The job file is over 200 MB, too big to keep online.", stop: true };
+  if (reason === "not_allowed") return { problem: "You can only view jobs in that Project.", stop: true };
+  return { problem: "Plot couldn't reach its online file store. It tries again later.", stop: false };
+}
+
+async function fileCall(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { data, error } = await suite().functions.invoke("plot-job-file", { body });
+  if (error) {
+    const reply = (error as { context?: Response }).context;
+    const parsed = reply ? ((await reply.json().catch(() => ({}))) as Record<string, unknown>) : {};
+    if (typeof parsed.error === "string") return { stored: false, reason: parsed.error, error: parsed.error };
+    // No such function yet (Survey not deployed): the same as not set up.
+    return { stored: false, reason: reply?.status === 404 ? "off" : "unavailable" };
+  }
+  return (data ?? {}) as Record<string, unknown>;
+}
+
+/** Put one shared job's file in Plot's file store, so others can open it. */
+export async function uploadJobFile(jobId: string, revision: string, text: string): Promise<FileAnswer> {
+  try {
+    const bytes = new TextEncoder().encode(text);
+    const link = await fileCall({ op: "upload", jobId, revision, bytes: bytes.byteLength });
+    if (link.stored !== true || typeof link.url !== "string") return { stored: false, ...fileWords(String(link.reason ?? "unavailable")) };
+    const put = await fetch(link.url, { method: "PUT", body: bytes, headers: { "Content-Type": "application/octet-stream" } });
+    if (!put.ok) return { stored: false, ...fileWords("unavailable") };
+    const done = await fileCall({ op: "commit", jobId, key: link.key });
+    if (done.stored !== true) return { stored: false, ...fileWords(String(done.reason ?? done.error ?? "unavailable")) };
+    await refreshSuite();
+    return { stored: true, bytes: bytes.byteLength };
+  } catch {
+    return { stored: false, ...fileWords("unavailable") };
+  }
+}
+
+/** Fetch a shared job's file from Plot's file store. */
+export async function downloadJobFile(jobId: string): Promise<{ text: string } | { problem: string }> {
+  try {
+    const link = await fileCall({ op: "download", jobId });
+    if (link.stored !== true || typeof link.url !== "string") {
+      return { problem: link.error === "no_file" ? "The computer that shared this job hasn't put its file online yet." : fileWords(String(link.reason ?? "unavailable")).problem };
+    }
+    const reply = await fetch(link.url);
+    if (!reply.ok) return { problem: fileWords("unavailable").problem };
+    return { text: await reply.text() };
+  } catch {
+    return { problem: fileWords("unavailable").problem };
+  }
+}
