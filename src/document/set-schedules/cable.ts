@@ -3,7 +3,7 @@ import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { backboneCableFeet, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
+import { backboneCableFeet, backboneOffNts, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
 import { drawingNumber } from "../sheet.ts";
 import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
@@ -957,6 +957,11 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
     const to = plan.closets.find((closet) => closet.id === line.toClosetId);
     if (!from || !to) continue;
     const feet = backboneCableFeet(host as never, line);
+    // On a campus each school has its IDF 1 and MDF: the row names the closet as its Location does ("IDF 1, Burke
+    // Elementary School") and prints its Building, and a length measured on an NTS plan is "±" as a camera's is (Bellmawr, round 5).
+    const name = (closet: typeof from) => (closetText({ ...closet, room: "" }, closets));
+    const building = (from.building || to.building).trim();
+    const length = feet === null ? "" : `${backboneOffNts(host, line) ? APPROX_MARK : ""}${Math.round(feet)} ft`;
     for (const item of line.cables) {
       const type = host.cableTypes.find((one) => one.id === item.cableTypeId);
       if (!type || item.count <= 0) continue;
@@ -967,17 +972,18 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
           `BB-${String(rows.length + 1).padStart(2, "0")}`,
           code,
           `${cableTypeText(host, type.code)}${line.existing && !isExistingCable(type) ? " (existing, by others)" : ""}`,
-          from.name,
+          name(from),
           closetText(from, closets),
           closetText(to, closets),
-          to.name,
+          name(to),
           "",
           line.rs485 ? `${rs485Words(line)}${feet === null ? "" : ", estimate"}` : line.lengthFt ? "Backbone" : feet === null ? "Backbone" : "Backbone, estimate",
-          feet === null ? "" : `${Math.round(feet)} ft`,
+          length,
           "",
           riser ? drawingNumber(riser.id) : "",
         ],
         locked: ["tag", "location", "length"],
+        building,
       });
     }
   }

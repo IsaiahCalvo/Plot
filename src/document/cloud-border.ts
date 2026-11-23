@@ -1,4 +1,5 @@
 import { cloudRing } from "./cloud.ts";
+import { polylinePath } from "./polyline-arcs.ts";
 import type { Point } from "./geom.ts";
 import { parseSvgPath } from "./print-svg-path.ts";
 import type { CloudKind } from "./revision-cloud-core.ts";
@@ -29,7 +30,7 @@ export function cloudFrame(shape: Shape): { kind: CloudKind; points: Point[] } |
     const y1 = Math.max(geom.a.yIn, geom.b.yIn);
     return { kind: "rectangle", points: [{ xIn: x0, yIn: y0 }, { xIn: x1, yIn: y0 }, { xIn: x1, yIn: y1 }, { xIn: x0, yIn: y1 }] };
   }
-  if (geom.kind === "polyline" && geom.closed && geom.points.length >= 3) return { kind: "polygon", points: [...geom.points] };
+  if (geom.kind === "polyline" && geom.closed && geom.points.length >= 3) return { kind: "polygon", points: polylinePath(geom) };
   // The Cloud tool's own shape: its box, or its own ring once a corner moved alone.
   if (geom.kind === "cloud") return geom.points && geom.points.length >= 3 ? { kind: "polygon", points: [...geom.points] } : { kind: "rectangle", points: cloudRing(geom) };
   if (geom.kind === "circle") {

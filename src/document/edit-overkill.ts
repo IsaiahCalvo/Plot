@@ -1,4 +1,5 @@
 import { normalizeAngle, sweepCcw, type Point } from "./geom.ts";
+import { hasArcs, polylinePath } from "./polyline-arcs.ts";
 import { rectCorners, type Shape, type ShapeGeom } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
@@ -50,7 +51,7 @@ const near = (a: number, b: number, tol: number): boolean => Math.abs(a - b) <= 
 const samePt = (a: Point, b: Point, tol: number): boolean => near(a.xIn, b.xIn, tol) && near(a.yIn, b.yIn, tol);
 
 function ring(geom: ShapeGeom): { points: readonly Point[]; closed: boolean } | null {
-  if (geom.kind === "polyline") return { points: geom.points, closed: geom.closed };
+  if (geom.kind === "polyline") return { points: polylinePath(geom), closed: geom.closed };
   if (geom.kind === "rectangle") return { points: rectCorners(geom.a, geom.b), closed: true };
   if (geom.kind === "line" && geom.mid === null) return { points: [geom.a, geom.b], closed: false };
   return null;
@@ -142,7 +143,8 @@ export function overkillOn(sheet: Sheet, shapeIds: readonly string[], options: O
   // 2. Optimize segments within polylines: duplicate vertices go, and a Line lying on a side goes.
   if (options.optimize) {
     for (const s of live()) {
-      if (s.geom.kind !== "polyline") continue;
+      // A Polyline with arcs keeps its vertices: each one holds an arc's end.
+      if (s.geom.kind !== "polyline" || hasArcs(s.geom)) continue;
       const pts = s.geom.points.filter((p, i, all) => i === 0 || !samePt(p, all[i - 1]!, tol));
       if (s.geom.closed && pts.length > 1 && samePt(pts[0]!, pts[pts.length - 1]!, tol)) pts.pop();
       if (pts.length !== s.geom.points.length && pts.length >= 2) work.set(s.id, { ...s, geom: { ...s.geom, points: pts } });

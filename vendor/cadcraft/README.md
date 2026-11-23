@@ -28,6 +28,18 @@ Plot's curve fillet, tangent circles, Tangent and Quadrant snaps, a Callout's ex
 | `src/document/dxf-mleader.ts` | `crates/io/src/dxf_mleader.rs` (`parse`, `read`, `attach_point`) |
 | `src/document/dxf-hatch.ts` | `crates/io/src/dxf_read.rs` (`hatch`: the boundary loops only) |
 | `src/document/dxf-geom.ts` | `crates/geom` (bulge arcs, `Ellipse`) |
+| `src/document/polyline-arcs.ts` | `crates/geom/src/curve.rs` (`bulge_to_arc`, `arc_to_bulge`, `LwPolyline::area`), `crates/engine/src/cmd/draw/line_pline.rs` (`tangent`, `tangent_bulge`: PLINE's Arc option) |
+
+## Arc sides in Polylines (PLINE Arc)
+
+A Polyline side can be an arc, as in AutoCAD's PLINE. Each point keeps a bulge, as LWPOLYLINE does: 0 is straight, 1 is a half circle, and the sign says which way it bends. Old files have none and open unchanged.
+
+- **Draw:** while a Polyline is under way, press A to draw arcs and L to go back to lines, or click Arc and Line in the command bar. Each arc leaves the last side smoothly (tangent). Each new Polyline starts with lines. Before the first point, L still switches Once and Loop.
+- **Edit:** pick the Polyline. Ctrl-drag (Cmd on a Mac) a straight side's middle grip to bend it into an arc through the pointer. An arc side's middle grip sits on the arc, and a plain drag reshapes it. A plain drag on a straight side's middle grip still adds a point. Right-click a side for Make arc (a quarter circle) or Make straight. Each is one undo step.
+- **Works with arcs:** the desk, the issued PDF, picking, snaps (Endpoint, Midpoint on the arc, Center, Nearest, Tangent, Quadrant), Length, area, Offset (an arc stays an arc on the same center), Explode (arcs become Arcs), and Export as DXF (LWPOLYLINE bulges, code 42).
+- **Not yet:** Trim, Join, Break and Divide work on the arc as fine straight pieces. Fillet, Lengthen and Extend refuse an arc end and say so. A stretch that is not even both ways keeps the bulges, which is close but not exact. A first side drawn as an arc heads east. Plot reads DXF only as a floor plan, so there is no DXF import into Shapes.
+
+Files: `src/document/polyline-arcs.ts`, `src/sheet/polyline-command.ts`. Tests: `test/polyline-arcs.test.ts`.
 
 ## Path array (ARRAYPATH)
 

@@ -8,6 +8,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
 import { CAMERAS } from "./typical-gen/camera-catalog.ts";
 import { doorOfHardware } from "./door-schedule.ts";
 import { isHeadEnd } from "./wall-fields/closets.ts";
+import { isBellController } from "./systems/bell-controller.ts";
 import { systemHead } from "./closet-homes.ts";
 import { isWork } from "./device-status.ts";
 
@@ -255,6 +256,8 @@ function specDevices(host: Host & { readonly stencil: Stencil }): Device[] {
     // An intercom desk station is an iPad on a desk stand: it sits on the desk, runs on the building Wi-Fi and
     // charges from its own USB-C charger (Hillsdale scope brief, Oct 1 2026). No height, box, cable or panel to give.
     if (figure === "deskStation" && !deviceTypical({ stencil, typicals: host.typicals ?? [] }, device)) continue;
+    // EDC's bell controller (LENSBELLWM) lists with the head end on the wall layout and has no detail (bell-controller.ts).
+    if (isBellController(device) && !deviceTypical({ stencil, typicals: host.typicals ?? [] }, device)) continue;
     out.push(device);
   }
   return out;

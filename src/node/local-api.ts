@@ -50,6 +50,7 @@ import { emptyNotesLibrary, NOTES_LIBRARY_FILE, parseNotesLibrary, type NotesLib
 import { COMMANDS, runCommand } from "../agent/commands.ts";
 import { lastStepFor } from "../agent/journal.ts";
 import { readRevision } from "../document/plot-store.ts";
+import { parseSuiteLink } from "../document/suite-link.ts";
 import { settlePatchingRooms } from "../agent/patching-rooms.ts";
 
 /** The open job's revision, read again only when the file's time or size moves (the desk asks every few seconds). */
@@ -487,6 +488,42 @@ export function plotLocalApi(): Plugin {
               pageCount: inspection.pageCount,
               mediaBoxes: inspection.mediaBoxes,
             });
+            return;
+          }
+
+          // KAL-580: put a job in a Survey Project, or take it out. Only the
+          // link in the file changes; the rest of the job is written back as it was.
+          if (req.method === "POST" && url === "/api/plots/share") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string" || !("link" in body)) {
+              sendJson(res, 400, { error: "Plot needs a PLT and where to share it" });
+              return;
+            }
+            const link = body.link === null ? null : parseSuiteLink(body.link);
+            if (body.link !== null && !link) {
+              sendJson(res, 400, { error: "That Project link is damaged. Pick the Project again." });
+              return;
+            }
+            const filePath = resolveUnderRoot(root, body.path);
+            const opened = readPlot(filePath);
+            const { suite: _old, ...project } = opened.document.project;
+            const document = { ...opened.document, project: link ? { ...project, suite: link } : project };
+            const saved = writePlot({ document, path: filePath, baseRevision: opened.revision });
+            sendJson(res, 200, { path: path.relative(root, filePath), revision: saved.revision, modifiedAt: saved.modifiedAt, suite: link });
+            return;
+          }
+
+          // KAL-581: the job file as it is on disk, for Plot's online file store.
+          if (req.method === "POST" && url === "/api/plots/raw") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string" || !/\.plt$/i.test(body.path)) {
+              sendJson(res, 400, { error: "path is required" });
+              return;
+            }
+            const text = readFileSync(resolveUnderRoot(root, body.path), "utf8");
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/octet-stream");
+            res.end(text);
             return;
           }
 

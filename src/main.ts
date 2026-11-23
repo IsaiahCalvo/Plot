@@ -194,7 +194,8 @@ import { installFloorAreaCommand } from "./sheet/floor-area-command.ts";
 import { installFloorAreaDesk } from "./sheet/floor-area-bind.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { commandPrompt, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { setPolylineArc } from "./sheet/polyline-command.ts";
+import { commandPrompt, currentDrawSession, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -280,7 +281,8 @@ import { editBarHtml, LEAVE_MODE_CODE, provideViewLock } from "./sheet/edit-mode
 import { nextFloor, sheetHost } from "./sheet/sheet-manage.ts";
 import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
-import { bindMarkupsPanel } from "./sheet/markups-panel.ts";
+import { writeXlsxSheet } from "./document/xlsx.ts";
+import { bindMarkupsPanel, markupsSummaryRows } from "./sheet/markups-panel.ts";
 import { bindLinksPanel, showLinkedDevice } from "./sheet/links-panel.ts";
 import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
 import {
@@ -314,6 +316,7 @@ import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
 import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
+import { bindShareButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, resetCreateShare, landingRows, sendShared, startSuiteLanding, suiteDialogNow } from "./suite/suite-main.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -1071,8 +1074,9 @@ function bindLandingTools(): void {
   const results = document.querySelector<HTMLElement>("[data-landing-results]");
   if (!results) return;
   const redraw = (): void => {
-    results.innerHTML = renderLandingResultsHtml(state.plots, landingView);
+    results.innerHTML = renderLandingResultsHtml(state.plots, landingView, landingRows());
     bindOpenRows(results);
+    bindShareButtons(results);
   };
   document.querySelector<HTMLInputElement>("[data-landing-search]")?.addEventListener("input", (event) => {
     landingView.query = (event.target as HTMLInputElement).value;
@@ -2504,7 +2508,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ toast, plots: state.plots, ...landingView });
+    : renderLandingDeskHtml({ toast, plots: state.plots, ...landingView, account: landingAccount() });
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
@@ -2516,6 +2520,7 @@ function appHtml(): string {
           busy: state.busy,
           systemsDescription: createExtras.systemsDescription,
           jobNumber: createExtras.jobNumber,
+          shareHtml: createShareHtml(),
         })
       : "";
   const openDialog =
@@ -2546,6 +2551,7 @@ function appHtml(): string {
       ${scheduleDock}
       ${createDialog}
       ${openDialog}
+      ${state.document ? "" : suiteDialogNow()}
       ${dialogSlot("delete", deleteDialog)}
       ${dialogSlot("duplicate", duplicateDialog)}
       ${dialogSlot("print", printDialog)}
@@ -2842,6 +2848,7 @@ function bind(): void {
   bindPrintSlot(document);
   bindOpenRows(document);
   bindLandingTools();
+  bindSuiteLanding(document);
   bindSheetButtons(document);
   document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
     closeChromeMenus();
@@ -4533,6 +4540,15 @@ async function closeSchedule(): Promise<void> {
     const active = document.activeElement;
     if (!active || active === document.body || !active.isConnected) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
   });
+}
+
+/** Every markup in the job as one Excel file, named for the job so he finds it in Downloads. */
+function exportMarkupsXlsx(job: PlotDocument): void {
+  const safe = job.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+  const file = `${safe} Markups.xlsx`;
+  const rows = markupsSummaryRows(job);
+  downloadBytes(writeXlsxSheet({ sheetName: "Markups", rows, textColumns: [0, 2] }), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  setStatus(`Exported ${file}`);
 }
 
 function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void {
@@ -6764,7 +6780,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
   }
   if (commit.type === "drawPolyline") {
-    return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke };
+    return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.bulges ? { bulges: commit.bulges } : {}) };
   }
   if (commit.type === "drawPolygon") {
     return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : nextFill("polygon")) };
@@ -7258,6 +7274,12 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     return false;
   }
   event.preventDefault();
+  // A Polyline under way: A draws arcs from here on, L lines again (AutoCAD's PLINE options).
+  if (state.tool === "polyline" && (key === "a" || key === "l") && (currentDrawSession()?.points.length ?? 0) > 0) {
+    setPolylineArc(key === "a");
+    repaintApp.peek()?.();
+    return true;
+  }
   // Inside any command that shows Once / Loop (Shapes, Wall, Dimension...), L is
   // Rayon's toggle, not the Line tool.
   if (matchesShortcut(event, "place-repeat") && (isDrawTool(state.tool) || repeatToggleShown())) {
@@ -7731,7 +7753,10 @@ async function createAndSave(): Promise<void> {
     // not on an empty desk that needs one more click (workflow audit 14).
     // It also starts with the front of the set (A01 Cover, A02 Legend, A03
     // Drawing List) and EDC's default Typicals: new-project.ts, as `plot job new`.
-    const document = newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
+    const made = newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
+    // Picked in "Share in": the job is in that Survey Project from its first save (KAL-580).
+    const suite = createShareLink(made.project);
+    const document = suite ? { ...made, project: { ...made.project, suite } } : made;
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -7998,6 +8023,7 @@ function openCreateDialog(): void {
     state.projectName = "";
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
+  resetCreateShare();
   closeChromeMenus();
   closePhoneDrawer();
   state.fileDialog = "create";
@@ -8041,6 +8067,8 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
     const listed = await api<PlotsResponse>("/api/plots");
     if (ask !== plotsAsked) return;
     state.plots = listed.plots;
+    // Shared jobs saved since Survey's list last heard of them go now (KAL-580).
+    void sendShared();
     if (!input?.quiet) {
       setStatus(
         listed.plots.length === 0
@@ -8094,6 +8122,13 @@ async function boot(): Promise<void> {
 
 async function bootSteps(): Promise<void> {
   void loadVendorArt(() => render());
+  startSuiteLanding({
+    paint: () => render(),
+    plots: () => state.plots,
+    refreshPlots: () => refreshAllPlots({ quiet: true }),
+    status: (words, kind) => setStatus(words, kind),
+    jobOpen: () => state.document !== null,
+  });
   // The test site fetches the drawing art after its first screen (typical-gen/art.ts): paint again when it lands.
   if (!artReady()) void loadArt().then(() => render(), () => undefined);
   const saved = readSession();
@@ -8798,6 +8833,10 @@ provideKeyPlace({
 });
 bindHistoryPanel();
 bindMarkupsPanel();
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("[data-export-markups]") || !state.document) return;
+  exportMarkupsXlsx(state.document);
+});
 bindLinksPanel();
 
 provideSlots();

@@ -205,26 +205,45 @@ export function typicalView(document: PlotDocument, typical: Typical) {
   const shownWiring = typicalWiring(shown);
   const wiringNow = wiring ? wiringView(wiring) : null;
   const wiringShown = shownWiring && shownWiring !== wiring ? wiringView(shownWiring) : null;
+  const differs = {
+    parts: printedParts.join("\n") !== parts.join("\n"),
+    notes: reworded,
+    cableLabelRule: shown.cableLabelRule !== typical.cableLabelRule,
+    wiring: !!wiringShown && JSON.stringify(wiringShown) !== JSON.stringify(wiringNow),
+  };
+  const note = asPrintedNote(Object.entries(differs).filter(([, on]) => on).map(([field]) => field));
   return {
     typical: typicalCode(typical),
     id: typical.id,
     heading: typicalHeading(typical),
     kind: typical.kind,
     drawing: typical.drawing.kind,
+    ...(note ? { asPrinted: note } : {}),
     parts,
-    ...(printedParts.join("\n") !== parts.join("\n") ? { partsAsPrinted: printedParts } : {}),
+    ...(differs.parts ? { partsAsPrinted: printedParts } : {}),
     operation: typical.operation,
     notes: typical.notes,
-    ...(reworded ? { notesAsPrinted: printed } : {}),
+    ...(differs.notes ? { notesAsPrinted: printed } : {}),
     defaultCable: cableSpecText(typical.defaultCable, document.cableTypes) || null,
     cableLabelRule: typical.cableLabelRule,
-    ...(shown.cableLabelRule !== typical.cableLabelRule ? { cableLabelRuleAsPrinted: shown.cableLabelRule } : {}),
+    ...(differs.cableLabelRule ? { cableLabelRuleAsPrinted: shown.cableLabelRule } : {}),
     devices: users,
     wiring: wiringNow,
-    ...(wiringShown && JSON.stringify(wiringShown) !== JSON.stringify(wiringNow) ? { wiringAsPrinted: wiringShown } : {}),
+    ...(differs.wiring ? { wiringAsPrinted: wiringShown } : {}),
     // The summary above is for reading; the wiring to change and send back is another shape (Mt Vernon gap 9).
     ...(wiring ? { wiringToEdit: `plot spec from <job> ${typicalCode(typical)} --out wiring.json` } : {}),
   };
+}
+
+/**
+ * Which list is which, when the page prints other words than the Typical holds (NWR7, blind test 05 round 5 gap 2:
+ * `parts` and `wiring` still named the library's WBR speaker and the zone notes beside the right AsPrinted lists, so
+ * an agent that read the plain lists first got the wrong part). Null when the page prints what the Typical holds.
+ */
+export function asPrintedNote(fields: readonly string[]): string | null {
+  if (fields.length === 0) return null;
+  const list = (names: readonly string[]) => (names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+  return `The page prints other words than this Typical holds. Read ${list(fields.map((one) => `${one}AsPrinted`))} for what the set shows. ${list(fields)} ${fields.length === 1 ? "is" : "are"} what the Typical itself holds: the words your edits change.`;
 }
 
 export function typicalList(document: PlotDocument) {

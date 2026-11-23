@@ -219,7 +219,8 @@ describe("interaction states guard: the open list (KAL-682)", () => {
     expect(faded).toEqual([]);
     expect(tokens.match(/--ink-off: #[0-9a-f]{6};/g)?.length, "--ink-off in light and in dark").toBe(2);
     expect(states).toContain("color: var(--ink-off) !important;");
-    expect(states).toMatch(/:disabled[^{]*\{\s*border-color: transparent;\s*background-color: var\(--fill\);/);
+    // A filled button, off, takes Survey's look: the panel's fill in a line (KAL-810).
+    expect(states).toMatch(/:disabled[^{]*\{\s*border-color: var\(--hairline-mid\);\s*background-color: var\(--panel\);/);
   });
 
   it("opens a gap in every reorder list, with no drop line", () => {

@@ -277,7 +277,9 @@ describe("over the canvas", () => {
     expect(html).toContain("data-status-note");
     expect(html).toContain("Saved Sheet B1");
     expect(noteFromToastHtml(`<p class="toast" data-kind="error">Could not open that PLT</p>`)).toEqual({ text: "Could not open that PLT", kind: "error" });
-    expect(readStyle("chrome")).toMatch(/\.toast\[data-kind="error"\] \.ic,/);
+    // Survey's toast: an error is a red tint inside a red edge, the icon red (KAL-810).
+    expect(readStyle("chrome")).toMatch(/\.toast\[data-kind="error"\] \{\s*border-color: color-mix\(in srgb, var\(--error\) 45%, transparent\);\s*background: var\(--error-wash\);/);
+    expect(readStyle("chrome")).toMatch(/\.toast\[data-kind="error"\] \.ic \{\s*color: var\(--error\);/);
   });
 
   it("says it on the empty desk too, as a line and not a float", () => {

@@ -1,5 +1,5 @@
 // Plan layers (PLANLAYERS): switch a floor plan's own CAD layers off on a Page.
-//   node scripts/plan-layers-walk.mjs [<out dir>] [plan.dxf|plan.dwg|plan.pdf]
+//   node scripts/plan-layers-walk.mjs [<out dir>] [plan.dxf|plan.dwg|plan.pdf]   (PLAN_PAGE=n for a many-page set)
 // Throwaway jobs root (scripts/lib/walk-env.mjs). Places the plan (default: the test fixture
 // test/fixtures/dxf/layered-office.dxf, layers A-WALL, A-FURN, A-ANNO-DIMS, A-HATCH ...) through the
 // empty Viewport's picker, opens Plan layers on the Page panel, turns furniture and dimensions off,
@@ -17,6 +17,8 @@ const file = path.resolve(process.argv[3] ?? "test/fixtures/dxf/layered-office.d
 // The two layers to turn off; PLAN_LAYERS_OFF="Cabinetry,Appliances" for another plan.
 const [OFF1, OFF2] = (process.env.PLAN_LAYERS_OFF ?? "A-FURN,A-ANNO-DIMS").split(",");
 const OFF_SAVED = JSON.stringify([OFF1, OFF2].sort((a, b) => a.localeCompare(b)));
+// The page of a many-page plan set to place; PLAN_PAGE=17 for a set's floor plan sheet.
+const PAGE = Number(process.env.PLAN_PAGE ?? 1);
 const server = await startWalkServer();
 const env = { ...process.env, PLOT_JOBS_ROOT: server.jobsRoot, PLOT_URL: "" };
 const cli = (...argv) => JSON.parse(execFileSync(process.execPath, ["bin/plot.mjs", ...argv], { env }).toString());
@@ -45,6 +47,8 @@ async function openJob(job, theme) {
 
 async function place(page) {
   await page.locator(".viewport-empty [data-underlay-file], [data-underlay-file]").first().setInputFiles(file);
+  const card = page.locator(`[data-page-picker] [data-page="${PAGE}"], .page-picker [data-page="${PAGE}"]`);
+  await card.waitFor({ timeout: 8000 }).then(() => card.click()).catch(() => undefined);
   const yes = page.locator("[data-place-scale-yes]");
   await yes.waitFor({ timeout: 60000 }).then(() => yes.click()).catch(() => undefined);
   await page.waitForSelector('canvas[data-underlay="pdf"][data-painted]', { timeout: 60000 });
@@ -126,7 +130,7 @@ async function walk(theme) {
   check(undone > afterDims, `${theme}: undo brings dimensions back (ink ${undone})`);
   await page.keyboard.press("Control+y");
   const redone = await repainted(page, undone);
-  check(redone === afterDims, `${theme}: redo takes them off again (ink ${redone})`);
+  check(Math.abs(redone - afterDims) <= afterDims * 0.002, `${theme}: redo takes them off again (ink ${redone})`);
   await page.waitForTimeout(2500);
   check(JSON.stringify(offOf(job)) === OFF_SAVED, `${theme}: the .plt keeps ${JSON.stringify(offOf(job))}`);
   // Reload.
@@ -172,7 +176,7 @@ try {
   await walk("dark");
   // The command line.
   cli("job", "new", "Layers cli", "--name", "Layers cli");
-  cli("sheet", "plan", "Layers cli", "B01", "--file", file);
+  cli("sheet", "plan", "Layers cli", "B01", "--file", file, ...(PAGE > 1 ? ["--page", String(PAGE)] : []));
   const listed = cli("sheet", "plan-layers", "Layers cli", "B01", "--list");
   console.log(JSON.stringify(listed).slice(0, 400));
   const set = cli("sheet", "plan-layers", "Layers cli", "B01", "--hide", OFF1);

@@ -1383,6 +1383,8 @@ type EditDrag =
       pending: { after: number; point: ScalePoint } | null;
     }
   | { kind: "bend"; id: string; press: ScalePoint; moved: boolean }
+  /** A Polyline side's middle grip bending that side into an arc through the pointer (polyline-arcs.ts). */
+  | { kind: "arcSide"; id: string; after: number; press: ScalePoint; moved: boolean }
   /** The box around a multi-selection: a corner scales the pick, a turn zone turns it. */
   | { kind: "groupScale"; anchor: ScalePoint; far: ScalePoint; middle: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number; lastY: number; flipX: boolean; flipY: boolean; handle: HandleId; least: { x: number; y: number } }
   | { kind: "groupRotate"; center: ScalePoint; from: number; /** A lone Device's turn at the press; 0 for a pick of several. */ start: number; press: ScalePoint; moved: boolean; last: number; key: string }
@@ -1623,6 +1625,14 @@ export function bindShapeEditing(input: {
       const a = spec.points[ghost]!;
       const b = spec.points[(ghost + 1) % spec.points.length]!;
       const mid = { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 };
+      // A Polyline side: an arc's grip reshapes the arc; Ctrl (Cmd on a Mac) on a straight side's grip bends it.
+      if (shape.geom.kind === "polyline" && ((spec.bulges?.[ghost] ?? 0) !== 0 || event.ctrlKey || event.metaKey)) {
+        drag = { kind: "arcSide", id, after: ghost, press: point, moved: false };
+        pointerId = event.pointerId;
+        input.onEditStart?.();
+        attach();
+        return true;
+      }
       if ((shape.geom.kind === "line" || shape.geom.kind === "arrow") && !event.altKey) {
         // Critique 4, finding 14: a drag on a picked Line's middle bent it.
         // AutoCAD's midpoint grip and Rayon move the Line; Alt on the midpoint
@@ -1904,6 +1914,14 @@ export function bindShapeEditing(input: {
       else paintGuides(drag.lines ?? [], boxPillsSvg({ xIn: next.xIn, yIn: next.yIn }, { xIn: next.xIn + next.widthIn, yIn: next.yIn + next.heightIn }, screenScale(), sheetScale()));
       return;
     }
+    if (drag.kind === "arcSide") {
+      if (!drag.moved && !movedFarEnough(feelZoom(), drag.press, pointFrom(event))) {
+        return;
+      }
+      drag.moved = true;
+      input.onEditVertex?.(drag.id, { op: "bend", after: drag.after, point }, "skip");
+      return;
+    }
     if (drag.kind === "vertex") {
       if (!drag.moved && !movedFarEnough(feelZoom(), drag.press, pointFrom(event))) {
         return;
@@ -2033,6 +2051,10 @@ export function bindShapeEditing(input: {
       if (state.moved) {
         input.onResizeShape?.(state.id, resizeTarget(state, event), "normal");
       }
+      return;
+    }
+    if (state.kind === "arcSide") {
+      if (state.moved) input.onEditVertex?.(state.id, { op: "bend", after: state.after, point }, "normal");
       return;
     }
     if (state.kind === "vertex") {

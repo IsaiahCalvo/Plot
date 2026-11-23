@@ -70,9 +70,13 @@
   height: var(--scroll-rail);
 }
 
-/* Every scroller but the desk: fixed, placed by scroll-area.ts. */
+/* Every scroller but the desk: fixed, placed by scroll-area.ts. Survey paints
+   no scrollbar at all, so a list, panel or menu shows none here either
+   (KAL-810): the pill never paints, and scrolling is unchanged. The desk
+   keeps its pair below, as the drawing surface. */
 .scroll-rail.is-floating {
   position: fixed;
+  display: none;
 }
 
 /* --- the thumb --------------------------------------------------------- */

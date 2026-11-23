@@ -1,4 +1,8 @@
 import { planTextNow } from "../document/plan-text-read.ts";
+import { endTangent, hasArcs, polylineSvgPath, tangentBulge } from "../document/polyline-arcs.ts";
+import { polylineDraft, setPolylineArc } from "./polyline-command.ts";
+import { wordHighlight, type WordBand } from "../document/word-highlight.ts";
+import { steadyInk } from "../document/ink-steady.ts";
 import { letterLayoutOf, type LetterLayout } from "../document/letter-line.ts";
 import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./edit-spec.ts";
 import { editSession, promptNow } from "./edit-state.ts";
@@ -150,7 +154,7 @@ export type DrawCommit =
   | { readonly type: "drawMatchLine"; readonly a: Point; readonly b: Point }
   | { readonly type: "drawWalls"; readonly points: readonly Point[]; readonly closed: boolean; readonly thicknessIn: number | null }
   | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
-  | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
+  | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly bulges?: readonly number[] }
   | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly traceAxisDeg?: number }
   | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly turnDeg?: number }
   | { readonly type: "drawCircle"; readonly construction: CircleConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
@@ -188,6 +192,8 @@ type DrawSession = {
   tangentStart?: DeferredTangent | null;
   /** Pen to shape (ink-shape.ts): the clean shape a Pen stroke became when the pointer held still. */
   inkShape?: InkShape | null;
+  /** A Polyline's bulge per placed point, for the segment leaving it (polyline-arcs.ts); the last is 0 until the next point. */
+  bulges?: number[];
 };
 
 let session: DrawSession | null = null;
@@ -229,6 +235,8 @@ export function currentDrawSession(): DrawSession | null {
 
 export function resetDrawSession(): void {
   session = null;
+  // Each Polyline starts with lines, as AutoCAD's PLINE does.
+  if (polylineDraft.arc) setPolylineArc(false);
   clearTracking();
 }
 
@@ -444,7 +452,8 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return pending === 0 ? `Set the first ${word}` : pending < 3 ? `Set the next ${word}, Enter to finish` : `Set the next ${word}, Enter to finish, or the first point to close`;
   }
   if (pending > 0 && (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline")) {
-    return tool === "polyline" ? "Set another point or type a distance, double-click to finish" : "Set another point or type a distance";
+    if (tool === "polyline") return polylineDraft.arc ? "Set the end of the arc or type a distance. L for lines, double-click to finish" : "Set another point or type a distance. A for arcs, double-click to finish";
+    return "Set another point or type a distance";
   }
   // Rayon's prompts move on with each press: start, end, place.
   if (tool === "callout") {
@@ -843,7 +852,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       extras = `<path class="select-frame hatch-region-edge" d="${rings}" fill="none" stroke-width="${handleSize(1.5, zoom)}" stroke-dasharray="${handleSize(4, zoom)} ${handleSize(4, zoom)}" />`;
     }
   } else if (geom.kind === "polyline") {
-    const d = pathFromPoints(geom.points, px, geom.closed);
+    const d = hasArcs(geom) ? polylineSvgPath(geom, px) : pathFromPoints(geom.points, px, geom.closed);
     const lettered = letterLayoutOf(shape);
     visible = `${shapeFillSvg(shape, px)}${lettered ? letteredSvg(lettered, attrs, shape.stroke.color, px) : `<path ${attrs} d="${d}" />`}${osmCreditSvg(shape, px)}`;
     extras = `<path ${hit} d="${d}" />`;
@@ -1061,6 +1070,10 @@ function casedShape(shape: Shape): boolean {
 
 /** The Devices the last full paint passed, so a drag's quick repaint sets room labels the same way. */
 let lastDevices: Parameters<typeof wordsAndGlyphs>[2];
+/** The Sheet the last paint drew, so a Highlighter stroke can find the plan's words it ran over. */
+let lastSheet: Sheet | null = null;
+/** The zoom of the last paint: a Pen stroke's shake is measured in screen pixels (ink-steady.ts). */
+let lastZoom = 1;
 
 export function renderShapeLayerHtml(input: {
   sheet: Sheet;
@@ -1071,6 +1084,8 @@ export function renderShapeLayerHtml(input: {
   devices?: Parameters<typeof wordsAndGlyphs>[2];
 }): string {
   if (input.devices) lastDevices = input.devices;
+  lastSheet = input.sheet;
+  lastZoom = input.zoom ?? 1;
   const selected = new Set(
     selectionItems(input.selection)
       .filter((item) => item.kind === "shape")
@@ -1182,6 +1197,32 @@ export function renderDrawOverlayHtml(): string {
   return `<svg class="draw-overlay" data-draw-overlay viewBox="0 0 1 1" aria-hidden="true"></svg>`;
 }
 
+/** One bulge per placed point, 0 where none was set. */
+function placedBulges(live: DrawSession): number[] {
+  return live.points.map((_, i) => live.bulges?.[i] ?? 0);
+}
+
+/**
+ * The bulge of the next segment, from the last point to `to`: 0 in Line mode; in Arc mode the arc
+ * that leaves the run the way it was going (PLINE's default arc), or heading east from a lone first point.
+ */
+function polylineBulgeTo(live: DrawSession, to: Point): number {
+  const pts = live.points;
+  const last = pts[pts.length - 1];
+  if (!polylineDraft.arc || !last) return 0;
+  const before = pts[pts.length - 2];
+  const dir = before ? endTangent(before, last, live.bulges?.[pts.length - 2] ?? 0) : null;
+  return tangentBulge(last, dir ?? { xIn: 1, yIn: 0 }, to);
+}
+
+/** The draft Polyline's bulges with the rubber-band segment to the pointer. */
+function draftBulges(live: DrawSession, pts: readonly Point[]): { bulges?: number[] } {
+  if (live.tool !== "polyline" || matchPick || pts.length < 2) return {};
+  const placed = placedBulges(live).slice(0, pts.length - 1);
+  const list = pts.length > live.points.length ? [...placed.slice(0, -1), polylineBulgeTo(live, pts[pts.length - 1]!), 0] : [...placed, 0];
+  return list.some((b) => b !== 0) ? { bulges: list.slice(0, pts.length) } : {};
+}
+
 function neededPoints(session: DrawSession): number {
   if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "spline" || session.tool === "pen" || session.tool === "highlighter" || session.tool === "freehand" || session.tool === "wall" || session.tool === "pathway") {
     return Number.POSITIVE_INFINITY;
@@ -1279,7 +1320,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                 ? { kind: "polyline", points: pts, closed: pts.length >= 3 }
                 : live.tool === "arrow"
                   ? { kind: "arrow", a: pts[0]!, b: pts[pts.length - 1]!, mid: null, heads: { start: false, end: true, sizeIn: DEFAULT_ARROW_IN } }
-                  : { kind: "polyline", points: pts, closed: false },
+                  : { kind: "polyline", points: pts, closed: false, ...draftBulges(live, pts) },
     };
     overlay.insertAdjacentHTML("beforeend", svgForShape(draft, PX_PER_IN, false, zoom));
     // CV: the control frame the spline is pulled toward, thin and dashed, as AutoCAD shows it.
@@ -1737,6 +1778,7 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
     session.cursor = point;
     return "pending";
   }
+  if (session.tool === "polyline" && !matchPick) session.bulges = session.points.length === 0 ? [0] : [...placedBulges(session).slice(0, -1), polylineBulgeTo(session, point), 0];
   session.points = [...session.points, point];
   session.cursor = point;
   if (matchPick && session.tool === "polyline" && session.points.length >= 4) {
@@ -1800,7 +1842,8 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     return pts.length >= 4 ? { type: "matchPoints" as const, items, from: [pts[0]!, pts[2]!], to: [pts[1]!, pts[3]!] } : null;
   }
   if (tool === "polyline" && pts.length >= 2) {
-    const commit = { type: "drawPolyline" as const, points: pts, stroke };
+    const bulges = placedBulges(session);
+    const commit = { type: "drawPolyline" as const, points: pts, stroke, ...(bulges.some((b) => b !== 0) ? { bulges } : {}) };
     resetDrawSession();
     return commit;
   }
@@ -1842,7 +1885,12 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
   }
   if (tool === "pen" || tool === "highlighter") {
     const shape = session.inkShape;
-    const commit = shape ? inkShapeCommit(shape, stroke) : { type: "drawPen" as const, points: pts, stroke };
+    const band = !shape && tool === "highlighter" ? planWordBand(session.sheetId, pts) : null;
+    const commit = shape
+      ? inkShapeCommit(shape, stroke)
+      : band
+        ? { type: "drawPen" as const, points: [band.a, band.b], stroke: { ...stroke, weightIn: band.weightIn } }
+        : { type: "drawPen" as const, points: steadyInk(pts, 96 * Math.max(lastZoom, 0.04)), stroke };
     resetDrawSession();
     return commit;
   }
@@ -2069,6 +2117,13 @@ function inkShapeGeom(shape: InkShape): ShapeGeom {
   if (shape.kind === "line") return { kind: "line", a: shape.a, b: shape.b, mid: null };
   if (shape.kind === "circle") return { kind: "circle", cx: shape.center.xIn, cy: shape.center.yIn, r: shape.r, construction: "radius" };
   return shape.turnDeg ? { kind: "polyline", points: turnedRectangleCorners(shape.a, shape.b, shape.turnDeg), closed: true } : { kind: "rectangle", a: shape.a, b: shape.b };
+}
+
+/** A Highlighter stroke over the plan's own words, as the clean band over them (word-highlight.ts); null when it isn't. */
+function planWordBand(sheetId: string, points: readonly Point[]): WordBand | null {
+  if (!lastSheet || lastSheet.id !== sheetId) return null;
+  const words = planTextNow(lastSheet);
+  return words && words.length > 0 ? wordHighlight(points, words) : null;
 }
 
 /** The held Pen stroke kept as the Line, Rectangle or Circle it became, in the Pen's own stroke. */

@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFName, PDFRef, type PDFDocument } from "pdf-lib";
+import { PDFArray, PDFDict, PDFName, PDFObjectCopier, PDFPage, PDFPageLeaf, PDFRef, type PDFDocument } from "pdf-lib";
 import { groupPlanLayers, type PdfLayerGroup, type PlanLayer } from "./plan-layers.ts";
 import { layerName, layersUnder, refsAt } from "./print-underlay-pdf.ts";
 
@@ -36,9 +36,8 @@ export function pdfPlanLayers(doc: PDFDocument, pageIndex: number): PlanLayer[] 
   if (groups.length === 0) return [];
   const page = doc.getPages()[pageIndex];
   if (!page) return [];
-  const used = new Set(layersUnder(doc, page.ref).keys());
-  // A page whose resources sit on its parent names none of its own: list them all rather than none.
-  return groupPlanLayers(groups, used.size > 0 ? used : undefined);
+  // layersUnder reads resources the page takes from its parent, so a page naming none draws in none.
+  return groupPlanLayers(groups, new Set(layersUnder(doc, page.ref).keys()));
 }
 
 /**
@@ -65,4 +64,28 @@ export function turnPdfLayersOff(doc: PDFDocument, names: readonly string[]): vo
     const gone = new Set(refs.map((ref) => ref.toString()));
     view.set(PDFName.of("ON"), context.obj(onList.asArray().filter((item) => !gone.has(item.toString()))));
   }
+}
+
+/**
+ * One page of a set copied into `to` with its own layers: pdf-lib's copyPages
+ * brings the groups the drawing names but not the file's list of them, so the
+ * copy lost every layer and a reader drew them all (LANL's 21-page warehouse
+ * set, 2026-11-23). The copy lists only the groups its page uses, each starting
+ * as the set started it. The caller adds the page.
+ */
+export function copyPageKeepingLayers(from: PDFDocument, to: PDFDocument, index: number): PDFPage {
+  const copier = PDFObjectCopier.for(from.context, to.context);
+  const source = from.getPage(index);
+  const node = copier.copy(source.node) as PDFPageLeaf;
+  const page = PDFPage.of(node, to.context.register(node), to);
+  const used = new Set(layersUnder(from, source.ref).keys());
+  const groups = groupsOf(from).filter((group) => used.has(group.id));
+  if (groups.length === 0) return page;
+  const refs = new Map(refsAt(contentOf(from)!.props, "OCGs").map((ref) => [ref.toString(), ref]));
+  // The same copier hands back the ref the page's drawing already points at.
+  const copied = groups.map((group) => ({ ref: copier.copy(refs.get(group.id)!) as PDFRef, on: group.on }));
+  const all = copied.map((group) => group.ref);
+  const off = copied.filter((group) => !group.on).map((group) => group.ref);
+  to.catalog.set(PDFName.of("OCProperties"), to.context.obj({ OCGs: all, D: { Order: all, OFF: off } }));
+  return page;
 }
