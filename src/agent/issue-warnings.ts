@@ -17,7 +17,7 @@ import { typicalGaps, typicalGapText } from "../document/typical-numbers.ts";
  */
 export type IssueFinding = { readonly text: string; readonly owed?: true };
 
-const OWED_SET_KINDS = new Set<SetWarning["kind"]>(["closetToVerify", "wallNotSurveyed"]);
+const OWED_SET_KINDS = new Set<SetWarning["kind"]>(["closetToVerify", "wallNotSurveyed", "schematicPlan"]);
 
 /**
  * A school-system check's "(note)" is advice, not a fault: the clock checker always notes where the bells come from

@@ -219,6 +219,34 @@ function rs485Keypad(typical: Typical | undefined): boolean {
   return !!typical && /BK22/i.test(words) && !/\bPoE\b/i.test(`${words} ${typical.title} ${typical.subtitle ?? ""}`);
 }
 
+/** The new cable an existing, reused twin was made from (D1X to D1), or the type itself. */
+function baseCableOf(doc: PlotDocument, type: CableType): CableType {
+  return isExistingCable(type) && /X$/i.test(type.code) ? doc.cableTypes.find((one) => !isExistingCable(one) && one.code.toUpperCase() === type.code.slice(0, -1).toUpperCase()) ?? type : type;
+}
+
+/**
+ * `device status ... --keep lock,contact` (no cable): each Device's reused twins go back to the new cable they were made
+ * from (A1X to A1), so dropping cable from --keep buys new cable again, as --keep none does.
+ */
+function newCableActions(doc: PlotDocument, ids: readonly string[]): PlotAction[] {
+  const out: PlotAction[] = [];
+  for (const id of ids) {
+    const device = doc.devices.find((one) => one.id === id)!;
+    const spec = bubbleCable(doc as never, device);
+    if (spec.kind !== "list") continue;
+    let changed = false;
+    const text = spec.items.flatMap((item) => {
+      const found = doc.cableTypes.find((one) => one.id === item.cableTypeId);
+      if (!found) return [];
+      const base = baseCableOf(doc, found);
+      if (base !== found) changed = true;
+      return [`${item.count > 1 ? `(${item.count})` : ""}${base.code}`];
+    }).join(", ");
+    if (changed && text) out.push({ type: "setDeviceLinkText", deviceId: id, field: "cable", text });
+  }
+  return out;
+}
+
 /**
  * `device status ... replace --reuse-cable`: each Device's cables become their existing, reused twins (A1 to A1X, made
  * once from A1's words), so a forklift swap on the old wire is one command, not a hand Cable Type and --cable on every
@@ -227,7 +255,7 @@ function rs485Keypad(typical: Typical | undefined): boolean {
 function reuseCableActions(doc: PlotDocument, ids: readonly string[], keptText?: string): PlotAction[] {
   const out: PlotAction[] = [];
   // An existing twin back to the cable it was made from (D1X to D1), so a second --keep starts over from the new cable.
-  const baseOf = (type: CableType): CableType => (isExistingCable(type) && /X$/i.test(type.code) ? doc.cableTypes.find((one) => !isExistingCable(one) && one.code.toUpperCase() === type.code.slice(0, -1).toUpperCase()) ?? type : type);
+  const baseOf = (type: CableType): CableType => baseCableOf(doc, type);
   const made = new Map<string, string>();
   const twin = (type: CableType): string => {
     if (isExistingCable(type)) return type.code;
@@ -547,7 +575,7 @@ export const DEVICE_COMMANDS: Command[] = [
   {
     name: "device status",
     usage: "plot device status <job> <device...|all|B01> new|existing|relocate|remove|future|owner|replace [--to x,y] [--from \"IC-1-01 (exterior door)\"] [--reuse-cable] [--keep lock,contact,rex,reader,cable]",
-    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot; --from names where it came from when that is not on its plan (another door, another building), printed on the Bill of Materials' Relocate line and the Device's Schedule row. A relocated door Device moves its reader: the door's lock, contact and other parts on the new door are bought. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2). Owner furnished (owner) is EDC's work with the unit not bought (OF). Replace is a new Device where an existing one comes off: EDC's work like New, marked RP, and the old unit goes on the Demolition List; its old back box stays (no junction box or box mount is bought), and --reuse-cable keeps the old cable too: each of its cables becomes the existing, reused version (A1 to A1X, added when the job has none), off the Bill of Materials; a Device whose Old model or Description says analog or coax keeps new cable, since its old cable is coax, and the reply says so. relocate --reuse-cable does the same for a Device moved on its old cable, pulled back or extended: its Relocate line says so instead of new cable. new --reuse-cable does it for a new Device on an old cable, such as a new controller on the old one's network drop (a panel's own drop too). On an access control retrofit, --keep says what of each door stays and the new controller lands: any of reader, lock, contact, rex and cable, or all, or none to clear it. Kept parts are not bought (the junction box stays too when lock, contact and REX all stay), cable is kept as with --reuse-cable, and the Termination Schedule still lands them. replace --keep lock,contact,rex,cable is a new reader on the old door; new --keep reader,lock,contact,rex,cable (or --keep all) is a controller swap where every door stays. In place of tags, all names every access control door in the job and a Sheet (B01) every one on it. Old controllers that come off are device status <job> ACP-1-01 replace.",
+    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate, Remove or Future (Phase 2), one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot; --from names where it came from when that is not on its plan (another door, another building), printed on the Bill of Materials' Relocate line and the Device's Schedule row. A relocated door Device moves its reader: the door's lock, contact and other parts on the new door are bought. Future prints screened with an F, keeps its whole tag, and stays off cable, the riser, the closets, the panels and the Bill of Materials, which lists it apart under Future (Phase 2). Owner furnished (owner) is EDC's work with the unit not bought (OF). Replace is a new Device where an existing one comes off: EDC's work like New, marked RP, and the old unit goes on the Demolition List; its old back box stays (no junction box or box mount is bought), and --reuse-cable keeps the old cable too: each of its cables becomes the existing, reused version (A1 to A1X, added when the job has none), off the Bill of Materials; a Device whose Old model or Description says analog or coax keeps new cable, since its old cable is coax, and the reply says so. relocate --reuse-cable does the same for a Device moved on its old cable, pulled back or extended: its Relocate line says so instead of new cable. new --reuse-cable does it for a new Device on an old cable, such as a new controller on the old one's network drop (a panel's own drop too). On an access control retrofit, --keep says what of each door stays and the new controller lands: any of reader, lock, contact, rex and cable, or all, or none to clear it. Kept parts are not bought (the junction box stays too when lock, contact and REX all stay), cable is kept as with --reuse-cable (a --keep that leaves cable out gives the door new cable again), and the Termination Schedule still lands them. replace --keep lock,contact,rex,cable is a new reader on the old door; new --keep reader,lock,contact,rex,cable (or --keep all) is a controller swap where every door stays. In place of tags, all names every access control door in the job and a Sheet (B01) every one on it. Old controllers that come off are device status <job> ACP-1-01 replace.",
     run: (ctx, args) => {
       let analog: string[] = [];
       const result = write(ctx, args, (doc) => {
@@ -574,7 +602,9 @@ export const DEVICE_COMMANDS: Command[] = [
         const reusing = reuse ? ids.filter((id) => !oldUnitIsAnalog(doc.devices.find((one) => one.id === id)!)) : [];
         analog = reuse ? ids.filter((id) => !reusing.includes(id)).map((id) => doc.devices.find((one) => one.id === id)!.name) : [];
         const keptSteps: PlotAction[] = keptText === undefined ? [] : ids.map((id) => ({ type: "editScheduleField", deviceId: id, field: "kept", value: keptText }) as PlotAction);
-        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}), ...(from !== undefined ? { from } : {}) }, ...keptSteps, ...(reusing.length ? reuseCableActions(doc, reusing, keptText) : [])];
+        // --keep without cable gives a door that kept its cable before its new cable back (OneKey Hackensack, blind test 2 job 02 gap 13).
+        const fresh = keep !== undefined && !reuse ? newCableActions(doc, ids) : [];
+        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}), ...(from !== undefined ? { from } : {}) }, ...keptSteps, ...(reusing.length ? reuseCableActions(doc, reusing, keptText) : []), ...fresh];
       });
       return analog.length ? { ...result, newCable: analog, note: analogCableNote(analog) } : result;
     },

@@ -74,6 +74,8 @@ function things(document: PlotDocument): Named[][] {
     // A Device's cables: a port, a far end, a typed length or label changes the run, not the Device
     // (`device cable-port` replied with an empty list though it moved the port).
     cablesByDevice(document),
+    // The Bill of Materials' loose items (`bom add` replied with an empty list though it added bi1: Beaufort, blind test 2 job 01).
+    (document.bomItems ?? []).map((item) => ({ key: `bomItem:${item.id}`, name: `Other Item ${item.id}${item.partNumber.trim() ? ` (${item.partNumber.trim()})` : item.description.trim() ? ` (${item.description.trim()})` : ""}`, value: item })),
   ];
 }
 
