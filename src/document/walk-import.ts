@@ -7,6 +7,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { encodeUnderlayBytes } from "./underlay.ts";
+import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 
 /**
  * A walk from Walkthru brought into a Plot job (KAL-616). Walkthru writes the suite's `.kvjob` (docs/spec/kvjob-walk.md)
@@ -121,8 +122,7 @@ async function onePagePdf(bytes: Uint8Array, index: number): Promise<{ bytes: Ui
   let out = bytes;
   if (count > 1) {
     const alone = await PDFDocument.create();
-    const [copied] = await alone.copyPages(pdf, [index]);
-    page = alone.addPage(copied!);
+    page = alone.addPage(copyPageKeepingLayers(pdf, alone, index));
     out = await alone.save();
   }
   const box = page.getCropBox();

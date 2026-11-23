@@ -1,6 +1,7 @@
 // Ported from CADCraft (storytold/cadcraft), © the ArtCraft Team and the CADCraft contributors, MIT OR Apache-2.0
 // crates/engine/src/cmd/modify2.rs (fillet_polyline). See vendor/cadcraft/README.md.
 import type { Point } from "./geom.ts";
+import { hasArcs } from "./polyline-arcs.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import { rectCorners, requireViewportPoint, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -20,6 +21,7 @@ const STEP_RAD = Math.PI / 24;
 type Unit = { x: number; y: number };
 
 function outline(shape: Shape): { points: Point[]; closed: boolean } | null {
+  if (shape.geom.kind === "polyline" && hasArcs(shape.geom)) throw new Error("Fillet works on Polylines with straight sides. Explode this one first: its arcs become Arcs.");
   if (shape.geom.kind === "polyline") return { points: [...shape.geom.points], closed: shape.geom.closed };
   if (shape.geom.kind === "rectangle") return { points: [...rectCorners(shape.geom.a, shape.geom.b)], closed: true };
   return null;

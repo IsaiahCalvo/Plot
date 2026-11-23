@@ -1,4 +1,5 @@
 import { cloudDelta } from "./cloud-delta.ts";
+import { bulgesOf, hasArcs } from "./polyline-arcs.ts";
 import { dimensionTextWidthIn } from "./dimension.ts";
 import { dimensionFigure, dimensionLabel } from "./dimension-figure.ts";
 import { formatDimensionLength } from "./dimension-format.ts";
@@ -9,7 +10,7 @@ import { hatchPattern } from "./hatch.ts";
 import { letterLayoutOf } from "./letter-line.ts";
 import { shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN } from "./print-text.ts";
-import type { Shape } from "./shapes.ts";
+import type { PolylineGeom, Shape } from "./shapes.ts";
 import { parseSymbolPath, symbolMapper } from "./symbols.ts";
 import { textBackgroundOf } from "./text-background.ts";
 import { textCentered, textSizeOf } from "./text-size.ts";
@@ -64,6 +65,16 @@ export function pathPoints(path: Pick<PrintPath, "start" | "segments">): Point[]
     else pts.push(...cubicPoints(from, seg.c1, seg.c2, seg.to));
   }
   return pts;
+}
+
+/** A Polyline with arcs as an LWPOLYLINE: the file's y runs up, so a mirror of the page, and each bulge turns the other way. */
+function bulgedEntity(geom: PolylineGeom, shape: Shape, ctx: DxfShapeCtx): DxfEntity {
+  const o = ctx.to({ xIn: 0, yIn: 0 });
+  const x = ctx.to({ xIn: 1, yIn: 0 });
+  const y = ctx.to({ xIn: 0, yIn: 1 });
+  const flip = (x.x - o.x) * (y.y - o.y) - (x.y - o.y) * (y.x - o.x) < 0 ? -1 : 1;
+  const bulges = (bulgesOf(geom) ?? []).map((b) => (b === 0 ? 0 : b * flip));
+  return { ...ctx.look(shape), kind: "polyline", points: geom.points.map(ctx.to), closed: geom.closed && geom.points.length > 2, bulges };
 }
 
 /** A filled path: a SOLID when it has three or four corners (an arrowhead), else a solid HATCH. */
@@ -237,7 +248,9 @@ export function shapeEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] | nul
     // A Text box or Callout outlines its box only with a border; wordsEntities draws that one.
     if (geom.kind === "text" || geom.kind === "callout") paths = paths.slice(0, -1);
     if (geom.kind === "polyline" && geom.region === "hatch") paths = [];
-    out.push(...pathEntities(paths, shape, ctx));
+    // A Polyline with arc segments stays one LWPOLYLINE with its bulges, as AutoCAD keeps it.
+    if (geom.kind === "polyline" && geom.region !== "hatch" && hasArcs(geom) && paths.length === 1) out.push(bulgedEntity(geom, shape, ctx));
+    else out.push(...pathEntities(paths, shape, ctx));
   }
   out.push(...wordsEntities(shape, ctx), ...deltaEntities(shape, ctx));
   return out;

@@ -1,4 +1,5 @@
 import { polygonCentroid } from "../document/dimension-format.ts";
+import { polylinePath } from "../document/polyline-arcs.ts";
 import { boldWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import type { Point } from "../document/geom.ts";
 import { isLayerHidden } from "../document/layers.ts";
@@ -28,7 +29,7 @@ export function closedOutline(shape: Shape): Point[] | null {
     return rectCorners(geom.a, geom.b);
   }
   if (geom.kind === "polyline" && geom.closed) {
-    return [...geom.points];
+    return polylinePath(geom);
   }
   if (geom.kind === "cloud") {
     return cloudOutline(geom.a, geom.b, geom.points);

@@ -851,7 +851,7 @@ export type PlotAction =
   /** Any Line, Polyline, Rectangle, Circle or Arc (edit-offset.ts); the old name stays so saved scripts still run. */
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint; readonly distanceIn?: number }
   | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
-  | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly bulges?: readonly number[] }
   | {
       readonly type: "drawPolygon";
       readonly sheetId: string;

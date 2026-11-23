@@ -54,10 +54,10 @@ type Inspected = { input: PlaceUnderlayInput; printed: number | null; dpi?: numb
 async function onlyPage(bytes: Uint8Array, page: number): Promise<Uint8Array | null> {
   try {
     const { PDFDocument } = await import("pdf-lib");
+    const { copyPageKeepingLayers } = await import("../document/pdf-plan-layers.ts");
     const from = await PDFDocument.load(bytes, { updateMetadata: false });
     const to = await PDFDocument.create({ updateMetadata: false });
-    const [copied] = await to.copyPages(from, [page - 1]);
-    to.addPage(copied!);
+    to.addPage(copyPageKeepingLayers(from, to, page - 1));
     const out = await to.save();
     return out.length < bytes.length ? out : null;
   } catch {

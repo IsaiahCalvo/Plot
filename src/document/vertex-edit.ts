@@ -3,7 +3,8 @@ import type { Point } from "./geom.ts";
 import type { Sheet } from "./sheet.ts";
 import type { Cubic } from "./ink.ts";
 import { addCalloutArrow, moveCalloutArrowTip, removeCalloutArrow } from "./callout-arrows.ts";
-import { calloutAnchor, calloutLeaderRuns, cloudFromRing, isTurnedRectangle, type CalloutGeom, type Shape, type ShapeGeom } from "./shapes.ts";
+import { calloutAnchor, calloutLeaderRuns, cloudFromRing, isTurnedRectangle, type CalloutGeom, type PolylineGeom, type Shape, type ShapeGeom } from "./shapes.ts";
+import { bulgesOf, bulgeThrough, insertVertexBulges, nearestOnSeg, removeVertexBulges, segMidpoint, setSegBulge, withBulges } from "./polyline-arcs.ts";
 
 /**
  * Vertex editing, the model draw.io uses for its waypoints and LibreCAD for its
@@ -32,6 +33,8 @@ export type VertexSpec = {
    * line leaves from. Those tips are lone grips with no sides.
    */
   readonly extraFrom?: readonly Point[];
+  /** A Polyline's bulges (polyline-arcs.ts), one per vertex: a side with one is an arc. */
+  readonly bulges?: readonly number[];
 };
 
 export type VertexOp =
@@ -43,14 +46,18 @@ export type VertexOp =
   /** A Callout's new arrow, pointing at `point` (AutoCAD's MLEADEREDIT Add leader). */
   | { readonly op: "addArrow"; readonly point: Point }
   /** A Callout without arrow `arrow`: 0 is its own tip, 1 on its extra ones. */
-  | { readonly op: "removeArrow"; readonly arrow: number };
+  | { readonly op: "removeArrow"; readonly arrow: number }
+  /** A Polyline's side `after` bent into the arc through `point` (Ctrl-drag of its middle grip). */
+  | { readonly op: "bend"; readonly after: number; readonly point: Point }
+  /** A Polyline's side `after` given this bulge: Make arc, or 0 for Make straight. */
+  | { readonly op: "bulge"; readonly after: number; readonly bulge: number };
 
 export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
   switch (geom.kind) {
     case "polyline":
       // A hatch region (hatch-fill.ts) follows the lines it filled, not grips: it moves, turns and scales whole.
       if (geom.region === "hatch") return null;
-      return { points: geom.points, closed: geom.closed, min: geom.closed ? 3 : 2, canInsert: true };
+      return { points: geom.points, closed: geom.closed, min: geom.closed ? 3 : 2, canInsert: true, ...(bulgesOf(geom) ? { bulges: bulgesOf(geom)! } : {}) };
     case "zone":
       return { points: geom.points, closed: true, min: 3, canInsert: true };
     case "cloud":
@@ -142,17 +149,19 @@ export function vertexRunLength(spec: VertexSpec): number {
 }
 
 /** The ghost grips: the middle of every side that can take a vertex. */
-export function vertexMidpoints(spec: VertexSpec): { after: number; point: Point }[] {
+export function vertexMidpoints(spec: VertexSpec): { after: number; point: Point; arc?: true }[] {
   if (!spec.canInsert) {
     return [];
   }
   const n = vertexRunLength(spec);
   const sides = spec.closed ? n : n - 1;
-  const out: { after: number; point: Point }[] = [];
+  const out: { after: number; point: Point; arc?: true }[] = [];
   for (let i = 0; i < sides; i += 1) {
     const a = spec.points[i]!;
     const b = spec.points[(i + 1) % n]!;
-    out.push({ after: i, point: { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 } });
+    const bulge = spec.bulges?.[i] ?? 0;
+    // An arc side's grip sits on the arc; dragging it reshapes the arc instead of adding a corner.
+    out.push({ after: i, point: segMidpoint(a, b, bulge), ...(bulge !== 0 ? { arc: true as const } : {}) });
   }
   return out;
 }
@@ -174,11 +183,7 @@ export function nearestSide(spec: VertexSpec, point: Point): { after: number; po
   for (let i = 0; i < sides; i += 1) {
     const a = spec.points[i]!;
     const b = spec.points[(i + 1) % n]!;
-    const dx = b.xIn - a.xIn;
-    const dy = b.yIn - a.yIn;
-    const length = dx * dx + dy * dy;
-    const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((point.xIn - a.xIn) * dx + (point.yIn - a.yIn) * dy) / length));
-    const at = { xIn: a.xIn + dx * t, yIn: a.yIn + dy * t };
+    const at = nearestOnSeg(point, a, b, spec.bulges?.[i] ?? 0);
     const distance = Math.hypot(point.xIn - at.xIn, point.yIn - at.yIn);
     if (!best || distance < best.distance) best = { after: i, point: at, distance };
   }
@@ -275,6 +280,15 @@ export function applyVertexOp(geom: ShapeGeom, op: VertexOp): ShapeGeom {
     const { more, ...first } = geom;
     return { ...(applyVertexOp(first, op) as CalloutGeom), more };
   }
+  if (op.op === "bend" || op.op === "bulge") {
+    if (geom.kind !== "polyline") throw new Error("Only a Polyline's sides bend into arcs");
+    const sides = geom.closed ? geom.points.length : geom.points.length - 1;
+    if (!Number.isInteger(op.after) || op.after < 0 || op.after >= sides) throw new Error("That side is not on this Annotation");
+    const a = geom.points[op.after]!;
+    const b = geom.points[(op.after + 1) % geom.points.length]!;
+    return setSegBulge(geom, op.after, op.op === "bulge" ? op.bulge : bulgeThrough(a, requirePoint(op.point), b));
+  }
+  if (geom.kind === "polyline" && spec.bulges && op.op !== "move") return polylineVertexOp(geom, op, spec);
   const points = [...spec.points];
   if (op.op === "move") {
     requireIndex(spec, op.index);
@@ -304,6 +318,24 @@ export function applyVertexOp(geom: ShapeGeom, op: VertexOp): ShapeGeom {
   }
   points.splice(op.index, 1);
   return withPoints(geom, points);
+}
+
+/** Insert, remove and clear on a Polyline with arcs: the bulges follow the vertices. */
+function polylineVertexOp(geom: PolylineGeom, op: VertexOp, spec: VertexSpec): ShapeGeom {
+  const plain = applyVertexOp(withBulges(geom, null), op) as PolylineGeom;
+  if (op.op === "insert") {
+    // A vertex added on an arc lands on the arc, and the arc splits in two.
+    const a = geom.points[op.after]!;
+    const b = geom.points[(op.after + 1) % geom.points.length]!;
+    const bulge = spec.bulges![op.after] ?? 0;
+    if (bulge === 0) return withBulges(plain, [...spec.bulges!.slice(0, op.after + 1), 0, ...spec.bulges!.slice(op.after + 1)]);
+    const on = nearestOnSeg(op.point, a, b, bulge);
+    const points = [...plain.points];
+    points[op.after + 1] = on;
+    return withBulges({ ...plain, points }, insertVertexBulges(geom, op.after, on));
+  }
+  if (op.op === "remove") return withBulges(plain, removeVertexBulges(geom, op.index));
+  return plain;
 }
 
 export function editShapeVertex(shape: Shape, op: VertexOp): Shape {

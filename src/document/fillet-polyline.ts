@@ -1,4 +1,5 @@
 import { distanceToSegment, type Point } from "./geom.ts";
+import { hasArcs } from "./polyline-arcs.ts";
 import { chamferCorner, filletCorner } from "./fillet.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import { rectCorners, requireViewportPoint, type Shape } from "./shapes.ts";
@@ -17,6 +18,7 @@ type Corner = { shapeId: string; firstAt: Point; secondAt: Point };
 
 /** The Polyline's corners and whether it closes; a Rectangle reads as its four corners. */
 function outline(shape: Shape): { points: Point[]; closed: boolean } | null {
+  if (shape.geom.kind === "polyline" && hasArcs(shape.geom)) throw new Error("Fillet works on Polylines with straight sides. Explode this one first: its arcs become Arcs.");
   if (shape.geom.kind === "polyline") return { points: [...shape.geom.points], closed: shape.geom.closed };
   if (shape.geom.kind === "rectangle") return { points: [...rectCorners(shape.geom.a, shape.geom.b)], closed: true };
   return null;
