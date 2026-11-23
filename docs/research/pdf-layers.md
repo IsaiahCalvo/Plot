@@ -40,3 +40,15 @@ This ruling is logged in `docs/spec/v2/typicals-decisions.md` (made by Claude, I
 7. Print with every layer on. Revu prints what is visible, so switching a layer off before you print leaves it off the paper.
 
 Acrobat shows the same things in the Layers, Page Thumbnails and Bookmarks panes. Firefox's viewer (pdf.js) shows the layers in its sidebar.
+
+## Plan layers: the floor plan's own layers
+
+The PDF layers above are Plot's own. A floor plan brings layers of its own too. An architect's PDF from AutoCAD or Revit usually keeps its CAD layers (furniture, dimensions, hatching, grid bubbles) as PDF layers. A DXF or DWG Plot opens now writes one PDF layer per CAD layer, named like it, all on (`src/document/dxf-to-pdf.ts`). Layers that are off or frozen in the file are still left out.
+
+- **Plan layers** on the Page panel, under Opacity, shows when the plan has layers. It opens a list with an eye per layer, a search box when there are more than eight, and All on and All off. Typing `PLANLAYERS` opens the same list. Each change is one undo step.
+- The Page keeps the names you switched off on its floor plan (`Underlay.layersOff`, `src/document/plan-layers.ts`). Old jobs open unchanged.
+- The desk draws the plan without them: every pdf.js draw of the plan (main view, sharp zoom detail, enlarged plans, sheet views, thumbnails) passes an optional content config with them off (`src/sheet/plan-layers-pdfjs.ts`). Snap to plan lines skips their lines too.
+- The issued set keeps them hidden: the plan's copy starts them off, as it already did for layers the architect's own file starts off (`turnPdfLayersOff`, then `hiddenLayerNames`). They stay in the file, off and out of the reader's list.
+- A layer the plan's own file starts off shows dimmed in the list. Plot can't switch it on.
+- `plot sheet plan-layers <job> B01 --hide A-FURN,A-ANNO-DIMS` does the same from the command line; `--list` names the layers.
+- Proof: `test/plan-layers.test.ts`, `test/dxf-to-pdf.test.ts`, and `node scripts/plan-layers-walk.mjs <out dir> [plan]`, which places the plan, switches layers off, undoes, reloads, types PLANLAYERS and issues, in light and dark at 1440 x 900. It passed on 2026-11-17 with `test/fixtures/dxf/layered-office.dxf` and Autodesk's sample `blocks_and_tables_-_imperial.dwg` (11 layers; used locally, not kept).

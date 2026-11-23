@@ -17,7 +17,7 @@ import { editSession } from "./edit-state.ts";
 import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
 import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-status.ts";
-import { anchorBox, clearBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
+import { anchorBox, clearBarSpot, planPickElements, unobstructedBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { alsoPickedGroups } from "./riser-also-pick.ts";
 import { typicalOptions } from "./typical-fields.ts";
@@ -93,7 +93,7 @@ function boxOf(node: Element): Box {
   return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 }
 
-type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null; words?: () => Box[]; slots?: Box[]; squeeze?: Squeeze | null };
+type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null; words?: () => Box[]; protectedBoxes?: Box[]; slots?: Box[]; squeeze?: Squeeze | null };
 
 /** The band under a schedule's buttons with the sync line's words let shrink: the last place before the rows. */
 type Squeeze = { readonly band: Box; readonly sync: HTMLElement };
@@ -179,10 +179,10 @@ function whereOf(want: Want): Where | null {
   if (!host) return null;
   const view = boxOf(want.d.desk);
   const marks = want.mode === "plan"
-    ? [...want.d.desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected, [data-shape-handles] > .handle-layer, [data-resize-layer] .kit-rotate")]
+    ? planPickElements(want.d.desk)
     : pageSpots(want.d.desk, want.d.document, deviceIdsOf(want.pick));
   const words = want.mode === "page" ? () => pageWords(want.d.desk, marks, view) : undefined;
-  return { host, floating: false, view, box: anchorBox(marks, view), ...(words ? { words } : {}) };
+  return { host, floating: false, view, box: anchorBox(marks, view), protectedBoxes: marks.map(boxOf), ...(words ? { words } : {}) };
 }
 
 function remove(): void {
@@ -260,9 +260,14 @@ function placeBar(bar: HTMLElement, where: Where): void {
   const above = box.top - GAP - h;
   const first = above >= view.top + GAP ? above : Math.min(box.bottom + GAP, view.bottom - h - GAP);
   // On a page Plot draws, the bar keeps off the page's words (H02's title over its Termination rows).
-  const spot = where.words ? clearBarSpot({ box, view, left: x, w, h, gap: GAP, words: where.words(), blocks: chromeBlocks() }) : { left: x, top: first };
-  bar.style.left = `${Math.round(spot.left - room.left)}px`;
-  bar.style.top = `${Math.round(spot.top - room.top)}px`;
+  const blocks = where.protectedBoxes ? chromeBlocks() : [];
+  const preferred = where.words ? clearBarSpot({ box, view, left: x, w, h, gap: GAP, words: where.words(), blocks }) : { left: x, top: first };
+  const spot = where.protectedBoxes
+    ? unobstructedBarSpot(preferred, view, [...where.protectedBoxes, ...blocks], w, h, GAP)
+    : preferred;
+  if (!spot) { bar.hidden = true; return; }
+  bar.style.left = `${spot.left - room.left}px`;
+  bar.style.top = `${spot.top - room.top}px`;
 }
 
 /**
@@ -367,7 +372,7 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
   if (!want || want.pick.length === 0) return;
   const { d, pick } = want;
   const at = button.getBoundingClientRect();
-  const menu = (rows: Row[], wide = false): void => openMenuAt(at.left, at.bottom + 4, rows, true, wide);
+  const menu = (rows: Row[], wide = false): void => openMenuAt(at.left, at.bottom + 4, rows, true, wide, () => whereOf(want)?.protectedBoxes ?? []);
   if (id === "duplicate") {
     if (want.mode === "plan") duplicateSelection();
   }

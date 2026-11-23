@@ -2,7 +2,7 @@
  * DXF group codes, read from a text DXF: ported from CADCraft v0.6.2
  * `crates/dxf/src/lib.rs` (`parse_ascii`, `unescape_unicode`, `sections`, `records`),
  * MIT OR Apache-2.0 (vendor/cadcraft/README.md). A binary DXF gives the same codes
- * (dxf-binary.ts); a DWG is refused with words that say how to save one Plot opens.
+ * (dxf-binary.ts). A DWG is read first by dwg-read.ts, which hands this its DXF.
  */
 
 import { BINARY_SENTINEL, readBinaryTags } from "./dxf-binary.ts";
@@ -16,7 +16,8 @@ export const DXF_MAX_LINES = 40_000_000;
 /** Pieces a DXF plan draws at most: a full architect's floor is 50,000 to 150,000. */
 export const DXF_MAX_PIECES = 250_000;
 
-export const DXF_SAVE_AS_DXF = "Plot opens DXF files, not DWG. Save it from CAD as DXF and try again.";
+/** Only a caller that skips dwg-read.ts sees this. */
+export const DXF_IS_DWG = "That file is a DWG, not a DXF.";
 
 export const DXF_NOT_DXF = "Plot can't read that file as a DXF. Save the floor plan from CAD as DXF and try again.";
 
@@ -33,8 +34,13 @@ function startsWithText(bytes: Uint8Array, text: string): boolean {
   return true;
 }
 
+/** True when a file name or type says DWG. */
+export function isDwgFile(input: { readonly name: string; readonly type?: string }): boolean {
+  return /\.dwg$/i.test(input.name.trim()) || /dwg/i.test(input.type ?? "");
+}
+
 /** A DWG starts with its version, "AC1015" and the like; an R12 one "AC1009". */
-function looksLikeDwg(bytes: Uint8Array): boolean {
+export function looksLikeDwg(bytes: Uint8Array): boolean {
   return bytes.length >= 6 && startsWithText(bytes, "AC") && /^AC[12]\.?\d/.test(String.fromCharCode(...bytes.slice(0, 6)));
 }
 
@@ -68,7 +74,7 @@ function textValue(code: number, raw: string): string {
 
 /** Every group code of a text or binary DXF, in order, up to EOF. Throws plain words for a file Plot can't read. */
 export function readDxfTags(bytes: Uint8Array): DxfTag[] {
-  if (looksLikeDwg(bytes)) throw new Error(DXF_SAVE_AS_DXF);
+  if (looksLikeDwg(bytes)) throw new Error(DXF_IS_DWG);
   if (startsWithText(bytes, BINARY_SENTINEL)) {
     const tags = readBinaryTags(bytes.subarray(BINARY_SENTINEL.length), DXF_MAX_LINES / 2, textValue, TOO_BIG);
     if (tags.length === 0) throw new Error(DXF_NOT_DXF);
