@@ -34,6 +34,7 @@ import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import { GEAR_COMMANDS } from "./commands-gear.ts";
 import { HAND_GEAR_COMMANDS } from "./commands-hand-gear.ts";
 import { TEXT_COMMANDS } from "./commands-text.ts";
+import { LABOR_COMMANDS } from "./commands-labor.ts";
 import type { Command } from "./command-types.ts";
 import { settlePatchingRooms } from "./patching-rooms.ts";
 
@@ -70,6 +71,8 @@ export const COMMANDS: readonly Command[] = [
   ...RISER_COMMANDS,
   ...PATHWAY_COMMANDS,
   ...SCHEDULE_COMMANDS,
+  // The labor estimate from EDC's calculators, an export beside the BOM (blind test set 2, KAL-612).
+  ...LABOR_COMMANDS,
   ...TABLE_COMMANDS,
   ...PATCHING_COMMANDS,
   ...FRONT_COMMANDS,
