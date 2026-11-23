@@ -82,7 +82,7 @@ function fullText(shape: Shape): string {
  */
 export function markupsSummaryRows(document: PlotDocument): string[][] {
   const layers = new Map(document.layers.map((layer) => [layer.id, layer.name]));
-  const rows: string[][] = [["Page", "Type", "Says", "Layer", "Colour"]];
+  const rows: string[][] = [["Page", "Type", "Says", "Layer", "Color"]];
   for (const sheet of document.sections.flatMap((section) => section.sheets)) {
     for (const shape of sheet.shapes) {
       rows.push([sheet.name, kindOf(shape).word, fullText(shape), layers.get(shape.layerId) ?? "", shape.stroke.color]);

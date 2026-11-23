@@ -22,10 +22,10 @@ function job(): PlotDocument {
 }
 
 describe("Markups to Excel", () => {
-  it("lists every markup in the job with its Page, type, words, Layer and colour", () => {
+  it("lists every markup in the job with its Page, type, words, Layer and color", () => {
     const doc = job();
     const rows = markupsSummaryRows(doc);
-    expect(rows[0]).toEqual(["Page", "Type", "Says", "Layer", "Colour"]);
+    expect(rows[0]).toEqual(["Page", "Type", "Says", "Layer", "Color"]);
     expect(rows).toHaveLength(3);
     const sheets = allSheets(doc);
     expect(rows[1]).toEqual([sheets[0]!.name, "Highlight", "", expect.any(String), "#ffd400"]);
