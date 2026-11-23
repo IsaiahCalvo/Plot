@@ -23,6 +23,10 @@ export type PdfOps = {
   readonly paintFormXObjectBegin: number;
   readonly paintFormXObjectEnd: number;
   readonly endPath: number;
+  /** Marked content, for plan layers switched off (plan-layers.ts): `/OC /L0 BDC` ... `EMC`. */
+  readonly beginMarkedContent?: number;
+  readonly beginMarkedContentProps?: number;
+  readonly endMarkedContent?: number;
 };
 
 /** pdf.js's path codes inside a `constructPath` (DrawOPS). */
@@ -76,6 +80,8 @@ export function planVectorsFromOps(
   ops: PdfOps,
   view: readonly number[],
   size: { readonly width: number; readonly height: number },
+  /** Whether an optional content group draws (pdf.js `OptionalContentConfig.isVisible`): lines on a hidden plan layer give no snaps. */
+  visible?: (group: unknown) => boolean,
 ): PlanVectors {
   const seg: number[] = [];
   const straight: number[] = [];
@@ -84,6 +90,8 @@ export function planVectorsFromOps(
   let m: M = [view[0]!, view[1]!, view[2]!, view[3]!, view[4]!, view[5]!];
   const stack: M[] = [];
   let full = false;
+  // One entry per open marked run: true while it, or a run round it, is a hidden layer.
+  const hiddenRuns: boolean[] = [];
   const at = (x: number, y: number): [number, number] => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
   const add = (a: [number, number], b: [number, number], isLine: boolean): void => {
     if (full) return;
@@ -109,7 +117,15 @@ export function planVectorsFromOps(
       m = stack.pop() ?? m;
     } else if (fn === ops.transform && args) {
       m = times(m, args as number[]);
+    } else if (visible && fn === ops.beginMarkedContentProps) {
+      const inHidden = hiddenRuns[hiddenRuns.length - 1] ?? false;
+      hiddenRuns.push(inHidden || (args?.[0] === "OC" && !visible(args[1])));
+    } else if (visible && fn === ops.beginMarkedContent) {
+      hiddenRuns.push(hiddenRuns[hiddenRuns.length - 1] ?? false);
+    } else if (visible && fn === ops.endMarkedContent) {
+      hiddenRuns.pop();
     } else if (fn === ops.constructPath && args) {
+      if (hiddenRuns[hiddenRuns.length - 1]) continue;
       // A clip path paints nothing; its edge is not a line he sees.
       if (args[0] === ops.endPath) continue;
       const data = (args[1] as ArrayLike<ArrayLike<number> | null> | undefined)?.[0];

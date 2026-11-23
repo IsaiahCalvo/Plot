@@ -1,3 +1,4 @@
+import { planLayersKey } from "../document/plan-layers.ts";
 import type { Underlay } from "../document/model.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { planMarksKey } from "../document/plan-marks.ts";
@@ -19,5 +20,5 @@ export function underlayPaintKey(underlay: Underlay): string {
     place.heightIn,
     scale?.worldInches ?? "",
     scale?.paperInPerWorldIn ?? "",
-  ].join("|") + planMarksKey(underlay);
+  ].join("|") + planMarksKey(underlay) + planLayersKey(underlay);
 }

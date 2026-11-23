@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BINARY_SENTINEL, kindOf } from "../src/document/dxf-binary.ts";
 import { readDxf } from "../src/document/dxf-read.ts";
-import { DXF_SAVE_AS_DXF, readDxfTags, type DxfTag } from "../src/document/dxf-tags.ts";
+import { DXF_IS_DWG, readDxfTags, type DxfTag } from "../src/document/dxf-tags.ts";
 import { dxfToPdf } from "../src/document/dxf-to-pdf.ts";
 
 /*
@@ -77,7 +77,7 @@ describe("binary DXF", () => {
     const cut = readDxfTags(full.slice(0, full.length - 40));
     expect(cut.length).toBeGreaterThan(20);
     expect(cut.length).toBeLessThan(readDxfTags(ROOM).length);
-    expect(() => readDxf(new TextEncoder().encode("AC1015\0\0\0\0\0binary drawing"))).toThrow(DXF_SAVE_AS_DXF);
+    expect(() => readDxf(new TextEncoder().encode("AC1015\0\0\0\0\0binary drawing"))).toThrow(DXF_IS_DWG);
   });
 
   it("opens ezdxf's real R12 and R2000 binary files and draws them on a PDF", async () => {

@@ -69,13 +69,15 @@ rounded:
   handle: "1px"
   small: "4px"
   thumb-seg: "6px"
-  control: "7px"
+  control: "6px"
+  menu-row: "5px"
   tooltip: "8px"
-  card: "9px"
-  edit-bar: "10px"
-  menu: "11px"
-  panel: "11px"
-  dock: "12px"
+  card: "8px"
+  edit-bar: "8px"
+  menu: "8px"
+  panel: "8px"
+  dock: "8px"
+  dialog: "10px"
   side: "15px"
   chip: "20px"
   thumb: "999px"
@@ -300,13 +302,11 @@ Radius follows the surface, as measured in Rayon:
 | 2 | | Layer color pill, rail separators |
 | 4 | `--r-small` | 20px icon buttons (caret, toast close), checkbox |
 | 6 | `--r-thumb-seg` | Segmented-control thumb |
-| 7 | `--r-control` | Every 28px control: buttons, inputs, selects, tabs, menu rows, tree rows |
-| 8 | `--r-tooltip` | Tooltip |
-| 9 | `--r-card` | Schedule cards in the panel, minimap, badges |
-| 10 | `--r-edit-bar` | The blue "Editing" bar |
-| 11 | `--r-menu`, `--r-panel` | Menus, context menu, select popover, toast |
-| 12 | `--r-dock` | Dock, command bar, argument and mode cards |
-| 15 | `--r-side` | Side cards (the schedule card, Libraries), dialogs |
+| 5 | `--r-menu-row` | Menu rows (Survey's, KAL-792) |
+| 6 | `--r-control` | Every 28px control: buttons, inputs, selects, tabs, tree rows |
+| 8 | `--r-tooltip`, `--r-card`, `--r-edit-bar`, `--r-menu`, `--r-panel`, `--r-dock` | Every floating card, as in Survey (KAL-792): menus, context menu, popovers, toast, dock, selection bar, command bar, schedule cards, minimap |
+| 10 | `--r-dialog` | Dialogs, Survey's dialog corner (KAL-792) |
+| 15 | `--r-side` | Side cards (the schedule card, Libraries) |
 | 20 | `--r-chip` | Filter chips |
 | 999 | `--r-thumb` | Round thumbs (the scroll thumb uses `--scroll-rail`, 8) |
 

@@ -245,7 +245,7 @@ import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { openDxfPlan } from "./sheet/dxf-plan.ts";
-import { isDxfFile } from "./document/dxf-tags.ts";
+import { isDwgFile, isDxfFile } from "./document/dxf-tags.ts";
 import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
 import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
@@ -3815,9 +3815,9 @@ async function placeUnderlay(file: File): Promise<void> {
     return;
   }
   try {
-    // A DXF goes on as a PDF of its lines (sheet/dxf-plan.ts); everything after treats it as a PDF plan.
+    // A DXF or DWG goes on as a PDF of its lines (sheet/dxf-plan.ts); everything after treats it as a PDF plan.
     let dxfNote = "";
-    if (isDxfFile(file)) {
+    if (isDxfFile(file) || isDwgFile(file)) {
       setStatus(`Reading ${file.name}…`);
       render();
       ({ file, note: dxfNote } = await openDxfPlan(file));

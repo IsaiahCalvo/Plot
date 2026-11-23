@@ -1,3 +1,4 @@
+import { planLayersKey } from "../document/plan-layers.ts";
 import type { CalibrateDrawingScaleInput, Sheet, Underlay } from "../document/model.ts";
 import { PLAN_SNAP_KIND } from "../document/snap.ts";
 import { isSnapKindOn } from "../document/snap-curves.ts";
@@ -340,7 +341,7 @@ export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void 
 
 /** The plan itself, whatever its size and place: its layer, file and page. */
 function underlaySourceKey(underlay: Underlay): string {
-  return underlay.source.kind === "pdf" ? `${underlay.layerId}|${underlay.source.page}|${underlay.source.bytesBase64.length}|${underlay.source.fileName}${planMarksKey(underlay)}` : "";
+  return underlay.source.kind === "pdf" ? `${underlay.layerId}|${underlay.source.page}|${underlay.source.bytesBase64.length}|${underlay.source.fileName}${planMarksKey(underlay)}${planLayersKey(underlay)}` : "";
 }
 
 export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {

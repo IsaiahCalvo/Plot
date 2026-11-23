@@ -29,6 +29,8 @@ export type DxfPlan = {
   readonly capped: boolean;
   /** Shapes left out because they sat far off the plan (a stray line miles away). */
   readonly farOff: number;
+  /** The layers that drew something, as the file names them, in its layer table's order. */
+  readonly layers: readonly string[];
 };
 
 export const DXF_MAX_TEXTS = 25_000;
@@ -36,18 +38,19 @@ export const DXF_MAX_TEXTS = 25_000;
 const MAX_INSERTS = 200_000;
 const MAX_DEPTH = 24;
 
-type Layer = { readonly hidden: boolean };
+type Layer = { readonly hidden: boolean; /** As the file spells it: A-Wall, not A-WALL. */ readonly name: string };
 
 function layersOf(tables: readonly { code: number; value: string }[]): Map<string, Layer> {
   const out = new Map<string, Layer>();
   for (const record of dxfRecords(tables)) {
     if (record.type !== "LAYER") continue;
     const t = new Tags(record.tags);
-    const name = t.str(2).trim().toUpperCase();
+    const spelled = t.str(2).trim();
+    const name = spelled.toUpperCase();
     if (!name) continue;
     // Off is a negative color; 1 in the flags is frozen; 290 0 never plots. Defpoints never plots either.
     const hidden = t.int(62, 7) < 0 || (t.int(70) & 1) !== 0 || (t.has(290) && t.int(290) === 0) || name === "DEFPOINTS";
-    out.set(name, { hidden });
+    out.set(name, { hidden, name: spelled });
   }
   return out;
 }
@@ -103,22 +106,28 @@ class Walker {
     return own === "0" && ctx.inherit ? ctx.inherit : own;
   }
 
-  private add(paths: readonly DxfPath[], texts: readonly DxfText[], m: Affine): void {
+  /** The layer's name as the file spells it, for the PDF layer it becomes. */
+  private spelled(layer: string): string {
+    return this.layers.get(layer)?.name ?? layer;
+  }
+
+  private add(paths: readonly DxfPath[], texts: readonly DxfText[], m: Affine, layer: string): void {
     const plain = m === IDENTITY;
+    const named = this.spelled(layer);
     for (const path of paths) {
       if (this.out.pieces + path.segs.length > this.maxPieces) {
         this.out.capped = true;
         return;
       }
       this.out.pieces += path.segs.length;
-      this.out.paths.push(plain ? path : transformPath(m, path));
+      this.out.paths.push({ ...(plain ? path : transformPath(m, path)), layer: named });
     }
     for (const text of texts) {
       if (this.out.texts.length >= DXF_MAX_TEXTS) {
         this.out.capped = true;
         return;
       }
-      this.out.texts.push(plain ? text : transformText(m, text));
+      this.out.texts.push({ ...(plain ? text : transformText(m, text)), layer: named });
     }
   }
 
@@ -144,14 +153,14 @@ class Walker {
       if (t.int(60) === 1 || this.layers.get(layer)?.hidden) continue;
       if (type === "POLYLINE") {
         const path = polylinePath(t, followers);
-        if (path) this.add([path], [], ctx.m);
+        if (path) this.add([path], [], ctx.m, layer);
       } else if (type === "ACAD_TABLE") {
         // A table draws its cells as an anonymous block, placed like an INSERT.
         const own = tags.findIndex((tag) => tag.code === 100 && tag.value.trim() === "AcDbTable");
         this.insert("INSERT", own > 0 ? new Tags(tags.slice(0, own)) : t, layer, ctx);
       } else if (type === "MULTILEADER" || type === "MLEADER") {
         const shapes = mleaderShapes(tags);
-        this.add(shapes.paths, shapes.texts, ctx.m);
+        this.add(shapes.paths, shapes.texts, ctx.m, layer);
         const name = shapes.block ? this.blockNames.get(shapes.block.handle) : undefined;
         if (shapes.block && name) {
           const { at, scale, rotation } = shapes.block;
@@ -162,11 +171,12 @@ class Walker {
         this.insert(type, t, layer, ctx);
         for (const attrib of followers) {
           const shapes = entityShapes("ATTRIB", attrib.list);
-          if (shapes && !this.layers.get(this.layerOf(attrib, ctx))?.hidden) this.add(shapes.paths, shapes.texts, ctx.m);
+          const own = this.layerOf(attrib, ctx);
+          if (shapes && !this.layers.get(own)?.hidden) this.add(shapes.paths, shapes.texts, ctx.m, own);
         }
       } else {
         const shapes = entityShapes(type, tags);
-        if (shapes) this.add(shapes.paths, shapes.texts, ctx.m);
+        if (shapes) this.add(shapes.paths, shapes.texts, ctx.m, layer);
       }
     }
   }
@@ -216,7 +226,8 @@ export function readDxf(bytes: Uint8Array, options: { maxPieces?: number } = {})
   const blocks = blocksOf(sections.get("BLOCKS") ?? []);
   const records = dxfRecords(entities);
   const tables = sections.get("TABLES") ?? [];
-  const walker = new Walker(layersOf(tables), blocks, options.maxPieces ?? DXF_MAX_PIECES, blockNamesOf(tables));
+  const table = layersOf(tables);
+  const walker = new Walker(table, blocks, options.maxPieces ?? DXF_MAX_PIECES, blockNamesOf(tables));
   walker.walk(records, { m: IDENTITY, inherit: null, depth: 0, active: new Set() });
   const { paths, texts, farOff } = dropFarOff(walker.out.paths, walker.out.texts);
   const extents = dxfExtents(paths, texts);
@@ -227,5 +238,8 @@ export function readDxf(bytes: Uint8Array, options: { maxPieces?: number } = {})
   }
   const pieces = paths.reduce((sum, path) => sum + path.segs.length, 0);
   const units = unitsByDimensions(records, (name) => blocks.get(name)?.records, unitsOf(sections.get("HEADER") ?? []));
-  return { paths, texts, units, extents, pieces, capped: walker.out.capped, farOff };
+  const drawn = new Set([...paths, ...texts].map((one) => one.layer ?? "0"));
+  const order = [...table.values()].map((layer) => layer.name);
+  const layers = [...order.filter((name) => drawn.has(name)), ...[...drawn].filter((name) => !order.includes(name))];
+  return { paths, texts, units, extents, pieces, capped: walker.out.capped, farOff, layers };
 }
