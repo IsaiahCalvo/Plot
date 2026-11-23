@@ -7,7 +7,7 @@ import { createProject, parsePlot, serializePlot } from "../src/document/model.t
 import { writePlot } from "../src/document/plot-store.ts";
 import { jobIdFor, parseSuiteLink } from "../src/document/suite-link.ts";
 import { plotLocalApi } from "../src/node/local-api.ts";
-import { jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob, type SuiteJob, type SuiteProject } from "../src/suite/suite-jobs.ts";
+import { filesToUpload, folderFor, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, readSuiteJob, sharedInName, type LocalJob, type SuiteJob, type SuiteProject } from "../src/suite/suite-jobs.ts";
 
 /**
  * KAL-580: Plot jobs in Survey Projects. A job keeps where it is shared in its
@@ -27,8 +27,8 @@ function local(name: string, suite: { jobId: string; projectId: string } | null,
   return { path: `Job/${name}.plt`, name: `${name}.plt`, projectName: name, modifiedAt, share: { projectId, suite: suite ? { ...suite, projectName: "Collier NYC" } : null, sheets: 3, devices: 7, revision } };
 }
 
-function remote(id: string, projectId: string, revision: string | null): SuiteJob {
-  return { id, projectId, name: "x", fileName: "x.plt", sheets: 0, devices: 0, revision, savedAt: null, updatedAt: "2026-11-17T09:00:00Z" };
+function remote(id: string, projectId: string, revision: string | null, fileKey: string | null = null): SuiteJob {
+  return { id, projectId, name: "x", fileName: "x.plt", sheets: 0, devices: 0, revision, savedAt: null, updatedAt: "2026-11-17T09:00:00Z", fileKey };
 }
 
 describe("the link kept in the .plt", () => {
@@ -102,6 +102,35 @@ describe("what the Projects page lists", () => {
   });
 });
 
+describe("job files online (KAL-581)", () => {
+  it("names a save the way Survey's plot-job-file does", () => {
+    // Same answer as Survey's tests/plotJobFile.test.mjs.
+    expect(plotFileKey(J1.toUpperCase(), "r1:abc/..")).toBe(`jobs/${J1}/r1_abc_...plt`);
+    expect(plotFileKey(J1, null)).toBe(`jobs/${J1}/file.plt`);
+  });
+
+  it("uploads the save Survey lists once, and not again when its file is there", () => {
+    const job = local("Collier", { jobId: J1, projectId: P1 });
+    expect(filesToUpload([job], [remote(J1, P1, "r1")], projects)).toEqual([{ path: "Job/Collier.plt", jobId: J1, revision: "r1" }]);
+    expect(filesToUpload([job], [remote(J1, P1, "r1", plotFileKey(J1, "r1"))], projects)).toEqual([]);
+    // An older file for the same job (a my-copy save) never uploads over the listed one.
+    expect(filesToUpload([local("Collier (my copy)", { jobId: J1, projectId: P1 }, "old")], [remote(J1, P1, "r1")], projects)).toEqual([]);
+  });
+
+  it("uploads nothing that isn't sent yet, unshared, or in a Project you can only view", () => {
+    expect(filesToUpload([local("Collier", { jobId: J1, projectId: P1 })], [], projects)).toEqual([]);
+    expect(filesToUpload([local("Mine", null)], [remote(J1, P1, "r1")], projects)).toEqual([]);
+    expect(filesToUpload([local("Theirs", { jobId: J1, projectId: P2 })], [remote(J1, P2, "r1")], projects)).toEqual([]);
+  });
+
+  it("reads the file's key from Survey's list, and makes a safe folder name for a copy", () => {
+    expect(readSuiteJob({ id: J1, project_id: P1, name: "Collier", file_key: "jobs/a/r1.plt" })?.fileKey).toBe("jobs/a/r1.plt");
+    expect(readSuiteJob({ id: J1, project_id: P1, name: "Collier" })?.fileKey).toBeNull();
+    expect(folderFor("Collier / NYC: Phase 2?")).toBe("Collier - NYC- Phase 2-");
+    expect(folderFor("..")).toBe("Shared job");
+  });
+});
+
 describe("POST /api/plots/share", () => {
   let root = "";
   let server: Server;
@@ -132,5 +161,16 @@ describe("POST /api/plots/share", () => {
     expect((await post({ jobId: "bad", projectId: P1 })).status).toBe(400);
     expect((await post(null)).status).toBe(200);
     expect(parsePlot(readFileSync(path.join(root, "Collier", "Collier.plt"), "utf8")).project.suite).toBeUndefined();
+  });
+
+  it("hands back the job file as it is on disk, and only a .plt under the jobs folder", async () => {
+    const made = createProject({ name: "Collier" });
+    writePlot({ document: made, path: path.join(root, "Collier", "Collier.plt"), create: true });
+    const raw = (body: unknown) => fetch(`${base}/api/plots/raw`, { method: "POST", body: JSON.stringify(body) });
+    const reply = await raw({ path: "Collier/Collier.plt" });
+    expect(reply.status).toBe(200);
+    expect(await reply.text()).toBe(readFileSync(path.join(root, "Collier", "Collier.plt"), "utf8"));
+    expect((await raw({ path: "Collier/notes.txt" })).status).toBe(400);
+    expect((await raw({ path: "../../etc/passwd.plt" })).status).not.toBe(200);
   });
 });

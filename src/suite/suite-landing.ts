@@ -38,11 +38,11 @@ export function elsewhereHtml(jobs: readonly ElsewhereJob[]): string {
   const rows = jobs
     .map(
       (job) => `
-          <li class="landing-elsewhere-row" data-elsewhere-job="${esc(job.id)}" data-tip="Saved on the computer that shared it. Its file isn't on this computer yet.">
+          <li class="landing-elsewhere-row" data-elsewhere-job="${esc(job.id)}" data-tip="Saved on the computer that shared it. Copy it here to open it.">
             <span class="landing-row-ic">${icon("file", 16)}</span>
             <span class="landing-row-name"><span class="landing-row-title">${esc(job.name)}</span><span class="ip-badge is-shared">${icon("users", 12)}${esc(job.projectName)}</span></span>
-            <span class="landing-row-meta"><span class="landing-row-job">Not on this computer</span><span class="landing-row-when num">${esc(shortWhen(job.savedAt ?? job.updatedAt))}</span></span>
-            <span class="landing-row-go"></span>
+            <span class="landing-row-meta"><span class="landing-row-job">${job.fileKey ? "" : "File not online yet"}</span><span class="landing-row-when num">${esc(shortWhen(job.savedAt ?? job.updatedAt))}</span></span>
+            <span class="landing-elsewhere-go">${job.fileKey ? `<button type="button" class="p-btn is-ghost landing-copy" data-suite-copy="${esc(job.id)}">${icon("fileDown", 16)}Copy to this computer</button>` : ""}</span>
           </li>`,
     )
     .join("");

@@ -513,6 +513,20 @@ export function plotLocalApi(): Plugin {
             return;
           }
 
+          // KAL-581: the job file as it is on disk, for Plot's online file store.
+          if (req.method === "POST" && url === "/api/plots/raw") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string" || !/\.plt$/i.test(body.path)) {
+              sendJson(res, 400, { error: "path is required" });
+              return;
+            }
+            const text = readFileSync(resolveUnderRoot(root, body.path), "utf8");
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/octet-stream");
+            res.end(text);
+            return;
+          }
+
           if (req.method === "POST" && url === "/api/plots/open") {
             const body = await readJson(req);
             if (!isRecord(body) || typeof body.path !== "string") {
