@@ -1,4 +1,5 @@
 import { cloudBorderPaths, drawsCloud } from "./cloud-border.ts";
+import { bulgeArc, hasArcs, polySegments, type BulgedPolyline } from "./polyline-arcs.ts";
 import { calloutLeaderRuns, type HeadStyle, type Shape } from "./shapes.ts";
 import { cloudOutline } from "./cloud.ts";
 import { bodyInsetIn, CALLOUT_HEAD_WEIGHT_IN, headSizeIn, insetEnd, solidHeadPoints } from "./drawing-geometry.ts";
@@ -57,6 +58,19 @@ export function arcSegments(cx: number, cy: number, r: number, startRad: number,
   return { start: at(startRad), segments };
 }
 
+/** A Polyline with arc segments: straight pieces and true arcs (as cubics), one path. */
+function bulgedPath(geom: BulgedPolyline): PrintPath | null {
+  const first = geom.points[0];
+  if (!first) return null;
+  const segments: PathSegmentIn[] = [];
+  for (const seg of polySegments(geom)) {
+    const arc = bulgeArc(seg.a, seg.b, seg.bulge);
+    if (!arc) segments.push({ kind: "L", to: seg.b });
+    else segments.push(...arcSegments(arc.cx, arc.cy, arc.r, Math.atan2(seg.a.yIn - arc.cy, seg.a.xIn - arc.cx), arc.sweep).segments);
+  }
+  return { start: first, segments, closed: geom.closed && geom.points.length > 2, paint: "stroke" };
+}
+
 function headSize(from: Point, to: Point, weightIn: number): number {
   const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
   return headSizeIn({ weightIn, zoom: PRINT_ZOOM, lengthIn });
@@ -106,7 +120,7 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
     out.push(polyPath([geom.a, geom.b], false));
   } else if (geom.kind === "polyline") {
     // A hatch region prints its Fill only; the lines it filled print their own edges.
-    if (geom.region !== "hatch") out.push(polyPath(geom.points, geom.closed));
+    if (geom.region !== "hatch") out.push(hasArcs(geom) ? bulgedPath(geom) : polyPath(geom.points, geom.closed));
   } else if (geom.kind === "pen") {
     out.push(polyPath(geom.points, false));
   } else if (geom.kind === "rectangle") {

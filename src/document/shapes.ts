@@ -6,6 +6,7 @@ import { parseTextSize, TEXT_SIZE_MAX_PT } from "./text-size.ts";
 import { fitTextGeom, shapeTextHeightIn, textHugsWords, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, isUnknownDimension, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
+import { distanceToBulged, hasArcs, mappedBulges, parseBulges, polylinePath } from "./polyline-arcs.ts";
 import { LAYER_SHAPES, shapeLayerFor } from "./layers.ts";
 import {
   arcBbox,
@@ -126,6 +127,11 @@ export type PolylineGeom = {
   readonly region?: "hatch";
   /** Islands left empty inside a closed region's Fill (even-odd), each a ring. */
   readonly holes?: readonly (readonly Point[])[];
+  /**
+   * Arc segments (polyline-arcs.ts): one bulge per point for the segment that
+   * leaves it, tan(θ/4) as DXF keeps it. Absent: every segment is straight.
+   */
+  readonly bulges?: readonly number[];
 };
 
 export type RectGeom = {
@@ -386,7 +392,7 @@ export function geomBox(geom: ShapeGeom): Box {
   if (geom.kind === "arc") {
     return arcBbox(geom.cx, geom.cy, geom.r, geom.startRad, geom.endRad);
   }
-  const pts = geomPoints(geom);
+  const pts = geom.kind === "polyline" ? polylinePath(geom) : geomPoints(geom);
   const xs = pts.map((point) => point.xIn);
   const ys = pts.map((point) => point.yIn);
   const xIn = Math.min(...xs);
@@ -462,6 +468,12 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
   }
   if (geom.kind === "line" || geom.kind === "arrow") {
     return geom.mid ? [[geom.a, geom.mid], [geom.mid, geom.b]] : [[geom.a, geom.b]];
+  }
+  if (geom.kind === "polyline" && hasArcs(geom)) {
+    // Arcs as fine chords, for picks, trims and fences; snaps read the true arcs (snap.ts).
+    const ring = polylinePath(geom);
+    const ends = geom.closed ? [...ring, ring[0]!] : ring;
+    return ends.slice(1).map((b, i): [Point, Point] => [ends[i]!, b]);
   }
   if (geom.kind === "polyline") {
     const segs: [Point, Point][] = [];
@@ -653,7 +665,7 @@ export function geomContainsPoint(geom: ShapeGeom, point: Point): boolean {
     return distance(point, { xIn: geom.cx, yIn: geom.cy }) <= geom.r;
   }
   if (geom.kind === "polyline") {
-    return geom.closed && pointInsidePolygon(point, geom.points) && !(geom.holes ?? []).some((ring) => pointInsidePolygon(point, ring));
+    return geom.closed && pointInsidePolygon(point, polylinePath(geom)) && !(geom.holes ?? []).some((ring) => pointInsidePolygon(point, ring));
   }
   if (geom.kind === "zone") {
     return pointInsidePolygon(point, geom.points);
@@ -770,6 +782,9 @@ export function distanceToShape(point: Point, shape: Shape): number {
   }
   if (geom.kind === "symbol") {
     return distanceToSymbol(point, geom);
+  }
+  if (geom.kind === "polyline" && hasArcs(geom)) {
+    return distanceToBulged(point, geom);
   }
   if (geom.kind === "divider") {
     return projectDistance(point, geom.a, geom.b);
@@ -948,7 +963,8 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
     };
   }
   if (geom.kind === "polyline") {
-    return { ...geom, points: geom.points.map(map), ...(geom.holes ? { holes: geom.holes.map((ring) => ring.map(map)) } : {}) };
+    const bulges = mappedBulges(geom, map);
+    return { ...geom, points: geom.points.map(map), ...(geom.holes ? { holes: geom.holes.map((ring) => ring.map(map)) } : {}), ...(bulges ? { bulges } : {}) };
   }
   if (geom.kind === "pen") {
     return { ...geom, points: geom.points.map(map) };
@@ -1616,6 +1632,7 @@ function parseGeom(value: unknown): ShapeGeom {
       ...(value.source === "osm" ? { source: "osm" as const } : {}),
       ...(value.closed === true && value.region === "hatch" ? { region: "hatch" as const } : {}),
       ...(value.closed === true ? parseHoles(value.holes) : {}),
+      ...polylineBulges(value),
     };
 
 
@@ -1869,4 +1886,11 @@ export function stretchShape(shape: Shape, inside: (point: Point) => boolean, dx
     default:
       return { ...shape, geom: mapGeom(geom, move, (length) => length) };
   }
+}
+
+/** A saved Polyline's bulges, kept only when there is one per point and the outline is a line, not a hatch region. */
+function polylineBulges(value: Record<string, unknown>): { bulges?: readonly number[] } {
+  if (value.region === "hatch" || !Array.isArray(value.points)) return {};
+  const bulges = parseBulges(value.bulges, value.points.length);
+  return bulges ? { bulges } : {};
 }

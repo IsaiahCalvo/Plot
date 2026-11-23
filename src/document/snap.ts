@@ -15,6 +15,7 @@ import {
 } from "./geom.ts";
 import { isLayerHidden, isDeviceHidden } from "./layers.ts";
 import { deviceBox, geomSegments, rectCorners, type Shape } from "./shapes.ts";
+import { bulgeArc, hasArcs, polylinePath, polySegments, segMidpoint } from "./polyline-arcs.ts";
 import type { Sheet } from "./sheet.ts";
 import { curveSnapCandidates, deferredTangentAt, isSnapKindOn } from "./snap-curves.ts";
 import { planLinesNear, type PlanSnapGeom, type PlanVectors } from "./underlay-vectors.ts";
@@ -118,7 +119,7 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
     const gc = geometricCenter(shape);
     if (gc) gcenters.push(gc);
     ends.push(...lineEnds(shape));
-    if (hasStraightEdges(shape)) for (const [a, b] of geomSegments(shape.geom)) straight.push({ a, b });
+    if (hasStraightEdges(shape)) for (const [a, b] of straightEdges(shape)) straight.push({ a, b });
   }
   for (const device of input.devices) {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
@@ -163,6 +164,13 @@ export function unseenEdges(shape: Shape): boolean {
   return shape.geom.kind === "text" && shape.geom.background !== "border";
 }
 
+/** A Shape's straight edges; a Polyline's arc segments are left out. */
+function straightEdges(shape: Shape): [Point, Point][] {
+  const geom = shape.geom;
+  if (geom.kind !== "polyline" || !hasArcs(geom)) return geomSegments(geom);
+  return polySegments(geom).filter((seg) => seg.bulge === 0).map((seg): [Point, Point] => [seg.a, seg.b]);
+}
+
 function collectShape(
   shape: Shape,
   endpoints: Point[],
@@ -180,6 +188,21 @@ function collectShape(
   if (geom.kind === "circle") {
     centers.push({ xIn: geom.cx, yIn: geom.cy });
     circles.push({ cx: geom.cx, cy: geom.cy, r: geom.r });
+    return;
+  }
+  if (geom.kind === "polyline" && hasArcs(geom)) {
+    // Arc segments snap as arcs: their ends, their middle, their center, and Nearest and Tangent on the curve.
+    for (const seg of polySegments(geom)) {
+      endpoints.push(seg.a, seg.b);
+      midpoints.push(segMidpoint(seg.a, seg.b, seg.bulge));
+      const arc = bulgeArc(seg.a, seg.b, seg.bulge);
+      if (!arc) {
+        segments.push({ a: seg.a, b: seg.b });
+        continue;
+      }
+      centers.push({ xIn: arc.cx, yIn: arc.cy });
+      circles.push({ cx: arc.cx, cy: arc.cy, r: arc.r, startRad: arc.startRad, endRad: arc.endRad });
+    }
     return;
   }
   if (geom.kind === "arc") {
@@ -234,7 +257,7 @@ export function ringCentroid(ring: readonly Point[]): Point | null {
  */
 export function geometricCenter(shape: Shape): Point | null {
   const geom = shape.geom;
-  if (geom.kind === "polyline" && geom.closed && geom.region !== "hatch" && geom.points.length >= 3) return ringCentroid(geom.points);
+  if (geom.kind === "polyline" && geom.closed && geom.region !== "hatch" && geom.points.length >= 3) return ringCentroid(polylinePath(geom));
   if (geom.kind === "curve" && geom.cubics.length > 0 && distance(geom.cubics[0]!.p0, geom.cubics.at(-1)!.p1) < 1e-6) {
     return ringCentroid(geomSegments(geom).map(([a]) => a));
   }

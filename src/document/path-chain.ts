@@ -1,7 +1,8 @@
 // Ported from CADCraft (storytold/cadcraft), © the ArtCraft Team and the CADCraft contributors, MIT OR Apache-2.0
 // crates/engine/src/cmd/curves.rs (Chain::of, Chain::len, Chain::at_length_in). See vendor/cadcraft/README.md.
 import { distance, projectOnSegment, sweepCcw, type Point } from "./geom.ts";
-import { geomPoints, rectCorners, type ShapeGeom } from "./shapes.ts";
+import { geomPoints, rectCorners, type PolylineGeom, type ShapeGeom } from "./shapes.ts";
+import { bulgeArc, hasArcs, polySegments } from "./polyline-arcs.ts";
 
 /**
  * A Shape or a Pathway seen as one run of straight and round pieces, so a
@@ -31,6 +32,17 @@ function lines(points: readonly Point[], closed: boolean): Chain {
   return { segs, closed };
 }
 
+/** A Polyline's run, its arc segments round. */
+function bulgedChain(geom: PolylineGeom): Chain {
+  if (!hasArcs(geom)) return lines(geom.points, geom.closed);
+  const segs: Seg[] = polySegments(geom).map((seg): Seg => {
+    const arc = bulgeArc(seg.a, seg.b, seg.bulge);
+    if (!arc) return { kind: "line", a: seg.a, b: seg.b };
+    return { kind: "arc", cx: arc.cx, cy: arc.cy, r: arc.r, start: Math.atan2(seg.a.yIn - arc.cy, seg.a.xIn - arc.cx), sweep: arc.sweep };
+  });
+  return { segs, closed: geom.closed };
+}
+
 /** The run a Shape makes, or null for one that is not a run (a text box, a Device symbol). */
 export function chainOfGeom(geom: ShapeGeom): Chain | null {
   switch (geom.kind) {
@@ -38,7 +50,7 @@ export function chainOfGeom(geom: ShapeGeom): Chain | null {
     case "arrow":
       return lines(geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], false);
     case "polyline":
-      return geom.points.length >= 2 ? lines(geom.points, geom.closed) : null;
+      return geom.points.length >= 2 ? bulgedChain(geom) : null;
     case "rectangle":
       return lines(rectCorners(geom.a, geom.b), true);
     case "arc":
