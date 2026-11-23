@@ -10,14 +10,15 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapOverride, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, textCorners } from "../document/shapes.ts";
-import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
+import { calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, HIGHLIGHTER_STROKE, isClosedGeom, textCorners } from "../document/shapes.ts";
+import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type ShapeGeom, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
 import { cloudDeltaSvg } from "../document/cloud-delta.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
 import { axisFromEdge, lockToAxis, sheetAxisDeg } from "../document/trace.ts";
 import { rectangleTurnOf, turnedRectangleCorners } from "../document/draw.ts";
+import { inkShape, type InkShape } from "../document/ink-shape.ts";
 import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 
@@ -90,6 +91,7 @@ export type DrawTool =
   | "circle"
   | "arc"
   | "pen"
+  | "highlighter"
   | "freehand"
   | "spline"
   | "cloud"
@@ -111,6 +113,7 @@ export const DRAW_TOOLS: readonly DrawTool[] = [
   "circle",
   "arc",
   "pen",
+  "highlighter",
   "freehand",
   "spline",
   "cloud",
@@ -120,7 +123,7 @@ export const DRAW_TOOLS: readonly DrawTool[] = [
   "pathway",
 ];
 
-export const STREAM_TOOLS: readonly DrawTool[] = ["pen", "freehand"];
+export const STREAM_TOOLS: readonly DrawTool[] = ["pen", "highlighter", "freehand"];
 export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
   "line",
   "wall",
@@ -183,6 +186,8 @@ type DrawSession = {
   traceAxisDeg?: number | null;
   /** A first click that snapped Tangent: the start slides on that Circle (draw-tangent.ts). */
   tangentStart?: DeferredTangent | null;
+  /** Pen to shape (ink-shape.ts): the clean shape a Pen stroke became when the pointer held still. */
+  inkShape?: InkShape | null;
 };
 
 let session: DrawSession | null = null;
@@ -231,12 +236,12 @@ export function isDrawTool(tool: string): tool is DrawTool {
   return (DRAW_TOOLS as readonly string[]).includes(tool);
 }
 
-export function isStreamTool(tool: string): tool is "pen" | "freehand" {
+export function isStreamTool(tool: string): tool is "pen" | "highlighter" | "freehand" {
   return (STREAM_TOOLS as readonly string[]).includes(tool);
 }
 
 /** Pen and Freehand stream as he drags; so does a Pathway drawn Freehand. */
-export function streamsNow(tool: string): tool is "pen" | "freehand" | "pathway" {
+export function streamsNow(tool: string): tool is "pen" | "highlighter" | "freehand" | "pathway" {
   return isStreamTool(tool) || (tool === "pathway" && pathwayDraft.shape === "freehand");
 }
 
@@ -249,6 +254,7 @@ function escapeAttr(value: string): string {
 }
 
 const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
+  highlighter: "Highlighter",
   line: "Line",
   wall: "Wall",
   divider: "Location divider",
@@ -458,7 +464,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   }
 
   // Pen and Freehand draw as you drag (streamsNow); there is no point to set.
-  if (tool === "pen" || tool === "freehand") {
+  if (tool === "pen" || tool === "highlighter" || tool === "freehand") {
     return "Drag to draw";
   }
   if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc" || tool === "polygon") {
@@ -686,7 +692,10 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending ? "Arc · Click the next point · Esc cancels" : "Arc · Pick 3-point or center, start, end";
   }
   if (tool === "pen") {
-    return pending ? "Pen · Drag to ink · Release finishes · Esc cancels" : "Pen · Press and drag to ink · Esc cancels";
+    return pending ? "Pen · Drag to ink · Hold still for a clean line, box or circle · Release finishes · Esc cancels" : "Pen · Press and drag to ink · Hold still at the end for a clean line, box or circle · Esc cancels";
+  }
+  if (tool === "highlighter") {
+    return pending ? "Highlighter · Drag over the plan · Hold still for a straight stroke · Release finishes · Esc cancels" : "Highlighter · Press and drag over what you want to mark · Esc cancels";
   }
   if (tool === "freehand") {
     return pending ? "Freehand · Drag to draw · Release finishes · Esc cancels" : "Freehand · Press and drag to draw a smooth curve";
@@ -730,7 +739,9 @@ function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
   // floor while picked hid every Stroke pick he made (control sweep, 2026-10-06).
   const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1));
   const alpha = stroke.opacity !== undefined && stroke.opacity < 1 ? ` stroke-opacity="${stroke.opacity}"` : "";
-  return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}${alpha}`;
+  // A Highlighter's ink multiplies over the plan, so the plan's lines stay dark under it.
+  const blend = stroke.blend === "multiply" ? ` style="mix-blend-mode:multiply"` : "";
+  return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}${alpha}${blend}`;
 }
 
 /**
@@ -1172,7 +1183,7 @@ export function renderDrawOverlayHtml(): string {
 }
 
 function neededPoints(session: DrawSession): number {
-  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "spline" || session.tool === "pen" || session.tool === "freehand" || session.tool === "wall" || session.tool === "pathway") {
+  if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "spline" || session.tool === "pen" || session.tool === "highlighter" || session.tool === "freehand" || session.tool === "wall" || session.tool === "pathway") {
     return Number.POSITIVE_INFINITY;
   }
   if (session.tool === "circle") {
@@ -1254,8 +1265,10 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
               }
           : live.tool === "spline"
             ? splinePreview(pts)
-          : live.tool === "pen"
-            ? { kind: "pen", points: pts }
+          : live.tool === "pen" || live.tool === "highlighter"
+            ? live.inkShape
+              ? inkShapeGeom(live.inkShape)
+              : { kind: "pen", points: pts }
             : live.tool === "freehand"
               ? { kind: "polyline", points: pts, closed: false }
           : live.tool === "circle" && pts.length >= neededPoints(live)
@@ -1288,7 +1301,7 @@ function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[]
   const parts: string[] = live.points.map((point) => crossSvg(point, zoom));
   const last = pts[pts.length - 1];
   const before = pts[pts.length - 2];
-  if (last && before && pts.length >= 2 && live.tool !== "pen" && live.tool !== "freehand") {
+  if (last && before && pts.length >= 2 && live.tool !== "pen" && live.tool !== "highlighter" && live.tool !== "freehand") {
     const turn = live.tool === "rectangle" ? rectangleTurnNow(live) : 0;
     if (turn) {
       // A Rectangle square to a turned building reads its two sides' lengths along those sides.
@@ -1370,13 +1383,14 @@ export function ensureDrawSession(input: {
       snap: null,
       circle: input.circle,
       arc: input.arc,
-      stroke: input.stroke,
+      // The Highlighter keeps its own ink, whatever the line style is set to.
+      stroke: input.tool === "highlighter" ? HIGHLIGHTER_STROKE : input.stroke,
       drag: null,
     };
   } else {
     session.circle = input.circle;
     session.arc = input.arc;
-    session.stroke = input.stroke;
+    session.stroke = input.tool === "highlighter" ? HIGHLIGHTER_STROKE : input.stroke;
   }
   return session;
 }
@@ -1822,12 +1836,13 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
   // A Pen or Freehand with no stroke yet has nothing to finish: Done then just
   // leaves the tool, as it does for every other tool. Committing the empty
   // stroke raised "Pen needs a stroke" and kept the tool armed.
-  if ((tool === "pen" || tool === "freehand") && pts.length < 2) {
+  if ((tool === "pen" || tool === "highlighter" || tool === "freehand") && pts.length < 2) {
     resetDrawSession();
     return null;
   }
-  if (tool === "pen") {
-    const commit = { type: "drawPen" as const, points: pts, stroke };
+  if (tool === "pen" || tool === "highlighter") {
+    const shape = session.inkShape;
+    const commit = shape ? inkShapeCommit(shape, stroke) : { type: "drawPen" as const, points: pts, stroke };
     resetDrawSession();
     return commit;
   }
@@ -2013,7 +2028,7 @@ export function lineEndpoints(shape: Shape): { a: Point; b: Point } | null {
 }
 
 export function appendStreamPoint(point: Point): void {
-  if (!session || (session.tool !== "pen" && session.tool !== "freehand" && !(session.tool === "pathway" && pathwayDraft.shape === "freehand"))) {
+  if (!session || (session.tool !== "pen" && session.tool !== "highlighter" && session.tool !== "freehand" && !(session.tool === "pathway" && pathwayDraft.shape === "freehand"))) {
     return;
   }
   const last = session.points[session.points.length - 1];
@@ -2021,8 +2036,46 @@ export function appendStreamPoint(point: Point): void {
     session.cursor = point;
     return;
   }
+  // Drawing on after the stroke became a shape: it is ink again (a hand's tremble is not a move).
+  if (session.inkShape && last && !samePoint(last, point, INK_SHAPE_LET_GO_IN)) session.inkShape = null;
+  if (session.inkShape) {
+    session.cursor = point;
+    return;
+  }
   session.points = [...session.points, point];
   session.cursor = point;
+}
+
+/** How far the pointer moves, after a Pen stroke became a shape, before it is ink again. */
+const INK_SHAPE_LET_GO_IN = 0.08;
+/** How long the Pen holds still before its stroke becomes the shape it looks like (GoodNotes and Procreate wait about half a second). */
+export const INK_SHAPE_HOLD_MS = 550;
+
+/**
+ * Pen to shape (ink-shape.ts): the pointer held still at the end of a Pen
+ * stroke, so a stroke that reads as a line, box or circle becomes that shape.
+ * True when it did, so the desk draws it again.
+ */
+export function holdPenStroke(): boolean {
+  if (!session || (session.tool !== "pen" && session.tool !== "highlighter") || session.inkShape || session.points.length < 2) return false;
+  const shape = inkShape(session.points);
+  if (!shape) return false;
+  session.inkShape = shape;
+  return true;
+}
+
+/** The shape a held Pen stroke shows as while the pointer is still down. */
+function inkShapeGeom(shape: InkShape): ShapeGeom {
+  if (shape.kind === "line") return { kind: "line", a: shape.a, b: shape.b, mid: null };
+  if (shape.kind === "circle") return { kind: "circle", cx: shape.center.xIn, cy: shape.center.yIn, r: shape.r, construction: "radius" };
+  return shape.turnDeg ? { kind: "polyline", points: turnedRectangleCorners(shape.a, shape.b, shape.turnDeg), closed: true } : { kind: "rectangle", a: shape.a, b: shape.b };
+}
+
+/** The held Pen stroke kept as the Line, Rectangle or Circle it became, in the Pen's own stroke. */
+function inkShapeCommit(shape: InkShape, stroke: StrokeStyle): DrawCommit {
+  if (shape.kind === "line") return { type: "drawLine", a: shape.a, b: shape.b, stroke };
+  if (shape.kind === "circle") return { type: "drawCircle", construction: "radius", points: [shape.center, { xIn: shape.center.xIn + shape.r, yIn: shape.center.yIn }], stroke };
+  return { type: "drawRectangle", a: shape.a, b: shape.b, stroke, ...(shape.turnDeg ? { turnDeg: shape.turnDeg } : {}) };
 }
 
 export { geomSegments, DEFAULT_WEIGHT_IN };

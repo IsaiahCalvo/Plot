@@ -1,3 +1,5 @@
+import { planLayersConfig } from "./plan-layers-pdfjs.ts";
+import { planLayersKey } from "../document/plan-layers.ts";
 import { setPlanLineSource } from "../document/snap.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes, type Underlay, type UnderlaySource } from "../document/underlay.ts";
@@ -25,23 +27,26 @@ function keyOf(source: UnderlaySource): string {
   return key;
 }
 
-async function readPage(source: UnderlaySource): Promise<PlanVectors | null> {
+async function readPage(source: UnderlaySource, underlay: Pick<Underlay, "layersOff">): Promise<PlanVectors | null> {
   const pdf = await pdfjs.getDocument({ data: decodeUnderlayBytes(source.bytesBase64), disableAutoFetch: true, disableStream: true, isEvalSupported: false }).promise;
   try {
     const page = await pdf.getPage(Math.min(Math.max(1, source.page), pdf.numPages));
     const view = page.getViewport({ scale: 1 });
     const list = await page.getOperatorList();
-    return planVectorsFromOps(list, pdfjs.OPS, view.transform, { width: view.width, height: view.height });
+    // Plan layers he switched off (and ones the file starts off) give no snaps.
+    const config = (await planLayersConfig(pdf, underlay)) ?? (await pdf.getOptionalContentConfig());
+    const layered = [...config].length > 0;
+    return planVectorsFromOps(list, pdfjs.OPS, view.transform, { width: view.width, height: view.height }, layered ? (group) => config.isVisible(group as never) : undefined);
   } finally {
     await pdf.destroy();
   }
 }
 
-function warm(source: UnderlaySource, key: string): void {
+function warm(source: UnderlaySource, key: string, underlay: Pick<Underlay, "layersOff">): void {
   const entry: Entry = { vectors: null, ready: false };
   read.set(key, entry);
   while (read.size > KEEP) read.delete(read.keys().next().value!);
-  readPage(source)
+  readPage(source, underlay)
     .then((vectors) => {
       entry.vectors = vectors && vectors.count > 0 ? vectors : null;
     })
@@ -56,15 +61,15 @@ function warm(source: UnderlaySource, key: string): void {
 /** Starts reading a PDF plan's lines if they are not read yet (the desk calls this when it paints the plan). */
 export function warmPlanLines(underlay: Underlay | null): void {
   if (!underlay || underlay.source.kind !== "pdf") return;
-  const key = keyOf(underlay.source);
-  if (!read.has(key)) warm(underlay.source, key);
+  const key = keyOf(underlay.source) + planLayersKey(underlay);
+  if (!read.has(key)) warm(underlay.source, key, underlay);
 }
 
 /** The page's lines if they are read; starts reading them if not. Null for a scan, or while reading. */
 export function planLinesOf(sheet: Sheet): { vectors: PlanVectors; underlay: Underlay } | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay || underlay.source.kind !== "pdf") return null;
-  const entry = read.get(keyOf(underlay.source));
+  const entry = read.get(keyOf(underlay.source) + planLayersKey(underlay));
   if (!entry) {
     warmPlanLines(underlay);
     return null;

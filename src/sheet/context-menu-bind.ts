@@ -18,7 +18,8 @@ import { pickVertex } from "./grip-state.ts";
 import type { Point } from "../document/geom.ts";
 import type { PickItem } from "../document/model.ts";
 import { toggleMinimap } from "./minimap.ts";
-import { floatBeside } from "../shell/float.ts";
+import { planPickElements, unobstructedBarSpot, type Box } from "./selection-bar-pick.ts";
+import { floatBeside, phoneBarInset } from "../shell/float.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { modalShown } from "../shell/modal-trap.ts";
 import { armed } from "../shell/armed.ts";
@@ -35,6 +36,7 @@ import { planCopied } from "./hand-gear-clip.ts";
 
 let open: HTMLElement | null = null;
 let rows: Row[] = [];
+let selectionObstacles: (() => Box[]) | undefined;
 /** Where the keys were before the menu took them: the desk, so Del, arrows and Ctrl+= work after it shuts. */
 let keysWere: HTMLElement | null = null;
 
@@ -42,11 +44,37 @@ function close(): void {
   const hadKeys = Boolean(open && document.activeElement instanceof Node && open.contains(document.activeElement));
   open?.remove();
   open = null;
+  selectionObstacles = undefined;
   document.querySelectorAll(".canvas-menu").forEach((node) => node.remove());
   // A removed menu leaves the keys on <body>, where the desk's keys never land.
   const back = keysWere?.isConnected ? keysWere : document.querySelector<HTMLElement>("[data-desk]");
   keysWere = null;
   if (hadKeys || document.activeElement === document.body) back?.focus({ preventScroll: true });
+}
+
+function clearSelection(menu: HTMLElement, x: number, y: number): void {
+  if (!selectionObstacles) return;
+  const obstacles = selectionObstacles();
+  if (menu !== open && open) obstacles.push(open.getBoundingClientRect());
+  const view = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight - phoneBarInset() };
+  const w = menu.offsetWidth, h = menu.offsetHeight, gap = 4;
+  let spot = unobstructedBarSpot({ left: x, top: y }, view, obstacles, w, h, gap);
+  if (!spot) {
+    // A shorter menu fits everywhere a taller one fits. Find the largest clear height.
+    let low = 32, high = h - 1, fitted = 0;
+    while (low <= high) {
+      const height = Math.floor((low + high) / 2);
+      const candidate = unobstructedBarSpot({ left: x, top: y }, view, obstacles, w, height, gap);
+      if (candidate) { spot = candidate; fitted = height; low = height + 1; }
+      else high = height - 1;
+    }
+    if (fitted) menu.style.maxHeight = fitted + "px";
+  }
+  menu.style.visibility = spot ? "visible" : "hidden";
+  if (spot) {
+    menu.style.left = spot.left + "px";
+    menu.style.top = spot.top + "px";
+  }
 }
 
 /**
@@ -55,7 +83,7 @@ function close(): void {
  * tall menu to the room it has, where it scrolls inside.
  */
 function place(menu: HTMLElement, x: number, y: number): void {
-  floatBeside(menu, { x, y }, { placement: "bottom-start", margin: 4, fitHeight: true });
+  floatBeside(menu, { x, y }, { placement: "bottom-start", margin: 4, fitHeight: true, clearSelection });
 }
 
 function find(list: readonly Row[], id: string): Row | undefined {
@@ -72,6 +100,7 @@ function find(list: readonly Row[], id: string): Row | undefined {
 function openSub(button: HTMLElement): void {
   document.querySelectorAll(".canvas-menu.is-sub").forEach((node) => node.remove());
   open?.querySelectorAll("[data-canvas-sub]").forEach((node) => node.setAttribute("aria-expanded", "false"));
+  if (button.matches(":disabled")) return;
   const row = find(rows, button.dataset.canvasSub ?? "");
   if (!row || row.kind !== "sub") return;
   button.setAttribute("aria-expanded", "true");
@@ -81,7 +110,7 @@ function openSub(button: HTMLElement): void {
   sub.innerHTML = rowsHtml(row.rows);
   document.body.append(sub);
   // Beside its row, first rows level; on the left when the right has no room.
-  floatBeside(sub, button, { placement: "right-start", gap: 6, slide: -4, margin: 4, fitHeight: true });
+  floatBeside(sub, button, { placement: "right-start", gap: 6, slide: -4, margin: 4, fitHeight: true, clearSelection });
 }
 
 function gripRows(s: NonNullable<ReturnType<typeof editSession>>): Row[] {
@@ -149,7 +178,8 @@ function show(event: MouseEvent): void {
   const device = hit?.kind === "device" ? hit.id : null;
   const vertex = vertexUnder(event, at, fresh ? null : hit);
   // A pick changes the rows, so build them once the pick above has landed.
-  queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsFor(at, device, pick, vertex), event.button === 2));
+  queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsFor(at, device, pick, vertex), event.button === 2, false,
+    pick.length ? () => planPickElements(d.desk).map(el => el.getBoundingClientRect()) : undefined));
 }
 
 /** The rows for a right-click on the cover's picture or its empty place; null anywhere else. */
@@ -204,14 +234,16 @@ function vertexUnder(event: MouseEvent, at: Point, hit: PickItem | null): Vertex
  * never the grid's own under it (critique 5, finding 7).
  */
 /** `wide` widens the menu for long labels; a string also names the menu's own class, set before it is placed. */
-export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean, wide: boolean | string = false): void {
+export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean, wide: boolean | string = false, obstacles?: () => Box[]): void {
   close();
   const was = document.activeElement;
   keysWere = was instanceof HTMLElement && was !== document.body ? was : document.querySelector<HTMLElement>("[data-desk]");
   rows = list;
+  selectionObstacles = obstacles;
   const menu = document.createElement("div");
   menu.className = wide ? `canvas-menu is-wide${typeof wide === "string" ? ` ${wide}` : ""}` : "canvas-menu";
   menu.setAttribute("role", "menu");
+  if (obstacles) menu.style.visibility = "hidden";
   menu.dataset.canvasMenu = "";
   menu.innerHTML = rowsHtml(rows);
   document.body.append(menu);

@@ -59,20 +59,20 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
     group
       .map(
         (item) =>
-          `<button type="button" class="rail-btn" data-left-panel="${item.pane}" aria-pressed="${open === item.pane}" ${tipAttrs(item.label, item.key, "right")}>${icon(item.glyph, 20)}</button>`,
+          `<button type="button" class="rail-btn" data-left-panel="${item.pane}" aria-pressed="${open === item.pane}" ${tipAttrs(item.label, item.key, "right")}>${icon(item.glyph, 18)}</button>`,
       )
       .join(""),
   ).join(`<span class="rail-sep" aria-hidden="true"></span>`);
   return `
     <nav class="icon-rail" aria-label="Panels">
       <div class="rail-menu">
-        <button type="button" class="rail-btn" data-toggle-chrome="file" data-rail-file aria-haspopup="menu" aria-expanded="${menuOpen}" ${tipAttrs("Menu", null, "right")}>${icon("menu", 20)}</button>
+        <button type="button" class="rail-btn" data-toggle-chrome="file" data-rail-file aria-haspopup="menu" aria-expanded="${menuOpen}" ${tipAttrs("Menu", null, "right")}>${icon("menu", 18)}</button>
         ${fileHtml}
       </div>
       <span class="rail-sep" aria-hidden="true"></span>
       ${groups}
       <div class="rail-foot">
-        <button type="button" class="rail-btn" data-open-shortcuts ${tipAttrs("Keyboard shortcuts", keyText("shortcuts"), "right")}>${icon("keyboard", 20)}</button>
+        <button type="button" class="rail-btn" data-open-shortcuts ${tipAttrs("Keyboard shortcuts", keyText("shortcuts"), "right")}>${icon("keyboard", 18)}</button>
       </div>
     </nav>`;
 }
