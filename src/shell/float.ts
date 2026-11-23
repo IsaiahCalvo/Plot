@@ -23,6 +23,8 @@ export type FloatOptions = {
   readonly margin?: number;
   /** Cap the height to the room on the chosen side, so a long menu scrolls. */
   readonly fitHeight?: boolean;
+  /** A canvas menu may need to clear the selected mark after Floating UI has fit it to the window. */
+  readonly clearSelection?: (menu: HTMLElement, x: number, y: number) => void;
   /** Smallest height a capped menu keeps before it flips. */
   readonly minHeight?: number;
   /**
@@ -93,6 +95,7 @@ export async function placeFloating(floating: HTMLElement, anchor: FloatAnchor, 
   floating.style.left = `${Math.round(at.x)}px`;
   floating.style.top = `${Math.round(at.y)}px`;
   floating.dataset.side = at.placement.split("-")[0];
+  options.clearSelection?.(floating, at.x, at.y);
 }
 
 /**
