@@ -1,0 +1,188 @@
+/**
+ * KAL-580: Plot jobs in Survey Projects, the pure part.
+ *
+ * Which local jobs Survey's job list is missing or holds out of date, and the
+ * one list the landing shows: every job on this computer, plus the shared jobs
+ * that are only on someone else's.
+ */
+import type { SuiteLink } from "../document/suite-link.ts";
+
+/** A Survey Project the signed-in person is in, with their role there. */
+export type SuiteProject = {
+  readonly id: string;
+  readonly name: string;
+  readonly role: "viewer" | "editor" | "owner";
+};
+
+/** One row of Survey's job list (plot.jobs). */
+export type SuiteJob = {
+  readonly id: string;
+  readonly projectId: string;
+  readonly name: string;
+  readonly fileName: string;
+  readonly sheets: number;
+  readonly devices: number;
+  readonly revision: string | null;
+  readonly savedAt: string | null;
+  readonly updatedAt: string;
+  /** Where its file is in Plot's file store (KAL-581), once uploaded. */
+  readonly fileKey?: string | null;
+};
+
+/** What the listing knows of one local .plt. */
+export type LocalJob = {
+  readonly path: string;
+  readonly name: string;
+  readonly projectName?: string | null;
+  readonly modifiedAt?: string;
+  readonly share?: {
+    readonly projectId: string;
+    readonly suite: SuiteLink | null;
+    readonly sheets: number;
+    readonly devices: number;
+    readonly revision: string;
+  };
+};
+
+/** What Plot sends for one job (public.plot_save_job). */
+export type JobToSend = {
+  readonly path: string;
+  readonly row: {
+    readonly p_id: string;
+    readonly p_project_id: string;
+    readonly p_name: string;
+    readonly p_file_name: string;
+    readonly p_sheets: number;
+    readonly p_devices: number;
+    readonly p_revision: string;
+    readonly p_saved_at: string | null;
+  };
+};
+
+export function canEdit(project: SuiteProject | undefined): boolean {
+  return project?.role === "editor" || project?.role === "owner";
+}
+
+/**
+ * The shared local jobs Survey doesn't have yet, or has an older save of.
+ * Sending one again changes nothing, so a job made offline and sent when the
+ * computer is back online, or sent twice, is still one row. Two files that
+ * hold the same job (a "my copy" save) send only the newer one.
+ */
+export function jobsToSend(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[]): JobToSend[] {
+  const byId = new Map(remote.map((job) => [job.id, job]));
+  const editable = new Set(projects.filter(canEdit).map((project) => project.id));
+  const newest = new Map<string, LocalJob>();
+  for (const job of local) {
+    const suite = job.share?.suite;
+    if (!suite) continue;
+    const kept = newest.get(suite.jobId);
+    if (!kept || (job.modifiedAt ?? "") > (kept.modifiedAt ?? "")) newest.set(suite.jobId, job);
+  }
+  const out: JobToSend[] = [];
+  for (const [jobId, job] of newest) {
+    const share = job.share!;
+    const suite = share.suite!;
+    if (!editable.has(suite.projectId)) continue;
+    const there = byId.get(jobId);
+    if (there && there.projectId === suite.projectId && there.revision === share.revision) continue;
+    out.push({
+      path: job.path,
+      row: {
+        p_id: jobId,
+        p_project_id: suite.projectId,
+        p_name: (job.projectName ?? job.name.replace(/\.plt$/i, "")).trim() || job.name,
+        p_file_name: job.name,
+        p_sheets: share.sheets,
+        p_devices: share.devices,
+        p_revision: share.revision,
+        p_saved_at: job.modifiedAt ?? null,
+      },
+    });
+  }
+  return out;
+}
+
+/** A shared job that is not on this computer: listed, but its file is on the computer that shared it. */
+export type ElsewhereJob = SuiteJob & { readonly projectName: string };
+
+export function jobsElsewhere(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[]): ElsewhereJob[] {
+  // A job here counts whether it is still shared or was just taken out (its own id is the row's).
+  const here = new Set(local.flatMap((job) => (job.share ? [job.share.projectId.toLowerCase(), ...(job.share.suite ? [job.share.suite.jobId] : [])] : [])));
+  const names = new Map(projects.map((project) => [project.id, project.name]));
+  return remote
+    .filter((job) => !here.has(job.id) && names.has(job.projectId))
+    .map((job) => ({ ...job, projectName: names.get(job.projectId) ?? "" }));
+}
+
+/** The Project name a local job shows: today's name when signed in, else the one saved in the file. */
+export function sharedInName(job: LocalJob, projects: readonly SuiteProject[]): string {
+  const suite = job.share?.suite;
+  if (!suite) return "";
+  return projects.find((project) => project.id === suite.projectId)?.name ?? suite.projectName;
+}
+
+/** Survey's answer rows, read defensively. */
+export function readSuiteJob(row: Record<string, unknown>): SuiteJob | null {
+  if (typeof row.id !== "string" || typeof row.project_id !== "string" || typeof row.name !== "string") return null;
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    name: row.name,
+    fileName: typeof row.file_name === "string" ? row.file_name : `${row.name}.plt`,
+    sheets: typeof row.sheets === "number" ? row.sheets : 0,
+    devices: typeof row.devices === "number" ? row.devices : 0,
+    revision: typeof row.revision === "string" ? row.revision : null,
+    savedAt: typeof row.saved_at === "string" ? row.saved_at : null,
+    updatedAt: typeof row.updated_at === "string" ? row.updated_at : "",
+    fileKey: typeof row.file_key === "string" ? row.file_key : null,
+  };
+}
+
+export function readSuiteProject(row: Record<string, unknown>): SuiteProject | null {
+  if (typeof row.project_id !== "string" || typeof row.name !== "string") return null;
+  const role = row.role === "owner" || row.role === "editor" ? row.role : "viewer";
+  return { id: row.project_id, name: row.name.trim() || "Untitled Project", role };
+}
+
+/**
+ * Jobs taken out of their Project on this computer while offline: the file
+ * no longer names a Project, but Survey's list still has the row. Matched by
+ * the job's own Project id, the id a first share uses.
+ */
+export function jobsToTakeOut(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[]): string[] {
+  const unshared = new Set(local.flatMap((job) => (job.share && !job.share.suite ? [job.share.projectId.toLowerCase()] : [])));
+  const shared = new Set(local.flatMap((job) => (job.share?.suite ? [job.share.suite.jobId] : [])));
+  const editable = new Set(projects.filter(canEdit).map((project) => project.id));
+  return remote.filter((job) => unshared.has(job.id) && !shared.has(job.id) && editable.has(job.projectId)).map((job) => job.id);
+}
+
+/** The key Plot's file store gives one save of a job (Survey's plot-job-file makes the same). */
+export function plotFileKey(jobId: string, revision: string | null): string {
+  const name = String(revision ?? "file").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "file";
+  return `jobs/${jobId.toLowerCase()}/${name}.plt`;
+}
+
+/** One shared job whose file should go online: Survey has this save's row but not its file. */
+export type FileToUpload = { readonly path: string; readonly jobId: string; readonly revision: string };
+
+export function filesToUpload(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[]): FileToUpload[] {
+  const byId = new Map(remote.map((job) => [job.id, job]));
+  const editable = new Set(projects.filter(canEdit).map((project) => project.id));
+  const out: FileToUpload[] = [];
+  for (const job of local) {
+    const suite = job.share?.suite;
+    if (!suite || !editable.has(suite.projectId)) continue;
+    const there = byId.get(suite.jobId);
+    // Only the save Survey lists, so a "my copy" file never uploads over the newer one.
+    if (!there || there.revision !== job.share!.revision || there.projectId !== suite.projectId) continue;
+    if (there.fileKey === plotFileKey(suite.jobId, there.revision)) continue;
+    out.push({ path: job.path, jobId: suite.jobId, revision: job.share!.revision });
+  }
+  return out;
+}
+
+/** A folder name from a job's name: no slashes or other marks a folder can't hold. */
+export function folderFor(name: string): string {
+  return name.replace(/[\\/:*?"<>|]+/g, "-").replace(/^[.\s]+|[.\s]+$/g, "").slice(0, 120) || "Shared job";
+}

@@ -1,6 +1,7 @@
 import type { PlotDocument, Section } from "../document/model.ts";
 import { allSheets } from "../document/sheet.ts";
 import { icon, renderIconSpriteHtml } from "../shell/icons.ts";
+import type { PlotShareFacts } from "../document/plot-share.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { appearanceRowHtml } from "../shell/appearance.ts";
@@ -140,6 +141,8 @@ export function renderCreateProjectDialogHtml(input: {
   /** Asked once here so they are not hidden in Title block mode (first-use ruling 2026-10-03). */
   systemsDescription?: string;
   jobNumber?: string;
+  /** KAL-580: the "Share in" pick, when signed in to Survey. */
+  shareHtml?: string;
 }): string {
   const jobOptions = input.jobFolders.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("");
   return `
@@ -163,7 +166,7 @@ export function renderCreateProjectDialogHtml(input: {
           <label>Job number (optional)
             <input id="job-number" data-kind="name" value="${escapeAttr(input.jobNumber ?? "")}" placeholder="Like 24-117" autocomplete="off" />
             <span class="field-hint">Prints only when you type one.</span>
-          </label>
+          </label>${input.shareHtml ?? ""}
           <div class="dialog-actions">
             <button type="button" class="p-btn" data-create-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
             <button type="submit" class="p-btn is-primary" id="create" ${input.busy ? "disabled" : ""}>Create</button>
@@ -229,6 +232,9 @@ export type LandingPlot = {
   modifiedAt?: string;
   /** Why the file will not open; absent or null when it opens. */
   damage?: string | null;
+  projectName?: string | null;
+  /** Its id, where it is shared and its size, for Survey's job list (KAL-580). */
+  share?: PlotShareFacts;
 };
 
 /** "Sep 29, 4:03 AM", or the time alone for today. */
@@ -239,19 +245,34 @@ function savedWhen(iso: string | undefined, now = new Date()): string {
   return at.toDateString() === now.toDateString() ? time : `${at.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
 }
 
+/**
+ * Signed in to Survey (KAL-580): which Survey Project each job is shared in,
+ * and a Share button on each row. Absent when signed out.
+ */
+export type LandingSuite = {
+  readonly sharedIn: (plot: LandingPlot) => string;
+};
+
 /** One Project row: its name, the job folder it lives in, when it was saved; a press opens it. */
-function landingRowHtml(plot: LandingPlot, current = false): string {
+function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite): string {
   const name = plot.name.replace(/\.plt$/i, "");
   const where = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
   const damaged = Boolean(plot.damage);
   // A folder named as its Project says nothing new: at phone width the Saved time takes its line.
   const sameFolder = (plot.jobFolder ?? "").toLowerCase() === name.toLowerCase();
   const tip = damaged ? String(plot.damage) : where;
+  const sharedIn = suite && !damaged ? suite.sharedIn(plot) : "";
   const badge = damaged
     ? `<span class="ip-badge is-error">Damaged</span>`
     : current
       ? `<span class="ip-badge">Open</span>`
-      : "";
+      : sharedIn
+        ? `<span class="ip-badge is-shared" data-tip="Shared in the Survey Project ${escapeAttr(sharedIn)}">${icon("users", 12)}${escapeAttr(sharedIn)}</span>`
+        : "";
+  // A button can't sit inside the row's button: Share is its neighbour, laid over the row's right end.
+  const share = suite && !damaged
+    ? `<button type="button" class="landing-share${sharedIn ? " is-shared" : ""}" data-suite-share="${escapeAttr(plot.path)}" aria-label="Share ${escapeAttr(name)}" data-tip="${sharedIn ? `Shared in ${escapeAttr(sharedIn)}. Change where it is shared` : "Share in a Survey Project"}">${icon("users", 16)}</button>`
+    : "";
   return `
           <li>
             <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}" data-tip="${escapeAttr(tip)}">
@@ -259,7 +280,7 @@ function landingRowHtml(plot: LandingPlot, current = false): string {
               <span class="landing-row-name"><span class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
               <span class="landing-row-meta"><span class="landing-row-job${sameFolder ? " is-same" : ""}">${escapeAttr(plot.jobFolder ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
               <span class="landing-row-go">${icon("enter", 14)}</span>
-            </button>
+            </button>${share}
           </li>`;
 }
 
@@ -284,7 +305,7 @@ function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlo
 }
 
 /** The table under the Projects page's head: its column names and rows, or why none show. */
-export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }): string {
+export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }, suite?: LandingSuite): string {
   const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
   if (shown.length === 0) {
     return `
@@ -294,12 +315,12 @@ export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { 
         </div>`;
   }
   return `
-        <div class="landing-cols" aria-hidden="true"><span>Name</span><span>Job folder</span><span>Saved</span></div>
-        <ul class="landing-list" aria-label="Projects">${shown.map((plot) => landingRowHtml(plot)).join("")}
+        <div class="landing-cols${suite ? " is-signed-in" : ""}" aria-hidden="true"><span>Name</span><span>Job folder</span><span>Saved</span></div>
+        <ul class="landing-list${suite ? " is-signed-in" : ""}" aria-label="Projects">${shown.map((plot) => landingRowHtml(plot, false, suite)).join("")}
         </ul>`;
 }
 
-function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }): string {
+function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }, suite?: LandingSuite): string {
   if (plots.length === 0) {
     return `
         <div class="landing-empty">
@@ -311,7 +332,7 @@ function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSor
           </p>
         </div>`;
   }
-  return `<div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, view)}</div>`;
+  return `<div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, view, suite)}</div>`;
 }
 
 /** Search and the sort pick, in the page's head as on Rayon's home. */
@@ -332,7 +353,14 @@ function landingToolsHtml(view: { sort: LandingSort; query: string }): string {
  * blue New Project and a secondary Open, then every .plt the jobs folder holds.
  */
 export function renderLandingDeskHtml(
-  input: { toast?: string; plots?: readonly LandingPlot[]; sort?: LandingSort; query?: string } = {},
+  input: {
+    toast?: string;
+    plots?: readonly LandingPlot[];
+    sort?: LandingSort;
+    query?: string;
+    /** KAL-580: the bar's sign-in part, a note, the jobs shared from other computers, and the rows' shared names. */
+    account?: { barHtml: string; noteHtml: string; afterHtml: string; rows?: LandingSuite };
+  } = {},
 ): string {
   const note = noteFromToastHtml(input.toast);
   const plots = input.plots ?? [];
@@ -346,6 +374,7 @@ export function renderLandingDeskHtml(
           <header class="landing-bar">
             <span class="landing-brand"><span class="landing-product">Plot</span></span>
             <span class="landing-actions">
+              ${input.account?.barHtml ?? ""}
               <button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>
               <button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New Project</button>
             </span>
@@ -356,7 +385,9 @@ export function renderLandingDeskHtml(
               <span class="landing-count num">${plots.length > 0 ? count : ""}</span>${plots.length > 0 ? landingToolsHtml(view) : ""}
             </div>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
-            ${landingListHtml(plots, view)}
+            ${input.account?.noteHtml ?? ""}
+            ${landingListHtml(plots, view, input.account?.rows)}
+            ${input.account?.afterHtml ?? ""}
           </main>
         </div>
       </div>

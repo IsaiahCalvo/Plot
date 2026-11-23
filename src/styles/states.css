@@ -121,7 +121,11 @@
   }
 
   /* A checkbox: the box answers, wherever on its row the mouse is. */
-  :is(#app, body) .p-check:hover input:not(:checked, :disabled),
+  /* Survey's row check (KAL-810): the line firms to body ink, no fill. */
+  :is(#app, body) .p-check:hover input:not(:checked, :disabled) {
+    border-color: var(--ink-body);
+  }
+
   :is(#app, body) .hand-card-check:hover input:not(:checked, :disabled) {
     border-color: var(--ink-faint);
     background-color: var(--fill-2);
@@ -275,15 +279,16 @@
   color: var(--ink-off);
 }
 
+/* Survey's filled button, off: the panel's fill inside a line (KAL-810). */
 :is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled,
 :is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled:hover {
-  border-color: transparent;
-  background-color: var(--fill);
+  border-color: var(--hairline-mid);
+  background-color: var(--panel);
 }
 
 :is(#app, body) .p-btn:disabled:not(.is-primary, .is-ghost, .is-icon, .is-on, [aria-pressed="true"]):hover,
 :is(#app, body) .pp-btn:disabled:hover {
-  background-color: var(--fill);
+  background-color: transparent;
 }
 
 :is(#app, body) .p-btn.is-ghost:disabled:hover {
@@ -296,8 +301,11 @@
   color: var(--ink-muted);
 }
 
+:is(#app, body) :is(.p-input, .p-select, .pp-input input, .pp-select select):disabled,
 :is(#app, body) :is(.p-input, .p-select, .pp-input input, .pp-select select):disabled:hover {
-  border-color: transparent;
+  /* Survey's field, off: a line edge on the ground, caption grey words. */
+  border-color: var(--hairline-mid);
+  background-color: var(--desk);
 }
 
 /* --------------------------------------------------------------------------
@@ -305,9 +313,10 @@
        A segmented control's chosen item floats on a shadow of its own, which
        hid the ring; it wears both.
    -------------------------------------------------------------------------- */
-/* A select shows keyboard focus the way a text field does: an accent edge. */
+/* A select shows keyboard focus the way a text field does: the caption
+   grey line (KAL-810; never coral on a field, as in Survey). */
 :is(#app, body) select:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--ink-muted);
 }
 
 :is(#app, body) .seg-item:focus-visible,

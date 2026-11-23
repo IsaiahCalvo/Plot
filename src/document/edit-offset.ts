@@ -1,4 +1,5 @@
 import { isLayerLocked } from "./layers.ts";
+import { hasArcs, offsetBulged, signedSideOfBulged, withBulges } from "./polyline-arcs.ts";
 import { distance, MIN_SEGMENT_IN, offsetSegment, projectOnSegment, signedOffset, type Point } from "./geom.ts";
 import { newShapeId } from "./edit-shared.ts";
 import { requireViewportPoint, type Shape } from "./shapes.ts";
@@ -72,6 +73,13 @@ function offsetGeom(shape: Shape, through: Point, distanceIn: number | null): Sh
     if (Math.abs(d) < MIN_SEGMENT_IN) throw new Error("Click off the Wall to set the offset");
     const edge = offsetSegment(g.a, g.b, d);
     return { ...g, a: edge.a, b: edge.b, openings: [] };
+  }
+  if (g.kind === "polyline" && hasArcs(g)) {
+    const signed = signedSideOfBulged(g, through);
+    const d = distanceIn === null ? signed : Math.sign(signed || 1) * distanceIn;
+    if (Math.abs(d) < MIN_SEGMENT_IN) throw new Error("Click off the Polyline to set the offset");
+    const moved = offsetBulged(g, d);
+    return withBulges({ ...g, points: moved.points }, moved.bulges);
   }
   if (g.kind === "polyline") {
     const signed = nearestSide(g.points, g.closed, through);

@@ -1,4 +1,5 @@
 import { REASON_MS, sayAtField } from "./field-guard.ts";
+import { polylineLength } from "../document/polyline-arcs.ts";
 import { planScaleOf } from "../document/pathways.ts";
 import { DASH_PRESETS, dashKeyOf, dashOfKey } from "../document/dash-presets.ts";
 import type { FieldKind } from "./field-kinds.ts";
@@ -553,12 +554,8 @@ function lengthOf(shape: Shape): number | null {
     return Math.hypot(geom.b.xIn - geom.a.xIn, geom.b.yIn - geom.a.yIn);
   }
   if (geom.kind === "polyline" && geom.region !== "hatch") {
-    const pts = geom.closed ? [...geom.points, geom.points[0]!] : geom.points;
-    let total = 0;
-    for (let i = 1; i < pts.length; i += 1) {
-      total += Math.hypot(pts[i]!.xIn - pts[i - 1]!.xIn, pts[i]!.yIn - pts[i - 1]!.yIn);
-    }
-    return total;
+    // Along each arc segment, not across it (polyline-arcs.ts).
+    return polylineLength(geom);
   }
   return null;
 }

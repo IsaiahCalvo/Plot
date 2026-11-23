@@ -356,6 +356,7 @@ import { handLayoutField } from "./hand-gear.ts";
 import { withCustomPages } from "./tables/custom-pages.ts";
 import { isBuildingFloor } from "./floor-label.ts";
 import { replaceTextOn } from "./text-replace.ts";
+import { parseSuiteLink, type SuiteLink } from "./suite-link.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -488,6 +489,8 @@ export type Project = {
   readonly name: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** The Survey Project this job is shared in (KAL-580). Absent: only on this computer. */
+  readonly suite?: SuiteLink;
 };
 
 export type PlotDocument = {
@@ -848,7 +851,7 @@ export type PlotAction =
   /** Any Line, Polyline, Rectangle, Circle or Arc (edit-offset.ts); the old name stays so saved scripts still run. */
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint; readonly distanceIn?: number }
   | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
-  | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly bulges?: readonly number[] }
   | {
       readonly type: "drawPolygon";
       readonly sheetId: string;
@@ -4993,7 +4996,10 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   const parsed: PlotDocument = {
     kind: PLOT_KIND,
     version: PLOT_VERSION,
-    project: { id, name, createdAt, updatedAt },
+    project: (() => {
+      const suite = parseSuiteLink(raw.project.suite);
+      return suite ? { id, name, createdAt, updatedAt, suite } : { id, name, createdAt, updatedAt };
+    })(),
     sections,
     stencil: catalog.stencil,
     deviceDeleteMode: catalog.deviceDeleteMode,

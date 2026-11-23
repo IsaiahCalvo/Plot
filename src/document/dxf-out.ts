@@ -32,7 +32,7 @@ export type DxfAttrib = {
 export type DxfEntity = DxfLook &
   (
     | { readonly kind: "line"; readonly a: DxfPoint; readonly b: DxfPoint }
-    | { readonly kind: "polyline"; readonly points: readonly DxfPoint[]; readonly closed: boolean }
+    | { readonly kind: "polyline"; readonly points: readonly DxfPoint[]; readonly closed: boolean; /** One per point, DXF's sign (counterclockwise, y up). */ readonly bulges?: readonly number[] }
     | { readonly kind: "circle"; readonly center: DxfPoint; readonly r: number }
     | { readonly kind: "arc"; readonly center: DxfPoint; readonly r: number; readonly startDeg: number; readonly endDeg: number }
     | { readonly kind: "text"; readonly at: DxfPoint; readonly height: number; readonly text: string; readonly rotDeg?: number; readonly align?: "left" | "center" | "middle" }
@@ -270,7 +270,11 @@ function writeEntity(o: Out, e: DxfEntity, owner: string): void {
       head(o, "LWPOLYLINE", e, owner, "AcDbPolyline");
       o.i(90, e.points.length);
       o.i(70, e.closed ? 1 : 0);
-      for (const pt of e.points) o.p(10, pt, false);
+      e.points.forEach((pt, i) => {
+        o.p(10, pt, false);
+        const bulge = e.bulges?.[i] ?? 0;
+        if (bulge !== 0) o.f(42, bulge);
+      });
       return;
     case "circle":
       head(o, "CIRCLE", e, owner, "AcDbCircle");

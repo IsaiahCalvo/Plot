@@ -28,6 +28,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
+import type { PlotShareFacts } from "./plot-share.ts";
 import { PATCHING_TITLE, patchingExcelIdsOf, patchingTableOf, patchingXlsxPathFor, snapshotPatching, type PatchingCopyRow } from "./patching.ts";
 import { excelHoldsEdits, workbookRows } from "./patching-sidecar.ts";
 import { writeXlsxSheet } from "./xlsx.ts";
@@ -412,6 +413,8 @@ export type PlotListing = {
   damage: string | null;
   /** The newest backup that opens, when the file itself does not. */
   backup: BackupInfo | null;
+  /** What Survey's job list needs (KAL-580); absent when the file does not open. */
+  share?: PlotShareFacts;
 };
 
 /** A listing is only read again when the file's time or size moved. */
@@ -431,8 +434,16 @@ export function inspectPlot(filePath: string): PlotListing {
   }
   let listing: PlotListing;
   try {
-    const document = parsePlot(readFileSync(filePath, "utf8"));
-    listing = { modifiedAt: stat.mtime.toISOString(), projectName: document.project.name, damage: null, backup: null };
+    const text = readFileSync(filePath, "utf8");
+    const document = parsePlot(text);
+    const share: PlotShareFacts = {
+      projectId: document.project.id,
+      suite: document.project.suite ?? null,
+      sheets: document.sections.reduce((count, section) => count + section.sheets.length, 0),
+      devices: document.devices.length,
+      revision: revisionOf(text),
+    };
+    listing = { modifiedAt: stat.mtime.toISOString(), projectName: document.project.name, damage: null, backup: null, share };
   } catch (error) {
     const name = path.basename(filePath);
     const backup = latestGoodBackup(filePath);

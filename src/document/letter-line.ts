@@ -1,4 +1,5 @@
 import { regularWidthIn } from "./print-text.ts";
+import { polylinePath } from "./polyline-arcs.ts";
 import type { Point, Shape } from "./shapes.ts";
 
 /**
@@ -39,7 +40,7 @@ export function cleanLetters(value: unknown): string {
 export function letterPath(shape: Shape): { points: readonly Point[]; closed: boolean } | null {
   const geom = shape.geom;
   if (geom.kind === "line") return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false };
-  if (geom.kind === "polyline" && geom.region !== "hatch") return { points: geom.points, closed: geom.closed === true };
+  if (geom.kind === "polyline" && geom.region !== "hatch") return { points: polylinePath(geom), closed: geom.closed === true };
   return null;
 }
 
