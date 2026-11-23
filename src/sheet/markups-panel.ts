@@ -68,6 +68,29 @@ function detailOf(shape: Shape): string {
   return said.replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
+/** Everything a Shape says, whole, for the Excel file (the list cuts it short to fit). */
+function fullText(shape: Shape): string {
+  const geom = shape.geom as { text?: unknown; name?: unknown };
+  const said = typeof geom.text === "string" ? geom.text : typeof geom.name === "string" ? geom.name : "";
+  return said.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Every markup in the job, Page by Page, as rows for Excel: Okular's Reviews
+ * list, which shows a file's markups grouped by page, and Bluebeam's Markups
+ * summary. A reviewer can sort it, add a column for answers, and send it on.
+ */
+export function markupsSummaryRows(document: PlotDocument): string[][] {
+  const layers = new Map(document.layers.map((layer) => [layer.id, layer.name]));
+  const rows: string[][] = [["Page", "Type", "Says", "Layer", "Color"]];
+  for (const sheet of document.sections.flatMap((section) => section.sheets)) {
+    for (const shape of sheet.shapes) {
+      rows.push([sheet.name, kindOf(shape).word, fullText(shape), layers.get(shape.layerId) ?? "", shape.stroke.color]);
+    }
+  }
+  return rows;
+}
+
 /** When each Shape first appears in this session's history; "Earlier" when it was already there. */
 function addedTimes(sheet: Sheet): Map<string, string> {
   const steps = (historyFacts.peek()?.timeline() ?? []).filter((entry) => entry.offset <= 0);
@@ -116,6 +139,11 @@ function strayHtml(document: PlotDocument, sheet: Sheet, strays: readonly Stray[
     </div>`;
 }
 
+function exportButton(document: PlotDocument): string {
+  const any = document.sections.some((section) => section.sheets.some((sheet) => sheet.shapes.length > 0));
+  return `<button type="button" class="p-btn ml-export" data-export-markups title="Save the markups on every Page as an Excel file"${any ? "" : " disabled"}>${icon("fileDown", 14)}<span>Export .xlsx</span></button>`;
+}
+
 export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sheet | null }): string {
   if (!input.sheet) return `<p class="empty-line">Open a Page to see its markups.</p>`;
   const sheet = input.sheet;
@@ -140,7 +168,7 @@ export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sh
       <span class="pp-select"><select data-markup-group-pick aria-label="Type">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
     </div>
     ${strayHtml(input.document, sheet, strays)}
-    <p class="ml-count" data-markup-count></p>
+    <div class="ml-foot"><p class="ml-count" data-markup-count></p>${exportButton(input.document)}</div>
     ${sheet.shapes.length ? `<ol class="ml-list">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Page yet.</p>`}
   </div>`;
 }
