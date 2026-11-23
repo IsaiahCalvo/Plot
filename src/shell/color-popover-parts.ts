@@ -75,3 +75,45 @@ export function alphaKey(key: string, opacity: number, big: boolean): number | n
   if (key === "End") return 1;
   return null;
 }
+
+/*
+ * Survey's color grid (CompactColorPicker.jsx, KAL-792): six rows of one
+ * lightness each, one column per hue at a flat 85% saturation, and a grey
+ * column on the right on its own ramp, so it reaches real white and near-black.
+ */
+const GRID_COLUMNS = 8;
+const GRID_LIGHTNESS = [88, 72, 56, 44, 32, 20] as const;
+const GRID_GREY_LIGHTNESS = [100, 80, 60, 45, 25, 8] as const;
+const GRID_SATURATION = 85;
+
+const hexPair = (channel: number): string => Math.round(Math.min(255, Math.max(0, channel))).toString(16).padStart(2, "0");
+
+/** HSL (degrees, percent, percent) as "#rrggbb". */
+export function hslToHex(h: number, s: number, l: number): string {
+  const sat = s / 100;
+  const light = l / 100;
+  const c = (1 - Math.abs(2 * light - 1)) * sat;
+  const hp = (((h % 360) + 360) % 360) / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  const [r, g, b] = hp < 1 ? [c, x, 0] : hp < 2 ? [x, c, 0] : hp < 3 ? [0, c, x] : hp < 4 ? [0, x, c] : hp < 5 ? [x, 0, c] : [c, 0, x];
+  const m = light - c / 2;
+  return `#${hexPair((r + m) * 255)}${hexPair((g + m) * 255)}${hexPair((b + m) * 255)}`;
+}
+
+/** The grid's 48 colors, row by row. */
+export function gridColors(): string[] {
+  const hues = GRID_COLUMNS - 1;
+  return GRID_LIGHTNESS.flatMap((lightness, row) => [
+    ...Array.from({ length: hues }, (_, column) => hslToHex(Math.round((column * 360) / hues), GRID_SATURATION, lightness)),
+    hslToHex(0, 0, GRID_GREY_LIGHTNESS[row]!),
+  ]);
+}
+
+export type ColorView = "grid" | "spectrum";
+
+/** Survey's two views, as a small two-button switch: the grid, or the square and hue bar. */
+export function viewSwitchHtml(view: ColorView): string {
+  const tab = (id: ColorView, label: string, glyph: "layoutGrid" | "sparkle") =>
+    `<button type="button" role="tab" class="cp-view-tab" data-cp-view="${id}" aria-selected="${view === id}" aria-label="${label}" title="${label}">${icon(glyph, 12)}</button>`;
+  return `<div class="cp-views" role="tablist" aria-label="Color view">${tab("grid", "Preset colors", "layoutGrid")}${tab("spectrum", "Color spectrum", "sparkle")}</div>`;
+}

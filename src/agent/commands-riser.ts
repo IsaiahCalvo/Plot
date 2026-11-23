@@ -47,7 +47,7 @@ export function riserView(document: PlotDocument) {
     buildings: model.buildings,
     closets: model.closets.map((info) => ({ closet: name(info.closet.id), floor: info.closet.buildingFloor, main: info.main, headEnd: info.headEnd, left: cablesText(document, info.bundles.left), right: cablesText(document, info.bundles.right) })),
     backbones: plan.backbones.map((backbone) => ({ backbone: backboneName(document, backbone), id: backbone.id, from: name(backbone.fromClosetId), to: name(backbone.toClosetId), cables: cablesText(document, backbone.cables), ...(backbone.existing ? { existing: true } : {}) })),
-    groups: model.groups.map((group) => ({ label: group.label, closet: name(group.closetId), floor: group.floor, system: group.system, side: group.side, cables: group.cableText, devices: group.deviceIds.map((id) => tags.get(id) ?? id) })),
+    groups: model.groups.map((group) => ({ label: group.label, closet: name(group.closetId), floor: group.floor, system: group.system, side: group.side, cables: group.cableText, devices: group.deviceIds.map((id) => tags.get(id) ?? id), ...(group.doorBranches ? { doorBranches: group.doorBranches.map((branch) => ({ label: `${branch.head} ${branch.tags}`, cables: branch.codeText, devices: branch.deviceIds.map((id) => tags.get(id) ?? id) })) } : {}) })),
   };
 }
 

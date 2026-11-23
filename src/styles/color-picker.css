@@ -11,6 +11,64 @@
   padding: var(--sp-3);
 }
 
+/* The head: the field's name, and Survey's switch between the grid and the spectrum. */
+.fs-color-pop .cp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.fs-color-pop .cp-views {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  height: 24px;
+  padding: 2px;
+  border-radius: var(--r-control);
+  background: var(--fill);
+}
+
+.fs-color-pop .cp-view-tab {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+.fs-color-pop .cp-view-tab:hover {
+  color: var(--ink);
+}
+
+.fs-color-pop .cp-view-tab[aria-selected="true"] {
+  background: var(--chrome);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--hairline-mid);
+}
+
+.fs-color-pop .cp-view-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The grid and the spectrum take the same room, so the card never jumps. */
+.fs-color-pop .cp-view[data-view="grid"] .fs-picker,
+.fs-color-pop .cp-view[data-view="spectrum"] .cp-grid {
+  display: none;
+}
+
+.fs-color-pop .sw-group.cp-grid {
+  row-gap: calc((148px - 6 * var(--sw-size)) / 5);
+}
+
 .fs-color-pop .fs-pop-head {
   margin: 0;
   font-size: var(--text-sm);
@@ -27,9 +85,11 @@
   text-transform: uppercase;
 }
 
+/* Eight to a row, as Survey's picker (KAL-792): the drafting, recent and
+   grid swatches all stand in the same eight columns. */
 .fs-color-pop .sw-group {
   --sw-size: 20px;
-  grid-template-columns: repeat(6, var(--sw-size));
+  grid-template-columns: repeat(8, var(--sw-size));
   justify-content: space-between;
   row-gap: var(--sp-2);
   padding: 0 var(--sp-05);
