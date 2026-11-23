@@ -367,6 +367,26 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | A rain hood on an outdoor TD53 that also gets the angle mount? | Beaufort buys 4 angle mounts and no hood on 4 exterior doors. Good Counsel 94 buys 2 angle mounts and 1 hood. Berje 136 buys a hood on each outdoor intercom (and conduit mounts). Default kept: the hood stays on an outdoor intercom beside the angle mount. |
 | A card box on a job of intercoms alone? | Clifton 35 (two TD33s) buys one ACC-EV3-1; Beaufort, Good Counsel 94 and Precision Textiles 91 (intercoms alone) buy none. Default: no box without an AD reader. |
 
+## Settled 2026-11-23 (KAL-612 fixes 30, blind test set 2 job 05: Eastern Regional HS paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A typed Model that only runs on past the row's part number in the same word | **Changed: buys the typed model** (CSD2X2VR stays CSD2X2VR, not the row's CSD2X2VRU) | EDC buys the CSD2X2VR at Eastern (calculator "eastern_RHS_Nyquist Calc Update March 2025") and the CSD2X2VRU at Schroth (hub job 99). Only a suffix after a dash keeps the row's fuller SKU (CD63 typed on CD63-512E-HW). |
+| A cable given a switch but no port | **Changed: Land all lands it on that switch's next free port** | Eastern's IP speakers moved to a second switch were left with no port, Land all said nothing waited, and Issue failed "Not landed" (gap B2). |
+| NQ-S1810WBC IP wall speaker with clock | **Added as a library part `bogen-nq-s1810wbc`**; swap-part rewrites the note's PoE class and watts | Bogen's spec sheet (2024-08): "PoE Class 3 - IEEE 802.3af compliant". Eastern's calculator buys 211 (C4000 sheet). |
+| 10U wall cabinet for a head end or amplifier in the owner's existing rack (`closet wall --rack existing`) | **Changed: none bought; the head end takes one rack shelf, not two** | Eastern's calculator: MA-EWR-10-17SD 0; the System Surveyor layout puts the head end in the school's own closet. New Hanover (107) and Linwood (112) put their head ends in the existing rack and buy no cabinet. Amity (blind 04) has no existing rack and buys one. |
+| PBX integration service and 3-year updates | **Changed: one NQ-C4000PBXI and one NQ-C4SWUP3YR (bundle tier) per C4000 bundle** unless typed | PBXI: Eastern, Amity, New Hanover and Lavallette buy it; Linwood does not. Updates: Eastern, Amity ("3-Year Extended System Software Updates - Bundle-1", solution summary 5.27.25), Linwood and Lavallette buy them; New Hanover does not. Each is the majority. |
+| Admin phone, UPS and shelf for an amplifier closet | **Added: a closet with new NQ-A amplifiers and no head end buys one NQ-T1100, one LENSUPS1500 and one LENSSHELF1** | Eastern's calculator buys five of each for the five amplifier areas of the layout (p.1: gray, navy, green, blue, pink). A Nyquist phone homed there, a typed NQ-T1100, or a UPS added on that wall wins. |
+| Amplifier sizing | **Added: `closet amps`, read only** | Bogen NQ-A G2 manual: at 70 V the amplifier runs bridged only (2 x 120, 240 or 600 W); 4 x 60, 120 or 300 W is for 25 V; "The combined total power of each speaker tap must not exceed 80% of the rated amplifier power". |
+
+### Owner's call (fixes 30)
+
+| Question | Evidence both ways |
+| --- | --- |
+| The head end's TL-SG1016PE, HT813 and DDU250 when the head end sits on the owner's network and the job has IP speakers | Eastern's calculator buys none of them (TL-SG1016PE has no row; HT813 0, DDU250 0) and buys the PBX service; its 211 IP speakers ride the school's PoE network. HT813 bought: New Hanover (107), Lavallette (131), Ladacin (99); not bought: Linwood (112), Amity (SIP, set to 0). DDU250 bought: Linwood, New Hanover; not: Amity, Eastern, Ladacin, Lavallette. Plot drops all three only when the head end's closet is `--network others` and the job has IP speakers (Eastern's case); every analog job keeps them as before. Linwood drops its switch without IP speakers; that stays a hand edit. |
+| One NQ-A4120-G2 per area at 200 to 218 W (EDC p.1) against the 80% rule | EDC's p.1 puts one A4120 on each area (gray 200 W, navy 142 W, green 216 W, pink 208 W, blue 218 W plus a 74 W A4060). At 70 V each area fits when its zones split over the amplifier's two bridged channels (192 W each at 80%); one area on one channel would pass 80%. `closet amps` packs by channel, so it may suggest more amplifiers than EDC where one zone carries a whole area. |
+| A 70 V zone on a single channel of a four-channel NQ-A G2 | Bogen's manual runs 70 V bridged only, so `closet amps` gives each 70 V zone a bridged channel. New Hanover (107) runs three zones on one amplifier, one bridged and two single, and Plot still prints that plan when the amplifier lists three zones. |
+
 ## Settled 2026-11-23 (KAL-612 fixes 29, blind test set 2: Lehmann School and Drinq Linq)
 
 | Rule | Call | Why |

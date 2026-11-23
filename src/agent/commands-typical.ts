@@ -587,7 +587,8 @@ export const TYPICAL_COMMANDS: Command[] = [
         // Notes that name the old model leave with it: a TD33 swapped for a TD53 kept "TD33 install guide p.11, pigtail
         // colors" and "Verkada TD33 on PoE, 11.5 W" (South River trailer, hub job 116 gap 1). With --from, the source
         // Typical's own notes on the new model take their place; renaming in place would print the old guide's pages.
-        const notes = notesAfterSwap(typical.notes, was, now, stem, from ? library.typicals.find((item) => typicalCode(item).toUpperCase() === from.split(":")[0]!.trim().toUpperCase())?.notes ?? [] : []);
+        const swapped = notesAfterSwap(typical.notes, was, now, stem, from ? library.typicals.find((item) => typicalCode(item).toUpperCase() === from.split(":")[0]!.trim().toUpperCase())?.notes ?? [] : []);
+        const notes = poeNotesAfterSwap(swapped ?? typical.notes, drawn.poe, chosen.poe) ?? swapped;
         const patch = { ...heading, ...(notes ? { notes } : {}) };
         return Object.keys(patch).length ? [swap, { type: "editTypical", typicalId: typical.id, patch }] : [swap];
       });
@@ -694,6 +695,17 @@ export function notesAfterSwap(notes: readonly string[], was: string, now: strin
     if (!placed) { out.push(...brought); placed = true; }
   }
   return out;
+}
+
+/**
+ * A note that gives the old part's PoE class and watts ("802.3af PoE (Class 0, 12.95 W)") gives the new part's: V21's
+ * Algo 8180 note stayed on an NQ-S1810WBC, a Class 3 speaker (blind test set 2, job 05 bug B3). Null when nothing changes.
+ */
+export function poeNotesAfterSwap(notes: readonly string[], was: PartSpec["poe"], now: PartSpec["poe"]): string[] | null {
+  if (!was || !now || (was.class === now.class && was.watts === now.watts)) return null;
+  const said = new RegExp(`Class ${was.class}, ${String(was.watts).replace(".", "\\.")} W`, "g");
+  const out = notes.map((line) => line.replace(said, `Class ${now.class}, ${now.watts} W`));
+  return out.some((line, at) => line !== notes[at]) ? out : null;
 }
 
 /** The wiring part a swap names: its key number ("1"), its id ("CAM") or a word of its model ("CB53-E"). */
