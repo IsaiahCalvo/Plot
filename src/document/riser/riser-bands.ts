@@ -1,7 +1,7 @@
 import { closetOwnLabel, sameBuilding } from "../closets.ts";
 import { BACKBONE_LANE_GAP, U } from "./riser-geom.ts";
 import { textWidth, wrapHead, wrapLabel } from "./riser-items.ts";
-import type { RiserClosetInfo, RiserGroup, RiserModel, DirectRun } from "./riser-model.ts";
+import type { DoorBranch, RiserClosetInfo, RiserGroup, RiserModel, DirectRun } from "./riser-model.ts";
 
 /**
  * Floor bands, Schneider's anatomy, in u (riser-geom.ts). A band per floor,
@@ -26,7 +26,14 @@ export type ColumnGeom = {
   readonly end: number;
 };
 
-export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly string[]; readonly h: number };
+export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly string[]; readonly h: number; /** A field panel's door branches, drawn under its words. */ readonly subs?: readonly SubRow[] };
+/** A door branch off a field panel's branch: its words, and how far under the panel's branch it runs (u). */
+export type SubRow = { readonly branch: DoorBranch; readonly lines: readonly string[]; readonly off: number };
+
+/** How far a door branch's words stand in from its panel's (u). */
+export const SUB_INDENT = 26;
+/** From a line of words to the door branch under it: room for the branch's cable code over its line (u). */
+export const SUB_DROP = 13;
 /** `direct`: gear a non-data run lands on (the LENS cabinet, the amplifier), fed straight off the closet's feed, not from the patch panel. */
 export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number; readonly direct?: DirectRun; /** Gear from his own layout: a box with words, no runs. */ readonly hand?: true };
 export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number; readonly headsBelow?: true; /** Columns the head-end gear stands in (headColumns); absent: one. */ readonly headCols?: number };
@@ -317,7 +324,15 @@ function rows(groups: readonly RiserGroup[], widthUnits: number): GroupRow[] {
     const lines = group.words
       ? group.words.split("\n").flatMap((line) => (line.trim() ? wrapLabel(line.trim(), width, U.textPt) : []))
       : [...wrapHead(group.head, width, U.textPt), ...wrapLabel(group.tags, width, U.textPt)];
-    return { group, lines, h: lines.length * U.linePitch + U.rowGap };
+    // Each door branch starts under the words before it, its own words stood in from the panel's.
+    let last = (lines.length - 1) * U.linePitch;
+    const subs = (group.doorBranches ?? []).map((branch): SubRow => {
+      const words = [...wrapHead(branch.head, width - SUB_INDENT / 72, U.textPt), ...wrapLabel(branch.tags, width - SUB_INDENT / 72, U.textPt)];
+      const off = last + SUB_DROP;
+      last = off + (words.length - 1) * U.linePitch;
+      return { branch, lines: words, off };
+    });
+    return { group, lines, h: last + U.linePitch + U.rowGap, ...(subs.length > 0 ? { subs } : {}) };
   });
 }
 

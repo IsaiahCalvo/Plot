@@ -238,6 +238,9 @@ const rfiColumns = (w: number) => [
 /** One run of the Pending RFI Log: rows `from` to `to` in a column at x, its title's line at y. */
 export type RfiChunk = { readonly page: number; readonly x: number; readonly y: number; readonly w: number; readonly from: number; readonly to: number };
 
+/** More height for an RFI row whose words wrap, so its last line stands clear of the rule under it (inches). */
+export const RFI_WRAP_PAD = 0.06;
+
 /** How far down a page the log may run: clear of the frame and of the hint line at its foot. */
 const RFI_FOOT = 0.4;
 /** Room between the log and its next column: no delta sits between them, as one does between list tables. */
@@ -261,7 +264,10 @@ export function rfiLayout(given: DrawingList, w: number, h: number, pages: numbe
   const step = lineIn(pt, 1.2);
   const heightsAt = (colW: number): number[] => {
     const columns = rfiColumns(colW);
-    return rows.map((row) => rowH + (Math.max(1, ...row.map((value, i) => wrap(value, columns[i]!.w - PAD * 2, pt, false).length)) - 1) * step);
+    return rows.map((row) => {
+      const most = Math.max(1, ...row.map((value, i) => wrap(value, columns[i]!.w - PAD * 2, pt, false).length));
+      return rowH + (most - 1) * step + (most > 1 ? RFI_WRAP_PAD : 0);
+    });
   };
   const chunks: RfiChunk[] = [];
   let page = at;
@@ -297,7 +303,7 @@ function rfiItems(out: FrontItem[], list: DrawingList, chunk: RfiChunk, x0: numb
   const rowH = SIZES[0]!.rowH;
   const x = x0 + chunk.x;
   out.push(text(x, chunk.y + 0.5 - CAPTION_UP, first ? "Pending RFI Log" : "Pending RFI Log (continued)", pt, true));
-  table(out, { x, y: chunk.y + 0.5, columns: rfiColumns(chunk.w), rows: rfiRows(list).slice(chunk.from, chunk.to), sizePt: pt, rowH, headH: rowH * 2 });
+  table(out, { x, y: chunk.y + 0.5, columns: rfiColumns(chunk.w), rows: rfiRows(list).slice(chunk.from, chunk.to), sizePt: pt, rowH, headH: rowH * 2, wrapPad: RFI_WRAP_PAD });
 }
 
 function rfiRows(list: DrawingList): string[][] {

@@ -119,7 +119,12 @@ export type Column = { readonly label: string; readonly w: number; readonly alig
  * A ruled table: a header row and one row per entry, cells clipped to their
  * column, a box around every cell. Returns the y under the last row.
  */
-export function table(out: FrontItem[], input: { x: number; y: number; columns: readonly Column[]; rows: readonly (readonly string[])[]; sizePt: number; rowH: number; headH?: number }): number {
+/**
+ * `wrapPad`: more height (inches) for a body row whose words wrap, its words centered from cap top to descender, so the
+ * last line stands as clear of the rule under it as the first does of the rule over it (the Pending RFI Log, blind test 01 round 5, bug 2). Without it a wrapped row's last
+ * line sits on that rule.
+ */
+export function table(out: FrontItem[], input: { x: number; y: number; columns: readonly Column[]; rows: readonly (readonly string[])[]; sizePt: number; rowH: number; headH?: number; wrapPad?: number }): number {
   const { x, columns, sizePt, rowH } = input;
   const headH = input.headH ?? rowH;
   const pad = 0.08;
@@ -129,12 +134,14 @@ export function table(out: FrontItem[], input: { x: number; y: number; columns: 
     const lines = columns.map((column, index) => wrap(values[index] ?? "", column.w - pad * 2, sizePt, bold));
     const most = Math.max(1, ...lines.map((cell) => cell.length));
     const step = lineIn(sizePt, 1.2);
-    const h = Math.max(minH, minH + (most - 1) * step);
+    const h = Math.max(minH, minH + (most - 1) * step) + (most > 1 && !header ? input.wrapPad ?? 0 : 0);
     let left = x;
     columns.forEach((column, index) => {
       out.push({ kind: "box", x: left, y, w: column.w, h });
       const cell = lines[index]!;
-      const top = y + h / 2 - ((cell.length - 1) * step) / 2 + (sizePt / 72) * 0.35;
+      // A padded wrapped row centers its words from cap top to descender, so its last line clears the rule as its first does.
+      const lift = most > 1 && !header && input.wrapPad ? 0.255 : 0.35;
+      const top = y + h / 2 - ((cell.length - 1) * step) / 2 + (sizePt / 72) * lift;
       cell.forEach((value, line) => {
         const base = top + line * step;
         // Header words sit centered over every column, as SE-011's Revision Log and Drawing List set them.

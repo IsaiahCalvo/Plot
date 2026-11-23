@@ -1,6 +1,6 @@
 import { floorAbove, floorBelow } from "../floor-label.ts";
 import { sameBuilding } from "../closets.ts";
-import { FEED_EDGE_U, FEED_TICK_U, widthU } from "./riser-bands.ts";
+import { FEED_EDGE_U, FEED_TICK_U, SUB_INDENT, widthU } from "./riser-bands.ts";
 import { codeLabel } from "./riser-box.ts";
 import { drawBackbones, WIRELESS_DASH, type EdgeNote } from "./riser-draw-backbones.ts";
 import type { BuildingPage, DrawInput, Placed, PlacedRow } from "./riser-draw.ts";
@@ -147,7 +147,32 @@ function branchItems(input: DrawInput, page: BuildingPage, trunk: Trunk, row: Pl
   // A tick marks a cable; a radio link carries none, so its branch only says which it is.
   if (!row.group.wireless) out.push({ kind: "tick", cx: u.x(tickX), cy: u.x(row.y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
   out.push(...codeLabel(u, tickX, row.y, row.group.codeText, row.side, trace));
+  out.push(...subBranchItems(u, row, start, dx, dy, trace));
   return out;
+}
+
+/** Where a door branch leaves its panel's branch: just short of the panel's slash (u). */
+const SUB_TEE = 4;
+/** A door branch's tick, in from where it turns off its panel's branch (u). */
+const SUB_TICK = 11;
+
+/**
+ * A field panel's doors (blind test 01 round 5, bug 1): each runs down off the panel's branch, short of its slash, and
+ * out to its own slash and words, with its own tick and cable code, as a branch off a trunk does.
+ */
+function subBranchItems(u: Units, row: PlacedRow, start: number, dx: number, dy: number, trace: RiserTrace): RiserItem[] {
+  const s = row.side === "left" ? -1 : 1;
+  const tee = start - s * SUB_TEE;
+  return (row.subs ?? []).flatMap((sub) => {
+    const y = row.y + sub.off + dy;
+    const end = start + s * SUB_INDENT;
+    return [
+      roundedPath([[u.x(tee), u.x(row.y)], [u.x(tee), u.x(y)], [u.x(end), u.x(y)]], u.x(U.bend / 2), u.pt(U.lineW), trace),
+      slash(u, end, y, trace),
+      { kind: "tick", cx: u.x(tee + s * SUB_TICK), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace } as RiserItem,
+      ...codeLabel(u, tee + s * SUB_TICK, y, sub.branch.codeText, row.side, trace),
+    ];
+  });
 }
 
 function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Placed, all: readonly Trunk[] = [trunk]): RiserItem[] {

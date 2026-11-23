@@ -360,6 +360,23 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   padding: 0 var(--sp-25) var(--sp-25);
 }
 
+/* The count, and the button that saves every Page's markups to Excel beside it. */
+.ml-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1);
+}
+
+.ml-foot .ml-count {
+  flex: 1;
+  min-width: 0;
+}
+
+.ml-export {
+  flex: none;
+}
+
 .ml-filter {
   position: sticky;
   top: 0;

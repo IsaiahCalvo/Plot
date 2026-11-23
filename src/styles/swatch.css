@@ -72,9 +72,9 @@
   outline-offset: 5px;
 }
 
-/* The popover's rows: six to a row across its width. */
+/* The popover's rows: eight to a row across its width, as Survey's picker (KAL-792). */
 .fs-color-pop .sw-group {
-  grid-template-columns: repeat(6, var(--sw-size));
+  grid-template-columns: repeat(8, var(--sw-size));
 }
 
 @media (prefers-reduced-motion: reduce) {

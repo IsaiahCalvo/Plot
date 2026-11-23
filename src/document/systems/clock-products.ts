@@ -20,6 +20,8 @@ export const CLOCK_PRODUCTS: readonly SystemProduct[] = [
   { id: "sbp25", system: "clock", maker: "Sapling", model: "SBP 3100, 2.5 in", description: "IP Digital Clock, 2.5 in, PoE Class 2", poeW: 7, source: "Sapling SBP spec V2.0" },
   { id: "sbp4", system: "clock", maker: "Sapling", model: "SBP 3100, 4 in", description: "IP Digital Clock, 4 in, PoE Class 3", poeW: 15.4, source: "Sapling SBP spec V2.0" },
   { id: "scb", system: "clock", maker: "Sapling", model: "SCB-100-000-1A", description: "2-Wire Converter Box, 3 Runs, 5.5 A at ±24 VDC", rating: 5.5, source: "Sapling Converter Box spec V2.4" },
+  // EDC's bell controller: the sale names Sapling but no model (Amity paging quote 2025-05-27; bell-controller.ts).
+  { id: "lensbellwm", system: "clock", maker: "Sapling", model: "LENSBELLWM", description: "Wall Mount Bell Controller", source: "Amity paging quote 2025-05-27 (\"ASAPLING Wall Mount Bell Controller\"); EDC's Amity PAGING Bethany p3" },
   { id: "sam12", system: "clock", maker: "Sapling", model: "SAM 12 in (2-Wire)", description: "Wired Analog Clock, 2-Wire Digital", steadyA: 0.05, estimate: "SAM clock draw is not published here; Plot counts 0.05 A until Sapling's calculator gives the real figure", source: "Sapling SAM spec V4.5" },
 ];
 

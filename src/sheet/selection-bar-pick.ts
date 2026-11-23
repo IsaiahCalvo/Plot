@@ -111,6 +111,50 @@ export function anchorBox(nodes: readonly Element[], view: Box): Box | null {
 
 const overlaps = (a: Box, b: Box): boolean => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
 
+export function planPickElements(desk: Element): Element[] {
+  return [...desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected, [data-shape-handles] > .handle-layer, [data-resize-layer] > *")];
+}
+
+/** Reuse the preferred spot if it is clear, else try the free strips beside the pick. */
+export function unobstructedBarSpot(
+  preferred: { left: number; top: number }, view: Box, protectedBoxes: readonly Box[], w: number, h: number, gap: number,
+): { left: number; top: number } | null {
+  const minX = view.left + gap, maxX = view.right - gap - w;
+  const minY = view.top + gap, maxY = view.bottom - gap - h;
+  if (minX > maxX || minY > maxY) return null;
+  const pads = protectedBoxes
+    .filter((r) => r.right >= view.left && r.left <= view.right && r.bottom >= view.top && r.top <= view.bottom)
+    .map((r) => ({ left: r.left - gap, right: r.right + gap, top: r.top - gap, bottom: r.bottom + gap }));
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+  const x = clamp(preferred.left, minX, maxX), y = clamp(preferred.top, minY, maxY);
+  const clear = (left: number, top: number) => !pads.some((r) => overlaps({ left, top, right: left + w, bottom: top + h }, r));
+  if (clear(x, y)) return { left: x, top: y };
+  // In each horizontal strip, the closest legal x is either the preferred x
+  // or flush with an obstacle. Merge occupied intervals as we walk across.
+  const tops = new Set([y, minY, maxY, ...pads.flatMap((r) => [r.top - h, r.bottom])]);
+  const byLeft = [...pads].sort((a, b) => a.left - b.left);
+  let best: { left: number; top: number } | null = null;
+  let distance = Infinity;
+  for (const top of tops) {
+    if (top < minY || top > maxY || (top - y) ** 2 >= distance) continue;
+    let start = minX;
+    const consider = (end: number) => {
+      if (start > end) return;
+      const left = clamp(x, start, end);
+      const score = (left - x) ** 2 + (top - y) ** 2;
+      if (score < distance) { best = { left, top }; distance = score; }
+    };
+    for (const r of byLeft) {
+      if (r.top >= top + h || r.bottom <= top || r.right < start) continue;
+      consider(Math.min(maxX, r.left - w));
+      start = Math.max(start, r.right);
+      if (start > maxX) break;
+    }
+    consider(maxX);
+  }
+  return best;
+}
+
 /** How far from the pick, in screen pixels, the bar may move to find clear paper. */
 const BAR_REACH_PX = 160;
 

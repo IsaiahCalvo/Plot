@@ -4,7 +4,7 @@ import { findGear, FLOOR_RACKS, GEAR, PORTS_PER_PANEL, RACK_BY_CHOICE, RACKS, po
 import type { Closet } from "./closets.ts";
 import { rackSpare, switchCount } from "../gear-model/rules.ts";
 import { applyEdits, type GearItem, type Landing } from "./gear.ts";
-import type { ModelPick, SlotEdit } from "./gear-overrides.ts";
+import { addedBoxes, type ModelPick, type SlotEdit } from "./gear-overrides.ts";
 import { addedItems, editBox, insertInRack } from "./gear-edit.ts";
 
 /**
@@ -106,7 +106,10 @@ export function rackFor(input: RackInput): RackOut | null {
   const cabling = input.cablingByOthers === true;
   // A small site on the owner's network (a LENS head end and its PoE button) lands its few drops in the owner's own rack:
   // no rack or patch panel of EDC's (Great Meadows, hub job 163 gap 5: a VPM-4 and a 24-port panel per school for two drops).
-  const ownersSmall = others && (input.choice ?? "auto") === "auto" && total <= 4 && !input.fiber && !input.nvr && !(input.edits && input.edits.size > 0);
+  // A box he added on the wall beside the rack (the paging head end's second LENSUPS1500, `gear add UPSE`) changes
+  // nothing in the owner's rack: Amity (blind test 04 round 5 gap 6) still buys no patch panel or cable manager, and
+  // EDC's answer lists none (PAGING Bethany p3). It turned PP-1 and HCM-1 EDC's.
+  const ownersSmall = others && (input.choice ?? "auto") === "auto" && total <= 4 && !input.fiber && !input.nvr && !rackEdited(input.edits);
   const panelsTheirs = cabling || input.ownersPanels === true || ownersSmall;
   const make = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).
@@ -137,7 +140,7 @@ export function rackFor(input: RackInput): RackOut | null {
   // switch for four cameras, where Plot drew a 12U rack with a 2000 VA UPS).
   // His 4-space pick on a one-switch closet is the same small fill: the switch and its panel, no manager, PDU or UPS
   // (Red Bank Marine Park, hub job 166 gap 3: Plot filled 7U and warned the 4U rack was too small).
-  const small = (((input.choice ?? "auto") === "auto" && total <= 4 && switches[0]?.id === GEAR.SW8!.id) || input.choice === "4" || input.choice === "3") && switches.length === 1 && !input.fiber && !input.nvr && !(input.edits && input.edits.size > 0);
+  const small = (((input.choice ?? "auto") === "auto" && total <= 4 && switches[0]?.id === GEAR.SW8!.id) || input.choice === "4" || input.choice === "3") && switches.length === 1 && !input.fiber && !input.nvr && !rackEdited(input.edits);
   // Top to bottom.
   const top: GearItem[] = [];
   if (input.fiber) top.push(make(GEAR.FE!, "fe", "FE-1", cabling));
@@ -187,4 +190,11 @@ export function rackFor(input: RackInput): RackOut | null {
   const onWall = !FLOOR_RACKS.has(frameEq.id);
   const frame = editBox(plotFrame, edits?.get("rack"), onWall).item ?? plotFrame;
   return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}) };
+}
+
+/** Whether he changed the rack itself: any edit but a box he added on the wall (one with no rack units). */
+function rackEdited(edits: ReadonlyMap<string, SlotEdit> | undefined): boolean {
+  if (!edits || edits.size === 0) return false;
+  const onWall = new Set(addedBoxes(edits).filter(({ eq }) => eq.units === undefined).map(({ slot }) => slot));
+  return [...edits.keys()].some((slot) => !onWall.has(slot));
 }

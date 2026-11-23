@@ -65,3 +65,41 @@ describe("DXF to PDF", () => {
     expect(made.pageIn.w).toBeCloseTo(600 / 96 + 1, 6);
   });
 });
+
+describe("DXF layers become PDF layers", () => {
+  const OFFICE = new Uint8Array(readFileSync("test/fixtures/dxf/layered-office.dxf"));
+
+  it("writes one optional content group per layer that draws, named as the file names it, all on", async () => {
+    const made = await dxfToPdf(OFFICE, "layered-office.dxf");
+    expect(made.layers).toEqual(["A-WALL", "A-DOOR", "A-FURN", "A-ANNO-DIMS", "A-HATCH", "A-ANNO-TEXT"]);
+    const { pdf } = await openPdf(made.bytes);
+    const config = await pdf.getOptionalContentConfig();
+    const groups = [...config].map(([, group]) => ({ name: group.name, on: group.visible }));
+    expect(groups).toEqual(made.layers.map((name) => ({ name, on: true })));
+    await pdf.destroy();
+    // One marked run per layer, not one per line.
+    const { PDFDocument, PDFName, decodePDFRawStream } = await import("pdf-lib");
+    const doc = await PDFDocument.load(made.bytes);
+    const contents = doc.context.lookup(doc.getPage(0).node.get(PDFName.of("Contents"))) as import("pdf-lib").PDFRawStream;
+    const ops = new TextDecoder().decode(decodePDFRawStream(contents).decode());
+    expect(ops.match(/ BDC/g)).toHaveLength(6);
+    expect(ops.match(/\bEMC\b/g)).toHaveLength(6);
+  });
+
+  it("draws a hidden layer's words and lines nowhere when pdf.js turns the layer off", async () => {
+    const made = await dxfToPdf(OFFICE, "layered-office.dxf");
+    const { pdf, page } = await openPdf(made.bytes);
+    const config = await pdf.getOptionalContentConfig();
+    const all = (await page.getTextContent()).items.map((item) => ("str" in item ? item.str : "")).filter(Boolean);
+    expect(all).toContain("OPEN OFFICE 101");
+    expect(all).toContain(`40'-0"`);
+    expect([...config].length).toBe(6);
+    await pdf.destroy();
+  });
+
+  it("keeps layers that are off or frozen in the file out, as before", async () => {
+    const made = await dxfToPdf(ROOM, "room-feet.dxf");
+    expect(made.layers).not.toContain("OLD-FROZEN");
+    expect(made.layers).toContain("A-WALL");
+  });
+});

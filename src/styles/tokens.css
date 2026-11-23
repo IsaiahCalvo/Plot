@@ -159,8 +159,11 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --bd-frame: 1px solid var(--hairline-mid);
   --bd-active: 1px solid var(--accent);
 
-  /* Elevation: one float shadow for every floating surface */
-  --shadow-float: 0 0 0 0.5px #00000008, 0 1px 3px #0000000d, 0 2px 10px #0000001a;
+  /* Elevation: one float shadow for every floating surface. Survey's own
+     (KAL-792): a line hairline, a faint ring past it, and one soft drop. */
+  --shadow-float: 0 0 0 1px #ececec, 0 0 0 2px #0000000f, 0 8px 24px #00000024;
+  /* A centred dialog card: Survey's --shadow-dialog. */
+  --shadow-dialog: 0 0 0 1px #0000000f, 0 24px 60px #00000038;
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
   --overlay: rgba(0, 0, 0, 0.1);
@@ -245,7 +248,8 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --bd-frame: 1px solid var(--hairline-mid);
   --bd-active: 1px solid var(--accent);
 
-  --shadow-float: 0 0 0 1px #2c2c2f, 0 1px 3px #00000059, 0 4px 14px #00000073;
+  --shadow-float: 0 0 0 1px #2c2c2f, 0 12px 28px #00000080;
+  --shadow-dialog: 0 0 0 1px #2c2c2f, 0 24px 60px #0000008c;
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
   --overlay: rgba(0, 0, 0, 0.5);
@@ -311,13 +315,17 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --r-handle: 1px;
   --r-small: 4px;
   --r-thumb-seg: 6px;
-  --r-control: 7px;
+  /* Matched to Survey (KAL-792): a control 6px, a menu row 5px, every
+     floating card (menu, popover, selection bar, dock) 8px, a dialog 10px. */
+  --r-control: 6px;
+  --r-menu-row: 5px;
   --r-tooltip: 8px;
-  --r-card: 9px;
-  --r-edit-bar: 10px;
-  --r-menu: 11px;
-  --r-panel: 11px;
-  --r-dock: 12px;
+  --r-card: 8px;
+  --r-edit-bar: 8px;
+  --r-menu: 8px;
+  --r-panel: 8px;
+  --r-dock: 8px;
+  --r-dialog: 10px;
   --r-side: 15px;
   --r-chip: 20px;
   --r-thumb: 999px;
