@@ -371,7 +371,8 @@ export function layersUnder(out: PDFDocument, ref: PDFRef): Map<string, PDFRef> 
     if (!dict) return;
     const ownGroup = dict.get(PDFName.of("OC"));
     if (ownGroup instanceof PDFRef) visitGroup(ownGroup);
-    const resources = dict.lookupMaybe(PDFName.of("Resources"), PDFDict);
+    // A page of a set often takes its resources from the page tree above it.
+    const resources = dict instanceof PDFPageLeaf ? dict.Resources() : dict.lookupMaybe(PDFName.of("Resources"), PDFDict);
     const properties = resources?.lookupMaybe(PDFName.of("Properties"), PDFDict);
     for (const [, value] of properties?.entries() ?? []) if (value instanceof PDFRef) visitGroup(value);
     const xobjects = resources?.lookupMaybe(PDFName.of("XObject"), PDFDict);
