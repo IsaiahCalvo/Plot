@@ -1,5 +1,5 @@
 import type { CableType } from "../cable-types.ts";
-import { countDrop, widthU, type BandColumn, type GroupRow } from "./riser-bands.ts";
+import { countDrop, SUB_INDENT, widthU, type BandColumn, type GroupRow } from "./riser-bands.ts";
 import { drawClosetBox, type BoxAnchors } from "./riser-box.ts";
 import { drawLinks, TOP_EDGE_U } from "./riser-draw-links.ts";
 import { sameBuilding } from "../closets.ts";
@@ -34,7 +34,7 @@ export type DrawInput = {
 
 export type BuildingPage = Extract<RiserPage, { kind: "building" }>;
 export type PlacedBox = { /** How far he dragged it sideways (u). */ readonly dx?: number; /** He dragged it off Plot's place. */ readonly moved?: boolean; readonly col: number; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly anchors: BoxAnchors };
-export type PlacedRow = { /** How far it rode sideways with its dragged closet (u). */ readonly dx?: number; readonly group: RiserGroup; readonly col: number; readonly side: "left" | "right"; readonly y: number; /** The last line of its words (u). */ readonly wordsBottom?: number };
+export type PlacedRow = { /** How far it rode sideways with its dragged closet (u). */ readonly dx?: number; readonly group: RiserGroup; readonly col: number; readonly side: "left" | "right"; readonly y: number; /** The last line of its words (u). */ readonly wordsBottom?: number; /** A field panel's door branches (riser-bands.ts). */ readonly subs?: GroupRow["subs"] };
 export type Placed = {
   readonly boxes: Map<string, PlacedBox>;
   readonly rows: PlacedRow[];
@@ -67,7 +67,7 @@ function rowYs(rows: readonly GroupRow[], top: number, bottom: number): number[]
 }
 
 /** How far a row's words hang under its branch: the lines after the first. */
-const hang = (row: GroupRow): number => (row.lines.length - 1) * U.linePitch;
+const hang = (row: GroupRow): number => row.h - U.linePitch - U.rowGap;
 /** Words this long hang past the last row's usual place (a line or two fit over the floor line). */
 const HANG_FREE = 2 * U.linePitch;
 /** Clear room a long label leaves over the floor line: the floor's name and a backbone crossing fit under it. */
@@ -85,9 +85,16 @@ function labelItems(input: DrawInput, row: GroupRow, side: "left" | "right", x: 
   const { u } = input;
   const off = input.offsets[row.group.key] ?? { dxIn: 0, dyIn: 0 };
   const trace = { kind: "group", key: row.group.key } as const;
-  return row.lines.map((value, index) =>
-    text(u.x(x) + off.dxIn, u.x(y + 1.1 + index * U.linePitch) + off.dyIn, value, { size: u.pt(U.textPt), anchor: side === "left" ? "end" : "start", trace, label: row.group.key }),
+  const anchor = side === "left" ? "end" : "start";
+  const own = row.lines.map((value, index) =>
+    text(u.x(x) + off.dxIn, u.x(y + 1.1 + index * U.linePitch) + off.dyIn, value, { size: u.pt(U.textPt), anchor, trace, label: row.group.key }),
   );
+  // A field panel's doors: each branch's words under its own line, stood in from the panel's (branchItems draws the lines).
+  const sx = x + (side === "left" ? -SUB_INDENT : SUB_INDENT);
+  const subs = (row.subs ?? []).flatMap((sub) => sub.lines.map((value, index) =>
+    text(u.x(sx) + off.dxIn, u.x(y + sub.off + 1.1 + index * U.linePitch) + off.dyIn, value, { size: u.pt(U.textPt), anchor, trace }),
+  ));
+  return [...own, ...subs];
 }
 
 /**
@@ -160,7 +167,7 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
       const y = ys[at]! + (rides ? dy : 0);
       const over = rides ? dx : 0;
       out.push(...labelItems(input, row, side, (side === "left" ? geom.labelRight : geom.labelLeft) + over, y));
-      placed.rows.push({ group: row.group, col: index, side, y, wordsBottom: y + 1.1 + hang(row), ...(over ? { dx: over } : {}) });
+      placed.rows.push({ group: row.group, col: index, side, y, wordsBottom: y + 1.1 + hang(row), ...(over ? { dx: over } : {}), ...(row.subs ? { subs: row.subs } : {}) });
     });
   }
   return out;

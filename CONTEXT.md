@@ -40,6 +40,8 @@ _Avoid_: building floor.
 
 **Project**: one job. Holds many Pages grouped into Sections.
 
+**Shared in**: the Survey Project a Plot Project is put in, once you sign in with a Survey account (KAL-580). Everyone in that Survey Project sees the job in their Plot; their Survey role (viewer, editor, owner) says what they may change. The link is kept in the `.plt`, so a job made offline is sent once when Plot is back online. The job file itself stays on the computer that made it until KAL-581.
+
 **Section**: a lettered group of Sheets, copied from Schneider (A cover, B floor plans, C risers, and so on). v1 authors Section B and Schedules. Other letters exist as empty slots.
 
 **Page** (code: Sheet): one page with a company title block. It has a number in the printed set (the cover can be page 1, the first floor plan can be page 4) and a separate building floor. Devices inherit this Sheet's building floor, not the printed page number.

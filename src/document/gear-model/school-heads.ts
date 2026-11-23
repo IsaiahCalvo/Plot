@@ -1,4 +1,5 @@
 import type { Device } from "../device.ts";
+import { BELL_CONTROLLER_PART, BELL_CONTROLLER_WORDS, isBellController } from "../systems/bell-controller.ts";
 import { systemHead } from "../closet-homes.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
@@ -32,6 +33,17 @@ export const MASTER_CLOCK: Equipment = {
 };
 
 /**
+ * EDC's bell controller, LENSBELLWM (bell-controller.ts). The sale names Sapling but no model, so the wall keeps the
+ * space of Sapling's wall mount master (SMA 3000 spec), Sapling's one wall unit whose relays run bells ("Master Clock
+ * Programmable Relays for Bells", Sapling V1.2), and names it by EDC's number.
+ */
+export const BELL_CONTROLLER: Equipment = {
+  id: BELL_CONTROLLER_PART, kind: "masterClock", label: "Bell Controller", maker: "Sapling",
+  description: BELL_CONTROLLER_WORDS, partNumber: BELL_CONTROLLER_PART,
+  size: size(MASTER.size), power: "Line cord",
+};
+
+/**
  * What a PA Device hangs on the wall. The Nyquist cabinet when its Typical is the Nyquist head end (V17, or any
  * Typical whose key lists the cabinet) or it has none yet. Any other Typical is another head end: the owner's
  * PA that a LENS tie-in lands on (CPC High Point's X6, look pass 11), drawn as a plain box named by its Typical
@@ -53,7 +65,7 @@ export function schoolHeads(host: WallFieldHost, closet: Closet): HeadEndBox[] {
   const of = (kind: "pa" | "mc") => here.filter((d) => systemHead(host, d) === kind).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return [
     ...of("pa").map((d) => ({ equipment: pagingHeadOf(host, d), tag: d.name, deviceId: d.id, lands: [] })),
-    ...of("mc").map((d) => ({ equipment: MASTER_CLOCK, tag: d.name, deviceId: d.id, lands: [] })),
+    ...of("mc").map((d) => ({ equipment: isBellController(d) && d.typical?.kind !== "ref" ? BELL_CONTROLLER : MASTER_CLOCK, tag: d.name, deviceId: d.id, lands: [] })),
   ];
 }
 

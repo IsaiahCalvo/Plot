@@ -1,4 +1,5 @@
 import { chainNoun } from "./device-chain.ts";
+import { BELL_CONTROLLER_WORDS, isBellController } from "../systems/bell-controller.ts";
 import { deviceSite } from "../closet-homes.ts";
 import { rs485Links } from "../riser/riser-rs485.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
@@ -465,6 +466,8 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // A phone placed as a desk station names its own product ("Nyquist VoIP Staff Phone"), not "no Typical yet".
       const phone = !typical && bucket.model && bucket.devices.every((device) => blockOf(host, device)?.figure === "deskStation") ? productNamedIn(bucket.model) : null;
       if (phone) what = `${bucket.category}: ${phone.description}`;
+      // EDC's bell controller has no Typical by design (bell-controller.ts): it names itself, it is not short one.
+      if (!typical && bucket.devices.every(isBellController)) what = BELL_CONTROLLER_WORDS;
       // A typed model Plot knows takes that product's maker, as its parts row does (Specialty Steel's LENSSPKR8 read Bogen).
       const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker ?? makerOfModel(bucket.model) : undefined;
       // Words typed for the model ("Existing long-range vehicle tag reader") name another product, not the row's maker's:
@@ -1151,6 +1154,16 @@ const WALL_BOUGHT = new Set<string>(["rack", "patchPanel", "networkSwitch", "cab
 const WALL_WORDS: Readonly<Record<string, string>> = { rack: "Rack", patchPanel: "Patch Panel", networkSwitch: "Network Switch", cableManager: "Cable Manager", fiberEnclosure: "Fiber Enclosure", pdu: "PDU", ups: "UPS", gateway: "Gateway", lockPower: "Power Supply", nvr: "NVR" };
 const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { rack: "Network", patchPanel: "Network", networkSwitch: "Network", cableManager: "Network", fiberEnclosure: "Network", pdu: "Network", ups: "Network", gateway: "Network", lockPower: "Access Control", nvr: "Video" };
 
+/**
+ * EDC's LENSUPS1500 is the paging head end's UPS (catalog.ts UPSE): EDC's Amity answer lists "UPS (Battery Backups),
+ * Quantity 2 - LENSUPS1500" with the Nyquist gear (blind test 04, PAGING Bethany p3), so the one more that `gear add
+ * UPSE` buys is Paging, not Network (Amity round 5 gap 2 printed it under "Head End, System: Network").
+ */
+function wallBoxSystem(box: { readonly kind: string; readonly partNumber: string }): BomSystem | "" {
+  if (box.kind === "ups" && box.partNumber.trim().toUpperCase() === GEAR.UPSE!.partNumber) return "Paging";
+  return WALL_SYSTEM[box.kind] ?? "";
+}
+
 /** The pole and outdoor enclosures' gear (enclosure-gear.ts). */
 function enclosureGearOf(host: SetScheduleHost) {
   return wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => !!g.closet.enclosure);
@@ -1346,7 +1359,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       const plus = unnamedOwners ? poePlusIproCameras(host as unknown as WallFieldHost, g.closet) : [];
       const check = plus.length ? `. Each ${plus.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : "";
       const description = unnamedOwners ? `Network Switch, the owner's existing PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
-      add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, WALL_SYSTEM[box.kind] ?? "", WALL_WORDS[box.kind]);
+      add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, wallBoxSystem(box), WALL_WORDS[box.kind]);
       // A lock supply carries two 12 V batteries in series, as a panel's own Altronix supply does (panel-layout/build.ts).
       // A box typed over as something else (River Edge's ButterflyMX plug-in adapter on PS-1) charges no batteries (Nov 9 audit A-2).
       if (box.kind === "lockPower" && !box.byOthers && chargesBatteries(box.partNumber)) for (let n = 0; n < 2; n += 1) add("Battery", { maker: BATTERY_7AH.maker, model: BATTERY_7AH.model, description: BATTERY_7AH.description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, "Access Control");

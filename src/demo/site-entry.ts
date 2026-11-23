@@ -56,6 +56,8 @@ await installDemoApi({
   seedEdition: SEED_EDITION,
   jobsRoot: "Test site (saved in this browser only)",
 });
+// The hosted demo has no job files on disk to share: no Survey sign-in here (KAL-580).
+(globalThis as { plotSuiteOff?: boolean }).plotSuiteOff = true;
 await import("../main.ts");
 
 // The drawing art comes after the app's own scripts, so the job shows first (typical-gen/art.ts).
