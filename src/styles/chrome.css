@@ -1504,28 +1504,34 @@ label.dock-btn {
 
 /* --- tooltip -------------------------------------------------------------- */
 
-/* White, a 1px hairline border, radius 8, padding 5 9, no shadow, no fade. */
+/* Survey's chip (KAL-810; TOOLTIP_SURFACE in its Tooltip.jsx): panel fill,
+   a line edge, body words at 11.5px, 4px 8px, 6px corners, its deep shadow.
+   One line for a name; a long hint wraps at 320px. No fade. */
 .tooltip {
   position: fixed;
   z-index: 1000;
   display: flex;
   align-items: center;
   gap: var(--sp-15);
-  height: var(--h-control);
-  padding: 5px 9px;
-  border: var(--bd-frame);
-  border-radius: var(--r-tooltip);
-  background: var(--chrome);
-  color: var(--ink-strong);
-  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  letter-spacing: var(--tracking-ui);
-  white-space: nowrap;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 320px;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  box-shadow: var(--shadow-tip);
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-tip) / normal var(--font-ui);
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
 .tooltip-key {
   color: var(--ink-faint);
-  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-mono);
+  font: var(--weight-medium) var(--text-control) / normal var(--font-mono);
   letter-spacing: var(--tracking-mono);
 }
 
@@ -1756,15 +1762,26 @@ label.dock-btn {
   gap: var(--sp-15);
   max-width: min(434px, calc(100vw - var(--sp-4)));
   min-height: var(--h-bar);
-  padding: 5px 5px 5px var(--sp-2);
+  /* Survey's toast card (KAL-810; its ToastHost.css): panel, a line edge,
+     heading ink at 13/500, 9px 14px, 8px corners, its deep shadow. It stays
+     under the Sheet tabs, not at the bottom as in Survey, so it never covers
+     Plot's bottom dock. */
+  box-sizing: border-box;
+  padding: 7px 14px;
+  border: 1px solid var(--hairline-mid);
   border-radius: var(--r-menu);
-  background: var(--chrome);
-  box-shadow: var(--shadow-float);
-  color: var(--ink-body);
-  font-weight: var(--weight-medium);
+  background: var(--panel);
+  box-shadow: var(--shadow-tip);
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-toast) / var(--lh-toast) var(--font-ui);
   /* A passing notice never eats a press meant for the paper under it. */
   pointer-events: none;
   animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+/* An action or a close button sits nearer the right edge. */
+.toast:has(button) {
+  padding-right: var(--sp-15);
 }
 
 .toast.is-sticky {
@@ -1800,8 +1817,19 @@ label.dock-btn {
   color: var(--ink-muted);
 }
 
-.toast[data-kind="error"] .ic,
-.toast[data-kind="error"] > span {
+/* Trouble and caution, as Survey's toast: a soft tint inside a red or amber
+   edge; the words stay heading ink, the icon takes the colour. */
+.toast[data-kind="error"] {
+  border-color: color-mix(in srgb, var(--error) 45%, transparent);
+  background: var(--error-wash);
+}
+
+.toast[data-kind="warn"] {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: var(--warn-wash);
+}
+
+.toast[data-kind="error"] .ic {
   color: var(--error);
 }
 

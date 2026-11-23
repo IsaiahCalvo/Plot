@@ -162,6 +162,8 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   /* Elevation: one float shadow for every floating surface. Survey's own
      (KAL-792): a line hairline, a faint ring past it, and one soft drop. */
   --shadow-float: 0 0 0 1px #ececec, 0 0 0 2px #0000000f, 0 8px 24px #00000024;
+  /* Survey's tooltip and toast shadow, the same in both modes (KAL-810). */
+  --shadow-tip: 0 12px 30px #00000080;
   /* A centred dialog card: Survey's --shadow-dialog. */
   --shadow-dialog: 0 0 0 1px #0000000f, 0 24px 60px #00000038;
   --shadow-popover: var(--shadow-float);
@@ -249,6 +251,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --bd-active: 1px solid var(--accent);
 
   --shadow-float: 0 0 0 1px #2c2c2f, 0 12px 28px #00000080;
+  --shadow-tip: 0 12px 30px #00000080;
   --shadow-dialog: 0 0 0 1px #2c2c2f, 0 24px 60px #0000008c;
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
@@ -282,6 +285,12 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --tracking-ui: 0.1px;
   --tracking-mono: 0.5px;
   --text-badge: 9px;
+  /* Survey's sizes for its shared controls (KAL-810): a button's label, a
+     tooltip, a toast. */
+  --text-control: 11px;
+  --text-tip: 11.5px;
+  --text-toast: 13px;
+  --lh-toast: 1.45;
   --text-xs: 12px;
   --lh-xs: 16px;
   --text-sm: 12px;
