@@ -9,8 +9,10 @@
 
 /* --- button ------------------------------------------------------------- */
 
-/* Rayon's secondary, the default kind: 28 tall, #f5f5f5 fill, 12/500 ink,
-   radius 7, padding 0 12, gap 4, instant hover to #ececec. */
+/* Survey's home buttons (KAL-810; its hub.css "home button system"): 28
+   tall, 6px corners, 11/600 words, 11px icons 6px from the words, 8px sides.
+   The default kind is outlined: an edge line, no fill, the raised fill on
+   hover. */
 .p-btn,
 .pp-btn,
 .dialog-actions button,
@@ -18,17 +20,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-1);
+  gap: var(--sp-15);
+  box-sizing: border-box;
   height: var(--h-control);
   min-height: var(--h-control);
   margin: 0;
-  padding: 0 var(--sp-3);
-  border: 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--edge);
   border-radius: var(--r-control);
-  background: var(--fill);
+  background: transparent;
   color: var(--ink);
-  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  letter-spacing: var(--tracking-ui);
+  font: var(--weight-strong) var(--text-control) / var(--lh-sm) var(--font-ui);
+  letter-spacing: 0;
   white-space: nowrap;
   cursor: pointer;
   transition: none;
@@ -38,15 +41,16 @@
 .pp-btn:hover,
 .dialog-actions button:hover,
 .calibrate-actions button:hover {
-  background: var(--fill-2);
+  background: var(--fill);
 }
 
-/* Primary: the coral, with its own hover and pressed steps (suite rule, "One
-   look for every control"). A dialog footer's bare buttons are
-   primary unless marked `.secondary`; a `.p-btn` there keeps its own kind. */
+/* Primary: the coral, line and fill, with its own hover and pressed steps
+   (suite rule, "One look for every control"). A dialog footer's bare buttons
+   are primary unless marked `.secondary`; a `.p-btn` there keeps its own kind. */
 .p-btn.is-primary,
 .dialog-actions button:not(.secondary, .p-btn),
 .calibrate-actions button:not(.secondary, .p-btn) {
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--ink-inverse);
 }
@@ -54,24 +58,28 @@
 .p-btn.is-primary:hover,
 .dialog-actions button:not(.secondary, .p-btn):hover,
 .calibrate-actions button:not(.secondary, .p-btn):hover {
+  border-color: var(--accent-hover);
   background: var(--accent-hover);
 }
 
-/* Ghost: no fill until hover. */
+/* Ghost: Survey's tertiary, a quiet word with no box; the mouse firms the
+   word up. */
 .p-btn.is-ghost {
+  border-color: transparent;
   background: transparent;
   color: var(--ink-body);
 }
 
 .p-btn.is-ghost:hover {
-  background: var(--fill);
+  background: transparent;
   color: var(--ink);
 }
 
-/* Ghost icon: 28 square, #737373 glyph, #f5f5f5 on hover. */
+/* Ghost icon: 28 square, no line, the caption grey glyph; raised on hover. */
 .p-btn.is-icon {
   width: var(--h-control);
   padding: 0;
+  border-color: transparent;
   background: transparent;
   color: var(--ink-muted);
 }
@@ -84,6 +92,7 @@
 /* On (a toggle that is pressed): the accent tint. */
 .p-btn.is-on,
 .p-btn[aria-pressed="true"] {
+  border-color: transparent;
   background: var(--accent-wash);
   color: var(--accent);
 }
@@ -109,23 +118,26 @@
 
 .pp-btn .ic,
 .p-btn .ic {
-  width: 14px;
-  height: 14px;
+  width: 11px;
+  height: 11px;
   flex: none;
 }
 
 /* --- segmented toggle ---------------------------------------------------- */
 
-/* Rayon's ToggleGroup: a #f5f5f5 track, radius 7, padding 1, gap 2; items 26
-   tall, radius 6, idle #737373 12/400, hover #4b4b4b; the chosen item white,
-   12/500, with the float shadow. `.seg` sits inline in a bar; `.p-seg` fills
-   a panel row and shares its width equally. */
+/* Survey's ButtonGroup (KAL-810): one line round the row on the panel, a
+   line between items, square inner corners. Items 26 tall in a bar, 13px
+   words at 500 in body ink; hover is the raised fill with heading ink; the
+   chosen item is raised-2 with heading ink at 600. `.seg` sits inline in a
+   bar; `.p-seg` fills a panel row and shares its width equally. */
 .seg,
 .p-seg {
-  gap: var(--sp-05);
-  padding: 1px;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline-mid);
   border-radius: var(--r-control);
-  background: var(--fill);
+  background: var(--panel);
 }
 
 .seg {
@@ -147,10 +159,18 @@
 #app .seg-item,
 .p-seg-item span,
 .p-seg-btn {
-  padding: 0 var(--sp-2);
+  padding: 0 var(--sp-25);
   border: 0;
-  border-radius: var(--r-thumb-seg);
-  color: var(--ink-muted);
+  border-radius: 0;
+  color: var(--ink-body);
+  font-size: var(--text-toast);
+  font-weight: var(--weight-medium);
+}
+
+#app .seg-item + .seg-item,
+.p-seg-item + .p-seg-item span,
+.p-seg-btn + .p-seg-btn {
+  border-left: 1px solid var(--hairline-mid);
 }
 
 .p-seg-item span,
@@ -162,7 +182,8 @@
   min-height: 26px;
   margin: 0;
   background: transparent;
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font-family: var(--font-ui);
+  line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -174,7 +195,7 @@
   flex: 1 1 0;
   flex-direction: row;
   margin: 0;
-  color: var(--ink-muted);
+  color: var(--ink-body);
 }
 
 .p-seg-item input {
@@ -186,17 +207,18 @@
 #app .seg-item:hover,
 .p-seg-item:hover span,
 .p-seg-btn:hover {
-  color: var(--ink-body);
+  background: var(--fill);
+  color: var(--ink);
 }
 
 #app .seg-item[aria-pressed="true"],
 #app .seg-item[aria-selected="true"],
 .p-seg-item input:checked + span,
 .p-seg-btn[aria-pressed="true"] {
-  background: var(--chrome);
-  box-shadow: var(--shadow-float);
+  background: var(--fill-2);
+  box-shadow: none;
   color: var(--ink);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 /* --- tabs ------------------------------------------------------------------ */
