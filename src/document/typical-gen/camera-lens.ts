@@ -138,6 +138,11 @@ export const CAMERA_LENSES: Readonly<Record<string, CameraLens>> = {
   "i-PRO WV-S4556LA": fisheye(186, 2192),
   "i-PRO WV-X66700-Z3S": zoom(62, 2.5, 3840),
   "i-PRO WV-X15302-Z1L": zoom(62, 6.6, 1920),
+  // Blind test 2, job 04: i-PRO data sheets (16:9 figures). U2140LA 100 deg at 2688 px; U25501-F3L 96 deg and the
+  // U15501-V3L 102 to 28 deg, both 2560 x 1440 in 16:9.
+  "i-PRO WV-U2140LA": fixed(100, 2688),
+  "i-PRO WV-U25501-F3L": fixed(96, 2560),
+  "i-PRO WV-U15501-V3L": zoom(102, 28, 2560),
   // Hanwha: hanwhavision.com and its datasheets.
   "Hanwha XND-C6083RV": zoom(119.5, 27.9, 1920),
   "Hanwha PNM-9080VQ": heads(4, [119.5, 27.9], 1920),

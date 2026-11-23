@@ -11,8 +11,10 @@ const OUT_IN_THE_WEATHER = /\b(portico|canopy|overhang|soffit|exterior|outdoors?
  * A Location that names a room or says inside: the camera is indoors whatever its model is rated for. EDC hangs
  * outdoor-rated domes inside too: Del Campo's WV-S25500-V3LN went on eight warehouse trusses and five outside walls
  * (blind test 03, EDC's Scope of Work: "CAM-01 to CAM-08 are inside warehouse"). Weather words win over these.
+ * A store's rooms are inside too: Drinq Linq's "Retail Area", "Bar Seating Area" and "Wine Cellar Display" printed
+ * Outdoor (blind test 2, job 04 bug 1; EDC's calculator counts 16 indoor cameras on that floor).
  */
-export const INDOORS = /\b(inside|interior|indoors?|warehouse|office|hall(way)?|corridor|class ?room|lobby|vestibule|gym(nasium)?|cafeteria|library|stair(well|way|s)?|closet|rest ?room|bathroom|locker|kitchen|room|suite|lab|auditorium|mezzanine|freezer|cooler|truss)\b/i;
+export const INDOORS = /\b(inside|interior|indoors?|warehouse|office|hall(way)?|corridor|class ?room|lobby|vestibule|gym(nasium)?|cafeteria|library|stair(well|way|s)?|closet|rest ?room|bathroom|locker|kitchen|room|suite|lab|auditorium|mezzanine|freezer|cooler|truss|retail|store|shop|sales|aisles?|registers?|checkout|bar|seating|dining|cellar|display|basement|storage|stock ?room)\b/i;
 
 /** In/Out: the Location first (weather words, then room words), else the Typical's own kind. */
 export function inOutWord(location: string, typicalOutdoor: boolean): "Outdoor" | "Indoor" {

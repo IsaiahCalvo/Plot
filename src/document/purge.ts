@@ -93,9 +93,24 @@ function codeNamed(text: string, code: string): boolean {
   return text.includes(code) && swapCodeRefs(text, new Map([[code, "\u0000"]])) !== text;
 }
 
+/**
+ * The Typicals a Block's default may let go of: an unedited copy of a library Typical, which Plot copies in again the
+ * next time a Device of that Block goes down. Drinq Linq (blind test 2, job 04 bug 5): the fisheye Block's default kept
+ * P1 after its Devices were deleted, so job purge said "Nothing to clean up" while typical show listed no Devices.
+ */
+function spareDefaults(doc: PlotDocument): Set<string> {
+  return new Set((doc.typicals ?? []).filter((typical) => typical.library?.id && !typical.pinned && !libraryCopyEdited(typical)).map((typical) => typical.id));
+}
+
+/** The job with the Block defaults that point at a spare library copy left out. */
+function withoutSpareDefaults(doc: PlotDocument, spare: ReadonlySet<string>): PlotDocument {
+  if (!doc.stencil.blocks.some((block) => block.defaultTypicalId && spare.has(block.defaultTypicalId))) return doc;
+  return { ...doc, stencil: { ...doc.stencil, blocks: doc.stencil.blocks.map((block) => (block.defaultTypicalId && spare.has(block.defaultTypicalId) ? omit(block, ["defaultTypicalId"]) : block)) } } as PlotDocument;
+}
+
 function unusedTypicals(doc: PlotDocument): PurgeItem[] {
   const typicals = doc.typicals ?? [];
-  const text = jobText(doc, ["typicals"]);
+  const text = jobText(withoutSpareDefaults(doc, spareDefaults(doc)), ["typicals"]);
   const own = typicals.map((item) => JSON.stringify(item));
   return typicals.flatMap((typical, index) => {
     if (typical.pinned || namesId(text, typical.id)) return [];
@@ -173,7 +188,20 @@ export function purgeOn(doc: PlotDocument, picks: readonly PurgePick[]): Partial
     }
   }
   const typicals = ids("typicals");
-  if (typicals.size) out.typicals = (doc.typicals ?? []).filter((item) => !typicals.has(item.id));
+  if (typicals.size) {
+    out.typicals = (doc.typicals ?? []).filter((item) => !typicals.has(item.id));
+    // A Block whose default was a purged library copy defaults to the library Typical again, as in a new job: the next
+    // Device of that Block copies it in again.
+    const stencil = out.stencil ?? doc.stencil;
+    const library = new Map((doc.typicals ?? []).filter((item) => typicals.has(item.id)).map((item) => [item.id, item.library?.id]));
+    if (stencil.blocks.some((block) => block.defaultTypicalId && typicals.has(block.defaultTypicalId))) {
+      out.stencil = { ...stencil, blocks: stencil.blocks.map((block) => {
+        if (!block.defaultTypicalId || !typicals.has(block.defaultTypicalId)) return block;
+        const back = library.get(block.defaultTypicalId);
+        return back ? { ...block, defaultTypicalId: back } : (omit(block, ["defaultTypicalId"]) as typeof block);
+      }) };
+    }
+  }
   const sets = ids("layerSets");
   if (sets.size) out.layerSets = (doc.layerSets ?? []).filter((set) => !sets.has(set.id));
   // Layers go through the Layers panel's own delete, so every Page's show, lock and Isolate let go of them too.

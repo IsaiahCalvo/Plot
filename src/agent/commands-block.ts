@@ -3,7 +3,8 @@ import { typicalCode } from "../document/typicals.ts";
 import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
 import { FIGURE_WORDS } from "../sheet/block-search.ts";
 import { arg, ArgsError, flag, need } from "./args.ts";
-import { libraryCopySteps } from "./library.ts";
+import { libraryCopySteps, shownLibrary } from "./library.ts";
+import type { Typical } from "../document/typicals.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { blockList } from "./describe.ts";
 import { findBlockRef, findDeviceRef } from "./refs.ts";
@@ -15,6 +16,19 @@ import { read, write, type Command } from "./command-types.ts";
  * dropped Block, so a new system's device needs a Block before it can go on
  * a floor plan or the Schedule.
  */
+
+/** Library Typicals whose title or key words hold every one of the words: a model number finds its Typical. */
+export function libraryMatches(typicals: readonly Typical[], words: readonly string[]): { code: string; title: string; model: string; figure: string; category: string; prefix: string }[] {
+  if (words.length === 0) return [];
+  return typicals.flatMap((t) => {
+    const text = [t.title, t.subtitle ?? "", ...t.parts.map((row) => `${row.maker} ${row.partNumber} ${row.description}`)].join(" ").toLowerCase();
+    if (!words.every((w) => text.includes(w))) return [];
+    const camera = t.kind === "camera";
+    const first = t.parts.find((row) => row.partNumber.trim());
+    const model = camera && first ? `${first.maker} ${first.partNumber}`.trim() : "";
+    return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" }];
+  }).slice(0, 5);
+}
 
 export function typicalByCode(doc: PlotDocument, want: string) {
   if (LIBRARY_CODE.test(want)) {
@@ -47,7 +61,12 @@ export const BLOCK_COMMANDS: Command[] = [
             .map((b) => b.id),
         );
         const found = blockList(doc).filter((b) => hits.has(b.id));
-        return { found, ...(found.length ? {} : { hint: 'No Block matches. Add one with plot block add <job> --name PA --figure equipment --category Paging' }) };
+        if (found.length) return { found };
+        // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
+        // and the one command that makes its Block, so the model is not swapped for the nearest one.
+        const library = libraryMatches(shownLibrary(ctx.root).typicals, words);
+        if (library.length) return { found, library, hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${library[0]!.model || words.join(" ")}" --figure ${library[0]!.figure} --category ${library[0]!.category} --prefix ${library[0]!.prefix} --typical ${library[0]!.code}, then place it with device add --block "${library[0]!.model || words.join(" ")}".` };
+        return { found, hint: 'No Block matches. Add one with plot block add <job> --name PA --figure equipment --category Paging' };
       }),
   },
   {
