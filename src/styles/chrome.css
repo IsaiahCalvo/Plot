@@ -282,8 +282,8 @@ button:disabled,
 
 .rail-btn .ic {
   position: relative;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   stroke-width: 1.5;
 }
 
@@ -771,8 +771,8 @@ button:disabled,
 }
 
 .dock-btn .ic {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   stroke-width: 1.5;
 }
 
@@ -1352,9 +1352,10 @@ label.dock-btn {
 
 #app .menu-item,
 .popover .menu-item {
-  padding: 0 var(--sp-2);
+  padding: 0 var(--sp-25);
   border: 0;
-  border-radius: var(--r-control);
+  border-radius: var(--r-menu-row);
+  font-size: 13px;
   background: transparent;
   color: var(--ink);
 }
@@ -2466,9 +2467,9 @@ label.dock-btn {
   overflow-y: auto;
   padding: var(--sp-3);
   border: 0;
-  border-radius: var(--r-side);
+  border-radius: var(--r-dialog);
   background: var(--chrome);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-dialog);
   color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   animation: plot-pop-up var(--dur-fade) var(--ease);
@@ -2477,7 +2478,7 @@ label.dock-btn {
 .dialog h2 {
   margin: 0;
   color: var(--ink);
-  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font: var(--weight-strong) 16px / 1.3 var(--font-ui);
 }
 
 .dialog label {
@@ -3187,4 +3188,13 @@ svg {
   .field-tip {
     animation: none;
   }
+}
+
+/* The word "Delete" in a menu wears danger-text, as in Survey (KAL-792,
+   suite colour table). */
+/* A class, not the row's data hook: a style rule that reads a data hook keeps it
+   on a menu's fading copy (leave-fade.ts), so the copy answered to the hook too. */
+#app .menu-item.is-danger:not(:disabled),
+.canvas-menu .menu-item.is-danger:not(:disabled) {
+  color: var(--error-text);
 }

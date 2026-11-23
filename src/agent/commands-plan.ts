@@ -134,17 +134,23 @@ async function inspectFile(file: string, page: number, whole = false): Promise<I
   const bytes = new Uint8Array(readFileSync(file));
   if (bytes.length === 0) throw new ArgsError(`${path.basename(file)} is empty.`);
   const ext = path.extname(file).toLowerCase();
-  if (ext === ".dxf") {
+  if (ext === ".dxf" || ext === ".dwg") {
     // A DXF goes on as a one-page PDF of its lines, which stores the scale it is drawn at (document/dxf-to-pdf.ts).
-    if (page !== 1) throw new ArgsError("A DXF has one page. Leave out --page.");
+    // A DWG is read into a DXF first (document/dwg-read.ts).
+    if (page !== 1) throw new ArgsError(`A ${ext.slice(1).toUpperCase()} has one page. Leave out --page.`);
     const { dxfToPdf } = await import("../document/dxf-to-pdf.ts");
-    const made = await dxfToPdf(bytes, path.basename(file)).catch((error: unknown) => {
-      throw new ArgsError(error instanceof Error ? error.message : `Plot can't read ${path.basename(file)} as a DXF.`);
-    });
+    const { looksLikeDwg } = await import("../document/dxf-tags.ts");
+    const dwg = looksLikeDwg(bytes) ? await import("../document/dwg-read.ts") : null;
+    const fail = (error: unknown): never => {
+      const words = dwg ? dwg.dwgWords(error).message : error instanceof Error ? error.message : "";
+      throw new ArgsError(words || `Plot can't read ${path.basename(file)}.`);
+    };
+    const dxf = dwg ? (await dwg.dwgToDxf(bytes).catch(fail)).dxf : bytes;
+    const made = await dxfToPdf(dxf, path.basename(file)).catch(fail);
     return inspectPdf(file, made.bytes, 1, whole);
   }
   const mimeType = ext === ".pdf" ? "application/pdf" : ext === ".png" ? "image/png" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "";
-  if (!mimeType) throw new ArgsError("A floor plan is a PDF, DXF, PNG or JPEG file.");
+  if (!mimeType) throw new ArgsError("A floor plan is a PDF, DXF, DWG, PNG or JPEG file.");
   if (classifyUnderlay({ fileName: file, mimeType }) === "pdf") return inspectPdf(file, bytes, page, whole);
   if (page !== 1) throw new ArgsError("An image has one page. Leave out --page.");
   const size = imageSize(bytes);

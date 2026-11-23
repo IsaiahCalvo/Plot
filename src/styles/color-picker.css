@@ -28,7 +28,7 @@
 }
 
 .fs-color-pop .sw-group {
-  --sw-size: 18px;
+  --sw-size: 20px;
   grid-template-columns: repeat(6, var(--sw-size));
   justify-content: space-between;
   row-gap: var(--sp-2);

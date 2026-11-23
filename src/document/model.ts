@@ -1,3 +1,4 @@
+import { parseLayersOff, withLayersOff } from "./plan-layers.ts";
 import { titlesFollowSystems } from "./systems-words.ts";
 import { changedCodes, sectionsWithTypicalRefs } from "./typical-numbers.ts";
 import { symbolStyleOf, type BlockSymbolStyles } from "./plan-symbols.ts";
@@ -720,6 +721,8 @@ export type PlotAction =
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
   | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
+  /** Plan layers (plan-layers.ts): the floor plan's own CAD layers switched off on this Page, the whole list. */
+  | { readonly type: "setPlanLayers"; readonly sheetId: string; readonly off: readonly string[] }
   /** Clean scan (scan-clean.ts): the cleaned picture takes the plan's place and the scan is kept beside it. */
   | { readonly type: "cleanUnderlayScan"; readonly sheetId: string; readonly mimeType: string; readonly bytesBase64: string; readonly clean: ScanClean }
   /** Clean scan off: the plan is the picture as it came in again. */
@@ -3442,6 +3445,13 @@ function applyActionCore(input: {
       const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
+    case "setPlanLayers": {
+      const current = requireSheet(document, action.sheetId);
+      const was = current.viewport.underlay;
+      if (!was || was.source.kind !== "pdf") throw new PlotDocumentError("Plan layers are for a PDF, DXF or DWG floor plan. This Page has none.");
+      const underlay = withLayersOff(was, action.off);
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
     case "cleanUnderlayScan": {
       const current = requireSheet(document, action.sheetId);
       const was = current.viewport.underlay;
@@ -4695,6 +4705,7 @@ function parseUnderlay(value: unknown): Underlay | null {
   const trace = parseUnderlayTrace(value.trace);
   const source = parseUnderlaySource(value.source);
   const clip = parseUnderlayClip(value.clip, source);
+  const layersOff = parseLayersOff(value.layersOff);
   return {
     source,
     placement: parseUnderlayPlacement(value.placement),
@@ -4703,6 +4714,7 @@ function parseUnderlay(value: unknown): Underlay | null {
     ...(display ? { display } : {}),
     ...(trace ? { trace } : {}),
     ...(clip ? { clip } : {}),
+    ...(layersOff ? { layersOff } : {}),
   };
 }
 

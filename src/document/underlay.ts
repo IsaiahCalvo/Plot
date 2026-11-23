@@ -83,6 +83,8 @@ export type Underlay = {
   readonly trace?: UnderlayTrace;
   /** Crop plan (AutoCAD's XCLIP): the part of the page that shows, in the page's units. Missing shows it all. */
   readonly clip?: UnderlayClip;
+  /** Plan layers switched off on this Page, by the names the PDF gives them (plan-layers.ts). Missing: all as the file has them. */
+  readonly layersOff?: readonly string[];
 };
 
 
