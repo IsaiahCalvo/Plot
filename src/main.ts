@@ -1037,8 +1037,23 @@ function settleLatePages(): boolean {
   if (top === before) history.amendCurrent(settled);
   else if (top && lateDocs.has(top)) history.amendCurrent(settleDragPages(top, lateDocs.get(top)));
   if (settled === before) return false;
+  // A first Block of a kind brings its Pages (riser, details, schedule). Say which, so the set
+  // doesn't grow from 4 Pages to 11 with no word (real-user audit, Nov 17).
+  const had = new Set(pageIdsOf(before));
+  const added = pageIdsOf(settled).filter((id) => !had.has(id)).map((id) => drawingNumber(id));
   state.document = settled;
+  if (added.length > 0) {
+    pagesNews = `Added ${added.length === 1 ? `Page ${added[0]}` : `Pages ${added.slice(0, -1).join(", ")} and ${added.at(-1)}`} to the set`;
+    setStatus(pagesNews);
+  }
   return true;
+}
+
+/** The last "Added Pages …" line, so a drop's own words after its save don't hide it. */
+let pagesNews: string | null = null;
+
+function pageIdsOf(document: PlotDocument): string[] {
+  return document.sections.flatMap((section) => section.sheets.map((one) => one.id));
 }
 
 /** The late pages, then the Next card's closet steps that waited with them (page-rail.ts). True when either wants a paint. */
@@ -3499,7 +3514,11 @@ onPlanViewLeft((sheetId, cam) => {
         run: () => {
           if (!state.document) return;
           try {
-            state.document = applyTracked({ document: state.document, action: { type: "setPlanView", sheetId, zoom: cam.zoom * near.factor, xIn: cam.xIn, yIn: cam.yIn } });
+            // The view he left is already kept; this step scales it again round the Viewport's middle.
+            const here = findSheet(state.document, sheetId);
+            const box = here ? viewportBoxInches(here) : { w: 0, h: 0 };
+            const k = near.factor;
+            state.document = applyTracked({ document: state.document, action: { type: "setPlanView", sheetId, zoom: k, xIn: (box.w / 2) * (1 - k), yIn: (box.h / 2) * (1 - k) } });
             saveSoon("Saved");
             const now = findSheet(state.document, sheetId);
             setStatus(`The Viewport prints at ${now ? deskScaleLabel(now, state.document.printPaper, false) : near.label}`);
@@ -4211,14 +4230,11 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
   }
   try {
     const before = state.document.devices.length;
-    const pagesBefore = new Set(state.document.sections.flatMap((section) => section.sheets.map((one) => one.id)));
+    pagesNews = null;
     state.document = applyTracked({
       document: state.document,
       action: { type: "dropDevice", sheetId: state.selectedSheetId, blockId, xIn, yIn },
     });
-    // A first Block of a kind brings its Pages (riser, details, schedule). Say which, so the set
-    // doesn't grow from 4 Pages to 11 with no word (real-user audit, Nov 17).
-    const pagesAdded = state.document.sections.flatMap((section) => section.sheets).filter((one) => !pagesBefore.has(one.id)).map((one) => drawingNumber(one.id));
     const created = state.document.devices[state.document.devices.length - 1];
     // Visio's stamp, Rayon's Loop: a clicked tile stays armed until Esc (audit 7).
     if (!(state.pendingBlockId === blockId && placeMode.repeat === "loop")) state.pendingBlockId = null;
@@ -4234,11 +4250,10 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     }
     const sheet = selectedSheet();
     const hidden = created && sheet ? isLayerHidden(sheet.layerStates, created.layerId) : false;
-    const added = pagesAdded.length > 0 ? ` · added ${pagesAdded.length === 1 ? "Page" : "Pages"} ${pagesAdded.join(", ")} for it` : "";
     const said = created
       ? hidden
         ? `Dropped ${created.name} · that Layer is hidden on this Page`
-        : `Dropped ${created.name}${added}`
+        : `Dropped ${created.name}`
       : `Dropped Block (${before + 1})`;
     // Paint first, then write, as a move does: the Device shows under the
     // click at once. Waiting on the disk left a slow save (OneDrive, a busy
@@ -4248,7 +4263,9 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     render();
     const painted = paintedState();
     const saved = await persistOpen("Saved Block");
-    setStatus(said);
+    // The save lays out the Pages a first Block brings and says so; that line stays.
+    setStatus(pagesNews ?? said);
+    pagesNews = null;
     // BUGHUNT-3, finding 8: the save changes nothing on screen when it lands
     // (same job, same file, same words), so the drop skips a second paint of
     // a 230-Device desk. A failed save, or an edit made meanwhile, still paints.

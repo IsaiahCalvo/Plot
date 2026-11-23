@@ -22,6 +22,6 @@ describe("real-user audit, batch 3", () => {
   });
 
   it("a dropped Block says which Pages it added", () => {
-    expect(readFileSync("src/main.ts", "utf8")).toContain('` · added ${pagesAdded.length === 1 ? "Page" : "Pages"} ${pagesAdded.join(", ")} for it`');
+    expect(readFileSync("src/main.ts", "utf8")).toContain("} to the set`;");
   });
 });
