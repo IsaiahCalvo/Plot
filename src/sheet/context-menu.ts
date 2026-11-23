@@ -3,7 +3,8 @@ import { isHatchShape, isWordShape, type ArrangeTo } from "../document/edit-arra
 import { orderKind } from "./draw-order-kind.ts";
 import { startPasteAt } from "./copy-base.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import { icon, type IconName } from "../shell/icons.ts";
+import type { IconName } from "../shell/icons.ts";
+import { rowsHtml, type Row } from "./context-menu-rows.ts";
 import { armTool } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { currentItems, editDesk, send, sendVerb } from "./edit-command.ts";
@@ -48,8 +49,9 @@ import { hasWords, TEXT_CASES } from "../document/text-tools.ts";
  * Arrange and Plan as submenus (KAL-793: rows that can't run are left out
  * and rarer ones sit one level down, so the menu fits on screen). With a pick
  * it adds Copy, Cut, Duplicate, Delete, Select similar, Transform, Group,
- * Arrange, the pick's Layer, and Plot's own Resize of a Block. 180 wide,
- * radius 11, 28 px rows, opens at the cursor + 2 px and flips to fit.
+ * Arrange, the pick's Layer, and Plot's own Resize of a Block. 220 wide,
+ * radius 8, 28 px rows, a glyph before each row's words as in Survey's menu
+ * (KAL-792), opens at the cursor + 2 px and flips to fit.
  */
 
 /** A right-click on a picked Shape's point, or on one of its sides at `point`. */
@@ -57,10 +59,6 @@ type VertexAt =
   | { kind: "point"; shapeId: string; index: number }
   | { kind: "side"; shapeId: string; after: number; point: Point };
 
-type Row =
-  | { kind: "item"; id: string; label: string; key?: string; icon?: IconName; off?: boolean; run: () => void }
-  | { kind: "sub"; id: string; label: string; rows: Row[]; off?: boolean }
-  | { kind: "rule" };
 
 const item = (id: string, label: string, run: () => void, extra: { key?: string; icon?: IconName; off?: boolean } = {}): Row => ({ kind: "item", id, label, run, ...extra });
 const rule: Row = { kind: "rule" };
@@ -77,9 +75,6 @@ function sub(id: string, label: string, rows: Row[]): Row[] {
   return [{ kind: "sub", id, label, rows: live, off: real.every((row) => row.kind === "item" && row.off) }];
 }
 
-function escapeHtml(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
 
 function click(selector: string): void {
   document.querySelector<HTMLElement>(selector)?.click();
@@ -380,7 +375,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     // With no other plan Sheet it is greyed, not a submenu of one dead row.
     ...(pick.some((p) => p.kind === "device") ? [moveToSheetRows(pick).length > 0 ? { kind: "sub" as const, id: "move-sheet", label: "Move to Page", rows: moveToSheetRows(pick) } : { kind: "item" as const, id: "move-sheet", label: "Move to Page", off: true, run: () => {} }] : []),
     rule,
-    // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
+    // Each row draws its glyph from ROW_ICONS, as Survey's menu does (KAL-792).
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),
   );
   // AutoCAD's TCASE and TCOUNT on the pick's Text boxes and Callouts (text-tools-ui.ts).
@@ -408,19 +403,6 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   // The Block's own acts sit one level down, so a picked Block's menu fits on screen (KAL-793).
   rows.push(...sub("block", "Block", blockRows));
   return rows;
-}
-
-function rowsHtml(rows: readonly Row[]): string {
-  // A tick or a dash on some rows: the others keep its room, so every label lines up.
-  const ticked = rows.some((row) => row.kind === "item" && (row.icon === "check" || row.icon === "minus"));
-  const space = ticked ? `<span class="menu-tick-space" aria-hidden="true"></span>` : "";
-  return rows
-    .map((row) => {
-      if (row.kind === "rule") return `<div class="menu-rule" role="separator"></div>`;
-      if (row.kind === "sub") return `<button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-canvas-sub="${row.id}" ${row.off ? "disabled" : ""}><span>${escapeHtml(row.label)}</span>${icon("chev", 12)}</button>`;
-      return `<button type="button" class="menu-item${row.id === "delete" ? " is-danger" : ""}" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}>${row.icon ? icon(row.icon) : space}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
-    })
-    .join("");
 }
 
 export { rowsFor, rowsHtml, type Row, type VertexAt };

@@ -17,6 +17,7 @@ export function withBuildings(host: SetScheduleHost, table: SetTable): SetTable 
   const byId = new Map<string, Device>(host.devices.map((device) => [device.id, device]));
   const site = new Map<string, string>();
   const of = (row: SetRow): string => {
+    if (row.building !== undefined && row.deviceIds.length === 0) return row.building.trim();
     const known = site.get(row.deviceIds[0] ?? "");
     if (known !== undefined) return known;
     const device = byId.get(row.deviceIds[0] ?? "");

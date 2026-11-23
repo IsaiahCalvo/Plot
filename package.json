@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
+    "@supabase/supabase-js": "^2.119.0",
     "fflate": "^0.8.3",
     "focus-trap": "^8.2.2",
     "jspreadsheet-ce": "^5.0.4",

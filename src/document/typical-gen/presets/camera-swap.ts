@@ -1,3 +1,4 @@
+import { sceneWordsOf } from "../scene-words.ts";
 import { CAMERAS, MOUNTS, type Product } from "../camera-catalog.ts";
 import type { PartSpec, TypicalSpec } from "../types.ts";
 
@@ -26,6 +27,18 @@ export function swapDevices(base: TypicalSpec, code: string, title: string, swap
   }
   for (const [id, words] of Object.entries(keys)) if (!(id in swaps)) spec.parts.find((p) => p.id === id)!.keyText = words;
   spec.sceneSwap = Object.keys(swaps);
+  return withEdcWords(spec);
+}
+
+/** An EDC swap's mounting views say what its drawing says (scene-words.ts), so `typical show` and the schedules read the same words. */
+function withEdcWords(spec: TypicalSpec): TypicalSpec {
+  const words = sceneWordsOf(spec);
+  if (!words) return spec;
+  const context = spec.context;
+  if (context?.kind === "ceiling") {
+    const say = (value: string | undefined) => (value === undefined ? value : words[value] ?? value);
+    spec.context = { ...context, caption: say(context.caption), ...(context.views ? { views: context.views.map((view) => ({ ...view, caption: say(view.caption)!, ...(view.surfaceLabel ? { surfaceLabel: say(view.surfaceLabel) } : {}) })) } : {}) } as typeof context;
+  }
   return spec;
 }
 

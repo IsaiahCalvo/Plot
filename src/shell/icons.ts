@@ -21,7 +21,7 @@ export type IconName =
   | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network" | "hammer"
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
   | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette"
-  | "crosshair" | "draftingCompass" | "sort" | "crop";
+  | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user";
 // Layers 2: Don't print, and hide in this view only.
 export type LayerIconName = "printOff" | "viewEye" | "viewEyeOff";
 
@@ -151,6 +151,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   // Lucide columns-2, rows-2 and grid-2x2: the split view (docs/ui/split-view/DESIGN.md).
   // Lucide gallery-vertical-end and layout-grid, for the whole set view.
   wholeSet: `<path d="M7 2h10"/><path d="M5 6h14"/><rect width="18" height="12" x="3" y="10" rx="2"/>`,
+  // Lucide sparkle: the color popover's spectrum view, as Survey's picker marks it (KAL-792).
+  sparkle: `<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>`,
   layoutGrid: `<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>`,
   splitColumns: `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>`,
   splitRows: `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/>`,
@@ -158,6 +160,9 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   // Lucide maximize-2 and minimize-2, for Title block mode's Expand and Collapse.
   expand: `<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>`,
   collapse: `<path d="m14 10 7-7"/><path d="M20 10h-6V4"/><path d="m3 21 7-7"/><path d="M4 14h6v6"/>`,
+  // Lucide users and circle-user: a job shared in a Survey Project, and the signed-in account (KAL-580).
+  users: `<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>`,
+  user: `<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/>`,
   ...EDIT_SYMBOLS,
 };
 

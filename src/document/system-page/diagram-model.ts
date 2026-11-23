@@ -1,4 +1,5 @@
 import { fireAlarmSetting, tiesFireAlarm } from "../fire-alarm-tie.ts";
+import { isBellController } from "../systems/bell-controller.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
 import { findCableType, type CableType } from "../cable-types.ts";
 import { deviceHome, deviceSystem, farEndRadio, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
@@ -267,6 +268,8 @@ function productOf(fact: Fact, host: DiagramHost): string {
 }
 
 function namesOf(fact: Fact, host: DiagramHost): Names {
+  // EDC's bell controller sits where a master clock would (bell-controller.ts).
+  if (fact.head === "mc" && isBellController(fact.device) && !deviceTypical(host, fact.device)) return ["Bell Controller", "Bell Controllers"];
   if (fact.head) return HEAD_NAMES[fact.head];
   if (fact.id === "equipment") {
     if (/\bnvr\b|recorder/i.test(fact.words) && !/\bsvr\b|server/i.test(fact.block?.name ?? "")) return ["Network Video Recorder", "Network Video Recorders"];

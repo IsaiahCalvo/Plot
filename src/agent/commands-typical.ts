@@ -1,3 +1,4 @@
+import { typicalAsPrinted } from "../document/detail-sheets.ts";
 import path from "node:path";
 import { ArgsError } from "./args.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
@@ -625,7 +626,8 @@ export const TYPICAL_COMMANDS: Command[] = [
     usage: "plot typical render <job> <code> --out file.svg [--png file.png]",
     summary: "Draw a Typical's detail the way its Sheet prints it, as SVG and a PNG to look at.",
     run: async (ctx, args) => {
-      const spec = read(ctx, args, (doc) => specOf(findTypicalRef(doc, arg(args, 1, "the Typical code")), doc));
+      // Its notes and words as the detail Sheet prints them (Del Campo N1, round 5: it drew a note the Sheet leaves off).
+      const spec = read(ctx, args, (doc) => specOf(typicalAsPrinted(doc, findTypicalRef(doc, arg(args, 1, "the Typical code"))), doc));
       return renderTypical(spec, { svg: path.resolve(need(args, "out", "the SVG file to write")), png: flag(args, "png") ? path.resolve(flag(args, "png")!) : undefined });
     },
   },
