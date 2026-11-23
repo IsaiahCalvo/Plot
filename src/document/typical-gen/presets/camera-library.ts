@@ -101,12 +101,18 @@ export const EDC_Q15 = swapDevices(RC_Q2, "Q15", "i-PRO WV-U15501-V3L Outdoor Bu
 const R27_PIPE = "Drop Pipe, 1-1/2\" NPT, cut to length on site, 1.5 m (59\") max";
 const R27_BASE = swapDevices(GX_N17, "R27", "i-PRO WV-U85402-V2L Two-Sensor – Pendant, Interior", { CAM: "WV-U85402-V2L", MK1: "WV-QCL101-W", MK3: "WV-QSR507F1-W" }, { MK2: R27_PIPE });
 // gx-n17's items 90 and 91 set Galaxy's pipe to a 12'-4" light fixture; R27 says the QCL101-W's limit instead.
+// Galaxy's cable words are Galaxy's (CAT6A by others, 310-Fyy-Czz, the common pathway): R27 takes the EDC library's
+// camera cable, as R1 on rc-n3 does (A1 CAT6, C-yy-zz, CAT6 patch cord, junction box and telecom outlet). gx-n17's
+// items 26 and 27 ("CAT6A Cables (By Others)") become the A1 code, 32 the junction box and 72 the patch cord.
+const R27_CABLE: Record<string, Partial<TypicalSpec["cables"][number]>> = { A1: { code: "A1", label: "C-yy-zz" }, C1: { tickText: "CAT6 Patch Cord" } };
+const R27_LABEL: Record<string, string> = { CP: "Junction Box", S1: "Telecom Outlet" };
 export const EDC_R27: TypicalSpec = {
   ...R27_BASE,
-  context: R27_BASE.context.kind === "ceiling" ? { ...R27_BASE.context, views: R27_BASE.context.views?.map((view) => ({ ...view, conduit: ["1.5\" Threaded Pipe", "Cut to length on site,", "1.5 m (59\") max, indoors only"] })) } : R27_BASE.context,
-  parts: R27_BASE.parts.map((part) => (part.id === "MK2" ? { ...part, productId: "", label: "Drop Pipe" } : part)),
-  sceneDrop: [...(R27_BASE.sceneDrop ?? []), 90, 91],
-  sceneCopy: [...(R27_BASE.sceneCopy ?? []), { items: [90, 91], by: [0, 0], text: { 90: "Cut to length on site,", 91: "1.5 m (59\") max, indoors only" } }],
+  context: R27_BASE.context.kind === "ceiling" ? { ...R27_BASE.context, homeCallout: ["CAT6 Patch Cord", "To Common Pathway", "thru J-hooks or 3/4\" conduit"], views: R27_BASE.context.views?.map((view) => ({ ...view, conduit: ["1.5\" Threaded Pipe", "Cut to length on site,", "1.5 m (59\") max, indoors only"] })) } : R27_BASE.context,
+  cables: R27_BASE.cables.map((cable) => ({ ...cable, ...R27_CABLE[cable.id] }) as TypicalSpec["cables"][number]),
+  parts: R27_BASE.parts.map((part) => (part.id === "MK2" ? { ...part, productId: "", label: "Drop Pipe" } : R27_LABEL[part.id] ? { ...part, label: R27_LABEL[part.id]! } : part)),
+  sceneDrop: [...(R27_BASE.sceneDrop ?? []), 26, 27, 32, 72, 90, 91],
+  sceneCopy: [...(R27_BASE.sceneCopy ?? []), { items: [26, 32, 72, 90, 91], by: [0, 0], text: { 26: "A1", 32: "Junction Box", 72: "CAT6 Patch Cord", 90: "Cut to length on site,", 91: "1.5 m (59\") max, indoors only" } }],
 };
 
 /** Another camera in a library Typical's place: its mounts and scene stay as the base draws them. */
