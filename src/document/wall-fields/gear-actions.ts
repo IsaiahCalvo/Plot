@@ -120,7 +120,9 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
   }
   if (eq && !fitsAs(eq, item)) {
     const where = eq.kind === item.kind ? (item.units !== undefined ? ", and it doesn't go in the rack" : ", and it goes in a rack") : "";
-    throw new GearError(`${eq.partNumber || eq.id} is a ${eq.label}, not a ${item.label}${where}. Pick one of: ${swapsFor(item).map((one) => one.id).join(", ")}.`);
+    // A recorder that only sits elsewhere (rack or wall shelf) says how to get it (blind test 2, job 04 bug 3).
+    const recorder = eq.kind === "nvr" && item.kind === "nvr" ? (item.units !== undefined ? ` To put it in this one's place: plot gear set <job> "${gear.closet.name}" ${item.tag} --model ${eq.id} from the command line, or plot gear add <job> "${gear.closet.name}" ${eq.id}.` : item.added ? ` To use a rack NVR, take this one out (plot gear hide <job> "${gear.closet.name}" ${item.tag}): the rack NVR comes back.` : "") : "";
+    throw new GearError(`${eq.partNumber || eq.id} is a ${eq.label}, not a ${item.label}${where}. Pick one of: ${swapsFor(item).map((one) => one.id).join(", ")}.${recorder}`);
   }
   const plotId = item.plot?.id ?? item.id;
   const pick: ModelPick = eq ? { id: eq.id } : { partNumber: typed };

@@ -5,7 +5,7 @@ import { isWork } from "./device-status.ts";
 import { closetsOf, equipmentOf, hasPatchText, homeClosetOf, isCoaxReuseType, isDataCode, isReusedDataType, portCountOf, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
 import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
-import { closetSwitchByOthers } from "./closet-network.ts";
+import { closetSettingOf, closetSwitchByOthers, type NetworkHost } from "./closet-network.ts";
 import { typicalCodeOf, typicalOfDevice } from "./systems/host.ts";
 import { headSwitchOf } from "./systems/paging-head-switch.ts";
 import { headSwitchSkipped } from "./systems/paging-owner-gear.ts";
@@ -48,6 +48,15 @@ export function newSwitchName(closet: Closet, closets: readonly Closet[] = []): 
   const twin = closets.some((other) => other.id !== closet.id && other.name.trim().toLowerCase() === name.toLowerCase());
   const building = (closet.building ?? "").trim();
   return twin && building ? `SW-${name} ${building}` : `SW-${name}`;
+}
+
+/**
+ * The owner's existing rack and network (the closet card's rack "existing" and network "by others", as gear.ts reads
+ * `ownersPanels`): Plot lands its cables on that switch with no port, for the owner's IT to give. A by-others switch in
+ * a rack Plot sizes (Schneider's default "SW (By Others)") still takes Land all's ports, as before.
+ */
+export function ownersSwitch(host: LandHost, closet: Closet): boolean {
+  return closetSettingOf(host as NetworkHost, closet.id)?.rack === "existing" && switchByOthers(host, closet);
 }
 
 /** The closet's switch is by others: the closet card's choice, one setting with its "SW (By Others)" words. */
@@ -244,7 +253,8 @@ function pastLastPort(host: LandHost, closet: Closet): CableRun[] {
  * Data cables sent to a switch with no port chosen (`device set --switch SW-1 --switchPort ""`): Issue says "Not
  * landed ... reaches SW-1, but no port is chosen". Land all gives each the next free port on that same switch, in
  * tag order (blind test set 2, job 05 bug B2: 19 IP speakers moved to a second owner's switch waited, and Land all
- * said nothing waited). The switch's closet owns them; a switch on no closet goes with the Device's own closet.
+ * said nothing waited). The switch's closet owns them; a switch on no closet goes with the Device's own closet. On the
+ * owner's own switch (rack existing, network by others) a blank port is the owner's IT's to give, so none wait there.
  */
 export function portlessIn(host: LandHost, closet: Closet): { runId: string; port: string; on: LandTarget }[] {
   const devices = new Map(host.devices.map((device) => [device.id, device]));
@@ -258,6 +268,8 @@ export function portlessIn(host: LandHost, closet: Closet): { runId: string; por
       if (!device || !isWork(device) || !on) return false;
       return on.closetId ? on.closetId === closet.id : homeClosetOf(host, device)?.closet.id === closet.id;
     })
+    // The owner's own switch takes no port from Plot: its IT gives each one (ownersSwitch, fixes 29).
+    .filter(() => !ownersSwitch(host, closet))
     .sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }));
   const out: { runId: string; port: string; on: LandTarget }[] = [];
   const bySwitch = new Map<string, CableRun[]>();
@@ -324,10 +336,14 @@ function landAllPlanOpen(host: LandHost, closet: Closet): LandAllPlan | null {
       : { newSwitch: { name: newSwitchName(closet, closetsOf(host)), closetId: closet.id, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } };
   // The closet's switches in rack order: a full first switch hands on to SW-2 on the wall, then to a new one (Kent, shared.md S24-3).
   const need = copper.length + panels.length;
-  const slots = freePorts(host, equipment, need).map((port) => ({ port, on }));
+  // The owner's own switch, chosen so on the closet card: its IT gives each port, so Land all lands the cable on the
+  // switch and numbers no port (blind test 2, job 03 bug 2: ports 1 to 7 on a switch nobody had seen). The riser
+  // already says "port by owner IT" for a copper uplink to it (Isaiah, 2026-10-02).
+  const owners = ownersSwitch(host, closet);
+  const slots = owners ? Array.from({ length: need }, () => ({ port: "", on })) : freePorts(host, equipment, need).map((port) => ({ port, on }));
   if (slots.length < need) for (const next of moreSwitches(host, closet, sw, need - slots.length, "newSwitch" in on ? on.newSwitch.name : undefined)) slots.push(...next.ports.map((port) => ({ port, on: next.on })));
   const copperSlots = slots.slice(0, copper.length);
-  const ports: { runId: string; port: string; on?: LandTarget }[] = [...copperSlots.map((slot, index) => ({ runId: copper[index]!.id, port: slot.port, ...(slot.on !== on ? { on: slot.on } : {}) })), ...freeSfpPorts(host, equipment, fiber.length).map((port, index) => ({ runId: fiber[index]!.id, port })), ...coaxLands];
+  const ports: { runId: string; port: string; on?: LandTarget }[] = [...copperSlots.map((slot, index) => ({ runId: copper[index]!.id, port: slot.port, ...(slot.on !== on ? { on: slot.on } : {}) })), ...(owners ? fiber.map(() => "") : freeSfpPorts(host, equipment, fiber.length)).map((port, index) => ({ runId: fiber[index]!.id, port })), ...coaxLands];
   // Panels' ports are on one switch: the one the first panel's port is on.
   const rest = slots.slice(copper.length);
   const panelOn = rest[0]?.on ?? on;

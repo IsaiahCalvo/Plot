@@ -105,7 +105,7 @@ export function currentRows(gear: ClosetGear): { rows: [string, string][]; total
   const rack = gear.rack?.items.filter((g) => g.kind !== "ups") ?? [];
   if (ups && gear.rack) {
     const load = [...rack, ...onUps].reduce((s, g) => s + (g.amps ?? 0), 0);
-    rows.push([`${ups.tag}, ${ups.partNumber} (feeds the rack)`, amps(load)]);
+    rows.push([`${ups.tag}, ${ups.partNumber || ups.label} (feeds the rack)`, amps(load)]);
     total += load;
   } else if (rack.some((g) => g.amps)) {
     // A rack with its UPS hidden still draws: the closet's total and its circuit count keep the rack's load.

@@ -366,3 +366,22 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | The head end's TL-SG1016PE, HT813 and DDU250 when the head end sits on the owner's network and the job has IP speakers | Eastern's calculator buys none of them (TL-SG1016PE has no row; HT813 0, DDU250 0) and buys the PBX service; its 211 IP speakers ride the school's PoE network. HT813 bought: New Hanover (107), Lavallette (131), Ladacin (99); not bought: Linwood (112), Amity (SIP, set to 0). DDU250 bought: Linwood, New Hanover; not: Amity, Eastern, Ladacin, Lavallette. Plot drops all three only when the head end's closet is `--network others` and the job has IP speakers (Eastern's case); every analog job keeps them as before. Linwood drops its switch without IP speakers; that stays a hand edit. |
 | One NQ-A4120-G2 per area at 200 to 218 W (EDC p.1) against the 80% rule | EDC's p.1 puts one A4120 on each area (gray 200 W, navy 142 W, green 216 W, pink 208 W, blue 218 W plus a 74 W A4060). At 70 V each area fits when its zones split over the amplifier's two bridged channels (192 W each at 80%); one area on one channel would pass 80%. `closet amps` packs by channel, so it may suggest more amplifiers than EDC where one zone carries a whole area. |
 | A 70 V zone on a single channel of a four-channel NQ-A G2 | Bogen's manual runs 70 V bridged only, so `closet amps` gives each 70 V zone a bridged channel. New Hanover (107) runs three zones on one amplifier, one bridged and two single, and Plot still prints that plan when the amplifier lists three zones. |
+
+## Settled 2026-11-23 (KAL-612 fixes 29, blind test set 2: Lehmann School and Drinq Linq)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The owner's switch, PDU and UPS in the owner's existing rack | **Changed: no maker or model; "Owner's existing ..., field verify".** A new rack with the network by others keeps Plot's sized pick | Lehmann's G01 printed JL677A, AP9562 and SMX2000LVUS "by others" for gear nobody had seen (job 03 bug 1); EDC's answer names no model for the school's gear. |
+| Land all on the owner's switch | **Changed: no port number; the cable reads "port by owner IT"; a PTZ's cable reads its PoE++ injector first** | Lehmann (job 03 bug 2): ports 1 to 7 on the owner's switch, and the PTZ cables left their injectors. The riser already says "port by owner IT" (Isaiah, 2026-10-02). |
+| A dome on the wall arm with its pendant cap (N20, N24, N39) | **Changed: buys ACC-MNT-SJBOX-1** | Lehmann's Verkada calculator (3.7, 09.30.2025): 10 ARM, 10 PEND, 10 SJBOX; scope "Arm and Cap with Backbox". |
+| The U85402-V2L on a pendant (R27) | **New: WV-QCL101-W, WV-QSR507F1-W and a drop pipe, on Schneider's Galaxy N17 pendant section** | Drinq Linq's i-PRO calculator rows 12, 13, 44; i-PRO's data sheet lists both brackets. |
+| Verkada's end-of-sale models on `device add` | **New: CD42, CD52 (and -E) name the CD43 or CD53; CH52-E names the CH53-E** | Verkada's end-of-sale notices (final orders July 31, 2025; February 1, 2026). Lehmann's calculator (v3.7) sells the CD53-E. |
+| A PTZ on `device add` | **New: a hint that it records only where it points** | Verkada's "PTZ vs. Fisheye vs. Multi-Sensor Cameras" (info.verkada.com). EDC sold fixed domes, not PTZs, at Lehmann (job 03 gap 2). |
+
+### Owner's call (fixes 29)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Does a dome on a corner mount (R13, R14 and the corner arm details) buy the square box too? Plot says no. | Lehmann's scope says "Arm and Cap with Backbox" for the corner cameras too, and its calculator counts 10 SJBOX for 10 arms (2 of them corners). First NJ Realty (hub job 122 gap 4) bought no box on corners, the rule R9 keeps. |
+| The R27 drop pipe: 1-1/2" NPT up to 1.5 m, or 1/2" up to 8 ft? Plot follows i-PRO. | Drinq Linq's calculator buys `1/2" NTP PIPE up to 8'`. i-PRO's "Installation method for WV-QCL100-W / WV-QCL101-W" takes a 1-1/2" NPT pipe, 1.5 m at most, indoors only. |
+| A PTZ hint stronger than a note (a `job check` warning)? Plot gives the note on `device add` only. | Verkada's comparison page backs the note; no maker document says when a PTZ is wrong for a site, so Plot does not fail a job for one. |

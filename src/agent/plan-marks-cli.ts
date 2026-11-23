@@ -28,7 +28,8 @@ export async function planMarksRows(sheets: readonly Sheet[], job = "<job>"): Pr
     const underlay = sheet.viewport.underlay;
     if (!underlay) continue;
     if (underlay.source.kind !== "pdf") {
-      rows.push({ sheet: drawingNumber(sheet.id), marks: 0, note: "Its plan is a picture: it has no marks drawn over it to take out." });
+      // Old markers baked into the picture (a survey report's aerial, blind test 2 job 03 gap 7) need a wipeout each.
+      rows.push({ sheet: drawingNumber(sheet.id), marks: 0, note: `Its plan is a picture: it has no marks drawn over it to take out. To cover old markers in the picture itself, put a wipeout on each: plot shape wipeout "${job}" ${drawingNumber(sheet.id)} --box x,y,w,h takes the picture's color round it.` });
       continue;
     }
     const b64 = underlay.source.bytesBase64;

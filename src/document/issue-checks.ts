@@ -16,6 +16,7 @@ import { planScaleOf, polylineToBox } from "./pathways.ts";
 import { isInSet, setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { wallFieldPlan } from "./wall-fields/columns.ts";
 import { unnamedNvr, unnamedNvrText } from "./wall-fields/gear.ts";
+import { recorderShortfall, recorderShortfallText } from "./recorder-storage.ts";
 import { wallClosetKeysOnSheet, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { estimateOverText, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
@@ -165,6 +166,8 @@ export type SetWarning =
   | { readonly kind: "rackFull"; readonly closet: string; readonly used: number; readonly holds: number }
   /** EDC's recorder with no model buys nothing (KAL-677): gear list said so, Issue and job check did not (blind test round 2 bug 5). */
   | { readonly kind: "nvrNoModel"; readonly closet: string; readonly tag: string }
+  /** The cameras record more than EDC's recorders hold (blind test 2, job 04 bug 2; recorder-storage.ts). */
+  | { readonly kind: "nvrTooSmall"; readonly text: string }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
   /** Backbones EDC pulls that nothing measures: two buildings' closets no plan shows together (campus bughunt, Nov 17). */
   | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string }[] }
@@ -333,7 +336,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host), ...backbonesNoLength(host));
-  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...nvrsNoModel(host), ...smallLockSupplies(host));
+  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -406,6 +409,13 @@ function nvrsNoModel(host: Host): SetWarning[] {
     const nvr = unnamedNvr(gear);
     return nvr ? [{ kind: "nvrNoModel" as const, closet: gear.closet.name, tag: nvr.tag }] : [];
   });
+}
+
+/** The recorders hold less than the Storage and Bandwidth table totals. */
+function nvrsTooSmall(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const gap = recorderShortfall(host as unknown as Parameters<typeof recorderShortfall>[0]);
+  return gap ? [{ kind: "nvrTooSmall", text: recorderShortfallText(gap) }] : [];
 }
 
 /** Copper backbones (a CAT cable, A codes) between closets farther apart than a copper channel runs. */
@@ -862,6 +872,8 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.closet}'s gear takes ${warning.used}U and its ${warning.holds}U rack holds ${warning.holds}U, so the Rack Elevation runs past the top. Pick a bigger rack: plot closet wall <job> "${warning.closet}" --rack auto (or a size), or hide a box it does not need.`;
     case "nvrNoModel":
       return unnamedNvrText(warning.tag, warning.closet);
+    case "nvrTooSmall":
+      return warning.text;
     case "copperBackbone":
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
     case "backboneNoLength": {

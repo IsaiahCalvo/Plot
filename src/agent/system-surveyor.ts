@@ -155,7 +155,7 @@ export async function readSystemSurveyorPages(file: string): Promise<SystemSurve
       const points = markersOf(await pageFills(pdfjs, page, view), await pageWords(page, view));
       pages.push({ page: n, width: view.width, height: view.height, points });
     }
-    if (pages.every((p) => p.points.length === 0)) throw new ArgsError(`${file} holds no System Surveyor markers: no tag like FCAM-001 beside a colored disc. Is it the layout export, not a report?`);
+    if (pages.every((p) => p.points.length === 0)) throw new ArgsError(`${file} holds no System Surveyor markers: no tag like FCAM-001 beside a colored disc. Is it the layout export, not a report? On a report page the markers are part of the picture: place the Devices with device add, and cover each old marker with plot shape wipeout <job> <sheet> --box x,y,w,h.`);
     return pages;
   } finally {
     await pdf.destroy();

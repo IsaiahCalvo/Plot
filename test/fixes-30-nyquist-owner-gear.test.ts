@@ -54,7 +54,8 @@ describe("a Nyquist head end in the owner's rack, on the owner's network with IP
   }, 60_000);
 
   it("lands the amplifier on the closet switch and says so in the note, the key and the riser", async () => {
-    expect(await ampTo("A")).toEqual([expect.stringMatching(/^SW-MDF port \d+$/)]);
+    // On the owner's own switch the owner's IT gives the port (fixes 29), so the amplifier's cable names no number.
+    expect(await ampTo("A")).toEqual(["SW-MDF, port by owner IT"]);
     expect((await ok("typical", "show", "A", "V18")).notesAsPrinted[0]).toContain("one CAT6 (A1) to the network switch in the closet");
     const printed: string[] = (await ok("typical", "show", "A", "V17")).partsAsPrinted;
     expect(printed.filter((line) => line.endsWith("(not used)")).map((line) => line.split(", ").pop())).toEqual(["MA-EWR-10-17SD (not used)", "TL-SG1016PE (not used)", "HT813 (not used)"]);
