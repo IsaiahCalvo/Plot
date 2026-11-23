@@ -1,4 +1,6 @@
 import { deviceField, oldUnitIsAnalog, typedCableFeet, type Device } from "../document/device.ts";
+import { endOfSale, endOfSaleText, PTZ_HINT } from "../document/end-of-sale.ts";
+import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
 import { aimOptics } from "../document/view-cone-resolve.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
@@ -424,14 +426,21 @@ export const DEVICE_COMMANDS: Command[] = [
       const keep: Step[] = [(doc) => ((landed = doorLandings(doc)), (had = new Set(doc.devices.map((d) => d.id))), [])];
       const result = write(ctx, args, () => [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had)], rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
       if (bool(args, "dry-run")) return result;
-      // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
-      const after = doorPanels(openJob(ctx.root, arg(args, 0, "the job")).document);
-      const moved = [...after].flatMap(([door, panel]) => (before.has(door) && before.get(door) !== panel ? [`${door} now lands on ${panel} (was ${before.get(door)})`] : []));
-      if (moved.length) return { ...result, doorsMoved: moved, note: "Doors land on the nearest ACP. To keep one where it was: plot panel assign <job> <door> --panel <ACP>." };
-      // A new ACP that took no door says how to give it one.
       const doc = openJob(ctx.root, arg(args, 0, "the job")).document;
+      // A camera its maker no longer sells says so, with the model the maker names instead (end-of-sale.ts).
+      const olderModels = [...new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => doc.stencil.blocks.find((block) => block.id === device.blockId)?.name ?? ""))].flatMap((name) => {
+        const row = endOfSale(name);
+        return row ? [endOfSaleText(row)] : [];
+      });
+      const ptz = doc.devices.some((device) => !had.has(device.id) && catalogProduct(doc.stencil.blocks.find((block) => block.id === device.blockId)?.name ?? "")?.form === "ptz");
+      const out = { ...result, ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}) };
+      // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
+      const after = doorPanels(doc);
+      const moved = [...after].flatMap(([door, panel]) => (before.has(door) && before.get(door) !== panel ? [`${door} now lands on ${panel} (was ${before.get(door)})`] : []));
+      if (moved.length) return { ...out, doorsMoved: moved, note: "Doors land on the nearest ACP. To keep one where it was: plot panel assign <job> <door> --panel <ACP>." };
+      // A new ACP that took no door says how to give it one.
       const empty = doc.devices.filter((device) => !had.has(device.id) && isPanelDevice(doc.stencil, device) && ![...after.values()].includes(device.name));
-      return empty.length && landed.size ? { ...result, note: `${empty.map((device) => device.name).join(", ")} ${empty.length === 1 ? "takes" : "take"} no doors yet: the doors keep their panels. To land one on it: plot panel assign <job> <door> --panel ${empty[0]!.name}.` } : result;
+      return empty.length && landed.size ? { ...out, note: `${empty.map((device) => device.name).join(", ")} ${empty.length === 1 ? "takes" : "take"} no doors yet: the doors keep their panels. To land one on it: plot panel assign <job> <door> --panel ${empty[0]!.name}.` } : out;
     },
   },
   {

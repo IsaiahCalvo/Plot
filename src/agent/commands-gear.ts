@@ -10,6 +10,7 @@ import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
 import { TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { findClosetRef, parsePair } from "./refs.ts";
 import { AgentError } from "./session.ts";
+import { recorderShortfall, recorderShortfallText } from "../document/recorder-storage.ts";
 import { read, write, type Command } from "./command-types.ts";
 
 /**
@@ -67,7 +68,11 @@ function boxView(row: BoxRow, gear: ClosetGear) {
 
 function listView(document: PlotDocument, ref: string | undefined) {
   const all = ref === undefined ? wallFieldPlan(document).gear : [gearOfCloset(document, ref)];
-  return { closets: all.map((gear) => ({ closet: gear.closet.name, key: gear.closet.key, boxes: closetBoxes(gear).map((row) => boxView(row, gear)), warnings: gear.warnings })) };
+  // The job's recorders against the Storage and Bandwidth table: the warning sits on the closet that holds a recorder.
+  const gap = recorderShortfall(document as never);
+  const short = gap ? recorderShortfallText(gap) : null;
+  const holds = new Set(gap?.recorders.map((one) => one.closet) ?? []);
+  return { closets: all.map((gear) => ({ closet: gear.closet.name, key: gear.closet.key, boxes: closetBoxes(gear).map((row) => boxView(row, gear)), warnings: short && holds.has(gear.closet.name) ? [...gear.warnings, short] : gear.warnings })) };
 }
 
 /** The box a command names, in the named closet. */
@@ -118,6 +123,27 @@ function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel
   return { partNumber: model, ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}), ...(amps !== undefined ? { amps } : {}) };
 }
 
+/**
+ * A rack NVR given a recorder that sits on a wall shelf (NVRSFL) is that shelf recorder in its place, the way gear add
+ * NVRSFL already does it (blind test 2, job 04 bug 3: gear set refused Plot's own NVR-SFL-1-20TB-V8). Null for any
+ * other model.
+ */
+function shelfRecorder(row: BoxRow, model: string): Equipment | null {
+  const eq = findGear(model.trim());
+  return eq && row.item.kind === "nvr" && eq.kind === "nvr" && row.item.units !== undefined && eq.units === undefined ? eq : null;
+}
+
+/** What a new wall recorder did to the rack one: its tag moved over and the rack NVR came off (job 04 bug 4). */
+function recorderSwapNote(before: PlotDocument, after: PlotDocument, closet: ClosetGear, job: string): string | undefined {
+  const old = closet.rack?.items.find((g) => g.kind === "nvr");
+  if (!old) return undefined;
+  const now = gearOfCloset(after, closet.closet.name);
+  const had = new Set(closetBoxes(gearOfCloset(before, closet.closet.name)).map((row) => row.item.key));
+  const made = now.wall.find((g) => g.kind === "nvr" && !had.has(g.key));
+  if (!made || now.rack?.items.some((g) => g.kind === "nvr")) return undefined;
+  return `${made.tag} is now the ${made.partNumber || made.label}, on a wall shelf. The rack NVR${old.partNumber ? ` (${old.partNumber})` : ""} is off. To put it back, take this one out: plot gear hide ${job} "${closet.closet.name}" ${made.tag}.`;
+}
+
 export const GEAR_COMMANDS: Command[] = [
   {
     name: "gear list",
@@ -135,8 +161,9 @@ export const GEAR_COMMANDS: Command[] = [
     name: "gear set",
     usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot]',
     summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). plot puts Plot's value back.",
-    run: (ctx, args) =>
-      write(ctx, args, (document) => {
+    run: (ctx, args) => {
+      let note: string | undefined;
+      const result = write(ctx, args, (document) => {
         const { gear, row } = boxArgs(document, args);
         const model = flag(args, "model");
         const by = byFlag(args);
@@ -144,6 +171,13 @@ export const GEAR_COMMANDS: Command[] = [
         const typedNow = row.item.hand?.includes("model") ? row.item.typed : undefined;
         const typed = typedFlags(args, model, typedNow);
         if (model === undefined && typed === null && by === undefined && offset === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, or a typed part's --maker, --description, --size, --units or --amps");
+        const shelf = model !== undefined && typed === null ? shelfRecorder(row, model) : null;
+        if (shelf) {
+          if (by !== undefined || offset !== undefined) throw new ArgsError(`Swap ${row.item.tag} to the ${shelf.id} first, then give --by or --offset on the new box.`);
+          const add = guard(() => addBoxActions(document, gear, shelf.id, undefined, "cli")) as PlotAction[];
+          note = recorderSwapNote(document, add.reduce((doc, action) => applyAction({ document: doc, action }), document), gear, arg(args, 0, "the job"));
+          return add;
+        }
         const actions = guard(() => [
           ...(typed !== null ? modelActions(gear, row, typed, "cli") : model !== undefined ? modelActions(gear, row, /^plot$/i.test(model) ? null : model, "cli") : []),
           ...(by !== undefined ? byActions(gear, row, by, "cli") : []),
@@ -154,14 +188,17 @@ export const GEAR_COMMANDS: Command[] = [
         ]);
         if (actions.length === 0) throw new AgentError(`${row.item.tag || row.item.key} already reads that way. Nothing changed.`);
         return actions as PlotAction[];
-      }, "Change a box"),
+      }, "Change a box");
+      return note ? { ...result, note } : result;
+    },
   },
   {
     name: "gear add",
     usage: 'plot gear add <job> <closet> <catalog id or part number> [--tag FE-2] [--model "typed part" --maker --description --units|--size --amps]',
     summary: "Add a box from the catalog (plot gear catalog), or a switch part the catalog doesn't know (GSM4212UX goes in as SW24 typed GSM4212UX): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one. With --model (and --maker, --description, --units or --size, --amps) the new box is that typed part in one step: a second JL684B goes in as SW24 --model JL684B.",
-    run: (ctx, args) =>
-      write(ctx, args, (document) => {
+    run: (ctx, args) => {
+      let note: string | undefined;
+      const result = write(ctx, args, (document) => {
         const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
         const typedPart = arg(args, 2, "the box to add: a catalog id like FE, or a part number");
         // A part the catalog doesn't know goes in as the box it stands in for, typed as that part (job 122 gap 2).
@@ -170,6 +207,7 @@ export const GEAR_COMMANDS: Command[] = [
         const racked = num(args, "units") !== undefined ? rackBoxFor(stand ? stand.id : typedPart) : undefined;
         const what = racked ? racked.id : stand ? stand.id : typedPart;
         const add = guard(() => addBoxActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
+        note = recorderSwapNote(document, add.reduce((doc, action) => applyAction({ document: doc, action }), document), gear, arg(args, 0, "the job"));
         const model = flag(args, "model") ?? (stand ? typedPart : undefined);
         if (model === undefined) return add;
         // Typed in the same step (Covenant House gap 7: a second JL684B went in as SW24 and was retyped after).
@@ -183,7 +221,9 @@ export const GEAR_COMMANDS: Command[] = [
         const words = stand ? standInWords(model) : {};
         const full = Object.keys(words).length ? { ...words, ...(typed ?? { partNumber: model }) } : typed ?? model;
         return [...add, ...(guard(() => modelActions(now, made, full, "cli")) as PlotAction[])];
-      }, "Add a box"),
+      }, "Add a box");
+      return note ? { ...result, note } : result;
+    },
   },
   {
     name: "gear hide",

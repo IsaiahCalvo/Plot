@@ -142,7 +142,9 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
       if (key) onPort.set(key, [...(onPort.get(key) ?? []), run]);
       if (reused) continue;
       const whose = device ? `${device.name}'s ${name}` : name.charAt(0).toUpperCase() + name.slice(1);
-      if (end.kind === "port" && end.port === "" && findEquipment(host, end.equipmentId)) out.push(finding("Not landed", `noport:${run.id}`, `${whose} reaches ${endText(host, end).replace(/, port not chosen$/, "")}, but no port is chosen.`, at));
+      // The owner's switch takes no port from Plot: its IT gives it (endText prints "port by owner IT").
+      const owners = end.kind === "port" && findEquipment(host, end.equipmentId)?.byOthers === true && findEquipment(host, end.equipmentId)?.kind === "switch";
+      if (end.kind === "port" && end.port === "" && !owners && findEquipment(host, end.equipmentId)) out.push(finding("Not landed", `noport:${run.id}`, `${whose} reaches ${endText(host, end).replace(/, port not chosen$/, "")}, but no port is chosen.`, at));
     }
     // A door's cables land where H02 and the right panel say: its ACP board port and lock output.
     const panelLands = run.a.kind === "device" && host.panelLanded?.has(run.a.deviceId) === true;

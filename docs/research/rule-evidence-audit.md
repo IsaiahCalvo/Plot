@@ -366,3 +366,22 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | A TD53's strike release: Verkada's security relay in the IDF (A39), or a 12 V supply in the IDF switched by the TD53's own relay 1? | First issue (6/24/2026, SOW and both calcs): ACC-IOX-RELAY in the IDF, 18/2 to the strike; Hardyston 129, OLSS 138 and Union Catholic 147 buy an IOX relay per TD53; Verkada's relay guide p.7 puts it on the secure side. Rev B (8/14/2026, "Wire Diagram for Intercom and 12V PS.pdf"): no relay; a 12 V 2 A plug-in supply in the IDF, its + through the TD53's Relay 1 COM and NO at the door to the strike (12 V 250 mA), inside the TD53's 30 VDC 1 A dry rating (TD53 guide p.3). Default: A39 (the relay), the issue the test scores and the one Verkada's guide backs for the unsecured side. Say if Rev B's wiring should be its own Typical. |
 | A rain hood on an outdoor TD53 that also gets the angle mount? | Beaufort buys 4 angle mounts and no hood on 4 exterior doors. Good Counsel 94 buys 2 angle mounts and 1 hood. Berje 136 buys a hood on each outdoor intercom (and conduit mounts). Default kept: the hood stays on an outdoor intercom beside the angle mount. |
 | A card box on a job of intercoms alone? | Clifton 35 (two TD33s) buys one ACC-EV3-1; Beaufort, Good Counsel 94 and Precision Textiles 91 (intercoms alone) buy none. Default: no box without an AD reader. |
+
+## Settled 2026-11-23 (KAL-612 fixes 29, blind test set 2: Lehmann School and Drinq Linq)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The owner's switch, PDU and UPS in the owner's existing rack | **Changed: no maker or model; "Owner's existing ..., field verify".** A new rack with the network by others keeps Plot's sized pick | Lehmann's G01 printed JL677A, AP9562 and SMX2000LVUS "by others" for gear nobody had seen (job 03 bug 1); EDC's answer names no model for the school's gear. |
+| Land all on the owner's switch | **Changed: no port number; the cable reads "port by owner IT"**. The injector a PTZ lands on stays in G01's Terminations; the Cable Schedule's To does not name it yet | Lehmann (job 03 bug 2): ports 1 to 7 on the owner's switch. The riser already says "port by owner IT" (Isaiah, 2026-10-02). |
+| A dome on the wall arm with its pendant cap (N20, N24, N39) | **Changed: buys ACC-MNT-SJBOX-1** | Lehmann's Verkada calculator (3.7, 09.30.2025): 10 ARM, 10 PEND, 10 SJBOX; scope "Arm and Cap with Backbox". |
+| The U85402-V2L on a pendant (R27) | **New: WV-QCL101-W, WV-QSR507F1-W and a drop pipe, on Schneider's Galaxy N17 pendant section** | Drinq Linq's i-PRO calculator rows 12, 13, 44; i-PRO's data sheet lists both brackets. |
+| Verkada's end-of-sale models on `device add` | **New: CD42, CD52 (and -E) name the CD43 or CD53; CH52-E names the CH53-E** | Verkada's end-of-sale notices (final orders July 31, 2025; February 1, 2026). Lehmann's calculator (v3.7) sells the CD53-E. |
+| A PTZ on `device add` | **New: a hint that it records only where it points** | Verkada's "PTZ vs. Fisheye vs. Multi-Sensor Cameras" (info.verkada.com). EDC sold fixed domes, not PTZs, at Lehmann (job 03 gap 2). |
+
+### Owner's call (fixes 29)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Does a dome on a corner mount (R13, R14 and the corner arm details) buy the square box too? Plot says no. | Lehmann's scope says "Arm and Cap with Backbox" for the corner cameras too, and its calculator counts 10 SJBOX for 10 arms (2 of them corners). First NJ Realty (hub job 122 gap 4) bought no box on corners, the rule R9 keeps. |
+| The R27 drop pipe: 1-1/2" NPT up to 1.5 m, or 1/2" up to 8 ft? Plot follows i-PRO. | Drinq Linq's calculator buys `1/2" NTP PIPE up to 8'`. i-PRO's "Installation method for WV-QCL100-W / WV-QCL101-W" takes a 1-1/2" NPT pipe, 1.5 m at most, indoors only. |
+| A PTZ hint stronger than a note (a `job check` warning)? Plot gives the note on `device add` only. | Verkada's comparison page backs the note; no maker document says when a PTZ is wrong for a site, so Plot does not fail a job for one. |
