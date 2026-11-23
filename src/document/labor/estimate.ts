@@ -172,7 +172,7 @@ const runsOf = (ctx: Ctx, devices: readonly Device[]): CableRun[] => devices.fla
 const categoryOf = (doc: PlotDocument, device: Device): string => findBlock(doc.stencil, device.blockId)?.categoryId ?? "";
 
 /** One door's hours, row by row as the access calculator sums a door type (LaborCalc rows 3 to 10). */
-function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[]): "reader" | "monitor" | null {
+function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks: string[]): "reader" | "monitor" | null {
   const { doc, t } = ctx;
   const lead = door.lead;
   if (!door.members.some((device) => isWork(device))) return null;
@@ -201,7 +201,9 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[]): "reader" |
   const outside = EXTERIOR.test(words) || typicals.some((typical) => typicalIsOutdoor(typical));
   t.add(!hasReader ? "ac.side.monitor" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
   if (!kept.has("lock")) {
-    const lock = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).find((part) => LOCK_KINDS.has(part.kind) && !part.existing && !part.byOthers);
+    const locks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
+    const lock = locks.find((part) => !part.byOthers);
+    if (!lock && locks.length > 0) othersLocks.push(tag);
     if (lock) {
       const rate = lockRateOf(lock);
       if (rate) t.add(rate, 1, tag);
@@ -363,9 +365,10 @@ export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable(
   let doors = 0;
   let monitors = 0;
   const unmeasured: string[] = [];
+  const othersLocks: string[] = [];
   const doorWords: string[] = [];
   for (const door of accessDoors(doc)) {
-    const kind = doorLabor(ctx, door, unmeasured);
+    const kind = doorLabor(ctx, door, unmeasured, othersLocks);
     if (kind === "reader") doors += 1;
     if (kind === "monitor") monitors += 1;
     if (kind) doorWords.push(...door.members.map((device) => wordsOf(doc, device, deviceTypical(doc, device))));
@@ -398,6 +401,7 @@ export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable(
 
   if (doors + monitors > 0) {
     t.notes.push("Each door's wiring is counted as easy, with no trim, exit device or conduit work: the calculator leaves those to the site visit.");
+    if (othersLocks.length) t.notes.push(`The lock is by others, so it adds no hours: ${othersLocks.join(", ")}.`);
     if (unmeasured.length) t.notes.push(`No cable length yet, so wiring distance adds no hours: ${unmeasured.join(", ")}.`);
   }
   return t.result();

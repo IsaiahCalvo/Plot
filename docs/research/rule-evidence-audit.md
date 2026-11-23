@@ -346,3 +346,19 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Question | Evidence both ways |
 | --- | --- |
 | The Nyquist head end's wall cabinet: Middle Atlantic MA-EWR-10-17SD (10U) or SBX-7 (7U)? | Amity's sale and EDC's answer name LENSNQMASBX7, "MA SBX7 Wall Mount Cabinet" (PAGING Bethany p3). Middle Atlantic's SBX-7 sheet: 7 spaces, 15.5 H x 22.3 W x 17 D in, locking door. EDC's ClickUp paging quotes (paging-design.md 0), CPC High Point (hub job 23) and Rumson (hub job 145) name the MA-EWR-10-17SD. V17's drawn stack (switch, two shelves, vent, two 2U amplifiers) is 8U, more than the SBX-7 holds. Default kept: MA-EWR-10-17SD. Say if a LENS-bundled Nyquist sale should take the SBX-7. |
+
+## Labor estimate (KAL-612 fixes 31, blind test set 2)
+
+Rates and cells: `docs/research/labor-rates.md`. Built as recommended, not yet chosen by the owner; it is one table and
+one export (`plot labor`), easy to change or drop.
+
+### Owner's call (labor)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Access control crew rates | OneKey's calculator (V1.4 CORP, 07/01/25): door $175, wiring $150, head end $150 (LaborCalc B17, B18, B40). Beaufort's quote tool (06/15/2026): $300, $180, $250 (Labor Calculator B17, B18, B40). Hours are the same in both | OneKey's, the calculator named "EDC Access Control Labor Calculator". Change with `plot-labor-rates.json` |
+| i-PRO camera hours: CORP PRICE sheet or Labor Calculator | Drinq Linq's file holds both. CORP PRICE (indoor 1 h, outdoor 2 h, run 2 h, NVR 2 h, VMS 8 h, switch 5 h) is the 89 hours EDC sold. Its Labor Calculator (indoor 0.62 + 2.15 h, outdoor 0.62 + 6 h, run 2.9 h, NVR 24.44 h) was left at zero, minimums only | CORP PRICE, what EDC priced the job with |
+| A lock by others | EDC's calculator counts the locking mechanism's install; OneKey's reused locks are N/A. Plot's library door Typicals mark the strike by others | No hours, and the estimate names the doors |
+| Electric strike with no rim or surface word | The calculator splits recessed (3 h) and rim surface (2 h); Beaufort chose rim for its door | Recessed, unless the part says rim, surface or HES 9400 to 9600 |
+| Exterior door | The calculator has EXTERIOR 0.5 h and INTERIOR 0.25 h. OneKey's EDC calc put all 9 doors as INTERIOR, though its customer named 3 exterior | Exterior when the Location, Door, Description or Typical says exterior, outside or outdoor |
+| Analog speakers on a Nyquist head end | The Nyquist calculator's per-device line names analog speakers (C4000 E51). The LENS paging tool has its own speaker hours (P92 to P101) | Nyquist's 2 hours each when the job has a Nyquist head end or device; LENS hours otherwise. Speaker wire runs have no rate |
