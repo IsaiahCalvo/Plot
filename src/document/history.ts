@@ -637,6 +637,8 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     if (action.op.op === "clear") return "Straighten";
     if (action.op.op === "addArrow") return "Add arrow";
     if (action.op.op === "removeArrow") return "Remove arrow";
+    if (action.op.op === "bend") return "Bend into arc";
+    if (action.op.op === "bulge") return action.op.bulge === 0 ? "Make straight" : "Make arc";
     return label;
   }
   if (action.type === "editWalls") {

@@ -138,6 +138,9 @@ function rowsFor(at: Point | null, deviceId: string | null, pick: readonly PickI
  * offers Add point right there, and an open run with bends offers Straighten
  * (draw.io's Clear waypoints). Each row is one undo step.
  */
+/** tan(90° / 4): a quarter circle. */
+const QUARTER_ARC_BULGE = Math.tan(Math.PI / 8);
+
 function vertexRows(vertex: VertexAt): Row[] {
   const d = editDesk();
   const shape = d?.sheet.shapes.find((s) => s.id === vertex.shapeId);
@@ -155,6 +158,13 @@ function vertexRows(vertex: VertexAt): Row[] {
     if (!(few && (spec.points.length <= 2 || shape.geom.kind === "curve"))) rows.push(item("delete-point", "Delete point", edit({ op: "remove", index: vertex.index }, "Point deleted"), { key: keyText("delete"), off: locked || few }));
   } else if (spec.canInsert) {
     rows.push(item("add-point", "Add point", edit({ op: "insert", after: vertex.after, point: vertex.point }, "Point added"), { off: locked }));
+    // AutoCAD's Convert to Arc and Convert to Line on a polyline side. Make arc bends it a quarter circle.
+    if (shape.geom.kind === "polyline") {
+      const arc = (spec.bulges?.[vertex.after] ?? 0) !== 0;
+      rows.push(arc
+        ? item("make-straight", "Make straight", edit({ op: "bulge", after: vertex.after, bulge: 0 }, "Side made straight"), { off: locked })
+        : item("make-arc", "Make arc", edit({ op: "bulge", after: vertex.after, bulge: QUARTER_ARC_BULGE }, "Side made an arc. Drag its middle grip to reshape it."), { off: locked }));
+    }
   }
   if (canClearVertices(spec)) rows.push(item("straighten", "Straighten", edit({ op: "clear" }, "Straightened"), { off: locked }));
   return rows;
