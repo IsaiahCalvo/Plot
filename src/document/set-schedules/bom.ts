@@ -818,7 +818,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const readerJob = devices.some((device) => isWork(device) && !isOwnerFurnished(device) && !keepsReader(device) && (typicalOf(host, device)?.parts ?? []).some((row) => /^verkada$/i.test(row.maker.trim()) && /^AD\d{2}\b/i.test(row.partNumber.trim()) && partQty(row) > 0 && !row.byOthers && !row.existing));
   if (readerJob && ![...typedItems].some((item) => /EV3/.test(item))) {
     const users = devices.filter((device) => isWork(device) && (typicalOf(host, device)?.parts ?? []).some((row) => /^AD\d{2}\b/i.test(row.partNumber.trim())));
-    parts.set("verkada\u0000acc-ev3-1", { maker: "Verkada", part: "ACC-EV3-1", description: "Verkada EV3 Encrypted Cards (Qty 100)", qty: 1, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(["Access Control"]), byOthers: false, pole: false });
+    // One box for the job, not a Typical's part: its Item names no Typical, as the IXGW-TGW's does not.
+    parts.set("verkada\u0000acc-ev3-1", { maker: "Verkada", part: "ACC-EV3-1", description: "Verkada EV3 Encrypted Cards (Qty 100)", qty: 1, codes: new Set<string>(), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(["Access Control"]), byOthers: false, pole: false });
   }
   // A lock powered at the door (Lock Power: at door) takes its own small supply there: EDC buys an Altronix AL175ULX for
   // one or two intercom strikes (Precision Textiles and job 94, hub jobs 91 and 94), with no batteries. Without it the
