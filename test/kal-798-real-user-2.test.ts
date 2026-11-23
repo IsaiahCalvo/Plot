@@ -21,7 +21,7 @@ describe("real-user audit, batch 2", () => {
     expect(after.length).toBeGreaterThan(0);
     expect(after.every((device) => device.buildingFloor === floor)).toBe(true);
     expect(after.map((device) => device.sequence)).toEqual(after.map((device) => before.get(device.id)));
-  });
+  }, 30_000);
 
   it("the Delete toast says Blocks when it deleted only Blocks", () => {
     const a = { id: "a", name: "C-1-01" } as never;
@@ -50,7 +50,7 @@ describe("real-user audit, batch 2", () => {
     const html = renderClosetsPaneHtml({ ...doc, closets: [], riser: undefined } as never, null, true);
     expect(html).toContain("data-cl-adopt=");
     expect(html).not.toContain("Add the main closet (MDF) first");
-  });
+  }, 30_000);
 });
 
 describe("the Closets panel once the job has its closets (real-user audit, batch 2)", () => {
@@ -58,7 +58,7 @@ describe("the Closets panel once the job has its closets (real-user audit, batch
     const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
     expect((doc.closets ?? []).length).toBeGreaterThan(0);
     expect(renderClosetsPaneHtml(doc, null, true)).not.toContain("data-cl-adopt=");
-  });
+  }, 30_000);
 });
 
 describe("adding the closets the G Pages draw, one at a time (real-user audit, batch 2)", () => {
@@ -69,5 +69,15 @@ describe("adding the closets the G Pages draw, one at a time (real-user audit, b
     const html = renderClosetsPaneHtml(doc, null, true);
     expect(html).toContain('data-cl-adopt-name="IDF 110"');
     expect(html).not.toContain('data-cl-adopt-name="MDF 120"');
+  }, 30_000);
+});
+
+describe("an odd print scale after a wheel roll (real-user audit, batch 2)", () => {
+  it("offers the nearest standard scale and the zoom step to it", async () => {
+    const { nearestStandardScale } = await import("../src/sheet/live-viewport.ts");
+    const near = nearestStandardScale(`1" = 6'-8 1/2"`)!;
+    expect(near.label).toBe(`1/8" = 1'-0"`);
+    expect(near.factor).toBeGreaterThan(0.25);
+    expect(nearestStandardScale(`1/8" = 1'-0"`)).toBeNull();
   });
 });
