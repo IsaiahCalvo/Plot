@@ -63,3 +63,20 @@ describe("real-user audit, batch 5: many Blocks at once", () => {
     expect(source).toContain('{ value: "", label: "Mixed", on: true }');
   });
 });
+
+describe("real-user audit, batch 5: Blocks of his own", () => {
+  it("prints a new labelled box's tag prefix in the box, not AMP", async () => {
+    const { addBlockToStencil } = await import("../src/document/block-add.ts");
+    const { defaultStencil } = await import("../src/document/device.ts");
+    const made = addBlockToStencil(defaultStencil(), { name: "Vape sensor", figure: "equipment", prefix: "VS" });
+    expect(made.block.symbol).toBe("VS");
+    expect(addBlockToStencil(defaultStencil(), { name: "Wall clock two", figure: "clock", prefix: "WCT" }).block.symbol).toBeUndefined();
+  });
+
+  it("offers Edit Block and Delete Block on a tile's right-click menu", () => {
+    const html = readFileSync("src/sheet/stencil.ts", "utf8");
+    expect(html).toContain("data-edit-block=");
+    expect(html).toContain("data-delete-block=");
+    expect(readFileSync("src/sheet/block-new.ts", "utf8")).toContain('type: "editBlock" as const');
+  });
+});
