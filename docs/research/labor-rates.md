@@ -4,6 +4,12 @@ Plot's labor estimate (`plot labor show`, `plot labor export`) counts hours at E
 one row of `src/document/labor/rates.ts`, and `plot labor rates` lists them with the cell below. A company changes any
 rate in `plot-labor-rates.json` in the jobs root. Nothing prints on a drawing Sheet.
 
+Labor is Plot Nightly only (owner, 2026-11-23; `docs/suite/plot-nightly.md`). Three layers count: the calculator's
+number below, the company table (`plot-labor-rates.json`), then the job's own change (`labor` in the `.plt`, typed in
+the Labor card or `plot labor set`). Each job picks which calculators apply (`plot labor calculators`, or the Labor
+card's Calculators menu); until it does, Plot turns on the ones its Devices use and the ones its Systems name. An
+intercom door counts under the Intercom tool (the CMS quote tool's Labor Calculator, the same rows as AC).
+
 Why: in blind test set 2, job 02 (OneKey) lost 5 points and job 04 (Drinq Linq) lost 15 because Plot gave no labor
 (`/mnt/project-files/blind-test-2/round-1-summary.md`, gap 1).
 

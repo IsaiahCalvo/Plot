@@ -15,6 +15,7 @@ import type { GearItem } from "../wall-fields/gear.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
 import { LABOR_RATES, laborTable, type LaborRate, type LaborTable } from "./rates.ts";
+import { CALCULATOR_IDS, calculatorName, calculatorOfRate, defaultCalculators, systemsWords, type LaborCalculatorId } from "./calculators.ts";
 
 /**
  * The labor estimate: hours for each Device and head-end box, at the rates in rates.ts, summed the way EDC's own
@@ -37,6 +38,9 @@ export type LaborLine = {
   readonly devices: readonly string[];
   readonly rate: string;
   readonly source: string;
+  /** The EDC calculator the line comes from. */
+  readonly calculator: LaborCalculatorId;
+  readonly crew: string | null;
 };
 
 export type NoRateItem = { readonly system: string; readonly item: string; readonly qty: number; readonly devices: readonly string[]; readonly why: string };
@@ -60,7 +64,11 @@ class Tally {
   private readonly perDevice = new Map<string, { system: string; hours: number }>();
   private readonly misses = new Map<string, { system: string; item: string; qty: number; devices: string[]; why: string }>();
   readonly notes: string[] = [];
-  constructor(private readonly table: LaborTable) {}
+  /** The calculators the job's items called on, on or off. */
+  readonly used = new Set<LaborCalculatorId>();
+  /** Set while counting an intercom door: its rows are the intercom tool's. */
+  scope: LaborCalculatorId | null = null;
+  constructor(private readonly table: LaborTable, private readonly on: ReadonlySet<LaborCalculatorId> | null) {}
 
   rate(id: string): LaborRate {
     const rate = this.table.rates.find((item) => item.id === id);
@@ -72,20 +80,24 @@ class Tally {
   add(id: string, qty: number, tag?: string): void {
     if (qty <= 0) return;
     const rate = this.rate(id);
-    const line = this.qty.get(id) ?? { qty: 0, devices: [] };
+    const calculator = this.scope ?? calculatorOfRate(id);
+    this.used.add(calculator);
+    if (this.on && !this.on.has(calculator)) return this.miss(rate.system, rate.task, tag ?? "", `The ${calculatorName(calculator)} is off for this job.`, qty);
+    const key = `${calculator}|${id}`;
+    const line = this.qty.get(key) ?? { qty: 0, devices: [] };
     line.qty += qty;
     if (tag && !line.devices.includes(tag)) line.devices.push(tag);
-    this.qty.set(id, line);
+    this.qty.set(key, line);
     if (tag && rate.hours !== undefined) {
       const was = this.perDevice.get(tag) ?? { system: rate.system, hours: 0 };
       this.perDevice.set(tag, { system: was.system, hours: was.hours + rate.hours * qty });
     }
   }
 
-  miss(system: string, item: string, tag: string, why: string): void {
-    const key = `${system}\u0000${item}`;
+  miss(system: string, item: string, tag: string, why: string, qty = 1): void {
+    const key = `${system}\u0000${item}\u0000${why}`;
     const row = this.misses.get(key) ?? { system, item, qty: 0, devices: [], why };
-    row.qty += 1;
+    row.qty = round2(row.qty + qty);
     if (tag && !row.devices.includes(tag)) row.devices.push(tag);
     this.misses.set(key, row);
   }
@@ -93,8 +105,8 @@ class Tally {
 
   result(): LaborEstimate {
     const crewRate = (crew: string | undefined): number | null => this.table.crews.find((item) => item.id === crew)?.dollarsPerHour ?? null;
-    const lines: LaborLine[] = this.table.rates.flatMap((rate): LaborLine[] => {
-      const counted = this.qty.get(rate.id);
+    const lines: LaborLine[] = this.table.rates.flatMap((rate) => CALCULATOR_IDS.map((calculator) => ({ rate, calculator }))).flatMap(({ rate, calculator }): LaborLine[] => {
+      const counted = this.qty.get(`${calculator}|${rate.id}`);
       if (!counted) return [];
       const perHour = rate.hours !== undefined ? crewRate(rate.crew) : null;
       const hours = rate.hours !== undefined ? round2(rate.hours * counted.qty) : null;
@@ -102,6 +114,7 @@ class Tally {
       return [{
         system: rate.system, task: rate.task, per: rate.per, qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
         dollarsPerHour: perHour, dollarsEach: rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: rate.source,
+        calculator, crew: rate.crew ?? null,
       }];
     });
     const systems = [...new Set(lines.map((line) => line.system))].map((system) => {
@@ -180,6 +193,8 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const tag = lead.name;
   const kept = new Set(door.members.flatMap((device) => [...keptParts(device)]));
   const intercom = door.own === true || door.members.some((device) => categoryOf(doc, device) === "intercoms");
+  // An intercom door is the intercom tool's: the same rows as the access calculator (labor-rates.md).
+  t.scope = intercom ? "intercom" : null;
   const hasReader = intercom || door.reader.trim() !== "" || door.members.some((device) => doorRoleOf(doc.stencil, device) === "reader");
   const status = statusOf(lead);
   const readerRate = kept.has("reader") ? "ac.reader.keep" : status === "replace" ? "ac.reader.upgrade" : "ac.reader.new";
@@ -353,9 +368,28 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
 
 const NOT_WORK_CATEGORIES = new Set(["furniture"]);
 
-/** The job's labor estimate at the given table (the shipped one when none is given). */
-export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable().table): LaborEstimate {
-  const t = new Tally(table);
+/** The calculators a job uses: its own pick, else the ones its Devices call on and its Systems name. */
+const defaults = new WeakMap<PlotDocument, LaborCalculatorId[]>();
+export function jobCalculators(doc: PlotDocument): LaborCalculatorId[] {
+  if (doc.labor?.calculators) return [...doc.labor.calculators];
+  let found = defaults.get(doc);
+  if (!found) {
+    found = defaultCalculators(count(doc, laborTable().table, null).used, systemsWords(doc));
+    defaults.set(doc, found);
+  }
+  return found;
+}
+
+/**
+ * The job's labor estimate at the given table (the shipped one when none is given), from the given calculators
+ * (the job's own when none are given).
+ */
+export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable().table, calculators: readonly LaborCalculatorId[] = jobCalculators(doc)): LaborEstimate {
+  return count(doc, table, new Set(calculators)).result();
+}
+
+function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalculatorId> | null): Tally {
+  const t = new Tally(table, on);
   const runs = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(doc)) runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), run]);
   const ctx: Ctx = { doc, t, runs, handled: new Set() };
@@ -369,6 +403,7 @@ export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable(
   const doorWords: string[] = [];
   for (const door of accessDoors(doc)) {
     const kind = doorLabor(ctx, door, unmeasured, othersLocks);
+    t.scope = null;
     if (kind === "reader") doors += 1;
     if (kind === "monitor") monitors += 1;
     if (kind) doorWords.push(...door.members.map((device) => wordsOf(doc, device, deviceTypical(doc, device))));
@@ -377,8 +412,10 @@ export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable(
   for (const device of doc.devices) {
     if (categoryOf(doc, device) !== "intercoms" || !isWork(device) || ctx.handled.has(device.id)) continue;
     ctx.handled.add(device.id);
+    t.scope = "intercom";
     t.add(keptParts(device).has("reader") ? "ac.reader.keep" : statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, device.name);
     t.add("ac.type.intercom", 1, device.name);
+    t.scope = null;
   }
   accessHead(ctx, doors, monitors, doorWords.join(" "));
   videoLabor(ctx, items);
@@ -404,7 +441,7 @@ export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable(
     if (othersLocks.length) t.notes.push(`The lock is by others, so it adds no hours: ${othersLocks.join(", ")}.`);
     if (unmeasured.length) t.notes.push(`No cable length yet, so wiring distance adds no hours: ${unmeasured.join(", ")}.`);
   }
-  return t.result();
+  return t;
 }
 
 /** Every rate, for `plot labor rates` and the export's Rates tab. */

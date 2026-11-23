@@ -42,6 +42,7 @@ import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
 import { statusFromWords } from "../document/device-status.ts";
 import { cameraMounting, cameraView } from "../document/set-schedules/camera.ts";
 import { bubbleCable } from "../document/set-schedules/table.ts";
+import { isNightly } from "../document/nightly.ts";
 
 /** The floor plan a Device goes on; any other Sheet is refused in plain words before any change (bughunt 9). */
 function floorPlanRef(doc: PlotDocument, ref: string, verb: "Place" | "Move") {
@@ -731,6 +732,8 @@ export const DEVICE_COMMANDS: Command[] = [
       const known = new Set(actionCatalog().map((entry) => entry.type));
       for (const action of list) {
         if (!action || typeof action !== "object" || !known.has(action.type)) throw new Error(`Plot has no action "${(action as { type?: string })?.type}". Run plot actions to see them.`);
+        // Labor is a Plot Nightly feature (docs/suite/plot-nightly.md).
+        if (action.type === "setLabor" && !isNightly()) throw new Error(`plot act takes "setLabor" only in Plot Nightly: add --nightly or set PLOT_NIGHTLY=1.`);
       }
       return write(ctx, args, list);
     },

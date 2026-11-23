@@ -165,6 +165,8 @@ const ALL = [
   "purgeUnused",
   // A walk's Wing, Location and source page, set on its Sheets and Devices (KAL-616): plot job import-kvjob.
   "setSuiteFields",
+  // Plot Nightly: the job's labor calculators and rates (KAL-612): plot labor calculators, plot labor set.
+  "setLabor",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

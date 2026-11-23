@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { JOB, useJob } from "./agent-cli-kit.ts";
 import { lockRateOf } from "../src/document/labor/estimate.ts";
 import { LABOR_RATES, laborTable } from "../src/document/labor/rates.ts";
+import { setNightlyForRun } from "../src/document/nightly.ts";
 
 /**
  * `plot labor show|export|rates`: hours from EDC's own calculators (docs/research/labor-rates.md), blind test set 2
@@ -20,6 +21,10 @@ const { ok, fails, root, revision } = useJob(async (cli) => {
   await cli.ok("device", "status", JOB, "CR-1-02", "replace", "--keep", "lock,contact,rex,cable");
   await cli.ok("device", "add", JOB, "--block", "WAP", "--sheet", "B01", "--at", "14,5");
 });
+
+// Labor is Plot Nightly only (docs/suite/plot-nightly.md); test/labor-nightly.test.ts covers it off.
+beforeAll(() => void setNightlyForRun(true));
+afterAll(() => void setNightlyForRun(null));
 
 type Line = { rate: string; qty: number; hours: number | null; dollars: number; devices: string[] };
 const lines = (result: { lines: Line[] }) => Object.fromEntries(result.lines.map((line) => [line.rate, line]));
