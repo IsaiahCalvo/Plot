@@ -5,6 +5,7 @@ import type { PlotShareFacts } from "../document/plot-share.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { appearanceRowHtml } from "../shell/appearance.ts";
+import { nightlyRowHtml } from "../shell/nightly.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -127,6 +128,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
         <div class="menu-rule"></div>
         ${appearanceRowHtml()}
+        ${nightlyRowHtml()}
       </div>
     </div>`;
 }

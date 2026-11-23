@@ -34,6 +34,8 @@ import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import { GEAR_COMMANDS } from "./commands-gear.ts";
 import { HAND_GEAR_COMMANDS } from "./commands-hand-gear.ts";
 import { TEXT_COMMANDS } from "./commands-text.ts";
+import { LABOR_COMMANDS } from "./commands-labor.ts";
+import { isNightly, setNightlyForRun } from "../document/nightly.ts";
 import type { Command } from "./command-types.ts";
 import { settlePatchingRooms } from "./patching-rooms.ts";
 
@@ -70,6 +72,7 @@ export const COMMANDS: readonly Command[] = [
   ...RISER_COMMANDS,
   ...PATHWAY_COMMANDS,
   ...SCHEDULE_COMMANDS,
+  // The labor estimate from EDC's calculators, an export beside the BOM (blind test set 2, KAL-612).
   ...TABLE_COMMANDS,
   ...PATCHING_COMMANDS,
   ...FRONT_COMMANDS,
@@ -87,20 +90,30 @@ export const COMMANDS: readonly Command[] = [
   ...OVERRIDE_COMMANDS,
 ];
 
+/** Plot Nightly's commands (docs/suite/plot-nightly.md): only with PLOT_NIGHTLY=1 or --nightly. */
+export const NIGHTLY_COMMANDS: readonly Command[] = [...LABOR_COMMANDS];
+
+/** Every command this run has: Nightly's too when it is on. */
+export function commandsFor(nightly: boolean = isNightly()): readonly Command[] {
+  return nightly ? [...COMMANDS, ...NIGHTLY_COMMANDS] : COMMANDS;
+}
+
 export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };
 
 /** The command the words name: the longest name that starts them ("riser backbone add" before "riser"). */
-export function findCommand(words: readonly string[]): { command: Command; rest: string[] } | null {
+export function findCommand(words: readonly string[], nightly: boolean = isNightly()): { command: Command; rest: string[] } | null {
+  const commands = commandsFor(nightly);
   for (const size of [3, 2, 1]) {
     const name = words.slice(0, size).join(" ");
-    const command = COMMANDS.find((c) => c.name === name);
+    const command = commands.find((c) => c.name === name);
     if (command) return { command, rest: words.slice(size) };
   }
   return null;
 }
 
-export function helpText(topic?: string): string {
-  const list = topic ? COMMANDS.filter((c) => c.name.startsWith(topic)) : COMMANDS;
+export function helpText(topic?: string, nightly: boolean = isNightly()): string {
+  const commands = commandsFor(nightly);
+  const list = topic ? commands.filter((c) => c.name.startsWith(topic)) : commands;
   const lines = list.map((c) => `  ${c.usage}\n      ${c.summary}`);
   return [
     "plot: Plot's command layer. Every edit is a desk action, saved as one undo step.",
@@ -114,7 +127,7 @@ export function helpText(topic?: string): string {
 }
 
 /** Flags every command takes: the step's name, a dry run, help, and the jobs root. */
-const NO_DRY_RUN = ["job new", "job rename", "job issue", "sheet print", "part save", "typical render", "spec render", "page render", "page dxf"];
+const NO_DRY_RUN = ["labor export", "labor save", "job new", "job rename", "job issue", "sheet print", "part save", "typical render", "spec render", "page render", "page dxf"];
 const EVERY_COMMAND = ["label", "dry-run", "help", "root"];
 /** Old spellings that still work but are not shown in the usage. */
 const ALIASES: { readonly [command: string]: readonly string[] } = { check: ["typical"] };
@@ -130,13 +143,24 @@ export function unknownFlags(command: Command, args: Args): string[] {
 }
 
 export async function runCommand(root: string, argv: readonly string[]): Promise<CommandReply> {
+  // --nightly turns Plot Nightly on for this one command (docs/suite/plot-nightly.md).
+  if (!argv.includes("--nightly")) return runOne(root, argv);
+  const was = setNightlyForRun(true);
+  try {
+    return await runOne(root, argv.filter((word) => word !== "--nightly"));
+  } finally {
+    setNightlyForRun(was);
+  }
+}
+
+async function runOne(root: string, argv: readonly string[]): Promise<CommandReply> {
   const words = argv.filter((word) => word !== "--root");
   if (words.length === 0 || words[0] === "help" || words[0] === "--help") {
     return { ok: true, command: "help", result: helpText(words[1]) };
   }
   const found = findCommand(words);
   if (!found) {
-    const near = COMMANDS.filter((c) => c.name.split(" ")[0] === words[0]).map((c) => c.name);
+    const near = commandsFor().filter((c) => c.name.split(" ")[0] === words[0]).map((c) => c.name);
     return { ok: false, error: `Plot has no command "${words.slice(0, 2).join(" ")}".${near.length ? ` Try: ${near.join(", ")}.` : " Run plot help."}` };
   }
   const { command, rest } = found;

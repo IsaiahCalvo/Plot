@@ -1424,6 +1424,27 @@ label.dock-btn {
   flex: 1 0 100%;
 }
 
+/* Plot Nightly (shell/nightly.ts): shown only while it is on. */
+.menu-nightly {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  padding: var(--sp-1) var(--sp-2) var(--sp-15);
+  color: var(--ink-body);
+}
+
+.menu-nightly > span:nth-child(2) {
+  flex: 1 1 auto;
+}
+
+.nightly-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 #app .menu-item[aria-current="true"] {
   color: var(--accent);
 }

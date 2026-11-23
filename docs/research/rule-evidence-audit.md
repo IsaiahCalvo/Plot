@@ -405,3 +405,21 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Does a dome on a corner mount (R13, R14 and the corner arm details) buy the square box too? Plot says no. | Lehmann's scope says "Arm and Cap with Backbox" for the corner cameras too, and its calculator counts 10 SJBOX for 10 arms (2 of them corners). First NJ Realty (hub job 122 gap 4) bought no box on corners, the rule R9 keeps. |
 | The R27 drop pipe: 1-1/2" NPT up to 1.5 m, or 1/2" up to 8 ft? Plot follows i-PRO. | Drinq Linq's calculator buys `1/2" NTP PIPE up to 8'`. i-PRO's "Installation method for WV-QCL100-W / WV-QCL101-W" takes a 1-1/2" NPT pipe, 1.5 m at most, indoors only. |
 | A PTZ hint stronger than a note (a `job check` warning)? Plot gives the note on `device add` only. | Verkada's comparison page backs the note; no maker document says when a PTZ is wrong for a site, so Plot does not fail a job for one. |
+
+## Labor estimate (KAL-612 fixes 31, blind test set 2)
+
+Rates and cells: `docs/research/labor-rates.md`. The owner chose (2026-11-23) labor in Plot Nightly only, built for EDC's calculators; it is one table and
+one export (`plot labor`), easy to change or drop.
+
+### Owner's call (labor)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Access control crew rates | OneKey's calculator (V1.4 CORP, 07/01/25): door $175, wiring $150, head end $150 (LaborCalc B17, B18, B40). Beaufort's quote tool (06/15/2026): $300, $180, $250 (Labor Calculator B17, B18, B40). Hours are the same in both | OneKey's, the calculator named "EDC Access Control Labor Calculator". Change with `plot-labor-rates.json` |
+| i-PRO camera hours: CORP PRICE sheet or Labor Calculator | Drinq Linq's file holds both. CORP PRICE (indoor 1 h, outdoor 2 h, run 2 h, NVR 2 h, VMS 8 h, switch 5 h) is the 89 hours EDC sold. Its Labor Calculator (indoor 0.62 + 2.15 h, outdoor 0.62 + 6 h, run 2.9 h, NVR 24.44 h) was left at zero, minimums only | CORP PRICE, what EDC priced the job with |
+| A lock by others | EDC's calculator counts the locking mechanism's install; OneKey's reused locks are N/A. Plot's library door Typicals mark the strike by others | No hours, and the estimate names the doors |
+| Electric strike with no rim or surface word | The calculator splits recessed (3 h) and rim surface (2 h); Beaufort chose rim for its door | Recessed, unless the part says rim, surface or HES 9400 to 9600 |
+| Exterior door | The calculator has EXTERIOR 0.5 h and INTERIOR 0.25 h. OneKey's EDC calc put all 9 doors as INTERIOR, though its customer named 3 exterior | Exterior when the Location, Door, Description or Typical says exterior, outside or outdoor |
+| Which calculators a job uses (Nightly) | EDC picks one calculator file per system it quotes: OneKey used the AC calculator, Drinq Linq the i-PRO one, Lehmann the Verkada one, Eastern Regional the Nyquist and LENS tools. No file says how to pick for a mixed job | The ones the job's Devices call on, plus any the title block's Systems name. The job can change it |
+| An intercom door's hours | Beaufort's intercom quote tool has the same Labor Calculator rows as the AC calculator, INTERCOM reader type 2 h. OneKey's AC calculator also has INTERCOM | Counted under the Intercom tool, at the AC rows, so turning the Intercom tool off takes them out |
+| Analog speakers on a Nyquist head end | The Nyquist calculator's per-device line names analog speakers (C4000 E51). The LENS paging tool has its own speaker hours (P92 to P101) | Nyquist's 2 hours each when the job has a Nyquist head end or device; LENS hours otherwise. Speaker wire runs have no rate |

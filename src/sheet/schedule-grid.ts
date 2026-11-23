@@ -362,7 +362,8 @@ function markRows(state: Live): void {
       const cell = row.querySelector(`td[data-x="${x}"]`);
       const on = state.view.overridden?.has(`${state.ids[y] ?? ""}:${key}`) ?? false;
       cell?.classList.toggle("is-override", on);
-      if (on) cell?.setAttribute("title", handKeys.has(key) ? "You set this. Right-click it and pick Use Plot's port to go back." : key === "typical" ? "Set for this Block only. Pick Same as its Type to go back." : "Set by hand, not the default");
+      if (on && state.kind === "labor") cell?.setAttribute("title", "This differs from the calculator's number. Right-click it and pick Use the company rate to go back.");
+      else if (on) cell?.setAttribute("title", handKeys.has(key) ? "You set this. Right-click it and pick Use Plot's port to go back." : key === "typical" ? "Set for this Block only. Pick Same as its Type to go back." : "Set by hand, not the default");
     });
   }
   paintCursor(state);
@@ -740,7 +741,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       const column = state.view.columns[Number(x)];
       const live = state;
       const reset: MenuLike[] = rowId && column && state.view.overridden?.has(`${rowId}:${column.key}`)
-        ? [{ title: "Use Plot's port", onclick: () => live.handlers.onEdits(live.kind, [{ deviceId: rowId, key: column.key, value: "" }]) }, { type: "line", title: "" }]
+        ? [{ title: state.kind === "labor" ? "Use the company rate" : "Use Plot's port", onclick: () => live.handlers.onEdits(live.kind, [{ deviceId: rowId, key: column.key, value: "" }]) }, { type: "line", title: "" }]
         : [];
       // Excel's right-click Filter, "Filter by Selected Cell's Value".
       const cellValue = String(state.sheet.getValueFromCoords(Number(x), Number(y)) ?? "");

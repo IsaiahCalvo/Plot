@@ -4,6 +4,10 @@ import {
   type ScheduleClashChoice,
   type ScheduleKind,
 } from "../document/model.ts";
+import { isNightly } from "../document/nightly.ts";
+import { laborSpec } from "../document/labor/table.ts";
+import type { LaborAction } from "../document/labor/job.ts";
+import { bindLaborTools, laborHintHtml, laborToolsHtml } from "./labor-ui.ts";
 import { platformKeys } from "../shell/keymap.ts";
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { TABLE_SPECS, tableData, tableSpec, tableSpecsOf } from "../document/tables/index.ts";
@@ -167,7 +171,9 @@ function emptySub(sub: string): boolean {
 export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {
   const subs = cardSubs(input.document);
   // His own tables come last, marked "Your table" so nobody takes one for a live view (tables.md).
-  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = tableSpecsOf(input.document).map((spec) => ({
+  // Plot Nightly adds the Labor card last (docs/suite/plot-nightly.md); off, it is not there at all.
+  const specs = isNightly() ? [...tableSpecsOf(input.document), laborSpec] : tableSpecsOf(input.document);
+  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = specs.map((spec) => ({
     kind: spec.id,
     title: escapeAttr(spec.short ?? spec.title),
     sub: isCustomTableKind(spec.id) ? `Your table · ${spec.count(input.document)}` : subs[spec.id] ?? spec.count(input.document),
@@ -374,6 +380,19 @@ function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadO
     </section>`;
 }
 
+/** Plot Nightly's Labor card: the shared card with Calculators and Save for later jobs, and no Print (labor never prints). */
+function renderLaborHtml(document: PlotDocument): string {
+  const count = tableData(document, "labor").rows.length;
+  return `
+    <section class="schedule schedule-card is-read-only is-labor" data-schedule="labor" aria-labelledby="schedule-card-title">
+      ${scheduleHeadHtml({ title: "Labor", count, unit: laborSpec.unit, extra: [], readOnly: true, tools: laborToolsHtml(document), print: "" })}
+      <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap data-scroll-head="thead">
+        ${count === 0 ? `<div class="sc-empty-row"><p class="empty-note" data-schedule-empty>${escapeAttr(laborSpec.empty)}</p></div>` : `<div class="sc-grid-slot" data-schedule-grid-slot="labor"></div>`}
+      </div>
+      ${count === 0 ? "" : platformKeys(laborHintHtml())}
+    </section>`;
+}
+
 /** A table he makes himself (slice 17): every cell white, his own columns, the same Print, Import and Export. */
 function renderCustomTableHtml(input: { document: PlotDocument; kind: OpenScheduleKind }): string {
   const spec = tableSpec(input.kind);
@@ -396,6 +415,7 @@ export function renderScheduleHtml(input: {
     return renderPatchingScheduleHtml(input);
   }
   if (isCustomTableKind(input.kind)) return renderCustomTableHtml(input);
+  if (input.kind === "labor") return renderLaborHtml(input.document);
   if (isReadOnlyScheduleKind(input.kind)) {
     return renderReadOnlyScheduleHtml({ document: input.document, kind: input.kind });
   }
@@ -552,8 +572,12 @@ export function bindScheduleView(input: PrintHandlers & {
   /** A custom table's Columns control: the job now, and the one step to run. */
   customDocument?: () => PlotDocument | null;
   onCustomEdit?: (action: CustomEdit) => void;
+  /** Plot Nightly's Labor card: one labor step, and saving the job's rates to the company table. */
+  onLaborEdit?: (action: LaborAction) => void;
+  onLaborSave?: () => void;
 }): void {
   bindCustomColumns(input.root, input.customDocument?.() ?? null, input.onCustomEdit);
+  bindLaborTools(input.root, input.customDocument?.() ?? null, input.onLaborEdit, input.onLaborSave);
   input.root.querySelector("[data-fill-rooms]")?.addEventListener("click", () => {
     input.onFillRooms?.();
   });
