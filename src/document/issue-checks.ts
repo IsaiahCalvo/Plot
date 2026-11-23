@@ -88,6 +88,7 @@ export type SetWarning =
   | { readonly kind: "matchDraft"; readonly sheetId: string; readonly number: string; readonly target: string }
   /** A plan Sheet with Devices and no floor plan: they print on blank paper (bughunt 13). Count 0: nothing on it at all (bughunt 26). */
   | { readonly kind: "noPlan"; readonly sheetId: string; readonly number: string; readonly count: number }
+  | { readonly kind: "schematicPlan"; readonly sheetId: string; readonly number: string; readonly count: number }
   /** A picture plan stretched past its pixels prints blurry (picture-sharpness.ts). */
   | { readonly kind: "blurryPlan"; readonly sheetId: string; readonly number: string; readonly ppi: number }
   /** A school-system check (LENS, paging, clocks): systems/index.ts. */
@@ -200,7 +201,10 @@ export function setWarnings(host: Host): SetWarning[] {
     // A plan Sheet with nothing on it prints a blank page (bughunt 26); one with only words on it is his.
     // A site Sheet he gave a scale with no plan (a pole in a lot, Camden gap 12) is blank paper on purpose.
     const scaleOnly = count > 0 && !!sheet.viewport.drawingScale?.trim();
-    if (!scaleOnly && (count > 0 || sheet.shapes.length === 0)) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
+    // A plan he marked not to scale with Blocks and no plan is a schematic door map on purpose (OneKey Hackensack, blind
+    // test 2 job 02: no floor plan came in, so the doors sit in a row on NTS paper). Said, not a fault.
+    if (!scaleOnly && count > 0 && sheet.notToScale) out.push({ kind: "schematicPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
+    else if (!scaleOnly && (count > 0 || sheet.shapes.length === 0)) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
   }
   for (const sheet of sheets) {
     // A plan he marked not to scale (`sheet scale --nts`) prints NTS on purpose, with a working scale or none
@@ -721,6 +725,8 @@ export function setWarningText(warning: SetWarning): string {
       const one = warning.count === 1;
       return `${warning.number} has ${one ? "a Block" : `${warning.count} Blocks`} and no floor plan, so ${one ? "it prints" : "they print"} on blank paper. Place a floor plan on ${warning.number}, or move the Blocks to a Page that has one.`;
     }
+    case "schematicPlan":
+      return `${warning.number} is a schematic, not to scale: it has no floor plan, so its ${warning.count === 1 ? "Block prints" : `${warning.count} Blocks print`} on blank paper. Place a floor plan on ${warning.number} once you have one.`;
     case "matchDraft":
       return `A match line on ${warning.number} says SEE ${warning.target}, and ${warning.target} is a draft that is not in the set. Put ${warning.target} in the set, or point the line at another Page.`;
     case "system":

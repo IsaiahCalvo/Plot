@@ -5,7 +5,7 @@ import { rs485Links } from "../riser/riser-rs485.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
-import { deviceField, hasExtender, type Device } from "../device.ts";
+import { deviceField, hasExtender, lockPowerValue, type Device } from "../device.ts";
 import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
@@ -775,6 +775,13 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     return typicalIsOutdoor(typical) || /\b(gate|entrance|entry|exterior|outdoors?|outside|parking|vestibule door)\b/i.test(`${typical?.subtitle ?? ""} ${deviceField(device, "location")}`);
   };
   const talk = devices.filter((device) => isWork(device) && intercomOf(device));
+  const onAngle = (device: Device): boolean => {
+    const typical = typicalOf(host, device);
+    const words = `${deviceField(device, "surface")} ${deviceField(device, "wallType")} ${deviceField(device, "location")}`;
+    const rows = (typical?.parts ?? []).map((row) => row.description).join(" ");
+    if (keys(device, /^ACC-INT-(ANGLE|COND)/i) || /\b(pedestal|gooseneck)\b/i.test(`${rows} ${typical?.subtitle ?? ""}`)) return false;
+    return !/\bconduit\b/i.test(words) && !/(^|[^-\w])flush\b/i.test(words);
+  };
   const extras = [
     { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => typicalOf(host, device)?.kind === "door" && !keys(device, /^ACC-IOX/i) && !doorHasNoLock(device)) },
     { part: "ACC-INT-HOOD-1", words: "TD53/TD63 Rain Hood", users: talk.filter((device) => /^TD[56]3\b/.test(intercomOf(device)!) && weather(device) && !keys(device, /^ACC-INT-HOOD/i)) },
@@ -784,6 +791,12 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     // A TD53 fed by surface conduit sits on Verkada's surface conduit mount (Paterson, hub job 164 gap 4; Livingston 45,
     // OLSS 138, Union Catholic 147: all bom adds). Plot buys it when the Device's Surface, Wall Type or Location says conduit.
     { part: "ACC-INT-COND-2", words: "TD53 Surface Conduit Mount", users: talk.filter((device) => /^TD53\b/.test(intercomOf(device)!) && /\bconduit\b/i.test(`${deviceField(device, "surface")} ${deviceField(device, "wallType")} ${deviceField(device, "location")}`) && !keys(device, /^ACC-INT-COND/i)) },
+    // The TD53's angle mount, ACC-INT-ANGLE-2 (the TD63's ACC-INT-ANGLE-3), one per intercom on a wall: EDC's calcs buy one
+    // with each (Beaufort WHS and CMS, blind test 2 job 01: "ACC-INT-ANGLE-2 facing walkway"; Good Counsel 94, South River
+    // 116, Somerset 07; Precision Textiles 91 the TD63's). Not on a pedestal, on the surface conduit mount, or where the
+    // Device's Surface, Wall Type or Location says flush.
+    { part: "ACC-INT-ANGLE-2", words: "TD53 Angle Mount", users: talk.filter((device) => /^TD53\b/.test(intercomOf(device)!) && onAngle(device)) },
+    { part: "ACC-INT-ANGLE-3", words: "TD63 Angle Mount", users: talk.filter((device) => /^TD63\b/.test(intercomOf(device)!) && onAngle(device)) },
   ];
   for (const extra of extras) {
     if (extra.users.length === 0 || typedItems.has(extra.part)) continue;
@@ -797,6 +810,25 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       if (typical) entry.codes.add(typicalCode(typical));
     }
     parts.set(key, entry);
+  }
+  // One box of Verkada EV3 cards with a job's new Verkada card readers: EDC's calcs buy one ACC-EV3-1, "Verkada EV3
+  // Encrypted Cards (Qty 100)" (OneKey Hackensack, blind test 2 job 02: 9 doors; Union Catholic 147, Hoboken 171, Pinelands
+  // 161, Davion 01, Somerset 07, Berje 136: all bom adds). A job of intercoms alone buys none (Beaufort, Good Counsel 94,
+  // Precision Textiles 91). A typed EV3 line stands instead.
+  const readerJob = devices.some((device) => isWork(device) && !isOwnerFurnished(device) && !keepsReader(device) && (typicalOf(host, device)?.parts ?? []).some((row) => /^verkada$/i.test(row.maker.trim()) && /^AD\d{2}\b/i.test(row.partNumber.trim()) && partQty(row) > 0 && !row.byOthers && !row.existing));
+  if (readerJob && ![...typedItems].some((item) => /EV3/.test(item))) {
+    const users = devices.filter((device) => isWork(device) && (typicalOf(host, device)?.parts ?? []).some((row) => /^AD\d{2}\b/i.test(row.partNumber.trim())));
+    // One box for the job, not a Typical's part: its Item names no Typical, as the IXGW-TGW's does not.
+    parts.set("verkada\u0000acc-ev3-1", { maker: "Verkada", part: "ACC-EV3-1", description: "Verkada EV3 Encrypted Cards (Qty 100)", qty: 1, codes: new Set<string>(), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(["Access Control"]), byOthers: false, pole: false });
+  }
+  // A lock powered at the door (Lock Power: at door) takes its own small supply there: EDC buys an Altronix AL175ULX for
+  // one or two intercom strikes (Precision Textiles and job 94, hub jobs 91 and 94), with no batteries. Without it the
+  // set bought no supply at all once the closet's was dropped (Beaufort, blind test 2 job 01 bug B1). A door whose old
+  // lock power cable is reused keeps its old supply; a typed AL175 or lock supply line stands instead.
+  const atDoor = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && lockPowerValue(deviceField(device, "lockPower")) === "At door" && needsDoorSupply(host, device));
+  const typedSupply = ((host as { readonly bomItems?: readonly { readonly partNumber?: string; readonly description?: string }[] }).bomItems ?? []).some((item) => /^AL175/i.test((item.partNumber ?? "").trim()) || /\block power supply\b/i.test(item.description ?? ""));
+  if (atDoor.length && !typedSupply) {
+    parts.set("altronix\u0000al175ulx-door", { maker: "Altronix", part: "AL175ULX", description: "Lock Power Supply, 12/24 VDC 1.75 A, 2 PTC Outputs, at the door on the secure side", qty: atDoor.length, codes: new Set(atDoor.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(atDoor.map((device) => device.id)), systems: new Set<BomSystem>(atDoor.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
   // The AD34's back plate, ACC-AD-BP ("AD34 Single Gang Anodized Aluminum Backplate", $99): sold apart, as the reader's
   // box holds only its plastic single gang and mullion mount plates (Verkada AD34 datasheet, "Included accessories" and
@@ -1515,4 +1547,27 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
     groups,
     ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length), leftOutWords(host, riding)] } : {}),
   };
+}
+
+/** A cable home on a lock power supply, as the Cable Schedule reads it (cable.ts). */
+const DOOR_SUPPLY_HOME = /power supply|\blps\b/i;
+const LOCK_ROW_KINDS = new Set(["lock", "strike", "maglock", "exitDevice"]);
+
+/**
+ * A door set to Lock Power at door that needs a new supply there: its Typical wires a lock to a lock power supply, the
+ * door has a lock, its lock rows are not all existing, and the lock power cable is not the old one reused.
+ */
+function needsDoorSupply(host: SetScheduleHost, device: Device): boolean {
+  const typical = typicalOf(host, device);
+  if (!typical || typical.kind !== "door" || doorHasNoLock(device) || readerSwapOnly(device)) return false;
+  const wiring = typicalWiring(typical);
+  if (!wiring) return false;
+  const locks = wiring.parts.filter((part) => LOCK_ROW_KINDS.has(part.kind));
+  if (locks.length === 0 || locks.every((part) => part.existing === true)) return false;
+  const codes = new Set(wiring.cables.filter((cable) => DOOR_SUPPLY_HOME.test(cable.home ?? "")).map((cable) => cable.code.toUpperCase()));
+  if (codes.size === 0) return false;
+  const items = device.cable?.kind === "list" ? device.cable.items : [];
+  const mine = items.map((item) => host.cableTypes.find((type) => type.id === item.cableTypeId)).filter((type): type is NonNullable<typeof type> => !!type);
+  const power = mine.filter((type) => codes.has(type.code.toUpperCase()) || (/X$/i.test(type.code) && codes.has(type.code.slice(0, -1).toUpperCase())));
+  return power.length === 0 || power.some((type) => !isExistingCable(type));
 }
