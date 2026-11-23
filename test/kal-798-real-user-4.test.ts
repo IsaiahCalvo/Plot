@@ -30,3 +30,17 @@ describe("real-user audit, batch 4", () => {
     expect(readFileSync("src/shell/tooltip.ts", "utf8")).toContain("promoteClipped(event.target);");
   });
 });
+
+describe("real-user audit, batch 4: plan placing and the panel scale", () => {
+  it("names a Page on its default title after the PDF page's bookmark", () => {
+    const main = readFileSync("src/main.ts", "utf8");
+    expect(main).toContain("const picked = lastPickedPageTitle();");
+    expect(main).toContain("=== floorPlanTitle(named.buildingFloor)");
+    expect(readFileSync("src/sheet/page-picker.ts", "utf8")).toContain("marks.has(page - 1) ? names[page - 1]!.name : null");
+  });
+
+  it("writes a live Viewport zoom's scale into the right panel's Scale", () => {
+    expect(readFileSync("src/shell/page-rail.ts", "utf8")).toContain('"data-scale-live"');
+    expect(readFileSync("src/shell/status-strip.ts", "utf8")).toContain('querySelectorAll<HTMLElement>("[data-scale-live]")');
+  });
+});

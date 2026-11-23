@@ -45,7 +45,9 @@ function scaleRow(document: PlotDocument, sheet: Sheet): string {
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 16)}</button>`
     : "";
   // With nothing to calibrate, Scale reads as plain words, not a half-box field (UI audit 3).
-  const words = stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", scaleHint(sheet));
+  // `data-scale-live`: a wheel zoom in Viewport mode writes the scale it will print at here as it
+  // goes (status-strip.ts), as the bottom bar does; the panel said the old scale (real-user audit, Nov 17).
+  const words = stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", scaleHint(sheet), "data-scale-live");
   return row("Scale", calibrate ? `<div class="pp-joined">${words}${calibrate}</div>` : words);
 }
 

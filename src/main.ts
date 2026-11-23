@@ -4,7 +4,7 @@ import { pointPromptActive } from "./sheet/snap-override.ts";
 import { installPlanLineSnap } from "./sheet/underlay-vector-cache.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
-import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
+import { FLOOR_HINT, floorLabel, floorPlanTitle, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
 import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
@@ -244,7 +244,7 @@ import { createWidthSteps } from "./sheet/column-width-steps.ts";
 import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from "./sheet/schedule-grid-commit.ts";
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
-import { prepareUnderlay } from "./sheet/page-picker.ts";
+import { lastPickedPageTitle, prepareUnderlay } from "./sheet/page-picker.ts";
 import { openDxfPlan } from "./sheet/dxf-plan.ts";
 import { isDwgFile, isDxfFile } from "./document/dxf-tags.ts";
 import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
@@ -3896,6 +3896,13 @@ async function placeUnderlay(file: File): Promise<void> {
     const atScale = source.placeAt ? findSheet(state.document, state.selectedSheetId) : undefined;
     if (atScale && viewCommits(atScale) && atScale.viewport.drawingScale && atScale.viewLocked !== true) {
       state.document = applyTracked({ document: state.document, action: { type: "setViewLocked", sheetId: atScale.id, on: true }, policy: "skip" });
+    }
+    // A Page still on its default title takes the picked page's bookmark name ("Bell Oaks 2nd Fl"),
+    // so he doesn't retype what the PDF already says (real-user audit, Nov 17). A typed title stays.
+    const picked = lastPickedPageTitle();
+    const named = findSheet(state.document, state.selectedSheetId);
+    if (picked && named?.kind === "plan" && typeof named.buildingFloor === "number" && (named.titleBlock.drawingTitle || named.name) === floorPlanTitle(named.buildingFloor)) {
+      state.document = applyTracked({ document: state.document, action: { type: "editTitleBlockField", sheetId: named.id, edit: { field: "drawingTitle", value: picked } }, policy: "skip" });
     }
     const after = findSheet(state.document, state.selectedSheetId);
     if (paper && after && (after.template.paper.widthIn !== paper.widthIn || after.template.paper.heightIn !== paper.heightIn)) {
