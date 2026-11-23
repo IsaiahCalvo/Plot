@@ -3,6 +3,8 @@ import { countPdfMarks, embedPdfMarks } from "./pdf-marks.ts";
 import { dropTextOutside, type KeepBox } from "./pdf-text-crop.ts";
 import { hideDrawnMarks } from "./pdf-drawn-marks.ts";
 import { planMarksOff } from "./plan-marks.ts";
+import { planLayersOff } from "./plan-layers.ts";
+import { turnPdfLayersOff } from "./pdf-plan-layers.ts";
 import { wipeBakedMarks } from "./pdf-baked-marks.ts";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
@@ -138,6 +140,8 @@ export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySo
     // The Plan marks Layer off: the old set's marks leave the page before it is copied (pdf-drawn-marks.ts).
     // Marks baked into the floor plan picture's own pixels go too (pdf-baked-marks.ts, blind test 02 round 2 gap 3).
     if (planMarksOff(underlay) && hideDrawnMarks(doc, pageIndex).picture) await wipeBakedMarks(doc, pageIndex);
+    // Plan layers he switched off start off in this copy, so the set hides them as it hides the file's own (hiddenLayerNames).
+    turnPdfLayersOff(doc, planLayersOff(underlay));
     const page = doc.getPage(pageIndex);
     const media = boxOf(page.node.MediaBox(), doc);
     const crop = boxOf(page.node.CropBox(), doc) ?? media;
@@ -300,7 +304,7 @@ export function drawPdfUnderlay(
 }
 
 /** An optional content group's name: a text string, literal or hex, or a name from a loose writer. */
-function layerName(dict: PDFDict | undefined): string | null {
+export function layerName(dict: PDFDict | undefined): string | null {
   const name = dict?.get(PDFName.of("Name"));
   const value = name instanceof PDFRef ? dict?.context.lookup(name) : name;
   if (value instanceof PDFString || value instanceof PDFHexString) return value.decodeText();
@@ -309,7 +313,7 @@ function layerName(dict: PDFDict | undefined): string | null {
 }
 
 /** The refs in a dictionary entry that holds one ref or an array of them. */
-function refsAt(dict: PDFDict, key: string): PDFRef[] {
+export function refsAt(dict: PDFDict, key: string): PDFRef[] {
   const value = dict.get(PDFName.of(key));
   if (value instanceof PDFRef) return [value];
   const array = value instanceof PDFArray ? value : dict.lookupMaybe(PDFName.of(key), PDFArray);
@@ -344,7 +348,7 @@ export function hiddenLayerNames(doc: PDFDocument): Set<string> {
 }
 
 /** Every optional content group the copied page's content can name, through forms and membership dicts. */
-function layersUnder(out: PDFDocument, ref: PDFRef): Map<string, PDFRef> {
+export function layersUnder(out: PDFDocument, ref: PDFRef): Map<string, PDFRef> {
   const found = new Map<string, PDFRef>();
   const seen = new Set<string>();
   const visitGroup = (groupRef: PDFRef): void => {

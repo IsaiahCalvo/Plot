@@ -1,3 +1,4 @@
+import { planLayersKey } from "./plan-layers.ts";
 import { runsLeavingFloor } from "./pathway-floors.ts";
 import { drawCustomTableSheet, drawSetScheduleSheet } from "./print-set-schedule.ts";
 import { EDC_COMPANY } from "./template.ts";
@@ -623,7 +624,7 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
     if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isHandLayoutSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
       continue;
     }
-    const key = `${underlay.source.page}${planMarksKey(underlay)}:${underlay.source.bytesBase64}`;
+    const key = `${underlay.source.page}${planMarksKey(underlay)}${planLayersKey(underlay)}:${underlay.source.bytesBase64}`;
     live.add(key);
     if (!byBytes.has(key)) {
       byBytes.set(key, loadPdfUnderlay(underlay));
