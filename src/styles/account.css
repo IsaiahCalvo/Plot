@@ -1,0 +1,229 @@
+/* The right panel header's Share and account menus, and the Settings window
+   (src/shell/head-menus.ts, src/shell/settings-window.ts). Where they sit is
+   docs/suite/SUITE-RULES.md "Where things sit"; hover, press and focus come
+   from states.css on Plot's tokens. */
+
+.head-menu {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+/* Your picture: a 24px circle. Signed out, a person on the raised grey;
+   signed in, the email's first letter on Plot's blue. */
+.head-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-thumb);
+  background: var(--fill);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+#app .head-avatar {
+  padding: 0;
+  border-radius: var(--r-thumb);
+}
+
+@media (hover: hover) {
+  #app .head-avatar:hover {
+    background: var(--fill-2);
+    color: var(--ink-body);
+  }
+
+  #app .head-avatar.is-signed-in:hover {
+    background: var(--accent-hover);
+    color: var(--ink-inverse);
+  }
+}
+
+.head-avatar.is-signed-in {
+  --press-fill: var(--accent-press);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+
+.head-avatar-letter {
+  font: var(--weight-strong) 12px / 1 var(--font-ui);
+}
+
+/* The bigger picture in Settings' Profile: not a button. */
+.settings-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-thumb);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+
+.settings-avatar .head-avatar-letter {
+  font-size: 14px;
+}
+
+/* The menus open under their button, right edges together, over the desk. */
+.popover.head-pop {
+  position: fixed;
+  top: var(--hm-top, 48px);
+  right: var(--hm-right, 8px);
+  left: auto;
+  min-width: 216px;
+  max-width: 280px;
+}
+
+.head-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* --- Settings ----------------------------------------------------------- */
+
+.rw-window:has(> .rw-body > [data-settings-window]) {
+  width: min(600px, calc(100vw - var(--sp-8)));
+}
+
+.settings-win {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  min-height: 360px;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding: var(--sp-2);
+  border-right: var(--bd-hairline);
+}
+
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  width: 100%;
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-menu-row);
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--weight-regular) 13px / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-tab .ic {
+  color: var(--ink-muted);
+}
+
+@media (hover: hover) {
+  .settings-tab:hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+}
+
+/* Selected: the one selected fill; hover does not repaint it. */
+.settings-tab[aria-selected="true"],
+.settings-tab[aria-selected="true"]:hover {
+  background: var(--accent-wash);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  cursor: default;
+}
+
+.settings-tab[aria-selected="true"] .ic {
+  color: var(--accent);
+}
+
+.settings-panes {
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  overflow-y: auto;
+}
+
+.settings-group + .settings-group {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: var(--bd-hairline);
+}
+
+.settings-group-title {
+  margin: 0 0 var(--sp-2);
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 36px;
+}
+
+.settings-row + .settings-row {
+  margin-top: var(--sp-1);
+}
+
+.settings-row-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  min-width: 0;
+}
+
+.settings-row-name {
+  color: var(--ink);
+}
+
+.settings-row-hint {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.settings-row-value {
+  flex: none;
+}
+
+.settings-seg {
+  width: 132px;
+}
+
+.settings-group > .p-seg {
+  max-width: 320px;
+  margin-top: var(--sp-2);
+}
+
+.settings-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-25);
+  min-width: 0;
+}
+
+.settings-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A phone keeps the list on top, so the window never scrolls sideways. */
+.is-phone .settings-win {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.is-phone .settings-nav {
+  flex-direction: row;
+  border-right: 0;
+  border-bottom: var(--bd-hairline);
+}

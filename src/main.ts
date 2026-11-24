@@ -327,7 +327,10 @@ import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
 import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
-import { bindShareButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, resetCreateShare, landingRows, sendShared, startSuiteLanding, suiteDialogNow } from "./suite/suite-main.ts";
+import { bindShareButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { suiteState } from "./suite/suite-account.ts";
+import { installHeadMenus, setAccountSource } from "./shell/head-menus.ts";
+import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -2579,7 +2582,7 @@ function appHtml(): string {
       ${scheduleDock}
       ${createDialog}
       ${openDialog}
-      ${state.document ? "" : suiteDialogNow()}
+      ${suiteDialogNow()}
       ${dialogSlot("delete", deleteDialog)}
       ${dialogSlot("duplicate", duplicateDialog)}
       ${dialogSlot("print", printDialog)}
@@ -8237,6 +8240,34 @@ async function boot(): Promise<void> {
   }
 }
 
+/**
+ * The header's Share and account menus and the Settings window (docs/suite/SUITE-RULES.md
+ * "Where things sit", "Settings"): the same sign-in, Share dialog and export the Projects page
+ * and the File menu already have.
+ */
+function installHeaderAccount(): void {
+  setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email }));
+  installHeadMenus({
+    share: () => {
+      if (!state.document || !state.openPath) return;
+      void openShareFor({ path: state.openPath, name: state.document.project.name });
+    },
+    exportKvjob: () => {
+      const command = commandById("export-kvjob");
+      if (command && (!command.enabled || command.enabled())) command.run();
+    },
+    signIn: () => openSignIn(),
+    signOut: () => signOutNow(),
+    settings: () => openSettings(),
+  });
+  installSettingsWindow({
+    signIn: () => openSignIn(),
+    signOut: () => signOutNow(),
+    shortcuts: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
+    toolSets: () => setChromeState({ flyout: "g-sets" }),
+  });
+}
+
 async function bootSteps(): Promise<void> {
   watchDragCursor();
   void loadVendorArt(() => render());
@@ -8247,6 +8278,7 @@ async function bootSteps(): Promise<void> {
     status: (words, kind) => setStatus(words, kind),
     jobOpen: () => state.document !== null,
   });
+  installHeaderAccount();
   // The test site fetches the drawing art after its first screen (typical-gen/art.ts): paint again when it lands.
   if (!artReady()) void loadArt().then(() => render(), () => undefined);
   const saved = readSession();
