@@ -1,0 +1,129 @@
+/* The text bar beside a box you type in (text-edit-bar.ts): the selection
+   bar's card (edit.css), with the right panel's own Size list and swatch. It
+   floats on the window, under the colour popover it opens. */
+
+.text-edit-bar {
+  position: fixed;
+  z-index: calc(var(--z-popover) + 10);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--h-bar);
+  padding: 3px 5px;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  letter-spacing: var(--tracking-ui);
+  color: var(--ink-strong);
+  white-space: nowrap;
+  /* Menu motion: in at 100ms, sliding 8px from the side it opens on (toward the box), out at 80ms. */
+  --teb-from: 8px;
+  animation: teb-in var(--motion-menu) var(--ease-out) both;
+}
+
+.text-edit-bar.is-below {
+  --teb-from: -8px;
+}
+
+.text-edit-bar.is-leaving {
+  pointer-events: none;
+  animation: teb-out var(--motion-menu-exit) var(--ease-in) both;
+}
+
+.text-edit-bar[hidden] {
+  display: none;
+}
+
+@keyframes teb-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--teb-from));
+  }
+}
+
+@keyframes teb-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.text-edit-bar .teb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+
+.text-edit-bar .teb-btn .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.text-edit-bar .teb-btn:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+/* On, as a chosen tool is: the one selected fill, which hover does not repaint. */
+.text-edit-bar .teb-btn.is-on,
+.text-edit-bar .teb-btn.is-on:hover:not(:disabled) {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.text-edit-bar .teb-btn:disabled {
+  color: var(--ink-off);
+  cursor: not-allowed;
+}
+
+.text-edit-bar .teb-btn:focus-visible,
+.text-edit-bar .teb-swatch:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.text-edit-bar .teb-swatch {
+  width: 22px;
+  height: 22px;
+  margin: 0 var(--sp-05);
+}
+
+.text-edit-bar .teb-select {
+  height: 28px;
+}
+
+.text-edit-bar .teb-select select {
+  height: 28px;
+  min-height: 28px;
+  padding-right: 22px;
+  cursor: pointer;
+}
+
+.text-edit-bar .teb-select select:disabled {
+  cursor: not-allowed;
+}
+
+.text-edit-bar .teb-size select {
+  width: 76px;
+}
+
+.text-edit-bar .teb-background select {
+  width: 146px;
+}
+
+.text-edit-bar .teb-rule {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-05);
+  background: var(--hairline-mid);
+}
