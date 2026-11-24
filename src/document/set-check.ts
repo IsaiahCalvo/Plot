@@ -14,6 +14,7 @@ import { cableRunsOf, EXISTING_NOT_MEASURED } from "./set-schedules/cable.ts";
 import { TIE_IN_PATHWAY } from "./systems/paging-tie-in.ts";
 import { isWork } from "./device-status.ts";
 import { isHeadEnd } from "./closet-homes.ts";
+import { titleLinePools } from "./issue-better.ts";
 import { doorOfHardware } from "./door-schedule.ts";
 import { allSheets, drawingNumber, setSheets, SET_WIDE_TITLE_FIELDS } from "./sheet.ts";
 import { aimOptics, deviceViewCone } from "./view-cone-resolve.ts";
@@ -261,9 +262,10 @@ export async function checkIssuedSet(bytes: Uint8Array, document?: PlotDocument)
   const titleLines: { field: string; values: string[] }[] = [];
   if (document) {
     for (const field of [...SET_WIDE_TITLE_FIELDS, "projectName"] as const) {
-      const sheets = allSheets(document).filter((sheet) => !((field === "site" || field === "address") && sheet.ownSite));
-      const values = [...new Set(sheets.map((sheet) => sheet.titleBlock[field].trim()))];
-      if (values.length > 1) titleLines.push({ field, values });
+      for (const sheets of titleLinePools(allSheets(document), field)) {
+        const values = [...new Set(sheets.map((sheet) => sheet.titleBlock[field].trim()))];
+        if (values.length > 1) titleLines.push({ field, values });
+      }
     }
   }
   return {

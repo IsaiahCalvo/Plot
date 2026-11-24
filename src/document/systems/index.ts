@@ -15,7 +15,7 @@ export function systemChecks(host: SystemHost): SystemFinding[] {
   return [...lensChecks(host), ...pagingChecks(host), ...clockChecks(host), ...poeChecks(host), ...alarmChecks(host), ...lockDropChecks(host)];
 }
 
-export const SYSTEM_WORDS = { lens: "LENS", paging: "Paging", clock: "Clocks", alarm: "Intrusion alarm", access: "Access control" } as const;
+export const SYSTEM_WORDS = { lens: "LENS", paging: "Paging", clock: "Clocks", alarm: "Intrusion alarm", access: "Access control", poe: "PoE" } as const;
 
 /** One line for the Issue dialog: "LENS: Add a LENS expansion …". */
 export function systemFindingText(f: Pick<SystemFinding, "system" | "level" | "text">): string {

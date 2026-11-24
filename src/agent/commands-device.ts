@@ -190,7 +190,7 @@ function isDoorDevice(doc: PlotDocument, device: Device): boolean {
  * The Devices one word of \`device status\` names: a tag, or \`all\` or a Sheet (B01) for every access control door in the
  * job or on that Sheet, so a whole retrofit is one command (KAL-693: Lopatcong MS keeps every door's lock and cable).
  */
-function statusRefIds(doc: PlotDocument, ref: string): string[] {
+export function statusRefIds(doc: PlotDocument, ref: string): string[] {
   if (/^all$/i.test(ref.trim()) && !doc.devices.some((device) => device.name.toLowerCase() === "all")) return doc.devices.filter((device) => isDoorDevice(doc, device)).map((device) => device.id);
   try {
     return [findDeviceRef(doc, ref).id];
@@ -231,7 +231,7 @@ function baseCableOf(doc: PlotDocument, type: CableType): CableType {
  * `device status ... --keep lock,contact` (no cable): each Device's reused twins go back to the new cable they were made
  * from (A1X to A1), so dropping cable from --keep buys new cable again, as --keep none does.
  */
-function newCableActions(doc: PlotDocument, ids: readonly string[]): PlotAction[] {
+export function newCableActions(doc: PlotDocument, ids: readonly string[]): PlotAction[] {
   const out: PlotAction[] = [];
   for (const id of ids) {
     const device = doc.devices.find((one) => one.id === id)!;
@@ -255,7 +255,7 @@ function newCableActions(doc: PlotDocument, ids: readonly string[]): PlotAction[
  * once from A1's words), so a forklift swap on the old wire is one command, not a hand Cable Type and --cable on every
  * Device (Greenwich Twp, hub job 150 gap 5).
  */
-function reuseCableActions(doc: PlotDocument, ids: readonly string[], keptText?: string): PlotAction[] {
+export function reuseCableActions(doc: PlotDocument, ids: readonly string[], keptText?: string): PlotAction[] {
   const out: PlotAction[] = [];
   // An existing twin back to the cable it was made from (D1X to D1), so a second --keep starts over from the new cable.
   const baseOf = (type: CableType): CableType => baseCableOf(doc, type);
@@ -323,7 +323,7 @@ function printedDoorArgs(document: PlotDocument, args: Args): Args {
 }
 
 /** One `device add` row as steps that read the job as it stands then, so a batch's rows see each other. */
-function addOneSteps(root: string, given: Args): Step[] {
+export function addOneSteps(root: string, given: Args): Step[] {
   let before = new Set<string>();
   let args = given;
   return [
