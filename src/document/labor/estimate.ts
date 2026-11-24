@@ -81,6 +81,11 @@ class Tally {
     this.on = on;
   }
 
+  /** Whether a calculator counts for this job (every one does while Plot works out the job's default). */
+  isOn(id: LaborCalculatorId): boolean {
+    return this.on === null || this.on.has(id);
+  }
+
   rate(id: string): LaborRate {
     const rate = this.table.rates.find((item) => item.id === id);
     if (!rate) throw new Error(`labor rate ${id} is missing from the table`);
@@ -384,25 +389,43 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
   // A Nyquist head end makes it a Nyquist job: its calculator counts every device on it, analog speakers too (C4000!E51).
   const nyquist = heads.some((item) => NYQUIST.test(`${item.maker} ${item.partNumber} ${item.description}`)) || [...wordsBy.values()].some((words) => NYQUIST.test(words));
   let lensHours = 0;
+  let analogWire = 0;
+  // An analog speaker on a Nyquist amplifier is no Nyquist device: C4000!E51 counts "Analog SB" (station bridges),
+  // matrix mixers, I/O controllers and amps, and its own line says "additional speakers not included" (E56). EDC priced
+  // OWNCS's 85 analog speakers in its LENS PAGING 1.6 tool (rows 133 to 138, labor on row 130), so they take the LENS
+  // speaker rows by mount, under whichever paging calculator is on (blind test 2 job 08, KAL-612 fixes 37).
+  const lensScope = (): LaborCalculatorId => (t.isOn("lens") ? "lens" : t.isOn("nyquist") ? "nyquist" : "lens");
+  const mountOf = (device: Device, words: string): string | null => {
+    const block = findBlock(doc.stencil, device.blockId);
+    if (block?.figure !== "speaker") return null;
+    return /\bHRN\b|horn/i.test(words) ? "lens.horn" : /wall|baffle|angled/i.test(words) ? "lens.wall" : /ceiling|drop-?in|2x2|recessed/i.test(words) ? "lens.ceiling" : null;
+  };
   for (const device of paging) {
     ctx.handled.add(device.id);
     const words = wordsBy.get(device.id) ?? "";
-    if (nyquist) {
+    const own = ctx.runs.get(device.id) ?? [];
+    const analog = newRunCount(own, true) === 0 && !NYQUIST.test(`${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`) && mountOf(device, words) !== null;
+    if (nyquist && !analog) {
       t.add("nq.device", 1, ctx.tag(device));
-      const own = ctx.runs.get(device.id) ?? [];
       t.add("nq.run", newRunCount(own, true), ctx.tag(device));
-      for (let n = newRunCount(own, false); n > 0; n -= 1) t.miss("Paging", "Speaker wire run", ctx.tag(device), "EDC's paging calculators give hours for CAT 6 runs only.");
+      // An amplifier's zone run is speaker wire too: in the speakers' hours, below.
+      analogWire += newRunCount(own, false);
       continue;
     }
-    const block = findBlock(doc.stencil, device.blockId);
-    const mount = block?.figure !== "speaker" ? null : /\bHRN\b|horn/i.test(words) ? "lens.horn" : /wall|baffle|angled/i.test(words) ? "lens.wall" : /ceiling|drop-?in|2x2|recessed/i.test(words) ? "lens.ceiling" : null;
+    const mount = mountOf(device, words);
     if (!mount) {
-      t.miss("Paging", block?.name ?? "Paging device", ctx.tag(device), "EDC's paging calculators give no hours for this device.");
+      t.miss("Paging", findBlock(doc.stencil, device.blockId)?.name ?? "Paging device", ctx.tag(device), "EDC's paging calculators give no hours for this device.");
       continue;
     }
+    if (nyquist) t.scope = lensScope();
     t.add(mount, 1, ctx.tag(device));
-    lensHours += t.rate(mount).hours ?? 0;
+    t.scope = null;
+    // The LENS tool buys a speaker's wire as parts only (LENSCC5, "Wiring Parts for Paging speakers/horns"): pulling
+    // it is in the speaker's own hour.
+    analogWire += newRunCount(own, false);
+    if (!nyquist) lensHours += t.rate(mount).hours ?? 0;
   }
+  if (analogWire > 0) t.notes.push(`Each speaker wire run is in the speakers' install hours, as EDC's LENS Paging Calculator counts it (it buys the wire as parts only): ${analogWire} run${analogWire === 1 ? "" : "s"}.`);
   if (lensHours > 0) {
     const day = t.rate("lens.days").hours ?? 1;
     const extra = Math.ceil(lensHours / 8 - 1e-9) * 8 - lensHours;
