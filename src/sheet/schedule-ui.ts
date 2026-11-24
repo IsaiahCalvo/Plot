@@ -22,6 +22,7 @@ import { bindScheduleDock, syncScheduleDock } from "./schedule-dock.ts";
 import { bindSchedulePrint, forgetPrintOpen, schedulePrintHtml, type PrintHandlers } from "./schedule-print.ts";
 import { slot } from "../shell/paint-slots.ts";
 import { armed } from "../shell/armed.ts";
+import { areaButtonHtml, bindAreaFilterButton } from "./area-filter-menu.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -84,6 +85,8 @@ function scheduleHeadHtml(input: {
   lead?: { attr: string; label: string; title: string };
   /** A control of the table's own before Print (a custom table's Columns). */
   tools?: string;
+  /** The table's kind, for the Filter by area button (area-filter-menu.ts). */
+  kind?: string;
 }): string {
   const more = [
     { attr: "data-schedule-to-pane", label: "Open in a pane" },
@@ -114,6 +117,7 @@ function scheduleHeadHtml(input: {
         <div class="sc-actions">
           <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find a tag, room or IP">${FIND_SVG}</button>
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Fill the canvas" title="Fill the canvas">${WIDE_SVG}</button>
+          ${input.kind ? areaButtonHtml(input.kind) : ""}
           ${input.tools ?? ""}
           ${input.print}
           ${input.lead ? `<button type="button" class="p-btn is-primary sc-lead" ${input.lead.attr} title="${escapeAttr(input.lead.title)}">${escapeAttr(input.lead.label)}</button>` : ""}
@@ -328,6 +332,7 @@ function renderCameraDoorScheduleHtml(input: {
   return `
     <section class="schedule schedule-card" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({
+        kind: input.kind,
         title,
         count: rows.length,
         extra: [],
@@ -348,6 +353,7 @@ function renderPatchingScheduleHtml(input: {
   return `
     <section class="schedule schedule-card is-patching" data-schedule="patching" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({
+        kind: "patching",
         title: "Patching Schedule",
         count: rows.length,
         sync: syncViewOf(input.document, "patching"),
@@ -375,7 +381,7 @@ function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadO
   const empty = `<p class="empty-note" data-schedule-empty>${escapeAttr(spec.empty)}</p>`;
   return `
     <section class="schedule schedule-card is-read-only" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
-      ${scheduleHeadHtml({ title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, ...(importBy ? { importBy } : {}), print: schedulePrintHtml(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
+      ${scheduleHeadHtml({ kind: input.kind, title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, ...(importBy ? { importBy } : {}), print: schedulePrintHtml(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
       ${gridSlotHtml({ kind: input.kind, empty, rows: count })}
     </section>`;
 }
@@ -583,6 +589,7 @@ export function bindScheduleView(input: PrintHandlers & {
   });
   bindSchedulePrint(input.root, input);
   bindSyncLine(input.root, input.onSyncPick);
+  bindAreaFilterButton(input.root);
   input.root.querySelectorAll<HTMLButtonElement>("[data-open-schedule]").forEach((button) => {
     button.addEventListener("click", () => {
       const kind = button.dataset.openSchedule;

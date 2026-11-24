@@ -12,6 +12,7 @@ import { measureReadout } from "./annotate-overlay.ts";
 import { angleBetweenLines } from "../document/measure-geom.ts";
 import type { SnapHit } from "../document/snap.ts";
 import { lineAt } from "./measure-lines.ts";
+import { frameReadsPlan } from "../document/measure-frame.ts";
 
 /**
  * Measure, Rayon's Distance and Area plus AutoCAD MEASUREGEOM's Angle and
@@ -68,7 +69,7 @@ function spotSnap(snap: SnapHit | null): boolean {
 
 /** The line a fresh Angle click would take, or null when it would set the corner instead. */
 export function angleLineAt(sheet: Sheet, point: Point, pick: MeasurePick) {
-  return spotSnap(pick.snap) ? null : lineAt(sheet, point, pick.apertureIn);
+  return spotSnap(pick.snap) || !frameReadsPlan(annotate.frame) ? null : lineAt(sheet, point, pick.apertureIn);
 }
 
 function closeArea(points: Point[]): void {
@@ -136,7 +137,8 @@ export function measureClick(sheet: Sheet, point: Point, closeTolIn: number, pic
   }
   if (mode === "area") {
     if (annotate.points.length === 0) {
-      const outline = closedShapeAt(sheet, point);
+      // On the bare paper the point is paper inches, so no plan Shape is under it.
+      const outline = frameReadsPlan(annotate.frame) ? closedShapeAt(sheet, point) : null;
       if (outline) {
         closeArea(outline);
         return;

@@ -229,6 +229,7 @@ import {
   scheduleIsFull,
 } from "./sheet/schedule-ui.ts";
 import { openWindowKey } from "./shell/rail-more.ts";
+import { bindAreaFilter } from "./sheet/area-filter-menu.ts";
 import { mountScheduleGrid, prepareScheduleGrid, refreshScheduleGrid, scheduleGridReady, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
@@ -3269,6 +3270,8 @@ function bind(): void {
     });
     // Dimension and Measure: their own presses, overlay and command bar (src/sheet/annotate-wire.ts).
     bindAnnotate({ root: stack, sheet: sheet ?? null, document: state.document, tool: state.tool });
+    // The schedule's area filter: its outline on the plan, and a pick in progress (area-filter-menu.ts).
+    bindAreaFilter();
     };
     rebindDesk = { stack, run: deskBind };
     bindDeskScope(stack, deskBind);
