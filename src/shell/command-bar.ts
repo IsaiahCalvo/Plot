@@ -184,5 +184,8 @@ export function paintCommandPrompt(root: ParentNode, tool: DeskTool, pending: nu
   const spanWord = shapeDistanceLabel(tool, pending);
   if (spanLabel && spanWord) {
     spanLabel.textContent = spanWord;
+    // A height runs square to the side: an angle has nothing to set.
+    const angle = root.querySelector("[data-command-angle]")?.closest<HTMLElement>(".arg-pill");
+    if (angle) angle.hidden = spanWord === "Height";
   }
 }

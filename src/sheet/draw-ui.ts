@@ -2137,6 +2137,18 @@ export function finishStandingRun(): DrawCommit | null {
   return finishDraw();
 }
 
+/** A new construction for the armed tool (Rectangle by 3 points, a regular Polygon): what was placed goes, the tool stays armed. */
+export function clearDrawPoints(): void {
+  if (session) {
+    session.points = [];
+    session.cursor = null;
+    session.snap = null;
+    session.drag = null;
+  }
+  dropTrack();
+  clearTracking();
+}
+
 export function cancelDraw(): boolean {
   if (!session || session.points.length === 0) {
     resetDrawSession();

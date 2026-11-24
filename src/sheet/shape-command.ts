@@ -2,7 +2,7 @@ import { armTool, repaintApp } from "../shell/contracts.ts";
 import { sayAtField } from "../shell/field-guard.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { DEFAULT_POLYGON_SIDES, MAX_POLYGON_SIDES, MIN_POLYGON_SIDES, parseSides, type PolygonFit } from "../document/regular-shapes.ts";
-import { isTraceMode, resetDrawSession, type DeskTool } from "./draw-ui.ts";
+import { isTraceMode, clearDrawPoints, type DeskTool } from "./draw-ui.ts";
 
 /**
  * Rayon's June 2026 drafting choices as in-command toggles, the way Circle
@@ -61,7 +61,7 @@ export function shapeDistanceLabel(tool: DeskTool, pending: number): string | nu
 function spanPills(tool: DeskTool, pending: number, scaled: boolean): string {
   const label = shapeDistanceLabel(tool, pending) ?? "Distance";
   const unit = scaled ? "ft/in" : "in";
-  const angle = `<label class="arg-pill"><span class="arg-label">Angle</span><input data-command-angle data-kind="degrees" inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="arg-unit">°</span></label>`;
+  const angle = `<label class="arg-pill" ${label === "Height" ? "hidden" : ""}><span class="arg-label">Angle</span><input data-command-angle data-kind="degrees" inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="arg-unit">°</span></label>`;
   return `<span class="arg-run" data-command-fields ${pending > 0 ? "" : "hidden"}><label class="arg-pill"><span class="arg-label" data-command-distance-label>${esc(label)}</span><input data-command-distance data-kind="point" inputmode="decimal" autocomplete="off" spellcheck="false" /><span class="arg-unit">${unit}</span></label>${angle}</span>`;
 }
 
@@ -93,7 +93,7 @@ const isSides = (target: EventTarget | null): target is HTMLInputElement => targ
 /** A new choice starts the shape over, as a new Circle method does. */
 function choose(apply: () => void): void {
   apply();
-  resetDrawSession();
+  clearDrawPoints();
   repaintApp.peek()?.();
 }
 
@@ -133,7 +133,7 @@ export function installShapeCommands(): void {
   registered = true;
   const arm = (tool: DeskTool, apply: () => void) => () => {
     apply();
-    resetDrawSession();
+    clearDrawPoints();
     armTool.peek()?.(tool);
     repaintApp.peek()?.();
   };

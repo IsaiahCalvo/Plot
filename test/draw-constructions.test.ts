@@ -5,6 +5,7 @@ import type { Point } from "../src/document/geom.ts";
 import {
   addDrawPoint,
   cancelDraw,
+  clearDrawPoints,
   commandPrompt,
   commitTypedSpan,
   drawsByDragOut,
@@ -143,6 +144,15 @@ describe("Regular polygon", () => {
     expect(commit.points).toHaveLength(3);
     expect(commit.points[0]!.xIn).toBeCloseTo(2, 9);
     expect(commit.points[0]!.yIn).toBeCloseTo(1, 9);
+  });
+
+  it("a new choice drops what was placed but keeps the tool armed", () => {
+    arm("polygon");
+    addDrawPoint(p(0, 0));
+    polygonDraft.by = "inscribed";
+    clearDrawPoints();
+    expect(addDrawPoint(p(3, 3))).toBe("pending");
+    expect(addDrawPoint(p(4, 3))).toMatchObject({ type: "drawPolygon" });
   });
 
   it("Free still draws click by click", () => {
