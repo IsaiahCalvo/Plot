@@ -19,6 +19,7 @@ import type { NoteRefHost } from "../document/note-refs.ts";
 import { notePrintsHtml, notesLibraryHtml } from "./notes-library-pane.ts";
 import { notesLiveHtml } from "./notes-live-pane.ts";
 import { noteFieldHtml } from "./note-chips.ts";
+import { deskFade, fadeCss } from "../document/layer-fade.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -199,7 +200,7 @@ export function renderNotesFrameHtml(input: {
     ? `<div class="notes-backing" data-notes-backing aria-hidden="true" style="left:${(box.xIn - input.frame.xIn) * px}px;top:${(box.yIn - input.frame.yIn) * px}px;width:${box.widthIn * px}px;height:${box.heightIn * px}px"></div>`
     : "";
   return `
-    <div class="notes-frame ${input.pendingMarker ? "is-passive" : ""} ${picked ? "is-picked" : ""}" data-notes-frame data-kit-box data-notes-move style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px;${vars}">
+    <div class="notes-frame ${input.pendingMarker ? "is-passive" : ""} ${picked ? "is-picked" : ""}" data-notes-frame data-kit-box data-notes-move style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px;${vars}${fadeCss(deskFade(input.frame.layerId))}">
       ${backing}<p class="notes-heading">${NOTES_HEADING}</p>
       <ol class="notes-list">${items}</ol>
       ${notesHandlesHtml()}
@@ -233,7 +234,7 @@ export function renderMarkerLayerHtml(input: {
       const left = marker.xIn * input.pxPerIn;
       const top = marker.yIn * input.pxPerIn;
       return `
-        <button type="button" class="marker-mark ${selected ? "is-selected" : ""}" data-marker-id="${escapeAttr(marker.id)}" style="left:${left}px;top:${top}px">
+        <button type="button" class="marker-mark ${selected ? "is-selected" : ""}" data-marker-id="${escapeAttr(marker.id)}" style="left:${left}px;top:${top}px${fadeCss(deskFade(marker.layerId))}">
           ${markerSvg(marker, markerNumber(input.sheet.notes, marker), selected)}
         </button>`;
     })

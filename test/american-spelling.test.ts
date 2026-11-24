@@ -19,7 +19,13 @@ const BRITISH =
   /\w*(colour|centre|centred|grey|licence|behaviour|catalogue|neighbour|honour|artefact|organis|recognis|travelled|cancelled)\w*|\b(labelled|kerbs?|metres?|litres?)\b/gi;
 
 /** The one stored legacy value the .plt reader must still understand. */
-const ALLOWED = [{ file: "src/document/underlay-display.ts", word: "colour" }];
+const ALLOWED = [
+  { file: "src/document/underlay-display.ts", word: "colour" },
+  // CSS named colors an SVG file may use (svg-style.ts): the names are the standard's, not Plot's words.
+  { file: "src/document/svg-style.ts", word: "grey" },
+  { file: "src/document/svg-style.ts", word: "darkgrey" },
+  { file: "src/document/svg-style.ts", word: "lightgrey" },
+];
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

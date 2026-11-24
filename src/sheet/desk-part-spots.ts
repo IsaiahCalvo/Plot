@@ -4,6 +4,7 @@ import { aimBearingDeg, partSpotsOn, type PartSpot } from "../document/part-spot
 import { beamDirection, PART_BEAM_IN, PART_DOT_IN, PART_SPOT_INK } from "../document/print-part-spots.ts";
 import { tagSizePt } from "../document/print-devices.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { deskFades, deviceFade, fadeAttr } from "../document/layer-fade.ts";
 
 /**
  * The part spots on a plan (part-spots.ts: a donor antenna on the roof aerial), drawn on the desk as Issue prints
@@ -48,6 +49,6 @@ export function renderPartSpotLayerHtml(input: { readonly document: { readonly d
   const view = viewportBoxInches(sheet);
   const sizePt = isLayerHidden(sheet.layerStates, LAYER_TAGS) ? null : tagSizePt(input.document.tagSizePt);
   const ink = input.document.blackSymbols ? "#000000" : PART_SPOT_INK;
-  const body = spots.map(({ device, spot }) => `<g data-part-spot="${esc(device.id)}">${spotSvg(sheet, spot, px, ink, sizePt)}</g>`).join("");
+  const body = spots.map(({ device, spot }) => `<g data-part-spot="${esc(device.id)}"${fadeAttr(deviceFade(deskFades(), device))}>${spotSvg(sheet, spot, px, ink, sizePt)}</g>`).join("");
   return `<svg class="part-spots-layer" data-part-spots viewBox="0 0 ${view.w * px} ${view.h * px}" aria-hidden="true">${body}</svg>`;
 }

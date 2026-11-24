@@ -3,6 +3,7 @@ import { dxfLayerName, writeDxf, type DxfEntity, type DxfLayer, type DxfLinetype
 import { shapeEntities, wallEntities, type DxfShapeCtx } from "./dxf-shapes.ts";
 import type { Point } from "./geom.ts";
 import { defaultLayers, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor } from "./layers.ts";
+import { layerLine } from "./layer-style.ts";
 import type { PlotDocument } from "./model.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { drawingNumber, findSheet, viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -33,6 +34,8 @@ export type DxfReport = {
   readonly layers: number;
   /** What the file left out, in plain words. */
   readonly leftOut: readonly string[];
+  /** Things the file could not carry, counted by kind: "picture", "Wipeout", "Block with no symbol". */
+  readonly skipped: Readonly<Record<string, number>>;
 };
 
 export type PageDxf = { readonly text: string; readonly report: DxfReport };
@@ -74,30 +77,6 @@ export function pageDxf(document: PlotDocument, sheetId: string): PageDxf {
   const printShare = document.printPaper === "ansiB" ? 11 / 24 : 1;
   const weightMm = (paperIn: number): number => paperIn * 25.4 * printShare;
 
-  const names = new Map<string, string>();
-  const used = new Set<string>(["0", DXF_NOTE_LAYER.toUpperCase()]);
-  const layers: DxfLayer[] = [];
-  const known = [...document.layers, ...defaultLayers().filter((one) => !document.layers.some((own) => own.id === one.id))];
-  const layer = (id: string): string => {
-    const have = names.get(id);
-    if (have) return have;
-    const plot = known.find((one) => one.id === id);
-    const base = dxfLayerName(plot?.name ?? id.replace(/^layer-/, ""));
-    let name = base;
-    for (let n = 2; used.has(name.toUpperCase()); n += 1) name = `${base} ${n}`;
-    used.add(name.toUpperCase());
-    names.set(id, name);
-    layers.push({
-      name,
-      color: layerColor(id, document.layers),
-      ...(isLayerHidden(sheet.layerStates, id) ? { off: true } : {}),
-      ...(isLayerLocked(sheet.layerStates, id) ? { locked: true } : {}),
-      ...(isLayerNoPrint(document.layers, id) ? { noPlot: true } : {}),
-    });
-    return name;
-  };
-  for (const one of document.layers) layer(one.id);
-
   const linetypes: DxfLinetype[] = [];
   const dashNames = new Map<string, string>();
   const linetype = (dash: readonly number[]): string | undefined => {
@@ -111,9 +90,49 @@ export function pageDxf(document: PlotDocument, sheetId: string): PageDxf {
     }
     return name;
   };
+  // A Layer whose line an outline follows carries that weight and dash in the layer table, and the outline is written BYLAYER (layer-style.ts).
+  const byLayer = (part: "weight" | "dash"): Set<string> => new Set(sheet.shapes.filter((shape) => shape.stroke.byLayer?.[part]).map((shape) => shape.layerId));
+  const byWeight = byLayer("weight");
+  const byDash = byLayer("dash");
+
+  const names = new Map<string, string>();
+  const used = new Set<string>(["0", DXF_NOTE_LAYER.toUpperCase()]);
+  const layers: DxfLayer[] = [];
+  const known = [...document.layers, ...defaultLayers().filter((one) => !document.layers.some((own) => own.id === one.id))];
+  const layer = (id: string): string => {
+    const have = names.get(id);
+    if (have) return have;
+    const plot = known.find((one) => one.id === id);
+    const base = dxfLayerName(plot?.name ?? id.replace(/^layer-/, ""));
+    let name = base;
+    for (let n = 2; used.has(name.toUpperCase()); n += 1) name = `${base} ${n}`;
+    used.add(name.toUpperCase());
+    names.set(id, name);
+    const line = layerLine(document.layers, id);
+    const type = byDash.has(id) || plot?.dash ? linetype(line.dash) : undefined;
+    layers.push({
+      name,
+      color: layerColor(id, document.layers),
+      ...(byWeight.has(id) || plot?.weightIn !== undefined ? { weightMm: weightMm(line.weightIn) } : {}),
+      ...(type ? { linetype: type } : {}),
+      ...(isLayerHidden(sheet.layerStates, id) ? { off: true } : {}),
+      ...(isLayerLocked(sheet.layerStates, id) ? { locked: true } : {}),
+      ...(isLayerNoPrint(document.layers, id) ? { noPlot: true } : {}),
+    });
+    return name;
+  };
+  for (const one of document.layers) layer(one.id);
+
   const look = (shape: Shape, undashed?: boolean): DxfLook => {
-    const type = undashed ? undefined : linetype(shape.stroke.dash);
-    return { layer: layer(shape.layerId), color: shape.stroke.color, weightMm: weightMm(shape.stroke.weightIn), ...(type ? { linetype: type } : {}) };
+    // An entity with no color, lineweight or linetype of its own is BYLAYER in DXF.
+    const by = shape.stroke.byLayer;
+    const type = by?.dash ? (undashed ? "Continuous" : undefined) : undashed ? undefined : linetype(shape.stroke.dash);
+    return {
+      layer: layer(shape.layerId),
+      ...(by?.color ? {} : { color: shape.stroke.color }),
+      ...(by?.weight ? {} : { weightMm: weightMm(shape.stroke.weightIn) }),
+      ...(type ? { linetype: type } : {}),
+    };
   };
   const ctx: DxfShapeCtx = { to: frame.to, len: frame.len, look, layer, scale: sheetPlanScale(sheet) };
 
@@ -197,6 +216,6 @@ function finish(document: PlotDocument, sheet: Sheet, b: Built): PageDxf {
   });
   return {
     text,
-    report: { sheet: number, fileName: dxfFileName(document, sheet), units: b.frame.real ? "real" : "paper", scale, shapes: b.shapes, devices: b.devices, layers: layers.length + 1, leftOut },
+    report: { sheet: number, fileName: dxfFileName(document, sheet), units: b.frame.real ? "real" : "paper", scale, shapes: b.shapes, devices: b.devices, layers: layers.length + 1, leftOut, skipped: Object.fromEntries(b.skipped) },
   };
 }

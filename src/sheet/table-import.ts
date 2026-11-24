@@ -5,7 +5,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { isReadOnlyScheduleKind, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { tableData, tableSpec, type TableId } from "../document/tables/index.ts";
 import { planTableImport, TableClashError, tableImportLabel, tableImportSummary, type TableCellEdit, type TableClash, type TableClashResolution, type TableImportPlan } from "../document/tables/excel.ts";
-import { readXlsxSheet } from "../document/xlsx.ts";
+import { readXlsxSheet, xlsxMergesOf } from "../document/xlsx.ts";
 import { customIdOf, customTableOf, isCustomKind } from "../document/tables/custom.ts";
 import { planCustomImport } from "../document/tables/custom-excel.ts";
 import { actionsForEdits, gridViewOf, type GridColumnKey, type GridEdit } from "./schedule-grid-map.ts";
@@ -94,7 +94,7 @@ function importCustomRows(input: Parameters<typeof importTableRows>[0]): TableIm
   const copy = input.document.scheduleCopies.tables?.[input.id];
   let plan;
   try {
-    plan = planCustomImport({ table: found.table, rows: input.rows, ...(copy ? { copy } : {}), ...(input.resolutions ? { resolutions: input.resolutions } : {}) });
+    plan = planCustomImport({ table: found.table, rows: input.rows, merges: xlsxMergesOf(input.rows), ...(copy ? { copy } : {}), ...(input.resolutions ? { resolutions: input.resolutions } : {}) });
   } catch (error) {
     if (!(error instanceof TableClashError)) throw error;
     const kept = error.clashes.map((clash) => ({ tag: clash.tag, field: clash.field, choice: "keep-mine" as const }));

@@ -23,6 +23,7 @@ import { withTextSize } from "./text-size.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { syncByLayer } from "./layer-style.ts";
 import { parseLayerIsolation } from "./layer-isolate.ts";
 import { parseLayerSets, type LayerSet } from "./layer-sets.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
@@ -223,6 +224,7 @@ import {
   trimShapeOn,
 } from "./draw.ts";
 import { makeWipeoutsOn } from "./wipeout.ts";
+import { placeImportedShapesOn, type PlaceShapesAction } from "./svg-place.ts";
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
@@ -644,6 +646,8 @@ export type PlotAction =
   | LaborAction
   /** PURGE: take out what nothing in the job uses (purge.ts). */
   | PurgeAction
+  /** An imported drawing (SVG import) as grouped Annotations, one step (svg-place.ts). */
+  | PlaceShapesAction
   | CellNoteAction
   /** Layouts he draws himself (hand-gear-actions.ts, slice 18). */
   | HandGearAction
@@ -2391,7 +2395,8 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = edited === input.document ? edited : withTagScope(edited, () => settleFloorAreas(input.document, edited));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return syncStep(input.document, notesOffPlanInStep(input.document, held, input.action), input.action);
+  // Outlines set By layer take their Layer's color, weight and dash after every step (layer-style.ts).
+  return syncStep(input.document, syncByLayer(notesOffPlanInStep(input.document, held, input.action)), input.action);
 }
 
 /** A plan placed again, cropped, sized or moved under a hand-set Notes block gives the block back to Plot (notes-off-plan.ts). */
@@ -2409,7 +2414,7 @@ function notesOffPlanInStep(before: PlotDocument, after: PlotDocument, action: P
  * a frame of a drag paints from. The drag writes its one real step on release, with `applyAction`.
  */
 export function previewAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
-  const core = withTagScope(input.document, () => applyActionCore(input));
+  const core = syncByLayer(withTagScope(input.document, () => applyActionCore(input)));
   const mode = holdModeFor(input.action);
   return mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
 }
@@ -3512,6 +3517,10 @@ function applyActionCore(input: {
       const underlay = { ...was, source: { ...rest, mimeType: asScanned.mimeType, bytesBase64: asScanned.bytesBase64 } };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
+    case "placeImportedShapes": {
+      const placed = wrapDrawError(() => placeImportedShapesOn({ sheet: requireSheet(document, action.sheetId), groups: document.groups, action }));
+      return { ...updateSheet(document, action.sheetId, placed.sheet, input.now), groups: placed.groups, selection: placed.selection };
+    }
     case "addFieldMarks": {
       const current = requireSheet(document, action.sheetId);
       // Each one read as a saved Shape is, so a damaged one is refused before it lands.
@@ -4457,6 +4466,8 @@ function applyActionCore(input: {
     case "moveLayer":
     case "setLayerColor":
     case "setLayerPrint":
+    case "setLayerOpacity":
+    case "setLayerLine":
     case "isolateLayers":
     case "unisolateLayers":
     case "saveLayerSet":

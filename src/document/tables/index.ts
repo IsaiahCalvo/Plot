@@ -14,6 +14,7 @@ import { tableLines, type TableData, type TableId, type TableSpec } from "./spec
 import { excelViewOf } from "../schedule-placement.ts";
 import { customSpec, customTablesOf, isCustomKind, customKind } from "./custom.ts";
 import { laborSpec } from "../labor/table.ts";
+import { mergesForColumns } from "./custom-merges.ts";
 
 export * from "./spec.ts";
 export { MODEL_SET_KINDS, type ModelSetKind } from "./set.ts";
@@ -82,7 +83,9 @@ export function tableTextRows(document: PlotDocument, id: TableId): string[][] {
 export function serializeModelTableXlsx(document: PlotDocument, id: TableId): Uint8Array {
   if (isModelSetKind(id)) return serializeSetScheduleXlsx(document, id);
   const data = excelData(document, id);
-  return writeXlsxSheet({ sheetName: tableSpec(id).sheetName, rows: tableLines(data), ...tableLook(data) });
+  // A custom table's merged blocks, a row down for the header (its rows come in no groups).
+  const merges = data.merges?.map((merge) => ({ ...merge, row: merge.row + 1 }));
+  return writeXlsxSheet({ sheetName: tableSpec(id).sheetName, rows: tableLines(data), ...tableLook(data), ...(merges?.length ? { merges } : {}) });
 }
 
 export function serializeModelTableTsv(document: PlotDocument, id: TableId): string {
@@ -128,7 +131,9 @@ function excelData(document: PlotDocument, id: TableId): TableData {
   // Each group keeps its place; its rows sort inside it.
   const groups = [...new Set(data.rows.map((row) => row.group ?? ""))];
   const rows = sortAt < 0 ? data.rows : groups.flatMap((group) => data.rows.filter((row) => (row.group ?? "") === group).sort((a, b) => sign * collator.compare(a.cells[sortAt] ?? "", b.cells[sortAt] ?? "")));
-  return { ...data, columns: idx.map((at) => data.columns[at]!), rows: rows.map((row) => ({ ...row, cells: pick(row.cells) })), ...(data.total ? { total: pick(data.total) } : {}) };
+  const { merges, ...rest } = data;
+  const shown = merges ? mergesForColumns(merges, idx) : [];
+  return { ...rest, columns: idx.map((at) => data.columns[at]!), rows: rows.map((row) => ({ ...row, cells: pick(row.cells) })), ...(data.total ? { total: pick(data.total) } : {}), ...(shown.length ? { merges: shown } : {}) };
 }
 
 /** "Sample School Enclosure Schedule.xlsx". */

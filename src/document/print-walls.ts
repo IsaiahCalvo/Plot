@@ -78,13 +78,13 @@ function paintSceneCasing(page: PdfPageBuilder, scene: WallScene, o: Offset, lay
  * walls, which merge into shared outlines: their Layer when they all share
  * one, else Walls.
  */
-type SceneLayers = {
+export type SceneLayers = {
   readonly walls: string;
   readonly zone: (zone: SceneZone) => string | undefined;
   readonly opening: (opening: SceneOpening) => string | undefined;
 };
 
-function sceneLayers(sheet: Sheet): SceneLayers {
+export function sceneLayers(sheet: Sheet): SceneLayers {
   const byId = new Map(sheet.shapes.map((shape) => [shape.id, shape]));
   const walls = new Set(sheet.shapes.filter((shape) => shape.geom.kind === "wall" && !isLayerHidden(sheet.layerStates, shape.layerId)).map((shape) => shape.layerId));
   return {

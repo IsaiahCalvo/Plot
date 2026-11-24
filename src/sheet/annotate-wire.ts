@@ -11,6 +11,7 @@ import { kindHover } from "./dimension-kinds.ts";
 import { apertureInches } from "../document/snap.ts";
 import { isCalibrating } from "./calibrate-ui.ts";
 import { armTool } from "../shell/contracts.ts";
+import { bindMeasureFrames } from "./measure-frame-ui.ts";
 
 /**
  * Wires Dimension and Measure to one paint of the desk. `main.ts` calls this
@@ -136,7 +137,12 @@ export function bindAnnotate(input: { root: HTMLElement; sheet: Sheet | null; do
   setLiveAnnotate({ root: input.root, sheet, devices: input.document.devices, tool: input.tool, overlay, viewport });
   bindBar(input.root);
   const desk = viewport.closest<HTMLElement>("[data-desk]");
-  const panning = (): boolean => Boolean(desk?.classList.contains("space-pan") || desk?.classList.contains("is-panning"));
+  const panned = (): boolean => Boolean(desk?.classList.contains("space-pan") || desk?.classList.contains("is-panning"));
+  if (input.tool === "measure") {
+    bindMeasureFrames(input.root, () => panned() || isCalibrating(sheet.id));
+  }
+  // A Measure run over a view or the paper belongs to measure-frame-ui.ts, even when the pointer crosses the plan.
+  const panning = (): boolean => panned() || (input.tool === "measure" && annotate.frame.kind !== "plan");
 
   viewport.addEventListener(
     "pointermove",

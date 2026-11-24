@@ -1,4 +1,5 @@
 import { isLayerHidden, isLayerLocked, layerColor, LAYER_COVERAGE, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
+import { deskFade, fadeCss } from "../document/layer-fade.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { RangePoint } from "../document/range-geometry.ts";
 import { coverageGapsOn, coverageGapText } from "../document/range-checks.ts";
@@ -64,7 +65,7 @@ export function renderRangeLayerHtml(input: { document: PlotDocument; sheet: She
   const marks = lockMarks(document, sheet, px, zoom);
   if (shapes.length === 0 && !marks) return "";
   const style = `style="--range:${esc(color)}"`;
-  const fills = `<svg class="range-layer" data-range-layer ${box} ${style} aria-hidden="true">${shapes.join("")}${marks}</svg>`;
+  const fills = `<svg class="range-layer" data-range-layer ${box} style="--range:${esc(color)}${fadeCss(deskFade(LAYER_COVERAGE))}" aria-hidden="true">${shapes.join("")}${marks}</svg>`;
   const grips = handle ? `<svg class="range-handles" ${box} ${style}>${handle}</svg>` : "";
   return fills + grips;
 }

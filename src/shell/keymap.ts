@@ -40,6 +40,8 @@ export const KEYMAP = {
   duplicate: { label: "Duplicate", keys: ["$mod+d"] },
   delete: { label: "Delete", keys: ["Delete"], also: ["Backspace"] },
   "edit-text": { label: "Edit text", keys: ["Enter"], also: ["F2"] },
+  // Only while typing in a Text box or Callout on the plan (text-edit-bar.ts).
+  "text-bold": { label: "Bold", keys: ["$mod+b"] },
   "fit-sheet": { label: "Fit page", keys: ["$mod+0"], also: ["$mod+Digit0", "$mod+Numpad0"] },
   "zoom-actual": { label: "Zoom to 100%", keys: ["$mod+1"], also: ["$mod+Digit1", "$mod+Numpad1"] },
   "zoom-in": { label: "Zoom in", keys: ["$mod+Equal"], also: ["$mod+Shift+Equal", "$mod+NumpadAdd"] },
