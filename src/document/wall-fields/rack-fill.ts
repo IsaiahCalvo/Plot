@@ -60,6 +60,11 @@ export type RackInput = {
   readonly ownersPanels?: boolean;
   /** Cameras in the closet that need 802.3bt (PoE++) and would each take an injector on a PoE+ switch (poe-injectors.ts). */
   readonly poePlusPlus?: number;
+  /**
+   * Every drop in the closet is a camera (the recorder's own drop aside): EDC's camera calculators then buy the switch
+   * and a shelf UPS, no patch panel, cable manager or PDU (cameraHeadEnd below).
+   */
+  readonly camerasOnly?: boolean;
   /** His rack pick for the closet; missing is auto. */
   readonly choice?: RackChoice;
   /** His switch maker for the closet; missing is HPE Aruba. */
@@ -89,7 +94,11 @@ function poePlusPlusCloset(input: RackInput, total: number): boolean {
   return !input.byOthers && (input.switchMaker ?? "aruba") === "aruba" && total > 4 && (input.poePlusPlus ?? 0) >= POE_PLUS_PLUS_SWITCH_MIN;
 }
 
-export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string };
+/** Boxes the rack fill puts on the wall beside the rack: a camera closet's UPS on its wall shelf. */
+export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string; readonly wallBoxes?: readonly GearItem[] };
+
+/** EDC's 1500 VA shelf UPS at 80 % and 120 V carries about 10 A (paging-check.ts reads it the same way). */
+export const SHELF_UPS_AMPS = (1500 * 0.8) / 120;
 
 /** The deepest gear a 17 in deep Middle Atlantic EWR holds: "fits 15in deep equip" (EWR-12-17SD listings). */
 const EWR17_FITS_IN = 15;
@@ -145,11 +154,16 @@ export function rackFor(input: RackInput): RackOut | null {
       panels.push(make(eq, `pp${n}`, `PP-${n}`, panelsTheirs, lands));
     }
   };
-  cut(six, GEAR.PP6!, "A1");
-  cut(sixA, GEAR.PP6A!, "A4");
   const all = [...six, ...sixA, ...old];
   const perSwitch = portsPerSwitch(input.switchMaker);
   const needed = Math.max(switchCount(total, input.switches.length), Math.ceil(total / perSwitch));
+  const oneSwitch = needed === 1 ? (poePlusPlusCloset(input, total) ? GEAR.SW48BT! : switchFor(input.switchMaker, total)) : undefined;
+  const cameraHead = cameraHeadEnd(input, total, oneSwitch);
+  // A camera closet's runs plug straight into the switch: no patch panel (cameraHeadEnd).
+  if (!cameraHead) {
+    cut(six, GEAR.PP6!, "A1");
+    cut(sixA, GEAR.PP6A!, "A4");
+  }
   const switches: GearItem[] = [];
   for (let s = 0; s < needed; s += 1) {
     const plan = input.switches[s];
@@ -170,7 +184,7 @@ export function rackFor(input: RackInput): RackOut | null {
   let managers = 0;
   const manager = (key: string): GearItem => make(GEAR.HCM!, key, `HCM-${(managers += 1)}`, panelsTheirs);
   switches.forEach((sw, s) => {
-    if (!small) top.push(manager(`hcm${s}`));
+    if (!small && !cameraHead) top.push(manager(`hcm${s}`));
     if (left.length) top.push(left.shift()!);
     top.push(sw);
     if (left.length) top.push(left.shift()!);
@@ -178,7 +192,7 @@ export function rackFor(input: RackInput): RackOut | null {
   if (left.length) top.push(manager("hcmx"), ...left);
   left = [];
   if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others && !input.nvrOurs));
-  let bottom = switches.length && !small ? [make(owners(GEAR.PDU!, "pdu"), "pdu", "PDU-1", others), make(owners(GEAR.UPS!, "ups"), "ups", "UPS-1", others)] : [];
+  let bottom = switches.length && !small && !cameraHead ? [make(owners(GEAR.PDU!, "pdu"), "pdu", "PDU-1", others), make(owners(GEAR.UPS!, "ups"), "ups", "UPS-1", others)] : [];
   const edits = input.edits;
   if (edits && edits.size > 0) {
     const hidden = input.hidden ?? [];
@@ -193,7 +207,7 @@ export function rackFor(input: RackInput): RackOut | null {
   const used = [...top, ...bottom].reduce((sum, i) => sum + (i.units ?? 0), 0);
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
-  const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
+  const auto = (cameraHead ? [GEAR.RACK6E!, ...RACKS] : RACKS).find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
   let picked = small ? (choice === "3" ? GEAR.RACK3! : GEAR.RACK4!) : choice === "3" || choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "18f" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
   // Gear deeper than the 17 in EWR's 15 in (an i-PRO rack NVR, 21.5 in) takes the 22 in deep EWR of the same size.
   const deep = [...top, ...bottom].some((g) => (g.size?.d ?? 0) > EWR17_FITS_IN);
@@ -210,7 +224,31 @@ export function rackFor(input: RackInput): RackOut | null {
   const plotFrame = make(frameEq, "rack", `RACK-${floorLabel(input.closet.floor)}-${String(input.rackNumber ?? 1).padStart(2, "0")}`, others || choice === "existing");
   const onWall = !FLOOR_RACKS.has(frameEq.id);
   const frame = editBox(plotFrame, edits?.get("rack"), onWall).item ?? plotFrame;
-  return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}) };
+  // The camera closet's UPS is EDC's 1500 VA one on a wall shelf beside the rack; a change he made to UPS-1 still holds.
+  const shelfUps = cameraHead ? editBox(make(GEAR.UPSE!, "ups", "UPS-1", false), edits?.get("ups"), true) : null;
+  if (shelfUps?.hidden) input.hidden?.push(shelfUps.hidden);
+  const wallBoxes = shelfUps?.item ? [shelfUps.item] : [];
+  return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}), ...(wallBoxes.length ? { wallBoxes } : {}) };
+}
+
+/**
+ * A closet of cameras on EDC's network with one switch takes what EDC's camera calculators buy: the switch in EDC's 6U
+ * wall rack and EDC's 1500 VA UPS on a wall shelf, with no patch panel, cable manager or PDU. Hillsdale Memorial Park
+ * (Verkada Calculator 3.7, Parts Calculator rows 42 to 47): LENSUPS1500a, JL809A, Echogear 6U wall rack, for 12
+ * cameras. Drinq Linq (i-PRO Calculator 3.4, Bill of Materials): JL686B#ABA and LENSUPS1500a for 27 cameras. Paterson
+ * Charter (hub job 164 gap 5): JL809A and a LENS 1500 VA UPS with its shelf for 26 cameras. None buys a patch panel; Cape
+ * May's three camera calculators do (rule-evidence-audit.md, owner's call, fixes 38). The switch must fit on the UPS
+ * (SHELF_UPS_AMPS), else the closet keeps the rack kit and its 2000 VA UPS. Four drops or fewer keep the small 4U fill.
+ */
+function cameraHeadEnd(input: RackInput, total: number, sw: Equipment | undefined): boolean {
+  if (!input.camerasOnly || !sw || input.byOthers || input.cablingByOthers || input.ownersPanels) return false;
+  if ((input.choice ?? "auto") !== "auto" || input.fiber || input.nvr || total <= 4 || input.switches.length > 1) return false;
+  if ((sw.amps ?? 0) > SHELF_UPS_AMPS) return false;
+  // A rack he changed, or a rack box he added, brings back the rack kit. A patch panel he adds goes in the 6U rack.
+  const edits = input.edits;
+  if (!edits || edits.size === 0) return true;
+  if (edits.get("rack")) return false;
+  return !addedBoxes(edits).some(({ eq }) => eq.units !== undefined && eq.kind !== "patchPanel");
 }
 
 /** Words for the owner's own box Plot drew to size the rack: no maker or model, and a reminder to check it on site. */

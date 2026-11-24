@@ -68,6 +68,8 @@ class Tally {
   private readonly qty = new Map<string, { qty: number; devices: string[] }>();
   private readonly perDevice = new Map<string, { system: string; hours: number }>();
   private readonly misses = new Map<string, { system: string; item: string; qty: number; devices: string[]; why: string }>();
+  /** Lines priced from the job, not the rate: the dollars for the line. */
+  private readonly amounts = new Map<string, number>();
   readonly notes: string[] = [];
   /** The calculators the job's items called on, on or off. */
   readonly used = new Set<LaborCalculatorId>();
@@ -110,6 +112,25 @@ class Tally {
     }
   }
 
+  /** Count one unit of a dollars rate at a sum worked out from the job (a top-up to a calculator's minimum). */
+  addAmount(id: string, dollars: number): void {
+    if (dollars <= 0) return;
+    this.add(id, 1);
+    const key = `${this.scope ?? calculatorOfRate(id)}|${id}`;
+    if (this.qty.has(key)) this.amounts.set(key, round2((this.amounts.get(key) ?? 0) + dollars));
+  }
+
+  /** A dollars rate's price for this job, after a company's changes. */
+  dollarsOf(id: string): number {
+    return this.rate(id).dollars ?? 0;
+  }
+
+  /** What an hours rate sells for, at its crew's rate. */
+  hourDollars(id: string): number {
+    const rate = this.rate(id);
+    return (rate.hours ?? 0) * (this.table.crews.find((item) => item.id === rate.crew)?.dollarsPerHour ?? 0);
+  }
+
   miss(system: string, item: string, tag: string, why: string, qty = 1): void {
     const key = `${system}\u0000${item}\u0000${why}`;
     const row = this.misses.get(key) ?? { system, item, qty: 0, devices: [], why };
@@ -126,10 +147,11 @@ class Tally {
       if (!counted) return [];
       const perHour = rate.hours !== undefined ? crewRate(rate.crew) : null;
       const hours = rate.hours !== undefined ? round2(rate.hours * counted.qty) : null;
-      const dollars = rate.hours !== undefined ? (hours ?? 0) * (perHour ?? 0) : (rate.dollars ?? 0) * counted.qty;
+      const amount = this.amounts.get(`${calculator}|${rate.id}`);
+      const dollars = amount ?? (rate.hours !== undefined ? (hours ?? 0) * (perHour ?? 0) : (rate.dollars ?? 0) * counted.qty);
       return [{
         system: rate.system, task: rate.task, per: rate.per, qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
-        dollarsPerHour: perHour, dollarsEach: rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: rate.source,
+        dollarsPerHour: perHour, dollarsEach: amount ?? rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: rate.source,
         calculator, crew: rate.crew ?? null,
       }];
     });
@@ -207,6 +229,8 @@ type Ctx = {
   readonly handled: Set<string>;
   /** The name a Device's hours go under: its tag, with its Building when another Building has the same tag. */
   readonly tag: (device: Device) => string;
+  /** The Verkada cameras' mount and CAT 6 run dollars so far, for the calculator's cabling minimum (C16). */
+  vkCabling: number;
 };
 
 /**
@@ -389,9 +413,11 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
     t.add(`${set}.${cameraHangsOutdoor(doc, device) ? "outdoor" : "indoor"}`, 1, ctx.tag(device));
     if (set === "vk") t.add("vk.setup", 1, ctx.tag(device));
     t.add(`${set}.run`, runs, ctx.tag(device));
+    if (set === "vk") ctx.vkCabling += t.hourDollars(`vk.${cameraHangsOutdoor(doc, device) ? "outdoor" : "indoor"}`) + runs * t.hourDollars("vk.run");
   }
   const main = count.ipro >= count.vk ? "ipro" : "vk";
   const any = count.ipro + count.vk > 0;
+  let vkSwitches = 0;
   for (const { items: boxes } of items) {
     for (const item of boxes) {
       if (item.byOthers) continue;
@@ -402,6 +428,7 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
       }
       if (item.kind === "networkSwitch") {
         if (any) t.add(`${main}.switch`, 1, item.tag);
+        if (any && main === "vk") vkSwitches += 1;
         else t.miss("Network", "Network switch", item.tag, "EDC gives switch hours only in its camera calculators, and this job has no camera.");
         if (item.deviceId) ctx.handled.add(item.deviceId);
       }
@@ -409,6 +436,31 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
   }
   if (count.ipro > 0) t.add("ipro.vms", 1);
   if (count.vk > 0) t.add("vk.training", 1);
+  calculatorMinimums(ctx, count, vkSwitches);
+}
+
+/**
+ * Each camera calculator's project management and cabling minimum, as its Parts Calculator bills them (blind test 2:
+ * Drinq Linq and Hillsdale lost points for neither). i-PRO: CORP PRICE carries the hours, so the Labor Calculator's
+ * floors stand in full, $1,400 and $50 (Drinq Linq, Parts Calculator J59 and J62). Verkada: project management is 40 % of
+ * each camera's set-up price and 10 % of each switch's, at least $50; cabling is topped up to $2,800 ($1,400 under 5
+ * cameras) when the cameras' mounts and runs come to less (Labor Calculator C16, C19).
+ */
+function calculatorMinimums(ctx: Ctx, count: { readonly ipro: number; readonly vk: number }, vkSwitches: number): void {
+  const { t } = ctx;
+  if (count.ipro > 0) {
+    t.add("ipro.cabling.min", 1);
+    t.add("ipro.pm.min", 1);
+  }
+  if (count.vk === 0) return;
+  const pm = count.vk * t.dollarsOf("vk.pm.camera") + vkSwitches * t.dollarsOf("vk.pm.switch");
+  if (pm < t.dollarsOf("vk.pm.min")) t.add("vk.pm.min", 1);
+  else {
+    t.add("vk.pm.camera", count.vk);
+    t.add("vk.pm.switch", vkSwitches);
+  }
+  const floorId = count.vk < 5 ? "vk.cabling.min.small" : "vk.cabling.min";
+  t.addAmount(floorId, t.dollarsOf(floorId) - ctx.vkCabling);
 }
 
 const NYQUIST = /nyquist|\bNQ-/i;
@@ -511,7 +563,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   const t = new Tally(table, on);
   const runs = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(doc)) runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), run]);
-  const ctx: Ctx = { doc, t, runs, handled: new Set(), tag: tagNamer(doc) };
+  const ctx: Ctx = { doc, t, runs, handled: new Set(), tag: tagNamer(doc), vkCabling: 0 };
   const items = closetItems(doc);
 
   // Doors first: a door's reader, intercom, contact and REX are one door to the calculator.

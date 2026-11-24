@@ -77,6 +77,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // The small pick: Middle Atlantic makes no 6U closed wall rack, so it is the smallest EWR, EWR-8-17SD (21 x 23.4 x 17.3 in).
   // A 6U rack was too small for EDC's closet stack anyway: 7U at Rocket (job 146 gap 2), 8U at Stepping Stone (job 152 gap 1).
   RACK6: { id: "RACK6", kind: "rack", label: "Wall Rack, 8U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 8U, 17 in Deep, Solid Door", partNumber: "EWR-8-17SD", size: { h: 21, w: 23.4, d: 17.3 }, units: 8 },
+  // The small wall rack EDC's camera calculators buy for one switch: "ECHOGEAR 6U, 6U Compact Wall Rack" with "EDC Install
+  // Wall Rack" (Hillsdale Memorial Park, Verkada Calculator 3.7, Parts Calculator rows 46 and 47). Echogear's only 6U wall
+  // rack: EGAV-PRE6U600D, enclosed, lockable front door, 600 mm deep, two 1U shelves, 132 lb, 23.6 x 23.6 x 14.6 in
+  // (echogear.com product page, read 2026-11-24). Plot picks it for a camera closet's one switch (rack-fill.ts).
+  RACK6E: { id: "RACK6E", kind: "rack", label: "Wall Rack, 6U", maker: "Echogear", description: "6U Enclosed Wall Mount Network Rack, 600 mm Deep, Lockable Door", partNumber: "EGAV-PRE6U600D", size: { h: 14.6, w: 23.6, d: 23.6 }, units: 6 },
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
   // The same 12U EWR at 22 in deep, for a rack whose gear is deeper than the 17 in EWR takes (15 in): an i-PRO rack NVR
   // is 21.5 in. Del Campo (blind test 03) put its i-PRO rack NVR in an EWR-10-22SD. EWR-12-22SD: 28 H x 23.375 W x
@@ -109,8 +114,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   SW8: rackItem("SW8", "networkSwitch", "PoE Switch, 8P", "HPE Aruba", "Instant On 1930 8G Class4 PoE 2SFP 124W Switch", "JL681A", 1, { amps: 1.5 }),
   // HPE Instant On 1960 48G 40p Class4 8p Class6 PoE 2XGT 2SFP+ 600W, JL809A (Ladacin, hub job 74 gap 2: typed by hand,
   // and Plot hung a 90 W injector on every CH63-E). 600 W PoE, 480 W of it on the eight Class 6 (802.3bt) ports, so it
-  // powers PoE++ cameras itself and the closet hangs no injector (gear.ts). 1U; its nameplate amps are not published.
-  SW48BT: rackItem("SW48BT", "networkSwitch", "PoE++ Switch, 48P", "HPE Aruba", "Instant On 1960 48G 40p Class4 8p Class6 PoE 2XGT 2SFP+ 600W Switch", "JL809A", 1),
+  // powers PoE++ cameras itself and the closet hangs no injector (gear.ts). 1U. HPE Networking Instant On Switch 1960
+  // QuickSpecs (a50002593enw, read 2026-11-24): JL809A maximum power rating 790 W at 100-127 V (idle 60 W), input 7.9 A,
+  // 402.75 D x 442.5 W x 43.95 H mm. Amps are its 790 W at 120 VAC, as the other switches' are (blind test 2 job 06 bug 2:
+  // with none, G01's Current table totalled 0.00 A for a rack feeding 10 cameras).
+  SW48BT: rackItem("SW48BT", "networkSwitch", "PoE++ Switch, 48P", "HPE Aruba", "Instant On 1960 48G 40p Class4 8p Class6 PoE 2XGT 2SFP+ 600W Switch", "JL809A", 1, { amps: 6.6 }),
   SW48: rackItem("SW48", "networkSwitch", "PoE Switch, 48P", "HPE Aruba", "CX 6100 48G Class4 PoE 4SFP+ 370W Switch", "JL675A", 1, { amps: 3.5, art: "vendor:hpe-aruba/JL675A:front" }),
   // Cisco Meraki, when he picks Meraki for a closet: the MS130 line, which replaced the MS120 and MS125 (end of sale
   // 2025-03-28). Meraki MS130 datasheet: 48P 1.73 x 17.32 x 13.4 in, 1U, 803 W max (6.7 A), 740 W PoE; 24P

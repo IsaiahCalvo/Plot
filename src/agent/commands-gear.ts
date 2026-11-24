@@ -45,7 +45,8 @@ function whyChosen(item: GearItem, gear: ClosetGear): string {
     case "networkSwitch": return `Switches ${lands} drops`;
     case "fiberEnclosure": return "Ends the backbone fiber to the other closets";
     case "cableManager": return "Dresses the cords between panels and switches";
-    case "ups": return "Backs up the rack";
+    // A closet with no rack (a shelf recorder's) read "Backs up the rack" (Drinq Linq, blind test 2 job 04 bug 2).
+    case "ups": return gear.rack ? "Backs up the rack" : upsBacks(gear);
     case "pdu": return "Feeds the rack";
     case "nvr": return "Records the cameras that are not Verkada";
     case "gateway": return "Routes the site's network to the internet";
@@ -53,6 +54,13 @@ function whyChosen(item: GearItem, gear: ClosetGear): string {
     case "poeInjector": return `Feeds ${item.lands[0]?.tag ?? "a camera"} 802.3bt (PoE++) power${item.inTypical ? "" : ". When the closet's switch already gives PoE++, say so with gear set on the switch (--description \"... 802.3bt (PoE++) ports\") and the injectors go"}`;
     default: return lands ? `${lands} Devices land on it` : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
   }
+}
+
+/** What a UPS with no rack backs up: the closet's switches, recorders and gateways on the wall, by tag. */
+function upsBacks(gear: ClosetGear): string {
+  const tags = gear.wall.filter((g) => (g.kind === "networkSwitch" || g.kind === "nvr" || g.kind === "gateway") && g.tag).map((g) => g.tag);
+  if (tags.length === 0) return "Backs up the gear on the wall";
+  return `Backs up ${tags.length > 1 ? `${tags.slice(0, -1).join(", ")} and ${tags[tags.length - 1]}` : tags[0]}`;
 }
 
 function boxView(row: BoxRow, gear: ClosetGear) {

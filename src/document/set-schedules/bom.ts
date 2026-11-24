@@ -1239,9 +1239,21 @@ const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { rack: "Network", patc
  * Quantity 2 - LENSUPS1500" with the Nyquist gear (blind test 04, PAGING Bethany p3), so the one more that `gear add
  * UPSE` buys is Paging, not Network (Amity round 5 gap 2 printed it under "Head End, System: Network").
  */
-function wallBoxSystem(box: { readonly kind: string; readonly partNumber: string }): BomSystem | "" {
-  if (box.kind === "ups" && box.partNumber.trim().toUpperCase() === GEAR.UPSE!.partNumber) return "Paging";
+function wallBoxSystem(box: { readonly kind: string; readonly partNumber: string }, pagingCloset = true): BomSystem | "" {
+  if (shelfUps(box)) return pagingCloset ? "Paging" : "Network";
   return WALL_SYSTEM[box.kind] ?? "";
+}
+
+const shelfUps = (box: { readonly kind: string; readonly partNumber: string }): boolean => box.kind === "ups" && box.partNumber.trim().toUpperCase() === GEAR.UPSE!.partNumber;
+
+/**
+ * The part a closet's shelf UPS prints. EDC's paging sales write LENSUPS1500 (Amity's quote, Bethany p3, Kuhl's
+ * calculator); its camera and access calculators write LENSUPS1500a (Drinq Linq, Bill of Materials C13; Hillsdale,
+ * Parts Calculator row 42; Cape May's three camera calculators; River Edge and Avon). A closet with no paging gear is a
+ * camera or network closet, so its UPS prints LENSUPS1500a under Network (blind test 2 job 04 bug 1: "Paging", LENSUPS1500).
+ */
+function shelfUpsPart(box: { readonly kind: string; readonly partNumber: string }, pagingCloset: boolean): string {
+  return shelfUps(box) && !pagingCloset ? "LENSUPS1500a" : box.partNumber;
 }
 
 /**
@@ -1456,6 +1468,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     if (enclosureClosets.has(g.closet.key)) continue;
     const seen = new Set<string>();
     const boxes = [...g.wall, ...(g.rack ? [g.rack.frame, ...g.rack.items] : [])].filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)));
+    const pagingCloset = g.wall.some((box) => box.kind === "pagingHead") || [...g.closet.field, ...g.closet.headEnds].some((device) => deviceSystem(host, device) === "Paging");
     for (const box of boxes) {
       // A box its Device's Typical names (a booster's UPS, job 169 gap 6) is that Typical's row, never a second one.
       if ((box.panelTag !== undefined && (box.panelTag === null ? box.kind !== "lockPower" : built.has(box.panelTag))) || box.deviceId || box.inTypical || !(WALL_BOUGHT.has(box.kind) || box.added || recorderNamed(box))) continue;
@@ -1475,7 +1488,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       const plus = unnamedOwners ? poePlusIproCameras(host as unknown as WallFieldHost, g.closet) : [];
       const check = plus.length ? `. Each ${plus.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : "";
       const description = unnamedOwners ? `Network Switch, the owner's existing PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
-      add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, wallBoxSystem(box), WALL_WORDS[box.kind]);
+      add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: shelfUpsPart(box, pagingCloset), description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, wallBoxSystem(box, pagingCloset), WALL_WORDS[box.kind]);
       // A lock supply carries two 12 V batteries in series, as a panel's own Altronix supply does (panel-layout/build.ts).
       // A box typed over as something else (River Edge's ButterflyMX plug-in adapter on PS-1) charges no batteries (Nov 9 audit A-2).
       if (box.kind === "lockPower" && !box.byOthers && chargesBatteries(box.partNumber)) for (let n = 0; n < 2; n += 1) add("Battery", { maker: BATTERY_7AH.maker, model: BATTERY_7AH.model, description: BATTERY_7AH.description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, "Access Control");

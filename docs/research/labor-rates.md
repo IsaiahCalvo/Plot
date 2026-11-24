@@ -107,6 +107,20 @@ Verkada, Labor Calculator (column N is set-up hours at I17:I19 $225; column O is
 indoor camera O6 2 and N6 0.15; outdoor O7 4 and N7 0.15; CAT 6 run O8 2.9; switch N9 4.9; wireless radio N10 2 and
 O10 6 (the i-PRO Labor Calculator's N18 and O18 are the same); training half day N13 4, one a job (C13).
 
+Project management and the cabling minimum (fixes 38, blind test 2 jobs 04 and 06). Each camera calculator's Parts
+Calculator bills five labor lines from its Labor Calculator: cabling (C16), installation (C17), configuration (C18),
+project management (C19) and training (C20). On Verkada 3.7 a camera's data work prices at D7 = MROUND($225 x 0.15 h,
+$5) = $35, split 60 % configuration (I7) and 40 % project management (J7); a switch's at D9 = MROUND($225 x 4.9 h, $5)
+= $1,105, split 90 % installation (H9) and 10 % project management (J9). So Plot's `vk.setup` is 0.09 h a camera,
+`vk.switch` 4.41 h, and `vk.pm.camera` $14 and `vk.pm.switch` $110.50 (at least `vk.pm.min`, $50, C19 = MAX(J14, E19)).
+Hillsdale: 12 cameras and a switch give EDC's $278.50. Cabling is C16 = MAX(G14, E16), E16 $2,800 at 5 cameras or more,
+else $1,400: Plot tops up the cameras' mount and run dollars to it (`vk.cabling.min`, `vk.cabling.min.small`).
+
+i-PRO 3.4: Plot prices the hours from CORP PRICE, as EDC did on Drinq Linq. EDC left that job's Labor Calculator at 0,
+so its floors stood and the Parts Calculator billed them: J59 "Prof Services - Cabling Parts & Labor" $1,400 (C24, E24)
+and J62 "Project Management" $50 (C27, E27). Plot bills both once a job (`ipro.cabling.min`, `ipro.pm.min`). Owner's
+call: whether EDC means these on top of CORP PRICE (rule-evidence-audit.md, fixes 38).
+
 ## Paging
 
 Nyquist, C4000 (dollars, with the hours the line's own words give): E51/F51 "1 Hour Config/1 Hour Install: Analog
