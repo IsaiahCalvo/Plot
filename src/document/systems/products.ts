@@ -1,6 +1,7 @@
 import { LENS_PRODUCTS } from "./lens-products.ts";
 import { PAGING_PRODUCTS } from "./paging-products.ts";
 import { CLOCK_PRODUCTS } from "./clock-products.ts";
+import { INTERCOM_PRODUCTS } from "./intercom-products.ts";
 
 /**
  * The parts Plot knows for EDC's school systems: LENS lockdown, paging and
@@ -49,7 +50,7 @@ export type SystemProduct = {
 
 
 /** Every system part, by id. */
-export const SYSTEM_PRODUCTS: ReadonlyMap<string, SystemProduct> = new Map([...LENS_PRODUCTS, ...PAGING_PRODUCTS, ...CLOCK_PRODUCTS].map((p) => [p.id, p]));
+export const SYSTEM_PRODUCTS: ReadonlyMap<string, SystemProduct> = new Map([...LENS_PRODUCTS, ...PAGING_PRODUCTS, ...CLOCK_PRODUCTS, ...INTERCOM_PRODUCTS].map((p) => [p.id, p]));
 
 export function systemProduct(id: string): SystemProduct {
   const hit = SYSTEM_PRODUCTS.get(id);

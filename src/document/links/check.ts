@@ -14,6 +14,7 @@ import { homeClosetOf } from "./closets.ts";
 import { buildingsWithNoCloset } from "./building-homes.ts";
 import { cableTag, deviceTypical, endText, findEquipment, portCountOf, wiringCablesOf } from "./resolve.ts";
 import { isDataType } from "./slots.ts";
+import { ownerGivesPort } from "./owners-switch.ts";
 import { subpanelController } from "../riser/riser-rs485.ts";
 import { closetsOf, equipmentOf, PATCH_SLOT, runsOf, type CableRun, type RunEnd } from "./types.ts";
 
@@ -142,7 +143,10 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
       if (key) onPort.set(key, [...(onPort.get(key) ?? []), run]);
       if (reused) continue;
       const whose = device ? `${device.name}'s ${name}` : name.charAt(0).toUpperCase() + name.slice(1);
-      if (end.kind === "port" && end.port === "" && findEquipment(host, end.equipmentId)) out.push(finding("Not landed", `noport:${run.id}`, `${whose} reaches ${endText(host, end).replace(/, port not chosen$/, "")}, but no port is chosen.`, at));
+      // The owner's switch takes no port from Plot: its IT gives it (endText prints "port by owner IT").
+      // A blank port there is landed, by the same rule Land all keeps (owners-switch.ts; blind test 2, job 05 bug B1).
+      const owners = end.kind === "port" && ownerGivesPort(host as Parameters<typeof ownerGivesPort>[0], findEquipment(host, end.equipmentId));
+      if (end.kind === "port" && end.port === "" && !owners && findEquipment(host, end.equipmentId)) out.push(finding("Not landed", `noport:${run.id}`, `${whose} reaches ${endText(host, end).replace(/, port not chosen$/, "")}, but no port is chosen.`, at));
     }
     // A door's cables land where H02 and the right panel say: its ACP board port and lock output.
     const panelLands = run.a.kind === "device" && host.panelLanded?.has(run.a.deviceId) === true;
@@ -154,7 +158,8 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
       const where = device ? `${device.name}'s ${name}` : name;
       out.push(finding("Not landed", `open:${run.id}`, `${where} has no far end. Land it on a port or a panel.`, at));
     }
-    const port = run.b.kind === "port" ? Number(run.b.port) : Number.NaN;
+    // A blank port is no port, not port 0: "Not landed" or the owner's IT covers it (job 05 bug B1).
+    const port = run.b.kind === "port" && (run.b.port ?? "").trim() !== "" ? Number(run.b.port) : Number.NaN;
     const eq = run.b.kind === "port" ? findEquipment(host, run.b.equipmentId) : undefined;
     const count = portCountOf(host, eq);
     if (eq && count && Number.isInteger(port) && (port < 1 || port > count)) {

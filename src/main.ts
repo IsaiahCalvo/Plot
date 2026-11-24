@@ -1,4 +1,9 @@
 import { frontOf } from "./document/front-matter.ts";
+import { isNightly } from "./document/nightly.ts";
+import { companyLabor, jobEstimate } from "./document/labor/table.ts";
+import { jobLaborTable } from "./document/labor/job.ts";
+import { laborFileName, laborXlsx } from "./document/labor/export.ts";
+import { loadCompanyLabor, saveCompanyLabor } from "./sheet/labor-rates-client.ts";
 import { rehomedWords } from "./document/closet-homes.ts";
 import { pointPromptActive } from "./sheet/snap-override.ts";
 import { installPlanLineSnap } from "./sheet/underlay-vector-cache.ts";
@@ -115,6 +120,7 @@ import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
 import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
 import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
+import { watchDragCursor } from "./shell/drag-cursor.ts";
 import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
@@ -3358,6 +3364,8 @@ function bind(): void {
       },
       customDocument: () => state.document,
       onCustomEdit: (action: GridEditAction) => void commitTableActions([action]),
+      onLaborEdit: (action: GridEditAction) => void commitTableActions([action]),
+      onLaborSave: () => void saveLaborForLaterJobs(),
     };
     bindScheduleView(scheduleViewInput);
     bindScheduleDockNow = (dock) => bindScheduleView({ ...scheduleViewInput, root: dock });
@@ -4777,6 +4785,14 @@ async function exportScheduleXlsx(): Promise<void> {
     // (owner's decision 2026-09-29), and the copy remembers it was automatic.
     const rooms = await planRoomsOf(state.document);
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    if (kind === "labor") {
+      // Plot Nightly: the labor book (Labor, By Device, Rates), as plot labor export writes it. Nothing is kept in the job.
+      const file = laborFileName(state.document.project.name);
+      downloadBytes(laborXlsx(jobEstimate(state.document), jobLaborTable(companyLabor(), state.document.labor).table), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      setStatus(`Exported ${file}`);
+      render();
+      return;
+    }
     if (isReadOnlyScheduleKind(kind)) {
       // Read off the model: the file goes out, and its white cells stay as the base the next import compares against.
       const file = tableFileName(state.document.project.name, kind);
@@ -5380,6 +5396,14 @@ function commitGridCells(kind: OpenScheduleKind, edits: readonly GridEdit[]): vo
 }
 
 /** A custom table's own step (Columns control, row menu): one undo step, said in the status line (slice 17). */
+/** Plot Nightly: the Labor card's Save for later jobs. */
+async function saveLaborForLaterJobs(): Promise<void> {
+  if (!state.document) return;
+  const reply = await saveCompanyLabor(state.document.labor);
+  setStatus(reply.message, reply.ok ? "ok" : "error");
+  render();
+}
+
 async function commitTableActions(actions: readonly GridEditAction[]): Promise<void> {
   if (!state.document || actions.length === 0) return;
   try {
@@ -8188,6 +8212,7 @@ async function boot(): Promise<void> {
 }
 
 async function bootSteps(): Promise<void> {
+  watchDragCursor();
   void loadVendorArt(() => render());
   startSuiteLanding({
     paint: () => render(),
@@ -8430,6 +8455,7 @@ function provideSlots(): void {
     render();
   });
   void loadToolSettings();
+  if (isNightly()) void loadCompanyLabor().then(() => render());
   showPatchingRow.provide((deviceId) => {
     void openSchedule("patching").then(() => window.requestAnimationFrame(() => linkScheduleRow(deviceId)));
   });

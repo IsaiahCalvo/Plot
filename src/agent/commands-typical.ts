@@ -3,6 +3,7 @@ import path from "node:path";
 import { ArgsError } from "./args.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
+import { onDemandMissing, withCablesNamed } from "../document/cable-types.ts";
 import { setWarnings, setWarningText } from "../document/issue-checks.ts";
 import { isTypicalKind, nextTypicalNumber, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
@@ -20,7 +21,7 @@ import { lintSpec, pictureAdvice } from "./lint.ts";
 import { readSavedLibrary, shownLibrary, writeSavedLibrary } from "./library.ts";
 import { findTypicalRef } from "./refs.ts";
 import { renumberTypicalActions } from "../document/typical-numbers.ts";
-import { libraryCopyDrifted, libraryCopyEdited } from "../document/typical-numbers.ts";
+import { LIBRARY_CODE, libraryCopyDrifted, libraryCopyEdited } from "../document/typical-numbers.ts";
 import { renderTypical } from "./render.ts";
 import { openJob } from "./session.ts";
 import { catalogProduct, withProduct } from "../document/typical-gen/presets/camera-swap.ts";
@@ -286,7 +287,7 @@ function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   if (Object.keys(operation).length) patch.operation = operation;
   if (args.flags.has("note")) patch.notes = args.flags.get("note");
   if (flag(args, "cable-rule") !== undefined) patch.cableLabelRule = flag(args, "cable-rule");
-  if (flag(args, "default-cable") !== undefined) patch.defaultCable = parseCableText(flag(args, "default-cable")!, document.cableTypes);
+  if (flag(args, "default-cable") !== undefined) patch.defaultCable = parseCableText(flag(args, "default-cable")!, withCablesNamed(document.cableTypes, flag(args, "default-cable")!));
   if (flag(args, "pin") !== undefined) patch.pinned = flag(args, "pin") !== "false";
   if (flag(args, "patch") !== undefined) Object.assign(patch, readJson(flag(args, "patch")!, "The patch"));
   return patch as TypicalPatch;
@@ -401,7 +402,24 @@ function specOf(typical: Typical, document?: PlotDocument): TypicalSpec {
 
 export const TYPICAL_COMMANDS: Command[] = [
   { name: "typical list", usage: "plot typical list <job>", summary: "The job's Typicals: code, heading, how each is drawn, whether it has wiring.", run: (ctx, args) => read(ctx, args, typicalList) },
-  { name: "typical show", usage: "plot typical show <job> <code>", summary: "One Typical: parts, operation, notes, Devices using it, and its wiring (terminals with roles, landings).", run: (ctx, args) => read(ctx, args, (doc) => typicalView(doc, findTypicalRef(doc, arg(args, 1, "the Typical code, like A1")))) },
+  {
+    name: "typical show",
+    usage: "plot typical show <job> <code|library:code>",
+    summary: "One Typical: parts, operation, notes, Devices using it, and its wiring (terminals with roles, landings). library:A39 shows the EDC library's A39, so you can read it before it comes into the job; a code the job lacks shows the library's too.",
+    run: (ctx, args) => read(ctx, args, (doc) => {
+      const ref = arg(args, 1, "the Typical code, like A1");
+      // library:A39 reads the library's A39 when the job has no copy yet (blind test 2 round 2, OneKey finding 14):
+      // `device set --typical library:A39` took that form, but `typical show` refused it.
+      try {
+        return typicalView(doc, findTypicalRef(doc, ref));
+      } catch (error) {
+        const want = ref.replace(LIBRARY_CODE, "").trim().toUpperCase();
+        const source = shownLibrary(ctx.root).typicals.find((typical) => typicalCode(typical).toUpperCase() === want);
+        if (!source) throw error;
+        return { ...typicalView(doc, source), fromLibrary: `${want} is the EDC library's. It is not in this job yet: device set --typical library:${want} brings it in.` };
+      }
+    }),
+  },
   {
     name: "typical new",
     usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id>] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable] [--force: take wiring that fails its lint]`,
@@ -434,7 +452,7 @@ export const TYPICAL_COMMANDS: Command[] = [
       const step = write(ctx, args, (doc) => {
         const patch: TypicalPatch = { ...(wiring ? { parts: carriedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null }, ...wordsFromWiring(wiring, doc) } : {}), ...patchFrom(args, doc) };
         const family = flag(args, "family") ?? wiringFamily(kind, wiring) ?? TYPICAL_KIND_INFO[kind].families[0]!;
-        const steps: PlotAction[] = [{ type: "addTypical", kind, family, id, patch }];
+        const steps: PlotAction[] = [...onDemandMissing(doc.cableTypes, flag(args, "default-cable") ?? "").map((cableType): PlotAction => ({ type: "addCableType", cableType })), { type: "addTypical", kind, family, id, patch }];
         // Keep the wiring's own code (A10) when it is in this family and free in the job; else say it was renumbered.
         const own = /^([A-Z])(\d+)$/.exec(wiring?.code ?? "");
         if (own && own[1] === family && Number(own[2]) > 0) {
@@ -460,7 +478,9 @@ export const TYPICAL_COMMANDS: Command[] = [
         const patch = patchFrom(args, doc);
         if (patch.parts !== undefined && (!Array.isArray(patch.parts) || patch.parts.some((row) => typeof row !== "object" || row === null || Array.isArray(row))))
           throw new Error('In --patch, each parts row is an object: {"key":1,"maker":"Verkada","description":"Outdoor Dome Camera","partNumber":"CD53-E","byOthers":false}. A row with a key changes that row; give only the fields that change.');
-        return [{ type: "editTypical", typicalId: typical.id, patch: patch.parts ? { ...patch, parts: partsByKey(typical.parts, patch.parts, (flag(args, "replace-parts") ?? "false") !== "false") } : patch }];
+        // A default cable the job takes only when used (A8) joins its Cable Types first.
+        const joins: PlotAction[] = onDemandMissing(doc.cableTypes, flag(args, "default-cable") ?? "").map((cableType) => ({ type: "addCableType", cableType }));
+        return [...joins, { type: "editTypical", typicalId: typical.id, patch: patch.parts ? { ...patch, parts: partsByKey(typical.parts, patch.parts, (flag(args, "replace-parts") ?? "false") !== "false") } : patch }];
       }),
   },
   {
@@ -587,7 +607,8 @@ export const TYPICAL_COMMANDS: Command[] = [
         // Notes that name the old model leave with it: a TD33 swapped for a TD53 kept "TD33 install guide p.11, pigtail
         // colors" and "Verkada TD33 on PoE, 11.5 W" (South River trailer, hub job 116 gap 1). With --from, the source
         // Typical's own notes on the new model take their place; renaming in place would print the old guide's pages.
-        const notes = notesAfterSwap(typical.notes, was, now, stem, from ? library.typicals.find((item) => typicalCode(item).toUpperCase() === from.split(":")[0]!.trim().toUpperCase())?.notes ?? [] : []);
+        const swapped = notesAfterSwap(typical.notes, was, now, stem, from ? library.typicals.find((item) => typicalCode(item).toUpperCase() === from.split(":")[0]!.trim().toUpperCase())?.notes ?? [] : []);
+        const notes = poeNotesAfterSwap(swapped ?? typical.notes, drawn.poe, chosen.poe) ?? swapped;
         const patch = { ...heading, ...(notes ? { notes } : {}) };
         return Object.keys(patch).length ? [swap, { type: "editTypical", typicalId: typical.id, patch }] : [swap];
       });
@@ -694,6 +715,17 @@ export function notesAfterSwap(notes: readonly string[], was: string, now: strin
     if (!placed) { out.push(...brought); placed = true; }
   }
   return out;
+}
+
+/**
+ * A note that gives the old part's PoE class and watts ("802.3af PoE (Class 0, 12.95 W)") gives the new part's: V21's
+ * Algo 8180 note stayed on an NQ-S1810WBC, a Class 3 speaker (blind test set 2, job 05 bug B3). Null when nothing changes.
+ */
+export function poeNotesAfterSwap(notes: readonly string[], was: PartSpec["poe"], now: PartSpec["poe"]): string[] | null {
+  if (!was || !now || (was.class === now.class && was.watts === now.watts)) return null;
+  const said = new RegExp(`Class ${was.class}, ${String(was.watts).replace(".", "\\.")} W`, "g");
+  const out = notes.map((line) => line.replace(said, `Class ${now.class}, ${now.watts} W`));
+  return out.some((line, at) => line !== notes[at]) ? out : null;
 }
 
 /** The wiring part a swap names: its key number ("1"), its id ("CAM") or a word of its model ("CB53-E"). */

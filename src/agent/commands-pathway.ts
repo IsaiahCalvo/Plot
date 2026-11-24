@@ -4,6 +4,7 @@ import { beyondFtOf, isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, rout
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { HANDHOLE_ADD, siteWork, siteWorkRows } from "../document/site-work.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -197,6 +198,23 @@ export const PATHWAY_COMMANDS: Command[] = [
     usage: "plot pathway list <job> [--sheet B01]",
     summary: "Every cable pathway: B01/1, kind, label, points, the Devices it serves, and its length in feet.",
     run: (ctx, args) => read(ctx, args, (doc) => pathwayList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)),
+  },
+  {
+    name: "pathway gc",
+    usage: "plot pathway gc <job>",
+    summary: "The site work for the GC to price: the hand-holes (count and tags) and the conduit drawn, size by size, with its feet. A stretch of conduit that runs along another (a --joins branch on its trunk) counts once. The Legend prints the same rows under Site Work by GC once the job has a hand-hole.",
+    run: (ctx, args) =>
+      read(ctx, args, (doc) => {
+        const work = siteWork(doc, allSheets(doc));
+        const legend = siteWorkRows(work).map(([item, qty, notes]) => ({ item, qty, notes }));
+        return {
+          handholes: { count: work.handholes.length, tags: work.handholes },
+          conduit: work.conduit,
+          ...(work.unmeasured.length ? { unmeasured: work.unmeasured, unmeasuredHint: "Those plans have no scale, so Plot cannot measure their conduit. Give each plan its scale." } : {}),
+          legend,
+          ...(work.handholes.length === 0 ? { hint: `No hand-hole yet. ${doc.stencil.blocks.some((block) => block.figure === "handhole") ? "" : `Make its Block with ${HANDHOLE_ADD}. `}Place one at each pole with plot device add <job> --block "Hand-hole (by GC)" --sheet B01 --at x,y, and the Legend lists the site work for the GC.` } : {}),
+        };
+      }),
   },
   {
     name: "pathway add",

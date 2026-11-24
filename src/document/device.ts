@@ -65,6 +65,9 @@ export const FIGURE_IDS = [
   "viewingStation",
   // An electrified lock on its own Block (Schneider SE-011's "Electronic Lock", a box with the mortise coil); the letter says which kind.
   "lock",
+  // A ground hand-hole, the GC's pull box at a pole (blind test set 2 job 06, EDC's Hillsdale design: a red octagon,
+  // "Ground Hand-Hole Conduit Junction Box to be installed by GC"). Drawn as draw.io's octagon (mxgraph.basic.octagon2).
+  "handhole",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 

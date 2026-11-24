@@ -9,6 +9,7 @@ import { coverItems } from "./front-layout-cover.ts";
 import { drawingListItems, leftOverWords, listTableWidth, planList, rfiLayout, rfiLeftWords } from "./front-layout-list.ts";
 import { legendItems, type CoverageRole, type LegendInput } from "./front-layout-legend.ts";
 import { frontOf } from "./front-matter.ts";
+import { siteWork, siteWorkRows } from "./site-work.ts";
 import { frontSheetOf, isFrontSheet, listSheetsOf } from "./front-sheets.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
@@ -52,6 +53,7 @@ function legendInput(host: FrontHost): LegendInput {
   const dori = doriInSet(host);
   const coverage = coverageInSet(host);
   const buildings = legendBuildings(host, legend.rows);
+  const site = siteWorkRows(siteWork(host, host.sections.flatMap((section) => section.sheets)));
   return {
     symbols: legend.rows,
     ...(buildings.length > 0 ? { buildings } : {}),
@@ -63,6 +65,7 @@ function legendInput(host: FrontHost): LegendInput {
     statuses: DEVICE_STATUSES.filter((status) => status !== "new" && host.devices.some((device) => statusOf(device) === status)),
     ...(dori ? { dori } : {}),
     ...(coverage ? { coverage } : {}),
+    ...(site.length > 0 ? { siteWork: site } : {}),
   };
 }
 

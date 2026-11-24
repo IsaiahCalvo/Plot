@@ -455,19 +455,25 @@ export function typicalsNamedIn(text: string, typicals: readonly Typical[], limi
     }
     return map.get(typicalCode(typical)) ?? 0;
   };
+  // A corner detail (N5, R13: the camera on an outside corner) answers only a file that says corner; elsewhere it
+  // gives way to the plain one that holds the same models (fixes 33: the new library N5 took a pendant CD62-E from N12).
+  const saysCorner = /\bcorner\b/i.test(text);
+  const offMount = (typical: Typical): number => (!saysCorner && /\bcorner\b/i.test(`${typical.title} ${typical.subtitle}`) ? 1 : 0);
   const left = new Set(leads.map((item) => item.key));
   const out: NamedTypical[] = [];
   while (left.size && out.length < limit) {
     // The first model still uncovered picks among the Typicals that hold it, so the list keeps the file's order.
     const first = leads.find((item) => left.has(item.key))!;
-    let best: { typical: Typical; cover: Said[]; score: number } | null = null;
+    let best: { typical: Typical; cover: Said[]; score: number; off: number } | null = null;
     for (const code of known.get(first.key)?.codes ?? []) {
       const typical = byCode.get(code);
       if (!typical || !deviceIn(first.key, typical)) continue;
       const cover = said.filter((item) => (known.get(item.key)?.codes ?? []).includes(code));
       const fresh = cover.filter((item) => left.has(item.key)).length;
       const score = scoreOf(typical);
-      if (!best || fresh > best.cover.filter((item) => left.has(item.key)).length || (fresh === best.cover.filter((item) => left.has(item.key)).length && score > best.score)) best = { typical, cover, score };
+      const off = offMount(typical);
+      const was = best ? best.cover.filter((item) => left.has(item.key)).length : -1;
+      if (!best || off < best.off || (off === best.off && (fresh > was || (fresh === was && score > best.score)))) best = { typical, cover, score, off };
     }
     if (!best) {
       left.delete(first.key);

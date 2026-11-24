@@ -1,4 +1,5 @@
 import { keptProblem, keptValue } from "./door-kept.ts";
+import { isNightly } from "./nightly.ts";
 import { linkProblem, linkValue } from "./door-wireless-link.ts";
 import { mountHeightProblem } from "./systems/clock-heights.ts";
 import { sameHeading } from "./tables/old-headings.ts";
@@ -86,7 +87,9 @@ export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
 export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi", "enclosure", "board", "termination", "cableTypes"] as const;
 /** A table he makes himself (tables/custom.ts): "custom:t1". */
 export type CustomTableKind = `custom:${string}`;
-export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number] | CustomTableKind;
+/** Plot Nightly's labor table (labor/table.ts): opens only with Nightly on, never prints. */
+export type NightlyScheduleKind = "labor";
+export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number] | CustomTableKind | NightlyScheduleKind;
 
 /** True for a custom table's kind, "custom:t1" (BUILD-PLAN slice 17). */
 export function isCustomTableKind(value: unknown): value is CustomTableKind {
@@ -231,16 +234,17 @@ export function isScheduleKind(value: unknown): value is ScheduleKind {
 }
 
 export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
+  if (value === "labor") return isNightly();
   return isCustomTableKind(value) || (typeof value === "string" && (OPEN_SCHEDULE_KINDS as readonly string[]).includes(value));
 }
 
 /** The tables Plot builds from the model alone: only white cells take typing, no Excel import. */
 export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "intrusion", "storage", "demo", "wifi", "enclosure", "board", "termination", "cableTypes"] as const;
 /** A custom table rides the same path as a table read off the model: its cells are all white. */
-export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number] | CustomTableKind;
+export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number] | CustomTableKind | NightlyScheduleKind;
 
 export function isReadOnlyScheduleKind(value: unknown): value is ReadOnlyScheduleKind {
-  return isCustomTableKind(value) || (typeof value === "string" && (READ_ONLY_SCHEDULE_KINDS as readonly string[]).includes(value));
+  return value === "labor" || isCustomTableKind(value) || (typeof value === "string" && (READ_ONLY_SCHEDULE_KINDS as readonly string[]).includes(value));
 }
 
 export function scheduleTitle(kind: ScheduleKind): string {
@@ -1002,6 +1006,8 @@ export function parseScheduleView(value: unknown): OpenScheduleKind | null {
   if (value === undefined || value === null) {
     return null;
   }
+  // The Labor card is Plot Nightly's: with Nightly off (or on the server) the job opens with no card open.
+  if (value === "labor") return isNightly() ? "labor" : null;
   if (!isOpenScheduleKind(value)) {
     throw new Error("A Schedule view is damaged.");
   }

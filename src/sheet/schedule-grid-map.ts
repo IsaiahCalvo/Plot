@@ -1,4 +1,7 @@
 import { sameHeading } from "../document/tables/old-headings.ts";
+import type { LaborAction } from "../document/labor/job.ts";
+import { LABOR_RATES } from "../document/labor/rates.ts";
+import { LABOR_ROW } from "../document/labor/table.ts";
 import { jobKey, sameJob } from "../document/job-key.ts";
 import { closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { FieldKind } from "../shell/field-kinds.ts";
@@ -387,6 +390,7 @@ export type GridEditAction =
   | Extract<PanelHandAction, { type: "setPanelPort" }>
   | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
   | BomItemAction
+  | LaborAction
   | CellNoteAction;
 
 /** Old-style schedule columns that hold a bare number, by column key. */
@@ -484,6 +488,8 @@ function setActionForEdit(view: GridView, edit: GridEdit, edits: readonly GridEd
     case "bomItem":
       // Only an Other Items row writes; a counted row's cells are Plot's.
       return target.deviceId.startsWith(BOM_ITEM_ROW) ? { type: "setBomItems", edits: [{ id: target.deviceId.slice(BOM_ITEM_ROW.length), field: how.field, value }] } : null;
+    case "labor":
+      return target.deviceId.startsWith(LABOR_ROW) ? laborCellAction(target.deviceId.slice(LABOR_ROW.length), how.field, value) : null;
     case "custom": {
       const row = customRowIndex(edit.deviceId);
       const col = view.customKeys?.[at];
@@ -491,6 +497,20 @@ function setActionForEdit(view: GridView, edit: GridEdit, edits: readonly GridEd
     }
   }
   return null;
+}
+
+/**
+ * A typed Labor cell as the job's own value (Plot Nightly): Hours Each or Dollars Each sets the rate, Rate sets its
+ * crew's dollars an hour. A blank cell puts the company table's value back.
+ */
+function laborCellAction(rateId: string, field: "each" | "rate", value: string): LaborAction | null {
+  const rate = LABOR_RATES.find((item) => item.id === rateId);
+  if (!rate) return null;
+  const amount = value === "" ? null : Number(value.replace(/[$,\s]/g, ""));
+  if (amount !== null && (!Number.isFinite(amount) || amount < 0)) throw new Error("Type a number of 0 or more, or clear the cell to use the company rate.");
+  if (field === "rate") return rate.crew ? { type: "setLabor", crews: { [rate.crew]: amount } } : null;
+  const kind = rate.hours !== undefined ? "hours" : "dollars";
+  return { type: "setLabor", rates: { [rate.id]: amount === null ? null : { [kind]: amount } } };
 }
 
 export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditAction | null {
@@ -525,7 +545,7 @@ function actionValue(action: GridEditAction): string {
   // A port move is already no change when it would be: always sent.
   if (action.type === "setPanelPort") return "\u0000";
   if (action.type === "setRunLength") return action.lengthFt === null ? "" : `${action.lengthFt} ft`;
-  if (action.type === "setHomeCloset") return "\u0000";
+  if (action.type === "setHomeCloset" || action.type === "setLabor") return "\u0000";
   return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;
 }
 

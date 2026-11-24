@@ -58,6 +58,8 @@ export type RackInput = {
    * Watchung Hills' ten IDFs on a paging-only head-end swap). New fiber still ends on EDC's fiber enclosure.
    */
   readonly ownersPanels?: boolean;
+  /** Cameras in the closet that need 802.3bt (PoE++) and would each take an injector on a PoE+ switch (poe-injectors.ts). */
+  readonly poePlusPlus?: number;
   /** His rack pick for the closet; missing is auto. */
   readonly choice?: RackChoice;
   /** His switch maker for the closet; missing is HPE Aruba. */
@@ -73,6 +75,19 @@ export type RackInput = {
   /** The closet's place among the closets on its floor, from 1: MDF's rack RACK-1-01, the IDF's RACK-1-02 (bughunt 21). */
   readonly rackNumber?: number;
 };
+
+/**
+ * The fewest 802.3bt cameras that make a closet's one switch the PoE++ JL809A (600 W, eight Class 6 ports), so no
+ * injectors hang (blind test set 2, job 06 gap 4). EDC buys the JL809A where several PoE++ cameras home: Hillsdale's
+ * Verkada calculator 3.7 (12 CH52-E and a CP52-E, one switch, no injector), Ladacin (hub job 74 gap 2: four CH63-E and a
+ * CP63-E). A closet of four drops or fewer keeps the 8-port JL681A and an injector a camera, as Haven at Davidson's
+ * calculator buys (hub job 119: JL681A x4, ACC-POE-60WHS-NA x3). EDC's own Aruba network only: the owner's switch is theirs.
+ */
+export const POE_PLUS_PLUS_SWITCH_MIN = 4;
+
+function poePlusPlusCloset(input: RackInput, total: number): boolean {
+  return !input.byOthers && (input.switchMaker ?? "aruba") === "aruba" && total > 4 && (input.poePlusPlus ?? 0) >= POE_PLUS_PLUS_SWITCH_MIN;
+}
 
 export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string };
 
@@ -112,6 +127,12 @@ export function rackFor(input: RackInput): RackOut | null {
   const ownersSmall = others && (input.choice ?? "auto") === "auto" && total <= 4 && !input.fiber && !input.nvr && !rackEdited(input.edits);
   const panelsTheirs = cabling || input.ownersPanels === true || ownersSmall;
   const make = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
+  // The owner's switch, PDU and UPS name no model nobody gave: G01's key printed "HPE Aruba CX 6100 JL677A (by others)",
+  // "APC AP9562 (by others)" for gear nobody had seen (blind test 2, job 03 bug 1). The BOM already says "the owner's
+  // existing PoE switch" (Greenwich Twp, hub job 150 gap 1). A model he picks or types still wins (applyEdits below).
+  // A box he set EDC's (gear set --by edc) is Plot's own pick again. Only in the owner's existing rack: a new rack with
+  // the network by others still shows the model Plot sized it to.
+  const owners = (eq: Equipment, key: string): Equipment => (others && input.choice === "existing" && input.edits?.get(key)?.byOthers !== false ? unnamedOwners(eq) : eq);
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).
   const panels: GearItem[] = [];
   // A panel model he picked on PP-1 that has more ports (Leviton 69586-U48) lands that many drops a panel: the typed
@@ -133,7 +154,7 @@ export function rackFor(input: RackInput): RackOut | null {
   for (let s = 0; s < needed; s += 1) {
     const plan = input.switches[s];
     const lands = all.slice(s * perSwitch, (s + 1) * perSwitch).map((d, k) => landing(d, "", d.typedSwitch ?? `Port ${k + 1}`));
-    switches.push(make(switchFor(input.switchMaker, lands.length),`sw${s + 1}`, plan?.name ?? input.switchNames?.[s - input.switches.length] ?? (s === 0 && input.firstSwitchName ? input.firstSwitchName : `SW-${s + 1}`), others, lands, plan?.id));
+    switches.push(make(owners(needed === 1 && poePlusPlusCloset(input, total) ? GEAR.SW48BT! : switchFor(input.switchMaker, lands.length), `sw${s + 1}`), `sw${s + 1}`, plan?.name ?? input.switchNames?.[s - input.switches.length] ?? (s === 0 && input.firstSwitchName ? input.firstSwitchName : `SW-${s + 1}`), others, lands, plan?.id));
   }
   // A small site (four drops or fewer on one 8-port switch, no fiber or recorder) takes the switch and its patch panel
   // on a 4-space wall mount: no cable manager, PDU or UPS (Lebanon Library, hub job 155 gap 1: EDC's calc buys only the
@@ -157,7 +178,7 @@ export function rackFor(input: RackInput): RackOut | null {
   if (left.length) top.push(manager("hcmx"), ...left);
   left = [];
   if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others && !input.nvrOurs));
-  let bottom = switches.length && !small ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
+  let bottom = switches.length && !small ? [make(owners(GEAR.PDU!, "pdu"), "pdu", "PDU-1", others), make(owners(GEAR.UPS!, "ups"), "ups", "UPS-1", others)] : [];
   const edits = input.edits;
   if (edits && edits.size > 0) {
     const hidden = input.hidden ?? [];
@@ -190,6 +211,21 @@ export function rackFor(input: RackInput): RackOut | null {
   const onWall = !FLOOR_RACKS.has(frameEq.id);
   const frame = editBox(plotFrame, edits?.get("rack"), onWall).item ?? plotFrame;
   return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}) };
+}
+
+/** Words for the owner's own box Plot drew to size the rack: no maker or model, and a reminder to check it on site. */
+const OWNERS_WORDS: Partial<Record<Equipment["kind"], { label: string; description: string }>> = {
+  networkSwitch: { label: "Owner's Switch", description: "Owner's existing PoE switch, field verify" },
+  pdu: { label: "Owner's PDU", description: "Owner's existing rack PDU, field verify" },
+  ups: { label: "Owner's UPS", description: "Owner's existing UPS, field verify" },
+};
+
+/** The owner's switch, PDU or UPS with no maker or model: Plot sized it, nobody named it. Other gear is unchanged. */
+export function unnamedOwners(eq: Equipment): Equipment {
+  const words = OWNERS_WORDS[eq.kind];
+  if (!words) return eq;
+  const { art: _art, outputVa: _va, ...rest } = eq;
+  return { ...rest, ...words, maker: "", partNumber: "" };
 }
 
 /** Whether he changed the rack itself: any edit but a box he added on the wall (one with no rack units). */

@@ -1,4 +1,6 @@
 import { withFeedingAmps, withHeadEndAmps } from "./paging-head-amps.ts";
+import { withBoughtSecurityRelay } from "./security-relay-printed.ts";
+import { withOwnerGearRows } from "./systems/paging-owner-gear.ts";
 import { withJobWords } from "./typical-job-words.ts";
 import { withScheduledLock } from "./lock-scheduled.ts";
 import { withFarRadioHome } from "./radio-far-detail.ts";
@@ -330,11 +332,12 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
 
 /**
  * A Typical with this job's words, as its detail prints: page references, paging's wire words, the scheduled lock,
- * the far radio's and EDC switch's homes, and a paging speaker's bought model and tie-in. `typical show` reports the
+ * the far radio's and EDC switch's homes, a paging speaker's bought model and tie-in, and a Nyquist head end's rows the
+ * owner's rack and network leave out ("(not used)"), and the security relay the Bill of Materials buys for an intercom door. `typical show` reports the
  * same (NWR7, blind test 05 round 4 gap 3: it listed the zone words a tie-in V01 does not print).
  */
 export function typicalAsPrinted(host: Pick<DetailHost, "typicals" | "devices" | "sections">, typical: Typical): Typical {
-  return withFeedingAmps(host, withHeadEndAmps(host, withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, typical))))))));
+  return withOwnerGearRows(host as never, withFeedingAmps(host, withHeadEndAmps(host, withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, withBoughtSecurityRelay(host as never, typical))))))))));
 }
 
 /** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */

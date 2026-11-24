@@ -4,7 +4,7 @@ import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { isCoaxReuseType, isDataType } from "../links/slots.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
-import { pagingZones, zoneLine } from "../systems/paging-zones.ts";
+import { isAmplifier, pagingZones, zoneLine } from "../systems/paging-zones.ts";
 import type { Typical } from "../typicals.ts";
 import { findGear, GEAR, type Equipment } from "./catalog.ts";
 import { closetsOf, homeRunsOf, isSwitchDevice, modelClosetText, type Closet, type WallFieldHost } from "./closets.ts";
@@ -16,12 +16,14 @@ import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
 import { currentRows, injectorsOnUps } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
+import { relayBoxes } from "../gear-model/relay-boxes.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { pagingPlan, pairedAmpCabinet } from "../gear-model/paging-feeds.ts";
 import type { HeadEndBox } from "../gear-model/head-ends.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { PAGING_CABINET, pagingCabinetWith, schoolHeads } from "../gear-model/school-heads.ts";
+import { amplifierClosets } from "../systems/paging-owner-gear.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
 import { boosterWall } from "../gear-model/booster-heads.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
@@ -130,6 +132,8 @@ export type ClosetGear = {
   readonly noChannel?: readonly { readonly deviceId: string; readonly tag: string }[];
   /** Plot's boxes he hid: drawn nowhere, listed so he can show them again. */
   readonly hidden?: readonly GearItem[];
+  /** The recorder stands on a wall shelf, so the closet takes no rack (shelfCloset): the switch hangs on the wall. */
+  readonly shelf?: true;
   /** Every panel here has doors that take no fire alarm tie-in (fire-alarm-tie.ts): no tie-in box on the wall. */
   readonly noFireTie?: true;
   /** Door cables that come in over the backbone from another closet to land on a panel here (bughunt 17). */
@@ -251,6 +255,8 @@ function alarmGear(host: WallFieldHost, device: Device): boolean {
   return !block || /intrusion|alarm/i.test(block.categoryId ?? "") || !/lock|door|acp|gateway|access/i.test(`${block.categoryId} ${block.figure} ${block.name}`);
 }
 
+/** The slot of an amplifier closet's own UPS. */
+export const AMP_CLOSET_UPS = "amp-ups";
 const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
 
 /**
@@ -333,10 +339,16 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     const lands = box.lands.map((l) => ({ ...l, code: box.equipment.kind === "lockPower" ? "L4" : doorCode(l.deviceId) }));
     wall.push({ ...item(box.equipment, `acp:${box.tag}`, box.tag, false, lands, box.deviceId), panelTag: box.panelTag });
   }
+  // A door's security relay and its 12 VDC supply, where the door's G1 and L4 end (A39; gear-model/relay-boxes.ts).
+  for (const box of relayBoxes(host, unique(doors))) wall.push({ ...item(box.equipment, box.key, box.tag, box.byOthers, [...box.lands]), inTypical: true });
   const lensPanel = wall.some((g) => g.partNumber === "LENS");
   const all = closets ?? closetsOf(host);
   // Paging: a speaker an AMP on the plan feeds runs to that AMP's closet (bughunt 2, finding 13).
-  const speakerPlan = pagingPlan(host, closet, all, unique(paging), (d) => typicalOf(host, d), warnings);
+  const plannedPaging = pagingPlan(host, closet, all, unique(paging), (d) => typicalOf(host, d), warnings);
+  // The owner's existing rack holds the Nyquist gear on shelves: no 10U cabinet is bought (fixes 30), so none is drawn
+  // or listed either (blind test set 2, job 05 round 2 gap 10: G01 put each amplifier "in a 10U Wall Cabinet").
+  const ownersRack = closet.setting.rack === "existing";
+  const speakerPlan = ownersRack ? { ...plannedPaging, boxes: plannedPaging.boxes.map((box) => (box.equipment.id.startsWith("NQ-CAB-") ? { ...box, equipment: ampInOwnersRack(box.equipment) } : box)) } : plannedPaging;
   // A head end that feeds zones itself (V17) carries its amplifier inside its own cabinet: its speakers
   // land on that cabinet, not on a second amplifier cabinet drawn beside it (bughunt 19).
   const heads = schoolHeads(host, closet);
@@ -371,7 +383,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     const words = equipment.description ? jobTypeWords(host, equipment.description, "library codes") : equipment.description;
     return words === equipment.description ? equipment : { ...equipment, description: words };
   };
-  for (const box of heads) wall.push(item(typedHere(box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
+  // An amplifier closet's own LENSUPS1500 on its wall shelf, which the BOM buys (paging-owner-gear.ts amplifierClosets):
+  // it was bought but never drawn, so G01 showed only the one more he added (blind test set 2, job 05 round 2 bug B2).
+  if (heads.length === 0 && GEAR.UPSE && [...closet.field, ...closet.headEnds].some((d) => isAmplifier(host as never, d)) && amplifierClosets(host as never).some((room) => room.closet.id === closet.key)) wall.push(item(GEAR.UPSE, AMP_CLOSET_UPS, "UPS-1", false));
+  for (const box of heads) wall.push(item(typedHere(ownersRack && box.equipment.id === PAGING_CABINET.id ? headInOwnersRack(box.equipment) : box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
   // The booster's amplifier, which its Typical buys, and the UPS on its shelf (job 169 gap 6).
   for (const box of cell.boxes) wall.push({ ...item(box.equipment, `booster:${box.tag}`, box.tag, box.byOthers, [], box.deviceId), ...(box.inTypical ? { inTypical: true as const } : {}) });
   // The classroom stations' NQ-E7030 bridges hang beside the Nyquist head end, each with the U5 home runs that land on
@@ -445,11 +460,16 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // EDC buys its panels for them (Trenton McKnight, job 172 gap 4: "New fiber and Cat 6A patch panels at the closets").
   const cablingJob = cat6.length + cat6a.length > 0 && [...cat6, ...cat6a].every((d) => deviceSystem(host as unknown as HomeHost, d) === "network");
   const ownersPanels = closet.setting.rack === "existing" && closet.setting.network === "others" && !cablingJob;
-  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), ...(ownInjector.length ? { poePlusPlus: ownInjector.length } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.
-  const noRack = closet.setting.rack === "none" && net !== null;
-  const offRack = noRack ? net.items.filter((g) => g.kind !== "cableManager" && g.kind !== "pdu").map(({ rackU: _unused, ...rest }) => rest) : [];
+  // A recorder on a wall shelf with one switch's drops and no fiber takes no rack either: the switch hangs on the
+  // plywood beside it, the UPS is EDC's 1500 VA one on a wall shelf, and no rack, cable manager or PDU is bought
+  // (Drinq Linq, blind test 2 job 04: the i-PRO calculator buys NVR-SFL-1-20TB-V8, JL686B#ABA and LENSUPS1500a with
+  // LENSUPSshelf, and no rack, PDU or cable manager). A rack he picks, or a rack box he adds, brings the rack back.
+  const shelf = shelfCloset(closet, wall, wallNvrAt, edits, net, fiber || newFiberBackbone(host, closet.key));
+  const noRack = (closet.setting.rack === "none" || shelf) && net !== null;
+  const offRack = noRack ? net.items.filter((g) => g.kind !== "cableManager" && g.kind !== "pdu").map(({ rackU: _unused, ...rest }) => (shelf && rest.kind === "ups" && rest.key === "ups" && !edits.get("ups")?.model ? { ...GEAR.UPSE!, key: rest.key, tag: rest.tag, byOthers: rest.byOthers, lands: rest.lands } : rest)) : [];
   wall.push(...offRack);
   // A closet whose switches give 802.3bt themselves (a Netgear GSM4212UX set by gear set) needs no injector: the PoE++
   // cameras land on the switch (First NJ Realty, hub job 122 gap 1: five ACC-POE-90W-NA EDC does not buy).
@@ -468,7 +488,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     const rackTags = new Set(rack.items.map((g) => g.tag));
     const taken = new Set([...rackTags, ...wall.map((g) => g.tag)]);
     wall.forEach((g, k) => {
-      if (!g.added || !rackTags.has(g.tag) || edits.get(g.key)?.box?.tag?.trim()) return;
+      if (!(g.added || g.key === AMP_CLOSET_UPS) || !rackTags.has(g.tag) || edits.get(g.key)?.box?.tag?.trim()) return;
       const prefix = /^(.*)-\d+$/.exec(g.tag)?.[1];
       if (!prefix) return;
       let n = 1;
@@ -499,13 +519,27 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // Panels whose doors take no fire alarm tie-in draw no "Fire Alarm Tie-In (by others)" box (KAL-699 gap 17).
   const fireBuilds = panelJob((host.sections ? host : { ...host, sections: [] }) as unknown as PanelHost).builds.filter((build) => closet.headEnds.some((device) => device.id === build.panel.device.id));
   const noFireTie = fireBuilds.length > 0 && fireBuilds.every((build) => build.noFireTie);
-  const out = { closet, wall, rack, ...(noFireTie ? { noFireTie: true as const } : {}), ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
+  const out = { closet, wall, rack, ...(shelf ? { shelf: true as const } : {}), ...(noFireTie ? { noFireTie: true as const } : {}), ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
   const upsWarning = upsOverload(closet.name, [...(rack?.items ?? []), ...(rack ? wall.filter((g) => g.kind === "ups") : offRack), ...injectorsOnUps(out)]);
   if (upsWarning) warnings.push(upsWarning);
   return out;
+}
+
+/**
+ * A closet whose recorder stands on a wall shelf (i-PRO's NVR-SFL, or any recorder he hung on the plywood) and whose
+ * drops fit one switch, with no fiber, Plot's rack size and EDC's network: its switch hangs on the wall and it takes
+ * no rack (Drinq Linq, blind test 2 job 04). A rack frame he changed or a rack box he added keeps the rack.
+ */
+export function shelfCloset(closet: Closet, wall: readonly GearItem[], wallNvrAt: number, edits: ReadonlyMap<string, SlotEdit>, net: { readonly items: readonly GearItem[] } | null, fiber: boolean): boolean {
+  if (!net || fiber || wallNvrAt < 0 || wall[wallNvrAt]!.units !== undefined) return false;
+  if ((closet.setting.rack ?? "auto") !== "auto" || closet.setting.network === "others") return false;
+  if (net.items.filter((g) => g.kind === "networkSwitch").length !== 1) return false;
+  if (net.items.some((g) => g.kind === "fiberEnclosure")) return false;
+  if (edits.get("rack")) return false;
+  return !net.items.some((g) => g.added && g.units !== undefined);
 }
 
 /** EDC's recorder with no model in a closet's rack: it buys nothing until he picks one (job 70 gap 8). */
@@ -608,4 +642,15 @@ function coaxPorts(box: GearItem): number {
   const text = `${box.partNumber} ${box.description}`;
   const said = /\b(\d{1,2})[- ]?port\b/i.exec(text)?.[1] ?? /\bNV-CLR-0*(\d{1,2})\b/i.exec(text)?.[1] ?? /\bNV-?EC-?(\d{1,2})\b/i.exec(text)?.[1] ?? /^SW(\d+)$/i.exec(box.id ?? "")?.[1];
   return Number(said) || 24;
+}
+
+/** A Nyquist amplifier in the owner's existing rack: 2U, no cabinet, as one whose Typical says so (paging-feeds.ts). */
+function ampInOwnersRack(equipment: Equipment): Equipment {
+  const { w, d } = equipment.size;
+  return { ...equipment, id: equipment.partNumber || equipment.id.replace(/^NQ-CAB-/, ""), label: "Amplifier", description: `${equipment.description.replace(/, in a 10U Wall Cabinet$/, "")}, in the owner's existing rack`, units: 2, size: { h: 3.5, w, d } };
+}
+
+/** The Nyquist head end on its rack shelf in the owner's existing rack: EDC buys no MA-EWR-10-17SD there (fixes 30). */
+function headInOwnersRack(equipment: Equipment): Equipment {
+  return { ...equipment, label: "Paging Head End", maker: "Bogen", partNumber: "", description: equipment.description.replace(/^10U Wall Cabinet with the (Bogen )?/, "").replace(/(, with amplifier .*)?$/, (tail) => `, on a shelf in the owner's existing rack${tail}`), units: 1, size: { h: 3.5, w: 19, d: 15 } };
 }

@@ -12,6 +12,7 @@ import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf } from "../document/underlay-display.ts";
+import { syncPictureTone } from "./picture-tone.ts";
 import { levelsMark, paintTone, syncToneFilter } from "./underlay-tone.ts";
 import { plainLoadWords } from "../shell/load-failure.ts";
 import { underlayHostClip } from "./underlay-host-clip.ts";
@@ -336,6 +337,12 @@ export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void 
   }
   // What the filter tones (a picture, the added views) follows the same levels.
   syncToneFilter(display);
+  // A picture plan gets a toned copy instead of the filter (picture-tone.ts).
+  if (el instanceof HTMLImageElement) {
+    const levels = underlayLevelsOf(display);
+    el.dataset.toneLevels = String(levels);
+    syncPictureTone(el, display.tone, levels);
+  }
   el.style.opacity = display.opacity >= 1 ? "" : String(display.opacity);
 }
 

@@ -34,6 +34,7 @@ import {
   type SetTable,
 } from "./table.ts";
 import { findCableType, isExistingCable, type CableType } from "../cable-types.ts";
+import { poleAllowanceFt, withPoleWords } from "../pole-rise.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
@@ -470,6 +471,23 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   return { ...known, ...flag, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
 }
 
+/**
+ * A pole camera's measured or estimated run plus the climb, the trench and the hand-hole loop (pole-rise.ts). A length
+ * he typed, cable already in the ground, and a run with no length keep theirs. So does a run that never goes down the
+ * pole: to gear on the same pole (the Sentry's PoE ports, Camden gap 6), or a far radio's own adapter. A run to a pole
+ * enclosure on another pole climbs both, so it keeps the allowance.
+ * An estimate keeps its 5 ft steps.
+ */
+function withPoleRise(host: SetScheduleHost, device: Device, type: CableType, where: Where, run: LinkRun | null): Where {
+  if (where.feet === null || where.feet === undefined || where.existing || where.tbd || where.pathway === TYPED_LENGTH || isExistingCable(type)) return where;
+  if (where.pathway === AT_THE_RADIO || homeDeviceOf(host, device, run) || subpanelHead(host, device)) return where;
+  const allowance = poleAllowanceFt(host as never, device, type);
+  if (!allowance) return where;
+  const extra = where.pathway.startsWith("Estimate: ") ? Math.ceil(allowance / 5) * 5 : allowance;
+  const feet = where.feet + extra;
+  return { ...where, feet, length: `${feet} ft`, pathway: withPoleWords(where.pathway, extra) };
+}
+
 /** The Length of a cable whose closet is still to be found (a closet marked verify in field). */
 const TBD_PATHWAY = "Closet to be verified in field";
 const TBD_TYPED = "Length to be verified in field";
@@ -554,7 +572,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
     const landed = run.b.kind !== "open";
     // A landing with no cable of its own keeps the tag its row had before it was landed: the Device's own.
     const whole = run.cableTypeId ? linkTag(resolve, run) : linkTag(resolve, run) || device.name;
-    const where = whereOf(host, device, run);
+    const where = withPoleRise(host, device, type, whereOf(host, device, run), run);
     return parts.map((code): CableRun => {
       // A run's one stand-in cable (resolve.ts: outdoor CAT for CAT, a heavier speaker line) is its wiring cable
       // though the codes differ.

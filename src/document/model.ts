@@ -342,6 +342,7 @@ import { frontOf } from "./front-matter.ts";
 import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages, withPatchingHost } from "./schedule-actions.ts";
 import { boardRideOf, PANEL_SECTION } from "./panel-sheets.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
+import { applyLaborAction, LaborError, parseJobLabor, type JobLabor, type LaborAction } from "./labor/job.ts";
 import { isPurgeAction, purgeOn, PurgeError, type PurgeAction } from "./purge.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
@@ -605,6 +606,8 @@ export type PlotDocument = {
   readonly tableViews?: TableViews;
   /** Loose items he typed onto the Bill of Materials (bom-items.ts). Absent: none. */
   readonly bomItems?: readonly BomItem[];
+  /** Plot Nightly: the job's labor calculators and its own rates (labor/job.ts). Absent: the company table and default calculators. */
+  readonly labor?: JobLabor;
   /** Excel-style notes on schedule cells: never printed or exported (cell-notes.ts). */
   readonly cellNotes?: readonly CellNote[];
   /** His hand changes to the pages Plot draws, keyed `<recipe>/<item>/<prop>` (overrides.ts). Absent: none. */
@@ -637,6 +640,8 @@ export type PlotAction =
   | CustomTableAction
   /** Loose items on the Bill of Materials (bom-items.ts). */
   | BomItemAction
+  /** Plot Nightly: the job's labor calculators and rates (labor/job.ts). */
+  | LaborAction
   /** PURGE: take out what nothing in the job uses (purge.ts). */
   | PurgeAction
   | CellNoteAction
@@ -3154,6 +3159,15 @@ function applyActionCore(input: {
       throw new PlotDocumentError(error instanceof PurgeError ? error.message : "Plot can't clean up the job");
     }
   }
+  if (action.type === "setLabor") {
+    try {
+      const labor = applyLaborAction(document.labor, action);
+      const { labor: _was, ...rest } = document;
+      return { ...rest, ...(labor ? { labor } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof LaborError ? error.message : "Plot can't change the labor");
+    }
+  }
   if (isBomItemAction(action)) {
     try {
       const items = applyBomItemAction(document.bomItems ?? [], action);
@@ -5045,6 +5059,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((sets) => (sets.length > 0 ? { layerSets: sets } : {}))(parseLayerSets(raw.layerSets)),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
+    ...((labor) => (labor ? { labor } : {}))(parseJobLabor(raw.labor)),
     ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters), sheetBuildingsOf(sections)),

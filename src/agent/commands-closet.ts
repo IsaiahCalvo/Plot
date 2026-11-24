@@ -13,11 +13,16 @@ import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { clearClosetLabel, closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
 import { landAllPlan, landAllPlans } from "../document/land-all.ts";
+import { AMP_AREA_RULE, AMP_SIZING_RULE, closetAmps } from "../document/systems/paging-amp-sizing.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import { parsePair } from "./refs.ts";
 import { pictureOf } from "./commands-attachment.ts";
 import { wallPhotoOf } from "../document/wall-fields/wall-photo.ts";
 import { backboneChangeWords, backboneRuleWords } from "../document/backbone-rule.ts";
+import { pagingBackupKit } from "../document/systems/paging-backup.ts";
+import { addBoxActions } from "../document/wall-fields/gear-add.ts";
+import { closetBoxes } from "../document/wall-fields/gear-actions.ts";
+import { gearOfCloset } from "./commands-gear.ts";
 
 /**
  * Closets (MDF, IDF 2): the rooms a job's cables run home to. Named the way
@@ -287,10 +292,30 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet spot",
-    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only] [--riser]",
-    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot; with no --label, a tag set by --at on a Device\'s symbol stands its words on the nearest clear spot with a leader by itself: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines. --riser on a plan of another floor of the closet\'s building marks where the riser passes: the tag reads "RISER DOWN TO IDF 1 (108)", routes on that floor end there, and their cables add 14 ft a floor to the closet.',
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only] [--riser] [--place known|assumed|unknown]",
+    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot; with no --label, a tag set by --at on a Device\'s symbol stands its words on the nearest clear spot with a leader by itself: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines. --riser on a plan of another floor of the closet\'s building marks where the riser passes: the tag reads "RISER DOWN TO IDF 1 (108)", routes on that floor end there, and their cables add 14 ft a floor to the closet. A closet whose place is unknown turns assumed when its tag goes on a plan: the tag marks a guess, so cables get lengths and the Pending RFI Log asks you to confirm the room, and the reply says so. --place known says the room is confirmed; --place unknown keeps it unknown (its cables print TBD).',
     run: (ctx, args) => {
-      const place = (doc: PlotDocument): PlotAction[] => {
+      // A tag on a plan turns an unknown closet's place known in the model (the desk's Show on plan). From here the
+      // spot is a guess unless he says so: Ringwood (blind test 2 job 07) spotted four unknown MDFs and lost every
+      // "Name the room" line from the Pending RFI Log with no word in the reply.
+      const askedPlace = flag(args, "place")?.trim().toLowerCase();
+      if (askedPlace !== undefined && !/^(known|assumed|unknown)$/.test(askedPlace)) throw new ArgsError(`--place is known, assumed or unknown, not "${flag(args, "place")}"`);
+      let placeNote: string | null = null;
+      const placeAfter = (doc: PlotDocument, closetId: string): PlotAction[] => {
+        const closet = (doc.closets ?? []).find((item) => item.id === closetId);
+        if (!closet) return [];
+        const was = closet.verify ? "unknown" : closet.assumed ? "assumed" : "known";
+        const shared = (doc.closets ?? []).filter((item) => item.name === closet.name).length > 1;
+        const named = shared && closet.building?.trim() ? `${closet.name}, ${closet.building.trim()}` : closet.name;
+        const want = askedPlace ?? (was === "unknown" ? "assumed" : was);
+        if (askedPlace === undefined && was === "unknown") placeNote = `${named}'s place was unknown. Its tag marks a guess now, so its place reads assumed: cables get lengths and the Pending RFI Log asks you to confirm the room. Give --place known once the room is confirmed.`;
+        else if (askedPlace !== undefined && askedPlace !== was) placeNote = `${named}'s place reads ${askedPlace} now, not ${was}.`;
+        // The model keeps assumed and clears verify on a placed tag, so only a change, or an unknown kept unknown, needs an edit.
+        if (want === was && was !== "unknown") return [];
+        return [{ type: "editCloset", closetId, patch: { verify: want === "unknown" ? true : undefined, assumed: want === "assumed" ? true : undefined } } as PlotAction];
+      };
+      const place = (doc: PlotDocument): PlotAction[] => [...placeTag(doc), ...placeAfter(doc, findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"')).id)];
+      const placeTag = (doc: PlotDocument): PlotAction[] => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         const where = flag(args, "at");
@@ -336,7 +361,8 @@ export const CLOSET_COMMANDS: Command[] = [
       };
       // --label here is where the words stand, not the undo step's name: the reply's label read "27.44,13.0" (Amity,
       // blind test round 4 gap 7).
-      return write(ctx, { ...args, flags: new Map([...args.flags].filter(([name]) => name !== "label")) }, place);
+      const result = write(ctx, { ...args, flags: new Map([...args.flags].filter(([name]) => name !== "label" && name !== "place")) }, place);
+      return placeNote ? { ...result, notes: [placeNote] } : result;
     },
   },
   {
@@ -356,12 +382,54 @@ export const CLOSET_COMMANDS: Command[] = [
     },
   },
   {
+    name: "closet amps",
+    usage: "plot closet amps <job> [<closet>] [--per-area]",
+    summary: "Size the Nyquist amplifiers in each closet, read only: each 70 V or 25 V zone that homes there with its watts and the channel that feeds it now, the amplifiers there now, and the NQ-A G2 amplifiers the zones take by Bogen's rule (at 70 V a zone takes one bridged channel, at 25 V one single channel, and a channel carries 80% of its watts at most). A zone sits in the closet most of its speakers home to. commands lists the device set and device add lines that make the closet match; run them yourself. IP speakers and classroom stations ride no amplifier and are left out. With --per-area, it follows EDC's area layout instead: the same packing, and each closet's first amplifier is at least an NQ-A4120-G2.",
+    run: (ctx, args) => read(ctx, args, (doc) => {
+      const ref = args.positional[1];
+      const only = ref === undefined ? undefined : findClosetRef(doc, ref).name;
+      const perArea = args.flags.has("per-area");
+      const closets = closetAmps(doc as never, args.positional[0]!, only, perArea);
+      if (closets.length === 0) throw new ArgsError(ref === undefined ? "No closet has a 70 V or 25 V paging zone. Give speakers a --zone first." : `No 70 V or 25 V paging zone homes to ${ref}.`);
+      return { rule: perArea ? `${AMP_SIZING_RULE} ${AMP_AREA_RULE}` : AMP_SIZING_RULE, closets };
+    }),
+  },
+  {
+    name: "closet backup",
+    usage: "plot closet backup <job> <closet>",
+    summary: "Hang an analog paging backup path in the closet, for a job whose RFP asks for an analog mic or an independent failover path (EDC's OWNCS set): Bogen TPU250 backup amplifiers, one for each line voltage on the job's zones and one more for each 200 W past that; an Altronix RB1224 transfer relay for each zone; an AL600ULACMCB 24 V supply; two RBSNTTL push-to-talk relays and a BC100 box; and a Bogen VAR1 with its PRS40C supply when a zone is the gym. Boxes already there count, so a second run adds only what is missing. The DDU250 backup mic then stays on the parts list beside a placed Nyquist phone. Undo takes it all back.",
+    run: (ctx, args) => {
+      const ref = arg(args, 1, 'the closet, like MDF or "IDF 1"');
+      const plan = read(ctx, args, (document) => backupActions(document, args.positional[0]!, ref));
+      const backup = plan.kit.map((line) => ({ box: line.id, qty: line.qty, why: line.why }));
+      if (plan.actions.length === 0) return { changed: false, backup, message: `${ref} already holds the whole backup set.` };
+      return { ...write(ctx, args, (document) => backupActions(document, args.positional[0]!, ref).actions, "Add the paging backup"), backup };
+    },
+  },
+  {
     name: "sheet building",
     usage: 'plot sheet building <job> <sheet> --building "Gym"',
     summary: "Name the building a plan Sheet shows, on a campus job. Blank for a one-building job. One site Sheet (an aerial) that holds several buildings stays blank: give each closet its own building with `closet edit --building`.",
     run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuilding", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, building: flag(args, "building") ?? "" }]),
   },
 ];
+
+/** The backup set the job's zones take (paging-backup.ts), and the boxes to add for what the closet does not hold yet. */
+function backupActions(document: PlotDocument, job: string, ref: string): { kit: ReturnType<typeof pagingBackupKit>; actions: PlotAction[] } {
+  const kit = pagingBackupKit(document as never, job);
+  if (kit.length === 0) throw new ArgsError("No speaker in this job is on a 70 V or 25 V zone, so there is no zone to back up. Give speakers a --zone first.");
+  let doc = document;
+  const actions: PlotAction[] = [];
+  for (const line of kit) {
+    const have = closetBoxes(gearOfCloset(doc, ref)).filter((row) => !row.hidden && row.item.id === line.id).length;
+    for (let n = have; n < line.qty; n += 1) {
+      const step = addBoxActions(doc, gearOfCloset(doc, ref), line.id, undefined, "cli");
+      actions.push(...step);
+      doc = step.reduce((d, action) => applyAction({ document: d, action }), doc);
+    }
+  }
+  return { kit, actions };
+}
 
 /**
  * `device set --closet IDF 1|none|floor`: the Device's own closet, over the floor rule; none runs

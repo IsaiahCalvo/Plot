@@ -25,8 +25,11 @@ export type SystemHost = {
 /** fail: the set is wrong; warn: check it; info: a fact the sheet should say. */
 export type FindingLevel = "fail" | "warn" | "info";
 
+/** The system a finding is filed under: a school system, or "poe" for a switch's PoE budget that feeds several. */
+export type FindingSystem = SystemName | "poe";
+
 export type SystemFinding = {
-  readonly system: SystemName;
+  readonly system: FindingSystem;
   readonly level: FindingLevel;
   /** Stable key: the rule and the Devices it names. */
   readonly key: string;
@@ -35,7 +38,7 @@ export type SystemFinding = {
   readonly deviceIds: readonly string[];
 };
 
-export function finding(system: SystemName, level: FindingLevel, rule: string, text: string, devices: readonly Device[] = []): SystemFinding {
+export function finding(system: FindingSystem, level: FindingLevel, rule: string, text: string, devices: readonly Device[] = []): SystemFinding {
   return { system, level, key: `${system}:${rule}:${devices.map((d) => d.id).join(",")}`, text, deviceIds: devices.map((d) => d.id) };
 }
 

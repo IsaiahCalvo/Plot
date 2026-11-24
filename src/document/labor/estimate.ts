@@ -1,0 +1,603 @@
+import type { PlotDocument } from "../model.ts";
+import { deviceField, findBlock, type Device } from "../device.ts";
+import { isWork, statusOf } from "../device-status.ts";
+import { keptParts } from "../door-kept.ts";
+import { doorRoleOf } from "../door-schedule.ts";
+import { deviceTypical } from "../view-cone-resolve.ts";
+import { typicalIsOutdoor } from "../plan-symbols.ts";
+import { partsWithRowWords } from "../typical-gen-input.ts";
+import { cameraClass, cameraHangsOutdoor } from "../camera-counts.ts";
+import { accessDoors, type AccessDoor } from "../set-schedules/access.ts";
+import { homeClosetOf } from "../set-schedules/where.ts";
+import { tagBuildingOf } from "../tag-buildings.ts";
+import { systemHead } from "../closet-homes.ts";
+import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { isIntercomDoor } from "../panel-layout/doors.ts";
+import { cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
+import { isDataCode } from "../links/slots.ts";
+import { wallFieldPlan } from "../wall-fields/columns.ts";
+import type { GearItem } from "../wall-fields/gear.ts";
+import type { PartSpec } from "../typical-gen/types.ts";
+import type { Typical } from "../typicals.ts";
+import { LABOR_RATES, laborTable, type LaborRate, type LaborTable } from "./rates.ts";
+import { CALCULATOR_IDS, calculatorName, calculatorOfRate, defaultCalculators, systemsWords, type LaborCalculatorId } from "./calculators.ts";
+
+/**
+ * The labor estimate: hours for each Device and head-end box, at the rates in rates.ts, summed the way EDC's own
+ * calculators sum them (docs/research/labor-rates.md). It is an export only; no drawing Sheet prints it.
+ * Only EDC's work counts (new, replace, relocate, owner-furnished). What no calculator covers is listed under
+ * `noRate` with its count, so the hole shows.
+ */
+
+export type LaborLine = {
+  readonly system: string;
+  readonly task: string;
+  readonly per: string;
+  readonly qty: number;
+  /** Hours for one unit; null for a line the calculator gives in dollars only. */
+  readonly hoursEach: number | null;
+  readonly hours: number | null;
+  readonly dollarsPerHour: number | null;
+  readonly dollarsEach: number | null;
+  readonly dollars: number;
+  readonly devices: readonly string[];
+  readonly rate: string;
+  readonly source: string;
+  /** The EDC calculator the line comes from. */
+  readonly calculator: LaborCalculatorId;
+  readonly crew: string | null;
+};
+
+export type NoRateItem = { readonly system: string; readonly item: string; readonly qty: number; readonly devices: readonly string[]; readonly why: string };
+export type DeviceHours = { readonly device: string; readonly system: string; readonly hours: number };
+
+export type LaborEstimate = {
+  readonly hours: number;
+  readonly dollars: number;
+  readonly systems: readonly { readonly system: string; readonly hours: number; readonly dollars: number }[];
+  readonly lines: readonly LaborLine[];
+  readonly noRate: readonly NoRateItem[];
+  readonly byDevice: readonly DeviceHours[];
+  readonly notes: readonly string[];
+};
+
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/** Adds up hours by rate, by Device, and the items with no rate. */
+class Tally {
+  private readonly qty = new Map<string, { qty: number; devices: string[] }>();
+  private readonly perDevice = new Map<string, { system: string; hours: number }>();
+  private readonly misses = new Map<string, { system: string; item: string; qty: number; devices: string[]; why: string }>();
+  readonly notes: string[] = [];
+  /** The calculators the job's items called on, on or off. */
+  readonly used = new Set<LaborCalculatorId>();
+  /** Set while counting an intercom door: its rows are the intercom tool's. */
+  scope: LaborCalculatorId | null = null;
+  private readonly table: LaborTable;
+  private readonly on: ReadonlySet<LaborCalculatorId> | null;
+  // Plain fields, not parameter properties: the CLI bundle runs this file with Node's type stripping.
+  constructor(table: LaborTable, on: ReadonlySet<LaborCalculatorId> | null) {
+    this.table = table;
+    this.on = on;
+  }
+
+  /** Whether a calculator counts for this job (every one does while Plot works out the job's default). */
+  isOn(id: LaborCalculatorId): boolean {
+    return this.on === null || this.on.has(id);
+  }
+
+  rate(id: string): LaborRate {
+    const rate = this.table.rates.find((item) => item.id === id);
+    if (!rate) throw new Error(`labor rate ${id} is missing from the table`);
+    return rate;
+  }
+
+  /** Count `qty` units of a rate, for one Device or head-end box (or for the job, with no tag). */
+  add(id: string, qty: number, tag?: string): void {
+    if (qty <= 0) return;
+    const rate = this.rate(id);
+    const calculator = this.scope ?? calculatorOfRate(id);
+    this.used.add(calculator);
+    if (this.on && !this.on.has(calculator)) return this.miss(rate.system, rate.task, tag ?? "", `The ${calculatorName(calculator)} is off for this job.`, qty);
+    const key = `${calculator}|${id}`;
+    const line = this.qty.get(key) ?? { qty: 0, devices: [] };
+    line.qty += qty;
+    if (tag && !line.devices.includes(tag)) line.devices.push(tag);
+    this.qty.set(key, line);
+    if (tag && rate.hours !== undefined) {
+      const was = this.perDevice.get(tag) ?? { system: rate.system, hours: 0 };
+      this.perDevice.set(tag, { system: was.system, hours: was.hours + rate.hours * qty });
+    }
+  }
+
+  miss(system: string, item: string, tag: string, why: string, qty = 1): void {
+    const key = `${system}\u0000${item}\u0000${why}`;
+    const row = this.misses.get(key) ?? { system, item, qty: 0, devices: [], why };
+    row.qty = round2(row.qty + qty);
+    if (tag && !row.devices.includes(tag)) row.devices.push(tag);
+    this.misses.set(key, row);
+  }
+
+
+  result(): LaborEstimate {
+    const crewRate = (crew: string | undefined): number | null => this.table.crews.find((item) => item.id === crew)?.dollarsPerHour ?? null;
+    const lines: LaborLine[] = this.table.rates.flatMap((rate) => CALCULATOR_IDS.map((calculator) => ({ rate, calculator }))).flatMap(({ rate, calculator }): LaborLine[] => {
+      const counted = this.qty.get(`${calculator}|${rate.id}`);
+      if (!counted) return [];
+      const perHour = rate.hours !== undefined ? crewRate(rate.crew) : null;
+      const hours = rate.hours !== undefined ? round2(rate.hours * counted.qty) : null;
+      const dollars = rate.hours !== undefined ? (hours ?? 0) * (perHour ?? 0) : (rate.dollars ?? 0) * counted.qty;
+      return [{
+        system: rate.system, task: rate.task, per: rate.per, qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
+        dollarsPerHour: perHour, dollarsEach: rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: rate.source,
+        calculator, crew: rate.crew ?? null,
+      }];
+    });
+    const systems = [...new Set(lines.map((line) => line.system))].map((system) => {
+      const mine = lines.filter((line) => line.system === system);
+      return { system, hours: round2(mine.reduce((sum, line) => sum + (line.hours ?? 0), 0)), dollars: round2(mine.reduce((sum, line) => sum + line.dollars, 0)) };
+    });
+    const byTag = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+    return {
+      hours: round2(systems.reduce((sum, item) => sum + item.hours, 0)),
+      dollars: round2(systems.reduce((sum, item) => sum + item.dollars, 0)),
+      systems,
+      lines,
+      noRate: [...this.misses.values()].map((row) => ({ ...row, devices: [...row.devices].sort(byTag) })),
+      byDevice: [...this.perDevice.entries()].map(([device, row]) => ({ device, system: row.system, hours: round2(row.hours) })).sort((a, b) => a.system.localeCompare(b.system) || byTag(a.device, b.device)),
+      notes: this.notes,
+    };
+  }
+}
+
+/** New cable runs a Device brings, a composite (L1 to L4) counted once, cable that stays or others pull left out. */
+function newRunCount(runs: readonly CableRun[], data?: boolean): number {
+  const keys = new Set<string>();
+  runs.forEach((run, at) => {
+    if (run.existing || run.byOthers) return;
+    if (data !== undefined && isDataCode(run.code) !== data) return;
+    keys.add(run.part ? `${run.deviceId}|${run.composite}` : `${run.deviceId}|#${at}`);
+  });
+  return keys.size;
+}
+
+/** Every box Plot hangs in a closet, its rack's own frame included. */
+function closetItems(doc: PlotDocument): { closet: string; closetId: string; items: GearItem[] }[] {
+  return wallFieldPlan(doc).gear.map((gear) => ({ closet: gear.closet.name, closetId: gear.closet.key, items: [...gear.wall, ...(gear.rack ? [gear.rack.frame, ...gear.rack.items] : [])] }));
+}
+
+/** The Typical words a Device shows: its Block, model, Typical title and parts. */
+function wordsOf(doc: PlotDocument, device: Device, typical: Typical | null): string {
+  const block = findBlock(doc.stencil, device.blockId);
+  const parts = typical?.parts.map((part) => `${part.description} ${part.partNumber}`).join(" ") ?? "";
+  return `${block?.name ?? ""} ${deviceField(device, "model")} ${typical?.title ?? ""} ${typical?.subtitle ?? ""} ${parts}`;
+}
+
+const EXTERIOR = /\b(exterior|outside|outdoor)\b/i;
+
+/** The calculator's lock row for a lock part on the door's Typical; null for a door operator or turnstile. */
+export function lockRateOf(part: Pick<PartSpec, "kind" | "label" | "productId">): string | null {
+  const words = `${part.label} ${part.productId}`;
+  if (part.kind === "maglock" || /maglock|magnetic lock/i.test(words)) return "ac.lock.maglock";
+  if (part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(words)) return "ac.lock.exit";
+  if (/wireless|\bNDE\d*|\bLE\d*\b|\bAD-?[34]00\b/i.test(words)) return "ac.lock.wireless";
+  if (part.kind === "strike" || /strike/i.test(words)) return /\brim\b|surface|\b9[456]\d\d/i.test(words) ? "ac.lock.rim" : "ac.lock.recessed";
+  // V2.1.3 gives an electrified lever its own row (LOCK.EL_HANDLE): EDC's OWNCS closet doors take ND80EU levers.
+  if (part.kind === "lock" && /\b(lever|handle|cylindrical)\b|\bND\d\d/i.test(words) && !/mortise|mortice/i.test(words)) return "ac.lock.handle";
+  if (part.kind === "lock") return "ac.lock.mortise";
+  return null;
+}
+
+const MARKED_EXIT = /\bmarked exit\b|\bexit door\b|\begress\b/i;
+const ELEVATOR = /\belevator\b/i;
+
+const LOCK_KINDS = new Set(["lock", "strike", "maglock", "exitDevice", "doorOperator", "turnstile"]);
+
+function distanceRate(feet: number): string | null {
+  if (feet < 25) return null;
+  if (feet < 100) return "ac.wire.normal";
+  if (feet < 300) return "ac.wire.far";
+  return "ac.wire.farther";
+}
+
+type Ctx = {
+  readonly doc: PlotDocument;
+  readonly t: Tally;
+  readonly runs: ReadonlyMap<string, CableRun[]>;
+  readonly handled: Set<string>;
+  /** The name a Device's hours go under: its tag, with its Building when another Building has the same tag. */
+  readonly tag: (device: Device) => string;
+};
+
+/**
+ * Tags restart in each Building (tag-buildings.ts), so "By Device" names a shared tag with its Building, the way
+ * `device` commands take it ("Washington High School/IC-1-01"). Beaufort's two schools each have an IC-1-01.
+ */
+export function tagNamer(doc: PlotDocument): (device: Device) => string {
+  const key = (name: string) => name.trim().toUpperCase();
+  const counts = new Map<string, number>();
+  for (const device of doc.devices) counts.set(key(device.name), (counts.get(key(device.name)) ?? 0) + 1);
+  return (device) => {
+    if ((counts.get(key(device.name)) ?? 0) < 2) return device.name;
+    const building = tagBuildingOf(device, doc.sections);
+    return building ? `${building}/${device.name}` : device.name;
+  };
+}
+
+const runsOf = (ctx: Ctx, devices: readonly Device[]): CableRun[] => devices.flatMap((device) => ctx.runs.get(device.id) ?? []);
+const categoryOf = (doc: PlotDocument, device: Device): string => findBlock(doc.stencil, device.blockId)?.categoryId ?? "";
+
+/** One door's hours, row by row as the access calculator sums a door type (LaborCalc rows 3 to 10). */
+function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks: string[]): "reader" | "monitor" | null {
+  const { doc, t } = ctx;
+  const lead = door.lead;
+  if (!door.members.some((device) => isWork(device))) return null;
+  door.members.forEach((device) => ctx.handled.add(device.id));
+  const tag = ctx.tag(lead);
+  const kept = new Set(door.members.flatMap((device) => [...keptParts(device)]));
+  const intercom = door.own === true || door.members.some((device) => categoryOf(doc, device) === "intercoms");
+  // An intercom door is the intercom tool's: the same rows as the access calculator (labor-rates.md).
+  t.scope = intercom ? "intercom" : null;
+  const hasReader = intercom || door.reader.trim() !== "" || door.members.some((device) => doorRoleOf(doc.stencil, device) === "reader");
+  const status = statusOf(lead);
+  // An elevator reader is no door to V2.1.3 (J2 leaves it out): its field work (M26) and set-up (M27) are its own rows.
+  const where = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ");
+  if (!intercom && ELEVATOR.test(where)) {
+    t.add("ac.elevator.field", 1, tag);
+    t.add("ac.elevator.setup", 1, tag);
+    return null;
+  }
+  const readerRate = kept.has("reader") ? "ac.reader.keep" : status === "replace" ? "ac.reader.upgrade" : "ac.reader.new";
+  if (door.exit) {
+    // A door's second (exit) reader: the reader rows alone; the door's own row has the rest.
+    t.add(readerRate, 1, tag);
+    t.add("ac.type.reader", 1, tag);
+    return null;
+  }
+  const typicals = door.members.map((device) => deviceTypical(doc, device)).filter((typical): typical is Typical => Boolean(typical));
+  const doorRuns = runsOf(ctx, door.members);
+  const allKept = doorRuns.length > 0 && newRunCount(doorRuns) === 0;
+  if (status === "new" && kept.size === 0 && !allKept) t.add("ac.door.new", 1, tag);
+  if (hasReader) {
+    t.add(readerRate, 1, tag);
+    t.add(intercom ? "ac.type.intercom" : "ac.type.reader", 1, tag);
+  }
+  const words = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ") + typicals.map((typical) => ` ${typical.title} ${typical.subtitle}`).join("");
+  const outside = EXTERIOR.test(words) || typicals.some((typical) => typicalIsOutdoor(typical));
+  const doorLocks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
+  // V2.1.3's MARKED EXIT DOOR (0.75 h): EDC's OWNCS doors with electrified exit devices are all marked exits.
+  const marked = doorLocks.some((part) => part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(part.label)) || MARKED_EXIT.test(words);
+  t.add(!hasReader ? "ac.side.monitor" : marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
+  if (!kept.has("lock")) {
+    const locks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
+    // A lock typed on the door (`--lockModel`) is the one EDC buys and hangs, even where the Typical draws its lock
+    // by others (A39's strike); the BOM buys it the same way (bom.ts byLockModel).
+    const typed = door.members.map((device) => deviceField(device, "lockModel").trim()).find(Boolean) ?? "";
+    const typedOthers = /\b(by others|owner|locksmith)\b/i.test(typed);
+    const typedKept = /\b(existing|reused?|re-used|reusing)\b/i.test(typed);
+    const bought = typed && !typedOthers && !typedKept && locks.length > 0 ? { ...locks[0]!, label: `${typed} ${locks[0]!.label}`, byOthers: false } : undefined;
+    const lock = typedKept ? undefined : typedOthers ? undefined : (bought ?? locks.find((part) => !part.byOthers));
+    if (!lock && !typedKept && locks.length > 0 && !othersLocks.includes(tag)) othersLocks.push(tag);
+    if (lock) {
+      const rate = lockRateOf(lock);
+      if (rate) t.add(rate, 1, tag);
+      else t.miss("Access Control", lock.label || lock.kind, tag, "No EDC calculator gives hours for this lock.");
+      // A pair's second leaf: V2.1.3 adds an electrified exit device's hours for each one (J14, M25).
+      if (rate === "ac.lock.exit") t.add("ac.leaf.pair", Math.max(0, locks.filter((part) => lockRateOf(part) === "ac.lock.exit").length - 1), tag);
+    }
+  }
+  if (newRunCount(doorRuns) > 0) {
+    t.add("ac.wire.new", 1, tag);
+    const feet = doorRuns.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
+    if (feet.length === 0) unmeasured.push(tag);
+    else {
+      const rate = distanceRate(Math.max(...feet));
+      if (rate) t.add(rate, 1, tag);
+    }
+  }
+  return hasReader ? "reader" : "monitor";
+}
+
+// MP15xx is Mercury's current host (EDC's OWNCS MC-MP1502); MR16IN/OUT are I/O boards, their own V2.1.3 row (C31).
+const MERCURY_HEAD = /\b[LEM]P-?15\d\d\b/i;
+const MERCURY_IO = /\bMR-?16\s*(IN|OUT)/i;
+const MERCURY_SUB = /\bMR-?(5\d|16|62)/i;
+
+/** The access head end: closets, controllers, their CAT 6 runs, training, set-up and project management (LaborCalc rows 22 to 47). */
+function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string, intercomClosets: ReadonlySet<string>): void {
+  const { doc, t } = ctx;
+  const byId = new Map(doc.devices.map((device) => [device.id, device]));
+  // A Mercury panel hangs as one enclosure ("unified"); its boards (MP1502 host, MR52 subs, MR16 I/O) are inside it.
+  // Count them as the panel list shows them, so the calculator's controller rows see them (blind test 2 job 09).
+  const builds = new Map(panelJob(doc as unknown as PanelHost).builds.map((build) => [build.panel.tag, build]));
+  const inside = (item: GearItem): GearItem[] => {
+    const build = item.kind === "unified" && item.panelTag ? builds.get(item.panelTag) : undefined;
+    if (!build || build.boards.length === 0) return [];
+    return build.boards.map((board, at) => ({ ...item, key: `${item.key}#${at}`, kind: "controller" as const, partNumber: board.product.model, description: board.product.model }));
+  };
+  const closets = closetItems(doc).map(({ closet, closetId, items }) => ({ closet, closetId, boards: items.flatMap((item) => (item.kind === "controller" ? [item] : inside(item))) })).filter((row) => row.boards.length > 0);
+  // A closet an intercom door homes to is an AC closet too, with no controller in it: Beaufort's calculators count
+  // one closet a school (C25 = 1) with no Trove at all.
+  const closetCount = new Set([...closets.map((row) => row.closetId), ...intercomClosets]).size;
+  for (const { boards } of closets) boards.forEach((item) => item.deviceId && ctx.handled.add(item.deviceId));
+  const work = (item: GearItem): boolean => !item.byOthers && (!item.deviceId || (byId.has(item.deviceId) ? isWork(byId.get(item.deviceId)!) : true));
+  const newBoards = closets.flatMap(({ closetId, boards }) => boards.filter(work).map((item) => ({ closet: closetId, item })));
+  if (doors + monitors === 0 && newBoards.length === 0) return;
+  const head = (rate: string, qty: number) => t.add(rate, qty);
+  head(newBoards.length > 0 ? "ac.system.new" : "ac.system.existing", doors);
+  head("ac.closet", closetCount);
+  for (const { closetId } of closets) {
+    const mine = newBoards.filter((row) => row.closet === closetId).map((row) => row.item);
+    const heads = mine.filter((item) => MERCURY_HEAD.test(item.partNumber));
+    const subs = mine.filter((item) => MERCURY_SUB.test(item.partNumber) && !MERCURY_IO.test(item.partNumber)).length;
+    // A closet of sub boards with no host is its own enclosure to the calculator, at the tier its sub count reaches
+    // (OWNCS V2.1.3: B27 for MDF's MP1502 with one MR52, B28 for IDF 312's three MR52).
+    const each = heads.length ? Math.ceil(subs / heads.length) : subs;
+    const tier = each === 0 ? "ac.board.mercury0" : each === 1 ? "ac.board.mercury1" : each <= 3 ? "ac.board.mercury3" : each <= 7 ? "ac.board.mercury7" : null;
+    const subAlone = heads.length === 0 ? mine.find((item) => MERCURY_SUB.test(item.partNumber) && !MERCURY_IO.test(item.partNumber)) : undefined;
+    if (subAlone && tier) t.add(tier, 1, subAlone.tag);
+    for (const item of mine) {
+      const model = /\bAC(12|42|43|62)\b/i.exec(item.partNumber)?.[1];
+      if (model) t.add(`ac.board.ac${model}`, 1, item.tag);
+      else if (MERCURY_IO.test(item.partNumber)) t.add("ac.board.io", 1, item.tag);
+      else if (heads.includes(item) && tier) t.add(tier, 1, item.tag);
+      else if (!MERCURY_SUB.test(item.partNumber)) t.miss("Access Control", `Controller ${item.partNumber || item.description}`, item.tag, "No EDC calculator gives hours for this controller.");
+    }
+  }
+  // A closet of Mercury sub boards with no host of its own hangs off the host's closet on one shielded RS-485 trunk
+  // (V2.1.3 C33: OWNCS's three MR52 in IDF 312, one run from MDF 106).
+  const hosted = closets.filter(({ closetId }) => newBoards.some((row) => row.closet === closetId && MERCURY_HEAD.test(row.item.partNumber)));
+  if (hosted.length > 0) {
+    for (const { closetId, boards } of closets) {
+      const mine = newBoards.filter((row) => row.closet === closetId).map((row) => row.item);
+      if (!mine.some((item) => MERCURY_HEAD.test(item.partNumber)) && mine.some((item) => MERCURY_SUB.test(item.partNumber) && !MERCURY_IO.test(item.partNumber))) t.add("ac.wire.shielded", 1, boards[0]?.tag);
+    }
+  }
+  const boardDevices = [...new Set(newBoards.flatMap(({ item }) => (item.deviceId && byId.has(item.deviceId) ? [byId.get(item.deviceId)!] : [])))];
+  for (const device of boardDevices) t.add("ac.board.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
+  if (newBoards.length > 0) head("ac.training", 1);
+  const verkada = newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
+  const mercury = newBoards.some(({ item }) => MERCURY_HEAD.test(item.partNumber));
+  const brand = verkada ? "verkada" : mercury ? "mercury" : null;
+  if (!brand) {
+    t.notes.push("System set-up and project management have no rate: Plot finds no Verkada or Mercury controller to price them by.");
+    return;
+  }
+  head(`ac.setup.${brand}.door`, doors);
+  head(`ac.setup.${brand}.sensor`, monitors);
+  head(`ac.setup.${brand}.job`, 1);
+  head(`ac.pm.${brand}`, doors);
+  t.notes.push("System set-up and project management are in dollars, as EDC's calculator has them, with no hours.");
+}
+
+/** Cameras by maker: i-PRO at the CORP PRICE sheet's hours, Verkada at its Labor Calculator's; then the recorders and switches. */
+function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[] }[]): void {
+  const { doc, t } = ctx;
+  const count = { ipro: 0, vk: 0 };
+  for (const device of doc.devices) {
+    if (categoryOf(doc, device) !== "cameras" || !isWork(device) || ctx.handled.has(device.id)) continue;
+    ctx.handled.add(device.id);
+    const camera = cameraClass(doc, device);
+    const set = /verkada/i.test(camera.maker) ? "vk" : /i-?pro|panasonic/i.test(camera.maker) ? "ipro" : null;
+    const runs = newRunCount(ctx.runs.get(device.id) ?? [], true);
+    if (!set) {
+      t.miss("Video", `${camera.maker || "Camera"} camera`, ctx.tag(device), "EDC's calculators give camera hours for i-PRO and Verkada only.");
+      continue;
+    }
+    count[set] += 1;
+    // Indoor or outdoor as the Camera Schedule prints it, not as the model is rated (Drinq Linq's S4556L).
+    t.add(`${set}.${cameraHangsOutdoor(doc, device) ? "outdoor" : "indoor"}`, 1, ctx.tag(device));
+    if (set === "vk") t.add("vk.setup", 1, ctx.tag(device));
+    t.add(`${set}.run`, runs, ctx.tag(device));
+  }
+  const main = count.ipro >= count.vk ? "ipro" : "vk";
+  const any = count.ipro + count.vk > 0;
+  for (const { items: boxes } of items) {
+    for (const item of boxes) {
+      if (item.byOthers) continue;
+      if (item.kind === "nvr") {
+        if (count.ipro > 0) t.add("ipro.nvr", 1, item.tag);
+        else t.miss("Video", "NVR", item.tag, "EDC's i-PRO calculator gives NVR hours; this job has no i-PRO camera.");
+        if (item.deviceId) ctx.handled.add(item.deviceId);
+      }
+      if (item.kind === "networkSwitch") {
+        if (any) t.add(`${main}.switch`, 1, item.tag);
+        else t.miss("Network", "Network switch", item.tag, "EDC gives switch hours only in its camera calculators, and this job has no camera.");
+        if (item.deviceId) ctx.handled.add(item.deviceId);
+      }
+    }
+  }
+  if (count.ipro > 0) t.add("ipro.vms", 1);
+  if (count.vk > 0) t.add("vk.training", 1);
+}
+
+const NYQUIST = /nyquist|\bNQ-/i;
+
+/** Paging: a Nyquist system at its calculator's hours; other speakers at the LENS paging tool's hours by mount. */
+function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[] }[]): void {
+  const { doc, t } = ctx;
+  const byId = new Map(doc.devices.map((device) => [device.id, device]));
+  const boxes = items.flatMap(({ items: all }) => all.filter((item) => item.kind === "pagingHead" && !item.byOthers));
+  // Amplifiers hang as paging wall boxes too, but only the PA head end is the system controller (C4000!E50). An
+  // amplifier is a device on E51 ("Amps - Per Device"), counted with the other paging Devices below. Eastern Regional
+  // priced one controller for the school while Plot counted three standing amps as controllers (blind test 2 job 05, B3).
+  const ampBox = (item: GearItem): boolean => Boolean(item.deviceId && byId.has(item.deviceId) && systemHead(doc, byId.get(item.deviceId)!) !== "pa");
+  const heads = boxes.filter((item) => !ampBox(item) && (item.deviceId || !/amplifier|station bridge/i.test(`${item.label} ${item.description}`)));
+  const loose = boxes.filter((item) => !item.deviceId && !heads.includes(item));
+  heads.forEach((item) => item.deviceId && ctx.handled.add(item.deviceId));
+  const paging = doc.devices.filter((device) => categoryOf(doc, device) === "paging" && isWork(device) && !ctx.handled.has(device.id));
+  const wordsBy = new Map(paging.map((device) => [device.id, wordsOf(doc, device, deviceTypical(doc, device))]));
+  // A Nyquist head end makes it a Nyquist job: its calculator counts every device on it, analog speakers too (C4000!E51).
+  const nyquist = heads.some((item) => NYQUIST.test(`${item.maker} ${item.partNumber} ${item.description}`)) || [...wordsBy.values()].some((words) => NYQUIST.test(words));
+  let lensHours = 0;
+  let analogWire = 0;
+  // An analog speaker on a Nyquist amplifier is no Nyquist device: C4000!E51 counts "Analog SB" (station bridges),
+  // matrix mixers, I/O controllers and amps, and its own line says "additional speakers not included" (E56). EDC priced
+  // OWNCS's 85 analog speakers in its LENS PAGING 1.6 tool (rows 133 to 138, labor on row 130), so they take the LENS
+  // speaker rows by mount, under whichever paging calculator is on (blind test 2 job 08, KAL-612 fixes 37).
+  const lensScope = (): LaborCalculatorId => (t.isOn("lens") ? "lens" : t.isOn("nyquist") ? "nyquist" : "lens");
+  const mountOf = (device: Device, words: string): string | null => {
+    const block = findBlock(doc.stencil, device.blockId);
+    if (block?.figure !== "speaker") return null;
+    return /\bHRN\b|horn/i.test(words) ? "lens.horn" : /wall|baffle|angled/i.test(words) ? "lens.wall" : /ceiling|drop-?in|2x2|recessed/i.test(words) ? "lens.ceiling" : null;
+  };
+  for (const device of paging) {
+    ctx.handled.add(device.id);
+    const words = wordsBy.get(device.id) ?? "";
+    const own = ctx.runs.get(device.id) ?? [];
+    const analog = newRunCount(own, true) === 0 && !NYQUIST.test(`${findBlock(doc.stencil, device.blockId)?.name ?? ""} ${deviceField(device, "model")}`) && mountOf(device, words) !== null;
+    if (nyquist && !analog) {
+      t.add("nq.device", 1, ctx.tag(device));
+      t.add("nq.run", newRunCount(own, true), ctx.tag(device));
+      // An amplifier's zone run is speaker wire too: in the speakers' hours, below.
+      analogWire += newRunCount(own, false);
+      continue;
+    }
+    const mount = mountOf(device, words);
+    if (!mount) {
+      t.miss("Paging", findBlock(doc.stencil, device.blockId)?.name ?? "Paging device", ctx.tag(device), "EDC's paging calculators give no hours for this device.");
+      continue;
+    }
+    if (nyquist) t.scope = lensScope();
+    t.add(mount, 1, ctx.tag(device));
+    t.scope = null;
+    // The LENS tool buys a speaker's wire as parts only (LENSCC5, "Wiring Parts for Paging speakers/horns"): pulling
+    // it is in the speaker's own hour.
+    analogWire += newRunCount(own, false);
+    if (!nyquist) lensHours += t.rate(mount).hours ?? 0;
+  }
+  if (analogWire > 0) t.notes.push(`Each speaker wire run is in the speakers' install hours, as EDC's LENS Paging Calculator counts it (it buys the wire as parts only): ${analogWire} run${analogWire === 1 ? "" : "s"}.`);
+  if (lensHours > 0) {
+    const day = t.rate("lens.days").hours ?? 1;
+    const extra = Math.ceil(lensHours / 8 - 1e-9) * 8 - lensHours;
+    if (extra > 1e-6) t.add("lens.days", extra / day);
+  }
+  // A station bridge or amplifier with no Device of its own is still one device on E51 in a Nyquist job.
+  for (const item of loose) {
+    if (nyquist) t.add("nq.device", 1, item.tag);
+    else t.miss("Paging", item.description || item.label, item.tag, "EDC's paging calculators give no hours for this device.");
+  }
+  for (const item of heads) {
+    if (nyquist) {
+      t.add("nq.controller", 1, item.tag);
+      t.add("nq.training", 1, item.tag);
+    } else t.miss("Paging", `Paging head end ${item.partNumber || ""}`.trim(), item.tag, "EDC's paging calculators give head-end hours for Nyquist only.");
+  }
+}
+
+const NOT_WORK_CATEGORIES = new Set(["furniture"]);
+
+/** The calculators a job uses: its own pick, else the ones its Devices call on and its Systems name. */
+const defaults = new WeakMap<PlotDocument, LaborCalculatorId[]>();
+export function jobCalculators(doc: PlotDocument): LaborCalculatorId[] {
+  if (doc.labor?.calculators) return [...doc.labor.calculators];
+  let found = defaults.get(doc);
+  if (!found) {
+    found = defaultCalculators(count(doc, laborTable().table, null).used, systemsWords(doc));
+    defaults.set(doc, found);
+  }
+  return found;
+}
+
+/**
+ * The job's labor estimate at the given table (the shipped one when none is given), from the given calculators
+ * (the job's own when none are given).
+ */
+export function laborEstimate(doc: PlotDocument, table: LaborTable = laborTable().table, calculators: readonly LaborCalculatorId[] = jobCalculators(doc)): LaborEstimate {
+  return count(doc, table, new Set(calculators)).result();
+}
+
+function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalculatorId> | null): Tally {
+  const t = new Tally(table, on);
+  const runs = new Map<string, CableRun[]>();
+  for (const run of cableRunsOf(doc)) runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), run]);
+  const ctx: Ctx = { doc, t, runs, handled: new Set(), tag: tagNamer(doc) };
+  const items = closetItems(doc);
+
+  // Doors first: a door's reader, intercom, contact and REX are one door to the calculator.
+  let doors = 0;
+  let monitors = 0;
+  const unmeasured: string[] = [];
+  const othersLocks: string[] = [];
+  const doorWords: string[] = [];
+  const intercomClosets = new Set<string>();
+  const homeOf = (door: AccessDoor, kind: string | null) => {
+    const closet = kind && door.own ? homeClosetOf(doc as never, door.lead) : null;
+    if (closet) intercomClosets.add(closet.id);
+  };
+  for (const door of accessDoors(doc)) {
+    const kind = doorLabor(ctx, door, unmeasured, othersLocks);
+    homeOf(door, kind);
+    t.scope = null;
+    if (kind === "reader") doors += 1;
+    if (kind === "monitor") monitors += 1;
+    if (kind) doorWords.push(...door.members.map((device) => wordsOf(doc, device, deviceTypical(doc, device))));
+  }
+  // An intercom door with no panel in the job is still a door, every row of it (Beaufort: the TD53 is its own
+  // controller, and the calculator counts its install, side, strike and wiring). With a panel, accessDoors has it.
+  for (const door of panelJob(doc as unknown as PanelHost).doors) {
+    if (door.exitOf || door.gateway || !isIntercomDoor(door) || door.members.some((device) => ctx.handled.has(device.id))) continue;
+    const own: AccessDoor = { lead: door.lead, members: door.members, reader: door.lead.name, contact: "", rex: "", door: door.name, own: true };
+    const kind = doorLabor(ctx, own, unmeasured, othersLocks);
+    homeOf(own, kind);
+    t.scope = null;
+    if (kind === "reader") doors += 1;
+    if (kind === "monitor") monitors += 1;
+    if (kind) doorWords.push(...door.members.map((device) => wordsOf(doc, device, deviceTypical(doc, device))));
+  }
+  // An intercom on no door still takes the reader rows, as the calculator's INTERCOM reader type.
+  for (const device of doc.devices) {
+    if (categoryOf(doc, device) !== "intercoms" || !isWork(device) || ctx.handled.has(device.id)) continue;
+    ctx.handled.add(device.id);
+    t.scope = "intercom";
+    t.add(keptParts(device).has("reader") ? "ac.reader.keep" : statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, ctx.tag(device));
+    t.add("ac.type.intercom", 1, ctx.tag(device));
+    t.scope = null;
+  }
+  accessHead(ctx, doors, monitors, doorWords.join(" "), intercomClosets);
+  // An intercom's master or desk station: its CAT 6A run (V2.1.3 C34), and once a job the intercom's mount (M28) and
+  // set-up and test (M29). OWNCS's IX-MV7-W in Main Office 102 (blind test 2 job 09 listed the desk station as No rate).
+  const stations = doc.devices.filter((device) => categoryOf(doc, device) === "desk-stations" && isWork(device) && !ctx.handled.has(device.id));
+  for (const device of stations) {
+    ctx.handled.add(device.id);
+    t.add("ac.intercom.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
+  }
+  if (stations.length > 0) {
+    t.add("ac.intercom.mount", 1);
+    t.add("ac.intercom.setup", 1);
+  }
+  videoLabor(ctx, items);
+  for (const device of doc.devices) {
+    if (categoryOf(doc, device) !== "radios" || !isWork(device) || ctx.handled.has(device.id)) continue;
+    ctx.handled.add(device.id);
+    t.add("radio.mount", 1, ctx.tag(device));
+    t.add("radio.setup", 1, ctx.tag(device));
+  }
+  pagingLabor(ctx, items);
+
+  // Everything else EDC installs: no calculator covers it, so it shows as a hole, never a guess.
+  const gearDevices = new Set(items.flatMap(({ items: boxes }) => boxes.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
+  for (const device of doc.devices) {
+    const block = findBlock(doc.stencil, device.blockId);
+    const category = doc.stencil.categories.find((item) => item.id === block?.categoryId);
+    if (!block || !category || NOT_WORK_CATEGORIES.has(category.id) || !isWork(device) || ctx.handled.has(device.id) || gearDevices.has(device.id)) continue;
+    t.miss(category.name, block.name, ctx.tag(device), "No EDC calculator gives hours for this.");
+  }
+
+  if (doors + monitors > 0) {
+    t.notes.push("Each door's wiring is counted as easy, with no trim, exit device or conduit work: the calculator leaves those to the site visit.");
+    if (othersLocks.length) t.notes.push(`The lock is by others, so it adds no hours: ${othersLocks.join(", ")}.`);
+    if (unmeasured.length) t.notes.push(`No cable length yet, so wiring distance adds no hours: ${unmeasured.join(", ")}.`);
+  }
+  return t;
+}
+
+/** Every rate, for `plot labor rates` and the export's Rates tab. */
+export function rateRows(table: LaborTable = laborTable().table) {
+  return table.rates.map((rate) => {
+    const crew = table.crews.find((item) => item.id === rate.crew);
+    return { rate: rate.id, system: rate.system, task: rate.task, per: rate.per, hours: rate.hours ?? null, dollars: rate.dollars ?? null, crew: crew?.name ?? null, dollarsPerHour: crew?.dollarsPerHour ?? null, source: rate.source };
+  });
+}
+
+export { LABOR_RATES };

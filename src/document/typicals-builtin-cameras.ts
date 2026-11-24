@@ -1,5 +1,5 @@
 import { PLAIN_SEC_N } from "./camera-note.ts";
-import { EDC_N39, EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_P7, EDC_P10, EDC_P11, EDC_P12 } from "./typical-gen/presets/camera-library.ts";
+import { EDC_N5, EDC_N39, EDC_N1, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N14, EDC_N15, EDC_N17, EDC_P1, EDC_P3, EDC_P2, EDC_Q1, EDC_Q2, EDC_Q4, EDC_R1, EDC_R2, EDC_R3, EDC_R5, EDC_R6, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_P4, EDC_Q5, EDC_Q6, EDC_Q7, EDC_R12, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_R4, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_P7, EDC_P10, EDC_P11, EDC_P12, EDC_P13, EDC_P14, EDC_N43, EDC_N44, EDC_Q15, EDC_R27 } from "./typical-gen/presets/camera-library.ts";
 import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_R21, EDC_S4, EDC_S5, EDC_S6, EDC_Q10 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import { EDC_MOUNT_CAMERAS, EDC_N19, EDC_N40, EDC_N41, EDC_N42 } from "./typical-gen/presets/camera-mounts.ts";
 import { EDC_KAL606_CAMERAS, EDC_P9, EDC_Q14 } from "./typical-gen/presets/camera-kal606.ts";
@@ -80,6 +80,16 @@ const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW 
   // The large arm on a wall stands on Verkada's square box, as EDC buys it (First NJ Realty, hub job 122 gap 4); on a
   // corner (R13, R14) the corner mount takes the arm and no box is bought.
   R9: { anyBoxIs: SJBOX_ROW },
+  // A dome on the wall arm with its pendant cap stands on the square box too: Lehmann School's calculator buys ten
+  // ACC-MNT-SJBOX-1 for ten CD63-E on ACC-MNT-ARM-1 and ACC-MNT-PEND-1, and its scope says "Arm and Cap with Backbox"
+  // (blind test 2, job 03 gap 4; Verkada Calc 3.7, 09.30.2025). Plot's arm details listed a field-supplied box.
+  N20: { anyBoxIs: SJBOX_ROW },
+  N24: { anyBoxIs: SJBOX_ROW },
+  N39: { anyBoxIs: SJBOX_ROW },
+  // The dome on an outside corner too: Lehmann's scope puts E-CAM-02 and -04 "on Corner, Arm and Cap with a Backbox",
+  // and its ten SJBOX cover all ten arms, the two corners with them (SOW p.1 item 3a; Verkada Calc 3.7, 09.30.2025).
+  // First NJ Realty's no box on a corner was the multisensor's large arm (R13, R14 above), which keeps none.
+  N5: { anyBoxIs: SJBOX_ROW },
   // The pendant multisensors hang from the HPEND-1 cap (hub job 146 gap 7: R1 and R5 bought no cap).
   R1: { add: HPEND_ROW },
   R5: { add: HPEND_ROW },
@@ -100,7 +110,8 @@ function withEdcMounts(code: string, parts: Typical["parts"]): Typical["parts"] 
     return row;
   });
   for (const add of rule.add ? [rule.add].flat() : []) {
-    if (!rows.some((row) => row.partNumber === add.partNumber)) rows = [...rows, { key: Math.max(0, ...rows.map((row) => row.key)) + 1, ...add, byOthers: false }];
+    // A row with no part number (a drop pipe cut on site) is the same row only by its words.
+    if (!rows.some((row) => (add.partNumber ? row.partNumber === add.partNumber : row.description === add.description))) rows = [...rows, { key: Math.max(0, ...rows.map((row) => row.key)) + 1, ...add, byOthers: false }];
   }
   return rows;
 }
@@ -135,7 +146,14 @@ const MOUNT_CAMERAS: readonly TypicalSpec[] = EDC_MOUNT_CAMERAS;
 
 // A mount Typical a Block also takes (N16 for the CD43-E) ships once, as the mount list has it (its home-run words).
 const blockSpecs = VERKADA_CAMERA_BLOCKS.map((item) => MOUNT_CAMERAS.find((mount) => mount.code === item.spec.code) ?? item.spec);
-export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...new Set([...blockSpecs, ...POLE_CAMERAS, ...MOUNT_CAMERAS, ...OLD_CAP_CAMERAS, ...EDC_KAL606_CAMERAS])].map(cameraTypical);
+/**
+ * N5, the outdoor dome on an outside corner (corner mount, arm and pendant cap on its square box), as Lehmann School
+ * bought two (blind test 2, job 03 gap 3: the library had no dome on a corner, only the multisensors). A Device takes
+ * it by `--typical N5`.
+ */
+const CORNER_DOMES: readonly TypicalSpec[] = [EDC_N5];
+
+export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...new Set([...blockSpecs, ...POLE_CAMERAS, ...MOUNT_CAMERAS, ...OLD_CAP_CAMERAS, ...EDC_KAL606_CAMERAS, ...CORNER_DOMES])].map(cameraTypical);
 
 /**
  * EDC's i-PRO cameras (Sakura Elite Partner), one per i-PRO camera Block, as
@@ -179,10 +197,10 @@ function iproTypical(spec: TypicalSpec): Typical {
   const base = cameraTypical(spec);
   const id = iproCameraLibraryId(spec);
   const keyed = systemTypical(spec, "camera", "", ["i-PRO", "Ditek", "Altronix"]).parts;
-  return { ...base, id, library: { id, version: 1 }, parts: keyed };
+  return { ...base, id, library: { id, version: 1 }, parts: withEdcMounts(spec.code, keyed) };
 }
 
-export const BUILTIN_IPRO_CAMERAS: readonly Typical[] = [...IPRO_CAMERA_BLOCKS.map((item) => item.spec), EDC_R11, EDC_R16, EDC_N26, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N41, EDC_N42, EDC_P11, EDC_P12].map(iproTypical);
+export const BUILTIN_IPRO_CAMERAS: readonly Typical[] = [...IPRO_CAMERA_BLOCKS.map((item) => item.spec), EDC_R11, EDC_R16, EDC_N26, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N41, EDC_N42, EDC_P11, EDC_P12, EDC_P13, EDC_P14, EDC_N43, EDC_N44, EDC_Q15, EDC_R27].map(iproTypical);
 
 /**
  * EDC's Hanwha cameras (Luxfer rebuild, job 47 gap 1): N11, the XND-C6083RV dome on the ceiling, and R4, the

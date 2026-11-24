@@ -1,7 +1,8 @@
 import { deviceField, type Device } from "../device.ts";
-import { finding, fmt, tagList, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
+import { finding, fmt, tagList, typicalOfDevice, type FindingSystem, type SystemFinding, type SystemHost } from "./host.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { Equipment } from "../links/types.ts";
+import { isOwnersSwitch } from "../links/owners-switch.ts";
 
 /**
  * PoE budget per switch (paging-design.md 5f rule 10, lens-design.md 8 rule
@@ -32,6 +33,24 @@ export function poeWattsOf(host: SystemHost, device: Device): number {
   return 0;
 }
 
+/** paging for a Nyquist IP part, clock for a Sapling IP clock, else null (a camera, an intercom, a reader). */
+function poeSystemOf(host: SystemHost, device: Device): FindingSystem | null {
+  const ids = [deviceField(device, "model"), ...(typicalOfDevice(host, device)?.wiring?.parts ?? []).filter((p) => p.role !== "remote").map((p) => p.productId)];
+  if (ids.some((id) => /NQ-/i.test(id))) return "paging";
+  if (ids.some((id) => /SAP-|SBP-/i.test(id))) return "clock";
+  return null;
+}
+
+/**
+ * The system a switch's PoE line is filed under: paging or clocks when every Block it feeds is one, else PoE. OWNCS
+ * (blind test 2 job 09 bug 1) read "Paging: Switch SW-MDF ..." for an intercom on a job with no paging.
+ */
+function poeSystem(host: SystemHost, list: readonly Device[]): FindingSystem {
+  const systems = new Set(list.map((device) => poeSystemOf(host, device)));
+  const only = systems.size === 1 ? [...systems][0] : null;
+  return only ?? "poe";
+}
+
 export function poeChecks(host: SystemHost): SystemFinding[] {
   const out: SystemFinding[] = [];
   const bySwitch = new Map<string, Device[]>();
@@ -43,16 +62,32 @@ export function poeChecks(host: SystemHost): SystemFinding[] {
     const watts = list.reduce((s, d) => s + poeWattsOf(host, d), 0);
     const named = host.devices.find((d) => d.name.toUpperCase() === sw.toUpperCase());
     const rack = named ? null : rackSwitchWords(host, sw);
+    // The owner's switch with no model: nobody knows its budget, and the head end's TL-SG1016PE is not it (blind test
+    // set 2, job 05 bug B4: "its budget is 110 W" on a switch the job never buys). Ask for it instead of guessing.
+    const unknown = !named && !(rack && (wattsIn(rack.words) || rack.model.trim())) ? ownersUnknown(host, sw) : null;
+    const system = poeSystem(host, list);
+    if (unknown) {
+      out.push(finding(system, "warn", `poe-${sw}`, `Switch ${sw} is the owner's, and Plot does not know its PoE budget. It feeds ${fmt(watts)} W of PoE to ${tagList(list)}. Ask the owner's IT for its budget, or give its model: plot gear set <job> "${unknown}" ${sw} --model <part number>.`, list));
+      continue;
+    }
     const budget = Number(wattsIn(named ? deviceField(named, "model") : rack?.words ?? "") ?? DEFAULT_POE_BUDGET_W);
     const pct = (watts / budget) * 100;
     const words = `Switch ${sw} feeds ${fmt(watts)} W of PoE to ${tagList(list)}; its budget is ${fmt(budget, 0)} W${named ? "" : rack && wattsIn(rack.words) ? ` (${rack.model})` : " (Plot's default for a TL-SG1016PE, an estimate)"}.`;
     // A drawn rack switch can take a bigger catalog one in its slot: Newmark (hub job 142 gap 3) fixed 428 W with the
     // 600 W JL809A, which the warning never named.
     const bigger = rack?.closet && watts <= BIG_POE_W * 0.8 && rack.model.toUpperCase() !== BIG_POE_MODEL ? ` Or set the 600 W switch in its slot: plot gear set <job> "${rack.closet}" ${sw} --model ${BIG_POE_MODEL}.` : "";
-    if (pct > 100) out.push(finding("paging", "fail", `poe-${sw}`, `${words} Move Blocks to another switch.${bigger}`, list));
-    else if (pct > 80) out.push(finding("paging", "warn", `poe-${sw}`, `${words} Keep it at 80% or less.`, list));
+    if (pct > 100) out.push(finding(system, "fail", `poe-${sw}`, `${words} Move Blocks to another switch.${bigger}`, list));
+    else if (pct > 80) out.push(finding(system, "warn", `poe-${sw}`, `${words} Keep it at 80% or less.`, list));
   }
   return out;
+}
+
+/** The closet of the owner's switch by this name that has no model, else null (links/owners-switch.ts). */
+function ownersUnknown(host: SystemHost, name: string): string | null {
+  const doc = host as SystemHost & { readonly equipment?: readonly Equipment[]; readonly closets?: readonly { id: string; name: string }[] };
+  const item = (doc.equipment ?? []).find((one) => one.kind === "switch" && one.name.toUpperCase() === name.toUpperCase());
+  if (!item || item.model?.trim() || !isOwnersSwitch(doc as never, item)) return null;
+  return (doc.closets ?? []).find((one) => one.id === item.closetId)?.name ?? "MDF";
 }
 
 const wattsIn = (words: string): string | undefined => /(\d+(?:\.\d+)?)\s*W\b/i.exec(words)?.[1];

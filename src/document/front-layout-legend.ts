@@ -32,6 +32,8 @@ export type LegendInput = {
   readonly dori?: { readonly color: string; readonly purposes: readonly ViewPurpose[] };
   /** The kinds of coverage some plan in the set draws (Coverage Layer on), and that Layer's color: each gets a swatch under the Symbols. */
   readonly coverage?: { readonly color: string; readonly roles: readonly CoverageRole[] };
+  /** The GC's hand-holes and conduit, when the job draws a hand-hole (site-work.ts siteWorkRows): item, quantity, notes. */
+  readonly siteWork?: readonly (readonly string[])[];
 };
 
 export type CoverageRole = "gateway" | "radio" | "motion" | "other";
@@ -445,7 +447,14 @@ function labelingHeight(labeling: Labeling, w: number): number {
   return lowest(trial);
 }
 
-function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number, labeling: Labeling | null = null): void {
+/** The GC's site work under the Cable Types (EDC's Hillsdale legend lists its hand-holes and conduit by GC). Returns the y under it. */
+function siteWorkBlock(out: FrontItem[], rows: readonly (readonly string[])[], x: number, y0: number, w: number, size: number, maxY: number): number {
+  const y = heading(out, x, y0, w, "Site Work by GC", HEAD_PT);
+  const columns: Column[] = [{ label: "Item", w: w * 0.34 }, { label: "Qty", w: w * 0.16 }, { label: "Notes", w: w * 0.5 }];
+  return openTable(out, { x, y, columns, rows, sizePt: size, maxY }).y + 0.6;
+}
+
+function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number, labeling: Labeling | null = null, siteWork: readonly (readonly string[])[] = []): void {
   // Device Labeling moved here from under the abbreviations: it takes its room under the Cable Types.
   const labelH = labeling ? labelingHeight(labeling, w) : 0;
   const reserve = labeling ? labelH + 0.5 : 0;
@@ -477,6 +486,7 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     out.push(text(x + 0.15, y + 0.5, more > 0 ? `${more} more cable type${more === 1 ? "" : "s"} did not fit. Equivalent cable may be used with prior approval.` : "Equivalent cable may be used with prior approval.", size));
     y += 1.05;
   }
+  if (siteWork.length > 0 && y < h - 1.5) y = siteWorkBlock(out, siteWork, x, y, w, size, h - 0.6 - reserve);
   if (labeling) {
     labelingBlock(out, labeling, x, y, w);
     y += labelH + 0.6;
@@ -510,6 +520,6 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const labelTop = Math.max(below, TOP);
   const moved = input.labeling !== null && labelTop + labelingHeight(input.labeling, c2) > h;
   if (input.labeling && !moved) labelingBlock(out, input.labeling, x2, labelTop, c2);
-  cablesBlock(out, input.cables, input.typicals, x2 + c2 + gap, c3, h, moved ? input.labeling : null);
+  cablesBlock(out, input.cables, input.typicals, x2 + c2 + gap, c3, h, moved ? input.labeling : null, input.siteWork);
   return out;
 }

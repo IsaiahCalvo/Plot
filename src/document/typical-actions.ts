@@ -1,5 +1,5 @@
 import { categoryFor } from "./block-add.ts";
-import { CableTypeError, requireCableCode, type CableType } from "./cable-types.ts";
+import { CableTypeError, requireCableCode, withCablesNamed, type CableType } from "./cable-types.ts";
 import {
   DeviceLinkError,
   parseCableText,
@@ -376,8 +376,10 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
         const value = back ? "default" : parseTypicalText(text, host.typicals);
         return { devices: editDevices(host, [action.deviceId], (device) => withTypicalKeepingExisting(host, device, value)) };
       }
-      const value = back ? "default" : parseCableText(text, host.cableTypes);
-      return { devices: editDevices(host, [action.deviceId], (device) => withCableChoice(device, value)) };
+      // A code the job takes only when used (A8, extended-reach CAT6) joins its Cable Types here.
+      const types = back ? host.cableTypes : withCablesNamed(host.cableTypes, text);
+      const value = back ? "default" : parseCableText(text, types);
+      return { devices: editDevices(host, [action.deviceId], (device) => withCableChoice(device, value)), ...(types !== host.cableTypes ? { cableTypes: types } : {}) };
     }
     case "setBlockDefaultTypical": {
       if (!host.stencil.blocks.some((block) => block.id === action.blockId)) throw new TypicalActionError("That Block is not in this Template");
