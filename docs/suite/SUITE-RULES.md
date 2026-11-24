@@ -306,7 +306,7 @@ Words drawn on a page keep the font their mark picked.
 | ground-hover, ground-pressed | `--hover-ground`, `--pressed-ground` | not needed: `--state-hover` and `--state-pressed` are tints, so they show over ground | `--hover-ground`, `--pressed-ground` |
 | accent | `--accent` (hover `--accent-light`, pressed `--accent-press`) | `--accent` (`--accent-hover`, `--accent-pressed`) | `--accent` (`--accent-hover`, `--accent-press`) |
 | on-accent | `--accent-text` | `--on-accent` | `--ink-inverse` |
-| accent-wash | `--accent-wash` | `--accent-bg` | `--accent-wash` |
+| accent-wash | `--accent-soft` | `--accent-bg` | `--accent-wash` |
 | danger | `--danger`, `--danger-text` | `--destructive`, `--danger-text`; words on a red fill `--on-destructive` | `--error`, `--error-text` |
 | ok, warn | `--success`, `--warning` | `--ok`, `--warn` | `--ok`, `--warn` |
 | scrim, floating shadow | to add | `--scrim`; `--shadow-float` with `--float-hairline` | to add |
