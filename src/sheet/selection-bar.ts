@@ -25,6 +25,7 @@ import { OPENING_WORD } from "../document/walls.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { deleteOpening } from "./wall-gestures.ts";
 import { openingOf } from "./wall-tools.ts";
+import { isEditingText, onTextEditChange } from "./text-edit.ts";
 
 /**
  * Puts the selection bar on the canvas, just above what is picked (below it
@@ -204,7 +205,8 @@ const asDevices = (ids: readonly string[]): PickItem[] => ids.map((id) => ({ kin
 /** Whether the bar belongs on screen now, and for what pick: a table's rows, the open plan, or a page Plot draws. */
 function wanted(): Want | null {
   const d = editDesk();
-  if (!d || !d.desk.isConnected || isPhone() || editSession() || activeTool.get() !== "select") return null;
+  // While words are typed in place, the text bar beside them takes this spot (text-edit-bar.ts).
+  if (!d || !d.desk.isConnected || isPhone() || editSession() || isEditingText() || activeTool.get() !== "select") return null;
   const selection = d.document.selection;
   const fromSheetId = selection.kind === "pick" ? selection.sheetId : d.sheet.id;
   const grid = pickGrid();
@@ -434,6 +436,7 @@ export function bindSelectionBar(): void {
   // In Viewport mode the wheel moves the plan, not the Sheet camera: follow that too.
   document.addEventListener("wheel", () => { if (document.querySelector("[data-selection-bar]")) soon(); }, { capture: true, passive: true });
   camera.onChange(soon);
+  onTextEditChange(soon);
   activeTool.onChange(soon);
   selection.onChange(soon);
   window.addEventListener("resize", soon);
