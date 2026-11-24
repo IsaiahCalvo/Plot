@@ -86,6 +86,29 @@ export function newSpeakerTap(doc: { readonly devices: readonly Device[]; readon
 }
 
 /**
+ * The tap a new speaker or horn takes on a zone that already runs at 25 V, when newSpeakerTap gives it none: its own
+ * Typical's watts at 25 V, since a channel runs one line voltage (Bogen's NQ-A G2 manual; paging-check's one-voltage
+ * rule). A horn added to a zone of "2 W @ 25 V" speakers kept its Typical's 70 V tap, so the zone mixed voltages until
+ * he typed --tap (Hawthorne, blind test set 3 job 04 bug 5). Null when the zone has an existing Device (the old line's
+ * voltage), a 70 V tap, or no speaker typed at 25 V.
+ */
+export function zoneVoltageTap(doc: { readonly devices: readonly Device[] }, device: Device, isWorkDevice: (device: Device) => boolean, typicalWatts: number): string | null {
+  if (deviceField(device, "tap").trim() || !(typicalWatts > 0)) return null;
+  const zone = zoneWordsKey(deviceField(device, "zone"));
+  if (!zone) return null;
+  let at25 = false;
+  for (const other of doc.devices) {
+    if (other.id === device.id || !deviceField(other, "zone").split(",").map(zoneWordsKey).includes(zone)) continue;
+    if (!isWorkDevice(other)) return null;
+    const tap = deviceField(other, "tap");
+    if (/\b70\s*V\b/i.test(tap) || /@\s*70\s*V/i.test(deviceField(other, "zone"))) return null;
+    if (/\b25\s*V\b/i.test(tap)) at25 = true;
+  }
+  const watts = Math.round(typicalWatts * 100) / 100;
+  return at25 ? `${watts} W @ 25 V` : null;
+}
+
+/**
  * A speaker typed with one of EDC's LENS stock numbers (LENSSPKR2) keeps its Typical's tap, 1 W @ 70 V, and takes no
  * 25 V default (newSpeakerTap). Both jobs we hold that sell it hang it on a line set by what is there today: Amity's
  * restroom speakers come with "Integration with Amity's existing speakers that are 25V/70V" on two NQ-A4120 sold

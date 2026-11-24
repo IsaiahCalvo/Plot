@@ -24,6 +24,7 @@ import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { PAGING_CABINET, pagingCabinetWith, schoolHeads } from "../gear-model/school-heads.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
+import { nyquistAddOn } from "../systems/paging-addon.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
 import { boosterWall } from "../gear-model/booster-heads.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
@@ -389,7 +390,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   };
   // An amplifier closet's own LENSUPS1500 on its wall shelf, which the BOM buys (paging-owner-gear.ts amplifierClosets):
   // it was bought but never drawn, so G01 showed only the one more he added (blind test set 2, job 05 round 2 bug B2).
-  if (heads.length === 0 && GEAR.UPSE && [...closet.field, ...closet.headEnds].some((d) => isAmplifier(host as never, d)) && amplifierClosets(host as never).some((room) => room.closet.id === closet.key)) wall.push(item(GEAR.UPSE, AMP_CLOSET_UPS, "UPS-1", false));
+  // Not on an add-on to the owner's Nyquist system: its amplifiers plug into the owner's UPS, and EDC sells none
+  // (Hawthorne, blind test set 3 job 04; an owner's call in docs/research/rule-evidence-audit.md).
+  if (heads.length === 0 && GEAR.UPSE && !nyquistAddOn(host as never) && [...closet.field, ...closet.headEnds].some((d) => isAmplifier(host as never, d)) && amplifierClosets(host as never).some((room) => room.closet.id === closet.key)) wall.push(item(GEAR.UPSE, AMP_CLOSET_UPS, "UPS-1", false));
   for (const box of heads) wall.push(item(typedHere(ownersRack && box.equipment.id === PAGING_CABINET.id ? headInOwnersRack(box.equipment) : box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
   // The booster's amplifier, which its Typical buys, and the UPS on its shelf (job 169 gap 6).
   for (const box of cell.boxes) wall.push({ ...item(box.equipment, `booster:${box.tag}`, box.tag, box.byOthers, [], box.deviceId), ...(box.inTypical ? { inTypical: true as const } : {}) });

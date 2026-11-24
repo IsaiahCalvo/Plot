@@ -1,4 +1,5 @@
 import { placeTags, type PaperTag } from "../sheet/device-tags.ts";
+import { ZONE_DISC_REACH, zoneDiscColors } from "./print-zone-colors.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "./underlay-display.ts";
 import { DEFAULT_TAG_PT, MIN_TAG_PT, findBlock, placedDevicesOnSheet, type Device, type DeviceTagKept, type Stencil } from "./device.ts";
 import { isLayerHidden, LAYER_PATHWAYS, LAYER_TAGS, LAYER_VIEW_CONES, LAYER_WALLS, isDeviceHidden, deviceInkLayer } from "./layers.ts";
@@ -752,6 +753,13 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
       const p = device.placement;
       if (drawn) page.inLayer(deviceInkLayer(device), () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, "own", drawn.turnDeg, drawn.style, {}, DEVICE_PLATE_PAD_IN)));
     }
+  }
+  // Each paging speaker on a pale disc of its zone's color, under its symbol, when the job shows zone colors (print-zone-colors.ts).
+  const discs = zoneDiscColors(document as never);
+  for (const device of devices) {
+    const fill = discs.get(device.id);
+    const p = device.placement;
+    if (fill) page.inLayer(deviceInkLayer(device), () => page.fillRgb(fill).circleIn(view.x + p.xIn, view.y + p.yIn, Math.max(p.widthIn, p.heightIn) * ZONE_DISC_REACH, "f"));
   }
   // A relocated Device's old spot, under everything (print-device-status.ts).
   // Every mark a Device makes prints on its own Layer's PDF layer (pdf-layers.ts).

@@ -12,6 +12,7 @@ import { wallFieldPlan } from "../wall-fields/columns.ts";
 import { findGear } from "../wall-fields/catalog.ts";
 import { tiesIntoExistingPaging } from "./paging-tie-in.ts";
 import { amplifierClosets } from "./paging-owner-gear.ts";
+import { nyquistAddOn, ownersNyquistHead } from "./paging-addon.ts";
 import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
@@ -217,7 +218,9 @@ function bundleCheck(out: SystemFinding[], host: SystemHost): void {
 
 function controllerCheck(out: SystemFinding[], host: SystemHost, amps: readonly Device[]): void {
   const library = (d: Device) => typicalOfDevice(host, d)?.library?.id;
-  if (host.devices.some((d) => isWork(d) && library(d) === "lib-av-v17")) return;
+  // The owner's own head end, kept, is the controller on an add-on to his Nyquist system (Hawthorne, blind test set 3
+  // job 04 bug 1: "need a Nyquist system controller" though PA-1-01 was the existing campus controller).
+  if (host.devices.some((d) => (isWork(d) || isExisting(d)) && library(d) === "lib-av-v17") || ownersNyquistHead(host)) return;
   const nyquist = amps.filter((d) => isWork(d) && library(d) === "lib-av-v18");
   if (nyquist.length === 0) return;
   const one = nyquist.length === 1;
@@ -232,6 +235,9 @@ const HEAD_UPS_A = (1500 * 0.8) / 120;
  * NQ-A4060-G2 at 4 A each in the existing rack, V2 note 4 "into a UPS receptacle", and nothing warned).
  */
 function upsLoad(out: SystemFinding[], host: SystemHost, amps: readonly Device[]): void {
+  // On an add-on the amplifiers plug into the owner's own UPS, which Plot cannot size: EDC sold none (Hawthorne, blind
+  // test set 3 job 04; an owner's call in docs/research/rule-evidence-audit.md).
+  if (nyquistAddOn(host)) return;
   const plugged = amps.filter((amp) => isWork(amp) && (typicalOfDevice(host, amp)?.notes ?? []).some((note) => /\binto (a|the) UPS\b/i.test(note)));
   // Each closet's amplifiers load that closet's UPS: Amity's two schools added all four onto one (blind test 04, KAL-672).
   const closets = (host as { closets?: unknown }).closets;

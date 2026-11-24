@@ -60,6 +60,12 @@ Own SVG draw tools (Visio modes in `docs/research/visio-draw-tools.md`) stay our
 | **polylabel** (Mapbox) | Pole of inaccessibility | ISC | **Yes**, npm | Where a Zone's name and area sit, clear of partitions. `src/document/zones.ts`. |
 | **draw.io floorplan stencils** | Door and window plan symbols | Apache 2.0 | Steal the drawing convention | Leaf plus quarter arc, pair, slider panels, sill and glass lines. `src/document/openings.ts`. |
 
+## 4b. Reading words off a scanned plan (added 2026-11-24)
+
+| Tool | Job | License | Embed? | Use for Plot |
+| --- | --- | --- | --- | --- |
+| **Tesseract.js** | OCR in the browser or Node (WebAssembly build of Tesseract) | [Apache-2.0](https://github.com/naptha/tesseract.js/blob/master/LICENSE) | **Yes**, npm. Its language data (`eng.traineddata`, several MB) loads from a CDN unless shipped with the app | Candidate to read room names off a scanned plan (Hawthorne, blind test set 3 job 04: five scanned pages, so the paging rooms hint had nothing to read). Not in yet: Plot must work offline, so the language data would ship with it. Today `job check` names the plan Sheets it can't read. |
+
 ## 5. Inventory of home-made pieces (2026-09-29)
 
 Every hand-built piece in `src/` that a mature library already does well, checked against the code on `claude/gallant-brahmagupta-12ilw6` at `880ded6`. The model is the Schedule grid: Jspreadsheet CE owns the interaction and its edge cases, Plot keeps the data model and the one undo timeline, and the library is restyled with `src/styles/tokens.css`. Only MIT, BSD, ISC, Apache-2.0 or similar may ship. GPL tools (LibreCAD, QCAD CE, draw.io's GPL-era parts, LibreOffice) are studied for behaviour only. Sizes are minified and gzipped, as bundled here or as the package's own build reports.

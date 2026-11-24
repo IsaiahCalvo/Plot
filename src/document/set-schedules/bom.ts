@@ -36,6 +36,7 @@ import { LENS3_BLOCK_PARTS } from "../systems/lens-products.ts";
 import { stationPorts, stationScheduleDevices } from "./paging.ts";
 import { inExistingRack, PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
 import { amplifierClosets, inOwnersRack, nyquistOnOwnersNetwork, ownerGearSkips } from "../systems/paging-owner-gear.ts";
+import { newNyquistAmps, nyquistAddOn } from "../systems/paging-addon.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
 import { makerOfModel, surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
@@ -986,6 +987,13 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const ampIds = ampRooms.flatMap((room) => room.amps.map((device) => device.id));
     parts.set("edc\u0000lensshelf1", { maker: "EDC", part: "LENSSHELF1", description: words, qty: 2 * shelved.length - racked + ampRooms.length, codes: new Set(shelved.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set([...shelved.map((device) => device.id), ...ampIds]), systems: new Set<BomSystem>(shelved.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
+  // An add-on to the owner's Nyquist system has no head end cabinet: each amplifier closet takes a 2U shelf for the gear
+  // that is no rack unit (EDC's Hawthorne proposal p.3 sells 2 x LENSNQ2USHELF, "Midatlantic Shelf 2U", for its two
+  // amplifier closets; blind test set 3 job 04). A typed shelf line stands.
+  if (!shelved.length && nyquistAddOn(host as never) && ![...typedItems].some((item) => /SHELF/.test(item))) {
+    const rooms = amplifierClosets(host as never);
+    if (rooms.length) parts.set("edc\u0000lensnq2ushelf", { maker: "EDC", part: "LENSNQ2USHELF", description: "Rack Mount Shelf, 2U (Middle Atlantic), one in each amplifier closet", qty: rooms.length, codes: new Set(rooms.flatMap((room) => room.amps.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; }))), ids: new Set(rooms.flatMap((room) => room.amps.map((device) => device.id))), systems: new Set<BomSystem>(["Paging"]), byOthers: false, pole: false });
+  }
   // Each new LENS head end (LENS IP or LENS-2) takes what EDC's LENS calculator lists with it (Lavallette 131 gap 2, New
   // Hanover 127 gap 7: all by bom add): its 1500a UPS and wall shelf, the non-Mitel phone tie (a lockdown extension),
   // the paging tie when the job pages, and the access control tie when it has doors. A typed line of the same part stands.
@@ -1049,6 +1057,13 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
         } else parts.set(at, { ...entry, maker: product.maker, part: product.model, description: product.description, codes: new Set(entry.codes), ids: new Set(entry.ids), systems: new Set(entry.systems) });
       }
     }
+  }
+  // An add-on to the owner's Nyquist system buys no controller or bundle, and one call license pack instead: EDC's Hawthorne
+  // proposal sells NQ-C4000CCLX, "Add 10 CCLs" (blind test set 3 job 04, p.3; Bogen 750-00031E). A typed line stands.
+  if (!controller && nyquistAddOn(host as never) && ![...typedItems].some((item) => /^(NQ-C4000CCLX|LENSNQ4CCLX)\b/.test(item)) && ![...parts.values()].some((entry) => /^NQ-C4000CCLX$/i.test(entry.part.trim()))) {
+    const pack = systemProduct("nq-c4000cclx");
+    const amps = newNyquistAmps(host as never);
+    parts.set("bogen\u0000nq-c4000cclx", { maker: pack.maker, part: pack.model, description: `${pack.description}, for the owner's existing Nyquist system`, qty: 1, codes: new Set(amps.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(amps.map((device) => device.id)), systems: new Set<BomSystem>(["Paging"]), byOthers: false, pole: false });
   }
   const rows = [...parts.values()]
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))

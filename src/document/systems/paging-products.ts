@@ -11,6 +11,14 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "nq-c4000-b1", system: "paging", maker: "Bogen", model: "NQ-C4000-B1", description: "Nyquist C4000 Software Bundle, 3 Zones", rating: 3, source: "paging-design.md 4a" },
   { id: "nq-c4000-b2", system: "paging", maker: "Bogen", model: "NQ-C4000-B2", description: "Nyquist C4000 Software Bundle, 9 Zones", rating: 9, source: "paging-design.md 4a" },
   { id: "nq-c4000-b3", system: "paging", maker: "Bogen", model: "NQ-C4000-B3", description: "Nyquist C4000 Software Bundle, 24 Zones", rating: 24, source: "paging-design.md 4a" },
+  // Bogen's C4000 bundle sheet (750-00031E): every bundle comes with 10 concurrent call licenses, and "This license
+  // expansion pack increases the Concurrent Call License (CCL) limit of any system by 10 calls". EDC sells one on an add-on
+  // to the owner's system in place of a controller (Hawthorne, blind test set 3 job 04: proposal p.3, LENSNQ4CCLX).
+  { id: "nq-c4000cclx", system: "paging", maker: "Bogen", model: "NQ-C4000CCLX", edcPart: "LENSNQ4CCLX", aliases: ["LENSNQ4CCLX"], description: "Nyquist C4000 Concurrent Call License Expansion, adds 10 calls", source: "Bogen C4000 Software Bundles 750-00031E; Hawthorne proposal Rev 2.0 p.3" },
+  // EDC's Bluetooth music input on Hawthorne (proposal p.3: "W29-US Bluetooth Music Streaming adapter", $50) beside an NQ-P0100,
+  // whose spec sheet (750-00019) says it "is designed to bring external audio into the Nyquist system". The W29-US is Esinkin's
+  // Bluetooth 4.0 audio receiver with a 3.5 mm out, on its own AC adapter.
+  { id: "w29-us", system: "paging", maker: "Esinkin", model: "W29-US", aliases: ["W29"], description: "Bluetooth Music Streaming Adapter (3.5 mm out), into the NQ-P0100", source: "Hawthorne proposal Rev 2.0 p.3; Esinkin W29-US listing (Bluetooth 4.0, 3.5 mm jack)" },
   // EDC's Nyquist calculator (C4000 sheet, March 2025) sells these with each controller's bundle: "NQ-C4000PBXI ... PBX Integration
   // Services (Tech Support assist w/SIP, FXO, FXS integrations)" and "NQ-C4SWUP3YRB1..B4 3-Year Extended System Software Updates".
   // Eastern Regional HS buys both (blind test set 2, job 05); New Hanover (hub job 107), Lavallette (131) and Amity's quote buy the

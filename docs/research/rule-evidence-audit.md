@@ -688,3 +688,20 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | Warn when a zone's full line is longer than Bogen's chart, though its loaded feet pass? | Amity Bethany at 25 V printed Longest Run 1025 ft beside Max Allowed 460 ft with no finding (loaded feet 365). Fixes 41 judges on loaded feet, as OWNCS p.6 works its trees, and its test passes such a line with no message | Not changed: no warning. Amity is back at 70 V (2,800 ft allowed) |
 | `gear set` that asks for what is already true | Amity round 5's four `gear set ... --by others` now fail ("already reads that way"); test/gear-overrides.test.ts and test/typed-part.test.ts require that failure | Not changed |
+
+## Settled 2026-11-24 (KAL-612 fixes 48, blind test set 3 job 04, Hawthorne paging add-on)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A job that adds to the owner's Nyquist system | **New: an existing PA on V17 (or a Nyquist model) with new NQ-A amplifiers and no new head end is an add-on.** His head end is the controller; the job buys one NQ-C4000CCLX, no controller or bundle | Hawthorne proposal Rev 2.0 p.3 sells "NQ-C4000CCLX ... (Add 10 CCLs)" (LENSNQ4CCLX) and no controller; Bogen 750-00031E: each bundle holds 10 calls and the pack adds 10 "to any system" |
+| A 2U shelf in each add-on amplifier closet | **New: LENSNQ2USHELF, one a closet** | Hawthorne p.3: 2 x "Midatlantic Shelf 2U" for its two amplifier closets (YMC MDF, Pavilion IDF). Jobs with a new head end keep LENSSHELF1 |
+| Controller set-up and training on an add-on (Nightly labor) | **New: one controller set-up (C4000!E50) for each amplifier closet, one training (E54); an NQ-P0100 under Other Items is one more device (E51)** | Hawthorne p.3: 2 x "Config and Install of Nyquist System Controller" at $2,700, 4 device configs, 1 onsite training. EDC charged $350 a device and $780 training there, below the calculator's $450 and $900: Plot keeps the calculator's rates |
+| Bluetooth music input | **New: `paging music` buys an Esinkin W29-US and, with no new V17, a Bogen NQ-P0100** | Hawthorne p.3 sells W29-US with an NQ-P0100; Bogen 750-00019: the NQ-P0100 "is designed to bring external audio into the Nyquist system" |
+
+## Owner's calls (fixes 48)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A UPS for each amplifier closet on an add-on? | Hawthorne (add-on) sells no UPS for its two amplifier closets. Eastern Regional HS (blind test set 2 job 05, a new head end) buys a LENSUPS1500 for each of five amplifier closets. No other add-on with new amplifiers is on file | None on an add-on: the amplifiers plug into the owner's UPS, and the UPS load warning is off. A new head end job keeps one a closet |
+| Zone colors on the plans | Hawthorne's zone diagram colors each speaker by zone; Plot's other paging jobs (Amity, NWR7, OWNCS) print no zone colors | Off until `paging colors on`, so older sets print as before |
+| Read room names off a scanned plan | Tesseract (Apache 2.0) reads words off a picture, but it needs its language data shipped with Plot to work offline (suite rule: every app works offline) | Not yet: `job check` says which plan Sheets are scans it can't read |

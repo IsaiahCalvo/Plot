@@ -4,6 +4,8 @@ import { deviceBuilding, type HomeHost } from "../closet-homes.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { ampChannelPlan, ampOutputPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, isUnnamedZone, pagingZones, speakerTap, UNNAMED_ZONE_WORDS, unnamedZoneNumber, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
+import { pagingPlanOf } from "../paging-plan.ts";
+import { coloredName, groupRows } from "./paging-groups-rows.ts";
 import { bubbleCable, byFloorThenTag, cableCodesOf, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -115,7 +117,9 @@ export function knownFeetOf(host: SetScheduleHost, z: Zone): { readonly feet: nu
 export function zoneSchedule(host: SetScheduleHost): SetTable {
   const stations = new Set(stationScheduleDevices(host).map((device) => device.id));
   const runs = cableRunsOf(host);
-  const rows = pagingZones(host).map((z) => {
+  const plan = pagingPlanOf(host as never);
+  const all = pagingZones(host);
+  const rows = all.map((z) => {
     const longest = longestOf(host, z);
     const rating = z.amp?.rating ?? z.amp?.product?.rating;
     // A zone of network speakers only has no 70 V line: no line volts, taps or line length limit, and its cable is
@@ -141,7 +145,7 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
     return {
       deviceIds: z.speakers.map((s) => s.device.id),
       cells: [
-        z.number, z.name, ip ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
+        z.number, coloredName(plan, all, z), ip ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
         ipOnly ? "" : z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), ipOnly ? "" : fmt(z.watts), rating ? String(rating) : "",
         rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", ipOnly ? own : z.code, longest === null ? "" : String(longest), ipOnly || z.maxFt === null ? "" : String(z.maxFt), "Yes",
       ],
@@ -168,11 +172,14 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
   const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + (Number(r.cells[5]) || 0), 0)), fmt(rows.reduce((s, r) => s + (Number(r.cells[6]) || 0), 0)), "", "", "", "", "", ""];
   // Zones named by letters carry no number (Hazlet's BS, MR, CR; Kent Place): the Zone column printed empty
   // beside Name (look pass 10). With no number on any zone it is left out, as the AV list leaves out its own.
+  // Zone groups the controller pages as one (paging-plan.ts) list under the zones, out of the total (Hawthorne, blind test set 3 job 04).
+  const grouped = rows.length ? groupRows(plan, all) : [];
+  const groups = (cells: (row: { cells: string[] }) => string[]) => [{ heading: "", rows: rows.map((row) => ({ ...row, cells: cells(row) })) }, ...(grouped.length ? [{ heading: "Zone groups", rows: grouped.map((row) => ({ ...row, cells: cells(row) })) }] : [])];
   if (rows.length > 0 && rows.every((row) => !row.cells[0])) {
     const keep = (_: unknown, index: number) => index !== 0;
-    return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS.filter(keep), groups: [{ heading: "", rows: rows.map((row) => ({ ...row, cells: row.cells.filter(keep) })) }], total: total.filter(keep) };
+    return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS.filter(keep), groups: groups((row) => row.cells.filter(keep)), total: total.filter(keep) };
   }
-  return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS, groups: [{ heading: "", rows }], ...(rows.length ? { total } : {}) };
+  return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS, groups: groups((row) => row.cells), ...(rows.length ? { total } : {}) };
 }
 
 const AMP_COLUMNS: readonly SetColumn[] = [

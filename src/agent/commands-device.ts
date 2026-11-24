@@ -7,6 +7,7 @@ import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { isPagingSpeaker, speakerTap } from "../document/systems/paging-zones.ts";
 import { isExistingCable, type CableType } from "../document/cable-types.ts";
 import { addedSwitches } from "../document/land-all.ts";
 import { homeClosetOf } from "../document/links/index.ts";
@@ -28,7 +29,7 @@ import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
-import { keepsTypicalTap, newSpeakerTap, speakerRoomCode } from "../document/paging-speaker-default.ts";
+import { keepsTypicalTap, newSpeakerTap, speakerRoomCode, zoneVoltageTap } from "../document/paging-speaker-default.ts";
 import { poeStationCable } from "../document/poe-station-cable.ts";
 import { isMasterStation, masterStationCode } from "../document/master-station-cable.ts";
 import { defaultCeiling, isSchoolJob } from "../document/paging-speaker-default.ts";
@@ -376,7 +377,7 @@ export function addOneSteps(root: string, given: Args): Step[] {
       const code = made && flag(args, "cable") === undefined ? poeStationCable(next, made) : null;
       // A new indoor speaker on a zone takes EDC's 25 V tap (2 W, 4 W in a cafeteria) unless he typed one (OWNCS p.7).
       // Not one typed with a LENS stock number (LENSSPKR2): it keeps its Typical's 70 V tap (Amity, blind test 04).
-      const tap = made && flag(args, "tap") === undefined && !keepsTypicalTap(flag(args, "model")) ? newSpeakerTap(next, made, isWork) : null;
+      const tap = made && flag(args, "tap") === undefined && !keepsTypicalTap(flag(args, "model")) ? newSpeakerTap(next, made, isWork) ?? lineTap(next, made) : null;
       return [
         ...(made && code ? [{ type: "setDeviceLinkText", deviceId: made.id, field: "cable", text: code } as PlotAction] : []),
         ...(made && tap ? [{ type: "editScheduleField", deviceId: made.id, field: "tap", value: tap } as PlotAction] : []),
@@ -392,6 +393,12 @@ export function addOneSteps(root: string, given: Args): Step[] {
 function withStrobeTypicals(root: string, steps: Step[]): Step[] {
   let had = new Set<string>();
   return [(doc) => ((had = new Set(doc.devices.map((d) => d.id))), []), ...steps, newStrobeTypicalStep(root, () => had)];
+}
+
+/** A new speaker or horn on a zone already at 25 V takes its Typical's watts at 25 V (Hawthorne, blind test set 3 job 04 bug 5). */
+function lineTap(doc: PlotDocument, device: PlotDocument["devices"][number]): string | null {
+  if (!isPagingSpeaker(doc as never, device)) return null;
+  return zoneVoltageTap(doc, device, isWork, speakerTap(doc as never, device).watts);
 }
 
 /** A Model typed on the row, like LENSSPKR2: the speaker the sale named, which a room or ceiling rule does not change. */
