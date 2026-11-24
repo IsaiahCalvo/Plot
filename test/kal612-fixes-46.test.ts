@@ -113,6 +113,18 @@ describe("the gateway chain follows the drawn route and can split over two reade
     expect(busOf(pinned)).toEqual(["GW-1-02@1.1", "GW-1-03@1.2", "GW-1-01@2.1"]);
   });
 
+  it("prints one panel note for each bus, naming its reader port", async () => {
+    const { panelNotes } = await import("../src/document/panel-layout/notes.ts");
+    const doc = route(plain, [[1, 1], [13, 1]]);
+    const far = doc.devices.find((d) => d.name === "GW-1-01")!;
+    const build = panelJob(applyAction({ document: doc, action: { type: "setPanelPort", doorId: far.id, board: "A", port: 2 } as never }) as never).builds[0]!;
+    const notes = panelNotes(build).filter((n) => /wireless lock gateways/.test(n));
+    expect(notes.map((n) => n.replace(/ Each takes.*$/, ""))).toEqual([
+      "The wireless lock gateways (GW-1-02, GW-1-03) share one RS-485 bus on board A's Reader 1, chained in that order, each at its own address.",
+      "The wireless lock gateways (GW-1-01) share one RS-485 bus on board A's Reader 2, chained in that order, each at its own address.",
+    ]);
+  });
+
   it("warns past eight gateways on one Mercury reader port and names the other port", async () => {
     const { checkPanel } = await import("../src/document/panel-layout/check.ts");
     const doc = pimJob({ gateways: Array.from({ length: 9 }, (_, i) => ({ at: [2 + i * 1.5, 4] as Spot, locks: 1 })) });
