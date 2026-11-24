@@ -32,15 +32,19 @@ export type LaborRate = {
 export type LaborTable = { readonly crews: readonly LaborCrew[]; readonly rates: readonly LaborRate[] };
 
 const AC = "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc";
+const AC2 = "EDC Access Control Calculator V2.1.3 (OWNCS, 09/16/2026), Labor Calculator";
 const IPRO = "EDC i-PRO Video Surveillance Calculator 3.4 (Drinq Linq), CORP PRICE";
 const VK = "EDC Verkada Calculator 3.7 (Lehmann School), Labor Calculator";
 const NQ = "EDC Nyquist Calculator (Eastern Regional, March 2025), C4000";
 const LENS = "EDC LENS Quote Tool PAGING 1.6 (Eastern Regional), LENS Paging Calculator";
 
 export const LABOR_CREWS: readonly LaborCrew[] = [
-  { id: "ac-door", name: "Field tech or locksmith (doors)", dollarsPerHour: 175, source: `${AC}!B17` },
-  { id: "ac-wiring", name: "Wiring tech", dollarsPerHour: 150, source: `${AC}!B18` },
-  { id: "ac-head", name: "Access control field tech (head end)", dollarsPerHour: 150, source: `${AC}!B40` },
+  // V2.1.3, EDC's newest access calculator, and Beaufort's quote tool (06/15/2026) agree on $300, $180 and $250;
+  // OneKey's V1.4 (07/01/25) had $175, $150 and $150 (rule-evidence-audit.md, "Access control crew rates").
+  { id: "ac-door", name: "Field tech or locksmith (doors)", dollarsPerHour: 300, source: `${AC2}!B17 (Labor Database RATE.DOOR_TECH)` },
+  { id: "ac-wiring", name: "Wiring tech", dollarsPerHour: 180, source: `${AC2}!B18 (Labor Database RATE.WIRING)` },
+  { id: "ac-head", name: "Access control field tech (head end)", dollarsPerHour: 250, source: `${AC2}!B40 (Labor Database RATE.HEADEND)` },
+  { id: "ac-training", name: "Access control training", dollarsPerHour: 150, source: `${AC2}!B47 ($900 a half day of 6 hours, C35)` },
   { id: "ipro", name: "i-PRO install crew", dollarsPerHour: 150, source: `${IPRO}!E2` },
   { id: "vk-install", name: "Verkada install and set-up crew", dollarsPerHour: 225, source: `${VK}!I17:I19` },
   { id: "vk-cable", name: "Verkada cabling crew", dollarsPerHour: 160, source: `${VK}!I20` },
@@ -64,11 +68,15 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ac.side.exterior", "Access Control", "Door: exterior", "door", h(0.5, "ac-door"), `${AC}!C6`),
   r("ac.side.interior", "Access Control", "Door: interior", "door", h(0.25, "ac-door"), `${AC}!C6`),
   r("ac.side.monitor", "Access Control", "Door: monitor only", "door", h(0.25, "ac-door"), `${AC}!C6`),
+  r("ac.side.marked", "Access Control", "Door: marked exit", "door", h(0.75, "ac-door"), `${AC2}!B6 (DOOR_CAT.MARKED_EXIT)`),
   r("ac.lock.recessed", "Access Control", "Lock: recessed strike", "door", h(3, "ac-door"), `${AC}!C7`),
   r("ac.lock.rim", "Access Control", "Lock: rim surface strike", "door", h(2, "ac-door"), `${AC}!C7`),
   r("ac.lock.maglock", "Access Control", "Lock: maglock", "door", h(2.5, "ac-door"), `${AC}!C7`),
   r("ac.lock.exit", "Access Control", "Lock: electrified exit device", "door", h(5, "ac-door"), `${AC}!C7`),
   r("ac.lock.mortise", "Access Control", "Lock: electrified mortise lock or handle", "door", h(2, "ac-door"), `${AC}!C7`),
+  r("ac.lock.handle", "Access Control", "Lock: electrified handle (lever)", "door", h(2, "ac-door"), `${AC2}!F7 (LOCK.EL_HANDLE)`),
+  r("ac.leaf.pair", "Access Control", "Second leaf of a pair: electrified exit device", "leaf", h(5, "ac-door"), `${AC2}!J14 (M25 x LOCK.EL_EXIT)`),
+  r("ac.elevator.field", "Access Control", "Elevator reader, field work", "elevator", h(5.5, "ac-door"), `${AC2}!M26 (into J14)`),
   r("ac.lock.wireless", "Access Control", "Lock: wireless", "door", h(0.75, "ac-door"), `${AC}!C7`),
   r("ac.wire.new", "Access Control", "New door wiring", "door", h(2, "ac-wiring"), `${AC}!C8`),
   r("ac.wire.normal", "Access Control", "Wiring distance: 25 to 100 ft", "door", h(0.5, "ac-wiring"), `${AC}!C9`),
@@ -79,13 +87,20 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ac.closet", "Access Control", "Access control closet", "closet", h(1.75, "ac-head"), `${AC}!C25`),
   r("ac.board.ac12", "Access Control", "Controller, Verkada AC12", "controller", h(1, "ac-head"), `${AC}!C26`),
   r("ac.board.ac42", "Access Control", "Controller, Verkada AC42", "controller", h(1.5, "ac-head"), `${AC}!C27`),
+  r("ac.board.ac43", "Access Control", "Controller, Verkada AC43 (4 doors)", "controller", h(1.5, "ac-head"), `${AC2}!C27 (HEADEND.TROVE_4DOOR, Verkada)`),
   r("ac.board.ac62", "Access Control", "Controller, Verkada AC62", "controller", h(3.75, "ac-head"), `${AC}!C29`),
   r("ac.board.mercury0", "Access Control", "Controller, Mercury 1501 or 1502", "controller", h(1.5, "ac-head"), `${AC}!C26 (i-Pro)`),
   r("ac.board.mercury1", "Access Control", "Controller, Mercury 1502 with 1 sub board", "controller", h(3, "ac-head"), `${AC}!C27 (i-Pro)`),
   r("ac.board.mercury3", "Access Control", "Controller, Mercury 1502 with up to 3 sub boards", "controller", h(4.5, "ac-head"), `${AC}!C28 (i-Pro)`),
   r("ac.board.mercury7", "Access Control", "Controller, Mercury 1502 with up to 7 sub boards", "controller", h(6.5, "ac-head"), `${AC}!C29 (i-Pro)`),
+  r("ac.board.io", "Access Control", "I/O board", "board", h(2, "ac-head"), `${AC2}!C31 (HEADEND.IO_BOARD)`),
   r("ac.board.run", "Access Control", "CAT 6 run to a controller", "cable run", h(1.5, "ac-wiring"), `${AC}!C34, priced at B18 (B43)`),
-  r("ac.training", "Access Control", "Training, half day", "site", h(6, "ac-head"), `${AC}!C35 ($900, B47)`),
+  r("ac.wire.shielded", "Access Control", "Shielded run to a sub board closet (RS-485)", "cable run", h(2, "ac-wiring"), `${AC2}!C33 (WIRING.SHIELDED)`),
+  r("ac.intercom.run", "Access Control", "CAT 6A run to an intercom or master station", "cable run", h(1.5, "ac-wiring"), `${AC2}!C34 (WIRING.CAT6_CTRL)`),
+  r("ac.intercom.mount", "Access Control", "Intercom master station, mount", "job", h(2, "ac-head"), `${AC2}!M28 (into B37)`),
+  r("ac.intercom.setup", "Access Control", "Intercom, set up and test", "job", h(2, "ac-head"), `${AC2}!M29 (priced at B40 in B45)`),
+  r("ac.elevator.setup", "Access Control", "Elevator, set up and test", "elevator", h(8, "ac-head"), `${AC2}!M27 (priced at B40 in B45)`),
+  r("ac.training", "Access Control", "Training, half day", "site", h(6, "ac-training"), `${AC}!C35 ($900, B47)`),
   r("ac.setup.verkada.door", "Access Control", "System set-up, Verkada", "door", usd(112.5), `${AC}!B45`),
   r("ac.setup.verkada.sensor", "Access Control", "System set-up, Verkada", "monitor-only door", usd(75), `${AC}!B45`),
   r("ac.setup.verkada.job", "Access Control", "System set-up, Verkada", "job", usd(375), `${AC}!B45`),

@@ -1,4 +1,5 @@
 import { LAYER_PLAN_FURNITURE } from "./layers.ts";
+import { isHandhole } from "./site-work.ts";
 import { printsLayer } from "./layer-print.ts";
 import { deviceField } from "./device.ts";
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString, decodePDFRawStream } from "pdf-lib";
@@ -14,6 +15,7 @@ import { cableRunsOf, EXISTING_NOT_MEASURED } from "./set-schedules/cable.ts";
 import { TIE_IN_PATHWAY } from "./systems/paging-tie-in.ts";
 import { isWork } from "./device-status.ts";
 import { isHeadEnd } from "./closet-homes.ts";
+import { titleLinePools } from "./issue-better.ts";
 import { doorOfHardware } from "./door-schedule.ts";
 import { allSheets, drawingNumber, setSheets, SET_WIDE_TITLE_FIELDS } from "./sheet.ts";
 import { aimOptics, deviceViewCone } from "./view-cone-resolve.ts";
@@ -117,7 +119,8 @@ function tagChecks(document: PlotDocument, pages: readonly PageWords[], titles: 
     // Head-end gear is a labelled box on its plan with no bubble (tag ruling, Nov 3): its tag is in the schedules only.
     if (!isHeadEnd(document, device) && !pageHolds(pages[own], device.name)) notOnPlan.push(device.name);
     // An Existing Device is shown on its plan and kept off every schedule (device-status.ts), so its plan is its only page.
-    if (isWork(device) && !pages.some((page, index) => index !== own && pageHolds(page, device.name))) onNoOtherPage.push(device.name);
+    // The GC's hand-hole is the GC's to buy: its plan and the Legend's Site Work count are its only pages (site-work.ts).
+    if (isWork(device) && !isHandhole(document.stencil, device) && !pages.some((page, index) => index !== own && pageHolds(page, device.name))) onNoOtherPage.push(device.name);
   }
   return { devices: placed.length, notOnPlan, onNoOtherPage };
 }
@@ -129,7 +132,8 @@ export const SPOT_BY_OWNER = /\bby (the )?(owner|district|customer|client|others
 function countChecks(document: PlotDocument): SetCheck["counts"] {
   const setIds = new Set(setSheets(document).map((sheet) => sheet.id));
   const furniture = new Set(document.stencil.blocks.filter((block) => block.categoryId === "furniture").map((block) => block.id));
-  const real = document.devices.filter((device) => !furniture.has(device.blockId));
+  // A hand-hole is the GC's, not EDC's to count or buy: the Legend's Site Work lists it (site-work.ts).
+  const real = document.devices.filter((device) => !furniture.has(device.blockId) && !isHandhole(document.stencil, device));
   const onPlans = real.filter((device) => device.placement.kind === "placed" && setIds.has(device.placement.sheetId));
   const counted = new Set(bomSchedule(document).groups.flatMap((group) => group.rows.flatMap((row) => row.deviceIds ?? [])));
   const shown = new Set(onPlans.map((device) => device.id));
@@ -261,9 +265,10 @@ export async function checkIssuedSet(bytes: Uint8Array, document?: PlotDocument)
   const titleLines: { field: string; values: string[] }[] = [];
   if (document) {
     for (const field of [...SET_WIDE_TITLE_FIELDS, "projectName"] as const) {
-      const sheets = allSheets(document).filter((sheet) => !((field === "site" || field === "address") && sheet.ownSite));
-      const values = [...new Set(sheets.map((sheet) => sheet.titleBlock[field].trim()))];
-      if (values.length > 1) titleLines.push({ field, values });
+      for (const sheets of titleLinePools(allSheets(document), field)) {
+        const values = [...new Set(sheets.map((sheet) => sheet.titleBlock[field].trim()))];
+        if (values.length > 1) titleLines.push({ field, values });
+      }
     }
   }
   return {

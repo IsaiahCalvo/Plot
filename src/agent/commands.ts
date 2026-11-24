@@ -17,6 +17,7 @@ import { TABLE_COMMANDS } from "./commands-table.ts";
 import { FRONT_COMMANDS } from "./commands-front.ts";
 import { PANEL_COMMANDS } from "./commands-panel.ts";
 import { PANEL_HAND_COMMANDS } from "./commands-panel-hand.ts";
+import { PANEL_DOOR_COMMANDS } from "./commands-panel-door.ts";
 import { BLOCK_COMMANDS } from "./commands-block.ts";
 import { PLAN_COMMANDS } from "./commands-plan.ts";
 import { PLAN_LAYERS_COMMANDS } from "./commands-plan-layers.ts";
@@ -78,6 +79,7 @@ export const COMMANDS: readonly Command[] = [
   ...FRONT_COMMANDS,
   ...PANEL_COMMANDS,
   ...PANEL_HAND_COMMANDS,
+  ...PANEL_DOOR_COMMANDS,
   ...BLOCK_COMMANDS,
   ...RANGE_COMMANDS,
   ...PART_SPOT_COMMANDS,

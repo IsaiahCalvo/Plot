@@ -25,6 +25,7 @@ import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
+import { speakerRoomCode } from "../document/paging-speaker-default.ts";
 import { findTypical, nextTypicalNumber, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
@@ -145,7 +146,7 @@ export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: s
   return hit ? typicalCode(hit) : text;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone; an amplifier lists its channels' zones split by commas, and a zone name that holds a comma goes in quotes), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --oldModel "Analog dome" (the unit a Replace Device takes off; an analog or coax one gets new cable, never --reuse-cable), --kept "lock, contact, rex" (what of an access control door stays on a retrofit: reader, lock, contact, REX, all or none; kept parts are not bought; device status --keep sets it with the cable), --spot assumed|unknown (a spot nobody has confirmed: the plan prints a ? by the symbol and the Pending RFI Log lists it; blank or known clears it), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again; TBD when nobody knows the length yet: the Length cell prints TBD and Issue says so once), --extender yes (a PoE extender midway on a long CAT6 run: the run may go 590 ft and the BOM buys a TRENDnet TPE-P521ES), --lockPower "at door" (a supply at the door powers this door's lock, as a TD53 strike on a local supply: Plot gives it no panel lock output and its power run is a few feet at the door; blank goes back to the panel's lock supply), --link sure-fi (a door that reaches its panel over a Sure-Fi wireless reader link: its cables stop at the Sure-Fi Remote Interface at the door, the riser draws it across a wireless link, and the BOM buys one Access Pro kit; blank is wired), --leaves 2 (a pair of doors on a single-door Typical: each Typical row marked one per leaf buys twice; blank is one door), --alarmDelay "Entry/Exit Delay" (an alarm contact or motion's zone type for the Intrusion Zone Schedule: Instant, Entry/Exit Delay, Exit Only, Interior Follower, 24 Hour), --reach cable|cell|wifi (how it reaches the network: the owner's LAN, an LTE modem straight to the cloud, or its own Wi-Fi gateway at the Device such as a Verkada GW31-E on a pole, which homes it to no closet and pulls no cable; blank follows the model, and the System Diagram draws a cell Device under a cell cloud and a Wi-Fi Device on a dashed wireless link; a Device that reaches its closet over a point-to-point link already drawn between buildings takes --switch with the radio at its own building, like --switch PTP-1-02: its cable runs to that radio and measures there), --channel24 1 --channel5 36 --channel6 37 --txPower "14 dBm" --antenna "Omni, down" (a Wi-Fi access point's radio plan from a predictive survey: its channel on each band, transmit power and antenna or aim; the Wi-Fi Schedule prints them once any access point has one), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library; library:V2 takes the library's V2 even when the job has its own V2), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone; an amplifier lists its channels' zones split by commas, and a zone name that holds a comma goes in quotes), --tap "2 W @ 25 V" (a paging speaker's tap and line voltage: the speaker detail, the AV and Paging Schedule and closet amps follow it; blank takes the Typical's, 1 W @ 70 V), --fireRelease, --surface, --ceilingType (a new SPK in a lay-in grid ceiling, like --ceilingType "2x2 grid", takes V20, EDC's 2x2 drop-in; one whose --location says stair takes V22, the angled wall speaker), --wallType, --exitSupply, --closet "IDF 1"|none (runs to no closet)|floor (back to the floor rule), --tag, --oldTag (its tag on the drawings you rebuilt from, kept for find and printed nowhere), --oldModel "Analog dome" (the unit a Replace Device takes off; an analog or coax one gets new cable, never --reuse-cable), --kept "lock, contact, rex" (what of an access control door stays on a retrofit: reader, lock, contact, REX, all or none; kept parts are not bought; device status --keep sets it with the cable), --spot assumed|unknown (a spot nobody has confirmed: the plan prints a ? by the symbol and the Pending RFI Log lists it; blank or known clears it), --lockModel "HES 9400-630" (this door's lock when it differs from its Typical's; the BOM buys it), --cableLength 85 (a cable length in feet typed by hand, for a Sheet with no scale to measure on; it wins over Plot's own length, blank measures again; TBD when nobody knows the length yet: the Length cell prints TBD and Issue says so once), --extender yes (a PoE extender midway on a long CAT6 run: the run may go 590 ft and the BOM buys a TRENDnet TPE-P521ES), --lockPower "at door" (a supply at the door powers this door's lock, as a TD53 strike on a local supply: Plot gives it no panel lock output and its power run is a few feet at the door; blank goes back to the panel's lock supply), --link sure-fi (a door that reaches its panel over a Sure-Fi wireless reader link: its cables stop at the Sure-Fi Remote Interface at the door, the riser draws it across a wireless link, and the BOM buys one Access Pro kit; blank is wired), --leaves 2 (a pair of doors on a single-door Typical: each Typical row marked one per leaf buys twice; blank is one door), --alarmDelay "Entry/Exit Delay" (an alarm contact or motion's zone type for the Intrusion Zone Schedule: Instant, Entry/Exit Delay, Exit Only, Interior Follower, 24 Hour), --reach cable|cell|wifi (how it reaches the network: the owner's LAN, an LTE modem straight to the cloud, or its own Wi-Fi gateway at the Device such as a Verkada GW31-E on a pole, which homes it to no closet and pulls no cable; blank follows the model, and the System Diagram draws a cell Device under a cell cloud and a Wi-Fi Device on a dashed wireless link; a Device that reaches its closet over a point-to-point link already drawn between buildings takes --switch with the radio at its own building, like --switch PTP-1-02: its cable runs to that radio and measures there), --channel24 1 --channel5 36 --channel6 37 --txPower "14 dBm" --antenna "Omni, down" (a Wi-Fi access point's radio plan from a predictive survey: its channel on each band, transmit power and antenna or aim; the Wi-Fi Schedule prints them once any access point has one), --recordKbps 7068 --fps 10 --motion 40 --recordDays 30 (what a recorder camera records at, for the Storage and Bandwidth table; blank takes 10 FPS, 100 %, 30 days and the 4K/5M rate), --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library; library:V2 takes the library's V2 even when the job has its own V2), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 /** Why --reuse-cable left these Devices on new cable: their old camera ran on coax. */
 export function analogCableNote(tags: readonly string[]): string {
@@ -190,7 +191,7 @@ function isDoorDevice(doc: PlotDocument, device: Device): boolean {
  * The Devices one word of \`device status\` names: a tag, or \`all\` or a Sheet (B01) for every access control door in the
  * job or on that Sheet, so a whole retrofit is one command (KAL-693: Lopatcong MS keeps every door's lock and cable).
  */
-function statusRefIds(doc: PlotDocument, ref: string): string[] {
+export function statusRefIds(doc: PlotDocument, ref: string): string[] {
   if (/^all$/i.test(ref.trim()) && !doc.devices.some((device) => device.name.toLowerCase() === "all")) return doc.devices.filter((device) => isDoorDevice(doc, device)).map((device) => device.id);
   try {
     return [findDeviceRef(doc, ref).id];
@@ -231,7 +232,7 @@ function baseCableOf(doc: PlotDocument, type: CableType): CableType {
  * `device status ... --keep lock,contact` (no cable): each Device's reused twins go back to the new cable they were made
  * from (A1X to A1), so dropping cable from --keep buys new cable again, as --keep none does.
  */
-function newCableActions(doc: PlotDocument, ids: readonly string[]): PlotAction[] {
+export function newCableActions(doc: PlotDocument, ids: readonly string[]): PlotAction[] {
   const out: PlotAction[] = [];
   for (const id of ids) {
     const device = doc.devices.find((one) => one.id === id)!;
@@ -255,7 +256,7 @@ function newCableActions(doc: PlotDocument, ids: readonly string[]): PlotAction[
  * once from A1's words), so a forklift swap on the old wire is one command, not a hand Cable Type and --cable on every
  * Device (Greenwich Twp, hub job 150 gap 5).
  */
-function reuseCableActions(doc: PlotDocument, ids: readonly string[], keptText?: string): PlotAction[] {
+export function reuseCableActions(doc: PlotDocument, ids: readonly string[], keptText?: string): PlotAction[] {
   const out: PlotAction[] = [];
   // An existing twin back to the cable it was made from (D1X to D1), so a second --keep starts over from the new cable.
   const baseOf = (type: CableType): CableType => baseCableOf(doc, type);
@@ -323,7 +324,7 @@ function printedDoorArgs(document: PlotDocument, args: Args): Args {
 }
 
 /** One `device add` row as steps that read the job as it stands then, so a batch's rows see each other. */
-function addOneSteps(root: string, given: Args): Step[] {
+export function addOneSteps(root: string, given: Args): Step[] {
   let before = new Set<string>();
   let args = given;
   return [
@@ -334,7 +335,8 @@ function addOneSteps(root: string, given: Args): Step[] {
       args = poeKeypadArgs([typical], given);
       // An outdoor-rated camera whose Location reads indoors takes its maker's indoor mount (KAL-695, Del Campo).
       const named = flag(args, "block") === undefined ? undefined : (() => { try { return findBlockRef(doc, flag(args, "block")!); } catch { return undefined; } })();
-      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, flag(args, "location") ?? "") : null;
+      // A speaker in a lay-in grid ceiling or a stair takes the speaker EDC draws there (OWNCS, blind test 2 job 08).
+      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, flag(args, "location") ?? "") ?? speakerRoomCode(named, doc.typicals, flag(args, "location") ?? "", flag(args, "ceilingType") ?? "") : null;
       if (twin) {
         const flags = new Map(args.flags);
         flags.set("typical", [`library:${twin}`]);

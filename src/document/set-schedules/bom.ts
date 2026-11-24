@@ -1,4 +1,5 @@
 import { chainNoun } from "./device-chain.ts";
+import { buysSecurityRelay } from "../security-relay-printed.ts";
 import { BELL_CONTROLLER_WORDS, isBellController } from "../systems/bell-controller.ts";
 import { deviceSite } from "../closet-homes.ts";
 import { rs485Links } from "../riser/riser-rs485.ts";
@@ -108,8 +109,13 @@ function tbd(value: string, byOthers: boolean): string {
 }
 
 function counted(host: SetScheduleHost): Device[] {
-  // Existing and demolished Devices are not EDC's to buy or pull cable to (device-status.ts).
-  return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isWork(device));
+  // Existing and demolished Devices are not EDC's to buy or pull cable to (device-status.ts). Nor is the GC's hand-hole
+  // (site-work.ts): EDC's Hillsdale calculator buys none, the GC puts it in (blind test set 2 job 06).
+  return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isWork(device) && !isGcHandhole(host, device));
+}
+
+function isGcHandhole(host: SetScheduleHost, device: Device): boolean {
+  return blockOf(host, device)?.figure === "handhole";
 }
 
 /**
@@ -591,7 +597,8 @@ function ownersAccessory(device: Device, part: TypicalPart, lead: TypicalPart | 
 
 /** A Nyquist phone on the plan (NQ-T1000, sold as LENSNQPHONB, or NQ-T1100), by its Model or its Typical's lead part. */
 function isNyquistPhone(host: SetScheduleHost, device: Device): boolean {
-  const phone = (product: SystemProduct): boolean => product.id === "nq-t1000" || product.id === "nq-t1100";
+  // The NQ-ZPMS-G2 gooseneck mic is the office's paging station too: EDC's OWNCS design draws it with no admin phone (job 08, p.7).
+  const phone = (product: SystemProduct): boolean => product.id === "nq-t1000" || product.id === "nq-t1100" || product.id === "nq-zpms-g2";
   if (productNamedIn(deviceField(device, "model"), phone)) return true;
   const typical = typicalOf(host, device);
   const lead = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1)) : undefined;
@@ -791,7 +798,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     return !/\bconduit\b/i.test(words) && !/(^|[^-\w])flush\b/i.test(words);
   };
   const extras = [
-    { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => typicalOf(host, device)?.kind === "door" && !keys(device, /^ACC-IOX/i) && !doorHasNoLock(device)) },
+    // The detail draws the same relay in the door's box (security-relay-printed.ts), so it and this row agree.
+    { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => buysSecurityRelay(host as never, device)) },
     { part: "ACC-INT-HOOD-1", words: "TD53/TD63 Rain Hood", users: talk.filter((device) => /^TD[56]3\b/.test(intercomOf(device)!) && weather(device) && !keys(device, /^ACC-INT-HOOD/i)) },
     // The TD33's angle mount, one each, on the mullion beside the door (Pinelands, hub job 161 gap 3; Paterson 164 gap 4:
     // EDC's calcs buy one per TD33). Verkada sells it as ACC-INT-ANGLE-4, "TD33 Angle Mount".
@@ -1403,16 +1411,23 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // 04, PAGING Bethany p3; KAL-694), as Lavallette's 2024 drawing lists the T1000 and no desk mic (hub job 131 note 9).
     const sites = nyquistHeads.length > 1;
     const phoneAt = new Set(host.devices.filter((d) => isWork(d) && isNyquistPhone(host, d)).map((d) => deviceSite(host, d)));
+    // An analog backup path (`closet backup`, a TPU250 on the wall) keeps the DDU250 as its own mic beside a placed phone:
+    // EDC's OWNCS design draws the NQ-T1000's place with a DDU250 on its own 10 ft lead to the backup relays (blind test
+    // set 2, job 08, Nyquist PA p.6 and p.7), as the RFP asks for "an analog microphone or equivalent independent failover path".
+    const backupClosets = new Set(wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => [...g.wall, ...(g.rack?.items ?? [])].some((box) => box.id === "TPU250")).map((g) => g.closet.key));
     for (const head of nyquistHeads) {
-      if (phoneAt.has(deviceSite(host, head))) continue;
+      const phoneHere = phoneAt.has(deviceSite(host, head));
+      const headCloset = homeClosetOf(host as never, head)?.closet.id;
+      const backup = headCloset !== undefined && backupClosets.has(headCloset) || (!sites && backupClosets.size > 0);
+      if (phoneHere && !backup) continue;
       const office = sites && deviceSite(host, head) ? `Office at ${deviceSite(host, head)}` : "Office";
       // The desk mic plugs into the NQ-P0100, which an all-IP job does not buy (Newmark, hub job 142 gap 1).
       // A head end on the owner's network with the job's IP speakers pages from its admin phones: Eastern Regional HS's
       // calculator buys no DDU250 (blind test set 2, job 05; paging-owner-gear.ts).
-      if (!/\bDDU ?250\b/i.test(typedWords) && !allIpPaging(host as never) && !nyquistOnOwnersNetwork(host as never, head)) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, `${office}, with ${head.name}`, head.id, "Paging");
+      if (!/\bDDU ?250\b/i.test(typedWords) && (backup || (!allIpPaging(host as never) && !nyquistOnOwnersNetwork(host as never, head)))) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, backup ? `${office}, the analog backup mic, with ${head.name}` : `${office}, with ${head.name}`, head.id, "Paging");
       // With or without call-in stations: Linwood (hub job 112) and Rumson (job 145 gap 6), both head end swaps on existing
       // wiring with no stations, buy the admin phone too.
-      if (!/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, stations.length > 0 ? `${office}, answers the call-in stations` : `${office}, pages and answers calls`, head.id, "Paging");
+      if (!phoneHere && !/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, stations.length > 0 ? `${office}, answers the call-in stations` : `${office}, pages and answers calls`, head.id, "Paging");
     }
     // Each amplifier closet takes its own admin phone and 1500 VA UPS, as the head end's closet does: Eastern Regional HS's
     // calculator buys five NQ-T1100 and five LENSUPS1500 for five amplifier closets (blind test set 2, job 05). A UPS he
@@ -1598,7 +1613,8 @@ function leftOutWords(host: SetScheduleHost, riding: ReadonlySet<string>): strin
   const existing = rest.filter((device) => isExisting(device) && !isWork(device)).length;
   const future = rest.filter(isFuture).length;
   const moved = rest.filter((device) => isWork(device) && statusOf(device) === "relocate").length;
-  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : ""].filter(Boolean);
+  const gc = rest.filter((device) => isWork(device) && isGcHandhole(host, device)).length;
+  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : "", gc ? `${gc} hand-hole${gc === 1 ? "" : "s"} by the GC` : ""].filter(Boolean);
   return parts.length ? `New work only. The plans and Legend also show ${parts.join(", ")}` : "";
 }
 

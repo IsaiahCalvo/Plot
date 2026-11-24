@@ -228,7 +228,7 @@ export function allCommands(): Command[] {
     panel("closets", "Closets and riser", "network", keyText("pane-6"), "backbone fiber rack land all send to closet mdf idf building campus"),
     panel("links", "Links", "route", keyText("pane-7")),
     panel("notes", "Keynotes", "notes", keyText("pane-8"), "notes markers"),
-    panel("markups", "Markups", "list", keyText("pane-9")),
+    panel("markups", "Annotations", "annotations", keyText("pane-9")),
     panel("history", "History", "history"),
     // Keeps the old "zoom:Fit sheet" id; "sheet" still finds it.
     { ...zoom("Fit page", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")), id: "zoom:Fit sheet", words: "zoom view sheet" },

@@ -58,6 +58,8 @@ export type RackInput = {
    * Watchung Hills' ten IDFs on a paging-only head-end swap). New fiber still ends on EDC's fiber enclosure.
    */
   readonly ownersPanels?: boolean;
+  /** Cameras in the closet that need 802.3bt (PoE++) and would each take an injector on a PoE+ switch (poe-injectors.ts). */
+  readonly poePlusPlus?: number;
   /** His rack pick for the closet; missing is auto. */
   readonly choice?: RackChoice;
   /** His switch maker for the closet; missing is HPE Aruba. */
@@ -73,6 +75,19 @@ export type RackInput = {
   /** The closet's place among the closets on its floor, from 1: MDF's rack RACK-1-01, the IDF's RACK-1-02 (bughunt 21). */
   readonly rackNumber?: number;
 };
+
+/**
+ * The fewest 802.3bt cameras that make a closet's one switch the PoE++ JL809A (600 W, eight Class 6 ports), so no
+ * injectors hang (blind test set 2, job 06 gap 4). EDC buys the JL809A where several PoE++ cameras home: Hillsdale's
+ * Verkada calculator 3.7 (12 CH52-E and a CP52-E, one switch, no injector), Ladacin (hub job 74 gap 2: four CH63-E and a
+ * CP63-E). A closet of four drops or fewer keeps the 8-port JL681A and an injector a camera, as Haven at Davidson's
+ * calculator buys (hub job 119: JL681A x4, ACC-POE-60WHS-NA x3). EDC's own Aruba network only: the owner's switch is theirs.
+ */
+export const POE_PLUS_PLUS_SWITCH_MIN = 4;
+
+function poePlusPlusCloset(input: RackInput, total: number): boolean {
+  return !input.byOthers && (input.switchMaker ?? "aruba") === "aruba" && total > 4 && (input.poePlusPlus ?? 0) >= POE_PLUS_PLUS_SWITCH_MIN;
+}
 
 export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string };
 
@@ -139,7 +154,7 @@ export function rackFor(input: RackInput): RackOut | null {
   for (let s = 0; s < needed; s += 1) {
     const plan = input.switches[s];
     const lands = all.slice(s * perSwitch, (s + 1) * perSwitch).map((d, k) => landing(d, "", d.typedSwitch ?? `Port ${k + 1}`));
-    switches.push(make(owners(switchFor(input.switchMaker, lands.length), `sw${s + 1}`), `sw${s + 1}`, plan?.name ?? input.switchNames?.[s - input.switches.length] ?? (s === 0 && input.firstSwitchName ? input.firstSwitchName : `SW-${s + 1}`), others, lands, plan?.id));
+    switches.push(make(owners(needed === 1 && poePlusPlusCloset(input, total) ? GEAR.SW48BT! : switchFor(input.switchMaker, lands.length), `sw${s + 1}`), `sw${s + 1}`, plan?.name ?? input.switchNames?.[s - input.switches.length] ?? (s === 0 && input.firstSwitchName ? input.firstSwitchName : `SW-${s + 1}`), others, lands, plan?.id));
   }
   // A small site (four drops or fewer on one 8-port switch, no fiber or recorder) takes the switch and its patch panel
   // on a 4-space wall mount: no cable manager, PDU or UPS (Lebanon Library, hub job 155 gap 1: EDC's calc buys only the

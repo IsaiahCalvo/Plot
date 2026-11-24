@@ -29,7 +29,12 @@ const MOUNTING = "Refer to camera mounting instructions for additional informati
  * NetWaySP4BTWPX (N13). A short copper pole keeps outdoor CAT6 into a NEMA
  * box with a surge protector (N12, Q3, S1).
  */
-export const SHORT_COPPER_POLE = "Copper run of 295 ft or less: outdoor CAT6 into the NEMA box with its surge protector. Fiber, or a longer run, gets the NetWay pole switch (Type N13).";
+/**
+ * A longer copper run (blind test set 2, job 06): EDC ran every Hillsdale pole camera home to one switch on Paige's
+ * GameChanger direct-burial CAT6, which carries PoE to 656 ft (A8, cable-types.ts), not fiber and a pole switch. The
+ * NetWay keeps fiber and runs past that. Owner's call logged in docs/research/rule-evidence-audit.md (fixes 35).
+ */
+export const SHORT_COPPER_POLE = "Copper run of 295 ft or less: outdoor CAT6 (A7) into the NEMA box with its surge protector. Up to 656 ft: extended-reach outdoor CAT6 (A8), with no pole switch. Fiber, or a longer run, gets the NetWay pole switch (Type N13).";
 const DITEK = "Ditek, PoE Surge Protector, DTK-MRJPOE";
 /** Pole switch (Isaiah, 2026-10-02): hardened outdoor PoE switch with an SFP uplink, on its pole mount kit. */
 // Maker, what, part number: the Bill of Materials reads it in that order (bughunt 15).
@@ -104,7 +109,7 @@ export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
     { kind: "converter", label: "PoE Switch", within: "NW", connector: "lc", ports: ["SFP", "PoE Out"], rank: 20 },
     ...surgeToCamera(21, "NW"),
   ],
-  notes: [MOUNTING, "For a pole fed by fiber, or by more than 295 ft of copper.", "120VAC to the NetWay switch by the electrician. The switch has its own power supply."],
+  notes: [MOUNTING, "For a pole fed by fiber, or by more than 295 ft of copper. Up to 656 ft, extended-reach outdoor CAT6 (A8) needs no pole switch.", "120VAC to the NetWay switch by the electrician. The switch has its own power supply."],
 });
 
 /** Q3: Verkada telephoto bullet for license plates on a pole, at Verkada's 8 to 10 ft. */
@@ -162,6 +167,14 @@ export const EDC_Q10 = pole("Q10", "Verkada License Plate Camera – Pole, Cellu
   ],
 });
 
+/**
+ * A camera on a pole runs outdoors: its home run is the outdoor, direct-burial CAT6 (A7) that N12 and Q3 take, never
+ * the indoor A1 O2's swaps kept (blind test set 2, job 06 bug 3: R17, S1, R21 and R25 defaulted to A1).
+ */
+export function outdoorHomeRun(spec: TypicalSpec): TypicalSpec {
+  return { ...spec, cables: spec.cables.map((cable) => (cable.code === "A1" ? { ...cable, code: "A7" } : cable)) };
+}
+
 const PTZ = { CAM: "CP63-E", MK1: "CP63-CAP", MK2: "ACC-MNT-XLARM-1" };
 const PTZ_KEYS = { MK1: "Verkada, Pendant Cap (included with Camera)" };
 /**
@@ -181,7 +194,7 @@ const PTZ_POE =
  * bubbles follow their parts. O2's own pendant canopy and arm underside
  * lines go with the parts they drew.
  */
-const S1_BASE = swapDevices(COL_O2, "S1", "Verkada PTZ – Pole", { ...PTZ, MK3: "ACC-MNT-POLE-1" }, PTZ_KEYS);
+const S1_BASE = outdoorHomeRun(swapDevices(COL_O2, "S1", "Verkada PTZ – Pole", { ...PTZ, MK3: "ACC-MNT-POLE-1" }, PTZ_KEYS));
 export const EDC_S1: TypicalSpec = {
   ...S1_BASE,
   sceneStack: { parts: ["MK3", "MK2", "MK1", "CAM"], box: [1.82, 1.28, 0.2644, 0.5278] },
@@ -204,7 +217,7 @@ export const EDC_S1: TypicalSpec = {
  * the four-camera pendant cap (ACC-MNT-HPEND-1) on the large arm, on the pole mount, as Verkada's mount
  * matrix pairs them. The CH63-E takes 802.3bt Type 3 power, as the PTZ does.
  */
-const R17_BASE = swapDevices(COL_O2, "R17", "Verkada CH63-E Multisensor – Pole", { CAM: "CH63-E", MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" });
+const R17_BASE = outdoorHomeRun(swapDevices(COL_O2, "R17", "Verkada CH63-E Multisensor – Pole", { CAM: "CH63-E", MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" }));
 const CH_POE = "The camera needs 802.3bt Type 3 power: a 60 W PoE switch port or an 802.3bt injector. Any surge protector on its cable must be rated for 802.3bt.";
 export const EDC_R17: TypicalSpec = {
   ...R17_BASE,
@@ -221,7 +234,7 @@ export const EDC_R17: TypicalSpec = {
  * large arm and the YPEND cap): R17's stack with the two-camera pendant cap (ACC-MNT-YPEND-1), as Verkada's mount
  * matrix pairs them.
  */
-const R21_BASE = swapDevices(COL_O2, "R21", "Verkada CY63-E – Pole", { CAM: "CY63-E", MK1: "ACC-MNT-YPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-YPEND-1" });
+const R21_BASE = outdoorHomeRun(swapDevices(COL_O2, "R21", "Verkada CY63-E – Pole", { CAM: "CY63-E", MK1: "ACC-MNT-YPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-YPEND-1" }));
 export const EDC_R21: TypicalSpec = {
   ...R21_BASE,
   sceneStack: EDC_R17.sceneStack!,

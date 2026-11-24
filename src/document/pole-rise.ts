@@ -1,0 +1,56 @@
+import { gaugeText, type CableType } from "./cable-types.ts";
+import type { Device } from "./device.ts";
+import { cameraOptics, deviceTypical } from "./view-cone-resolve.ts";
+import type { Typical } from "./typicals.ts";
+
+/**
+ * The cable a pole camera needs past its route on the plan (blind test set 2, job 06 gap 6: Plot's 1,252 ft of CAT6
+ * against EDC's 3,000 ft measured the plan only). A plan shows the trench, not the climb or the coils:
+ *
+ * - **Up the pole:** the camera's mount height, the height its Camera Schedule prints (a typed Mount Height wins).
+ *   EDC's Hillsdale design draws its pole cameras at 10 ft and its building cameras at 20 ft (P1 to P3, A1 and A2).
+ * - **Down and up out of the trench:** 2 ft at each end. NEC Table 300.5 asks 24 in of cover over direct-burial cable,
+ *   and the agent's GC note on that job asked a trench 24 in deep.
+ * - **A loop in the pole's hand-hole:** 10 ft, the slack Plot already leaves at the closet end (SLACK_FT; BICSI's 3 m
+ *   in the telecom room). Campus outside-plant specs ask far more for backbone cable (University of North Dakota
+ *   27 10 10, 3.01.H: 50 ft in each hand-hole); the owner's call is logged in docs/research/rule-evidence-audit.md.
+ */
+export const BURIAL_FT = 2;
+export const POLE_LOOP_FT = 10;
+/** A pole camera with no height at all: a 20 ft pole top, the height a camera pole detail is drawn to (camera-typical.ts). */
+const DEFAULT_POLE_FT = 20;
+const FT_PER_M = 3.28084;
+
+/** True when the Typical draws its camera on a pole (its mounting view is a pole elevation). */
+export function isPoleTypical(typical: Pick<Typical, "wiring"> | null | undefined): boolean {
+  const context = typical?.wiring?.context as { readonly views?: readonly { readonly mount?: string }[] } | undefined;
+  return context?.views?.some((view) => view.mount === "pole") === true;
+}
+
+type Host = Parameters<typeof cameraOptics>[0];
+
+/** Feet to add to a pole camera's Ethernet run for the pole, the trench and the loop, or 0 when it is on no pole. */
+export function poleAllowanceFt(host: Host, device: Device, type: Pick<CableType, "description" | "application">): number {
+  // Ethernet only (max-run.ts isEthernet, kept apart so the Cable Schedule need not load the limit checks).
+  if (!/^CAT (5e|6|6A)$/.test(gaugeText(type)) || !/ethernet|data/i.test(type.application)) return 0;
+  const typical = deviceTypical(host, device);
+  if (!isPoleTypical(typical)) return 0;
+  return Math.ceil(poleHeightFt(host, device, typical!) + 2 * BURIAL_FT + POLE_LOOP_FT);
+}
+
+function poleHeightFt(host: Host, device: Device, typical: Typical): number {
+  const optics = cameraOptics(host, device);
+  if (optics.kind === "lens" && optics.heightM) return optics.heightM * FT_PER_M;
+  const camera = typical.wiring?.parts.find((part) => part.kind === "camera");
+  const heightIn = (camera?.mount as { readonly heightIn?: number } | undefined)?.heightIn;
+  return typeof heightIn === "number" && heightIn > 0 ? heightIn / 12 : DEFAULT_POLE_FT;
+}
+
+/** The Pathway words once the pole is added (the climb, the trench and the loop): "Home run to MDF, plus 35 ft at the pole". */
+export function withPoleWords(pathway: string, feet: number): string {
+  // "(not counted)" stays last: it says the backbone leg before it is left out (route-estimate.ts).
+  const tail = / \(not counted\)$/.exec(pathway);
+  const head = tail ? pathway.slice(0, tail.index) : pathway;
+  const words = head ? `${head}, plus ${feet} ft at the pole` : `Plus ${feet} ft at the pole`;
+  return tail ? `${words}${tail[0]}` : words;
+}

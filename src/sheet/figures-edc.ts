@@ -1,7 +1,7 @@
 import type { PlanSymbolId } from "../document/plan-symbols.ts";
 import { arcPath, at, box, dot, f, hatchCircle, hatchRect, letters, line, ring, shape, waves, type Pen } from "./figures-kit.ts";
 import { CAMERA_LENSES } from "../document/typical-gen/camera-lens.ts";
-import { CROSS } from "./figures-line.ts";
+import { CROSS, HANDHOLE_OCTAGON } from "./figures-line.ts";
 
 /**
  * The EDC set: the symbols EDC's own Visio designs use, redrawn clean
@@ -155,6 +155,9 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       return `${ring(pen("#ff0000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
     case "dataOutlet":
       return shape(pen("#0b4f8a", 0.8), "M12 4.5 L19.8 18.5 H4.2 Z", "#1f78c8");
+    case "handhole":
+      // EDC's Hillsdale design: a red octagon, "Ground Hand-Hole Conduit Junction Box to be installed by GC".
+      return shape(BLACK, HANDHOLE_OCTAGON, "#ff0000");
     case "gateway":
       return `${ring(pen("#000000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
     case "pim":

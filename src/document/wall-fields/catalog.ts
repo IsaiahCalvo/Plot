@@ -147,6 +147,27 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // Quantity 2 - LENSUPS1500" (blind test 04, PAGING Bethany p3). The head end's Typical buys the first; `gear add UPSE`
   // buys each one more. Drawn and rated as the head end's own (paging-check.ts: 1500 VA, about 10 A at 80%).
   UPSE: { id: "UPSE", kind: "ups", label: "UPS on Shelf", maker: "EDC", description: "1500 VA UPS on a Wall Shelf", partNumber: "LENSUPS1500", size: { h: 8.62, w: 6.73, d: 17.28 }, outputVa: 1500 },
+  // The independent analog paging backup EDC adds when an RFP asks for "an analog microphone or equivalent independent
+  // failover path" (OWNCS RFP section 5; EDC's OWNCS Nyquist PA, Rev G, p.1 and p.6). `closet backup` hangs the set.
+  // Bogen TPU manual 54-5900-01E p.11: TPU250, 250 W RMS, 25 V and 70 V outputs, 5 A at 120 VAC, 19 W x 10-1/2 H x
+  // 3-7/8 D in, wall or straight into a 19 in rack (p.5). EDC plans 200 W a TPU250 and runs one per line voltage.
+  TPU250: { id: "TPU250", kind: "pagingHead", label: "Backup Amp", maker: "Bogen", description: "250 W Telephone Paging Amplifier, 25 V / 70 V, Analog Backup", partNumber: "TPU250", size: { h: 10.5, w: 19, d: 3.875 }, amps: 5 },
+  // Altronix RB1224 data sheet: relay module, DPDT 5 A at 28 VDC, 12 or 24 VDC coil, 75 mA, 2.75 x 2 x 1 in. EDC switches
+  // both conductors of each zone with one: NC the normal amp, NO the backup amp, COM the field circuit (OWNCS p.6).
+  RB1224: { id: "RB1224", kind: "relay", label: "Transfer Relay", maker: "Altronix", description: "Relay Module, DPDT, 12/24 VDC, Two-Pole Zone Transfer to the Backup Amp", partNumber: "RB1224", size: { h: 2.75, w: 2, d: 1 } },
+  // Altronix RBSNTTL: ultra-sensitive relay module, DPDT 2 A at 28 VDC, isolated 3 to 24 VDC trigger, 45 mA,
+  // 1.9 x 2.75 x 1.1 in (altronix.com). EDC hangs one at the backup mic (in a BC100) and one master at MDF (OWNCS SOW).
+  RBSNTTL: { id: "RBSNTTL", kind: "relay", label: "PTT Relay", maker: "Altronix", description: "Ultra-Sensitive Relay Module, DPDT, Isolated Trigger, Push-to-Talk Control", partNumber: "RBSNTTL", size: { h: 2.75, w: 1.9, d: 1.1 } },
+  // The relays take no 120 VAC row: they run on the AL600's 24 V (the VAR1 on its PRS40C), as relay-boxes.ts draws Verkada's.
+  // Altronix BC100 enclosure, 8.5 H x 7.5 W x 3.5 D in: holds the local push-to-talk relay within the DDU250's 10 ft lead.
+  BC100: { id: "BC100", kind: "relay", label: "Relay Box", maker: "Altronix", description: "Enclosure for the Push-to-Talk Relay at the Backup Mic", partNumber: "BC100", size: { h: 8.5, w: 7.5, d: 3.5 } },
+  // The backed 24 V for the relay coils (OWNCS p.1, "AL600ULACMCB 24V Supply"); CB for Class 2 outputs (altronix.md).
+  AL600CB: { id: "AL600CB", kind: "dcSupply", label: "24 V Supply", maker: "Altronix", description: "24 VDC 6 A Power Supply, 8 Class 2 Fused Outputs, for the Transfer Relays", partNumber: "AL600ULACMCB", size: { h: 15.5, w: 12.23, d: 4.5 }, power: "120 VAC" },
+  // Bogen VAR1 data sheet: voice activated relay, two form C 2 A at 30 VDC, 12 to 24 VDC 100 mA, 5-3/8 W x 3-7/8 H x
+  // 1-3/8 D in. It mutes the gym's AV system before a page (OWNCS p.6, "GYM AV MUTE ... VAR1"), on Bogen's PRS40C supply,
+  // a plug-in adapter whose size Bogen does not print on the pages read: drawn at a wall adapter's size.
+  VAR1: { id: "VAR1", kind: "relay", label: "AV Mute Relay", maker: "Bogen", description: "Voice Activated Relay, Mutes the Gym AV System During a Page", partNumber: "VAR1", size: { h: 3.875, w: 5.375, d: 1.375 } },
+  PRS40C: { id: "PRS40C", kind: "dcSupply", label: "VAR1 Supply", maker: "Bogen", description: "Plug-In Power Supply for the VAR1", partNumber: "PRS40C", size: { h: 3, w: 2, d: 2 }, power: "Plug-in, 120 VAC" },
   UPS3000: rackItem("UPS3000", "ups", "UPS", "APC", "Smart-UPS 3000VA LCD RM 2U 120V", "SMT3000RM2U", 2, { outputVa: 2880 }),
   // The site's gateway/router (Davion gap 12: a UniFi Gateway Lite had to go in as a switch typed over). Ubiquiti's
   // data sheet: 98 x 98 x 30 mm (3.9 x 3.9 x 1.2 in), 3.83 W max on a 5 V 3 A USB-C adapter, so 0.03 A at 120 VAC.
@@ -191,9 +212,15 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
 /** Kinds Plot fills from the job: he can add another of these from the catalog (gear overrides). Panels and controllers come from ACPs on the plan. */
 const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "gateway", "alarmPanel", "lockPower"]);
 
+/**
+ * The analog paging backup set (`closet backup`): its boxes are added by hand too, though Plot fills no box of their
+ * kinds, since the head end's own amps and supplies come from the paging Typical.
+ */
+export const PAGING_BACKUP_IDS: ReadonlySet<string> = new Set(["TPU250", "RB1224", "RBSNTTL", "BC100", "AL600CB", "VAR1", "PRS40C"]);
+
 /** The boxes he can add to a closet, in catalog order. */
 export function addableGear(): Equipment[] {
-  return Object.values(GEAR).filter((eq) => ADDABLE_KINDS.has(eq.kind));
+  return Object.values(GEAR).filter((eq) => ADDABLE_KINDS.has(eq.kind) || PAGING_BACKUP_IDS.has(eq.id));
 }
 
 /**
@@ -202,7 +229,8 @@ export function addableGear(): Equipment[] {
  * the tower on a wall shelf.
  */
 export function swapsFor(box: Pick<Equipment, "kind" | "units">): Equipment[] {
-  return box.kind === "rack" ? [] : Object.values(GEAR).filter((eq) => fitsAs(eq, box));
+  // The backup set's boxes are added by `closet backup`, never swapped in: a TPU250 is no Nyquist head end.
+  return box.kind === "rack" ? [] : Object.values(GEAR).filter((eq) => fitsAs(eq, box) && !PAGING_BACKUP_IDS.has(eq.id));
 }
 
 /** The same kind of box, mounted the same way (rack units or none). */
