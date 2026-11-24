@@ -806,3 +806,17 @@ one export (`plot labor`), easy to change or drop.
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | Ceiling height for the room count | Plot reads no ceiling height. Bogen's chart runs 8, 10 and 12 ft; Hawthorne's EDC design has more drop-ins (74) than Plot's round 2 (64), which a lower ceiling would give | 10 ft, the middle of Bogen's chart |
+
+## Settled 2026-11-24 (KAL-612 fixes 53, regressions from fixes 47 and 48 in blind test set 1 round 7)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The owner's copper backbone past 300 ft (fixes 47) | **Changed: the warning names each closet as `riser show` does ("IDF 2, Bell Oaks Elementary School") where two buildings share a closet name, warns once a run, and its `riser backbone edit` command now finds the closet. It skips the owner's backbone whose length comes off a plan marked not to scale** | Bellmawr round 7: four warnings named no school, two read "IDF 2 to MDF", and the printed command failed ("More than one closet is named IDF 2"). EDC's Bellmawr design (cameras V3, 2.24.26, four NTS plans) draws no backbone and names no cable for the owner's IDF to MDF links; Plot's A1 is its own default and the feet come off a guessed working scale. S&S (to scale, a 685 ft CAT 6 link the tester saw) still warns, and so does a new EDC copper backbone on an NTS plan |
+| `sheet scale --snap` on an empty plan (fixes 48) | **Not changed: still about the plan's middle** | Old command lists (set 1 Amity, set 3 East Rockaway round 1) were typed against the old pivot, the middle of the measured line, and now land 8 to 13 ft off. Fixes 48's own test (test/blind3-hawthorne-paging.test.ts, "keeps the plan centered ... (bug 4)") snaps an empty, fitted plan and pins its middle, which is the same input as Amity's and East Rockaway's. No rule tells them apart, so this is the owner's call below |
+
+### Owner's call (fixes 53)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Where `sheet scale --snap` resizes an empty plan about | Hawthorne bug 4 (set 3 job 04): the plan shrank toward the two picked points, off to the side, so keep it centered. Amity (set 1) and East Rockaway (set 3 job 02): saved command lists place Devices against the old spot, the middle of the measured line | The plan's middle, as fixes 48 set it. Old lists need a `sheet move-plan` after the snap (Amity B01 `--by -0.460997,-0.109276`, B02 `--by -0.711584,-0.157696`) |
+| The owner's backbone on an NTS plan | Its true length may pass 300 ft, so the link may be fiber; but EDC's design is silent and the length is a guess | No warning. The Cable Schedule still prints it as A1, approximate (±) |
