@@ -471,7 +471,33 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
   }
   if (count.ipro > 0) t.add("ipro.vms", 1);
   if (count.vk > 0) t.add("vk.training", 1);
+  poleSiteLabor(ctx, count.vk);
   calculatorMinimums(ctx, count, vkSwitches);
+}
+
+/** Gridless gear by its words: the Sentry 2 (GS2-), the Sentry 0 comms kit (GSO-), or the maker's name. */
+const GRIDLESS = /gridless|GS[2O0]-/i;
+
+/**
+ * The pole site's own lines on EDC's Verkada calculator (Carteret Chrome Park, Verkada 3.7, Parts Calculator rows 61 to
+ * 63): a 30 ft bucket truck for two weeks once a job hangs Verkada cameras on poles, $2,800 a Gridless kit (two men, one
+ * day) and $2,800 a pole enclosure. Plot listed the Gridless kit under No rate and bought no lift (blind test 3 job 01).
+ */
+function poleSiteLabor(ctx: Ctx, verkadaCameras: number): void {
+  const { doc, t } = ctx;
+  const onPole = (device: Device): boolean => {
+    const context = deviceTypical(doc, device)?.wiring?.context;
+    const views: readonly { readonly mount?: string }[] = context && "views" in context ? ((context.views ?? []) as readonly { readonly mount?: string }[]) : [];
+    return views.some((view) => view.mount === "pole") || /\bpole\b/i.test(deviceField(device, "location"));
+  };
+  if (verkadaCameras > 0 && doc.devices.some((device) => categoryOf(doc, device) === "cameras" && isWork(device) && /verkada/i.test(cameraClass(doc, device).maker) && onPole(device))) t.add("vk.lift", 1);
+  for (const device of doc.devices) {
+    if (!isWork(device) || ctx.handled.has(device.id) || categoryOf(doc, device) === "cameras") continue;
+    if (!GRIDLESS.test(wordsOf(doc, device, deviceTypical(doc, device)))) continue;
+    ctx.handled.add(device.id);
+    t.add("vk.gridless", 1, ctx.tag(device));
+  }
+  for (const gear of wallFieldPlan(doc).gear) if (gear.closet.enclosure === "pole") t.add("vk.pole.enclosure", 1, gear.closet.name);
 }
 
 /**

@@ -158,8 +158,13 @@ export const LIBRARY_COMMANDS: Command[] = [
         // Each keyed part says who buys it as the Typical's row does, so the file shows what prints and a change
         // made in it reads as one (Manchester Phase 3 gap 4).
         const keys = keyNumbers(spec);
+        // A part's row is found by its key in the Typical as drawn, before the unused parts went: dropping a qty 0 row
+        // moves the later keys down one, and each part then read the row before its own (blind test 3 job 01 bug 1:
+        // the copy's key 2 named ACC-MNT-PEND-1 while it drew ACC-MNT-ARM-1).
+        const drawnKeys = keyNumbers(drawn);
+        const rowOf = (id: string) => typical.parts.find((one) => one.key === drawnKeys.get(id));
         const parts = spec.parts.map((part) => {
-          const row = typical.parts.find((one) => one.key === keys.get(part.id));
+          const row = rowOf(part.id);
           return row ? { ...part, byOthers: row.byOthers && !row.existing } : part;
         });
         // Its subtitle goes with it, so a copy brought in with typical new keeps the name (hub job 136 gap 6: the copy
@@ -170,7 +175,7 @@ export const LIBRARY_COMMANDS: Command[] = [
         // row whose words were not changed (hub job 130 gap 3: every copy lost its BOM part numbers).
         const rows = spec.parts.flatMap((part) => {
           const key = keys.get(part.id);
-          const row = typical.parts.find((one) => one.key === key);
+          const row = rowOf(part.id);
           return key === undefined || !row ? [] : [{ key, words: (part.keyText ?? part.label).trim(), maker: row.maker, partNumber: row.partNumber, description: row.description }];
         });
         return { ...spec, parts, code: typicalCode(typical), title: typicalHeading({ ...typical, subtitle: "" }), ...(typical.subtitle.trim() ? { subtitle: typical.subtitle.trim() } : {}), ...(typical.cableLabelRule.trim() ? { cableLabelRule: typical.cableLabelRule.trim() } : {}), ...(cable ? { defaultCable: cable } : {}), ...(rows.length ? { rows } : {}) };

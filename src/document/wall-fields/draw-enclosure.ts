@@ -77,9 +77,8 @@ function slotCount(sw: GearItem | null, surges: readonly GearItem[]): number {
   return Math.max(sw ? portNames(sw).length : 0, surges.length);
 }
 
-function portRow(out: Prim[], sw: GearItem, surges: readonly GearItem[], x0: number, top: number, w: number, surgeTop: number): void {
+function portRow(out: Prim[], sw: GearItem, surges: readonly GearItem[], x0: number, top: number, w: number, surgeTop: number, count = slotCount(sw, surges)): void {
   const names = portNames(sw);
-  const count = slotCount(sw, surges);
   names.forEach((at, n) => {
     const px = slotX(n, count, x0, w);
     const land = sw.lands.find((one) => one.at === at);
@@ -96,34 +95,50 @@ function portRow(out: Prim[], sw: GearItem, surges: readonly GearItem[], x0: num
   });
 }
 
-/** One box: its outline, its switch, its surge row and ground bar. `inside` are the other boxes drawn in it (a supply). */
-function box(out: Prim[], x: number, y: number, title: string, sub: string, sw: GearItem | null, extra: readonly GearItem[], surges: readonly GearItem[], keyOf: KeyOf, frame: GearItem | null): void {
-  const w = Math.max(BOX_W, 0.5 + surges.length * (SP_W + 0.06));
+/**
+ * One box: its outline, its switches (each with its PoE ports), the other boxes stacked under them (`extra`: supplies,
+ * UPS units), its surge row and ground bar. Wide enough for the longest port row or surge row.
+ */
+function box(out: Prim[], x: number, y: number, title: string, sub: string, sws: readonly GearItem[], extra: readonly GearItem[], surges: readonly GearItem[], keyOf: KeyOf, frame: GearItem | null): number {
+  const slots = Math.max(surges.length, ...sws.map((sw) => slotCount(sw, [])));
+  const w = Math.max(BOX_W, 0.5 + slots * (SP_W + 0.06));
+  // Taller when more switches, supplies and UPS units stack in it than the usual one switch and one supply.
+  const BOX_H = boxHeight(sws.length, extra.length);
   out.push({ t: "rect", x, y, w, h: BOX_H, sw: WEIGHT.frame, tag: "enclosure" });
   out.push(words(x + 0.12, y + pt(11), title, TEXT.name, { bold: true }));
   out.push(words(x + 0.12, y + pt(21), sub, TEXT.body));
   if (frame) key(out, frame, keyOf, x - pt(6), y - pt(6));
   let top = y + 0.55;
-  if (sw) {
+  // A patch from each surge protector up to its port only when one switch stands alone over the surge row: a box under
+  // the switch, or a second switch, sits in the patches' way, so the ports name their cameras alone.
+  const patched = sws.length === 1 && extra.length === 0;
+  // Each key number once in the box, at the first box it names (three POE360 take one bubble).
+  const keyed = new Set<number | undefined>();
+  const keyOnce = (g: GearItem, kx: number, ky: number): void => {
+    if (keyed.has(keyOf(g))) return;
+    keyed.add(keyOf(g));
+    key(out, g, keyOf, kx, ky);
+  };
+  sws.forEach((sw, n) => {
     const ports = sw.lands.length;
     out.push({ t: "rect", x: x + 0.15, y: top, w: w - 0.3, h: SW_H, sw: WEIGHT.box, tag: "switch" });
     out.push(words(x + 0.25, top + pt(11), `${sw.tag}: PoE Switch`, TEXT.body, { bold: true }));
     const used = sw.partNumber === "NetWaySP4BTWPX" ? `${ports} of 4 PoE ports used` : `${ports} PoE port${ports === 1 ? "" : "s"} used`;
-    out.push(words(x + 0.25, top + pt(21), `SFP uplink. ${used}.`, TEXT.body));
+    out.push(words(x + 0.25, top + pt(21), `${n === 0 ? "SFP uplink" : `Linked to ${sws[0]!.tag}`}. ${used}.`, TEXT.body));
     if (!frame) key(out, sw, keyOf, x - pt(6), y - pt(6));
-    else key(out, sw, keyOf, x + 0.15 - pt(5), top - pt(4));
-    // A supply box drawn under the switch (outdoor) sits in the patches' way: the ports name their cameras alone.
-    portRow(out, sw, extra.length > 0 ? [] : surges, x,top + SW_H - PORT_H - 0.06, w, y + BOX_H - SP_H - 0.35);
+    else keyOnce(sw, x + 0.15 - pt(5), top - pt(4));
+    // Every switch's ports at one spacing, so the rows line up.
+    portRow(out, sw, patched ? surges : [], x, top + SW_H - PORT_H - 0.06, w, y + BOX_H - SP_H - 0.35, patched ? slotCount(sw, surges) : slots);
     top += SW_H + 0.15;
-  }
+  });
   for (const g of extra) {
     out.push({ t: "rect", x: x + 0.15, y: top, w: w - 0.3, h: 0.4, sw: WEIGHT.box, tag: g.kind });
     out.push(words(x + 0.25, top + pt(16), `${g.tag}: ${g.label}`, TEXT.body, { bold: true }));
-    key(out, g, keyOf, x + 0.15 - pt(5), top - pt(4));
+    keyOnce(g, x + 0.15 - pt(5), top - pt(4));
     top += 0.55;
   }
   const surgeTop = y + BOX_H - SP_H - 0.35;
-  surgeRow(out, surges, keyOf, x, surgeTop, w, slotCount(sw, surges));
+  surgeRow(out, surges, keyOf, x, surgeTop, w, Math.max(surges.length, sws[0] ? slotCount(sws[0], surges) : 0));
   // The ground bar under the surge protectors, to the pole or building ground.
   const barY = y + BOX_H - 0.18;
   out.push({ t: "line", x1: x + 0.15, y1: barY, x2: x + w - 0.15, y2: barY, w: WEIGHT.frame, tag: "groundBar" });
@@ -133,6 +148,12 @@ function box(out: Prim[], x: number, y: number, title: string, sub: string, sw: 
   out.push(words(x + 0.12 - pt(2.5), y + BOX_H + 1.5, "120 VAC by the electrician", TEXT.body, { rot: -90 }));
   out.push({ t: "line", x1: x + w - 0.25, y1: y - 0.45, x2: x + w - 0.25, y2: y, w: WEIGHT.cable, tag: "uplink" });
   out.push(words(x + w - 0.3, y - 0.3, "Uplink into the SFP", TEXT.body, { anchor: "end" }));
+  return BOX_H;
+}
+
+/** An enclosure's height: room for each switch, each box stacked under them, and the surge row. */
+function boxHeight(switches: number, extras: number): number {
+  return Math.max(BOX_H, 0.55 + Math.max(1, switches) * (SW_H + 0.15) + extras * 0.55 + SP_H + 0.6);
 }
 
 export function enclosurePrims(gear: ClosetGear, keyOf: KeyOf): Prim[] {
@@ -157,12 +178,14 @@ export function enclosurePrims(gear: ClosetGear, keyOf: KeyOf): Prim[] {
       const used = surges.slice(at, at + sw.lands.length);
       at += used.length;
       out.push({ t: "line", x1: 0.6, y1: y + 0.4, x2: x, y2: y + 0.4, w: WEIGHT.box, tag: "strap" }, { t: "line", x1: 0.6, y1: y + BOX_H - 0.4, x2: x, y2: y + BOX_H - 0.4, w: WEIGHT.box, tag: "strap" });
-      box(out, x, y, sw.tag, poleBoxWords(sw), sw, [], used, keyOf, null);
+      box(out, x, y, sw.tag, poleBoxWords(sw), [sw], [], used, keyOf, null);
       y += BOX_H + 2.2;
     });
   } else {
-    box(out, x, y, frame?.tag ?? "Enclosure", "NEMA 4X, on the outside wall", switches[0] ?? null, supplies, surges, keyOf, frame);
-    y += BOX_H + 2.2;
+    const ups = gear.wall.filter((g) => g.kind === "ups");
+    // Each switch with its ports, then its supplies and UPS units under them (enclosure-gear.ts).
+    const h = box(out, x, y, frame?.tag ?? "Enclosure", "NEMA 4X, on the outside wall", switches, [...supplies, ...ups], surges, keyOf, frame);
+    y += h + 2.2;
   }
   out.push(words(x, y - 0.25, "120 VAC by the electrician. Not to scale.", TEXT.body, { italic: true }));
   return out;

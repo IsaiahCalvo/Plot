@@ -111,3 +111,35 @@ export function conduitNeeds(sheet: Pick<Sheet, "pathways">): ConduitNeed[] {
     return { pathwayId: pathway.id, cables, trunk: cables >= 2, size: conduitSizeFor(cables) };
   });
 }
+
+export type ExistingFill = { readonly pathwayId: string; readonly size: string; readonly cables: number; readonly fillPct: number | null; readonly overFill: boolean };
+
+/**
+ * How full each existing conduit runs: the most home-run cables along any stretch of it, and that share of its trade
+ * size's area (NEC Chapter 9, Table 1 and Table 4), so a reused conduit too small for its cables shows (EDC's
+ * Carteret INT p.2 labels each existing run with its CAT6 count and "EST 44% Conduit Fill"). Null fill: no size given.
+ */
+export function existingConduitFill(sheet: Pick<Sheet, "pathways">): ExistingFill[] {
+  const all = (sheet.pathways ?? []).filter((pathway) => pathway.points.length > 1);
+  const homeRuns = all.filter((pathway) => pathway.kind === "homeRun");
+  return all.filter((pathway) => pathway.kind === "existingConduit").map((pathway) => {
+    let most = 0;
+    for (let i = 1; i < pathway.points.length; i += 1) {
+      const a = pathway.points[i - 1]!;
+      const b = pathway.points[i]!;
+      const length = Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn);
+      if (length <= 0) continue;
+      const slices = Math.min(MAX_SLICES, Math.max(1, Math.ceil(length / SLICE_IN)));
+      for (let k = 0; k < slices; k += 1) {
+        const p = pointAt(a, b, k / slices);
+        const q = pointAt(a, b, (k + 1) / slices);
+        most = Math.max(most, new Set(homeRuns.filter((route) => along(route.points, p, q)).flatMap((route) => route.deviceIds)).size);
+      }
+    }
+    const size = (pathway.size ?? "").replace(/\s+/g, "");
+    const area = PVC40.find((one) => one.size === size)?.areaIn2;
+    const used = most * Math.PI * (SITE_CABLE_OD_IN / 2) ** 2;
+    const fillPct = area ? Math.round((used / area) * 100) : null;
+    return { pathwayId: pathway.id, size: pathway.size?.trim() || "No size", cables: most, fillPct, overFill: area !== undefined && most > 0 && used > area * fillShare(most) };
+  });
+}

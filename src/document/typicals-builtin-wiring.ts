@@ -25,6 +25,7 @@ import { SCHLAGE_623RD_EX, SCHLAGE_M420P, SCHLAGE_SCAN_II } from "./typical-gen/
 import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
 import { VERKADA_TD52 } from "./typical-gen/presets/door-verkada-td52.ts";
 import { NQ_WALL_CLOCK } from "./typical-gen/presets/av-ip.ts";
+import { GRIDLESS_5G_ADDON, GRIDLESS_SENTRY0_5G } from "./typical-gen/presets/solar-pole.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import type { LibraryPart } from "./typicals-library-parts.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
@@ -326,5 +327,8 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "shure-slxd24d-sm58", name: "Dual wireless mic system, two SM58 handhelds, Shure SLXD24D/SM58", part: FIELD_RX, version: 1 },
     { id: "symetrix-prism-4x4", name: "Audio processor, PoE+, Symetrix Prism 4x4", part: FIELD_DSP, version: 1 },
     { id: "rdl-tx-tpr2a", name: "Format-A stereo receiver, RDL TX-TPR2A", part: FIELD_BTR, version: 1 },
+    // Carteret Chrome Park (blind test 3 job 01 gap 4): a pole with 120 V and no network, and the Sentry 2's 5G modem.
+    { id: "gridless-gso-5g-4", name: "5G communications kit, 120 VAC, no solar, Gridless Sentry 0 GSO-5G-4", part: GRIDLESS_SENTRY0_5G, version: 1 },
+    { id: "gridless-gsx-h5g-t", name: "5G modem add-on for the Sentry 2, Gridless GSX-H5G-T", part: GRIDLESS_5G_ADDON, version: 1 },
   ];
 }

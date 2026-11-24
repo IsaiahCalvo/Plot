@@ -112,6 +112,28 @@ export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
   notes: [MOUNTING, "For a pole fed by fiber, or by more than 295 ft of copper. Up to 656 ft, extended-reach outdoor CAT6 (A8) needs no pole switch.", "120VAC to the NetWay switch by the electrician. The switch has its own power supply."],
 });
 
+/**
+ * Q16 and Q17: Verkada's CB62-E bullet and CB62-TE telephoto bullet on a pole (blind test 3 job 01, Carteret Chrome
+ * Park: the library had bullets on walls only, so N1 and N2 were built by hand from N12). Verkada's camera mount matrix
+ * (help.verkada.com 10706965, read 2026-11-24): the Square Junction Box Mount ACC-MNT-SJBOX-1 is the bullet series'
+ * junction box mount and pairs with the Pole Mount ACC-MNT-POLE-1. EDC's Carteret calculator (Verkada 3.7, Bill of
+ * Materials) buys a pole mount at each of 18 pole cameras, an SJBOX at each of its 4 CB62-TE, and a DTK-MRJPOE at each
+ * camera: N12's pole box with its surge protector and ground, at N12's height.
+ */
+const BULLET_POLE_MOUNTS = ["ACC-MNT-SJBOX-1", "ACC-MNT-POLE-1"];
+const bulletPole = (code: string, title: string, camera: string): TypicalSpec =>
+  pole(code, title, {
+    camera,
+    mounts: BULLET_POLE_MOUNTS,
+    mountHeightIn: POLE_DOME_HEIGHT_IN,
+    cableCode: "A7",
+    homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 295 ft Max."],
+    chain: [{ kind: "outlet", label: "Data Outlet (by others)", within: "JB" }, ...surgeToCamera(20)],
+    notes: [MOUNTING, SHORT_COPPER_POLE],
+  });
+export const EDC_Q16 = bulletPole("Q16", "Verkada CB62-E Bullet – Pole, Outdoor CAT6", "CB62-E");
+export const EDC_Q17 = bulletPole("Q17", "Verkada CB62-TE Telephoto Bullet – Pole, Outdoor CAT6", "CB62-TE");
+
 /** Q3: Verkada telephoto bullet for license plates on a pole, at Verkada's 8 to 10 ft. */
 export const EDC_Q3 = pole("Q3", "Verkada License Plate Camera – Pole", {
   camera: "CB63-TE",
@@ -316,3 +338,9 @@ export const EDC_S6: TypicalSpec = { ...EDC_S5, ...swapDevices(EDC_S5, "S6", "i-
 
 /** Pole, PTZ and LPR typicals in library order. */
 export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_S5, EDC_S6, EDC_Q10];
+
+/**
+ * The bullets on a pole (Q16, Q17: fixes 45). Generated as N12 is, with no Schneider scene under them, so they join
+ * the job library (typicals-builtin-cameras.ts POLE_CAMERAS) as R21 does, not the lifted-scene set EDC_CAMERAS.
+ */
+export const EDC_POLE_BULLETS: TypicalSpec[] = [EDC_Q16, EDC_Q17];

@@ -116,6 +116,14 @@ $5) = $35, split 60 % configuration (I7) and 40 % project management (J7); a swi
 Hillsdale: 12 cameras and a switch give EDC's $278.50. Cabling is C16 = MAX(G14, E16), E16 $2,800 at 5 cameras or more,
 else $1,400: Plot tops up the cameras' mount and run dollars to it (`vk.cabling.min`, `vk.cabling.min.small`).
 
+The pole site (fixes 45, blind test 3 job 01, Carteret Chrome Park: `chrome_park_rev3.0_Verkada Calculator 3.7
+(8-27-2025).xlsm`, Parts Calculator). EDC types three dollar lines under the labor block: J61 "EDC Lift Rental, 30'
+Bucket Truck 2 Week Rental" $3,499 (one), J62 "Prof Services - Gridless Install Labor (2 Man 1 Day)" $2,800 each (two,
+one a Gridless kit) and J63 "Prof Services - Pole Enclosure Install Labor" $2,800 (one). Plot bills `vk.lift` once a job
+that hangs a Verkada camera on a pole (a pole Typical, or a Location naming a pole), `vk.gridless` a Gridless Device
+(GS2, GSO or the maker's name) and `vk.pole.enclosure` a closet of kind pole. Carteret's one enclosure is the IDF at the
+main panel, an outdoor closet in Plot, so Plot bills it no J63 line: owner's call (rule-evidence-audit.md, fixes 45).
+
 i-PRO 3.4: Plot prices the hours from CORP PRICE, as EDC did on Drinq Linq. EDC left that job's Labor Calculator at 0,
 so its floors stood and the Parts Calculator billed them: J59 "Prof Services - Cabling Parts & Labor" $1,400 (C24, E24)
 and J62 "Project Management" $50 (C27, E27). Plot bills both once a job (`ipro.cabling.min`, `ipro.pm.min`). Owner's

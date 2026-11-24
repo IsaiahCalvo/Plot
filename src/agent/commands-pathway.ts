@@ -213,6 +213,7 @@ export const PATHWAY_COMMANDS: Command[] = [
           conduit: work.conduit,
           ...(work.unmeasured.length ? { unmeasured: work.unmeasured, unmeasuredHint: "Those plans have no scale, so Plot cannot measure their conduit. Give each plan its scale." } : {}),
           legend,
+          ...(work.existing?.length ? { existing: work.existing, existingHint: `Existing conduit is the owner's: the GC neither builds nor resizes it.${work.existing.some((one) => one.overFill) ? " Some runs are too full for their cables: check the size in the field, or draw new conduit beside them." : ""}${work.existing.some((one) => one.fillPct === null) ? " Give each one its size with plot pathway edit to see how full it runs." : ""}` } : {}),
           ...(work.resize?.length ? { resize: work.resize, resizeHint: "These are drawn at another size than their cables need (NEC Chapter 9 fill, at least EDC's 1-1/2\" branch and 2-1/2\" trunk). plot pathway size <job> sets each one." } : {}),
           ...(work.handholes.length === 0 ? { hint: `No hand-hole yet. ${doc.stencil.blocks.some((block) => block.figure === "handhole") ? "" : `Make its Block with ${HANDHOLE_ADD}. `}Place one at each pole with plot device add <job> --block "Hand-hole (by GC)" --sheet B01 --at x,y, and the Legend lists the site work for the GC.` } : {}),
         };

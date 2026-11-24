@@ -688,3 +688,29 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | Warn when a zone's full line is longer than Bogen's chart, though its loaded feet pass? | Amity Bethany at 25 V printed Longest Run 1025 ft beside Max Allowed 460 ft with no finding (loaded feet 365). Fixes 41 judges on loaded feet, as OWNCS p.6 works its trees, and its test passes such a line with no message | Not changed: no warning. Amity is back at 70 V (2,800 ft allowed) |
 | `gear set` that asks for what is already true | Amity round 5's four `gear set ... --by others` now fail ("already reads that way"); test/gear-overrides.test.ts and test/typed-part.test.ts require that failure | Not changed |
+
+## Settled 2026-11-24 (KAL-612 fixes 45, blind test 3 job 01: Carteret Chrome Park, Verkada cameras on park light poles)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Switches in an outdoor enclosure | **Changed: as many hardened switches as the drops need, by the ports the model names** (NetWaySP8 8, NetWay5BT, 4E and SP4BT 4, NV-CLR-024 24, else a "24P" or "24-port" in its words); `gear add` takes one more with no rack refusal | Carteret's IDF holds a NetWaySP8X and three NetWay5BTQ for its drops (Verkada 3.7, Bill of Materials). Round 1 drew one 24-port switch for 42 drops and refused a second ("no rack") |
+| An untyped hardened switch | **Eight ports, the NetWaySP8** | Englewood Parks (hub job 13), Hopatcong Shelter, Senior and Modick (63, 64, 66) buy NETWAYSP8WP; Paramus 44, Wyckoff 51 and Eastern Christian 52 buy four-port NetWay5BTWPX |
+| The enclosure's power supply | **Changed: one Altronix POE360 for each 360 W of port budget** (802.3af 15.4 W, at 30 W, bt 60 W, bt Type 4 90 W; a camera Plot can't read takes 30 W) | Carteret buys three ALT-POE360 for 11 CH63-E, 2 CP63 and 4 CB62-TE (900 W). Altronix DS_POE360: 56 VDC, 360 W, up to 3 A in at 100 to 265 VAC |
+| The enclosure's UPS | **Changed: past four drops, one 1500 VA LENSUPS1500a for each 10 A drawn** (supplies or port watts at 120 V, plus the switches' own amps) | Fixes 38's head-end rule: a UPS past four drops, 1500 VA at 80 % and 120 V is 10 A. Carteret buys two LENSUPS1500a |
+| A pole camera's surge protector | **Changed: bought at the pole when the camera's detail draws it in its pole box and the camera stands more than a pole's reach from its enclosure**; the enclosure keeps one for each other drop | Carteret buys 18 DTK-MRJPOE, one a pole camera, and draws none in the IDF (INT p.3). Round 1 bought 42 in the IDF and 2 at poles |
+| A bullet on a pole | **Added: Q16 (CB62-E) and Q17 (CB62-TE)** on ACC-MNT-SJBOX-1 and ACC-MNT-POLE-1, with N12's pole box, surge protector and ground | Verkada's mount matrix (help.verkada.com 10706965): SJBOX-1 is the bullet's junction box mount and pairs with POLE-1. Carteret buys POLE-1 at 18 pole cameras and SJBOX-1 at its 4 bullets |
+| Gridless 5G with no solar | **Added: parts gridless-gso-5g-4 (Sentry 0, 120 VAC, four PoE ports) and gridless-gsx-h5g-t (the 5G add-on)** | Carteret buys one GSO-5G-4 for the pole with power and no network (INT p.2, p.3 "Gridless Kit 1, 120V 24/7") and a GSX-H5G-T with its GS2-000-3 |
+| Existing conduit | **Added: pathway kind existingConduit**, drawn dashed "(E)"; no GC work, a run along it adds no conduit feet, `pathway gc` reports its cables and NEC fill | Carteret INT p.2 labels each existing run with its CAT6 count and "EST 44% Conduit Fill" |
+| Three or more single cameras on one pole | **Added: a `job check` hint only**: one CH63-E on R17 may replace them | Carteret puts one CH63-E four-sensor camera on each light pole where the round drew three or four bullets |
+| Pole site labor (Nightly) | **Added: `vk.lift` $3,499 a job, `vk.gridless` $2,800 a kit, `vk.pole.enclosure` $2,800 an enclosure** | Carteret's Parts Calculator J61 to J63 (labor-rates.md) |
+| `spec from` on a Typical with a row at qty 0 | **Fixed: each part keeps the row of its own key as drawn** | Round 1 bug 1: dropping row 2 moved each later part onto the row before its own, so the copy listed ACC-MNT-PEND-1 at key 2 while it drew ACC-MNT-ARM-1 |
+
+### Owner's call (fixes 45)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How many UPS for a 900 W enclosure | Carteret buys two LENSUPS1500a for three POE360 and the switches. Plot's 10 A rule gives one for 30 bullets (three POE360 at 3 A), two for Carteret's 42 drops (11.5 A) | The 10 A rule, as fixes 38 |
+| Surge protectors when the enclosure is not spotted on the plan | A closet with no spot can't be measured to its cameras. test/pole-enclosure.test.ts line 73 pins three surges in such an enclosure | Unspotted: the old rule, a surge in the enclosure for each drop. Spot the closet (`closet spot`) to buy them at the poles |
+| Gridless GSO-5G-4's ports and size | Gridless publishes no data sheet. GS2-000-3 on the same bill is the "3 POE Ports" Sentry 2, so the last digit reads as ports | Four PoE ports, the Sentry 2's outline. Confirm on the Gridless quote |
+| A pole enclosure line for Carteret's IDF | EDC bills J63 "Pole Enclosure Install" once, and its one enclosure is the IDF at the main panel, an outdoor closet in Plot | `vk.pole.enclosure` for a closet of kind pole only |
+| Switch ports in the Cable and Patching Schedules past the first switch | Land all still numbers an outdoor IDF's cables on its first switch, ports 1 to 42 at Carteret, while G02's drawing and Terminations put cables 25 to 42 on SW-IDF-2 | Left for a follow-up: the link model's Land all needs the hardened switch's port count |

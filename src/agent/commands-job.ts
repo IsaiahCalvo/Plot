@@ -2,6 +2,7 @@ import path from "node:path";
 import { pagingRoomsHint } from "./paging-rooms-hint.ts";
 import { gateHint, retrofitHint } from "../document/retrofit-hint.ts";
 import { siteCableHint } from "../document/site-cable-hint.ts";
+import { multisensorHint } from "../document/multisensor-hint.ts";
 import { atDoorHint } from "../document/at-door-hint.ts";
 import { tieInHint } from "../document/systems/paging-tie-in.ts";
 import { readdirSync, statSync } from "node:fs";
@@ -247,6 +248,7 @@ export const JOB_COMMANDS: Command[] = [
       const atDoor = atDoorHint(settled);
       const gate = gateHint(settled);
       const siteCable = siteCableHint(settled as never);
+      const multisensor = multisensorHint(settled as never);
       const pagingRooms = await pagingRoomsHint(settled);
       const checks = {
         links: { ok: found.links > 0, count: found.links },
@@ -290,6 +292,8 @@ export const JOB_COMMANDS: Command[] = [
         ...(gate ? { gateHardware: { ok: true, hint: gate } } : {}),
         // Outdoor and extended-reach CAT 6 on one site, where one cable buys fewer boxes: a hint (Hillsdale calc, 3 boxes of one cable).
         ...(siteCable ? { siteCable: { ok: true, hint: siteCable } } : {}),
+        // Three or more single cameras on one pole, where one four-sensor camera may do: a hint (Carteret, EDC's CH63-E a pole).
+        ...(multisensor ? { multisensor: { ok: true, hint: multisensor } } : {}),
         // A speaker-only add-on: a hint, never a fault, so a head end left out by mistake still shows (KAL-695).
         ...(tieIn ? { pagingTieIn: { ok: true, hint: tieIn } } : {}),
         // Stairs, toilets, small offices and closets with no speaker: EDC covers them (OWNCS p.7). A hint, never a fault.

@@ -3,7 +3,7 @@ import { isWork } from "./device-status.ts";
 import type { Point } from "./geom.ts";
 import { nearestOnPolyline, planScaleOf, type Pathway } from "./pathways.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
-import { conduitNeeds, isSiteConduit } from "./conduit-size.ts";
+import { conduitNeeds, existingConduitFill, isSiteConduit } from "./conduit-size.ts";
 
 /**
  * The site work a camera job leaves to the general contractor, listed so the GC can price it (blind test set 2,
@@ -32,6 +32,8 @@ export type SiteWork = {
   readonly unmeasured: readonly string[];
   /** Each site conduit drawn at another size than its cables need (conduit-size.ts): what `pathway size` would set. */
   readonly resize?: readonly { readonly pathway: string; readonly drawn: string; readonly needs: string; readonly cables: number }[];
+  /** The owner's existing conduit the cables reuse: no GC work, only how full it runs (conduit-size.ts). */
+  readonly existing?: readonly { readonly pathway: string; readonly size: string; readonly cables: number; readonly fillPct: number | null; readonly overFill: boolean }[];
 };
 
 type Host = { readonly stencil: Stencil; readonly devices: readonly Device[] };
@@ -79,7 +81,8 @@ export function siteWork(host: Host, sheets: readonly Sheet[]): SiteWork {
   const unmeasured: string[] = [];
   for (const sheet of sheets) {
     const scale = planScaleOf(sheet);
-    const earlier: (readonly Point[])[] = [];
+    // A run drawn along the owner's existing conduit is no new trench (Carteret Chrome Park, blind test 3 job 01).
+    const earlier: (readonly Point[])[] = (sheet.pathways ?? []).filter((pathway) => pathway.kind === "existingConduit").map((pathway) => pathway.points);
     (sheet.pathways ?? []).forEach((pathway, index) => {
       // A home run drawn with a trade size runs in conduit too: Hillsdale drew each pole's with --size 2" and had to draw
       // a second, branch conduit beside it before the GC count saw its feet (blind test 2 round 5, job 06 gap 4).
@@ -108,7 +111,11 @@ export function siteWork(host: Host, sheets: readonly Sheet[]): SiteWork {
       return drawn.replace(/\s+/g, "") === need.size ? [] : [{ pathway: `${drawingNumber(sheet.id)}/${hit.at + 1}`, drawn, needs: need.size, cables: need.cables }];
     });
   });
-  return { handholes, conduit, unmeasured, ...(resize.length ? { resize } : {}) };
+  const existing = sheets.flatMap((sheet) => {
+    const at = new Map((sheet.pathways ?? []).map((pathway, index) => [pathway.id, index]));
+    return existingConduitFill(sheet).map(({ pathwayId, ...fill }) => ({ pathway: `${drawingNumber(sheet.id)}/${at.get(pathwayId)! + 1}`, ...fill }));
+  });
+  return { handholes, conduit, unmeasured, ...(resize.length ? { resize } : {}), ...(existing.length ? { existing } : {}) };
 }
 
 /** A trade size in inches, for the order (2-1/2" before 1-1/2"); 0 when it reads as none. */

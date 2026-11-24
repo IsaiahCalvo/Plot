@@ -232,8 +232,11 @@ function trayDrawing(pathway: Pathway, scale: number | null): Omit<PathwayDrawin
 
 function conduitDrawing(pathway: Pathway): Omit<PathwayDrawing, "id"> {
   const size = pathway.size?.trim();
-  const labels = size ? [sideLabel(pathway.points, `${size}C`, 0.05)] : [];
-  return { strokes: [{ points: pathway.points, weightIn: CONDUIT_IN, dash: [] }], fills: [], labels };
+  // Existing conduit draws dashed with "(E)", the trade's mark for what is there today, so it never reads as new work.
+  const existing = pathway.kind === "existingConduit";
+  const words = size ? `${size}C${existing ? " (E)" : ""}` : existing ? "(E) CONDUIT" : "";
+  const labels = words ? [sideLabel(pathway.points, words, 0.05)] : [];
+  return { strokes: [{ points: pathway.points, weightIn: CONDUIT_IN, dash: existing ? [0.12, 0.06] : [] }], fills: [], labels };
 }
 
 /** Device glyphs on the Sheet, paper inches from their middles, for a home run's closet end. */

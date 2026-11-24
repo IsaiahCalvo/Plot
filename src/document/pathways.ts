@@ -12,6 +12,10 @@ import type { Sheet } from "./sheet.ts";
  * Four kinds, in the trade's words: a home run (the cable itself, from the
  * Devices to the IDF), conduit (with a trade size), J-hooks (with a spacing)
  * and cable tray (with a width). A home run's last point is the closet end.
+ *
+ * A fifth, existing conduit, is the owner's as-built conduit the cables reuse (Carteret Chrome Park, blind test 3
+ * job 01: EDC pulls every camera cable through the park's spare lighting conduit and hand-holes, INT p.2). It is no
+ * GC work and no new trench, so `pathway gc` neither counts nor resizes it; it reports how full it runs.
  */
 
 export { LAYER_HOME_RUNS, LAYER_PATHWAYS };
@@ -21,14 +25,15 @@ export function pathwayLayerFor(kind: string): string {
   return kind === "homeRun" ? LAYER_HOME_RUNS : LAYER_PATHWAYS;
 }
 
-export type PathwayKind = "homeRun" | "conduit" | "jHooks" | "tray";
-export const PATHWAY_KINDS: readonly PathwayKind[] = ["homeRun", "conduit", "jHooks", "tray"];
+export type PathwayKind = "homeRun" | "conduit" | "jHooks" | "tray" | "existingConduit";
+export const PATHWAY_KINDS: readonly PathwayKind[] = ["homeRun", "conduit", "jHooks", "tray", "existingConduit"];
 
 export const PATHWAY_WORD: Readonly<Record<PathwayKind, string>> = {
   homeRun: "Home run",
   conduit: "Conduit",
   jHooks: "J-hooks",
   tray: "Cable tray",
+  existingConduit: "Existing conduit",
 };
 
 /**
@@ -70,7 +75,7 @@ export function isPathwayKind(value: unknown): value is PathwayKind {
 
 /** Whether the kind carries a size: conduit and tray do. */
 export function kindHasSize(kind: PathwayKind): boolean {
-  return kind === "conduit" || kind === "tray";
+  return kind === "conduit" || kind === "tray" || kind === "existingConduit";
 }
 
 export function defaultSize(kind: PathwayKind): string | undefined {

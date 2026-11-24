@@ -1400,7 +1400,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   const enclosureClosets = new Set<string>();
   for (const g of enclosureGearOf(host)) {
     enclosureClosets.add(g.closet.key);
-    for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.deviceId, box.deviceId ? "" : "Network");
+    for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : box.kind === "ups" ? "UPS" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.deviceId, box.deviceId ? "" : "Network");
   }
   // An 802.3bt camera's PoE++ injector on its closet wall (wall-fields/poe-injectors.ts): bought with the camera it feeds.
   for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {

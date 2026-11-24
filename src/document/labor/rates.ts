@@ -35,6 +35,7 @@ const AC = "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), La
 const AC2 = "EDC Access Control Calculator V2.1.3 (OWNCS, 09/16/2026), Labor Calculator";
 const IPRO = "EDC i-PRO Video Surveillance Calculator 3.4 (Drinq Linq), CORP PRICE";
 const VK = "EDC Verkada Calculator 3.7 (Lehmann School), Labor Calculator";
+const VK_CARTERET = "EDC Verkada Calculator 3.7 (Carteret Chrome Park, 8-27-2025), Parts Calculator";
 const IPRO3 = "EDC i-PRO Video Surveillance Calculator 3.4 (Drinq Linq), Labor Calculator";
 const NQ = "EDC Nyquist Calculator (Eastern Regional, March 2025), C4000";
 const LENS = "EDC LENS Quote Tool PAGING 1.6 (Eastern Regional), LENS Paging Calculator";
@@ -136,6 +137,10 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("vk.cabling.min", "Video", "Cabling, up to the calculator's minimum", "job", usd(2800), `${VK}!C16 (E16: $2,800, 5 cameras or more)`),
   r("vk.cabling.min.small", "Video", "Cabling, up to the calculator's minimum", "job", usd(1400), `${VK}!C16 (E16: $1,400, under 5 cameras)`),
   r("vk.training", "Video", "Training, half day", "job", h(4, "vk-install"), `${VK}!N13 (C13: 1)`),
+  // The pole site's lines, bought on the Parts Calculator as dollars (Carteret Chrome Park, blind test 3 job 01).
+  r("vk.lift", "Video", "Lift rental, 30 ft bucket truck, 2 weeks", "job", usd(3499), `${VK_CARTERET}!J61 ("EDC Lift Rental, 30' Bucket Truck 2 Week Rental")`),
+  r("vk.gridless", "Video", "Gridless install, 2 men 1 day", "kit", usd(2800), `${VK_CARTERET}!J62 ("Prof Services - Gridless Install Labor (2 Man 1 Day)")`),
+  r("vk.pole.enclosure", "Video", "Pole enclosure install", "enclosure", usd(2800), `${VK_CARTERET}!J63 ("Prof Services - Pole Enclosure Install Labor")`),
   r("radio.mount", "Radios", "Wireless radio, mount", "radio", h(6, "vk-cable"), `${VK}!O10 (i-PRO calculator, Labor Calculator!O18, the same)`),
   r("radio.setup", "Radios", "Wireless radio, set up", "radio", h(2, "vk-install"), `${VK}!N10 (i-PRO calculator, Labor Calculator!N18, the same)`),
   // Paging: Nyquist from its calculator (dollars, with the hours its own words give); LENS speakers by mount.

@@ -164,7 +164,7 @@ export function addActions(host: OverrideHost, gear: ClosetGear, text: string, t
   const eq = findGear(text);
   const can = addableGear();
   if (!eq || !can.includes(eq)) throw new GearError(`Plot's catalog has no box "${text.trim()}" you can add. Pick one of: ${can.map((one) => one.id).join(", ")}.`);
-  if (eq.units !== undefined && !gear.rack && gear.closet.setting.rack !== "none" && !gear.shelf) throw new GearError(`${gear.closet.name} has no rack, so a ${eq.label} has nowhere to go. Plot adds a rack once the closet has drops.`);
+  if (eq.units !== undefined && !gear.rack && !gear.closet.enclosure && gear.closet.setting.rack !== "none" && !gear.shelf) throw new GearError(`${gear.closet.name} has no rack, so a ${eq.label} has nowhere to go. Plot adds a rack once the closet has drops.`);
   const name = tag?.trim();
   if (name && closetBoxes(gear).some((row) => row.item.tag.toLowerCase() === name.toLowerCase())) throw new GearError(`${gear.closet.name} already has a box ${name}. Pick another tag.`);
   const slot = nextAddSlot(host, gear.closet.key);

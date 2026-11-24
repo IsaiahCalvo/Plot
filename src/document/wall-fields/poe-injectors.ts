@@ -28,6 +28,18 @@ function cameraModel(host: WallFieldHost, device: Device): string {
   return modelOfStorageSku(product.replace(/^(?:Verkada|i-PRO)\s+/i, "").trim());
 }
 
+/** The catalog camera a camera Device is (its typed Model, else its Typical's camera), or undefined. */
+export function cameraProductOf(host: WallFieldHost, device: Device): (typeof CAMERAS)[string] | undefined {
+  if (findBlock(host.stencil, device.blockId)?.categoryId !== "cameras") return undefined;
+  return CAMERAS[cameraModel(host, device)];
+}
+
+/** The PoE class the camera's maker names ("802.3at", "802.3bt Type 3"), or "" for a Device that is no catalog camera. */
+export function cameraPoeClass(host: WallFieldHost, device: Device): string {
+  if (findBlock(host.stencil, device.blockId)?.categoryId !== "cameras") return "";
+  return CAMERAS[cameraModel(host, device)]?.power ?? "";
+}
+
 /** True when the camera needs 802.3bt power (its catalog power names it). */
 export function needsPoePlusPlus(host: WallFieldHost, device: Device): boolean {
   if (findBlock(host.stencil, device.blockId)?.categoryId !== "cameras") return false;

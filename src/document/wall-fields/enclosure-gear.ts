@@ -5,9 +5,16 @@ import { homeRunsOf, isSwitchDevice, type Closet, type WallFieldHost } from "./c
 import { applyEdits, type ClosetGear, type GearItem, type Landing } from "./gear.ts";
 import type { OverrideHost } from "../overrides.ts";
 import { closetEdits } from "./gear-overrides.ts";
-import { addedItems } from "./gear-edit.ts";
+import { addedItems, swapped } from "./gear-edit.ts";
 import { NETWAY_PORTS, poleSwitches } from "../pole-switch.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
+import { GEAR } from "./catalog.ts";
+import { addedBoxes } from "./gear-overrides.ts";
+import { enclosureUps, hardenedSwitchPorts, portWatts, POE360, suppliesFor, upsFor } from "./enclosure-power.ts";
+import { allSheets } from "../sheet.ts";
+import { closetSpotOn, closetTagPoint } from "../links/types.ts";
+import { paperInPerFt } from "../range-resolve.ts";
+import { ONE_POLE_FT } from "../set-schedules/bom-poles.ts";
 
 /**
  * What a pole or outdoor enclosure holds (bughunt 14, left 2), from the
@@ -39,9 +46,6 @@ const HARDENED_SWITCH: Equipment = {
   id: "HARDENED", kind: "networkSwitch", label: "PoE Switch", maker: "", description: "Hardened PoE Switch with SFP Uplink (typed part: choose the model)", partNumber: "", size: { h: 0, w: 0, d: 0 },
 };
 
-const SWITCH_SUPPLY: Equipment = {
-  id: "PS48", kind: "dcSupply", label: "Power Supply", maker: "", description: "Power Supply for the PoE Switch (typed part: size it to the switch)", partNumber: "", size: { h: 0, w: 0, d: 0 }, power: "Not published",
-};
 
 const COPPER = /^A\d+$/i;
 
@@ -63,7 +67,11 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
   // The box's own Ditek keyed on a camera's Typical (library N12) is that same surge, drawn here and bought once.
   const boxDitek = (row: { partNumber: string; qty?: number }): boolean => row.partNumber.trim().toUpperCase() === DITEK_SURGE.partNumber.toUpperCase() && row.qty !== 0;
   const ownSurge = (device: Device): boolean => (deviceTypical(host as never, device)?.parts ?? []).some((row) => !boxDitek(row) && (/\bsurge\b|^DTK-|^ETH-SP/i.test(`${row.description} ${row.partNumber}`) || /^(DTK-|ETH-SP)/i.test(row.partNumber.trim())));
-  const surge = cables.filter((cable) => !ownSurge(cable.device)).map((cable, n) => item(DITEK_SURGE, `surge:${n + 1}`, `SP-${n + 1}`, [{ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: "IN" }]));
+  // In an outdoor enclosure away from the poles, a camera whose Typical draws its Ditek in its own pole box keeps it
+  // there, and buys it on its Typical's row: the IDF adds none (Carteret Chrome Park, blind test 3 job 01: EDC buys one
+  // DTK-MRJPOE at each of 18 cameras; Plot bought 42 in the IDF and drew them on the poles).
+  const atPole = (device: Device): boolean => closet.enclosure === "outdoor" && drawsPoleSurge(host, device) && standsApart(host, closet.key, device);
+  const surge = cables.filter((cable) => !ownSurge(cable.device) && !atPole(cable.device)).map((cable, n) => item(DITEK_SURGE, `surge:${n + 1}`, `SP-${n + 1}`, [{ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: "IN" }]));
   const wall: GearItem[] = [];
   if (closet.enclosure === "pole") {
     // Each NetWay draws the cameras landed on its PoE ports (pole-switch.ts); a camera not landed yet takes the next free port.
@@ -99,13 +107,7 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
     const count = slots.length;
     if (count > 1) warnings.push(`${closet.name} feeds ${cables.length} cameras. One NetWaySP4BTWPX has ${NETWAY_PORTS} PoE ports, so the pole takes ${count}.`);
   } else {
-    wall.push(item(NEMA_BOX, "enclosure", `ENC-${closet.name.split(" (")[0]}`));
-    const lands = cables.map((cable, n) => ({ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: `Port ${n + 1}` }));
-    const device = switches[0];
-    const model = device?.fields?.model?.trim();
-    const sw = model ? { ...HARDENED_SWITCH, description: "Hardened PoE Switch with SFP Uplink", partNumber: model } : HARDENED_SWITCH;
-    wall.push(item(sw, "switch", base, lands, device?.id));
-    wall.push(item(SWITCH_SUPPLY, "supply", `PS-${closet.name.split(" (")[0]}`));
+    wall.push(...outdoorBoxes(host, closet, cables, switches, base));
   }
   wall.push(...surge);
   // His changes to single boxes, as in a closet (Englewood, shared.md S25-1): gear set swaps or types a model, gear hide takes one off.
@@ -114,10 +116,112 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
   if (edits.size > 0) {
     const kept = applyEdits(wall, edits, hidden, true);
     wall.length = 0;
-    wall.push(...kept, ...addedItems(edits, new Set(kept.map((g) => g.tag)), false));
+    // A rack box he adds (a second switch) sits in the enclosure like any box: an enclosure has no rack to refuse it.
+    const taken = new Set(kept.map((g) => g.tag));
+    wall.push(...kept, ...addedItems(edits, taken, false), ...addedItems(edits, taken, true));
   }
+  if (closet.enclosure === "outdoor") warnings.push(...sizeOutdoor(host, closet, cables, wall));
   if (cables.length === 0) warnings.push(`No camera runs to ${closet.name} yet. Send cameras here from their card, or with plot device set --closet.`);
   const runs = new Map<string, number>();
   for (const cable of cables) runs.set(cable.code, (runs.get(cable.code) ?? 0) + 1);
   return { closet, wall, rack: null, ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })), warnings };
+}
+
+/** The part a switch slot prints after his change (`gear set ... --model`), else Plot's. */
+function pickedPart(host: WallFieldHost, closetKey: string, slot: string, plot: Equipment): { partNumber: string; label: string; maker: string; description: string; amps?: number } {
+  const pick = closetEdits(host as OverrideHost, closetKey).get(slot)?.model;
+  if (!pick) return plot;
+  if ("id" in pick) return GEAR[pick.id] ?? plot;
+  return { partNumber: pick.partNumber, label: plot.label, maker: pick.maker ?? "", description: pick.description ?? plot.description, ...(pick.amps !== undefined ? { amps: pick.amps } : {}) };
+}
+
+/**
+ * An outdoor enclosure's own boxes: the NEMA box, one hardened switch a switch's worth of ports (each switch after the
+ * first takes the first one's model), and the Altronix POE360 supplies its cameras' port budget needs. Plot drew one
+ * switch for any number of drops (Carteret Chrome Park, blind test 3 job 01: 42 drops on one 24-port switch).
+ */
+function outdoorBoxes(host: WallFieldHost, closet: Closet, cables: readonly { device: Device; code: string }[], switches: readonly Device[], base: string): GearItem[] {
+  const short = closet.name.split(" (")[0];
+  const out: GearItem[] = [item(NEMA_BOX, "enclosure", `ENC-${short}`)];
+  const typed = switches[0]?.fields?.model?.trim();
+  const plot = typed ? { ...HARDENED_SWITCH, description: "Hardened PoE Switch with SFP Uplink", partNumber: typed } : HARDENED_SWITCH;
+  const first = pickedPart(host, closet.key, "switch", plot);
+  const ports = hardenedSwitchPorts(first.partNumber, first.label);
+  // Ports of the switches he added himself count first.
+  const addedPorts = addedBoxes(closetEdits(host as OverrideHost, closet.key)).filter(({ eq }) => eq.kind === "networkSwitch").reduce((sum, { eq }) => sum + (hardenedSwitchPorts(eq.partNumber, eq.label) ?? 0), 0);
+  const count = ports ? Math.max(1, Math.ceil(Math.max(0, cables.length - addedPorts) / ports)) : 1;
+  const per = ports ?? cables.length;
+  for (let k = 0; k < count; k += 1) {
+    const mine = k === count - 1 ? cables.slice(k * per) : cables.slice(k * per, (k + 1) * per);
+    // A camera past Plot's switches lands on the one he added (below, sizeOutdoor), so the last switch holds only its share.
+    const lands = (ports ? mine.slice(0, ports) : mine).map((cable, n) => ({ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: `Port ${n + 1}` }));
+    const device = switches[k];
+    const one = item(plot, k === 0 ? "switch" : `switch:${k + 1}`, device?.name ?? (k === 0 ? base : `${base}-${k + 1}`), lands, device?.id);
+    // The first switch's model, as his change on it makes it (gear-edit.ts swapped).
+    const pick = k === 0 ? undefined : closetEdits(host as OverrideHost, closet.key).get("switch")?.model;
+    out.push((pick && swapped(one, pick)) || one);
+  }
+  const watts = cables.reduce((sum, cable) => sum + portWatts(host, cable.device), 0);
+  const supplies = suppliesFor(watts);
+  for (let k = 0; k < supplies; k += 1) out.push(item(POE360, k === 0 ? "supply" : `supply:${k + 1}`, k === 0 ? `PS-${short}` : `PS-${short}-${k + 1}`));
+  return out;
+}
+
+/**
+ * After his changes: the cameras past Plot's switches land on the switches he added, and the enclosure takes EDC's
+ * 1500 VA UPS a 10 A of load (enclosure-power.ts upsFor). Returns its warnings.
+ */
+function sizeOutdoor(host: WallFieldHost, closet: Closet, cables: readonly { device: Device; code: string }[], wall: GearItem[]): string[] {
+  const switches = wall.filter((g) => g.kind === "networkSwitch");
+  const landed = new Set(switches.flatMap((g) => g.lands.map((land) => land.deviceId)));
+  const waiting = cables.filter((cable) => !landed.has(cable.device.id));
+  for (const sw of switches.filter((g) => g.added)) {
+    const room = (hardenedSwitchPorts(sw.partNumber, sw.label) ?? 0) - sw.lands.length;
+    const take = waiting.splice(0, Math.max(0, room));
+    const at = wall.indexOf(sw);
+    wall[at] = { ...sw, lands: [...sw.lands, ...take.map((cable, n) => ({ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: `Port ${sw.lands.length + n + 1}` }))] };
+  }
+  const warnings: string[] = [];
+  const plotSwitches = switches.filter((g) => !g.added);
+  const ports = hardenedSwitchPorts(plotSwitches[0]?.partNumber ?? "", plotSwitches[0]?.label ?? "");
+  if (plotSwitches.length > 1 && ports) warnings.push(`${closet.name} feeds ${cables.length} cameras. One switch here has ${ports} ports, so the enclosure takes ${plotSwitches.length}.`);
+  if (!ports && plotSwitches[0]?.partNumber) warnings.push(`Plot can't tell how many ports ${plotSwitches[0].partNumber} has, so ${closet.name} draws one switch for ${cables.length} cameras. Add another with plot gear add if it needs one.`);
+  // The load: the supplies' input (3 A each, POE360 data sheet), or the cameras' port watts at 120 VAC when he took the supplies off.
+  const supplyAmps = wall.filter((g) => g.kind === "dcSupply").reduce((sum, g) => sum + (g.amps ?? 0), 0);
+  const watts = cables.reduce((sum, cable) => sum + portWatts(host, cable.device), 0);
+  const amps = Math.max(supplyAmps, watts / 120) + switches.reduce((sum, g) => sum + (g.amps ?? 0), 0);
+  const units = upsFor(cables.length, amps);
+  const tag = closet.name.split(" (")[0];
+  const edits = closetEdits(host as OverrideHost, closet.key);
+  for (let k = 0; k < units; k += 1) {
+    const ups = item(enclosureUps(), k === 0 ? "ups" : `ups:${k + 1}`, k === 0 ? `UPS-${tag}` : `UPS-${tag}-${k + 1}`);
+    const edit = edits.get(ups.key);
+    if (edit?.hidden) continue;
+    wall.push(edit ? applyEdits([ups], new Map([[ups.key, edit]]), [], true)[0] ?? ups : ups);
+  }
+  if (units > 1) warnings.push(`${closet.name} draws about ${amps.toFixed(1)} A, past one 1500 VA UPS (10 A), so it takes ${units}.`);
+  return warnings;
+}
+
+/** True when the Device's Typical draws a surge protector inside its own box at the camera (N12: the Ditek in the pole box). */
+function drawsPoleSurge(host: WallFieldHost, device: Device): boolean {
+  const typical = deviceTypical(host as never, device);
+  const wiring = typical?.wiring;
+  if (!typical || !wiring) return false;
+  const boxes = new Set(wiring.parts.filter((part) => part.role === "enclosure").map((part) => part.id));
+  return wiring.parts.some((part) => part.kind === "surgeProtector" && !!part.within && boxes.has(part.within));
+}
+
+/** True when the closet's spot on the Device's plan stands farther from it than one pole (bom-poles.ts ONE_POLE_FT). */
+function standsApart(host: WallFieldHost, closetKey: string, device: Device): boolean {
+  if (device.placement.kind !== "placed") return false;
+  const sheetId = device.placement.sheetId;
+  const closet = (host.closets ?? []).find((one) => one.id === closetKey);
+  const spot = closet ? closetSpotOn(closet, sheetId) : undefined;
+  const sheet = spot ? allSheets(host as never).find((one) => one.id === sheetId) : undefined;
+  if (!spot || !sheet) return false;
+  const at = closetTagPoint(sheet.shapes.find((shape) => shape.id === spot.shapeId));
+  const perFt = paperInPerFt(sheet);
+  if (!at || !perFt) return false;
+  return Math.hypot(device.placement.xIn - at.xIn, device.placement.yIn - at.yIn) / perFt > ONE_POLE_FT;
 }
