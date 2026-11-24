@@ -52,6 +52,10 @@ const LIC = {
   // gap 2). Brivo sells it through dealers by quote and publishes no part number, so the row names it in words.
   brivo: { part: "Brivo Access Door", description: "Brivo Access Cloud Subscription, per Door (term and tier per Brivo quote)", maker: "Brivo" },
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
+  // The door licenses the MC- boards bring, listed so the set shows them: EDC's OWNCS scope says "Eleven bundled reader
+  // licenses cover ten active readers and one spare input" (1 MC-MP1502, 4 MC-MR52-S3B, 1 MC-MP1501; blind test 2 job 09
+  // gap 3). They come with the boards, so the row buys nothing on its own.
+  monitorCastBundled: { part: "Bundled with boards", description: "MonitorCast Door License, bundled with the i-PRO boards (no separate charge)", maker: "i-PRO" },
   // A third-party camera on a Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
   // hub job 141 gap 4: typed by hand as "confirm part"); an i-PRO or ADVIDIA camera comes with its own (licenseLines).
   // Eagle Eye Cloud VMS, one PR1 30-day licence per camera (Brandywine, hub job 160 gap 1: 38 domes buy 38). Eagle Eye:
@@ -324,6 +328,19 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     const reason = `${doors} door${doors === 1 ? "" : "s"} less ${included} the boards include`;
     const line = { part: LIC.monitorCast.part, description: `${LIC.monitorCast.description}: ${reason}`, maker: LIC.monitorCast.maker, qty: extra, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(["Access Control"]) };
     for (const door of short.flatMap((pool) => pool.doors)) {
+      line.ids.add(door.id);
+      const typical = typicalOf(host, door);
+      if (typical) line.codes.add(typicalCode(typical));
+    }
+    lines.set(line.part, line);
+  }
+  // Every door within what the boards bring: the bundled licenses still show, as EDC's scope counts them.
+  const covered = [...pools.values()].filter((pool) => pool.doors.length > 0 && pool.included > 0);
+  if (short.length === 0 && covered.length > 0 && !typed) {
+    const doors = covered.reduce((sum, pool) => sum + pool.doors.length, 0);
+    const included = covered.reduce((sum, pool) => sum + pool.included, 0);
+    const line = { part: LIC.monitorCastBundled.part, description: `${LIC.monitorCastBundled.description}: ${doors} door${doors === 1 ? "" : "s"} use ${doors} of ${included}`, maker: LIC.monitorCastBundled.maker, qty: included, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(["Access Control"]) };
+    for (const door of covered.flatMap((pool) => pool.doors)) {
       line.ids.add(door.id);
       const typical = typicalOf(host, door);
       if (typical) line.codes.add(typicalCode(typical));

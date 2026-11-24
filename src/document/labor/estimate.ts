@@ -2,6 +2,7 @@ import type { PlotDocument } from "../model.ts";
 import { deviceField, findBlock, type Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { keptParts } from "../door-kept.ts";
+import { deviceLeaves } from "../door-leaves.ts";
 import { doorRoleOf } from "../door-schedule.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
@@ -216,6 +217,15 @@ const ELEVATOR = /\belevator\b/i;
 
 const LOCK_KINDS = new Set(["lock", "strike", "maglock", "exitDevice", "doorOperator", "turnstile"]);
 
+/** Electrified exit devices a door buys: the ones its Typical draws, or each leaf's when a per-leaf row buys one a leaf. */
+function exitLeaves(doc: PlotDocument, door: AccessDoor, locks: readonly Pick<PartSpec, "kind" | "label" | "productId">[]): number {
+  const drawn = locks.filter((part) => lockRateOf(part) === "ac.lock.exit").length;
+  const perLeaf = door.members.map((device) => ({ device, typical: deviceTypical(doc, device) ?? undefined }))
+    .filter(({ typical }) => typical?.parts.some((row) => row.perLeaf && !row.byOthers && !row.existing && /exit device|panic|crash bar/i.test(row.description)))
+    .map(({ device, typical }) => deviceLeaves(device, typical));
+  return Math.max(drawn, ...perLeaf);
+}
+
 function distanceRate(feet: number): string | null {
   if (feet < 25) return null;
   if (feet < 100) return "ac.wire.normal";
@@ -311,8 +321,9 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
       const rate = lockRateOf(lock);
       if (rate) t.add(rate, 1, tag);
       else t.miss("Access Control", lock.label || lock.kind, tag, "No EDC calculator gives hours for this lock.");
-      // A pair's second leaf: V2.1.3 adds an electrified exit device's hours for each one (J14, M25).
-      if (rate === "ac.lock.exit") t.add("ac.leaf.pair", Math.max(0, locks.filter((part) => lockRateOf(part) === "ac.lock.exit").length - 1), tag);
+      // A pair's second leaf: V2.1.3 adds an electrified exit device's hours for each one (J14, M25). A door with
+      // `--leaves 2` buys an exit device row marked one per leaf twice, as the BOM does (OWNCS 100, blind test 2 job 09 L1).
+      if (rate === "ac.lock.exit") t.add("ac.leaf.pair", Math.max(0, exitLeaves(doc, door, locks) - 1), tag);
     }
   }
   if (newRunCount(doorRuns) > 0) {
@@ -324,6 +335,10 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
       if (rate) t.add(rate, 1, tag);
     }
   }
+  // The intercom's own CAT 6A run (V2.1.3 C34), as the master station's is: EDC counts both of OWNCS's Aiphone runs
+  // (blind test 2 job 09 L3). Verkada's TD intercoms run on their own calculator's rows and keep them.
+  const verkadaIntercom = typicals.some((typical) => typical.parts.some((row) => /verkada/i.test(row.maker) || /\bTD[56]\d/i.test(row.partNumber)));
+  if (intercom && !verkadaIntercom) t.add("ac.intercom.run", newRunCount(doorRuns, true), tag);
   return hasReader ? "reader" : "monitor";
 }
 
@@ -600,8 +615,13 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   }
   // An intercom door with no panel in the job is still a door, every row of it (Beaufort: the TD53 is its own
   // controller, and the calculator counts its install, side, strike and wiring). With a panel, accessDoors has it.
-  for (const door of panelJob(doc as unknown as PanelHost).doors) {
-    if (door.exitOf || door.gateway || !isIntercomDoor(door) || door.members.some((device) => ctx.handled.has(device.id))) continue;
+  // So is an intercom door that lands on a panel port but on no Door Schedule row: OWNCS's A41, an Aiphone IX-DV door
+  // on an MR52 (blind test 2 job 09 L2), took only the reader rows.
+  const job = panelJob(doc as unknown as PanelHost);
+  const landed = new Set(job.builds.flatMap((build) => build.landings.map((landing) => landing.door.id)));
+  for (const door of job.doors) {
+    const intercomOnPort = landed.has(door.id) && door.members.some((device) => categoryOf(doc, device) === "intercoms");
+    if (door.exitOf || door.gateway || !(isIntercomDoor(door) || intercomOnPort) || door.members.some((device) => ctx.handled.has(device.id))) continue;
     const own: AccessDoor = { lead: door.lead, members: door.members, reader: door.lead.name, contact: "", rex: "", door: door.name, own: true };
     const kind = doorLabor(ctx, own, unmeasured, othersLocks);
     homeOf(own, kind);

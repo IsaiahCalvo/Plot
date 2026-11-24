@@ -587,3 +587,26 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | An injector for each AC12 on EDC's own network | Varisco, Montgomery CC, Precision Textiles and SFA East Windsor calculators buy one per AC12. Verkada runs the AC12 on PoE+; only PoE passthrough needs PoE++. Ringwood (owner's switch) buys none | Keep buying one on EDC's network; none on the owner's. Say if EDC's own PoE+ switches should power AC12s with no injector too |
 
+
+## Settled 2026-11-24 (KAL-612 fixes 40, blind test set 2 job 09: OWNCS access and intercom)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A pair's second leaf | **Fixed: a door whose Typical buys an exit device per leaf takes `ac.leaf.pair` for `--leaves 2`** | EDC's OWNCS Access Control Calculator: the A43 pair takes the second leaf row (5 h) |
+| A41 intercom door | **Fixed: it takes its own door rows, counts in Mercury set-up, and its IX-DV's CAT 6A run beside the master station's** | OWNCS calculator: the IX-DV door has door, wire and intercom run rows |
+| IX-MV7-W master station | **Fixed: PoE, so a CAT 6 home run (A1) to the switch, drawn on the riser** | Aiphone IX-MV7-W data sheet: PoE 802.3af Class 0 (a Class 0 port budgets 15.4 W); OWNCS SEC-K01 p.8 runs ANS-1-01 home to the MDF switch. EDC draws CAT 6A there; Plot gives A1, as A41's own IX-DV takes, and `device set --cable A4` makes it CAT 6A |
+| Owner's switch PoE budget | **Changed: not a failing check; the Pending RFI Log asks the owner's IT** | OWNCS scope: "OWNCS sizes PoE ... Confirm actual switch" |
+| MonitorCast parts | **Added: a job that names MonitorCast buys MC-MP1502, MC-MR52-S3B, MC-T2MK7F8MC and MC-BT1212** | OWNCS calculator BOM: 1 MC-MP1502, 4 MC-MR52-S3B, 2 MC-T2MK7F8MC, 4 MC-BT1212; EDC's Recommended Parts list names MC-MP1502 and no MC-LP1502 |
+| MonitorCast licenses | **Added: one "Bundled with boards" row, the boards' own count** | OWNCS scope: "Eleven bundled reader licenses cover ten active readers and one spare input"; no license line on its BOM |
+| Second closet | **Added: a new blank ACP in another closet of a Mercury or i-PRO job holds MR52s on the main controller over RS-485** | OWNCS PDF: 150 ft shielded two-pair RS-485 MDF to IDF 312; calculator: 200 ft RS-485 allowance |
+
+### Owner's call (fixes 40)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| RS-485 reach to MR52 boards | Mercury's MR52-S3B datasheet: "RS-485, 2-wire, 4,000 ft (twisted pair with shield, Belden 9841)". i-PRO's MC-MR52-S3B line in EDC's OWNCS calculator: "Maximum RS485 Distance is 2,000 ft" | Plot says 4,000 ft, the maker of the board; an i-PRO job may want the shorter figure |
+| When a Mercury job is MonitorCast | OWNCS names MonitorCast in its scope and notes; other Mercury jobs (Linden, Mountain Lakes) buy plain Mercury | Only when the job's Systems field, a Sheet note or an ACP model names MonitorCast; otherwise Mercury |
+| EDC's spare license | OWNCS counts one spare input in its eleven licenses | Plot lists the boards' bundled count, with no spare added |
+| RS-485 cable between closets | EDC's OWNCS legend: "B1 24 AWG shielded 2-pair, 120 ohm. RS-485 uses a data pair and separate signal common" (150 ft MDF to IDF 312). Mercury's LP1502 manual (PLT-05244): "1-twisted pair with drain wire and shield, 120Ω impedance, 24 AWG, 4,000 feet", with a GND terminal on the port; MR52-S3B sheet: Belden 9841 (one pair). Mountain Lakes HS (job 72) runs Schneider's G1, 22/1P | Keep G1, one shielded pair, as Mercury asks; a job that wants EDC's two-pair edits G1 (`cable edit <job> G1`) |
+| IX-MV7-W cable | EDC's OWNCS draws ANS-1-01 on CAT 6A (SEC-K01 p.8), as every field cable there (Option A). Aiphone's IX-MV7 manual and IX-EA sheet name "Cat-5e/6" and never CAT 6A | A1 (CAT 6), as A41's own IX-DV; A4 when the job's door station already runs on CAT 6A |
+| Doors in a second closet | OWNCS puts IDF 312's five upper doors on its MR52s (EDC's OWNCS design notes: "IDF 312 serves five upper doors via 150 ft RS-485") | The doors Plot homes to that closet move onto its boards when its ACP is added; typed Panel fields stay |
