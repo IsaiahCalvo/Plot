@@ -775,3 +775,18 @@ one export (`plot labor`), easy to change or drop.
 | How many gateways one panel takes | Mercury: 8 PIMs a reader port (LP1502 data sheet). EDC's East Rockaway design: Verkada, 4 hubs an AC12, so 15 GWEs on 5 AC12s (scope p.1 note 2, "one linear bus per closet") | 8 on a Mercury reader port, 4 on a Verkada controller |
 | C30 counts each gateway twice (B37 and B38) | The East Rockaway calc sums C30 into both the head-end and wiring rows; it may be a formula slip | Plot follows the calc: 5 h a gateway, at two rates |
 | Who powers the far PIMs on a long chain | EDC's Avon calc powers gateways from the head end; Verkada says "Each hub must be powered individually" | Mercury chains are powered from the panel and checked for drop; Verkada hubs are not |
+
+## Settled 2026-11-24 (KAL-612 fixes 49, blind test 3 job 01 round 2: Carteret Chrome Park)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A pole camera whose detail draws its Ditek with no row for it (R17, S1, R21, R25, i-PRO R3, or an older copy) | **Changed: the outdoor enclosure buys its surge protector**; a detail that keeps a Ditek row (N12, Q16, Q17, or Q1's row at qty 0) still buys at the pole or none, as fixes 45 | Carteret's Verkada Calc 3.7 Bill of Materials buys 18 Ditek DTK-MRJPOE for 18 cameras (11 CH63-E, 4 CB62-TE, 2 CP63, 1 CY63). Round 2 bought 4: the IDF skipped R1 and S1 because their details draw the Ditek at the pole, and their parts lists buy none. Now 4 at the poles plus 14 in the IDF, 18 |
+| Telephoto and license plate bullets in the multisensor hint | **Changed: left out** (a catalog camera whose name says telephoto, license plate or LPR) | Carteret keeps 4 CB62-TE beside its 11 CH63-E (Ext p.1 legend; calculator CB62-512TE-HW x4); a multisensor's wide lenses can't read plates. Round 2's hint swept 5 into the swap |
+| Existing conduit's words on the plan | **Changed: its size, then its cables and fill, `2"C (E), 6 CABLES, 13% FILL`**, the same count and fill `pathway gc` reports; only the size while no home run lies along it | Carteret INT p.2 labels each reused run in red, "6-Cat6, EST 44% Conduit Fill" |
+
+### Owner's call (fixes 49)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Buy R17's, S1's, R21's and R25's Ditek on their own Typical rows (at the pole) | Their drawings put it in the pole box, and Carteret buys one a camera. test/kal612-fixes-35.test.ts ("keeps their keys until the owner OKs the surge protector") pins no DTK-MRJPOE row on all four (row 505 above) | No row yet: the enclosure buys it, so the count is right and the key list is unchanged. A yes adds the rows and changes that test |
+| POE360 supplies beside a switch with its own AC supply (Phybridge NV-CLR-024-10G) | Carteret's three POE360 feed Altronix NetWay boards (INT p.3), which take 54 VDC; a Phybridge CLEER24 takes 120 VAC. test/kal612-fixes-45.test.ts ("buys POE360 supplies for the port budget...") types NV-CLR-024-10G and pins three ALT-POE360 | Unchanged: POE360 by the port budget whatever the switch. A yes changes that test |

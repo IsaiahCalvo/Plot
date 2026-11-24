@@ -5,6 +5,7 @@ import { textInkBoxes } from "./text-ink.ts";
 import { planScaleOf, polylineLengthIn, spacingOf, trunkOf, type Pathway } from "./pathways.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import type { Device } from "./device.ts";
+import { existingConduitFill, type ExistingFill } from "./conduit-size.ts";
 import type { Sheet } from "./sheet.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { canvasPt, TYPE } from "./paper-tokens.ts";
@@ -230,11 +231,24 @@ function trayDrawing(pathway: Pathway, scale: number | null): Omit<PathwayDrawin
   return { strokes: rails.map((points) => ({ points, weightIn: TRAY_RAIL_IN, dash: [] })), fills: [], labels };
 }
 
-function conduitDrawing(pathway: Pathway): Omit<PathwayDrawing, "id"> {
+/**
+ * What existing conduit carries, after its size: EDC's Carteret INT p.2 labels each reused run with its cable count and
+ * fill ("6-Cat6, EST 44% Conduit Fill"), so the installer sees how full it runs without the Pathway report. Empty while
+ * no home run lies along it.
+ */
+export function existingConduitWords(fill: Pick<ExistingFill, "cables" | "fillPct"> | undefined): string {
+  if (!fill || fill.cables === 0) return "";
+  const cables = `${fill.cables} CABLE${fill.cables === 1 ? "" : "S"}`;
+  return fill.fillPct === null ? cables : `${cables}, ${fill.fillPct}% FILL`;
+}
+
+function conduitDrawing(pathway: Pathway, fill?: ExistingFill): Omit<PathwayDrawing, "id"> {
   const size = pathway.size?.trim();
   // Existing conduit draws dashed with "(E)", the trade's mark for what is there today, so it never reads as new work.
   const existing = pathway.kind === "existingConduit";
-  const words = size ? `${size}C${existing ? " (E)" : ""}` : existing ? "(E) CONDUIT" : "";
+  const base = size ? `${size}C${existing ? " (E)" : ""}` : existing ? "(E) CONDUIT" : "";
+  const carried = existing ? existingConduitWords(fill) : "";
+  const words = carried ? `${base}, ${carried}` : base;
   const labels = words ? [sideLabel(pathway.points, words, 0.05)] : [];
   return { strokes: [{ points: pathway.points, weightIn: CONDUIT_IN, dash: existing ? [0.12, 0.06] : [] }], fills: [], labels };
 }
@@ -248,7 +262,7 @@ export function closetClearIn(end: Point, glyphs: readonly GlyphBox[]): number {
   return hit ? Math.max(hit.widthIn, hit.heightIn) / 2 + 0.02 : 0;
 }
 
-export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false, words: readonly WordBox[] = [], leave?: RunLeave): PathwayDrawing {
+export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false, words: readonly WordBox[] = [], leave?: RunLeave, fill?: ExistingFill): PathwayDrawing {
   const body =
     pathway.kind === "homeRun"
       ? homeRunDrawing(pathway, Math.max(closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs), leave ? RISER_MARK_R_IN : 0), glyphs, words, leave)
@@ -256,7 +270,7 @@ export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: r
         ? jHookDrawing(pathway, scale)
         : pathway.kind === "tray"
           ? trayDrawing(pathway, scale)
-          : conduitDrawing(pathway);
+          : conduitDrawing(pathway, fill);
   return { id: pathway.id, ...body, ...(photo && pathway.kind === "homeRun" ? { haloIn: HOME_RUN_HALO_IN } : {}) };
 }
 
@@ -283,8 +297,9 @@ export function pathwayScene(
   });
   // The architect's own words too: TO LENS-1-01 printed on "SENIOR LOUNGE" (Rutgers Prep B01, look pass 26).
   words.push(...planText.filter((box) => !box.own));
+  const fills = new Map(existingConduitFill(sheet).map((fill) => [fill.pathwayId, fill]));
   const drawings = shown.map((pathway) => {
-    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image", words, leaving.get(pathway.id));
+    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image", words, leaving.get(pathway.id), fills.get(pathway.id));
     // A branch drawn onto another run carries on along it to the closet: the trunk says where it goes.
     if (pathway.kind === "homeRun" && drawing.labels.length && !pathway.labelAt && trunkOf(shown, pathway)) return { ...drawing, labels: [] };
     return drawing;

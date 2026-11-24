@@ -72,7 +72,10 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
   // In an outdoor enclosure away from the poles, a camera whose Typical draws its Ditek in its own pole box keeps it
   // there, and buys it on its Typical's row: the IDF adds none (Carteret Chrome Park, blind test 3 job 01: EDC buys one
   // DTK-MRJPOE at each of 18 cameras; Plot bought 42 in the IDF and drew them on the poles).
-  const atPole = (device: Device): boolean => closet.enclosure === "outdoor" && drawsPoleSurge(host, device) && standsApart(host, closet.key, device);
+  // Only a Typical that keeps a Ditek row buys it there: one that draws it with no row (an older copy of R17 or S1) would
+  // buy none anywhere, so the IDF buys it (Carteret round 2, bug 1: 4 surge protectors bought where EDC buys 18).
+  const keepsDitek = (device: Device): boolean => (deviceTypical(host as never, device)?.parts ?? []).some((row) => /^DTK-/i.test(row.partNumber.trim()));
+  const atPole = (device: Device): boolean => closet.enclosure === "outdoor" && drawsPoleSurge(host, device) && keepsDitek(device) && standsApart(host, closet.key, device);
   const surge = cables.filter((cable) => !ownSurge(cable.device) && !atPole(cable.device)).map((cable, n) => item(DITEK_SURGE, `surge:${n + 1}`, `SP-${n + 1}`, [{ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: "IN" }]));
   const wall: GearItem[] = [];
   if (closet.enclosure === "pole") {

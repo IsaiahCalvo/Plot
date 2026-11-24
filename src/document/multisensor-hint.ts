@@ -18,6 +18,12 @@ export const MULTISENSOR_HINT_MIN = 3;
 
 const SINGLE = new Set(["dome", "miniDome", "bullet", "corner", "modular"]);
 
+/**
+ * A telephoto or license plate bullet stays: a multisensor's wide lenses can't read a plate. EDC kept 4 CB62-TE beside
+ * its 11 CH63-E at Carteret Chrome Park (Ext p.1 legend; calculator CB62-512TE-HW x4); Plot's hint swept 5 into the swap.
+ */
+const PLATE = /telephoto|license plate|\bLPR\b/i;
+
 /** A Location that names a pole: "Pole 1, Football NW corner". */
 const POLE_WORDS = /\bpole\b/i;
 
@@ -28,7 +34,7 @@ export function sharedPoles(host: WallFieldHost): PoleGroup[] {
   const cameras = host.devices.filter((device) => {
     if (!isWork(device) || device.placement.kind !== "placed") return false;
     const product = cameraProductOf(host, device);
-    return product?.maker === "Verkada" && SINGLE.has(product.form ?? "");
+    return product?.maker === "Verkada" && SINGLE.has(product.form ?? "") && !PLATE.test(product.what);
   });
   const sheets = new Map(allSheets(host as never).map((sheet) => [sheet.id, sheet]));
   const parent = cameras.map((_, index) => index);
