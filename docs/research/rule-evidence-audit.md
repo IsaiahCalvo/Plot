@@ -688,3 +688,22 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | Warn when a zone's full line is longer than Bogen's chart, though its loaded feet pass? | Amity Bethany at 25 V printed Longest Run 1025 ft beside Max Allowed 460 ft with no finding (loaded feet 365). Fixes 41 judges on loaded feet, as OWNCS p.6 works its trees, and its test passes such a line with no message | Not changed: no warning. Amity is back at 70 V (2,800 ft allowed) |
 | `gear set` that asks for what is already true | Amity round 5's four `gear set ... --by others` now fail ("already reads that way"); test/gear-overrides.test.ts and test/typed-part.test.ts require that failure | Not changed |
+
+## Settled 2026-11-24 (KAL-612 fixes 46, blind test 3 job 02: East Rockaway wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A wireless lock gateway in the labor estimate | **Changed: gateway rows (C30 install and wiring, C33 shielded run), never door rows** | EDC East Rockaway calc V2, Labor Calculator: C30 15 gateways × 2.5 h into B37 and B38, C32 46 × 0.33 h, C33 15 × 2 h; B2 counts 46 doors, not 61 |
+| PIMs on one Mercury reader port | **Kept: 8** | Mercury LP1502 data sheet ("up to 8 PIMs multi-dropped"), Imron KB, Genetec Synergis Softwire guide ("Up to 8 PIM400-485 modules ... per RS-485 data line"); 16 locks a PIM, 64 a 1502-class controller (Allegion 112377) |
+| Gateway chain order | **Changed: along the routes drawn on the Sheet, near to far, the shorter branch first** | Verkada AD Series setup: "daisy chained ... in a linear bus topology"; East Rockaway's home run was drawn through GW-1-05 and GW-1-04 while the chain ran in tag order |
+| Voltage down a PIM chain the panel powers | **Added: warn under 9.5 V** | Schlage PIM400-485 user guide p.9 "Draws 250mA max"; data sheet 104447: 9.5 to 26 VDC; EDC powers gateways from the head end over shielded 18/4 (Avon calc) |
+| Licenses on a Mercury or AMAG job | **Added: a words-only "Door license" row a door** | East Rockaway BOM buys 46 LIC-AC-1Y-CAP for 46 doors (Verkada). LenelS2, Genetec and AMAG sell per reader or door by quote, with no part Plot can know |
+| The M4 notes on a Mercury panel | **Changed: the panel's reader port words, and 8 PIMs a port** | LP1502 data sheet terminals VO, GND, TR+, TR−; the job 02 agent had to type the notes again |
+
+### Owner's call (fixes 46)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How many gateways one panel takes | Mercury: 8 PIMs a reader port (LP1502 data sheet). EDC's East Rockaway design: Verkada, 4 hubs an AC12, so 15 GWEs on 5 AC12s (scope p.1 note 2, "one linear bus per closet") | 8 on a Mercury reader port, 4 on a Verkada controller |
+| C30 counts each gateway twice (B37 and B38) | The East Rockaway calc sums C30 into both the head-end and wiring rows; it may be a formula slip | Plot follows the calc: 5 h a gateway, at two rates |
+| Who powers the far PIMs on a long chain | EDC's Avon calc powers gateways from the head end; Verkada says "Each hub must be powered individually" | Mercury chains are powered from the panel and checked for drop; Verkada hubs are not |

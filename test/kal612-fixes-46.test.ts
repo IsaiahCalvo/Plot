@@ -181,3 +181,43 @@ describe("a Mercury wireless lock job: power down the chain, licenses, and the M
     expect(typicalAsPrinted({ ...doc, typicals: doc.typicals.map((t) => (t.id === mine.id ? mine : t)) } as never, mine).notes).toEqual(mine.notes);
   });
 });
+
+describe("plot gateway place puts a gateway where the wireless locks need one (item 8)", () => {
+  const locksOnly = () => {
+    const doc = pimJob({ gateways: [{ at: [3, 4], locks: 3 }, { at: [28, 4], locks: 2 }] });
+    const scaled = applyAction({ document: doc, action: { type: "setDrawingScale", sheetId: sheetOf(doc), label: '1" = 40\'-0"' } as never });
+    return { ...scaled, devices: scaled.devices.filter((d) => !d.name.startsWith("GW-")) };
+  };
+
+  it("gives each group of locks in reach one PIM, with the job's M4", async () => {
+    const { planGateways } = await import("../src/document/gateway-plan.ts");
+    const plan = planGateways(locksOnly());
+    expect(plan.placed.map((g) => [g.typical, g.model, g.locks.length])).toEqual([["M4", "Schlage PIM400-485", 3], ["M4", "Schlage PIM400-485", 2]]);
+    expect(plan.placed[0]!.locks).toEqual(["CR-1-01", "CR-1-02", "CR-1-03"]);
+    expect(plan.panels).toEqual(["Mercury: each reader port takes 8 gateways (LP1502 data sheet), so 2 gateways need at least 1 reader port."]);
+  });
+
+  it("places none for locks a gateway already reaches", async () => {
+    const { planGateways } = await import("../src/document/gateway-plan.ts");
+    const doc = pimJob({ gateways: [{ at: [3, 4], locks: 3 }] });
+    const scaled = applyAction({ document: doc, action: { type: "setDrawingScale", sheetId: sheetOf(doc), label: '1" = 40\'-0"' } as never });
+    expect(planGateways(scaled).placed).toEqual([]);
+  });
+
+  it("splits more locks than one PIM serves", async () => {
+    const { planGateways } = await import("../src/document/gateway-plan.ts");
+    const doc = pimJob({ gateways: [{ at: [6, 4], locks: 18 }] });
+    const scaled = applyAction({ document: doc, action: { type: "setDrawingScale", sheetId: sheetOf(doc), label: '1" = 40\'-0"' } as never });
+    const plan = planGateways({ ...scaled, devices: scaled.devices.filter((d) => !d.name.startsWith("GW-")) });
+    // A PIM400-485 serves up to 16 locks (Schlage data sheet 104447).
+    expect(plan.placed.map((g) => g.locks.length)).toEqual([16, 2]);
+  });
+
+  it("asks for a scale first", async () => {
+    const { planGateways } = await import("../src/document/gateway-plan.ts");
+    const doc = pimJob({ gateways: [{ at: [3, 4], locks: 2 }] });
+    const plan = planGateways({ ...doc, devices: doc.devices.filter((d) => !d.name.startsWith("GW-")) });
+    expect(plan.placed).toEqual([]);
+    expect(plan.notes[0]).toMatch(/has 2 wireless locks and no Drawing Scale.*Set its scale first\./);
+  });
+});
