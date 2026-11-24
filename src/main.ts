@@ -285,6 +285,8 @@ import { writeXlsxSheet } from "./document/xlsx.ts";
 import { bindMarkupsPanel, markupsSummaryRows } from "./sheet/markups-panel.ts";
 import { bindLinksPanel, showLinkedDevice } from "./sheet/links-panel.ts";
 import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
+import { bindTextEditBar } from "./sheet/text-edit-bar.ts";
+import { editDeviceTag } from "./sheet/tag-edit.ts";
 import {
   bindPrintDialog,
   printPromptFrom,
@@ -7301,11 +7303,15 @@ function isEditKey(event: KeyboardEvent): boolean {
   return edits.some((id) => matchesShortcut(event, id));
 }
 
-/** Enter or F2 on one selected Text box or Callout types into it, as in draw.io. */
-function editSelectedText(): boolean {
+/**
+ * Enter or F2 on one selected Text box or Callout types into it, as in draw.io. F2 on one Block types
+ * into its Tag; Enter there still repeats the last command, as AutoCAD's does.
+ */
+function editSelectedText(key = "Enter"): boolean {
   const items = state.document ? selectionItems(state.document.selection) : [];
-  const only = items.length === 1 && items[0]!.kind === "shape" ? items[0]! : null;
-  return only ? editShapeTextInPlace(only.id) : false;
+  const only = items.length === 1 ? items[0]! : null;
+  if (only?.kind === "device") return key === "F2" && editDeviceTag(only.id);
+  return only?.kind === "shape" ? editShapeTextInPlace(only.id) : false;
 }
 
 /** True while a running command shows the Once / Loop toggle on screen. */
@@ -7643,7 +7649,7 @@ function bindGlobalKeys(): void {
       return;
     }
     const onControl = event.target instanceof Element && event.target.closest("button, a, [role=button], [role=menuitem], [role=option], summary") !== null;
-    if (matchesShortcut(event, "edit-text") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText()) {
+    if (matchesShortcut(event, "edit-text") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText(event.key)) {
       event.preventDefault();
       return;
     }
@@ -8182,12 +8188,13 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}) }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);
     },
   });
+  bindTextEditBar();
   repaintApp.provide(() => {
     render();
   });

@@ -193,6 +193,7 @@ import { holdUnderlayDetail, refreshUnderlayDetail } from "./underlay-detail.ts"
 import { paperTagsFor } from "../document/print-devices.ts";
 import { planTextNow, planTextPending } from "../document/plan-text-read.ts";
 import { reattachTextEditor } from "./text-edit.ts";
+import { editDeviceTag, tagAt } from "./tag-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
@@ -2796,6 +2797,15 @@ export function bindDesk(input: {
           // opens its properties, as AutoCAD's does (the attribute editor on a block, Quick
           // Properties on the rest). A Device's tag is Plot's to number, so the keys go to its
           // Location, the words he does type. A dimension's second press is in desk-tools.ts.
+          // On the Tag's own words, Rayon's rule: type the Tag right there (tag-edit.ts).
+          const tagged = tagAt(event.clientX, event.clientY);
+          if (tagged) {
+            event.preventDefault();
+            event.stopPropagation();
+            input.onSelectItems?.([{ kind: "device", id: tagged }]);
+            if (!editDeviceTag(tagged)) focusPanel('[data-pp-edit="device-location"]');
+            return;
+          }
           const device = devicesAt(event.clientX, event.clientY)[0];
           if (device) {
             event.preventDefault();
