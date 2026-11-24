@@ -6,8 +6,13 @@ import { doorRoleOf } from "../door-schedule.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
-import { cameraClass } from "../camera-counts.ts";
+import { cameraClass, cameraHangsOutdoor } from "../camera-counts.ts";
 import { accessDoors, type AccessDoor } from "../set-schedules/access.ts";
+import { homeClosetOf } from "../set-schedules/where.ts";
+import { tagBuildingOf } from "../tag-buildings.ts";
+import { systemHead } from "../closet-homes.ts";
+import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { isIntercomDoor } from "../panel-layout/doors.ts";
 import { cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
 import { isDataCode } from "../links/slots.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
@@ -152,8 +157,8 @@ function newRunCount(runs: readonly CableRun[], data?: boolean): number {
 }
 
 /** Every box Plot hangs in a closet, its rack's own frame included. */
-function closetItems(doc: PlotDocument): { closet: string; items: GearItem[] }[] {
-  return wallFieldPlan(doc).gear.map((gear) => ({ closet: gear.closet.name, items: [...gear.wall, ...(gear.rack ? [gear.rack.frame, ...gear.rack.items] : [])] }));
+function closetItems(doc: PlotDocument): { closet: string; closetId: string; items: GearItem[] }[] {
+  return wallFieldPlan(doc).gear.map((gear) => ({ closet: gear.closet.name, closetId: gear.closet.key, items: [...gear.wall, ...(gear.rack ? [gear.rack.frame, ...gear.rack.items] : [])] }));
 }
 
 /** The Typical words a Device shows: its Block, model, Typical title and parts. */
@@ -185,7 +190,29 @@ function distanceRate(feet: number): string | null {
   return "ac.wire.farther";
 }
 
-type Ctx = { readonly doc: PlotDocument; readonly t: Tally; readonly runs: ReadonlyMap<string, CableRun[]>; readonly handled: Set<string> };
+type Ctx = {
+  readonly doc: PlotDocument;
+  readonly t: Tally;
+  readonly runs: ReadonlyMap<string, CableRun[]>;
+  readonly handled: Set<string>;
+  /** The name a Device's hours go under: its tag, with its Building when another Building has the same tag. */
+  readonly tag: (device: Device) => string;
+};
+
+/**
+ * Tags restart in each Building (tag-buildings.ts), so "By Device" names a shared tag with its Building, the way
+ * `device` commands take it ("Washington High School/IC-1-01"). Beaufort's two schools each have an IC-1-01.
+ */
+export function tagNamer(doc: PlotDocument): (device: Device) => string {
+  const key = (name: string) => name.trim().toUpperCase();
+  const counts = new Map<string, number>();
+  for (const device of doc.devices) counts.set(key(device.name), (counts.get(key(device.name)) ?? 0) + 1);
+  return (device) => {
+    if ((counts.get(key(device.name)) ?? 0) < 2) return device.name;
+    const building = tagBuildingOf(device, doc.sections);
+    return building ? `${building}/${device.name}` : device.name;
+  };
+}
 
 const runsOf = (ctx: Ctx, devices: readonly Device[]): CableRun[] => devices.flatMap((device) => ctx.runs.get(device.id) ?? []);
 const categoryOf = (doc: PlotDocument, device: Device): string => findBlock(doc.stencil, device.blockId)?.categoryId ?? "";
@@ -196,7 +223,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const lead = door.lead;
   if (!door.members.some((device) => isWork(device))) return null;
   door.members.forEach((device) => ctx.handled.add(device.id));
-  const tag = lead.name;
+  const tag = ctx.tag(lead);
   const kept = new Set(door.members.flatMap((device) => [...keptParts(device)]));
   const intercom = door.own === true || door.members.some((device) => categoryOf(doc, device) === "intercoms");
   // An intercom door is the intercom tool's: the same rows as the access calculator (labor-rates.md).
@@ -223,8 +250,14 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   t.add(!hasReader ? "ac.side.monitor" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
   if (!kept.has("lock")) {
     const locks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
-    const lock = locks.find((part) => !part.byOthers);
-    if (!lock && locks.length > 0) othersLocks.push(tag);
+    // A lock typed on the door (`--lockModel`) is the one EDC buys and hangs, even where the Typical draws its lock
+    // by others (A39's strike); the BOM buys it the same way (bom.ts byLockModel).
+    const typed = door.members.map((device) => deviceField(device, "lockModel").trim()).find(Boolean) ?? "";
+    const typedOthers = /\b(by others|owner|locksmith)\b/i.test(typed);
+    const typedKept = /\b(existing|reused?|re-used|reusing)\b/i.test(typed);
+    const bought = typed && !typedOthers && !typedKept && locks.length > 0 ? { ...locks[0]!, label: `${typed} ${locks[0]!.label}`, byOthers: false } : undefined;
+    const lock = typedKept ? undefined : typedOthers ? undefined : (bought ?? locks.find((part) => !part.byOthers));
+    if (!lock && !typedKept && locks.length > 0 && !othersLocks.includes(tag)) othersLocks.push(tag);
     if (lock) {
       const rate = lockRateOf(lock);
       if (rate) t.add(rate, 1, tag);
@@ -247,19 +280,22 @@ const MERCURY_HEAD = /\b[LE]P-?15\d\d\b/i;
 const MERCURY_SUB = /\bMR-?(5\d|16|62)/i;
 
 /** The access head end: closets, controllers, their CAT 6 runs, training, set-up and project management (LaborCalc rows 22 to 47). */
-function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string): void {
+function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string, intercomClosets: ReadonlySet<string>): void {
   const { doc, t } = ctx;
   const byId = new Map(doc.devices.map((device) => [device.id, device]));
-  const closets = closetItems(doc).map(({ closet, items }) => ({ closet, boards: items.filter((item) => item.kind === "controller") })).filter((row) => row.boards.length > 0);
+  const closets = closetItems(doc).map(({ closet, closetId, items }) => ({ closet, closetId, boards: items.filter((item) => item.kind === "controller") })).filter((row) => row.boards.length > 0);
+  // A closet an intercom door homes to is an AC closet too, with no controller in it: Beaufort's calculators count
+  // one closet a school (C25 = 1) with no Trove at all.
+  const closetCount = new Set([...closets.map((row) => row.closetId), ...intercomClosets]).size;
   for (const { boards } of closets) boards.forEach((item) => item.deviceId && ctx.handled.add(item.deviceId));
   const work = (item: GearItem): boolean => !item.byOthers && (!item.deviceId || (byId.has(item.deviceId) ? isWork(byId.get(item.deviceId)!) : true));
-  const newBoards = closets.flatMap(({ closet, boards }) => boards.filter(work).map((item) => ({ closet, item })));
+  const newBoards = closets.flatMap(({ closetId, boards }) => boards.filter(work).map((item) => ({ closet: closetId, item })));
   if (doors + monitors === 0 && newBoards.length === 0) return;
   const head = (rate: string, qty: number) => t.add(rate, qty);
   head(newBoards.length > 0 ? "ac.system.new" : "ac.system.existing", doors);
-  head("ac.closet", closets.length);
-  for (const { closet } of closets) {
-    const mine = newBoards.filter((row) => row.closet === closet).map((row) => row.item);
+  head("ac.closet", closetCount);
+  for (const { closetId } of closets) {
+    const mine = newBoards.filter((row) => row.closet === closetId).map((row) => row.item);
     const heads = mine.filter((item) => MERCURY_HEAD.test(item.partNumber));
     const subs = mine.filter((item) => MERCURY_SUB.test(item.partNumber)).length;
     const each = heads.length ? Math.ceil(subs / heads.length) : 0;
@@ -272,7 +308,7 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     }
   }
   const boardDevices = newBoards.flatMap(({ item }) => (item.deviceId && byId.has(item.deviceId) ? [byId.get(item.deviceId)!] : []));
-  for (const device of boardDevices) t.add("ac.board.run", newRunCount(ctx.runs.get(device.id) ?? [], true), device.name);
+  for (const device of boardDevices) t.add("ac.board.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
   if (newBoards.length > 0) head("ac.training", 1);
   const verkada = newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
   const mercury = newBoards.some(({ item }) => MERCURY_HEAD.test(item.partNumber));
@@ -299,13 +335,14 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
     const set = /verkada/i.test(camera.maker) ? "vk" : /i-?pro|panasonic/i.test(camera.maker) ? "ipro" : null;
     const runs = newRunCount(ctx.runs.get(device.id) ?? [], true);
     if (!set) {
-      t.miss("Video", `${camera.maker || "Camera"} camera`, device.name, "EDC's calculators give camera hours for i-PRO and Verkada only.");
+      t.miss("Video", `${camera.maker || "Camera"} camera`, ctx.tag(device), "EDC's calculators give camera hours for i-PRO and Verkada only.");
       continue;
     }
     count[set] += 1;
-    t.add(`${set}.${camera.outdoor ? "outdoor" : "indoor"}`, 1, device.name);
-    if (set === "vk") t.add("vk.setup", 1, device.name);
-    t.add(`${set}.run`, runs, device.name);
+    // Indoor or outdoor as the Camera Schedule prints it, not as the model is rated (Drinq Linq's S4556L).
+    t.add(`${set}.${cameraHangsOutdoor(doc, device) ? "outdoor" : "indoor"}`, 1, ctx.tag(device));
+    if (set === "vk") t.add("vk.setup", 1, ctx.tag(device));
+    t.add(`${set}.run`, runs, ctx.tag(device));
   }
   const main = count.ipro >= count.vk ? "ipro" : "vk";
   const any = count.ipro + count.vk > 0;
@@ -333,7 +370,14 @@ const NYQUIST = /nyquist|\bNQ-/i;
 /** Paging: a Nyquist system at its calculator's hours; other speakers at the LENS paging tool's hours by mount. */
 function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[] }[]): void {
   const { doc, t } = ctx;
-  const heads = items.flatMap(({ items: boxes }) => boxes.filter((item) => item.kind === "pagingHead" && !item.byOthers));
+  const byId = new Map(doc.devices.map((device) => [device.id, device]));
+  const boxes = items.flatMap(({ items: all }) => all.filter((item) => item.kind === "pagingHead" && !item.byOthers));
+  // Amplifiers hang as paging wall boxes too, but only the PA head end is the system controller (C4000!E50). An
+  // amplifier is a device on E51 ("Amps - Per Device"), counted with the other paging Devices below. Eastern Regional
+  // priced one controller for the school while Plot counted three standing amps as controllers (blind test 2 job 05, B3).
+  const ampBox = (item: GearItem): boolean => Boolean(item.deviceId && byId.has(item.deviceId) && systemHead(doc, byId.get(item.deviceId)!) !== "pa");
+  const heads = boxes.filter((item) => !ampBox(item) && (item.deviceId || !/amplifier|station bridge/i.test(`${item.label} ${item.description}`)));
+  const loose = boxes.filter((item) => !item.deviceId && !heads.includes(item));
   heads.forEach((item) => item.deviceId && ctx.handled.add(item.deviceId));
   const paging = doc.devices.filter((device) => categoryOf(doc, device) === "paging" && isWork(device) && !ctx.handled.has(device.id));
   const wordsBy = new Map(paging.map((device) => [device.id, wordsOf(doc, device, deviceTypical(doc, device))]));
@@ -344,25 +388,30 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     ctx.handled.add(device.id);
     const words = wordsBy.get(device.id) ?? "";
     if (nyquist) {
-      t.add("nq.device", 1, device.name);
+      t.add("nq.device", 1, ctx.tag(device));
       const own = ctx.runs.get(device.id) ?? [];
-      t.add("nq.run", newRunCount(own, true), device.name);
-      for (let n = newRunCount(own, false); n > 0; n -= 1) t.miss("Paging", "Speaker wire run", device.name, "EDC's paging calculators give hours for CAT 6 runs only.");
+      t.add("nq.run", newRunCount(own, true), ctx.tag(device));
+      for (let n = newRunCount(own, false); n > 0; n -= 1) t.miss("Paging", "Speaker wire run", ctx.tag(device), "EDC's paging calculators give hours for CAT 6 runs only.");
       continue;
     }
     const block = findBlock(doc.stencil, device.blockId);
     const mount = block?.figure !== "speaker" ? null : /\bHRN\b|horn/i.test(words) ? "lens.horn" : /wall|baffle|angled/i.test(words) ? "lens.wall" : /ceiling|drop-?in|2x2|recessed/i.test(words) ? "lens.ceiling" : null;
     if (!mount) {
-      t.miss("Paging", block?.name ?? "Paging device", device.name, "EDC's paging calculators give no hours for this device.");
+      t.miss("Paging", block?.name ?? "Paging device", ctx.tag(device), "EDC's paging calculators give no hours for this device.");
       continue;
     }
-    t.add(mount, 1, device.name);
+    t.add(mount, 1, ctx.tag(device));
     lensHours += t.rate(mount).hours ?? 0;
   }
   if (lensHours > 0) {
     const day = t.rate("lens.days").hours ?? 1;
     const extra = Math.ceil(lensHours / 8 - 1e-9) * 8 - lensHours;
     if (extra > 1e-6) t.add("lens.days", extra / day);
+  }
+  // A station bridge or amplifier with no Device of its own is still one device on E51 in a Nyquist job.
+  for (const item of loose) {
+    if (nyquist) t.add("nq.device", 1, item.tag);
+    else t.miss("Paging", item.description || item.label, item.tag, "EDC's paging calculators give no hours for this device.");
   }
   for (const item of heads) {
     if (nyquist) {
@@ -398,7 +447,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   const t = new Tally(table, on);
   const runs = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(doc)) runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), run]);
-  const ctx: Ctx = { doc, t, runs, handled: new Set() };
+  const ctx: Ctx = { doc, t, runs, handled: new Set(), tag: tagNamer(doc) };
   const items = closetItems(doc);
 
   // Doors first: a door's reader, intercom, contact and REX are one door to the calculator.
@@ -407,8 +456,26 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   const unmeasured: string[] = [];
   const othersLocks: string[] = [];
   const doorWords: string[] = [];
+  const intercomClosets = new Set<string>();
+  const homeOf = (door: AccessDoor, kind: string | null) => {
+    const closet = kind && door.own ? homeClosetOf(doc as never, door.lead) : null;
+    if (closet) intercomClosets.add(closet.id);
+  };
   for (const door of accessDoors(doc)) {
     const kind = doorLabor(ctx, door, unmeasured, othersLocks);
+    homeOf(door, kind);
+    t.scope = null;
+    if (kind === "reader") doors += 1;
+    if (kind === "monitor") monitors += 1;
+    if (kind) doorWords.push(...door.members.map((device) => wordsOf(doc, device, deviceTypical(doc, device))));
+  }
+  // An intercom door with no panel in the job is still a door, every row of it (Beaufort: the TD53 is its own
+  // controller, and the calculator counts its install, side, strike and wiring). With a panel, accessDoors has it.
+  for (const door of panelJob(doc as unknown as PanelHost).doors) {
+    if (door.exitOf || door.gateway || !isIntercomDoor(door) || door.members.some((device) => ctx.handled.has(device.id))) continue;
+    const own: AccessDoor = { lead: door.lead, members: door.members, reader: door.lead.name, contact: "", rex: "", door: door.name, own: true };
+    const kind = doorLabor(ctx, own, unmeasured, othersLocks);
+    homeOf(own, kind);
     t.scope = null;
     if (kind === "reader") doors += 1;
     if (kind === "monitor") monitors += 1;
@@ -419,17 +486,17 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     if (categoryOf(doc, device) !== "intercoms" || !isWork(device) || ctx.handled.has(device.id)) continue;
     ctx.handled.add(device.id);
     t.scope = "intercom";
-    t.add(keptParts(device).has("reader") ? "ac.reader.keep" : statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, device.name);
-    t.add("ac.type.intercom", 1, device.name);
+    t.add(keptParts(device).has("reader") ? "ac.reader.keep" : statusOf(device) === "replace" ? "ac.reader.upgrade" : "ac.reader.new", 1, ctx.tag(device));
+    t.add("ac.type.intercom", 1, ctx.tag(device));
     t.scope = null;
   }
-  accessHead(ctx, doors, monitors, doorWords.join(" "));
+  accessHead(ctx, doors, monitors, doorWords.join(" "), intercomClosets);
   videoLabor(ctx, items);
   for (const device of doc.devices) {
     if (categoryOf(doc, device) !== "radios" || !isWork(device) || ctx.handled.has(device.id)) continue;
     ctx.handled.add(device.id);
-    t.add("radio.mount", 1, device.name);
-    t.add("radio.setup", 1, device.name);
+    t.add("radio.mount", 1, ctx.tag(device));
+    t.add("radio.setup", 1, ctx.tag(device));
   }
   pagingLabor(ctx, items);
 
@@ -439,7 +506,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     const block = findBlock(doc.stencil, device.blockId);
     const category = doc.stencil.categories.find((item) => item.id === block?.categoryId);
     if (!block || !category || NOT_WORK_CATEGORIES.has(category.id) || !isWork(device) || ctx.handled.has(device.id) || gearDevices.has(device.id)) continue;
-    t.miss(category.name, block.name, device.name, "No EDC calculator gives hours for this.");
+    t.miss(category.name, block.name, ctx.tag(device), "No EDC calculator gives hours for this.");
   }
 
   if (doors + monitors > 0) {

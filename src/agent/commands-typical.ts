@@ -20,7 +20,7 @@ import { lintSpec, pictureAdvice } from "./lint.ts";
 import { readSavedLibrary, shownLibrary, writeSavedLibrary } from "./library.ts";
 import { findTypicalRef } from "./refs.ts";
 import { renumberTypicalActions } from "../document/typical-numbers.ts";
-import { libraryCopyDrifted, libraryCopyEdited } from "../document/typical-numbers.ts";
+import { LIBRARY_CODE, libraryCopyDrifted, libraryCopyEdited } from "../document/typical-numbers.ts";
 import { renderTypical } from "./render.ts";
 import { openJob } from "./session.ts";
 import { catalogProduct, withProduct } from "../document/typical-gen/presets/camera-swap.ts";
@@ -401,7 +401,24 @@ function specOf(typical: Typical, document?: PlotDocument): TypicalSpec {
 
 export const TYPICAL_COMMANDS: Command[] = [
   { name: "typical list", usage: "plot typical list <job>", summary: "The job's Typicals: code, heading, how each is drawn, whether it has wiring.", run: (ctx, args) => read(ctx, args, typicalList) },
-  { name: "typical show", usage: "plot typical show <job> <code>", summary: "One Typical: parts, operation, notes, Devices using it, and its wiring (terminals with roles, landings).", run: (ctx, args) => read(ctx, args, (doc) => typicalView(doc, findTypicalRef(doc, arg(args, 1, "the Typical code, like A1")))) },
+  {
+    name: "typical show",
+    usage: "plot typical show <job> <code|library:code>",
+    summary: "One Typical: parts, operation, notes, Devices using it, and its wiring (terminals with roles, landings). library:A39 shows the EDC library's A39, so you can read it before it comes into the job; a code the job lacks shows the library's too.",
+    run: (ctx, args) => read(ctx, args, (doc) => {
+      const ref = arg(args, 1, "the Typical code, like A1");
+      // library:A39 reads the library's A39 when the job has no copy yet (blind test 2 round 2, OneKey finding 14):
+      // `device set --typical library:A39` took that form, but `typical show` refused it.
+      try {
+        return typicalView(doc, findTypicalRef(doc, ref));
+      } catch (error) {
+        const want = ref.replace(LIBRARY_CODE, "").trim().toUpperCase();
+        const source = shownLibrary(ctx.root).typicals.find((typical) => typicalCode(typical).toUpperCase() === want);
+        if (!source) throw error;
+        return { ...typicalView(doc, source), fromLibrary: `${want} is the EDC library's. It is not in this job yet: device set --typical library:${want} brings it in.` };
+      }
+    }),
+  },
   {
     name: "typical new",
     usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id>] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable] [--force: take wiring that fails its lint]`,

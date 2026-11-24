@@ -36,6 +36,7 @@ import { closetsOf } from "../links/types.ts";
 import { acrossLink, linkWords, wirelessLinks, type LinkHome } from "./riser-wireless.ts";
 import { closetsOf as wallClosetsOf, homeRunsOf, type WallFieldHost } from "../wall-fields/closets.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
+import { relayBoxes } from "../gear-model/relay-boxes.ts";
 import { panelOffCloset, panelOutsideCloset } from "../panel-at-door.ts";
 import { closetChoicesOf } from "../wall-fields/closet-choices.ts";
 import { linkWordsOf, wirelessLinkOf, type WirelessLink } from "../door-wireless-link.ts";
@@ -407,6 +408,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // controller, its strike on the closet's LPS-1) draws that supply, so L4, E1 and E2 land on it, as the Cable
   // Schedule and the wall layout say (Harrington Park, job 54 gap 4: three cables ran into the IDF to nothing).
   for (const [closetId, supplies] of lockSupplies(host, new Set(headEnd.keys()))) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...supplies]);
+  // A door's security relay in the closet (A39's ACC-IOX-RELAY) takes its G1 and L4, as the wall layout hangs it: C01
+  // showed them leaving the IDF with nothing to land on (blind test 2 round 2, gap 1).
+  for (const [closetId, relays] of securityRelays(host)) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...relays]);
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
     const loop = loops.get(bucket.devices[0]!.id);
     // On a 70 V loop one Device runs to the closet and every other one is fed from the one before it. A zone that
@@ -869,6 +873,22 @@ function lockSupplies(host: RiserHost, hasHeads: ReadonlySet<string>): Map<strin
     // The runs that land on it: the doors' home runs that are not data (L4, E1, E2; the A1 goes on to the patch panel).
     const codes = [...new Set(doors.flatMap((device) => homeBound(host, device, specItems(device.cable)).map((item) => findCableType(host.cableTypes, item.cableTypeId)?.code ?? "")).filter((code) => code && !patched(code)))].join(",");
     out.set(closet.key, boxes.map((box) => ({ id: `lock-supply:${closet.key}:${box.tag}`, name: box.tag || "LPS", codes, power: true as const })));
+  }
+  return out;
+}
+
+/** The security relays the wall layout hangs in each closet (gear-model/relay-boxes.ts), as power-only head-end boxes. */
+function securityRelays(host: RiserHost): Map<string, HeadEnd[]> {
+  const out = new Map<string, HeadEnd[]>();
+  const wallHost = host as unknown as WallFieldHost;
+  for (const closet of wallClosetsOf(wallHost)) {
+    const doors = closet.field.filter((device) => !isOffJob(device) && homeRunsOf(wallHost, device).some((run) => DOOR_RUN.test(run.code)));
+    const relays = relayBoxes(wallHost, doors).filter((box) => box.equipment.kind === "relay");
+    if (relays.length === 0) continue;
+    // One box for the closet's relays: two power-only boxes stacked, the second sat on the feed line.
+    const name = relays.length <= 2 ? relays.map((box) => box.tag).join(", ") : `${relays[0]!.tag} to ${relays[relays.length - 1]!.tag}`;
+    const codes = [...new Set(relays.flatMap((box) => box.lands.map((land) => land.code)))].join(",");
+    out.set(closet.key, [{ id: `relay:${closet.key}`, name, codes, power: true as const }]);
   }
   return out;
 }

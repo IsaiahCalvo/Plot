@@ -238,7 +238,7 @@ export const BUILTIN_A29 = verkadaDoor(
 /**
  * A39: the TD53 intercom door EDC drew for Beaufort County Schools (blind test set 2 job 01): a door contact on the
  * intercom, no REX, and the strike powered by Verkada's security relay (ACC-IOX-RELAY) in the IDF over an 18/2. The BOM
- * buys the relay with the intercom (bom.ts); its 12 VDC supply comes from the wiring sub (EDC SOW 4A), so it is no row.
+ * buys the relay with the intercom (bom.ts) and lists its 12 VDC supply by others: the wiring sub provides it (EDC SOW 4A).
  */
 export const BUILTIN_A39 = verkadaDoor(
   "lib-door-a39", "A", 39, "Verkada TD53 Intercom Door, Electric Strike on a Security Relay, Door Contact, No REX",

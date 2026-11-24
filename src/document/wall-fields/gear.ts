@@ -16,6 +16,7 @@ import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
 import { currentRows, injectorsOnUps } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
+import { relayBoxes } from "../gear-model/relay-boxes.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { pagingPlan, pairedAmpCabinet } from "../gear-model/paging-feeds.ts";
 import type { HeadEndBox } from "../gear-model/head-ends.ts";
@@ -333,6 +334,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     const lands = box.lands.map((l) => ({ ...l, code: box.equipment.kind === "lockPower" ? "L4" : doorCode(l.deviceId) }));
     wall.push({ ...item(box.equipment, `acp:${box.tag}`, box.tag, false, lands, box.deviceId), panelTag: box.panelTag });
   }
+  // A door's security relay and its 12 VDC supply, where the door's G1 and L4 end (A39; gear-model/relay-boxes.ts).
+  for (const box of relayBoxes(host, unique(doors))) wall.push({ ...item(box.equipment, box.key, box.tag, box.byOthers, [...box.lands]), inTypical: true });
   const lensPanel = wall.some((g) => g.partNumber === "LENS");
   const all = closets ?? closetsOf(host);
   // Paging: a speaker an AMP on the plan feeds runs to that AMP's closet (bughunt 2, finding 13).

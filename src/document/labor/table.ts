@@ -1,7 +1,7 @@
 import type { PlotDocument } from "../model.ts";
 import type { TableData, TableRow, TableSpec } from "../tables/spec.ts";
 import { calculatorName } from "./calculators.ts";
-import { laborEstimate } from "./estimate.ts";
+import { laborEstimate, tagNamer } from "./estimate.ts";
 import { calculatorCrew, calculatorRate, jobLaborTable } from "./job.ts";
 import { LABOR_RATES } from "./rates.ts";
 
@@ -39,7 +39,8 @@ export function jobEstimate(doc: PlotDocument) {
 function laborData(doc: PlotDocument): TableData {
   const { table } = jobLaborTable(company, doc.labor);
   const estimate = laborEstimate(doc, table);
-  const idOf = new Map(doc.devices.map((device) => [device.name, device.id]));
+  const label = tagNamer(doc);
+  const idOf = new Map(doc.devices.map((device) => [label(device), device.id]));
   const rows: TableRow[] = estimate.lines.map((line) => {
     const shipped = LABOR_RATES.find((rate) => rate.id === line.rate);
     const inHours = line.hoursEach !== null;
