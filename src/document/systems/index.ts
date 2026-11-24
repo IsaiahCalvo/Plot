@@ -19,8 +19,8 @@ export function systemChecks(host: SystemHost): SystemFinding[] {
 export const SYSTEM_WORDS = { lens: "LENS", paging: "Paging", clock: "Clocks", alarm: "Intrusion alarm", access: "Access control", poe: "PoE" } as const;
 
 /** One line for the Issue dialog: "LENS: Add a LENS expansion …". */
-export function systemFindingText(f: Pick<SystemFinding, "system" | "level" | "text">): string {
-  return `${SYSTEM_WORDS[f.system]}${f.level === "fail" ? " (must fix)" : f.level === "info" ? " (note)" : ""}: ${f.text}`;
+export function systemFindingText(f: Pick<SystemFinding, "system" | "level" | "text" | "hint">): string {
+  return `${SYSTEM_WORDS[f.system]}${f.level === "fail" ? " (must fix)" : f.level === "info" ? " (note)" : ""}: ${f.text}${f.hint ? ` ${f.hint}` : ""}`;
 }
 
 export type { SystemFinding, SystemHost } from "./host.ts";

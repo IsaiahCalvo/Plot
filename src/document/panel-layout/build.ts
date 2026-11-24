@@ -499,13 +499,22 @@ function mercuryBusPins(busBoards: readonly PlacedBoard[], pims: readonly JobDoo
   return out;
 }
 
-/** Plot's own bus places with his pinned gateways added, each bus numbered in the gateways' route order. */
+/**
+ * Plot's own bus places with his pinned gateways added, each bus numbered in the gateways' route order. A gateway he
+ * did not pin follows the last one he pinned before it on the same controller: a linear bus split at one gateway takes
+ * the gateways farther out with it (East Rockaway HS, blind test 3 job 02 round 2: GW-1-04 moved to Reader 2 left
+ * GW-1-05, past it on the same home run, on Reader 1, chained 755 ft back). Pin a gateway to Reader 1 to keep it there.
+ */
 function withBusPins(plot: Map<JobDoor, { board: PlacedBoard; port: number; place: number }>, order: readonly JobDoor[], pins: ReadonlyMap<JobDoor, { board: PlacedBoard; port: number }>): Map<JobDoor, { board: PlacedBoard; port: number; place: number }> {
   if (pins.size === 0) return plot;
   const out = new Map<JobDoor, { board: PlacedBoard; port: number; place: number }>();
   const count = new Map<string, number>();
+  const lead = new Map<string, { board: PlacedBoard; port: number }>();
   for (const door of order) {
-    const at = pins.get(door) ?? plot.get(door);
+    const pin = pins.get(door);
+    if (pin) lead.set(pin.board.position, pin);
+    const own = plot.get(door);
+    const at = pin ?? (own ? lead.get(own.board.position) ?? own : undefined);
     if (!at) continue;
     const bus = `${at.board.position}|${at.port}`;
     const place = (count.get(bus) ?? 0) + 1;

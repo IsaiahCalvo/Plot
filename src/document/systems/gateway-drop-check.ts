@@ -5,6 +5,8 @@ import { gatewayPartOf, gatewayProductOf } from "../panel-layout/wireless.ts";
 import { cableRunsOf } from "../set-schedules/cable.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { voltageDrop } from "./lens-power.ts";
+import { applyPanelHandAction } from "../panel-layout/hand-actions.ts";
+import { lockPowerValue } from "../device.ts";
 import { finding, type SystemFinding, type SystemHost } from "./host.ts";
 
 /**
@@ -31,9 +33,25 @@ function gaugeOf(host: SystemHost, code: string): number {
 }
 
 const tenth = (v: number): number => Math.round(v * 10) / 10;
+/** Volts to a tenth, or to two places when a tenth would round up to the limit ("9.47 V", never "9.5 V of ... needs 9.5 V"). */
+const voltsText = (v: number, min: number): string => (tenth(v) >= min ? v.toFixed(2) : String(tenth(v)));
 
-export function gatewayDropChecks(host: SystemHost): SystemFinding[] {
-  const out: SystemFinding[] = [];
+/**
+ * A gateway whose Lock Power says "at door" (or "local") runs on its own 12 VDC supply beside it: Allegion powers the
+ * PIM400-485s past the ones the panel feeds "from an external 12/24VDC power supply" (AD-400/401 RS-485 network
+ * architecture diagram 113237), and EDC buys a local AL600 gateway supply for each serving closet (East Rockaway HS-MS
+ * scope, "four (4) new local AL600 gateway power supplies"). That supply feeds its gateway and the ones after it, so the
+ * chain's power starts over there; only the RS-485 pair runs on from the panel.
+ */
+const ownSupply = (landing: { readonly door: { readonly lead: { readonly fields?: Readonly<Record<string, string>> } } }): boolean =>
+  lockPowerValue(landing.door.lead.fields?.lockPower ?? "") === "At door";
+
+type Low = { readonly name: string; readonly volts: number; readonly min: number; readonly source: string };
+type BusDrop = { readonly build: ReturnType<typeof panelJob>["builds"][number]; readonly chain: ReturnType<typeof panelJob>["builds"][number]["landings"][number][]; readonly low: Low[]; readonly worst: Low | null; readonly supply: number; readonly feet: number; readonly total: number; readonly model: string };
+
+/** Every PIM chain on a Mercury or i-PRO panel, with the gateways that see too little voltage. */
+function busDrops(host: SystemHost): BusDrop[] {
+  const out: BusDrop[] = [];
   let job: ReturnType<typeof panelJob>;
   let runs: ReturnType<typeof cableRunsOf>;
   try {
@@ -60,7 +78,7 @@ export function gatewayDropChecks(host: SystemHost): SystemFinding[] {
         const run = runs.filter((one) => ids.has(one.deviceId) && homeCodes.has(one.code)).sort((a, b) => (b.feet ?? -1) - (a.feet ?? -1))[0];
         const product = gatewayProductOf(spec);
         const amps = ((landing.gatewayVolts === 24 ? product?.mA24 : undefined) ?? gatewayPartOf(spec)?.drawMa ?? 0) / 1000;
-        return { landing, run, amps, product };
+        return { landing, run, amps, product, own: ownSupply(landing) };
       });
       // A gateway with no rated draw, or no hop measured: Plot cannot add up the chain, so says nothing. A hop with no length
       // yet (the first, before the closet is on the plan) counts as none, so a warning is the least the chain drops.
@@ -69,25 +87,79 @@ export function gatewayDropChecks(host: SystemHost): SystemFinding[] {
       const supply = chain[0]!.gatewayVolts ?? 12;
       let volts = supply;
       let feet = 0;
-      const low: { name: string; volts: number; min: number; source: string }[] = [];
+      const low: Low[] = [];
+      let worst: Low | null = null;
       hops.forEach((hop, at) => {
-        const downstream = hops.slice(at).reduce((sum, one) => sum + one.amps, 0);
-        volts -= voltageDrop(downstream, hop.run!.feet ?? 0, gaugeOf(host, hop.run!.code));
+        // The current down this hop: every gateway from here to the next one on its own supply.
+        const next = hops.findIndex((one, i) => i > at && one.own);
+        const downstream = hops.slice(at, next < 0 ? undefined : next).reduce((sum, one) => sum + one.amps, 0);
+        volts = hop.own ? supply : volts - voltageDrop(downstream, hop.run!.feet ?? 0, gaugeOf(host, hop.run!.code));
         feet += hop.run!.feet ?? 0;
-        const rated = MIN_VOLTS.find(([re]) => re.test(hop.product?.model ?? ""));
-        const min = rated![1];
-        if (volts < min) low.push({ name: hop.landing.door.name, volts, min, source: rated![2] });
+        const rated = MIN_VOLTS.find(([re]) => re.test(hop.product?.model ?? ""))!;
+        const one = { name: hop.landing.door.name, volts, min: rated[1], source: rated[2] };
+        if (volts < rated[1]) low.push(one);
+        if (volts < rated[1] && (!worst || volts < worst.volts)) worst = one;
       });
-      if (low.length === 0) continue;
-      const first = low[0]!;
-      const model = hops[0]!.product?.model ?? "gateway";
-      const total = hops.reduce((sum, hop) => sum + hop.amps, 0);
-      const port = `${build.panel.device.name}'s Reader ${chain[0]!.port}`;
-      const names = low.map((one) => one.name).join(", ");
-      out.push(finding("access", "warn", "gatewaydrop",
-        `${names} ${low.length === 1 ? "gets" : "get"} too little power at the end of the gateway chain on ${port}. ${hops.length} gateways draw ${Math.round(total * 100) / 100} A over ${Math.round(feet)} ft, so ${first.name} sees ${tenth(first.volts)} V of ${supply} V. A ${model} needs ${first.min} V${first.source ? ` (${first.source})` : ""}. Power the far gateways from a supply near them, or move some to another reader port.`,
-        low.map((one) => chain.find((landing) => landing.door.name === one.name)!.door.lead)));
+      out.push({ build, chain, low, worst, supply, feet, total: hops.reduce((sum, hop) => sum + hop.amps, 0), model: hops[0]!.product?.model ?? "gateway" });
     }
+  }
+  return out;
+}
+
+const passes = (host: SystemHost, panelId: string): boolean => busDrops(host).every((bus) => bus.build.panel.device.id !== panelId || bus.low.length === 0);
+
+/** The other reader port on the chain's controller where moving the first low gateway, and the ones after it, clears every bus. */
+function portThatPasses(host: SystemHost, bus: BusDrop, lead: { readonly id: string }): { board: string; port: number } | null {
+  const board = bus.chain[0]!.board!;
+  for (let port = 1; port <= board.product.doors; port += 1) {
+    if (port === bus.chain[0]!.port) continue;
+    try {
+      const moved = applyPanelHandAction(host as never, { type: "setPanelPort", doorId: lead.id, board: board.position, port }) as unknown as SystemHost;
+      if (passes(moved, bus.build.panel.device.id)) return { board: board.position, port };
+    } catch {
+      // A wired door holds that port: no move there.
+    }
+  }
+  return null;
+}
+
+/** The fewest gateways, from the first low one out, that need their own supply before every gateway on the chain passes. */
+function suppliesThatPass(host: SystemHost, bus: BusDrop): string[] {
+  const out: string[] = [];
+  let now = host;
+  for (let i = 0; i < bus.chain.length; i += 1) {
+    const still = busDrops(now).find((one) => one.build.panel.device.id === bus.build.panel.device.id && one.chain[0]!.board?.position === bus.chain[0]!.board?.position && one.chain[0]!.port === bus.chain[0]!.port);
+    const first = still?.low[0];
+    if (!first) return out;
+    const lead = bus.chain.find((landing) => landing.door.name === first.name)!.door.lead;
+    out.push(lead.name);
+    now = { ...now, devices: now.devices.map((device) => (device.id === lead.id ? { ...device, fields: { ...device.fields, lockPower: "At door" } } : device)) } as SystemHost;
+  }
+  return out;
+}
+
+const listed = (items: readonly string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? ""));
+
+export function gatewayDropChecks(host: SystemHost): SystemFinding[] {
+  const out: SystemFinding[] = [];
+  for (const bus of busDrops(host)) {
+    if (bus.low.length === 0) continue;
+    const { build, chain, low, supply } = bus;
+    const first = low[0]!;
+    const worst = bus.worst ?? first;
+    const port = `${build.panel.device.name}'s Reader ${chain[0]!.port}`;
+    const names = low.map((one) => one.name).join(", ");
+    const text = `${names} ${low.length === 1 ? "gets" : "get"} too little power at the end of the gateway chain on ${port}. ${chain.length} gateways draw ${Math.round(bus.total * 100) / 100} A over ${Math.round(bus.feet)} ft, so ${first.name} sees ${voltsText(first.volts, first.min)} V of ${supply} V. A ${bus.model} needs ${first.min} V${first.source ? ` (${first.source})` : ""}. Power the far gateways from a supply near them, or move some to another reader port.`;
+    // The fix, as Allegion and EDC make it (blind test 3 job 02 round 2, gaps 1 and 2): the lowest gateway's real
+    // figure, a reader port move only when it clears both buses, and the gateways that need a supply of their own.
+    const lead = chain.find((landing) => landing.door.name === first.name)!.door.lead;
+    const move = portThatPasses(host, bus, lead);
+    const own = suppliesThatPass(host, bus);
+    const fixes: string[] = [];
+    if (move) fixes.push(`Move ${first.name} to Reader ${move.port} (plot panel port <job> ${first.name} --board ${move.board} --port "Reader ${move.port}"). The gateways after it go too, and both buses then pass.`);
+    if (own.length > 0) fixes.push(`Give ${listed(own)} ${own.length === 1 ? "its" : "each its"} own 12 VDC supply beside ${own.length === 1 ? "it" : "them"}, and run only the RS-485 pair on from the panel (Allegion diagram 113237). Set Lock Power to "at door" on ${own.length === 1 ? "it" : "each"} (plot device set <job> ${own.join(" ")} --lockPower "at door"), and Plot buys an Altronix AL175ULX for ${own.length === 1 ? "it" : "each"}.`);
+    const hint = `The lowest is ${worst.name}, at ${worst.volts.toFixed(2)} V. ${fixes.length > 1 ? `Fix it one of two ways: ${fixes.map((one, i) => `(${i + 1}) ${one}`).join(" ")}` : `To fix it: ${fixes[0] ?? "power the far gateways from a supply near them."}`}`;
+    out.push({ ...finding("access", "warn", "gatewaydrop", text, low.map((one) => chain.find((landing) => landing.door.name === one.name)!.door.lead)), hint });
   }
   return out;
 }

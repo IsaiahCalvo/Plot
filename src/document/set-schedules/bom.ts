@@ -39,6 +39,7 @@ import { amplifierClosets, inOwnersRack, nyquistOnOwnersNetwork, ownerGearSkips 
 import { newNyquistAmps, nyquistAddOn } from "../systems/paging-addon.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
+import { isGatewaySpec } from "../panel-layout/wireless.ts";
 import { makerOfModel, surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
@@ -879,6 +880,14 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const typedSupply = ((host as { readonly bomItems?: readonly { readonly partNumber?: string; readonly description?: string }[] }).bomItems ?? []).some((item) => /^AL175/i.test((item.partNumber ?? "").trim()) || /\block power supply\b/i.test(item.description ?? ""));
   if (atDoor.length && !typedSupply) {
     parts.set("altronix\u0000al175ulx-door", { maker: "Altronix", part: "AL175ULX", description: "Lock Power Supply, 12/24 VDC 1.75 A, 2 PTC Outputs, at the door on the secure side", qty: atDoor.length, codes: new Set(atDoor.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(atDoor.map((device) => device.id)), systems: new Set<BomSystem>(atDoor.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
+  // A wireless lock gateway set to Lock Power "at door" runs on its own 12 VDC supply beside it, as Allegion powers the
+  // PIM400-485s the panel cannot (AD-400/401 RS-485 network architecture diagram 113237: "powered from an external
+  // 12/24VDC power supply") and as EDC buys a supply for hub power (Norwood, hub job 113 gap 2: an AL175UL; East Rockaway
+  // scope: local gateway supplies). The gateway drop check (systems/gateway-drop-check.ts) names the gateways that need it.
+  const ownPower = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && lockPowerValue(deviceField(device, "lockPower")) === "At door" && isGatewaySpec(typicalOf(host, device) ? typicalWiring(typicalOf(host, device)!) ?? undefined : undefined));
+  if (ownPower.length && !typedSupply) {
+    parts.set("altronix\u0000al175ulx-gateway", { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, beside the Wireless Lock Gateway it powers", qty: ownPower.length, codes: new Set(ownPower.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(ownPower.map((device) => device.id)), systems: new Set<BomSystem>(ownPower.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
   // The AD34's back plate, ACC-AD-BP ("AD34 Single Gang Anodized Aluminum Backplate", $99): sold apart, as the reader's
   // box holds only its plastic single gang and mullion mount plates (Verkada AD34 datasheet, "Included accessories" and

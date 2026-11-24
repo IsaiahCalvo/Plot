@@ -41,6 +41,8 @@ export type SystemFinding = {
    * lists it and job check passes it, as a TBD cable (agent/issue-warnings.ts).
    */
   readonly owed?: true;
+  /** How to fix it, after the finding's own words: the numbers and the steps (gateway-drop-check.ts). */
+  readonly hint?: string;
 };
 
 export function finding(system: FindingSystem, level: FindingLevel, rule: string, text: string, devices: readonly Device[] = []): SystemFinding {
