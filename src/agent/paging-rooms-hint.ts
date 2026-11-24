@@ -5,6 +5,8 @@ import { drawingNumber } from "../document/sheet.ts";
 import { deviceWordsOf, insideCrop, namesADevice, roomWords, type SeenLabel } from "../sheet/room-match.ts";
 import { inkCrossings, roomInSight } from "../sheet/room-sight.ts";
 import { readLabelsNode } from "./plan-rooms-cli.ts";
+import { readPdfText } from "./plan-text.ts";
+import { decodeUnderlayBytes } from "../document/underlay.ts";
 
 /**
  * The rooms EDC puts a paging speaker in that a designer skips: stairs, toilets, small offices and closets. EDC's OWNCS
@@ -92,10 +94,32 @@ function roomByLocation(labels: readonly SeenLabel[], device: PlotDocument["devi
   return best?.label ?? null;
 }
 
+/**
+ * Plan Sheets with paging speakers whose PDF page holds no words at all: a scan, so no room name reads off it and the
+ * check above finds nothing to ask about. Hawthorne's five marked-up plan pages are scans (blind test set 3, job 04,
+ * gap 1), and the hint stayed silent. Reading the words off the picture takes OCR; Tesseract (Apache 2.0) can, but it
+ * needs its language data shipped with Plot to work offline, so for now the hint says it can't read the plan.
+ */
+export async function scannedPlanSheets(doc: PlotDocument): Promise<string[]> {
+  const speakers = doc.devices.filter((device) => isWork(device) && device.placement.kind === "placed" && findBlock(doc.stencil, device.blockId)?.figure === "speaker" && deviceField(device, "zone").trim());
+  const out: string[] = [];
+  for (const sheet of doc.sections.flatMap((section) => section.sheets)) {
+    const underlay = sheet.viewport.underlay;
+    if (!underlay || underlay.source.kind !== "pdf" || !speakers.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id)) continue;
+    const page = await readPdfText(decodeUnderlayBytes(underlay.source.bytesBase64), [Math.max(1, underlay.source.page)]).then(([one]) => one).catch(() => null);
+    if (page && page.lines.length === 0) out.push(drawingNumber(sheet.id));
+  }
+  return out;
+}
+
 /** The job check hint, or null: "B01: Stair C, Boy's WC; B02: ADA WC (2)". A hint, never a fault. */
 export async function pagingRoomsHint(doc: PlotDocument): Promise<string | null> {
   const missed = await roomsWithNoSpeaker(doc);
-  if (missed.length === 0) return null;
+  const scanned = await scannedPlanSheets(doc);
+  const scanWords = scanned.length
+    ? `Plot can't read room names on ${scanned.length > 1 ? `${scanned.slice(0, -1).join(", ")} and ${scanned.at(-1)}` : scanned[0]}: ${scanned.length > 1 ? "their plans are scans" : "its plan is a scan"} with no words in them. Check by eye that each stair, toilet, small office and closet has a speaker.`
+    : "";
+  if (missed.length === 0) return scanWords || null;
   const bySheet = new Map<string, Map<string, number>>();
   for (const one of missed) {
     const rooms = bySheet.get(one.sheet) ?? new Map<string, number>();
@@ -103,5 +127,5 @@ export async function pagingRoomsHint(doc: PlotDocument): Promise<string | null>
     bySheet.set(one.sheet, rooms);
   }
   const list = [...bySheet].map(([sheet, rooms]) => `${sheet}: ${[...rooms].map(([room, n]) => (n > 1 ? `${room} (${n})` : room)).join(", ")}`).join("; ");
-  return `No speaker in these rooms named on the plan: ${list}. EDC puts one in each stair, toilet, small office and closet, so a page is heard there. Add one, or leave it out where the owner does not want one.`;
+  return `No speaker in these rooms named on the plan: ${list}. EDC puts one in each stair, toilet, small office and closet, so a page is heard there. Add one, or leave it out where the owner does not want one.${scanWords ? ` ${scanWords}` : ""}`;
 }

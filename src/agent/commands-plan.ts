@@ -698,7 +698,11 @@ export const PLAN_COMMANDS: Command[] = [
         }
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (!sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has no floor plan. Place one first (plot sheet plan), or give the Sheet a scale with no plan: --scale "1\" = 20'-0\"".`);
-        return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap } : {}) }];
+        // A snap resizes the plan about its own middle, as the desk's Set Scale does, so a plan fitted to its Viewport stays
+        // centered in it (Hawthorne, blind test set 3 job 04 bug 4: it shrank toward the two picked points, off to the side).
+        const p = sheet.viewport.underlay.placement;
+        const about = { xIn: p.xIn + p.widthIn / 2, yIn: p.yIn + p.heightIn / 2 };
+        return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap, snapAbout: about } : {}) }];
       };
       const was = openJob(ctx.root, arg(args, 0, "the job")).document;
       const result = write(ctx, args, steps, "Set Drawing Scale");

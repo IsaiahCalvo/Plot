@@ -1,4 +1,6 @@
 import type { PlotDocument } from "../model.ts";
+import { nyquistAddOn } from "../systems/paging-addon.ts";
+import { amplifierClosets } from "../systems/paging-owner-gear.ts";
 import { deviceField, findBlock, type Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { keptParts } from "../door-kept.ts";
@@ -628,6 +630,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       if (head) t.add("nq.run", newRunCount(ctx.runs.get(head.id) ?? [], true), ctx.tag(head));
     } else t.miss("Paging", `Paging head end ${item.partNumber || ""}`.trim(), item.tag, "EDC's paging calculators give head-end hours for Nyquist only.");
   }
+  if (heads.length === 0) addOnLabor(doc, t);
   if (!nyquist || heads.length === 0) return;
   // The head end's own matrix mixer, I/O controller, station bridges and phone are devices on E51 as the amps are
   // ("Analog SB/Matrix Mixer/IO Cont/Amps - Per Device"): Simon & Schuster counts 7, its 4 amps, NQ-E7010, NQ-P0100
@@ -671,6 +674,20 @@ function replacesExistingSystem(doc: PlotDocument): boolean {
   const paging = doc.devices.filter((device) => categoryOf(doc, device) === "paging");
   if (paging.some((device) => ["existing", "remove", "replace", "relocate"].includes(statusOf(device)))) return true;
   return paging.some((device) => systemHead(doc, device) === "pa" && inOwnersRack(doc as never, device));
+}
+
+/**
+ * An add-on to the owner's Nyquist system (paging-addon.ts) sets up his controller for each amplifier closet, and trains
+ * once: EDC's Hawthorne proposal sells 2 "Config and Install of Nyquist System Controller" lines for its two amplifier
+ * closets, 4 device configs (three amplifiers and the NQ-P0100) and one onsite training (blind test set 3 job 04, p.3).
+ * The amplifiers are devices above; an NQ-P0100 typed under Other Items (`paging music`) is one more.
+ */
+function addOnLabor(doc: PlotDocument, t: Tally): void {
+  if (!nyquistAddOn(doc as never)) return;
+  for (const room of amplifierClosets(doc as never)) t.add("nq.controller", 1, room.closet.name);
+  t.add("nq.training", 1);
+  const preamps = (doc.bomItems ?? []).filter((item) => /^NQ-P0100$/i.test(item.partNumber.trim())).reduce((sum, item) => sum + Math.max(0, item.qty), 0);
+  if (preamps > 0) t.add("nq.device", preamps, "NQ-P0100");
 }
 
 const NOT_WORK_CATEGORIES = new Set(["furniture"]);
