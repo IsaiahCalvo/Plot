@@ -298,7 +298,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       if (endsAtTheDoor(host, device, run.code)) continue;
       // The paging head end's own 70 V lines are its speakers' lines, which the speakers already count (bughunt 19).
       // U1H, the heavy 16/2 line, is the same loop (Berkeley Heights, hub job 139 gap 5: "(50) U1H" for two lines).
-      const speakerLine = /^U1H?$/.test(run.code);
+      const speakerLine = /^U1[HL]?$/.test(run.code);
       const head = speakerLine ? systemHead(host as unknown as HomeHost, device) : null;
       if (head === "pa") continue;
       // So are an amplifier's own (V18): G02 read "(5) U1" for four speakers on AMP-1-01 (bughunt 28).
@@ -379,7 +379,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     else wall.push(item(pairedAmpCabinet(a.equipment, a.tag, b.equipment, b.tag), `head:${a.tag}`, a.tag, false, [...landsOf(a), ...landsOf(b)], a.deviceId));
   }
   for (const [list, sign] of [[speakerPlan.leaving, -1], [speakerPlan.arriving, 1]] as const) {
-    for (const d of list) for (const run of homeRunsOf(host, d)) if (/^U1H?$/.test(run.code) && !looped(d)) runs.set(run.code, (runs.get(run.code) ?? 0) + sign * run.count);
+    for (const d of list) for (const run of homeRunsOf(host, d)) if (/^U1[HL]?$/.test(run.code) && !looped(d)) runs.set(run.code, (runs.get(run.code) ?? 0) + sign * run.count);
   }
   // The paging head end (V17) and the master clock (Z1) homed here hang on the wall too (decisions audit 3).
   // A box's words name its Typical as this job numbers it ("(Type V17)" on a job whose head end is V2, look pass 11).

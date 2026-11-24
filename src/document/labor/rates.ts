@@ -146,6 +146,9 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("lens.ceiling", "Paging", "Ceiling speaker install", "speaker", h(1, "lens-install"), `${LENS}!P92, P99:P101`),
   r("lens.wall", "Paging", "Wall speaker install", "speaker", h(4 / 3, "lens-install"), `${LENS}!P93, P97:P98`),
   r("lens.horn", "Paging", "Outdoor horn install", "speaker", h(8 / 3, "lens-install"), `${LENS}!P94:P95`),
+  // The tool's indoor horn is its own row: LENSSPKR6 "Indoor Loudspeaker ... Suitable for gyms, cafes" (row 96, P96 =
+  // 2.667 h a horn, the same hours as the outdoor horns). OWNCS's gym horns (blind test 2 job 08) took the outdoor row.
+  r("lens.hornIndoor", "Paging", "Indoor horn install (gym or cafeteria)", "speaker", h(8 / 3, "lens-install"), `${LENS}!P96`),
   r("lens.days", "Paging", "Round speaker install up to whole days", "hour", h(1, "lens-install"), `${LENS}!E107 (ROUNDUP of hours / 8)`),
 ];
 

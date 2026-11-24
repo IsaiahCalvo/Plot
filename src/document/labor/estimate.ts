@@ -19,6 +19,7 @@ import { cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
 import { isDataCode } from "../links/slots.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { GearItem } from "../wall-fields/gear.ts";
+import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
 import { LABOR_RATES, laborTable, type LaborRate, type LaborTable } from "./rates.ts";
@@ -492,6 +493,11 @@ function calculatorMinimums(ctx: Ctx, count: { readonly ipro: number; readonly v
 }
 
 const NYQUIST = /nyquist|\bNQ-/i;
+/**
+ * A horn in a room is the LENS tool's indoor horn (LENSSPKR6, "Suitable for gyms, cafes", P96), not its outdoor horn
+ * (P94:P95): OWNCS hangs two SPT15A on the gym walls (blind test 2 job 08, Nyquist PA p.7, SP-3-18 and SP-3-19).
+ */
+const INDOOR_HORN_ROOM = /\b(gym|gymnasium|cafeteria|cafe|auditorium|multi-?purpose|kitchen|natatorium|pool|shop|warehouse|indoor|interior)\b/i;
 
 /** Paging: a Nyquist system at its calculator's hours; other speakers at the LENS paging tool's hours by mount. */
 function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[] }[]): void {
@@ -519,7 +525,11 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
   const mountOf = (device: Device, words: string): string | null => {
     const block = findBlock(doc.stencil, device.blockId);
     if (block?.figure !== "speaker") return null;
-    return /\bHRN\b|horn/i.test(words) ? "lens.horn" : /wall|baffle|angled/i.test(words) ? "lens.wall" : /ceiling|drop-?in|2x2|recessed/i.test(words) ? "lens.ceiling" : null;
+    if (/\bHRN\b|horn/i.test(words)) {
+      const where = `${deviceField(device, "location")} ${device.description}`;
+      return INDOOR_HORN_ROOM.test(where) && !EXTERIOR.test(where) ? "lens.hornIndoor" : "lens.horn";
+    }
+    return /wall|baffle|angled/i.test(words) ? "lens.wall" : /ceiling|drop-?in|2x2|recessed/i.test(words) ? "lens.ceiling" : null;
   };
   for (const device of paging) {
     ctx.handled.add(device.id);
@@ -552,6 +562,15 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     const extra = Math.ceil(lensHours / 8 - 1e-9) * 8 - lensHours;
     if (extra > 1e-6) t.add("lens.days", extra / day);
   }
+  // The analog backup set's relays and supplies (`closet backup`): no paging calculator gives them hours. EDC priced
+  // OWNCS's set inside its one install line (LENS PAGING 1.6 row 130), so they are listed, never guessed (job 08 bug 1).
+  // Its TPU250 amplifiers are paging boxes with no Device, counted below as an amplifier is.
+  for (const { items: all } of items) {
+    for (const item of all) {
+      if (item.byOthers || item.kind === "pagingHead" || !PAGING_BACKUP_IDS.has(item.id)) continue;
+      t.miss("Paging", `${item.label} ${item.partNumber}`.trim(), item.tag, "No EDC paging calculator gives hours for the analog backup relays and supplies. EDC prices them inside its install line (OWNCS, LENS tool row 130).");
+    }
+  }
   // A station bridge or amplifier with no Device of its own is still one device on E51 in a Nyquist job.
   for (const item of loose) {
     if (nyquist) t.add("nq.device", 1, item.tag);
@@ -561,6 +580,10 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     if (nyquist) {
       t.add("nq.controller", 1, item.tag);
       t.add("nq.training", 1, item.tag);
+      // The head end's own CAT 6 is a run on E48 too, counted from the same runs the Bill of Materials buys (OWNCS:
+      // the BOM bought 5 runs, PA-1-01 and 4 amps, and labor counted the amps' 4; blind test 2 job 08 bug 4).
+      const head = item.deviceId ? byId.get(item.deviceId) : undefined;
+      if (head) t.add("nq.run", newRunCount(ctx.runs.get(head.id) ?? [], true), ctx.tag(head));
     } else t.miss("Paging", `Paging head end ${item.partNumber || ""}`.trim(), item.tag, "EDC's paging calculators give head-end hours for Nyquist only.");
   }
 }

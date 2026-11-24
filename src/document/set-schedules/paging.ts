@@ -50,6 +50,34 @@ export function longestOf(host: SetScheduleHost, z: Zone): number | null {
   return Math.max(most, z.longestFt ?? 0);
 }
 
+/**
+ * The line's loaded feet: each run's feet weighed by the square of the share of the zone's watts it carries, so the
+ * wire loss of the real line equals that of one run this long with every watt at its end, which is how Bogen's
+ * chart is laid out (all watts at the far end, 10% lost). EDC's own Zone table works the loss this way on its tree
+ * (OWNCS Nyquist PA, Rev G, p.6: 42 W of taps on a 602 ft tree of 16/2 at 25 V loads the channel 44.01 W, about 5%
+ * lost). Null when a run has no length.
+ */
+export function loadedFeetOf(host: SetScheduleHost, z: Zone): number | null {
+  const line = zoneLine(z);
+  if (line.length === 0 || z.watts <= 0) return null;
+  const runs = cableRunsOf(host);
+  const legs = line.map((device, at) => {
+    const run = runs.find((one) => one.deviceId === device.id && /^U1/.test(one.code));
+    const watts = z.speakers.find((s) => s.device === device)?.watts ?? 0;
+    return { feet: run?.feet ?? null, chained: at > 0 && run?.to === line[at - 1]!.name, watts };
+  });
+  if (legs.some((leg) => leg.feet === null)) return null;
+  let total = 0;
+  let carried = 0;
+  for (let at = legs.length - 1; at >= 0; at--) {
+    const leg = legs[at]!;
+    carried += leg.watts;
+    total += leg.feet! * (carried / z.watts) ** 2;
+    if (!leg.chained) carried = 0;
+  }
+  return Math.round(total);
+}
+
 export function zoneSchedule(host: SetScheduleHost): SetTable {
   const stations = new Set(stationScheduleDevices(host).map((device) => device.id));
   const runs = cableRunsOf(host);

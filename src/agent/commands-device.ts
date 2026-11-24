@@ -29,7 +29,10 @@ import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
-import { speakerRoomCode } from "../document/paging-speaker-default.ts";
+import { newSpeakerTap, speakerRoomCode } from "../document/paging-speaker-default.ts";
+import { poeStationCable } from "../document/poe-station-cable.ts";
+import { defaultCeiling, isSchoolJob } from "../document/paging-speaker-default.ts";
+import { planCeilings } from "./plan-ceiling.ts";
 import { findTypical, nextTypicalNumber, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
@@ -362,6 +365,17 @@ export function addOneSteps(root: string, given: Args): Step[] {
       const made = next.devices.find((d) => !before.has(d.id));
       return made ? [...fieldActions(next, made.id, args), ...homeClosetActions(next, [made.id], args)] : [];
     },
+    // A PoE station on no Typical (a Nyquist gooseneck mic on a hand-made PH Block) runs one CAT 6 home unless he typed a cable.
+    (next) => {
+      const made = next.devices.find((d) => !before.has(d.id));
+      const code = made && flag(args, "cable") === undefined ? poeStationCable(next, made) : null;
+      // A new indoor speaker on a zone takes EDC's 25 V tap (2 W, 4 W in a cafeteria) unless he typed one (OWNCS p.7).
+      const tap = made && flag(args, "tap") === undefined ? newSpeakerTap(next, made, isWork) : null;
+      return [
+        ...(made && code ? [{ type: "setDeviceLinkText", deviceId: made.id, field: "cable", text: code } as PlotAction] : []),
+        ...(made && tap ? [{ type: "editScheduleField", deviceId: made.id, field: "tap", value: tap } as PlotAction] : []),
+      ];
+    },
   ];
 }
 
@@ -372,6 +386,41 @@ export function addOneSteps(root: string, given: Args): Step[] {
 function withStrobeTypicals(root: string, steps: Step[]): Step[] {
   let had = new Set<string>();
   return [(doc) => ((had = new Set(doc.devices.map((d) => d.id))), []), ...steps, newStrobeTypicalStep(root, () => had)];
+}
+
+/**
+ * New SPK rows with no --ceilingType or --typical take the ceiling their plan names, else EDC's 2x2 lay-in in a school
+ * (paging-speaker-default.ts defaultCeiling). The reply says which, so he can confirm it at the walk.
+ */
+async function withPlanCeilings(doc: PlotDocument, rows: Args[]): Promise<{ rows: Args[]; ceiling?: string }> {
+  const wants = (row: Args): string | null => {
+    if (flag(row, "ceilingType") !== undefined || flag(row, "typical") !== undefined || !flag(row, "sheet") || !flag(row, "block")) return null;
+    const block = (() => { try { return findBlockRef(doc, flag(row, "block")!); } catch { return undefined; } })();
+    if (block?.id !== "block-spk") return null;
+    try { return findSheetRef(doc, flag(row, "sheet")!).id; } catch { return null; }
+  };
+  const sheetIds = rows.map(wants).filter((id): id is string => id !== null);
+  if (sheetIds.length === 0) return { rows };
+  const plans = await planCeilings(doc, sheetIds);
+  const school = isSchoolJob(doc);
+  const said = new Set<string>();
+  const next = rows.map((row) => {
+    const id = wants(row);
+    if (id === null || !plans.has(id)) return row;
+    const plan = plans.get(id)!;
+    const ceiling = defaultCeiling(plan, school);
+    if (plan === "hard" || plan === "both") said.add("The plan names a hard ceiling, so the speakers stay round. Type --ceilingType \"2x2 grid\" for a room with a grid.");
+    // A stair keeps its own speaker (V22); the plan's ceiling picks the Typical only, and types no Ceiling type he did not give.
+    if (!ceiling || /\bstair/i.test(flag(row, "location") ?? "")) return row;
+    const code = speakerRoomCode(findBlockRef(doc, flag(row, "block")!), doc.typicals, "", ceiling);
+    if (!code) return row;
+    said.add(plan === "lay-in" ? "The plan names a lay-in grid ceiling, so the speakers are 2x2 drop-ins." : "The plan names no ceiling type, so the speakers are the 2x2 drop-ins EDC uses in schools. Confirm the ceilings at the walk.");
+    const flags = new Map(row.flags);
+    flags.set("typical", [`library:${code}`]);
+    return { ...row, flags };
+  });
+  const words = [...said].join(" ");
+  return { rows: next, ...(words ? { ceiling: words } : {}) };
 }
 
 const ADD_USAGE = `plot device add <job> --block <name> [--sheet B01 --at x,y [--at x,y ...]] [--floor 2] [${FIELD_HELP}]  |  plot device add <job> --from devices.json|devices.csv|-`;
@@ -471,9 +520,9 @@ export const DEVICE_COMMANDS: Command[] = [
     name: "device add",
     usage: ADD_USAGE,
     summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet). Many at once, as one undo step: give --at more than once (one Device at each spot, same flags), or --from a JSON list or CSV file whose rows hold the same flags (block, sheet, at, location, typical ...).",
-    run: (ctx, args) => {
+    run: async (ctx, args) => {
       const known = new Set([...ADD_USAGE.matchAll(/--([A-Za-z][\w-]*)/g)].map((match) => match[1]!));
-      const rows = deviceAddRows(args, known);
+      const { rows, ceiling } = await withPlanCeilings(openJob(ctx.root, arg(args, 0, "the job")).document, deviceAddRows(args, known));
       const from = flag(args, "from");
       // In a list, a refusal names its row: "Row 12 of devices.csv: There is no Block ...".
       const named = (steps: Step[], i: number): Step[] => from === undefined ? steps : steps.map((step): Step => typeof step !== "function" ? step : (doc) => {
@@ -511,7 +560,7 @@ export const DEVICE_COMMANDS: Command[] = [
         const lands = doors.length ? ` ${listWords(doors)}, in its closet's area, ${doors.length === 1 ? "lands" : "land"} on its boards.` : "";
         return `${device.name} holds MR52 boards on ${deviceField(device, "panel").trim()}'s controller, over one shielded RS-485 run between the closets (Mercury: up to 4,000 ft).${lands} To give it a controller of its own: plot panel set <job> ${device.name} --controller none.`;
       });
-      const out = { ...result, ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}) };
+      const out = { ...result, ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}) };
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(doc);

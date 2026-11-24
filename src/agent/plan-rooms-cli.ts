@@ -49,7 +49,7 @@ function strokeMask(strokes: readonly { color: string; width: number; points: [n
   return { width, height, dark };
 }
 
-async function readLabelsNode(underlay: Underlay): Promise<PlanRead> {
+export async function readLabelsNode(underlay: Underlay): Promise<PlanRead> {
   const bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
   const [page] = await readPdfText(bytes, [Math.max(1, underlay.source.page)]);
   if (!page) return { labels: [], mask: null, pxPerIn: 1, x0: 0, y0: 0 };

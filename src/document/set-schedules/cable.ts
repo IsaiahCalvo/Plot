@@ -836,7 +836,7 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
  */
 export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | "deviceId">): boolean {
   // The heavy line too (U1H): Specialty Steel's five 16/2 loops counted as ten runs through 23 speakers.
-  if (!/^U1H?$/.test(run.code)) return false;
+  if (!/^U1[HL]?$/.test(run.code)) return false;
   const device = deviceById(host.devices, run.deviceId);
   const head = device ? systemHead(host as unknown as HomeHost, device) : null;
   if (head !== "pa" && head !== "amp") return false;
@@ -854,7 +854,7 @@ const speakerLines = new WeakMap<readonly Device[], { typicals: unknown; cableTy
 function ampsWithSpeakerLines(host: SetScheduleHost): Set<string> {
   const known = speakerLines.get(host.devices);
   if (known && known.typicals === host.typicals && known.cableTypes === host.cableTypes) return known.amps;
-  const lined = new Set(cableRunsOf(host).filter((run) => /^U1H?$/.test(run.code) && !run.byOthers).map((run) => run.deviceId));
+  const lined = new Set(cableRunsOf(host).filter((run) => /^U1[HL]?$/.test(run.code) && !run.byOthers).map((run) => run.deviceId));
   const amps = new Set<string>();
   for (const zone of pagingZones(host as never)) if (zone.amp && zone.speakers.some((speaker) => lined.has(speaker.device.id))) amps.add(zone.amp.device.id);
   speakerLines.set(host.devices, { typicals: host.typicals, cableTypes: host.cableTypes, amps });

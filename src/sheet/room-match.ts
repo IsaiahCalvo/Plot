@@ -91,7 +91,7 @@ export function nearestRoom(labels: readonly RoomLabel[], xIn: number, yIn: numb
 }
 
 /** A cropped plan's labels outside the crop are hidden, so they name no room. */
-function insideCrop(underlay: Underlay, label: RoomLabel): boolean {
+export function insideCrop(underlay: Underlay, label: RoomLabel): boolean {
   if (!underlay.clip) return true;
   const shown = shownPlacement(underlay);
   return label.xIn >= shown.xIn && label.xIn <= shown.xIn + shown.widthIn && label.yIn >= shown.yIn && label.yIn <= shown.yIn + shown.heightIn;

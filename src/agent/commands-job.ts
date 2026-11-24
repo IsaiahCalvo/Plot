@@ -1,4 +1,5 @@
 import path from "node:path";
+import { pagingRoomsHint } from "./paging-rooms-hint.ts";
 import { gateHint, retrofitHint } from "../document/retrofit-hint.ts";
 import { atDoorHint } from "../document/at-door-hint.ts";
 import { tieInHint } from "../document/systems/paging-tie-in.ts";
@@ -244,6 +245,7 @@ export const JOB_COMMANDS: Command[] = [
       const tieIn = tieInHint(settled as never);
       const atDoor = atDoorHint(settled);
       const gate = gateHint(settled);
+      const pagingRooms = await pagingRoomsHint(settled);
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
@@ -286,6 +288,8 @@ export const JOB_COMMANDS: Command[] = [
         ...(gate ? { gateHardware: { ok: true, hint: gate } } : {}),
         // A speaker-only add-on: a hint, never a fault, so a head end left out by mistake still shows (KAL-695).
         ...(tieIn ? { pagingTieIn: { ok: true, hint: tieIn } } : {}),
+        // Stairs, toilets, small offices and closets with no speaker: EDC covers them (OWNCS p.7). A hint, never a fault.
+        ...(pagingRooms ? { pagingRooms: { ok: true, hint: pagingRooms } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,
