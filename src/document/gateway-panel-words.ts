@@ -26,8 +26,9 @@ const cache = new WeakMap<object, Map<string, Where | null>>();
 
 /** The Mercury panels and reader ports every gateway drawn with this Typical lands on; null when any lands elsewhere. */
 function mercuryPorts(host: PanelHost, typical: Typical): Where | null {
-  const byTypical = cache.get(host.devices) ?? new Map<string, Where | null>();
-  cache.set(host.devices, byTypical);
+  // Keyed on the job itself: a port picked by hand changes the job, not its Devices.
+  const byTypical = cache.get(host) ?? new Map<string, Where | null>();
+  cache.set(host, byTypical);
   if (byTypical.has(typical.id)) return byTypical.get(typical.id)!;
   let out: Where | null = null;
   try {
