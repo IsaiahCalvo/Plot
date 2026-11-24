@@ -82,6 +82,8 @@ import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { splineCubics, type SplineKnots, type SplineMethod } from "../document/spline.ts";
 import { splineDraft } from "./spline-command.ts";
+import { polygonDraft, polygonIsRegular, rectangleByThree } from "./shape-command.ts";
+import { heightPoint, regularPolygonPoints, signedHeight, threePointRectangle } from "../document/regular-shapes.ts";
 
 export type DrawTool =
   | "line"
@@ -432,6 +434,13 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "text") {
     return pending ? "Set the other corner" : "Click where the text goes, or drag its box";
   }
+  if (rectangleByThree(tool)) {
+    return pending === 0 ? "Set the first corner" : pending === 1 ? "Set the next corner, or type the length" : "Set the height, or type it";
+  }
+  if (tool === "polygon" && polygonIsRegular(tool) && !traceMode) {
+    if (pending === 0) return "Set the center";
+    return polygonDraft.by === "inscribed" ? "Set a corner, or type the radius" : "Set the middle of a side, or type the radius";
+  }
   if (tool === "rectangle" || tool === "view" || tool === "cloud") {
     return pending ? "Set the other corner" : "Set the first point";
   }
@@ -504,7 +513,12 @@ export function typedSpanPoint(origin: Point, cursor: Point | null | undefined, 
  * run's current point only: placing a point or a new run lets it go.
  */
 let typedLock: { span: number; angle: number | null; count: number; start: Point } | null = null;
-const TYPED_LOCK_TOOLS: ReadonlySet<string> = new Set(["line", "arrow", "polyline", "polygon", "divider", "matchline", "pathway"]);
+const TYPED_LOCK_TOOLS: ReadonlySet<string> = new Set(["line", "arrow", "polyline", "polygon", "rectangle", "divider", "matchline", "pathway"]);
+
+/** A 3-point Rectangle waiting for its height: a typed number is the height, square to the side. */
+function typedHeight(live: DrawSession): boolean {
+  return rectangleByThree(live.tool) && live.points.length === 2;
+}
 
 export function setTypedPreview(distanceIn: number | null, angleDeg: number | null): void {
   const start = session?.points[0];
@@ -520,6 +534,7 @@ export function lockTypedSpan(live: DrawSession, pts: Point[]): Point[] {
   if (!lock || !start || !live.cursor || live.arcThrough || !TYPED_LOCK_TOOLS.has(live.tool)) return pts;
   if (live.points.length !== lock.count || !samePoint(start, lock.start, 1e-9) || pts.length !== live.points.length + 1) return pts;
   const origin = live.points[live.points.length - 1]!;
+  if (typedHeight(live)) return [...pts.slice(0, -1), heightPoint(live.points[0]!, origin, live.cursor, lock.span)];
   // The same point Enter places (commitTypedSpan): toward the pointer itself.
   return [...pts.slice(0, -1), typedSpanPoint(origin, live.cursor, lock.span, lock.angle)];
 }
@@ -545,6 +560,10 @@ export function commitTypedSpan(distanceIn: number, angleDeg: number | null): Dr
   }
   if (session.tool === "wall") {
     return typedWallCorner(session, distanceIn, angleDeg);
+  }
+  if (typedHeight(session)) {
+    const done = addDrawPoint(heightPoint(session.points[0]!, session.points[1]!, session.cursor, distanceIn));
+    return done && done !== "pending" && done !== "close-polygon" ? done : null;
   }
   // From the last point: a Polyline or Arc already has more than one (it took the first before).
   const origin = session.points[session.points.length - 1];
@@ -684,6 +703,14 @@ export function drawHint(tool: DeskTool, pending: number): string {
   }
   if (tool === "polygon" && traceMode) {
     return traceHint(pending);
+  }
+  if (tool === "polygon" && polygonIsRegular(tool)) {
+    const target = polygonDraft.by === "inscribed" ? "a corner" : "the middle of a side";
+    return pending ? `Polygon · ${polygonDraft.sides} sides · Click ${target} · Esc cancels` : `Polygon · ${polygonDraft.sides} sides · Click the center, then ${target}`;
+  }
+  if (rectangleByThree(tool)) {
+    if (pending === 2) return "Rectangle · Click to set the height, on either side · Esc cancels";
+    return pending ? "Rectangle · Click the other end of the side · Shift for Ortho · Esc cancels" : "Rectangle · Click both ends of one side, then set the height";
   }
   if (tool === "polygon") {
     return pending
@@ -1223,17 +1250,33 @@ function draftBulges(live: DrawSession, pts: readonly Point[]): { bulges?: numbe
   return list.some((b) => b !== 0) ? { bulges: list.slice(0, pts.length) } : {};
 }
 
+/** A regular Polygon under way: a center, then a radius point. Trace always draws free. */
+function regularNow(live: DrawSession | null): boolean {
+  return Boolean(live && polygonIsRegular(live.tool));
+}
+
 function neededPoints(session: DrawSession): number {
+  if (regularNow(session)) {
+    return 2;
+  }
   if (session.tool === "polyline" || session.tool === "polygon" || session.tool === "spline" || session.tool === "pen" || session.tool === "highlighter" || session.tool === "freehand" || session.tool === "wall" || session.tool === "pathway") {
     return Number.POSITIVE_INFINITY;
   }
   if (session.tool === "circle") {
     return session.circle === "3point" ? 3 : 2;
   }
+  if (rectangleByThree(session.tool)) {
+    return 3;
+  }
   if (session.tool === "arc" || session.tool === "callout") {
     return 3;
   }
   return 2;
+}
+
+/** A 3-point Rectangle's first side under way: it draws, squares and snaps like a Line. */
+function threePointSide(live: DrawSession | null): boolean {
+  return Boolean(live && rectangleByThree(live.tool) && live.points.length === 1);
 }
 
 function previewPoints(session: DrawSession): Point[] {
@@ -1247,7 +1290,7 @@ function previewPoints(session: DrawSession): Point[] {
   const next =
     last &&
     !session.snap &&
-    (session.tool === "line" || session.tool === "divider" || session.tool === "matchline" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon" || session.tool === "pathway")
+    (session.tool === "line" || session.tool === "divider" || session.tool === "matchline" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon" || session.tool === "pathway" || threePointSide(session))
       ? constrainSegmentTo15(last, session.cursor, session.shift && session.sheetAxis == null && session.traceAxisDeg == null)
       : session.cursor;
   return [...session.points, next];
@@ -1278,6 +1321,8 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
     // Spec 4.5 -- a line preview is deliberately provisional: dashed, half
     // opaque, and with no arrowhead. The head appears only at commit.
     overlay.insertAdjacentHTML("beforeend", previewSegmentSvg(pts, stroke, PX_PER_IN, zoom));
+  } else if (pts.length >= 2 && (rectangleByThree(live.tool) || regularNow(live))) {
+    overlay.insertAdjacentHTML("beforeend", constructionPreviewSvg(live, pts, stroke, zoom));
   } else if (pts.length >= 2) {
     const draft: Shape = {
       id: "draft",
@@ -1343,8 +1388,16 @@ function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[]
   const last = pts[pts.length - 1];
   const before = pts[pts.length - 2];
   if (last && before && pts.length >= 2 && live.tool !== "pen" && live.tool !== "highlighter" && live.tool !== "freehand") {
-    const turn = live.tool === "rectangle" ? rectangleTurnNow(live) : 0;
-    if (turn) {
+    const byThree = rectangleByThree(live.tool);
+    const turn = live.tool === "rectangle" && !byThree ? rectangleTurnNow(live) : 0;
+    if (byThree && pts.length >= 3) {
+      // The side's length and the height, each along its own side.
+      const [a, b, c] = threePointRectangle(pts[0]!, pts[1]!, last).corners;
+      const middle = { xIn: (a.xIn + c.xIn) / 2, yIn: (a.yIn + c.yIn) / 2 };
+      parts.push(sidePillSvg(a, b, middle, zoom, scale), sidePillSvg(b, c, middle, zoom, scale));
+    } else if (byThree) {
+      parts.push(segmentPillsSvg(before, last, zoom, scale));
+    } else if (turn) {
       // A Rectangle square to a turned building reads its two sides' lengths along those sides.
       const [a, b, c] = turnedRectangleCorners(pts[0]!, last, turn);
       const middle = { xIn: (a!.xIn + c!.xIn) / 2, yIn: (a!.yIn + c!.yIn) / 2 };
@@ -1374,6 +1427,27 @@ function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[]
 function previewSegmentSvg(points: readonly Point[], stroke: StrokeStyle, px: number, zoom: number): string {
   const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1));
   return `<path class="shape-creation-preview" d="${pathFromPoints(points, px, false)}" fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" />`;
+}
+
+/**
+ * A 3-point Rectangle (its side, then the whole box) or a regular Polygon, with
+ * AutoCAD's thin dashed circle the Polygon's radius sets, so Inscribed and
+ * Circumscribed read at a glance.
+ */
+function constructionPreviewSvg(live: DrawSession, pts: readonly Point[], stroke: StrokeStyle, zoom: number): string {
+  let geom: ShapeGeom;
+  let guide = "";
+  if (regularNow(live)) {
+    const [center, through] = [pts[0]!, pts[pts.length - 1]!];
+    geom = { kind: "polyline", points: regularPolygonPoints(center, through, polygonDraft.sides, polygonDraft.by === "circumscribed" ? "circumscribed" : "inscribed"), closed: true };
+    const r = distance(center, through) * PX_PER_IN;
+    guide = `<circle class="construct-guide" cx="${center.xIn * PX_PER_IN}" cy="${center.yIn * PX_PER_IN}" r="${r}" fill="none" stroke-width="${screenFloor(zoom, 1)}" stroke-dasharray="${screenFloor(zoom, 4)} ${screenFloor(zoom, 3)}" />`;
+  } else if (pts.length >= 3) {
+    geom = { kind: "polyline", points: [...threePointRectangle(pts[0]!, pts[1]!, pts[2]!).corners], closed: true };
+  } else {
+    geom = { kind: "polyline", points: [pts[0]!, pts[1]!], closed: false };
+  }
+  return guide + svgForShape({ id: "draft", layerId: "layer-shapes", stroke, geom }, PX_PER_IN, false, zoom);
 }
 
 function splinePreview(pts: Point[]): Shape["geom"] {
@@ -1592,7 +1666,7 @@ export function resolveDrawPoint(input: {
 }): { point: Point; snap: SnapHit | null } {
   const live = session;
   const from = live?.points[live.points.length - 1] ?? null;
-  const segmentTool = SEGMENT_TOOLS.has(live?.tool ?? "");
+  const segmentTool = SEGMENT_TOOLS.has(live?.tool ?? "") || threePointSide(live);
   // Axis first: Shift locks to 15° steps; without it, a segment within 5° of
   // square locks square. Only snaps on that axis count, so a room stays square.
   // Tracing with no building axis yet, the first edge is free: it sets the axis.
@@ -1761,6 +1835,10 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
     // Back on the first point: AutoCAD's Close, a spline smooth all the way round.
     return finishDraw(true) ?? "pending";
   }
+  // A 3-point Rectangle needs a height, and a regular Polygon a radius: a click on the side or the center waits.
+  if (rectangleByThree(session.tool) && session.points.length === 2 && Math.abs(signedHeight(session.points[0]!, session.points[1]!, point)) < MIN_SEGMENT_IN) {
+    return "pending";
+  }
   if (session.tool === "polygon" && session.points.length >= 3 && samePoint(session.points[0]!, point, 0.12)) {
     const commit = finishDraw();
     return commit ?? "pending";
@@ -1787,7 +1865,7 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
   if (traceMode && session.tool === "polygon" && session.points.length === 2 && session.sheetAxis == null && session.traceAxisDeg == null) {
     session.traceAxisDeg = axisFromEdge(session.points[0]!, point);
   }
-  if (session.points.length >= neededPoints(session) && session.tool !== "polyline" && session.tool !== "polygon") {
+  if (session.points.length >= neededPoints(session) && session.tool !== "polyline" && (session.tool !== "polygon" || regularNow(session))) {
     return finishDraw();
   }
   return "pending";
@@ -1851,6 +1929,22 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     const commit = { type: "drawSpline" as const, points: pts, method: splineDraft.method, knots: splineDraft.knots, closed: closeSpline && pts.length >= 3, stroke };
     resetDrawSession();
     return commit;
+  }
+  if (regularNow(session) && pts.length >= 2) {
+    const fit = polygonDraft.by === "circumscribed" ? "circumscribed" : "inscribed";
+    const commit = { type: "drawPolygon" as const, points: regularPolygonPoints(pts[0]!, pts[1]!, polygonDraft.sides, fit), stroke };
+    resetDrawSession();
+    return commit;
+  }
+  if (tool === "rectangle" && pts.length >= 3 && rectangleByThree(tool)) {
+    const box = threePointRectangle(pts[0]!, pts[1]!, pts[2]!);
+    const turnDeg = rectangleTurnOf(box.sideDeg);
+    const commit = { type: "drawRectangle" as const, a: box.a, b: box.b, stroke, ...(turnDeg ? { turnDeg } : {}) };
+    resetDrawSession();
+    return commit;
+  }
+  if (tool === "rectangle" && rectangleByThree(tool)) {
+    return null;
   }
   if (tool === "polygon" && pts.length >= 3) {
     const axis = traceMode ? session.traceAxisDeg : null;
@@ -1942,7 +2036,7 @@ export function isDragOutTool(tool: DeskTool): tool is DragOutTool {
  * Circle still needs three clicks, and so do Polyline, Polygon, Arc and Callout.
  */
 export function drawsByDragOut(tool: DeskTool, circle: CircleConstruction = "radius"): boolean {
-  return isDragOutTool(tool) && !(tool === "circle" && circle === "3point");
+  return isDragOutTool(tool) && !(tool === "circle" && circle === "3point") && !rectangleByThree(tool);
 }
 
 export function currentDragOut(): { pointerId: number; start: Point; current: Point } | null {
@@ -1966,9 +2060,9 @@ export function beginDragOut(input: { pointerId: number; point: Point }): boolea
   return true;
 }
 
-/** True when a click has set the first point and the second is still to come. */
+/** True when a click has set the first point (or, for a three-point Circle or Rectangle, two) and the last is still to come. */
 export function hasWaitingPoint(): boolean {
-  return Boolean(session && !session.drag && session.points.length === 1 && isDragOutTool(session.tool));
+  return Boolean(session && !session.drag && session.points.length >= 1 && session.points.length < neededPoints(session) && isDragOutTool(session.tool));
 }
 
 export function updateDragOut(input: { pointerId: number; point: Point }): boolean {

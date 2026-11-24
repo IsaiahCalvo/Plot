@@ -1691,8 +1691,9 @@ html.is-copy-drag * {
   pointer-events: none !important;
 }
 
-/* SPLINE's CV method: the control frame the curve is pulled toward. */
-.spline-frame {
+/* SPLINE's CV method: the control frame the curve is pulled toward. POLYGON's radius circle. */
+.spline-frame,
+.construct-guide {
   stroke: var(--select);
   opacity: 0.7;
 }

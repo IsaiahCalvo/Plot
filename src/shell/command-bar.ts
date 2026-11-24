@@ -12,6 +12,7 @@ import { installWallCommandListeners, wallArgsCardHtml, wallModesHtml } from "..
 import { installPathwayCommandListeners, pathwayArgsCardHtml, pathwayModesHtml } from "../sheet/pathway-command.ts";
 import { installSplineCommandListeners, splineModesHtml } from "../sheet/spline-command.ts";
 import { installPolylineCommandListeners, polylineModesHtml } from "../sheet/polyline-command.ts";
+import { installShapeCommandListeners, shapeArgsCardHtml, shapeDistanceLabel, shapeModesHtml } from "../sheet/shape-command.ts";
 import { keyText } from "./keymap.ts";
 import { along } from "../document/snap-tracking.ts";
 import { lastTrack } from "../sheet/tracking-ui.ts";
@@ -20,6 +21,7 @@ installWallCommandListeners();
 installPathwayCommandListeners();
 installSplineCommandListeners();
 installPolylineCommandListeners();
+installShapeCommandListeners();
 
 /**
  * Rayon's command flow, measured: while a command waits, the dock is replaced
@@ -84,6 +86,10 @@ function argsCardHtml(tool: DeskTool, pending: number, scaled: boolean): string 
   if (pathwayArgs !== null) {
     return pathwayArgs;
   }
+  const shapeArgs = shapeArgsCardHtml(tool, pending, scaled);
+  if (shapeArgs !== null) {
+    return shapeArgs;
+  }
   if (SPAN_TOOLS.includes(tool)) {
     // Scaled: a bare number is feet and 12'6" reads like a tape. Unscaled: paper inches.
     return `<div class="command-card command-args" data-command-fields ${pending > 0 ? "" : "hidden"}>${pill("Distance", "data-command-distance", scaled ? "ft/in" : "in")}${pill("Angle", "data-command-angle", "°")}</div>`;
@@ -122,7 +128,7 @@ function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConst
   if (isEditTool(tool)) {
     return editModesCardHtml();
   }
-  const construction = constructionSegHtml(tool, circle, arc) || wallModesHtml(tool) || pathwayModesHtml(tool) || splineModesHtml(tool) || polylineModesHtml(tool);
+  const construction = constructionSegHtml(tool, circle, arc) || wallModesHtml(tool) || pathwayModesHtml(tool) || splineModesHtml(tool) || polylineModesHtml(tool) || shapeModesHtml(tool);
   const repeat = isDrawTool(tool) || tool === "opening" || tool === "zone" ? repeatSegHtml() : "";
   if (!construction && !repeat) {
     return "";
@@ -173,5 +179,10 @@ export function paintCommandPrompt(root: ParentNode, tool: DeskTool, pending: nu
   const label = root.querySelector("[data-command-number-label]");
   if (label) {
     label.textContent = numberLabel(tool);
+  }
+  const spanLabel = root.querySelector("[data-command-distance-label]");
+  const spanWord = shapeDistanceLabel(tool, pending);
+  if (spanLabel && spanWord) {
+    spanLabel.textContent = spanWord;
   }
 }
