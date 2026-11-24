@@ -1,6 +1,7 @@
 import { bindJobTemplates } from "../shell/job-templates.ts";
 import { installCropPlan } from "./crop-plan.ts";
 import { installPlanLayersCommand } from "./plan-layers-command.ts";
+import { installShapeCommands } from "./shape-command.ts";
 import type { AlignTo } from "../document/edit-arrange.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { armTool } from "../shell/contracts.ts";
@@ -243,6 +244,7 @@ export function bindEditKeys(): void {
   bindJobTemplates();
   installCropPlan();
   installPlanLayersCommand();
+  installShapeCommands();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("input", onInput, true);
   document.addEventListener("click", onClick, true);

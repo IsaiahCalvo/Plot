@@ -2899,6 +2899,8 @@ export function bindDesk(input: {
             ? drawHint(input.tool as DeskTool, 0)
             : pickHint(input.tool ?? "select", false);
         }
+        // The command bar asks for the first point again (it still asked for the second).
+        if (isDrawTool(input.tool ?? "select")) paintCommandPrompt(input.root, input.tool as DeskTool, 0);
         const overlay = input.root.querySelector<SVGSVGElement>("[data-draw-overlay]");
         if (overlay && input.sheet) {
           paintDrawOverlay(overlay, input.sheet, null, camera.zoom);
