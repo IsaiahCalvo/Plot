@@ -70,9 +70,11 @@ function poeSystem(host: SystemHost, list: readonly Device[]): FindingSystem {
   return only ?? "poe";
 }
 
+const poeLoadOf = (host: SystemHost, d: Device): number => poeWattsOf(host, d) || ownersAc12Watts(host, d);
+
 function poeBySwitch(host: SystemHost): Map<string, Device[]> {
   const bySwitch = new Map<string, Device[]>();
-  const wattsOf = (d: Device): number => poeWattsOf(host, d) || ownersAc12Watts(host, d);
+  const wattsOf = (d: Device): number => poeLoadOf(host, d);
   for (const d of host.devices) {
     const sw = d.patch.switch.trim();
     if (sw && wattsOf(d) > 0) bySwitch.set(sw, [...(bySwitch.get(sw) ?? []), d]);
@@ -88,7 +90,7 @@ export function ownersPoeQuestions(host: SystemHost): OwnersPoeQuestion[] {
     if (host.devices.some((d) => d.name.toUpperCase() === sw.toUpperCase())) return [];
     const rack = rackSwitchWords(host, sw);
     const closet = !(rack && (wattsIn(rack.words) || rack.model.trim())) ? ownersUnknown(host, sw) : null;
-    return closet ? [{ sw, closet, watts: list.reduce((sum, d) => sum + poeWattsOf(host, d), 0), devices: list }] : [];
+    return closet ? [{ sw, closet, watts: list.reduce((sum, d) => sum + poeLoadOf(host, d), 0), devices: list }] : [];
   });
 }
 
@@ -112,7 +114,7 @@ export function poeChecks(host: SystemHost): SystemFinding[] {
   const out: SystemFinding[] = [];
   const bySwitch = poeBySwitch(host);
   for (const [sw, list] of bySwitch) {
-    const watts = list.reduce((s, d) => s + wattsOf(d), 0);
+    const watts = list.reduce((s, d) => s + poeLoadOf(host, d), 0);
     const named = host.devices.find((d) => d.name.toUpperCase() === sw.toUpperCase());
     const rack = named ? null : rackSwitchWords(host, sw);
     // The owner's switch with no model: nobody knows its budget, and the head end's TL-SG1016PE is not it (blind test
