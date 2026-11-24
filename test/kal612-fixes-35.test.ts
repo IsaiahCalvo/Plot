@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
-import { cableTypeByCode, defaultCableTypes } from "../src/document/cable-types.ts";
+import { cableTypeByCode, defaultCableTypes, onDemandCableTypes } from "../src/document/cable-types.ts";
 import { cableMaxRunFt, EXTENDED_REACH_MAX_RUN_FT, fartherCable } from "../src/document/max-run.ts";
 import { BURIAL_FT, POLE_LOOP_FT, withPoleWords } from "../src/document/pole-rise.ts";
 import { HANDHOLE_ADD, siteWork, siteWorkRows } from "../src/document/site-work.ts";
@@ -106,7 +106,8 @@ describe("item 1: hand-holes and conduit for the GC (job 06 gap 3)", () => {
 describe("item 2: long pole runs on extended-reach CAT6, and one PoE++ switch (job 06 gap 4)", () => {
   it("gives A8 (Paige GameChanger, EDC's Hillsdale cable) 656 ft, and offers it for an outdoor run past 295 ft", () => {
     const types = defaultCableTypes();
-    const a8 = cableTypeByCode(types, "A8")!;
+    expect(cableTypeByCode(types, "A8")).toBeUndefined(); // a new job seeds EDC's list as before
+    const a8 = onDemandCableTypes().find((type) => type.code === "A8")!;
     expect(a8).toMatchObject({ maker: "Paige", partNumber: "258320804", installation: "Outdoor, Direct Burial" });
     expect(cableMaxRunFt(a8)).toBe(EXTENDED_REACH_MAX_RUN_FT);
     expect(cableMaxRunFt(cableTypeByCode(types, "A7")!)).toBe(295);
@@ -115,6 +116,17 @@ describe("item 2: long pole runs on extended-reach CAT6, and one PoE++ switch (j
     expect(fartherCable(host, "A7", 700)).toBeNull();
     expect(fartherCable(host, "A1", 400)).toBeNull();
   });
+
+  it("brings A8 into the job's Cable Types only when a Device or a Typical is set to it", async () => {
+    const codes = async () => (await ok("cable", "list", LOT)) as unknown;
+    expect(JSON.stringify(await codes())).not.toContain('"A8"');
+    await ok("device", "add", LOT, "--block", "CH63-E", "--sheet", "B01", "--at", "25,12", "--typical", "R17", "--closet", "MDF");
+    await ok("device", "set", LOT, "C-1-01", "--cable", "A8");
+    expect(docOf().cableTypes.filter((type) => type.code === "A8").map((type) => type.partNumber)).toEqual(["258320804"]);
+    expect(docOf().devices[0]!.cable).toMatchObject({ kind: "list" });
+    await ok("typical", "edit", LOT, "R17", "--default-cable", "A8");
+    expect(docOf().cableTypes.filter((type) => type.code === "A8").length).toBe(1);
+  }, 60_000);
 
   it("names A8 in the pole Typicals' notes as the copper choice up to 656 ft", async () => {
     for (const code of ["R17", "S1", "R21", "R25"]) {
@@ -175,18 +187,12 @@ describe("item 4: the pole bugs from job 06", () => {
     expect(riser).toMatch(/"backbone":"ENC-1 to MDF"[^}]*"cables":"N1"/);
   }, 60_000);
 
-  it("buys the surge protector the pole notes call for, and starts the pole Typicals on outdoor CAT6 (bugs 2 and 3)", async () => {
-    const want: Record<string, string> = { R17: "DTK-MRJPOES", S1: "DTK-MRJPOES", R25: "DTK-MRJPOES" };
-    expect((await ok("typical", "show", LOT, "library:R21")).defaultCable).toBe("A7");
-    for (const [code, surge] of Object.entries(want)) {
+  it("starts the pole Typicals on outdoor CAT6, and keeps their keys until the owner OKs the surge protector (bugs 2 and 3)", async () => {
+    for (const code of ["R17", "S1", "R21", "R25"]) {
       const shown = await ok("typical", "show", LOT, `library:${code}`);
       expect(shown.defaultCable, code).toBe("A7");
-      expect(shown.parts.some((part: string) => part.startsWith("5. Ditek, PoE Surge Protector") && part.endsWith(`, ${surge}`)), code).toBe(true);
-      expect(shown.parts.some((part: string) => /NEMA 4X \(by others\)/.test(part)), code).toBe(true);
+      expect(shown.parts.some((part: string) => /DTK-MRJPOE/.test(part)), code).toBe(false);
     }
-    await ok("device", "add", LOT, "--block", "CH63-E", "--sheet", "B01", "--at", "25,12", "--typical", "R17", "--closet", "MDF");
-    const parts = (await rows("bom")).map((row) => row.cells["Part Number"]);
-    expect(parts).toContain("DTK-MRJPOES");
   }, 60_000);
 
   it("reads a bare text size that would print under 4.5 pt as printed points on 11x17 (bug 4)", async () => {
