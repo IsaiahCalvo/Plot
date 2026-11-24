@@ -4,8 +4,8 @@ import { UNDERLAY_FADED_MATRIX, UNDERLAY_PHOTO_MATRIX, stretchLuma, underlayLeve
  * The Faded tone, baked into a PDF Underlay's pixels once, instead of a CSS
  * `filter: url(#underlay-tone)` that the browser ran over the whole bitmap on
  * every zoom frame. On the Demo's plan that filter was most of each frame: 115
- * of 134 Ctrl+wheel frames ran late (critique 5, regression 16). An image
- * Underlay keeps the CSS filter; only the canvases Plot draws itself bake.
+ * of 134 Ctrl+wheel frames ran late (critique 5, regression 16). A picture
+ * Underlay is toned once in a worker (picture-tone.ts).
  */
 
 const MATRIX = UNDERLAY_FADED_MATRIX.split(/\s+/).map(Number);
@@ -195,6 +195,8 @@ export function previewUnderlayLevels(levels: number): void {
     host?.querySelectorAll<HTMLCanvasElement>("canvas.underlay-graphic").forEach((canvas) => {
       if (canvas.dataset.tone === "faded") paintTone(canvas, "faded", levelsWanted);
     });
+    // A picture plan's toned copy can't follow a slider: the filter shows each step, and the commit tones it again.
+    host?.querySelectorAll("img.underlay-picture-tone").forEach((copy) => copy.remove());
     syncToneFilter({ tone: "faded", opacity: 1, levels: levelsWanted });
   });
 }
