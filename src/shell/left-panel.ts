@@ -48,7 +48,7 @@ const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName;
   ],
   [
     { pane: "notes", label: "Keynotes", glyph: "notes", key: keyText("pane-8") },
-    { pane: "markups", label: "Markups", glyph: "list", key: keyText("pane-9") },
+    { pane: "markups", label: "Annotations", glyph: "annotations", key: keyText("pane-9") },
     { pane: "history", label: "History", glyph: "history" },
   ],
 ];
@@ -187,7 +187,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     { name: "closets", html: `${head("Closets")}<div class="pane-body is-flush">${fill("closets")}</div>` },
     { name: "links", html: `${head("Links")}<div class="pane-body is-flush">${fill("links")}</div>` },
     { name: "notes", html: `${head("Keynotes")}<div class="pane-body is-flush">${fill("notes")}</div>` },
-    { name: "markups", html: `${head("Markups")}<div class="pane-body is-flush">${fill("markups")}</div>` },
+    { name: "markups", html: `${head("Annotations")}<div class="pane-body is-flush">${fill("markups")}</div>` },
     { name: "history", html: `${head("History", slot("history-head", historyHeadHtml()))}<div class="pane-body is-flush">${fill("history")}</div>` },
   ];
   const body = panes
