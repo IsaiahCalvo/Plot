@@ -7,6 +7,7 @@ import { cancelSheetRename } from "../shell/sheet-rename.ts";
 import { openLeftPanel, setChromeState } from "../shell/chrome-state.ts";
 import { closeAddSheet, openAddSheet } from "./sheet-add.ts";
 import { closeDeleteSheet, openDeleteSheet } from "./sheet-delete.ts";
+import { closeDxfPreview } from "./dxf-preview.ts";
 import { bindSheetDrag } from "./sheet-drag.ts";
 import { moveSheetTo, renameSheet, sectionOfSheet, sheetHost } from "./sheet-manage.ts";
 import { closeSheetMenu, openSectionMenu, openSheetMenu } from "./sheet-menu.ts";
@@ -63,7 +64,7 @@ function onKey(event: KeyboardEvent): void {
   // a phone drawer under it. Installed before the chrome's keys, so it is first.
   if (event.key === "Escape") {
     const menu = document.querySelector(".sheet-menu") !== null;
-    if (cancelSheetRename() || closeDeleteSheet() || closeAddSheet() || menu) {
+    if (cancelSheetRename() || closeDeleteSheet() || closeDxfPreview() || closeAddSheet() || menu) {
       if (menu) closeSheetMenu();
       event.preventDefault();
       event.stopImmediatePropagation();

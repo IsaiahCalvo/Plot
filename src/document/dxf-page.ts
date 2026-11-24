@@ -34,6 +34,8 @@ export type DxfReport = {
   readonly layers: number;
   /** What the file left out, in plain words. */
   readonly leftOut: readonly string[];
+  /** Things the file could not carry, counted by kind: "picture", "Wipeout", "Block with no symbol". */
+  readonly skipped: Readonly<Record<string, number>>;
 };
 
 export type PageDxf = { readonly text: string; readonly report: DxfReport };
@@ -214,6 +216,6 @@ function finish(document: PlotDocument, sheet: Sheet, b: Built): PageDxf {
   });
   return {
     text,
-    report: { sheet: number, fileName: dxfFileName(document, sheet), units: b.frame.real ? "real" : "paper", scale, shapes: b.shapes, devices: b.devices, layers: layers.length + 1, leftOut },
+    report: { sheet: number, fileName: dxfFileName(document, sheet), units: b.frame.real ? "real" : "paper", scale, shapes: b.shapes, devices: b.devices, layers: layers.length + 1, leftOut, skipped: Object.fromEntries(b.skipped) },
   };
 }
