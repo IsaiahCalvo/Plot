@@ -49,8 +49,8 @@ const ownSupply = (landing: { readonly door: { readonly lead: { readonly fields?
 type Low = { readonly name: string; readonly volts: number; readonly min: number; readonly source: string };
 type BusDrop = { readonly build: ReturnType<typeof panelJob>["builds"][number]; readonly chain: ReturnType<typeof panelJob>["builds"][number]["landings"][number][]; readonly low: Low[]; readonly worst: Low | null; readonly supply: number; readonly feet: number; readonly total: number; readonly model: string };
 
-/** Every PIM chain on a Mercury or i-PRO panel, with the gateways that see too little voltage. */
-function busDrops(host: SystemHost): BusDrop[] {
+/** Every PIM chain on a Mercury or i-PRO panel, with the gateways that see too little voltage. With `single`, a lone gateway on its port too (to weigh a port move). */
+function busDrops(host: SystemHost, single = false): BusDrop[] {
   const out: BusDrop[] = [];
   let job: ReturnType<typeof panelJob>;
   let runs: ReturnType<typeof cableRunsOf>;
@@ -82,7 +82,7 @@ function busDrops(host: SystemHost): BusDrop[] {
       });
       // A gateway with no rated draw, or no hop measured: Plot cannot add up the chain, so says nothing. A hop with no length
       // yet (the first, before the closet is on the plan) counts as none, so a warning is the least the chain drops.
-      if (hops.length < 2 || hops.some((hop) => !hop.run || hop.amps === 0) || hops.every((hop) => hop.run!.feet === null)) continue;
+      if (hops.length < (single ? 1 : 2) || hops.some((hop) => !hop.run || hop.amps === 0) || hops.every((hop) => hop.run!.feet === null)) continue;
       if (!hops.every((hop) => MIN_VOLTS.some(([re]) => re.test(hop.product?.model ?? "")))) continue;
       const supply = chain[0]!.gatewayVolts ?? 12;
       let volts = supply;
@@ -106,18 +106,29 @@ function busDrops(host: SystemHost): BusDrop[] {
   return out;
 }
 
-const passes = (host: SystemHost, panelId: string): boolean => busDrops(host).every((bus) => bus.build.panel.device.id !== panelId || bus.low.length === 0);
+const passes = (host: SystemHost, panelId: string): boolean => busDrops(host, true).every((bus) => bus.build.panel.device.id !== panelId || bus.low.length === 0);
+/** Feet of gateway cable on a panel's buses. */
+const busFeet = (host: SystemHost, panelId: string): number => busDrops(host, true).filter((bus) => bus.build.panel.device.id === panelId).reduce((sum, bus) => sum + bus.feet, 0);
 
-/** The other reader port on the chain's controller where moving the first low gateway, and the ones after it, clears every bus. */
-function portThatPasses(host: SystemHost, bus: BusDrop, lead: { readonly id: string }): { board: string; port: number } | null {
+/**
+ * A reader port move that clears every bus on the panel: each low gateway in turn, from the first, moved to the
+ * controller's other reader port, with the ones after it following (East Rockaway B02: GW-2-02 and GW-2-03 together on
+ * Reader 2 still saw 9.47 V; GW-2-03 alone there passed).
+ */
+function portThatPasses(host: SystemHost, bus: BusDrop): { gateway: string; board: string; port: number; after: number; addsFt: number } | null {
   const board = bus.chain[0]!.board!;
-  for (let port = 1; port <= board.product.doors; port += 1) {
-    if (port === bus.chain[0]!.port) continue;
-    try {
-      const moved = applyPanelHandAction(host as never, { type: "setPanelPort", doorId: lead.id, board: board.position, port }) as unknown as SystemHost;
-      if (passes(moved, bus.build.panel.device.id)) return { board: board.position, port };
-    } catch {
-      // A wired door holds that port: no move there.
+  for (const low of bus.low) {
+    const lead = bus.chain.find((landing) => landing.door.name === low.name)!.door.lead;
+    for (let port = 1; port <= board.product.doors; port += 1) {
+      if (port === bus.chain[0]!.port) continue;
+      try {
+        const moved = applyPanelHandAction(host as never, { type: "setPanelPort", doorId: lead.id, board: board.position, port }) as unknown as SystemHost;
+        const panelId = bus.build.panel.device.id;
+        const after = bus.chain.length - 1 - bus.chain.findIndex((landing) => landing.door.lead.id === lead.id);
+        if (passes(moved, panelId)) return { gateway: lead.name, board: board.position, port, after, addsFt: Math.round(busFeet(moved, panelId) - busFeet(host, panelId)) };
+      } catch {
+        // A wired door holds that port: no move there.
+      }
     }
   }
   return null;
@@ -152,13 +163,13 @@ export function gatewayDropChecks(host: SystemHost): SystemFinding[] {
     const text = `${names} ${low.length === 1 ? "gets" : "get"} too little power at the end of the gateway chain on ${port}. ${chain.length} gateways draw ${Math.round(bus.total * 100) / 100} A over ${Math.round(bus.feet)} ft, so ${first.name} sees ${voltsText(first.volts, first.min)} V of ${supply} V. A ${bus.model} needs ${first.min} V${first.source ? ` (${first.source})` : ""}. Power the far gateways from a supply near them, or move some to another reader port.`;
     // The fix, as Allegion and EDC make it (blind test 3 job 02 round 2, gaps 1 and 2): the lowest gateway's real
     // figure, a reader port move only when it clears both buses, and the gateways that need a supply of their own.
-    const lead = chain.find((landing) => landing.door.name === first.name)!.door.lead;
-    const move = portThatPasses(host, bus, lead);
+    const move = portThatPasses(host, bus);
     const own = suppliesThatPass(host, bus);
     const fixes: string[] = [];
-    if (move) fixes.push(`Move ${first.name} to Reader ${move.port} (plot panel port <job> ${first.name} --board ${move.board} --port "Reader ${move.port}"). The gateways after it go too, and both buses then pass.`);
+    if (move) fixes.push(`Move ${move.gateway} to Reader ${move.port} (plot panel port <job> ${move.gateway} --board ${move.board} --port "Reader ${move.port}")${move.after > 0 ? `, and the ${move.after === 1 ? "gateway" : `${move.after} gateways`} after it go too` : ""}. Both buses then pass${move.addsFt >= 50 ? `, with about ${move.addsFt} ft more cable` : ""}.`);
     if (own.length > 0) fixes.push(`Give ${listed(own)} ${own.length === 1 ? "its" : "each its"} own 12 VDC supply beside ${own.length === 1 ? "it" : "them"}, and run only the RS-485 pair on from the panel (Allegion diagram 113237). Set Lock Power to "at door" on ${own.length === 1 ? "it" : "each"} (plot device set <job> ${own.join(" ")} --lockPower "at door"), and Plot buys an Altronix AL175ULX for ${own.length === 1 ? "it" : "each"}.`);
-    const hint = `The lowest is ${worst.name}, at ${worst.volts.toFixed(2)} V. ${fixes.length > 1 ? `Fix it one of two ways: ${fixes.map((one, i) => `(${i + 1}) ${one}`).join(" ")}` : `To fix it: ${fixes[0] ?? "power the far gateways from a supply near them."}`}`;
+    const or = fixes[1] ? ` Or ${fixes[1][0]!.toLowerCase()}${fixes[1].slice(1)}` : "";
+    const hint = `${worst.name !== first.name ? `The lowest is ${worst.name}, at ${worst.volts.toFixed(2)} V. ` : ""}${fixes[0] ?? "Power the far gateways from a supply near them."}${or}`;
     out.push({ ...finding("access", "warn", "gatewaydrop", text, low.map((one) => chain.find((landing) => landing.door.name === one.name)!.door.lead)), hint });
   }
   return out;

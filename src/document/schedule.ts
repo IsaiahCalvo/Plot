@@ -47,6 +47,8 @@ import type { PlotDocument } from "./model.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 import { cameraMounting } from "./set-schedules/camera.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
+import { cableRunsOf } from "./set-schedules/cable.ts";
+import { deviceChains } from "./set-schedules/device-chain.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, sharedTagSkip, sharedTags, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
@@ -358,7 +360,27 @@ export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): Sche
   return devices
     .filter((device) => isDoorScheduleRow(document.stencil, device, attached))
     .sort((a, b) => a.buildingFloor - b.buildingFloor || loose(a) - loose(b))
-    .map((device) => rowOf(document, device, hardware.get(device.id), runs.get(device.id)));
+    .map((device) => withChainedLeg(document, device, rowOf(document, device, hardware.get(device.id), runs.get(device.id))));
+}
+
+/**
+ * A wireless lock gateway chained from the one before it (device-chain.ts) shows the Cable Schedule's leg, its length and
+ * "chained from GW-1-02", not its own home run to the closet (blind test 3 job 02 round 2: GW-1-01 read 287 ft and "Home
+ * run to WC1" while the Cable Schedule ran it 240 ft from GW-1-02). A length he typed on the Device stays his.
+ */
+function withChainedLeg(document: ScheduleHost, device: Device, row: ScheduleRowView): ScheduleRowView {
+  const host = document as unknown as SetScheduleHost;
+  if (!host.typicals || !host.cableTypes || !host.sections) return row;
+  if (document.cableRuns?.some((item) => item.a.kind === "device" && item.a.deviceId === device.id && item.lengthFt !== undefined)) return row;
+  try {
+    const link = deviceChains(host).links.get(device.id);
+    if (link?.kind !== "gateway") return row;
+    const leg = cableRunsOf(host).find((run) => run.deviceId === device.id && run.code.toUpperCase() === link.code.toUpperCase() && run.feed);
+    if (!leg) return row;
+    return { ...row, cableLength: leg.feet !== null ? `${leg.feet} ft` : "", pathway: leg.pathway };
+  } catch {
+    return row;
+  }
 }
 
 /** Every Device in the Schedule's Category, for the three-way Excel rule: hardware on a door included. */
