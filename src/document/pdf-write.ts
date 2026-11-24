@@ -3,6 +3,7 @@ import { unzlibSync, zlibSync } from "fflate";
 import { PDFDocument, PDFName, type PDFPage } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
 import { embedPaperFonts } from "./pdf-paper-fonts.ts";
+import { fadeOf, type LayerFades } from "./layer-fade.ts";
 import { writeSheetLinks } from "./pdf-links.ts";
 import { layerResourceName, writeOptionalContent, writeSheetNavigation, type IssueLayerName, type IssuePageMeta } from "./pdf-layers.ts";
 import { OHM_CODE, paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
@@ -188,7 +189,7 @@ export class PdfPageBuilder {
    * `paint` must leave the graphics state stack as it found it. Nothing is
    * marked when it draws nothing, or when there is no Layer.
    */
-  inLayer(layerId: string | null | undefined, paint: () => void): this {
+  inLayer(layerId: string | null | undefined, paint: () => void, opts: { readonly fade?: number } = {}): this {
     if (!layerId) {
       paint();
       return this;
@@ -197,15 +198,41 @@ export class PdfPageBuilder {
     const index = known >= 0 ? known : this.layerIds.push(layerId) - 1;
     const at = this.chunks.length;
     this.chunks.push(`/OC /${layerResourceName(index)} BDC`);
+    // Layer opacity (layer-fade.ts): a faded Layer draws under one alpha, and every alpha set inside it is
+    // scaled by that, so a see-through Shape on a half-faded Layer prints at half its own see-through.
+    const was = this.fadeScale;
+    const fade = Math.min(1, Math.max(0, opts.fade ?? fadeOf(this.layerFades, layerId)));
+    if (fade < 1) {
+      this.fadeScale = was * fade;
+      this.chunks.push("q", `/${this.fadeState(this.fadeScale)} gs`);
+    }
+    const drawn = this.chunks.length;
     paint();
-    if (this.chunks.length === at + 1) {
+    this.fadeScale = was;
+    if (this.chunks.length === drawn) {
       // It drew nothing: no marks, and no PDF layer for it from this call.
-      this.chunks.pop();
+      this.chunks.length = at;
       if (known < 0 && this.layerIds.length === index + 1) this.layerIds.pop();
       return this;
     }
+    if (fade < 1) this.chunks.push("Q");
     this.chunks.push("EMC");
     return this;
+  }
+
+  /**
+   * The faded Layers this page prints, by id (layer-fade.ts). Print sets it from the Project's Layers before it
+   * draws; empty, nothing is faded.
+   */
+  layerFades: LayerFades = new Map();
+  private fadeScale = 1;
+
+  /** Stroke and fill alpha together, for a faded Layer's run (`/LF500 gs` for 0.5). */
+  private fadeState(alpha: number): string {
+    const value = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000;
+    const name = `LF${Math.round(value * 1000)}`;
+    this.alphas.set(name, value);
+    return name;
   }
 
   /** Name an embedded face on this page; the file carries it once. */
@@ -216,15 +243,16 @@ export class PdfPageBuilder {
 
   /** Fill alpha for what follows, until the matching `restore`. */
   fillAlpha(alpha: number): this {
-    const name = alphaStateName(alpha);
-    this.alphas.set(name, Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000);
+    const scaled = alpha * this.fadeScale;
+    const name = alphaStateName(scaled);
+    this.alphas.set(name, Math.round(Math.min(1, Math.max(0, scaled)) * 1000) / 1000);
     this.chunks.push(`/${name} gs`);
     return this;
   }
 
   /** Stroke alpha for what follows, until the matching `restore` (`/SA500 gs` for 0.5; UI audit 20). */
   strokeAlpha(alpha: number): this {
-    const value = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000;
+    const value = Math.round(Math.min(1, Math.max(0, alpha * this.fadeScale)) * 1000) / 1000;
     const name = `SA${Math.round(value * 1000)}`;
     this.alphas.set(name, value);
     this.chunks.push(`/${name} gs`);
@@ -238,7 +266,7 @@ export class PdfPageBuilder {
    */
   blend(mode: "Saturation" | "ColorBurn" | "Screen" | "Multiply", alpha = 1): this {
     // A part-strength blend (the Photo tone's mute) names its alpha; the state then sets it, and a full one sets it back.
-    const value = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000;
+    const value = Math.round(Math.min(1, Math.max(0, alpha * this.fadeScale)) * 1000) / 1000;
     const name = value < 1 ? `BM${mode}A${Math.round(value * 1000)}` : `BM${mode}`;
     this.alphas.set(name, value);
     this.chunks.push(`/${name} gs`);
@@ -859,8 +887,8 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
     }
     if (content.alphas && content.alphas.size > 0) {
       const states = context.obj({});
-      // GA names set the fill alpha (ca), SA names the stroke alpha (CA), BM names a blend mode.
-      for (const [name, alpha] of content.alphas) states.set(PDFName.of(name), context.obj(name.startsWith("BM") ? { Type: "ExtGState", BM: name.slice(2).replace(/A\d+$/, ""), ca: Number(n(alpha)) } : name.startsWith("SA") ? { Type: "ExtGState", CA: Number(n(alpha)) } : { Type: "ExtGState", ca: Number(n(alpha)) }));
+      // GA names set the fill alpha (ca), SA names the stroke alpha (CA), LF both (a faded Layer), BM names a blend mode.
+      for (const [name, alpha] of content.alphas) states.set(PDFName.of(name), context.obj(name.startsWith("BM") ? { Type: "ExtGState", BM: name.slice(2).replace(/A\d+$/, ""), ca: Number(n(alpha)) } : name.startsWith("SA") ? { Type: "ExtGState", CA: Number(n(alpha)) } : name.startsWith("LF") ? { Type: "ExtGState", CA: Number(n(alpha)), ca: Number(n(alpha)) } : { Type: "ExtGState", ca: Number(n(alpha)) }));
       resources.set(PDFName.of("ExtGState"), states);
     }
     page.node.set(PDFName.of("Resources"), resources);

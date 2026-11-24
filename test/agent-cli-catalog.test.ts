@@ -89,6 +89,8 @@ const ALL = [
   "setDeviceStatus",
   // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.
   "setLayerPrint", "isolateLayers", "unisolateLayers",
+  // Rayon's layer opacity, from the Layers panel's row menu: plot sheet layer --opacity.
+  "setLayerOpacity",
   // Saved Layer sets (AutoCAD's Layer States), from the Layers panel's Layer sets menu. plot act only.
   "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk",
   // AutoCAD's LAYMRG from the Layers panel's row menu. plot act only.

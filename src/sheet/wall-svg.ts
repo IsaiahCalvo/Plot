@@ -13,6 +13,8 @@ import { ARCH_LIGHT_LINE_IN } from "../document/print-arch-ink.ts";
 import { sheetScale, WALL_FILL, WALL_SOLID, wallLineWeightIn, wallScene, ZONE_TINT_ALPHA, zoneTagLines, type WallScene } from "../document/wall-scene.ts";
 import type { WallGeom } from "../document/walls.ts";
 import { focusedOpening, noteSheet } from "./wall-focus.ts";
+import { sceneLayers } from "../document/print-walls.ts";
+import { deskFade, fadeAttr, fadedSvg } from "../document/layer-fade.ts";
 
 /**
  * Walls, Openings and Zones on screen. The drawing is the same scene the issued
@@ -103,9 +105,11 @@ export function wallFillSvg(area: WallFillArea, px: number, ink: string, strokeP
 }
 
 /** Zones and wall bodies: painted under every other Shape. `casing` goes between them. */
-export function wallSceneBelowSvg(scene: WallScene, px: number, casing = ""): string {
+export function wallSceneBelowSvg(scene: WallScene, px: number, casing = "", sheet?: Sheet): string {
+  // Each part fades by its Layer's opacity, as print-walls.ts prints it: a Zone by its own, the joined walls by theirs.
+  const layers = sheet ? sceneLayers(sheet) : null;
   const zones = scene.zones
-    .map((zone) => `<path class="zone-fill" d="${ringsPath([zone.points], px)}" fill="${esc(zone.color)}" fill-opacity="${ZONE_TINT_ALPHA}" />`)
+    .map((zone) => `<path class="zone-fill" d="${ringsPath([zone.points], px)}" fill="${esc(zone.color)}" fill-opacity="${ZONE_TINT_ALPHA}"${fadeAttr(deskFade(layers?.zone(zone)))} />`)
     .join("");
   const w = scene.stroke.weightIn * px;
   const fills = (scene.fills ?? []).map((area) => wallFillSvg(area, px, scene.stroke.color, w)).join("");
@@ -129,7 +133,7 @@ export function wallSceneBelowSvg(scene: WallScene, px: number, casing = ""): st
         .join("");
     })
     .join("");
-  return `<g class="wall-scene" aria-hidden="true">${zones}${casing}${fills}${bodies}</g>`;
+  return `<g class="wall-scene" aria-hidden="true">${zones}${casing}${fadedSvg(`${fills}${bodies}`, deskFade(layers?.walls))}</g>`;
 }
 
 /**
@@ -139,6 +143,7 @@ export function wallSceneBelowSvg(scene: WallScene, px: number, casing = ""): st
 export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number): string {
   noteSheet(sheet, sheetScale(sheet));
   const focus = focusedOpening();
+  const layers = sceneLayers(sheet);
   const openings = scene.openings
     .map((item) => {
       const wall = sheet.shapes.find((shape) => shape.id === item.wallId);
@@ -150,7 +155,7 @@ export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number): s
       const ring = ringsPath([openingPickRing(wall.geom, opening)], px);
       const marks = item.marks.map((mark) => markSvg(mark, px, scene.stroke.weightIn)).join("");
       const tag = item.tag ? doorTagSvg(item.tag, px, scene.stroke.color) : "";
-      return `<g class="opening-mark ${picked ? "is-selected" : ""}" data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(item.color ?? scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g>${tag}</g>`;
+      return `<g class="opening-mark ${picked ? "is-selected" : ""}"${fadeAttr(deskFade(layers.opening(item)))} data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(item.color ?? scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g>${tag}</g>`;
     })
     .join("");
   const tags = scene.zones
@@ -163,7 +168,7 @@ export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number): s
           return `<text class="zone-${line.role}" x="${n(x)}" y="${n((zone.at.yIn + line.dyIn) * px)}" font-size="${n(size)}" fill="${esc(zone.color)}" ${haloAttrs(size)}>${esc(line.text)}</text>`;
         })
         .join("");
-      return `<g class="zone-tag" aria-hidden="true">${lines}</g>`;
+      return `<g class="zone-tag" aria-hidden="true"${fadeAttr(deskFade(layers.zone(zone)))}>${lines}</g>`;
     })
     .join("");
   return `<g class="wall-scene-above">${openings}${tags}</g>`;

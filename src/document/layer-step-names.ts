@@ -23,6 +23,10 @@ export function layerStepName(action: PlotAction, before: PlotDocument, next: Pl
       const name = nameIn(before, action.layerId);
       return name ? `${action.print ? "Print" : "Don't print"} ${name}` : null;
     }
+    case "setLayerOpacity": {
+      const name = nameIn(before, action.layerId);
+      return name ? `Set ${name} to ${Math.round(action.opacity * 100)}% opacity` : null;
+    }
     case "setLayerColor": {
       const name = nameIn(before, action.layerId);
       return name ? `Change the color of ${name}` : null;

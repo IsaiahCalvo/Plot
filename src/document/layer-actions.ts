@@ -1,5 +1,6 @@
 import type { Device } from "./device.ts";
 import {
+  cleanLayerOpacity,
   isBuiltinLayer,
   isLayerColor,
   LAYER_SWATCHES,
@@ -33,6 +34,8 @@ export type LayerAction =
   | { readonly type: "moveItemsToLayer"; readonly sheetId: string; readonly items: readonly PickItem[]; readonly layerId: string }
   /** AutoCAD's Plot / No Plot: shown on the desk, left out of the issued PDF, on every Sheet. */
   | { readonly type: "setLayerPrint"; readonly layerId: string; readonly print: boolean }
+  /** Rayon's layer opacity, 0 to 1: everything on the Layer draws this faded, on the desk and in print. */
+  | { readonly type: "setLayerOpacity"; readonly layerId: string; readonly opacity: number }
   /** LAYISO: hide every other Layer on the Sheet (the floor plan stays), remembering how they were. */
   | { readonly type: "isolateLayers"; readonly sheetId: string; readonly layerIds: readonly string[] }
   /** LAYUNISO: every Layer's Hide back to how it was before Isolate. */
@@ -46,7 +49,7 @@ export type LayerAction =
   /** Layer Walk's Keep: the Page shows the picked Layers and hides the rest it walked (layer-walk.ts). */
   | { readonly type: "keepLayerWalk"; readonly sheetId: string; readonly layerIds: readonly string[] };
 
-export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "mergeLayer", "moveLayer", "setLayerColor", "moveItemsToLayer", "setLayerPrint", "isolateLayers", "unisolateLayers", "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk"] as const;
+export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "mergeLayer", "moveLayer", "setLayerColor", "moveItemsToLayer", "setLayerPrint", "setLayerOpacity", "isolateLayers", "unisolateLayers", "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk"] as const;
 
 /** The parts of a Project a Layer edit touches. */
 export type LayerHost = {
@@ -110,6 +113,19 @@ function setPrint(host: LayerHost, layerId: string, print: boolean): Partial<Lay
       if (layer.id !== layerId) return layer;
       const { noPrint: _was, ...rest } = layer;
       return print ? rest : { ...rest, noPrint: true as const };
+    }),
+  };
+}
+
+function setOpacity(host: LayerHost, layerId: string, opacity: number): Partial<LayerHost> {
+  requireLayerIn(host.layers, layerId);
+  if (typeof opacity !== "number" || !Number.isFinite(opacity)) throw new Error("Set the Layer's opacity from 0% to 100%");
+  const value = cleanLayerOpacity(opacity);
+  return {
+    layers: host.layers.map((layer) => {
+      if (layer.id !== layerId) return layer;
+      const { opacity: _was, ...rest } = layer;
+      return value < 1 ? { ...rest, opacity: value } : rest;
     }),
   };
 }
@@ -238,6 +254,8 @@ export function applyLayerAction(host: LayerHost, action: LayerAction): Partial<
       return moveItems(host, action.sheetId, action.items, action.layerId);
     case "setLayerPrint":
       return setPrint(host, action.layerId, action.print);
+    case "setLayerOpacity":
+      return setOpacity(host, action.layerId, action.opacity);
     case "isolateLayers":
       return onSheet(host, action.sheetId, (sheet) => isolateLayersOn(sheet, host.layers, action.layerIds));
     case "unisolateLayers":

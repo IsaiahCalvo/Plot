@@ -4443,6 +4443,7 @@ function applyActionCore(input: {
     case "moveLayer":
     case "setLayerColor":
     case "setLayerPrint":
+    case "setLayerOpacity":
     case "isolateLayers":
     case "unisolateLayers":
     case "saveLayerSet":

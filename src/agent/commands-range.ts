@@ -2,7 +2,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { DeviceRangePatch } from "../document/range.ts";
 import { deviceCoverage, isWirelessLock } from "../document/range-resolve.ts";
 import { coverageGapsOn, coverageGapText } from "../document/range-checks.ts";
-import { isLayerHidden, isLayerLocked, LAYER_COVERAGE, LAYER_PLAN_MARKS, LAYER_VIEW_CONES } from "../document/layers.ts";
+import { cleanLayerOpacity, isLayerHidden, isLayerLocked, LAYER_COVERAGE, LAYER_PLAN_MARKS, LAYER_VIEW_CONES } from "../document/layers.ts";
 import { planMarksRows } from "./plan-marks-cli.ts";
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, type Args } from "./args.ts";
@@ -67,6 +67,7 @@ function layerList(document: PlotDocument, sheet: Sheet) {
     hidden: isLayerHidden(sheet.layerStates, layer.id),
     locked: isLayerLocked(sheet.layerStates, layer.id),
     prints: layer.noPrint !== true,
+    opacity: Math.round(cleanLayerOpacity(layer.opacity) * 100),
     ...(kept.length ? { isolated: kept.includes(layer.id) } : {}),
   }));
 }
@@ -165,8 +166,8 @@ export const RANGE_COMMANDS: Command[] = [
   },
   {
     name: "sheet layer",
-    usage: "plot sheet layer <job> <sheet[,sheet]|all> [<layer> --show|--hide|--lock|--unlock|--print|--no-print|--isolate] [--unisolate]",
-    summary: "Show or hide a Layer on one Sheet, a list like B01,B02, or all (every plan Sheet), one undo step (Coverage and View cones start hidden), or lock it. --no-print keeps a Layer on the desk and off every printed page (--print undoes it). --isolate hides every other Layer on the Sheet but the floor plan; --unisolate puts them back as they were. With no layer, lists the Sheet's Layers. \"Plan marks\" --hide takes an old set's symbols, tags and notes off a floor plan picture, such as a flattened Visio PDF, and keeps the plan: the reply says how many marks each Sheet loses.",
+    usage: "plot sheet layer <job> <sheet[,sheet]|all> [<layer> --show|--hide|--lock|--unlock|--print|--no-print|--opacity 0..100|--isolate] [--unisolate]",
+    summary: "Show or hide a Layer on one Sheet, a list like B01,B02, or all (every plan Sheet), one undo step (Coverage and View cones start hidden), or lock it. --no-print keeps a Layer on the desk and off every printed page (--print undoes it). --opacity fades everything on the Layer, on the desk and in print, as Rayon's layer opacity does (a percent, 100 is fully shown; one setting for every Sheet). --isolate hides every other Layer on the Sheet but the floor plan; --unisolate puts them back as they were. With no layer, lists the Sheet's Layers. \"Plan marks\" --hide takes an old set's symbols, tags and notes off a floor plan picture, such as a flattened Visio PDF, and keeps the plan: the reply says how many marks each Sheet loses.",
     run: async (ctx, args) => {
       const layerRef = args.positional[2];
       const ref = arg(args, 1, "the Sheet, like B01, a list like B01,B02, or all");
@@ -190,7 +191,12 @@ export const RANGE_COMMANDS: Command[] = [
           if (bool(args, "unisolate")) steps.push({ type: "unisolateLayers", sheetId: sheet.id });
         }
         if (bool(args, "print") || bool(args, "no-print")) steps.push({ type: "setLayerPrint", layerId: layer.id, print: bool(args, "print") });
-        if (!steps.length) throw new ArgsError(`Say --show, --hide, --lock, --unlock, --print, --no-print or --isolate for ${layer.name}.`);
+        const opacity = num(args, "opacity");
+        if (opacity !== undefined) {
+          if (!(opacity >= 0 && opacity <= 100)) throw new ArgsError("--opacity takes a percent from 0 to 100.");
+          steps.push({ type: "setLayerOpacity", layerId: layer.id, opacity: opacity / 100 });
+        }
+        if (!steps.length) throw new ArgsError(`Say --show, --hide, --lock, --unlock, --print, --no-print, --opacity or --isolate for ${layer.name}.`);
         return steps;
       });
       const doc = openJob(ctx.root, arg(args, 0, "the job")).document;

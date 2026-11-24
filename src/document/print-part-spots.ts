@@ -1,10 +1,10 @@
 import type { Device } from "./device.ts";
-import { deviceInkLayer, isDeviceHidden, isLayerHidden, LAYER_TAGS } from "./layers.ts";
+import { isDeviceHidden, isLayerHidden, LAYER_TAGS } from "./layers.ts";
 import { aimBearingDeg, partSpotsOn, type PartSpot } from "./part-spots.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
-import { tagSizePt } from "./print-devices.ts";
+import { inDeviceLayer, tagSizePt } from "./print-devices.ts";
 
 /**
  * A part of a Device's Typical placed on a plan (part-spots.ts), as EDC marks a donor antenna on the roof aerial
@@ -64,6 +64,6 @@ export function drawPartSpots(page: PdfPageBuilder, document: { readonly devices
   const ink = document.blackSymbols ? "#000000" : PART_SPOT_INK;
   for (const { device, spot } of spots) {
     if (isDeviceHidden(sheet.layerStates, device)) continue;
-    page.inLayer(deviceInkLayer(device), () => drawOne(page, sheet, spot, { x: view.x + spot.xIn, y: view.y + spot.yIn }, ink, words));
+    inDeviceLayer(page, device, () => drawOne(page, sheet, spot, { x: view.x + spot.xIn, y: view.y + spot.yIn }, ink, words));
   }
 }
