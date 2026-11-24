@@ -4,7 +4,6 @@ import { icon, renderIconSpriteHtml } from "../shell/icons.ts";
 import type { PlotShareFacts } from "../document/plot-share.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
-import { appearanceRowHtml } from "../shell/appearance.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 
 /**
@@ -127,7 +126,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-open-shortcuts>${icon("keyboard")}<span>Keyboard shortcuts</span><kbd>${keyText("shortcuts")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
         <div class="menu-rule"></div>
-        ${appearanceRowHtml()}
+        <button type="button" class="menu-item" role="menuitem" data-rail-window="settings">${icon("settings")}<span>Settings…</span></button>
         ${nightlyRowHtml()}
       </div>
     </div>`;
