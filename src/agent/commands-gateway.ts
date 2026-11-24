@@ -2,7 +2,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { planGateways, type PlannedGateway } from "../document/gateway-plan.ts";
 import { deviceTypical } from "../document/view-cone-resolve.ts";
 import { typicalCode } from "../document/typicals.ts";
-import { arg, bool, flag, type Args } from "./args.ts";
+import { arg, ArgsError, bool, flag, type Args } from "./args.ts";
 import type { Command } from "./command-types.ts";
 import { DEVICE_COMMANDS } from "./commands-device.ts";
 import { findSheetRef } from "./refs.ts";
@@ -23,19 +23,22 @@ function gatewayBlock(doc: PlotDocument, typical: string): string {
   return block?.name ?? "GW";
 }
 
-const view = (one: PlannedGateway) => ({ sheet: one.sheet, at: `${one.at.xIn},${one.at.yIn}`, gateway: one.model, typical: one.typical, locks: one.locks });
+const view = (one: PlannedGateway) => ({ sheet: one.sheet, at: `${one.at.xIn},${one.at.yIn}`, gateway: one.model, typical: one.typical, locks: one.locks, ...(one.closet ? { closet: one.closet, panel: one.panel ?? "none yet" } : {}) });
 
 export const GATEWAY_COMMANDS: Command[] = [
   {
     name: "gateway place",
-    usage: "plot gateway place <job> [--sheet B01] [--dry-run]",
+    usage: "plot gateway place <job> [--sheet B01] [--locks 8] [--dry-run]",
     summary:
-      "Place wireless lock gateways where the locks need them, one undo step for each Sheet. Each wireless lock no gateway reaches joins the locks near it, up to the gateway's lock count and inside its reach (a PIM400-485: 16 locks, 200 ft; an ENGAGE GWE: 5 locks, 30 ft; a Verkada WH32: 16 locks, 150 ft), and each group gets one gateway at its middle, with the job's gateway Typical (else the library's M4, M10 or M16). The Sheet needs a Drawing Scale. The reply lists each gateway with its locks, and how many controllers or reader ports the gateways need (Verkada: 4 gateways and 16 locks a controller; Mercury: 8 gateways a reader port). Move each gateway to a corridor wall inside its circle after. --dry-run shows the plan and places nothing.",
+      "Place wireless lock gateways where the locks need them, one undo step for each Sheet. Each wireless lock no gateway reaches joins the locks near it, up to the gateway's lock count and inside its reach (a PIM400-485: 16 locks, 200 ft; an ENGAGE GWE: 5 locks, 30 ft; a Verkada WH32: 16 locks, 150 ft), and each group gets one gateway at the door nearest the group's other doors, so it hangs above the corridor ceiling by its locks, as EDC mounts them, with the job's gateway Typical (else the library's M4, M10 or M16). --locks 8 loads each gateway with at most 8 locks: EDC loads about 4 a PIM (Hillsdale GGW: 71 doors on 19 PIM400s), and a PIM at its 16 gets a note. The Sheet needs a Drawing Scale. The reply lists each gateway with its locks, the nearest closet on its plan and that closet's panel, a note for a closet that serves gateways and holds no panel, and how many controllers or reader ports the gateways need (Verkada: 4 gateways and 16 locks a controller; Mercury: 8 gateways a reader port). --dry-run shows the plan and places nothing.",
     run: async (ctx, args) => {
       const job = arg(args, 0, "the job: a job folder or Folder/File.plt");
       const doc = openJob(ctx.root, job).document;
       const sheetRef = flag(args, "sheet");
-      const plan = planGateways(doc, sheetRef ? findSheetRef(doc, sheetRef) : undefined);
+      const locks = flag(args, "locks");
+      const most = locks === undefined ? undefined : Number(locks);
+      if (most !== undefined && (!Number.isInteger(most) || most < 1)) throw new ArgsError("Give --locks a whole number of locks a gateway, like --locks 8.");
+      const plan = planGateways(doc, sheetRef ? findSheetRef(doc, sheetRef) : undefined, { most });
       const reply = { gateways: plan.placed.map(view), ...(plan.notes.length ? { notes: plan.notes } : {}), ...(plan.panels.length ? { panels: plan.panels } : {}) };
       if (plan.placed.length === 0) return { ...reply, note: "Every wireless lock is inside a gateway's reach. Nothing to place." };
       if (bool(args, "dry-run")) return { ...reply, dryRun: true };

@@ -775,3 +775,20 @@ one export (`plot labor`), easy to change or drop.
 | How many gateways one panel takes | Mercury: 8 PIMs a reader port (LP1502 data sheet). EDC's East Rockaway design: Verkada, 4 hubs an AC12, so 15 GWEs on 5 AC12s (scope p.1 note 2, "one linear bus per closet") | 8 on a Mercury reader port, 4 on a Verkada controller |
 | C30 counts each gateway twice (B37 and B38) | The East Rockaway calc sums C30 into both the head-end and wiring rows; it may be a formula slip | Plot follows the calc: 5 h a gateway, at two rates |
 | Who powers the far PIMs on a long chain | EDC's Avon calc powers gateways from the head end; Verkada says "Each hub must be powered individually" | Mercury chains are powered from the panel and checked for drop; Verkada hubs are not |
+
+## Settled 2026-11-24 (KAL-612 fixes 50, blind test 3 job 02 round 2: East Rockaway wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A gateway moved to another reader port | **Changed: the gateways after it on the route follow it, until the next one he pinned** | A linear bus split at one gateway (Verkada AD Series setup: "linear bus topology"); East Rockaway round 2: GW-1-05 stayed on Reader 1, 755 ft back, after GW-1-04 moved |
+| The fix the drop warning gives | **Added: the lowest gateway to two places, a reader port move only when it clears both buses, and the gateways that need their own 12 VDC supply** | Allegion AD-400/401 RS-485 network architecture diagram 113237: PIMs past the ones the controller feeds are "powered from an external 12/24VDC power supply"; EDC East Rockaway scope: "four (4) new local AL600 gateway power supplies" |
+| A gateway on its own supply | **Added: Lock Power "at door" on a gateway; its chain's power starts over there, and the BOM buys an Altronix AL175ULX** | Allegion 113237 (above); EDC Norwood (hub job 113 gap 2) buys an AL175UL for hub power |
+| Where `gateway place` puts a gateway | **Changed: at the door nearest its group's other doors, not their middle** | EDC East Rockaway scope: hubs "above accessible ceilings ... within the planned 30-foot building range of their assigned locks"; Hillsdale GGW: each PIM400 at the corridor label beside its star |
+| The panel a placed gateway runs to | **Added: the nearest closet shown on its plan and that closet's ACP, and a note for a closet with gateways and no ACP** | EDC East Rockaway scope: "Gateway and controller cabling shall originate in the assigned network closet ... no common MDF home-run"; five AC12s in five closets |
+| Two alike panels with gateways pinned to the same reader ports | **Changed: one Panel Type, a bus note that names no one panel's gateways, and no contact or REX note on a gateway-only panel** | East Rockaway round 2 printed H01 and H02 for one build |
+
+### Owner's call (fixes 50)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How many locks `gateway place` loads on a PIM400 | Schlage data sheet 104447: up to 16. EDC loads far fewer: Hillsdale GGW 71 wireless doors on 19 PIM400s (about 4), South Amboy 11 on 4 | Still 16 (a test from fixes 46 pins 16 + 2 for 18 locks), with a note on a PIM at 16 and `--locks 8` to split. Owner: say if the default should be 8 |

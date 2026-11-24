@@ -34,7 +34,7 @@ function gaugeOf(host: SystemHost, code: string): number {
 
 const tenth = (v: number): number => Math.round(v * 10) / 10;
 /** Volts to a tenth, or to two places when a tenth would round up to the limit ("9.47 V", never "9.5 V of ... needs 9.5 V"). */
-const voltsText = (v: number, min: number): string => (tenth(v) >= min ? v.toFixed(2) : String(tenth(v)));
+export const voltsText = (v: number, min: number): string => (tenth(v) >= min ? v.toFixed(2) : String(tenth(v)));
 
 /**
  * A gateway whose Lock Power says "at door" (or "local") runs on its own 12 VDC supply beside it: Allegion powers the
@@ -166,7 +166,7 @@ export function gatewayDropChecks(host: SystemHost): SystemFinding[] {
     const move = portThatPasses(host, bus);
     const own = suppliesThatPass(host, bus);
     const fixes: string[] = [];
-    if (move) fixes.push(`Move ${move.gateway} to Reader ${move.port} (plot panel port <job> ${move.gateway} --board ${move.board} --port "Reader ${move.port}")${move.after > 0 ? `, and the ${move.after === 1 ? "gateway" : `${move.after} gateways`} after it go too` : ""}. Both buses then pass${move.addsFt >= 50 ? `, with about ${move.addsFt} ft more cable` : ""}.`);
+    if (move) fixes.push(`Move ${move.gateway} to Reader ${move.port} (plot panel port <job> ${move.gateway} --board ${move.board} --port "Reader ${move.port}")${move.after === 1 ? ", and the gateway after it goes too" : move.after > 1 ? `, and the ${move.after} gateways after it go too` : ""}. Both buses then pass${move.addsFt >= 50 ? `, with about ${move.addsFt} ft more cable` : ""}.`);
     if (own.length > 0) fixes.push(`Give ${listed(own)} ${own.length === 1 ? "its" : "each its"} own 12 VDC supply beside ${own.length === 1 ? "it" : "them"}, and run only the RS-485 pair on from the panel (Allegion diagram 113237). Set Lock Power to "at door" on ${own.length === 1 ? "it" : "each"} (plot device set <job> ${own.join(" ")} --lockPower "at door"), and Plot buys an Altronix AL175ULX for ${own.length === 1 ? "it" : "each"}.`);
     const or = fixes[1] ? ` Or ${fixes[1][0]!.toLowerCase()}${fixes[1].slice(1)}` : "";
     const hint = `${worst.name !== first.name ? `The lowest is ${worst.name}, at ${worst.volts.toFixed(2)} V. ` : ""}${fixes[0] ?? "Power the far gateways from a supply near them."}${or}`;
