@@ -1,3 +1,4 @@
+import { plainZone } from "../zone-words.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { deviceField, type Device } from "../device.ts";
 import { wattsText } from "./tap-text.ts";
@@ -175,9 +176,11 @@ export function headEndAmpUnused(host: Pick<SystemHost, "stencil" | "devices"> &
   return host.devices.some((other) => other !== device && isAmplifier(host, other));
 }
 
+export { plainZone };
+
 /** "2 Gym" and "2" are zone 2. A zone named in words is its whole words: "First Floor" and "First Aid" are two zones (bughunt 17). */
 export const zoneKey = (text: string): string => {
-  const words = text.trim().toLowerCase().replace(/\s+/g, " ");
+  const words = plainZone(text).toLowerCase().replace(/\s+/g, " ");
   const first = words.split(" ")[0]!;
   return /^\d+$/.test(first) ? first : words;
 };
@@ -332,7 +335,7 @@ function zoneEntriesOf(text: string): ZoneEntry[] {
   return [...text.matchAll(/"([^"]*)"([^,;]*)|\u201c([^\u201d]*)\u201d([^,;]*)|([^,;"\u201c]+)/g)].flatMap((m) => {
     const raw = `${m[1] ?? m[3] ?? m[5] ?? ""}${m[2] ?? m[4] ?? ""}`;
     const volts = ZONE_VOLTS.exec(raw);
-    const name = raw.replace(ZONE_VOLTS, "").trim();
+    const name = plainZone(raw.replace(ZONE_VOLTS, ""));
     return name ? [{ name, volts: volts ? (Number(volts[1]) as 70 | 25) : null }] : [];
   });
 }
@@ -737,7 +740,7 @@ function pagingZonesNow(host: SystemHost): Zone[] {
   const byKey = new Map<string, { number: string; name: string; speakers: ZoneSpeaker[] }>();
   for (const device of host.devices) {
     if (!isPagingSpeaker(host, device)) continue;
-    const text = deviceField(device, "zone").trim();
+    const text = plainZone(deviceField(device, "zone"));
     if (!text) continue;
     const key = zoneKey(text) + zoneSite(host, device);
     // "2 Gym" is zone 2, Gym. A zone named in words ("First Floor") has no number: its words are its name (bughunt 17).

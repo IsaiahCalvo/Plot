@@ -9,6 +9,7 @@ import { headSwitchSkipped, inOwnersRack, nyquistOnOwnersNetwork } from "./pagin
 import { isHead, lensDevices } from "./lens-roles.ts";
 import { ampChannelPlan, ampOutputPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
+import { isSchoolJob } from "../paging-speaker-default.ts";
 
 /**
  * The paging riser (docs/reference/paging-design.md 5a): a bubble per zone
@@ -127,12 +128,14 @@ export function pagingRiser(host: SystemHost): SystemRiser {
     boxes.push({ id: "lens", col: 2, text: "LENS: emergency all-call" });
     links.push({ from: "head", to: "lens", label: nyquist ? "U3 into NQ-E7010 input 1" : "U3" });
   }
-  if (nyquist) boxes.push({ id: "bells", col: 2, text: "Bells: Nyquist schedule; clocks share the school's NTP server" });
+  // School words only on a school: a warehouse read "School network" and "the school's NTP server" (blind test 3, Simon & Schuster bug 5).
+  const school = isSchoolJob(host as unknown as Parameters<typeof isSchoolJob>[0]);
+  if (nyquist) boxes.push({ id: "bells", col: 2, text: `Bells: Nyquist schedule; clocks share the ${school ? "school's" : "site's"} NTP server` });
   else if (has(/\bAlgo 8301\b/i)) boxes.push({ id: "bells", col: 2, text: "Bells: Algo 8301 schedule" });
   if (hasSwitch || sip || ownNet) {
     // The head end's uplink lands on the closet switch, named as G02 names it; the amplifiers stay on the cabinet's switch.
     const closetSw = closetSwitchWords(host, heads.length ? heads : host.devices.filter((d) => typicalCodeOf(host, d) === "V17"));
-    const net = nyquist ? "School network" : "Network";
+    const net = nyquist && school ? "School network" : "Network";
     boxes.push({ id: "net", col: 2, text: closetSw ? (/network/i.test(closetSw) ? closetSw : `${net}: ${closetSw}`) : `${net} (by others)` });
     links.push({ from: hasSwitch ? "switch" : "head", to: "net", label: "A1 uplink" });
   }

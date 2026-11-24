@@ -317,7 +317,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       if (DOOR.test(run.code)) {
         doors.push(device);
       } else if (isCat6 && othersNetwork(host, device, run.code)) {
-        // A head end's uplink the Typical sends to the owner's switch (V17: "To School Network Switch (By Others)")
+        // A head end's uplink the Typical sends to the owner's switch (V17: "To Network Switch (By Others)")
         // lands on no EDC port: a paging-only closet gets no rack, switch, patch panel or UPS for it (Fort Lee gap 5).
         continue;
       } else if (isCat6) {

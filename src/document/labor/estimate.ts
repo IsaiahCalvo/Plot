@@ -19,6 +19,9 @@ import { cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
 import { isDataCode } from "../links/slots.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { GearItem } from "../wall-fields/gear.ts";
+import { bomSchedule } from "../set-schedules/bom.ts";
+import type { SetScheduleHost } from "../set-schedules/table.ts";
+import { inOwnersRack } from "../systems/paging-owner-gear.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
@@ -582,16 +585,66 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
     if (nyquist) t.add("nq.device", 1, item.tag);
     else t.miss("Paging", item.description || item.label, item.tag, "EDC's paging calculators give no hours for this device.");
   }
+  const replacing = nyquist && replacesExistingSystem(doc);
   for (const item of heads) {
     if (nyquist) {
       t.add("nq.controller", 1, item.tag);
       t.add("nq.training", 1, item.tag);
+      // A head end that takes over from an existing system: the calculator's replacement and maintenance lines
+      // (Simon & Schuster, C4000!B51:B52 both 1).
+      if (replacing) {
+        t.add("nq.replace", 1, item.tag);
+        t.add("nq.maintenance", 1, item.tag);
+      }
       // The head end's own CAT 6 is a run on E48 too, counted from the same runs the Bill of Materials buys (OWNCS:
       // the BOM bought 5 runs, PA-1-01 and 4 amps, and labor counted the amps' 4; blind test 2 job 08 bug 4).
       const head = item.deviceId ? byId.get(item.deviceId) : undefined;
       if (head) t.add("nq.run", newRunCount(ctx.runs.get(head.id) ?? [], true), ctx.tag(head));
     } else t.miss("Paging", `Paging head end ${item.partNumber || ""}`.trim(), item.tag, "EDC's paging calculators give head-end hours for Nyquist only.");
   }
+  if (!nyquist || heads.length === 0) return;
+  // The head end's own matrix mixer, I/O controller, station bridges and phone are devices on E51 as the amps are
+  // ("Analog SB/Matrix Mixer/IO Cont/Amps - Per Device"): Simon & Schuster counts 7, its 4 amps, NQ-E7010, NQ-P0100
+  // and the NQ-T1100, where Plot counted the 4 amps (blind test 3 job 03 gap 2). Bought as Devices, they count above.
+  const configs = headEndConfigParts(doc, paging.filter((device) => NYQUIST.test(`${deviceField(device, "model")} ${wordsBy.get(device.id) ?? ""}`)));
+  if (configs.qty > 0) t.add("nq.device", configs.qty, configs.words);
+  // A warehouse job: the calculator's logistics line for lifts and site rules (Simon & Schuster, C4000 row 64).
+  if (paging.some((device) => isWork(device) && WAREHOUSE.test(`${deviceField(device, "location")} ${device.description}`))) t.add("nq.logistics", 1);
+}
+
+const WAREHOUSE = /\b(warehouse|distribution cent(er|re)|loading dock|high[- ]bay)\b/i;
+const CONFIG_PART = /^NQ-(P0100|E7010|E7030|T1\d00)\b/i;
+
+/** The Nyquist boxes the Bill of Materials buys that E51 counts, less those already counted as Devices. */
+function headEndConfigParts(doc: PlotDocument, devices: readonly Device[]): { qty: number; words: string } {
+  const table = bomSchedule(doc as unknown as SetScheduleHost);
+  const part = table.columns.findIndex((column) => column.key === "part");
+  const qty = table.columns.findIndex((column) => column.key === "qty");
+  const bought = new Map<string, number>();
+  for (const group of table.groups) {
+    if (/option/i.test(group.heading)) continue;
+    for (const row of group.rows) {
+      const number = (row.cells[part] ?? "").trim().toUpperCase();
+      const match = CONFIG_PART.exec(number);
+      if (match) bought.set(match[0], (bought.get(match[0]) ?? 0) + (Number(row.cells[qty]) || 0));
+    }
+  }
+  for (const device of devices) {
+    const match = CONFIG_PART.exec(deviceField(device, "model").trim().toUpperCase());
+    if (match && bought.has(match[0])) bought.set(match[0], bought.get(match[0])! - 1);
+  }
+  const left = [...bought.entries()].filter(([, count]) => count > 0);
+  return { qty: left.reduce((sum, [, count]) => sum + count, 0), words: left.map(([number, count]) => (count > 1 ? `${count} ${number}` : number)).join(", ") };
+}
+
+/**
+ * A Nyquist head end that replaces a system already there: the job keeps, takes out or replaces paging Devices, or puts
+ * the head end in the owner's existing rack (`closet wall --rack existing`), as Simon & Schuster's Crestron amps were.
+ */
+function replacesExistingSystem(doc: PlotDocument): boolean {
+  const paging = doc.devices.filter((device) => categoryOf(doc, device) === "paging");
+  if (paging.some((device) => ["existing", "remove", "replace", "relocate"].includes(statusOf(device)))) return true;
+  return paging.some((device) => systemHead(doc, device) === "pa" && inOwnersRack(doc as never, device));
 }
 
 const NOT_WORK_CATEGORIES = new Set(["furniture"]);

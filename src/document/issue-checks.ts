@@ -169,7 +169,7 @@ export type SetWarning =
   | { readonly kind: "nvrNoModel"; readonly closet: string; readonly tag: string }
   /** The cameras record more than EDC's recorders hold (blind test 2, job 04 bug 2; recorder-storage.ts). */
   | { readonly kind: "nvrTooSmall"; readonly text: string }
-  | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
+  | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number; readonly existing?: true }
   /** Backbones EDC pulls that nothing measures: two buildings' closets no plan shows together (campus bughunt, Nov 17). */
   | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string }[] }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
@@ -430,14 +430,15 @@ function copperBackbones(host: Host): SetWarning[] {
   const closets = closetsOf(host as never);
   const out: SetWarning[] = [];
   for (const line of plan.backbones) {
-    if (line.existing) continue;
+    // The owner's backbone too: a CAT 6 link of 685 ft cannot work, existing or not, and the Cable Schedule printed
+    // it as CAT 6 at that length (blind test 3, Simon & Schuster bug 4). Its cable is fiber, or a switch stands between.
     const from = closets.find((closet) => closet.id === line.fromClosetId);
     const to = closets.find((closet) => closet.id === line.toClosetId);
     if (!from || !to) continue;
     const copper = line.cables.map((item) => host.cableTypes!.find((type) => type.id === item.cableTypeId)).find((type) => type && /^A\d/i.test(type.code));
     if (!copper) continue;
     const feet = line.lengthFt ?? backboneFeet(host as never, from, to);
-    if (feet !== null && feet > UPLINK_COPPER_MAX_FT) out.push({ kind: "copperBackbone", from: from.name, to: to.name, code: copper.code, feet: Math.round(feet / 5) * 5 });
+    if (feet !== null && feet > UPLINK_COPPER_MAX_FT) out.push({ kind: "copperBackbone", from: from.name, to: to.name, code: copper.code, feet: Math.round(feet / 5) * 5, ...(line.existing ? { existing: true as const } : {}) });
   }
   return out;
 }
@@ -882,7 +883,8 @@ export function setWarningText(warning: SetWarning): string {
     case "nvrTooSmall":
       return warning.text;
     case "copperBackbone":
-      return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
+      if (warning.existing) return `The owner's backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft, so the link there is fiber or passes another switch. Ask the owner, then name its cable: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1.`;
+      return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs and name its fiber instead (--existing on --cables N1).`;
     case "backboneNoLength": {
       const first = warning.lines[0]!;
       const which = warning.lines.length === 1 ? `The backbone from ${first.from} to ${first.to} has` : `${warning.lines.length} backbones have`;
