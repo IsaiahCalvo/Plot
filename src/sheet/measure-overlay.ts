@@ -1,4 +1,4 @@
-import { formatArea, formatDimensionLength, polygonAreaIn2, polygonCentroid } from "../document/dimension-format.ts";
+import { formatDimensionLength, polygonAreaIn2, polygonCentroid } from "../document/dimension-format.ts";
 import type { Point } from "../document/geom.ts";
 import { angleAtVertex, areaTotalIn2 } from "../document/measure-geom.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -6,6 +6,7 @@ import { annotate, annotateModes } from "./annotate-state.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { crossSvg, formatAngle, pillSvg, px } from "./canvas-feedback.ts";
 import { sheetScale } from "./dimension-svg.ts";
+import { frameArea, frameLength } from "../document/measure-frame.ts";
 import { quickSides } from "./measure-lines.ts";
 
 /**
@@ -21,12 +22,21 @@ function n(value: number): string {
 const X = (p: Point) => n(p.xIn * PX_PER_IN);
 const Y = (p: Point) => n(p.yIn * PX_PER_IN);
 
-function signed(paperIn2: number, scale: number | null): string {
-  return `${paperIn2 < 0 ? "−" : "+"}${formatArea(Math.abs(paperIn2), scale)}`;
+/** A length or an area as the run's frame reads it: the floor plan's scale, a view's own, or the paper. */
+export function readLength(sheet: Sheet, lengthIn: number): string {
+  return frameLength(annotate.frame, lengthIn, sheetScale(sheet));
 }
 
-function totalText(total: number, scale: number | null): string {
-  return total < 0 ? `−${formatArea(-total, scale)}` : formatArea(total, scale);
+export function readArea(sheet: Sheet, areaIn2: number): string {
+  return frameArea(annotate.frame, areaIn2, sheetScale(sheet));
+}
+
+function signed(sheet: Sheet, areaIn2: number): string {
+  return `${areaIn2 < 0 ? "−" : "+"}${readArea(sheet, Math.abs(areaIn2))}`;
+}
+
+function totalText(sheet: Sheet, total: number): string {
+  return total < 0 ? `−${readArea(sheet, -total)}` : readArea(sheet, total);
 }
 
 /**
@@ -36,20 +46,18 @@ function totalText(total: number, scale: number | null): string {
 export function areaRunText(sheet: Sheet, live: readonly Point[] | null): string | null {
   const pieces = annotate.pieces;
   if (pieces.length === 0) return null;
-  const scale = sheetScale(sheet);
   const total = areaTotalIn2(pieces);
   if (live && live.length >= 3) {
-    return `Total ${totalText(total, scale)} · this ${signed(polygonAreaIn2(live) * (annotateModes.areaSign === "subtract" ? -1 : 1), scale)}`;
+    return `Total ${totalText(sheet, total)} · this ${signed(sheet, polygonAreaIn2(live) * (annotateModes.areaSign === "subtract" ? -1 : 1))}`;
   }
   const last = pieces[pieces.length - 1]!;
   if (pieces.length === 1 && last.sign > 0) return null;
-  return `Total ${totalText(total, scale)} · last ${signed(last.sign * polygonAreaIn2(last.points), scale)}`;
+  return `Total ${totalText(sheet, total)} · last ${signed(sheet, last.sign * polygonAreaIn2(last.points))}`;
 }
 
 /** Each measured piece of an Area run, tinted, with its pill: signed once there is more than one. */
 export function piecesSvg(sheet: Sheet, zoom: number): string {
   const pieces = annotate.pieces;
-  const scale = sheetScale(sheet);
   const many = pieces.length > 1 || pieces.some((p) => p.sign < 0);
   return pieces
     .map((piece) => {
@@ -59,7 +67,7 @@ export function piecesSvg(sheet: Sheet, zoom: number): string {
       const shape = `<path class="${cls}" stroke-width="${n(px(1.5, zoom))}"${dash} d="${d}" />`;
       const c = polygonCentroid(piece.points);
       const area = polygonAreaIn2(piece.points);
-      return shape + pillSvg({ x: c.xIn * PX_PER_IN, y: c.yIn * PX_PER_IN }, many ? signed(piece.sign * area, scale) : formatArea(area, scale), 0, zoom);
+      return shape + pillSvg({ x: c.xIn * PX_PER_IN, y: c.yIn * PX_PER_IN }, many ? signed(sheet, piece.sign * area) : readArea(sheet, area), 0, zoom);
     })
     .join("");
 }

@@ -1,6 +1,7 @@
 import { DEFAULT_DIMENSION_STYLE, type DimensionGeom, type DimensionLink, type DimensionStyle } from "../document/dimension.ts";
 import type { Point } from "../document/geom.ts";
 import type { AreaPiece, Seg } from "../document/measure-geom.ts";
+import { PLAN_FRAME, type MeasureFrame } from "../document/measure-frame.ts";
 import type { SnapHit } from "../document/snap.ts";
 
 /**
@@ -75,6 +76,8 @@ export type AnnotateSession = {
   /** Radius or diameter: the Circle or Arc he clicked, and the one under the pointer. */
   ring: Ring | null;
   hoverRing: Ring | null;
+  /** Measure: the drawing the run reads, the floor plan, a view or the paper (measure-frame.ts). */
+  frame: MeasureFrame;
 };
 
 /** A Circle, or an Arc with its sweep, that a radius or diameter measures. */
@@ -105,6 +108,7 @@ function blank(sheetId: string | null): AnnotateSession {
     lines: null,
     ring: null,
     hoverRing: null,
+    frame: PLAN_FRAME,
   };
 }
 

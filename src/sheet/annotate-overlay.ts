@@ -1,5 +1,5 @@
 import { DIMENSION_WEIGHT_IN, type DimensionGeom } from "../document/dimension.ts";
-import { formatArea, formatDimensionLength, polygonAreaIn2, polygonCentroid, runLengthIn } from "../document/dimension-format.ts";
+import { polygonAreaIn2, polygonCentroid, runLengthIn } from "../document/dimension-format.ts";
 import type { Point } from "../document/geom.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { annotate, annotateModes, type AnnotateTool } from "./annotate-state.ts";
@@ -8,7 +8,7 @@ import { crossSvg, pillSvg, px, segmentPillsSvg, snapGlyphSvg } from "./canvas-f
 import { dimensionBodySvg, linkSquaresSvg, sheetScale } from "./dimension-svg.ts";
 import { draftDimension } from "./dimension-draft.ts";
 import { kindOverlaySvg } from "./dimension-kinds.ts";
-import { anglePoints, angleSvg, angleText, areaRunText, pickedLinesSvg, piecesSvg, quickReading, quickSvg } from "./measure-overlay.ts";
+import { anglePoints, angleSvg, angleText, areaRunText, pickedLinesSvg, piecesSvg, quickReading, quickSvg, readArea, readLength } from "./measure-overlay.ts";
 
 /**
  * What the two annotate commands paint while they run, in the draw overlay:
@@ -57,7 +57,6 @@ function dimensionSvg(sheet: Sheet, zoom: number): string {
  * Area run's total, the angle, or Quick's width and height.
  */
 export function measureReadout(sheet: Sheet): { text: string; points: Point[]; area: boolean; angle?: boolean } | null {
-  const scale = sheetScale(sheet);
   const mode = annotateModes.measure;
   if (mode === "quick") {
     const quick = quickReading(sheet);
@@ -71,23 +70,23 @@ export function measureReadout(sheet: Sheet): { text: string; points: Point[]; a
   if (annotate.done) {
     const pts = annotate.done.points;
     if (annotate.done.kind === "area") {
-      return { text: areaRunText(sheet, null) ?? formatArea(polygonAreaIn2(pts), scale), points: pts, area: true };
+      return { text: areaRunText(sheet, null) ?? readArea(sheet, polygonAreaIn2(pts)), points: pts, area: true };
     }
-    return { text: formatDimensionLength(runLengthIn(pts), scale, 1 / 8), points: pts, area: false };
+    return { text: readLength(sheet, runLengthIn(pts)), points: pts, area: false };
   }
   const live = annotate.cursor ? [...annotate.points, annotate.cursor] : annotate.points;
   if (mode === "area") {
     const run = areaRunText(sheet, live.length >= 3 && annotate.points.length > 0 ? live : null);
     if (annotate.points.length === 0) {
       const last = annotate.pieces[annotate.pieces.length - 1];
-      return last ? { text: run ?? formatArea(polygonAreaIn2(last.points), scale), points: [...last.points], area: true } : null;
+      return last ? { text: run ?? readArea(sheet, polygonAreaIn2(last.points)), points: [...last.points], area: true } : null;
     }
-    return live.length >= 3 ? { text: run ?? formatArea(polygonAreaIn2(live), scale), points: live, area: true } : null;
+    return live.length >= 3 ? { text: run ?? readArea(sheet, polygonAreaIn2(live)), points: live, area: true } : null;
   }
   if (annotate.points.length === 0) {
     return null;
   }
-  return { text: `Total ${formatDimensionLength(runLengthIn(live), scale, 1 / 8)}`, points: live, area: false };
+  return { text: `Total ${readLength(sheet, runLengthIn(live))}`, points: live, area: false };
 }
 
 function measureSvg(sheet: Sheet, zoom: number): string {
@@ -133,7 +132,7 @@ function measureSvg(sheet: Sheet, zoom: number): string {
   if (read && pillShown) {
     const anchor = read.area ? polygonCentroid(read.points) : read.points[read.points.length - 1]!;
     const lift = read.area ? 0 : px(18, zoom);
-    const text = run ? formatArea(polygonAreaIn2(read.points), sheetScale(sheet)) : read.text.replace(/^Total /, "");
+    const text = run ? readArea(sheet, polygonAreaIn2(read.points)) : read.text.replace(/^Total /, "");
     parts.push(pillSvg({ x: anchor.xIn * PX_PER_IN, y: anchor.yIn * PX_PER_IN - lift }, text, 0, zoom));
   }
   return parts.join("");
@@ -143,8 +142,13 @@ function measureSvg(sheet: Sheet, zoom: number): string {
 export function paintAnnotateOverlay(overlay: SVGSVGElement, sheet: Sheet, tool: AnnotateTool, zoom: number): void {
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
+  overlay.innerHTML = annotateOverlayMarkup(sheet, tool, zoom);
+}
+
+/** The marks themselves, in the run's own inches times PX_PER_IN: plan inches, or paper inches for a run on the paper. */
+export function annotateOverlayMarkup(sheet: Sheet, tool: AnnotateTool, zoom: number): string {
   const body = tool === "dimension" ? dimensionSvg(sheet, zoom) : measureSvg(sheet, zoom);
   const snap = annotate.snap ? crossSvg(annotate.snap.point, zoom, 15) + snapGlyphSvg(annotate.snap, zoom) : "";
-  overlay.innerHTML = body + snap;
+  return body + snap;
 }
 
