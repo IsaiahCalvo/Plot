@@ -1,6 +1,7 @@
 import { TEXT_BACKGROUNDS, type TextBackground } from "../document/text-background.ts";
 import { textSizeChoices } from "../document/text-size.ts";
 import { icon } from "../shell/icons.ts";
+import { keyText } from "../shell/keymap.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
 
 /**
@@ -17,7 +18,7 @@ export type TextBarFacts = {
   /** Canvas points (text-size.ts). */
   readonly sizePt: number;
   readonly bold: boolean;
-  /** The words' colour on a Text box; the outline and arrow's on a Callout. */
+  /** The words' color on a Text box; the outline and arrow's on a Callout. */
   readonly color: string;
   /** 0 to 1. */
   readonly opacity: number;
@@ -51,7 +52,7 @@ export function textBarHtml(facts: TextBarFacts): string {
   const alpha = String(Math.round(facts.opacity * 100));
   const parts = [
     select("size", "Text size", sizeOptions(facts.sizePt), off),
-    `<button type="button" class="teb-btn${facts.bold ? " is-on" : ""}" data-teb="bold" aria-pressed="${facts.bold}" ${tipAttrs("Bold", "Ctrl+B", "bottom")} ${off}>${icon("bold")}</button>`,
+    `<button type="button" class="teb-btn${facts.bold ? " is-on" : ""}" data-teb="bold" aria-pressed="${facts.bold}" ${tipAttrs("Bold", keyText("text-bold"), "bottom")} ${off}>${icon("bold")}</button>`,
     `<button type="button" class="fs-swatch teb-swatch" data-teb="color" data-fs-ids="${esc(facts.shapeId)}" data-fs-color="${esc(facts.color)}" data-fs-opacity="${alpha}" style="--swatch:${esc(facts.color)}" ${tipAttrs(colorWord, null, "bottom")} ${off}></button>`,
   ];
   if (facts.background) {

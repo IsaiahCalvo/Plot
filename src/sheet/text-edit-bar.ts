@@ -6,6 +6,7 @@ import { parseTextBackground, textBackgroundOf } from "../document/text-backgrou
 import { parseTextSize, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { isColorPopoverOpen, openColorPopover } from "../shell/color-popover.ts";
 import { saveState } from "../shell/contracts.ts";
+import { matchesShortcut } from "../shell/keymap.ts";
 import { applyStyleEdit } from "../shell/fill-style-bind.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
@@ -195,7 +196,7 @@ function bindBar(node: HTMLElement): void {
     // A button press leaves the caret in the words; a list needs the focus to open.
     if (event.target instanceof Element && !event.target.closest("select")) event.preventDefault();
   });
-  // The colour popover hands the keys back to its swatch when it closes: a mouse user goes back to typing.
+  // The color popover hands the keys back to its swatch when it closes: a mouse user goes back to typing.
   node.addEventListener("focusin", (event) => {
     if (byPointer && event.target instanceof Element && event.target.matches('[data-teb="color"]') && !isColorPopoverOpen()) focusTextEditor();
   });
@@ -226,7 +227,7 @@ function bindBar(node: HTMLElement): void {
 function onWordsKey(event: KeyboardEvent): void {
   const target = textEditTarget();
   if (!target || event.target !== target.field) return;
-  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "b") {
+  if (matchesShortcut(event, "text-bold")) {
     event.preventDefault();
     byPointer = true;
     toggleTextBold();

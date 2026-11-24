@@ -36,7 +36,7 @@ let live: Session | null = null;
 
 /**
  * Presses here leave the typing open: the bar of text controls beside it
- * (text-edit-bar.ts) and the colour popover that bar opens.
+ * (text-edit-bar.ts) and the color popover that bar opens.
  */
 const KEEPS_EDIT = "[data-keeps-text-edit], .fs-color-pop";
 
@@ -179,7 +179,7 @@ export function focusTextEditor(): void {
 }
 
 /**
- * Size, weight and colour changed from the text bar while typing: the box
+ * Size, weight and color changed from the text bar while typing: the box
  * takes them from the job at once, so he sees what he is getting.
  */
 export function restyleTextEditor(): void {
