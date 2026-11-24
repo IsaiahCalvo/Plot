@@ -78,6 +78,40 @@ export function loadedFeetOf(host: SetScheduleHost, z: Zone): number | null {
   return Math.round(total);
 }
 
+/**
+ * The least a line can be when a run on it has no length yet (Amity Orange, blind test 04: the first run from an
+ * amplifier in a closet whose room is unknown): its feet and loaded feet with each unknown run taken as 0 ft. Every
+ * unknown run only adds, so a line whose known runs already pass Bogen's chart fails it for sure. Null when every run
+ * has a length (longestOf and loadedFeetOf then give the line) or none has.
+ */
+export function knownFeetOf(host: SetScheduleHost, z: Zone): { readonly feet: number; readonly loaded: number } | null {
+  const line = zoneLine(z);
+  if (line.length === 0 || z.watts <= 0) return null;
+  const runs = cableRunsOf(host);
+  const legs = line.map((device, at) => {
+    const run = runs.find((one) => one.deviceId === device.id && /^U1/.test(one.code));
+    const watts = z.speakers.find((s) => s.device === device)?.watts ?? 0;
+    return { feet: run?.feet ?? null, chained: at > 0 && run?.to === line[at - 1]!.name, watts };
+  });
+  const known = legs.filter((leg) => leg.feet !== null).length;
+  if (known === 0 || known === legs.length) return null;
+  let far = 0;
+  let most = 0;
+  for (const leg of legs) {
+    far = (leg.chained ? far : 0) + (leg.feet ?? 0);
+    most = Math.max(most, far);
+  }
+  let loaded = 0;
+  let carried = 0;
+  for (let at = legs.length - 1; at >= 0; at--) {
+    const leg = legs[at]!;
+    carried += leg.watts;
+    loaded += (leg.feet ?? 0) * (carried / z.watts) ** 2;
+    if (!leg.chained) carried = 0;
+  }
+  return { feet: Math.round(most), loaded: Math.round(loaded) };
+}
+
 export function zoneSchedule(host: SetScheduleHost): SetTable {
   const stations = new Set(stationScheduleDevices(host).map((device) => device.id));
   const runs = cableRunsOf(host);

@@ -672,3 +672,19 @@ one export (`plot labor`), easy to change or drop.
 | Amplifiers past the head end's cabinet: wall-mount, or another 10U cabinet? | OWNCS p.1: "Wall-mount all five amps on the adjoining backboard", "(3) Supplied NQ Wall Mounts", "(1) PA Wall Backboard"; Bogen's spec sheet: "Wall, Rack, or Shelf mountable" (the rack kit NQ-RMK03 is sold apart). Plot's two-to-a-cabinet rule (2026-10-07, made by Claude) has no EDC job behind it | Not changed: test/bughunt-19 pins two cabinets for three amplifiers. Say if amplifiers should hang on the backboard |
 | Head end switch and UPS when the owner's IT gives the LAN | OWNCS p.1: "Owner IT supplies active LAN and rack UPS/PDU", no switch or UPS bought; Linwood drops its switch too. New Hanover, Amity and Lavallette buy one switch and a LENSUPS1500 a head end | Not changed: an analog job keeps its TL-SG1016PE and UPS |
 | How many speakers in a library | OWNCS p.7 hangs 4 in library 313; Plot's hint checks only that a room has one | Not changed: no room-size rule yet |
+
+## Settled 2026-11-24 (KAL-612 fixes 44, regressions on the round 5 jobs 01, 02, 04 and 05)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A speaker typed with a Model and a drop ceiling, or in a stair | **Changed: it keeps the Block's Typical (V11)**; the ceiling, plan and stair rules pick V20 or V22 only when no Model is typed | Amity and NWR7 type LENSSPKR2, the round Bogen S86T725PG8WVR, and EDC sells it with LENSSPKENC and LENSBRDG (Amity quote 2025-05-27; NWR7 Elements list SO 118541). Round 5 printed V11 with RE84 and TB8 on both |
+| The 25 V tap default on a speaker typed with an EDC LENS number | **Changed: LENSSPKR2 keeps 1 W @ 70 V** | Both jobs that sell it hang it on a line set by what is there: Amity "Integration with Amity's existing speakers that are 25V/70V", two NQ-A4120 "alt. BTL"; NWR7 ties into the owner's lines |
+| A zone line with a run of no length | **Changed: the loss check judges the runs that have a length, as "at least"** | Amity Orange (blind test 04): the first run from a closet of unknown room had no length, and the check said nothing on 985 ft of 18/2 against a 175 ft chart |
+| The Building column on a campus schedule | **Changed: it keeps to one line while it takes a quarter of the page or less** | Bellmawr (blind test 02): school names wrapped on 120 camera rows once 12 backbone rows named the school in From and To; the Cable Schedule took a fifth page |
+
+### Owner's call (fixes 44)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Warn when a zone's full line is longer than Bogen's chart, though its loaded feet pass? | Amity Bethany at 25 V printed Longest Run 1025 ft beside Max Allowed 460 ft with no finding (loaded feet 365). Fixes 41 judges on loaded feet, as OWNCS p.6 works its trees, and its test passes such a line with no message | Not changed: no warning. Amity is back at 70 V (2,800 ft allowed) |
+| `gear set` that asks for what is already true | Amity round 5's four `gear set ... --by others` now fail ("already reads that way"); test/gear-overrides.test.ts and test/typed-part.test.ts require that failure | Not changed |

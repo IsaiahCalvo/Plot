@@ -129,7 +129,8 @@ function withLeadModel(spec: TypicalSpec, was: string, now: string): TypicalSpec
 
 type JobTap = { readonly watts: number; readonly lineV: 70 | 25 };
 
-const TAP_WORDS = /^Tap:\s*([\d/.]+)\s*W\s*@\s*(70|25)\s*V$/i;
+/** "Tap: 1 W @ 70 V", with any words after it kept: V20's "Tap: 1 W @ 70 V (rotary switch)". */
+const TAP_WORDS = /^Tap:\s*([\d/.]+)\s*W\s*@\s*(70|25)\s*V(\s*\(.*\))?$/i;
 const fraction: Record<string, string> = { "0.5": "1/2", "0.25": "1/4", "0.125": "1/8" };
 const wattWords = (w: number): string => fraction[String(w)] ?? String(Math.round(w * 100) / 100);
 const lineVIn = (text: string): 70 | 25 | null => {
@@ -137,9 +138,15 @@ const lineVIn = (text: string): 70 | 25 | null => {
   return m ? (Number(m[1]) as 70 | 25) : null;
 };
 
-/** The strip terminal that gives these watts ("1W", "1/2W"), or null when the speaker has none. */
-const tapTerminalFor = (part: TypicalSpec["parts"][number], watts: number): string | null =>
-  part.terminals.find((t) => /W$/i.test(t.name) && wattsText(t.name) === watts)?.name ?? null;
+/**
+ * The terminal the line lands on for this tap: the strip terminal that gives these watts ("1W", "1/2W"), or on a
+ * speaker that sets its watts on a rotary switch and takes the line on a 70 V or 25 V lead (V20's CSD2X2VRU), the
+ * lead for the line's voltage. Null when the speaker has neither.
+ */
+const tapTerminalFor = (part: TypicalSpec["parts"][number], tap: JobTap): string | null => {
+  if (/^(70|25)V$/i.test(part.tapTerminal ?? "")) return part.terminals.find((t) => t.name.toUpperCase() === `${tap.lineV}V`)?.name ?? null;
+  return part.terminals.find((t) => /W$/i.test(t.name) && wattsText(t.name) === tap.watts)?.name ?? null;
+};
 
 /**
  * The one tap every speaker on the Typical takes on this job, as the AV and Paging Schedule prints it (its own Tap,
@@ -163,9 +170,10 @@ function jobTap(spec: TypicalSpec, devices: readonly Device[]): JobTap | null {
 
 /** The part with the job's tap, or null when it already shows it or cannot (no such terminal, other tap words). */
 function retapped(part: TypicalSpec["parts"][number], tap: JobTap): TypicalSpec["parts"][number] | null {
-  if (part.kind !== "speaker" || !part.tapTerminal || !part.tapText || !TAP_WORDS.test(part.tapText)) return null;
-  const terminal = tapTerminalFor(part, tap.watts);
-  const text = `Tap: ${wattWords(tap.watts)} W @ ${tap.lineV} V`;
+  const words = part.kind === "speaker" && part.tapTerminal && part.tapText ? TAP_WORDS.exec(part.tapText) : null;
+  if (!words) return null;
+  const terminal = tapTerminalFor(part, tap);
+  const text = `Tap: ${wattWords(tap.watts)} W @ ${tap.lineV} V${words[3] ?? ""}`;
   if (!terminal || (terminal === part.tapTerminal && text === part.tapText)) return null;
   return { ...part, tapTerminal: terminal, tapText: text, ...(part.tapWatts !== undefined ? { tapWatts: tap.watts } : {}) };
 }
@@ -187,6 +195,8 @@ function withJobTap(spec: TypicalSpec, tap: JobTap): TypicalSpec {
     ...(spec.avLines ? { avLines: spec.avLines.map((line) => ({ ...line, drops: line.drops.map((drop) => ({ ...drop, lands: drop.lands.map((at) => land(drop.part, at)) })) })) } : {}),
     cables: spec.cables.map((cable) => ({
       ...cable,
+      // The line's home names its voltage too: "To Amplifier, 70 V Zone Output" on a 25 V zone reads 25 V.
+      ...(cable.home ? { home: cable.home.replace(/\b(70|25) V Zone Output\b/, `${tap.lineV} V Zone Output`) } : {}),
       conductors: cable.conductors.map((c) => ({ ...c, to: c.to.map((r) => ({ ...r, terminal: land(r.part, r.terminal)! })) })),
     })),
   };

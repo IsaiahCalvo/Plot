@@ -9,7 +9,9 @@ import type { SetColumn, SetRow, SetScheduleHost, SetTable } from "./table.ts";
  * least change: every schedule already prints its rows from the Devices they read, and Excel ignores a column it
  * cannot type in. A job with one Building, or none, prints as before.
  */
-const BUILDING: SetColumn = { key: "building", header: "Building", weight: 1 };
+// One line when that prints fewer lines: Bellmawr's school names wrapped on all 120 camera rows once 12 backbone rows
+// named the school in From and To, and the Cable Schedule took a fifth page (blind test 02, regression check of fcb6907a).
+const BUILDING: SetColumn = { key: "building", header: "Building", weight: 1, oneLine: true };
 
 export function withBuildings(host: SetScheduleHost, table: SetTable): SetTable {
   const rows = table.groups.flatMap((group) => group.rows);
