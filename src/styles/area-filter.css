@@ -1,0 +1,110 @@
+/* The schedule's area filter (src/sheet/schedule-grid-area.ts, area-filter-pick.ts). */
+
+/* The line under the sync line: what shows, inside what, and Clear area. */
+.sc-area-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-05) var(--sp-05) var(--sp-05) var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-xs) / var(--lh-sm) var(--font-ui);
+}
+
+.sc-area-line > .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--accent);
+}
+
+.sc-area-words {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-area-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: none;
+  height: 22px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-xs) / var(--lh-sm) var(--font-ui);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.sc-area-clear .ic {
+  width: 12px;
+  height: 12px;
+}
+
+.sc-area-clear:hover {
+  background: var(--fill);
+}
+
+.sc-area-clear:active {
+  background: var(--pressed);
+  transition-duration: 0ms;
+}
+
+.sc-area-clear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
+}
+
+/* The header button wears the accent while an area filters the table. */
+.sc-area-btn.is-on {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* The area on the plan: the outline being drawn, and the one that filters. */
+.area-filter-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* A light tint of the accent, see-through, so the Blocks under it still read. */
+.area-filter-overlay .area-shape {
+  fill: var(--accent);
+  fill-opacity: 0.08;
+  stroke: var(--accent);
+  vector-effect: non-scaling-stroke;
+}
+
+.area-filter-overlay .area-rubber {
+  fill: none;
+  stroke: var(--accent);
+  vector-effect: non-scaling-stroke;
+}
+
+.area-filter-overlay .area-dot {
+  fill: var(--chrome);
+  stroke: var(--accent);
+  vector-effect: non-scaling-stroke;
+}
+
+.desk.is-area-picking [data-viewport] {
+  cursor: crosshair;
+}
+
+.desk.is-area-picking.is-area-pick-click [data-viewport] {
+  cursor: pointer;
+}

@@ -8,6 +8,8 @@ import type { FieldKind } from "../shell/field-kinds.ts";
 import type { BomItemAction } from "../document/bom-items.ts";
 import { BOM_ITEM_ROW, OTHER_ITEMS } from "../document/set-schedules/bom.ts";
 import { derivedRoomsSerial, withDerivedLocations } from "./derived-rooms.ts";
+import { areaBomTable } from "../document/area-bom.ts";
+import { devicesInAreaFilter } from "./area-filter-state.ts";
 import type { OpenScheduleKind, PlotDocument, ScheduleField } from "../document/model.ts";
 import {
   PATCHING_FIELDS,
@@ -251,6 +253,8 @@ let views: { key: readonly unknown[]; rooms: number; byKind: Map<OpenScheduleKin
  * them again (readiness item 4). The view is never changed in place.
  */
 export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
+  const area = kind === "bom" ? areaBomView(shown) : null;
+  if (area) return area;
   const key = jobKey(shown);
   // The plan's rooms arrive after a first open: a view made before them showed no room in a blank Location
   // (the Camera Schedule never showed one, and a Copy as text pasted back blanked nine).
@@ -262,6 +266,18 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
     views.byKind.set(kind, view);
   }
   return view;
+}
+
+let areaView: { devices: PlotDocument["devices"]; inside: ReadonlySet<string>; view: GridView } | null = null;
+
+/** The BOM counted for the area on the plan alone (area-bom.ts), read only; null with no area. */
+function areaBomView(shown: PlotDocument): GridView | null {
+  const inside = devicesInAreaFilter(shown);
+  if (!inside) return null;
+  if (areaView?.devices !== shown.devices || areaView.inside !== inside) {
+    areaView = { devices: shown.devices, inside, view: { kind: "bom", ...gridOfTable(areaBomTable(withDerivedLocations(shown), inside)) } };
+  }
+  return areaView.view;
 }
 
 function viewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {

@@ -27,6 +27,7 @@ import { notePickFromGrid } from "./selection-bar-pick.ts";
 import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, matchingRuns, moveEdits, pickStats, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
 import { askCustomFilter, filterEntries, filterWords, isRule, openFilterMenu, rowPasses, rulePasses, type ColumnFilter } from "./schedule-grid-filter.ts";
+import { areaHiddenRows, areaLineWords, paintAreaLine } from "./schedule-grid-area.ts";
 import { NO_CELLS, askGoToSpecial, type GoToKind } from "./schedule-grid-goto.ts";
 import { askSort } from "./schedule-grid-sort.ts";
 import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-special.ts";
@@ -1346,7 +1347,8 @@ function applyFilter(state: Live, rows: readonly HTMLElement[], run = false): vo
       }
     }
   }
-  const hidden = new Set<number>();
+  // The area on the plan (schedule-grid-area.ts) hides rows too: a row shows when both let it through.
+  const hidden = areaHiddenRows(state.kind, state.view, state.ids);
   if (state.filters.size > 0) {
     state.ids.forEach((id, y) => {
       if (state.filteredOut.has(id)) hidden.add(y);
@@ -1359,6 +1361,7 @@ function applyFilter(state: Live, rows: readonly HTMLElement[], run = false): vo
   state.hidden = hidden;
   const total = state.ids.length;
   setStatusTag(state.host, "sc-filter-tag", state.filters.size > 0 ? filterWords(total - hidden.size, total, state.filterFresh) : null);
+  paintAreaLine(state.host, areaLineWords(state.kind, total - hidden.size, total));
   // The active cell never sits on a hidden row: it moves to the first row that shows.
   const box = selectionOf(state);
   if (box && hidden.has(box.y1) && box.y1 === box.y2) {

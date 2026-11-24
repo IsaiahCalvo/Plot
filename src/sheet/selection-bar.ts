@@ -125,8 +125,14 @@ function headSlots(grid: HTMLElement): Box[] {
   }
   return [
     { left: boxOf(title).right + GAP, top: h.top, right: a.left - GAP, bottom: h.bottom },
-    { left, top: a.bottom, right: a.right, bottom: boxOf(wrap).top },
+    { left, top: a.bottom, right: a.right, bottom: bandFoot(card!, wrap) },
   ];
+}
+
+/** The band's foot: the grid's top, or the area filter's line above it (schedule-grid-area.ts), which the bar must not cover. */
+function bandFoot(card: Element, wrap: Element): number {
+  const line = card.querySelector(":scope > [data-schedule-area-line]");
+  return boxOf(line ?? wrap).top;
 }
 
 /** A docked schedule's band under its buttons, whatever the sync line's words take (placeBySync). */
@@ -139,7 +145,7 @@ function squeezeOf(grid: HTMLElement): Squeeze | null {
   const sync = card?.querySelector<HTMLElement>(":scope > .sc-sync-slot > .sc-sync");
   if (!head || !actions || !wrap || !sync) return null;
   const a = boxOf(actions);
-  return { band: { left: boxOf(head).left, top: a.bottom, right: a.right, bottom: boxOf(wrap).top }, sync };
+  return { band: { left: boxOf(head).left, top: a.bottom, right: a.right, bottom: bandFoot(card!, wrap) }, sync };
 }
 
 /**
