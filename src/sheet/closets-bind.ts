@@ -264,6 +264,10 @@ function onClick(event: MouseEvent): void {
   if (target.hasAttribute("data-cl-add")) {
     const sheet = current?.sheet;
     made = { action: { type: "addCloset", closet: { buildingFloor: sheet?.buildingFloor ?? 1, building: sheet?.building ?? "" } }, done: "Closet added" };
+  } else if (data.clAdopt) {
+    // A closet the G Pages already draw (closets-pane.ts foundClosetsHtml): its floor, and the name its panels give it.
+    const floor = Number(data.clAdopt);
+    made = { action: { type: "addCloset", closet: { buildingFloor: Number.isFinite(floor) ? floor : 1, building: current?.sheet?.building ?? "", ...(data.clAdoptName ? { name: data.clAdoptName } : {}) } }, done: data.clAdoptName ? `Added ${data.clAdoptName}` : "Closet added" };
   } else if (data.clMain) made = { action: { type: "setMainCloset", closetId: data.clMain }, done: "Main closet set" };
   else if (data.clSpot && current?.sheet) made = { action: { type: "placeClosetSpot", closetId: data.clSpot, sheetId: current.sheet.id, ...(data.clRiser ? { riser: true } : {}) }, done: data.clRiser ? "Placed the riser tag in the middle of the plan" : "Placed the closet tag in the middle of the plan" };
   else if (data.clDelete) made = { action: { type: "deleteCloset", closetId: data.clDelete }, done: "Closet deleted" };

@@ -149,3 +149,38 @@
 .is-closet-inserting [data-viewport] {
   cursor: crosshair;
 }
+
+/* A closet the G Pages draw but the job has not added yet: its name, its gear, and Add it. */
+.clo-found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--sp-2);
+  margin: var(--sp-1) 0;
+  padding: var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--fill);
+}
+
+.clo-found-name {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.clo-found .ty-hint {
+  grid-column: 1;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clo-found .p-btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  background: var(--chrome);
+}
+
+.clo-found .p-btn:hover {
+  background: var(--fill-2);
+}

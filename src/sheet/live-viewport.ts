@@ -1,6 +1,6 @@
 import { findViewport, viewportScaleLabel, type PlotViewport } from "../document/viewports.ts";
 import { drawingScaleLabel, type Sheet } from "../document/sheet.ts";
-import { drawingScaleForSheet, scaleLabelOnPaper } from "../document/scale.ts";
+import { drawingScaleForSheet, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { planScaleOf } from "../document/plan-furniture.ts";
 import { sheetSeenBy } from "../document/print-enlarged.ts";
 import type { PlotDocument } from "../document/model.ts";
@@ -47,6 +47,25 @@ export function liveViewScaleLabel(sheet: Sheet, printPaper: string | undefined,
   const plan = planScaleOf(sheet);
   if (!plan || !(zoom > 0) || Math.abs(zoom - 1) < 1e-9) return deskScaleLabel(sheet, printPaper, false);
   return scaleLabelOnPaper(plan * zoom, printPaper === "ansiB" ? "half" : "arch-d");
+}
+
+/**
+ * The standard scale nearest a printed one that is not standard, and the zoom
+ * step that reaches it. A wheel roll in an unlocked Viewport left the plan at
+ * 1" = 6'-8 1/2"" with no way back to 1/16" = 1'-0"" (real-user audit, Nov 17).
+ * Null when the scale is already standard or can't be read.
+ */
+export function nearestStandardScale(label: string): { readonly label: string; readonly factor: number } | null {
+  const now = scaleOfLabel(label);
+  if (!now || !(now > 0)) return null;
+  const all = [...standardScales("architectural"), ...standardScales("engineering")];
+  if (all.some((scale) => scale.label === label)) return null;
+  let best = all[0]!;
+  for (const scale of all) if (Math.abs(Math.log(scale.paperInPerWorldIn / now)) < Math.abs(Math.log(best.paperInPerWorldIn / now))) best = scale;
+  const factor = best.paperInPerWorldIn / now;
+  // Already on it, to the label's rounding; or so far off that a jump would surprise more than help.
+  if (Math.abs(factor - 1) < 1e-6 || factor > 4 || factor < 0.25) return null;
+  return { label: best.label, factor };
 }
 
 export function liveCamFor(): string | null {

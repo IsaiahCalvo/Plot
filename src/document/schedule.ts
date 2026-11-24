@@ -41,7 +41,7 @@ import {
 } from "./device.ts";
 import { tagBuildingOf, tagTakenBy } from "./tag-buildings.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
-import { serializeCameraScheduleTsv, serializeCameraScheduleXlsx } from "./tables/camera-grid.ts";
+import { cameraPrintedWords, serializeCameraScheduleTsv, serializeCameraScheduleXlsx } from "./tables/camera-grid.ts";
 import type { PlotDocument } from "./model.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 import { cameraMounting } from "./set-schedules/camera.ts";
@@ -618,6 +618,17 @@ export function applyScheduleExcelOn(input: {
   const created: Device[] = [];
   const added: { tag: string; block: string }[] = [];
   const kindWord = input.kind === "camera" ? "camera" : "door";
+  // The export fills a blank Model or Mount height with what N01 prints from the Typical; read once, lazily.
+  let printedWords: ReturnType<typeof cameraPrintedWords> | null = null;
+  const shownFallback = (device: Device, field: ScheduleField): string | null => {
+    if (input.kind !== "camera" || (field !== "model" && field !== "mountHeight") || !("typicals" in input.document)) return null;
+    try {
+      printedWords ??= cameraPrintedWords(input.document as unknown as PlotDocument);
+    } catch {
+      return null;
+    }
+    return printedWords.get(device.id)?.[field] ?? null;
+  };
 
   const shared = sharedTags(input.document.devices);
   // A tag two Buildings share names the Device in the row's Building (the Camera Schedule's export writes a
@@ -673,6 +684,8 @@ export function applyScheduleExcelOn(input: {
       if (raw === null || (field === "type" && chosen)) {
         continue;
       }
+      // The export writes the Typical's part and height into a blank Model or Mount height; coming back, they're no edit.
+      if (raw !== "" && raw === shownFallback(existing, field) && !scheduleValueOf(stencil, existing, field)) continue;
       // The desk and `plot` refuse a Mount Height they can't read; so does a file (bughunt 22, Left 4).
       const problem = badCell(field, raw);
       if (problem) {

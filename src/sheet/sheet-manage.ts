@@ -2,6 +2,7 @@ import { floorAbove, isRoof } from "../document/floor-label.ts";
 import "../styles/sheets-history.css";
 import { nextSheetId, SECTION_LETTERS, type PlotAction, type PlotDocument, type SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
+import { renumberPlan } from "../document/sheet-actions.ts";
 import { drawingNumber, findSheet, type Sheet } from "../document/sheet.ts";
 import { icon } from "../shell/icons.ts";
 import { startSheetRename } from "../shell/sheet-rename.ts";
@@ -27,6 +28,8 @@ export type SheetHostApi = {
   /** The duplicate dialog, for the open Sheet. */
   duplicate(): void;
   say(text: string, tone?: "error"): void;
+  /** A toast that offers one step, such as "Renumber". */
+  offer?(text: string, label: string, run: () => void): void;
 };
 
 export const sheetHost = createSlot<SheetHostApi>("sheetHost");
@@ -41,10 +44,19 @@ export function esc(value: string): string {
  * row reads as a bare letter (UI audit 32).
  */
 export function sectionOptions(document: PlotDocument, selected: SectionLetter): string {
-  return SECTION_LETTERS.map((letter) => {
+  const option = (letter: SectionLetter): string => {
     const title = document.sections.find((item) => item.letter === letter)?.title ?? "";
     return `<option value="${letter}" ${letter === selected ? "selected" : ""}>${title ? `${letter} · ${esc(title)}` : `Section ${letter}`}</option>`;
-  }).join("");
+  };
+  // The Sections in use come first; the 20-odd empty letters wait in their own
+  // group under them, so the list doesn't read as a run of meaningless rows (KAL-798).
+  const used = (letter: SectionLetter): boolean => {
+    const section = document.sections.find((item) => item.letter === letter);
+    return Boolean(section && (section.title || section.sheets.length > 0)) || letter === selected;
+  };
+  const inUse = SECTION_LETTERS.filter(used);
+  const empty = SECTION_LETTERS.filter((letter) => !used(letter));
+  return inUse.map(option).join("") + (empty.length ? `<optgroup label="Empty Sections">${empty.map(option).join("")}</optgroup>` : "");
 }
 
 export function sheetTitle(sheet: Sheet): string {
@@ -65,7 +77,14 @@ export function moveSheetTo(sheetId: string, letter: SectionLetter, index: numbe
   const doc = host?.document();
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   if (!host || !sheet) return;
-  host.run([{ type: "moveSheet", sheetId, section: letter, index }], `Move Page ${drawingNumber(sheetId)}`, `Moved ${sheetTitle(sheet)}`);
+  if (!host.run([{ type: "moveSheet", sheetId, section: letter, index }], `Move Page ${drawingNumber(sheetId)}`, `Moved ${sheetTitle(sheet)}`)) return;
+  // Pages keep their numbers when they move, so the strip can read B03, B01,
+  // B02. Say so, and offer the renumber that lives in the Section's menu (KAL-798).
+  const after = host.document();
+  if (!after || !host.offer || renumberPlan(after.sections, new Set([letter])).size === 0) return;
+  host.offer(`Moved ${sheetTitle(sheet)}. Pages keep their numbers, so ${letter} is out of order.`, "Renumber", () => {
+    host.run([{ type: "renumberSheets", section: letter }], `Renumber Pages in ${letter}`, `Renumbered Section ${letter} by position`);
+  });
 }
 
 /** Add a Sheet in `letter` on `floor`, placed at `index` (the end when absent), and open it. */

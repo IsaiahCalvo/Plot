@@ -22,14 +22,11 @@ export function noteFromToastHtml(toastHtml: string | undefined): { text: string
   }
   const kind = /data-kind="([a-z]+)"/.exec(toastHtml)?.[1] ?? "ok";
   const goSheet = /data-go-sheet="([^"]+)"/.exec(toastHtml)?.[1];
-  const action = /data-action="([^"]+)"/.exec(toastHtml)?.[1];
-  const text = toastHtml
-    .replace(/<[^>]*>/g, "")
-    .replaceAll("&amp;", "&")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .trim();
+  const unescape = (value: string): string => value.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+  // The button's words come back plain, as the message's do: "Use 1/8" = 1'-0"" showed &quot; (real-user audit).
+  const rawAction = /data-action="([^"]+)"/.exec(toastHtml)?.[1];
+  const action = rawAction === undefined ? undefined : unescape(rawAction);
+  const text = unescape(toastHtml.replace(/<[^>]*>/g, "")).trim();
   return text.length > 0 ? { text, kind, ...(goSheet ? { goSheet } : {}), ...(action ? { action } : {}) } : null;
 }
 
