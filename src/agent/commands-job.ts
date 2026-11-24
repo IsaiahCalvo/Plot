@@ -1,5 +1,6 @@
 import path from "node:path";
-import { retrofitHint } from "../document/retrofit-hint.ts";
+import { gateHint, retrofitHint } from "../document/retrofit-hint.ts";
+import { atDoorHint } from "../document/at-door-hint.ts";
 import { tieInHint } from "../document/systems/paging-tie-in.ts";
 import { readdirSync, statSync } from "node:fs";
 import { listPlotsInJobFolder } from "../document/files.ts";
@@ -241,6 +242,8 @@ export const JOB_COMMANDS: Command[] = [
       const small = bool(args, "all") ? found.smallText : found.smallText.slice(0, 20);
       const retrofit = retrofitHint(settled);
       const tieIn = tieInHint(settled as never);
+      const atDoor = atDoorHint(settled);
+      const gate = gateHint(settled);
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
@@ -277,6 +280,10 @@ export const JOB_COMMANDS: Command[] = [
         backbones: { ok: true, ...pickedBackbones(settled) },
         // A retrofit where every access Device is New: a hint, never a fault, since the owner may want all new (KAL-693).
         ...(retrofit ? { existingOrNew: { ok: true, hint: retrofit.text } } : {}),
+        // Verkada doors home to a closet panel on an IP reader retrofit or an old drop: EDC's AC12 at the door, a hint (Ringwood).
+        ...(atDoor ? { controllerAtDoor: { ok: true, hint: atDoor } } : {}),
+        // A gate bought all new while the other doors keep their hardware: a hint (Ringwood p.4, Hewitt's iron gate).
+        ...(gate ? { gateHardware: { ok: true, hint: gate } } : {}),
         // A speaker-only add-on: a hint, never a fault, so a head end left out by mistake still shows (KAL-695).
         ...(tieIn ? { pagingTieIn: { ok: true, hint: tieIn } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).

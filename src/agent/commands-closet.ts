@@ -288,10 +288,30 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet spot",
-    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only] [--riser]",
-    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot; with no --label, a tag set by --at on a Device\'s symbol stands its words on the nearest clear spot with a leader by itself: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines. --riser on a plan of another floor of the closet\'s building marks where the riser passes: the tag reads "RISER DOWN TO IDF 1 (108)", routes on that floor end there, and their cables add 14 ft a floor to the closet.',
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y] [--label x,y (the middle of the words) [--knee x,y] [--tip x,y] [--width 2.6]] [--only] [--riser] [--place known|assumed|unknown]",
+    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call on the same Sheet moves it; another Sheet gets a tag too (the site plan and the building plan both show the closet, and cables on each measure to its tag there). --only moves it to this Sheet alone. --label x,y stands the words there instead (their middle), with a leader to the closet\'s spot; with no --label, a tag set by --at on a Device\'s symbol stands its words on the nearest clear spot with a leader by itself: cables still measure to the spot, so no length changes. The leader bends once where that crosses fewer Walls than a straight line; --knee x,y sets the bend yourself. --tip x,y aims the arrow there (into the room, when the spot sits on a wall line) and cables still measure to the spot. With no --at, the tag already on the Sheet keeps its spot (and with nothing else asked nothing changes: the command stops with an error that says where the spot is). A drawn cable route that ends on the spot follows a moved spot. With --label, --width 2.6 makes the box of the words that wide, so a long name wraps to two lines. --riser on a plan of another floor of the closet\'s building marks where the riser passes: the tag reads "RISER DOWN TO IDF 1 (108)", routes on that floor end there, and their cables add 14 ft a floor to the closet. A closet whose place is unknown turns assumed when its tag goes on a plan: the tag marks a guess, so cables get lengths and the Pending RFI Log asks you to confirm the room, and the reply says so. --place known says the room is confirmed; --place unknown keeps it unknown (its cables print TBD).',
     run: (ctx, args) => {
-      const place = (doc: PlotDocument): PlotAction[] => {
+      // A tag on a plan turns an unknown closet's place known in the model (the desk's Show on plan). From here the
+      // spot is a guess unless he says so: Ringwood (blind test 2 job 07) spotted four unknown MDFs and lost every
+      // "Name the room" line from the Pending RFI Log with no word in the reply.
+      const askedPlace = flag(args, "place")?.trim().toLowerCase();
+      if (askedPlace !== undefined && !/^(known|assumed|unknown)$/.test(askedPlace)) throw new ArgsError(`--place is known, assumed or unknown, not "${flag(args, "place")}"`);
+      let placeNote: string | null = null;
+      const placeAfter = (doc: PlotDocument, closetId: string): PlotAction[] => {
+        const closet = (doc.closets ?? []).find((item) => item.id === closetId);
+        if (!closet) return [];
+        const was = closet.verify ? "unknown" : closet.assumed ? "assumed" : "known";
+        const shared = (doc.closets ?? []).filter((item) => item.name === closet.name).length > 1;
+        const named = shared && closet.building?.trim() ? `${closet.name}, ${closet.building.trim()}` : closet.name;
+        const want = askedPlace ?? (was === "unknown" ? "assumed" : was);
+        if (askedPlace === undefined && was === "unknown") placeNote = `${named}'s place was unknown. Its tag marks a guess now, so its place reads assumed: cables get lengths and the Pending RFI Log asks you to confirm the room. Give --place known once the room is confirmed.`;
+        else if (askedPlace !== undefined && askedPlace !== was) placeNote = `${named}'s place reads ${askedPlace} now, not ${was}.`;
+        // The model keeps assumed and clears verify on a placed tag, so only a change, or an unknown kept unknown, needs an edit.
+        if (want === was && was !== "unknown") return [];
+        return [{ type: "editCloset", closetId, patch: { verify: want === "unknown" ? true : undefined, assumed: want === "assumed" ? true : undefined } } as PlotAction];
+      };
+      const place = (doc: PlotDocument): PlotAction[] => [...placeTag(doc), ...placeAfter(doc, findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"')).id)];
+      const placeTag = (doc: PlotDocument): PlotAction[] => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         const where = flag(args, "at");
@@ -337,7 +357,8 @@ export const CLOSET_COMMANDS: Command[] = [
       };
       // --label here is where the words stand, not the undo step's name: the reply's label read "27.44,13.0" (Amity,
       // blind test round 4 gap 7).
-      return write(ctx, { ...args, flags: new Map([...args.flags].filter(([name]) => name !== "label")) }, place);
+      const result = write(ctx, { ...args, flags: new Map([...args.flags].filter(([name]) => name !== "label" && name !== "place")) }, place);
+      return placeNote ? { ...result, notes: [placeNote] } : result;
     },
   },
   {
