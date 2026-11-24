@@ -57,11 +57,14 @@ export const LABOR_COMMANDS: Command[] = [
   {
     name: "labor export",
     usage: "plot labor export <job> [--out labor.xlsx|labor.csv|labor.tsv]",
-    summary: "Plot Nightly. Write the labor estimate to a file, named like the schedule exports (\"<job> Labor Estimate.xlsx\"): an Excel book with the Labor lines, the hours by Device and the rates used, or the Labor lines alone as .csv or .tsv.",
+    summary: "Plot Nightly. Write the labor estimate to a file, named like the schedule exports (\"<job> Labor Estimate.xlsx\") and put beside the job's PLT unless --out names another place: an Excel book with the Labor lines, the hours by Device and the rates used, or the Labor lines alone as .csv or .tsv.",
     run: (ctx, args) => {
       const job = openJob(ctx.root, arg(args, 0, JOB));
       const made = tableFor(ctx, job.document);
-      const out = path.resolve(flag(args, "out") ?? laborFileName(job.document.project.name));
+      // With no --out it goes beside the PLT, where the job's Patching Schedule and Issue's PDF go (blind test 2
+      // round 2: it landed in whatever folder the shell was in).
+      const named = flag(args, "out");
+      const out = named ? path.resolve(named) : path.join(path.dirname(job.path), laborFileName(job.document.project.name));
       const estimate = laborEstimate(job.document, made.table);
       if (/\.csv$/i.test(out)) writeFileSync(out, laborDelimited(estimate, ","));
       else if (/\.(tsv|txt)$/i.test(out)) writeFileSync(out, laborDelimited(estimate, "\t"));

@@ -1,6 +1,7 @@
 import type { Point } from "./geom.ts";
 import { isLayerLocked, LAYER_SHAPES, LAYER_WIPEOUTS } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
+import { UNDERLAY_PHOTO_LIFT, UNDERLAY_PHOTO_MUTE, underlayLevelsOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
 import type { Shape } from "./shapes.ts";
 
 /**
@@ -106,10 +107,11 @@ export function outlineBox(points: readonly Point[]): { x0: number; y0: number; 
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
 
-/** The plan picture's own color round a box (Viewport inches), from its decoded RGB pixels; null on a plan with no picture. */
+/** The plan's own color round a box (Viewport inches), from its decoded RGB pixels; null when there are none. */
 export function planColorAround(sheet: Sheet, box: { x0: number; y0: number; x1: number; y1: number }, picture: { width: number; height: number; rgb: ArrayLike<number> } | null): string | null {
   const underlay = sheet.viewport.underlay;
-  if (!underlay || underlay.source.kind !== "image" || !picture) return null;
+  // A PDF plan's page comes in drawn to pixels (plan-pixels.ts), the whole page as the placement spans it.
+  if (!underlay || !picture) return null;
   const p = underlay.placement;
   const uv = (x: number, y: number) => ({ u: (x - p.xIn) / p.widthIn, v: (y - p.yIn) / p.heightIn });
   const a = uv(box.x0, box.y0);
@@ -119,4 +121,37 @@ export function planColorAround(sheet: Sheet, box: { x0: number; y0: number; x1:
     const i = (Math.floor(v * picture.height) * picture.width + Math.floor(u * picture.width)) * 3;
     return [picture.rgb[i]!, picture.rgb[i + 1]!, picture.rgb[i + 2]!];
   });
+}
+
+/**
+ * A color read off the plan's own file as it prints under the plan's tone: a Wipeout paints over the plan and is not
+ * toned with it, so the raw color printed as a dark patch on a faded plan (blind test 2, job 03 bug 1: "87836c"
+ * read off the aerial). The same steps Issue draws the plan with (print.ts, print-underlay-pdf.ts):
+ * - Faded: a PDF, or a picture with Contrast, drops to its gray (the PDF Saturation blend's 0.3, 0.59, 0.11), stretches
+ *   by the levels (Color Burn), then black lifts to Underlay Gray #7B8290 at 55% (Screen). A picture with no Contrast
+ *   prints through a Decode array per channel: the same lift, no gray.
+ * - Photo: 60% of the color goes to gray, then black lifts to 42%.
+ * - Color: as the file has it.
+ * Then the white wash of an opacity under 100%.
+ */
+export function printedPlanColor(display: UnderlayDisplay, kind: "pdf" | "image", color: string): string {
+  const hex = color.replace(/^#/, "");
+  let [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+  const gray = 0.3 * r + 0.59 * g + 0.11 * b;
+  if (display.tone === "faded") {
+    const levels = underlayLevelsOf(display);
+    if (kind === "pdf" || levels > 0) {
+      const c = levels > 0 ? Math.max(0, (gray - levels) / (1 - levels)) : gray;
+      [r, g, b] = [c, c, c];
+    }
+    const lift = [0x7b, 0x82, 0x90].map((value) => 1 - 0.55 * (1 - value / 255));
+    [r, g, b] = [r, g, b].map((c, i) => 1 - (1 - c) * (1 - lift[i]!)) as [number, number, number];
+  } else if (display.tone === "photo") {
+    [r, g, b] = [r, g, b].map((c) => {
+      const muted = (1 - UNDERLAY_PHOTO_MUTE) * c + UNDERLAY_PHOTO_MUTE * gray;
+      return 1 - (1 - muted) * (1 - UNDERLAY_PHOTO_LIFT);
+    }) as [number, number, number];
+  }
+  const wash = underlayWashAlpha(display);
+  return `#${[r, g, b].map((c) => Math.round(255 * (c * (1 - wash) + wash)).toString(16).padStart(2, "0")).join("")}`;
 }

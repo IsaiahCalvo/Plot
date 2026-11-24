@@ -406,6 +406,44 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | The R27 drop pipe: 1-1/2" NPT up to 1.5 m, or 1/2" up to 8 ft? Plot follows i-PRO. | Drinq Linq's calculator buys `1/2" NTP PIPE up to 8'`. i-PRO's "Installation method for WV-QCL100-W / WV-QCL101-W" takes a 1-1/2" NPT pipe, 1.5 m at most, indoors only. |
 | A PTZ hint stronger than a note (a `job check` warning)? Plot gives the note on `device add` only. | Verkada's comparison page backs the note; no maker document says when a PTZ is wrong for a site, so Plot does not fail a job for one. |
 
+## Settled 2026-11-24 (KAL-612 fixes 33, blind test set 2 round 2: Lehmann School and Drinq Linq)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A closet whose recorder is on a wall shelf (one switch's drops, no fiber, EDC's network, Plot's rack size) | **Changed: no rack, cable manager or PDU; the switch hangs on the wall; the UPS is LENSUPS1500 on a wall shelf** | Drinq Linq's i-PRO calculator (3.4, 04.10.2026), Bill of Materials: NVR-SFL-1-20TB-V8, JL686B#ABA, LENSUPS1500a and LENSUPSshelf, no rack, PDU or cable manager. EDC buys the same shelf UPS for small head ends (Davion, Cape May Community Center). Four drops or fewer keep the small fill (Lebanon Library). |
+| Resolution of a 4MP camera on the Storage and Bandwidth table | **Changed: 4M, from the catalog's words** | i-PRO data sheets: WV-U2140LA "4MP", 2688 x 1520 (November 2022); WV-U25501-F3L and WV-U15501-V3L "5MP", 2560 x 1440 in 16:9 (October 2025); WV-U85402-V2L "2 x 4MP", 2688 x 1520 a head. Width alone read the 4MP as 5M. Each U-line entry's size, angle, power and indoor or outdoor matches its sheet. |
+| The injector a camera Typical's note names | **Changed: the one the closet hangs.** R13, R14: ACC-POE-60WHS-NA. S1 to S3 (PTZ): ACC-POE-60W | The closet hangs the 60 W high-surge one for an outdoor Type 3 multisensor (Haven at Davidson, hub job 119 gap 3) and the plain 60 W for a PTZ (Hardyston, hub job 129 gap 4). R13's note named the 90 W (Lehmann, job 03 bug 4). |
+| `device add --dry-run` | **Changed: gives `olderModels` and `ptz` too** | Lehmann (job 03 bug 2): the hint helps most before the write. |
+| A Wipeout's color on a PDF plan | **Changed: `--color plan` reads the PDF page (pdf.js draws it), toned as the plan prints; `--pick x,y` reads one point** | Lehmann (job 03 bug 1): a System Surveyor aerial is a PDF page; the tester sampled the faded render by hand. The tone follows Issue's own steps (print.ts, print-underlay-pdf.ts). A PDF plan still takes paper unless you ask. |
+| A dome on an outside corner (N5) | **Changed: ships in the library, and buys ACC-MNT-SJBOX-1.** R13 and R14 keep no box | Lehmann's scope: "2 of 10 will be mounted on Corner, Arm and Cap with a Backbox" (E-CAM-02, -04; SOW p.1 item 3a), ten SJBOX for ten arms (Verkada Calc 3.7). First NJ Realty's corners with no box were the multisensor's large arm (hub job 122 gap 4). The two jobs differ by mount, so fixes 29's owner's call splits that way. |
+
+### Owner's call (fixes 33)
+
+| Question | Evidence both ways |
+| --- | --- |
+| The patch panel in a closet with a shelf recorder and no rack | Drinq Linq's calculator buys no patch panel; its "Prof Services - Cabling Parts & Labor" lump ($1,400) may hold one. Plot keeps the panel on the wall, as a closet with no rack (`--rack none`) does, so each drop still lands on a port. `gear hide PP-1` takes it off. |
+| The data rate of a 4M camera | EDC's storage calculator (Calvary Old Bridge) prints only 4K and 5M rows. Plot takes the 5M figure, 3,010 Kbps, so a recorder is never sized short. A 4MP figure from i-PRO's own tools would lower it. `device set --recordKbps` sets it per camera. |
+| A Wipeout's color on a picture plan in Photo or Faded | Plot prints a picture plan's Wipeout at the color the picture has, as before (test/wipeout.test.ts reads the raw grass color on a plan it measured as Photo). Issue paints Wipeouts after the plan's tone, so on a Photo or Faded picture the patch prints darker than the plan round it, as the PDF one did. Toning it too needs that test changed. |
+| The PTZ's injector | CP63-E data sheet p.6 lists ACC-POE-90W-NA; EDC's Hardyston calculator buys ACC-POE-60W, which Plot hangs. The note follows the closet. |
+
+## Settled 2026-11-24 (KAL-612 fixes 34, blind test set 2 round 2 job 05: Eastern Regional HS paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A blank port on the owner's switch | **Changed: Issue and Land all read it the same way.** A switch is the owner's when its wall box is set `--by others`, when it is marked by others, or when its closet is the owner's rack on the owner's network; `--by edc` makes it EDC's. A blank port is no port, never "port 0". | Fixes 29 (Isaiah, 2026-10-02: the owner's IT gives the port). Round 2 bug B1: once SW-MDF had a model, Issue read 40 blank ports as "port 0", and SW-1 set `--by others` still failed "Not landed". |
+| An amplifier closet's own UPS | **Changed: drawn on its wall layout (G01, G02) and bought from it; `gear add UPSE` there buys one more; the UPS check names that closet's own UPS** | Eastern's calculator buys one LENSUPS1500 per amplifier area (fixes 30). Round 2 bug B2: `gear add UPSE` took the place of the closet's own, so 14 A rode on one 1500 VA UPS (1500 VA at 80% and 120 V carries 10 A) with no warning. |
+| PoE budget of the owner's switch with no model | **Changed: `plot check` says it does not know the budget and asks for it, instead of using the TL-SG1016PE's 110 W** | Round 2 bug B4: the TL-SG1016PE is the head end's own switch, which this job does not buy. The owner's switch is unknown until the owner's IT says. |
+| Head end and amplifiers in the owner's existing rack on the wall layout | **Changed: listed on a shelf and "in the owner's existing rack", no 10U cabinet** | Fixes 30 already buys no MA-EWR-10-17SD there (Eastern's calculator: 0; New Hanover 107, Linwood 112). G01 still listed each amplifier "in a 10U Wall Cabinet" (round 2 gap 10). |
+| LENSSPKR8 typed on a Device whose Typical draws Bogen's MB8TSLVR | **Changed: the BOM row reads Bogen MB8TSLVR, "EDC LENSSPKR8"** | Eastern's LENS Paging Calculator sells 31 LENSSPKR8, "Angled Metal Wall Speaker with Volume Control (EDC Preferred Speaker)"; its System Surveyor BOM lists the same 31 as Bogen BOG-MB8TSLVR. With no such Typical, LENSSPKR8 stays EDC's own stock (a test pins that, `test/kal-670-library.test.ts`). |
+| The outdoor cabinet speaker ("armadillo", V25) | **Changed: buys Bogen A6TWHT (white)** | Bogen sells the A6T only by finish: A6TWHT and A6TBLK (Bogen A6T spec sheet; ADI BO-A6TWHT; Full Compass sells the A6TWHT as the "Armadillo Speaker"). Eastern's System Surveyor BOM buys 11 "A6TW" (its LENS tool: 11 "Model A6T"); Saddle River typed A6TWHT. Set 1's paging jobs (Amity, NWR7) buy no outdoor cabinet speaker. A typed A6TBLK still wins. |
+
+### Owner's call (fixes 34)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| One NQ-A4120-G2 in every amplifier area, or amplifiers sized by watts? | Eastern hangs an NQ-A4120-G2 in each of its five areas plus one NQ-A4060-G2 (layout p.1; calculator B36, B37). Amity buys two NQ-A4120-G2 for its one closet a school (PAGING Bethany p3). Rumson (hub job 145) runs six NQ-A4060-G2 and no A4120; Linwood (112) three amplifiers a school. | Bogen's 80% rule stays. `closet amps --per-area` shows EDC's area layout (each closet's first amplifier at least an NQ-A4120-G2) with its own commands. |
+| Should LENSSPKR8 be Bogen's MB8TSLVR everywhere, not only where the Typical draws it? | Eastern's two files tie them (31 and 31). Specialty Steel's calculator and NWR7's notes name no maker part, and a test pins "EDC's own stock" for the bare number. | Only where the Typical draws the MB8TSLVR. Say so to make it every LENSSPKR8; that changes the pinned test. |
+
 ## Labor estimate (KAL-612 fixes 31, blind test set 2)
 
 Rates and cells: `docs/research/labor-rates.md`. The owner chose (2026-11-23) labor in Plot Nightly only, built for EDC's calculators; it is one table and
@@ -423,3 +461,23 @@ one export (`plot labor`), easy to change or drop.
 | Which calculators a job uses (Nightly) | EDC picks one calculator file per system it quotes: OneKey used the AC calculator, Drinq Linq the i-PRO one, Lehmann the Verkada one, Eastern Regional the Nyquist and LENS tools. No file says how to pick for a mixed job | The ones the job's Devices call on, plus any the title block's Systems name. The job can change it |
 | An intercom door's hours | Beaufort's intercom quote tool has the same Labor Calculator rows as the AC calculator, INTERCOM reader type 2 h. OneKey's AC calculator also has INTERCOM | Counted under the Intercom tool, at the AC rows, so turning the Intercom tool off takes them out |
 | Analog speakers on a Nyquist head end | The Nyquist calculator's per-device line names analog speakers (C4000 E51). The LENS paging tool has its own speaker hours (P92 to P101) | Nyquist's 2 hours each when the job has a Nyquist head end or device; LENS hours otherwise. Speaker wire runs have no rate |
+
+## Settled 2026-11-24 (KAL-612 fixes 32, blind test set 2 round 2)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A39's security relay in the closet | **Added: each A39 door hangs one ACC-IOX-RELAY (SR-1, SR-2) in its closet**, on the wall layout, Equipment to fit, Terminations (G1 and L4 land on it) and the riser. The BOM still buys it with the intercom | Beaufort first issue: "Two (2) Verkada ACC-IOX-RELAY installed here [the IDF]" (WHS Design.pdf pp.1-2 IDF note; SOW 3A). Size from Verkada's ACC-IOX-RELAY datasheet p.1 (3.1 x 1.2 in, 1.9 in long, 10 to 13.6 VDC, 20 W max) |
+| The relay's 12 VDC supply | **Added: one 12 VDC supply a relay, by others**, on the wall beside it and as a by-others BOM line | Relay install guide p.6 (12 VDC, 20 W max, ACC-WA-30W/12V or another 12 VDC 30 W supply). Beaufort SOW 4A gives the wiring sub "Provide 12V power feed as required for the relays" |
+| Labor, intercom doors with no panel in the job | **Changed: each intercom door counts every row** (install, side, lock, wiring), and the closet it homes to counts as an AC closet | Beaufort's two calculators: C25 = 1 closet a school with no Trove at all; C3 NEW, C6 EXTERIOR, C7 rim strike, C8 new wiring on each intercom door |
+| Labor, a lock typed with `--lockModel` | **Changed: counts at its lock row**, even where the Typical draws the lock by others, as the BOM buys it | Beaufort calcs C7 "RIM Surface Strike" 2 h on the doors that get an HES 9500 |
+| Labor, indoor or outdoor camera | **Changed: as the Camera Schedule's In/Out prints it** (Location, then Typical), not as the model is rated. The Camera counts box keeps the model | Drinq Linq CORP PRICE: 16 indoor, 11 outdoor, though 21 of the cameras are outdoor-rated |
+| Labor, Nyquist amplifiers | **Changed: an amplifier is a device on E51**, not a system controller on E50 | Eastern Regional Nyquist calc C4000 E51: "Analog SB/Matrix Mixer/IO Cont/ Amps - Per Device" |
+
+### Owner's call (fixes 32)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The RS-485 run (G1) from a TD53 to its security relay | Beaufort's first issue (SOW 3A, both calcs) names Cat6 and 18/2 only. Verkada's relay install guide p.10: the relay talks to the intercom over RS-485 only, shielded cable. Beaufort Rev B (8/14/2026) drops the relay for exactly this reason: "Using it would require a local 12V supply plus an RS-485 homerun from each intercom" | Keep G1: the maker needs it and EDC's own Rev B says so. Say if A39 should leave it to the field |
+| The relay's 12 VDC supply: by others or bought | First issue: the wiring sub provides it (SOW 4A). Rev B: EDC supplies a 12 V 2 A plug-in supply a door (UltraTech 0E-PPS12V2AS) | By others, one a relay, as the issue the test scores |
+| A per-door "who does it" field (EDC, wiring sub, locksmith, school) | Beaufort's door notes say "EDC will replace the current non-electric latch" and "EDC will install a new TD53" (WHS Design.pdf), while the SOW gives the strike retrofit to the locksmith sub and the cable, EMT and back boxes to the wiring sub, by discipline for each school, not per door (SOW 4A to 4C). The two disagree, and neither is a per-door field | No field. The split stays in the Systems Description and door notes. Say if you want a per-door field, and which trades it lists |
+| Nyquist system controllers: one or two for Eastern Regional | C4000 B50 = 2 and B54 = 2 (two controller installs, two trainings) for one school; the layout shows one head end | One a PA head end (Plot now counts 1, was 4 with the amplifiers) |

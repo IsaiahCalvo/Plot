@@ -37,7 +37,7 @@ import { readEdcVisioPages } from "./edc-visio.ts";
 import { readMarkupPages } from "./markups.ts";
 import { readVerkadaCsv, verkadaRows } from "./verkada-csv.ts";
 import { accessDoors } from "../document/set-schedules/access.ts";
-import { openJob } from "./session.ts";
+import { applySteps, openJob } from "./session.ts";
 import type { Step } from "./session.ts";
 import { newStrobeTypicalStep } from "./commands-strobe-typicals.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
@@ -425,9 +425,10 @@ export const DEVICE_COMMANDS: Command[] = [
       let landed = new Map<string, { tag: string; leadId: string }>();
       let had = new Set<string>();
       const keep: Step[] = [(doc) => ((landed = doorLandings(doc)), (had = new Set(doc.devices.map((d) => d.id))), [])];
-      const result = write(ctx, args, () => [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had)], rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
-      if (bool(args, "dry-run")) return result;
-      const doc = openJob(ctx.root, arg(args, 0, "the job")).document;
+      const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
+      const steps = [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had)];
+      // The document after the steps, saved or not: --dry-run gives the same olderModels and ptz hints, where they help most (blind test 2, job 03 bug 2).
+      const { document: doc, ...result } = applySteps(job, steps, { label: flag(args, "label") ?? (rows.length > 1 ? `Place ${rows.length} Devices` : undefined), dryRun: bool(args, "dry-run") });
       // A camera its maker no longer sells says so, with the model the maker names instead (end-of-sale.ts).
       const olderModels = [...new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => doc.stencil.blocks.find((block) => block.id === device.blockId)?.name ?? ""))].flatMap((name) => {
         const row = endOfSale(name);
@@ -435,6 +436,7 @@ export const DEVICE_COMMANDS: Command[] = [
       });
       const ptz = doc.devices.some((device) => !had.has(device.id) && catalogProduct(doc.stencil.blocks.find((block) => block.id === device.blockId)?.name ?? "")?.form === "ptz");
       const out = { ...result, ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}) };
+      if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(doc);
       const moved = [...after].flatMap(([door, panel]) => (before.has(door) && before.get(door) !== panel ? [`${door} now lands on ${panel} (was ${before.get(door)})`] : []));

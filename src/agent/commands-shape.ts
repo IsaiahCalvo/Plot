@@ -17,8 +17,9 @@ import path from "node:path";
 import { decodeUnderlayBytes, encodeUnderlayBytes } from "../document/underlay.ts";
 import { picturePixels, type PicturePixels } from "./picture-pixels.ts";
 import { geomBox, shownBox } from "../document/shapes.ts";
-import { canWipeout, outlineBox, planColorAround, WIPEOUT_PAPER } from "../document/wipeout.ts";
+import { canWipeout, outlineBox, planColorAround, printedPlanColor, WIPEOUT_PAPER } from "../document/wipeout.ts";
 import { svgImport } from "../document/svg-import.ts";
+import { pdfPlanPixels } from "./plan-pixels.ts";
 import { DASH_PRESETS, dashOfKey } from "../document/dash-presets.ts";
 
 const DASH_WORDS = DASH_PRESETS.map((preset) => preset.key).join(", ");
@@ -191,14 +192,15 @@ function wipeoutOutline(args: Args): { a: { xIn: number; yIn: number }; b: { xIn
   return null;
 }
 
-/** The Wipeout's color: a hex code, "paper" (white), or "plan" (the picture's own color round it, from a PNG or JPEG). */
 /** Each Sheet's plan picture, decoded, keyed by Sheet id: a Wipeout's plan color is read from it. */
 type Pictures = ReadonlyMap<string, PicturePixels | null>;
 
-async function planPictures(sheets: readonly Sheet[]): Promise<Pictures> {
+async function planPictures(sheets: readonly Sheet[], pdfSheet?: string): Promise<Pictures> {
   const out = new Map<string, PicturePixels | null>();
   for (const sheet of sheets) {
     const source = sheet.viewport.underlay?.source;
+    // A PDF plan is drawn to pixels only for the Sheet the Wipeout goes on: drawing every page is slow.
+    if (source?.kind === "pdf" && sheet.id === pdfSheet) out.set(sheet.id, await pdfPlanPixels(sheet.viewport.underlay!));
     if (source?.kind !== "image") continue;
     try {
       out.set(sheet.id, await picturePixels(source.mimeType, decodeUnderlayBytes(source.bytesBase64)));
@@ -241,15 +243,31 @@ function tonedBlack(sheet: Sheet): string {
   return `#${mixed.map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, "0")).join("")}`;
 }
 
-function wipeoutColor(sheet: Sheet, word: string | undefined, box: { x0: number; y0: number; x1: number; y1: number }, pictures: Pictures): string {
-  const picture = sheet.viewport.underlay?.source.kind === "image";
-  const want = (word ?? (picture ? "plan" : "paper")).trim().toLowerCase();
+/** Half the side of the spot `--pick` reads round: the ring just outside it is the plan's color at that point. */
+const PICK_HALF_IN = 0.02;
+
+/**
+ * The Wipeout's color. "plan" reads the plan round the box (or at the --pick point), a picture's pixels or a PDF page
+ * drawn to pixels; a PDF page's color comes as it prints under the plan's tone (printedPlanColor), so it matches a
+ * faded plan. A hex code prints as given.
+ */
+function wipeoutColor(sheet: Sheet, word: string | undefined, box: { x0: number; y0: number; x1: number; y1: number }, pictures: Pictures, pick?: { x: number; y: number }): string {
+  const underlay = sheet.viewport.underlay;
+  const picture = underlay?.source.kind === "image";
+  const want = (word ?? (picture || pick ? "plan" : "paper")).trim().toLowerCase();
+  if (pick && want !== "plan") throw new ArgsError("--pick reads the plan's color at a point. Leave out --color, or give --color plan.");
   if (want === "paper" || want === "white") return WIPEOUT_PAPER;
   if (want === "plan") {
-    const color = planColorAround(sheet, box, pictures.get(sheet.id) ?? null);
+    const at = pick ? { x0: pick.x - PICK_HALF_IN, y0: pick.y - PICK_HALF_IN, x1: pick.x + PICK_HALF_IN, y1: pick.y + PICK_HALF_IN } : box;
+    const color = planColorAround(sheet, at, pictures.get(sheet.id) ?? null);
+    // A PDF page's color prints at the plan's tone. A picture plan's stays as the picture has it, as it always has
+    // (test/wipeout.test.ts): toning it too waits on a ruling (rule-evidence-audit.md, fixes 33).
+    if (color && underlay?.source.kind === "pdf") return printedPlanColor(underlayDisplayOf(underlay), "pdf", color);
     if (color) return color;
-    if (word === undefined && !picture) return WIPEOUT_PAPER;
-    throw new ArgsError("Plot can't read this plan picture's colors here (it reads PNG and JPEG). Give --color as a hex code.");
+    if (word === undefined && !picture && !pick) return WIPEOUT_PAPER;
+    if (!underlay) throw new ArgsError("This Sheet has no floor plan to read a color from. Give --color as a hex code, or paper.");
+    if (pick && !color && pictures.get(sheet.id)) throw new ArgsError(`--pick ${pick.x},${pick.y} is off the floor plan. Give a point on it, in Viewport inches.`);
+    throw new ArgsError("Plot can't read this plan's colors here (it reads PNG, JPEG and PDF plans). Give --color as a hex code.");
   }
   if (!/^#?[0-9a-f]{6}$/.test(want)) throw new ArgsError(`--color takes plan, paper or a hex code like 5a5f63, not "${word}".`);
   return want.startsWith("#") ? want : `#${want}`;
@@ -344,17 +362,20 @@ export const SHAPE_COMMANDS: Command[] = [
   },
   {
     name: "shape wipeout",
-    usage: 'plot shape wipeout <job> <sheet> --box x,y,w,h | --points "x,y x,y x,y" | --line "x,y x,y" --thick 0.08 | --ids a,b [--color plan|wall|paper|5a5f63]',
+    usage: 'plot shape wipeout <job> <sheet> --box x,y,w,h | --points "x,y x,y x,y" | --line "x,y x,y" --thick 0.08 | --ids a,b [--color plan|wall|paper|5a5f63] [--pick x,y]',
     summary:
-      "Hide part of the plan, as AutoCAD's WIPEOUT: a Rectangle (--box) or closed outline (--points) in Viewport inches, or Shapes already drawn (--ids: Rectangles, closed Polylines, Circles), filled in one color with an outline that never prints. It paints under every other Shape, so Plot's symbols go on top: use it to hide a survey's old symbols, cones and callouts baked into an aerial. --color plan (the default on a picture plan) takes the picture's own color round it, the median of a ring just outside; paper is white (the default on a PDF plan). To mend a gap in a scanned plan's wall, use --line with the gap's two ends and --thick, the wall's thickness on the Sheet: it draws a bar with square ends and no white casing (a Line or a Wall drawn over a Color plan has both), in the wall's own color read just past its ends (--color wall, the default with --line; on a PDF plan, black as the plan's tone prints it, so the bar matches a faded plan's walls). The reply lists the Wipeouts on that Sheet. One undo step.",
+      "Hide part of the plan, as AutoCAD's WIPEOUT: a Rectangle (--box) or closed outline (--points) in Viewport inches, or Shapes already drawn (--ids: Rectangles, closed Polylines, Circles), filled in one color with an outline that never prints. It paints under every other Shape, so Plot's symbols go on top: use it to hide a survey's old symbols, cones and callouts baked into an aerial. --color plan (the default on a picture plan) takes the plan's own color round it, the median of a ring just outside, on a picture or a PDF page alike (a PDF page's color comes as the plan prints, faded or not, so the patch matches); --pick x,y takes the plan's color at that point instead (a roof beside the mark); paper is white (the default on a PDF plan); a hex code prints as given, at full strength. To mend a gap in a scanned plan's wall, use --line with the gap's two ends and --thick, the wall's thickness on the Sheet: it draws a bar with square ends and no white casing (a Line or a Wall drawn over a Color plan has both), in the wall's own color read just past its ends (--color wall, the default with --line; on a PDF plan, black as the plan's tone prints it, so the bar matches a faded plan's walls). The reply lists the Wipeouts on that Sheet. One undo step.",
     run: async (ctx, args) => {
       const outline = wipeoutOutline(args);
       const ids = words(args, "ids", "shape ids, comma separated");
       if (!outline && ids === undefined) throw new ArgsError('Say where: --box x,y,w,h, --points "x,y x,y x,y", --line "x,y x,y" --thick 0.08, or --ids of drawn Shapes.');
       if (outline && ids !== undefined) throw new ArgsError("Give --box or --points for a new Wipeout, or --ids for drawn Shapes, not both.");
       const color = words(args, "color", "plan, paper or a hex code");
+      const pick = flag(args, "pick") === undefined ? undefined : parsePairArg(args, "pick", "a point on the plan, like 13.5,7.1");
       const wantsPlan = color === undefined || ["plan", "wall"].includes(color.trim().toLowerCase());
-      const pictures = wantsPlan ? await planPictures(read(ctx, args, (doc) => allSheets(doc))) : new Map();
+      // A PDF plan is drawn to pixels only when its color is asked for: --color plan, or --pick.
+      const pdfWanted = pick !== undefined || color?.trim().toLowerCase() === "plan";
+      const pictures = wantsPlan ? await planPictures(read(ctx, args, (doc) => allSheets(doc)), pdfWanted ? read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id) : undefined) : new Map();
       const steps = (doc: PlotDocument): PlotAction[] => {
         if (outline) {
           const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
@@ -365,14 +386,14 @@ export const SHAPE_COMMANDS: Command[] = [
             const wall = color === undefined || color.trim().toLowerCase() === "wall" ? (wallColorAt(sheet, ends, pictures.get(sheet.id) ?? null) ?? (sheet.viewport.underlay ? tonedBlack(sheet) : "#000000")) : wipeoutColor(sheet, color, outlineBox(pts), pictures);
             return [{ type: "drawWipeout", sheetId: sheet.id, ...shape, color: wall }];
           }
-          return [{ type: "drawWipeout", sheetId: sheet.id, ...outline, color: wipeoutColor(sheet, color, outlineBox(pts), pictures) }];
+          return [{ type: "drawWipeout", sheetId: sheet.id, ...outline, color: wipeoutColor(sheet, color, outlineBox(pts), pictures, pick) }];
         }
         return findShapes(doc, ids!).map(({ sheet, ids: list }) => {
           const colors: Record<string, string> = {};
           for (const id of list) {
             const shape = sheet.shapes.find((s) => s.id === id)!;
             if (!canWipeout(shape)) throw new ArgsError(`${id} is a ${shape.geom.kind}. A Wipeout is a Rectangle, a closed Polyline or a Circle.`);
-            colors[id] = wipeoutColor(sheet, color, shapeOutlineBox(shape), pictures);
+            colors[id] = wipeoutColor(sheet, color, shapeOutlineBox(shape), pictures, pick);
           }
           return { type: "makeWipeout", sheetId: sheet.id, shapeIds: list, colors };
         });

@@ -2,6 +2,7 @@ import { deviceField, type Device } from "../device.ts";
 import { finding, fmt, tagList, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { Equipment } from "../links/types.ts";
+import { isOwnersSwitch } from "../links/owners-switch.ts";
 
 /**
  * PoE budget per switch (paging-design.md 5f rule 10, lens-design.md 8 rule
@@ -43,6 +44,13 @@ export function poeChecks(host: SystemHost): SystemFinding[] {
     const watts = list.reduce((s, d) => s + poeWattsOf(host, d), 0);
     const named = host.devices.find((d) => d.name.toUpperCase() === sw.toUpperCase());
     const rack = named ? null : rackSwitchWords(host, sw);
+    // The owner's switch with no model: nobody knows its budget, and the head end's TL-SG1016PE is not it (blind test
+    // set 2, job 05 bug B4: "its budget is 110 W" on a switch the job never buys). Ask for it instead of guessing.
+    const unknown = !named && !(rack && (wattsIn(rack.words) || rack.model.trim())) ? ownersUnknown(host, sw) : null;
+    if (unknown) {
+      out.push(finding("paging", "warn", `poe-${sw}`, `Switch ${sw} is the owner's, and Plot does not know its PoE budget. It feeds ${fmt(watts)} W of PoE to ${tagList(list)}. Ask the owner's IT for its budget, or give its model: plot gear set <job> "${unknown}" ${sw} --model <part number>.`, list));
+      continue;
+    }
     const budget = Number(wattsIn(named ? deviceField(named, "model") : rack?.words ?? "") ?? DEFAULT_POE_BUDGET_W);
     const pct = (watts / budget) * 100;
     const words = `Switch ${sw} feeds ${fmt(watts)} W of PoE to ${tagList(list)}; its budget is ${fmt(budget, 0)} W${named ? "" : rack && wattsIn(rack.words) ? ` (${rack.model})` : " (Plot's default for a TL-SG1016PE, an estimate)"}.`;
@@ -53,6 +61,14 @@ export function poeChecks(host: SystemHost): SystemFinding[] {
     else if (pct > 80) out.push(finding("paging", "warn", `poe-${sw}`, `${words} Keep it at 80% or less.`, list));
   }
   return out;
+}
+
+/** The closet of the owner's switch by this name that has no model, else null (links/owners-switch.ts). */
+function ownersUnknown(host: SystemHost, name: string): string | null {
+  const doc = host as SystemHost & { readonly equipment?: readonly Equipment[]; readonly closets?: readonly { id: string; name: string }[] };
+  const item = (doc.equipment ?? []).find((one) => one.kind === "switch" && one.name.toUpperCase() === name.toUpperCase());
+  if (!item || item.model?.trim() || !isOwnersSwitch(doc as never, item)) return null;
+  return (doc.closets ?? []).find((one) => one.id === item.closetId)?.name ?? "MDF";
 }
 
 const wattsIn = (words: string): string | undefined => /(\d+(?:\.\d+)?)\s*W\b/i.exec(words)?.[1];
