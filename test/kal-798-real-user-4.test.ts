@@ -44,3 +44,39 @@ describe("real-user audit, batch 4: plan placing and the panel scale", () => {
     expect(readFileSync("src/shell/status-strip.ts", "utf8")).toContain('querySelectorAll<HTMLElement>("[data-scale-live]")');
   });
 });
+
+describe("real-user audit, batch 5", () => {
+  it("Scale grows a Text box's words with the box, as AutoCAD's SCALE does", async () => {
+    const { scaleShapeAbout, defaultStroke } = await import("../src/document/shapes.ts");
+    const text = { id: "t1", layerId: "shapes", geom: { kind: "text" as const, origin: { xIn: 1, yIn: 1 }, widthIn: 2, heightIn: 0.5, text: "NOTE", sizePt: 6.3 }, stroke: defaultStroke() };
+    const scaled = scaleShapeAbout(text, 2, { xIn: 1, yIn: 1 });
+    expect(scaled.geom.kind === "text" && scaled.geom.sizePt).toBe(12.6);
+    expect(scaled.geom.kind === "text" && scaled.geom.widthIn).toBe(4);
+  });
+});
+
+describe("real-user audit, batch 5: many Blocks at once", () => {
+  it("gives a pick of many Blocks a Status and a Location row", () => {
+    const source = readFileSync("src/shell/selection-panel.ts", "utf8");
+    expect(source).toContain("manyStatusRows(items.flatMap(");
+    expect(source).toContain('case "devices-location": {');
+    expect(source).toContain('{ value: "", label: "Mixed", on: true }');
+  });
+});
+
+describe("real-user audit, batch 5: Blocks of his own", () => {
+  it("prints a new labelled box's tag prefix in the box, not AMP", async () => {
+    const { addBlockToStencil } = await import("../src/document/block-add.ts");
+    const { defaultStencil } = await import("../src/document/device.ts");
+    const made = addBlockToStencil(defaultStencil(), { name: "Vape sensor", figure: "equipment", prefix: "VS" });
+    expect(made.block.symbol).toBe("VS");
+    expect(addBlockToStencil(defaultStencil(), { name: "Wall clock two", figure: "clock", prefix: "WCT" }).block.symbol).toBeUndefined();
+  });
+
+  it("offers Edit Block and Delete Block on a tile's right-click menu", () => {
+    const html = readFileSync("src/sheet/stencil.ts", "utf8");
+    expect(html).toContain("data-edit-block=");
+    expect(html).toContain("data-delete-block=");
+    expect(readFileSync("src/sheet/block-new.ts", "utf8")).toContain('type: "editBlock" as const');
+  });
+});

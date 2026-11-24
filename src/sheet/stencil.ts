@@ -20,7 +20,7 @@ import { renderEquipmentStencilHtml } from "./hand-gear-stencil.ts";
 import { bindEquipmentStencil } from "./hand-gear-stencil-bind.ts";
 import { handSheetOf } from "./hand-gear-pick.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { bindNewBlock, newBlockButtonHtml, rememberNewBlockDocument } from "./block-new.ts";
+import { bindNewBlock, deleteBlockNow, newBlockButtonHtml, openEditBlock, rememberNewBlockDocument } from "./block-new.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -245,6 +245,8 @@ export function renderTileMenuHtml(input: { blockId: string; blockName: string; 
     <div class="popover tile-menu" data-tile-menu role="menu" style="left:${Math.round(input.x)}px;top:${Math.round(input.y)}px">
       <p class="popover-head">${escapeAttr(input.blockName)}</p>
       <button type="button" class="menu-item" role="menuitem" data-unplaced-block="${escapeAttr(input.blockId)}">${icon("plus", 14)}<span>Add Unplaced</span></button>
+      <button type="button" class="menu-item" role="menuitem" data-edit-block="${escapeAttr(input.blockId)}">${icon("pencil", 14)}<span>Edit Block…</span></button>
+      <button type="button" class="menu-item is-danger" role="menuitem" data-delete-block="${escapeAttr(input.blockId)}">${icon("trash", 14)}<span>Delete Block</span></button>
     </div>`;
 }
 
@@ -585,6 +587,16 @@ function openTileMenu(input: {
     menu.remove();
     window.removeEventListener("pointerdown", away, true);
     input.onCreateUnplaced(input.blockId);
+  });
+  menu.querySelector("[data-edit-block]")?.addEventListener("click", () => {
+    menu.remove();
+    window.removeEventListener("pointerdown", away, true);
+    openEditBlock(input.blockId);
+  });
+  menu.querySelector("[data-delete-block]")?.addEventListener("click", () => {
+    menu.remove();
+    window.removeEventListener("pointerdown", away, true);
+    deleteBlockNow(input.blockId);
   });
   window.addEventListener("pointerdown", away, true);
 }
