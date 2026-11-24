@@ -290,6 +290,7 @@ import { readyBlockDefault } from "./block-defaults.ts";
 import { withDroppedStrobeMatched } from "./systems/lens-strobe-typicals.ts";
 import { voiceLinksOffSwitches } from "./voice-link.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
+import { packOutdoorSwitches } from "./outdoor-switches.ts";
 import { tagIsAway } from "./closet-tag-floor.ts";
 import { closetSpotsOf, closetsOf, closetTagPoint, equipmentOf, sameBuildingName } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
@@ -2715,11 +2716,17 @@ function closetSpotsStep(before: PlotDocument, after: PlotDocument): PlotDocumen
 function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before) return after;
   const same = after.devices === before.devices && after.cableTypes === before.cableTypes && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules;
-  if (same) return after;
+  // A gear change (a hardened switch's model) repacks an outdoor enclosure's cables (outdoor-switches.ts).
+  if (same) {
+    if (after.overrides === before.overrides) return after;
+    const packed = packOutdoorSwitches(after);
+    return packed === after ? after : { ...packed, ...linksStep(packed, packed.devices) };
+  }
   const changed = linksStep(after, before.devices);
   const stepped = Object.keys(changed).length === 0 ? after : { ...after, ...changed };
   // A new camera or access point lands on its closet's switch by itself, one marked Existing or Remove lets go (land-all.ts), then its patch text reads back.
-  const landed = adoptSwitchDevices(autoLandNew(before, rehomeLanded(before, freeRetired(before, stepped))));
+  // An outdoor enclosure's cables then pack onto its hardened switches, a switch's worth each (outdoor-switches.ts).
+  const landed = adoptSwitchDevices(packOutdoorSwitches(autoLandNew(before, rehomeLanded(before, freeRetired(before, stepped)))));
   return landed === stepped ? stepped : { ...landed, ...linksStep(landed, landed.devices) };
 }
 

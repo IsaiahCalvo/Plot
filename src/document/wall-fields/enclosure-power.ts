@@ -12,27 +12,8 @@ import { CAMERA_SHELF_UPS_PART } from "./shelf-ups.ts";
  * Bill of Materials). Plot drew one switch for 42 drops and left the supply as a typed part.
  */
 
-/**
- * Ports one hardened switch gives, by its part number. Altronix NetWaySP8 (8 ports: Englewood Parks 13, Hopatcong
- * Shelter 63, Senior 64 and Modick 66 buy NETWAYSP8WP) and the four-port NetWay5BT, NetWay4E and NetWaySP4BT boards
- * (Paramus 44, Wyckoff 51, Eastern Christian 52; Carteret's three NetWay5BTQ); NVT Phybridge NV-CLR-024 is 24; else a
- * port count the part names ("24P", "24-port"). Undefined when the part says nothing Plot can read.
- */
-export function hardenedSwitchPorts(part: string, label = ""): number | undefined {
-  const p = part.trim().toUpperCase();
-  if (!p) return HARDENED_DEFAULT_PORTS;
-  if (/^(?:ALT-)?NETWAYSP8/.test(p)) return 8;
-  if (/^(?:ALT-)?NETWAY(?:5BT|4E|SP4BT|4BT)/.test(p)) return 4;
-  const cleer = /^NV-CLR-0*(\d{1,2})\b/.exec(p);
-  if (cleer) return Number(cleer[1]);
-  const catalog = Object.values(GEAR).find((eq) => eq.kind === "networkSwitch" && eq.partNumber.toUpperCase() === p);
-  const words = `${catalog?.label ?? label} ${p}`;
-  const named = /\b(\d{1,2})\s*-?\s*(?:P\b|PORT)/i.exec(words);
-  return named ? Number(named[1]) : undefined;
-}
-
-/** An untyped hardened switch: the NetWaySP8's eight ports, the hardened switch EDC buys most (see above). */
-export const HARDENED_DEFAULT_PORTS = 8;
+/** Ports one hardened switch gives, and an untyped one's eight: outdoor-switches.ts, where Land all reads them too. */
+export { hardenedSwitchPorts, HARDENED_DEFAULT_PORTS } from "../outdoor-switches.ts";
 
 /**
  * Watts a switch port gives a Device, by the class its maker names (IEEE 802.3 PSE budgets): 802.3af 15.4 W, 802.3at

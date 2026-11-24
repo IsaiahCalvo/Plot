@@ -10,6 +10,8 @@ import { NETWAY_PORTS, poleSwitches } from "../pole-switch.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
 import { GEAR } from "./catalog.ts";
 import { addedBoxes } from "./gear-overrides.ts";
+import { closetSwitchList } from "../outdoor-switches.ts";
+import { runsOf, type LinkLists } from "../links/types.ts";
 import { enclosureUps, hardenedSwitchPorts, portWatts, POE360, suppliesFor, upsFor } from "./enclosure-power.ts";
 import { allSheets } from "../sheet.ts";
 import { closetSpotOn, closetTagPoint } from "../links/types.ts";
@@ -149,7 +151,17 @@ function outdoorBoxes(host: WallFieldHost, closet: Closet, cables: readonly { de
   const ports = hardenedSwitchPorts(first.partNumber, first.label);
   // Ports of the switches he added himself count first.
   const addedPorts = addedBoxes(closetEdits(host as OverrideHost, closet.key)).filter(({ eq }) => eq.kind === "networkSwitch").reduce((sum, { eq }) => sum + (hardenedSwitchPorts(eq.partNumber, eq.label) ?? 0), 0);
-  const count = ports ? Math.max(1, Math.ceil(Math.max(0, cables.length - addedPorts) / ports)) : 1;
+  // The cables as the link model lands them, packed a switch's worth each (outdoor-switches.ts): the Cable and
+  // Patching Schedules read the same switch and port as these boxes.
+  const linked = ports ? linkedSwitches(host, closet, cables) : null;
+  if (linked) {
+    linked.forEach(({ name, lands }, k) => {
+      const one = item(plot, k === 0 ? "switch" : `switch:${k + 1}`, k === 0 ? (switches[0]?.name ?? name) : name, lands, k === 0 ? switches[0]?.id : undefined);
+      const pick = k === 0 ? undefined : closetEdits(host as OverrideHost, closet.key).get("switch")?.model;
+      out.push((pick && swapped(one, pick)) || one);
+    });
+  }
+  const count = linked ? 0 : ports ? Math.max(1, Math.ceil(Math.max(0, cables.length - addedPorts) / ports)) : 1;
   const per = ports ?? cables.length;
   for (let k = 0; k < count; k += 1) {
     const mine = k === count - 1 ? cables.slice(k * per) : cables.slice(k * per, (k + 1) * per);
@@ -165,6 +177,30 @@ function outdoorBoxes(host: WallFieldHost, closet: Closet, cables: readonly { de
   const supplies = suppliesFor(watts);
   for (let k = 0; k < supplies; k += 1) out.push(item(POE360, k === 0 ? "supply" : `supply:${k + 1}`, k === 0 ? `PS-${short}` : `PS-${short}-${k + 1}`));
   return out;
+}
+
+/**
+ * An outdoor enclosure's switches as the link model lands its cables, each with its cameras by port; null unless every
+ * cable lands on one of Plot's switches in the closet (a job before Land all keeps the count above).
+ */
+function linkedSwitches(host: WallFieldHost, closet: Closet, cables: readonly { device: Device; code: string }[]): { name: string; lands: Landing[] }[] | null {
+  const list = closetSwitchList(host as unknown as LinkLists, closet.key);
+  if (list.length === 0 || cables.length === 0) return null;
+  const at = new Map(list.map((one, index) => [one.id, index]));
+  const runs = runsOf(host as unknown as LinkLists).filter((run) => run.a.kind === "device" && run.b.kind === "port" && at.has(run.b.equipmentId) && /^\d+$/.test(run.b.port ?? ""));
+  const out = list.map((one) => ({ name: one.name, lands: [] as (Landing & { n: number })[] }));
+  const seen = new Map<string, number>();
+  for (const cable of cables) {
+    // A Device with two cables takes its runs in turn.
+    const mine = runs.filter((run) => run.a.kind === "device" && run.a.deviceId === cable.device.id);
+    const run = mine[seen.get(cable.device.id) ?? 0];
+    if (!run || run.b.kind !== "port") return null;
+    seen.set(cable.device.id, (seen.get(cable.device.id) ?? 0) + 1);
+    const n = Number(run.b.port);
+    out[at.get(run.b.equipmentId)!]!.lands.push({ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: `Port ${n}`, n });
+  }
+  const used = out.filter((one, index) => index === 0 || one.lands.length > 0);
+  return used.map(({ name, lands }) => ({ name, lands: lands.sort((a, b) => a.n - b.n).map(({ n: _n, ...land }) => land) }));
 }
 
 /**

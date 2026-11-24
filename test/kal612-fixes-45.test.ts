@@ -203,3 +203,51 @@ describe("a Typical copied through its wiring file keeps rows and drawn parts pa
     expect(copy.parts).toEqual(["1. Verkada, Outdoor Dome Camera, CD63-E", "2. Verkada, Arm Mount, ACC-MNT-ARM-1", "3. Verkada, Pole Mount, ACC-MNT-POLE-1", "4. Ditek, PoE Surge Protector, DTK-MRJPOE", "5. Weatherproof Junction Box, NEMA 4X (by others)"]);
   }, 120_000);
 });
+
+describe("the Cable and Patching Schedules land each cable where G02 draws it (open item of fixes 45)", () => {
+  const JOB = "Pack";
+  beforeAll(async () => {
+    await ok("job", "new", JOB, "--name", JOB, "--systems", "Video Surveillance");
+    await ok("sheet", "plan", JOB, "B01", "--file", AERIAL);
+    await ok("sheet", "scale", JOB, "B01", "--from", "16.75,10", "--to", "30,10", "--length", "400'");
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "IDF", "--kind", "outdoor", "--room", "At the panel");
+    await ok("closet", "spot", JOB, "IDF", "--sheet", "B01", "--at", "4,4");
+    const rows = Array.from({ length: 20 }, (_, n) => ({ block: "Verkada CB62-E", sheet: "B01", at: `${8 + n * 0.5},8`, location: `Pole ${Math.floor(n / 2) + 1}`, typical: "Q16" }));
+    const file = path.join(root, "pack-devices.json");
+    writeFileSync(file, JSON.stringify(rows));
+    await ok("device", "add", JOB, "--from", file);
+    await ok("closet", "land-all", JOB);
+  }, 180_000);
+
+  /** Each camera's switch and port as the Cable Schedule, the Patching Schedule and G02's boxes read it. */
+  const ends = async () => {
+    const cable = rowsOf(await ok("schedule", "show", JOB, "cable")).map((row) => [row.From ?? "", row.To ?? ""]);
+    const patching = rowsOf(await ok("schedule", "show", JOB, "patching")).map((row) => [row.Tag ?? "", `${row.Switch} port ${row["Switch port"]}`]);
+    const gear = wallFieldPlan(docOf(JOB) as never).gear.find((one) => one.closet.enclosure === "outdoor")!;
+    const drawn = gear.wall.filter((box) => box.kind === "networkSwitch").flatMap((box) => box.lands.map((land) => [land.tag, `${box.tag} ${land.at.toLowerCase()}`]));
+    const sort = (list: string[][]) => [...list].sort((a, b) => a[0]!.localeCompare(b[0]!));
+    return { cable: sort(cable), patching: sort(patching), drawn: sort(drawn) };
+  };
+
+  it("puts 20 cameras on three eight-port switches, the same in all three", async () => {
+    const { cable, patching, drawn } = await ends();
+    expect(cable).toHaveLength(20);
+    expect(cable[0]).toEqual(["C-1-01", "SW-IDF port 1"]);
+    expect(cable[8]).toEqual(["C-1-09", "SW-IDF-2 port 1"]);
+    expect(cable[19]).toEqual(["C-1-20", "SW-IDF-3 port 4"]);
+    expect(patching).toEqual(cable);
+    expect(drawn).toEqual(cable);
+  }, 120_000);
+
+  it("repacks onto one switch once the model has 24 ports, and back on undo", async () => {
+    await ok("gear", "set", JOB, "IDF", "SW-IDF", "--model", "NV-CLR-024-10G", "--maker", "NVT Phybridge");
+    const typed = await ends();
+    expect(typed.cable.map((row) => row[1])).toEqual(Array.from({ length: 20 }, (_, n) => `SW-IDF port ${n + 1}`));
+    expect(typed.patching).toEqual(typed.cable);
+    expect(typed.drawn).toEqual(typed.cable);
+    await ok("undo", JOB);
+    const back = await ends();
+    expect(back.cable[19]).toEqual(["C-1-20", "SW-IDF-3 port 4"]);
+    expect(back.drawn).toEqual(back.cable);
+  }, 120_000);
+});
