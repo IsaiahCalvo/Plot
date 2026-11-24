@@ -65,7 +65,8 @@
 }
 
 /* The header button wears the accent while an area filters the table. */
-.sc-area-btn.is-on {
+.sc-area-btn.is-on,
+.sc-area-btn.is-on:hover {
   background: var(--accent-wash);
   color: var(--accent);
 }
