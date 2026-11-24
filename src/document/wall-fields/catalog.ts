@@ -18,7 +18,9 @@ export type GearKind =
   // A pole or outdoor enclosure's own gear (enclosure-gear.ts).
   | "outdoorEnclosure" | "surge" | "dcSupply"
   // A cellular booster's amplifier on the plywood (gear-model/booster-heads.ts).
-  | "booster";
+  | "booster"
+  // A door's security relay in the closet (gear-model/relay-boxes.ts).
+  | "relay";
 
 export type Equipment = {
   readonly id: string;

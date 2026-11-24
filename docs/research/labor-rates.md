@@ -8,7 +8,9 @@ Labor is Plot Nightly only (owner, 2026-11-23; `docs/suite/plot-nightly.md`). Th
 number below, the company table (`plot-labor-rates.json`), then the job's own change (`labor` in the `.plt`, typed in
 the Labor card or `plot labor set`). Each job picks which calculators apply (`plot labor calculators`, or the Labor
 card's Calculators menu); until it does, Plot turns on the ones its Devices use and the ones its Systems name. An
-intercom door counts under the Intercom tool (the CMS quote tool's Labor Calculator, the same rows as AC).
+intercom door counts under the Intercom tool (the CMS quote tool's Labor Calculator, the same rows as AC), every row of
+it, whether or not the job has a panel. `plot labor export` with no `--out` writes beside the job's PLT. "By Device"
+names a tag two Buildings share with its Building ("Washington High School/IC-1-01").
 
 Why: in blind test set 2, job 02 (OneKey) lost 5 points and job 04 (Drinq Linq) lost 15 because Plot gave no labor
 (`/mnt/project-files/blind-test-2/round-1-summary.md`, gap 1).
@@ -35,7 +37,7 @@ Each door is one column of the calculator, summed `Doors x (rows 3 to 7 + row 11
 | C4 Reader status | KEEP 0.5, NEW 1.25, UPGRADE 0.75 | Kept reader: KEEP. Replace: UPGRADE (EDC's OneKey choice for a Hartmann swap). Else NEW |
 | C5 Reader type | MULLION 0.25, KEYPAD 0.25, INTERCOM 2, OTHER 2.5 | An intercom door: INTERCOM. Any other reader: 0.25 (EDC chose MULLION for OneKey's AD34s) |
 | C6 Door category | MARKED EXIT 0.75, INTERIOR 0.25, EXTERIOR 0.5, MONITOR ONLY 0.25 | No reader: MONITOR ONLY. "exterior", "outside" or "outdoor" in the Location, Door, Description or Typical title, or an outdoor Typical: EXTERIOR. Else INTERIOR |
-| C7 Locking mechanism | Recessed strike 3, rim strike 2, maglock 2.5, electrified exit device 5, mortise 2, electrified handle 2, wireless 0.75 | The Typical's lock part. A kept lock, or one by others, adds none |
+| C7 Locking mechanism | Recessed strike 3, rim strike 2, maglock 2.5, electrified exit device 5, mortise 2, electrified handle 2, wireless 0.75 | The Typical's lock part, or the lock typed with `--lockModel` (bought, so counted, even where the Typical draws it by others). A kept lock, or one by others, adds none |
 | C8 Wiring | NEW WIRING 2, REUSE 0 | Any new cable run on the door |
 | C9 Distance to panel | under 25 ft 0, under 100 ft 0.5, under 300 ft 1, 300 ft and up 2 | The longest new run's length on the Cable Schedule |
 | C10 Environment | Easy 0, Difficult 1 | Not known: counted as Easy, and the estimate says so |
@@ -46,7 +48,7 @@ Head end (B37 = C23:C32, B38 = C30 + C33 + C34):
 | Cell | Hours | Plot reads it from |
 | --- | --- | --- |
 | C23 | NEW system 0.15 a door, EXISTING 0.25 a door | NEW when the job has a new controller (OneKey's Hartmann swap is NEW; Beaufort, adding to Verkada, is EXISTING) |
-| C25 | 1.75 a closet | Closets that hold a controller |
+| C25 | 1.75 a closet | Closets that hold a controller, and closets an intercom door that is its own controller homes to (Beaufort: C25 = 1 a school, no Trove) |
 | C26, C27, C29 | Verkada AC12 1, AC42 1.5, AC62 3.75 | The closet's controllers |
 | C26 to C29 (i-Pro) | Mercury 1501/1502 alone 1.5, with 1 sub 3, up to 3 subs 4.5, up to 7 subs 6.5 | LP15xx boards and their MR sub boards in the closet |
 | C34 | 1.5 a CAT 6 run to a controller, at the wiring rate (B43 = B38 x B18) | Each new controller's own data runs |
@@ -70,6 +72,9 @@ i-PRO, CORP PRICE (the sheet EDC priced Drinq Linq with, 89 hours, $13,350 at $1
 | C7 | Configure VMS (one a job) | 8 |
 | C8 | Network switch, rack, mount and configure | 5 |
 
+A camera is indoor or outdoor as the Camera Schedule's In/Out prints it (its Location, then its Typical), not as its
+model is rated: Drinq Linq's CORP PRICE counts 16 indoor cameras though most are outdoor-rated.
+
 Verkada, Labor Calculator (column N is set-up hours at I17:I19 $225; column O is cabling hours at I20 $160):
 indoor camera O6 2 and N6 0.15; outdoor O7 4 and N7 0.15; CAT 6 run O8 2.9; switch N9 4.9; wireless radio N10 2 and
 O10 6 (the i-PRO Labor Calculator's N18 and O18 are the same); training half day N13 4, one a job (C13).
@@ -81,7 +86,8 @@ SB/Matrix Mixer/IO Cont/Amps - Per Device", $450, so 2 hours at $225; E50/F50 sy
 $2,700, 12 hours; E54/F54 training, "Half Day Per Location", $900, 4 hours, one a controller (B50 and B54 are both 2);
 E48/F48 "CAT6 Cable Run" $465, the Verkada calculator's 2.9 hours at $160 (its E8 is MROUND(160 x 2.9, 5) = 465).
 
-A job with a Nyquist head end or Nyquist device counts every paging device at E51 (it names analog speakers).
+A job with a Nyquist head end or Nyquist device counts every paging device at E51 (it names analog speakers). An
+amplifier is one of those devices (E51 names "Amps"), never a system controller: only the PA head end takes E50 and E54.
 
 LENS paging, LENS Paging Calculator: column P holds each speaker's hours, P92 ceiling 1, P93 wall 1.333, P94 and P95
 outdoor horn 2.667, P97 and P98 angled wall 1.333, P99 to P101 ceiling and 2x2 1. E107 rounds their sum up to whole

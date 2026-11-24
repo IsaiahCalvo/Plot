@@ -4,6 +4,7 @@ import { isExisting, isWork } from "./device-status.ts";
 import { isExistingCable, type CableType } from "./cable-types.ts";
 import { deviceTypical, typicalCamera } from "./view-cone-resolve.ts";
 import { typicalIsOutdoor } from "./plan-symbols.ts";
+import { inOutWord } from "./set-schedules/camera.ts";
 import { isDeviceHidden } from "./layers.ts";
 import type { FrontHost } from "./front-data.ts";
 import type { Sheet } from "./sheet.ts";
@@ -46,6 +47,17 @@ export function cameraClass(host: FrontHost, device: Device): CameraClass {
   const heads = form === "dualLens" || letter === "Y" ? 2 : 4;
   const maker = known?.maker || (product.trim().split(/\s+/)[0] ?? "");
   return { outdoor, mp, kind, heads, maker };
+}
+
+/**
+ * Whether a camera hangs outdoors, as the Camera Schedule's In/Out prints it: its Location, then its Typical; a camera
+ * with no Typical yet goes by its model. Labor counts by this, not by what the model is rated for: an outdoor-rated
+ * i-PRO WV-S4556L in Drinq Linq's "Retail Area" is an indoor camera (blind test 2 job 04, bug 1; EDC's CORP PRICE
+ * counts 16 indoor cameras there). The count box keeps reading the model, as EDC's Visio boxes do.
+ */
+export function cameraHangsOutdoor(host: FrontHost, device: Device): boolean {
+  const typical = deviceTypical(host as Parameters<typeof deviceTypical>[0], device);
+  return typical ? inOutWord(deviceField(device, "location"), typicalIsOutdoor(typical)) === "Outdoor" : cameraClass(host, device).outdoor;
 }
 
 function labelOf(c: CameraClass): string {

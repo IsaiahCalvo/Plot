@@ -806,10 +806,20 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     { part: "ACC-INT-ANGLE-2", words: "TD53 Angle Mount", users: talk.filter((device) => /^TD53\b/.test(intercomOf(device)!) && onAngle(device)) },
     { part: "ACC-INT-ANGLE-3", words: "TD63 Angle Mount", users: talk.filter((device) => /^TD63\b/.test(intercomOf(device)!) && onAngle(device)) },
   ];
-  for (const extra of extras) {
-    if (extra.users.length === 0 || typedItems.has(extra.part)) continue;
-    const key = `verkada\u0000${extra.part.toLowerCase()}`;
-    const entry = parts.get(key) ?? { maker: "Verkada", part: extra.part, description: extra.words, qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: false, pole: false };
+  // The security relay's 12 VDC supply, one a relay (it draws up to 20 W; Verkada's ACC-WA-30W/12V gives 30 W: relay
+  // install guide p.6). EDC's Beaufort issue leaves it to the wiring sub ("Provide 12V power feed as required for the
+  // relays", SOW 4A), so it is a by-others line; Rev B has EDC buy a 12 V 2 A supply a door (owner's call in
+  // rule-evidence-audit.md). A supply the Typical keys, or a typed line, stands instead.
+  const relays = extras[0]!.users.filter((device) => !keys(device, /^ACC-WA-30W/i));
+  const supplies = [...typedItems].some((item) => /^ACC-WA-30W/.test(item)) ? [] : relays;
+  const allExtras: { part: string; words: string; users: Device[]; maker?: string; byOthers?: true }[] = [
+    ...extras,
+    { part: "", maker: "", words: "12 VDC Supply for the Security Relay, 30 W, such as Verkada's ACC-WA-30W/12V", users: supplies, byOthers: true },
+  ];
+  for (const extra of allExtras) {
+    if (extra.users.length === 0 || (extra.part && typedItems.has(extra.part))) continue;
+    const key = extra.byOthers ? `others\u0000${extra.words.toLowerCase()}` : `verkada\u0000${extra.part.toLowerCase()}`;
+    const entry = parts.get(key) ?? { maker: extra.maker ?? "Verkada", part: extra.part, description: extra.words, qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: extra.byOthers ?? false, pole: false };
     entry.qty += extra.users.length;
     for (const device of extra.users) {
       entry.ids.add(device.id);

@@ -97,8 +97,8 @@ export function keepsRow(device: Pick<Device, "fields">, part: Pick<TypicalPart,
 }
 
 /** "Lock, contact and REX": the kept parts as a sentence names them. */
-export function keptSentence(device: Pick<Device, "fields">): string {
-  const words = KEPT_PARTS.filter((part) => keptParts(device).has(part)).map((part, index) => (index === 0 || part === "rex" ? KEPT_WORDS[part] : KEPT_WORDS[part].toLowerCase()));
+export function keptSentence(device: Pick<Device, "fields">, only?: ReadonlySet<KeptPart>): string {
+  const words = KEPT_PARTS.filter((part) => keptParts(device).has(part) && (!only || only.has(part))).map((part, index) => (index === 0 || part === "rex" ? KEPT_WORDS[part] : KEPT_WORDS[part].toLowerCase()));
   return words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 

@@ -312,7 +312,9 @@ function existingLists(gear: ClosetGear): boolean {
 
 /** A box's "Equipment to fit" row: tag, part number and size. A part with no number yet printed an empty place between commas ("PA-1-01, , 8.4"x...", Hazlet G01 and Calvary G02, look pass 8). */
 export function fitName(g: GearItem): string {
-  return `${[g.tag, g.partNumber, sizeText(g)].filter(Boolean).join(", ")}${g.byOthers ? " (by others)" : ""}`;
+  // A plug-in supply with no published size (a relay's 12 VDC brick) prints no 0"x0"x0".
+  const size = g.size.h > 0 || g.size.w > 0 ? sizeText(g) : "";
+  return `${[g.tag, g.partNumber, size].filter(Boolean).join(", ")}${g.byOthers ? " (by others)" : ""}`;
 }
 
 /** What a box that is already on the wall says for its power (gear-model: the existing PA, an existing ACP). */
