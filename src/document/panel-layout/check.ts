@@ -158,7 +158,7 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
       const shared = bus.filter((l) => l.board === board && (l.port || 1) === port).length;
       const over = overLandings.map((l) => l.door.name);
       const extra = over.length > 1 ? `${over.slice(0, -1).join(", ")} and ${over.at(-1)}` : over[0]!;
-      out.push({ panel: tag, kind: "port", text: `Too many gateways: ${shared} gateways share ${board?.product.portWord ?? "Reader"} ${port} on ${tag}'s ${model}, and Mercury multi-drops ${MERCURY_GATEWAYS} on one RS-485 port. Move ${extra} to another panel.` });
+      out.push({ panel: tag, kind: "port", text: `Too many gateways: ${shared} gateways share ${board?.product.portWord ?? "Reader"} ${port} on ${tag}'s ${model}, and Mercury multi-drops ${MERCURY_GATEWAYS} on one RS-485 port. Move ${extra} to the other reader port, or to another panel.` });
     }
   }
   return out;

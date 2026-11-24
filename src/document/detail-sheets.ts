@@ -1,3 +1,4 @@
+import { withGatewayPanelWords } from "./gateway-panel-words.ts";
 import { withFeedingAmps, withHeadEndAmps } from "./paging-head-amps.ts";
 import { withBoughtSecurityRelay } from "./security-relay-printed.ts";
 import { withOwnerGearRows } from "./systems/paging-owner-gear.ts";
@@ -337,7 +338,7 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
  * same (NWR7, blind test 05 round 4 gap 3: it listed the zone words a tie-in V01 does not print).
  */
 export function typicalAsPrinted(host: Pick<DetailHost, "typicals" | "devices" | "sections">, typical: Typical): Typical {
-  return withOwnerGearRows(host as never, withFeedingAmps(host, withHeadEndAmps(host, withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, withBoughtSecurityRelay(host as never, typical))))))))));
+  return withOwnerGearRows(host as never, withFeedingAmps(host, withHeadEndAmps(host, withPagingSpeakerJob(host, withEdcSwitchHome(host, withFarRadioHome(host, withScheduledLock(host, withGatewayPanelWords(host, withJobWords(host, withLiveNotes(host as unknown as NoteRefHost, withBoughtSecurityRelay(host as never, typical)))))))))));
 }
 
 /** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */

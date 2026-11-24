@@ -5,6 +5,7 @@ import { pagingChecks } from "./paging-check.ts";
 import { poeChecks } from "./poe-check.ts";
 import { clockChecks } from "./clock-check.ts";
 import { lockDropChecks } from "./lock-drop-check.ts";
+import { gatewayDropChecks } from "./gateway-drop-check.ts";
 
 /**
  * Every school-system check on a job (LENS lockdown, paging, clocks): what
@@ -12,7 +13,7 @@ import { lockDropChecks } from "./lock-drop-check.ts";
  * Never a stop: Issue warns, he decides.
  */
 export function systemChecks(host: SystemHost): SystemFinding[] {
-  return [...lensChecks(host), ...pagingChecks(host), ...clockChecks(host), ...poeChecks(host), ...alarmChecks(host), ...lockDropChecks(host)];
+  return [...lensChecks(host), ...pagingChecks(host), ...clockChecks(host), ...poeChecks(host), ...alarmChecks(host), ...lockDropChecks(host), ...gatewayDropChecks(host)];
 }
 
 export const SYSTEM_WORDS = { lens: "LENS", paging: "Paging", clock: "Clocks", alarm: "Intrusion alarm", access: "Access control", poe: "PoE" } as const;
