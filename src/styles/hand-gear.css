@@ -295,7 +295,25 @@
 /* Boxes on the wall layouts Plot draws (wall-box-drag.ts): a box on the plywood shows Visio's four-way
    arrow and moves itself under the pointer; the drag wears only the pick's outline. */
 .wall-field-sheet .ds-box-hit[data-wall-move] {
-  cursor: move;
+  cursor: grab;
+}
+
+/* The same hands set from the box under the pointer (wall-box-drag.ts): the plan picture's layer
+   sits over the box hits, so their own cursor never reaches the screen. */
+[data-desk][data-wall-hover="move"],
+[data-desk][data-wall-hover="move"] * {
+  cursor: grab;
+}
+
+[data-desk][data-wall-hover="pick"],
+[data-desk][data-wall-hover="pick"] * {
+  cursor: pointer;
+}
+
+/* The suite's drag rule: grabbing for the whole drag, over anything (real-user audit, Nov 17). */
+body.is-wall-box-dragging,
+body.is-wall-box-dragging * {
+  cursor: grabbing !important;
 }
 
 .wall-field-sheet .ds-box-hit.is-dragging {

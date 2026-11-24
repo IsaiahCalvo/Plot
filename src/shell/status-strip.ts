@@ -134,6 +134,9 @@ export function refreshStatusStrip(root: ParentNode = document): void {
     // Thin spaces round "=", so "3/32" = 1'-0"" fits beside 220% (round 7 review).
     setText(node, scale.replace(" = ", "\u2009=\u2009"));
   });
+  // The right panel's Scale follows a live Viewport zoom; out of Viewport mode it keeps the Page's own.
+  const live = facts.scaleLabel && facts.scaleLabel !== "None" && root.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport";
+  if (live) root.querySelectorAll<HTMLElement>("[data-scale-live]").forEach((node) => setText(node, facts.scaleLabel));
   paintWarning(root, facts.warning);
   // Snap has two faces — the strip toggle and the menu row. They agree always.
   root.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {

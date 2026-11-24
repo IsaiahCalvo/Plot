@@ -97,7 +97,7 @@ export function deviceLinksSection(document: PlotDocument, picked: Device | read
   const cableOverride = !group && device.cable?.override === true;
   const selected = keys.size === 1 ? [...keys][0]! : "";
   const blocks = new Set(devices.map((item) => item.blockId));
-  const defaultLabel = blocks.size > 1 ? "Same as each Block" : `Same as the Block${defaults.typical ? `: ${defaults.typical}` : " (none)"}`;
+  const defaultLabel = blocks.size > 1 ? "Same as each Block" : (defaults.typical ? `${defaults.typical} (Block's)` : "Same as the Block (none)");
   const picker = canEdit()
     ? typicalSelectHtml(document, `data-link-select="typical" ${who}`, selected, defaultLabel, devices)
     : stat(selected === "" ? "Mixed" : typicalSlotText(device.typical, document.typicals) || "Blank");
@@ -163,12 +163,12 @@ function reachRow(document: PlotDocument, devices: readonly Device[], who: strin
   const sets = new Set(devices.map((device) => reachValue(deviceField(device, "reach"))));
   const models = new Set(devices.map((device) => modelReach(document as unknown as DiagramHost, device)));
   const set = sets.size === 1 ? [...sets][0]! : null;
-  const fromModel = models.size === 1 ? `by ${[...models][0]!.toLowerCase()}` : "each its own";
+  const fromModel = models.size === 1 ? `By ${[...models][0]!.toLowerCase()} (model's)` : "Each model's own";
   // The row's label is short for the narrow panel; the control's name and tooltip say it whole.
-  if (!canEdit()) return row("Network", stat(set === null ? "Mixed" : set ? `By ${set.toLowerCase()}` : `Same as the model: ${fromModel}`, "Reaches the network by"));
+  if (!canEdit()) return row("Network", stat(set === null ? "Mixed" : set ? `By ${set.toLowerCase()}` : fromModel, "Reaches the network by"));
   const options = [
     ...(set === null ? [{ value: "mixed", label: "Mixed", on: true }] : []),
-    { value: "", label: `Same as the model: ${fromModel}`, on: set === "" },
+    { value: "", label: fromModel, on: set === "" },
     { value: "Cable", label: "By cable", on: set === "Cable" },
     { value: "Cell", label: "By cell", on: set === "Cell" },
   ];

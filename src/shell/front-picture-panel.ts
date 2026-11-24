@@ -20,7 +20,7 @@ const MAX_SIDE_PX = 2400;
 const KEEP_BYTES = 1_500_000;
 
 /** The files the chooser offers; the bytes are checked again once picked. */
-const ACCEPT = ".png,.jpg,.jpeg,image/png,image/jpeg";
+const ACCEPT = ".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf";
 
 const edit = (picture: TypicalImage | null, done: string): Edit => ({ action: { type: "editFront", edit: { field: "coverPicture", picture } }, done });
 
@@ -49,8 +49,11 @@ const base64Of = (bytes: Uint8Array): string => {
 /** The picked file as a cover picture, or why not. A very large picture is drawn down and saved as a JPEG. */
 export async function coverPictureFromFile(file: File, limits: { readonly maxSidePx: number; readonly keepBytes: number } = { maxSidePx: MAX_SIDE_PX, keepBytes: KEEP_BYTES }): Promise<TypicalImage | string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // A PDF (an aerial or site plan saved from the owner's set) gives its first page, as the plan's
+  // own picker takes one (real-user audit, Nov 17: a PDF was refused here and placed fine on B01).
+  if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return pdfFirstPage(bytes, file.name.slice(0, 200), limits.maxSidePx);
   const mimeType = bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : null;
-  if (!mimeType) return "That file is not a PNG or JPEG picture";
+  if (!mimeType) return "Pick a PNG, JPEG or PDF file";
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(new Blob([bytes], { type: mimeType }));
@@ -77,6 +80,32 @@ export async function coverPictureFromFile(file: File, limits: { readonly maxSid
   bitmap.close();
   const data = canvas.toDataURL("image/jpeg", 0.88);
   return { kind: "image", mimeType: "image/jpeg", bytesBase64: data.slice(data.indexOf(",") + 1), widthPx: canvas.width, heightPx: canvas.height, source };
+}
+
+/** A PDF's first page, drawn on white and kept as a JPEG no wider than `maxSidePx`. */
+async function pdfFirstPage(bytes: Uint8Array, source: string, maxSidePx: number): Promise<TypicalImage | string> {
+  const { pdfjs } = await import("../sheet/pdfjs.ts");
+  let pdf: Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]> | null = null;
+  try {
+    pdf = await pdfjs.getDocument({ data: bytes, disableAutoFetch: true, disableStream: true }).promise;
+    const page = await pdf.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(4, maxSidePx / Math.max(base.width, base.height)) });
+    const canvas = window.document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return "Plot can't read that PDF";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, canvas, viewport }).promise;
+    const data = canvas.toDataURL("image/jpeg", 0.88);
+    return { kind: "image", mimeType: "image/jpeg", bytesBase64: data.slice(data.indexOf(",") + 1), widthPx: canvas.width, heightPx: canvas.height, source };
+  } catch {
+    return "Plot can't read that PDF. Save its page as a PNG or JPEG";
+  } finally {
+    void pdf?.destroy();
+  }
 }
 
 /** A file he picked or dropped goes on the cover, or `refused` hears why not. */
