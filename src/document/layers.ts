@@ -14,6 +14,10 @@ export type Layer = {
    * is fully shown. The Underlay's own opacity multiplies with it.
    */
   readonly opacity?: number;
+  /** The line weight, inches on paper, a By layer outline takes (layer-style.ts). Absent is Plot's default weight. */
+  readonly weightIn?: number;
+  /** The dash a By layer outline takes, inches on paper. Absent is solid. */
+  readonly dash?: readonly number[];
 };
 
 export type SheetLayerState = {
@@ -479,6 +483,8 @@ export function parseLayers(value: unknown): Layer[] {
       ...(isLayerColor(item.color) ? { color: item.color.toLowerCase() } : {}),
       ...(item.noPrint === true ? { noPrint: true as const } : {}),
       ...(cleanLayerOpacity(item.opacity) < 1 ? { opacity: cleanLayerOpacity(item.opacity) } : {}),
+      ...(typeof item.weightIn === "number" && Number.isFinite(item.weightIn) && item.weightIn > 0 ? { weightIn: item.weightIn } : {}),
+      ...(Array.isArray(item.dash) && item.dash.length > 0 && item.dash.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0) ? { dash: item.dash as readonly number[] } : {}),
     };
   });
   if (layers.length === 0) {

@@ -11,6 +11,7 @@ import {
 } from "./layers.ts";
 import { isolateLayersOn, unisolateLayersOn } from "./layer-isolate.ts";
 import { keepLayerWalkOn } from "./layer-walk.ts";
+import { cleanLayerDash, cleanLayerWeight } from "./layer-style.ts";
 import { pathwayLayerFor } from "./pathways.ts";
 import { applyLayerSetPrint, applyLayerSetToSheet, deleteLayerSet, renameLayerSet, requireLayerSet, saveLayerSet, type LayerSet } from "./layer-sets.ts";
 import type { PickItem } from "./select.ts";
@@ -36,6 +37,8 @@ export type LayerAction =
   | { readonly type: "setLayerPrint"; readonly layerId: string; readonly print: boolean }
   /** Rayon's layer opacity, 0 to 1: everything on the Layer draws this faded, on the desk and in print. */
   | { readonly type: "setLayerOpacity"; readonly layerId: string; readonly opacity: number }
+  /** The weight and dash a By layer outline takes; null puts that part back to Plot's default (layer-style.ts). */
+  | { readonly type: "setLayerLine"; readonly layerId: string; readonly weightIn?: number | null; readonly dash?: readonly number[] | null }
   /** LAYISO: hide every other Layer on the Sheet (the floor plan stays), remembering how they were. */
   | { readonly type: "isolateLayers"; readonly sheetId: string; readonly layerIds: readonly string[] }
   /** LAYUNISO: every Layer's Hide back to how it was before Isolate. */
@@ -49,7 +52,7 @@ export type LayerAction =
   /** Layer Walk's Keep: the Page shows the picked Layers and hides the rest it walked (layer-walk.ts). */
   | { readonly type: "keepLayerWalk"; readonly sheetId: string; readonly layerIds: readonly string[] };
 
-export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "mergeLayer", "moveLayer", "setLayerColor", "moveItemsToLayer", "setLayerPrint", "setLayerOpacity", "isolateLayers", "unisolateLayers", "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk"] as const;
+export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "mergeLayer", "moveLayer", "setLayerColor", "moveItemsToLayer", "setLayerPrint", "setLayerOpacity", "setLayerLine", "isolateLayers", "unisolateLayers", "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk"] as const;
 
 /** The parts of a Project a Layer edit touches. */
 export type LayerHost = {
@@ -126,6 +129,23 @@ function setOpacity(host: LayerHost, layerId: string, opacity: number): Partial<
       if (layer.id !== layerId) return layer;
       const { opacity: _was, ...rest } = layer;
       return value < 1 ? { ...rest, opacity: value } : rest;
+    }),
+  };
+}
+
+function setLine(host: LayerHost, action: Extract<LayerAction, { type: "setLayerLine" }>): Partial<LayerHost> {
+  requireLayerIn(host.layers, action.layerId);
+  const weightIn = action.weightIn == null ? action.weightIn : cleanLayerWeight(action.weightIn);
+  if (weightIn === undefined && action.weightIn != null) throw new Error("Type a line weight for the Layer");
+  const dash = action.dash == null ? action.dash : cleanLayerDash(action.dash);
+  if (dash === undefined && action.dash != null) throw new Error("Each dash length needs a number of 0 or more.");
+  return {
+    layers: host.layers.map((layer) => {
+      if (layer.id !== action.layerId) return layer;
+      const { weightIn: oldWeight, dash: oldDash, ...rest } = layer;
+      const nextWeight = weightIn === undefined ? oldWeight : (weightIn ?? undefined);
+      const nextDash = dash === undefined ? oldDash : dash && dash.length ? dash : undefined;
+      return { ...rest, ...(nextWeight !== undefined ? { weightIn: nextWeight } : {}), ...(nextDash ? { dash: nextDash } : {}) };
     }),
   };
 }
@@ -256,6 +276,8 @@ export function applyLayerAction(host: LayerHost, action: LayerAction): Partial<
       return setPrint(host, action.layerId, action.print);
     case "setLayerOpacity":
       return setOpacity(host, action.layerId, action.opacity);
+    case "setLayerLine":
+      return setLine(host, action);
     case "isolateLayers":
       return onSheet(host, action.sheetId, (sheet) => isolateLayersOn(sheet, host.layers, action.layerIds));
     case "unisolateLayers":

@@ -23,6 +23,7 @@ import { withTextSize } from "./text-size.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { syncByLayer } from "./layer-style.ts";
 import { parseLayerIsolation } from "./layer-isolate.ts";
 import { parseLayerSets, type LayerSet } from "./layer-sets.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
@@ -2386,7 +2387,8 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = edited === input.document ? edited : withTagScope(edited, () => settleFloorAreas(input.document, edited));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return syncStep(input.document, notesOffPlanInStep(input.document, held, input.action), input.action);
+  // Outlines set By layer take their Layer's color, weight and dash after every step (layer-style.ts).
+  return syncStep(input.document, syncByLayer(notesOffPlanInStep(input.document, held, input.action)), input.action);
 }
 
 /** A plan placed again, cropped, sized or moved under a hand-set Notes block gives the block back to Plot (notes-off-plan.ts). */
@@ -2404,7 +2406,7 @@ function notesOffPlanInStep(before: PlotDocument, after: PlotDocument, action: P
  * a frame of a drag paints from. The drag writes its one real step on release, with `applyAction`.
  */
 export function previewAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
-  const core = withTagScope(input.document, () => applyActionCore(input));
+  const core = syncByLayer(withTagScope(input.document, () => applyActionCore(input)));
   const mode = holdModeFor(input.action);
   return mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
 }
@@ -4444,6 +4446,7 @@ function applyActionCore(input: {
     case "setLayerColor":
     case "setLayerPrint":
     case "setLayerOpacity":
+    case "setLayerLine":
     case "isolateLayers":
     case "unisolateLayers":
     case "saveLayerSet":

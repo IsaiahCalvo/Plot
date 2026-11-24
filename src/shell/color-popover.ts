@@ -29,6 +29,8 @@ export type ColorPick = {
   readonly onPick: (hex: string, opacity?: number) => string | void;
   /** The anchor again after the panel draws itself anew, so the popover stays beside it. */
   readonly findAnchor?: () => HTMLElement | null;
+  /** AutoCAD's ByLayer as the first choice: the outline takes its Layer's color (layer-style.ts). */
+  readonly byLayer?: { readonly on: boolean; readonly color: string; readonly pick: () => string | void };
 };
 
 const RECENT_KEY = "plot.recentColors";
@@ -68,13 +70,19 @@ function groupHtml(label: string, swatches: readonly Swatch[], current: string |
 /** The picker element defines itself on import; loaded on the first open, so Node tests never touch HTMLElement. */
 let pickerLoaded: Promise<unknown> | null = null;
 
-export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity">, recent: readonly string[]): string {
+function byLayerHtml(by: ColorPick["byLayer"]): string {
+  if (!by) return "";
+  return `<button type="button" class="cp-bylayer" data-cp-bylayer aria-pressed="${by.on}"><i class="cp-bylayer-chip" style="--swatch:${by.color}" aria-hidden="true"></i><span>By layer</span></button>`;
+}
+
+export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity" | "byLayer">, recent: readonly string[]): string {
   const current = normalizeHex(pick.value);
   const color = current ?? "#000000";
   const alpha = pick.opacity === undefined ? null : (pick.opacity ?? 1);
   const view: ColorView = "grid";
   return `
     <div class="cp-head"><div class="fs-pop-head">${pick.label}</div>${viewSwitchHtml(view)}</div>
+    ${byLayerHtml(pick.byLayer)}
     ${groupHtml("Drafting colors", FILL_PRESETS, current)}
     ${recent.length ? `<div class="fs-pop-sub">Recent</div>${groupHtml("Recent colors", recent.map((value) => ({ value, label: value })), current)}` : ""}
     <div class="cp-view" data-view="${view}">
@@ -178,6 +186,12 @@ export function openColorPopover(pick: ColorPick): void {
       const view = tab.dataset.cpView as ColorView;
       root.querySelector<HTMLElement>(".cp-view")!.dataset.view = view;
       root.querySelectorAll("[data-cp-view]").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+    }
+    if (target.closest("[data-cp-bylayer]") && pick.byLayer) {
+      const refused = pick.byLayer.pick();
+      if (typeof refused === "string") say(refused);
+      else close();
+      return;
     }
     if (target.closest("[data-cp-dropper]")) void pickFromScreen().then((hex) => hex && normalizeHex(hex) && commit(normalizeHex(hex)!, alpha));
   });

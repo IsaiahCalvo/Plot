@@ -100,12 +100,20 @@
 }
 
 /* Rayon's layer opacity: the word, then the panel slider with its percent (panels.css .pp-slider). */
-.layer-menu .layer-opacity {
+/* Layer styles: the Line row, weight and dash, under it. The words share one column so the controls line up. */
+.layer-menu .layer-opacity,
+.layer-menu .layer-line {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 48px minmax(0, 1fr);
   align-items: center;
   gap: var(--sp-2);
   padding: 0 var(--sp-2) var(--sp-1);
+}
+
+.layer-menu .layer-line-boxes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-1);
 }
 
 .layer-menu .layer-opacity-label {

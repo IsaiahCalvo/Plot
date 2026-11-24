@@ -2,6 +2,7 @@ import { focusDeskForKeys } from "../shell/tab-start.ts";
 import { isBuiltinLayer, layerColor, layerIdForCategory, layerOpacity, LAYER_SHAPES, LAYER_SWATCHES } from "../document/layers.ts";
 import { burstAction } from "../shell/selection-panel.ts";
 import { fadesLayer } from "../document/layer-fade.ts";
+import { bindLayerLine, layerLineHtml } from "./layer-line-menu.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { layerContentCount, type LayerAction } from "../document/layer-actions.ts";
 import { icon } from "../shell/icons.ts";
@@ -97,7 +98,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   menu.dataset.layerMenu = "";
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", `${layer.name} Layer`);
-  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p>${swatches}${input.colorsOnly ? "" : opacityHtml(layer.id, layers)}${rows}`;
+  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p>${swatches}${input.colorsOnly ? "" : `${opacityHtml(layer.id, layers)}${layerLineHtml(desk.document, layer)}`}${rows}`;
   document.body.append(menu);
   place(menu, input.x, input.y);
   menu.querySelector<HTMLElement>(".layer-swatch[aria-checked='true'], .layer-swatch")?.focus();
@@ -125,6 +126,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   window.addEventListener("pointerdown", away, true);
   window.addEventListener("keydown", onKey, true);
   bindOpacity(menu, layer.id, layer.name);
+  bindLayerLine(menu, layer);
   menu.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-swatch], [data-layer-item]") : null;
     if (!target) return;

@@ -4,7 +4,11 @@ import { DASH_PRESETS, dashKeyOf } from "../document/dash-presets.ts";
 import { TEXT_BACKGROUNDS, parseTextBackground } from "../document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, parseTextSize, textSizeChoices } from "../document/text-size.ts";
 import { FILL_TOOLS, isPaintTool, paintForTool, QUICK_COLORS, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
-import { fillRowsFor } from "./fill-style-panel.ts";
+import { fillRowsFor, LAYER_CHOICE } from "./fill-style-panel.ts";
+import { layerLine, strokeFromLayer, withByLayerPart } from "../document/layer-style.ts";
+import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
+import { editDesk } from "../sheet/edit-command.ts";
+import type { StrokeStyle } from "../document/shapes.ts";
 import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
@@ -23,15 +27,18 @@ import { installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
 const DASH_CHOICES = DASH_PRESETS;
 
 /** Survey's quick style row: a few colors to tap, and one to pick. */
-function colorRowHtml(tool: PaintTool, color: string): string {
+function colorRowHtml(tool: PaintTool, stroke: StrokeStyle): string {
   const { esc, row } = ppKit;
   installSwatchKeys();
+  // By layer shows the Layer's color on the More colors swatch, and no quick color as picked.
+  const byColor = stroke.byLayer?.color === true;
+  const color = byColor ? layerColor(LAYER_SHAPES, editDesk()?.document.layers) : stroke.color;
   // Round swatches in one radio group (swatch-picker.ts, UI audit 20).
-  const quick = swatchGroupHtml({ label: "Color", swatches: QUICK_COLORS, current: color, attrsOf: (c) => `data-next-paint="color" data-value="${c.value}" data-tool="${tool}"`, cls: "paint-swatch" });
-  const custom = QUICK_COLORS.some((c) => c.value === color.toLowerCase()) ? "" : " is-on";
+  const quick = swatchGroupHtml({ label: "Color", swatches: QUICK_COLORS, current: byColor ? null : color, attrsOf: (c) => `data-next-paint="color" data-value="${c.value}" data-tool="${tool}"`, cls: "paint-swatch" });
+  const custom = !byColor && QUICK_COLORS.some((c) => c.value === color.toLowerCase()) ? "" : " is-on";
   // More colors open the same picker every Fill and Outline swatch opens (color-popover.ts).
   const pct = String(Math.round((paintForTool(toolSettings(), tool).stroke.opacity ?? 1) * 100));
-  const picker = `<button type="button" class="paint-swatch is-custom${custom}" data-fs-swatch="line" data-fs-tool="${tool}" data-fs-color="${esc(color)}" data-fs-opacity="${pct}" title="More colors" aria-label="More colors" style="--swatch:${esc(color)}"></button>`;
+  const picker = `<button type="button" class="paint-swatch is-custom${custom}" data-fs-swatch="line" data-fs-tool="${tool}" data-fs-color="${esc(color)}" data-fs-opacity="${pct}"${byColor ? " data-fs-by-layer" : ""} title="${byColor ? "Color: By layer" : "More colors"}" aria-label="${byColor ? "Color: By layer" : "More colors"}" style="--swatch:${esc(color)}"></button>`;
   return row("Color", `<div class="paint-swatches">${quick}${picker}</div>`);
 }
 
@@ -40,10 +47,12 @@ export function nextPaintRowsHtml(tool: string): string {
   const { row, selectBox, weightOptions } = ppKit;
   const paint = paintForTool(toolSettings(), tool);
   const stroke = paint.stroke;
-  const weights = selectBox(`data-next-paint="weight" data-tool="${tool}"`, weightOptions(stroke.weightIn), "Stroke weight");
+  const byLayer = (part: "weight" | "dash") => ({ value: LAYER_CHOICE, label: "By layer", on: stroke.byLayer?.[part] === true });
+  const own = (on: boolean, part: "weight" | "dash"): boolean => on && stroke.byLayer?.[part] !== true;
+  const weights = selectBox(`data-next-paint="weight" data-tool="${tool}"`, [byLayer("weight"), ...weightOptions(stroke.weightIn).map((o) => ({ ...o, on: own(o.on, "weight") }))], "Stroke weight");
   const dashes = selectBox(
     `data-next-paint="dash" data-tool="${tool}"`,
-    DASH_CHOICES.map((d) => ({ value: d.key, label: d.label, on: dashKeyOf(stroke.dash) === d.key })),
+    [byLayer("dash"), ...DASH_CHOICES.map((d) => ({ value: d.key, label: d.label, on: own(dashKeyOf(stroke.dash) === d.key, "dash") }))],
     "Dash",
   );
   const text = tool === "text" || tool === "callout";
@@ -64,11 +73,23 @@ export function nextPaintRowsHtml(tool: string): string {
   }
   const fill = FILL_TOOLS.includes(tool) ? fillRowsFor([paint.fill ?? { kind: "none" }], `data-fs-tool="${tool}"`, "") : "";
   installFillStyleListeners();
-  return `${colorRowHtml(tool, stroke.color)}${row("Stroke", weights)}${row("Dash", dashes)}${fill}${size}${background}`;
+  return `${colorRowHtml(tool, stroke)}${row("Stroke", weights)}${row("Dash", dashes)}${fill}${size}${background}`;
 }
 
 /** The new paint for `tool` after he changes one field. Null when the value makes no sense. */
 export function paintAfterEdit(paint: ToolPaint, field: string, value: string): ToolPaint | null {
+  if ((field === "weight" || field === "dash") && value === LAYER_CHOICE) {
+    return { ...paint, stroke: { ...paint.stroke, byLayer: withByLayerPart(paint.stroke.byLayer, field, true) } };
+  }
+  const next = paintAfterOwnValue(paint, field, value);
+  if (!next || (field !== "color" && field !== "weight" && field !== "dash")) return next;
+  // A value of its own takes that part off the Layer.
+  const byLayer = withByLayerPart(next.stroke.byLayer, field, false);
+  const { byLayer: _was, ...stroke } = next.stroke;
+  return { ...next, stroke: byLayer ? { ...stroke, byLayer } : stroke };
+}
+
+function paintAfterOwnValue(paint: ToolPaint, field: string, value: string): ToolPaint | null {
   if (field === "color") {
     return /^#[0-9a-f]{6}$/i.test(value) ? { ...paint, stroke: { ...paint.stroke, color: value.toLowerCase() } } : null;
   }
@@ -103,7 +124,12 @@ function editFrom(target: EventTarget | null): void {
   const value = field instanceof HTMLInputElement || field instanceof HTMLSelectElement ? field.value : field.dataset.value ?? "";
   const settings = toolSettings();
   const next = paintAfterEdit(paintForTool(settings, tool), kind, value);
-  if (next) setToolSettings(withToolPaint(settings, tool, next));
+  if (next) setToolSettings(withToolPaint(settings, tool, withLayerLine(next)));
+}
+
+/** A By layer part takes the Layer's value now too, so the shape being drawn already looks as it will. */
+export function withLayerLine(paint: ToolPaint): ToolPaint {
+  return { ...paint, stroke: strokeFromLayer(paint.stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)) };
 }
 
 let installed = false;

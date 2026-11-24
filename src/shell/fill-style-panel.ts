@@ -6,6 +6,7 @@ import { DASH_PRESETS, dashKeyOf } from "../document/dash-presets.ts";
 import { hatchPreviewSvg } from "./fill-type-menu.ts";
 import { ppKit } from "./selection-panel.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
+import type { ByLayerPart } from "../document/layer-style.ts";
 
 /**
  * The Style section's Fill and Outline rows, Rayon's way: a color swatch and
@@ -17,6 +18,8 @@ import { installFillStyleListeners } from "./fill-style-bind.ts";
 
 export const OUTLINE_WEIGHTS: readonly number[] = [0.008, 0.01, 0.012, 0.015, 0.02, 0.03, 0.05];
 export const OUTLINE_DASHES = DASH_PRESETS;
+/** The weight or dash choice that follows the Layer. */
+export const LAYER_CHOICE = "layer";
 export { dashKeyOf };
 
 function trim(value: number): string {
@@ -94,21 +97,26 @@ function lettersRowHtml(shapes: readonly Shape[], target: string, off: string): 
 export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, off: string): string {
   installFillStyleListeners();
   const color = common(strokes.map((stroke) => stroke.color.toLowerCase()));
-  const weight = common(strokes.map((stroke) => stroke.weightIn), (w) => w.toFixed(4));
-  const dash = common(strokes.map((stroke) => dashKeyOf(stroke.dash)));
-  const list = weight === null || OUTLINE_WEIGHTS.some((w) => Math.abs(w - weight) < 5e-4) ? OUTLINE_WEIGHTS : [...OUTLINE_WEIGHTS, weight].sort((a, b) => a - b);
+  // By layer reads as its own choice only when every pick follows the Layer (layer-style.ts).
+  const by = (part: ByLayerPart): boolean => strokes.length > 0 && strokes.every((stroke) => stroke.byLayer?.[part]);
+  const weight = by("weight") ? LAYER_CHOICE : common(strokes.map((stroke) => stroke.weightIn), (w) => w.toFixed(4));
+  const dash = by("dash") ? LAYER_CHOICE : common(strokes.map((stroke) => dashKeyOf(stroke.dash)));
+  const own = typeof weight === "number" ? weight : null;
+  const list = own === null || OUTLINE_WEIGHTS.some((w) => Math.abs(w - own) < 5e-4) ? OUTLINE_WEIGHTS : [...OUTLINE_WEIGHTS, own].sort((a, b) => a - b);
   const weights = [
     ...(weight === null ? [{ value: "", label: "Mixed", on: true }] : []),
-    ...list.map((w) => ({ value: String(w), label: `${w.toFixed(3)} in`, on: weight !== null && Math.abs(w - weight) < 5e-4 })),
+    { value: LAYER_CHOICE, label: "By layer", on: weight === LAYER_CHOICE },
+    ...list.map((w) => ({ value: String(w), label: `${w.toFixed(3)} in`, on: own !== null && Math.abs(w - own) < 5e-4 })),
   ];
   const dashes = [
     ...(dash === null ? [{ value: "", label: "Mixed", on: true }] : []),
+    { value: LAYER_CHOICE, label: "By layer", on: dash === LAYER_CHOICE },
     ...OUTLINE_DASHES.map((d) => ({ value: d.key, label: d.label, on: d.key === dash })),
   ];
   const weightBox = ppKit.selectBox(`data-fs-weight ${target} ${off}`, weights, "Outline weight");
   const dashBox = ppKit.selectBox(`data-fs-dash ${target} ${off}`, dashes, "Outline dash");
   // The dash gets its own row: three controls in the 140 px value column cut every label short.
-  return `${ppKit.row("Outline", `<div class="fs-line">${swatchHtml("line", target, color, "Outline color", off, common(strokes.map((stroke) => stroke.opacity ?? 1)))}${weightBox}</div>`)}${ppKit.row("Dash", dashBox)}`;
+  return `${ppKit.row("Outline", `<div class="fs-line">${swatchHtml("line", target, color, by("color") ? "Outline color: By layer" : "Outline color", `${off}${by("color") ? " data-fs-by-layer" : ""}`, common(strokes.map((stroke) => stroke.opacity ?? 1)))}${weightBox}</div>`)}${ppKit.row("Dash", dashBox)}`;
 }
 
 /** Both, as the Style section shows them. */
