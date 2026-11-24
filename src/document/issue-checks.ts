@@ -45,7 +45,7 @@ import { notesBackingBox } from "./print-notes.ts";
 import { panelAtDoor, panelOffCloset } from "./panel-at-door.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetsOf } from "./links/types.ts";
-import { backboneFeet, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
+import { backboneFeet, backboneOffNts, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
 import { closetNameIn } from "./closets.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
@@ -429,16 +429,25 @@ function copperBackbones(host: Host): SetWarning[] {
   // The job's closets, with their spots on the plans: the plan's copies carry none to measure from.
   const closets = closetsOf(host as never);
   const out: SetWarning[] = [];
+  const seen = new Set<string>();
   for (const line of plan.backbones) {
     // The owner's backbone too: a CAT 6 link of 685 ft cannot work, existing or not, and the Cable Schedule printed
     // it as CAT 6 at that length (blind test 3, Simon & Schuster bug 4). Its cable is fiber, or a switch stands between.
+    // Not the owner's backbone measured on a plan marked not to scale: its feet come from a guessed working scale and its
+    // cable is Plot's default, not his. EDC's Bellmawr design (cameras V3, 2.24.26: four NTS plans) draws no backbone and
+    // names no cable for the owner's IDF to MDF links, and four warnings asked about a link EDC never touches.
+    if (line.existing && backboneOffNts(host as never, line)) continue;
     const from = closets.find((closet) => closet.id === line.fromClosetId);
     const to = closets.find((closet) => closet.id === line.toClosetId);
-    if (!from || !to) continue;
+    if (!from || !to || seen.has(`${from.id}>${to.id}`)) continue;
     const copper = line.cables.map((item) => host.cableTypes!.find((type) => type.id === item.cableTypeId)).find((type) => type && /^A\d/i.test(type.code));
     if (!copper) continue;
     const feet = line.lengthFt ?? backboneFeet(host as never, from, to);
-    if (feet !== null && feet > UPLINK_COPPER_MAX_FT) out.push({ kind: "copperBackbone", from: from.name, to: to.name, code: copper.code, feet: Math.round(feet / 5) * 5, ...(line.existing ? { existing: true as const } : {}) });
+    if (feet === null || feet <= UPLINK_COPPER_MAX_FT) continue;
+    seen.add(`${from.id}>${to.id}`);
+    // Each closet by the name riser show gives it ("IDF 2, Burke Elementary School" where two buildings have an IDF 2),
+    // so the warning says where it is and its command finds the closet (Bellmawr, blind test 02 round 7).
+    out.push({ kind: "copperBackbone", from: closetNameIn(from, closets), to: closetNameIn(to, closets), code: copper.code, feet: Math.round(feet / 5) * 5, ...(line.existing ? { existing: true as const } : {}) });
   }
   return out;
 }
