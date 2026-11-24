@@ -67,7 +67,7 @@ function hide(): void {
   lastSpot = "";
   if (!leaving) return;
   leaving.classList.add("is-leaving");
-  const ms = Number.parseFloat(getComputedStyle(leaving).getPropertyValue("--motion-menu-exit")) || 0;
+  const ms = Number.parseFloat(getComputedStyle(leaving).getPropertyValue("--teb-out")) || 0;
   window.setTimeout(() => leaving.remove(), ms);
 }
 

@@ -378,13 +378,8 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
      neighbours open the gap, and the dropped item settles, in --motion-drag. */
   --motion-state: 150ms;
   --motion-drag: 200ms;
-  /* The suite's menu time: a menu or popover opens in 100ms sliding 8px from
-     the side it opens on, and closes in 80ms (SUITE-RULES "Motion"). */
-  --motion-menu: 100ms;
-  --motion-menu-exit: 80ms;
   --drag-lift-radius: 6px;
   --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
-  --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
   --dur-fast: 75ms;
   --dur-fade: 75ms;
   --dur-slow: 300ms;
@@ -415,8 +410,6 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
     --dur-window: 0ms;
     --motion-state: 0ms;
     --motion-drag: 0ms;
-    --motion-menu: 0ms;
-    --motion-menu-exit: 0ms;
     --slide: 0px;
   }
 }
