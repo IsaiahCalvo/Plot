@@ -591,7 +591,8 @@ function ownersAccessory(device: Device, part: TypicalPart, lead: TypicalPart | 
 
 /** A Nyquist phone on the plan (NQ-T1000, sold as LENSNQPHONB, or NQ-T1100), by its Model or its Typical's lead part. */
 function isNyquistPhone(host: SetScheduleHost, device: Device): boolean {
-  const phone = (product: SystemProduct): boolean => product.id === "nq-t1000" || product.id === "nq-t1100";
+  // The NQ-ZPMS-G2 gooseneck mic is the office's paging station too: EDC's OWNCS design draws it with no admin phone (job 08, p.7).
+  const phone = (product: SystemProduct): boolean => product.id === "nq-t1000" || product.id === "nq-t1100" || product.id === "nq-zpms-g2";
   if (productNamedIn(deviceField(device, "model"), phone)) return true;
   const typical = typicalOf(host, device);
   const lead = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1)) : undefined;
@@ -1403,16 +1404,23 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // 04, PAGING Bethany p3; KAL-694), as Lavallette's 2024 drawing lists the T1000 and no desk mic (hub job 131 note 9).
     const sites = nyquistHeads.length > 1;
     const phoneAt = new Set(host.devices.filter((d) => isWork(d) && isNyquistPhone(host, d)).map((d) => deviceSite(host, d)));
+    // An analog backup path (`closet backup`, a TPU250 on the wall) keeps the DDU250 as its own mic beside a placed phone:
+    // EDC's OWNCS design draws the NQ-T1000's place with a DDU250 on its own 10 ft lead to the backup relays (blind test
+    // set 2, job 08, Nyquist PA p.6 and p.7), as the RFP asks for "an analog microphone or equivalent independent failover path".
+    const backupClosets = new Set(wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => [...g.wall, ...(g.rack?.items ?? [])].some((box) => box.id === "TPU250")).map((g) => g.closet.key));
     for (const head of nyquistHeads) {
-      if (phoneAt.has(deviceSite(host, head))) continue;
+      const phoneHere = phoneAt.has(deviceSite(host, head));
+      const headCloset = homeClosetOf(host as never, head)?.closet.id;
+      const backup = headCloset !== undefined && backupClosets.has(headCloset) || (!sites && backupClosets.size > 0);
+      if (phoneHere && !backup) continue;
       const office = sites && deviceSite(host, head) ? `Office at ${deviceSite(host, head)}` : "Office";
       // The desk mic plugs into the NQ-P0100, which an all-IP job does not buy (Newmark, hub job 142 gap 1).
       // A head end on the owner's network with the job's IP speakers pages from its admin phones: Eastern Regional HS's
       // calculator buys no DDU250 (blind test set 2, job 05; paging-owner-gear.ts).
-      if (!/\bDDU ?250\b/i.test(typedWords) && !allIpPaging(host as never) && !nyquistOnOwnersNetwork(host as never, head)) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, `${office}, with ${head.name}`, head.id, "Paging");
+      if (!/\bDDU ?250\b/i.test(typedWords) && (backup || (!allIpPaging(host as never) && !nyquistOnOwnersNetwork(host as never, head)))) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, backup ? `${office}, the analog backup mic, with ${head.name}` : `${office}, with ${head.name}`, head.id, "Paging");
       // With or without call-in stations: Linwood (hub job 112) and Rumson (job 145 gap 6), both head end swaps on existing
       // wiring with no stations, buy the admin phone too.
-      if (!/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, stations.length > 0 ? `${office}, answers the call-in stations` : `${office}, pages and answers calls`, head.id, "Paging");
+      if (!phoneHere && !/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, stations.length > 0 ? `${office}, answers the call-in stations` : `${office}, pages and answers calls`, head.id, "Paging");
     }
     // Each amplifier closet takes its own admin phone and 1500 VA UPS, as the head end's closet does: Eastern Regional HS's
     // calculator buys five NQ-T1100 and five LENSUPS1500 for five amplifier closets (blind test set 2, job 05). A UPS he

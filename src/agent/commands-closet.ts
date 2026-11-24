@@ -19,6 +19,10 @@ import { parsePair } from "./refs.ts";
 import { pictureOf } from "./commands-attachment.ts";
 import { wallPhotoOf } from "../document/wall-fields/wall-photo.ts";
 import { backboneChangeWords, backboneRuleWords } from "../document/backbone-rule.ts";
+import { pagingBackupKit } from "../document/systems/paging-backup.ts";
+import { addBoxActions } from "../document/wall-fields/gear-add.ts";
+import { closetBoxes } from "../document/wall-fields/gear-actions.ts";
+import { gearOfCloset } from "./commands-gear.ts";
 
 /**
  * Closets (MDF, IDF 2): the rooms a job's cables run home to. Named the way
@@ -370,12 +374,41 @@ export const CLOSET_COMMANDS: Command[] = [
     }),
   },
   {
+    name: "closet backup",
+    usage: "plot closet backup <job> <closet>",
+    summary: "Hang an analog paging backup path in the closet, for a job whose RFP asks for an analog mic or an independent failover path (EDC's OWNCS set): Bogen TPU250 backup amplifiers, one for each line voltage on the job's zones and one more for each 200 W past that; an Altronix RB1224 transfer relay for each zone; an AL600ULACMCB 24 V supply; two RBSNTTL push-to-talk relays and a BC100 box; and a Bogen VAR1 with its PRS40C supply when a zone is the gym. Boxes already there count, so a second run adds only what is missing. The DDU250 backup mic then stays on the parts list beside a placed Nyquist phone. Undo takes it all back.",
+    run: (ctx, args) => {
+      const ref = arg(args, 1, 'the closet, like MDF or "IDF 1"');
+      const plan = read(ctx, args, (document) => backupActions(document, args.positional[0]!, ref));
+      const backup = plan.kit.map((line) => ({ box: line.id, qty: line.qty, why: line.why }));
+      if (plan.actions.length === 0) return { changed: false, backup, message: `${ref} already holds the whole backup set.` };
+      return { ...write(ctx, args, (document) => backupActions(document, args.positional[0]!, ref).actions, "Add the paging backup"), backup };
+    },
+  },
+  {
     name: "sheet building",
     usage: 'plot sheet building <job> <sheet> --building "Gym"',
     summary: "Name the building a plan Sheet shows, on a campus job. Blank for a one-building job. One site Sheet (an aerial) that holds several buildings stays blank: give each closet its own building with `closet edit --building`.",
     run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuilding", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, building: flag(args, "building") ?? "" }]),
   },
 ];
+
+/** The backup set the job's zones take (paging-backup.ts), and the boxes to add for what the closet does not hold yet. */
+function backupActions(document: PlotDocument, job: string, ref: string): { kit: ReturnType<typeof pagingBackupKit>; actions: PlotAction[] } {
+  const kit = pagingBackupKit(document as never, job);
+  if (kit.length === 0) throw new ArgsError("No speaker in this job is on a 70 V or 25 V zone, so there is no zone to back up. Give speakers a --zone first.");
+  let doc = document;
+  const actions: PlotAction[] = [];
+  for (const line of kit) {
+    const have = closetBoxes(gearOfCloset(doc, ref)).filter((row) => !row.hidden && row.item.id === line.id).length;
+    for (let n = have; n < line.qty; n += 1) {
+      const step = addBoxActions(doc, gearOfCloset(doc, ref), line.id, undefined, "cli");
+      actions.push(...step);
+      doc = step.reduce((d, action) => applyAction({ document: d, action }), doc);
+    }
+  }
+  return { kit, actions };
+}
 
 /**
  * `device set --closet IDF 1|none|floor`: the Device's own closet, over the floor rule; none runs

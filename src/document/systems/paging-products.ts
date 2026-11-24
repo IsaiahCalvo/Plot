@@ -24,6 +24,10 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   // Amity's paging quote (2025-05-27) sells LENSNQPHONB, "NQ-T1000 Nyquist VoIP Phone - LCD Display". Bogen's NQ-T1000 sheet
   // (750-00028A): 802.3af Class 2, 1.8 to 2.3 W, LAN and PC RJ45 ports, desk or wall. The budget is Class 2's 6.49 W.
   { id: "nq-t1000", system: "paging", maker: "Bogen", model: "NQ-T1000", edcPart: "LENSNQPHONB", aliases: ["LENSNQPHONB"], description: "Nyquist VoIP Staff Phone, LCD Display", poeW: 6.49, source: "Bogen NQ-T1000 spec sheet 750-00028A; Amity paging quote 2025-05-27" },
+  // Bogen's NQ-ZPMS-G2 information sheet (bogen.com, 2026-01): "Zone Paging Microphone Station", a flexible gooseneck mic, 116
+  // programmable keys, a desk stand at 40 or 50 degrees, "PoE or PoE+". EDC's OWNCS design puts one in the main office (blind test
+  // set 2, job 08, Nyquist PA p.7, M-1-02). Bogen gives no class, so Plot budgets PoE+.
+  { id: "nq-zpms-g2", system: "paging", maker: "Bogen", model: "NQ-ZPMS-G2", aliases: ["NQ-ZPMS"], description: "Nyquist Zone Paging Microphone Station, Gooseneck Mic", poeW: 30, estimate: "NQ-ZPMS-G2 runs on PoE or PoE+ and Bogen prints no class: Plot budgets PoE+, 30 W at the switch", source: "Bogen NQ-ZPMS-G2 information sheet (2026-01); OWNCS Nyquist PA p.7" },
   { id: "nq-p0100", system: "paging", maker: "Bogen", model: "NQ-P0100", description: "Nyquist 4-Channel Matrix Mixer Preamp", source: "paging-design.md 4a" },
   { id: "nq-a4060", system: "paging", maker: "Bogen", model: "NQ-A4060-G2", description: "Nyquist Amplifier, 2 x 120 W at 70 V (Bridged)", rating: 120, channels: 2, unbridged: 4, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
   { id: "nq-a4120", system: "paging", maker: "Bogen", model: "NQ-A4120-G2", description: "Nyquist Amplifier, 2 x 240 W at 70 V (Bridged)", rating: 240, channels: 2, unbridged: 4, source: "Bogen NQ-A G2 spec sheet 740-00153C" },

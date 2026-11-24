@@ -29,3 +29,22 @@ export function withDroppedSpeakerModel<T extends Host>(before: Pick<Host, "devi
   });
   return changed ? { ...after, devices } : after;
 }
+
+/**
+ * The library speaker a new SPK takes for its room, as EDC draws it (blind test 2 job 08, OWNCS Rev G):
+ * - A lay-in grid ceiling (its Ceiling type reads grid, 2x2, lay-in, drop, ACT or acoustic) takes V20, Bogen's
+ *   CSD2X2VRU 2x2 drop-in with volume control: OWNCS's 79 ceiling speakers, and EDC's LENS tool sells the same 2x2
+ *   (LENSSPKR10, LENSSPKR11).
+ * - A stair (its Location says stair) takes V22, the MB8TSLVR angled metal wall speaker: OWNCS's 6 stair speakers,
+ *   the LENS tool's LENSSPKR8 "EDC Preferred Speaker".
+ * A blank or hard ceiling keeps the Block's V11 and EDC's LENSSPKR2 (NWR7, Amity). Null keeps the Block's Typical.
+ */
+export function speakerRoomCode(block: { readonly id: string; readonly defaultTypicalId?: string }, typicals: readonly Typical[], location: string, ceiling: string): string | null {
+  if (block.id !== SPEAKER_BLOCK) return null;
+  const id = block.defaultTypicalId;
+  const own = id === SPEAKER_TYPICAL || typicals.some((t) => t.id === id && t.library?.id === SPEAKER_TYPICAL);
+  if (!own) return null;
+  if (/\bstair/i.test(location)) return "V22";
+  if (/\b(grid|2\s*x\s*2|2'\s*x\s*2'|lay-?in|drop|act|acoustic)\b/i.test(ceiling)) return "V20";
+  return null;
+}
