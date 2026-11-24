@@ -499,13 +499,22 @@ function mercuryBusPins(busBoards: readonly PlacedBoard[], pims: readonly JobDoo
   return out;
 }
 
-/** Plot's own bus places with his pinned gateways added, each bus numbered in the gateways' route order. */
+/**
+ * Plot's own bus places with his pinned gateways added, each bus numbered in the gateways' route order. A gateway he
+ * did not pin follows the last one he pinned before it on the same controller: a linear bus split at one gateway takes
+ * the gateways farther out with it (East Rockaway HS, blind test 3 job 02 round 2: GW-1-04 moved to Reader 2 left
+ * GW-1-05, past it on the same home run, on Reader 1, chained 755 ft back). Pin a gateway to Reader 1 to keep it there.
+ */
 function withBusPins(plot: Map<JobDoor, { board: PlacedBoard; port: number; place: number }>, order: readonly JobDoor[], pins: ReadonlyMap<JobDoor, { board: PlacedBoard; port: number }>): Map<JobDoor, { board: PlacedBoard; port: number; place: number }> {
   if (pins.size === 0) return plot;
   const out = new Map<JobDoor, { board: PlacedBoard; port: number; place: number }>();
   const count = new Map<string, number>();
+  const lead = new Map<string, { board: PlacedBoard; port: number }>();
   for (const door of order) {
-    const at = pins.get(door) ?? plot.get(door);
+    const pin = pins.get(door);
+    if (pin) lead.set(pin.board.position, pin);
+    const own = plot.get(door);
+    const at = pin ?? (own ? lead.get(own.board.position) ?? own : undefined);
     if (!at) continue;
     const bus = `${at.board.position}|${at.port}`;
     const place = (count.get(bus) ?? 0) + 1;
@@ -742,7 +751,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
       if (at) landings[i] = { ...landings[i]!, boardPower: at };
     }
   }
-  const pinSig = landings.filter((l) => l.pinned).map((l) => `${l.door.id}@${l.board?.position}${l.port}`).join(",");
+  // A gateway pinned to a reader port marks that port as a bus, not the gateway: two panels alike with a bus on each
+  // reader port share one Panel Type (East Rockaway, blind test 3 job 02 round 2: ACP-1-01 and ACP-2-01 printed H01 and H02).
+  const pinSig = [...new Set(landings.filter((l) => l.pinned).map((l) => `${l.pimBus !== undefined ? "bus" : l.door.id}@${l.board?.position}${l.port}`))].join(",");
   // With his picks, list the doors by board and port, so the Termination Schedule reads in port order.
   const rank = (l: Landing): number => (l.board ? boards.indexOf(l.board) * 100 + l.port : 1e6);
   if (pinSig) landings.sort((a, b) => rank(a) - rank(b));

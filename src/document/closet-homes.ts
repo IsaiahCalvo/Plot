@@ -209,7 +209,7 @@ function wordsName(raw: Pick<LinkCloset, "name" | "room">, label: string | undef
 }
 
 /** Where a room closet shows on this Sheet: its tag, else the end of a home run that names it (Viewport inches). */
-function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet): { xIn: number; yIn: number; tag?: true } | null {
+export function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet): { xIn: number; yIn: number; tag?: true } | null {
   if (!raw || (raw.kind && raw.kind !== "room")) return null;
   const spot = closetSpotOn(raw, sheet.id);
   if (spot) {

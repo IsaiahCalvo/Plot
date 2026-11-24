@@ -1,4 +1,6 @@
-import type { Device } from "./device.ts";
+import { deviceField, type Device } from "./device.ts";
+import { closetPointOnSheet } from "./closet-homes.ts";
+import { isPanelDevice } from "./panel-layout/doors.ts";
 import type { PlotDocument } from "./model.ts";
 import { panelJob } from "./panel-layout/index.ts";
 import { gatewayForLine, gatewayProductOf, isGatewaySpec, isStandaloneLock, lockLineOf, MERCURY_GATEWAYS, VERKADA_GATEWAYS, VERKADA_WIRELESS_LOCKS, type GatewayProduct } from "./panel-layout/wireless.ts";
@@ -21,7 +23,17 @@ import { deviceTypical } from "./view-cone-resolve.ts";
  * The spot is a start: move each gateway to a corridor wall near it, inside its circle.
  */
 
-export type PlannedGateway = { readonly sheet: string; readonly sheetId: string; readonly at: { readonly xIn: number; readonly yIn: number }; readonly model: string; readonly typical: string; readonly locks: readonly string[] };
+export type PlannedGateway = {
+  readonly sheet: string;
+  readonly sheetId: string;
+  readonly at: { readonly xIn: number; readonly yIn: number };
+  readonly model: string;
+  readonly typical: string;
+  readonly locks: readonly string[];
+  /** The nearest closet shown on its plan, and the panel there that serves it: blank when the plan shows none. */
+  readonly closet?: string;
+  readonly panel?: string;
+};
 export type GatewayPlan = { readonly placed: readonly PlannedGateway[]; readonly notes: readonly string[]; readonly panels: readonly string[] };
 
 type Spot = { readonly device: Device; readonly x: number; readonly y: number };
@@ -35,7 +47,18 @@ function gatewayTypical(doc: PlotDocument, product: GatewayProduct): string {
   return own ? typicalCode(own) : `library:${product.type}`;
 }
 
-/** Groups of locks, each inside one gateway's reach of a middle spot and no bigger than its lock count. */
+/**
+ * The group's lock nearest all the others: a door on the corridor the locks share. EDC hangs each gateway above the
+ * corridor ceiling near its locks (East Rockaway HS-MS scope: "Mount GWE hubs above accessible ceilings ... within the
+ * planned 30-foot building range of their assigned locks"; Hillsdale GGW: each PIM400 at the corridor label beside its
+ * star), never in the middle of the rooms the locks ring (blind test 3 job 02 round 2, gap 2: B01 18.81,5.77).
+ */
+function nearDoors(members: readonly Spot[]): Spot {
+  const sum = (m: Spot) => members.reduce((total, other) => total + Math.hypot(m.x - other.x, m.y - other.y), 0);
+  return members.reduce((best, m) => (sum(m) < sum(best) ? m : best), members[0]!);
+}
+
+/** Groups of locks, each inside one gateway's reach of a spot by its doors and no bigger than its lock count. */
 function groups(spots: Spot[], reachIn: number, most: number): { center: { x: number; y: number }; members: Spot[] }[] {
   const out: { center: { x: number; y: number }; members: Spot[] }[] = [];
   let left = [...spots];
@@ -49,15 +72,15 @@ function groups(spots: Spot[], reachIn: number, most: number): { center: { x: nu
         seed = c;
       }
     }
-    const mid = { x: best.reduce((s, m) => s + m.x, 0) / best.length, y: best.reduce((s, m) => s + m.y, 0) / best.length };
-    const center = best.every((m) => Math.hypot(m.x - mid.x, m.y - mid.y) <= reachIn) ? mid : { x: seed.x, y: seed.y };
+    const door = nearDoors(best);
+    const center = best.every((m) => Math.hypot(m.x - door.x, m.y - door.y) <= reachIn) ? { x: door.x, y: door.y } : { x: seed.x, y: seed.y };
     out.push({ center, members: best });
     left = left.filter((s) => !best.includes(s));
   }
   return out;
 }
 
-export function planGateways(doc: PlotDocument, onlySheet?: Sheet): GatewayPlan {
+export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { readonly most?: number } = {}): GatewayPlan {
   const placed: PlannedGateway[] = [];
   const notes: string[] = [];
   const sheets = onlySheet ? [onlySheet] : allSheets(doc);
@@ -93,12 +116,57 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet): GatewayPlan 
     }
     for (const [product, spots] of byLine) {
       const typical = gatewayTypical(doc, product);
-      for (const group of groups(spots, product.reachFt! * perFt, product.locks!)) {
-        placed.push({ sheet: drawingNumber(sheet.id), sheetId: sheet.id, at: { xIn: round(group.center.x), yIn: round(group.center.y - 0.3) }, model: product.name, typical, locks: group.members.map((m) => m.device.name) });
+      const most = opts.most && opts.most > 0 ? Math.min(opts.most, product.locks!) : product.locks!;
+      for (const group of groups(spots, product.reachFt! * perFt, most)) {
+        const at = { xIn: round(group.center.x), yIn: round(group.center.y - 0.3) };
+        const home = servedFrom(doc, sheet, at);
+        placed.push({ sheet: drawingNumber(sheet.id), sheetId: sheet.id, at, model: product.name, typical, locks: group.members.map((m) => m.device.name), ...home });
+        // At the maker's most, a door added later has no room (gap 2: one B02 PIM took 16 locks).
+        if (group.members.length >= product.locks! && !opts.most) notes.push(`${drawingNumber(sheet.id)} ${at.xIn},${at.yIn}: this ${product.model} takes ${group.members.length} locks, the most it serves (${product.source}), with no room for a door added later. EDC loads about 4 a PIM (Hillsdale GGW: 71 wireless doors on 19 PIM400s). Run again with --locks 8 to split it.`);
       }
     }
   }
+  notes.push(...closetsWithNoPanel(doc, placed));
   return { placed, notes, panels: panelRoom(doc, placed.length) };
+}
+
+/** The job's closets shown on a plan, with where. */
+function closetsOn(doc: PlotDocument, sheet: Sheet): { name: string; x: number; y: number }[] {
+  return (doc.closets ?? []).flatMap((closet) => {
+    const p = closetPointOnSheet(closet as never, sheet);
+    return p ? [{ name: closet.name, x: p.xIn, y: p.yIn }] : [];
+  });
+}
+
+/** The panel (ACP) a closet holds: one whose Location names it, else the one placed nearest its tag. */
+function panelIn(doc: PlotDocument, sheet: Sheet, closet: { name: string; x: number; y: number }): Device | null {
+  const panels = doc.devices.filter((device) => isPanelDevice(doc.stencil, device));
+  const named = panels.find((device) => deviceField(device, "location").trim().toUpperCase() === closet.name.trim().toUpperCase());
+  if (named) return named;
+  const near = panels.flatMap((device) => (device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? [{ device, d: Math.hypot(device.placement.xIn - closet.x, device.placement.yIn - closet.y) }] : [])).sort((a, b) => a.d - b.d)[0];
+  return near && near.d <= 1 ? near.device : null;
+}
+
+/**
+ * The nearest closet on the gateway's plan and its panel: EDC homes each closet's gateways on that closet's controller
+ * (East Rockaway HS-MS scope: "Gateway and controller cabling shall originate in the assigned network closet ... no
+ * common MDF home-run"; five AC12s, one in each serving closet).
+ */
+function servedFrom(doc: PlotDocument, sheet: Sheet, at: { xIn: number; yIn: number }): { closet?: string; panel?: string } {
+  const near = closetsOn(doc, sheet).sort((a, b) => Math.hypot(a.x - at.xIn, a.y - at.yIn) - Math.hypot(b.x - at.xIn, b.y - at.yIn))[0];
+  if (!near) return {};
+  const panel = panelIn(doc, sheet, near);
+  return { closet: near.name, ...(panel ? { panel: panel.name } : {}) };
+}
+
+/** Closets that serve gateways and hold no panel: each wants its own, as EDC puts one in every serving closet. */
+function closetsWithNoPanel(doc: PlotDocument, placed: readonly PlannedGateway[]): string[] {
+  const bare = new Map<string, PlannedGateway[]>();
+  for (const one of placed) if (one.closet && !one.panel) bare.set(one.closet, [...(bare.get(one.closet) ?? []), one]);
+  return [...bare].map(([closet, list]) => {
+    const locks = list.reduce((sum, one) => sum + one.locks.length, 0);
+    return `${closet} is the nearest closet to ${count(list.length, "gateway")} (${count(locks, "lock")}) and has no panel. Put an ACP in ${closet} (plot device add <job> --block ACP --sheet ${list[0]!.sheet} --location ${closet} ...), so its gateways run a short bus from there. EDC puts a controller in each closet that serves locks (East Rockaway: five AC12s in five closets).`;
+  });
 }
 
 /** What the panels take: a Verkada controller 4 gateways and 16 locks, a Mercury reader port 8 gateways. */
