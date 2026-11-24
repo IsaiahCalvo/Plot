@@ -381,6 +381,8 @@ function wallsNotSurveyed(host: Host): SetWarning[] {
   for (const entry of wallFieldPlan(walls).entries) {
     // A wall he traced from its photo is drawn to scale (KAL-499): nothing to remind him of.
     if (entry.kind !== "existing" || entry.photo) continue;
+    // A closet whose gear all rides in the owner's rack has no wall to survey (wall-fields/columns.ts ownersRackOnly).
+    if (entry.gear.closet.setting.wall !== "existing") continue;
     const key = entry.gear.closet.key;
     const sheet = sheets.find((one) => isInSet(one) && wallClosetKeysOnSheet(walls, one).includes(key));
     // A page he keeps as a draft goes to no customer: nothing to remind him of.

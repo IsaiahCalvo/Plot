@@ -17,7 +17,7 @@ export function groupRows(plan: PagingPlan | undefined, zones: readonly Zone[]):
     // The speakers are the zones' rows already: a group row holds none, so nothing counts them twice.
     return {
       deviceIds: [],
-      cells: ["", group.name, "Zone group", `Zones ${[...new Set(named)].join(", ")}`, "", String(speakers.size), "", "", "", "", "", "", "Yes"],
+      cells: ["", group.name, "Zone group", `Zones ${[...new Set(named)].join(", ")}`, "", String(speakers.size), "", "", "", "", "", "", "", "Yes"],
     };
   });
 }
