@@ -3,6 +3,7 @@ import path from "node:path";
 import { ArgsError } from "./args.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { parseCableText } from "../document/device-links.ts";
+import { onDemandMissing, withCablesNamed } from "../document/cable-types.ts";
 import { setWarnings, setWarningText } from "../document/issue-checks.ts";
 import { isTypicalKind, nextTypicalNumber, TYPICAL_KIND_INFO, TYPICAL_KINDS, typicalCode, type Typical, type TypicalPart } from "../document/typicals.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
@@ -286,7 +287,7 @@ function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   if (Object.keys(operation).length) patch.operation = operation;
   if (args.flags.has("note")) patch.notes = args.flags.get("note");
   if (flag(args, "cable-rule") !== undefined) patch.cableLabelRule = flag(args, "cable-rule");
-  if (flag(args, "default-cable") !== undefined) patch.defaultCable = parseCableText(flag(args, "default-cable")!, document.cableTypes);
+  if (flag(args, "default-cable") !== undefined) patch.defaultCable = parseCableText(flag(args, "default-cable")!, withCablesNamed(document.cableTypes, flag(args, "default-cable")!));
   if (flag(args, "pin") !== undefined) patch.pinned = flag(args, "pin") !== "false";
   if (flag(args, "patch") !== undefined) Object.assign(patch, readJson(flag(args, "patch")!, "The patch"));
   return patch as TypicalPatch;
@@ -451,7 +452,7 @@ export const TYPICAL_COMMANDS: Command[] = [
       const step = write(ctx, args, (doc) => {
         const patch: TypicalPatch = { ...(wiring ? { parts: carriedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null }, ...wordsFromWiring(wiring, doc) } : {}), ...patchFrom(args, doc) };
         const family = flag(args, "family") ?? wiringFamily(kind, wiring) ?? TYPICAL_KIND_INFO[kind].families[0]!;
-        const steps: PlotAction[] = [{ type: "addTypical", kind, family, id, patch }];
+        const steps: PlotAction[] = [...onDemandMissing(doc.cableTypes, flag(args, "default-cable") ?? "").map((cableType): PlotAction => ({ type: "addCableType", cableType })), { type: "addTypical", kind, family, id, patch }];
         // Keep the wiring's own code (A10) when it is in this family and free in the job; else say it was renumbered.
         const own = /^([A-Z])(\d+)$/.exec(wiring?.code ?? "");
         if (own && own[1] === family && Number(own[2]) > 0) {
@@ -477,7 +478,9 @@ export const TYPICAL_COMMANDS: Command[] = [
         const patch = patchFrom(args, doc);
         if (patch.parts !== undefined && (!Array.isArray(patch.parts) || patch.parts.some((row) => typeof row !== "object" || row === null || Array.isArray(row))))
           throw new Error('In --patch, each parts row is an object: {"key":1,"maker":"Verkada","description":"Outdoor Dome Camera","partNumber":"CD53-E","byOthers":false}. A row with a key changes that row; give only the fields that change.');
-        return [{ type: "editTypical", typicalId: typical.id, patch: patch.parts ? { ...patch, parts: partsByKey(typical.parts, patch.parts, (flag(args, "replace-parts") ?? "false") !== "false") } : patch }];
+        // A default cable the job takes only when used (A8) joins its Cable Types first.
+        const joins: PlotAction[] = onDemandMissing(doc.cableTypes, flag(args, "default-cable") ?? "").map((cableType) => ({ type: "addCableType", cableType }));
+        return [...joins, { type: "editTypical", typicalId: typical.id, patch: patch.parts ? { ...patch, parts: partsByKey(typical.parts, patch.parts, (flag(args, "replace-parts") ?? "false") !== "false") } : patch }];
       }),
   },
   {

@@ -67,18 +67,7 @@ const MJBOX_ROW = { description: "Mini Junction Box Mount", maker: "Verkada", pa
 const HPEND_ROW = { description: "Four-Camera Multisensor Pendant Cap Mount", maker: "Verkada", partNumber: "ACC-MNT-HPEND-1" };
 // VMP's I-beam adapter for a 1.5 in NPT pendant pipe; Rocket arena's design buys one per pendant CH63-E (hub job 146 gap 7).
 const IBEAM_ROW = { description: "I-Beam Adapter, 1.5 in NPT", maker: "Video Mount Products", partNumber: "IBA1" };
-/**
- * The pole multisensors and PTZ drawn on Columbia O2 (R17, S1, R21, R25) draw the surge protector and the NEMA box but
- * O2's key list names neither, so they bought none while their note asks for both (blind test set 2, job 06 bug 2).
- * They buy what N12 and Q3 buy: the Ditek in the pole box, the box by others. An 802.3bt camera (CH63-E and CP63-E,
- * Type 3; CH52-E with IR on) takes the DTK-MRJPOES, rated for 802.3bt Type 3 and 4 (DITEK DTK-MRJPOES data sheet); the
- * DTK-MRJPOE is rated 802.3af and 802.3at only (DITEK DTK-MRJPOE spec sheet), enough for the CY63-E. R21 (the CY63-E)
- * keeps its four rows for now: a test pins them (rebuild-gaps-74 gap 3), so its Ditek waits on the owner.
- */
-const SURGE_BT_ROW = { description: "PoE Surge Protector, 802.3bt", maker: "Ditek", partNumber: "DTK-MRJPOES" };
-const POLE_BOX_ROW = { description: "Weatherproof Junction Box, NEMA 4X", maker: "", partNumber: "", byOthers: true };
-type ExtraRow = { readonly description: string; readonly maker: string; readonly partNumber: string; readonly byOthers?: boolean };
-const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: ExtraRow | readonly ExtraRow[]; readonly noDitek?: true; readonly boxIs?: typeof SJBOX_ROW; readonly anyBoxIs?: typeof SJBOX_ROW }>> = {
+const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW | readonly (typeof SJBOX_ROW)[]; readonly noDitek?: true; readonly boxIs?: typeof SJBOX_ROW; readonly anyBoxIs?: typeof SJBOX_ROW }>> = {
   Q1: { add: SJBOX_ROW, noDitek: true },
   Q4: { add: SJBOX_ROW, noDitek: true },
   Q5: { add: SJBOX_ROW, noDitek: true },
@@ -106,9 +95,6 @@ const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: ExtraRow | readon
   R5: { add: HPEND_ROW },
   R26: { add: [HPEND_ROW, IBEAM_ROW] },
   P8: { add: { description: "Angle Mount", maker: "Verkada", partNumber: "ACC-MNT-ANGLE-1" } },
-  R17: { add: [SURGE_BT_ROW, POLE_BOX_ROW] },
-  S1: { add: [SURGE_BT_ROW, POLE_BOX_ROW] },
-  R25: { add: [SURGE_BT_ROW, POLE_BOX_ROW] },
   // The generic bullet buys no Ditek, as EDC's Verkada bullets (Q1).
   Q14: { noDitek: true },
 };
@@ -125,7 +111,7 @@ function withEdcMounts(code: string, parts: Typical["parts"]): Typical["parts"] 
   });
   for (const add of rule.add ? [rule.add].flat() : []) {
     // A row with no part number (a drop pipe cut on site) is the same row only by its words.
-    if (!rows.some((row) => (add.partNumber ? row.partNumber === add.partNumber : row.description === add.description))) rows = [...rows, { key: Math.max(0, ...rows.map((row) => row.key)) + 1, ...add, byOthers: add.byOthers === true }];
+    if (!rows.some((row) => (add.partNumber ? row.partNumber === add.partNumber : row.description === add.description))) rows = [...rows, { key: Math.max(0, ...rows.map((row) => row.key)) + 1, ...add, byOthers: false }];
   }
   return rows;
 }
