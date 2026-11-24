@@ -1,4 +1,5 @@
 import { chainNoun } from "./device-chain.ts";
+import { buysSecurityRelay } from "../security-relay-printed.ts";
 import { BELL_CONTROLLER_WORDS, isBellController } from "../systems/bell-controller.ts";
 import { deviceSite } from "../closet-homes.ts";
 import { rs485Links } from "../riser/riser-rs485.ts";
@@ -791,7 +792,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     return !/\bconduit\b/i.test(words) && !/(^|[^-\w])flush\b/i.test(words);
   };
   const extras = [
-    { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => typicalOf(host, device)?.kind === "door" && !keys(device, /^ACC-IOX/i) && !doorHasNoLock(device)) },
+    // The detail draws the same relay in the door's box (security-relay-printed.ts), so it and this row agree.
+    { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => buysSecurityRelay(host as never, device)) },
     { part: "ACC-INT-HOOD-1", words: "TD53/TD63 Rain Hood", users: talk.filter((device) => /^TD[56]3\b/.test(intercomOf(device)!) && weather(device) && !keys(device, /^ACC-INT-HOOD/i)) },
     // The TD33's angle mount, one each, on the mullion beside the door (Pinelands, hub job 161 gap 3; Paterson 164 gap 4:
     // EDC's calcs buy one per TD33). Verkada sells it as ACC-INT-ANGLE-4, "TD33 Angle Mount".
