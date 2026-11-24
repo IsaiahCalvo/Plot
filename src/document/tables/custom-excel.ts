@@ -4,6 +4,7 @@ import type { ScheduleClashChoice } from "../schedule.ts";
 import { cleanHeaders, columnsOf, nextColumnKey, type CustomCell, type CustomTableAction } from "./custom-actions.ts";
 import { customCopyKey, type CustomColumn, type CustomTable } from "./custom.ts";
 import { TableClashError, type TableClash, type TableImportReport } from "./excel.ts";
+import { normalizeMerges, type CellMerge } from "./custom-merges.ts";
 
 /**
  * Paste and Excel for a custom table (BUILD-PLAN slice 17). A paste lands
@@ -92,19 +93,34 @@ export function planCustomImport(input: {
   rows: readonly (readonly string[])[];
   copy?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   resolutions?: readonly { readonly tag: string; readonly field: string; readonly choice: ScheduleClashChoice }[];
+  /** The workbook's merged blocks, by row in `rows` and column in the file. */
+  merges?: readonly CellMerge[];
 }): CustomImportPlan {
   const { table } = input;
   const headerAt = input.rows.findIndex((row) => row.some((cell) => cell.trim()));
   if (headerAt < 0) throw new Error("The file has no rows. Keep the header row the export wrote.");
   const header = input.rows[headerAt]!;
-  const lines0 = input.rows.slice(headerAt + 1).filter((line) => line.some((cell) => cell.trim()));
+  // A blank row a merged block covers stays, so the block keeps its rows.
+  const inBlock = (at: number): boolean => (input.merges ?? []).some((merge) => at >= merge.row && at < merge.row + merge.rows);
+  const kept = input.rows.map((line, at) => at > headerAt && (line.some((cell) => cell.trim()) || inBlock(at)));
+  const lineOf = new Map(kept.flatMap((on, at) => (on ? [at] : [])).map((at, index) => [at, index]));
+  const lines0 = input.rows.filter((_, at) => kept[at]);
+  /** The file's blocks on the table's rows and columns; `place` gives a file column's table column, or -1. */
+  const blocksOn = (place: (col: number) => number): CellMerge[] =>
+    (input.merges ?? []).flatMap((merge): CellMerge[] => {
+      const row = lineOf.get(merge.row);
+      const cols = Array.from({ length: merge.cols }, (_, at) => place(merge.col + at));
+      if (row === undefined || cols.some((col, at) => col < 0 || (at > 0 && col !== cols[at - 1]! + 1))) return [];
+      return [{ row, col: cols[0]!, rows: merge.rows, cols: merge.cols }];
+    });
   // An empty table takes the file's columns and rows as they are, as a paste with headers does.
   if (table.rows.length === 0) {
     const columns = columnsOf(header);
     const rows = lines0.map((line) => columns.map((_, at) => (line[at] ?? "").trim()));
     const cells = rows.reduce((sum, row) => sum + row.filter(Boolean).length, 0);
     const report: TableImportReport = { changed: rows.map((_, index) => customCopyKey(index)), cells, kept: 0, notImported: [] };
-    return { action: { type: "editCustomTable", table: table.id, columns, rows, what: `Import ${plural(rows.length, "row")} into ${table.title}` }, report };
+    const merges = normalizeMerges(blocksOn((col) => (col < columns.length ? col : -1)), rows.length, columns.length);
+    return { action: { type: "editCustomTable", table: table.id, columns, rows, ...(merges.length ? { merges } : {}), what: `Import ${plural(rows.length, "row")} into ${table.title}` }, report };
   }
   const columns = [...table.columns];
   const mapped = header.map((cell) => {
@@ -114,7 +130,7 @@ export function planCustomImport(input: {
     columns.push({ key: nextColumnKey(columns), header: cell.replace(/\s+/g, " ").trim(), weight: 1 });
     return columns.length - 1;
   });
-  const lines = input.rows.slice(headerAt + 1).filter((line) => line.some((cell) => cell.trim()));
+  const lines = lines0;
   const rows = table.rows.map((row) => columns.map((_, at) => row[at] ?? ""));
   const clashes: TableClash[] = [];
   const changed = new Set<string>();
@@ -145,7 +161,11 @@ export function planCustomImport(input: {
   });
   if (clashes.length > 0) throw new TableClashError(clashes);
   const report: TableImportReport = { changed: [...changed], cells, kept: 0, notImported: [] };
-  if (cells === 0 && columns.length === table.columns.length) return { action: null, report };
-  const what = `Import ${plural(cells, "cell")} into ${table.title}`;
-  return { action: { type: "editCustomTable", table: table.id, ...(columns.length > table.columns.length ? { columns } : {}), rows, what }, report };
+  // A block merged in Excel comes in where it sits on no merge of the table's own; Unmerge in Plot takes one apart.
+  const before = table.merges ?? [];
+  const merges = normalizeMerges([...before, ...blocksOn((col) => mapped[col] ?? -1)], rows.length, columns.length);
+  const merged = merges.length !== before.length;
+  if (cells === 0 && columns.length === table.columns.length && !merged) return { action: null, report };
+  const what = cells === 0 && merged ? `Import merged cells into ${table.title}` : `Import ${plural(cells, "cell")} into ${table.title}`;
+  return { action: { type: "editCustomTable", table: table.id, ...(columns.length > table.columns.length ? { columns } : {}), rows, ...(merged ? { merges } : {}), what }, report };
 }

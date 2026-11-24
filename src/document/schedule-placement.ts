@@ -1,3 +1,4 @@
+import { mergesForColumns } from "./tables/custom-merges.ts";
 import type { SetTable } from "./set-schedules/table.ts";
 
 /**
@@ -164,7 +165,8 @@ export function applyTableView(table: SetTable, view: TableView | undefined): Se
   const keys = table.columns.map((column) => column.key);
   const shown = printColumnsOf(keys, view).filter((item) => item.printed).map((item) => keys.indexOf(item.key));
   const idx = shown.length > 0 ? shown : keys.map((_key, index) => index);
-  const sortAt = view.sort ? keys.indexOf(view.sort.col) : -1;
+  // Merged cells hold their rows in place, as Excel will not sort across a merge: the table prints in its own order.
+  const sortAt = view.sort && !table.merges?.length ? keys.indexOf(view.sort.col) : -1;
   const sign = view.sort?.dir === "desc" ? -1 : 1;
   const same = sortAt < 0 && idx.length === keys.length && idx.every((at, index) => at === index);
   if (same) return table;
@@ -177,9 +179,11 @@ export function applyTableView(table: SetTable, view: TableView | undefined): Se
     const rows = sortAt < 0 ? group.rows : [...group.rows].sort((a, b) => sign * collator.compare(a.cells[sortAt] ?? "", b.cells[sortAt] ?? ""));
     return { ...group, rows: rows.map((row) => ({ ...row, cells: pick(row.cells) })) };
   });
-  const { mergedColumns: _drop, total, ...rest } = table;
+  const { mergedColumns: _drop, total, merges: cellMerges, ...rest } = table;
+  const shownMerges = cellMerges ? mergesForColumns(cellMerges, idx) : [];
   return {
     ...rest,
+    ...(shownMerges.length > 0 ? { merges: shownMerges } : {}),
     columns: idx.map((at) => table.columns[at]!),
     groups,
     ...(total ? { total: pick(total) } : {}),

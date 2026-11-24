@@ -1,3 +1,4 @@
+import type { CellMerge } from "../tables/custom-merges.ts";
 import type { BomItemField } from "../bom-items.ts";
 import { isWork } from "../device-status.ts";
 import { floorText as floorWords } from "../floor-label.ts";
@@ -102,6 +103,8 @@ export type SetTable = {
   readonly mergedColumns?: number;
   /** A flat device list (cameras, intercoms): Schneider prints these at 9 pt, so they grow to it when their words fit across. */
   readonly deviceList?: true;
+  /** A custom table's merged cells: rows count across every group's rows, columns by place (tables/custom-merges.ts). */
+  readonly merges?: readonly CellMerge[];
 };
 
 export function rowCount(table: SetTable): number {

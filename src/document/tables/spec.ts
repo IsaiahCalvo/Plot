@@ -1,3 +1,4 @@
+import type { CellMerge } from "./custom-merges.ts";
 import type { OpenScheduleKind } from "../schedule.ts";
 import type { SetCellEdit } from "../set-schedules/table.ts";
 import type { PlotDocument } from "../model.ts";
@@ -62,6 +63,8 @@ export type TableData = {
   readonly groupHeader?: string;
   /** A last bold row, like a count total. */
   readonly total?: readonly string[];
+  /** A custom table's merged cells, by row and column index (custom-merges.ts). */
+  readonly merges?: readonly CellMerge[];
 };
 
 export type TableSpec = {

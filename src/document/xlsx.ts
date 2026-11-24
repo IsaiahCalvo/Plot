@@ -100,7 +100,17 @@ export type XlsxTab = {
   readonly boldRows?: readonly number[];
   /** Columns kept as text, so a part number of digits keeps its leading zeros and never turns to 2.41E+10. */
   readonly textColumns?: readonly number[];
+  /** Merged blocks, by row (0 is the header) and column. */
+  readonly merges?: readonly XlsxMerge[];
 };
+
+export type XlsxMerge = { readonly row: number; readonly col: number; readonly rows: number; readonly cols: number };
+
+function mergesXml(merges: readonly XlsxMerge[] | undefined): string {
+  if (!merges || merges.length === 0) return "";
+  const refs = merges.map((merge) => `<mergeCell ref="${cellRef(merge.row, merge.col)}:${cellRef(merge.row + merge.rows - 1, merge.col + merge.cols - 1)}"/>`);
+  return `<mergeCells count="${refs.length}">${refs.join("")}</mergeCells>`;
+}
 
 export function writeXlsxSheet(input: XlsxTab): Uint8Array {
   return writeXlsxBook([input]);
@@ -134,7 +144,7 @@ function sheetXml(tab: XlsxTab): string {
   const ignored = ranges.length > 0 ? `<ignoredErrors><ignoredError sqref="${ranges.join(" ")}" numberStoredAsText="1"/></ignoredErrors>` : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-${FROZEN_HEADER}${colsXml(rows)}<sheetData>${sheetRows}</sheetData>${ignored}
+${FROZEN_HEADER}${colsXml(rows)}<sheetData>${sheetRows}</sheetData>${mergesXml(tab.merges)}${ignored}
 </worksheet>`;
 }
 
@@ -278,7 +288,21 @@ export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array): string[]
   const hidden = new Set((book.Workbook?.Sheets ?? []).filter((sheet) => sheet.Hidden).map((sheet) => sheet.name));
   const visible = book.SheetNames.filter((name) => !hidden.has(name));
   const tables = visible.map((name) => rowsOf(sheetjs.utils, book.Sheets[name]!));
-  const withTag = tables.find((rows) => rows.slice(0, HEADER_SEARCH_ROWS).some(isTagHeader));
-  return fromHeader(withTag ?? tables[0] ?? []);
+  const withTag = tables.findIndex((rows) => rows.slice(0, HEADER_SEARCH_ROWS).some(isTagHeader));
+  const at = withTag >= 0 ? withTag : 0;
+  const all = tables[at] ?? [];
+  const rows = fromHeader(all);
+  const sheet = book.Sheets[visible[at] ?? ""];
+  const top = (sheet?.["!ref"] ? sheetjs.utils.decode_range(sheet["!ref"]).s.r : 0) + (all.length - rows.length);
+  const merges = (sheet?.["!merges"] ?? []).map((range) => ({ row: range.s.r - top, col: range.s.c, rows: range.e.r - range.s.r + 1, cols: range.e.c - range.s.c + 1 })).filter((merge) => merge.row >= 0);
+  fileMerges.set(rows, merges);
+  return rows;
+}
+
+/** The merged blocks of the rows a workbook read gave, by row (0 is the header) and column; none for a CSV. */
+const fileMerges = new WeakMap<readonly (readonly string[])[], readonly XlsxMerge[]>();
+
+export function xlsxMergesOf(rows: readonly (readonly string[])[]): readonly XlsxMerge[] {
+  return fileMerges.get(rows) ?? [];
 }
 
