@@ -9,8 +9,11 @@ import { formatPhysicalScale, standardScales, type StandardScale } from "./scale
 
 const INCH = `(?:"|”|″|''|IN\\b)`;
 const FOOT = `(?:'|’|′|FT\\b)`;
-/** 1/4" = 1'-0", 3/16"=1', 1 1/2" = 1'-0". */
-const ARCH = new RegExp(`(\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?)\\s*${INCH}\\s*=\\s*1\\s*${FOOT}(?:\\s*-?\\s*0\\s*${INCH}?)?`, "gi");
+/**
+ * 1/4" = 1'-0", 3/16"=1', 1 1/2" = 1'-0". A mixed number's whole part is one digit with no digit before it, so a
+ * zip code just before the note ("NY 11414  1/8" = 1'-0"") is not read as 11414 1/8" (OWNCS, blind test 2 job 08).
+ */
+const ARCH = new RegExp(`(?<![\\d.\\/])(\\d\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?)\\s*${INCH}\\s*=\\s*1\\s*${FOOT}(?:\\s*-?\\s*0\\s*${INCH}?)?`, "gi");
 /** 1" = 20'-0", 1"=30'. */
 const ENGINEER = new RegExp(`1\\s*${INCH}\\s*=\\s*(\\d+(?:\\.\\d+)?)\\s*${FOOT}`, "gi");
 

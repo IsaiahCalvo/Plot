@@ -366,7 +366,11 @@ export const PLAN_COMMANDS: Command[] = [
       const keptScale = bool(args, "fit") && before?.drawingScale && job?.drawingScale
         ? `--fit kept ${drawingNumberOf(arg(args, 1, ""))}'s Drawing Scale (${job.drawingScale}) and its box (${job.box.w} x ${job.box.h} in at ${job.box.x}, ${job.box.y}), because the page is the same size: it did not refit. Work out sheet scale's --from and --to points from this box, not from an earlier fit. To refit it to the Viewport with every Device riding along, use plot sheet resize-plan <job> ${drawingNumberOf(arg(args, 1, ""))} --fit.`
         : undefined;
-      const warning = [past, turnedBack, keptScale, look?.photos].filter(Boolean).join(" ");
+      // A PDF page whose scale note Plot can't read went on fitted with no Drawing Scale and no word (OWNCS, blind test 2 job 08).
+      const noScale = seen.input.mimeType === "application/pdf" && native === null && !bool(args, "fit") && !job?.drawingScale
+        ? `Plot found no printed scale on page ${seen.filePage?.page ?? seen.input.page ?? 1}, so the plan is fitted with no Drawing Scale. Give --printed with the scale the architect drew it at, or set one with plot sheet scale.`
+        : undefined;
+      const warning = [past, turnedBack, keptScale, noScale, look?.photos].filter(Boolean).join(" ");
       const alone = seen.filePage ? `${drawingNumberOf(arg(args, 1, ""))} holds page ${seen.filePage.page} of ${seen.filePage.pages} of ${seen.input.fileName} on its own, so the job keeps it as page 1 of 1.` : undefined;
       const notes = [note, alone, look?.marks].filter(Boolean).join(" ");
       // The page kept alone is page 1 of 1 in the job; the reply also names it as it is in the file he named (job 01 gap 5:
