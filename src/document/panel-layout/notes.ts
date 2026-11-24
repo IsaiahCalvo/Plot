@@ -62,10 +62,13 @@ export function panelNotes(build: PanelBuild, builds: readonly PanelBuild[] = [b
       // A wireless-only panel (Trove1 kit): battery locks, no lock power, nothing for a fire alarm to drop.
       notes.push("Every lock on this panel is a battery wireless lock: no lock power supply and no fire alarm tie-in. The locks stay as they are on a fire alarm, and the inside lever always lets people out.");
     }
-    const bus = build.landings.filter((l) => l.pimBus !== undefined);
-    if (bus.length > 0) {
+    // One note a bus, its gateways in chain order: a second bus on another board or reader port gets its own (fixes 46).
+    const buses = new Map<string, typeof build.landings>();
+    for (const l of build.landings) if (l.pimBus !== undefined) buses.set(`${l.board?.position ?? ""}|${l.port}`, [...(buses.get(`${l.board?.position ?? ""}|${l.port}`) ?? []), l]);
+    for (const bus of [...buses.values()].map((list) => [...list].sort((a, b) => a.pimBus! - b.pimBus!))) {
       const at = bus[0]!.board;
-      notes.push(`The wireless lock gateways (${bus.map((l) => l.door.name).join(", ")}) share one RS-485 bus on ${at ? `board ${at.position}'s ${at.product.portWord} 1` : "the controller's Reader 1"}, chained in that order, each at its own address. Each takes 12 VDC from ${bus[0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply"}. Land the shield at the panel only.`);
+      const port = bus[0]!.port || 1;
+      notes.push(`The wireless lock gateways (${bus.map((l) => l.door.name).join(", ")}) share one RS-485 bus on ${at ? `board ${at.position}'s ${at.product.portWord} ${port}` : "the controller's Reader 1"}, chained in that order, each at its own address. Each takes 12 VDC from ${bus[0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply"}. Land the shield at the panel only.`);
     }
     // Mountain Lakes HS gap 2: one controller, its MR52s in a second enclosure in another closet.
     const where = (one: { readonly tag: string; readonly room: string }) => (one.room ? `${one.tag}, in ${one.room}` : one.tag);

@@ -45,8 +45,10 @@ export function assignPorts<B extends BoardLike>(
   pins: ReadonlyMap<string, PortPin>,
   tag: string,
   held: ReadonlyMap<string, PortPin> = new Map(),
+  /** "A|2": other ports a wireless lock gateway bus holds (a second Mercury bus on Reader 2). */
+  busPorts: ReadonlySet<string> = new Set(),
 ): { at: Map<JobDoor, PortAt<B>>; notes: HandNote[] } {
-  const slots = boards.flatMap((board) => Array.from({ length: board.product.doors }, (_, i) => i + 1).filter((port) => !(port === 1 && reservedOn.has(board))).map((port) => ({ board, port })));
+  const slots = boards.flatMap((board) => Array.from({ length: board.product.doors }, (_, i) => i + 1).filter((port) => !(port === 1 && reservedOn.has(board)) && !busPorts.has(`${board.position}|${port}`)).map((port) => ({ board, port })));
   const taken = new Map<string, JobDoor>();
   const slotKey = (board: B, port: number): string => `${board.position}|${port}`;
   const at = new Map<JobDoor, PortAt<B>>();

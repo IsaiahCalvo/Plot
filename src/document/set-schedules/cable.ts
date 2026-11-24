@@ -1,3 +1,4 @@
+import { routeInchesBetween } from "../panel-layout/bus-route.ts";
 import { rs485Links, rs485OnRiser, rs485Words, subpanelController } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById } from "../device-index.ts";
@@ -678,7 +679,7 @@ function gatewayHopOf(host: SetScheduleHost, device: Device): Device | null {
   const place = landing?.pimBus;
   if (!landing?.board || place === undefined || place < 2) return null;
   const job = panelJob(host as unknown as PanelHost);
-  const prior = job.builds.flatMap((build) => build.landings).find((item) => item.board === landing.board && item.pimBus === place - 1);
+  const prior = job.builds.flatMap((build) => build.landings).find((item) => item.board === landing.board && item.port === landing.port && item.pimBus === place - 1);
   return prior?.door.members.find((member) => member.placement.kind === "placed") as Device | undefined ?? null;
 }
 
@@ -693,6 +694,12 @@ function hopWhere(host: SetScheduleHost, device: Device, head: Device): Where | 
   const scale = sheet ? planScaleOf(sheet) : null;
   // On another plan the hop cannot be measured: the run keeps its home-run length, which errs long, never blank.
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return null;
+  // Along the drawn route when both gateways are on it: the bus runs down the corridor, not across the rooms (fixes 46).
+  const routed = sheet ? routeInchesBetween(sheet, device, head) : null;
+  if (routed !== null) {
+    const feet = estimateFeet(routed / scale / 12);
+    return { closet, length: `${feet} ft`, feet, pathway: `Estimate: along the drawn route, chained from ${head.name}` };
+  }
   const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, chained from ${head.name}` };
 }
@@ -913,7 +920,7 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
   const where = deviceField(link.prev, "location").trim();
   // A gateway leg on no scaled plan still runs from the hub before it, not "to the controller at the door".
-  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name) : `Estimate: ${"volts" in link ? link.volts : 70} V loop from ${link.prev.name}` } : chain?.kind === "gateway" ? { pathway: chainPathway(chain.kind, link.prev.name) } : {};
+  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name, "routed" in link && link.routed === true) : `Estimate: ${"volts" in link ? link.volts : 70} V loop from ${link.prev.name}` } : chain?.kind === "gateway" ? { pathway: chainPathway(chain.kind, link.prev.name) } : {};
   // A coax leg's first antenna runs from the head end's INSIDE port in the closet: one run of its own, not a leg of
   // another (hub job 169 gap 2), so it keeps its closet and takes no feed.
   if (chain?.port) return { ...run, to: `${link.prev.name} ${chain.port}`, ...measured };
