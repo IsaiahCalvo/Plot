@@ -229,7 +229,7 @@ import {
   scheduleIsFull,
 } from "./sheet/schedule-ui.ts";
 import { openWindowKey } from "./shell/rail-more.ts";
-import { bindAreaFilter } from "./sheet/area-filter-menu.ts";
+import { bindAreaFilter } from "./sheet/area-filter-pick.ts";
 import { mountScheduleGrid, prepareScheduleGrid, refreshScheduleGrid, scheduleGridReady, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";

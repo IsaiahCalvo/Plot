@@ -8,6 +8,7 @@ import { paintAreaOverlay, type AreaDraft } from "./area-filter-overlay.ts";
 import { annotateScreenScale } from "./dimension-ui.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { syncButtons } from "./area-filter-menu.ts";
 
 /**
  * Picking the area on the plan, for the schedule's area filter (plan-area.ts). Three ways, as Rayon and
@@ -189,3 +190,10 @@ export function areaPicking(): boolean {
 }
 
 onAreaFilterChange(repaintAreaLayer);
+
+/** After every paint of the desk: the area's outline on its Sheet, and the picking state kept. */
+export function bindAreaFilter(): void {
+  if (areaPicking()) window.document.querySelector("[data-desk]")?.classList.add("is-area-picking");
+  repaintAreaLayer();
+  syncButtons();
+}

@@ -4,10 +4,7 @@ import { floorAreasOf } from "../document/floor-areas.ts";
 import { currentDocument } from "../shell/contracts.ts";
 import { icon } from "../shell/icons.ts";
 import { areaFilterOf, onAreaFilterChange, setAreaFilter } from "./area-filter-state.ts";
-import { areaPicking, repaintAreaLayer, startAreaPick } from "./area-filter-pick.ts";
-import { openMenuAt } from "./context-menu-bind.ts";
 import type { Row } from "./context-menu-rows.ts";
-import { refreshScheduleGrid } from "./schedule-grid.ts";
 
 /**
  * The schedule header's Filter by area button and its menu (plan-area.ts): draw a box, draw an outline,
@@ -22,7 +19,7 @@ export function areaButtonHtml(kind: string): string {
 }
 
 /** Show the button on while an area filters the table. */
-function syncButtons(root: ParentNode = window.document): void {
+export function syncButtons(root: ParentNode = window.document): void {
   const document = currentDocument.peek()?.();
   const on = Boolean(document && areaFilterOf(document));
   root.querySelectorAll<HTMLElement>("[data-schedule-area]").forEach((button) => {
@@ -37,9 +34,9 @@ function rowsFor(): Row[] {
   const sheet = document && sheetId ? findSheet(document, sheetId) : undefined;
   const has = Boolean(document && areaFilterOf(document));
   const rows: Row[] = [
-    { kind: "item", id: "area-box", label: "Draw a box", icon: "square", run: () => void startAreaPick("box") },
-    { kind: "item", id: "area-outline", label: "Draw an outline", icon: "polygon", run: () => void startAreaPick("outline") },
-    { kind: "item", id: "area-click", label: "Click a room or shape", icon: "select", run: () => void startAreaPick("click") },
+    { kind: "item", id: "area-box", label: "Draw a box", icon: "square", run: () => void pickArea("box") },
+    { kind: "item", id: "area-outline", label: "Draw an outline", icon: "polygon", run: () => void pickArea("outline") },
+    { kind: "item", id: "area-click", label: "Click a room or shape", icon: "select", run: () => void pickArea("click") },
   ];
   const floors = sheet && document ? floorAreasOf(sheet) : [];
   if (floors.length > 0) rows.push({ kind: "rule" });
@@ -59,20 +56,22 @@ export function bindAreaFilterButton(root: ParentNode): void {
     button.dataset.areaBound = "1";
     button.addEventListener("click", (event) => {
       const box = button.getBoundingClientRect();
-      openMenuAt(box.left, box.bottom + 4, rowsFor(), event.detail > 0);
+      const byMouse = event.detail > 0;
+      void import("./context-menu-bind.ts").then((menu) => menu.openMenuAt(box.left, box.bottom + 4, rowsFor(), byMouse));
     });
   });
 }
 
-/** After every paint of the desk: the area's outline on its Sheet, and the picking state kept. */
-export function bindAreaFilter(): void {
-  if (areaPicking()) window.document.querySelector("[data-desk]")?.classList.add("is-area-picking");
-  repaintAreaLayer();
-  syncButtons();
+/**
+ * The picker, the menu and the grid pull in the desk (and pdf.js through it); the schedule views that show this button are also
+ * drawn under Node in tests, so it loads only when you pick.
+ */
+function pickArea(mode: "box" | "outline" | "click"): void {
+  void import("./area-filter-pick.ts").then((pick) => pick.startAreaPick(mode));
 }
 
 onAreaFilterChange(() => {
   const document = currentDocument.peek()?.();
-  if (document) refreshScheduleGrid(document);
+  if (document) void import("./schedule-grid.ts").then((grid) => grid.refreshScheduleGrid(document));
   syncButtons();
 });
