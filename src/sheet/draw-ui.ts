@@ -437,7 +437,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (rectangleByThree(tool)) {
     return pending === 0 ? "Set the first corner" : pending === 1 ? "Set the next corner, or type the length" : "Set the height, or type it";
   }
-  if (tool === "polygon" && polygonIsRegular(tool) && !traceMode) {
+  if (polygonIsRegular(tool)) {
     if (pending === 0) return "Set the center";
     return polygonDraft.by === "inscribed" ? "Set a corner, or type the radius" : "Set the middle of a side, or type the radius";
   }
@@ -704,7 +704,7 @@ export function drawHint(tool: DeskTool, pending: number): string {
   if (tool === "polygon" && traceMode) {
     return traceHint(pending);
   }
-  if (tool === "polygon" && polygonIsRegular(tool)) {
+  if (polygonIsRegular(tool)) {
     const target = polygonDraft.by === "inscribed" ? "a corner" : "the middle of a side";
     return pending ? `Polygon · ${polygonDraft.sides} sides · Click ${target} · Esc cancels` : `Polygon · ${polygonDraft.sides} sides · Click the center, then ${target}`;
   }
@@ -1835,7 +1835,7 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
     // Back on the first point: AutoCAD's Close, a spline smooth all the way round.
     return finishDraw(true) ?? "pending";
   }
-  // A 3-point Rectangle needs a height, and a regular Polygon a radius: a click on the side or the center waits.
+  // A 3-point Rectangle needs a height: a third click on the side's own line waits.
   if (rectangleByThree(session.tool) && session.points.length === 2 && Math.abs(signedHeight(session.points[0]!, session.points[1]!, point)) < MIN_SEGMENT_IN) {
     return "pending";
   }
@@ -1936,15 +1936,14 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     resetDrawSession();
     return commit;
   }
-  if (tool === "rectangle" && pts.length >= 3 && rectangleByThree(tool)) {
+  if (rectangleByThree(tool)) {
+    // Done with only the side placed draws nothing: the box has no height yet.
+    if (pts.length < 3) return null;
     const box = threePointRectangle(pts[0]!, pts[1]!, pts[2]!);
     const turnDeg = rectangleTurnOf(box.sideDeg);
     const commit = { type: "drawRectangle" as const, a: box.a, b: box.b, stroke, ...(turnDeg ? { turnDeg } : {}) };
     resetDrawSession();
     return commit;
-  }
-  if (tool === "rectangle" && rectangleByThree(tool)) {
-    return null;
   }
   if (tool === "polygon" && pts.length >= 3) {
     const axis = traceMode ? session.traceAxisDeg : null;
