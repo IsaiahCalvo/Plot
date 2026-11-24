@@ -339,7 +339,7 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     // zone's tag with the amp's own U1 run (Berkeley Heights, hub job 139 gap 2).
     const lineOf = (run: CableRun): string => {
       const code = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId)?.code ?? "" : "";
-      return /^U1H?$/i.test(code) ? "U1" : run.cableTypeId ?? "";
+      return /^U1[HL]?$/i.test(code) ? "U1" : run.cableTypeId ?? "";
     };
     const zoneLine = (run: CableRun): boolean =>
       (reused(run) || (pulled !== undefined && lineOf(run) === lineOf(pulled) && systemLanded(host, run, run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined))) &&

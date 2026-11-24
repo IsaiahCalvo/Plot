@@ -58,10 +58,11 @@ describe("the wire loss check on a 25 V line", () => {
     expect(await lossOf()).toBe("");
   });
 
-  it("still fails a line whose loaded feet pass the chart, and says so", async () => {
+  it("steps a line whose loaded feet fail 18/2 up to 16/2 by itself, so the check passes", async () => {
     await ok("sheet", "scale", JOB, "B01", "--scale", "1\" = 20'-0\"");
     await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", ...ten, "--zone", "1 Classrooms", "--location", "Classroom 101");
-    expect(await lossOf()).toMatch(/^Zone 1 Classrooms has 20 W on about \d+ ft of 18\/2 by Plot's estimate\. It loses as much power as \d+ ft with every speaker at the far end, and Bogen's chart allows 175 ft\. Use 16\/2 \(U1H\) or split the zone\.$/);
+    expect((await zoneRow("1")).Cable).toBe("U1H");
+    expect(await lossOf()).toBe("");
   });
 });
 

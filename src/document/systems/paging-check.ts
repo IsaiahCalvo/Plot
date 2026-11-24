@@ -111,8 +111,13 @@ function zoneChecks(out: SystemFinding[], z: Zone, line: { feet: number; loaded:
   const judged = line ? line.loaded ?? line.feet : 0;
   if (line && z.maxFt !== null && judged > z.maxFt) {
     // 16/2 only helps when it reaches: 391 W allows 179 ft on 16/2, so a 1,330 ft loop must be split.
-    const heavy = z.gauge > 16 ? maxRunFt(z.watts, 16, z.lineVs.length === 1 && z.lineVs[0] === 25 ? 25 : 70) : null;
-    const fix = heavy !== null && judged <= heavy ? "Use 16/2 (U1H) or split the zone" : heavy !== null ? `Split the zone: even 16/2 (U1H) allows only ${heavy.toLocaleString("en-US")} ft at this load` : "Split the zone";
+    const volts = z.lineVs.length === 1 && z.lineVs[0] === 25 ? 25 : 70;
+    const heavy = z.gauge > 16 ? maxRunFt(z.watts, 16, volts) : null;
+    // 14/2 (U1L) is the last step (paging-wire-step.ts): the command line moves a zone onto it by itself.
+    const heaviest = z.gauge > 14 ? maxRunFt(z.watts, 14, volts) : null;
+    const fix = heavy !== null && judged <= heavy ? "Use 16/2 (U1H) or split the zone"
+      : heaviest !== null && judged <= heaviest ? "Use 14/2 (U1L) or split the zone"
+      : heaviest !== null ? `Split the zone: even 14/2 (U1L) allows only ${heaviest.toLocaleString("en-US")} ft at this load` : "Split the zone";
     const about = line.estimate ? "about " : "";
     const how = line.estimate ? " by Plot's estimate" : "";
     const length = `${about}${line.feet.toLocaleString("en-US")} ft of ${z.gauge}/2${how}`;

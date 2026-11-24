@@ -6,6 +6,7 @@ import { historyLabel, nameTheStep } from "../document/history.ts";
 import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { readPlot, readRevision, writePlot } from "../document/plot-store.ts";
+import { speakerWireSteps } from "../document/paging-wire-step.ts";
 import { keepStep, readJournal, recordStep, stepDocument, writeJournal } from "./journal.ts";
 import { changesBetween, type Changes } from "./changes.ts";
 
@@ -105,6 +106,8 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
       if (typeof step === "function") step(next).forEach((action) => run(action, actions.length));
       else run(step, actions.length);
     }
+    // A zone whose line fails Bogen's loss chart steps up its speaker wire in the same undo step (paging-wire-step.ts).
+    if (next !== before) for (const action of speakerWireSteps(next)) next = apply(next, action);
     return next;
   };
   if (steps.length > 1 || typeof steps[0] === "function") {
