@@ -566,6 +566,22 @@ body.is-door-dragging * {
   filter: none;
 }
 
+/* A picture plan's toned copy (picture-tone.ts) shows in its place; the
+   picture stays on top, unseen, to take the presses. No copy beside it: the
+   filter tones it as above. */
+.underlay-picture-tone {
+  position: absolute;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.underlay-picture-tone + .underlay-graphic {
+  opacity: 0 !important;
+  filter: none;
+}
+
 .underlay-tone-defs {
   position: absolute;
   width: 0;
