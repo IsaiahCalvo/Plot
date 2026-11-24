@@ -453,7 +453,7 @@ one export (`plot labor`), easy to change or drop.
 
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
-| Access control crew rates | OneKey's calculator (V1.4 CORP, 07/01/25): door $175, wiring $150, head end $150 (LaborCalc B17, B18, B40). Beaufort's quote tool (06/15/2026): $300, $180, $250 (Labor Calculator B17, B18, B40). Hours are the same in both | OneKey's, the calculator named "EDC Access Control Labor Calculator". Change with `plot-labor-rates.json` |
+| Access control crew rates | OneKey's calculator (V1.4 CORP, 07/01/25): door $175, wiring $150, head end $150 (LaborCalc B17, B18, B40). Beaufort's quote tool (06/15/2026) and OWNCS's V2.1.3 (09/16/2026, Labor Database RATE.DOOR_TECH, RATE.WIRING, RATE.HEADEND): $300, $180, $250. Hours are the same in all three | **Changed (fixes 37): V2.1.3's $300, $180, $250**, the newest calculator and two jobs of three. Training keeps $900 a half day (B47). Change with `plot-labor-rates.json` |
 | i-PRO camera hours: CORP PRICE sheet or Labor Calculator | Drinq Linq's file holds both. CORP PRICE (indoor 1 h, outdoor 2 h, run 2 h, NVR 2 h, VMS 8 h, switch 5 h) is the 89 hours EDC sold. Its Labor Calculator (indoor 0.62 + 2.15 h, outdoor 0.62 + 6 h, run 2.9 h, NVR 24.44 h) was left at zero, minimums only | CORP PRICE, what EDC priced the job with |
 | A lock by others | EDC's calculator counts the locking mechanism's install; OneKey's reused locks are N/A. Plot's library door Typicals mark the strike by others | No hours, and the estimate names the doors |
 | Electric strike with no rim or surface word | The calculator splits recessed (3 h) and rim surface (2 h); Beaufort chose rim for its door | Recessed, unless the part says rim, surface or HES 9400 to 9600 |
@@ -527,3 +527,23 @@ one export (`plot labor`), easy to change or drop.
 | A9's ACC-IOX-RELAY on the Bill of Materials | Blind test 2 job 09 bug 2: the BOM buys an ACC-IOX-RELAY and its 12 VDC supply for an A9 intercom door, but A9's drawing has relay 1 switch the lock supply and draws no security relay. The A9 ruling (2026-10-02) keeps that wiring. Beaufort's first issue buys an IOX relay for each intercom door (SOW 3A), and test/rebuild-gaps-136.test.ts pins ACC-IOX-RELAY qty 3 for A9, D2 and A17 | Left as it is: the test that pins the relay may not change. Say which is right: A9 draws the relay (as A39 does), or A9's BOM drops it |
 | An owner's switch with no known PoE budget | Job 09: the PoE warning fails `job check`, and only a made-up switch model clears it. EDC asks the owner's IT, which is a question, not a fault | Still a fault. Say if it should pass as owed, like a TBD length |
 | Mercury MP1502 host with MR52 boards in two closets | OWNCS p.1, p.2, p.5: one MP1502 with one MR52 in MDF 106, three MR52 in IDF 312, each in an MC-T2MK7F8MC | No change: `panel set --model MP1502`, `panel set <IDF panel> --controller <host>` and `panel set --enclosure` already build it |
+
+| LENS paging crew in a Nyquist job | OWNCS (set 2 job 08) prices its LENS install day at $1,800 (row 130, "keep the unit rate at or below $1,875"); Eastern Regional's LENS tool has $2,400 (F107) | Owner's call (fixes 37): Plot keeps $300 an hour (F107). Change with `plot-labor-rates.json` (crew `lens-install`) |
+
+## Settled 2026-11-24 (KAL-612 fixes 37, blind test set 2 job 08: OWNCS paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Analog paging backup path | **Added: `closet backup` hangs the set**: a TPU250 for each line voltage (one more each 200 W), an RB1224 a zone, an AL600ULACMCB, two RBSNTTL, a BC100, and a VAR1 on a PRS40C for a gym zone | OWNCS Nyquist PA Rev G p.1 and p.6 (2 TPU250, 8 RB1224 for 8 zones, RBSNTTL + BC100, AL600ULACMCB, VAR1 + PRS40C); Bogen TPU manual 54-5900-01E p.11 (250 W, 25 V and 70 V) |
+| DDU250 beside a placed Nyquist phone | **Changed: kept when a TPU250 hangs in the head end's closet**; still dropped otherwise (Amity, Lavallette) | OWNCS p.7 draws the DDU250 on its own lead to the backup relays; RFP section 5 asks for "an analog microphone or equivalent independent failover path" |
+| NQ-ZPMS-G2 gooseneck mic | **Added as a Nyquist product**; like the NQ-T1000 it is the office's paging station, so no NQ-T1100 beside it | OWNCS p.7 M-1-02, no admin phone drawn; Bogen's NQ-ZPMS-G2 information sheet (2026-01): gooseneck, PoE or PoE+ |
+| Speaker by room | **Added: a new SPK with a grid, lay-in, drop or ACT `--ceilingType` takes V20 (CSD2X2VRU); one whose Location says stair takes V22 (MB8TSLVR)** | OWNCS p.1, p.3 and p.4: 79 CSD2X2VRU in lay-in ceilings, 6 MB8TSLVR at the stairs |
+| A speaker's tap and line voltage | **Added: `device set --tap "2 W @ 25 V"`**; `closet amps` then packs 25 V zones on single channels (OWNCS: 3 amps, not 4) | OWNCS p.6: 25 V, 2 W taps (4 W cafeteria), gym 70 V |
+
+### Owner's call (fixes 37)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The speaker default: 8 in round at 70 V 1 W, or 2x2 drop-in at 25 V 2 W | Amity (set 1 job 04) and NWR7 (set 1 job 05, a tie-in to existing speakers) sell LENSSPKR2, the 8 in round, at 70 V. OWNCS (set 2 job 08, a new build with lay-in ceilings) draws CSD2X2VRU at 25 V, 2 W | Keep V11, LENSSPKR2, 1 W @ 70 V; the agent says the room with `--ceilingType` and the tap with `--tap` |
+| Head end cabinet | OWNCS buys one SR25UB 25U cabinet on a MID-U1 shelf, amps on a PA backboard, and "Owner IT supplies active LAN and rack UPS/PDU". Plot's head end Typical (V3, KAL-694) buys a MA-EWR-10-17SD 10U wall cabinet, and each amplifier closet one more | Not changed: each head end still buys its 10U cabinet. Ask whether EDC's 2026 Nyquist head ends go in a 25U floor cabinet |
+| A room on the plan with no speaker | OWNCS covers ADA restrooms, janitor and IT closets and storage; Amity and NWR7 leave such rooms out | No check: Plot reads room names as loose page text with no room outline, so it cannot tell which room a speaker covers |

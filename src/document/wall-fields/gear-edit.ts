@@ -68,6 +68,9 @@ const TAG_PREFIX: Partial<Record<GearKind, string>> = {
   fiberEnclosure: "FE", patchPanel: "PP", networkSwitch: "SW", pdu: "PDU", ups: "UPS", nvr: "NVR", gateway: "GW", alarmPanel: "AP", lockPower: "LPS", cableManager: "HCM",
 };
 
+/** The analog paging backup set's boxes (`closet backup`), tagged by what they do: BA-1 the backup amp, TR-1 a zone's transfer relay. */
+const ID_PREFIX: Readonly<Record<string, string>> = { TPU250: "BA", RB1224: "TR", RBSNTTL: "PTT", BC100: "PTB", AL600CB: "PS", VAR1: "VAR", PRS40C: "VPS" };
+
 /** The next tag of a prefix free among the closet's boxes: FE-2 beside FE-1. */
 function nextTag(prefix: string, taken: ReadonlySet<string>): string {
   for (let n = 1; ; n += 1) if (!taken.has(`${prefix}-${n}`)) return `${prefix}-${n}`;
@@ -78,7 +81,7 @@ export function addedItems(edits: ReadonlyMap<string, SlotEdit>, taken: Set<stri
   const out: GearItem[] = [];
   for (const { slot, box, eq } of addedBoxes(edits)) {
     if ((eq.units !== undefined) !== rack) continue;
-    const prefix = TAG_PREFIX[eq.kind];
+    const prefix = ID_PREFIX[eq.id] ?? TAG_PREFIX[eq.kind];
     const tag = box.tag?.trim() || (prefix ? nextTag(prefix, taken) : "");
     if (tag) taken.add(tag);
     const item: GearItem = { ...eq, key: slot, tag, byOthers: false, lands: [], added: true };
