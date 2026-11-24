@@ -142,6 +142,8 @@ export type ClosetGear = {
 
 const DOOR = /^L(W|\d)?$/;
 const CAT6 = /^A[17]$/;
+/** An extended-reach Ethernet cable type (A8): max-run.ts reads the same words. */
+const extendedReachData = (type: { readonly application: string } | undefined): boolean => !!type && /extended reach/i.test(type.application) && /ethernet|data/i.test(type.application);
 // An Eagle Eye model typed on a Block (EN-CDUM-008a on the C Block, Brandywine) names Eagle Eye by its EN- prefix.
 const NOT_VERKADA_CAMERA = /i-?pro|wv-|hanwha|axis|hikvision|eagle ?eye|avigilon|bosch|pelco|(^|\s)EN-[A-Z]{2,6}-/i;
 
@@ -296,7 +298,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       if (endsAtTheDoor(host, device, run.code)) continue;
       // The paging head end's own 70 V lines are its speakers' lines, which the speakers already count (bughunt 19).
       // U1H, the heavy 16/2 line, is the same loop (Berkeley Heights, hub job 139 gap 5: "(50) U1H" for two lines).
-      const speakerLine = /^U1H?$/.test(run.code);
+      const speakerLine = /^U1[HL]?$/.test(run.code);
       const head = speakerLine ? systemHead(host as unknown as HomeHost, device) : null;
       if (head === "pa") continue;
       // So are an amplifier's own (V18): G02 read "(5) U1" for four speakers on AMP-1-01 (bughunt 28).
@@ -308,7 +310,9 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       // Only reused speaker wire stays out: it rides the zone's line and brings nothing to the closet.
       const type = host.cableTypes.find((one) => one.code === run.code);
       const reused = isExistingCable(type);
-      const isCat6 = CAT6.test(run.code) || (reused && isDataType(type) && run.code !== "A4");
+      // Extended-reach outdoor CAT 6 (A8, Paige GameChanger) is a camera's data run like A7: it takes its switch port, so
+      // the gear list and G01 count every camera (Hillsdale, blind test 2 job 06 bug 1: only the 5 A7 runs counted of 10).
+      const isCat6 = CAT6.test(run.code) || (!reused && extendedReachData(type)) || (reused && isDataType(type) && run.code !== "A4");
       if (head !== "amp" && !onLoop && !(boardsHere.has(device.id) && isCat6) && !(reused && /^U/i.test(run.code))) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
@@ -375,7 +379,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     else wall.push(item(pairedAmpCabinet(a.equipment, a.tag, b.equipment, b.tag), `head:${a.tag}`, a.tag, false, [...landsOf(a), ...landsOf(b)], a.deviceId));
   }
   for (const [list, sign] of [[speakerPlan.leaving, -1], [speakerPlan.arriving, 1]] as const) {
-    for (const d of list) for (const run of homeRunsOf(host, d)) if (/^U1H?$/.test(run.code) && !looped(d)) runs.set(run.code, (runs.get(run.code) ?? 0) + sign * run.count);
+    for (const d of list) for (const run of homeRunsOf(host, d)) if (/^U1[HL]?$/.test(run.code) && !looped(d)) runs.set(run.code, (runs.get(run.code) ?? 0) + sign * run.count);
   }
   // The paging head end (V17) and the master clock (Z1) homed here hang on the wall too (decisions audit 3).
   // A box's words name its Typical as this job numbers it ("(Type V17)" on a job whose head end is V2, look pass 11).
@@ -460,7 +464,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // EDC buys its panels for them (Trenton McKnight, job 172 gap 4: "New fiber and Cat 6A patch panels at the closets").
   const cablingJob = cat6.length + cat6a.length > 0 && [...cat6, ...cat6a].every((d) => deviceSystem(host as unknown as HomeHost, d) === "network");
   const ownersPanels = closet.setting.rack === "existing" && closet.setting.network === "others" && !cablingJob;
-  const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), ...(ownInjector.length ? { poePlusPlus: ownInjector.length } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  // A closet whose every drop is a camera (the recorder's own drop aside) takes EDC's camera head end (rack-fill.ts).
+  const dataDrops = [...cat6, ...cat6a, ...reusedData];
+  const camerasOnly = dataDrops.length > 0 && doors.length === 0 && paging.length === 0 && alarm.length === 0 && wall.every((g) => !g.drops || g.kind === "nvr") && dataDrops.every((d) => deviceSystem(host as unknown as HomeHost, d) === "video");
+  const net = rackFor({ closet, cat6, ...(camerasOnly ? { camerasOnly: true } : {}), reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), ...(ownInjector.length ? { poePlusPlus: ownInjector.length } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.
   // A recorder on a wall shelf with one switch's drops and no fiber takes no rack either: the switch hangs on the
@@ -471,6 +478,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const noRack = (closet.setting.rack === "none" || shelf) && net !== null;
   const offRack = noRack ? net.items.filter((g) => g.kind !== "cableManager" && g.kind !== "pdu").map(({ rackU: _unused, ...rest }) => (shelf && rest.kind === "ups" && rest.key === "ups" && !edits.get("ups")?.model ? { ...GEAR.UPSE!, key: rest.key, tag: rest.tag, byOthers: rest.byOthers, lands: rest.lands } : rest)) : [];
   wall.push(...offRack);
+  // A camera closet's UPS on its wall shelf, beside the rack or with the switch on the wall.
+  if (net?.wallBoxes) wall.push(...net.wallBoxes);
   // A closet whose switches give 802.3bt themselves (a Netgear GSM4212UX set by gear set) needs no injector: the PoE++
   // cameras land on the switch (First NJ Realty, hub job 122 gap 1: five ACC-POE-90W-NA EDC does not buy).
   const switchBoxes = [...(net?.items ?? []), ...wall].filter((g) => g.kind === "networkSwitch" && !ROUTER_BOX.test(`${g.partNumber} ${g.description}`));
@@ -523,7 +532,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
-  const upsWarning = upsOverload(closet.name, [...(rack?.items ?? []), ...(rack ? wall.filter((g) => g.kind === "ups") : offRack), ...injectorsOnUps(out)]);
+  const upsWarning = upsOverload(closet.name, [...(rack?.items ?? []), ...(rack ? wall.filter((g) => g.kind === "ups") : [...offRack, ...(net?.wallBoxes ?? [])]), ...injectorsOnUps(out)]);
   if (upsWarning) warnings.push(upsWarning);
   return out;
 }

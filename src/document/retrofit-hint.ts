@@ -6,6 +6,7 @@ import { readerSwapOnly } from "./door-takeover.ts";
 import { isExistingCable } from "./cable-types.ts";
 import { frontOf, rfisOf } from "./front-matter.ts";
 import { allSheets } from "./sheet.ts";
+import { isPanelDevice } from "./panel-layout/doors.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import type { PlotDocument } from "./model.ts";
 
@@ -61,7 +62,9 @@ const GATE = /\bgates?\b/i;
  * and EPT-2 for it from the word "gate". Null when no access Device keeps anything, or no gate is all new.
  */
 export function gateHint(doc: PlotDocument): string | null {
-  const access = doc.devices.filter((device) => deviceSystem(doc, device) === "access");
+  // Doors only: an AC12 at the gate reads "At door CR-1-01, Iron Gate Door" but is a controller, not a gate (blind test 2
+  // round 4, job 07 bug 1: the hint told you to mark the new AC12 a replacement).
+  const access = doc.devices.filter((device) => deviceSystem(doc, device) === "access" && !isPanelDevice(doc.stencil, device));
   const others = access.filter((device) => statusOf(device) !== "new" || keptParts(device).size > 0);
   if (others.length === 0) return null;
   const gates = access.filter((device) => {

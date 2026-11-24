@@ -7,6 +7,7 @@ import { parseDeviceRange, type DeviceRange } from "./range.ts";
 import { parseMovedFrom, parseStatus, type DeviceStatus, type MovedFrom } from "./device-status.ts";
 import { FLOOR_HINT, FLOOR_IN_TAG, floorLabel, parseFloor } from "./floor-label.ts";
 import { parsePartSpots, type PartSpot } from "./part-spots.ts";
+import { productNamedIn } from "./systems/products.ts";
 
 
 /** Device.homeClosetId for a Device he sent to no closet: no home run, no closet's wall layout (River Edge gap 6). */
@@ -1054,7 +1055,18 @@ export function isIpBlock(stencil: Stencil, block: Block): boolean {
 
 export function isIpDevice(stencil: Stencil, device: Device): boolean {
   const block = findBlock(stencil, device.blockId);
+  if (block?.categoryId === "desk-stations" && poeMasterStation(deviceField(device, "model"))) return true;
   return block ? isIpBlock(stencil, block) : false;
+}
+
+/**
+ * An intercom master station typed on a desk station Block, which runs on PoE: Aiphone's IX-MV7-W (802.3af). It is an
+ * IP Device, with a CAT 6 home run, a switch port and its PoE, where Verkada's Wi-Fi iPad brings no cable. EDC's OWNCS
+ * design runs it on its own CAT6A home run to the MDF switch (SEC-K01 p.8; blind test 2 job 09 bug B1).
+ */
+export function poeMasterStation(model: string): boolean {
+  const product = model.trim() ? productNamedIn(model, (one) => one.system === "access") : null;
+  return Boolean(product?.poeW);
 }
 
 /**

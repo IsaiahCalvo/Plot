@@ -54,7 +54,7 @@ export const BUILTIN_A41 = door(41, "Card Reader Door, Aiphone IX-DV Door Statio
   CONTACT,
   row("Multi-Technology Mullion Card Reader", "Schlage", "MT11"),
   row("Request-to-exit Motion Sensor", "Bosch", "DS160"),
-  row("Electric Strike, fail-secure", "", "", { byOthers: true }),
+  row("Electric Strike, fail secure, recessed (allowance)", "HES", "1006-630"),
   row("IX Series Video Door Station, surface mount", "Aiphone", "IX-DV"),
   BOX,
 ], DOOR_AIPHONE_IX_DV_MERCURY, cables("L", "A1", "E1"));

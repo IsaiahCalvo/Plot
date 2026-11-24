@@ -65,6 +65,13 @@ export interface JobPanel {
    * then holds subpanels only, no controller.
    */
   readonly controller?: { readonly id: string; readonly tag: string; readonly room: string };
+  /** A blank Model on a job that names MonitorCast (jobNamesMonitorCast): Mercury doors make it an i-PRO panel. */
+  readonly monitorCast?: true;
+}
+
+/** The family Plot picks for a panel with a blank Model: its doors', with Mercury read as MonitorCast on a MonitorCast job. */
+export function pickedFamily(panel: Pick<JobPanel, "monitorCast">, fromDoors: PanelFamily): PanelFamily {
+  return fromDoors === "mercury" && panel.monitorCast ? "ipro" : fromDoors;
 }
 
 /** What his Model words say the panel is. */
@@ -83,15 +90,30 @@ export function isPanelDevice(stencil: Stencil, device: Device): boolean {
   return findBlock(stencil, device.blockId)?.figure === "acp";
 }
 
+/**
+ * The job runs its Mercury boards on i-PRO's MonitorCast: the Systems line or a General Note names it, or one panel's
+ * Model does. EDC buys MonitorCast's own parts then, the MC- boards with their door licenses and the Trove2 kit with its
+ * power (OWNCS Option A calculator: MC-MP1502, MC-MR52-S3B, MC-T2MK7F8MC, MC-BT1212; blind test 2 job 09 gap 8). A
+ * panel with a blank Model follows it, so a job is never half Mercury, half MonitorCast.
+ */
+export function jobNamesMonitorCast(host: Pick<PanelHost, "sections">, models: readonly string[] = []): boolean {
+  const words = host.sections.flatMap((section) => section.sheets.flatMap((sheet) => [sheet.titleBlock?.systemsDescription ?? "", ...(sheet.notes?.notes ?? []).map((note) => note.text)]));
+  return [...words, ...models].some((text) => /\bmonitor\s?cast\b/i.test(text));
+}
+
 export function jobPanels(host: PanelHost): JobPanel[] {
   const zones = zoneRoomsOf(host as unknown as Parameters<typeof zoneRoomsOf>[0]);
-  const panels: JobPanel[] = host.devices
-    .filter((device) => isPanelDevice(host.stencil, device))
+  const acps = host.devices.filter((device) => isPanelDevice(host.stencil, device));
+  const monitorCast = jobNamesMonitorCast(host, acps.map((device) => deviceField(device, "model")));
+  const panels: JobPanel[] = acps
     .map((device) => {
       const model = deviceField(device, "model").trim();
       // A panel in one of the job's closets is where G01 draws it: "MDF (120)" (first-use ruling 2026-10-03).
       const closet = gearClosetName(host as unknown as WallFieldHost, device);
-      return { device, tag: device.name, model, family: familyOfModel(model), room: closet ?? (deviceField(device, "location").trim() || zones[device.id] || "") };
+      const own = familyOfModel(model);
+      // A blank Model on a MonitorCast job, or one naming Mercury boards by their bare part (LP1502), is i-PRO's.
+      const family = monitorCast && own === "mercury" && /^\s*(MERCURY\s+)?[LM]P[\s-]?15\d\d\s*$/i.test(model) ? "ipro" : own;
+      return { device, tag: device.name, model, family, ...(monitorCast && family === null ? { monitorCast: true as const } : {}), room: closet ?? (deviceField(device, "location").trim() || zones[device.id] || "") };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
   // An ACP whose Panel field names another ACP hangs that panel's subpanels in its own enclosure. One step

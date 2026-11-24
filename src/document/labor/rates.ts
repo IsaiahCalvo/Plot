@@ -35,6 +35,7 @@ const AC = "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), La
 const AC2 = "EDC Access Control Calculator V2.1.3 (OWNCS, 09/16/2026), Labor Calculator";
 const IPRO = "EDC i-PRO Video Surveillance Calculator 3.4 (Drinq Linq), CORP PRICE";
 const VK = "EDC Verkada Calculator 3.7 (Lehmann School), Labor Calculator";
+const IPRO3 = "EDC i-PRO Video Surveillance Calculator 3.4 (Drinq Linq), Labor Calculator";
 const NQ = "EDC Nyquist Calculator (Eastern Regional, March 2025), C4000";
 const LENS = "EDC LENS Quote Tool PAGING 1.6 (Eastern Regional), LENS Paging Calculator";
 
@@ -116,11 +117,24 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ipro.nvr", "Video", "NVR, rack and mount", "NVR", h(2, "ipro"), `${IPRO}!C6`),
   r("ipro.vms", "Video", "Set up the VMS", "job", h(8, "ipro"), `${IPRO}!C7`),
   r("ipro.switch", "Video", "Network switch, rack, mount and set up", "switch", h(5, "ipro"), `${IPRO}!C8`),
+  // The i-PRO calculator's Parts Calculator bills its Labor Calculator's floors on top of CORP PRICE: EDC left the Labor
+  // Calculator's inputs at 0 on Drinq Linq, so C24 = MAX(G22, E24) gave $1,400 (E24: fewer than 5 cameras typed there)
+  // and C27 = MAX(J22, E27) gave $50 (Parts Calculator J59 and J62, both bought, qty 1).
+  r("ipro.cabling.min", "Video", "Cabling parts and labor, the calculator's minimum", "job", usd(1400), `${IPRO3}!C24 (E24; Parts Calculator!J59)`),
+  r("ipro.pm.min", "Video", "Project management, the calculator's minimum", "job", usd(50), `${IPRO3}!C27 (E27; Parts Calculator!J62)`),
   r("vk.indoor", "Video", "Indoor camera, mount", "camera", h(2, "vk-cable"), `${VK}!O6`),
   r("vk.outdoor", "Video", "Outdoor camera, mount", "camera", h(4, "vk-cable"), `${VK}!O7`),
-  r("vk.setup", "Video", "Camera set-up", "camera", h(0.15, "vk-install"), `${VK}!N6:N7`),
+  // A camera's 0.15 h of data work (N6:N7) is priced 60 % set-up (I6:I7) and 40 % project management (J6:J7); a switch's
+  // 4.9 h (N9) 90 % install (H9) and 10 % project management (J9). Hillsdale's 3.7: 12 cameras and a switch, $278.50 of PM.
+  r("vk.setup", "Video", "Camera set-up", "camera", h(0.09, "vk-install"), `${VK}!I6:I7 (60% of N6:N7, 0.15 h)`),
   r("vk.run", "Video", "CAT 6 cable run", "cable run", h(2.9, "vk-cable"), `${VK}!O8`),
-  r("vk.switch", "Video", "Network switch", "switch", h(4.9, "vk-install"), `${VK}!N9`),
+  r("vk.switch", "Video", "Network switch", "switch", h(4.41, "vk-install"), `${VK}!H9 (90% of N9, 4.9 h)`),
+  r("vk.pm.camera", "Video", "Project management", "camera", usd(14), `${VK}!J6:J7 (40% of D7, MROUND($225 x 0.15 h, $5) = $35)`),
+  r("vk.pm.switch", "Video", "Project management", "switch", usd(110.5), `${VK}!J9 (10% of D9, MROUND($225 x 4.9 h, $5) = $1,105)`),
+  r("vk.pm.min", "Video", "Project management, the calculator's minimum", "job", usd(50), `${VK}!C19 (MAX(J14, E19))`),
+  // C16 = MAX(G14, E16): the cabling (cameras' mounts and CAT 6 runs) is billed at least $2,800, or $1,400 under 5 cameras.
+  r("vk.cabling.min", "Video", "Cabling, up to the calculator's minimum", "job", usd(2800), `${VK}!C16 (E16: $2,800, 5 cameras or more)`),
+  r("vk.cabling.min.small", "Video", "Cabling, up to the calculator's minimum", "job", usd(1400), `${VK}!C16 (E16: $1,400, under 5 cameras)`),
   r("vk.training", "Video", "Training, half day", "job", h(4, "vk-install"), `${VK}!N13 (C13: 1)`),
   r("radio.mount", "Radios", "Wireless radio, mount", "radio", h(6, "vk-cable"), `${VK}!O10 (i-PRO calculator, Labor Calculator!O18, the same)`),
   r("radio.setup", "Radios", "Wireless radio, set up", "radio", h(2, "vk-install"), `${VK}!N10 (i-PRO calculator, Labor Calculator!N18, the same)`),
@@ -132,6 +146,9 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("lens.ceiling", "Paging", "Ceiling speaker install", "speaker", h(1, "lens-install"), `${LENS}!P92, P99:P101`),
   r("lens.wall", "Paging", "Wall speaker install", "speaker", h(4 / 3, "lens-install"), `${LENS}!P93, P97:P98`),
   r("lens.horn", "Paging", "Outdoor horn install", "speaker", h(8 / 3, "lens-install"), `${LENS}!P94:P95`),
+  // The tool's indoor horn is its own row: LENSSPKR6 "Indoor Loudspeaker ... Suitable for gyms, cafes" (row 96, P96 =
+  // 2.667 h a horn, the same hours as the outdoor horns). OWNCS's gym horns (blind test 2 job 08) took the outdoor row.
+  r("lens.hornIndoor", "Paging", "Indoor horn install (gym or cafeteria)", "speaker", h(8 / 3, "lens-install"), `${LENS}!P96`),
   r("lens.days", "Paging", "Round speaker install up to whole days", "hour", h(1, "lens-install"), `${LENS}!E107 (ROUNDUP of hours / 8)`),
 ];
 

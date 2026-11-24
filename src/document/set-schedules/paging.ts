@@ -2,7 +2,7 @@ import { isWork } from "../device-status.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceBuilding, type HomeHost } from "../closet-homes.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
-import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, isUnnamedZone, pagingZones, speakerTap, UNNAMED_ZONE_WORDS, unnamedZoneNumber, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { ampChannelPlan, ampOutputPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, isUnnamedZone, pagingZones, speakerTap, UNNAMED_ZONE_WORDS, unnamedZoneNumber, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
 import { bubbleCable, byFloorThenTag, cableCodesOf, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -50,6 +50,68 @@ export function longestOf(host: SetScheduleHost, z: Zone): number | null {
   return Math.max(most, z.longestFt ?? 0);
 }
 
+/**
+ * The line's loaded feet: each run's feet weighed by the square of the share of the zone's watts it carries, so the
+ * wire loss of the real line equals that of one run this long with every watt at its end, which is how Bogen's
+ * chart is laid out (all watts at the far end, 10% lost). EDC's own Zone table works the loss this way on its tree
+ * (OWNCS Nyquist PA, Rev G, p.6: 42 W of taps on a 602 ft tree of 16/2 at 25 V loads the channel 44.01 W, about 5%
+ * lost). Null when a run has no length.
+ */
+export function loadedFeetOf(host: SetScheduleHost, z: Zone): number | null {
+  const line = zoneLine(z);
+  if (line.length === 0 || z.watts <= 0) return null;
+  const runs = cableRunsOf(host);
+  const legs = line.map((device, at) => {
+    const run = runs.find((one) => one.deviceId === device.id && /^U1/.test(one.code));
+    const watts = z.speakers.find((s) => s.device === device)?.watts ?? 0;
+    return { feet: run?.feet ?? null, chained: at > 0 && run?.to === line[at - 1]!.name, watts };
+  });
+  if (legs.some((leg) => leg.feet === null)) return null;
+  let total = 0;
+  let carried = 0;
+  for (let at = legs.length - 1; at >= 0; at--) {
+    const leg = legs[at]!;
+    carried += leg.watts;
+    total += leg.feet! * (carried / z.watts) ** 2;
+    if (!leg.chained) carried = 0;
+  }
+  return Math.round(total);
+}
+
+/**
+ * The least a line can be when a run on it has no length yet (Amity Orange, blind test 04: the first run from an
+ * amplifier in a closet whose room is unknown): its feet and loaded feet with each unknown run taken as 0 ft. Every
+ * unknown run only adds, so a line whose known runs already pass Bogen's chart fails it for sure. Null when every run
+ * has a length (longestOf and loadedFeetOf then give the line) or none has.
+ */
+export function knownFeetOf(host: SetScheduleHost, z: Zone): { readonly feet: number; readonly loaded: number } | null {
+  const line = zoneLine(z);
+  if (line.length === 0 || z.watts <= 0) return null;
+  const runs = cableRunsOf(host);
+  const legs = line.map((device, at) => {
+    const run = runs.find((one) => one.deviceId === device.id && /^U1/.test(one.code));
+    const watts = z.speakers.find((s) => s.device === device)?.watts ?? 0;
+    return { feet: run?.feet ?? null, chained: at > 0 && run?.to === line[at - 1]!.name, watts };
+  });
+  const known = legs.filter((leg) => leg.feet !== null).length;
+  if (known === 0 || known === legs.length) return null;
+  let far = 0;
+  let most = 0;
+  for (const leg of legs) {
+    far = (leg.chained ? far : 0) + (leg.feet ?? 0);
+    most = Math.max(most, far);
+  }
+  let loaded = 0;
+  let carried = 0;
+  for (let at = legs.length - 1; at >= 0; at--) {
+    const leg = legs[at]!;
+    carried += leg.watts;
+    loaded += (leg.feet ?? 0) * (carried / z.watts) ** 2;
+    if (!leg.chained) carried = 0;
+  }
+  return { feet: Math.round(most), loaded: Math.round(loaded) };
+}
+
 export function zoneSchedule(host: SetScheduleHost): SetTable {
   const stations = new Set(stationScheduleDevices(host).map((device) => device.id));
   const runs = cableRunsOf(host);
@@ -89,9 +151,10 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
   // speakers and taps "Existing" (Linwood, hub job 112 gap 3: the schedule was empty on a head end swap).
   const zones = pagingZones(host);
   for (const amp of ampScheduleDevices(host).sort(byFloorThenTag)) {
-    const plan = ampChannelPlan(host as never, amp, ampProduct(amp, host as never));
+    const outputs = ampOutputPlan(host as never, amp, ampProduct(amp, host as never));
+    const plan = outputs ?? ampChannelPlan(host as never, amp, ampProduct(amp, host as never));
     ampZones(amp).forEach((name, at) => {
-      const channel = at + 1;
+      const channel = outputs ? outputs[at]!.channel : at + 1;
       if (zones.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
       const unnamed = isUnnamedZone(name);
       if (/^\d+$/.test(name.trim()) && !unnamed) return;
@@ -129,16 +192,20 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
     const nyquist = /^NQ-A\d/.test(product?.model ?? "");
     // A TPU or any one-line amplifier has one 70 V output: one row, not a "Spare" second channel it lacks (Specialty Steel gap 1).
     // A four-channel NQ-A G2 on three or four zones runs single channels at half the watts (hub job 107 gap 1).
-    const plan = ampChannelPlan(host as never, amp, product);
+    // An NQ-A G2 on 25 V zones runs its outputs A to D as Bogen's manual sets them: a 70 V zone bridged on a pair, a 25 V
+    // zone on one output (ampOutputPlan), numbered 1 to 4 (blind test 2, job 08 bug 4).
+    const outputs = ampOutputPlan(host as never, amp, product);
+    const plan = outputs ?? ampChannelPlan(host as never, amp, product);
     return plan.map((one, at) => {
-      const channel = at + 1;
+      const channel = outputs ? outputs[at]!.channel : at + 1;
+      const zoneAt = outputs ? outputs[at]!.zoneAt : at;
       const rating = one.rating;
       const z = zones.find((x) => x.amp?.device.id === amp.id && x.amp.channel === channel);
       const mode = nyquist ? (one.bridged ? "Bridged, " : "Single, ") : "";
       // A zone the amp lists with no new speaker on the plan runs on the school's existing wiring: name it, not
       // "Spare" (Linwood, hub job 112 gap 3: a head end swap printed every channel Spare).
       // A bare number ("1, 2") is a zone still to be drawn: it stays Spare.
-      const named = z ? undefined : ampZones(amp)[at];
+      const named = z || zoneAt === null ? undefined : ampZones(amp)[zoneAt];
       const listed = named && !/^\d+$/.test(named.trim()) ? named : undefined;
       return {
         deviceIds: [amp.id],

@@ -10,6 +10,8 @@ import { closetGear, type ClosetGear, type GearItem } from "./gear.ts";
 import { wallPrims, sizeText } from "./draw-wall.ts";
 import { rackPrims } from "./draw-rack.ts";
 import { enclosureGear } from "./enclosure-gear.ts";
+import { printedGear } from "./shelf-ups.ts";
+import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { enclosurePrims } from "./draw-enclosure.ts";
 import { amps, closetUps, currentRows, injectorPowerRows, injectorsOnUps, keyLine, keyList, table, tagRanges, terminationRows, type Block } from "./draw-tables.ts";
 
@@ -525,7 +527,9 @@ function buildSet(host: WallFieldHost): WallFieldSet {
   const columns = entries.map((e) => {
     const draw = (): Drawn => {
       const keys = columnKeys(e);
-      return e.kind === "enclosure" ? enclosureColumn(e.gear, keys) : e.kind === "existing" ? existingColumn(e.gear, keys, e.photo) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? { prims: [], beside: () => null };
+      // The shelf UPS prints the part the Bill of Materials buys (shelf-ups.ts).
+      const g = printedGear(host as unknown as SetScheduleHost, e.gear);
+      return e.kind === "enclosure" ? enclosureColumn(g, keys) : e.kind === "existing" ? existingColumn(g, keys, e.photo) : e.kind === "wall" ? wallColumn(g, keys) : rackColumn(g, keys) ?? { prims: [], beside: () => null };
     };
     return column(e.id, e.gear.closet, e.kind, e.title, draw);
   });

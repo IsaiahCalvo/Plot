@@ -27,10 +27,10 @@ import { deviceCoverage } from "../range-resolve.ts";
 import { findTypical, typicalCode, type Typical } from "../typicals.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateways, pairLocks } from "../panel-layout/wireless.ts";
-import { jobDoors } from "../panel-layout/doors.ts";
+import { isIntercomDoor, jobDoors } from "../panel-layout/doors.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
-import { rs485Links } from "./riser-rs485.ts";
+import { rs485Links, rs485OnRiser, subpanelController } from "./riser-rs485.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
 import { acrossLink, linkWords, wirelessLinks, type LinkHome } from "./riser-wireless.ts";
@@ -138,7 +138,7 @@ export function patched(code: string): boolean {
 }
 
 /** `system`: school-system gear (the LENS cabinet, an AMP), drawn where its runs land. */
-export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true };
+export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true; /** A subpanel on another closet's controller, over RS-485 only: no network run to the patch panel. */ readonly rs485?: true };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 /** One kind of cell-linked Device on a building's riser: "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07". */
@@ -303,6 +303,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const exitIds = new Set(doorList.filter((door) => door.exitOf).map((door) => door.id));
   const bareDoor = (device: Device): boolean => findBlock(host.stencil, device.blockId)?.figure === "door" && specItems(device.cable).length === 0 && device.cable?.kind !== "tbd" && !deviceTypical(host as never, device);
   const offRiserDoors = new Set(doorList.flatMap((door) => door.members.filter((member) => bareDoor(member) && (door.members.length > 1 || !isWork(member))).map((member) => member.id)));
+  // A door its Verkada intercom runs takes no port on an AC12 at another door, so that AC12's branch does not count it
+  // (Ringwood C01 and C02 said "serving (3) doors" for two AC12s: blind test 2 round 4, job 07 bug 2).
+  const intercomDoorIds = new Set(doorList.filter(isIntercomDoor).flatMap((door) => door.members.map((member) => member.id)));
   if (radioLocks.length > 0) for (const gateway of pairLocks(radioLocks, jobGateways(host as never), host.sections.flatMap((section) => section.sheets) as never).values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
   for (const device of host.devices) {
     // A cellular booster and its antennas are their own system (job 169 gap 6): the amplifier is closet gear.
@@ -327,7 +330,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if ((isHeadEnd(host, device) || cell === "booster") && !fieldExpander && !atDoor) {
       if (cell === "booster") boosters.set(home.closet.id, [...(boosters.get(home.closet.id) ?? []), device]);
       const system = systemHead(host, device);
-      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
+      const codes = codesText(specItems(device.cable), host.cableTypes);
+      // An MR52 subpanel on a controller in another closet talks to it on RS-485 alone: the riser ran a patch panel
+      // line with patch cords to it (OWNCS IDF 312, blind test 2 round 5 job 09 bug B1).
+      const subOnly = !system && !codes && (() => { const head = subpanelController(host, device); return !!head && rs485OnRiser(host, device, head); })();
+      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes, ...(system ? { system } : {}), ...(subOnly ? { rs485: true as const } : {}) }]);
       // An alarm board whose RS-485 bus comes from a board in another closet: that cable goes on to that closet
       // (Davion: BE-1-01 in the IDF to the panel in IDF 2; the wall layouts and the Cable Schedule had it, the riser none).
       const bus = alarm.get(device.id)?.from;
@@ -370,8 +377,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if (readerDoorOf(host, device) || offRiserDoors.has(device.id)) continue;
     // A door on a controller at the door runs its cables a few feet to it, none to the closet: the controller's
     // branch counts it ("serving (2) doors"), as the Cable Schedule's "to the controller at the door" rows say.
+    // Such a door whose new cables all end at its intercom (A40: the door contact's L3 to IN 1) runs nothing to the closet.
+    if (intercomDoorIds.has(device.id) && homeRunItems(host, device, specItems(device.cable), false).length === 0) continue;
     const doorPanel = system === "access" && !atDoor ? panelFor(host as unknown as SetScheduleHost, device) : undefined;
-    if (doorPanel && doorPanel.id !== device.id && panelOffCloset(host, doorPanel)) {
+    if (doorPanel && doorPanel.id !== device.id && panelOffCloset(host, doorPanel) && !intercomDoorIds.has(device.id)) {
       doorsAt.set(doorPanel.id, [...(doorsAt.get(doorPanel.id) ?? []), device]);
       continue;
     }

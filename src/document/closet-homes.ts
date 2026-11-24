@@ -3,7 +3,7 @@ import { closetSpotOnCut } from "./closet-spot-cuts.ts";
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import { closetSpotOn, closetTagPoint, type Closet as LinkCloset } from "./links/types.ts";
 import { devicesNamedLoosely } from "./device-index.ts";
-import { deviceField, findBlock, findCategory, findSeries, NO_HOME_CLOSET, onOwnGateway, type Device, type Stencil } from "./device.ts";
+import { deviceField, findBlock, findCategory, findSeries, NO_HOME_CLOSET, onOwnGateway, poeMasterStation, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
 import { isOffJob } from "./device-status.ts";
@@ -326,6 +326,9 @@ export function deviceSystem(host: Pick<HomeHost, "stencil" | "typicals">, devic
   if (fromKind) return fromKind;
   const block = findBlock(host.stencil, device.blockId);
   const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
+  // An intercom master station on PoE (IX-MV7-W) runs its CAT 6A home to the closet like the door station it answers:
+  // EDC's OWNCS riser draws both (blind test 2 job 09 bug B1). Verkada's Wi-Fi iPad stays off the riser.
+  if (category?.id === "desk-stations" && poeMasterStation(deviceField(device, "model"))) return "intercom";
   // A Block he made with no Category ("GW" on M4) reads by its Typical's title and subtitle too: "Wireless Lock Gateway" is
   // access, so the riser lists the gateway (bughunt 8). The Category still wins when it names a system.
   const read = systemFromWords(`${category?.id ?? ""} ${category?.name ?? ""} ${block?.name ?? ""}`) ?? (typical ? systemFromWords(`${typical.title} ${typical.subtitle ?? ""}`) : null);

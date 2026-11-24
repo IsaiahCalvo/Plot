@@ -290,20 +290,35 @@ export function columnWidths(table: SetTable, inner: number, typePt: number): nu
   // breaks into "Unplace" and "d" (Del Campo N01, blind test round 3).
   const floor = columnFloors(table, typePt);
   const floors = floor.reduce((sum, width) => sum + width, 0) <= inner;
-  const fixed = new Map<number, number>();
-  for (;;) {
-    const wide = all.filter((index) => !fixed.has(index));
-    const used = [...fixed.values()].reduce((sum, width) => sum + width, 0);
-    const share = byWeight(wide, inner - used);
-    const fits = wide.filter((index) => need[index]! <= share.get(index)!);
-    const pinned = floors ? wide.filter((index) => !fits.includes(index) && share.get(index)! < floor[index]!) : [];
-    if (wide.length === 0 || (fits.length === 0 && pinned.length === 0) || fits.length === wide.length) {
-      return need.map((width, index) => (fixed.has(index) ? fixed.get(index)! : fits.includes(index) ? width : share.get(index)!));
+  const fill = (start: ReadonlyMap<number, number>): number[] => {
+    const fixed = new Map(start);
+    for (;;) {
+      const wide = all.filter((index) => !fixed.has(index));
+      const used = [...fixed.values()].reduce((sum, width) => sum + width, 0);
+      const share = byWeight(wide, inner - used);
+      const fits = wide.filter((index) => need[index]! <= share.get(index)!);
+      const pinned = floors ? wide.filter((index) => !fits.includes(index) && share.get(index)! < floor[index]!) : [];
+      if (wide.length === 0 || (fits.length === 0 && pinned.length === 0) || fits.length === wide.length) {
+        return need.map((width, index) => (fixed.has(index) ? fixed.get(index)! : fits.includes(index) ? width : share.get(index)!));
+      }
+      for (const index of fits) fixed.set(index, need[index]!);
+      // Pin the short-changed columns only once no column fits its share, so a fitting column frees its room first.
+      if (fits.length === 0) for (const index of pinned) fixed.set(index, floor[index]!);
     }
-    for (const index of fits) fixed.set(index, need[index]!);
-    // Pin the short-changed columns only once no column fits its share, so a fitting column frees its room first.
-    if (fits.length === 0) for (const index of pinned) fixed.set(index, floor[index]!);
-  }
+  };
+  const plain = fill(new Map());
+  // A one-line column (Building) keeps its words on one line when that prints fewer lines in all: Bellmawr's Cable
+  // Schedule wrapped every school name once 12 backbone rows named the school in From and To, and took a fifth page.
+  const oneLine = all.filter((index) => table.columns[index]!.oneLine && plain[index]! < need[index]!);
+  const lifted = oneLine.reduce((sum, index) => sum + need[index]! - floor[index]!, 0);
+  if (oneLine.length === 0 || !floors || oneLine.reduce((sum, index) => sum + need[index]!, 0) > inner / 4 || floor.reduce((sum, width) => sum + width, 0) + lifted > inner) return plain;
+  const kept = fill(new Map(oneLine.map((index) => [index, need[index]!])));
+  return wrappedLines(rows, kept, typePt) < wrappedLines(rows, plain, typePt) ? kept : plain;
+}
+
+/** How many printed lines the rows take at these widths. */
+function wrappedLines(rows: readonly { readonly cells: readonly string[] }[], widths: readonly number[], typePt: number): number {
+  return rows.reduce((sum, row) => sum + Math.max(1, ...row.cells.map((cell, index) => wrapCell(cell, (widths[index] ?? 1) - LEFT_INSET * 2, typePt).length)), 0);
 }
 
 /** The narrowest each column can print without breaking a word: its longest word, header (bold) or cell, where `wrapCell` may break. */

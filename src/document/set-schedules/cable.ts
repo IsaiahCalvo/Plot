@@ -349,7 +349,11 @@ function atTheDevice(host: SetScheduleHost, device: Device, home: string | undef
     return { closet: `Lock power supply at ${deviceField(device, "location").trim() || device.name}`, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
   }
   // D2's relay pair runs to the gate operator beside the intercom's pedestal (bughunt 23): at the gate too.
-  if (!/intercom|gate operator/i.test(homeText(home)) || blockOf(host, device)?.categoryId !== "intercoms") return null;
+  // A door an intercom runs (A40): its new door contact lands on that intercom's input beside the door, not on a
+  // closet or another door's AC12 (Ringwood Cooper and Hewitt, blind test 2 round 5 job 07 gap 1: 145 and 195 ft;
+  // EDC's design, pp.2 and 4, keeps the contact wire local).
+  const runByIntercom = /intercom/i.test(homeText(home)) && (typicalOf(host, device)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false);
+  if (!runByIntercom && (!/intercom|gate operator/i.test(homeText(home)) || blockOf(host, device)?.categoryId !== "intercoms")) return null;
   const location = deviceField(device, "location").trim();
   // A few feet at the door: the slack alone, as an estimate of no length reads (UI audit 16: every cable gets a length).
   const feet = estimateFeet(0);
@@ -836,7 +840,7 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
  */
 export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | "deviceId">): boolean {
   // The heavy line too (U1H): Specialty Steel's five 16/2 loops counted as ten runs through 23 speakers.
-  if (!/^U1H?$/.test(run.code)) return false;
+  if (!/^U1[HL]?$/.test(run.code)) return false;
   const device = deviceById(host.devices, run.deviceId);
   const head = device ? systemHead(host as unknown as HomeHost, device) : null;
   if (head !== "pa" && head !== "amp") return false;
@@ -854,7 +858,7 @@ const speakerLines = new WeakMap<readonly Device[], { typicals: unknown; cableTy
 function ampsWithSpeakerLines(host: SetScheduleHost): Set<string> {
   const known = speakerLines.get(host.devices);
   if (known && known.typicals === host.typicals && known.cableTypes === host.cableTypes) return known.amps;
-  const lined = new Set(cableRunsOf(host).filter((run) => /^U1H?$/.test(run.code) && !run.byOthers).map((run) => run.deviceId));
+  const lined = new Set(cableRunsOf(host).filter((run) => /^U1[HL]?$/.test(run.code) && !run.byOthers).map((run) => run.deviceId));
   const amps = new Set<string>();
   for (const zone of pagingZones(host as never)) if (zone.amp && zone.speakers.some((speaker) => lined.has(speaker.device.id))) amps.add(zone.amp.device.id);
   speakerLines.set(host.devices, { typicals: host.typicals, cableTypes: host.cableTypes, amps });
@@ -898,7 +902,7 @@ function laterRun(host: SetScheduleHost, run: CableRun, at: number | undefined):
 }
 
 /**
- * A speaker's 70 V line after the first on its zone's loop runs from the Device before it, not home to the
+ * A speaker's 70 V (or 25 V) line after the first on its zone's loop runs from the Device before it, not home to the
  * amplifier (Specialty Steel gap 3): "To" names that Device, its length is the leg between them. A run he landed
  * or measured himself stays his.
  */
@@ -909,7 +913,7 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
   const where = deviceField(link.prev, "location").trim();
   // A gateway leg on no scaled plan still runs from the hub before it, not "to the controller at the door".
-  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name) : `Estimate: 70 V loop from ${link.prev.name}` } : chain?.kind === "gateway" ? { pathway: chainPathway(chain.kind, link.prev.name) } : {};
+  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name) : `Estimate: ${"volts" in link ? link.volts : 70} V loop from ${link.prev.name}` } : chain?.kind === "gateway" ? { pathway: chainPathway(chain.kind, link.prev.name) } : {};
   // A coax leg's first antenna runs from the head end's INSIDE port in the closet: one run of its own, not a leg of
   // another (hub job 169 gap 2), so it keeps its closet and takes no feed.
   if (chain?.port) return { ...run, to: `${link.prev.name} ${chain.port}`, ...measured };

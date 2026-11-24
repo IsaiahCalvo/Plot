@@ -141,6 +141,10 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       const cy = hy + U.headH / 2;
       out.push({ kind: "box", x: u.x(sx), y: u.x(hy), w: u.x(hw), h: u.x(U.headH), widthPt: u.pt(U.boxW), trace });
       out.push(text(u.x(sx + hw / 2), u.x(cy + 1.8), head.name, { size: u.pt(U.textPt), anchor: "middle", trace }));
+      if (head.rs485) {
+        if (heads.findIndex((h) => !h.system) === index) right = { x: sx + hw, y: cy };
+        return;
+      }
       // Off the patch panel's left side, so the run starts on gear even with no field feed coming in.
       out.push(roundedPath([[u.x(pp.x), u.x(ppY)], [u.x(forkX), u.x(ppY)], [u.x(forkX), u.x(cy)], [u.x(sx), u.x(cy)]], u.x(U.bend / 2), lw, trace));
       const codes = (head.codes || patch).split(",").filter(Boolean);
@@ -186,6 +190,11 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
         // Left of the tick, toward the patch panel: on the right the codes ran over the box's dashed side.
         if (head.codes) out.push(text(u.x(px - U.tickRy - 2), u.x(ty + 1.8), head.codes, { size: u.pt(U.textPt), bold: true, anchor: "end", trace }));
       }
+      return;
+    }
+    // A subpanel on RS-485 alone (riser-model.ts HeadEnd.rs485) takes no run from the patch panel: its doors still land on it.
+    if (head.rs485) {
+      if (cols === 1 && heads.findIndex((h) => !h.system) === at) right = { x: hx + hw, y: cy };
       return;
     }
     const tx = hx - (U.headX - U.headTick);

@@ -546,3 +546,145 @@ one export (`plot labor`), easy to change or drop.
 | The speaker default: 8 in round at 70 V 1 W, or 2x2 drop-in at 25 V 2 W | Amity (set 1 job 04) and NWR7 (set 1 job 05, a tie-in to existing speakers) sell LENSSPKR2, the 8 in round, at 70 V. OWNCS (set 2 job 08, a new build with lay-in ceilings) draws CSD2X2VRU at 25 V, 2 W | Keep V11, LENSSPKR2, 1 W @ 70 V; the agent says the room with `--ceilingType` and the tap with `--tap` |
 | Head end cabinet | OWNCS buys one SR25UB 25U cabinet on a MID-U1 shelf, amps on a PA backboard, and "Owner IT supplies active LAN and rack UPS/PDU". Plot's head end Typical (V3, KAL-694) buys a MA-EWR-10-17SD 10U wall cabinet, and each amplifier closet one more | Not changed: each head end still buys its 10U cabinet. Ask whether EDC's 2026 Nyquist head ends go in a 25U floor cabinet |
 | A room on the plan with no speaker | OWNCS covers ADA restrooms, janitor and IT closets and storage; Amity and NWR7 leave such rooms out | No check: Plot reads room names as loose page text with no room outline, so it cannot tell which room a speaker covers |
+
+## Settled 2026-11-24 (KAL-612 fixes 38, blind test set 2 round 4: Drinq Linq 04 and Hillsdale 06)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A camera closet's head end (every drop a camera, EDC's network, Plot's rack size, one switch, no fiber or rack recorder, more than four drops, the switch inside a 1500 VA UPS's 10 A) | **Changed: the switch in EDC's 6U wall rack (Echogear EGAV-PRE6U600D), EDC's 1500 VA UPS on a wall shelf, no patch panel, cable manager or PDU.** With a shelf recorder, no rack, as before | Hillsdale's Verkada calculator 3.7 (Parts Calculator rows 42 to 47): LENSUPS1500a, JL809A, "ECHOGEAR 6U Compact Wall Rack", for 12 cameras. Drinq Linq's i-PRO calculator 3.4 (Bill of Materials): JL686B#ABA and LENSUPS1500a for 27 cameras. Paterson Charter (hub job 164 gap 5): JL809A and a LENS 1500 VA UPS and shelf for 26 cameras. None buys a patch panel, cable manager or PDU. Plot bought a 12U rack, NM2, AP9562 and a 2000 VA SMX2000LVUS. Echogear's only 6U wall rack is the EGAV-PRE6U600D (echogear.com, read 2026-11-24) |
+| The UPS's size | **Sized from the load**: the shelf UPS only when the switch draws 10 A or less (1500 VA at 80 % and 120 V), else the rack kit's 2000 VA UPS | The same 10 A rule the paging UPS check uses (paging-check.ts). A JL809A draws 6.6 A |
+| A shelf UPS in a closet with no paging gear | **Changed: System Network, part LENSUPS1500a** | EDC's camera and access calculators write LENSUPS1500a (Drinq Linq Bill of Materials C13; Hillsdale row 42; Cape May's three camera calculators; River Edge; Avon). Its paging sales write LENSUPS1500 (Amity, Bethany p3, Kuhl), which a paging closet keeps |
+| A UPS with no rack | **Changed: "Backs up" names the switch and recorder** ("Backs up NVR-1 and SW-MDF") | Drinq Linq round 3 bug 2: "Backs up the rack" with no rack |
+| Extended-reach CAT 6 (A8) in the closet | **Changed: each A8 run takes its switch port like A7**, so the gear list, G01's Terminations and the switch pick count every camera | Hillsdale round 3 bug 1: 5 of 10 cameras counted. The Cable and Patching Schedules already put all 10 on SW-MDF |
+| JL809A's amps | **Added: 6.6 A** (790 W at 120 VAC) | HPE Networking Instant On Switch 1960 QuickSpecs (a50002593enw): JL809A maximum power rating 790 W at 100-127 V, input 7.9 A. Hillsdale round 3 bug 2: the rack power table totalled 0.00 A |
+| Cable boxes | **Checked, no change: each cable kind rounds up to whole boxes on its own** | A box holds one cable. Every EDC calculator orders by part: Hillsdale buys 3 x 1000 ft of Paige 258320804 (row 44), its one cable for the site |
+| Labor: project management and the cabling minimum (Nightly) | **Added.** Verkada: project management $14 a camera and $110.50 a switch, at least $50; the camera set-up line keeps 60 % of its 0.15 h and the switch 90 % of its 4.9 h, so nothing counts twice; cabling topped up to $2,800 ($1,400 under 5 cameras). i-PRO: $1,400 cabling and $50 project management a job | Verkada 3.7 Labor Calculator I6:J9, C16, C19 (Hillsdale: $278.50 PM for 12 cameras and a switch, $252 set-up). i-PRO 3.4: Drinq Linq's Parts Calculator J59 and J62, from its Labor Calculator's floors C24 and C27 with its inputs left at 0 |
+
+### Owner's call (fixes 38)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A patch panel in a camera closet | Drinq Linq, Hillsdale, Paterson, Lebanon Library (hub job 155) and OLSS (hub job 138) buy none. Cape May's Community Center, Welcome Center and Police calculators each buy SEMUP6F1-24L-RS panels (hub job 04 gap notes) | None (the newer and larger set). `gear add <job> <closet> PP6` adds one. A closet of four drops or fewer keeps the small 4U fill and its panel (Lebanon's tests pin it) |
+| A rack for a camera closet's one switch | Hillsdale buys a 6U wall rack; Paterson and Drinq Linq buy none (Drinq's switch sits by its shelf recorder) | The 6U rack, unless a shelf recorder is on the wall. `closet wall --rack none` hangs the switch on the wall |
+| Where the 1500 VA UPS sits | Hillsdale's and Drinq Linq's shelf line (LENSUPSshelf) is at qty 0; the Echogear rack comes with two 1U shelves, so EDC may stand the UPS in the rack | On a wall shelf beside the rack, as fixes 33 drew Drinq Linq's |
+| The i-PRO floors on top of CORP PRICE | EDC billed both on Drinq Linq ($1,400 and $50), but only because its Labor Calculator was left at 0 while CORP PRICE carried the hours | Billed, as EDC did. A company sets either to 0 in `plot-labor-rates.json` |
+| One cable for a site whose long runs need A8 | Hillsdale runs GameChanger to every pole, short or long (3 boxes, one kind). Plot's pole notes keep runs of 295 ft or less on A7 | No change: A7 under 295 ft. `device set --cable A8` on the short runs orders one kind |
+| The shelf UPS's part on the drawing | The BOM prints LENSUPS1500a for a camera closet; G01's key and `gear list` still print the catalog's LENSUPS1500 (test/kal612-fixes-33.test.ts pins the gear list) | Left: the BOM is what EDC orders from |
+
+## Settled 2026-11-24 (KAL-612 fixes 39, blind test set 2 job 07: Ringwood Verkada doors)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| PoE injector for an AC12 on the owner's network | **Changed: none bought**; the AC12's 30 W counts on the owner's switch in `job check`. On EDC's network each AC12 still buys an ACC-POE-60WHS-NA (KAL-623) | Verkada help center, "Power I/O on the AC12": runs on PoE (802.3af, 802.3at 30 W or 802.3bt 60 W) or 12 V DC; "PoE Passthrough on the AC12": only passthrough needs 802.3bt. EDC Ringwood (Rev A, 3-2-2026) pp.1 to 4: "POE+ will be required to power the AC12 unit"; SOW 2 leaves switches and PoE injectors out |
+| AC12 at the door, labor | **Added: 1 h each** (the closet AC12's row) and a new CAT 6 to it at C34 | EDC Access Control Labor Calculator (OneKey V1.4, LaborCalc C26 "Verkada AC12 1"). Ringwood has no calculator |
+| A door on A40 (its existing intercom runs it), labor | **Changed: monitor only** (C6, 0.25 h), no reader status or type rows | Ringwood p.1, p.3, p.4 AC-Door-1: no reader, only a new DPI. LaborCalc C6 "MONITOR ONLY" |
+| Parts and licenses on a job of several sites | **Changed: the Where column gives each site's share**, "10 Blocks (Martin J. Ryerson MS: 3, ...)" | Ringwood pp.1 to 4: a Proposed Hardware box and a license box on each school's page |
+| Ask which doors already have an intercom | **Added: a Pending RFI Log row** for each building with reader doors when the job's words say an intercom is there today and no door there is on an intercom Typical yet; one row for a door whose own words name an intercom | Ringwood task: "intercoms at some main entrances"; EDC kept Ryerson's and Erskine's AC-Door-1 on the existing intercom (pp.1, 3). The doors are not named in the inputs, so Plot asks |
+
+### Owner's call (fixes 39)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| An injector for each AC12 on EDC's own network | Varisco, Montgomery CC, Precision Textiles and SFA East Windsor calculators buy one per AC12. Verkada runs the AC12 on PoE+; only PoE passthrough needs PoE++. Ringwood (owner's switch) buys none | Keep buying one on EDC's network; none on the owner's. Say if EDC's own PoE+ switches should power AC12s with no injector too |
+
+
+## Settled 2026-11-24 (KAL-612 fixes 40, blind test set 2 job 09: OWNCS access and intercom)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A pair's second leaf | **Fixed: a door whose Typical buys an exit device per leaf takes `ac.leaf.pair` for `--leaves 2`** | EDC's OWNCS Access Control Calculator: the A43 pair takes the second leaf row (5 h) |
+| A41 intercom door | **Fixed: it takes its own door rows, counts in Mercury set-up, and its IX-DV's CAT 6A run beside the master station's** | OWNCS calculator: the IX-DV door has door, wire and intercom run rows |
+| IX-MV7-W master station | **Fixed: PoE, so a CAT 6 home run (A1) to the switch, drawn on the riser** | Aiphone IX-MV7-W data sheet: PoE 802.3af Class 0 (a Class 0 port budgets 15.4 W); OWNCS SEC-K01 p.8 runs ANS-1-01 home to the MDF switch. EDC draws CAT 6A there; Plot gives A1, as A41's own IX-DV takes, and `device set --cable A4` makes it CAT 6A |
+| Owner's switch PoE budget | **Changed: not a failing check; the Pending RFI Log asks the owner's IT** | OWNCS scope: "OWNCS sizes PoE ... Confirm actual switch" |
+| MonitorCast parts | **Added: a job that names MonitorCast buys MC-MP1502, MC-MR52-S3B, MC-T2MK7F8MC and MC-BT1212** | OWNCS calculator BOM: 1 MC-MP1502, 4 MC-MR52-S3B, 2 MC-T2MK7F8MC, 4 MC-BT1212; EDC's Recommended Parts list names MC-MP1502 and no MC-LP1502 |
+| MonitorCast licenses | **Added: one "Bundled with boards" row, the boards' own count** | OWNCS scope: "Eleven bundled reader licenses cover ten active readers and one spare input"; no license line on its BOM |
+| Second closet | **Added: a new blank ACP in another closet of a Mercury or i-PRO job holds MR52s on the main controller over RS-485** | OWNCS PDF: 150 ft shielded two-pair RS-485 MDF to IDF 312; calculator: 200 ft RS-485 allowance |
+
+### Owner's call (fixes 40)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| RS-485 reach to MR52 boards | Mercury's MR52-S3B datasheet: "RS-485, 2-wire, 4,000 ft (twisted pair with shield, Belden 9841)". i-PRO's MC-MR52-S3B line in EDC's OWNCS calculator: "Maximum RS485 Distance is 2,000 ft" | Plot says 4,000 ft, the maker of the board; an i-PRO job may want the shorter figure |
+| When a Mercury job is MonitorCast | OWNCS names MonitorCast in its scope and notes; other Mercury jobs (Linden, Mountain Lakes) buy plain Mercury | Only when the job's Systems field, a Sheet note or an ACP model names MonitorCast; otherwise Mercury |
+| EDC's spare license | OWNCS counts one spare input in its eleven licenses | Plot lists the boards' bundled count, with no spare added |
+| RS-485 cable between closets | EDC's OWNCS legend: "B1 24 AWG shielded 2-pair, 120 ohm. RS-485 uses a data pair and separate signal common" (150 ft MDF to IDF 312). Mercury's LP1502 manual (PLT-05244): "1-twisted pair with drain wire and shield, 120Ω impedance, 24 AWG, 4,000 feet", with a GND terminal on the port; MR52-S3B sheet: Belden 9841 (one pair). Mountain Lakes HS (job 72) runs Schneider's G1, 22/1P | Keep G1, one shielded pair, as Mercury asks; a job that wants EDC's two-pair edits G1 (`cable edit <job> G1`) |
+| IX-MV7-W cable | EDC's OWNCS draws ANS-1-01 on CAT 6A (SEC-K01 p.8), as every field cable there (Option A). Aiphone's IX-MV7 manual and IX-EA sheet name "Cat-5e/6" and never CAT 6A | A1 (CAT 6), as A41's own IX-DV; A4 when the job's door station already runs on CAT 6A |
+| Doors in a second closet | OWNCS puts IDF 312's five upper doors on its MR52s (EDC's OWNCS design notes: "IDF 312 serves five upper doors via 150 ft RS-485") | The doors Plot homes to that closet move onto its boards when its ACP is added; typed Panel fields stay |
+
+## Settled 2026-11-24 (KAL-612 fixes 41, blind test set 2 job 08: OWNCS paging, round 4)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Tap of a new indoor speaker | **Changed: an SPK on V11, V20 or V22 placed with a zone and a room takes 2 W @ 25 V (4 W @ 25 V in a cafeteria)**; outside, or on a zone already at 70 V, the tap stays blank (1 W @ 70 V) | OWNCS Nyquist PA Rev G p.6 and p.7 (every indoor zone 25 V, 2 W, cafeteria 4 W; gym and outdoor 70 V); Schroth (rebuild 99, CSD2X2VRU at 25 V); New Hanover (rebuild 107, indoor 25 V, outdoor 70 V); LENS PAGING 1.6 "Indoor speakers typically use 1-2W". 25 V zones take single channels, so `closet amps` gives OWNCS 3 amps, as EDC drew |
+| Wire loss on a line | **Changed: the check judges the line's loaded feet** (each run weighed by the square of the share of the watts it carries) against Bogen's chart, which puts every watt at the far end | OWNCS p.6 works loss on its real tree: 42 W of taps on 602 ft of 16/2 at 25 V loads the channel 44.01 W (5%). On full length every OWNCS 25 V zone failed; on loaded feet 2 of 8 fail, and those are true (long chains on 18/2) |
+| Ceiling of a new speaker | **Added: `device add` reads the Sheet's PDF plan.** Lay-in words give V20; a school plan with no ceiling word gives V20; hard-ceiling words keep V11 | OWNCS (no ceiling word on its plans, 79 CSD2X2VRU), Fort Lee 15, Hazlet 24, Saddle River 14, Schroth 99 and Elmwood Park 132 (LENSSPKR10) all buy the 2x2 in schools |
+| Gym horn labor | **Changed: a horn in a gym, cafeteria or other indoor room takes LENS's indoor horn row** (LENSSPKR6, P96, 2.667 h) | LENS PAGING 1.6: LENSSPKR6 "Suitable for gyms, cafes"; LENSSPKR12 is the outdoor horn |
+| PoE paging mic cable | **Added: an NQ-ZPMS-G2 or other PoE station on no Typical takes one CAT 6 (A1)**, and `job check` fails a desk station with no cable | OWNCS p.6 and p.7 run CAT 6 to the gooseneck from the head-end switch; Bogen powers it by PoE (NQ-ZPMS-G2 sheet) |
+| Speaker wire by the loss chart | **Added: a zone that fails the chart at its taps steps its wire up, 18/2 (U1) to 16/2 (U1H) to 14/2 (U1L), after each command-line edit, and the BOM buys it** | OWNCS p.6 (16/2 on every 25 V zone, loss worked per tree); Bogen's wire loss chart (bogen.com cablcht.pdf, 16 to 24 AWG, 10% lost); its 14 AWG row from Biamp's constant voltage table (14 to 16 AWG = 5,052 to 3,150 ft, 1.6 times). Job 08's replay: zones 2, 6, 7, 8 on 16/2, zone 4 on 14/2, job check passes |
+| Rooms with no speaker | **Added: a `job check` hint** naming stairs, toilets, small offices and closets on the plan that no speaker covers (replaces the fixes 37 "no check") | OWNCS p.7 covers every stair, WC, janitor and IT closet, storage and office. Plot now tells a room by `roomInSight`, which stops at walls |
+
+### Owner's call (fixes 41)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| 2x2 drop-in or 8 in round in a school with no ceiling stated | Six school jobs buy the 2x2 (OWNCS, Fort Lee, Hazlet, Saddle River, Schroth, Elmwood Park); NWR7 and Amity sell the round LENSSPKR2 with a tile bridge | 2x2 (V20), only when the plan is a PDF Plot can read and names no ceiling; with no plan, V11 as before |
+| Gym horn tap | OWNCS taps its gym horns at 15 W on a bridged 70 V channel; Plot's horn Typical keeps Schroth's 7.5 W | Not changed: 7.5 W. Type `--tap "15 W @ 70 V"` where the gym is large |
+| 25 V lines on 18/2 or 16/2 | OWNCS runs every zone on 16/2 (p.6, P1 = 16/2); Plot's speaker Typicals buy 18/2 (U1); the rebuilds moved only the zones the chart failed to 16/2 (Saddle River 14, Kent Place, Berkeley Heights 139) | 18/2, stepped up by the command line where the line fails: 16/2 (U1H), then 14/2 (U1L). No EDC paging job we hold buys 14/2; it is the next step past 16/2 where OWNCS would branch its tree instead. Never steps down |
+| Hours for the analog backup set | No EDC calculator has a row for RB1224, AL600ULACMCB, RBSNTTL, BC100, VAR1 or PRS40C; OWNCS prices them in one install lump (LENS tool row 130) | Listed under No rate, never guessed. The TPU250 still counts as a Nyquist device |
+
+## Settled 2026-11-24 (KAL-612 fixes 42, blind test set 2 round 5: cameras 04 and 06, Verkada doors 07, Mercury doors 09)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Site conduit size | **Changed: `pathway gc` names each conduit drawn at another size than its cables need, and `pathway size` sets it.** The fill size from NEC Chapter 9 (Table 1: 53 % one cable, 31 % two, 40 % more; Table 4 PVC Schedule 40 areas) on a 0.300 in cable, at least 1-1/2" for one run and 2-1/2" for two or more | EDC's Hillsdale design, p.1 legend: 2.5" trunk, 1.5" branches. Paige GameChanger 258320804 data sheet, 2.4.2: 0.300 in jacket. Fill alone would give 1/2" for one cable; EDC's sizes are the floor |
+| Home run with a trade size | **Changed: it keeps the size and counts as conduit for the GC** | Hillsdale's replay drew each pole's home run with `--size 2"` and the size was dropped, so each pole needed a second branch drawn (round 5, gap 3) |
+| One site cable | **Added: a `job check` hint** when outdoor CAT 6 (A7) and extended-reach CAT 6 (A8) runs on one site buy more 1000 ft boxes than one cable | Hillsdale Parts Calculator: 3 boxes of Paige 258320804, one cable to every pole; Plot bought 2 of A7 and 3 of A8 |
+| Door contact on a door its intercom runs (A40) | **Changed: a few feet at the door**, not measured to the closet | Ringwood design pp.2 and 4: the contact wire stays at the intercom by the door (Cooper and Hewitt, 145 and 195 ft before) |
+| Intercom RFI | **Changed: asks about the entrance doors first** (entrance, entry, vestibule in the Location) | Ringwood design: intercoms at the main entrances only; the round 5 score took 0.5 for a list of every door |
+| Owner's switch in a closet with no wall layout | **Changed: joins the shared owner's-switch row** | Ringwood G05: Cooper's switch printed on its own row with its tag as the Item, the other four on one row |
+| MR52 alone in a closet | **Changed: billed by the doors it runs** on rows B26 to B29 ("2/4/8/16 Door Trove"), two doors an MR52 | OWNCS V2.1.3 rows B26 to B29; one MR52 was billed as a 1502 with a sub (B27), 1.5 h too much |
+| MR52 on the riser | **Changed: no patch panel line** for a subpanel on another closet's controller | It talks over RS-485 only (Mercury MR52-S3B sheet); the riser joined OWNCS's IDF 312 panel to the patch panel |
+| A41 strike | **Changed: an allowance, HES 1006-630**, bought, not by others | OWNCS calculator, Recommended Parts rows 22 to 24: HES 1006-630 the "Standard" recessed strike |
+| Master station cable | **Changed: follows the door station's cable when that changes later**, in the same undo step; a typed cable stays | SEC-K01 p.8 and V2.1.3 C34: both Aiphone runs on CAT 6A (fixes 40 rule, now kept up to date) |
+
+### Owner's call (fixes 42)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| 2 h "new door wiring" on an intercom or AC12 door | docs/research/labor-rates.md C8: "NEW WIRING 2, REUSE 0", any new cable on the door; Beaufort's calcs charge C8 on intercom doors. The round 5 score called it too much on Ringwood | Kept: a door with any new cable takes C8. A door whose cable is all kept takes none |
+| One site cable or two | EDC's Hillsdale buys one direct-burial cable for every pole; Plot's pole Typical note says A7 up to 295 ft | A7 stays the Typical's cable; `job check` offers the move to A8 only when it saves a box |
+
+## Settled 2026-11-24 (KAL-612 fixes 43, blind test set 2 job 08: OWNCS paging, round 5)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| An NQ-A G2 on three or four zones | **Changed: the job's V18 draws the amplifier's four outputs, A to D, by itself** when an amplifier on it lists more zones than V18 draws and they fit: a 25 V zone takes one output, a 70 V zone a bridged pair. V18 changed by hand stays | Bogen NQ-A4060/A4120/A4300-G2 install manual, steps 4 and 5: two pairs, A+B and C+D, each bridged (70 V, line across A+ and B−) or two channels (25 V); outputs "A +/−, B +/−, C +/− and D +/−". OWNCS p.6: AMP 1 on A, B, C, D at 25 V; AMP 2 gym "A+/B− BRIDGED", then C and D |
+| Channel numbers and watts of a three or four zone NQ-A G2 | **Changed: each zone is numbered by its first output (A to D as 1 to 4) and a single channel reads half the bridged watts** (60 W on an NQ-A4060-G2). Two zones stay two bridged channels, Ch 1 and Ch 2 | Same manual ("60 Watts by four channels ... into 25V", "120 Watts Bridged by two channels"); spec sheet 740-00153C. The Zone Schedule read 120 W for every zone: the channel's watts were lost between the zones and the schedule |
+| Wire of a speaker added to a zone | **Changed: it takes the heaviest wire the zone's new speakers already run** (never a step down) | One zone line is one wire; OWNCS p.6 runs each zone on one cable (P1) |
+| Where a zone line starts when its amplifier is not placed | **Changed: at its closet's riser spot on the speakers' floor**, not at the first speaker by tag | OWNCS p.6 works each zone as a tree from the riser ("Tree ft": third floor teaching 641 ft for 14 speakers). From SPK-3-01 the home run crossed the floor at full load: 865 ft, and the check split the zone. Now the whole 20-speaker zone passes on one line |
+| Rooms with no speaker | **Changed: a speaker's Location names its room first** (all the label's words in the Location, the same room number first, then the nearest); the sight test reads only speakers whose Location names no room on the plan. Side-turned room words ("MDF RM") are read too | Round 5 bug 3: offices whose labels print below the room, past the wall, stayed on the hint with a speaker in them ("109 Principal") |
+
+### Owner's call (fixes 43)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Read Bogen's loss chart at the zone's own watts, or at the next column up? | Bogen's chart rows hold feet × watts nearly constant (16 AWG: 69,000 to 70,000 from 10 W to 200 W), and copper's resistance (16 AWG, 4.0 Ω a 1,000 ft) gives 10% loss at 229 ft for 34 W at 25 V. OWNCS third floor teaching on Plot's line: 226 loaded ft, so it passes on 16/2 at its watts but fails the 50 W column (175 ft) and steps to 14/2. EDC runs it on 16/2 (p.6) | The next column up, as before (tests pin `maxRunFt` and its messages). Say if the chart should be read at the zone's watts; OWNCS would then stay on 16/2 |
+| Amplifiers past the head end's cabinet: wall-mount, or another 10U cabinet? | OWNCS p.1: "Wall-mount all five amps on the adjoining backboard", "(3) Supplied NQ Wall Mounts", "(1) PA Wall Backboard"; Bogen's spec sheet: "Wall, Rack, or Shelf mountable" (the rack kit NQ-RMK03 is sold apart). Plot's two-to-a-cabinet rule (2026-10-07, made by Claude) has no EDC job behind it | Not changed: test/bughunt-19 pins two cabinets for three amplifiers. Say if amplifiers should hang on the backboard |
+| Head end switch and UPS when the owner's IT gives the LAN | OWNCS p.1: "Owner IT supplies active LAN and rack UPS/PDU", no switch or UPS bought; Linwood drops its switch too. New Hanover, Amity and Lavallette buy one switch and a LENSUPS1500 a head end | Not changed: an analog job keeps its TL-SG1016PE and UPS |
+| How many speakers in a library | OWNCS p.7 hangs 4 in library 313; Plot's hint checks only that a room has one | Not changed: no room-size rule yet |
+
+## Settled 2026-11-24 (KAL-612 fixes 44, regressions on the round 5 jobs 01, 02, 04 and 05)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A speaker typed with a Model and a drop ceiling, or in a stair | **Changed: it keeps the Block's Typical (V11)**; the ceiling, plan and stair rules pick V20 or V22 only when no Model is typed | Amity and NWR7 type LENSSPKR2, the round Bogen S86T725PG8WVR, and EDC sells it with LENSSPKENC and LENSBRDG (Amity quote 2025-05-27; NWR7 Elements list SO 118541). Round 5 printed V11 with RE84 and TB8 on both |
+| The 25 V tap default on a speaker typed with an EDC LENS number | **Changed: LENSSPKR2 keeps 1 W @ 70 V** | Both jobs that sell it hang it on a line set by what is there: Amity "Integration with Amity's existing speakers that are 25V/70V", two NQ-A4120 "alt. BTL"; NWR7 ties into the owner's lines |
+| A zone line with a run of no length | **Changed: the loss check judges the runs that have a length, as "at least"** | Amity Orange (blind test 04): the first run from a closet of unknown room had no length, and the check said nothing on 985 ft of 18/2 against a 175 ft chart |
+| The Building column on a campus schedule | **Changed: it keeps to one line while it takes a quarter of the page or less** | Bellmawr (blind test 02): school names wrapped on 120 camera rows once 12 backbone rows named the school in From and To; the Cable Schedule took a fifth page |
+
+### Owner's call (fixes 44)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Warn when a zone's full line is longer than Bogen's chart, though its loaded feet pass? | Amity Bethany at 25 V printed Longest Run 1025 ft beside Max Allowed 460 ft with no finding (loaded feet 365). Fixes 41 judges on loaded feet, as OWNCS p.6 works its trees, and its test passes such a line with no message | Not changed: no warning. Amity is back at 70 V (2,800 ft allowed) |
+| `gear set` that asks for what is already true | Amity round 5's four `gear set ... --by others` now fail ("already reads that way"); test/gear-overrides.test.ts and test/typed-part.test.ts require that failure | Not changed |

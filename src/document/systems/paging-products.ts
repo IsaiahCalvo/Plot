@@ -75,12 +75,15 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
 ];
 
 /**
- * Bogen's wire loss chart for 70 V lines (System Design Guide): the longest
- * run in feet, amplifier to last speaker, by total watts on the run, at 10%
- * of the power lost in the wire. 25 V lines allow 1/8 of these.
+ * Bogen's wire loss chart for 70 V lines (System Design Guide; bogen.com "Wire Loss Chart", cablcht.pdf): the longest
+ * run in feet, amplifier to last speaker, by total watts on the run, at 10% of the power lost in the wire. 25 V lines
+ * allow 1/8 of these. Bogen's chart stops at 16 AWG. The 14 AWG row is its 16 AWG row times 1.6, the ratio of 14 to
+ * 16 AWG in Biamp's constant voltage cable table (5,052 ft against 3,150 ft at 50 W; support.biamp.com, "Constant-voltage
+ * speaker systems"), which is the copper area ratio (2.08 against 1.31 mm²).
  */
 export const BOGEN_LOSS_WATTS = [5, 10, 15, 30, 50, 100, 200] as const;
 export const BOGEN_LOSS_FEET: Readonly<Record<number, readonly number[]>> = {
+  14: [16000, 11200, 7360, 3680, 2240, 1120, 560],
   16: [10000, 7000, 4600, 2300, 1400, 700, 350],
   18: [9000, 4500, 2800, 1400, 830, 415, 205],
   20: [5500, 2700, 1800, 900, 540, 270, 135],

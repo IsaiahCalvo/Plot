@@ -6,7 +6,7 @@ import {
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
-import { isIntercomDoor, type JobDoor, type JobPanel } from "./doors.ts";
+import { isIntercomDoor, pickedFamily, type JobDoor, type JobPanel } from "./doors.ts";
 import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
@@ -302,7 +302,9 @@ function mercuryBoards(family: PanelFamily, count: number, model = "", controlle
       return [...Array.from({ length: heads }, () => head), ...Array.from({ length: Math.ceil(Math.max(0, count - heads) / more.doors) }, () => more)];
     }
   }
-  const mp = MP1502_WORDS.test(model);
+  // i-PRO sells MonitorCast's host as the MC-MP1502: EDC's OWNCS calculator buys it, and the common-parts list it
+  // harvests from 48 EDC access jobs names no MC-LP1502. A Model that names the LP1502 keeps it.
+  const mp = MP1502_WORDS.test(model) || (family === "ipro" && !/\bLP[\s-]?15/i.test(model));
   const [first, more] = family === "ipro" ? [mp ? IPRO_MP1502 : IPRO_LP1502, IPRO_MR52] : [mp ? MERCURY_MP1502 : MERCURY_LP1502, MERCURY_MR52];
   // One controller for each gateway chain (8 on its Reader 1), then MR52s for the other doors.
   const heads = Math.max(1, controllers);
@@ -499,7 +501,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const intercoms = given.filter((door) => isIntercomDoor(door) && !hand?.ports.has(door.id));
   const rest = given.filter((door) => !intercoms.includes(door));
   const wired = rest.filter((door) => !door.gateway);
-  const family = panel.family ?? familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given);
+  const family = panel.family ?? pickedFamily(panel, familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given));
   // Subpanels on another panel's RS-485: Mercury and i-PRO MR52s. Other systems keep a controller in each box.
   const sub = !!panel.controller && (family === "mercury" || family === "ipro");
   // A gateway (M4) lands its RS-485 pair on this family's reader port words.
