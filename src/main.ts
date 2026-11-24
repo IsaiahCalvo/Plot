@@ -120,6 +120,7 @@ import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
 import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
 import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
+import { watchDragCursor } from "./shell/drag-cursor.ts";
 import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
@@ -8211,6 +8212,7 @@ async function boot(): Promise<void> {
 }
 
 async function bootSteps(): Promise<void> {
+  watchDragCursor();
   void loadVendorArt(() => render());
   startSuiteLanding({
     paint: () => render(),

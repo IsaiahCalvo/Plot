@@ -11,7 +11,7 @@ type Doc = ReturnType<typeof createProject>;
 const P = (xIn: number, yIn: number) => ({ xIn, yIn });
 
 /** A Sheet with a Text box, a Callout, a dashed line and a camera, on an Underlay in `tone`. */
-function planOn(tone: "faded" | "color"): Doc {
+function planOn(tone: "faded" | "photo" | "color"): Doc {
   let d = applyAction({ document: createProject({ name: "Legible" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
   d = applyAction({
     document: d,
@@ -91,6 +91,12 @@ describe("casing over a Color Underlay", () => {
     const layer = renderDeviceLayerHtml({ document: color, sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 });
     expect(layer).toContain("device-layer is-cased");
     expect(renderDeviceLayerHtml({ document: planOn("faded"), sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 })).not.toContain("is-cased");
+    // On the desk the casing is strokes laid under the glyph (figure-casing.ts), not a CSS filter that
+    // redrew on every pan and zoom: one casing per glyph, before it, and none in Faded.
+    expect((layer.match(/class="figure-case"/g) ?? []).length).toBe((layer.match(/class="figure-svg"/g) ?? []).length);
+    expect(layer.indexOf("figure-case")).toBeLessThan(layer.indexOf("figure-svg"));
+    expect(renderDeviceLayerHtml({ document: planOn("faded"), sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 })).not.toContain("figure-case");
+    expect(renderDeviceLayerHtml({ document: planOn("photo"), sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 })).toContain("figure-case");
     // Each casing is the symbol's own shapes in white with a wider outline (print-figures.ts casingIn), so it hugs the ink.
     const plates = (pdf: string) => (pdf.match(/1 1 1 rg\n1 1 1 RG\n1 J\n1 j\n/g) ?? []).length;
     expect(plates(await content(color))).toBeGreaterThan(plates(await content(planOn("faded"))));
