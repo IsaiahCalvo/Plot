@@ -164,9 +164,13 @@ export const EDC_Q10 = pole("Q10", "Verkada License Plate Camera – Pole, Cellu
 
 const PTZ = { CAM: "CP63-E", MK1: "CP63-CAP", MK2: "ACC-MNT-XLARM-1" };
 const PTZ_KEYS = { MK1: "Verkada, Pendant Cap (included with Camera)" };
-/** CP63-E datasheet p.2: 802.3bt Type 3, 48 W with IR, 51 W extended temperature; p.6: ACC-POE-90W-NA injector. */
+/**
+ * CP63-E datasheet p.2: 802.3bt Type 3, 48 W with IR, 51 W extended temperature; p.6 lists the ACC-POE-90W-NA. EDC buys
+ * the 60 W ACC-POE-60W for a PTZ (Hardyston, hub job 129 gap 4), and the closet hangs that one (poe-injectors.ts), so the
+ * note names it: a note that named another injector than the closet bought misled (blind test 2, job 03 bug 4).
+ */
 const PTZ_POE =
-  "The camera needs 802.3bt power: a 60 W PoE switch port or Verkada's ACC-POE-90W-NA injector. Any surge protector on its cable must be rated for 802.3bt.";
+  "The camera needs 802.3bt power: a 60 W PoE switch port or Verkada's ACC-POE-60W injector. Any surge protector on its cable must be rated for 802.3bt.";
 
 /**
  * S1: PTZ on a pole, Columbia O2 with only the devices swapped. The pole mount
@@ -253,7 +257,7 @@ export const EDC_S2: TypicalSpec = {
 
 /** CP52-E-F datasheet p.2: 802.3bt Type 3, 42.3 W with IR, 44 W extended temperature; 802.3at (23.3 W) with IR off. */
 const CP52_POE =
-  "The camera needs 802.3bt power with IR on: a 60 W PoE switch port or Verkada's ACC-POE-90W-NA injector (802.3at is enough with IR off). Any surge protector on its cable must be rated for 802.3bt.";
+  "The camera needs 802.3bt power with IR on: a 60 W PoE switch port or Verkada's ACC-POE-60W injector (802.3at is enough with IR off). Any surge protector on its cable must be rated for 802.3bt.";
 
 /**
  * S3: the older 5MP CP52-E PTZ on the wall arm, S2's drawing with the camera swapped (the CP52-E has the CP63-E's

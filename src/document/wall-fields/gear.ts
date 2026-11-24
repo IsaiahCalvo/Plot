@@ -130,6 +130,8 @@ export type ClosetGear = {
   readonly noChannel?: readonly { readonly deviceId: string; readonly tag: string }[];
   /** Plot's boxes he hid: drawn nowhere, listed so he can show them again. */
   readonly hidden?: readonly GearItem[];
+  /** The recorder stands on a wall shelf, so the closet takes no rack (shelfCloset): the switch hangs on the wall. */
+  readonly shelf?: true;
   /** Every panel here has doors that take no fire alarm tie-in (fire-alarm-tie.ts): no tie-in box on the wall. */
   readonly noFireTie?: true;
   /** Door cables that come in over the backbone from another closet to land on a panel here (bughunt 17). */
@@ -448,8 +450,13 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const net = rackFor({ closet, cat6, reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.
-  const noRack = closet.setting.rack === "none" && net !== null;
-  const offRack = noRack ? net.items.filter((g) => g.kind !== "cableManager" && g.kind !== "pdu").map(({ rackU: _unused, ...rest }) => rest) : [];
+  // A recorder on a wall shelf with one switch's drops and no fiber takes no rack either: the switch hangs on the
+  // plywood beside it, the UPS is EDC's 1500 VA one on a wall shelf, and no rack, cable manager or PDU is bought
+  // (Drinq Linq, blind test 2 job 04: the i-PRO calculator buys NVR-SFL-1-20TB-V8, JL686B#ABA and LENSUPS1500a with
+  // LENSUPSshelf, and no rack, PDU or cable manager). A rack he picks, or a rack box he adds, brings the rack back.
+  const shelf = shelfCloset(closet, wall, wallNvrAt, edits, net, fiber || newFiberBackbone(host, closet.key));
+  const noRack = (closet.setting.rack === "none" || shelf) && net !== null;
+  const offRack = noRack ? net.items.filter((g) => g.kind !== "cableManager" && g.kind !== "pdu").map(({ rackU: _unused, ...rest }) => (shelf && rest.kind === "ups" && rest.key === "ups" && !edits.get("ups")?.model ? { ...GEAR.UPSE!, key: rest.key, tag: rest.tag, byOthers: rest.byOthers, lands: rest.lands } : rest)) : [];
   wall.push(...offRack);
   // A closet whose switches give 802.3bt themselves (a Netgear GSM4212UX set by gear set) needs no injector: the PoE++
   // cameras land on the switch (First NJ Realty, hub job 122 gap 1: five ACC-POE-90W-NA EDC does not buy).
@@ -499,13 +506,27 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // Panels whose doors take no fire alarm tie-in draw no "Fire Alarm Tie-In (by others)" box (KAL-699 gap 17).
   const fireBuilds = panelJob((host.sections ? host : { ...host, sections: [] }) as unknown as PanelHost).builds.filter((build) => closet.headEnds.some((device) => device.id === build.panel.device.id));
   const noFireTie = fireBuilds.length > 0 && fireBuilds.every((build) => build.noFireTie);
-  const out = { closet, wall, rack, ...(noFireTie ? { noFireTie: true as const } : {}), ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
+  const out = { closet, wall, rack, ...(shelf ? { shelf: true as const } : {}), ...(noFireTie ? { noFireTie: true as const } : {}), ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
   const upsWarning = upsOverload(closet.name, [...(rack?.items ?? []), ...(rack ? wall.filter((g) => g.kind === "ups") : offRack), ...injectorsOnUps(out)]);
   if (upsWarning) warnings.push(upsWarning);
   return out;
+}
+
+/**
+ * A closet whose recorder stands on a wall shelf (i-PRO's NVR-SFL, or any recorder he hung on the plywood) and whose
+ * drops fit one switch, with no fiber, Plot's rack size and EDC's network: its switch hangs on the wall and it takes
+ * no rack (Drinq Linq, blind test 2 job 04). A rack frame he changed or a rack box he added keeps the rack.
+ */
+export function shelfCloset(closet: Closet, wall: readonly GearItem[], wallNvrAt: number, edits: ReadonlyMap<string, SlotEdit>, net: { readonly items: readonly GearItem[] } | null, fiber: boolean): boolean {
+  if (!net || fiber || wallNvrAt < 0 || wall[wallNvrAt]!.units !== undefined) return false;
+  if ((closet.setting.rack ?? "auto") !== "auto" || closet.setting.network === "others") return false;
+  if (net.items.filter((g) => g.kind === "networkSwitch").length !== 1) return false;
+  if (net.items.some((g) => g.kind === "fiberEnclosure")) return false;
+  if (edits.get("rack")) return false;
+  return !net.items.some((g) => g.added && g.units !== undefined);
 }
 
 /** EDC's recorder with no model in a closet's rack: it buys nothing until he picks one (job 70 gap 8). */

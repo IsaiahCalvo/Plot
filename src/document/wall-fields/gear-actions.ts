@@ -99,7 +99,7 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
     // Size it from Plot's box, not the box as swapped now.
     const base = { ...item, size: item.plot?.size ?? item.size, ...(item.plot?.units !== undefined ? { units: item.plot.units } : {}) };
     // A closet with no rack (rack none) hangs its switch on the wall: size it in inches, not rack units (job 122 gap 2).
-    if (gear.closet.setting.rack === "none" && row.where === "wall") delete (base as { units?: number }).units;
+    if ((gear.closet.setting.rack === "none" || gear.shelf) && row.where === "wall") delete (base as { units?: number }).units;
     const pick = checkTyped(base, text);
     const known = findGear(pick.partNumber);
     if (known && fitsAs(known, item) && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined) return modelActions(gear, row, pick.partNumber, by);
@@ -164,7 +164,7 @@ export function addActions(host: OverrideHost, gear: ClosetGear, text: string, t
   const eq = findGear(text);
   const can = addableGear();
   if (!eq || !can.includes(eq)) throw new GearError(`Plot's catalog has no box "${text.trim()}" you can add. Pick one of: ${can.map((one) => one.id).join(", ")}.`);
-  if (eq.units !== undefined && !gear.rack && gear.closet.setting.rack !== "none") throw new GearError(`${gear.closet.name} has no rack, so a ${eq.label} has nowhere to go. Plot adds a rack once the closet has drops.`);
+  if (eq.units !== undefined && !gear.rack && gear.closet.setting.rack !== "none" && !gear.shelf) throw new GearError(`${gear.closet.name} has no rack, so a ${eq.label} has nowhere to go. Plot adds a rack once the closet has drops.`);
   const name = tag?.trim();
   if (name && closetBoxes(gear).some((row) => row.item.tag.toLowerCase() === name.toLowerCase())) throw new GearError(`${gear.closet.name} already has a box ${name}. Pick another tag.`);
   const slot = nextAddSlot(host, gear.closet.key);
