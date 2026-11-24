@@ -35,7 +35,10 @@ export function svgImport(input: { text: string; fileName: string; sheet: Sheet;
   const newId = input.newId ?? (() => crypto.randomUUID());
   const placed = svgShapes(drawing, { at: input.at ?? { xIn: room.w / 2, yIn: room.h / 2 }, room: { w: room.w, h: room.h }, newId });
   const count = placed.shapes.length;
-  const parts = [`Placed ${input.fileName}: ${count} ${count === 1 ? "Annotation" : "Annotations, grouped"}.`];
+  // "Placed …" is quiet on the desk, as Rayon is: the import shows, picked. A
+  // shrink or a part left out is news, so those words lead with "Imported" and toast.
+  const news = placed.shrunk || placed.skipped > 0;
+  const parts = [`${news ? "Imported" : "Placed"} ${input.fileName}: ${count} ${count === 1 ? "Annotation" : "Annotations, grouped"}.`];
   if (placed.shrunk) parts.push("It was too big for the Viewport, so Plot shrank it to fit.");
   if (placed.skipped > 0) parts.push(`Plot left out ${placed.skipped} ${placed.skipped === 1 ? "part it can't draw" : "parts it can't draw"}, such as pictures.`);
   return { action: { type: "placeImportedShapes", sheetId: input.sheet.id, shapes: placed.shapes, groupId: newId() }, count, words: parts.join(" ") };
