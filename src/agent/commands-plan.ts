@@ -1,3 +1,4 @@
+import { pagePictureShapes } from "../document/move-plan.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -698,11 +699,15 @@ export const PLAN_COMMANDS: Command[] = [
         }
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (!sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has no floor plan. Place one first (plot sheet plan), or give the Sheet a scale with no plan: --scale "1\" = 20'-0\"".`);
-        // A snap resizes the plan about its own middle, as the desk's Set Scale does, so a plan fitted to its Viewport stays
-        // centered in it (Hawthorne, blind test set 3 job 04 bug 4: it shrank toward the two picked points, off to the side).
+        // On a plan with nothing on it yet, a snap resizes the plan about its own middle, as the desk's Set Scale does, so a
+        // plan fitted to its Viewport stays centered (Hawthorne, blind test set 3 job 04 bug 4: the designer snapped each
+        // plan before placing anything, and it shrank toward the two picked points, off to the side). Once Devices, runs or
+        // marks sit on it, the snap keeps the measured line in place and takes them along about it (S3).
         const p = sheet.viewport.underlay.placement;
-        const about = { xIn: p.xIn + p.widthIn / 2, yIn: p.yIn + p.heightIn / 2 };
-        return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap, snapAbout: about } : {}) }];
+        const empty = !doc.devices.some((d) => d.placement.kind === "placed" && d.placement.sheetId === sheet.id)
+          && sheet.shapes.length === pagePictureShapes(sheet).size && sheet.markers.length === 0 && !(sheet.pathways ?? []).length;
+        const about = empty ? { snapAbout: { xIn: p.xIn + p.widthIn / 2, yIn: p.yIn + p.heightIn / 2 } } : {};
+        return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap, ...about } : {}) }];
       };
       const was = openJob(ctx.root, arg(args, 0, "the job")).document;
       const result = write(ctx, args, steps, "Set Drawing Scale");
