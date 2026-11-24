@@ -68,7 +68,13 @@ class Tally {
   readonly used = new Set<LaborCalculatorId>();
   /** Set while counting an intercom door: its rows are the intercom tool's. */
   scope: LaborCalculatorId | null = null;
-  constructor(private readonly table: LaborTable, private readonly on: ReadonlySet<LaborCalculatorId> | null) {}
+  private readonly table: LaborTable;
+  private readonly on: ReadonlySet<LaborCalculatorId> | null;
+  // Plain fields, not parameter properties: the CLI bundle runs this file with Node's type stripping.
+  constructor(table: LaborTable, on: ReadonlySet<LaborCalculatorId> | null) {
+    this.table = table;
+    this.on = on;
+  }
 
   rate(id: string): LaborRate {
     const rate = this.table.rates.find((item) => item.id === id);
