@@ -308,6 +308,23 @@ export function drawZoneOn(sheet: Sheet, input: { at: Point; name?: string; id?:
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
+/**
+ * A Zone traced round a room by its corners, for a plan with no Walls to click inside: a scan, where the paging rooms
+ * hint can read no room names (blind test set 3, job 04, Hawthorne gap 3). The outline is the points given.
+ */
+export function outlineZoneOn(sheet: Sheet, input: { points: readonly Point[]; name: string; id?: string }): Sheet {
+  refuseLocked(sheet, LAYER_ZONES, "Locations");
+  if (input.points.length < 3) throw new Error("A room outline needs three corners at least");
+  const points = input.points.map((p) => requireViewportPoint(sheet, p, "Location"));
+  const shape: Shape = {
+    id: input.id ?? crypto.randomUUID(),
+    layerId: LAYER_ZONES,
+    stroke: defaultStroke({ weightIn: 0.008, color: "#a16207" }),
+    geom: { kind: "zone", points: points.map((p) => ({ xIn: p.xIn, yIn: p.yIn })), name: cleanZoneName(input.name) || `Room ${zoneCount(sheet) + 1}` },
+  };
+  return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
 /** The Zone dividers on a Sheet, as detection reads them. */
 export function dividersOf(sheet: Sheet): DividerInput[] {
   return sheet.shapes.flatMap((shape) => (shape.geom.kind === "divider" ? [{ a: shape.geom.a, b: shape.geom.b }] : []));

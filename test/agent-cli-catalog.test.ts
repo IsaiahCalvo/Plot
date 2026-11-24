@@ -171,6 +171,8 @@ const ALL = [
   "placeImportedShapes",
   // Plot Nightly: the job's labor calculators and rates (KAL-612): plot labor calculators, plot labor set.
   "setLabor",
+  // A room traced by its corners on a scanned plan, for the paging rooms hint (KAL-612): plot paging room.
+  "outlineZone",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

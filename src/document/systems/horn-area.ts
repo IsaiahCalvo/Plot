@@ -12,6 +12,8 @@ export type AreaCoverage = {
   readonly horns: readonly HornSpot[];
   /** Horns a square grid takes to cover the area's bounding box at the horns' reach. */
   readonly gridNeeded: { readonly rows: number; readonly columns: number; readonly spacingFt: number } | null;
+  /** The same grid with the horns on their top tap, when they hang below it (EDC's 30 W at Simon & Schuster). */
+  readonly gridAtTopTap: { readonly watts: number; readonly reachFt: number; readonly rows: number; readonly columns: number; readonly spacingFt: number } | null;
 };
 
 function inside(x: number, y: number, ring: readonly { xIn: number; yIn: number }[]): boolean {
@@ -62,13 +64,18 @@ export function areaCoverage(host: SystemHost, sheet: Sheet, ring: readonly { xI
   const reach = horns.length ? Math.min(...horns.map((h) => h.reachFt)) : 0;
   const spacingFt = Math.floor(reach * Math.SQRT2);
   const [wFt, dFt] = [(x1 - x0) / inPerFt, (y1 - y0) / inPerFt];
+  const grid = (spacing: number) => ({ rows: Math.max(1, Math.ceil(dFt / spacing)), columns: Math.max(1, Math.ceil(wFt / spacing)), spacingFt: spacing });
+  const topW = horns.length ? Math.min(...horns.map((h) => h.topW)) : 0;
+  const topReach = horns.length ? Math.min(...horns.map((h) => h.topReachFt)) : 0;
+  const low = horns.some((h) => h.watts < h.topW) && topReach > reach;
   return {
     areaSqFt: Math.round(cells * 25),
     coveredPercent: cells ? Math.round((covered / cells) * 100) : 0,
     farthestFt: Number.isFinite(farthest) ? Math.round(farthest) : 0,
     farthestAt: horns.length ? farthestAt : null,
     horns,
-    gridNeeded: spacingFt > 0 ? { rows: Math.max(1, Math.ceil(dFt / spacingFt)), columns: Math.max(1, Math.ceil(wFt / spacingFt)), spacingFt } : null,
+    gridNeeded: spacingFt > 0 ? grid(spacingFt) : null,
+    gridAtTopTap: spacingFt > 0 && low ? { watts: topW, reachFt: topReach, ...grid(Math.floor(topReach * Math.SQRT2)) } : null,
   };
 }
 

@@ -17,8 +17,13 @@ import { speakerTap } from "./paging-zones.ts";
  * 30 W, 57 ft at 15 W, 40 ft at 7.5 W. A two-way horn throws both ways down the aisle; Plot draws its reach as a circle.
  */
 export const PAGE_DB = 95;
-const HORN_TABLES: readonly { readonly product: RegExp; readonly dbAt64FtAt30W: number; readonly source: string }[] = [
-  { product: /\bBDT30A\b/i, dbAt64FtAt30W: 97, source: "Bogen BDT30A spec sheet, SPL by distance" },
+/**
+ * `topW` is the horn's highest tap (Bogen's BDT30A taps 30/15/7.5/3.7/1.8 W at 70 V). Each doubling of the tap adds
+ * 3 dB, so a horn on its top tap reaches farther and a floor takes fewer horns: EDC hangs its BDT30As at 30 W at Simon &
+ * Schuster (48 horns, 12 in Warehouse 2 in 3 rows of 4; PA Design Document p1, Nyquist calculator sheet C4000).
+ */
+const HORN_TABLES: readonly { readonly product: RegExp; readonly dbAt64FtAt30W: number; readonly topW: number; readonly source: string }[] = [
+  { product: /\bBDT30A\b/i, dbAt64FtAt30W: 97, topW: 30, source: "Bogen BDT30A spec sheet, SPL by distance and taps" },
 ];
 
 /** The horn's level table, when Plot has its maker's figures. */
@@ -45,7 +50,17 @@ export function hornInPerFt(sheet: Sheet): number | null {
   return scale ? scale * 12 : null;
 }
 
-export type HornSpot = { readonly device: Device; readonly area: string; readonly watts: number; readonly reachFt: number; readonly xFt: number; readonly yFt: number };
+export type HornSpot = {
+  readonly device: Device;
+  readonly area: string;
+  readonly watts: number;
+  readonly reachFt: number;
+  /** The horn's top tap and its reach there (HORN_TABLES). */
+  readonly topW: number;
+  readonly topReachFt: number;
+  readonly xFt: number;
+  readonly yFt: number;
+};
 
 /** The horns on a Sheet Plot has figures for, in plan feet. Empty when the plan has no scale. */
 export function hornSpots(host: SystemHost, sheet: Sheet): HornSpot[] {
@@ -59,7 +74,7 @@ export function hornSpots(host: SystemHost, sheet: Sheet): HornSpot[] {
     const watts = speakerTap(host, device).watts;
     // "Warehouse 3, North Rack Aisles" is in Warehouse 3; a horn with no Location goes by its zone.
     const area = deviceField(device, "location").split(",")[0]!.trim() || (deviceField(device, "zone").trim() ? `Zone ${deviceField(device, "zone").trim().replace(/^zone\s+/i, "")}` : "");
-    return [{ device, area, watts, reachFt: hornReachFt(table.dbAt64FtAt30W, watts), xFt: feet(device.placement.xIn), yFt: feet(device.placement.yIn) }];
+    return [{ device, area, watts, reachFt: hornReachFt(table.dbAt64FtAt30W, watts), topW: table.topW, topReachFt: hornReachFt(table.dbAt64FtAt30W, table.topW), xFt: feet(device.placement.xIn), yFt: feet(device.placement.yIn) }];
   });
 }
 
@@ -81,11 +96,65 @@ function lineOf(spots: readonly HornSpot[]): { lengthFt: number; strays: number[
   return { lengthFt: along.at(-1)! - along[0]!, strays, gapFt: gaps.length ? Math.max(...gaps) : 0 };
 }
 
-export type HornLineHint = { readonly sheetId: string; readonly area: string; readonly horns: number; readonly watts: number; readonly reachFt: number; readonly kind: "oneLine" | "gap"; readonly feet: number };
+/**
+ * An area's horns split into parallel lines: across the area's long axis, a step wider than one reach starts a new
+ * line. Each line's length along the axis. Simon & Schuster's Warehouse 3 hangs two lines of 12 and 14 horns, about
+ * 500 ft long and about 185 ft apart (blind test set 3, job 03, round 2 gap 6); the one-line hint said nothing.
+ */
+function parallelLines(spots: readonly HornSpot[], reachFt: number): { lines: { horns: number; lengthFt: number; widthFt: number }[]; apartFt: number; lengthFt: number; spanFt: number } {
+  const cx = spots.reduce((sum, s) => sum + s.xFt, 0) / spots.length;
+  const cy = spots.reduce((sum, s) => sum + s.yFt, 0) / spots.length;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const s of spots) {
+    sxx += (s.xFt - cx) ** 2;
+    syy += (s.yFt - cy) ** 2;
+    sxy += (s.xFt - cx) * (s.yFt - cy);
+  }
+  const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
+  const placed = spots.map((s) => ({ along: (s.xFt - cx) * ux + (s.yFt - cy) * uy, across: -(s.xFt - cx) * uy + (s.yFt - cy) * ux })).sort((a, b) => a.across - b.across);
+  const groups: (typeof placed)[] = [];
+  for (const one of placed) {
+    const last = groups.at(-1);
+    if (last && one.across - last.at(-1)!.across <= reachFt) last.push(one);
+    else groups.push([one]);
+  }
+  const middles = groups.map((group) => group.reduce((sum, p) => sum + p.across, 0) / group.length);
+  const apart = middles.slice(1).map((value, at) => value - middles[at]!);
+  return {
+    lines: groups.map((group) => {
+      const along = group.map((p) => p.along);
+      return { horns: group.length, lengthFt: Math.max(...along) - Math.min(...along), widthFt: group.at(-1)!.across - group[0]!.across };
+    }),
+    apartFt: apart.length ? Math.max(...apart) : 0,
+    lengthFt: Math.max(...placed.map((p) => p.along)) - Math.min(...placed.map((p) => p.along)),
+    spanFt: placed.at(-1)!.across - placed[0]!.across,
+  };
+}
+
+export type HornLineHint = {
+  readonly sheetId: string;
+  readonly area: string;
+  readonly horns: number;
+  readonly watts: number;
+  readonly reachFt: number;
+  /**
+   * "lines": two or more parallel lines, `lines` of them, `feet` apart at most, each `lengthFt` long or more.
+   * "strip": the horns reach a strip `feet` deep and `lengthFt` long, at least twice as long as it is deep.
+   */
+  readonly kind: "oneLine" | "gap" | "lines" | "strip";
+  readonly feet: number;
+  readonly lines?: number;
+  readonly lengthFt?: number;
+  /** The horns' top tap when they hang below it, with its reach (HORN_TABLES). */
+  readonly topW?: number;
+  readonly topReachFt?: number;
+};
 
 /**
- * Horns of one area hung in a single line much longer than a horn's reach (four horns or more), or with a gap along
- * the line wider than two horns reach. A hint, never a fault: a narrow aisle or dock strip is one line on purpose.
+ * Horns of one area hung in a single line much longer than a horn's reach (four horns or more), in parallel lines
+ * farther apart than two horns reach, or with a gap along the line wider than two horns reach. A hint, never a fault:
+ * a narrow aisle or dock strip is one line on purpose.
  */
 export function hornLineHints(host: SystemHost): HornLineHint[] {
   const out: HornLineHint[] = [];
@@ -96,11 +165,24 @@ export function hornLineHints(host: SystemHost): HornLineHint[] {
       if (spots.length < 4) continue;
       const reachFt = Math.min(...spots.map((s) => s.reachFt));
       const watts = Math.min(...spots.map((s) => s.watts));
+      const topW = Math.min(...spots.map((s) => s.topW));
+      const top = watts < topW ? { topW, topReachFt: Math.min(...spots.map((s) => s.topReachFt)) } : {};
+      const base = { sheetId: sheet.id, area, horns: spots.length, watts, reachFt, ...top };
       const line = lineOf(spots);
       // One horn off the end (the last one round a corner, Simon & Schuster's HRN-1-39) still leaves a line.
       const off = line.strays.filter((feet) => feet >= reachFt / 2).length;
-      if (off <= Math.max(1, Math.floor(spots.length * 0.15)) && line.lengthFt >= 4 * reachFt) out.push({ sheetId: sheet.id, area, horns: spots.length, watts, reachFt, kind: "oneLine", feet: Math.round(line.lengthFt) });
-      else if (line.gapFt > 2 * reachFt) out.push({ sheetId: sheet.id, area, horns: spots.length, watts, reachFt, kind: "gap", feet: Math.round(line.gapFt) });
+      if (off <= Math.max(1, Math.floor(spots.length * 0.15)) && line.lengthFt >= 4 * reachFt) {
+        out.push({ ...base, kind: "oneLine", feet: Math.round(line.lengthFt) });
+        continue;
+      }
+      // Rows of a grid stand within two reaches of each other, so the floor between them is covered (EDC's Warehouse 2).
+      const rows = parallelLines(spots, reachFt);
+      const long = rows.lines.length >= 2 && rows.lines.every((one) => one.horns >= 3 && one.lengthFt >= 4 * reachFt && one.widthFt <= reachFt);
+      if (long && rows.apartFt > 2 * reachFt) out.push({ ...base, kind: "lines", feet: Math.round(rows.apartFt), lines: rows.lines.length, lengthFt: Math.round(Math.min(...rows.lines.map((one) => one.lengthFt))) });
+      else if (line.gapFt > 2 * reachFt) out.push({ ...base, kind: "gap", feet: Math.round(line.gapFt) });
+      // Two lines 90 ft apart reach a strip about 200 ft deep: Simon & Schuster's Warehouse 3 is about 300 ft deep, and
+      // EDC hangs 5 rows there (PA Design Document p1). A strip twice as long as it is deep is a line of horns, widened.
+      else if (rows.lengthFt >= 2 * (rows.spanFt + 2 * reachFt)) out.push({ ...base, kind: "strip", feet: Math.round(rows.spanFt + 2 * reachFt), lengthFt: Math.round(rows.lengthFt) });
     }
   }
   return out;

@@ -7,6 +7,7 @@ import { inkCrossings, roomInSight } from "../sheet/room-sight.ts";
 import { readLabelsNode } from "./plan-rooms-cli.ts";
 import { readPdfText } from "./plan-text.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
+import { CEILING_FT, roomCounts, speakersOn } from "../document/systems/speaker-rooms.ts";
 
 /**
  * The rooms EDC puts a paging speaker in that a designer skips: stairs, toilets, small offices and closets. EDC's OWNCS
@@ -112,14 +113,42 @@ export async function scannedPlanSheets(doc: PlotDocument): Promise<string[]> {
   return out;
 }
 
+/** Rooms outlined on a plan (its Locations) with fewer speakers than their size takes: "B03: Corridor 2 (about 1,150 sq ft takes 3, has 1)". */
+export function roomsShort(doc: PlotDocument, scanned: ReadonlySet<string>): string[] {
+  return doc.sections.flatMap((section) => section.sheets).flatMap((sheet) => {
+    if (speakersOn(doc, sheet).length === 0) return [];
+    // On a drawn plan a Location may only name a room for the schedules: an empty one counts when it is a room EDC covers.
+    const counted = (room: { room: string; has: number }) => scanned.has(drawingNumber(sheet.id)) || room.has > 0 || COVERED_ROOM.test(room.room);
+    const short = roomCounts(doc, sheet).filter((room) => room.has < room.takes && counted(room));
+    if (short.length === 0) return [];
+    const words = short.map((room) => `${room.room} (${room.sqFt !== null ? `about ${room.sqFt.toLocaleString("en-US")} sq ft ` : ""}takes ${room.takes}, has ${room.has})`);
+    return [`${drawingNumber(sheet.id)}: ${words.join(", ")}`];
+  });
+}
+
+/** Scanned plan Sheets with no room outlined on them yet: once a plan's rooms are outlined, Plot counts them instead. */
+function unoutlined(doc: PlotDocument, scanned: readonly string[]): string[] {
+  const outlined = new Set(doc.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.shapes.some((shape) => shape.geom.kind === "zone")).map((sheet) => drawingNumber(sheet.id)));
+  return scanned.filter((sheet) => !outlined.has(sheet));
+}
+
+const listWords = (items: readonly string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items[0]!);
+
 /** The job check hint, or null: "B01: Stair C, Boy's WC; B02: ADA WC (2)". A hint, never a fault. */
 export async function pagingRoomsHint(doc: PlotDocument): Promise<string | null> {
   const missed = await roomsWithNoSpeaker(doc);
-  const scanned = await scannedPlanSheets(doc);
+  const scans = await scannedPlanSheets(doc);
+  const scanned = unoutlined(doc, scans);
+  const short = roomsShort(doc, new Set(scans));
+  // Hawthorne gap 3: on a scan the hint was by eye only and never cleared. Outlined rooms are counted by size instead.
   const scanWords = scanned.length
-    ? `Plot can't read room names on ${scanned.length > 1 ? `${scanned.slice(0, -1).join(", ")} and ${scanned.at(-1)}` : scanned[0]}: ${scanned.length > 1 ? "their plans are scans" : "its plan is a scan"} with no words in them. Check by eye that each stair, toilet, small office and closet has a speaker.`
+    ? `Plot can't read room names on ${listWords(scanned)}: ${scanned.length > 1 ? "their plans are scans" : "its plan is a scan"} with no words in them. Check by eye that each stair, toilet, small office and closet has a speaker, or outline each room and Plot counts the speakers it takes: plot paging room <job> ${scanned[0]} --name "Stair A" --area "x,y x,y". Plot stops asking about a plan once you outline its rooms.`
     : "";
-  if (missed.length === 0) return scanWords || null;
+  const shortWords = short.length
+    ? `These rooms need more speakers: ${short.join("; ")}. Bogen spaces ceiling speakers two ceiling heights apart, so at a ${CEILING_FT} ft ceiling a room takes about one per ${(2 * CEILING_FT) ** 2} sq ft and a corridor one per ${2 * CEILING_FT} ft.`
+    : "";
+  const extra = [shortWords, scanWords].filter(Boolean).join(" ");
+  if (missed.length === 0) return extra || null;
   const bySheet = new Map<string, Map<string, number>>();
   for (const one of missed) {
     const rooms = bySheet.get(one.sheet) ?? new Map<string, number>();
@@ -127,5 +156,5 @@ export async function pagingRoomsHint(doc: PlotDocument): Promise<string | null>
     bySheet.set(one.sheet, rooms);
   }
   const list = [...bySheet].map(([sheet, rooms]) => `${sheet}: ${[...rooms].map(([room, n]) => (n > 1 ? `${room} (${n})` : room)).join(", ")}`).join("; ");
-  return `No speaker in these rooms named on the plan: ${list}. EDC puts one in each stair, toilet, small office and closet, so a page is heard there. Add one, or leave it out where the owner does not want one.${scanWords ? ` ${scanWords}` : ""}`;
+  return `No speaker in these rooms named on the plan: ${list}. EDC puts one in each stair, toilet, small office and closet, so a page is heard there. Add one, or leave it out where the owner does not want one.${extra ? ` ${extra}` : ""}`;
 }

@@ -1,25 +1,52 @@
 import type { PlotDocument } from "../document/model.ts";
-import { drawingNumber } from "../document/sheet.ts";
+import { drawingNumber, type Sheet } from "../document/sheet.ts";
+import { CEILING_FT, roomCounts } from "../document/systems/speaker-rooms.ts";
 import { hornLineHints, hornSpots, PAGE_DB, type HornLineHint } from "../document/systems/horn-coverage.ts";
-import { areaCoverage } from "../document/systems/horn-area.ts";
+import { areaCoverage, type AreaCoverage } from "../document/systems/horn-area.ts";
 import type { SystemHost } from "../document/systems/host.ts";
 import { arg, ArgsError, flag } from "./args.ts";
-import { read, type Command } from "./command-types.ts";
+import { read, write, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
+
+/**
+ * "At 30 W, the horn's top tap, ...": a floor sized at a lower tap takes about (reach / top reach)² of the horns at the
+ * top tap. EDC hangs its BDT30As at 30 W at Simon & Schuster (Warehouse 2 in 3 rows of 4; round 2 gap 2: Plot sized a
+ * 3 x 8 grid at 15 W and never said 30 W takes about half). Empty when the horns already hang at their top tap.
+ */
+export function topTapWords(hint: Pick<HornLineHint, "reachFt" | "topW" | "topReachFt">): string {
+  if (!hint.topW || !hint.topReachFt || hint.topReachFt <= hint.reachFt) return "";
+  const share = (hint.reachFt / hint.topReachFt) ** 2;
+  const fewer = share > 0.4 && share < 0.6 ? "about half the horns" : `about ${Math.round((1 - share) * 100)}% fewer horns`;
+  return ` At ${hint.topW} W, the horn's top tap, it reaches about ${hint.topReachFt} ft, so the same floor takes ${fewer} for about the same amplifier watts. EDC hangs its horns at 30 W at Simon & Schuster.`;
+}
 
 /** "Warehouse 3: its 14 horns hang in one line ..." for `job check` (a hint, never a fault). */
 export function hornLineHintText(hint: HornLineHint): string {
   const where = `${hint.area} on ${drawingNumber(hint.sheetId)}`;
   const reach = `At ${hint.watts} W a horn reaches about ${hint.reachFt} ft (${PAGE_DB} dB by its maker's chart)`;
   const check = `Check the floor: plot paging coverage <job> ${drawingNumber(hint.sheetId)} --area "x,y x,y x,y x,y".`;
-  if (hint.kind === "oneLine") return `${where}: its ${hint.horns} horns hang in one line, ${hint.feet} ft long. ${reach}, so floor farther than that from the line gets no clear page. If the area is deeper, hang horns in rows across the racks, as EDC did at Simon & Schuster (Warehouse 2 in 3 rows of 4). ${check}`;
-  return `${where}: two of its horns stand ${hint.feet} ft apart. ${reach}, so the floor between them gets no clear page. Add a horn in the gap. ${check}`;
+  const top = topTapWords(hint);
+  const rows = "hang horns in rows across the racks, as EDC did at Simon & Schuster (Warehouse 2 in 3 rows of 4)";
+  if (hint.kind === "oneLine") return `${where}: its ${hint.horns} horns hang in one line, ${hint.feet} ft long. ${reach}, so floor farther than that from the line gets no clear page. If the area is deeper, ${rows}.${top} ${check}`;
+  if (hint.kind === "lines") return `${where}: its ${hint.horns} horns hang in ${hint.lines} lines, each ${hint.lengthFt} ft long or more, up to ${hint.feet} ft apart. ${reach}, so the floor between the lines gets no clear page. Add a line between them, or ${rows}.${top} ${check}`;
+  if (hint.kind === "strip") return `${where}: its ${hint.horns} horns reach a strip about ${hint.feet} ft deep and ${hint.lengthFt} ft long. ${reach}. If the area is deeper than the strip, ${rows}.${top} ${check}`;
+  return `${where}: two of its horns stand ${hint.feet} ft apart. ${reach}, so the floor between them gets no clear page. Add a horn in the gap.${top} ${check}`;
 }
 
 /** The job's horn hints as one line, or null. */
 export function hornCoverageHint(doc: PlotDocument): string | null {
   const hints = hornLineHints(doc as unknown as SystemHost);
   return hints.length ? hints.map(hornLineHintText).join(" ") : null;
+}
+
+/** The grid at the horns' top tap, and what it saves, beside the grid at their own tap. */
+function topTapGrid(own: { rows: number; columns: number }, top: NonNullable<AreaCoverage["gridAtTopTap"]>, ownWatts: number) {
+  const horns = top.rows * top.columns;
+  const mine = own.rows * own.columns;
+  return {
+    gridAtTopTap: { ...top, horns },
+    topTap: `At ${top.watts} W, the horn's top tap, a horn reaches about ${top.reachFt} ft, so a ${top.rows} x ${top.columns} grid of ${horns} horns covers this floor (${(horns * top.watts).toLocaleString("en-US")} W), where your tap takes ${mine} (${(mine * ownWatts).toLocaleString("en-US")} W). EDC hangs its horns at 30 W at Simon & Schuster (Warehouse 2 in 3 rows of 4).`,
+  };
 }
 
 function ringArg(text: string): { xIn: number; yIn: number }[] {
@@ -32,11 +59,48 @@ function ringArg(text: string): { xIn: number; yIn: number }[] {
   return ring;
 }
 
+/** Each room outlined on a Sheet, as `paging room` lists it. */
+function roomRows(doc: PlotDocument, sheet: Sheet) {
+  return roomCounts(doc, sheet).map((room) => ({ room: room.room, ...(room.sqFt !== null ? { sqFt: room.sqFt } : {}), speakersItTakes: room.takes, speakersInIt: room.has, id: room.shapeId }));
+}
+
 export const PAGING_COVERAGE_COMMANDS: Command[] = [
+  {
+    name: "paging room",
+    usage: 'plot paging room <job> <sheet> [--name "Stair A" --area "x,y x,y" | "x,y x,y x,y ..."]',
+    summary: `Outline a room on a plan, most of all a scan Plot can't read room names on, and see how many paging speakers it takes. --area is two corners or an outline in Viewport inches; the room is a Location, named --name. On a scaled plan Plot counts by Bogen's spacing: ceiling speakers two ceiling heights apart, so at a ${CEILING_FT} ft ceiling about one per ${(2 * CEILING_FT) ** 2} sq ft, and a corridor one per ${2 * CEILING_FT} ft; a gym, cafeteria, warehouse or hall takes one at least (it takes horns or wall speakers). job check lists the outlined rooms short of speakers, and stops asking you to check a scan by eye once its rooms are outlined. With no --area it lists the rooms on the Sheet. One undo step.`,
+    run: (ctx, args) => {
+      const ref = arg(args, 1, "the Sheet, like B01");
+      const areaText = flag(args, "area");
+      const name = flag(args, "name");
+      if (areaText === undefined) {
+        if (name !== undefined) throw new ArgsError('Give --area with --name, like --area "10,2 20,8".');
+        return read(ctx, args, (doc) => {
+          const sheet = findSheetRef(doc, ref);
+          return { sheet: drawingNumber(sheet.id), rooms: roomRows(doc, sheet) };
+        });
+      }
+      if (name === undefined || !name.trim() || name === "true") throw new ArgsError('Give the room a --name, like --name "Stair A".');
+      const points = ringArg(areaText);
+      const id = crypto.randomUUID();
+      let sheetId = "";
+      const result = write(ctx, args, (doc) => {
+        const sheet = findSheetRef(doc, ref);
+        sheetId = sheet.id;
+        return [{ type: "outlineZone", sheetId: sheet.id, points, name: name.trim(), id }];
+      }, "Outline room");
+      return read(ctx, args, (doc) => {
+        const sheet = findSheetRef(doc, sheetId || ref);
+        const rows = roomRows(doc, sheet);
+        const room = rows.find((row) => row.id === id) ?? null;
+        return { ...result, ...(room ? { room } : {}), rooms: rows };
+      });
+    },
+  },
   {
     name: "paging coverage",
     usage: 'plot paging coverage <job> <sheet> [--area "x,y x,y" | "x,y x,y x,y ..."]',
-    summary: `How far each horn on a scaled plan carries a clear page (${PAGE_DB} dB from its maker's chart: a Bogen BDT30A reaches about 80 ft at 30 W, 57 ft at 15 W, 40 ft at 7.5 W). --area, two corners or an outline in Viewport inches, adds how much of that floor the horns inside reach, the spot farthest from any horn, and the rows and columns of horns a square grid takes to cover it. Writes nothing.`,
+    summary: `How far each horn on a scaled plan carries a clear page (${PAGE_DB} dB from its maker's chart: a Bogen BDT30A reaches about 80 ft at 30 W, 57 ft at 15 W, 40 ft at 7.5 W). --area, two corners or an outline in Viewport inches, adds how much of that floor the horns inside reach, the spot farthest from any horn, and the rows and columns of horns a square grid takes to cover it; horns below their top tap also get that grid at the top tap, which takes fewer horns. Writes nothing.`,
     run: (ctx, args) =>
       read(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
@@ -51,6 +115,7 @@ export const PAGING_COVERAGE_COMMANDS: Command[] = [
           sheet: drawingNumber(sheet.id),
           area: { sqFt: found.areaSqFt, horns: found.horns.length, coveredPercent: found.coveredPercent, farthestFromHornFt: found.farthestFt, ...(found.farthestAt ? { farthestAt: `${found.farthestAt.xIn},${found.farthestAt.yIn}` } : {}) },
           ...(found.gridNeeded ? { gridToCover: { ...found.gridNeeded, horns: found.gridNeeded.rows * found.gridNeeded.columns } } : { note: "No horn inside the area. Add horns, then check again." }),
+          ...(found.gridNeeded && found.gridAtTopTap ? topTapGrid(found.gridNeeded, found.gridAtTopTap, Math.min(...found.horns.map((spot) => spot.watts))) : {}),
           horns: found.horns.map((spot) => ({ tag: spot.device.name, watts: spot.watts, reachFt: spot.reachFt })),
         };
       }),
