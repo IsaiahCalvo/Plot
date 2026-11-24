@@ -349,7 +349,11 @@ function atTheDevice(host: SetScheduleHost, device: Device, home: string | undef
     return { closet: `Lock power supply at ${deviceField(device, "location").trim() || device.name}`, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
   }
   // D2's relay pair runs to the gate operator beside the intercom's pedestal (bughunt 23): at the gate too.
-  if (!/intercom|gate operator/i.test(homeText(home)) || blockOf(host, device)?.categoryId !== "intercoms") return null;
+  // A door an intercom runs (A40): its new door contact lands on that intercom's input beside the door, not on a
+  // closet or another door's AC12 (Ringwood Cooper and Hewitt, blind test 2 round 5 job 07 gap 1: 145 and 195 ft;
+  // EDC's design, pp.2 and 4, keeps the contact wire local).
+  const runByIntercom = /intercom/i.test(homeText(home)) && (typicalOf(host, device)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false);
+  if (!runByIntercom && (!/intercom|gate operator/i.test(homeText(home)) || blockOf(host, device)?.categoryId !== "intercoms")) return null;
   const location = deviceField(device, "location").trim();
   // A few feet at the door: the slack alone, as an estimate of no length reads (UI audit 16: every cable gets a length).
   const feet = estimateFeet(0);

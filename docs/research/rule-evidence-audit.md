@@ -631,3 +631,25 @@ one export (`plot labor`), easy to change or drop.
 | Gym horn tap | OWNCS taps its gym horns at 15 W on a bridged 70 V channel; Plot's horn Typical keeps Schroth's 7.5 W | Not changed: 7.5 W. Type `--tap "15 W @ 70 V"` where the gym is large |
 | 25 V lines on 18/2 or 16/2 | OWNCS runs every zone on 16/2 (p.6, P1 = 16/2); Plot's speaker Typicals buy 18/2 (U1); the rebuilds moved only the zones the chart failed to 16/2 (Saddle River 14, Kent Place, Berkeley Heights 139) | 18/2, stepped up by the command line where the line fails: 16/2 (U1H), then 14/2 (U1L). No EDC paging job we hold buys 14/2; it is the next step past 16/2 where OWNCS would branch its tree instead. Never steps down |
 | Hours for the analog backup set | No EDC calculator has a row for RB1224, AL600ULACMCB, RBSNTTL, BC100, VAR1 or PRS40C; OWNCS prices them in one install lump (LENS tool row 130) | Listed under No rate, never guessed. The TPU250 still counts as a Nyquist device |
+
+## Settled 2026-11-24 (KAL-612 fixes 42, blind test set 2 round 5: cameras 04 and 06, Verkada doors 07, Mercury doors 09)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Site conduit size | **Changed: `pathway gc` names each conduit drawn at another size than its cables need, and `pathway size` sets it.** The fill size from NEC Chapter 9 (Table 1: 53 % one cable, 31 % two, 40 % more; Table 4 PVC Schedule 40 areas) on a 0.300 in cable, at least 1-1/2" for one run and 2-1/2" for two or more | EDC's Hillsdale design, p.1 legend: 2.5" trunk, 1.5" branches. Paige GameChanger 258320804 data sheet, 2.4.2: 0.300 in jacket. Fill alone would give 1/2" for one cable; EDC's sizes are the floor |
+| Home run with a trade size | **Changed: it keeps the size and counts as conduit for the GC** | Hillsdale's replay drew each pole's home run with `--size 2"` and the size was dropped, so each pole needed a second branch drawn (round 5, gap 3) |
+| One site cable | **Added: a `job check` hint** when outdoor CAT 6 (A7) and extended-reach CAT 6 (A8) runs on one site buy more 1000 ft boxes than one cable | Hillsdale Parts Calculator: 3 boxes of Paige 258320804, one cable to every pole; Plot bought 2 of A7 and 3 of A8 |
+| Door contact on a door its intercom runs (A40) | **Changed: a few feet at the door**, not measured to the closet | Ringwood design pp.2 and 4: the contact wire stays at the intercom by the door (Cooper and Hewitt, 145 and 195 ft before) |
+| Intercom RFI | **Changed: asks about the entrance doors first** (entrance, entry, vestibule in the Location) | Ringwood design: intercoms at the main entrances only; the round 5 score took 0.5 for a list of every door |
+| Owner's switch in a closet with no wall layout | **Changed: joins the shared owner's-switch row** | Ringwood G05: Cooper's switch printed on its own row with its tag as the Item, the other four on one row |
+| MR52 alone in a closet | **Changed: billed by the doors it runs** on rows B26 to B29 ("2/4/8/16 Door Trove"), two doors an MR52 | OWNCS V2.1.3 rows B26 to B29; one MR52 was billed as a 1502 with a sub (B27), 1.5 h too much |
+| MR52 on the riser | **Changed: no patch panel line** for a subpanel on another closet's controller | It talks over RS-485 only (Mercury MR52-S3B sheet); the riser joined OWNCS's IDF 312 panel to the patch panel |
+| A41 strike | **Changed: an allowance, HES 1006-630**, bought, not by others | OWNCS calculator, Recommended Parts rows 22 to 24: HES 1006-630 the "Standard" recessed strike |
+| Master station cable | **Changed: follows the door station's cable when that changes later**, in the same undo step; a typed cable stays | SEC-K01 p.8 and V2.1.3 C34: both Aiphone runs on CAT 6A (fixes 40 rule, now kept up to date) |
+
+### Owner's call (fixes 42)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| 2 h "new door wiring" on an intercom or AC12 door | docs/research/labor-rates.md C8: "NEW WIRING 2, REUSE 0", any new cable on the door; Beaufort's calcs charge C8 on intercom doors. The round 5 score called it too much on Ringwood | Kept: a door with any new cable takes C8. A door whose cable is all kept takes none |
+| One site cable or two | EDC's Hillsdale buys one direct-burial cable for every pole; Plot's pole Typical note says A7 up to 295 ft | A7 stays the Typical's cable; `job check` offers the move to A8 only when it saves a box |

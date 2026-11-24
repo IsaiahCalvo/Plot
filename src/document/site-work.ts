@@ -3,6 +3,7 @@ import { isWork } from "./device-status.ts";
 import type { Point } from "./geom.ts";
 import { nearestOnPolyline, planScaleOf, type Pathway } from "./pathways.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
+import { conduitNeeds, isSiteConduit } from "./conduit-size.ts";
 
 /**
  * The site work a camera job leaves to the general contractor, listed so the GC can price it (blind test set 2,
@@ -29,6 +30,8 @@ export type SiteWork = {
   readonly conduit: readonly SiteConduit[];
   /** Conduit on a plan with no scale: drawn, but Plot cannot measure it. */
   readonly unmeasured: readonly string[];
+  /** Each site conduit drawn at another size than its cables need (conduit-size.ts): what `pathway size` would set. */
+  readonly resize?: readonly { readonly pathway: string; readonly drawn: string; readonly needs: string; readonly cables: number }[];
 };
 
 type Host = { readonly stencil: Stencil; readonly devices: readonly Device[] };
@@ -78,7 +81,9 @@ export function siteWork(host: Host, sheets: readonly Sheet[]): SiteWork {
     const scale = planScaleOf(sheet);
     const earlier: (readonly Point[])[] = [];
     (sheet.pathways ?? []).forEach((pathway, index) => {
-      if (pathway.kind !== "conduit" || pathway.points.length < 2) return;
+      // A home run drawn with a trade size runs in conduit too: Hillsdale drew each pole's with --size 2" and had to draw
+      // a second, branch conduit beside it before the GC count saw its feet (blind test 2 round 5, job 06 gap 4).
+      if (!isSiteConduit(pathway) || pathway.points.length < 2) return;
       const ref = `${drawingNumber(sheet.id)}/${index + 1}`;
       const size = sizeOf(pathway);
       const entry = bySize.get(size) ?? { runs: 0, feet: 0, measured: false, pathways: [] };
@@ -95,7 +100,15 @@ export function siteWork(host: Host, sheets: readonly Sheet[]): SiteWork {
   const conduit = [...bySize.entries()]
     .map(([size, entry]) => ({ size, runs: entry.runs, feet: entry.measured ? Math.ceil(entry.feet - 1e-6) : null, pathways: entry.pathways }))
     .sort((a, b) => tradeInches(b.size) - tradeInches(a.size) || a.size.localeCompare(b.size));
-  return { handholes, conduit, unmeasured };
+  const resize = sheets.flatMap((sheet) => {
+    const index = new Map((sheet.pathways ?? []).map((pathway, at) => [pathway.id, { pathway, at }]));
+    return conduitNeeds(sheet).flatMap((need) => {
+      const hit = index.get(need.pathwayId)!;
+      const drawn = sizeOf(hit.pathway);
+      return drawn.replace(/\s+/g, "") === need.size ? [] : [{ pathway: `${drawingNumber(sheet.id)}/${hit.at + 1}`, drawn, needs: need.size, cables: need.cables }];
+    });
+  });
+  return { handholes, conduit, unmeasured, ...(resize.length ? { resize } : {}) };
 }
 
 /** A trade size in inches, for the order (2-1/2" before 1-1/2"); 0 when it reads as none. */

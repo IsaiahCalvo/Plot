@@ -1,4 +1,4 @@
-import type { CableSpec, TypicalSpec } from "../types.ts";
+import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
 import { DOOR_STRIKE } from "./door-strike.ts";
 import { AIPHONE_IX_DV } from "./door-aiphone.ts";
 
@@ -26,12 +26,19 @@ const STATION_RELEASE: CableSpec = {
   ],
 };
 
+/**
+ * The strike, as an allowance like the job's other locks: OWNCS's calculator buys every lock as an allowance, and its
+ * Recommended Parts sheet lists the HES 1006-630 as the standard recessed strike (rows 22 to 24). A41 drew it by others,
+ * so one door in an allowance job was not an allowance (blind test 2 round 5, job 09 gap 4).
+ */
+const STRIKE_ALLOWANCE = (part: PartSpec): PartSpec => ({ ...part, keyText: "Electric Strike, fail secure, HES 1006-630 (allowance)", productId: "HES 1006-630", byOthers: false });
+
 export const DOOR_AIPHONE_IX_DV_MERCURY: TypicalSpec = {
   ...DOOR_STRIKE,
   code: "A41",
   title: "Door Type A41 Layout and Wiring",
   // The reader under the station, as A14 stands a reader under its TD52: the call button keeps the ADA height.
-  parts: [...DOOR_STRIKE.parts.filter((part) => part.id !== "JB").map((part) => (part.id === "CR" ? { ...part, priority: 9, mount: { heightIn: 34, ref: "floor" as const }, dimension: false } : part)), AIPHONE_IX_DV, DOOR_STRIKE.parts.find((part) => part.id === "JB")!],
+  parts: [...DOOR_STRIKE.parts.filter((part) => part.id !== "JB").map((part) => (part.id === "CR" ? { ...part, priority: 9, mount: { heightIn: 34, ref: "floor" as const }, dimension: false } : part.id === "ES" ? STRIKE_ALLOWANCE(part) : part)), AIPHONE_IX_DV, DOOR_STRIKE.parts.find((part) => part.id === "JB")!],
   cables: [...DOOR_STRIKE.cables, STATION_POE, STATION_RELEASE],
   deviceOrder: ["IC", "CR", "ES", "REX", "DC"],
   notes: {

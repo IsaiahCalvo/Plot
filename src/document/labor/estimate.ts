@@ -379,10 +379,15 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     const mine = newBoards.filter((row) => row.closet === closetId).map((row) => row.item);
     const heads = mine.filter((item) => MERCURY_HEAD.test(item.partNumber));
     const subs = mine.filter((item) => MERCURY_SUB.test(item.partNumber) && !MERCURY_IO.test(item.partNumber)).length;
-    // A closet of sub boards with no host is its own enclosure to the calculator, at the tier its sub count reaches
-    // (OWNCS V2.1.3: B27 for MDF's MP1502 with one MR52, B28 for IDF 312's three MR52).
+    // A closet of sub boards with no host is its own enclosure to the calculator, at the Trove its doors fill: rows B26 to
+    // B29 read "2 Door", "4 Door", "8 Door" and "16 Door Trove", and an MR52 runs two doors (OWNCS V2.1.3: B27 for
+    // MDF's MP1502 with one MR52, B28 for IDF 312's three MR52, six doors). One MR52 alone is the 2-door Trove, B26:
+    // it was billed as a 1502 with a sub, 1.5 h too much (blind test 2 round 5, job 09 bug L4).
     const each = heads.length ? Math.ceil(subs / heads.length) : subs;
-    const tier = each === 0 ? "ac.board.mercury0" : each === 1 ? "ac.board.mercury1" : each <= 3 ? "ac.board.mercury3" : each <= 7 ? "ac.board.mercury7" : null;
+    const subDoors = 2 * subs;
+    const tier = heads.length
+      ? each === 0 ? "ac.board.mercury0" : each === 1 ? "ac.board.mercury1" : each <= 3 ? "ac.board.mercury3" : each <= 7 ? "ac.board.mercury7" : null
+      : subDoors <= 2 ? "ac.board.mercury0" : subDoors <= 4 ? "ac.board.mercury1" : subDoors <= 8 ? "ac.board.mercury3" : subDoors <= 16 ? "ac.board.mercury7" : null;
     const subAlone = heads.length === 0 ? mine.find((item) => MERCURY_SUB.test(item.partNumber) && !MERCURY_IO.test(item.partNumber)) : undefined;
     if (subAlone && tier) t.add(tier, 1, subAlone.tag);
     for (const item of mine) {
@@ -456,9 +461,10 @@ function videoLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem[
         if (item.deviceId) ctx.handled.add(item.deviceId);
       }
       if (item.kind === "networkSwitch") {
-        if (any) t.add(`${main}.switch`, 1, item.tag);
-        if (any && main === "vk") vkSwitches += 1;
-        else t.miss("Network", "Network switch", item.tag, "EDC gives switch hours only in its camera calculators, and this job has no camera.");
+        if (any) {
+          t.add(`${main}.switch`, 1, item.tag);
+          if (main === "vk") vkSwitches += 1;
+        } else t.miss("Network", "Network switch", item.tag, "EDC gives switch hours only in its camera calculators, and this job has no camera.");
         if (item.deviceId) ctx.handled.add(item.deviceId);
       }
     }

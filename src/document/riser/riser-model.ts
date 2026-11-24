@@ -30,7 +30,7 @@ import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateway
 import { isIntercomDoor, jobDoors } from "../panel-layout/doors.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
-import { rs485Links } from "./riser-rs485.ts";
+import { rs485Links, rs485OnRiser, subpanelController } from "./riser-rs485.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
 import { acrossLink, linkWords, wirelessLinks, type LinkHome } from "./riser-wireless.ts";
@@ -138,7 +138,7 @@ export function patched(code: string): boolean {
 }
 
 /** `system`: school-system gear (the LENS cabinet, an AMP), drawn where its runs land. */
-export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true };
+export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true; /** A subpanel on another closet's controller, over RS-485 only: no network run to the patch panel. */ readonly rs485?: true };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 /** One kind of cell-linked Device on a building's riser: "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07". */
@@ -330,7 +330,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if ((isHeadEnd(host, device) || cell === "booster") && !fieldExpander && !atDoor) {
       if (cell === "booster") boosters.set(home.closet.id, [...(boosters.get(home.closet.id) ?? []), device]);
       const system = systemHead(host, device);
-      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
+      const codes = codesText(specItems(device.cable), host.cableTypes);
+      // An MR52 subpanel on a controller in another closet talks to it on RS-485 alone: the riser ran a patch panel
+      // line with patch cords to it (OWNCS IDF 312, blind test 2 round 5 job 09 bug B1).
+      const subOnly = !system && !codes && (() => { const head = subpanelController(host, device); return !!head && rs485OnRiser(host, device, head); })();
+      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes, ...(system ? { system } : {}), ...(subOnly ? { rs485: true as const } : {}) }]);
       // An alarm board whose RS-485 bus comes from a board in another closet: that cable goes on to that closet
       // (Davion: BE-1-01 in the IDF to the panel in IDF 2; the wall layouts and the Cable Schedule had it, the riser none).
       const bus = alarm.get(device.id)?.from;

@@ -51,6 +51,7 @@ import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/
 import { lensPlan } from "../systems/lens-power.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
 import { GEAR, PAGING_BACKUP_IDS, type Equipment } from "../wall-fields/catalog.ts";
+import { isPagingCloset, isShelfUps, shelfUpsPart } from "../wall-fields/shelf-ups.ts";
 import type { BomItem } from "../bom-items.ts";
 import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -423,7 +424,7 @@ function lensCabinet(block: string): Equipment {
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
-  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; kept?: boolean; lock?: boolean; devices: Device[] }>();
+  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; kept?: boolean; lock?: boolean; boardMaker?: string; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
@@ -440,7 +441,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     const lockModel = typedLock && !/\b(existing|reused?|re-used|by others|owner|locksmith)\b/i.test(typedLock) ? typedLock : "";
     // An ACP reads its first board as the panel layout builds it: a sub-panel run from another's controller is its MR52,
     // though its Model still says LP1502 (OCVTS Jackson, hub job 168 gap 4).
-    const panelBoard = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id)?.boards[0]?.product.model : undefined;
+    // It buys by the board's order code and maker, as Head End lists it: the Blocks row said MC-MR52 with no maker where
+    // Head End said i-PRO MC-MR52-S3B (OWNCS, blind test 2 round 5 job 09 bug B3).
+    const firstBoard = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id)?.boards[0]?.product : undefined;
+    const panelBoard = firstBoard ? firstBoard.orderAs ?? firstBoard.model : undefined;
     // A LENS-3 head end on a Typical drawn on the LENS-2 cabinet (X12's PA tie-in) buys EDC's LENSBASE3A, the LENS-2 board
     // with the wireless base station, not a LENS-2 (Amity Orange, blind test round 2 bug 6; Amity LENS-3 quote 2025-05-27).
     const lens3Head = !!named && named.partNumber.trim().toUpperCase() === LENS_2_HEAD.partNumber && isLens3(device);
@@ -449,7 +453,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     // A door that keeps its own reader on a controller swap: listed, not bought (KAL-693; Norwood, hub job 113 gap 4).
     const kept = !owner && keepsReader(device);
     const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}\u0000${kept}`;
-    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, kept, lock: !!lockModel, devices: [] };
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, kept, lock: !!lockModel, devices: [], ...(panelBoard && firstBoard?.maker ? { boardMaker: firstBoard.maker } : {}) };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
@@ -500,7 +504,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // EDC's bell controller has no Typical by design (bell-controller.ts): it names itself, it is not short one.
       if (!typical && bucket.devices.every(isBellController)) what = BELL_CONTROLLER_WORDS;
       // A typed model Plot knows takes that product's maker, as its parts row does (Specialty Steel's LENSSPKR8 read Bogen).
-      const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker ?? makerOfModel(bucket.model) : undefined;
+      const typedMaker = bucket.model ? bucket.boardMaker ?? productNamedIn(bucket.model)?.maker ?? makerOfModel(bucket.model) : undefined;
       // Words typed for the model ("Existing long-range vehicle tag reader") name another product, not the row's maker's:
       // no maker unless the words lead with one (Berje Carteret, hub job 136 gap 7 printed Verkada). A bare part number
       // (AD64) is still the row maker's.
@@ -1259,22 +1263,10 @@ const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { rack: "Network", patc
  * UPSE` buys is Paging, not Network (Amity round 5 gap 2 printed it under "Head End, System: Network").
  */
 function wallBoxSystem(box: { readonly kind: string; readonly partNumber: string; readonly id?: string }, pagingCloset = true): BomSystem | "" {
-  if (shelfUps(box)) return pagingCloset ? "Paging" : "Network";
+  if (isShelfUps(box)) return pagingCloset ? "Paging" : "Network";
   // The analog paging backup set (`closet backup`) is Paging, as the DDU250 and UPS beside it print (blind test 2 job 08 bug 3).
   if (box.id && PAGING_BACKUP_IDS.has(box.id)) return "Paging";
   return WALL_SYSTEM[box.kind] ?? "";
-}
-
-const shelfUps = (box: { readonly kind: string; readonly partNumber: string }): boolean => box.kind === "ups" && box.partNumber.trim().toUpperCase() === GEAR.UPSE!.partNumber;
-
-/**
- * The part a closet's shelf UPS prints. EDC's paging sales write LENSUPS1500 (Amity's quote, Bethany p3, Kuhl's
- * calculator); its camera and access calculators write LENSUPS1500a (Drinq Linq, Bill of Materials C13; Hillsdale,
- * Parts Calculator row 42; Cape May's three camera calculators; River Edge and Avon). A closet with no paging gear is a
- * camera or network closet, so its UPS prints LENSUPS1500a under Network (blind test 2 job 04 bug 1: "Paging", LENSUPS1500).
- */
-function shelfUpsPart(box: { readonly kind: string; readonly partNumber: string }, pagingCloset: boolean): string {
-  return shelfUps(box) && !pagingCloset ? "LENSUPS1500a" : box.partNumber;
 }
 
 /**
@@ -1494,7 +1486,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     if (enclosureClosets.has(g.closet.key)) continue;
     const seen = new Set<string>();
     const boxes = [...g.wall, ...(g.rack ? [g.rack.frame, ...g.rack.items] : [])].filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)));
-    const pagingCloset = g.wall.some((box) => box.kind === "pagingHead") || [...g.closet.field, ...g.closet.headEnds].some((device) => deviceSystem(host, device) === "Paging");
+    const pagingCloset = isPagingCloset(host, g);
     for (const box of boxes) {
       // A box its Device's Typical names (a booster's UPS, job 169 gap 6) is that Typical's row, never a second one.
       if ((box.panelTag !== undefined && (box.panelTag === null ? box.kind !== "lockPower" : built.has(box.panelTag))) || box.deviceId || box.inTypical || !(WALL_BOUGHT.has(box.kind) || box.added || recorderNamed(box))) continue;
@@ -1552,6 +1544,15 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // The closet says its building on a campus, as every other closet word does (KAL-700, ClickUp job 170 gap 16).
     const found = closetsOf(host).find((item) => item.id === record.closetId);
     const closet = found ? closetNameIn(found, closetsOf(host)) : undefined;
+    // The owner's switch in a closet with no wall layout (nothing of EDC's lands there: Cooper's MDF holds only its
+    // building switch) joins the other owner's switches' one row, in their words, not a row of its own with its tag
+    // for the Item (blind test 2 round 5, job 07 bug 2).
+    if (record.kind === "switch" && record.closetId && othersOf(record) && !record.model?.trim()) {
+      if (ownerSwitchClosets.has(record.closetId)) continue;
+      ownerSwitchClosets.add(record.closetId);
+      add(record.name || "Network Switch", { maker: "", model: "", description: "Network Switch, the owner's existing PoE switch (by others)" }, closet ? `${record.name} in ${closet}` : record.name, undefined, "Network", "Network Switch");
+      continue;
+    }
     add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${othersOf(record) ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name, undefined, record.kind === "amplifier" ? "Paging" : record.kind === "switch" || record.kind === "patchPanel" ? "Network" : "");
   }
   const rows = [...items.values()].map((entry): SetRow => ({

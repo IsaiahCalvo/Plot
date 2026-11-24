@@ -5,6 +5,7 @@ import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { HANDHOLE_ADD, siteWork, siteWorkRows } from "../document/site-work.ts";
+import { conduitNeeds } from "../document/conduit-size.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -212,9 +213,30 @@ export const PATHWAY_COMMANDS: Command[] = [
           conduit: work.conduit,
           ...(work.unmeasured.length ? { unmeasured: work.unmeasured, unmeasuredHint: "Those plans have no scale, so Plot cannot measure their conduit. Give each plan its scale." } : {}),
           legend,
+          ...(work.resize?.length ? { resize: work.resize, resizeHint: "These are drawn at another size than their cables need (NEC Chapter 9 fill, at least EDC's 1-1/2\" branch and 2-1/2\" trunk). plot pathway size <job> sets each one." } : {}),
           ...(work.handholes.length === 0 ? { hint: `No hand-hole yet. ${doc.stencil.blocks.some((block) => block.figure === "handhole") ? "" : `Make its Block with ${HANDHOLE_ADD}. `}Place one at each pole with plot device add <job> --block "Hand-hole (by GC)" --sheet B01 --at x,y, and the Legend lists the site work for the GC.` } : {}),
         };
       }),
+  },
+  {
+    name: "pathway size",
+    usage: "plot pathway size <job> [--sheet B01]",
+    summary: "Size each site conduit, and each home run drawn with a size, by what it carries: NEC Chapter 9 fill on 0.300 in direct-burial CAT 6, at least 1-1/2\" for one pole's branch and 2-1/2\" for a trunk of two or more runs, as EDC's Hillsdale design draws them. Run it after the branches are drawn: a trunk grows as branches join it.",
+    run: (ctx, args) => {
+      const actions = read(ctx, args, (doc) => {
+        const only = flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined;
+        return allSheets(doc)
+          .filter((sheet) => !only || sheet.id === only)
+          .flatMap((sheet) => {
+            const byId = new Map((sheet.pathways ?? []).map((pathway) => [pathway.id, pathway]));
+            return conduitNeeds(sheet)
+              .filter((need) => (byId.get(need.pathwayId)?.size ?? "").replace(/\s+/g, "") !== need.size)
+              .map((need): PlotAction => ({ type: "editPathway", sheetId: sheet.id, pathwayId: need.pathwayId, patch: { size: need.size } }));
+          });
+      });
+      if (actions.length === 0) return { changed: false, note: "Each site conduit is already the size its cables need." };
+      return write(ctx, args, actions, "Size the site conduit");
+    },
   },
   {
     name: "pathway add",

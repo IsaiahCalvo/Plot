@@ -21,6 +21,8 @@ type Host = {
 const INTERCOM = /\bintercoms?\b/i;
 const THERE_NOW = /\b(existing|today|currently|already|in place|has|have)\b/i;
 const NO_INTERCOM = /\bno intercoms?\b/i;
+/** A door's words that name an entrance: "Exterior Door 1, East Entrance by Room 101", "Main Entry", "Vestibule". */
+const ENTRANCE = /\b(entrance|entry|vestibule)\b/i;
 
 const sentences = (text: string | undefined): string[] => (text ?? "").split(/(?<=[.!?])\s+|\n+/);
 const saysIntercomNow = (text: string | undefined): boolean => sentences(text).some((one) => INTERCOM.test(one) && THERE_NOW.test(one));
@@ -61,6 +63,18 @@ export function intercomRfis(host: Host): PendingRfi[] {
     const asked = here.filter((device) => isWork(device));
     if (asked.length === 0) return [];
     const at = many && building ? ` at ${building}` : "";
+    // The entrance first: a district's intercoms sit at its main entrances, and EDC kept Erskine's East Entrance
+    // (AC-Door-1) on its intercom (blind test 2 round 5, job 07 gap 2: the row listed all three doors alike).
+    const entrances = jobSays ? asked.filter((device) => ENTRANCE.test(`${deviceField(device, "location")} ${deviceField(device, "door")}`)) : [];
+    if (entrances.length === 1) {
+      const door = entrances[0]!;
+      const room = deviceField(door, "location").trim();
+      return [{ gc: "", se: "", description: `Does ${door.name}${room ? ` (${room})` : ""}${at} already have an intercom? If it does, that door needs only a new door contact. Name any other door with one.`.slice(0, 200) }];
+    }
+    if (entrances.length > 1) {
+      const tags = entrances.map((device) => device.name).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      return [{ gc: "", se: "", description: `Which entrances${at} already have an intercom: ${doorsText(tags)}? A door an intercom runs needs only a new door contact. Name any other door with one.`.slice(0, 200) }];
+    }
     if (jobSays) {
       const tags = asked.map((device) => device.name).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       return [{ gc: "", se: "", description: `Which doors${at} already have an intercom: ${doorsText(tags)}? Plot gives each a new reader. If an intercom runs a door, that door needs only a new door contact.`.slice(0, 200) }];

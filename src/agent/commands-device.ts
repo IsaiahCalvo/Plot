@@ -1,4 +1,4 @@
-import { deviceField, findBlock, oldUnitIsAnalog, poeMasterStation, typedCableFeet, type Device } from "../document/device.ts";
+import { deviceField, findBlock, oldUnitIsAnalog, typedCableFeet, type Device } from "../document/device.ts";
 import { endOfSale, endOfSaleText, PTZ_HINT } from "../document/end-of-sale.ts";
 import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
@@ -8,7 +8,6 @@ import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { isExistingCable, type CableType } from "../document/cable-types.ts";
-import { cableSpecText } from "../document/device-links.ts";
 import { addedSwitches } from "../document/land-all.ts";
 import { homeClosetOf } from "../document/links/index.ts";
 import { closetSwitchByOthers } from "../document/closet-network.ts";
@@ -31,6 +30,7 @@ import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
 import { newSpeakerTap, speakerRoomCode } from "../document/paging-speaker-default.ts";
 import { poeStationCable } from "../document/poe-station-cable.ts";
+import { isMasterStation, masterStationCode } from "../document/master-station-cable.ts";
 import { defaultCeiling, isSchoolJob } from "../document/paging-speaker-default.ts";
 import { planCeilings } from "./plan-ceiling.ts";
 import { findTypical, nextTypicalNumber, typicalCode, type Typical } from "../document/typicals.ts";
@@ -107,7 +107,9 @@ function withStillPrints(ctx: Parameters<Command["run"]>[0], args: Args, result:
 
 /** Devices after the first positional (the job): one or more tags. */
 function deviceRefs(args: Args): string[] {
-  const refs = args.positional.slice(1);
+  // Tags split by commas name each one, as `pathway add --devices` takes them: "C-1-02,C-1-03" read as one tag and the
+  // miss listed every tag without saying why (blind test 2 round 5, job 06 bug 2).
+  const refs = args.positional.slice(1).flatMap((ref) => ref.split(",").map((one) => one.trim()).filter(Boolean));
   if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
   return refs;
 }
@@ -453,10 +455,10 @@ function keepDoorsStep(before: () => ReadonlyMap<string, { readonly tag: string;
 function stationCableStep(which: (doc: PlotDocument) => ReadonlySet<string>): Step {
   return (next) => {
     const ids = which(next);
-    const doorStationOn6A = next.devices.some((device) => isWork(device) && findBlock(next.stencil, device.blockId)?.categoryId === "intercoms" && /\bA4\b/i.test(cableSpecText(device.cable, next.cableTypes)));
+    const code = masterStationCode(next);
     return next.devices
-      .filter((device) => ids.has(device.id) && !device.cable && isWork(device) && findBlock(next.stencil, device.blockId)?.categoryId === "desk-stations" && poeMasterStation(deviceField(device, "model")))
-      .map((device) => ({ type: "setDeviceLinkText", deviceId: device.id, field: "cable", text: doorStationOn6A ? "A4" : "A1" }) as PlotAction);
+      .filter((device) => ids.has(device.id) && !device.cable && isMasterStation(next, device))
+      .map((device) => ({ type: "setDeviceLinkText", deviceId: device.id, field: "cable", text: code }) as PlotAction);
   };
 }
 
