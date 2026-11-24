@@ -6,6 +6,7 @@ import { closetsOf, equipmentOf, hasPatchText, homeClosetOf, isCoaxReuseType, is
 import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
 import { closetSettingOf, closetSwitchByOthers, type NetworkHost } from "./closet-network.ts";
+import { isOwnersSwitch } from "./links/owners-switch.ts";
 import { typicalCodeOf, typicalOfDevice } from "./systems/host.ts";
 import { headSwitchOf } from "./systems/paging-head-switch.ts";
 import { headSwitchSkipped } from "./systems/paging-owner-gear.ts";
@@ -268,8 +269,10 @@ export function portlessIn(host: LandHost, closet: Closet): { runId: string; por
       if (!device || !isWork(device) || !on) return false;
       return on.closetId ? on.closetId === closet.id : homeClosetOf(host, device)?.closet.id === closet.id;
     })
-    // The owner's own switch takes no port from Plot: its IT gives each one (ownersSwitch, fixes 29).
-    .filter(() => !ownersSwitch(host, closet))
+    // The owner's own switch takes no port from Plot: its IT gives each one (fixes 29). The rule is the switch's own,
+    // as Issue reads it (owners-switch.ts): a switch he set `--by others` waits for none, and one set `--by edc` in
+    // the owner's closet takes Plot's ports (job 05 bug B1).
+    .filter((run) => !isOwnersSwitch(host as Parameters<typeof isOwnersSwitch>[0], switches.get((run.b as { equipmentId: string }).equipmentId)))
     .sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }));
   const out: { runId: string; port: string; on: LandTarget }[] = [];
   const bySwitch = new Map<string, CableRun[]>();

@@ -426,6 +426,24 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | A Wipeout's color on a picture plan in Photo or Faded | Plot prints a picture plan's Wipeout at the color the picture has, as before (test/wipeout.test.ts reads the raw grass color on a plan it measured as Photo). Issue paints Wipeouts after the plan's tone, so on a Photo or Faded picture the patch prints darker than the plan round it, as the PDF one did. Toning it too needs that test changed. |
 | The PTZ's injector | CP63-E data sheet p.6 lists ACC-POE-90W-NA; EDC's Hardyston calculator buys ACC-POE-60W, which Plot hangs. The note follows the closet. |
 
+## Settled 2026-11-24 (KAL-612 fixes 34, blind test set 2 round 2 job 05: Eastern Regional HS paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A blank port on the owner's switch | **Changed: Issue and Land all read it the same way.** A switch is the owner's when its wall box is set `--by others`, when it is marked by others, or when its closet is the owner's rack on the owner's network; `--by edc` makes it EDC's. A blank port is no port, never "port 0". | Fixes 29 (Isaiah, 2026-10-02: the owner's IT gives the port). Round 2 bug B1: once SW-MDF had a model, Issue read 40 blank ports as "port 0", and SW-1 set `--by others` still failed "Not landed". |
+| An amplifier closet's own UPS | **Changed: drawn on its wall layout (G01, G02) and bought from it; `gear add UPSE` there buys one more; the UPS check names that closet's own UPS** | Eastern's calculator buys one LENSUPS1500 per amplifier area (fixes 30). Round 2 bug B2: `gear add UPSE` took the place of the closet's own, so 14 A rode on one 1500 VA UPS (1500 VA at 80% and 120 V carries 10 A) with no warning. |
+| PoE budget of the owner's switch with no model | **Changed: `plot check` says it does not know the budget and asks for it, instead of using the TL-SG1016PE's 110 W** | Round 2 bug B4: the TL-SG1016PE is the head end's own switch, which this job does not buy. The owner's switch is unknown until the owner's IT says. |
+| Head end and amplifiers in the owner's existing rack on the wall layout | **Changed: listed on a shelf and "in the owner's existing rack", no 10U cabinet** | Fixes 30 already buys no MA-EWR-10-17SD there (Eastern's calculator: 0; New Hanover 107, Linwood 112). G01 still listed each amplifier "in a 10U Wall Cabinet" (round 2 gap 10). |
+| LENSSPKR8 typed on a Device whose Typical draws Bogen's MB8TSLVR | **Changed: the BOM row reads Bogen MB8TSLVR, "EDC LENSSPKR8"** | Eastern's LENS Paging Calculator sells 31 LENSSPKR8, "Angled Metal Wall Speaker with Volume Control (EDC Preferred Speaker)"; its System Surveyor BOM lists the same 31 as Bogen BOG-MB8TSLVR. With no such Typical, LENSSPKR8 stays EDC's own stock (a test pins that, `test/kal-670-library.test.ts`). |
+| The outdoor cabinet speaker ("armadillo", V25) | **Changed: buys Bogen A6TWHT (white)** | Bogen sells the A6T only by finish: A6TWHT and A6TBLK (Bogen A6T spec sheet; ADI BO-A6TWHT; Full Compass sells the A6TWHT as the "Armadillo Speaker"). Eastern's System Surveyor BOM buys 11 "A6TW" (its LENS tool: 11 "Model A6T"); Saddle River typed A6TWHT. Set 1's paging jobs (Amity, NWR7) buy no outdoor cabinet speaker. A typed A6TBLK still wins. |
+
+### Owner's call (fixes 34)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| One NQ-A4120-G2 in every amplifier area, or amplifiers sized by watts? | Eastern hangs an NQ-A4120-G2 in each of its five areas plus one NQ-A4060-G2 (layout p.1; calculator B36, B37). Amity buys two NQ-A4120-G2 for its one closet a school (PAGING Bethany p3). Rumson (hub job 145) runs six NQ-A4060-G2 and no A4120; Linwood (112) three amplifiers a school. | Bogen's 80% rule stays. `closet amps --per-area` shows EDC's area layout (each closet's first amplifier at least an NQ-A4120-G2) with its own commands. |
+| Should LENSSPKR8 be Bogen's MB8TSLVR everywhere, not only where the Typical draws it? | Eastern's two files tie them (31 and 31). Specialty Steel's calculator and NWR7's notes name no maker part, and a test pins "EDC's own stock" for the bare number. | Only where the Typical draws the MB8TSLVR. Say so to make it every LENSSPKR8; that changes the pinned test. |
+
 ## Labor estimate (KAL-612 fixes 31, blind test set 2)
 
 Rates and cells: `docs/research/labor-rates.md`. The owner chose (2026-11-23) labor in Plot Nightly only, built for EDC's calculators; it is one table and

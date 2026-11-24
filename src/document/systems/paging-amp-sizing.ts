@@ -80,7 +80,7 @@ function zoneCloset(host: SystemHost, zone: Zone): string {
 }
 
 /** Each closet's 70 V and 25 V zones, the amplifiers there now, and the NQ-A G2 amplifiers the zones take. */
-export function closetAmps(host: SystemHost, job: string, only?: string): ClosetAmps[] {
+export function closetAmps(host: SystemHost, job: string, only?: string, perArea = false): ClosetAmps[] {
   const byCloset = new Map<string, Zone[]>();
   for (const zone of pagingZones(host)) {
     const speakers = zone.speakers.filter((one) => !one.onLine && !one.ip && !one.station);
@@ -98,7 +98,7 @@ export function closetAmps(host: SystemHost, job: string, only?: string): Closet
       const split = tierFor(zone.watts, lineV).split;
       return { zone: zoneWords(zone), watts: Math.round(zone.watts * 10) / 10, lineV, feed: zone.amp ? `${zone.amp.device.name} Ch ${zone.amp.channel}` : "", ...(split ? { split: true as const } : {}) };
     });
-    const suggested = packZones(sized);
+    const suggested = perArea ? areaLayout(packZones(sized)) : packZones(sized);
     const here = amps.filter((amp) => closetName(host, amp) === closet);
     const now = here.map((amp) => ({ amp: amp.name, model: ampProduct(amp, host)?.model ?? "" }));
     const commands = suggested.map((amp, at) => here[at]
@@ -112,6 +112,25 @@ export function closetAmps(host: SystemHost, job: string, only?: string): Closet
   }
   return out;
 }
+
+/**
+ * EDC's area layout (`closet amps --per-area`): Bogen's packing, then each amplifier closet's first amplifier is at least
+ * an NQ-A4120-G2. Eastern Regional HS hangs an NQ-A4120-G2 in each of its five amplifier areas plus one NQ-A4060-G2
+ * (System Surveyor layout p.1; Nyquist calculator B36, B37), and Amity buys two NQ-A4120-G2 for its one closet a school
+ * (PAGING Bethany p3). Rumson (hub job 145) runs six NQ-A4060-G2 and no A4120, so it is a choice, not Plot's rule
+ * (docs/research/rule-evidence-audit.md, owner's call).
+ */
+export function areaLayout(amps: readonly SizedAmp[]): SizedAmp[] {
+  const floor = MODELS.findIndex((one) => one.model === "NQ-A4120-G2");
+  if (amps.length === 0 || amps.some((amp) => MODELS.findIndex((one) => one.model === amp.model) >= floor)) return [...amps];
+  const [first, ...rest] = amps;
+  const model = MODELS[floor]!;
+  const watts = Number(/^(\d+) of/.exec(first!.load)?.[1] ?? 0);
+  return [{ ...first!, model: model.model, load: `${watts} of ${Math.round(LOAD * model.bridged * 2)} W (80% of ${model.bridged * 2} W)` }, ...rest];
+}
+
+/** The rule `--per-area` follows, for the reply. */
+export const AMP_AREA_RULE = "EDC's area layout: Bogen's rule, and each closet's first amplifier is at least an NQ-A4120-G2, as Eastern Regional HS hangs one in every amplifier area.";
 
 /** The rule the suggestion follows, for the reply. */
 export const AMP_SIZING_RULE =

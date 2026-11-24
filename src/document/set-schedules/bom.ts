@@ -11,7 +11,7 @@ import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injectors.ts";
-import { POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
+import { AMP_CLOSET_UPS, POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
@@ -481,8 +481,8 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // (AD64) is still the row maker's.
       const wordsModel = !typedMaker && /\s/.test(bucket.model.trim());
       // EDC's own number for a maker's part (LENSSPKR2) buys the maker's part, and the row still names EDC's number.
-      const sold = bucket.model && !bucket.lock ? edcSoldAs(bucket.model) : null;
-      const [maker, part] = bucket.lock ? typedLockParts(bucket.model, first?.maker ?? "") : splitMaker(typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), sold?.model ?? (bucket.model || (first?.partNumber ?? "")), makers);
+      const sold = bucket.model && !bucket.lock ? edcSoldAs(bucket.model) ?? stockAsDrawn(bucket.model, first) : null;
+      const [maker, part] = bucket.lock ? typedLockParts(bucket.model, first?.maker ?? "") : splitMaker(sold?.maker ?? typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), sold?.model ?? (bucket.model || (first?.partNumber ?? "")), makers);
       if (sold) what = `${what}, EDC ${sold.edcPart}`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
@@ -1236,6 +1236,20 @@ function wallBoxSystem(box: { readonly kind: string; readonly partNumber: string
   return WALL_SYSTEM[box.kind] ?? "";
 }
 
+/**
+ * EDC's own stock number typed on a Device whose Typical draws the maker's part EDC is seen selling under it: Eastern
+ * Regional HS sells 31 LENSSPKR8 on its LENS Paging Calculator and lists the same 31 as Bogen BOG-MB8TSLVR on its System
+ * Surveyor BOM (blind test set 2, job 05, round 2 gap 11). With no such Typical, LENSSPKR8 stays EDC's own stock (products.ts).
+ */
+const STOCK_SEEN_AS: Readonly<Record<string, { readonly maker: string; readonly model: string }>> = { LENSSPKR8: { maker: "Bogen", model: "MB8TSLVR" } };
+
+function stockAsDrawn(model: string, part: { readonly maker?: string; readonly partNumber?: string } | undefined): SystemProduct | null {
+  const typed = model.trim().toUpperCase();
+  const seen = STOCK_SEEN_AS[typed];
+  if (!seen || !part || (part.partNumber ?? "").trim().toUpperCase() !== seen.model || !(part.maker ?? "").trim()) return null;
+  return { id: `stock:${typed}`, system: "paging", maker: part.maker!.trim(), model: seen.model, edcPart: typed, description: "" } as SystemProduct;
+}
+
 /** The pole and outdoor enclosures' gear (enclosure-gear.ts). */
 function enclosureGearOf(host: SetScheduleHost) {
   return wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => !!g.closet.enclosure);
@@ -1402,13 +1416,15 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     }
     // Each amplifier closet takes its own admin phone and 1500 VA UPS, as the head end's closet does: Eastern Regional HS's
     // calculator buys five NQ-T1100 and five LENSUPS1500 for five amplifier closets (blind test set 2, job 05). A UPS he
-    // added to that closet (`gear add UPSE`) is bought from its wall layout, so none is added again here.
+    // added to that closet (`gear add UPSE`) is one more, bought from its wall layout, as it is in a head end's closet:
+    // it took this one's place, and 14 A rode on one 1500 VA UPS with no warning (round 2, bug B2).
     const ups = GEAR.UPSE ? { maker: GEAR.UPSE.maker, model: GEAR.UPSE.partNumber, description: GEAR.UPSE.description } : undefined;
-    const wallUps = new Set(wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => [...g.wall, ...(g.rack?.items ?? [])].some((box) => box.kind === "ups" && box.added && /^LENSUPS1500$/i.test(box.partNumber.trim()))).map((g) => g.closet.key));
+    const wallUps = new Set(wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => [...g.wall, ...(g.rack?.items ?? [])].some((box) => box.key === AMP_CLOSET_UPS)).map((g) => g.closet.key));
     for (const room of amplifierClosets(host as never)) {
       const tags = room.amps.map((d) => d.name).join(", ");
       const phoneHere = host.devices.some((d) => isWork(d) && isNyquistPhone(host, d) && homeClosetOf(host as never, d)?.closet.id === room.closet.id);
       if (!phoneHere && !/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, `${room.closet.name}, pages and answers calls by ${tags}`, room.amps[0]!.id, "Paging");
+      // Its own UPS is a box on its wall layout now (wall-fields/gear.ts AMP_CLOSET_UPS), bought with the wall's boxes below.
       if (ups && !wallUps.has(room.closet.id)) add("UPS", ups, `${room.closet.name}, for ${tags}`, room.amps[0]!.id, "Paging");
     }
   }

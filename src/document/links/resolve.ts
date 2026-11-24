@@ -14,6 +14,7 @@ import { tiesIntoExistingPaging } from "../systems/paging-tie-in.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { tagNumber } from "./tag-number.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
+import { ownerGivesPort } from "./owners-switch.ts";
 import { closetsOf, equipmentOf, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
 
 /**
@@ -450,7 +451,7 @@ export function endText(doc: LinkLists, end: RunEnd): string {
   const name = eq?.name || (eq ? "unnamed equipment" : "missing equipment");
   if (end.kind === "equipment") return end.terminal ? `${name} ${end.terminal}` : name;
   // The owner's switch: its IT gives the port (Isaiah, 2026-10-02; Land all numbers none there, land-all.ts).
-  return end.port ? `${name} port ${end.port}` : eq?.byOthers && eq.kind === "switch" ? `${name}, ${OWNER_PORT}` : `${name}, port not chosen`;
+  return end.port ? `${name} port ${end.port}` : ownerGivesPort(doc, eq) ? `${name}, ${OWNER_PORT}` : `${name}, port not chosen`;
 }
 
 /** Where a cable on the owner's switch lands: the owner's IT gives the port. */
