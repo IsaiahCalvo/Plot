@@ -1,0 +1,100 @@
+import { deviceBuilding } from "../closet-homes.ts";
+import { isWork } from "../device-status.ts";
+import { deviceField, type Device } from "../device.ts";
+import { isHornDevice } from "../plan-symbols.ts";
+import { seriesPrefix, type SystemHost } from "./host.ts";
+import { isPagingSpeaker } from "./paging-zones.ts";
+import { jobHasOwnPagingHead } from "./paging-tie-in.ts";
+
+/**
+ * A school building paged inside with no horn outside, or with its outside horns all on one side (blind test set 3,
+ * job 04 gap 1: the blind run hung 5 horns where EDC hung 14, and nothing asked about the outside). EDC hangs exterior
+ * horns on its school paging jobs: Hawthorne Christian hangs 3 on the YMC's north wall, 1 at its front entrance and 6
+ * round the Pavilion (zone diagram pp1, 2 and 5; proposal Rev 2.0 p3, 14 x LENSSPKR4 "Outdoor Wall Mounted Horn");
+ * Kent Place hangs 19 SPT15A and 4 BDT30A outside (Bogen T-111.A, clickup-rebuilds gap 08); Fort Lee and Watchung
+ * hang SPT15A outside (gaps 15 and 19). EDC's System Surveyor paging report gives each school building an Exterior page with
+ * its outdoor speaker count, none included (Amity, blind test 04: "Outdoor Speakers Quantity: 0" at Bethany and at Orange,
+ * PAGING reports p2), so the hint asks the question; it is never a fault. A warehouse or office job need
+ * not: Simon & Schuster hangs every horn inside (blind test set 3, job 03), so the hint asks only on a school job.
+ */
+
+const SCHOOL = /\b(school|schools|academy|campus|district|boe|board of education|elementary|college|university|high school)\b/i;
+const EXTERIOR = /\b(exterior|outside|outdoor|ext\.?)\b/i;
+/** A horn in one of these is inside (estimate.ts INDOOR_HORN_ROOM, the LENS tool's indoor horn rows). */
+const INDOOR = /\b(gym|gymnasium|cafeteria|cafe|auditorium|multi-?purpose|kitchen|natatorium|pool|shop|warehouse|indoor|interior|hall|room|office|lobby|corridor)\b/i;
+
+type Side = "north" | "south" | "east" | "west" | "front" | "rear";
+export type ExteriorHornHint = { readonly building: string; readonly kind: "none" | "oneSide"; readonly horns: readonly string[]; readonly side?: Side };
+
+const whereOf = (device: Device): string => `${deviceField(device, "location")} ${device.description ?? ""}`;
+/** A paging horn, or a LENS wireless horn (WHN), which pages the outside too: Amity's ball fields (blind test 04). */
+const isHorn = (host: SystemHost, device: Device): boolean => isHornDevice(host as never, device) || /^(HRN|WHN)$/i.test(seriesPrefix(host, device));
+
+/** A horn hung outside: its words say so, or it names no indoor room. */
+function outsideHorn(device: Device): boolean {
+  const where = whereOf(device);
+  return EXTERIOR.test(where) || !INDOOR.test(where);
+}
+
+function schoolJob(host: SystemHost & { readonly project?: { readonly name?: string } }): boolean {
+  const titles = (host.sections ?? []).flatMap((section) => section.sheets).map((sheet) => `${sheet.building ?? ""} ${(sheet as { titleBlock?: { projectName?: string } }).titleBlock?.projectName ?? ""}`);
+  return SCHOOL.test([host.project?.name ?? "", ...titles].join(" "));
+}
+
+/** The side a horn's Location names: "Exterior, north of Y102", "main entrance" (the front). */
+function namedSide(device: Device): string | null {
+  const where = whereOf(device).toLowerCase();
+  const word = /\b(north|south|east|west|front|rear|back|entrance|entry)\b/.exec(where)?.[1];
+  if (!word) return null;
+  return word === "entrance" || word === "entry" ? "front" : word === "back" ? "rear" : word;
+}
+
+/**
+ * The side a horn stands on: the side its Location names, else the edge of its plan's paging Devices it is nearest.
+ * Hawthorne's YMC horns read "Exterior, north of Y102" and "north of Y135" at the plan's two north corners.
+ */
+function sideOf(device: Device, all: readonly Device[]): string | null {
+  const at = device.placement;
+  if (at.kind !== "placed") return null;
+  const named = namedSide(device);
+  if (named) return `${at.sheetId}:${named}`;
+  const here = all.flatMap((one) => (one.placement.kind === "placed" && one.placement.sheetId === at.sheetId ? [one.placement] : []));
+  const xs = here.map((p) => p.xIn);
+  const ys = here.map((p) => p.yIn);
+  const edges: [Side, number][] = [["west", at.xIn - Math.min(...xs)], ["east", Math.max(...xs) - at.xIn], ["north", at.yIn - Math.min(...ys)], ["south", Math.max(...ys) - at.yIn]];
+  return `${at.sheetId}:${edges.sort((a, b) => a[1] - b[1])[0]![0]}`;
+}
+
+/** Each school building paged inside whose outside has no horn, or horns on one side only. Empty off a school job. */
+export function exteriorHornHints(host: SystemHost): ExteriorHornHint[] {
+  // A speaker-only add-on ties into the owner's paging and asks nothing of the outside (NWR7, blind test 05).
+  if (!schoolJob(host) || !jobHasOwnPagingHead(host as never)) return [];
+  const placed = host.devices.filter((device) => isWork(device) && device.placement.kind === "placed");
+  const paging = placed.filter((device) => isPagingSpeaker(host, device));
+  const horns = placed.filter((device) => isHorn(host, device) && outsideHorn(device));
+  const byBuilding = new Map<string, Device[]>();
+  for (const device of paging) byBuilding.set(deviceBuilding(host as never, device), [...(byBuilding.get(deviceBuilding(host as never, device)) ?? []), device]);
+  const out: ExteriorHornHint[] = [];
+  for (const [building, devices] of byBuilding) {
+    const outside = horns.filter((device) => deviceBuilding(host as never, device) === building);
+    if (devices.length < 4 && outside.length === 0) continue;
+    if (outside.length === 0) {
+      out.push({ building, kind: "none", horns: [] });
+      continue;
+    }
+    const sides = new Set(outside.map((horn) => sideOf(horn, devices)).filter((side): side is string => side !== null));
+    if (sides.size === 1) out.push({ building, kind: "oneSide", horns: outside.map((horn) => horn.name), side: [...sides][0]!.split(":")[1] as Side });
+  }
+  return out;
+}
+
+/** The job check hint as one line, or null. A hint, never a fault. */
+export function exteriorHornHint(host: SystemHost): string | null {
+  const hints = exteriorHornHints(host);
+  if (hints.length === 0) return null;
+  const name = (hint: ExteriorHornHint) => hint.building || "The building";
+  const lines = hints.map((hint) => (hint.kind === "none"
+    ? `${name(hint)} has paging inside but no horn outside.`
+    : `${name(hint)}'s outside horns (${hint.horns.join(", ")}) all hang on its ${hint.side} side.`));
+  return `${lines.join(" ")} EDC's paging survey counts the outdoor speakers of each school building, even when the answer is none (Amity: none at Bethany or Orange), and Hawthorne Christian hangs 14 horns outside, round the Pavilion and at the YMC's north wall and front entrance. Add horns where doors, play areas or fields need a page, or check with the owner that none are wanted.`;
+}

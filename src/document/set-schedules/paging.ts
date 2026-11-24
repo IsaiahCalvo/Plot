@@ -19,7 +19,7 @@ const col = (key: string, header: string, weight: number): SetColumn => ({ key, 
 const ZONE_COLUMNS: readonly SetColumn[] = [
   col("zone", "Zone", 0.5), { key: "name", header: "Name", weight: 1.3 }, col("type", "Type", 0.9), col("fedBy", "Fed By (Amp, Channel)", 1.2),
   col("volts", "Line V", 0.5), col("speakers", "Speakers", 0.6), col("taps", "Tap W Total", 0.7), col("channel", "Channel W", 0.7),
-  col("load", "Load %", 0.6), col("cable", "Cable", 0.5), col("longest", "Longest Run (ft)", 0.8), col("max", "Max Allowed (ft)", 0.8), col("allCall", "All Call", 0.5),
+  col("load", "Load %", 0.6), col("cable", "Cable", 0.5), col("longest", "Longest Run (ft)", 0.8), col("loaded", "Loaded Run (ft)", 0.8), col("max", "Max Allowed (ft)", 0.8), col("allCall", "All Call", 0.5),
 ];
 
 export function zoneScheduleDevices(host: SetScheduleHost): Device[] {
@@ -121,6 +121,10 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
   const all = pagingZones(host);
   const rows = all.map((z) => {
     const longest = longestOf(host, z);
+    // The feet the loss check judges against Bogen's chart: each run weighed by the share of the watts it carries
+    // (loadedFeetOf), as the check does. Longest Run beside Max Allowed read as eight failing zones on Hawthorne while
+    // job check passed them (blind test set 3, job 04 bug 3).
+    const loaded = longest === null ? null : loadedFeetOf(host, z) ?? knownFeetOf(host, z)?.loaded ?? longest;
     const rating = z.amp?.rating ?? z.amp?.product?.rating;
     // A zone of network speakers only has no 70 V line: no line volts, taps or line length limit, and its cable is
     // the speakers' own data cable. CPC High Point's three Algo speakers read "70 V, 0 W, U1, 9000 ft" (look pass 11).
@@ -138,7 +142,7 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
         cells: [
           z.number, z.name, "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
           z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), fmt(z.watts), rating ? String(rating) : "",
-          rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", own, far ? String(Math.round(far)) : "", "", "Yes",
+          rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", own, far ? String(Math.round(far)) : "", "", "", "Yes",
         ],
       };
     }
@@ -147,7 +151,7 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
       cells: [
         z.number, coloredName(plan, all, z), ip ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
         ipOnly ? "" : z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), ipOnly ? "" : fmt(z.watts), rating ? String(rating) : "",
-        rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", ipOnly ? own : z.code, longest === null ? "" : String(longest), ipOnly || z.maxFt === null ? "" : String(z.maxFt), "Yes",
+        rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", ipOnly ? own : z.code, longest === null ? "" : String(longest), ipOnly || ip || loaded === null ? "" : String(loaded), ipOnly || z.maxFt === null ? "" : String(z.maxFt), "Yes",
       ],
     };
   });
@@ -166,10 +170,10 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
       // A zone the amp lists as "3 ?", with no speaker naming it, is a zone the sale has and nobody has named yet
       // (Amity sells "three zones" a school and asks "What are the 3 zones?", PAGING Bethany p3; KAL-694). It prints, with
       // a Pending RFI row to name it (front-data.ts zoneRfis).
-      rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : "", unnamed ? UNNAMED_ZONE_WORDS : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "Yes"] });
+      rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : "", unnamed ? UNNAMED_ZONE_WORDS : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "", "Yes"] });
     });
   }
-  const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + (Number(r.cells[5]) || 0), 0)), fmt(rows.reduce((s, r) => s + (Number(r.cells[6]) || 0), 0)), "", "", "", "", "", ""];
+  const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + (Number(r.cells[5]) || 0), 0)), fmt(rows.reduce((s, r) => s + (Number(r.cells[6]) || 0), 0)), "", "", "", "", "", "", ""];
   // Zones named by letters carry no number (Hazlet's BS, MR, CR; Kent Place): the Zone column printed empty
   // beside Name (look pass 10). With no number on any zone it is left out, as the AV list leaves out its own.
   // Zone groups the controller pages as one (paging-plan.ts) list under the zones, out of the total (Hawthorne, blind test set 3 job 04).

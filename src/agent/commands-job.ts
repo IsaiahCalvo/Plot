@@ -1,6 +1,7 @@
 import path from "node:path";
 import { pagingRoomsHint } from "./paging-rooms-hint.ts";
 import { hornCoverageHint } from "./commands-paging-coverage.ts";
+import { exteriorHornHint } from "../document/systems/exterior-horns.ts";
 import { gateHint, retrofitHint } from "../document/retrofit-hint.ts";
 import { siteCableHint } from "../document/site-cable-hint.ts";
 import { multisensorHint } from "../document/multisensor-hint.ts";
@@ -252,6 +253,7 @@ export const JOB_COMMANDS: Command[] = [
       const multisensor = multisensorHint(settled as never);
       const pagingRooms = await pagingRoomsHint(settled);
       const hornCoverage = hornCoverageHint(settled);
+      const exteriorHorns = exteriorHornHint(settled as never);
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
@@ -302,6 +304,8 @@ export const JOB_COMMANDS: Command[] = [
         ...(pagingRooms ? { pagingRooms: { ok: true, hint: pagingRooms } } : {}),
         // Horns in one long line, or with a gap, on an open floor: a hint, never a fault (Simon & Schuster gap 5).
         ...(hornCoverage ? { hornCoverage: { ok: true, hint: hornCoverage } } : {}),
+        // A school building paged inside with no horn outside, or horns on one side only: a hint (Hawthorne, 14 horns outside).
+        ...(exteriorHorns ? { exteriorHorns: { ok: true, hint: exteriorHorns } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,

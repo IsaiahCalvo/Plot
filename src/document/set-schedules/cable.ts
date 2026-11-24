@@ -6,6 +6,7 @@ import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
 import { backboneCableFeet, backboneOffNts, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
+import { preampRuns, type PreampRun } from "../systems/paging-preamp-runs.ts";
 import { drawingNumber } from "../sheet.ts";
 import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceBuilding, deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
@@ -969,6 +970,28 @@ function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {
 }
 
 export const BACKBONE_HEADING = "Backbones";
+export const PREAMP_HEADING = "Closet Gear";
+
+/**
+ * The CAT 6 run to each NQ-P0100 pre-amp that `paging music` buys (paging-preamp-runs.ts): it lands where the
+ * closet's amplifiers land and takes their length, since it sits on the shelf beside them. Read-only rows.
+ */
+export function preampCableRuns(host: SetScheduleHost): { readonly run: PreampRun; readonly like?: CableRun; readonly sheet: string }[] {
+  const all = cableRunsOf(host);
+  return preampRuns(host as never).map((run) => {
+    const like = all.find((one) => one.code.toUpperCase() === run.code.toUpperCase() && run.closet !== "" && one.closet.toLowerCase().startsWith(run.closet.toLowerCase()) && /^AMP/i.test(host.devices.find((d) => d.id === one.deviceId)?.name ?? ""));
+    const device = like ? host.devices.find((d) => d.id === like.deviceId) : undefined;
+    return { run, ...(like ? { like } : {}), sheet: device ? sheetOf(device) : "" };
+  });
+}
+
+function preampRows(host: SetScheduleHost): SetRow[] {
+  return preampCableRuns(host).map(({ run, like, sheet }) => ({
+    deviceIds: [],
+    cells: [run.tag, run.code, cableTypeText(host, run.code), "NQ-P0100", run.closet, like?.closet ?? run.closet, like?.to ?? `Network switch in ${run.closet || "the closet"}`, "", like?.pathway ?? "In the closet", like?.length ?? "", "", sheet],
+    locked: ["tag", "location", "length"],
+  }));
+}
 
 /**
  * The cables between closets, one row per cable type on each backbone: the riser draws them and the Bill of
@@ -1087,6 +1110,8 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   }
   const backbones = backboneRows(host);
   if (backbones.length) groups.push({ heading: BACKBONE_HEADING, rows: backbones });
+  const preamps = preampRows(host);
+  if (preamps.length) groups.push({ heading: PREAMP_HEADING, rows: preamps });
   // Pathway and Length fill from drawn routes and run lengths. A job with
   // neither prints no empty fifth of the sheet (Schneider fidelity audit).
   const at = (key: string) => COLUMNS.findIndex((column) => column.key === key);

@@ -775,3 +775,23 @@ one export (`plot labor`), easy to change or drop.
 | How many gateways one panel takes | Mercury: 8 PIMs a reader port (LP1502 data sheet). EDC's East Rockaway design: Verkada, 4 hubs an AC12, so 15 GWEs on 5 AC12s (scope p.1 note 2, "one linear bus per closet") | 8 on a Mercury reader port, 4 on a Verkada controller |
 | C30 counts each gateway twice (B37 and B38) | The East Rockaway calc sums C30 into both the head-end and wiring rows; it may be a formula slip | Plot follows the calc: 5 h a gateway, at two rates |
 | Who powers the far PIMs on a long chain | EDC's Avon calc powers gateways from the head end; Verkada says "Each hub must be powered individually" | Mercury chains are powered from the panel and checked for drop; Verkada hubs are not |
+
+## Settled 2026-11-24 (KAL-612 fixes 52, blind test set 3 jobs 03 and 04: Simon & Schuster and Hawthorne paging)
+
+| Rule | What changed | Evidence |
+| --- | --- | --- |
+| A Nyquist NQ-A G2 on one or two zones runs each on a bridged channel, 25 V too | **Changed: `closet amps` sizes such zones at the bridged watts**, as the Zone Schedule already printed them | Bogen spec sheet 740-00153C: "2-Ch. Bridged Mode 120W @ 70V/25V/8 ohms"; Schroth (hub job 99) runs two zones on Ch 1 and Ch 2 |
+| A zone alone on its amplifier fits a 2-channel NQ-A G2 | **Added: a note names the NQ-A2060-G2, NQ-A2120-G2 or NQ-A2300-G2 that carries it; Plot knows the A2060 and A2300 now** | Bogen spec sheet 740-00152D (1 x 120, 240, 600 W bridged); Hawthorne proposal Rev 2.0 p3 buys an NQ-A2060-G2 for the front exterior zone "on its own amp" |
+| The Zone Schedule's run figures | **Added: Loaded Run (ft)**, the feet the loss check judges | Hawthorne gap: Longest Run beside Max Allowed read as 8 failing zones while the check passed them; the check's loaded feet follow OWNCS p.6 |
+| An NQ-P0100 pre-amp bought by `paging music` takes a CAT 6 run | **Added: Cable Schedule row, BOM A1 count, labor run** | Bogen NQ-P0100 is a Nyquist network device with one RJ45; labor already set it up as a device |
+| A closet in the owner's existing rack prints no plywood | **Changed: it prints the owner's rack's equipment list** | Simon & Schuster p2: EDC fits the owner's 42U rack; G01 drew a plywood board |
+| A school building with no horn outside, or horns on one side | **Added: `job check` hint `exteriorHorns`** | EDC's System Surveyor paging reports give each school building an Exterior page with its outdoor speaker count (Amity: 0 at Bethany and Orange); Hawthorne 14 horns outside; Kent Place 23; Fort Lee and Watchung SPT15A outside |
+
+## Owner's calls (fixes 52)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Should `closet amps` pick the 2-channel amp itself for a lone zone? | Hawthorne buys an NQ-A2060-G2 and an NQ-A2120-G2 (p3); Eastern Regional HS, Rumson and Amity buy only 4-channel amps, and tests pin the NQ-A4060-G2 for a lone zone | Keep the NQ-A4060-G2, and name the 2-channel amp in a note |
+| Two 25 V zones on a 2-channel amp in 2-channel mode (Hawthorne's Pavilion NQ-A2120-G2) | Bogen allows 2 x 60/120/300 W at 25 V; Plot runs a 2-channel amp as one bridged line (Kent Place's NQ-A2120-G2, pinned by a test) | Not offered; `closet amps` suggests a 4-channel amp bridged for two zones |
+| Should the BOM print EDC's LENSSPKR10 for the 2x2 drop-in? | Hawthorne, Schroth and Elmwood Park sell LENSSPKR10; OWNCS buys CSD2X2VRU; no EDC file ties LENSSPKR10 to a maker part | Print the Typical's CSD2X2VRU; type `--model LENSSPKR10` to buy EDC's number. A design call, not changed |
+| Do warehouse and office jobs need the exterior horn hint? | Simon & Schuster hangs every horn inside; EDC's surveys with an Exterior page are schools | School jobs only |

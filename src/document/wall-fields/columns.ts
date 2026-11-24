@@ -328,8 +328,10 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>, photo?: Wal
   // would go (look pass 2, Nov 9, item 6: eight sets printed a dashed blank with "This wall or rack was not
   // surveyed"). The page says what the installer does, then lists what must fit. The reminder to survey the
   // wall is the Issue box's (issue-checks.ts, `wallNotSurveyed`).
-  const wallItems = gear.wall.filter((g) => g.kind !== "rack");
-  const rackItems = gear.rack?.items ?? [];
+  // In the owner's rack the shelved boxes take rack space, not wall room.
+  const owners = ownersRackOnly(gear);
+  const wallItems = gear.wall.filter((g) => g.kind !== "rack" && !(owners && (g.units ?? 0) > 0));
+  const rackItems = owners ? gear.wall.filter((g) => (g.units ?? 0) > 0) : gear.rack?.items ?? [];
   // Gear by others still needs room in the existing rack, so it is listed, marked so, never as EDC's (bughunt 14).
   const space = (items: readonly GearItem[], others: boolean): [string, string][] => {
     const units = items.reduce((s, g) => s + (g.units ?? 0), 0);
@@ -349,16 +351,25 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>, photo?: Wal
   const total = current.total;
   // A wall he traced from its photo draws to scale, with EDC's boxes where they fit (KAL-499).
   const traced = photo ? existingWallPrims(photo, itemsToFit(gear.wall, gear.rack), (g) => keys.get(g.id)) : null;
-  const words = ["Existing conditions, field verify", traced ? "Traced from a site photo. Verify sizes and spacing on site." : fit.length ? "Fit the equipment listed below." : "Existing equipment to remain."];
+  const words = ["Existing conditions, field verify", traced ? "Traced from a site photo. Verify sizes and spacing on site." : fit.length ? (owners ? "Fit the equipment listed below in the owner's existing rack." : "Fit the equipment listed below.") : "Existing equipment to remain."];
   const box: Prim[] = [];
   words.forEach((s, k) => box.push({ t: "text", x: 0, y: pt(9) + k * pt(11), s, size: k === 0 ? TEXT.name : TEXT.body, bold: k === 0, tag: "existingWords" }));
   if (traced) box.push(...shift(traced.prims, 0, pt(18)));
   return both(box, [
     (y) => (fit.length ? table("Equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
     (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, currentTotal(rows, total), 0, y, w) : null),
-    keyBlock([...gear.wall, ...rackItems], keys),
-    termBlock([...gear.wall, ...rackItems], noChannelRows(gear)),
+    keyBlock([...new Set([...gear.wall, ...rackItems])], keys),
+    termBlock([...new Set([...gear.wall, ...rackItems])], noChannelRows(gear)),
   ], true);
+}
+
+/**
+ * A closet set to the owner's existing rack (`closet wall <job> MDF --rack existing`) whose every box rides in that rack:
+ * the Nyquist head end and amplifiers on their shelves (units set) and the UPS beside them. A box that hangs on a wall
+ * (a lock power supply, a panel) still needs the plywood.
+ */
+export function ownersRackOnly(gear: ClosetGear): boolean {
+  return gear.closet.setting.rack === "existing" && !gear.rack && gear.wall.length > 0 && gear.wall.every((g) => (g.units ?? 0) > 0 || g.kind === "ups");
 }
 
 let memo: { key: readonly unknown[]; set: WallFieldSet } | null = null;
@@ -481,6 +492,12 @@ function wallFieldPlanOf(host: WallFieldHost): { gear: ClosetGear[]; entries: Wa
       const photo = wallPhotoOf(host, c.key);
       if (photo && tracedWall(photo)) entries.push({ id: `${c.key}:traced`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g, photo });
       else entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g });
+      continue;
+    }
+    // All of the closet's gear sits in the owner's existing rack: no plywood, trough or wall to draw, only what to fit
+    // there (Simon & Schuster, blind test set 3 job 03 bug 2: G01 said "in the owner's existing rack" and drew a board).
+    if (ownersRackOnly(g)) {
+      entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Owner's Rack ${c.name}, Existing Conditions`, gear: g });
       continue;
     }
     if (g.wall.length > 0 || !g.rack) entries.push({ id: `${c.key}:wall`, kind: "wall", title: `Wall Layout ${c.name}`, gear: g });

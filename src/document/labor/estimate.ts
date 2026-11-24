@@ -25,6 +25,7 @@ import type { GearItem } from "../wall-fields/gear.ts";
 import { bomSchedule } from "../set-schedules/bom.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { inOwnersRack } from "../systems/paging-owner-gear.ts";
+import { preampRuns } from "../systems/paging-preamp-runs.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
@@ -661,6 +662,10 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
       if (head) t.add("nq.run", newRunCount(ctx.runs.get(head.id) ?? [], true), ctx.tag(head));
     } else t.miss("Paging", `Paging head end ${item.partNumber || ""}`.trim(), item.tag, "EDC's paging calculators give head-end hours for Nyquist only.");
   }
+  // The CAT 6 to each NQ-P0100 pre-amp `paging music` buys is one more run on E48, as the Bill of Materials buys it
+  // (paging-preamp-runs.ts; blind test set 3, job 04 bug 2).
+  const preamps = nyquist ? preampRuns(doc).length : 0;
+  if (preamps > 0) t.add("nq.run", preamps, "NQ-P0100");
   if (heads.length === 0) addOnLabor(doc, t);
   if (!nyquist || heads.length === 0) return;
   // The head end's own matrix mixer, I/O controller, station bridges and phone are devices on E51 as the amps are

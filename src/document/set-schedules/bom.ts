@@ -15,7 +15,7 @@ import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injecto
 import { AMP_CLOSET_UPS, POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
-import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
+import { cableRunsOf, compositeParts, ownZoneLine, preampCableRuns } from "./cable.ts";
 import { edcSoldAs, productNamedIn, systemProduct, type SystemProduct } from "../systems/products.ts";
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
@@ -1167,6 +1167,17 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       codes.set(code, entry);
       backbone.set(code, (backbone.get(code) ?? 0) + item.count);
     }
+  }
+  // The CAT 6 to each NQ-P0100 pre-amp `paging music` buys (cable.ts preampCableRuns), as the Cable Schedule lists it.
+  for (const { run, like } of preampCableRuns(host)) {
+    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
+    entry.runs += 1;
+    entry.systems.add("Paging");
+    if (like?.feet !== null && like?.feet !== undefined) {
+      entry.feet += like.feet;
+      entry.measured += 1;
+    }
+    codes.set(run.code, entry);
   }
   const rows = [...codes.entries()]
     .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))

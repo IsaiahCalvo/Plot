@@ -15,9 +15,13 @@ import { ampProduct, isAmplifier, pagingZones, type Zone } from "./paging-zones.
  * - At 25 V it runs four channels of 60, 120 or 300 W. A 25 V zone takes one channel, one output.
  * - "The combined total power of each speaker tap must not exceed 80% of the rated amplifier power": a channel carries
  *   80% of its watts at most.
+ * - Bridged mode is "120W @ 70V/25V/8 ohms" (spec sheet 740-00153C): an amplifier that feeds two zones or fewer runs
+ *   each on a bridged channel, 25 V too, as the Zone Schedule prints it (ampOutputPlan, Schroth: Ch 1 and Ch 2). Only
+ *   three or four zones put a 25 V zone on one single channel at half the watts (blind test set 3, job 04 bug 1:
+ *   closet amps sized the Pavilion's two 25 V zones at 60 W while the Zone Schedule printed 120 W bridged).
  *
  * A zone sits in the closet most of its speakers home to. Zones pack onto amplifiers largest first; each amplifier is
- * the smallest model its biggest zone fits. A zone past an NQ-A4300-G2 channel says to split it.
+ * the smallest model all its zones fit. A zone past an NQ-A4300-G2 channel says to split it.
  */
 
 const MODELS = ["nq-a4060", "nq-a4120", "nq-a4300"].map((id) => SYSTEM_PRODUCTS.get(id)!).map((product) => ({ model: product.model, bridged: product.rating ?? 0 }));
@@ -25,7 +29,7 @@ const LOAD = 0.8;
 const OUTPUTS = 4;
 
 export type SizedZone = { readonly zone: string; readonly watts: number; readonly lineV: 70 | 25; readonly feed: string; readonly split?: true };
-export type SizedAmp = { readonly model: string; readonly zones: readonly string[]; readonly load: string };
+export type SizedAmp = { readonly model: string; readonly zones: readonly string[]; readonly load: string; readonly twoChannel?: string };
 export type ClosetAmps = {
   readonly closet: string;
   readonly zones: readonly SizedZone[];
@@ -51,23 +55,40 @@ function tierFor(watts: number, lineV: 70 | 25): { tier: number; split: boolean 
   return tier < 0 ? { tier: MODELS.length - 1, split: true } : { tier, split: false };
 }
 
+/** The smallest NQ-A G2 that carries these zones on one amplifier: bridged channels for two zones or fewer, else Bogen's mixed mode. */
+function tierOfAmp(zones: readonly { readonly watts: number; readonly lineV: 70 | 25 }[]): number {
+  const fits = (model: string) => zones.every((zone) => zone.watts <= channelWatts(model, zones.length <= 2 ? 70 : zone.lineV));
+  const tier = MODELS.findIndex((one) => fits(one.model));
+  return tier < 0 ? MODELS.length - 1 : tier;
+}
+
 /** Amplifiers for these zones: largest first, onto the first amplifier with outputs left. */
 export function packZones(zones: readonly { readonly zone: string; readonly watts: number; readonly lineV: 70 | 25 }[]): SizedAmp[] {
-  const amps: { tier: number; used: number; zones: string[]; watts: number }[] = [];
+  const amps: { used: number; zones: { zone: string; watts: number; lineV: 70 | 25 }[] }[] = [];
   const order = [...zones].sort((a, b) => (b.lineV === 70 ? 2 : 1) - (a.lineV === 70 ? 2 : 1) || b.watts - a.watts);
   for (const zone of order) {
     const need = zone.lineV === 70 ? 2 : 1;
-    const { tier } = tierFor(zone.watts, zone.lineV);
-    const amp = amps.find((one) => one.used + need <= OUTPUTS) ?? (amps.push({ tier, used: 0, zones: [], watts: 0 }), amps[amps.length - 1]!);
-    amp.tier = Math.max(amp.tier, tier);
+    const amp = amps.find((one) => one.used + need <= OUTPUTS) ?? (amps.push({ used: 0, zones: [] }), amps[amps.length - 1]!);
     amp.used += need;
-    amp.zones.push(zone.zone);
-    amp.watts += zone.watts;
+    amp.zones.push(zone);
   }
   return amps.map((amp) => {
-    const model = MODELS[amp.tier]!;
-    return { model: model.model, zones: amp.zones, load: `${Math.round(amp.watts)} of ${Math.round(LOAD * model.bridged * 2)} W (80% of ${model.bridged * 2} W)` };
+    const model = MODELS[tierOfAmp(amp.zones)]!;
+    const watts = amp.zones.reduce((sum, zone) => sum + zone.watts, 0);
+    const one = amp.zones.length === 1 ? twoChannelFor(amp.zones[0]!.watts) : undefined;
+    return { model: model.model, zones: amp.zones.map((zone) => zone.zone), load: `${Math.round(watts)} of ${Math.round(LOAD * model.bridged * 2)} W (80% of ${model.bridged * 2} W)`, ...(one ? { twoChannel: one } : {}) };
   });
+}
+
+/**
+ * Bogen's 2-channel NQ-A G2 amplifiers (spec sheet 740-00152D: NQ-A2060-G2, NQ-A2120-G2, NQ-A2300-G2, one bridged
+ * channel of 120, 240 or 600 W "@ 70V/25V/8 ohms", 1U for the two smaller). EDC buys an NQ-A2060-G2 for the YMC's
+ * front exterior zone "on its own amp" (Hawthorne Christian proposal Rev 2.0 p3 and zone diagram p2). The smallest one
+ * whose bridged channel carries a lone zone at 80%; none past an NQ-A2300-G2.
+ */
+const TWO_CHANNEL = ["nq-a2060", "nq-a2120", "nq-a2300"].map((id) => SYSTEM_PRODUCTS.get(id)!).map((product) => ({ model: product.model, bridged: product.rating ?? 0 }));
+export function twoChannelFor(watts: number): string | undefined {
+  return TWO_CHANNEL.find((one) => watts <= LOAD * one.bridged)?.model;
 }
 
 const closetName = (host: SystemHost, device: Device): string => homeClosetOf(host as never, device)?.closet.name ?? "No closet";
@@ -107,6 +128,7 @@ export function closetAmps(host: SystemHost, job: string, only?: string, perArea
     const notes = [
       ...sized.filter((zone) => zone.split).map((zone) => `Zone ${zone.zone} is ${zone.watts} W, more than one ${MODELS[MODELS.length - 1]!.model} channel carries at 80%. Split it into two zones.`),
       ...here.slice(suggested.length).map((amp) => `${amp.name} feeds no zone here once the suggested amplifiers are set. Delete it or move its zones.`),
+      ...suggested.flatMap((amp) => (amp.twoChannel ? [`Zone ${amp.zones[0]} is alone on its amplifier, so a 2-channel ${amp.twoChannel} (1U) carries it too, as EDC buys for a zone on its own amplifier. To use it, put --model ${amp.twoChannel} in that line.`] : [])),
     ];
     out.push({ closet, zones: sized, now, suggested, commands, notes });
   }
@@ -123,10 +145,10 @@ export function closetAmps(host: SystemHost, job: string, only?: string, perArea
 export function areaLayout(amps: readonly SizedAmp[]): SizedAmp[] {
   const floor = MODELS.findIndex((one) => one.model === "NQ-A4120-G2");
   if (amps.length === 0 || amps.some((amp) => MODELS.findIndex((one) => one.model === amp.model) >= floor)) return [...amps];
-  const [first, ...rest] = amps;
+  const [{ twoChannel: _, ...first }, ...rest] = amps as [SizedAmp, ...SizedAmp[]];
   const model = MODELS[floor]!;
-  const watts = Number(/^(\d+) of/.exec(first!.load)?.[1] ?? 0);
-  return [{ ...first!, model: model.model, load: `${watts} of ${Math.round(LOAD * model.bridged * 2)} W (80% of ${model.bridged * 2} W)` }, ...rest];
+  const watts = Number(/^(\d+) of/.exec(first.load)?.[1] ?? 0);
+  return [{ ...first, model: model.model, load: `${watts} of ${Math.round(LOAD * model.bridged * 2)} W (80% of ${model.bridged * 2} W)` }, ...rest];
 }
 
 /** The rule `--per-area` follows, for the reply. */
@@ -134,4 +156,4 @@ export const AMP_AREA_RULE = "EDC's area layout: Bogen's rule, and each closet's
 
 /** The rule the suggestion follows, for the reply. */
 export const AMP_SIZING_RULE =
-  "Bogen NQ-A G2 manual: at 70 V each zone takes one bridged channel (2 x 120, 240 or 600 W), at 25 V one single channel (4 x 60, 120 or 300 W), and a channel carries 80% of its watts at most.";
+  "Bogen NQ-A G2 manual: an amplifier that feeds one or two zones runs each on a bridged channel (2 x 120, 240 or 600 W, at 70 V or 25 V). With three or four zones, a 70 V zone takes a bridged channel and a 25 V zone one single channel (60, 120 or 300 W). A channel carries 80% of its watts at most.";
