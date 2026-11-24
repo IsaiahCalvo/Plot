@@ -15,6 +15,7 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | A1 | Ethernet, Data (CAT 6) | 23AWG, 4 pair | Every IP device: cameras, readers' controllers, speakers, APs, intercoms, sensors | Schneider (SE-011; Galaxy, 550 Madison and Columbia use A1 for CAT 6A) |
 | A4 | Ethernet, Data (CAT 6A) | 23AWG, 4 pair | Any device a job puts on CAT 6A (Wi-Fi APs, for example) | New |
 | A7 | Ethernet, Data (CAT 6), outdoor and direct burial | 23AWG, 4 pair, gel-filled | Pole and parking-lot cameras (N12, Q3) | New (2026-10-02) |
+| A8 | Ethernet, Data (CAT 6), outdoor, extended reach | 22AWG, 4 pair, solid, gel-filled (Paige 258320804 GameChanger) | A pole camera 295 to 656 ft out, with no pole switch | EDC Hillsdale calculator (2026-11-24) |
 | C1 | Low voltage power, discrete wiring | 18AWG, 6 conductors | Access control, general | Schneider (SE-011) |
 | D1 | Low voltage power, discrete wiring | 18AWG, 4 conductors | Door outputs (D2, D5, B4, G5, T1 alarm), general | Schneider (SE-011) |
 | D2 | Low voltage power, discrete wiring | 22AWG, 8 conductors | General | Schneider (SE-011) |
@@ -87,3 +88,4 @@ A `.plt` saved before this table keeps its own cable list, so it opens unchanged
 10. Paging (2026-10-02): U1 is 18/2 by default, U1H 16/2 for the long or heavy runs Bogen's chart names; U4 is shielded; U5 is the E7030 station cable. A saved job keeps its own U1 row.
 11. Clock wire takes Y (2026-10-02): W and Z read as typical families (Wi-Fi, clocks). Y1 18/2, Y2 14/2.
 12. Outdoor and direct-burial CAT 6 for poles is A7 (added 2026-10-02 with the pole typicals N12 and Q3; its installation reads "Outdoor, Direct Burial").
+13. Extended-reach outdoor CAT 6 is A8 (added 2026-11-24): EDC's Hillsdale calculator buys Paige GameChanger 258320804 for pole cameras up to about 650 ft from one switch. Paige rates it 2.5 Gbps and 100 W PoE to 656 ft (200 m), so Plot's long-run check gives A8 656 ft, not 295.

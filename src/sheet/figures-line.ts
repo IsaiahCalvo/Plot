@@ -51,6 +51,9 @@ function boxed(word: string, body: string): string {
   return `${box(PEN, 12 - w / 2, 6, w, 12, body)}${letters(PEN, word, 12, 12, h, 1.3)}`;
 }
 
+/** draw.io's octagon (mxBasic.js, Apache 2.0) in the 4 to 20 box: each corner cut 30% of the side. */
+export const HANDHOLE_OCTAGON = "M8.8 4 H15.2 L20 8.8 V15.2 L15.2 20 H8.8 L4 15.2 V8.8 Z";
+
 /** EDC's square: the card reader's cross, the push button, the wireless lock's dot all sit in it. */
 const square = (body: string): string => box(PEN, 5.5, 5.5, 13, 13, body);
 
@@ -176,6 +179,10 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
       return `${ring(PEN, 12, 12, 8.4, LINE_OPEN)}${shape({ ink: LINE_INK, w: 1.2 }, SMALL_CROSS, LINE_FILL)}`;
     case "antennaPanel":
       return `${shape(PEN, "M12 5 L18.4 17.2 H5.6 Z", LINE_FILL)}${line({ ink: LINE_INK, w: 2.4 }, "M3.6 19.4 H20.4")}`;
+    case "handhole":
+      // The GC's ground hand-hole: draw.io's octagon (mxgraph.basic.octagon2, corners cut 30%), as EDC's Hillsdale legend
+      // marks it, with HH in it so it reads apart from a stop sign on a black-and-white plan.
+      return `${shape(PEN, HANDHOLE_OCTAGON, LINE_OPEN)}${letters(PEN, "HH", 12, 12, 5.4, 1.2)}`;
     default:
       return null;
   }

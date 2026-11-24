@@ -134,8 +134,9 @@ export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H):
     const was = [buildingOf(before.closets, item.fromClosetId), buildingOf(before.closets, item.toClosetId)];
     const now = [buildingOf(closets, item.fromClosetId) ?? "", buildingOf(closets, item.toClosetId) ?? ""];
     if (was[0] === undefined || was[1] === undefined) return item;
-    const wasSame = sameBuilding(was[0], was[1]);
-    const nowSame = sameBuilding(now[0]!, now[1]!);
+    // A closet made a pole enclosure takes fiber too, as a new one does (isPoleCloset).
+    const wasSame = !isPoleCloset(before.closets?.find((one) => one.id === item.fromClosetId) ?? {}) && sameBuilding(was[0], was[1]);
+    const nowSame = !isPoleCloset(closets.find((one) => one.id === item.fromClosetId) ?? {}) && sameBuilding(now[0]!, now[1]!);
     if (wasSame === nowSame || !sameCables(item.cables, defaultBackboneCables(cableTypes, wasSame))) return item;
     cableTypes = withFiberCodes(cableTypes);
     return { ...item, cables: defaultBackboneCables(cableTypes, nowSame) };
@@ -158,11 +159,20 @@ export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H):
   if (main && fresh.length > 0) {
     cableTypes = withFiberCodes(cableTypes);
     // Plot's pick follows the backbone rule (backbone-rule.ts): an existing wall is on the owner's network already.
-    backbones = [...backbones, ...fresh.map((closet): Backbone => { const to = homeOf(closet)!; return { id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: to.id, cables: defaultBackboneCables(cableTypes, sameBuilding(to.building ?? "", closet.building ?? "")), pick: true, ...(backboneRuleExisting(after as never, closet.id) ? { existing: true as const } : {}) }; })];
+    backbones = [...backbones, ...fresh.map((closet): Backbone => { const to = homeOf(closet)!; return { id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: to.id, cables: defaultBackboneCables(cableTypes, !isPoleCloset(closet) && sameBuilding(to.building ?? "", closet.building ?? "")), pick: true, ...(backboneRuleExisting(after as never, closet.id) ? { existing: true as const } : {}) }; })];
   }
   const next: RiserData = { ...riser, ...(mainId ? { mainClosetId: mainId } : {}), backbones };
   if (!mainId) delete (next as { mainClosetId?: string }).mainClosetId;
   return { ...withRiser(after, next), cableTypes };
+}
+
+/**
+ * A pole enclosure is out on the site, not in a building: its NetWay switch takes fiber on its SFP port (Isaiah,
+ * 2026-10-02, camera-pole-ptz-lpr.ts), so its uplink is outdoor fiber (N1), never an indoor CAT6 (blind test set 2,
+ * job 06 bug 1: a pole 460 ft out got one A1 "in MDF's building").
+ */
+function isPoleCloset(closet: { readonly kind?: string }): boolean {
+  return closet.kind === "pole";
 }
 
 export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetAction, now: Date = new Date()): H {

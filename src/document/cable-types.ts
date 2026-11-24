@@ -69,6 +69,11 @@ const EDC_CABLES: readonly Seed[] = [
   ["A4", "23AWG – 4P", "Ethernet, Data (CAT 6A)", "", ""],
   // Outdoor runs (poles, parking lots): CAT6 rated for wet locations and direct burial, gel-filled.
   ["A7", "23AWG – 4P", "Ethernet, Data (CAT 6), Outdoor", "", "", "Outdoor, Direct Burial"],
+  // A long outdoor run with no pole switch (Hillsdale Memorial Park, blind test set 2 job 06): EDC's Verkada calculator
+  // 3.7 buys 3 x 1000 ft Paige 258320804, "22-4P OSP SOL BC GAMECHANGER MDPE DIRECT BURIAL FLOODED", and its drawing
+  // runs every pole camera home to one switch on "3000' Gamechanger Direct Burial Cat6". Paige's data sheet: 22 AWG
+  // solid, gel-filled, direct burial; 2.5 Gbps and 100 W PoE to 656 ft (200 m), 10 Mbps to 850 ft (max-run.ts).
+  ["A8", "22AWG – 4P", "Ethernet, Data (CAT 6), Outdoor, Extended Reach", "Paige", "258320804", "Outdoor, Direct Burial"],
   ["C1", "18AWG – 6C", "Low Voltage Power, Discrete Wiring", "Remee", "725228S"],
   ["D1", "18AWG – 4C", "Low Voltage Power, Discrete Wiring", "Remee", "725184"],
   ["D2", "22AWG – 8C", "Low Voltage Power, Discrete Wiring", "Belden", "6506UE"],

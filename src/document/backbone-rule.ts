@@ -22,7 +22,7 @@ import type { Overrides } from "./overrides.ts";
  * follows Isaiah's 2026-10-02 rule (typicals-decisions.md): CAT6 to the existing switch, fiber when EDC pulls it.
  */
 export type BackboneRuleHost = {
-  readonly closets?: readonly { readonly id: string; readonly name: string; readonly building?: string }[];
+  readonly closets?: readonly { readonly id: string; readonly name: string; readonly building?: string; readonly kind?: string }[];
   readonly overrides?: Overrides;
 };
 
@@ -38,6 +38,7 @@ export function backboneRuleWords(host: BackboneRuleHost, backbone: Pick<Backbon
   const to = host.closets?.find((closet) => closet.id === backbone.toClosetId);
   if (!from || !to) return null;
   if (backbone.existing) return `${from.name}'s wall is existing, so it is already on the owner's network: the backbone to ${to.name} is theirs, Existing (By Others), and nothing is bought`;
+  if (from.kind === "pole") return `${from.name} is a pole enclosure out on the site, so EDC pulls new 6-strand OM3 fiber (N1) to ${to.name}, into the pole switch's SFP port`;
   if (sameBuilding(from.building ?? "", to.building ?? "")) return `${from.name} is a new closet in ${to.name}'s building, so EDC pulls one new CAT6 (A1) to ${to.name}`;
   return `${from.name} is a new closet in another building from ${to.name}, so EDC pulls new 6-strand OM3 fiber (N1) to ${to.name}`;
 }

@@ -108,8 +108,13 @@ function tbd(value: string, byOthers: boolean): string {
 }
 
 function counted(host: SetScheduleHost): Device[] {
-  // Existing and demolished Devices are not EDC's to buy or pull cable to (device-status.ts).
-  return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isWork(device));
+  // Existing and demolished Devices are not EDC's to buy or pull cable to (device-status.ts). Nor is the GC's hand-hole
+  // (site-work.ts): EDC's Hillsdale calculator buys none, the GC puts it in (blind test set 2 job 06).
+  return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isWork(device) && !isGcHandhole(host, device));
+}
+
+function isGcHandhole(host: SetScheduleHost, device: Device): boolean {
+  return blockOf(host, device)?.figure === "handhole";
 }
 
 /**
@@ -1598,7 +1603,8 @@ function leftOutWords(host: SetScheduleHost, riding: ReadonlySet<string>): strin
   const existing = rest.filter((device) => isExisting(device) && !isWork(device)).length;
   const future = rest.filter(isFuture).length;
   const moved = rest.filter((device) => isWork(device) && statusOf(device) === "relocate").length;
-  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : ""].filter(Boolean);
+  const gc = rest.filter((device) => isWork(device) && isGcHandhole(host, device)).length;
+  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : "", gc ? `${gc} hand-hole${gc === 1 ? "" : "s"} by the GC` : ""].filter(Boolean);
   return parts.length ? `New work only. The plans and Legend also show ${parts.join(", ")}` : "";
 }
 

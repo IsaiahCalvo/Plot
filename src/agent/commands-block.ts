@@ -1,4 +1,5 @@
 import { FIGURE_IDS } from "../document/device.ts";
+import { HANDHOLE_ADD } from "../document/site-work.ts";
 import { typicalCode } from "../document/typicals.ts";
 import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
 import { FIGURE_WORDS } from "../sheet/block-search.ts";
@@ -66,6 +67,8 @@ export const BLOCK_COMMANDS: Command[] = [
         // and the one command that makes its Block, so the model is not swapped for the nearest one.
         const library = libraryMatches(shownLibrary(ctx.root).typicals, words);
         if (library.length) return { found, library, hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${library[0]!.model || words.join(" ")}" --figure ${library[0]!.figure} --category ${library[0]!.category} --prefix ${library[0]!.prefix} --typical ${library[0]!.code}, then place it with device add --block "${library[0]!.model || words.join(" ")}".` };
+        // The GC's hand-hole is no Block a new job ships (a test pins the default list), but Plot draws it: name the one command.
+        if (words.every((w) => FIGURE_WORDS.handhole.includes(w))) return { found, hint: `No Block matches. Make the GC's hand-hole Block with ${HANDHOLE_ADD}, then place one at each pole with device add --block "Hand-hole (by GC)".` };
         return { found, hint: 'No Block matches. Add one with plot block add <job> --name PA --figure equipment --category Paging' };
       }),
   },
