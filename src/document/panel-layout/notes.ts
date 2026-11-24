@@ -65,7 +65,15 @@ export function panelNotes(build: PanelBuild, builds: readonly PanelBuild[] = [b
     // One note a bus, its gateways in chain order: a second bus on another board or reader port gets its own (fixes 46).
     const buses = new Map<string, typeof build.landings>();
     for (const l of build.landings) if (l.pimBus !== undefined) buses.set(`${l.board?.position ?? ""}|${l.port}`, [...(buses.get(`${l.board?.position ?? ""}|${l.port}`) ?? []), l]);
-    for (const bus of [...buses.values()].map((list) => [...list].sort((a, b) => a.pimBus! - b.pimBus!))) {
+    // A Type two or more panels share names no one panel's gateways: it says which ports carry a bus, and the
+    // Termination Schedule lists each panel's chain (East Rockaway, blind test 3 job 02 round 2: H01 and H02 alike).
+    const shared = builds.length > 1 && buses.size > 0;
+    if (shared) {
+      const ports = [...buses.values()].map((bus) => (bus[0]!.board ? `board ${bus[0]!.board.position}'s ${bus[0]!.board.product.portWord} ${bus[0]!.port || 1}` : "the controller's Reader 1"));
+      const power = [...buses.values()][0]![0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply";
+      notes.push(`On each panel, the wireless lock gateways on ${ports.length > 1 ? `${ports.slice(0, -1).join(", ")} and ${ports.at(-1)}` : ports[0]} share one RS-485 bus ${ports.length > 1 ? "a port" : "there"}, chained in the order the Termination Schedule lists them, each at its own address. Each takes 12 VDC from ${power}. Land the shield at the panel only.`);
+    }
+    for (const bus of shared ? [] : [...buses.values()].map((list) => [...list].sort((a, b) => a.pimBus! - b.pimBus!))) {
       const at = bus[0]!.board;
       const port = bus[0]!.port || 1;
       notes.push(`The wireless lock gateways (${bus.map((l) => l.door.name).join(", ")}) share one RS-485 bus on ${at ? `board ${at.position}'s ${at.product.portWord} ${port}` : "the controller's Reader 1"}, chained in that order, each at its own address. Each takes 12 VDC from ${bus[0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply"}. Land the shield at the panel only.`);
@@ -74,7 +82,8 @@ export function panelNotes(build: PanelBuild, builds: readonly PanelBuild[] = [b
     const where = (one: { readonly tag: string; readonly room: string }) => (one.room ? `${one.tag}, in ${one.room}` : one.tag);
     if (build.controller) notes.push(`This enclosure holds subpanels only. They run on the controller in ${where(build.controller)}, over RS-485: run (1) 22/1P shielded from its controller's RS-485 port. The Board Schedule's addresses go on after the controller's own subpanels, so none repeats on that bus. Land the shield at the controller only.`);
     if (build.subpanels?.length) notes.push(`The controller also runs the subpanels in ${build.subpanels.map(where).join(" and ")}, over RS-485, on its own 22/1P shielded run. Set the end of line jumper only at the last subpanel on that run.`);
-    if (build.family === "mercury") notes.push("Mercury prints no door roles on the inputs. Each door's contact lands on the odd input and its REX on the even one (Reader 1: IN1 and IN2). Set the same in the host software.");
+    // A panel of wireless lock gateways only lands no contact or REX: the locks report through their gateways.
+    if (build.family === "mercury" && builds.some((one) => one.landings.some((l) => l.pimBus === undefined))) notes.push("Mercury prints no door roles on the inputs. Each door's contact lands on the odd input and its REX on the even one (Reader 1: IN1 and IN2). Set the same in the host software.");
   }
   if (build.boards.some((b) => b.where === "door")) notes.push("Run the cables to the door backplate across the hinge in a cable sleeve.");
   if (build.boards.some((b) => b.product.check) || build.supplies.some((s) => s.product.check)) {

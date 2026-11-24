@@ -751,7 +751,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
       if (at) landings[i] = { ...landings[i]!, boardPower: at };
     }
   }
-  const pinSig = landings.filter((l) => l.pinned).map((l) => `${l.door.id}@${l.board?.position}${l.port}`).join(",");
+  // A gateway pinned to a reader port marks that port as a bus, not the gateway: two panels alike with a bus on each
+  // reader port share one Panel Type (East Rockaway, blind test 3 job 02 round 2: ACP-1-01 and ACP-2-01 printed H01 and H02).
+  const pinSig = [...new Set(landings.filter((l) => l.pinned).map((l) => `${l.pimBus !== undefined ? "bus" : l.door.id}@${l.board?.position}${l.port}`))].join(",");
   // With his picks, list the doors by board and port, so the Termination Schedule reads in port order.
   const rank = (l: Landing): number => (l.board ? boards.indexOf(l.board) * 100 + l.port : 1e6);
   if (pinSig) landings.sort((a, b) => rank(a) - rank(b));
