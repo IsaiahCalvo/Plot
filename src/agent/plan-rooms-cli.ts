@@ -49,7 +49,7 @@ function strokeMask(strokes: readonly { color: string; width: number; points: [n
   return { width, height, dark };
 }
 
-export async function readLabelsNode(underlay: Underlay): Promise<PlanRead> {
+export async function readLabelsNode(underlay: Underlay, options: { readonly turned?: boolean } = {}): Promise<PlanRead> {
   const bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
   const [page] = await readPdfText(bytes, [Math.max(1, underlay.source.page)]);
   if (!page) return { labels: [], mask: null, pxPerIn: 1, x0: 0, y0: 0 };
@@ -57,14 +57,18 @@ export async function readLabelsNode(underlay: Underlay): Promise<PlanRead> {
   const scale = MASK_PX / Math.max(page.widthPt, page.heightPt, 1);
   const pad = 3;
   const labels: SeenLabel[] = page.lines
-    .filter((line) => !line.angle && looksLikeRoom(line.text))
+    // A label set on its side ("MDF RM" up a narrow closet, OWNCS B01) is read only when asked (`turned`): its box
+    // stands on end round its middle.
+    .filter((line) => (!line.angle || (options.turned && Math.abs(Math.abs(line.angle) - 90) < 1)) && looksLikeRoom(line.text))
     .map((line) => ({
       text: line.text,
       xIn: p.xIn + (line.cx / page.widthPt) * p.widthIn,
       yIn: p.yIn + (line.cy / page.heightPt) * p.heightIn,
       px: line.cx * scale,
       py: line.cy * scale,
-      box: [line.x * scale - pad, (line.y - line.size) * scale - pad, (line.x + line.w) * scale + pad, line.y * scale + pad] as const,
+      box: line.angle
+        ? ([(line.cx - line.size / 2) * scale - pad, (line.cy - line.w / 2) * scale - pad, (line.cx + line.size / 2) * scale + pad, (line.cy + line.w / 2) * scale + pad] as const)
+        : ([line.x * scale - pad, (line.y - line.size) * scale - pad, (line.x + line.w) * scale + pad, line.y * scale + pad] as const),
     }));
   const drawing = await readPdfDrawing(bytes, Math.max(1, underlay.source.page)).catch(() => null);
   const mask = drawing ? strokeMask(drawing.strokes, scale, Math.ceil(page.widthPt * scale), Math.ceil(page.heightPt * scale)) : null;

@@ -7,7 +7,7 @@ import { closetSwitchWords } from "./closet-switch-name.ts";
 import { HEAD_SWITCH_MODEL, headSwitchOf } from "./paging-head-switch.ts";
 import { headSwitchSkipped, inOwnersRack, nyquistOnOwnersNetwork } from "./paging-owner-gear.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
-import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
+import { ampChannelPlan, ampOutputPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
 
 /**
@@ -107,7 +107,7 @@ export function pagingRiser(host: SystemHost): SystemRiser {
   for (const a of amps.filter((x) => !headIds.has(x.id))) {
     const product = ampProduct(a, host);
     // A four-channel NQ-A G2 on three zones reads "1 x 240 W + 2 x 120 W" (hub job 107 gap 1).
-    const plan = ampChannelPlan(host as never, a, product);
+    const plan = ampOutputPlan(host as never, a, product)?.filter((one) => one.zoneAt !== null) ?? ampChannelPlan(host as never, a, product);
     const groups = [...new Set(plan.map((one) => one.rating))].map((rating) => `${plan.filter((one) => one.rating === rating).length} x ${rating} W`);
     const watts = product?.rating ? `, ${groups.join(" + ")}` : "";
     const where = (host as { closets?: unknown }).closets ? homeClosetOf(host as never, a)?.closet?.name : undefined;

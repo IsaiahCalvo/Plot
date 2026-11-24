@@ -4,7 +4,8 @@ import type { PlotAction, PlotDocument } from "./model.ts";
 import { loadedFeetOf, longestOf } from "./set-schedules/paging.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import type { SystemHost } from "./systems/host.ts";
-import { gaugeOf, typicalOfDevice } from "./systems/host.ts";
+import { cableCodesOf, gaugeOf, typicalOfDevice } from "./systems/host.ts";
+import { isWork } from "./device-status.ts";
 import { maxRunFt } from "./systems/paging-products.ts";
 import { pagingZones } from "./systems/paging-zones.ts";
 
@@ -31,6 +32,18 @@ export function speakerWireSteps(doc: PlotDocument): PlotAction[] {
   const out: PlotAction[] = [];
   let added = cableTypeByCode(doc.cableTypes, HEAVY_SPEAKER_LINE.code) !== undefined;
   for (const z of pagingZones(host)) {
+    // One zone, one wire: a speaker added to a zone already stepped up to 16/2 takes 16/2, not its Typical's 18/2. The
+    // zone's line ran two sizes and the BOM bought both (blind test 2, job 08 bug 2).
+    const heaviest = heaviestLine(host, z);
+    if (heaviest) {
+      const before = out.length;
+      for (const speaker of z.speakers) {
+        if (speaker.ip || speaker.station || !isWork(speaker.device)) continue;
+        const text = cableTextWith(doc, speaker.device, heaviest);
+        if (text) out.push({ type: "setDeviceLinkText", deviceId: speaker.device.id, field: "cable", text });
+      }
+      if (out.length > before) continue;
+    }
     if (!SPEAKER_LINE.test(z.code) || z.watts <= 0 || !z.amp) continue;
     const volts = z.lineVs.length === 1 && z.lineVs[0] === 25 ? 25 : 70;
     const feet = loadedFeetOf(host, z) ?? longestOf(host, z);
@@ -49,6 +62,13 @@ export function speakerWireSteps(doc: PlotDocument): PlotAction[] {
     }
   }
   return out;
+}
+
+/** The heaviest speaker line any new speaker of the zone runs ("U1H"), when the zone's new speakers run more than one size. */
+function heaviestLine(host: SystemHost, z: ReturnType<typeof pagingZones>[number]): string | null {
+  const codes = new Set(z.speakers.filter((s) => !s.ip && !s.station && isWork(s.device)).flatMap((s) => cableCodesOf(host, s.device)).filter((code) => SPEAKER_LINE.test(code)));
+  if (codes.size < 2) return null;
+  return [...codes].sort((a, b) => (gaugeOf(host, a) ?? 18) - (gaugeOf(host, b) ?? 18))[0]!;
 }
 
 /** The Device's cable list with each speaker line swapped for `code` ("A1,(2)U1" to "A1,(2)U1H"), or null if none is lighter. */

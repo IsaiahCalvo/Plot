@@ -58,3 +58,50 @@ export const NQ_AMP_V18: TypicalSpec = {
     ],
   },
 };
+
+/**
+ * V18 with its four outputs drawn, for an amplifier whose Zone field lists three or four zones (blind test 2, job 08
+ * bug 1: `closet amps` put three and four 25 V zones on one NQ-A4060-G2, and the two-line V18 left two zones with no
+ * line). Bogen's NQ-A G2 install manual, step 5: the outputs are "A +/−, B +/−, C +/− and D +/−"; a 25 V zone lands on
+ * one output, and a bridged 70 V zone lands across A+ and B− (or C+ and D−). EDC's OWNCS riser lands its zones so
+ * (Nyquist PA Rev G, p.6: "AMP 1 A+/A-" to "D+/D-", "AMP 2 A+/B- BRIDGED").
+ */
+const OUT = ["A", "B", "C", "D"] as const;
+
+const AMP_FOUR: PartSpec = {
+  ...AMP,
+  nameLines: ["Nyquist Amplifier, 4 x 60 W at 25 V", "(Bogen NQ-A4060-G2)"],
+  keyText: "Bogen, Nyquist Amplifier, 4 x 60 W at 25 V or 2 x 120 W Bridged, 120 VAC, NQ-A4060-G2",
+  terminals: [
+    ...OUT.flatMap((o, at) => [
+      { name: `${o}+`, text: `${o} +`, role: "signal" as const, ...(at === 0 ? { strip: "OUTPUTS" } : {}) },
+      { name: `${o}-`, text: `${o} −`, role: "signal" as const },
+    ]),
+    ...AMP.terminals.filter((t) => t.name === "ETH" || t.name === "AC"),
+  ],
+};
+
+const fourZone = (at: number) => ({
+  id: `Z${at + 1}`, code: "U1", label: `ZN-yy-0${at + 1}`, home: `To Zone ${at + 1} Speakers`,
+  conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }],
+});
+
+export const NQ_AMP_V18_FOUR: TypicalSpec = {
+  ...NQ_AMP_V18,
+  parts: [AMP_FOUR, NQ_RACK],
+  cables: [NQ_AMP_V18.cables[0]!, ...OUT.map((_, at) => fourZone(at)), NQ_AMP_V18.cables[NQ_AMP_V18.cables.length - 1]!],
+  avLines: [
+    NQ_AMP_V18.avLines![0]!,
+    ...OUT.map((o, at) => ({ cable: `Z${at + 1}`, from: { part: "AMP", lands: [`${o}+`, `${o}-`] }, drops: [] })),
+    NQ_AMP_V18.avLines![NQ_AMP_V18.avLines!.length - 1]!,
+  ],
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      NQ_AMP_V18.notes!.paragraphs[0]!,
+      "2. A 25 V zone takes one output, A, B, C or D. A 70 V zone runs bridged across A+ and B− (or C+ and D−) and takes both outputs of that pair. Keep each zone's speaker taps at 80% of its channel's watts or less.",
+      NQ_AMP_V18.notes!.paragraphs[2]!,
+      NQ_AMP_V18.notes!.paragraphs[3]!,
+    ],
+  },
+};

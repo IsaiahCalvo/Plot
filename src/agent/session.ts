@@ -7,6 +7,7 @@ import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../docum
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { readPlot, readRevision, writePlot } from "../document/plot-store.ts";
 import { speakerWireSteps } from "../document/paging-wire-step.ts";
+import { ampLineSteps } from "../document/paging-amp-lines.ts";
 import { keepStep, readJournal, recordStep, stepDocument, writeJournal } from "./journal.ts";
 import { changesBetween, type Changes } from "./changes.ts";
 
@@ -107,6 +108,8 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
       else run(step, actions.length);
     }
     // A zone whose line fails Bogen's loss chart steps up its speaker wire in the same undo step (paging-wire-step.ts).
+    // An amplifier listing more zones than its V18 draws gets the four-output V18 when they fit (paging-amp-lines.ts).
+    if (next !== before) for (const action of ampLineSteps(next)) next = apply(next, action);
     if (next !== before) for (const action of speakerWireSteps(next)) next = apply(next, action);
     return next;
   };
