@@ -1,4 +1,4 @@
-import { deviceField, oldUnitIsAnalog, typedCableFeet, type Device } from "../document/device.ts";
+import { deviceField, findBlock, oldUnitIsAnalog, poeMasterStation, typedCableFeet, type Device } from "../document/device.ts";
 import { endOfSale, endOfSaleText, PTZ_HINT } from "../document/end-of-sale.ts";
 import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
@@ -13,6 +13,9 @@ import { homeClosetOf } from "../document/links/index.ts";
 import { closetSwitchByOthers } from "../document/closet-network.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
+import { familyOfDoors } from "../document/panel-layout/build.ts";
+import { closetPlanOf } from "../document/closets.ts";
+import { deviceBuilding } from "../document/closet-homes.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
 import { arg, bool, flag, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
@@ -42,7 +45,7 @@ import { applySteps, openJob } from "./session.ts";
 import type { Step } from "./session.ts";
 import { newStrobeTypicalStep } from "./commands-strobe-typicals.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
-import { statusFromWords } from "../document/device-status.ts";
+import { isWork, statusFromWords } from "../document/device-status.ts";
 import { cameraMounting, cameraView } from "../document/set-schedules/camera.ts";
 import { bubbleCable } from "../document/set-schedules/table.ts";
 import { isNightly } from "../document/nightly.ts";
@@ -390,6 +393,52 @@ function keepDoorsStep(before: () => ReadonlyMap<string, { readonly tag: string;
   };
 }
 
+/**
+ * A desk station typed as an intercom master station on PoE (Aiphone IX-MV7-W) takes a CAT 6 home run when it has no
+ * cable yet, so the Cable Schedule, the riser, Land all and the PoE budget all see it. EDC's OWNCS design runs it on
+ * its own CAT6A home run to the MDF switch (SEC-K01 p.8); blind test 2 job 09 bug B1 gave it a cable only by hand.
+ */
+function stationCableStep(which: (doc: PlotDocument) => ReadonlySet<string>): Step {
+  return (next) => {
+    const ids = which(next);
+    return next.devices
+      .filter((device) => ids.has(device.id) && !device.cable && isWork(device) && findBlock(next.stencil, device.blockId)?.categoryId === "desk-stations" && poeMasterStation(deviceField(device, "model")))
+      .map((device) => ({ type: "setDeviceLinkText", deviceId: device.id, field: "cable", text: "A1" }) as PlotAction);
+  };
+}
+
+/**
+ * A new ACP in a second closet of a Mercury job holds MR52 boards on the first closet's controller, over RS-485, in
+ * place of a controller of its own: EDC's OWNCS design hangs one MP1502 in MDF 106 and three MR52s in IDF 312 on a
+ * 150 ft shielded RS-485 run (SEC-L01 p.1, p.5; blind test 2 job 09 gap 5), as Mountain Lakes HS hung its IDF's MR52s
+ * off the MDF's LP1502. Mercury's MR52-S3B data sheet runs its host link "RS-485, 2-wire, 4,000' (twisted pair with
+ * shield, Belden 9841)". Plot writes the new ACP's Panel field, so every page reads it; only a blank Model and Panel
+ * field take it, within one Building, and `panel set <job> <ACP> --controller none` gives it a controller of its own.
+ */
+function subpanelStep(which: (doc: PlotDocument) => ReadonlySet<string>): Step {
+  return (next) => {
+    const ids = which(next);
+    const added = next.devices.filter((device) => ids.has(device.id) && isPanelDevice(next.stencil, device) && isWork(device) && !deviceField(device, "model").trim() && !deviceField(device, "panel").trim());
+    if (added.length === 0) return [];
+    const job = panelJob(next);
+    const ported = job.doors.filter((door) => !door.gateway && !door.exitOf);
+    if (ported.length === 0 || boardFamilyOf(familyOfDoors(ported)) !== "mercury") return [];
+    const closetOf = (device: Device) => homeClosetOf(next as never, device)?.closet;
+    const main = closetPlanOf(next as never).mainId;
+    const hosts = job.builds
+      .filter((build) => !ids.has(build.panel.device.id) && !build.controller && boardFamilyOf(build.family) === "mercury" && isWork(build.panel.device) && !deviceField(build.panel.device, "panel").trim())
+      .map((build) => build.panel.device)
+      .sort((a, b) => Number(closetOf(b)?.id === main) - Number(closetOf(a)?.id === main));
+    return added.flatMap((device) => {
+      const mine = closetOf(device);
+      const head = mine && hosts.find((host) => closetOf(host) && closetOf(host)!.id !== mine.id && deviceBuilding(next as never, host) === deviceBuilding(next as never, device));
+      return head ? [{ type: "editScheduleField", deviceId: device.id, field: "panel", value: head.name } as PlotAction] : [];
+    });
+  };
+}
+
+const boardFamilyOf = (family: string): string => (family === "ipro" ? "mercury" : family);
+
 /** Each door's panel tag and the Device its Panel field sits on, by the door's name (panels Plot builds). */
 function doorLandings(doc: PlotDocument): Map<string, { tag: string; leadId: string }> {
   return new Map(panelJob(doc).builds.flatMap((build) => build.landings.map((landing) => [landing.door.name, { tag: build.panel.tag, leadId: landing.door.lead.id }] as const)));
@@ -428,7 +477,8 @@ export const DEVICE_COMMANDS: Command[] = [
       let had = new Set<string>();
       const keep: Step[] = [(doc) => ((landed = doorLandings(doc)), (had = new Set(doc.devices.map((d) => d.id))), [])];
       const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
-      const steps = [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had)];
+      const fresh = (doc: PlotDocument) => new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.id));
+      const steps = [...keep, ...withStrobeTypicals(ctx.root, rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i))), keepDoorsStep(() => landed, () => had), stationCableStep(fresh), subpanelStep(fresh)];
       // The document after the steps, saved or not: --dry-run gives the same olderModels and ptz hints, where they help most (blind test 2, job 03 bug 2).
       const { document: doc, ...result } = applySteps(job, steps, { label: flag(args, "label") ?? (rows.length > 1 ? `Place ${rows.length} Devices` : undefined), dryRun: bool(args, "dry-run") });
       // A camera its maker no longer sells says so, with the model the maker names instead (end-of-sale.ts).
@@ -437,7 +487,10 @@ export const DEVICE_COMMANDS: Command[] = [
         return row ? [endOfSaleText(row)] : [];
       });
       const ptz = doc.devices.some((device) => !had.has(device.id) && catalogProduct(doc.stencil.blocks.find((block) => block.id === device.blockId)?.name ?? "")?.form === "ptz");
-      const out = { ...result, ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}) };
+      // A new ACP Plot made a subpanel enclosure says so, with the way back (subpanelStep).
+      const subs = doc.devices.filter((device) => !had.has(device.id) && isPanelDevice(doc.stencil, device) && deviceField(device, "panel").trim());
+      const subpanels = subs.map((device) => `${device.name} holds MR52 boards on ${deviceField(device, "panel").trim()}'s controller, over one shielded RS-485 run between the closets (Mercury: up to 4,000 ft on Belden 9841). To give it a controller of its own: plot panel set <job> ${device.name} --controller none.`);
+      const out = { ...result, ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}) };
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(doc);
@@ -520,7 +573,7 @@ export const DEVICE_COMMANDS: Command[] = [
         const ids = setRefIds(doc, args);
         const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args), ...atActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
-        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions];
+        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
       });
       return withStillPrints(ctx, args, withModelHints(ctx, args, result, () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args))), () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args)));
     },

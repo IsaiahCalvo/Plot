@@ -1,6 +1,7 @@
 import type { Layer } from "./layers.ts";
 import { deviceSite } from "./closet-homes.ts";
 import { unnamedZones } from "./systems/paging-zones.ts";
+import { ownersPoeRfiWords } from "./systems/poe-check.ts";
 import { abbreviationMeaning, abbreviationsInSet, orderAbbreviations } from "./abbreviations.ts";
 import { blockPlainName, blockWord, isBlockCode, titleWords } from "./block-words.ts";
 import { cellularBlockWord, CELLULAR_WORDS } from "./systems/cellular.ts";
@@ -643,8 +644,15 @@ export function drawingList(host: FrontHost): DrawingList {
   }));
   const attached = attachmentsOf(frontOf(host)).map((item): ListRow => ({ number: ATTACHED_WORD, title: item.title, marks: issues.map(() => false), attached: true }));
   // The few zone and closet questions go ahead of the many spot rows, which can run past the page (blind test 04: 39 spots).
-  const rfis = [...rfisOf(frontOf(host)), ...zoneRfis(host), ...closetRfis(host.closets ?? []), ...spotRfis(host.devices)];
+  const typed = rfisOf(frontOf(host));
+  const rfis = [...typed, ...zoneRfis(host), ...poeRfis(host, typed), ...closetRfis(host.closets ?? []), ...spotRfis(host.devices)];
   return { issues, rows: [...rows, ...attached], jobNumber: frontOf(host).jobNumber.trim(), ...(rfis.length ? { rfis } : {}) };
+}
+
+/** The owner's switches whose PoE budget nobody gave (systems/poe-check.ts): one row each, unless a typed RFI asks. */
+function poeRfis(host: FrontHost, typed: readonly PendingRfi[]): PendingRfi[] {
+  if (!host.typicals) return [];
+  return ownersPoeRfiWords(host as never, typed.map((rfi) => rfi.description)).map((description) => ({ gc: "", se: "", description }));
 }
 
 /**

@@ -24,7 +24,7 @@ const OWED_SET_KINDS = new Set<SetWarning["kind"]>(["closetToVerify", "wallNotSu
  * once a job has a master clock, so a clock job could never pass job check (Dover annex, job 175 gap 2).
  */
 function owedSetWarning(item: SetWarning): boolean {
-  return OWED_SET_KINDS.has(item.kind) || (item.kind === "noLength" && Boolean(item.asked || item.noSpot)) || (item.kind === "system" && item.finding.level === "info");
+  return OWED_SET_KINDS.has(item.kind) || (item.kind === "noLength" && Boolean(item.asked || item.noSpot)) || (item.kind === "system" && (item.finding.level === "info" || item.finding.owed === true));
 }
 
 /**

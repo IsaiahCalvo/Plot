@@ -25,7 +25,7 @@ import { accessDoors } from "./access.ts";
 import { exitReaderBuys } from "../exit-readers.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { batteryBoxes } from "../panel-layout/build.ts";
-import { BATTERY_7AH, type Product } from "../panel-layout/catalog.ts";
+import { BATTERY_12AH, BATTERY_7AH, IPRO_BT1212, type Product } from "../panel-layout/catalog.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
 import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
 import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
@@ -1359,7 +1359,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // A kit's own supply comes with the kit; Brivo's supply board is ordered beside the chassis (hub job 128).
     for (const supply of build.supplies) if (!supply.inKit || supply.product.maker === "Brivo") add("Supply", markIn(supply.product, supply.enclosureTag), supply.enclosureTag ?? tag, id);
     const boxes = batteryBoxes(build);
-    build.batteries.forEach((battery, at) => add("Battery", markIn(battery, boxes[at]), boxes[at] ?? tag, id));
+    // A MonitorCast Trove2 kit's 12 Ah pair is ordered as i-PRO's MC-BT1212, as EDC's OWNCS calculator buys it.
+    const ordered = (battery: (typeof build.batteries)[number]) => (build.family === "ipro" && battery === BATTERY_12AH ? IPRO_BT1212 : battery);
+    build.batteries.forEach((battery, at) => add("Battery", markIn(ordered(battery), boxes[at]), boxes[at] ?? tag, id));
     for (const other of build.others) add("Part", mark(other), tag, id);
   }
   // New boards on an existing panel's bus are this job's to buy; the panel itself is not listed (panel-layout/index.ts).

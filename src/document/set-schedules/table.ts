@@ -7,7 +7,7 @@ import type { LinkLists } from "../links/types.ts";
 import type { CableType } from "../cable-types.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableSpec } from "../device-links.ts";
-import { deviceField, findBlock, findCategory, type Device, type Stencil } from "../device.ts";
+import { deviceField, findBlock, findCategory, poeMasterStation, type Device, type Stencil } from "../device.ts";
 import { typicalSheetOf } from "../detail-sheets.ts";
 import { probe } from "./device-reads.ts";
 import type { Sheet } from "../sheet.ts";
@@ -158,7 +158,10 @@ export function bubbleCable(host: SetScheduleHost, device: Device): CableSpec {
     const g1 = host.cableTypes.find((type) => type.code.toUpperCase() === "G1");
     return g1 && !rs485OnRiser(host as never, device, head) ? { kind: "list", items: [{ cableTypeId: g1.id, count: 1 }] } : { kind: "blank" };
   }
-  const network = acp ? host.cableTypes.find((type) => type.code.toUpperCase() === "A1") : undefined;
+  // An intercom master station on PoE (Aiphone IX-MV7-W) runs its own network cable to the closet switch, where
+  // Verkada's Wi-Fi iPad runs none (EDC's OWNCS SEC-K01 p.8; blind test 2 job 09 bug B1).
+  const station = blockOf(host, device)?.categoryId === "desk-stations" && isWork(device) && poeMasterStation(deviceField(device, "model"));
+  const network = acp || station ? host.cableTypes.find((type) => type.code.toUpperCase() === "A1") : undefined;
   return network ? { kind: "list", items: [{ cableTypeId: network.id, count: 1 }] } : { kind: "blank" };
 }
 

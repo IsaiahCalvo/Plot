@@ -396,6 +396,11 @@ export const BATTERY_7AH: Battery = { maker: "Altronix", description: "Battery, 
 /** The Trove1 kit's battery, as EDC buys it (Manchester HS calculator). */
 /** The Trove2 kit's pair, in series for the eFlow104NB's 24 VDC (Altronix T2MK7F8 page). */
 export const BATTERY_12AH: Battery = { maker: "", description: "Battery, 12 V 12 Ah, sealed lead acid", model: "", h: 3.9, w: 5.9, volts: 12, ah: 12 };
+/**
+ * The Trove2 kit's pair as i-PRO sells them for MonitorCast: MC-BT1212, "Altronix BT1212 ... 12VDC/12AH ... Sealed lead
+ * acid (SLA)". EDC's OWNCS Option A calculator buys 4 for its 2 MC-T2MK7F8MC kits, 2 a kit (blind test 2 job 09 gap 8).
+ */
+export const IPRO_BT1212: Battery = { ...BATTERY_12AH, maker: "i-PRO", description: "Battery, 12 V 12 Ah, sealed lead acid (Altronix BT1212)", model: "MC-BT1212" };
 export const BATTERY_6AH: Battery = { maker: "", description: "Battery, 12 V 6 Ah, sealed lead acid", model: "", h: 3.7, w: 5.9, volts: 12, ah: 6 };
 
 /** LENS parts: names only until EDC sends a build photo or BOM (panel-layouts.md, question 3). */

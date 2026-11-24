@@ -546,3 +546,23 @@ one export (`plot labor`), easy to change or drop.
 | The speaker default: 8 in round at 70 V 1 W, or 2x2 drop-in at 25 V 2 W | Amity (set 1 job 04) and NWR7 (set 1 job 05, a tie-in to existing speakers) sell LENSSPKR2, the 8 in round, at 70 V. OWNCS (set 2 job 08, a new build with lay-in ceilings) draws CSD2X2VRU at 25 V, 2 W | Keep V11, LENSSPKR2, 1 W @ 70 V; the agent says the room with `--ceilingType` and the tap with `--tap` |
 | Head end cabinet | OWNCS buys one SR25UB 25U cabinet on a MID-U1 shelf, amps on a PA backboard, and "Owner IT supplies active LAN and rack UPS/PDU". Plot's head end Typical (V3, KAL-694) buys a MA-EWR-10-17SD 10U wall cabinet, and each amplifier closet one more | Not changed: each head end still buys its 10U cabinet. Ask whether EDC's 2026 Nyquist head ends go in a 25U floor cabinet |
 | A room on the plan with no speaker | OWNCS covers ADA restrooms, janitor and IT closets and storage; Amity and NWR7 leave such rooms out | No check: Plot reads room names as loose page text with no room outline, so it cannot tell which room a speaker covers |
+
+## Settled 2026-11-24 (KAL-612 fixes 40, blind test set 2 job 09: OWNCS access and intercom)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A pair's second leaf | **Fixed: a door whose Typical buys an exit device per leaf takes `ac.leaf.pair` for `--leaves 2`** | EDC's OWNCS Access Control Calculator: the A43 pair takes the second leaf row (5 h) |
+| A41 intercom door | **Fixed: it takes its own door rows, counts in Mercury set-up, and its IX-DV's CAT 6A run beside the master station's** | OWNCS calculator: the IX-DV door has door, wire and intercom run rows |
+| IX-MV7-W master station | **Fixed: PoE, so a CAT 6 home run (A1) to the switch, drawn on the riser** | Aiphone IX-MV7-W data sheet: PoE 802.3af Class 0 (a Class 0 port budgets 15.4 W); OWNCS SEC-K01 p.8 runs ANS-1-01 home to the MDF switch. EDC draws CAT 6A there; Plot gives A1, as A41's own IX-DV takes, and `device set --cable A4` makes it CAT 6A |
+| Owner's switch PoE budget | **Changed: not a failing check; the Pending RFI Log asks the owner's IT** | OWNCS scope: "OWNCS sizes PoE ... Confirm actual switch" |
+| MonitorCast parts | **Added: a job that names MonitorCast buys MC-MP1502, MC-MR52-S3B, MC-T2MK7F8MC and MC-BT1212** | OWNCS calculator BOM: 1 MC-MP1502, 4 MC-MR52-S3B, 2 MC-T2MK7F8MC, 4 MC-BT1212; EDC's Recommended Parts list names MC-MP1502 and no MC-LP1502 |
+| MonitorCast licenses | **Added: one "Bundled with boards" row, the boards' own count** | OWNCS scope: "Eleven bundled reader licenses cover ten active readers and one spare input"; no license line on its BOM |
+| Second closet | **Added: a new blank ACP in another closet of a Mercury or i-PRO job holds MR52s on the main controller over RS-485** | OWNCS PDF: 150 ft shielded two-pair RS-485 MDF to IDF 312; calculator: 200 ft RS-485 allowance |
+
+### Owner's call (fixes 40)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| RS-485 reach to MR52 boards | Mercury's MR52-S3B datasheet: "RS-485, 2-wire, 4,000 ft (twisted pair with shield, Belden 9841)". i-PRO's MC-MR52-S3B line in EDC's OWNCS calculator: "Maximum RS485 Distance is 2,000 ft" | Plot says 4,000 ft, the maker of the board; an i-PRO job may want the shorter figure |
+| When a Mercury job is MonitorCast | OWNCS names MonitorCast in its scope and notes; other Mercury jobs (Linden, Mountain Lakes) buy plain Mercury | Only when the job's Systems field, a Sheet note or an ACP model names MonitorCast; otherwise Mercury |
+| EDC's spare license | OWNCS counts one spare input in its eleven licenses | Plot lists the boards' bundled count, with no spare added |

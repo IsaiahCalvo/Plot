@@ -36,6 +36,11 @@ export type SystemFinding = {
   /** One plain sentence, answer first (docs/ui/writing-rules.md). */
   readonly text: string;
   readonly deviceIds: readonly string[];
+  /**
+   * The set asks someone else for the answer on purpose (the owner's IT's PoE budget, on the Pending RFI Log), so Issue
+   * lists it and job check passes it, as a TBD cable (agent/issue-warnings.ts).
+   */
+  readonly owed?: true;
 };
 
 export function finding(system: FindingSystem, level: FindingLevel, rule: string, text: string, devices: readonly Device[] = []): SystemFinding {
