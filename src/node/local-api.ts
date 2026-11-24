@@ -46,6 +46,9 @@ import { parseCableTypes } from "../document/cable-types.ts";
 import { readVendorArt, vendorArtDir } from "./vendor-art.ts";
 import { handleMapApi } from "./map-api.ts";
 import { notesLibraryRoute } from "../document/notes-library-api.ts";
+import { jobTemplatesRoute } from "../document/job-template-api.ts";
+import { JOB_TEMPLATES_FOLDER } from "../document/job-template.ts";
+import { jobTemplatesStore } from "./job-templates-store.ts";
 import { emptyNotesLibrary, NOTES_LIBRARY_FILE, parseNotesLibrary, type NotesLibrary } from "../document/notes-library.ts";
 import { COMMANDS, runCommand } from "../agent/commands.ts";
 import { lastStepFor } from "../agent/journal.ts";
@@ -170,6 +173,8 @@ function jobsRoot(): string {
 function listJobFolders(root: string): string[] {
   return readdirSync(root)
     .filter((name) => {
+      // Job templates sit in their own folder; it is not a job.
+      if (name === JOB_TEMPLATES_FOLDER) return false;
       try {
         return statSync(path.join(root, name)).isDirectory();
       } catch {
@@ -245,6 +250,12 @@ export function plotLocalApi(): Plugin {
             const settings = parseToolSettings(isRecord(body) ? body.settings : null);
             writeToolSettings(root, settings);
             sendJson(res, 200, { settings });
+            return;
+          }
+
+          const templates = await jobTemplatesRoute(req.method ?? "GET", url, () => readJson(req), jobTemplatesStore(root));
+          if (templates) {
+            sendJson(res, templates.status, templates.body);
             return;
           }
 

@@ -1,3 +1,4 @@
+import { bindJobTemplates } from "../shell/job-templates.ts";
 import { installCropPlan } from "./crop-plan.ts";
 import { installPlanLayersCommand } from "./plan-layers-command.ts";
 import type { AlignTo } from "../document/edit-arrange.ts";
@@ -239,6 +240,7 @@ export function bindEditKeys(): void {
   installWipeout();
   installPlacePicture();
   installImportSvg();
+  bindJobTemplates();
   installCropPlan();
   installPlanLayersCommand();
   window.addEventListener("keydown", onKey, true);

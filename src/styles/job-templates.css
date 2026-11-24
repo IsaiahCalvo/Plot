@@ -1,0 +1,109 @@
+/* New Project's Blank / Job templates tabs and the list under them
+   (src/shell/job-templates.ts). Tokens only: hover is --fill, press is
+   --pressed, the picked row is --accent-wash (SUITE-RULES, the states). */
+
+.start-tabs {
+  margin-top: calc(-1 * var(--sp-1));
+}
+
+.start-tabs .tab-count {
+  margin-left: var(--sp-05);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.start-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.start-panel[hidden] {
+  display: none;
+}
+
+.job-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 200px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+p.job-template-list {
+  max-height: none;
+}
+
+.job-template-row,
+.job-template-ghost {
+  height: 32px;
+  border-radius: var(--r-control);
+}
+
+.dialog-backdrop .dialog label.job-template-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.job-template-row:hover {
+  background: var(--fill);
+}
+
+.job-template-row:active {
+  background: var(--pressed);
+  transition: none;
+}
+
+.job-template-row:has(input:checked) {
+  background: var(--accent-wash);
+  cursor: default;
+}
+
+.job-template-row:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+/* The dialog's own field look (chrome.css .dialog input) is for text boxes. */
+.dialog .job-template-row input[type="radio"] {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--accent);
+}
+
+.dialog .job-template-row input[type="radio"]:focus {
+  outline: none;
+}
+
+.job-template-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-template-facts {
+  flex: none;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.job-template-ghost {
+  background: var(--fill);
+}

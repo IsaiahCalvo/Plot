@@ -15,6 +15,7 @@ import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument } from "./document/new-project.ts";
 import { importSvg, isSvgFileName } from "./sheet/svg-import-ui.ts";
+import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -2522,6 +2523,7 @@ function appHtml(): string {
           systemsDescription: createExtras.systemsDescription,
           jobNumber: createExtras.jobNumber,
           shareHtml: createShareHtml(),
+          startHtml: jobTemplateStartHtml(),
         })
       : "";
   const openDialog =
@@ -7761,7 +7763,11 @@ async function createAndSave(): Promise<void> {
     // not on an empty desk that needs one more click (workflow audit 14).
     // It also starts with the front of the set (A01 Cover, A02 Legend, A03
     // Drawing List) and EDC's default Typicals: new-project.ts, as `plot job new`.
-    const made = newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
+    // A picked job template gives the job its Pages, Template and Layers (src/shell/job-templates.ts).
+    const fromTemplate = pickedJobTemplate();
+    const made = fromTemplate
+      ? await jobFromPickedTemplate(fromTemplate, { name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber })
+      : newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
     // Picked in "Share in": the job is in that Survey Project from its first save (KAL-580).
     const suite = createShareLink(made.project);
     const document = suite ? { ...made, project: { ...made.project, suite } } : made;
@@ -8032,6 +8038,9 @@ function openCreateDialog(): void {
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   resetCreateShare();
+  resetJobTemplateStart();
+  bindJobTemplates();
+  void refreshJobTemplates();
   closeChromeMenus();
   closePhoneDrawer();
   state.fileDialog = "create";
