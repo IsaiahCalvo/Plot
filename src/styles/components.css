@@ -44,7 +44,7 @@
   background: var(--fill);
 }
 
-/* Primary: the coral, line and fill, with its own hover and pressed steps
+/* Primary: the accent, line and fill, with its own hover and pressed steps
    (suite rule, "One look for every control"). A dialog footer's bare buttons
    are primary unless marked `.secondary`; a `.p-btn` there keeps its own kind. */
 .p-btn.is-primary,

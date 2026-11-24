@@ -87,8 +87,8 @@ describe("Title block Expand, in the browser", () => {
       const style = getComputedStyle(main);
       return { color: style.outlineColor, width: style.outlineWidth, offset: style.outlineOffset, dim: document.querySelectorAll(".tb-dim").length };
     });
-    // The mode's accent: coral since KAL-663 (light mode).
-    expect(edge.color).toBe("rgb(186, 79, 44)");
+    // The mode's accent: Plot's blue (light mode).
+    expect(edge.color).toBe("rgb(0, 98, 230)");
     expect(edge.dim).toBe(0);
     // Inside the edge: the band's outer side is the box's own border edge.
     expect(Number.parseFloat(edge.offset)).toBeCloseTo(-Number.parseFloat(edge.width), 2);
