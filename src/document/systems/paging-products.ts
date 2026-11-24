@@ -11,6 +11,14 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "nq-c4000-b1", system: "paging", maker: "Bogen", model: "NQ-C4000-B1", description: "Nyquist C4000 Software Bundle, 3 Zones", rating: 3, source: "paging-design.md 4a" },
   { id: "nq-c4000-b2", system: "paging", maker: "Bogen", model: "NQ-C4000-B2", description: "Nyquist C4000 Software Bundle, 9 Zones", rating: 9, source: "paging-design.md 4a" },
   { id: "nq-c4000-b3", system: "paging", maker: "Bogen", model: "NQ-C4000-B3", description: "Nyquist C4000 Software Bundle, 24 Zones", rating: 24, source: "paging-design.md 4a" },
+  // EDC's Nyquist calculator (C4000 sheet, March 2025) sells these with each controller's bundle: "NQ-C4000PBXI ... PBX Integration
+  // Services (Tech Support assist w/SIP, FXO, FXS integrations)" and "NQ-C4SWUP3YRB1..B4 3-Year Extended System Software Updates".
+  // Eastern Regional HS buys both (blind test set 2, job 05); New Hanover (hub job 107), Lavallette (131) and Amity's quote buy the
+  // PBX service; Linwood (112) and Lavallette buy the updates.
+  { id: "nq-c4000pbxi", system: "paging", maker: "Bogen", model: "NQ-C4000PBXI", description: "Nyquist C4000 PBX Integration Service (SIP, FXO and FXS phone tie-in support)", source: "EDC Nyquist calculator, C4000 sheet (March 2025)" },
+  { id: "nq-c4swup3yrb1", system: "paging", maker: "Bogen", model: "NQ-C4SWUP3YRB1", description: "Nyquist C4000 3-Year Extended Software Updates, Bundle-1", source: "EDC Nyquist calculator, C4000 sheet (March 2025)" },
+  { id: "nq-c4swup3yrb2", system: "paging", maker: "Bogen", model: "NQ-C4SWUP3YRB2", description: "Nyquist C4000 3-Year Extended Software Updates, Bundle-2", source: "EDC Nyquist calculator, C4000 sheet (March 2025)" },
+  { id: "nq-c4swup3yrb3", system: "paging", maker: "Bogen", model: "NQ-C4SWUP3YRB3", description: "Nyquist C4000 3-Year Extended Software Updates, Bundle-3", source: "EDC Nyquist calculator, C4000 sheet (March 2025)" },
   { id: "nq-e7010", system: "paging", maker: "Bogen", model: "NQ-E7010", description: "Nyquist I/O Controller (8 Contact Inputs, 8 Outputs)", poeW: 15.4, source: "paging-demo-wall.md 2d" },
   { id: "nq-t1100", system: "paging", maker: "Bogen", model: "NQ-T1100", description: "Nyquist Admin Phone", poeW: 15.4, source: "paging-design.md 4a" },
   // Amity's paging quote (2025-05-27) sells LENSNQPHONB, "NQ-T1000 Nyquist VoIP Phone - LCD Display". Bogen's NQ-T1000 sheet
@@ -33,12 +41,17 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
   { id: "ht813", system: "paging", maker: "Grandstream", model: "HT813", description: "ATA, 1 FXS + 1 FXO (Phone System Tie-In)", source: "paging-design.md 4a" },
   { id: "sg1016pe", system: "paging", maker: "TP-Link", model: "TL-SG1016PE", description: "16-Port Switch, 8 PoE+ Ports", rating: 110, estimate: "TL-SG1016PE PoE budget 110 W is from TP-Link's listing; confirm on the job's switch", source: "paging-design.md 4a" },
   { id: "nq-s1810ct", system: "paging", maker: "Bogen", model: "NQ-S1810CT-T1", description: "Nyquist IP Ceiling Speaker (PoE Class 3)", poeW: 13, source: "paging-design.md 2c (Class 3, 13 W budget)" },
+  // Bogen's NQ-S1810WBC spec sheet (2024-08): "PoE Class 3 - IEEE 802.3af compliant"; Eastern Regional HS buys 211 (blind test set 2, job 05).
+  { id: "nq-s1810wbc", system: "paging", maker: "Bogen", model: "NQ-S1810WBC", description: "Nyquist IP Wall Baffle Speaker with LED Clock and Flasher (PoE Class 3)", poeW: 13, source: "Bogen NQ-S1810WBC spec sheet (Class 3, 802.3af)" },
   { id: "nq-e7020", system: "paging", maker: "Bogen", model: "NQ-E7020-G2", description: "Nyquist Digital Call Switch (CAN Bus)", source: "Bogen NQ-E7020 manual" },
   { id: "ca15c", system: "paging", maker: "Bogen", model: "CA15C", description: "Analog Call-In Switch", source: "paging-design.md 0.6" },
   { id: "s86t725", system: "paging", maker: "Bogen", model: "S86T725PG8WBR", description: "8 in Ceiling Speaker, 25/70 V Transformer", source: "bogen.md tap table" },
   { id: "spt15a", system: "paging", maker: "Bogen", model: "SPT15A", outdoor: true, description: "Reentrant Horn, 15 W, 25/70 V", source: "Bogen SPT15A tap sheet; the data sheet sells it for indoor or outdoor use, and EDC hangs it outside (Fort Lee gap 6)" },
   { id: "bdt30a", system: "paging", maker: "Bogen", model: "BDT30A", outdoor: true, description: "Bi-Directional Reentrant Horn, 30 W, 25/70 V", source: "Bogen BDT30A spec sheet (taps 30/15/7.5/3.7/1.8 W at 70 V); Bogen's BDT30A page: \"Weatherproof design\", for construction sites and recreational areas" },
   { id: "csd2x2vru", system: "paging", maker: "Bogen", model: "CSD2X2VRU", description: "2' x 2' Drop-In Ceiling Speaker with Volume Control, 25/70 V", source: "Bogen CSD2X2 spec sheet (taps 4/2/1/0.5/0.25 W)" },
+  // Bogen's own model page "Models CSD2X2 and CSD2X2VR - Drop-In Ceiling Speakers": 4/2/1/0.5/0.25 W taps, recessed volume
+  // control on the VR. EDC buys it at Eastern Regional HS (blind test set 2, job 05: System Surveyor parts list "BOG-CSD2X2VR", 184).
+  { id: "csd2x2vr", system: "paging", maker: "Bogen", model: "CSD2X2VR", aliases: ["BOG-CSD2X2VR"], description: "2' x 2' Drop-In Ceiling Speaker with Volume Control, 25/70 V", source: "Bogen CSD2X2/CSD2X2VR model page (taps 4/2/1/0.5/0.25 W)" },
   { id: "mb8tslvr", system: "paging", maker: "Bogen", model: "MB8TSLVR", description: "8 in Angled Metal Box Wall Speaker with Volume Control, 25/70 V", source: "Bogen MB8TSL/MB8TSLVR spec sheet (taps 4/2/1/0.5/0.25/0.125 W)" },
   { id: "control126wt", system: "paging", maker: "JBL", model: "Control 126WT", aliases: ["C126WT", "126WT"], description: "6.5 in In-Wall Speaker, 70/100 V", source: "JBL Control 126WT spec sheet (taps 30/15/7.5/3.7 W at 70 V)" },
   { id: "shs3t2", system: "paging", maker: "AtlasIED", model: "SHS-3T2", description: "Strategically Hidden Speaker, 70/100 V (Pair)", source: "AtlasIED SHS-3T2 spec sheet (taps 4/2/1/0.5 W at 70 V)" },

@@ -49,14 +49,30 @@
   color: var(--accent);
 }
 
-/* Over a Color Underlay each Device's glyph wears a white casing that hugs
-   its ink (DEVICE_PLATE_PAD_IN), so a camera reads on a dark roof and a room
-   name beside it stays whole. The PDF prints the same casing
-   (print-devices.ts). */
+/* Over a Color or Photo Underlay each Device's glyph wears a white casing
+   that hugs its ink (DEVICE_PLATE_PAD_IN), so a camera reads on a dark roof
+   and a room name beside it stays whole. The PDF prints the same casing
+   (print-devices.ts). It is drawn as strokes under the glyph
+   (figure-casing.ts), never as a CSS filter: four drop-shadows per glyph made
+   every pan and zoom over an aerial redraw slowly. */
+.device-mark > .figure-case {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--paper);
+  fill: none;
+  stroke: var(--paper);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Positioned, so it paints over its casing (an absolute casing paints over
+   an unpositioned glyph). */
 .device-layer.is-cased .device-mark > .figure-svg {
-  --case: var(--plate-pad, 3px);
-  --case-shadow: drop-shadow(var(--case) 0 0 var(--paper)) drop-shadow(calc(var(--case) * -1) 0 0 var(--paper)) drop-shadow(0 var(--case) 0 var(--paper)) drop-shadow(0 calc(var(--case) * -1) 0 var(--paper));
-  filter: var(--case-shadow);
+  position: relative;
 }
 
 /* The white casing under every drawn line over a Color Underlay
@@ -1595,7 +1611,7 @@
 .device-mark[data-status="remove"] > .figure-svg,
 .device-moved-from .figure-svg {
   /* Gray, as the PDF screens it (print-figures.ts screenedGray): color is this contract's work. */
-  filter: grayscale(1) var(--case-shadow, drop-shadow(0 0 0 transparent));
+  filter: grayscale(1);
   opacity: 0.55;
 }
 
@@ -1985,4 +2001,12 @@ html.is-copy-drag * {
 
 .plan-casing .shape-letters {
   display: none;
+}
+
+/* Outside Viewport mode a click on a Device picks the Viewport's frame (frame-pick.ts), so the hand
+   that says "click picks this" stays off it (real-user audit, Nov 17: pointer over a camera, then
+   the click picked the Viewport). */
+.desk:not([data-focus="viewport"]) .device-mark,
+.desk:not([data-focus="viewport"]) .device-mark * {
+  cursor: default;
 }

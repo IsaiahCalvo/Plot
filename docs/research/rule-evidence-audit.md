@@ -346,3 +346,80 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Question | Evidence both ways |
 | --- | --- |
 | The Nyquist head end's wall cabinet: Middle Atlantic MA-EWR-10-17SD (10U) or SBX-7 (7U)? | Amity's sale and EDC's answer name LENSNQMASBX7, "MA SBX7 Wall Mount Cabinet" (PAGING Bethany p3). Middle Atlantic's SBX-7 sheet: 7 spaces, 15.5 H x 22.3 W x 17 D in, locking door. EDC's ClickUp paging quotes (paging-design.md 0), CPC High Point (hub job 23) and Rumson (hub job 145) name the MA-EWR-10-17SD. V17's drawn stack (switch, two shelves, vent, two 2U amplifiers) is 8U, more than the SBX-7 holds. Default kept: MA-EWR-10-17SD. Say if a LENS-bundled Nyquist sale should take the SBX-7. |
+
+## Settled 2026-11-23 (KAL-612 fixes 28, blind test set 2 jobs 01 and 02)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A TD53 intercom door with a strike and a door contact and no REX | **Added: library A39**, the strike released by Verkada's security relay (ACC-IOX-RELAY) in the IDF. Cables: A1 home, G1 (RS-485, White A, Green B) and L4 (18/2, the relay's wet 12 VDC on NO and COM) to the relay, L3 to the intercom's IN 1 | EDC's Beaufort County Schools design, first issue (WHS Design.pdf pp.1-2; SOW 3 and 4A; both calculators: TD52/TD53, ACC-IOX-RELAY, ACC-INT-ANGLE-2, no REX, no lock supply). Verkada's ACC-IOX-RELAY install guide pp.6, 7, 10, 11 (secure side, RS-485 link, 12 VDC 20 W in, wet 12 VDC 0.75 A out, fail secure on NO and COM). Every library TD53 door had a REX (A9) or no contact (A29). EDC's SOW names no RS-485 run; Verkada's guide says the relay talks to the intercom over RS-485 only, so A39 adds G1. |
+| Lock Power at door | **Changed: the BOM buys one Altronix AL175ULX at each door set "at door" whose lock is new** (no batteries). A door whose lock power cable is reused, a takeover door or a door with no lock buys none; a typed AL175 or lock power supply line stands instead | Beaufort (blind test 2 job 01, bug B1): after Issue's own "a supply at the door may be the better buy" advice, the set bought no supply at all. EDC buys the AL175ULX for one or two intercom strikes (Precision Textiles 91, Good Counsel 94). |
+| Riser, Lock Power at door | **Changed: L4, E1 and E2 that end on the door's own supply are not home runs on the riser**, as the Cable Schedule already said | Beaufort bug B2: C01 drew "(2) A1, (2) L4, (2) E1, (2) E2" from the IDF. |
+| TD53 and TD63 angle mounts | **Added: one ACC-INT-ANGLE-2 per TD53, ACC-INT-ANGLE-3 per TD63** on a wall; none on a pedestal, the surface conduit mount, or where the Device says flush | Beaufort WHS and CMS calcs ("ACC-INT-ANGLE-2 facing walkway", 4 of 4), Good Counsel 94 (2 of 2), South River 116, Somerset 07, Precision Textiles 91 (TD63, ANGLE-3). |
+| A card box with new Verkada readers | **Added: one ACC-EV3-1, "Verkada EV3 Encrypted Cards (Qty 100)", per job with a new Verkada AD reader** | OneKey Hackensack calc (blind test 2 job 02: 9 doors, 1 box); Union Catholic 147, Hoboken 171, Pinelands 161, Davion 01, Somerset 07, Berje 136 (all bom adds). |
+| An NTS plan Sheet with Blocks and no floor plan | **Changed: Issue notes it as a schematic, not a fault** | OneKey Hackensack (blind test 2 job 02): no floor plan came in, so the doors sit in a row on an NTS door map; Issue failed the set with no way to say a schematic was meant. |
+| Plot's first pick of AC43 boards (OneKey gap 14) | **Kept** | Verkada ended AC42 sales 2026-07-16 and EDC's calculator uses the AC43 from September 2026 (panel-layout/catalog.ts). EDC's OneKey calc (July 2025) predates that. Doors land on the nearest ACP, as `device add` says; the 3, 2, 4 split came from three ACP spots on a schematic, each inside four doors. Not a rule error. |
+
+### Owner's call (KAL-612 fixes 28)
+
+| Question | Evidence both ways |
+| --- | --- |
+| A TD53's strike release: Verkada's security relay in the IDF (A39), or a 12 V supply in the IDF switched by the TD53's own relay 1? | First issue (6/24/2026, SOW and both calcs): ACC-IOX-RELAY in the IDF, 18/2 to the strike; Hardyston 129, OLSS 138 and Union Catholic 147 buy an IOX relay per TD53; Verkada's relay guide p.7 puts it on the secure side. Rev B (8/14/2026, "Wire Diagram for Intercom and 12V PS.pdf"): no relay; a 12 V 2 A plug-in supply in the IDF, its + through the TD53's Relay 1 COM and NO at the door to the strike (12 V 250 mA), inside the TD53's 30 VDC 1 A dry rating (TD53 guide p.3). Default: A39 (the relay), the issue the test scores and the one Verkada's guide backs for the unsecured side. Say if Rev B's wiring should be its own Typical. |
+| A rain hood on an outdoor TD53 that also gets the angle mount? | Beaufort buys 4 angle mounts and no hood on 4 exterior doors. Good Counsel 94 buys 2 angle mounts and 1 hood. Berje 136 buys a hood on each outdoor intercom (and conduit mounts). Default kept: the hood stays on an outdoor intercom beside the angle mount. |
+| A card box on a job of intercoms alone? | Clifton 35 (two TD33s) buys one ACC-EV3-1; Beaufort, Good Counsel 94 and Precision Textiles 91 (intercoms alone) buy none. Default: no box without an AD reader. |
+
+## Settled 2026-11-23 (KAL-612 fixes 30, blind test set 2 job 05: Eastern Regional HS paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A typed Model that only runs on past the row's part number in the same word | **Changed: buys the typed model** (CSD2X2VR stays CSD2X2VR, not the row's CSD2X2VRU) | EDC buys the CSD2X2VR at Eastern (calculator "eastern_RHS_Nyquist Calc Update March 2025") and the CSD2X2VRU at Schroth (hub job 99). Only a suffix after a dash keeps the row's fuller SKU (CD63 typed on CD63-512E-HW). |
+| A cable given a switch but no port | **Changed: Land all lands it on that switch's next free port** | Eastern's IP speakers moved to a second switch were left with no port, Land all said nothing waited, and Issue failed "Not landed" (gap B2). |
+| NQ-S1810WBC IP wall speaker with clock | **Added as a library part `bogen-nq-s1810wbc`**; swap-part rewrites the note's PoE class and watts | Bogen's spec sheet (2024-08): "PoE Class 3 - IEEE 802.3af compliant". Eastern's calculator buys 211 (C4000 sheet). |
+| 10U wall cabinet for a head end or amplifier in the owner's existing rack (`closet wall --rack existing`) | **Changed: none bought; the head end takes one rack shelf, not two** | Eastern's calculator: MA-EWR-10-17SD 0; the System Surveyor layout puts the head end in the school's own closet. New Hanover (107) and Linwood (112) put their head ends in the existing rack and buy no cabinet. Amity (blind 04) has no existing rack and buys one. |
+| PBX integration service and 3-year updates | **Changed: one NQ-C4000PBXI and one NQ-C4SWUP3YR (bundle tier) per C4000 bundle** unless typed | PBXI: Eastern, Amity, New Hanover and Lavallette buy it; Linwood does not. Updates: Eastern, Amity ("3-Year Extended System Software Updates - Bundle-1", solution summary 5.27.25), Linwood and Lavallette buy them; New Hanover does not. Each is the majority. |
+| Admin phone, UPS and shelf for an amplifier closet | **Added: a closet with new NQ-A amplifiers and no head end buys one NQ-T1100, one LENSUPS1500 and one LENSSHELF1** | Eastern's calculator buys five of each for the five amplifier areas of the layout (p.1: gray, navy, green, blue, pink). A Nyquist phone homed there, a typed NQ-T1100, or a UPS added on that wall wins. |
+| Amplifier sizing | **Added: `closet amps`, read only** | Bogen NQ-A G2 manual: at 70 V the amplifier runs bridged only (2 x 120, 240 or 600 W); 4 x 60, 120 or 300 W is for 25 V; "The combined total power of each speaker tap must not exceed 80% of the rated amplifier power". |
+
+### Owner's call (fixes 30)
+
+| Question | Evidence both ways |
+| --- | --- |
+| The head end's TL-SG1016PE, HT813 and DDU250 when the head end sits on the owner's network and the job has IP speakers | Eastern's calculator buys none of them (TL-SG1016PE has no row; HT813 0, DDU250 0) and buys the PBX service; its 211 IP speakers ride the school's PoE network. HT813 bought: New Hanover (107), Lavallette (131), Ladacin (99); not bought: Linwood (112), Amity (SIP, set to 0). DDU250 bought: Linwood, New Hanover; not: Amity, Eastern, Ladacin, Lavallette. Plot drops all three only when the head end's closet is `--network others` and the job has IP speakers (Eastern's case); every analog job keeps them as before. Linwood drops its switch without IP speakers; that stays a hand edit. |
+| One NQ-A4120-G2 per area at 200 to 218 W (EDC p.1) against the 80% rule | EDC's p.1 puts one A4120 on each area (gray 200 W, navy 142 W, green 216 W, pink 208 W, blue 218 W plus a 74 W A4060). At 70 V each area fits when its zones split over the amplifier's two bridged channels (192 W each at 80%); one area on one channel would pass 80%. `closet amps` packs by channel, so it may suggest more amplifiers than EDC where one zone carries a whole area. |
+| A 70 V zone on a single channel of a four-channel NQ-A G2 | Bogen's manual runs 70 V bridged only, so `closet amps` gives each 70 V zone a bridged channel. New Hanover (107) runs three zones on one amplifier, one bridged and two single, and Plot still prints that plan when the amplifier lists three zones. |
+
+## Settled 2026-11-23 (KAL-612 fixes 29, blind test set 2: Lehmann School and Drinq Linq)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The owner's switch, PDU and UPS in the owner's existing rack | **Changed: no maker or model; "Owner's existing ..., field verify".** A new rack with the network by others keeps Plot's sized pick | Lehmann's G01 printed JL677A, AP9562 and SMX2000LVUS "by others" for gear nobody had seen (job 03 bug 1); EDC's answer names no model for the school's gear. |
+| Land all on the owner's switch | **Changed: no port number; the cable reads "port by owner IT"**. The injector a PTZ lands on stays in G01's Terminations; the Cable Schedule's To does not name it yet | Lehmann (job 03 bug 2): ports 1 to 7 on the owner's switch. The riser already says "port by owner IT" (Isaiah, 2026-10-02). |
+| A dome on the wall arm with its pendant cap (N20, N24, N39) | **Changed: buys ACC-MNT-SJBOX-1** | Lehmann's Verkada calculator (3.7, 09.30.2025): 10 ARM, 10 PEND, 10 SJBOX; scope "Arm and Cap with Backbox". |
+| The U85402-V2L on a pendant (R27) | **New: WV-QCL101-W, WV-QSR507F1-W and a drop pipe, on Schneider's Galaxy N17 pendant section** | Drinq Linq's i-PRO calculator rows 12, 13, 44; i-PRO's data sheet lists both brackets. |
+| Verkada's end-of-sale models on `device add` | **New: CD42, CD52 (and -E) name the CD43 or CD53; CH52-E names the CH53-E** | Verkada's end-of-sale notices (final orders July 31, 2025; February 1, 2026). Lehmann's calculator (v3.7) sells the CD53-E. |
+| A PTZ on `device add` | **New: a hint that it records only where it points** | Verkada's "PTZ vs. Fisheye vs. Multi-Sensor Cameras" (info.verkada.com). EDC sold fixed domes, not PTZs, at Lehmann (job 03 gap 2). |
+
+### Owner's call (fixes 29)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Does a dome on a corner mount (R13, R14 and the corner arm details) buy the square box too? Plot says no. | Lehmann's scope says "Arm and Cap with Backbox" for the corner cameras too, and its calculator counts 10 SJBOX for 10 arms (2 of them corners). First NJ Realty (hub job 122 gap 4) bought no box on corners, the rule R9 keeps. |
+| The R27 drop pipe: 1-1/2" NPT up to 1.5 m, or 1/2" up to 8 ft? Plot follows i-PRO. | Drinq Linq's calculator buys `1/2" NTP PIPE up to 8'`. i-PRO's "Installation method for WV-QCL100-W / WV-QCL101-W" takes a 1-1/2" NPT pipe, 1.5 m at most, indoors only. |
+| A PTZ hint stronger than a note (a `job check` warning)? Plot gives the note on `device add` only. | Verkada's comparison page backs the note; no maker document says when a PTZ is wrong for a site, so Plot does not fail a job for one. |
+
+## Labor estimate (KAL-612 fixes 31, blind test set 2)
+
+Rates and cells: `docs/research/labor-rates.md`. The owner chose (2026-11-23) labor in Plot Nightly only, built for EDC's calculators; it is one table and
+one export (`plot labor`), easy to change or drop.
+
+### Owner's call (labor)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Access control crew rates | OneKey's calculator (V1.4 CORP, 07/01/25): door $175, wiring $150, head end $150 (LaborCalc B17, B18, B40). Beaufort's quote tool (06/15/2026): $300, $180, $250 (Labor Calculator B17, B18, B40). Hours are the same in both | OneKey's, the calculator named "EDC Access Control Labor Calculator". Change with `plot-labor-rates.json` |
+| i-PRO camera hours: CORP PRICE sheet or Labor Calculator | Drinq Linq's file holds both. CORP PRICE (indoor 1 h, outdoor 2 h, run 2 h, NVR 2 h, VMS 8 h, switch 5 h) is the 89 hours EDC sold. Its Labor Calculator (indoor 0.62 + 2.15 h, outdoor 0.62 + 6 h, run 2.9 h, NVR 24.44 h) was left at zero, minimums only | CORP PRICE, what EDC priced the job with |
+| A lock by others | EDC's calculator counts the locking mechanism's install; OneKey's reused locks are N/A. Plot's library door Typicals mark the strike by others | No hours, and the estimate names the doors |
+| Electric strike with no rim or surface word | The calculator splits recessed (3 h) and rim surface (2 h); Beaufort chose rim for its door | Recessed, unless the part says rim, surface or HES 9400 to 9600 |
+| Exterior door | The calculator has EXTERIOR 0.5 h and INTERIOR 0.25 h. OneKey's EDC calc put all 9 doors as INTERIOR, though its customer named 3 exterior | Exterior when the Location, Door, Description or Typical says exterior, outside or outdoor |
+| Which calculators a job uses (Nightly) | EDC picks one calculator file per system it quotes: OneKey used the AC calculator, Drinq Linq the i-PRO one, Lehmann the Verkada one, Eastern Regional the Nyquist and LENS tools. No file says how to pick for a mixed job | The ones the job's Devices call on, plus any the title block's Systems name. The job can change it |
+| An intercom door's hours | Beaufort's intercom quote tool has the same Labor Calculator rows as the AC calculator, INTERCOM reader type 2 h. OneKey's AC calculator also has INTERCOM | Counted under the Intercom tool, at the AC rows, so turning the Intercom tool off takes them out |
+| Analog speakers on a Nyquist head end | The Nyquist calculator's per-device line names analog speakers (C4000 E51). The LENS paging tool has its own speaker hours (P92 to P101) | Nyquist's 2 hours each when the job has a Nyquist head end or device; LENS hours otherwise. Speaker wire runs have no rate |

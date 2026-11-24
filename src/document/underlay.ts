@@ -130,7 +130,9 @@ export function classifyUnderlay(input: { fileName: string; mimeType: string }):
   ) {
     return "image";
   }
-  throw new Error("Plot can place a PDF or a still image (JPEG, PNG, and other pictures the browser can show)");
+  // Name the file, and list what the drop card lists: PDF, DXF or picture (KAL-798).
+  const shown = input.fileName.trim().split(/[\\/]/).pop() || "That file";
+  throw new Error(`${shown} isn't a floor plan Plot can place. Use a PDF, a DXF, or a still image such as JPEG or PNG.`);
 }
 
 export function decodeUnderlayBytes(bytesBase64: string): Uint8Array {

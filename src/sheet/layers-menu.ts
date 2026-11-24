@@ -213,7 +213,7 @@ export function openDeleteLayer(layerId: string): void {
       <label class="p-row" data-layer-delete-row><span class="p-label">To Layer</span><span class="pp-select"><select data-layer-delete-to aria-label="Move them to">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-layer-delete-cancel>Cancel</button>
-        <button type="submit" data-layer-delete-go>Delete Layer</button>
+        <button type="submit" class="is-danger" data-layer-delete-go>Delete Layer</button>
       </div>
     </form>`;
   document.body.append(host);

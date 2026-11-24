@@ -75,7 +75,7 @@
 /* Light: the default, and what the paper keeps in dark mode. The suite name
    for each value is in the comment beside it. */
 :root,
-html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) {
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile-fig, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) {
   color-scheme: light;
 
   /* Surfaces */
@@ -168,7 +168,9 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-dialog: 0 0 0 1px #0000000f, 0 24px 60px #00000038;
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
-  --overlay: rgba(0, 0, 0, 0.1);
+  /* The grey behind a dialog: deep enough that the panels under a wide dialog read as set back, not as
+     its own words cut off at its edge (the terminal editor, Isaiah, 2026-11-17). Survey's light scrim. */
+  --overlay: rgba(20, 20, 22, 0.32);
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
   /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
@@ -188,7 +190,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
    a shadow alone is weak on a dark ground. `.theme-chrome` puts the dark set
    back on a piece of chrome that sits inside the paper. */
 html[data-theme="dark"],
-html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) .theme-chrome {
+html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .tile-fig, .lib-prev, .page-thumb, .ty-thumb, .ty-live, .tn-preview, .te-stage, .fs-preview, .ws-page, .tb-expand-card) .theme-chrome {
   color-scheme: dark;
 
   --desk: #131315; /* ground */
@@ -372,27 +374,39 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --scroll-hold: 700ms;
   --dur-scroll-track: 160ms;
 
-  /* Motion: popovers fade and slide 3px in 75ms */
-  /* Hover in and out, pressed back to hover, and selected take --motion-state
-     on --ease-out; a press lands at once (states.css). A dragged item's
-     neighbours open the gap, and the dropped item settles, in --motion-drag. */
+  /* Motion: the suite's shared times by name (docs/suite/SUITE-RULES.md,
+     Motion). Hover in and out, pressed back to hover, and selected take
+     --motion-state on --ease-out; a press lands at once (states.css). A
+     dragged item's neighbours open the gap, and the dropped item settles, in
+     --motion-drag. Leaving is a little faster than coming in, on --ease-in. */
   --motion-state: 150ms;
+  --motion-menu: 100ms;
+  --motion-menu-exit: 80ms;
+  --motion-dialog: 150ms;
+  --motion-dialog-exit: 120ms;
+  --motion-toast: 150ms;
+  --motion-toast-exit: 120ms;
+  --motion-panel: 200ms;
+  --motion-collapse: 300ms;
   --motion-drag: 200ms;
   --drag-lift-radius: 6px;
   --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
-  --dur-fast: 75ms;
-  --dur-fade: 75ms;
-  --dur-slow: 300ms;
+  --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
+  /* Plot's older steps, kept as names so the rules that use them don't
+     change, now on the shared times. --dur-fade carries menus and popovers;
+     --dur-window a window or dialog over the desk; --dur-grow a strip that
+     grows out of a card's edge (search, mode strip, the Schedule dock). */
+  --dur-fast: var(--motion-state);
+  --dur-fade: var(--motion-menu);
+  --dur-slow: var(--motion-collapse);
   --dur-resize: 50ms;
-  /* A window over the desk (Legend rows, Cable Types) fades in and out at
-     twice a menu's pace: at 75ms its grey came and went in one frame. */
-  --dur-window: 150ms;
-  --slide: 3px;
+  --dur-window: var(--motion-dialog);
+  /* A menu slides 8px from the side it opens on. */
+  --slide: 8px;
   --tooltip-delay: 700ms;
-  --ease: ease-in-out;
-  /* A strip that grows out of a card's edge (search, mode strip). */
-  --dur-grow: 160ms;
-  --ease-grow: cubic-bezier(0.2, 0, 0, 1);
+  --ease: var(--ease-out);
+  --dur-grow: var(--motion-panel);
+  --ease-grow: var(--ease-out);
   /* Title block Expand (title-block-expand.css): the copy's flight, and the
      dim and blur over the Sheet behind it. */
   --dur-expand: 280ms;
@@ -409,6 +423,14 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
     --dur-resize: 0ms;
     --dur-window: 0ms;
     --motion-state: 0ms;
+    --motion-menu: 0ms;
+    --motion-menu-exit: 0ms;
+    --motion-dialog: 0ms;
+    --motion-dialog-exit: 0ms;
+    --motion-toast: 0ms;
+    --motion-toast-exit: 0ms;
+    --motion-panel: 0ms;
+    --motion-collapse: 0ms;
     --motion-drag: 0ms;
     --slide: 0px;
   }

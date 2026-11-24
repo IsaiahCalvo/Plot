@@ -135,3 +135,22 @@
 body:has(> .tb-expand) [data-scroll-rails] {
   visibility: hidden;
 }
+
+/* The big copy is where he types: a blank line keeps its own room there (on
+   the Sheet it takes none, so nothing moves on double-click) and says in gray
+   what goes in it. Without this, a blank Site sat under a blank Address and
+   could not be clicked (KAL-798). The gray never prints. */
+.title-strip.tb-float-strip.is-editing [data-field]:empty:not(td) {
+  margin-block-end: 0;
+}
+
+.tb-float-strip.is-editing [data-field]:empty:not(td, [data-tb-readonly])::before {
+  color: var(--ink-faint);
+  pointer-events: none;
+}
+
+.tb-float-strip.is-editing [data-field="systemsDescription"]:empty::before { content: "Systems description"; }
+.tb-float-strip.is-editing [data-field="projectName"]:empty::before { content: "Project name"; }
+.tb-float-strip.is-editing [data-field="site"]:empty::before { content: "Site"; }
+.tb-float-strip.is-editing [data-field="address"]:empty::before { content: "Address"; }
+.tb-float-strip.is-editing [data-field="drawingTitle"]:empty::before { content: "Drawing title"; }

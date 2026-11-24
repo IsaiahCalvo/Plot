@@ -181,3 +181,25 @@ export function storageSchedule(host: SetScheduleHost): SetTable {
   const left = unknown > 0 ? `${count} (${unknown} with no data rate)` : String(count);
   return { ...table, total: [left, "", "", "", "", "", "", "", `${fixed(mbpsTotal, 1)} Mbps`, recorded > 0 ? `${fixed(gbTotal / 1000, 2)} TB` : "On camera"] };
 }
+
+/** The recorder storage the Storage and Bandwidth table totals, in decimal GB: the cameras that record on a recorder. */
+export function recordedGb(host: SetScheduleHost): number {
+  let gb = 0;
+  for (const device of storageDevices(host)) {
+    const setting = recordingOf(host, device)!;
+    if (setting.kbps === null || setting.onCamera) continue;
+    gb += ((setting.kbps / 1000) * (setting.motion / 100) * setting.days * SECONDS_A_DAY) / 8 / 1000;
+  }
+  return gb;
+}
+
+/**
+ * What a recorder holds, in TB, read from its own words: the usable figure when it gives one ("48 TB raw (32 TB usable,
+ * RAID 5)"), else its drive size ("NVR-SFL-1-20TB-V8", one 20 TB drive). Null when nothing says (a recorder with no model).
+ */
+export function recorderTb(text: string): number | null {
+  const usable = /(\d+(?:\.\d+)?)\s*TB\s*usable/i.exec(text);
+  if (usable) return Number(usable[1]);
+  const size = /(\d+(?:\.\d+)?)\s*TB\b/i.exec(text);
+  return size ? Number(size[1]) : null;
+}

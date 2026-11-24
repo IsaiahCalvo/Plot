@@ -171,7 +171,7 @@ describe("the cover's site picture box", () => {
     const at = await slotPoint(page);
     await page.mouse.dblclick(at.x, at.y);
     await (await chooserNow()).setFiles(notPicture);
-    await page.waitForFunction(() => document.body.innerText.includes("That file is not a PNG or JPEG picture"));
+    await page.waitForFunction(() => document.body.innerText.includes("Pick a PNG, JPEG or PDF file"));
     expect(await page.locator(".fs-slot").count()).toBe(1);
   }, 60_000);
 

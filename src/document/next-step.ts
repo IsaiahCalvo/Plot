@@ -76,7 +76,9 @@ export function nextStep(host: NextStepHost): NextStep | null {
     return { kind: "scale", label: "Set the scale", why: "Click two points and type the real length between them.", sheetId: unscaled.id };
   }
   if (host.deviceCount === 0) {
-    return { kind: "devices", label: "Place Blocks", why: "Pick one in Blocks on the left, then click the plan." };
+    // Named and opened on its plan: on the Cover the card said "click the plan" with no plan to click (KAL-798).
+    const plan = plans.find((sheet) => sheet.viewport.underlay) ?? plans[0]!;
+    return { kind: "devices", label: "Place Blocks", why: "Pick one in Blocks on the left, then click the plan.", sheetId: plan.id };
   }
   // A door job from blank (2026-11-09): ten "Door" Blocks bring no Typical, so no parts, cable or detail, and the
   // card went on to Issue, which said "7 facts missing" in one folded line.

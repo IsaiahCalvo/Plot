@@ -6,6 +6,7 @@ import { isRiserSheet } from "./riser/riser-sheets.ts";
 import { isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
 import { isPhotoSheet } from "./photo-page/photo-sheets.ts";
 import { isSetScheduleSheet, setScheduleKindOfSheet, setScheduleRiders } from "./set-schedules/sheets.ts";
+import { generalNoteTexts } from "./general-notes.ts";
 
 /** Sheets Plot lays out itself: the Patching Schedule's, the set schedules' and the Typicals' detail Sheets. */
 function isGeneratedSheet(sheet: Sheet): boolean {
@@ -56,6 +57,8 @@ function sectionOf(host: SheetHost, sheetId: string): SectionLike {
   return section;
 }
 
+const STOCK_NOTES = new Set(generalNoteTexts());
+
 /** What goes with a Sheet if he deletes it: the dialog says so before he agrees. */
 export function sheetDeleteFacts(host: Pick<SheetHost, "sections" | "devices">, sheetId: string): {
   devices: number; shapes: number; notes: number; markers: number; views: number; patching: number;
@@ -67,7 +70,9 @@ export function sheetDeleteFacts(host: Pick<SheetHost, "sections" | "devices">, 
   return {
     devices: host.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId).length,
     shapes: sheet?.shapes.length ?? 0,
-    notes: sheet?.notes?.notes.length ?? 0,
+    // The three stock general notes every plan starts with are not his work, so
+    // a blank Page never says "Its 3 keynotes go with it" (KAL-798).
+    notes: (sheet?.notes?.notes ?? []).filter((note) => note.text.trim() !== "" && !STOCK_NOTES.has(note.text)).length,
     markers: sheet?.markers.length ?? 0,
     views: sheet?.views.length ?? 0,
     patching,

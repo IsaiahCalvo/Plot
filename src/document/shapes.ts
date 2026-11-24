@@ -3,7 +3,7 @@ import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cloudOutline } from "./cloud.ts";
 import { cleanLetters } from "./letter-line.ts";
 import { cleanByLayer, type ByLayer } from "./layer-style.ts";
-import { parseTextSize, TEXT_SIZE_MAX_PT } from "./text-size.ts";
+import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT } from "./text-size.ts";
 import { fitTextGeom, shapeTextHeightIn, textHugsWords, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, isUnknownDimension, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
@@ -1056,6 +1056,13 @@ export function scaleShapeAbout(shape: Shape, ratio: number, origin: Point): Sha
     }),
     (length) => length * ratio,
   );
+  // AutoCAD's SCALE grows the words with their box: Scale 2 on a Text box left 6.3 pt words in a box
+  // twice the size (real-user audit, Nov 17).
+  if (geom.kind === "text" || geom.kind === "callout") {
+    const most = geom.kind === "text" && geom.face ? 144 : TEXT_SIZE_MAX_PT;
+    const sizePt = Math.min(most, Math.max(TEXT_SIZE_MIN_PT, (geom.sizePt ?? SHAPE_TEXT_PT) * ratio));
+    return { ...shape, geom: { ...geom, sizePt: Math.round(sizePt * 100) / 100 } };
+  }
   return { ...shape, geom };
 }
 

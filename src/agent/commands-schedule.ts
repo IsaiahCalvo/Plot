@@ -14,7 +14,8 @@ import { arg, ArgsError, bool, flag, flags, need, type Args } from "./args.ts";
 import { licenseLines } from "../document/set-schedules/bom-licenses.ts";
 import { bomDevices } from "../document/set-schedules/bom.ts";
 import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
-import { printColumnsOf, type TableView } from "../document/schedule-placement.ts";
+import { printColumnsOf, sortedByView, type TableView } from "../document/schedule-placement.ts";
+import { isCustomKind } from "../document/tables/custom.ts";
 import { findSheetRef } from "./refs.ts";
 import { isCustomTableKind } from "../document/schedule.ts";
 import { customIdOf, customKind, customTableOf, customTablesOf } from "../document/tables/custom.ts";
@@ -109,7 +110,9 @@ export function scheduleShow(document: PlotDocument, name: ScheduleName) {
       schedule: name,
       title: titleOf(name),
       columns: headers,
-      rows: data.rows.map((row) => ({ ...(row.group ? { group: row.group } : {}), devices: row.refs.map((id) => tags.get(id) ?? id), cells: Object.fromEntries(headers.map((header, index) => [header, row.cells[index] ?? ""])) })),
+      // The rows in the sort the printed page and the Excel file use (blind test 2, job 04 bug 6: schedule show listed a
+      // re-added C-1-09 last after schedule columns --sort). A custom table keeps its rows by number, as its Excel does.
+      rows: (isCustomKind(tableIdOf(name)!) ? data.rows : sortedByView(data.rows, data.columns.map((column) => column.key), document.tableViews?.[tableIdOf(name)!])).map((row) => ({ ...(row.group ? { group: row.group } : {}), devices: row.refs.map((id) => tags.get(id) ?? id), cells: Object.fromEntries(headers.map((header, index) => [header, row.cells[index] ?? ""])) })),
     };
   }
   const table = setScheduleOf(document, kind);
@@ -123,7 +126,7 @@ export function scheduleShow(document: PlotDocument, name: ScheduleName) {
     columns: headers,
     groups: table.groups.map((group) => ({
       heading: group.heading,
-      rows: group.rows.map((row) => ({ devices: row.deviceIds.map((id) => tags.get(id) ?? id), cells: Object.fromEntries(headers.map((header, index) => [header, row.cells[index] ?? ""])) })),
+      rows: sortedByView(group.rows, table.columns.map((column) => column.key), document.tableViews?.[kind]).map((row) => ({ devices: row.deviceIds.map((id) => tags.get(id) ?? id), cells: Object.fromEntries(headers.map((header, index) => [header, row.cells[index] ?? ""])) })),
     })),
     ...(table.total ? { total: table.total } : {}),
     rows: rowCount(table),

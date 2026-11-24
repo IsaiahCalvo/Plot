@@ -6,6 +6,7 @@ import { deskFades, deviceFade, fadeCss, fadeOf } from "../document/layer-fade.t
 import { allSheets } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { figureSvg } from "./figures.ts";
+import { figureCasingSvg } from "./figure-casing.ts";
 import { drawnSymbol } from "../document/plan-symbols.ts";
 import { tileWords } from "./stencil.ts";
 import { sheetBubbleIn, sheetBubbleWordPt, tagSizePt, taggedDevices } from "../document/print-devices.ts";
@@ -78,7 +79,7 @@ function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn, tag
   return { html: `<span class="device-label is-bubble" aria-hidden="true" data-bubble-px="${drawn.px}" style="width:${drawn.px}px;height:${drawn.px}px">${drawn.svg}</span>`, key };
 }
 
-function markBody(device: Placed, block: Block | undefined, pxPerIn: number, document: PlotDocument, bubble: BubbleOn, tagged = true, stack = ""): Body {
+function markBody(device: Placed, block: Block | undefined, pxPerIn: number, document: PlotDocument, bubble: BubbleOn, tagged = true, stack = "", cased = false): Body {
   const label = labelHtml(device, document, bubble, tagged);
   // The symbol its Typical picks, in the job's set, turned by its Rotation or camera heading (plan-symbols.ts).
   const drawn = block ? drawnSymbol(document, device) : null;
@@ -86,16 +87,19 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   // Layer opacity (layer-fade.ts): the whole mark at its Layers' fade, its tag at the Tags Layer's too.
   const fade = deviceFade(deskFades(), device);
   const tagOwn = fadeOf(deskFades(), LAYER_TAGS);
-  const key = `${fade}|${tagOwn}|${label.key}|${drawn ? `${drawn.style}|${drawn.key}` : ""}${turn ? `|r${turn}` : ""}${statusKey(device, pxPerIn)}${spotKey(device, pxPerIn)}${spotMarkKey(device)}${stack ? `|stack:${stack}` : ""}`;
+  const key = `${fade}|${tagOwn}|${label.key}|${drawn ? `${drawn.style}|${drawn.key}` : ""}${turn ? `|r${turn}` : ""}${statusKey(device, pxPerIn)}${spotKey(device, pxPerIn)}${spotMarkKey(device)}${stack ? `|stack:${stack}` : ""}${cased ? "|cased" : ""}`;
   const hit = cachedBody(device, block, pxPerIn, key);
   if (hit) {
     return hit;
   }
   const width = device.placement.widthIn * pxPerIn;
   const height = device.placement.heightIn * pxPerIn;
+  const turnStyle = turn ? `style="transform:rotate(${turn}deg)"` : "";
+  // Over a Color or Photo Underlay the glyph sits on its white casing (figure-casing.ts).
+  const casing = drawn && cased ? figureCasingSvg(drawn.key, drawn.style, turn, device.placement.widthIn, device.placement.heightIn, DEVICE_PLATE_PAD_IN, turnStyle) : "";
   const body: Body = {
     attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block, block ? tileWords(document, block).name : undefined))}"${statusAttr(device)}`,
-    inner: `${drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : ""}${label.html}${spotMarksHtml(device, pxPerIn)}${spotMarkHtml(device)}${device.status ? statusMarksHtml(device, pxPerIn, drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : "") : ""}${stack ? `<span class="device-stack-label" aria-hidden="true" style="font-size:${(stackLabelPt(tagSizePt(document.tagSizePt)) / 72) * pxPerIn}px">${escapeAttr(stack)}</span>` : ""}`,
+    inner: `${casing}${drawn ? figureSvg(drawn.key, turnStyle, drawn.style, turn) : ""}${label.html}${spotMarksHtml(device, pxPerIn)}${spotMarkHtml(device)}${device.status ? statusMarksHtml(device, pxPerIn, drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : "") : ""}${stack ? `<span class="device-stack-label" aria-hidden="true" style="font-size:${(stackLabelPt(tagSizePt(document.tagSizePt)) / 72) * pxPerIn}px">${escapeAttr(stack)}</span>` : ""}`,
     size: `--w:${width}px;--h:${height}px${fadeCss(fade)}${tagOwn < 1 ? `;--tag-fade:${tagOwn}` : ""}`,
   };
   const p = device.placement;
@@ -142,19 +146,19 @@ export function renderDeviceLayerHtml(input: {
   const stacks = headEndStacks(input.document, shown).filter((stack) => ![stack.lead, ...stack.rest].some((device) => selected.has(device.id)));
   const folded = new Set(stacks.flatMap((stack) => stack.rest.map((device) => device.id)));
   const stackOf = new Map(stacks.map((stack) => [stack.lead.id, stack.label]));
+  // Over a Color or Photo Underlay each Device sits on a white casing (print-devices.ts).
+  const cased = Boolean(sheet && planNeedsCasing(sheet));
   const marks: MarkPart[] = shown
     .filter((device) => !folded.has(device.id))
     .map((device) => ({
       id: device.id,
-      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document, bubble, tagged.has(device), tagsOff ? "" : stackOf.get(device.id) ?? ""),
+      body: markBody(device, blocks.get(device.blockId), input.pxPerIn, input.document, bubble, tagged.has(device), tagsOff ? "" : stackOf.get(device.id) ?? "", cased),
       left: device.placement.xIn * input.pxPerIn,
       top: device.placement.yIn * input.pxPerIn,
       chosen: selected.has(device.id),
     }));
-  // Over a Color Underlay each Device sits on a white plate (print-devices.ts).
-  const cased = Boolean(sheet && planNeedsCasing(sheet));
   const className = `device-layer${cased ? " is-cased" : ""}`;
-  const style = cased ? `--plate-pad:${DEVICE_PLATE_PAD_IN * input.pxPerIn}px` : "";
+  const style = "";
   if (!input.still) lastLayer = { className, style, marks };
   // The layer's HTML still names every mark's position and pick, so the slot
   // compare in main.ts sees a move or a pick as a change.

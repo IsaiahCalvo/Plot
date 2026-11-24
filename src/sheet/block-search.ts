@@ -56,6 +56,23 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
   lock: "electronic lock electric strike maglock magnetic mortise electrified trim latch retraction el es em",
 };
 
+/**
+ * Blocks that share the equipment box answer to their own job's words, not
+ * every box's: "wireless" found amplifiers through the radio bridge's words
+ * (real-user audit, Nov 17). Keyed by tag prefix.
+ */
+const EQUIPMENT_WORDS: Readonly<Record<string, string>> = {
+  AMP: "equipment amplifier amp paging head end rack",
+  PA: "equipment paging adapter pa interface head end",
+  PTP: "equipment radio bridge ptp point to point wireless link",
+  WR: "equipment lens receiver rf wireless radio",
+  SPC: "equipment lens solar panel charger power",
+  ANT: "equipment lens antenna wireless radio",
+  GW: "equipment wireless lock gateway",
+  CB: "equipment clock converter box",
+  SOL: "equipment solar power",
+};
+
 export type SearchHit =
   | { readonly kind: "block"; readonly id: string; readonly name: string; readonly detail: string; readonly score: number }
   | { readonly kind: "symbol"; readonly id: string; readonly name: string; readonly detail: string; readonly score: number };
@@ -82,7 +99,8 @@ function tileName(document: PlotDocument, block: Block): { name: string; series:
 export function blockHaystack(document: PlotDocument, block: Block, shownName: string): string {
   const words = tileName(document, block);
   const category = categoryOfBlock(document.stencil, block)?.name ?? "";
-  return [block.name, shownName, words.series, category, FIGURE_WORDS[block.figure] ?? ""].join(" ").toLowerCase();
+  const trade = block.figure === "equipment" ? (EQUIPMENT_WORDS[words.series.toUpperCase()] ?? FIGURE_WORDS.equipment) : (FIGURE_WORDS[block.figure] ?? "");
+  return [block.name, shownName, words.series, category, trade].join(" ").toLowerCase();
 }
 
 /**

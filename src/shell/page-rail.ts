@@ -45,7 +45,9 @@ function scaleRow(document: PlotDocument, sheet: Sheet): string {
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 16)}</button>`
     : "";
   // With nothing to calibrate, Scale reads as plain words, not a half-box field (UI audit 3).
-  const words = stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", scaleHint(sheet));
+  // `data-scale-live`: a wheel zoom in Viewport mode writes the scale it will print at here as it
+  // goes (status-strip.ts), as the bottom bar does; the panel said the old scale (real-user audit, Nov 17).
+  const words = stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", scaleHint(sheet), "data-scale-live");
   return row("Scale", calibrate ? `<div class="pp-joined">${words}${calibrate}</div>` : words);
 }
 
@@ -301,8 +303,10 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const offPlan = step.kind === "spot" ? closetSteps(document, sheets).closetOffPlanId : undefined;
   const panelBlock = step.kind === "panel" ? document.stencil.blocks.find((block) => block.figure === "acp") : step.kind === "amp" ? document.stencil.blocks.find((block) => block.id === "block-amp") : step.kind === "master" ? document.stencil.blocks.find((block) => block.id === "block-mc") : step.kind === "lens" ? document.stencil.blocks.find((block) => block.id === paging.lensHeadBlock) : undefined;
   const forward = panelBlock ? `.tile[data-block-id="${ppKit.esc(panelBlock.id)}"][aria-pressed="false"]` : offPlan ? `[data-left-panel="closets"][aria-pressed="false"], [data-cl-spot="${ppKit.esc(offPlan)}"]` : NEXT_STEP_TARGET[step.kind];
-  const press = step.kind === "address" ? `data-next-title-field="address" data-sheet-id="${ppKit.esc(sheet.id)}"` : `data-forward='${forward}'`;
-  return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">${ppKit.esc(step.word ?? "Next")}</span><button type="button" class="pp-next-btn" ${press} ${off}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+  // On another Page the card's step is a way there: "Place Blocks on B01" from the Cover opens B01 (KAL-798).
+  const press = where ? `data-next-go="${ppKit.esc(where.id)}"` : step.kind === "address" ? `data-next-title-field="address" data-sheet-id="${ppKit.esc(sheet.id)}"` : `data-forward='${forward}'`;
+  const pressOff = where ? "" : off;
+  return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">${ppKit.esc(step.word ?? "Next")}</span><button type="button" class="pp-next-btn" ${press} ${pressOff}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
 }
 
 export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {

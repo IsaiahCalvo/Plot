@@ -1,4 +1,5 @@
 import { mkdirSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { LABOR_RATES_FILE } from "../document/labor/rates.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
@@ -237,6 +238,31 @@ export function plotLocalApi(): Plugin {
           if (req.method === "GET" && url === "/api/vendor-art") {
             // Makers' stencil art from the repo's vendor-art/ folder (or PLOT_VENDOR_ART); empty when there is none.
             sendJson(res, 200, { dir: vendorArtDir(), ...readVendorArt() });
+            return;
+          }
+
+          // Plot Nightly's company labor rates (labor/job.ts): a file beside the job folders, read and saved whole.
+          if (req.method === "GET" && url === "/api/labor-rates") {
+            const file = path.join(root, LABOR_RATES_FILE);
+            let rates: unknown = {};
+            try {
+              rates = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+            } catch {
+              sendJson(res, 400, { error: `${LABOR_RATES_FILE} is not JSON Plot can read` });
+              return;
+            }
+            sendJson(res, 200, { rates });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/labor-rates") {
+            const body = await readJson(req);
+            const rates = isRecord(body) && isRecord(body.rates) ? body.rates : {};
+            const file = path.join(root, LABOR_RATES_FILE);
+            const temp = `${file}.${process.pid}.tmp`;
+            writeFileSync(temp, `${JSON.stringify(rates, null, 2)}\n`);
+            renameSync(temp, file);
+            sendJson(res, 200, { rates });
             return;
           }
 

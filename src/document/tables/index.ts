@@ -13,6 +13,7 @@ import { MODEL_SET_KINDS, setTableSpec, type ModelSetKind } from "./set.ts";
 import { tableLines, type TableData, type TableId, type TableSpec } from "./spec.ts";
 import { excelViewOf } from "../schedule-placement.ts";
 import { customSpec, customTablesOf, isCustomKind, customKind } from "./custom.ts";
+import { laborSpec } from "../labor/table.ts";
 
 export * from "./spec.ts";
 export { MODEL_SET_KINDS, type ModelSetKind } from "./set.ts";
@@ -37,6 +38,7 @@ const BY_ID = new Map<TableId, TableSpec>(TABLE_SPECS.map((spec) => [spec.id, sp
 
 export function tableSpec(id: TableId): TableSpec {
   if (isCustomKind(id)) return customSpec(id);
+  if (id === "labor") return laborSpec;
   return BY_ID.get(id)!;
 }
 
@@ -58,6 +60,8 @@ export function tableData(document: PlotDocument, id: TableId): TableData {
     byId = new Map();
     cache.set(document, byId);
   }
+  // The Labor table also reads the company's rates, which change apart from the job: read fresh each time.
+  if (id === "labor") return laborSpec.data(document);
   const hit = byId.get(id);
   if (hit) return hit;
   const data = tableSpec(id).data(document);

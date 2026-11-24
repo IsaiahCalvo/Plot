@@ -1,3 +1,4 @@
+import { boxLabel } from "./box-label.ts";
 import { TEXT, WEIGHT, pt, textWidth, wrap, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { PLUG, cableTick, dashedBox, labelBox, labelBoxHeight } from "./symbols.ts";
@@ -148,7 +149,7 @@ function drawEnclosures(spec: TypicalSpec, laid: Stage[], sides: { id: string; b
     const w = Math.max(x1 - x0, pt(225));
     const box = { x: Math.min(x0, -w / 2), y: top, w: Math.max(w, x1 - Math.min(x0, -w / 2)), h: bottom - top };
     pen.prims.push(dashedBox(box.x, box.y, box.w, box.h));
-    pen.prims.push({ t: "text", x: box.x - pt(3), y: box.y + box.h - pt(3.9), s: e.label, size: TEXT.body, rot: -90, tag: "jbLabel" });
+    pen.prims.push({ t: "text", x: box.x - pt(3), y: box.y + box.h - pt(3.9), s: boxLabel(e), size: TEXT.body, rot: -90, tag: "jbLabel" });
     firstBox ??= box;
   }
   return firstBox;

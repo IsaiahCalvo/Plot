@@ -386,9 +386,9 @@ export const SHAPE_COMMANDS: Command[] = [
   },
   {
     name: "shape text",
-    usage: 'plot shape text <job> <sheet> (--at x,y | --center x,y) --text "ROOM 104" [--size 9.82 | --size 6pt] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana (prints as DejaVu Sans)] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
+    usage: 'plot shape text <job> <sheet> (--at x,y | --center x,y) --text "ROOM 104" [--size 9.82 | --size 6pt] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana (prints as DejaVu Sans)] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--size 12 | --size 6pt] [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
     summary:
-      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width, and a name of several lines is centered line by line; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17, or with pt after it in printed points on 11x17: --size 6pt), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
+      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width, and a name of several lines is centered line by line; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17, or with pt after it in printed points on 11x17: --size 6pt), or with --ids change Text already there (--size too). The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
     run: (ctx, args) => {
       const ids = words(args, "ids", "shape ids, comma separated");
       const color = words(args, "color", "a hex code like 000000");
@@ -406,7 +406,9 @@ export const SHAPE_COMMANDS: Command[] = [
       const hasFace = Boolean(look.rotDeg) || look.family !== undefined || look.italic === true;
       const stroke = color === undefined ? undefined : { color: color.startsWith("#") ? color : `#${color}` };
       if (ids !== undefined) {
-        if (!hasLook && !stroke) throw new ArgsError("Say what to change: --bold, --regular, --rotate, --font, --italic, --upright or --color.");
+        // An existing Text's size changes in place (Beaufort, blind test 2 job 01: --size was refused, so the words were typed again).
+        const resize = textSizeArg(args);
+        if (!hasLook && !stroke && resize === undefined) throw new ArgsError("Say what to change: --size, --bold, --regular, --rotate, --font, --italic, --upright or --color.");
         const steps = (doc: PlotDocument): PlotAction[] =>
           findShapes(doc, ids).flatMap(({ sheet, ids: list }) => {
             for (const id of list) {
@@ -414,6 +416,7 @@ export const SHAPE_COMMANDS: Command[] = [
               if (kind !== "text" && kind !== "callout") throw new ArgsError(`${id} is a ${kind}, not Text.`);
             }
             return [
+              ...(resize !== undefined ? [{ type: "setTextSize" as const, sheetId: sheet.id, shapeIds: list, sizePt: resize }] : []),
               ...(hasLook ? [{ type: "setTextLook" as const, sheetId: sheet.id, shapeIds: list, look }] : []),
               ...(stroke ? [{ type: "setShapeStyle" as const, sheetId: sheet.id, shapeIds: list, style: { stroke } }] : []),
             ];

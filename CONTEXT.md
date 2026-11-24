@@ -168,3 +168,8 @@ _Avoid_: passwords, licenses, BACnet, servers, Github as a column name (that is 
 _Avoid_: export (that is not a second format), mixed page sizes, letter paper.
 
 _Avoid_: drawing (too vague), pin (that is Walkthru's Node), takeoff (that is measuring), element (say Block), type (say Category), folder (say Category), figure for a line or circle (that is an Annotation), legend (say Key).
+
+**Nightly**: Plot with the features built for Eastern DataComm that are still being tried, such as the Labor estimate. Off for everyone until turned on: `?nightly=1` in the desk, `PLOT_NIGHTLY=1` or `--nightly` on the command line. Off, no Nightly feature or word shows. See `docs/suite/plot-nightly.md`.
+
+**Labor**: a Nightly table of the hours and dollars a job takes, counted at EDC's own calculator rates (Access Control, Intercom, Verkada, i-PRO, Nyquist, LENS). The job picks its calculators and may change a rate for itself; the company table (`plot-labor-rates.json` in the jobs root) holds the rates later jobs start from. Labor never prints on a Sheet.
+_Avoid_: estimate (alone), quote.

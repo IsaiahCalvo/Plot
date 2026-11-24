@@ -97,8 +97,10 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
  * is what prints once he leaves; Display Locked, a zoom or pan moves the whole
  * Sheet and the print stays put (Isaiah, 2026-11-13).
  */
-const UNLOCKED_LINE = "Zoom and pan set what prints, as in AutoCAD. Lock the view to keep it.";
-const LOCKED_LINE = "View locked: zoom and pan move the Page, not the plan. Unlock to change what prints.";
+// The two lines are near one length, and the button keeps one width, so Lock and Unlock don't
+// resize the tab card or move the button under the pointer (real-user audit, Nov 17).
+const UNLOCKED_LINE = "Zoom and pan set what prints. Lock the view to keep it.";
+const LOCKED_LINE = "View locked: zoom and pan move the Page, not the plan.";
 
 /** The Sheet on the desk's view lock, or null where the Viewport's view never changes what prints. */
 let viewLock: () => { readonly sheetId: string; readonly locked: boolean } | null = () => null;

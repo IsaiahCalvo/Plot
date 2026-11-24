@@ -85,7 +85,7 @@ function linkFieldsHtml(document: PlotDocument, device: Device): string {
   const selected = !override ? "default" : device.typical!.kind === "ref" ? device.typical!.typicalId : device.typical!.kind;
   const block = document.stencil.blocks.find((item) => item.id === device.blockId);
   const fromBlock = typicalSlotText(defaultTypicalSlot(block?.defaultTypicalId, document.typicals), document.typicals);
-  const options = typicalOptions(document, selected, `Same as the Block${fromBlock ? `: ${fromBlock}` : " (none)"}`)
+  const options = typicalOptions(document, selected, (fromBlock ? `${fromBlock} (Block's)` : "Same as the Block (none)"))
     .map((option) => `<option value="${esc(option.value)}" ${option.on ? "selected" : ""}>${esc(option.label)}</option>`)
     .join("");
   const cable = cableSpecText(device.cable, document.cableTypes);

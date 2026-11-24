@@ -73,6 +73,29 @@ const NQ_WALL: PartSpec = {
   within: "SBOX",
 };
 
+/**
+ * Bogen NQ-S1810WBC, the Nyquist IP wall baffle speaker with an LED clock, message display and flasher. Bogen's spec
+ * sheet (2024-08): "PoE Class 3 - IEEE 802.3af compliant", 10/100 Ethernet, 10 W speaker, 11.9 W x 13.8 H x 4.8 D in,
+ * flush or surface mount in its own steel back box. EDC sells 211 of them on Eastern Regional HS (blind test set 2,
+ * job 05: System Surveyor parts list and the Nyquist calculator, "NQ-NQ-S1810WBC ... VoIP Wall Baffle Combo Speaker
+ * with LED Display"). Its art is the `bogen/nq-s1810wbc` stencil.
+ */
+export const NQ_WALL_CLOCK: PartSpec = {
+  id: "SPK",
+  kind: "speaker",
+  label: "IP Speaker with Clock",
+  keyText: "Bogen, Nyquist IP Wall Baffle Speaker with LED Clock and Flasher, NQ-S1810WBC",
+  productId: "Bogen NQ-S1810WBC",
+  size: { w: 11.9, h: 13.8, d: 4.8 },
+  mount: { heightIn: 96, ref: "floor" },
+  slot: "wall",
+  face: "both",
+  dimension: true,
+  poe: { class: 3, watts: 12.95 },
+  terminals: [RJ45],
+  within: "BOX",
+};
+
 const CALL_SWITCH: PartSpec = {
   id: "CS",
   kind: "callSwitch",
