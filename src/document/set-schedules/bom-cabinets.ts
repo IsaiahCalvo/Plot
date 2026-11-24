@@ -30,7 +30,7 @@ const PER_AMP_CABINET = 2;
 type Host = { readonly devices: readonly Device[] };
 
 /** How many V18 cabinets the job need not buy. */
-export function sharedAmpCabinets(host: Host, devices: readonly Device[], typicalOf: (device: Device) => Typical | null, ampUnused: (device: Device) => boolean = () => false): number {
+export function sharedAmpCabinets(host: Host, devices: readonly Device[], typicalOf: (device: Device) => Typical | null, ampUnused: (device: Device) => boolean = () => false, ownersRack: (device: Device) => boolean = () => false): number {
   const code = (device: Device): string => {
     const typical = typicalOf(device);
     return typical ? libraryCodeOf(typical) : "";
@@ -43,7 +43,8 @@ export function sharedAmpCabinets(host: Host, devices: readonly Device[], typica
     const which = code(device);
     if (which !== "V17" && which !== "V18") continue;
     // In the existing rack: it buys no cabinet, so it shares none (Rumson, hub job 145 gap 1).
-    if (inExistingRack(typicalOf(device))) continue;
+    // So does one in a closet whose rack is the owner's (blind test set 2, job 05; paging-owner-gear.ts).
+    if (inExistingRack(typicalOf(device)) || ownersRack(device)) continue;
     const closet = closetOf(device) ?? "";
     if (which === "V17") heads.set(closet, (heads.get(closet) ?? 0) + SPARE_IN_HEAD + (ampUnused(device) ? 1 : 0));
     else if (closet) amps.set(closet, (amps.get(closet) ?? 0) + 1);

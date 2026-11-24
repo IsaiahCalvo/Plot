@@ -260,6 +260,7 @@ const LABELS: Record<string, string | null> = {
   setBlockSymbolStyle: "Change a symbol's set",
   setPrintPaper: "Change paper size",
   setBomItems: "Change an item on the Bill of Materials",
+  setLabor: "Change the labor",
   deleteBomItems: "Take items off the Bill of Materials",
   setCellNote: "Edit a note",
   useProjectSymbolSize: "Use Project symbol size",

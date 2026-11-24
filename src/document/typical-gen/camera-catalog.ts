@@ -156,6 +156,14 @@ export const CAMERAS: Record<string, Product> = {
   "WV-S4556LA": cam("i-PRO", "WV-S4556LA", "5MP Outdoor 360 degree Fisheye Camera with AI", "iproS4556", 6.06, 2.37, "fisheye", "802.3af Class 0, 12.5 W", true),
   "WV-X66700-Z3S": cam("i-PRO", "WV-X66700-Z3S", "4K 30x PTZ Camera, Salt Resistant", "vkCP63E", 6.57, 8.07, "ptz", "802.3bt Class 6, 37.8 W", true),
   "WV-X15302-Z1L": cam("i-PRO", "WV-X15302-Z1L", "2MP 10x License Plate Bullet Camera", "iproS15500", 15.87, 6.61, "bullet", "802.3at Class 4, 24.8 W (or 12 VDC)", true),
+  // Drinq Linq (blind test 2, job 04 gap 3): the U line EDC's i-PRO calculator buys, from i-PRO's own data sheets (read
+  // 2026-11-23). U2140LA: 4MP indoor dome, 3.2 mm, 100 deg (16:9), Ø109 x 62 mm, 802.3af Class 2, 5.3 W (WV-U2140LA US
+  // spec, Nov 2022). U25501-F3L: 5MP outdoor IR dome, 3.2 mm, 96 deg, Ø109 x 62 mm, IP66 IK10, 802.3af Class 0, 9.6 W
+  // (WV-U25501-F3L Letter R2, 2025-12). U15501-V3L: 5MP outdoor IR bullet, 3.2-10.2 mm, 102 to 28 deg, 112.5 x 112.5 x
+  // 298.5 mm, IP66 IK10, 802.3af Class 0, 9.6 W (WV-U15501-V3L A4, Oct 2025). Drawn with the nearest i-PRO art.
+  "WV-U2140LA": cam("i-PRO", "WV-U2140LA", "4MP Indoor Dome Camera", "iproS35402", 4.29, 2.44, "miniDome", "802.3af Class 2, 5.3 W"),
+  "WV-U25501-F3L": cam("i-PRO", "WV-U25501-F3L", "5MP Outdoor IR Dome Camera", "iproS35402", 4.29, 2.44, "miniDome", "802.3af Class 0, 9.6 W", true),
+  "WV-U15501-V3L": cam("i-PRO", "WV-U15501-V3L", "5MP Outdoor IR Bullet Camera, 3.2x Zoom", "iproS15500", 11.75, 4.43, "bullet", "802.3af Class 0, 9.6 W", true),
   "WV-S85702-F3L1": cam("i-PRO", "WV-S85702-F3L1", "2 x 4K Multi-Directional Camera, black", "iproS25500", 5.91, 4.13, "dualLens", "802.3at Class 4, 18.9 W", true),
   // KAL-670, Del Campo Foods (blind test 03): the S32402-F2L is the S35402-F2L's body made for indoors: 109 W x 53 H mm,
   // 2.4 mm fixed lens, 802.3af Class 0, 8.6 W, built-in microphone, IK10, 0 to +40 C (WV-S32402-F2L i-PRO US data sheet
@@ -254,6 +262,10 @@ export const MOUNTS: Record<string, Product> = {
   // OneKey Highland (hub job 133) and job 85: i-PRO's 4-screw mount bracket adapters, drawn with the QSR503's art (no size read).
   "WV-QSR506-W": mnt("i-PRO", "WV-QSR506-W", "4-Screw Mount Bracket", "iproShroudQSR503", "pendant", 11.81, 2),
   "WV-QSR501-W": mnt("i-PRO", "WV-QSR501-W", "4-Screw Mount Bracket", "iproShroudQSR503", "pendant", 11.81, 2),
+  // The U85402-V2L on a pendant (blind test 2, job 04 gap 4; WV-U85402-V2L data sheet's accessory list): its shroud
+  // bracket and the pendant bracket the drop pipe hangs from, drawn with the QSR503's art (no size read).
+  "WV-QSR507F1-W": mnt("i-PRO", "WV-QSR507F1-W", "Shroud Bracket for Dual-Sensor Camera, ANSI Female Thread", "iproShroudQSR503", "pendant", 11.81, 2),
+  "WV-QCL101-W": mnt("i-PRO", "WV-QCL101-W", "Pendant Mount Bracket", "iproShroudQSR503", "pendant", 11.81, 2),
   "WV-QCN500-W": mnt("i-PRO", "WV-QCN500-W", "Corner Mount Bracket", "iproCornerQCN", "bracket", 3, 7),
   "WV-QPL500-W": mnt("i-PRO", "WV-QPL500-W", "Pole Mount Bracket", "iproPoleQPL", "bracket", 2.6, 8),
   "WV-QEM500-W": mnt("i-PRO", "WV-QEM500-W", "Embedded Mount Bracket", "iproEmbedQEM", "recessed", 8, 3.8),

@@ -1,10 +1,15 @@
 import { frontOf } from "./document/front-matter.ts";
+import { isNightly } from "./document/nightly.ts";
+import { companyLabor, jobEstimate } from "./document/labor/table.ts";
+import { jobLaborTable } from "./document/labor/job.ts";
+import { laborFileName, laborXlsx } from "./document/labor/export.ts";
+import { loadCompanyLabor, saveCompanyLabor } from "./sheet/labor-rates-client.ts";
 import { rehomedWords } from "./document/closet-homes.ts";
 import { pointPromptActive } from "./sheet/snap-override.ts";
 import { installPlanLineSnap } from "./sheet/underlay-vector-cache.ts";
 import { duplicateGeneratedPage } from "./sheet/sheet-menu.ts";
 import "./shell/menu-keys.ts";
-import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
+import { FLOOR_HINT, floorLabel, floorPlanTitle, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
 import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
@@ -26,7 +31,7 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
-import { deskScaleLabel, liveCamFor, liveViewScaleLabel } from "./sheet/live-viewport.ts";
+import { deskScaleLabel, liveCamFor, liveViewScaleLabel, nearestStandardScale } from "./sheet/live-viewport.ts";
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
@@ -244,7 +249,7 @@ import { createWidthSteps } from "./sheet/column-width-steps.ts";
 import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from "./sheet/schedule-grid-commit.ts";
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
-import { prepareUnderlay } from "./sheet/page-picker.ts";
+import { lastPickedPageTitle, prepareUnderlay } from "./sheet/page-picker.ts";
 import { openDxfPlan } from "./sheet/dxf-plan.ts";
 import { isDwgFile, isDxfFile } from "./document/dxf-tags.ts";
 import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
@@ -1040,8 +1045,23 @@ function settleLatePages(): boolean {
   if (top === before) history.amendCurrent(settled);
   else if (top && lateDocs.has(top)) history.amendCurrent(settleDragPages(top, lateDocs.get(top)));
   if (settled === before) return false;
+  // A first Block of a kind brings its Pages (riser, details, schedule). Say which, so the set
+  // doesn't grow from 4 Pages to 11 with no word (real-user audit, Nov 17).
+  const had = new Set(pageIdsOf(before));
+  const added = pageIdsOf(settled).filter((id) => !had.has(id)).map((id) => drawingNumber(id));
   state.document = settled;
+  if (added.length > 0) {
+    pagesNews = `Added ${added.length === 1 ? `Page ${added[0]}` : `Pages ${added.slice(0, -1).join(", ")} and ${added.at(-1)}`} to the set`;
+    setStatus(pagesNews);
+  }
   return true;
+}
+
+/** The last "Added Pages …" line, so a drop's own words after its save don't hide it. */
+let pagesNews: string | null = null;
+
+function pageIdsOf(document: PlotDocument): string[] {
+  return document.sections.flatMap((section) => section.sheets.map((one) => one.id));
 }
 
 /** The late pages, then the Next card's closet steps that waited with them (page-rail.ts). True when either wants a paint. */
@@ -2420,8 +2440,9 @@ function deleteDialogHtmlNow(): string {
   return deleteTargets.length > 0 && state.document
     ? renderDeleteDialogHtml({
         name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Blocks`,
-        // A set that went out: the box leads with Leave a gap until he has chosen for this issue.
-        mode: state.document.issues?.length && !deleteModeChosen() ? "gap" : state.document.deviceDeleteMode,
+        // The box leads with Leave a gap, the choice that changes no other tag, until he has chosen
+        // (real-user audit, Nov 17: Enter renumbered); a set that went out also says why.
+        mode: !deleteModeChosen() ? "gap" : state.document.deviceDeleteMode,
         ...(state.document.issues?.length ? { issued: state.document.issues.at(-1)!.number } : {}),
         landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
       })
@@ -2818,6 +2839,11 @@ function bind(): void {
   });
   document.querySelector("[data-open-cancel]")?.addEventListener("click", () => {
     closeFileDialog();
+  });
+  // An empty Open dialog is not a dead end: it offers New Project (KAL-798).
+  document.querySelector("[data-open-create]")?.addEventListener("click", () => {
+    closeFileDialog();
+    openCreateDialog();
   });
   document.querySelector("[data-create-dialog]")?.addEventListener("click", (event) => {
     if (event.target instanceof HTMLElement && event.target.dataset.createDialog !== undefined) {
@@ -3337,6 +3363,8 @@ function bind(): void {
       },
       customDocument: () => state.document,
       onCustomEdit: (action: GridEditAction) => void commitTableActions([action]),
+      onLaborEdit: (action: GridEditAction) => void commitTableActions([action]),
+      onLaborSave: () => void saveLaborForLaterJobs(),
     };
     bindScheduleView(scheduleViewInput);
     bindScheduleDockNow = (dock) => bindScheduleView({ ...scheduleViewInput, root: dock });
@@ -3492,7 +3520,29 @@ onPlanViewLeft((sheetId, cam) => {
     saveSoon("Saved");
     const sheet = findSheet(state.document, sheetId);
     const scale = sheet ? deskScaleLabel(sheet, state.document.printPaper, false) : "";
-    setStatus(scale && scale !== "None" ? `The Viewport prints as you left it, at ${scale}` : "The Viewport prints as you left it");
+    const near = scale && scale !== "None" ? nearestStandardScale(scale) : null;
+    if (near) {
+      // An odd scale from a wheel roll: one press puts the nearest standard one back, round the same spot.
+      setStatus(`The Viewport prints as you left it, at ${scale}`, "ok", null, {
+        label: `Use ${near.label}`,
+        run: () => {
+          if (!state.document) return;
+          try {
+            // The view he left is already kept; this step scales it again round the Viewport's middle.
+            const here = findSheet(state.document, sheetId);
+            const box = here ? viewportBoxInches(here) : { w: 0, h: 0 };
+            const k = near.factor;
+            state.document = applyTracked({ document: state.document, action: { type: "setPlanView", sheetId, zoom: k, xIn: (box.w / 2) * (1 - k), yIn: (box.h / 2) * (1 - k) } });
+            saveSoon("Saved");
+            const now = findSheet(state.document, sheetId);
+            setStatus(`The Viewport prints at ${now ? deskScaleLabel(now, state.document.printPaper, false) : near.label}`);
+          } catch (error) {
+            setStatus(error instanceof Error ? error.message : "Plot can't set that scale", "error");
+          }
+          render();
+        },
+      });
+    } else setStatus(scale && scale !== "None" ? `The Viewport prints as you left it, at ${scale}` : "The Viewport prints as you left it");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't keep that view", "error");
   }
@@ -3848,6 +3898,19 @@ async function placeUnderlay(file: File): Promise<void> {
       document: state.document,
       action: { type: "placeUnderlay", sheetId: state.selectedSheetId, ...source, ...(levels ? { levels } : {}), ...(photo ? { tone: "photo" as const } : {}) },
     });
+    // Placed at a standard scale: lock the view as Set the scale does, so a
+    // wheel tick to look closer never prints 1" = 22'-5 3/8" (KAL-798).
+    const atScale = source.placeAt ? findSheet(state.document, state.selectedSheetId) : undefined;
+    if (atScale && viewCommits(atScale) && atScale.viewport.drawingScale && atScale.viewLocked !== true) {
+      state.document = applyTracked({ document: state.document, action: { type: "setViewLocked", sheetId: atScale.id, on: true }, policy: "skip" });
+    }
+    // A Page still on its default title takes the picked page's bookmark name ("Bell Oaks 2nd Fl"),
+    // so he doesn't retype what the PDF already says (real-user audit, Nov 17). A typed title stays.
+    const picked = lastPickedPageTitle();
+    const named = findSheet(state.document, state.selectedSheetId);
+    if (picked && named?.kind === "plan" && typeof named.buildingFloor === "number" && (named.titleBlock.drawingTitle || named.name) === floorPlanTitle(named.buildingFloor)) {
+      state.document = applyTracked({ document: state.document, action: { type: "editTitleBlockField", sheetId: named.id, edit: { field: "drawingTitle", value: picked } }, policy: "skip" });
+    }
     const after = findSheet(state.document, state.selectedSheetId);
     if (paper && after && (after.template.paper.widthIn !== paper.widthIn || after.template.paper.heightIn !== paper.heightIn)) {
       throw new Error("Placing an Underlay must not move the paper");
@@ -3994,6 +4057,13 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
       document: state.document,
       action: { type: "calibrateDrawingScale", sheetId: state.selectedSheetId, ...input },
     });
+    // AutoCAD's habit: set the scale, then lock the view. Without it one wheel
+    // tick inside the Viewport turned 1" = 30'-0" into 1" = 22'-5 3/8" (KAL-798).
+    // Rides in the same undo step; the Viewport strip's lock opens it again.
+    const scaled = findSheet(state.document, state.selectedSheetId);
+    if (scaled && viewCommits(scaled) && scaled.viewport.drawingScale && scaled.viewLocked !== true) {
+      state.document = applyTracked({ document: state.document, action: { type: "setViewLocked", sheetId: scaled.id, on: true }, policy: "skip" });
+    }
     const after = findSheet(state.document, state.selectedSheetId);
     if (before && after) {
       if (JSON.stringify(before.titleBlock) !== JSON.stringify(after.titleBlock)) {
@@ -4009,7 +4079,8 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
     render();
     await persistOpen("Saved Drawing Scale");
     const label = after ? after.viewport.drawingScale : null;
-    setStatus(label ? `Drawing Scale ${label} on ${drawingNumber(state.selectedSheetId ?? "")}` : "Drawing Scale set");
+    const locked = after?.viewLocked === true && before?.viewLocked !== true;
+    setStatus(label ? `Drawing Scale ${label} on ${drawingNumber(state.selectedSheetId ?? "")}${locked ? ". View locked, so zooming won't change it" : ""}` : "Drawing Scale set");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't set Drawing Scale", "error");
   }
@@ -4180,6 +4251,7 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
   }
   try {
     const before = state.document.devices.length;
+    pagesNews = null;
     state.document = applyTracked({
       document: state.document,
       action: { type: "dropDevice", sheetId: state.selectedSheetId, blockId, xIn, yIn },
@@ -4212,7 +4284,9 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     render();
     const painted = paintedState();
     const saved = await persistOpen("Saved Block");
-    setStatus(said);
+    // The save lays out the Pages a first Block brings and says so; that line stays.
+    setStatus(pagesNews ?? said);
+    pagesNews = null;
     // BUGHUNT-3, finding 8: the save changes nothing on screen when it lands
     // (same job, same file, same words), so the drop skips a second paint of
     // a 230-Device desk. A failed save, or an edit made meanwhile, still paints.
@@ -4710,6 +4784,14 @@ async function exportScheduleXlsx(): Promise<void> {
     // (owner's decision 2026-09-29), and the copy remembers it was automatic.
     const rooms = await planRoomsOf(state.document);
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    if (kind === "labor") {
+      // Plot Nightly: the labor book (Labor, By Device, Rates), as plot labor export writes it. Nothing is kept in the job.
+      const file = laborFileName(state.document.project.name);
+      downloadBytes(laborXlsx(jobEstimate(state.document), jobLaborTable(companyLabor(), state.document.labor).table), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      setStatus(`Exported ${file}`);
+      render();
+      return;
+    }
     if (isReadOnlyScheduleKind(kind)) {
       // Read off the model: the file goes out, and its white cells stay as the base the next import compares against.
       const file = tableFileName(state.document.project.name, kind);
@@ -5313,6 +5395,14 @@ function commitGridCells(kind: OpenScheduleKind, edits: readonly GridEdit[]): vo
 }
 
 /** A custom table's own step (Columns control, row menu): one undo step, said in the status line (slice 17). */
+/** Plot Nightly: the Labor card's Save for later jobs. */
+async function saveLaborForLaterJobs(): Promise<void> {
+  if (!state.document) return;
+  const reply = await saveCompanyLabor(state.document.labor);
+  setStatus(reply.message, reply.ok ? "ok" : "error");
+  render();
+}
+
 async function commitTableActions(actions: readonly GridEditAction[]): Promise<void> {
   if (!state.document || actions.length === 0) return;
   try {
@@ -8363,6 +8453,7 @@ function provideSlots(): void {
     render();
   });
   void loadToolSettings();
+  if (isNightly()) void loadCompanyLabor().then(() => render());
   showPatchingRow.provide((deviceId) => {
     void openSchedule("patching").then(() => window.requestAnimationFrame(() => linkScheduleRow(deviceId)));
   });
@@ -8814,6 +8905,10 @@ sheetHost.provide({
   },
   say: (text, tone) => {
     setStatus(text, tone === "error" ? "error" : "ok");
+    render();
+  },
+  offer: (text, label, run) => {
+    setStatus(text, "ok", null, { label, run });
     render();
   },
 });

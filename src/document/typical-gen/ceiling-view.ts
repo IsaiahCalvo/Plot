@@ -1,3 +1,4 @@
+import { boxLabel } from "./box-label.ts";
 import { TEXT, WEIGHT, pt, type Prim } from "./geometry.ts";
 import { bubble } from "./door-view.ts";
 import { keyNumbers } from "./parts.ts";
@@ -166,7 +167,7 @@ function surface(spec: TypicalSpec, ctx: CeilingContext, vx: number, slabY: numb
   if (jb) {
     const [sx, sy] = T(389.25, 90);
     const target = T(410.69, 84.65);
-    out.push(...callout([jb.label], sx, sy, -1, target), ...arrowAt(tap("boxTip"), target));
+    out.push(...callout([boxLabel(jb)], sx, sy, -1, target), ...arrowAt(tap("boxTip"), target));
   }
   if (home && ctx.homeCallout && outlet) {
     const [hx, hy] = T(486, 97.12);

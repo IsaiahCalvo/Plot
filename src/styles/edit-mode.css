@@ -362,3 +362,10 @@
 .sheet-tab-card:has(> .mode-strip) > .sheet-tab-rail > .sheet-tab-strip {
   flex: 1 1 auto;
 }
+
+/* Lock view and Unlock view keep one width, so the button never moves under the pointer. */
+#app .mode-tool[data-view-lock] span {
+  display: inline-block;
+  min-width: 9.5ch;
+  text-align: start;
+}

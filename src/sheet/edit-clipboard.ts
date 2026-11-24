@@ -207,13 +207,30 @@ export function zoomToSelection(): void {
     .map((node) => node.getBoundingClientRect())
     .filter((rect) => rect.width > 0 || rect.height > 0);
   if (rects.length === 0) return;
-  api.zoomToClientBox({
+  const box = {
     left: Math.min(...rects.map((r) => r.left)),
     top: Math.min(...rects.map((r) => r.top)),
     right: Math.max(...rects.map((r) => r.right)),
     bottom: Math.max(...rects.map((r) => r.bottom)),
-  });
+  };
+  api.zoomToClientBox(roomAround(box, d.desk.getBoundingClientRect()));
   say("Zoomed to the selection");
+}
+
+/**
+ * A box at least a quarter of the desk each way, round the same centre. One
+ * Block used to fill the screen at 3665%, and in an unlocked Viewport that is
+ * what prints (real-user audit, Nov 17); now it shows with its room around it.
+ */
+export function roomAround(
+  box: { left: number; top: number; right: number; bottom: number },
+  desk: { width: number; height: number },
+): { left: number; top: number; right: number; bottom: number } {
+  const width = Math.max(box.right - box.left, desk.width / 4, 1);
+  const height = Math.max(box.bottom - box.top, desk.height / 4, 1);
+  const cx = (box.left + box.right) / 2;
+  const cy = (box.top + box.bottom) / 2;
+  return { left: cx - width / 2, top: cy - height / 2, right: cx + width / 2, bottom: cy + height / 2 };
 }
 
 /** AutoCAD's ZOOM Previous: the view before the last one (desk.ts keeps ten per Sheet and per Viewport). */

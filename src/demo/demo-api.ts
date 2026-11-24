@@ -330,6 +330,22 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   const store = load();
   if (method === "GET" && url === "/api/jobs-root") return json(200, { jobsRoot: options.jobsRoot ?? "Demo (saved in this browser)" });
   if (method === "GET" && url === "/api/jobs") return json(200, { jobFolders: folders(store) });
+  // Plot Nightly's company labor rates, kept in this browser.
+  if (method === "GET" && url === "/api/labor-rates") {
+    try {
+      return json(200, { rates: JSON.parse(localStorage.getItem("plot.demo.labor-rates.v1") ?? "{}") as unknown });
+    } catch {
+      return json(200, { rates: {} });
+    }
+  }
+  if (method === "POST" && url === "/api/labor-rates") {
+    try {
+      localStorage.setItem("plot.demo.labor-rates.v1", JSON.stringify((await body(init)).rates ?? {}));
+    } catch {
+      return json(400, { error: "This browser keeps no storage, so Plot can't save the company rates" });
+    }
+    return json(200, { ok: true });
+  }
   if (method === "GET" && url === "/api/tool-settings") return json(200, { settings: parseToolSettings(readToolSettings()) });
   if (method === "POST" && url === "/api/tool-settings") {
     const settings = parseToolSettings((await body(init)).settings);

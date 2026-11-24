@@ -1,6 +1,6 @@
 import { findCableType, type CableType } from "./cable-types.ts";
 import type { CableItem } from "./device-links.ts";
-import type { Device } from "./device.ts";
+import { lockPowerAtDoor, type Device } from "./device.ts";
 import { findTypical, type Typical } from "./typicals.ts";
 import { exitReaderCableCodes } from "./exit-readers.ts";
 
@@ -14,8 +14,14 @@ export function endsAtTheDoor(host: { readonly typicals: readonly Typical[]; rea
   const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
   const named = (typical?.wiring?.cables ?? []).filter((cable) => cable.code.toUpperCase() === code.toUpperCase());
   // D2's relay pair runs from the intercom to the gate operator beside it (bughunt 23): it ends at the gate too.
-  return named.length > 0 && named.every((cable) => /^\s*(to\s+)?((video\s+)?intercom|(slide\s+)?gate\s+operator)\b/i.test(cable.home ?? ""));
+  // A lock powered at the door (Lock Power: at door) ends its power and trigger runs on that supply, as the Cable
+  // Schedule says (Beaufort, blind test 2 job 01 bug B2: C01 drew L4, E1 and E2 as home runs from the IDF).
+  const atDoor = lockPowerAtDoor(device);
+  return named.length > 0 && named.every((cable) => /^\s*(to\s+)?((video\s+)?intercom|(slide\s+)?gate\s+operator)\b/i.test(cable.home ?? "") || (atDoor && DOOR_SUPPLY_HOME.test(cable.home ?? "")));
 }
+
+/** A cable home on a power supply: the Cable Schedule ends it at the door when the lock is powered there (set-schedules/cable.ts). */
+const DOOR_SUPPLY_HOME = /power supply|\blps\b|power distribution/i;
 
 /** A Device's cable items, less the ones that end at its door. */
 export function homeBound(host: { readonly typicals: readonly Typical[]; readonly cableTypes: readonly CableType[] }, device: Device, items: readonly CableItem[]): CableItem[] {

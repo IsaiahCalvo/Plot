@@ -1,3 +1,4 @@
+import { boxLabel } from "./box-label.ts";
 import { WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
 import { art, artBox, boxRect, cord, hatch, surfaceWords } from "./camera-draw.ts";
 import { SLAB_H, TILE_H, VIEW_W, realSize, registerScene, viewScale, type Scene, type ViewEnv } from "./camera-view.ts";
@@ -64,7 +65,7 @@ registerScene("elevatorCab", (env: ViewEnv): Scene => {
     if (parts.jb) {
       const jb: Box = { x: u.box.x - pt(8), y: u.box.y - pt(10), w: u.box.w + pt(16), h: u.box.h + pt(10) };
       prims.push(boxRect(jb.x, jb.y, jb.w, jb.h, "roofJB"));
-      callouts.push({ lines: [parts.jb.label], target: [jb.x + jb.w, jb.y + pt(3)], side: 1, end: "arrow", what: "box" });
+      callouts.push({ lines: [boxLabel(parts.jb)], target: [jb.x + jb.w, jb.y + pt(3)], side: 1, end: "arrow", what: "box" });
       focus = union(focus, jb);
     }
   }
@@ -98,7 +99,7 @@ registerScene("elevatorCorner", (env: ViewEnv): Scene => {
     const jb: Box = { x: wallX + pt(70), y: ceilTop - pt(16), w: pt(30), h: pt(16) };
     prims.push(boxRect(jb.x, jb.y, jb.w, jb.h, "roofJB"));
     bubbles.push({ part: unit.id, at: [jb.x + jb.w / 2, jb.y + jb.h / 2] });
-    if (parts.jb) callouts.push({ lines: [parts.jb.label], target: [jb.x + jb.w / 2, jb.y], side: 1, end: "arrow", what: "box" });
+    if (parts.jb) callouts.push({ lines: [boxLabel(parts.jb)], target: [jb.x + jb.w / 2, jb.y], side: 1, end: "arrow", what: "box" });
     prims.push(cord([[jb.x, jb.y + jb.h / 2], [wallX + pt(10), ceilTop - pt(6)], [wallX + pt(4), ceilTop + SLAB_H + pt(4)]], "patchCord"));
     const pw = cableWords(env, unit.id, cam.id);
     if (pw) callouts.push({ lines: [pw], target: [wallX + pt(14), ceilTop - pt(5)], side: -1, end: "tap", what: "patch" });

@@ -77,6 +77,8 @@
 }
 
 .save-retry,
+.p-btn.is-danger,
+.dialog-actions button.is-danger,
 .te-dialog .p-btn.is-danger {
   --press-fill: var(--error-press);
 }

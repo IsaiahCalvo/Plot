@@ -56,7 +56,9 @@ export type SetCellEdit =
   /** A door's board letter or port on its panel (the Termination Schedule): a panel hand change (slice 11). */
   | { readonly kind: "panelPort"; readonly field: "board" | "port" }
   /** A loose item's own cell on the Bill of Materials (bom-items.ts). */
-  | { readonly kind: "bomItem"; readonly field: BomItemField };
+  | { readonly kind: "bomItem"; readonly field: BomItemField }
+  /** Plot Nightly's Labor table (labor/table.ts): a rate's hours or dollars each, or its crew's dollars an hour, for this job. */
+  | { readonly kind: "labor"; readonly field: "each" | "rate" };
 
 export type SetColumn = {
   readonly key: string;

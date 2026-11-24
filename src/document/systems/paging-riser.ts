@@ -5,6 +5,7 @@ import { homeClosetOf } from "../links/index.ts";
 import { fmt, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { closetSwitchWords } from "./closet-switch-name.ts";
 import { HEAD_SWITCH_MODEL, headSwitchOf } from "./paging-head-switch.ts";
+import { headSwitchSkipped, inOwnersRack, nyquistOnOwnersNetwork } from "./paging-owner-gear.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
 import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
@@ -45,7 +46,12 @@ export function pagingRiser(host: SystemHost): SystemRiser {
   const sip = !nyquist && has(/\bAlgo 83\d\d\b/i);
   const stations = host.devices.filter((d) => isPagingSpeaker(host, d) && typicalCodeOf(host, d) === "V14");
   const ipZones = zones.some((z) => z.speakers.some((s) => s.ip && !s.onLine));
-  const hasSwitch = nyquist || !!switchPart || ipZones;
+  // A head end on the owner's network buys no switch, HT813 or desk mic of its own: the IP zones, amplifiers and
+  // head end ride the closet's network, and the phone system ties in through Bogen's PBX integration (Eastern
+  // Regional HS, blind test set 2 job 05).
+  const ownNet = nyquist && heads.length > 0 && heads.every((d) => headSwitchSkipped(host as never, d));
+  const hasSwitch = (nyquist || !!switchPart || ipZones) && !ownNet;
+  const sw = ownNet ? "net" : "switch";
   const boxes: RiserBox[] = [];
   const links: RiserLink[] = [];
   for (const z of zones) {
@@ -57,7 +63,7 @@ export function pagingRiser(host: SystemHost): SystemRiser {
     const ip = speakers.length > 0 && speakers.every((s) => s.ip);
     boxes.push({ id: `z-${z.key}`, col: 0, text: `Zone ${[z.number, z.name].filter(Boolean).join(" ")}: ${speakers.length} speaker${speakers.length === 1 ? "" : "s"}${ip ? " (IP)" : `, ${fmt(z.watts)} W @ ${volts}${feed}`}` });
     if (!ip && z.pastChannels) continue;
-    const to = ip ? "switch" : z.amp ? (headIds.has(z.amp.device.id) ? "head" : `amp-${z.amp.device.id}`) : "head";
+    const to = ip ? sw : z.amp ? (headIds.has(z.amp.device.id) ? "head" : `amp-${z.amp.device.id}`) : "head";
     links.push({ from: `z-${z.key}`, to, label: ip ? "A1 (CAT6) each" : `${z.code}${z.number ? `-Z${z.number}` : `, ${z.name}`} (${z.gauge}/2)` });
   }
   // A zone an amplifier lists by name that has no new speaker on the plan runs on the school's existing 70 V wiring:
@@ -81,8 +87,10 @@ export function pagingRiser(host: SystemHost): SystemRiser {
   const headName = heads.map((d) => d.name).join(", ");
   const enclosure = headParts.find((p) => p.kind === "mountKit" && /rack|cabinet/i.test(p.productId));
   const named = [...new Set(headParts.filter((p) => NAMED_KINDS.has(p.kind) && p.kind !== "networkSwitch" && !p.byOthers).map((p) => productWords(p.productId)))];
+  const mic = !heads.some((d) => nyquistOnOwnersNetwork(host as never, d));
+  const rack = heads.length > 0 && heads.every((d) => inOwnersRack(host as never, d));
   const headText = nyquist
-    ? "Nyquist C4000: NQ-SYSCTRL, NQ-P0100 preamp, NQ-E7010 I/O, DDU250 desk mic (10U wall cabinet, UPS)"
+    ? `Nyquist C4000: NQ-SYSCTRL, NQ-P0100 preamp, NQ-E7010 I/O${mic ? ", DDU250 desk mic" : ""} (${rack ? "owner's rack" : "10U wall cabinet"}, UPS)`
     : named.length ? `${named.join(", ")}${enclosure ? ` (${productWords(enclosure.productId)})` : ""}` : "Paging head end";
   boxes.push({ id: "head", col: 1, text: headName ? `${headName}: ${headText}` : headText });
   if (hasSwitch) {
@@ -105,12 +113,12 @@ export function pagingRiser(host: SystemHost): SystemRiser {
     const where = (host as { closets?: unknown }).closets ? homeClosetOf(host as never, a)?.closet?.name : undefined;
     boxes.push({ id: `amp-${a.id}`, col: 1, text: `${a.name}${where && where !== closet?.name ? ` (${where})` : ""}: ${deviceField(a, "model") || product?.model || "NQ-A4060-G2"}${watts}` });
     // A Nyquist amplifier is on the network; any other takes the head end's line out.
-    links.push(/^NQ-/i.test(product?.model ?? "") && hasSwitch ? { from: "switch", to: `amp-${a.id}`, label: "A1" } : { from: "head", to: `amp-${a.id}`, label: "Line out" });
+    links.push(/^NQ-/i.test(product?.model ?? "") && (hasSwitch || ownNet) ? { from: sw, to: `amp-${a.id}`, label: "A1" } : { from: "head", to: `amp-${a.id}`, label: "Line out" });
   }
   if (stations.length) boxes.push({ id: "e7030", col: 1, text: `NQ-E7030 station bridges (${Math.ceil(stations.length / 24)})` });
   if (nyquist || has(/HT813/i)) {
     boxes.push({ id: "phone", col: 2, text: "Phone system (by others): page code is All Call" });
-    links.push({ from: "head", to: "phone", label: "HT813 ATA, RJ11" });
+    links.push({ from: "head", to: "phone", label: ownNet ? "Bogen PBX integration" : "HT813 ATA, RJ11" });
   } else if (sip) {
     boxes.push({ id: "phone", col: 2, text: "Phone system (by others): SIP page extension" });
     links.push({ from: "head", to: "phone", label: "SIP" });
@@ -121,7 +129,7 @@ export function pagingRiser(host: SystemHost): SystemRiser {
   }
   if (nyquist) boxes.push({ id: "bells", col: 2, text: "Bells: Nyquist schedule; clocks share the school's NTP server" });
   else if (has(/\bAlgo 8301\b/i)) boxes.push({ id: "bells", col: 2, text: "Bells: Algo 8301 schedule" });
-  if (hasSwitch || sip) {
+  if (hasSwitch || sip || ownNet) {
     // The head end's uplink lands on the closet switch, named as G02 names it; the amplifiers stay on the cabinet's switch.
     const closetSw = closetSwitchWords(host, heads.length ? heads : host.devices.filter((d) => typicalCodeOf(host, d) === "V17"));
     const net = nyquist ? "School network" : "Network";

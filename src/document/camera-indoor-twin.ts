@@ -15,6 +15,9 @@ export const INDOOR_TWINS: Readonly<Record<string, { readonly outdoorId: string;
   // KAL-738: the outdoor fisheyes draw under an exterior soffit; hung inside, they take R1's inside ceiling.
   "block-ip-s4576la": { outdoorId: "lib-camera-ip-p10", indoorCode: "P11" },
   "block-ip-s4576": { outdoorId: "lib-camera-ip-p4", indoorCode: "P12" },
+  // Blind test 2, job 04 bug 1: the S4556L fisheyes in a store's rooms take the interior recessed ceiling.
+  "block-ip-s4556": { outdoorId: "lib-camera-ip-p2", indoorCode: "P13" },
+  "block-ip-s4556la": { outdoorId: "lib-camera-ip-p7", indoorCode: "P14" },
 };
 
 /**
