@@ -369,7 +369,7 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>, photo?: Wal
  * (a lock power supply, a panel) still needs the plywood.
  */
 export function ownersRackOnly(gear: ClosetGear): boolean {
-  return gear.closet.setting.rack === "existing" && !gear.rack && gear.wall.length > 0 && gear.wall.every((g) => (g.units ?? 0) > 0 || g.kind === "ups");
+  return gear.closet?.setting?.rack === "existing" && !gear.rack && gear.wall.length > 0 && gear.wall.every((g) => (g.units ?? 0) > 0 || g.kind === "ups");
 }
 
 let memo: { key: readonly unknown[]; set: WallFieldSet } | null = null;
