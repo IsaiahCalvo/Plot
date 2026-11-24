@@ -23,6 +23,18 @@ export type RecordFields = {
 
 export function recordDefaults(document: PlotDocument, now: Date = new Date()): RecordFields {
   const issues = document.issues ?? [];
+  // A revision added by hand and not issued yet is the one this Issue sends out (A#15).
+  const waiting = issues.at(-1)?.pending ? issues.at(-1) : undefined;
+  if (waiting) {
+    return {
+      record: true,
+      revNumber: waiting.number,
+      revDate: revisionDate(now),
+      revDescription: waiting.description,
+      revBasis: waiting.basis || frontOf(document).basisLine,
+      revBy: waiting.by || issues.at(-2)?.by || "",
+    };
+  }
   const number = nextIssueNumber(document);
   return {
     record: true,

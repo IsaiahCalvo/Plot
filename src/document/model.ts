@@ -16,7 +16,7 @@ import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTrac
 import type { PolylineFill } from "./shapes.ts";
 import type { FillStyle } from "./fill-style.ts";
 import { withNewShapesFill, withShapeStyle, type ShapeStyleEdit } from "./fill-style-actions.ts";
-import { drawHatchOn } from "./hatch-fill.ts";
+import { drawHatchOn, followBoundHatches } from "./hatch-fill.ts";
 
 import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { withTextSize } from "./text-size.ts";
@@ -1313,7 +1313,10 @@ function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | 
   return updateSheet(document, sheetId, next, now);
 }
 
-function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?: Date): PlotDocument {
+function updateSheet(document: PlotDocument, sheetId: string, given: Sheet, now?: Date): PlotDocument {
+  // A hatch whose edges moved is traced again inside them (hatch-fill.ts, UI audit KAL-798 D#7).
+  const before = given.shapes.length > 0 ? findSheet(document, sheetId) : undefined;
+  const next = before && before !== given ? followBoundHatches(before, given) : given;
   // Only the Section that holds the Sheet is made anew, and none when the Sheet is as it was (a pick,
   // a note let go on the way to another Sheet): new Sections around the same Sheets read as another
   // job, and each row picked in a schedule worked all 13 schedules out again, 0.3 s a click on 498 Devices.
