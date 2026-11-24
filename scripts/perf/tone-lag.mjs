@@ -57,7 +57,7 @@ async function setTone(tone) {
   await page.waitForTimeout(2500);
   const shown = await page.evaluate(() => {
     const g = document.querySelector("[data-underlay]");
-    return g ? `${g.tagName} tone=${g.dataset.tone} baked=${g.dataset.baked ?? "-"} filter=${getComputedStyle(g).filter} ${g.width ?? ""}x${g.height ?? ""}` : "none";
+    return g ? `${g.tagName} tone=${g.dataset.tone} baked=${g.dataset.baked ?? "-"} copy=${g.previousElementSibling?.classList.contains("underlay-picture-tone") ? "yes" : "no"} filter=${getComputedStyle(g).filter} opacity=${getComputedStyle(g).opacity} ${g.width ?? ""}x${g.height ?? ""}` : "none";
   });
   return `${ok} | ${shown}`;
 }
