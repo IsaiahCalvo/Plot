@@ -37,7 +37,7 @@ import { askRemoveDuplicates, duplicateRows, duplicatesWords } from "./schedule-
 import type { CustomColumn } from "../document/tables/custom.ts";
 import { nextColumnKey } from "../document/tables/custom-actions.ts";
 import { newColumnName } from "./custom-table-ui.ts";
-import { gridMerges, guardSort, mergeMenuItems, mergesDiffer, MERGED_SORT, syncEngineMerges } from "./schedule-grid-merge.ts";
+import { gridMerges, guardSort, mergeMenuItems, mergesDiffer, MERGED_SORT, syncEngineMerges, takeMergePick } from "./schedule-grid-merge.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -276,11 +276,13 @@ function sync(state: Live, view: GridView): void {
   try {
     const sheet = state.sheet;
     syncEngineMerges(sheet, merges, same ? null : () => sheet.setData(next.cells));
-    if (selection && next.cells.length > 0) {
+    // A merge moves the engine's pick to its own corner: the block just merged is picked instead, as in Excel.
+    const back = takeMergePick() ?? selection;
+    if (back && next.cells.length > 0) {
       const last = next.cells.length - 1;
-      const [x1, y1, x2, y2] = selection;
-      state.sheet.updateSelectionFromCoords(x1, Math.min(y1, last), x2, Math.min(y2, last));
-    }
+      const [x1, y1, x2, y2] = back;
+      state.sheet.updateSelectionFromCoords(x1!, Math.min(y1!, last), x2!, Math.min(y2!, last));
+    } else if (Object.keys(merges).length > 0) sheet.resetSelection();
   } finally {
     state.syncing = false;
   }

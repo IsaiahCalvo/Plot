@@ -112,7 +112,10 @@ export function mergeMenuItems(input: {
           input.onError("The rows are back in the table's order. Pick the cells again, then merge them.");
           return;
         }
-        const go = (): void => input.send({ type: "editCustomTable", table: table.id, merges: withMerge(merges, block), what: `Merge cells in ${table.title}` });
+        const go = (): void => {
+          pickBlock(block);
+          input.send({ type: "editCustomTable", table: table.id, merges: withMerge(merges, block), what: `Merge cells in ${table.title}` });
+        };
         const lost = wordsLost(table.rows, block);
         if (lost > 0) askMerge(lost, go);
         else go();
@@ -120,9 +123,28 @@ export function mergeMenuItems(input: {
     });
   }
   if (touched.length > 0) {
-    items.push({ title: "Unmerge cells", onclick: () => input.send({ type: "editCustomTable", table: table.id, merges: withoutMergesIn(merges, pick), what: `Unmerge cells in ${table.title}` }) });
+    items.push({
+      title: "Unmerge cells",
+      onclick: () => {
+        pickBlock(block);
+        input.send({ type: "editCustomTable", table: table.id, merges: withoutMergesIn(merges, pick), what: `Unmerge cells in ${table.title}` });
+      },
+    });
   }
   return items.length > 0 ? [...items, { type: "line", title: "" }] : [];
+}
+
+/** The block a menu merge or unmerge picks once the grid paints it: the menu's click took the engine's own pick away. */
+let nextPick: [number, number, number, number] | null = null;
+
+function pickBlock(block: CellBox): void {
+  nextPick = [block.col1, block.row1, block.col2, block.row2];
+}
+
+export function takeMergePick(): [number, number, number, number] | null {
+  const pick = nextPick;
+  nextPick = null;
+  return pick;
 }
 
 /** Excel's warning before a merge drops words: only the top-left cell's words stay. Enter merges, Esc cancels. */
@@ -131,7 +153,7 @@ function askMerge(lost: number, onMerge: () => void): void {
   const wrap = window.document.createElement("div");
   wrap.className = "dialog-backdrop";
   wrap.dataset.gridMerge = "";
-  const cells = lost === 1 ? "1 other cell has words. They go" : `${lost} other cells have words. They go`;
+  const cells = `The words in ${lost === 1 ? "1 other cell go" : `${lost} other cells go`}`;
   wrap.innerHTML = `
     <form class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="grid-merge-title">
       <div class="dialog-head"><h2 id="grid-merge-title">Merging keeps only the top-left cell's words.</h2></div>
