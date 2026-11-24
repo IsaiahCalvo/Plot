@@ -3,6 +3,7 @@ import { finding, fmt, tagList, typicalOfDevice, type FindingSystem, type System
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { Equipment } from "../links/types.ts";
 import { isOwnersSwitch } from "../links/owners-switch.ts";
+import { closetNetworkBy } from "../closet-network.ts";
 
 /**
  * PoE budget per switch (paging-design.md 5f rule 10, lens-design.md 8 rule
@@ -33,6 +34,21 @@ export function poeWattsOf(host: SystemHost, device: Device): number {
   return 0;
 }
 
+/**
+ * A Verkada AC12 on the owner's network runs on the owner's switch: 802.3at PoE+, 30 W (Verkada help center, "Power I/O
+ * on the AC12"), with no injector (EDC's Ringwood, Rev A, 3-2-2026: "POE+ will be required to power the AC12 unit").
+ * On EDC's network it takes its own PoE++ injector (set-schedules/bom.ts), so the switch feeds it nothing.
+ */
+export const AC12_POE_W = 30;
+
+function ownersAc12Watts(host: SystemHost, device: Device): number {
+  if (!/^\s*(?:verkada\s+)?ac[\s-]?12\b/i.test(deviceField(device, "model"))) return 0;
+  const doc = host as SystemHost & { readonly equipment?: readonly Equipment[] };
+  const name = device.patch.switch.trim().toUpperCase();
+  const item = (doc.equipment ?? []).find((one) => one.kind === "switch" && one.name.toUpperCase() === name);
+  return item?.closetId && closetNetworkBy(doc as never, item.closetId) === "others" ? AC12_POE_W : 0;
+}
+
 /** paging for a Nyquist IP part, clock for a Sapling IP clock, else null (a camera, an intercom, a reader). */
 function poeSystemOf(host: SystemHost, device: Device): FindingSystem | null {
   const ids = [deviceField(device, "model"), ...(typicalOfDevice(host, device)?.wiring?.parts ?? []).filter((p) => p.role !== "remote").map((p) => p.productId)];
@@ -54,12 +70,13 @@ function poeSystem(host: SystemHost, list: readonly Device[]): FindingSystem {
 export function poeChecks(host: SystemHost): SystemFinding[] {
   const out: SystemFinding[] = [];
   const bySwitch = new Map<string, Device[]>();
+  const wattsOf = (d: Device): number => poeWattsOf(host, d) || ownersAc12Watts(host, d);
   for (const d of host.devices) {
     const sw = d.patch.switch.trim();
-    if (sw && poeWattsOf(host, d) > 0) bySwitch.set(sw, [...(bySwitch.get(sw) ?? []), d]);
+    if (sw && wattsOf(d) > 0) bySwitch.set(sw, [...(bySwitch.get(sw) ?? []), d]);
   }
   for (const [sw, list] of bySwitch) {
-    const watts = list.reduce((s, d) => s + poeWattsOf(host, d), 0);
+    const watts = list.reduce((s, d) => s + wattsOf(d), 0);
     const named = host.devices.find((d) => d.name.toUpperCase() === sw.toUpperCase());
     const rack = named ? null : rackSwitchWords(host, sw);
     // The owner's switch with no model: nobody knows its budget, and the head end's TL-SG1016PE is not it (blind test

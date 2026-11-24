@@ -12,7 +12,8 @@ import { homeClosetOf } from "../set-schedules/where.ts";
 import { tagBuildingOf } from "../tag-buildings.ts";
 import { systemHead } from "../closet-homes.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
-import { isIntercomDoor } from "../panel-layout/doors.ts";
+import { isIntercomDoor, isPanelDevice } from "../panel-layout/doors.ts";
+import { panelAtDoor } from "../panel-at-door.ts";
 import { cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
 import { isDataCode } from "../links/slots.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
@@ -238,7 +239,11 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const intercom = door.own === true || door.members.some((device) => categoryOf(doc, device) === "intercoms");
   // An intercom door is the intercom tool's: the same rows as the access calculator (labor-rates.md).
   t.scope = intercom ? "intercom" : null;
-  const hasReader = intercom || door.reader.trim() !== "" || door.members.some((device) => doorRoleOf(doc.stencil, device) === "reader");
+  // A door whose Typicals all draw no new reader is monitor only, whatever its Block: A40's existing intercom runs the
+  // door and only the contact is new (Ringwood, blind test 2 round 4 job 07 bug 3: charged a reader upgrade).
+  const drawn = door.members.map((device) => deviceTypical(doc, device)?.wiring).filter((wiring) => !!wiring);
+  const noNewReader = !intercom && drawn.length > 0 && drawn.every((wiring) => !wiring!.parts.some((part) => (part.kind === "cardReader" || part.kind === "intercom") && !part.existing));
+  const hasReader = intercom || (!noNewReader && (door.reader.trim() !== "" || door.members.some((device) => doorRoleOf(doc.stencil, device) === "reader")));
   const status = statusOf(lead);
   // An elevator reader is no door to V2.1.3 (J2 leaves it out): its field work (M26) and set-up (M27) are its own rows.
   const where = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ");
@@ -322,9 +327,13 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   for (const { boards } of closets) boards.forEach((item) => item.deviceId && ctx.handled.add(item.deviceId));
   const work = (item: GearItem): boolean => !item.byOthers && (!item.deviceId || (byId.has(item.deviceId) ? isWork(byId.get(item.deviceId)!) : true));
   const newBoards = closets.flatMap(({ closetId, boards }) => boards.filter(work).map((item) => ({ closet: closetId, item })));
-  if (doors + monitors === 0 && newBoards.length === 0) return;
+  // A Verkada controller at its door (`panel at-door`) hangs in no closet, but it is the calculator's controller all
+  // the same: C26, 1 h an AC12, and C34 for a new CAT 6 to it (Ringwood, blind test 2 round 4 job 07 bug 3: no hours).
+  const atDoor = doc.devices.filter((device) => isPanelDevice(doc.stencil, device) && panelAtDoor(device) && isWork(device) && !ctx.handled.has(device.id) && /\bAC(12|42|43|62)\b/i.test(deviceField(device, "model")));
+  const anyNew = newBoards.length + atDoor.length > 0;
+  if (doors + monitors === 0 && !anyNew) return;
   const head = (rate: string, qty: number) => t.add(rate, qty);
-  head(newBoards.length > 0 ? "ac.system.new" : "ac.system.existing", doors);
+  head(anyNew ? "ac.system.new" : "ac.system.existing", doors);
   head("ac.closet", closetCount);
   for (const { closetId } of closets) {
     const mine = newBoards.filter((row) => row.closet === closetId).map((row) => row.item);
@@ -353,10 +362,14 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
       if (!mine.some((item) => MERCURY_HEAD.test(item.partNumber)) && mine.some((item) => MERCURY_SUB.test(item.partNumber) && !MERCURY_IO.test(item.partNumber))) t.add("ac.wire.shielded", 1, boards[0]?.tag);
     }
   }
-  const boardDevices = [...new Set(newBoards.flatMap(({ item }) => (item.deviceId && byId.has(item.deviceId) ? [byId.get(item.deviceId)!] : [])))];
+  for (const device of atDoor) {
+    ctx.handled.add(device.id);
+    t.add(`ac.board.ac${/\bAC(12|42|43|62)\b/i.exec(deviceField(device, "model"))![1]}`, 1, ctx.tag(device));
+  }
+  const boardDevices = [...new Set([...newBoards.flatMap(({ item }) => (item.deviceId && byId.has(item.deviceId) ? [byId.get(item.deviceId)!] : [])), ...atDoor])];
   for (const device of boardDevices) t.add("ac.board.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
-  if (newBoards.length > 0) head("ac.training", 1);
-  const verkada = newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
+  if (anyNew) head("ac.training", 1);
+  const verkada = atDoor.length > 0 || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
   const mercury = newBoards.some(({ item }) => MERCURY_HEAD.test(item.partNumber));
   const brand = verkada ? "verkada" : mercury ? "mercury" : null;
   if (!brand) {

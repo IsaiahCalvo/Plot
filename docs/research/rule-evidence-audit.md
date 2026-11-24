@@ -546,3 +546,20 @@ one export (`plot labor`), easy to change or drop.
 | The speaker default: 8 in round at 70 V 1 W, or 2x2 drop-in at 25 V 2 W | Amity (set 1 job 04) and NWR7 (set 1 job 05, a tie-in to existing speakers) sell LENSSPKR2, the 8 in round, at 70 V. OWNCS (set 2 job 08, a new build with lay-in ceilings) draws CSD2X2VRU at 25 V, 2 W | Keep V11, LENSSPKR2, 1 W @ 70 V; the agent says the room with `--ceilingType` and the tap with `--tap` |
 | Head end cabinet | OWNCS buys one SR25UB 25U cabinet on a MID-U1 shelf, amps on a PA backboard, and "Owner IT supplies active LAN and rack UPS/PDU". Plot's head end Typical (V3, KAL-694) buys a MA-EWR-10-17SD 10U wall cabinet, and each amplifier closet one more | Not changed: each head end still buys its 10U cabinet. Ask whether EDC's 2026 Nyquist head ends go in a 25U floor cabinet |
 | A room on the plan with no speaker | OWNCS covers ADA restrooms, janitor and IT closets and storage; Amity and NWR7 leave such rooms out | No check: Plot reads room names as loose page text with no room outline, so it cannot tell which room a speaker covers |
+
+## Settled 2026-11-24 (KAL-612 fixes 39, blind test set 2 job 07: Ringwood Verkada doors)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| PoE injector for an AC12 on the owner's network | **Changed: none bought**; the AC12's 30 W counts on the owner's switch in `job check`. On EDC's network each AC12 still buys an ACC-POE-60WHS-NA (KAL-623) | Verkada help center, "Power I/O on the AC12": runs on PoE (802.3af, 802.3at 30 W or 802.3bt 60 W) or 12 V DC; "PoE Passthrough on the AC12": only passthrough needs 802.3bt. EDC Ringwood (Rev A, 3-2-2026) pp.1 to 4: "POE+ will be required to power the AC12 unit"; SOW 2 leaves switches and PoE injectors out |
+| AC12 at the door, labor | **Added: 1 h each** (the closet AC12's row) and a new CAT 6 to it at C34 | EDC Access Control Labor Calculator (OneKey V1.4, LaborCalc C26 "Verkada AC12 1"). Ringwood has no calculator |
+| A door on A40 (its existing intercom runs it), labor | **Changed: monitor only** (C6, 0.25 h), no reader status or type rows | Ringwood p.1, p.3, p.4 AC-Door-1: no reader, only a new DPI. LaborCalc C6 "MONITOR ONLY" |
+| Parts and licenses on a job of several sites | **Changed: the Where column gives each site's share**, "10 Blocks (Martin J. Ryerson MS: 3, ...)" | Ringwood pp.1 to 4: a Proposed Hardware box and a license box on each school's page |
+| Ask which doors already have an intercom | **Added: a Pending RFI Log row** for each building with reader doors when the job's words say an intercom is there today and no door there is on an intercom Typical yet; one row for a door whose own words name an intercom | Ringwood task: "intercoms at some main entrances"; EDC kept Ryerson's and Erskine's AC-Door-1 on the existing intercom (pp.1, 3). The doors are not named in the inputs, so Plot asks |
+
+### Owner's call (fixes 39)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| An injector for each AC12 on EDC's own network | Varisco, Montgomery CC, Precision Textiles and SFA East Windsor calculators buy one per AC12. Verkada runs the AC12 on PoE+; only PoE passthrough needs PoE++. Ringwood (owner's switch) buys none | Keep buying one on EDC's network; none on the owner's. Say if EDC's own PoE+ switches should power AC12s with no injector too |
+
