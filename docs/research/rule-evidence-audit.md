@@ -653,3 +653,22 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | 2 h "new door wiring" on an intercom or AC12 door | docs/research/labor-rates.md C8: "NEW WIRING 2, REUSE 0", any new cable on the door; Beaufort's calcs charge C8 on intercom doors. The round 5 score called it too much on Ringwood | Kept: a door with any new cable takes C8. A door whose cable is all kept takes none |
 | One site cable or two | EDC's Hillsdale buys one direct-burial cable for every pole; Plot's pole Typical note says A7 up to 295 ft | A7 stays the Typical's cable; `job check` offers the move to A8 only when it saves a box |
+
+## Settled 2026-11-24 (KAL-612 fixes 43, blind test set 2 job 08: OWNCS paging, round 5)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| An NQ-A G2 on three or four zones | **Changed: the job's V18 draws the amplifier's four outputs, A to D, by itself** when an amplifier on it lists more zones than V18 draws and they fit: a 25 V zone takes one output, a 70 V zone a bridged pair. V18 changed by hand stays | Bogen NQ-A4060/A4120/A4300-G2 install manual, steps 4 and 5: two pairs, A+B and C+D, each bridged (70 V, line across A+ and B−) or two channels (25 V); outputs "A +/−, B +/−, C +/− and D +/−". OWNCS p.6: AMP 1 on A, B, C, D at 25 V; AMP 2 gym "A+/B− BRIDGED", then C and D |
+| Channel numbers and watts of a three or four zone NQ-A G2 | **Changed: each zone is numbered by its first output (A to D as 1 to 4) and a single channel reads half the bridged watts** (60 W on an NQ-A4060-G2). Two zones stay two bridged channels, Ch 1 and Ch 2 | Same manual ("60 Watts by four channels ... into 25V", "120 Watts Bridged by two channels"); spec sheet 740-00153C. The Zone Schedule read 120 W for every zone: the channel's watts were lost between the zones and the schedule |
+| Wire of a speaker added to a zone | **Changed: it takes the heaviest wire the zone's new speakers already run** (never a step down) | One zone line is one wire; OWNCS p.6 runs each zone on one cable (P1) |
+| Where a zone line starts when its amplifier is not placed | **Changed: at its closet's riser spot on the speakers' floor**, not at the first speaker by tag | OWNCS p.6 works each zone as a tree from the riser ("Tree ft": third floor teaching 641 ft for 14 speakers). From SPK-3-01 the home run crossed the floor at full load: 865 ft, and the check split the zone. Now the whole 20-speaker zone passes on one line |
+| Rooms with no speaker | **Changed: a speaker's Location names its room first** (all the label's words in the Location, the same room number first, then the nearest); the sight test reads only speakers whose Location names no room on the plan. Side-turned room words ("MDF RM") are read too | Round 5 bug 3: offices whose labels print below the room, past the wall, stayed on the hint with a speaker in them ("109 Principal") |
+
+### Owner's call (fixes 43)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Read Bogen's loss chart at the zone's own watts, or at the next column up? | Bogen's chart rows hold feet × watts nearly constant (16 AWG: 69,000 to 70,000 from 10 W to 200 W), and copper's resistance (16 AWG, 4.0 Ω a 1,000 ft) gives 10% loss at 229 ft for 34 W at 25 V. OWNCS third floor teaching on Plot's line: 226 loaded ft, so it passes on 16/2 at its watts but fails the 50 W column (175 ft) and steps to 14/2. EDC runs it on 16/2 (p.6) | The next column up, as before (tests pin `maxRunFt` and its messages). Say if the chart should be read at the zone's watts; OWNCS would then stay on 16/2 |
+| Amplifiers past the head end's cabinet: wall-mount, or another 10U cabinet? | OWNCS p.1: "Wall-mount all five amps on the adjoining backboard", "(3) Supplied NQ Wall Mounts", "(1) PA Wall Backboard"; Bogen's spec sheet: "Wall, Rack, or Shelf mountable" (the rack kit NQ-RMK03 is sold apart). Plot's two-to-a-cabinet rule (2026-10-07, made by Claude) has no EDC job behind it | Not changed: test/bughunt-19 pins two cabinets for three amplifiers. Say if amplifiers should hang on the backboard |
+| Head end switch and UPS when the owner's IT gives the LAN | OWNCS p.1: "Owner IT supplies active LAN and rack UPS/PDU", no switch or UPS bought; Linwood drops its switch too. New Hanover, Amity and Lavallette buy one switch and a LENSUPS1500 a head end | Not changed: an analog job keeps its TL-SG1016PE and UPS |
+| How many speakers in a library | OWNCS p.7 hangs 4 in library 313; Plot's hint checks only that a room has one | Not changed: no room-size rule yet |

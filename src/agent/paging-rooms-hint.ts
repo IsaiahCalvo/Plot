@@ -27,13 +27,24 @@ export async function roomsWithNoSpeaker(doc: PlotDocument): Promise<Missed[]> {
     const underlay = sheet.viewport.underlay;
     const here = speakers.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
     if (!underlay || underlay.source.kind !== "pdf" || here.length === 0) continue;
-    const plan = await readLabelsNode(underlay).catch(() => null);
+    const plan = await readLabelsNode(underlay, { turned: true }).catch(() => null);
     if (!plan) continue;
     const labels = plan.labels.filter((label) => insideCrop(underlay, label) && !namesADevice(label.text, words));
     const reach = Math.max(underlay.placement.widthIn, underlay.placement.heightIn) * 0.2;
     const seen = new Set<SeenLabel>();
+    // The room each speaker sits in, by the Location typed on it, first: an office label printed below its room, past
+    // the wall, is out of the speaker's sight, yet "109 Principal" says where it is (blind test 2, job 08 bug 3). A
+    // speaker placed by its Location never takes a second room by sight: the copy room's speaker took MDF RM's label.
+    const placed = new Set<PlotDocument["devices"][number]>();
     for (const device of here) {
-      if (device.placement.kind !== "placed") continue;
+      const room = roomByLocation(labels.filter((label) => !seen.has(label)), device);
+      if (room) {
+        seen.add(room);
+        placed.add(device);
+      }
+    }
+    for (const device of here) {
+      if (device.placement.kind !== "placed" || placed.has(device)) continue;
       const dx = (device.placement.xIn - plan.x0) * plan.pxPerIn;
       const dy = (device.placement.yIn - plan.y0) * plan.pxPerIn;
       const lines = (label: SeenLabel): number => {
@@ -46,6 +57,39 @@ export async function roomsWithNoSpeaker(doc: PlotDocument): Promise<Missed[]> {
     for (const label of labels) if (COVERED_ROOM.test(label.text) && !seen.has(label)) out.push({ sheet: drawingNumber(sheet.id), room: roomWords(label.text) });
   }
   return out;
+}
+
+const ROOM_WORD_SAME: Readonly<Record<string, string>> = { rm: "room", rms: "room", bath: "bathroom", restroom: "toilet", restrooms: "toilet", toilets: "toilet", stairs: "stair", offices: "office", jan: "janitor" };
+
+/** A room name's words, small and plain: no numbers, no "existing" or "new", "Rm" read as "room". */
+function nameWords(text: string): string[] {
+  return text.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word && !/\d/.test(word) && !["existing", "new", "the", "of", "and"].includes(word)).map((word) => ROOM_WORD_SAME[word] ?? word);
+}
+
+/** The room numbers in a name: "102 Office" has 102, "110A ADA WC" has 110A. */
+const roomNumbers = (text: string): string[] => text.toLowerCase().match(/\b\d+[a-z]?\b/g) ?? [];
+
+/**
+ * The label a speaker's Location names: every word of the label's room is in the Location ("Asst. Principal 100" in
+ * "108 Asst. Principal"). The label naming the most words wins, so "108 Asst. Principal" takes Asst. Principal, not
+ * Principal. A label with the Location's room number goes first ("102 Office" takes OFFICE 102, not OFFICE 101), then
+ * the nearest, so two speakers in "ADA WC" rooms take the two ADA WC labels.
+ */
+function roomByLocation(labels: readonly SeenLabel[], device: PlotDocument["devices"][number]): SeenLabel | null {
+  const place = device.placement;
+  const location = new Set(nameWords(deviceField(device, "location")));
+  if (place.kind !== "placed" || location.size === 0) return null;
+  const numbers = new Set(roomNumbers(deviceField(device, "location")));
+  let best: { label: SeenLabel; same: boolean; words: number; far: number } | null = null;
+  for (const label of labels) {
+    const words = nameWords(label.text);
+    if (words.length === 0 || !words.every((word) => location.has(word))) continue;
+    const same = roomNumbers(label.text).some((n) => numbers.has(n));
+    const far = Math.hypot(label.xIn - place.xIn, label.yIn - place.yIn);
+    const better = !best || (same !== best.same ? same : words.length !== best.words ? words.length > best.words : far < best.far);
+    if (better) best = { label, same, words: words.length, far };
+  }
+  return best?.label ?? null;
 }
 
 /** The job check hint, or null: "B01: Stair C, Boy's WC; B02: ADA WC (2)". A hint, never a fault. */
