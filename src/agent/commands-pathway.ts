@@ -87,7 +87,8 @@ function pointsArg(text: string): { xIn: number; yIn: number }[] {
 function kindArg(args: Args): PathwayKind | undefined {
   const kind = flag(args, "kind");
   if (kind === undefined) return undefined;
-  if (!isPathwayKind(kind)) throw new ArgsError(`--kind is one of ${PATHWAY_KINDS.join(", ")}, not "${kind}"`);
+  // The refusal names the kinds you draw new; the owner's existing conduit (existingConduit) is in the agent guide.
+  if (!isPathwayKind(kind)) throw new ArgsError(`--kind is one of ${PATHWAY_KINDS.filter((one) => one !== "existingConduit").join(", ")}, not "${kind}"`);
   return kind;
 }
 
