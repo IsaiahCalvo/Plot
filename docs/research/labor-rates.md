@@ -80,8 +80,11 @@ The hours above are the same in V2.1.3. It adds these, each one row of `rates.ts
 | M28, M29 | 2 mount, 2 set-up and test (head-end crew) | Once a job with a desk or master station (OWNCS: IX-MV7-W in Main Office 102) |
 
 A Mercury panel hangs as one enclosure, so its boards (MP1502 or LP1502 host, MR52, MR16) are read from the panel list;
-before fixes 37 a Mercury job counted no controller, closet or set-up hours. Not used yet: wireless PIMs and gateways
-(C30, 2.5 h) and wireless doors (C32, 0.33 h), which no Plot job has drawn.
+before fixes 37 a Mercury job counted no controller, closet or set-up hours. Wireless locks (fixes 46, blind test 3 job 02, from EDC's
+East Rockaway HS-MS calculator): each gateway (PIM or GWE) takes C30's 2.5 h twice, once at the head-end crew's rate
+(B37) and once at the wiring crew's (B38), as the calculator sums it, plus one C33 shielded run (2 h); it is not a door,
+so it takes no door, side, reader or wiring rows. Each wireless lock is a new interior door (C3, C6), with C7's
+wireless lock and C32's 0.33 h at the head end, and no reader rows. East Rockaway: 46 doors, 15 gateways.
 
 Proof, job 09 rebuilt from its plot-result PLT: 47.65 h, $8,906 before; 55.4 h, $14,220 after (two AC43 at 1.5 h, two
 marked exits, the desk station's mount and set-up, V2.1.3 crews). EDC's 161 h is for 9 doors with EDC-bought locks,

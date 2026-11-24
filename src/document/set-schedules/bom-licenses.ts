@@ -51,6 +51,11 @@ const LIC = {
   // Brivo Access, the cloud service an ACS6100 runs on: one door subscription per reader door (Bethlehem Township, hub job 128
   // gap 2). Brivo sells it through dealers by quote and publishes no part number, so the row names it in words.
   brivo: { part: "Brivo Access Door", description: "Brivo Access Cloud Subscription, per Door (term and tier per Brivo quote)", maker: "Brivo" },
+  // The door license the owner's access software takes for each door on a Mercury or AMAG panel (blind test 3 job 02, gap
+  // 10: EDC's East Rockaway BOM buys 46 LIC-AC-1Y-CAP for 46 doors, one a door, on Verkada). LenelS2 OnGuard, Genetec
+  // Synergis and AMAG Symmetry each license per reader or door and sell by quote, so the row names it in words and he
+  // types the part (`schedule licenses --part`), or turns it off when the owner's software has room.
+  softwareDoor: { part: "Door license", description: "Access Control Software Door License, per Door, for the owner's software (LenelS2 OnGuard, Genetec Synergis, AMAG Symmetry: part and term per its quote)", maker: "Per quote" },
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
   // The door licenses the MC- boards bring, listed so the set shows them: EDC's OWNCS scope says "Eleven bundled reader
   // licenses cover ten active readers and one spare input" (1 MC-MP1502, 4 MC-MR52-S3B, 1 MC-MP1501; blind test 2 job 09
@@ -177,6 +182,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       hubs.add(gateway.id);
     }
   }
+  // A software license he already typed under Other Items stands: no second row.
+  const typedSoftware = ((host as { readonly bomItems?: readonly { readonly description?: string; readonly partNumber?: string }[] }).bomItems ?? []).some((item) => /licen[cs]e/i.test(`${item.description ?? ""} ${item.partNumber ?? ""}`) && /door|reader|onguard|lenel|genetec|synergis|symmetry/i.test(`${item.description ?? ""} ${item.partNumber ?? ""}`));
+  const softwareDoors = new Set<string>();
   for (const build of job.builds) {
     if (build.family === "ipro") {
       const monitorCast = poolOf(build.panel.device);
@@ -193,6 +201,16 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
         if (landing.input || landing.door.typical?.kind === "misc" || landing.door.exitOf || !bought.has(lead.id)) continue;
         const t = typicalOf(host, lead);
         add(LIC.brivo, lead, t ? typicalCode(t) : "", "Access Control");
+      }
+    }
+    if ((build.family === "mercury" || build.family === "amag") && !typedSoftware) {
+      const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
+      const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf).map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
+      for (const lead of leads) {
+        if (!bought.has(lead.id) || softwareDoors.has(lead.id)) continue;
+        softwareDoors.add(lead.id);
+        const t = typicalOf(host, lead);
+        add(LIC.softwareDoor, lead, t ? typicalCode(t) : "", "Access Control");
       }
     }
     if (build.family !== "verkada") continue;

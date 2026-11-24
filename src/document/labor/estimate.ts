@@ -16,6 +16,7 @@ import { tagBuildingOf } from "../tag-buildings.ts";
 import { systemHead } from "../closet-homes.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { isIntercomDoor, isPanelDevice } from "../panel-layout/doors.ts";
+import { hasGateway, isGatewaySpec } from "../panel-layout/wireless.ts";
 import { panelAtDoor } from "../panel-at-door.ts";
 import { cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
 import { isDataCode } from "../links/slots.ts";
@@ -268,6 +269,26 @@ export function tagNamer(doc: PlotDocument): (device: Device) => string {
 const runsOf = (ctx: Ctx, devices: readonly Device[]): CableRun[] => devices.flatMap((device) => ctx.runs.get(device.id) ?? []);
 const categoryOf = (doc: PlotDocument, device: Device): string => findBlock(doc.stencil, device.blockId)?.categoryId ?? "";
 
+/** A Door Schedule row that is a wireless lock gateway (M4 PIM400-485, M10 GWE, Verkada hubs), no lock on it. */
+function isGatewayDoor(doc: PlotDocument, door: AccessDoor): boolean {
+  return door.members.length > 0 && door.members.every((device) => isGatewaySpec(deviceTypical(doc, device)?.wiring));
+}
+
+/**
+ * A wireless lock gateway is no door to EDC's calculator: East Rockaway's V2 counts its 15 GWEs on their own row
+ * (C30, "Number of Wireless PIMS/ GWEs", 2.5 h, summed into both B37 and B38) and each one's shielded RS-485 run on C33
+ * (2 h). Plot counted 8 PIMs as 8 more doors, each with door, monitor-only and wiring hours (blind test 3 job 02, gap 1).
+ */
+function gatewayLabor(ctx: Ctx, door: AccessDoor): void {
+  const { t } = ctx;
+  door.members.forEach((device) => ctx.handled.add(device.id));
+  if (!door.members.some((device) => isWork(device))) return;
+  const tag = ctx.tag(door.lead);
+  t.add("ac.gateway", 1, tag);
+  t.add("ac.gateway.wiring", 1, tag);
+  t.add("ac.wire.shielded", newRunCount(runsOf(ctx, door.members)), tag);
+}
+
 /** One door's hours, row by row as the access calculator sums a door type (LaborCalc rows 3 to 10). */
 function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks: string[]): "reader" | "monitor" | null {
   const { doc, t } = ctx;
@@ -302,7 +323,13 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const typicals = door.members.map((device) => deviceTypical(doc, device)).filter((typical): typical is Typical => Boolean(typical));
   const doorRuns = runsOf(ctx, door.members);
   const allKept = doorRuns.length > 0 && newRunCount(doorRuns) === 0;
+  // A wireless lock (AD-400, LE, NDE) carries its own reader: EDC's V2 sets the reader rows to N/A, the door to INTERIOR
+  // (or exterior), and counts it a door on the head end (J2) and on C32, 0.33 h (East Rockaway, 46 doors: B2, B4, B6, B32).
+  const wireless = !intercom && typicals.some((typical) => (typical.wiring ? partsWithRowWords(typical) : []).some((part) => LOCK_KINDS.has(part.kind) && !part.existing && lockRateOf(part) === "ac.lock.wireless"));
+  // A C2 door draws its PIM with the lock: the PIM is a gateway (C30) and its run a shielded run (C33), not door wiring.
+  const ownPim = wireless && door.members.some((device) => hasGateway(deviceTypical(doc, device)?.wiring));
   if (status === "new" && kept.size === 0 && !allKept) t.add("ac.door.new", 1, tag);
+  if (wireless) t.add("ac.wireless.door", 1, tag);
   if (hasReader) {
     t.add(readerRate, 1, tag);
     t.add(intercom ? "ac.type.intercom" : "ac.type.reader", 1, tag);
@@ -312,7 +339,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const doorLocks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
   // V2.1.3's MARKED EXIT DOOR (0.75 h): EDC's OWNCS doors with electrified exit devices are all marked exits.
   const marked = doorLocks.some((part) => part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(part.label)) || MARKED_EXIT.test(words);
-  t.add(!hasReader ? "ac.side.monitor" : marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
+  t.add(!hasReader && !wireless ? "ac.side.monitor" : marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
   if (!kept.has("lock")) {
     const locks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
     // A lock typed on the door (`--lockModel`) is the one EDC buys and hangs, even where the Typical draws its lock
@@ -332,7 +359,11 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
       if (rate === "ac.lock.exit") t.add("ac.leaf.pair", Math.max(0, exitLeaves(doc, door, locks) - 1), tag);
     }
   }
-  if (newRunCount(doorRuns) > 0) {
+  if (ownPim) {
+    t.add("ac.gateway", 1, tag);
+    t.add("ac.gateway.wiring", 1, tag);
+    t.add("ac.wire.shielded", newRunCount(doorRuns), tag);
+  } else if (newRunCount(doorRuns) > 0) {
     t.add("ac.wire.new", 1, tag);
     const feet = doorRuns.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
     if (feet.length === 0) unmeasured.push(tag);
@@ -345,7 +376,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   // (blind test 2 job 09 L3). Verkada's TD intercoms run on their own calculator's rows and keep them.
   const verkadaIntercom = typicals.some((typical) => typical.parts.some((row) => /verkada/i.test(row.maker) || /\bTD[56]\d/i.test(row.partNumber)));
   if (intercom && !verkadaIntercom) t.add("ac.intercom.run", newRunCount(doorRuns, true), tag);
-  return hasReader ? "reader" : "monitor";
+  return hasReader || wireless ? "reader" : "monitor";
 }
 
 // MP15xx is Mercury's current host (EDC's OWNCS MC-MP1502); MR16IN/OUT are I/O boards, their own V2.1.3 row (C31).
@@ -731,6 +762,10 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     if (closet) intercomClosets.add(closet.id);
   };
   for (const door of accessDoors(doc)) {
+    if (isGatewayDoor(doc, door)) {
+      gatewayLabor(ctx, door);
+      continue;
+    }
     const kind = doorLabor(ctx, door, unmeasured, othersLocks);
     homeOf(door, kind);
     t.scope = null;

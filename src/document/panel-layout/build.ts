@@ -473,12 +473,45 @@ function pimBusBoards(boards: readonly PlacedBoard[]): PlacedBoard[] {
  * own pick of two AC42s puts the fifth PIM on the second AC42's Door 1 (decisions audit 5). PIMs past
  * the last board's four stay on it, and the panel check warns.
  */
-function pimBusOf(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[], each = VERKADA_GATEWAYS): Map<JobDoor, { board: PlacedBoard; place: number }> {
-  const out = new Map<JobDoor, { board: PlacedBoard; place: number }>();
+function pimBusOf(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[], each = VERKADA_GATEWAYS): Map<JobDoor, { board: PlacedBoard; port: number; place: number }> {
+  const out = new Map<JobDoor, { board: PlacedBoard; port: number; place: number }>();
   pims.forEach((door, i) => {
     const at = Math.min(Math.floor(i / each), busBoards.length - 1);
-    out.set(door, { board: busBoards[at]!, place: i - at * each + 1 });
+    out.set(door, { board: busBoards[at]!, port: 1, place: i - at * each + 1 });
   });
+  return out;
+}
+
+/**
+ * The gateways he put on a Mercury controller's reader port by hand (`panel port <job> GW-1-03 --board A --port "Reader
+ * 2"`): each port he names carries its own RS-485 bus. Allegion allows up to 8 PIM400-485s on each of a Mercury
+ * controller's RS-485 ports (Imron "Schlage AD-400 and AD-300 technical overview"; Genetec Synergis Softwire guide,
+ * "Up to 8 PIM400-485 modules can be connected per RS-485 data line"), and the LP1502 has two reader ports. A T-shaped
+ * floor then takes two short buses, not one that doubles back (East Rockaway HS, blind test 3 job 02 gap 3).
+ */
+function mercuryBusPins(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[], hand: PanelHand | null): Map<JobDoor, { board: PlacedBoard; port: number }> {
+  const out = new Map<JobDoor, { board: PlacedBoard; port: number }>();
+  for (const door of pims) {
+    const pin = hand?.ports.get(door.id);
+    const board = pin ? busBoards.find((one) => one.position === pin.board) : undefined;
+    if (pin && board && Number.isInteger(pin.port) && pin.port >= 1 && pin.port <= board.product.doors) out.set(door, { board, port: pin.port });
+  }
+  return out;
+}
+
+/** Plot's own bus places with his pinned gateways added, each bus numbered in the gateways' route order. */
+function withBusPins(plot: Map<JobDoor, { board: PlacedBoard; port: number; place: number }>, order: readonly JobDoor[], pins: ReadonlyMap<JobDoor, { board: PlacedBoard; port: number }>): Map<JobDoor, { board: PlacedBoard; port: number; place: number }> {
+  if (pins.size === 0) return plot;
+  const out = new Map<JobDoor, { board: PlacedBoard; port: number; place: number }>();
+  const count = new Map<string, number>();
+  for (const door of order) {
+    const at = pins.get(door) ?? plot.get(door);
+    if (!at) continue;
+    const bus = `${at.board.position}|${at.port}`;
+    const place = (count.get(bus) ?? 0) + 1;
+    count.set(bus, place);
+    out.set(door, { board: at.board, port: at.port, place });
+  }
   return out;
 }
 
@@ -494,7 +527,7 @@ function mercuryBusBoards(boards: readonly PlacedBoard[]): PlacedBoard[] {
   return boards.filter((b) => MERCURY_CONTROLLER.test(b.product.model));
 }
 
-export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null, issued: ReadonlyMap<string, IssuedPort> | null = null): PanelBuild {
+export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null, issued: ReadonlyMap<string, IssuedPort> | null = null, busOrder: (pims: readonly JobDoor[]) => readonly JobDoor[] = (pims) => pims): PanelBuild {
   // A Verkada intercom door is its own controller: it takes no port on this panel, whatever
   // its boards are, so it never turns a Mercury panel into a Verkada one. Alone, it still says Verkada.
   // One he pinned to a port runs its relay into the panel instead, and takes that port (hub job 98 gap 3).
@@ -613,8 +646,13 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // Verkada AC12 and AC42: every PIM rides Door 1's (Reader 1's) RS-485, daisy-chained, and takes no other
   // door port; Door 1 then holds no wired door (ruling 2026-10-03, sources in pimBusBoards).
   const busBoards = family === "verkada" ? pimBusBoards(boards) : mercuryBus ? mercuryBusBoards(boards) : [];
-  const onBus = pimBusOf(busBoards, busBoards.length > 0 ? doors.filter((door) => door.gateway || hasGateway(door.wiring)) : [], family === "verkada" ? VERKADA_GATEWAYS : MERCURY_GATEWAYS);
-  const reservedOn = new Set([...onBus.values()].map((b) => b.board));
+  // The gateways in the order the drawn route passes them (bus-route.ts), else in door order.
+  const pimDoors = busBoards.length > 0 ? busOrder(doors.filter((door) => door.gateway || hasGateway(door.wiring))) : [];
+  // Mercury: a gateway he put on a controller's other reader port starts a second bus there (East Rockaway, gap 3).
+  const busPins = mercuryBus ? mercuryBusPins(busBoards, pimDoors, hand) : new Map<JobDoor, { board: PlacedBoard; port: number }>();
+  const onBus = withBusPins(pimBusOf(busBoards, pimDoors.filter((door) => !busPins.has(door)), family === "verkada" ? VERKADA_GATEWAYS : MERCURY_GATEWAYS), pimDoors, busPins);
+  const reservedOn = new Set([...onBus.values()].filter((b) => b.port === 1).map((b) => b.board));
+  const reservedPorts = new Set([...onBus.values()].filter((b) => b.port !== 1).map((b) => `${b.board.position}|${b.port}`));
   // An M4 gateway on an AC41 lands on the AUX cassette and takes no door port (decisions audit 5, item 2).
   const auxBoard = family === "verkada" ? boards.find((b) => b.product.model === "AC41") : undefined;
   const onAux = (door: JobDoor): boolean => !!auxBoard && !!door.gateway && !onBus.has(door);
@@ -625,7 +663,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     : boards.filter(isInputBoard).flatMap((board) => Array.from({ length: MR16IN_INPUTS }, (_, i) => ({ board, port: i + 1 })));
   const inputOf = new Map<JobDoor, { board: PlacedBoard; port: number; rex2?: true } | null>(monitors.map((door, i) => [door, inputSlots[i] ?? null] as const));
   const kept = new Map(fitsIn(boards).map(([id, was]) => [id, { board: was.board, port: was.port }] as const));
-  const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept);
+  const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept, reservedPorts);
   // Past the AUX inputs, a Verkada monitor point lands on a door port's spare REX2, as EDC wires two DPIs beside a door
   // on one AC12 (Meadowbrook, hub job 167 gap 2): a door whose Typical lands nothing on REX2, or an empty port.
   if (family === "verkada") {
@@ -641,7 +679,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
       : `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag} has ${inputSlots.length} MR16IN inputs, all taken. Add an MR16IN.` });
   }
   notes.push(...ports.notes);
-  for (const door of doors) if ((onBus.has(door) || onAux(door)) && hand?.ports.has(door.id)) notes.push({ door: door.name, text: `Gateway chain: ${doorWords(door)} has a ${gatewayModel(door)} on the RS-485 chain, which Plot places, so your port for it is not used.` });
+  for (const door of doors) if ((onBus.has(door) || onAux(door)) && hand?.ports.has(door.id) && !busPins.has(door)) notes.push({ door: door.name, text: `Gateway chain: ${doorWords(door)} has a ${gatewayModel(door)} on the RS-485 chain, which Plot places, so your port for it is not used.` });
   // Every PIM on an AC41, a C2 door's or a gateway's, rides the AUX cassette's one RS-485, chained in door
   // order, four at most, as on the AC42's Door 1 (Verkada: "daisy chained to AUX/Door 1 RS-485 inputs").
   const auxPlace = new Map((auxBoard ? doors.filter((door) => !onBus.has(door) && (door.gateway || hasGateway(door.wiring))) : []).map((door, i) => [door, i + 1] as const));
@@ -649,7 +687,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const bus = onBus.get(door);
     if (bus) {
       const lockOutput = null;
-      return { door, board: bus.board, port: 1, lockOutput, dryLock: false, pimBus: bus.place };
+      return { door, board: bus.board, port: bus.port, lockOutput, dryLock: false, pimBus: bus.place, ...(busPins.has(door) ? { pinned: true as const } : {}) };
     }
     if (inputOf.has(door)) {
       const slot = inputOf.get(door);

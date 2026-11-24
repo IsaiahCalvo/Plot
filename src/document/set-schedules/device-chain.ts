@@ -1,3 +1,6 @@
+import { routeInchesBetween } from "../panel-layout/bus-route.ts";
+import { planScaleOf } from "../pathways.ts";
+import { estimateFeet } from "./route-estimate.ts";
 import { CELLULAR_WORDS, systemHead } from "../closet-homes.ts";
 import { deviceField, findBlock, type Device } from "../device.ts";
 import { isWork } from "../device-status.ts";
@@ -38,7 +41,19 @@ export type ChainLink = {
   readonly port?: string;
   /** On a Device fed from a splitter Device: the output it leaves the splitter by, "OUTPUT 2" (coax-legs.ts, hub job 174). */
   readonly out?: string;
+  /** A gateway leg measured along the route drawn on the plan, not square across (fixes 46). */
+  readonly routed?: true;
 };
+
+/** A gateway leg's feet along the route drawn on its Sheet, or null when either end is off the route. */
+function routedLegFeet(host: SetScheduleHost, from: Device, to: Device): number | null {
+  const a = from.placement;
+  if (a.kind !== "placed") return null;
+  const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === a.sheetId);
+  const scale = sheet ? planScaleOf(sheet) : null;
+  const inches = sheet && scale ? routeInchesBetween(sheet, from, to) : null;
+  return inches !== null && scale ? estimateFeet(inches / scale / 12) : null;
+}
 
 export type Chains = {
   /** Each chained Device after the first, by id. */
@@ -123,13 +138,22 @@ const shared = sharedAnswer((host: SetScheduleHost): Chains => {
   }
   // Each panel's gateways, in the order the wall layout puts them on the bus they share (panel-layout Landing.pimBus):
   // the first lands on the panel and takes its power there, each next one is "(chained)" on its own supply.
-  for (const build of panelJob(host as unknown as PanelHost).builds) {
-    const line = build.landings.filter((landing) => landing.pimBus !== undefined).sort((a, b) => a.pimBus! - b.pimBus!).map((landing) => landing.door.lead).filter((device) => isWork(device) && !links.has(device.id));
+  // A Mercury controller may run a second bus on another reader port (fixes 46): each bus is its own line.
+  const buses = panelJob(host as unknown as PanelHost).builds.flatMap((build) => {
+    const by = new Map<string, typeof build.landings[number][]>();
+    for (const landing of build.landings) if (landing.pimBus !== undefined) by.set(`${landing.board?.position ?? ""}|${landing.port}`, [...(by.get(`${landing.board?.position ?? ""}|${landing.port}`) ?? []), landing]);
+    return [...by.values()].map((landings) => ({ build, landings }));
+  });
+  for (const { build, landings } of buses) {
+    const line = landings.sort((a, b) => a.pimBus! - b.pimBus!).map((landing) => landing.door.lead).filter((device) => isWork(device) && !links.has(device.id));
     if (line.length < 2) continue;
     const code = cableCodesOf(host as never, line[0]!)[0];
     if (!code) continue;
     for (const device of line) members.add(device.id);
-    line.slice(1).forEach((device, i) => links.set(device.id, { prev: line[i]!, feed: build.panel.tag, feet: loopLegFeet(host as never, line[i]!, device), code, kind: "gateway" }));
+    line.slice(1).forEach((device, i) => {
+      const routed = routedLegFeet(host, line[i]!, device);
+      links.set(device.id, { prev: line[i]!, feed: build.panel.tag, feet: routed ?? loopLegFeet(host as never, line[i]!, device), code, kind: "gateway", ...(routed !== null ? { routed: true as const } : {}) });
+    });
   }
   return { links, members, heads, antennas };
 }, jobKeyLessPlotPages);
@@ -145,6 +169,7 @@ export function chainNoun(code: string): string {
 }
 
 /** The Pathway words for a chained leg. */
-export function chainPathway(kind: ChainKind, from: string): string {
+export function chainPathway(kind: ChainKind, from: string, routed = false): string {
+  if (kind === "gateway" && routed) return `Estimate: along the drawn route, chained from ${from}`;
   return kind === "coax" ? `Estimate: coax trunk from ${from}` : kind === "gateway" ? `Estimate: no route drawn, chained from ${from}` : `Estimate: RS-485 bus from ${from}`;
 }

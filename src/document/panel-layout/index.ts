@@ -1,3 +1,4 @@
+import { busRouteOrder } from "./bus-route.ts";
 import { deviceField } from "../device.ts";
 import { placeFreeOverrides } from "../overrides.ts";
 import { homeClosetOf } from "../links/closets.ts";
@@ -177,6 +178,7 @@ export function panelJob(host: PanelHost): PanelJob {
       }),
       hands.get(panel.device.id) ?? null,
       issued,
+      (pims) => busRouteOrder(panel.device, pims, host.sections.flatMap((section) => section.sheets)) ?? pims,
     )),
   );
   // Each controller learns the subpanel enclosures on its RS-485, for its page's notes.

@@ -1,0 +1,62 @@
+import type { PlotDocument } from "../document/model.ts";
+import { planGateways, type PlannedGateway } from "../document/gateway-plan.ts";
+import { deviceTypical } from "../document/view-cone-resolve.ts";
+import { typicalCode } from "../document/typicals.ts";
+import { arg, bool, flag, type Args } from "./args.ts";
+import type { Command } from "./command-types.ts";
+import { DEVICE_COMMANDS } from "./commands-device.ts";
+import { findSheetRef } from "./refs.ts";
+import { openJob } from "./session.ts";
+
+/**
+ * `plot gateway place`: one wireless lock gateway for each group of locks no gateway reaches (gateway-plan.ts),
+ * dropped through `device add` so a gateway gets its tag, Typical and panel the same way a placed one does.
+ */
+
+/** The Block the job's gateways of that Typical use, else the stencil's GW Block. */
+function gatewayBlock(doc: PlotDocument, typical: string): string {
+  const same = doc.devices.find((device) => {
+    const t = deviceTypical(doc as never, device);
+    return t && typicalCode(t) === typical;
+  });
+  const block = doc.stencil.blocks.find((one) => one.id === (same?.blockId ?? "block-gw"));
+  return block?.name ?? "GW";
+}
+
+const view = (one: PlannedGateway) => ({ sheet: one.sheet, at: `${one.at.xIn},${one.at.yIn}`, gateway: one.model, typical: one.typical, locks: one.locks });
+
+export const GATEWAY_COMMANDS: Command[] = [
+  {
+    name: "gateway place",
+    usage: "plot gateway place <job> [--sheet B01] [--dry-run]",
+    summary:
+      "Place wireless lock gateways where the locks need them, one undo step for each Sheet. Each wireless lock no gateway reaches joins the locks near it, up to the gateway's lock count and inside its reach (a PIM400-485: 16 locks, 200 ft; an ENGAGE GWE: 5 locks, 30 ft; a Verkada WH32: 16 locks, 150 ft), and each group gets one gateway at its middle, with the job's gateway Typical (else the library's M4, M10 or M16). The Sheet needs a Drawing Scale. The reply lists each gateway with its locks, and how many controllers or reader ports the gateways need (Verkada: 4 gateways and 16 locks a controller; Mercury: 8 gateways a reader port). Move each gateway to a corridor wall inside its circle after. --dry-run shows the plan and places nothing.",
+    run: async (ctx, args) => {
+      const job = arg(args, 0, "the job: a job folder or Folder/File.plt");
+      const doc = openJob(ctx.root, job).document;
+      const sheetRef = flag(args, "sheet");
+      const plan = planGateways(doc, sheetRef ? findSheetRef(doc, sheetRef) : undefined);
+      const reply = { gateways: plan.placed.map(view), ...(plan.notes.length ? { notes: plan.notes } : {}), ...(plan.panels.length ? { panels: plan.panels } : {}) };
+      if (plan.placed.length === 0) return { ...reply, note: "Every wireless lock is inside a gateway's reach. Nothing to place." };
+      if (bool(args, "dry-run")) return { ...reply, dryRun: true };
+      const add = DEVICE_COMMANDS.find((command) => command.name === "device add")!;
+      const groups = new Map<string, PlannedGateway[]>();
+      for (const one of plan.placed) groups.set(`${one.sheet}|${one.typical}`, [...(groups.get(`${one.sheet}|${one.typical}`) ?? []), one]);
+      const before = new Set(doc.devices.map((device) => device.id));
+      for (const list of groups.values()) {
+        const now = openJob(ctx.root, job).document;
+        const flags = new Map<string, string[]>([
+          ["block", [gatewayBlock(now, list[0]!.typical)]],
+          ["sheet", [list[0]!.sheet]],
+          ["at", list.map((one) => `${one.at.xIn},${one.at.yIn}`)],
+          ["typical", [list[0]!.typical]],
+          ["label", [`Place ${list.length} ${list.length === 1 ? "gateway" : "gateways"}`]],
+        ]);
+        await add.run(ctx, { positional: [job], flags } satisfies Args);
+      }
+      const after = openJob(ctx.root, job).document;
+      const tags = after.devices.filter((device) => !before.has(device.id)).map((device) => device.name);
+      return { ...reply, placed: tags };
+    },
+  },
+];

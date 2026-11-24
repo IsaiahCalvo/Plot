@@ -40,6 +40,7 @@ const IPRO3 = "EDC i-PRO Video Surveillance Calculator 3.4 (Drinq Linq), Labor C
 const NQ = "EDC Nyquist Calculator (Eastern Regional, March 2025), C4000";
 const LENS = "EDC LENS Quote Tool PAGING 1.6 (Eastern Regional), LENS Paging Calculator";
 const NQ26 = "EDC Nyquist Calculator, January 2026 update (Simon & Schuster), C4000";
+const AC3 = "EDC Access Control Calculator V2 (East Rockaway HS-MS Wireless Locks, 2026), Labor Calculator";
 
 export const LABOR_CREWS: readonly LaborCrew[] = [
   // V2.1.3, EDC's newest access calculator, and Beaufort's quote tool (06/15/2026) agree on $300, $180 and $250;
@@ -98,7 +99,13 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("ac.board.mercury7", "Access Control", "Controller, Mercury 1502 with up to 7 sub boards", "controller", h(6.5, "ac-head"), `${AC}!C29 (i-Pro)`),
   r("ac.board.io", "Access Control", "I/O board", "board", h(2, "ac-head"), `${AC2}!C31 (HEADEND.IO_BOARD)`),
   r("ac.board.run", "Access Control", "CAT 6 run to a controller", "cable run", h(1.5, "ac-wiring"), `${AC}!C34, priced at B18 (B43)`),
-  r("ac.wire.shielded", "Access Control", "Shielded run to a sub board closet (RS-485)", "cable run", h(2, "ac-wiring"), `${AC2}!C33 (WIRING.SHIELDED)`),
+  r("ac.wire.shielded", "Access Control", "Shielded run (RS-485) to a gateway or sub board closet", "cable run", h(2, "ac-wiring"), `${AC2}!C33 (WIRING.SHIELDED; ${AC3}!A33 "How many Shielded Runs for GWE or Sub Boards")`),
+  // A wireless lock gateway (PIM400-485, ENGAGE GWE, Verkada hub) is no door: its own row, C30 = B30 x 2.5, which the
+  // calculator sums into both the head end (B37 = SUM(C23:C32)) and the wiring (B38 = C30 + C34 + C33). East Rockaway:
+  // 15 GWEs, 37.5 h at $250 and 37.5 h at $180 (B42, B43).
+  r("ac.gateway", "Access Control", "Wireless lock gateway (PIM or GWE), install", "gateway", h(2.5, "ac-head"), `${AC3}!C30 (into B37)`),
+  r("ac.gateway.wiring", "Access Control", "Wireless lock gateway (PIM or GWE), wiring", "gateway", h(2.5, "ac-wiring"), `${AC3}!C30 (into B38)`),
+  r("ac.wireless.door", "Access Control", "Wireless door, head end", "door", h(0.33, "ac-head"), `${AC3}!C32 (into B37)`),
   r("ac.intercom.run", "Access Control", "CAT 6A run to an intercom or master station", "cable run", h(1.5, "ac-wiring"), `${AC2}!C34 (WIRING.CAT6_CTRL)`),
   r("ac.intercom.mount", "Access Control", "Intercom master station, mount", "job", h(2, "ac-head"), `${AC2}!M28 (into B37)`),
   r("ac.intercom.setup", "Access Control", "Intercom, set up and test", "job", h(2, "ac-head"), `${AC2}!M29 (priced at B40 in B45)`),
