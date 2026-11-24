@@ -17,6 +17,9 @@ _Avoid_: Template (for the paper and title block).
 **Template**: what the screen calls the Stencil, the job's Categories and Blocks in the left panel.
 _Avoid_: Stencil.
 
+**Job template**: a whole job saved to start new ones from (Rayon's Templates tab). It keeps the Pages, title block, Template, Layers, Typicals and settings, and leaves out Devices, Pathways, floor plans and the site's details. Saved from the file menu, picked in New Project; kept as PLTs in the "Plot Job Templates" folder in the jobs root (code: `src/document/job-template.ts`).
+_Avoid_: Template (alone), Project template.
+
 **Block**: on screen, anything dropped on a Page, the AutoCAD way: what the code calls a Device, and the library entry it is dropped from. A Block with a Category gets a Tag; furniture with no Category does not.
 _Avoid_: Device (on screen).
 

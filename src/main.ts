@@ -19,6 +19,8 @@ import { rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument } from "./document/new-project.ts";
+import { importSvg, isSvgFileName } from "./sheet/svg-import-ui.ts";
+import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -227,6 +229,7 @@ import {
   scheduleIsFull,
 } from "./sheet/schedule-ui.ts";
 import { openWindowKey } from "./shell/rail-more.ts";
+import { bindAreaFilter } from "./sheet/area-filter-pick.ts";
 import { mountScheduleGrid, prepareScheduleGrid, refreshScheduleGrid, scheduleGridReady, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
@@ -291,6 +294,8 @@ import { writeXlsxSheet } from "./document/xlsx.ts";
 import { bindMarkupsPanel, markupsSummaryRows } from "./sheet/markups-panel.ts";
 import { bindLinksPanel, showLinkedDevice } from "./sheet/links-panel.ts";
 import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
+import { bindTextEditBar } from "./sheet/text-edit-bar.ts";
+import { editDeviceTag } from "./sheet/tag-edit.ts";
 import {
   bindPrintDialog,
   printPromptFrom,
@@ -2546,6 +2551,7 @@ function appHtml(): string {
           systemsDescription: createExtras.systemsDescription,
           jobNumber: createExtras.jobNumber,
           shareHtml: createShareHtml(),
+          startHtml: jobTemplateStartHtml(),
         })
       : "";
   const openDialog =
@@ -3267,6 +3273,8 @@ function bind(): void {
     });
     // Dimension and Measure: their own presses, overlay and command bar (src/sheet/annotate-wire.ts).
     bindAnnotate({ root: stack, sheet: sheet ?? null, document: state.document, tool: state.tool });
+    // The schedule's area filter: its outline on the plan, and a pick in progress (area-filter-menu.ts).
+    bindAreaFilter();
     };
     rebindDesk = { stack, run: deskBind };
     bindDeskScope(stack, deskBind);
@@ -3862,6 +3870,13 @@ async function placeUnderlay(file: File): Promise<void> {
   }
   if (file.size === 0) {
     setStatus("That file is empty", "error");
+    render();
+    return;
+  }
+  // An SVG becomes Annotations you can edit, not a floor plan (Rayon's Import SVG; sheet/svg-import-ui.ts).
+  if (isSvgFileName(file.name, file.type)) {
+    const said = await importSvg(file);
+    if (said) setStatus(said.words, said.tone ?? "ok");
     render();
     return;
   }
@@ -7395,11 +7410,15 @@ function isEditKey(event: KeyboardEvent): boolean {
   return edits.some((id) => matchesShortcut(event, id));
 }
 
-/** Enter or F2 on one selected Text box or Callout types into it, as in draw.io. */
-function editSelectedText(): boolean {
+/**
+ * Enter or F2 on one selected Text box or Callout types into it, as in draw.io. F2 on one Block types
+ * into its Tag; Enter there still repeats the last command, as AutoCAD's does.
+ */
+function editSelectedText(key = "Enter"): boolean {
   const items = state.document ? selectionItems(state.document.selection) : [];
-  const only = items.length === 1 && items[0]!.kind === "shape" ? items[0]! : null;
-  return only ? editShapeTextInPlace(only.id) : false;
+  const only = items.length === 1 ? items[0]! : null;
+  if (only?.kind === "device") return key === "F2" && editDeviceTag(only.id);
+  return only?.kind === "shape" ? editShapeTextInPlace(only.id) : false;
 }
 
 /** True while a running command shows the Once / Loop toggle on screen. */
@@ -7737,7 +7756,7 @@ function bindGlobalKeys(): void {
       return;
     }
     const onControl = event.target instanceof Element && event.target.closest("button, a, [role=button], [role=menuitem], [role=option], summary") !== null;
-    if (matchesShortcut(event, "edit-text") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText()) {
+    if (matchesShortcut(event, "edit-text") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText(event.key)) {
       event.preventDefault();
       return;
     }
@@ -7847,7 +7866,11 @@ async function createAndSave(): Promise<void> {
     // not on an empty desk that needs one more click (workflow audit 14).
     // It also starts with the front of the set (A01 Cover, A02 Legend, A03
     // Drawing List) and EDC's default Typicals: new-project.ts, as `plot job new`.
-    const made = newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
+    // A picked job template gives the job its Pages, Template and Layers (src/shell/job-templates.ts).
+    const fromTemplate = pickedJobTemplate();
+    const made = fromTemplate
+      ? await jobFromPickedTemplate(fromTemplate, { name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber })
+      : newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
     // Picked in "Share in": the job is in that Survey Project from its first save (KAL-580).
     const suite = createShareLink(made.project);
     const document = suite ? { ...made, project: { ...made.project, suite } } : made;
@@ -8118,6 +8141,9 @@ function openCreateDialog(): void {
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   resetCreateShare();
+  resetJobTemplateStart();
+  bindJobTemplates();
+  void refreshJobTemplates();
   closeChromeMenus();
   closePhoneDrawer();
   state.fileDialog = "create";
@@ -8306,12 +8332,13 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}) }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);
     },
   });
+  bindTextEditBar();
   repaintApp.provide(() => {
     render();
   });
@@ -8672,7 +8699,7 @@ function provideSlots(): void {
         // A paste or duplicate made from Sheet focus lands in the Viewport, picked. In Sheet focus
         // a click on the plan picks only the frame, so once he clicked away the copy could not be
         // clicked again. He goes into the Viewport with it, as arming a draw tool takes him there.
-        const madeCopy = action.type === "addMarker" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
+        const madeCopy = action.type === "addMarker" || action.type === "placeImportedShapes" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
         const entered = madeCopy && state.focus === "sheet" && !isDiagramPage(selectedSheet());
         if (entered) state.focus = "viewport";
         // With the save that follows any edit, not in the task after this one: on a plan the save

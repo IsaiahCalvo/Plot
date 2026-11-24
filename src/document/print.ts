@@ -22,6 +22,7 @@ import {
 import { LAYER_CUSTOMER_MARKS, LAYER_PLAN_LEGEND, defaultLayers, isLayerHidden } from "./layers.ts";
 import { sheetBookmarkTitle } from "./pdf-layers.ts";
 import { sheetAsPrinted } from "./layer-print.ts";
+import { fadeOf, layerFades } from "./layer-fade.ts";
 import { underlayPrints } from "./trace.ts";
 import type { Device, Stencil } from "./device.ts";
 import {
@@ -246,8 +247,11 @@ export const UNDERLAY_GRAY_DECODE: readonly number[] = UNDERLAY_GRAY.flatMap((gr
  * Opacity below 100%: a white wash over the Underlay at 1 - opacity, which is
  * exactly what CSS opacity over the white paper paints on the desk.
  */
-function washUnderlay(page: PdfPageBuilder, box: { x: number; y: number; w: number; h: number }, display: UnderlayDisplay): void {
-  const alpha = underlayWashAlpha(display);
+function washUnderlay(page: PdfPageBuilder, box: { x: number; y: number; w: number; h: number }, display: UnderlayDisplay, layerId: string): void {
+  // The Underlay's Layer opacity multiplies its own, in the same wash: a vector plan resets alpha inside its
+  // form, so the Layer's fade can't ride on it the way it rides on the Shapes and Devices (layer-fade.ts).
+  const fade = fadeOf(page.layerFades, layerId);
+  const alpha = fade < 1 ? Math.round((1 - display.opacity * fade) * 1000) / 1000 : underlayWashAlpha(display);
   if (alpha <= 0) {
     return;
   }
@@ -301,7 +305,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
   const seen = underlay.clip ? intersectRect(view, cut) : view;
   if (underlay.source.kind === "pdf" && pdfSource) {
     const use = drawPdfUnderlay(page, pdfSource, seen, box, display);
-    washUnderlay(page, underlay.clip ? cut : box, display);
+    washUnderlay(page, underlay.clip ? cut : box, display, underlay.layerId);
     // A cropped plan's hidden words leave the text layer, so Find lands only on what prints (Rahway Franklin gap 11).
     const keep = underlay.clip ? underlayKeepBox(pdfSource, box, seen) : null;
     return keep ? { ...use, keep } : use;
@@ -347,7 +351,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           page.restore();
         }
         if (underlay.clip) page.restore();
-        washUnderlay(page, underlay.clip ? cut : box, display);
+        washUnderlay(page, underlay.clip ? cut : box, display, underlay.layerId);
         return null;
       }
     } catch {
@@ -499,6 +503,7 @@ export function madeContentOps(document: PrintDocument, sheet: Sheet): string | 
 
 function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null, planText: readonly PlanTextBox[], draft = false): BuiltSheetPage {
   const page = new PdfPageBuilder();
+  page.layerFades = layerFades(document.layers);
   let use: PdfUnderlayUse | null = null;
   drawTitleBlock(page, document, sheet, draft);
   // On every page the Viewport's frame is the only crop: what he drew or dragged past it never prints over the
@@ -545,9 +550,10 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // desk cuts it, and the border prints on top.
     page.save();
     clipToViewport(page, sheet);
+    // The plan's Layer opacity goes into its white wash (washUnderlay), not round it.
     page.inLayer(sheet.viewport.underlay?.layerId, () => {
       use = drawUnderlay(page, sheet, pdfSource);
-    });
+    }, { fade: 1 });
     if (use && drawCustomerMarks(page, sheet, pdfSource)) use = { ...(use as PdfUnderlayUse), marks: true };
     // Wipeouts hide the picture, and only the picture (wipeout.ts).
     drawWipeouts(page, sheet);
@@ -572,7 +578,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
     // Each added view draws the plan with the same code, through its own transform (docs/ui/viewports/DESIGN.md).
     const planIn = (marks: boolean): DrawPlanContent => (inner, seen) => {
-      inner.inLayer(seen.viewport.underlay?.layerId, () => drawUnderlay(inner, seen, use ? pdfSource : null));
+      inner.inLayer(seen.viewport.underlay?.layerId, () => drawUnderlay(inner, seen, use ? pdfSource : null), { fade: 1 });
       if (use && marks) drawCustomerMarks(inner, seen, pdfSource);
       drawShapes(inner, seen, "strokes", planText, document.devices);
       drawPathways(inner, document, seen, runsLeavingFloor(document, seen));

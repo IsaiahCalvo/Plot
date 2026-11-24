@@ -4,6 +4,7 @@ import type { SetTable } from "../set-schedules/table.ts";
 import { layoutSchedule, type ScheduleLayout } from "../set-schedules/layout.ts";
 import { applyTableView, type TableViews } from "../schedule-placement.ts";
 import { plural, type ColumnSpec, type TableData, type TableSpec } from "./spec.ts";
+import { clearCovered, parseMerges, type CellMerge } from "./custom-merges.ts";
 
 /**
  * A table he makes himself (BUILD-PLAN slice 17, tables.md "Custom tables"):
@@ -24,6 +25,8 @@ export type CustomTable = {
   readonly columns: readonly CustomColumn[];
   /** One list of cells per row, in the columns' order. */
   readonly rows: readonly (readonly string[])[];
+  /** Blocks of cells merged into one (custom-merges.ts); absent on a table with none, and on every table from before. */
+  readonly merges?: readonly CellMerge[];
 };
 
 /** A Sheet that carries on a long table: its second page and on. */
@@ -83,7 +86,9 @@ export function parseCustomTable(value: unknown): CustomTable | undefined {
     columns.push({ key, header: text(column.header), weight });
   }
   const rows = Array.isArray(raw.rows) ? raw.rows.filter(Array.isArray).map((row) => columns.map((_, at) => text((row as unknown[])[at]))) : [];
-  return { id: raw.id, title: text(raw.title) || "Your table", columns, rows };
+  const merges = parseMerges(raw.merges, rows.length, columns.length);
+  const title = text(raw.title) || "Your table";
+  return merges.length > 0 ? { id: raw.id, title, columns, rows: clearCovered(rows, merges), merges } : { id: raw.id, title, columns, rows };
 }
 
 export function parseCustomPage(value: unknown): CustomPage | undefined {
@@ -129,7 +134,11 @@ const known = new Map<string, CustomTable>();
  */
 function paperWeight(table: CustomTable, at: number): number {
   let longest = 0;
-  for (const row of table.rows) longest = Math.max(longest, (row[at] ?? "").length);
+  // A cell merged across columns spreads its words over all of them: it sizes none.
+  const wide = (row: number): boolean => Boolean(table.merges?.some((merge) => merge.cols > 1 && row >= merge.row && row < merge.row + merge.rows && at >= merge.col && at < merge.col + merge.cols));
+  table.rows.forEach((row, index) => {
+    if (!wide(index)) longest = Math.max(longest, (row[at] ?? "").length);
+  });
   return Math.min(4, Math.max(0.4, longest / 10)) * table.columns[at]!.weight;
 }
 
@@ -139,6 +148,7 @@ export function customSetTable(table: CustomTable): SetTable {
     title: table.title,
     columns: table.columns.map((column, at) => ({ key: column.key, header: column.header, weight: paperWeight(table, at) })),
     groups: [{ heading: "", rows: table.rows.map((cells) => ({ deviceIds: [], cells: table.columns.map((_, at) => cells[at] ?? "") })) }],
+    ...(table.merges?.length ? { merges: table.merges } : {}),
   };
 }
 
@@ -173,6 +183,7 @@ export function customTableData(table: CustomTable | undefined): TableData {
   return {
     columns,
     rows: table.rows.map((cells, index) => ({ key: customRowKey(index), refs: [], target: customRowKey(index), cells: table.columns.map((_, at) => cells[at] ?? "") })),
+    ...(table.merges?.length ? { merges: table.merges } : {}),
   };
 }
 

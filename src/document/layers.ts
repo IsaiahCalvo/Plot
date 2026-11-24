@@ -9,6 +9,15 @@ export type Layer = {
    * on any Sheet. Absent means it prints.
    */
   readonly noPrint?: true;
+  /**
+   * Rayon's layer opacity, 0 to 1: everything on the Layer draws this faded, on the desk and in print. Absent
+   * is fully shown. The Underlay's own opacity multiplies with it.
+   */
+  readonly opacity?: number;
+  /** The line weight, inches on paper, a By layer outline takes (layer-style.ts). Absent is Plot's default weight. */
+  readonly weightIn?: number;
+  /** The dash a By layer outline takes, inches on paper. Absent is solid. */
+  readonly dash?: readonly number[];
 };
 
 export type SheetLayerState = {
@@ -333,6 +342,17 @@ export function noPrintLayerIds(layers: readonly Layer[] | undefined): string[] 
   return (layers ?? []).filter((layer) => layer.noPrint === true).map((layer) => layer.id);
 }
 
+/** A Layer's opacity, 0 to 1, kept to whole percents; anything else reads as fully shown. */
+export function cleanLayerOpacity(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
+  return Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
+}
+
+/** How shown the Layer is, 0 to 1. */
+export function layerOpacity(layers: readonly Layer[] | undefined, layerId: string): number {
+  return cleanLayerOpacity(layers?.find((layer) => layer.id === layerId)?.opacity);
+}
+
 export function layerColor(layerId: string, layers?: readonly Layer[]): string {
   const own = layers?.find((layer) => layer.id === layerId)?.color;
   return own ?? LAYER_COLORS[layerId] ?? "#999999";
@@ -462,6 +482,9 @@ export function parseLayers(value: unknown): Layer[] {
       name: renamedLayerName(item.id, item.name.trim()),
       ...(isLayerColor(item.color) ? { color: item.color.toLowerCase() } : {}),
       ...(item.noPrint === true ? { noPrint: true as const } : {}),
+      ...(cleanLayerOpacity(item.opacity) < 1 ? { opacity: cleanLayerOpacity(item.opacity) } : {}),
+      ...(typeof item.weightIn === "number" && Number.isFinite(item.weightIn) && item.weightIn > 0 ? { weightIn: item.weightIn } : {}),
+      ...(Array.isArray(item.dash) && item.dash.length > 0 && item.dash.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0) ? { dash: item.dash as readonly number[] } : {}),
     };
   });
   if (layers.length === 0) {

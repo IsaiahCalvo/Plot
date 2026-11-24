@@ -19,6 +19,7 @@ import { decodeUnderlayBytes, encodeUnderlayBytes } from "../document/underlay.t
 import { picturePixels, type PicturePixels } from "./picture-pixels.ts";
 import { geomBox, shownBox } from "../document/shapes.ts";
 import { canWipeout, outlineBox, planColorAround, printedPlanColor, WIPEOUT_PAPER } from "../document/wipeout.ts";
+import { svgImport } from "../document/svg-import.ts";
 import { pdfPlanPixels } from "./plan-pixels.ts";
 import { DASH_PRESETS, dashOfKey } from "../document/dash-presets.ts";
 
@@ -336,6 +337,28 @@ export const SHAPE_COMMANDS: Command[] = [
       const result = write(ctx, args, steps, "Picture");
       if (flag(args, "dry-run")) return result;
       return { ...result, picture: read(ctx, args, (doc) => shapeRow(findSheetRef(doc, arg(args, 1, "")).shapes.at(-1)!)) };
+    },
+  },
+  {
+    name: "shape svg",
+    usage: "plot shape svg <job> <sheet> --file /full/path/drawing.svg [--at x,y]",
+    summary:
+      "Import an SVG drawing onto a Sheet as Annotations you can edit, as Rayon's Import SVG: its lines, outlines, circles and words keep their stroke color and weight and their fill, at 96 drawing pixels to the inch, shrunk to fit when bigger than the Viewport. It lands centered on --at (Viewport inches; the middle of the Viewport when left out), grouped so it moves as one. One undo step.",
+    run: (ctx, args) => {
+      const file = flag(args, "file");
+      if (typeof file !== "string" || !file.trim()) throw new ArgsError("Say which file: --file /full/path/drawing.svg");
+      if (!existsSync(file)) throw new ArgsError(`${file} is not on disk.`);
+      const at = flag(args, "at") === undefined ? undefined : parsePairArg(args, "at", "a spot in the Viewport, like 10,8");
+      const text = readFileSync(file, "utf8");
+      let count = 0;
+      let said = "";
+      const steps = (doc: PlotDocument): PlotAction[] => {
+        const imported = svgImport({ text, fileName: path.basename(file), sheet: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")), ...(at ? { at: { xIn: at.x, yIn: at.y } } : {}) });
+        count = imported.count;
+        said = imported.words;
+        return [imported.action];
+      };
+      return { ...write(ctx, args, steps, "Import SVG"), placed: count, words: said };
     },
   },
   {

@@ -3,6 +3,7 @@ import { nextFreeSheetId } from "../sheet-actions.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { customTablesOf, STARTER_COLUMNS, type CustomColumn, type CustomTable } from "./custom.ts";
 import { isPlotRunTitle } from "./custom-pages.ts";
+import { clearCovered, mergeFloor, mergesAfterColumns, mergesAfterDelete, mergesAfterInsert, normalizeMerges, type CellMerge } from "./custom-merges.ts";
 
 /**
  * The steps that make and change a custom table (BUILD-PLAN slice 17). Each
@@ -37,6 +38,8 @@ export type CustomTableAction =
       readonly rows?: readonly (readonly string[])[];
       /** Cells to set; a row past the end adds rows. */
       readonly cells?: readonly CustomCell[];
+      /** The whole list of merged cells, by index in the changed table (Merge cells, Unmerge cells). */
+      readonly merges?: readonly CellMerge[];
       /** The undo step's name: "Paste 12 cells into Owner Equipment". */
       readonly what?: string;
     };
@@ -83,10 +86,10 @@ export function columnsOf(headers: readonly string[]): CustomColumn[] {
   return cleanHeaders(headers).map((header, index) => ({ key: `c${index + 1}`, header, weight: 1 }));
 }
 
-/** Trailing rows with nothing typed go: a cleared last row leaves no blank line on paper. */
-function trimRows(rows: string[][]): string[][] {
+/** Trailing rows with nothing typed go: a cleared last row leaves no blank line on paper. The rows a merge covers stay. */
+function trimRows(rows: string[][], floor = 0): string[][] {
   let end = rows.length;
-  while (end > 0 && rows[end - 1]!.every((cell) => !cell.trim())) end -= 1;
+  while (end > floor && rows[end - 1]!.every((cell) => !cell.trim())) end -= 1;
   return end === rows.length ? rows : rows.slice(0, end);
 }
 
@@ -123,6 +126,7 @@ function addCustomTableOn(host: Host, action: Extract<CustomTableAction, { type:
 function editTable(table: CustomTable, action: Extract<CustomTableAction, { type: "editCustomTable" }>): CustomTable {
   let columns = table.columns;
   let rows: string[][] = table.rows.map((row) => fit(row, columns.length));
+  let merges: readonly CellMerge[] = table.merges ?? [];
   if (action.columns) {
     const next = action.columns.map((column) => ({ key: column.key, header: column.header.replace(/\s+/g, " ").trim(), weight: column.weight > 0 ? column.weight : 1 }));
     if (next.length === 0) throw new CustomTableError("A table needs one column at least.");
@@ -137,16 +141,19 @@ function editTable(table: CustomTable, action: Extract<CustomTableAction, { type
     }
     const from = next.map((column) => columns.findIndex((old) => old.key === column.key));
     rows = rows.map((row) => from.map((at) => (at >= 0 ? row[at] ?? "" : "")));
+    merges = mergesAfterColumns(merges, columns.map((column) => column.key), next.map((column) => column.key));
     columns = next;
   }
   if (action.deleteRows && action.deleteRows.length > 0) {
     const gone = new Set(action.deleteRows);
     rows = rows.filter((_, index) => !gone.has(index));
+    merges = mergesAfterDelete(merges, action.deleteRows);
   }
   if (action.insertRows && action.insertRows.count > 0) {
     const at = Math.max(0, Math.min(rows.length, Math.floor(action.insertRows.at)));
     const blank = Array.from({ length: action.insertRows.count }, () => columns.map(() => ""));
     rows = [...rows.slice(0, at), ...blank, ...rows.slice(at)];
+    merges = mergesAfterInsert(merges, at, action.insertRows.count);
   }
   if (action.rows) rows = action.rows.map((row) => fit(row, columns.length));
   for (const cell of action.cells ?? []) {
@@ -155,11 +162,16 @@ function editTable(table: CustomTable, action: Extract<CustomTableAction, { type
     while (rows.length <= cell.row) rows.push(columns.map(() => ""));
     rows[cell.row] = rows[cell.row]!.map((value, at) => (at === col ? cell.value : value));
   }
+  if (action.merges) merges = action.merges;
   // Blank rows inside the table stay (he put them there); trailing blanks go.
-  rows = action.insertRows ? rows : trimRows(rows);
+  rows = action.insertRows ? rows : trimRows(rows, Math.min(rows.length, mergeFloor(merges)));
+  merges = normalizeMerges(merges, rows.length, columns.length);
+  // The words of a merged block live in its top-left cell; the cells it covers stay blank, as in Excel.
+  rows = clearCovered(rows, merges);
   const title = action.title === undefined ? table.title : action.title.replace(/\s+/g, " ").trim();
   if (!title) throw new CustomTableError("Type a name for the table.");
-  return { ...table, title, columns, rows };
+  const { merges: _old, ...rest } = table;
+  return { ...rest, title, columns, rows, ...(merges.length > 0 ? { merges } : {}) };
 }
 
 /** The job with one custom table changed; a renamed table renames its Sheet when the Sheet still had the table's name. */

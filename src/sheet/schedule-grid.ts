@@ -27,6 +27,7 @@ import { notePickFromGrid } from "./selection-bar-pick.ts";
 import { caretAtX, cellsReplaced, completeFrom, copyBlock, fillEdits, matchingRuns, moveEdits, pickStats, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 import { askReplace } from "./schedule-grid-replace.ts";
 import { askCustomFilter, filterEntries, filterWords, isRule, openFilterMenu, rowPasses, rulePasses, type ColumnFilter } from "./schedule-grid-filter.ts";
+import { areaHiddenRows, areaLineWords, paintAreaLine } from "./schedule-grid-area.ts";
 import { NO_CELLS, askGoToSpecial, type GoToKind } from "./schedule-grid-goto.ts";
 import { askSort } from "./schedule-grid-sort.ts";
 import { askPasteSpecial, pasteSpecialBlock } from "./schedule-grid-paste-special.ts";
@@ -37,6 +38,7 @@ import { askRemoveDuplicates, duplicateRows, duplicatesWords } from "./schedule-
 import type { CustomColumn } from "../document/tables/custom.ts";
 import { nextColumnKey } from "../document/tables/custom-actions.ts";
 import { newColumnName } from "./custom-table-ui.ts";
+import { gridMerges, guardSort, mergeMenuItems, mergesDiffer, MERGED_SORT, syncEngineMerges, takeMergePick } from "./schedule-grid-merge.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -264,19 +266,24 @@ function sync(state: Live, view: GridView): void {
   const next = state.shownOrder ? keptRows(fresh, state.shownOrder) : fresh;
   state.ids = next.ids;
   state.shownOrder = next.ids;
-  if (sameCells(state.sheet.getData(), next.cells)) {
+  const merges = gridMerges(view.customTable, next.ids);
+  const same = sameCells(state.sheet.getData(), next.cells);
+  if (same && !mergesDiffer(state.sheet, merges)) {
     markRows(state);
     return;
   }
   const selection = state.sheet.getSelection();
   state.syncing = true;
   try {
-    state.sheet.setData(next.cells);
-    if (selection && next.cells.length > 0) {
+    const sheet = state.sheet;
+    syncEngineMerges(sheet, merges, same ? null : () => sheet.setData(next.cells));
+    // A merge moves the engine's pick to its own corner: the block just merged is picked instead, as in Excel.
+    const back = takeMergePick() ?? selection;
+    if (back && next.cells.length > 0) {
       const last = next.cells.length - 1;
-      const [x1, y1, x2, y2] = selection;
-      state.sheet.updateSelectionFromCoords(x1, Math.min(y1, last), x2, Math.min(y2, last));
-    }
+      const [x1, y1, x2, y2] = back;
+      state.sheet.updateSelectionFromCoords(x1!, Math.min(y1!, last), x2!, Math.min(y2!, last));
+    } else if (Object.keys(merges).length > 0) sheet.resetSelection();
   } finally {
     state.syncing = false;
   }
@@ -717,7 +724,15 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       if (isCustomKind(state.kind)) {
         const target = state;
         const rows = customRowsAt(target, Number(y));
-        return openPlotMenu([...notes, ...customRowItems(target, rows), ...scheduleContextItems({ deviceId: null, target: menuTarget(target), onShow: () => undefined })]);
+        const merge = role === "cell" ? mergeMenuItems({
+          table: target.view.customTable,
+          box: selectionOf(target),
+          ids: target.ids,
+          send: (action) => target.handlers.onTableActions?.(target.kind, [action]),
+          onError: (message) => target.handlers.onError(message),
+          onUnsort: () => sortGrid(target, []),
+        }) : [];
+        return openPlotMenu([...notes, ...merge, ...customRowItems(target, rows), ...scheduleContextItems({ deviceId: null, target: menuTarget(target), onShow: () => undefined })]);
       }
       const rowId = state.ids[Number(y)] ?? null;
       if (state.kind === "bom" && rowId?.startsWith(BOM_ITEM_ROW)) {
@@ -918,6 +933,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     throw new Error("Plot can't show the Schedule grid");
   }
   sheet.ignoreHistory = true;
+  guardSort(sheet, () => Boolean(state?.view.customTable?.merges?.length), () => state?.handlers.onError(MERGED_SORT));
   // The card, not the engine, scrolls the rows. Flagging overflow after
   // start only makes the Type pick open as a fixed popup, so a short
   // Schedule does not clip it.
@@ -1346,7 +1362,8 @@ function applyFilter(state: Live, rows: readonly HTMLElement[], run = false): vo
       }
     }
   }
-  const hidden = new Set<number>();
+  // The area on the plan (schedule-grid-area.ts) hides rows too: a row shows when both let it through.
+  const hidden = areaHiddenRows(state.kind, state.view, state.ids);
   if (state.filters.size > 0) {
     state.ids.forEach((id, y) => {
       if (state.filteredOut.has(id)) hidden.add(y);
@@ -1359,6 +1376,7 @@ function applyFilter(state: Live, rows: readonly HTMLElement[], run = false): vo
   state.hidden = hidden;
   const total = state.ids.length;
   setStatusTag(state.host, "sc-filter-tag", state.filters.size > 0 ? filterWords(total - hidden.size, total, state.filterFresh) : null);
+  paintAreaLine(state.host, areaLineWords(state.kind, total - hidden.size, total));
   // The active cell never sits on a hidden row: it moves to the first row that shows.
   const box = selectionOf(state);
   if (box && hidden.has(box.y1) && box.y1 === box.y2) {
@@ -1485,7 +1503,21 @@ function goToSpecial(state: Live, kind: GoToKind, from: Box | null): void {
  * It opens on the sort in force, or on the column it was asked from. The
  * header arrow marks the first level.
  */
+/** The rows sorted by these levels, or back in the table's order with none, the header arrow on the first level. */
+function sortGrid(state: Live, levels: readonly Sort[]): void {
+  state.sort = levels.length === 0 ? null : levels.length === 1 ? levels[0]! : levels;
+  state.shownOrder = null;
+  state.host.querySelectorAll("thead td.arrow-up, thead td.arrow-down").forEach((td) => td.classList.remove("arrow-up", "arrow-down"));
+  const first = levels[0];
+  if (first) state.host.querySelector(`thead td[data-x="${first.col}"]`)?.classList.add(first.dir === 0 ? "arrow-down" : "arrow-up");
+  sync(state, state.view);
+}
+
 function openSortBox(state: Live, from: number): void {
+  if (state.view.customTable?.merges?.length) {
+    state.handlers.onError(MERGED_SORT);
+    return;
+  }
   const now = state.sort === null ? [] : "col" in state.sort ? [state.sort] : [...state.sort];
   const box = selectionOf(state);
   const back = (): void => {
@@ -1499,12 +1531,7 @@ function openSortBox(state: Live, from: number): void {
     columns: state.view.columns.map((column) => column.title),
     levels: now.length > 0 ? now : [{ col: Number.isInteger(from) && from >= 0 ? from : 0, dir: 0 }],
     onOk: (levels) => {
-      state.sort = levels.length === 0 ? null : levels.length === 1 ? levels[0]! : levels;
-      state.shownOrder = null;
-      state.host.querySelectorAll("thead td.arrow-up, thead td.arrow-down").forEach((td) => td.classList.remove("arrow-up", "arrow-down"));
-      const first = levels[0];
-      if (first) state.host.querySelector(`thead td[data-x="${first.col}"]`)?.classList.add(first.dir === 0 ? "arrow-down" : "arrow-up");
-      sync(state, state.view);
+      sortGrid(state, levels);
       back();
     },
     onCancel: back,
