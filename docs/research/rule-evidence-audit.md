@@ -546,3 +546,23 @@ one export (`plot labor`), easy to change or drop.
 | The speaker default: 8 in round at 70 V 1 W, or 2x2 drop-in at 25 V 2 W | Amity (set 1 job 04) and NWR7 (set 1 job 05, a tie-in to existing speakers) sell LENSSPKR2, the 8 in round, at 70 V. OWNCS (set 2 job 08, a new build with lay-in ceilings) draws CSD2X2VRU at 25 V, 2 W | Keep V11, LENSSPKR2, 1 W @ 70 V; the agent says the room with `--ceilingType` and the tap with `--tap` |
 | Head end cabinet | OWNCS buys one SR25UB 25U cabinet on a MID-U1 shelf, amps on a PA backboard, and "Owner IT supplies active LAN and rack UPS/PDU". Plot's head end Typical (V3, KAL-694) buys a MA-EWR-10-17SD 10U wall cabinet, and each amplifier closet one more | Not changed: each head end still buys its 10U cabinet. Ask whether EDC's 2026 Nyquist head ends go in a 25U floor cabinet |
 | A room on the plan with no speaker | OWNCS covers ADA restrooms, janitor and IT closets and storage; Amity and NWR7 leave such rooms out | No check: Plot reads room names as loose page text with no room outline, so it cannot tell which room a speaker covers |
+
+## Settled 2026-11-24 (KAL-612 fixes 41, blind test set 2 job 08: OWNCS paging, round 4)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Tap of a new indoor speaker | **Changed: an SPK on V11, V20 or V22 placed with a zone and a room takes 2 W @ 25 V (4 W @ 25 V in a cafeteria)**; outside, or on a zone already at 70 V, the tap stays blank (1 W @ 70 V) | OWNCS Nyquist PA Rev G p.6 and p.7 (every indoor zone 25 V, 2 W, cafeteria 4 W; gym and outdoor 70 V); Schroth (rebuild 99, CSD2X2VRU at 25 V); New Hanover (rebuild 107, indoor 25 V, outdoor 70 V); LENS PAGING 1.6 "Indoor speakers typically use 1-2W". 25 V zones take single channels, so `closet amps` gives OWNCS 3 amps, as EDC drew |
+| Wire loss on a line | **Changed: the check judges the line's loaded feet** (each run weighed by the square of the share of the watts it carries) against Bogen's chart, which puts every watt at the far end | OWNCS p.6 works loss on its real tree: 42 W of taps on 602 ft of 16/2 at 25 V loads the channel 44.01 W (5%). On full length every OWNCS 25 V zone failed; on loaded feet 2 of 8 fail, and those are true (long chains on 18/2) |
+| Ceiling of a new speaker | **Added: `device add` reads the Sheet's PDF plan.** Lay-in words give V20; a school plan with no ceiling word gives V20; hard-ceiling words keep V11 | OWNCS (no ceiling word on its plans, 79 CSD2X2VRU), Fort Lee 15, Hazlet 24, Saddle River 14, Schroth 99 and Elmwood Park 132 (LENSSPKR10) all buy the 2x2 in schools |
+| Gym horn labor | **Changed: a horn in a gym, cafeteria or other indoor room takes LENS's indoor horn row** (LENSSPKR6, P96, 2.667 h) | LENS PAGING 1.6: LENSSPKR6 "Suitable for gyms, cafes"; LENSSPKR12 is the outdoor horn |
+| PoE paging mic cable | **Added: an NQ-ZPMS-G2 or other PoE station on no Typical takes one CAT 6 (A1)**, and `job check` fails a desk station with no cable | OWNCS p.6 and p.7 run CAT 6 to the gooseneck from the head-end switch; Bogen powers it by PoE (NQ-ZPMS-G2 sheet) |
+| Rooms with no speaker | **Added: a `job check` hint** naming stairs, toilets, small offices and closets on the plan that no speaker covers (replaces the fixes 37 "no check") | OWNCS p.7 covers every stair, WC, janitor and IT closet, storage and office. Plot now tells a room by `roomInSight`, which stops at walls |
+
+### Owner's call (fixes 41)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| 2x2 drop-in or 8 in round in a school with no ceiling stated | Six school jobs buy the 2x2 (OWNCS, Fort Lee, Hazlet, Saddle River, Schroth, Elmwood Park); NWR7 and Amity sell the round LENSSPKR2 with a tile bridge | 2x2 (V20), only when the plan is a PDF Plot can read and names no ceiling; with no plan, V11 as before |
+| Gym horn tap | OWNCS taps its gym horns at 15 W on a bridged 70 V channel; Plot's horn Typical keeps Schroth's 7.5 W | Not changed: 7.5 W. Type `--tap "15 W @ 70 V"` where the gym is large |
+| 25 V lines on 18/2 or 16/2 | OWNCS runs every zone on 16/2; Plot's speaker Typicals buy 18/2 (U1) | Not changed: 18/2. The loss check says "Use 16/2 (U1H)" where 18/2 fails |
+| Hours for the analog backup set | No EDC calculator has a row for RB1224, AL600ULACMCB, RBSNTTL, BC100, VAR1 or PRS40C; OWNCS prices them in one install lump (LENS tool row 130) | Listed under No rate, never guessed. The TPU250 still counts as a Nyquist device |
