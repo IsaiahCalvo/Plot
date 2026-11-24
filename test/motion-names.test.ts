@@ -39,6 +39,15 @@ describe("shared motion names", () => {
     expect(tokens).toContain("--slide: 8px;");
   });
 
+  it("opens a dialog and its scrim on the dialog time, and closes them a little faster", () => {
+    const panels = readFileSync(path.join(__dirname, "../src/styles/panels.css"), "utf8");
+    expect(panels).toContain("animation: plot-overlay-in var(--motion-dialog) var(--ease-out);");
+    expect(panels).toContain("animation: plot-dialog-in var(--motion-dialog) var(--ease-out);");
+    expect(panels).toContain("animation: plot-overlay-out var(--motion-dialog-exit) var(--ease-in) forwards !important;");
+    const grow = panels.slice(panels.indexOf("@keyframes plot-dialog-in"), panels.indexOf("@keyframes plot-dialog-in") + 120);
+    expect(grow).toContain("transform: scale(0.98);");
+  });
+
   it("sets every motion time to 0 under Reduce motion", () => {
     const reduced = tokens.slice(tokens.indexOf("prefers-reduced-motion"));
     for (const name of Object.keys(MOTION)) expect(reduced, name).toContain(`${name}: 0ms;`);

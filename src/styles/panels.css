@@ -2230,7 +2230,7 @@ button.sc-sync:hover > span {
 @keyframes plot-dialog-in {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: scale(0.98);
   }
   to {
     opacity: 1;
@@ -2246,7 +2246,7 @@ button.sc-sync:hover > span {
   place-items: center;
   padding: var(--sp-4);
   background: var(--overlay);
-  animation: plot-overlay-in var(--dur-fade) var(--ease);
+  animation: plot-overlay-in var(--motion-dialog) var(--ease-out);
 }
 
 /* A dialog's still copy as it leaves (src/shell/dialog-fade.ts): the grey and
@@ -2254,7 +2254,7 @@ button.sc-sync:hover > span {
    must not play again on the copy. */
 .dialog-backdrop.is-leaving {
   pointer-events: none;
-  animation: plot-overlay-out var(--dur-fade) var(--ease) forwards !important;
+  animation: plot-overlay-out var(--motion-dialog-exit) var(--ease-in) forwards !important;
 }
 
 .dialog-backdrop.is-leaving * {
@@ -2351,7 +2351,7 @@ button.sc-sync:hover > span {
   color: var(--ink);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   letter-spacing: var(--tracking-ui);
-  animation: plot-dialog-in var(--dur-fade) var(--ease);
+  animation: plot-dialog-in var(--motion-dialog) var(--ease-out);
 }
 
 .dialog-backdrop .dialog h2 {
