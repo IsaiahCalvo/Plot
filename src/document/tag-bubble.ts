@@ -8,6 +8,7 @@ import { typicalHasForm } from "./typical-drawing.ts";
 import { findTypical, type Typical } from "./typicals.ts";
 import { isDoorPartHost, readerDoorOf } from "./door-parts.ts";
 import { isHeadEnd } from "./closet-homes.ts";
+import { plainZoneList } from "./zone-words.ts";
 
 /**
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
@@ -104,7 +105,7 @@ export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
  * with no number print as typed. An amplifier's several zones ("1, 2") print "ZN1,2". Empty: no zone.
  */
 export function zoneBubbleText(device: Device): string {
-  const zone = deviceField(device, "zone").trim();
+  const zone = plainZoneList(deviceField(device, "zone")).trim();
   if (!zone) return "";
   const numbers = zone.split(",").map((one) => /^\s*(\d+)/.exec(one)?.[1]).filter((n): n is string => !!n);
   return numbers.length ? `ZN${numbers.join(",")}` : zone;

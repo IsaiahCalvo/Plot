@@ -13,6 +13,7 @@ import { borrowedHeadNumber } from "./borrowed-head.ts";
 import { tiesIntoExistingPaging } from "../systems/paging-tie-in.ts";
 import type { SetIssue } from "../front-matter.ts";
 import { tagNumber } from "./tag-number.ts";
+import { plainZoneList } from "../zone-words.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
 import { ownerGivesPort } from "./owners-switch.ts";
 import { closetsOf, equipmentOf, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
@@ -210,7 +211,7 @@ function two(value: number): string {
 function zoneChannelLabel(device: Device, label: string | undefined): string | undefined {
   const channel = label ? /^(ZN-yy-)0(\d)$/i.exec(label) : null;
   if (!channel) return label;
-  const zones = deviceField(device, "zone").split(/[,;]/).map((z) => z.trim().split(/\s+/)[0] ?? "").filter(Boolean);
+  const zones = plainZoneList(deviceField(device, "zone")).split(/[,;]/).map((z) => z.trim().split(/\s+/)[0] ?? "").filter(Boolean);
   const zone = zones[Number(channel[2]) - 1] ?? "";
   return zoneNumberWord(zone) ? `${channel[1]}${two(Number(zone))}` : label;
 }
@@ -275,7 +276,7 @@ function zoneAmp(devices: readonly Device[], words: string): { amp: Device; chan
   for (const match of [(z: string) => z === key, (z: string) => z.split(" ")[0] === first]) {
     for (const amp of amps) {
       // A Zone list entry's line voltage ("Gym @ 70 V") is no part of its name (Linwood, hub job 112 gap 4).
-      const at = deviceField(amp, "zone").split(/[,;]/).map((z) => z.replace(/\s*(?:@\s*|\(\s*)(70|25)\s*V\s*\)?\s*$/i, "").trim().toLowerCase().replace(/\s+/g, " ")).findIndex(match);
+      const at = plainZoneList(deviceField(amp, "zone")).split(/[,;]/).map((z) => z.replace(/\s*(?:@\s*|\(\s*)(70|25)\s*V\s*\)?\s*$/i, "").trim().toLowerCase().replace(/\s+/g, " ")).findIndex(match);
       if (at >= 0) return { amp, channel: at + 1 };
     }
   }
@@ -352,7 +353,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const farKind = run.b.kind === "port" || run.b.kind === "equipment" ? findEquipment(host, run.b.equipmentId)?.kind : undefined;
     // A placeholder the legend does not name goes by its place, Schneider's way: the last
     // is the Device number, the one before it the floor (N6's C-YY-ZZ printed C-12-ZZ).
-    const zoneWords = deviceField(device, "zone").trim();
+    const zoneWords = plainZoneList(deviceField(device, "zone")).trim();
     const zone = zoneWords.split(/\s+/)[0] ?? "";
     const fedBy = zoneAmp(host.devices, zoneWords);
     // A zone named in words ("First Floor") takes its channel on its amplifier as its number (bughunt 17).

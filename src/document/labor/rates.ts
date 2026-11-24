@@ -39,6 +39,7 @@ const VK_CARTERET = "EDC Verkada Calculator 3.7 (Carteret Chrome Park, 8-27-2025
 const IPRO3 = "EDC i-PRO Video Surveillance Calculator 3.4 (Drinq Linq), Labor Calculator";
 const NQ = "EDC Nyquist Calculator (Eastern Regional, March 2025), C4000";
 const LENS = "EDC LENS Quote Tool PAGING 1.6 (Eastern Regional), LENS Paging Calculator";
+const NQ26 = "EDC Nyquist Calculator, January 2026 update (Simon & Schuster), C4000";
 
 export const LABOR_CREWS: readonly LaborCrew[] = [
   // V2.1.3, EDC's newest access calculator, and Beaufort's quote tool (06/15/2026) agree on $300, $180 and $250;
@@ -148,12 +149,16 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("nq.run", "Paging", "CAT 6 cable run", "cable run", h(2.9, "nq-cable"), `${NQ}!E48:F48`),
   r("nq.controller", "Paging", "Nyquist system controller, install and set up (a day and a half)", "controller", h(12, "nq-install"), `${NQ}!E50:F50`),
   r("nq.training", "Paging", "Training, half day", "head end", h(4, "nq-install"), `${NQ}!E54:F54`),
+  // The January 2026 calculator's head-end lines (Simon & Schuster, blind test 3 job 03): a fixed price, no hours.
+  r("nq.replace", "Paging", "Head end replacement for a customer with an existing system", "head end", usd(7000), `${NQ26}!E51:F51 (EDC Nyquist HE Replacement)`),
+  r("nq.maintenance", "Paging", "EDC one year hardware maintenance", "head end", usd(1800), `${NQ26}!E52:F52 (EDC Maintenance)`),
+  r("nq.logistics", "Paging", "Commercial warehouse logistics (lifts, aisles, site rules)", "job", usd(5600), `${NQ26}!C64:F64 (LABORMISCCWH)`),
   r("lens.ceiling", "Paging", "Ceiling speaker install", "speaker", h(1, "lens-install"), `${LENS}!P92, P99:P101`),
   r("lens.wall", "Paging", "Wall speaker install", "speaker", h(4 / 3, "lens-install"), `${LENS}!P93, P97:P98`),
   r("lens.horn", "Paging", "Outdoor horn install", "speaker", h(8 / 3, "lens-install"), `${LENS}!P94:P95`),
   // The tool's indoor horn is its own row: LENSSPKR6 "Indoor Loudspeaker ... Suitable for gyms, cafes" (row 96, P96 =
   // 2.667 h a horn, the same hours as the outdoor horns). OWNCS's gym horns (blind test 2 job 08) took the outdoor row.
-  r("lens.hornIndoor", "Paging", "Indoor horn install (gym or cafeteria)", "speaker", h(8 / 3, "lens-install"), `${LENS}!P96`),
+  r("lens.hornIndoor", "Paging", "Indoor horn install (gym, cafeteria or warehouse)", "speaker", h(8 / 3, "lens-install"), `${LENS}!P96`),
   r("lens.days", "Paging", "Round speaker install up to whole days", "hour", h(1, "lens-install"), `${LENS}!E107 (ROUNDUP of hours / 8)`),
 ];
 

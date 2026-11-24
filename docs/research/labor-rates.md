@@ -23,7 +23,7 @@ The files, read with openpyxl (formulas and saved values):
 | Intercom | 01 Beaufort: `2_intercom_CMS_Access_Control_Quote_Tool_06.15.2026(B_1).xlsm`, sheet Labor Calculator (the same rows as AC) |
 | i-PRO | 04 Drinq Linq: `drinq_linq__reduced_ULINE_i-Pro Sourcewell Video Surveillance Calculator 3.4 (04.10.2026).xlsm`, sheets CORP PRICE and Labor Calculator |
 | Verkada | 03 Lehmann: `!- Final- Lehmann School - Ladacin Networks - Verkada Calc 3.7 (8-27-2025) - 09.30.2025.xlsm`, sheet Labor Calculator |
-| Nyquist | 05 Eastern Regional: `eastern_RHS_Nyquist Calc Update March 2025.xlsx`, sheet C4000 |
+| Nyquist | 05 Eastern Regional: `eastern_RHS_Nyquist Calc Update March 2025.xlsx`, sheet C4000; the head end replacement, maintenance and warehouse lines from blind test 3 job 03 Simon & Schuster, EDC's January 2026 update, sheet C4000 |
 | LENS | 05 Eastern Regional: `Eastern Regional High School_LENS Quote Tool PAGING 1.6.xlsm`, sheet LENS Paging Calculator |
 | AC V2.1.3 | Set 2 job 09 OWNCS doors: `OWNCS - Access Control Calculator - Option A.xlsm`, sheets Labor Calculator and Labor Database (V2.1.3, 09/16/2026) |
 | OWNCS paging | Set 2 job 08 OWNCS: `OWNCS - Nyquist Calculator - Option A.xlsm`, which is EDC's LENS Quote Tool PAGING 1.6, sheet LENS Paging Calculator |
@@ -139,6 +139,19 @@ E48/F48 "CAT6 Cable Run" $465, the Verkada calculator's 2.9 hours at $160 (its E
 A job with a Nyquist head end or Nyquist device counts each Nyquist device at E51: "Analog SB" is the analog station
 bridge, then matrix mixers, I/O controllers and amps, and E56 says "additional speakers not Included". An amplifier is
 one of those devices, never a system controller: only the PA head end takes E50 and E54.
+
+The head end's own matrix mixer (NQ-P0100), I/O controller (NQ-E7010) and phone are devices on E51 too, from the
+Bill of Materials, since they are parts of the head end and not Devices on the plan (fixes 47). EDC's January 2026
+calculator for Simon & Schuster (blind test 3 job 03, sheet C4000) counts 7 at row 50, "Analog SB/Matrix Mixer/IO
+Cont/Amps - Per Device": four amplifiers, the mixer, the I/O controller and one more, likely the phone.
+
+That calculator adds three fixed-price lines, which Plot bills as dollars with no hours:
+- `nq.replace`, E51/F51 "EDC Nyquist HE Replacement for customer with existing system", $7,000 a head end. Plot bills it
+  when paging on the job is existing, removed, replaced or relocated, or the PA head end sits in the owner's rack
+  (`closet wall --rack existing`), as at Simon & Schuster (MDF "existing rack").
+- `nq.maintenance`, E52/F52 "EDC Maintenance", $1,800 a head end, with a replacement only (S&S is the one job that has it).
+- `nq.logistics`, C64:F64 LABORMISCCWH "Labor for Commercial Warehouse Operational Logistics", $5,600 once a job, when a
+  paging device's Location reads warehouse, distribution center, loading dock or high bay.
 
 An analog speaker (no CAT 6 run, no NQ- model) in a Nyquist job takes the LENS speaker rows below by mount, not E51
 (fixes 37). EDC priced OWNCS's 85 analog speakers in its LENS Quote Tool PAGING 1.6 (rows 133 to 138, "parts only"),

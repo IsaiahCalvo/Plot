@@ -28,7 +28,7 @@ import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
-import { keepsTypicalTap, newSpeakerTap, speakerRoomCode } from "../document/paging-speaker-default.ts";
+import { hornRoomCode, keepsTypicalTap, newSpeakerTap, speakerRoomCode } from "../document/paging-speaker-default.ts";
 import { poeStationCable } from "../document/poe-station-cable.ts";
 import { isMasterStation, masterStationCode } from "../document/master-station-cable.ts";
 import { defaultCeiling, isSchoolJob } from "../document/paging-speaker-default.ts";
@@ -347,7 +347,7 @@ export function addOneSteps(root: string, given: Args): Step[] {
       // A speaker in a lay-in grid ceiling or a stair takes the speaker EDC draws there (OWNCS, blind test 2 job 08).
       // A speaker typed with a Model keeps the Block's Typical: the room rule picks a speaker only when none was named
       // (Amity and NWR7 type LENSSPKR2, the round speaker, blind test 04 and 05).
-      const room = (block: NonNullable<typeof named>) => (typedModel(args) ? null : speakerRoomCode(block, doc.typicals, flag(args, "location") ?? "", flag(args, "ceilingType") ?? ""));
+      const room = (block: NonNullable<typeof named>) => (typedModel(args) ? null : speakerRoomCode(block, doc.typicals, flag(args, "location") ?? "", flag(args, "ceilingType") ?? "") ?? hornRoomCode(block, doc.typicals, flag(args, "location") ?? ""));
       const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, flag(args, "location") ?? "") ?? room(named) : null;
       if (twin) {
         const flags = new Map(args.flags);

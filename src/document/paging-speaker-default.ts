@@ -49,6 +49,22 @@ export function speakerRoomCode(block: { readonly id: string; readonly defaultTy
   return null;
 }
 
+/**
+ * The horn a new HRN takes on an open industrial floor: V19, Bogen's BDT30A two-way horn on its 30 W tap, where the
+ * Block's V3 is the SPT15A one-way horn (Fort Lee hangs it outside, OWNCS on the gym walls). EDC hangs BDT30As at 30 W
+ * over the racks in Simon & Schuster's warehouses (blind test 3 job 03, design p.1: "70V dual directional 30W Horns")
+ * and across Specialty Steel's heat-treating plant (ClickUp rebuild 09: 13 BDT30A at 30 W). Null keeps the Block's.
+ */
+export function hornRoomCode(block: { readonly id: string; readonly defaultTypicalId?: string }, typicals: readonly Typical[], location: string): string | null {
+  if (block.id !== HORN_BLOCK) return null;
+  const id = block.defaultTypicalId;
+  const own = id === HORN_TYPICAL || typicals.some((t) => t.id === id && t.library?.id === HORN_TYPICAL);
+  return own && OPEN_FLOOR.test(location) && !OUTSIDE.test(location) ? "V19" : null;
+}
+const HORN_BLOCK = "block-hrn";
+const HORN_TYPICAL = "lib-av-v3";
+const OPEN_FLOOR = /\b(warehouse|distribution|loading dock|plant|factory|manufacturing|production floor|high[- ]bay|rack aisles?)\b/i;
+
 /** EDC's library speakers with 25 V and 70 V taps: V11 (Bogen S86T725), V20 (CSD2X2VRU) and V22 (MB8TSLVR). */
 const DUAL_VOLT_SPEAKERS = new Set([SPEAKER_TYPICAL, "lib-av-v20", "lib-av-v22"]);
 const OUTSIDE = /\b(exterior|outside|outdoor|roof|canopy|field)\b/i;

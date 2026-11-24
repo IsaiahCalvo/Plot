@@ -714,3 +714,28 @@ one export (`plot labor`), easy to change or drop.
 | Surge protectors when the enclosure is not spotted on the plan | A closet with no spot can't be measured to its cameras. test/pole-enclosure.test.ts line 73 pins three surges in such an enclosure | Unspotted: the old rule, a surge in the enclosure for each drop. Spot the closet (`closet spot`) to buy them at the poles |
 | Gridless GSO-5G-4's ports and size | Gridless publishes no data sheet. GS2-000-3 on the same bill is the "3 POE Ports" Sentry 2, so the last digit reads as ports | Four PoE ports, the Sentry 2's outline. Confirm on the Gridless quote |
 | A pole enclosure line for Carteret's IDF | EDC bills J63 "Pole Enclosure Install" once, and its one enclosure is the IDF at the main panel, an outdoor closet in Plot | `vk.pole.enclosure` for a closet of kind pole only |
+
+## Settled 2026-11-24 (KAL-612 fixes 47, blind test 3 job 03: Simon & Schuster warehouse paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A horn in a warehouse | **Changed: an HRN whose Location reads as an open floor (warehouse, distribution, loading dock, plant, factory, rack aisle, high bay) takes V19, the BDT30A two-way horn on its 30 W tap** | EDC p.1 "70V dual directional 30W Horns"; S&S calculator row 59, 48 BDT30A; zone sums at 36 W a horn (30 W × 1.2). Specialty Steel (rebuild 09, a plant) hangs 13 BDT30A at 30 W |
+| How far a horn carries a page | **New: 95 dB at the horn's tap from its maker's chart, drawn as a circle; `paging coverage` and a `job check` hint** | Bogen BDT30A spec sheet: 97 dB at 64 ft on 30 W, 3 dB less a halving of the tap, 6 dB less a doubling of distance. A busy warehouse runs near 85 dBA and a page wants 10 dB over it. EDC's Warehouse 2 grid, 3 rows of 4 about 130 ft by 80 ft apart, leaves no spot past about 76 ft (95.5 dB). So 81 ft at 30 W, 57 ft at 15 W, 40 ft at 7.5 W |
+| Head end replacement, maintenance, warehouse logistics | **New labor lines (Nightly)**, see labor-rates.md | S&S calculator C4000 rows 51, 52 and 64 |
+| The head end's mixer, I/O controller and phone | **Changed: they count on the per device set-up row** | S&S calculator row 50, qty 7 with four amplifiers |
+| System Diagram on a paging job with no LENS | **Fixed: no LENS box** | Round 1 item 15; the diagram drew "LENS Lockdown System" from the PA's tie rule alone |
+| Speaker wire stepped to 14/2 or 12/2 | **Fixed: in step with its speakers' Typical (U1)** | Plot steps the wire (U1H, U1L); the Cable Schedule called all 71 horns out of step |
+| "Zone 9" | **Fixed: reads as zone 9** | The Cable Schedule printed "Zone Zone 9 Speakers" |
+| The owner's copper backbone past 300 ft | **Changed: it warns on Issue, as a new one does** | TIA-568 holds a copper channel to 100 m; S&S's tester marked a 685 ft CAT 6 backbone existing and it passed |
+| School words on a warehouse | **Fixed: "Network Switch (By Others)" on V17, "Network" on the paging riser off a school, horn labor names warehouses** | Round 1 item 15 |
+
+### Owner's call (fixes 47)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The zone loss check pushed a second closet where EDC runs 792 W from the MDF | Bogen's loss chart (10% loss): Zone 9 at 210 W on 1,119 loaded ft needs heavier wire than 14/2 allows (533 ft), and Plot's test run moved amplifiers to a new closet. EDC's S&S sale states no wire gauge and no loss figure; its one rule is "do not exceed 600 W per bridged channel" (scope B144). OWNCS's worked loss (fixes 41) uses Bogen's chart | Not changed: Bogen's chart stays the rule, since it is the maker's figure and EDC's design does not say what loss it took. Say if a warehouse should allow more loss, or 12/2 wire, before a second closet |
+| Which device is S&S's 7th set-up device | Row 50 counts 7; four amplifiers, the mixer and the I/O controller make 6 | The Nyquist phone (an office station) |
+| Maintenance on every Nyquist job, or only with a replacement | S&S is the only calculator with it, and it is also the only replacement | Only with a replacement |
+| When a head end is a replacement | S&S: "existing rack", an owner's system replaced. No other EDC job yet | Paging marked existing, removed, replaced or relocated, or the PA in the owner's rack |
+| A rack elevation that shows the owner's rack and the new gear | S&S p.2 draws EDC's gear in the owner's rack. Plot's wall page draws plywood for `--rack existing` | Left open: it needs a new wall page kind |
+| The 95 dB page target | A quiet warehouse may page well at 90 dB; a loud one needs more. EDC's grid matches 95 dB | 95 dB. Say if another target fits EDC's sites |

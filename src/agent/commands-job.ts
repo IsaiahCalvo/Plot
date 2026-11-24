@@ -1,5 +1,6 @@
 import path from "node:path";
 import { pagingRoomsHint } from "./paging-rooms-hint.ts";
+import { hornCoverageHint } from "./commands-paging-coverage.ts";
 import { gateHint, retrofitHint } from "../document/retrofit-hint.ts";
 import { siteCableHint } from "../document/site-cable-hint.ts";
 import { multisensorHint } from "../document/multisensor-hint.ts";
@@ -250,6 +251,7 @@ export const JOB_COMMANDS: Command[] = [
       const siteCable = siteCableHint(settled as never);
       const multisensor = multisensorHint(settled as never);
       const pagingRooms = await pagingRoomsHint(settled);
+      const hornCoverage = hornCoverageHint(settled);
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
@@ -298,6 +300,8 @@ export const JOB_COMMANDS: Command[] = [
         ...(tieIn ? { pagingTieIn: { ok: true, hint: tieIn } } : {}),
         // Stairs, toilets, small offices and closets with no speaker: EDC covers them (OWNCS p.7). A hint, never a fault.
         ...(pagingRooms ? { pagingRooms: { ok: true, hint: pagingRooms } } : {}),
+        // Horns in one long line, or with a gap, on an open floor: a hint, never a fault (Simon & Schuster gap 5).
+        ...(hornCoverage ? { hornCoverage: { ok: true, hint: hornCoverage } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,
