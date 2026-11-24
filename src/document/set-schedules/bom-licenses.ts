@@ -4,6 +4,7 @@ import { partQty, typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { familyOfModel } from "../panel-layout/doors.ts";
 import { deviceBuilding } from "../closet-homes.ts";
 import { isExisting, isOwnerFurnished } from "../device-status.ts";
 import { deviceField } from "../device.ts";
@@ -203,7 +204,10 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
         add(LIC.brivo, lead, t ? typicalCode(t) : "", "Access Control");
       }
     }
-    if ((build.family === "mercury" || build.family === "amag") && !typedSoftware) {
+    // Only a panel whose Model names Mercury or AMAG (LP1502, Lenel, Symmetry): a panel with no Model is Plot's guess from
+    // its doors, and a job that names no access software has not said whose license it buys (the demo job's bare ACP).
+    const named = familyOfModel(build.panel.model);
+    if ((build.family === "mercury" || build.family === "amag") && (named === "mercury" || named === "amag") && !typedSoftware) {
       const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
       const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf).map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
       for (const lead of leads) {

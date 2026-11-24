@@ -14,8 +14,9 @@ import { finding, type SystemFinding, type SystemHost } from "./host.ts";
  * end over the shielded 18/4 (Avon calc, "ShPL 18/4 Plenum Shielded (RS-485 / 12V+)"), so the chain carries it.
  *
  * - Schlage PIM400-485 user guide 24303034 p.9: "Draws 250mA max"; data sheet 104447 p.2: 9.5 to 26 VDC.
- * - Schlage ENGAGE GWE data sheet 110842: 330 mA at 12 VDC, 100 mA at 24 VDC. No low limit given, so a tenth of
- *   the supply, the rule the lock run check uses.
+ * Only a gateway whose data sheet gives a low limit is checked: the PIM400-485. A GWE takes PoE or its own 12 or 24 VDC
+ * supply (Schlage ENGAGE GWE data sheet 110842; Verkada: "Each hub must be powered individually"), and gives no low
+ * limit, so Plot does not judge it.
  *
  * A Verkada board takes no part: Verkada powers each hub on its own ("Each hub must be powered individually").
  */
@@ -64,6 +65,7 @@ export function gatewayDropChecks(host: SystemHost): SystemFinding[] {
       // A gateway with no rated draw, or no hop measured: Plot cannot add up the chain, so says nothing. A hop with no length
       // yet (the first, before the closet is on the plan) counts as none, so a warning is the least the chain drops.
       if (hops.length < 2 || hops.some((hop) => !hop.run || hop.amps === 0) || hops.every((hop) => hop.run!.feet === null)) continue;
+      if (!hops.every((hop) => MIN_VOLTS.some(([re]) => re.test(hop.product?.model ?? "")))) continue;
       const supply = chain[0]!.gatewayVolts ?? 12;
       let volts = supply;
       let feet = 0;
@@ -73,8 +75,8 @@ export function gatewayDropChecks(host: SystemHost): SystemFinding[] {
         volts -= voltageDrop(downstream, hop.run!.feet ?? 0, gaugeOf(host, hop.run!.code));
         feet += hop.run!.feet ?? 0;
         const rated = MIN_VOLTS.find(([re]) => re.test(hop.product?.model ?? ""));
-        const min = rated?.[1] ?? supply * 0.9;
-        if (volts < min) low.push({ name: hop.landing.door.name, volts, min, source: rated?.[2] ?? "" });
+        const min = rated![1];
+        if (volts < min) low.push({ name: hop.landing.door.name, volts, min, source: rated![2] });
       });
       if (low.length === 0) continue;
       const first = low[0]!;
