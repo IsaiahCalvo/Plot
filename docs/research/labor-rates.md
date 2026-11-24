@@ -25,6 +25,8 @@ The files, read with openpyxl (formulas and saved values):
 | Verkada | 03 Lehmann: `!- Final- Lehmann School - Ladacin Networks - Verkada Calc 3.7 (8-27-2025) - 09.30.2025.xlsm`, sheet Labor Calculator |
 | Nyquist | 05 Eastern Regional: `eastern_RHS_Nyquist Calc Update March 2025.xlsx`, sheet C4000 |
 | LENS | 05 Eastern Regional: `Eastern Regional High School_LENS Quote Tool PAGING 1.6.xlsm`, sheet LENS Paging Calculator |
+| AC V2.1.3 | Set 2 job 09 OWNCS doors: `OWNCS - Access Control Calculator - Option A.xlsm`, sheets Labor Calculator and Labor Database (V2.1.3, 09/16/2026) |
+| OWNCS paging | Set 2 job 08 OWNCS: `OWNCS - Nyquist Calculator - Option A.xlsm`, which is EDC's LENS Quote Tool PAGING 1.6, sheet LENS Paging Calculator |
 
 ## Access control (AC, LaborCalc)
 
@@ -56,8 +58,34 @@ Head end (B37 = C23:C32, B38 = C30 + C33 + C34):
 | B45 | Verkada: $112.50 a door, $75 a monitor-only door, $375 a job. i-Pro: $300, $100, $1,200 | Dollars only, as the calculator has them |
 | B46 | Verkada $40 a door, i-Pro $50 | Dollars only |
 
-Crews: door $175 (B17), wiring $150 (B18), head end $150 (B40). Beaufort's copy has $300, $180 and $250 (see the owner's
-call in `rule-evidence-audit.md`).
+Crews (fixes 37): door $300 (B17), wiring $180 (B18), head end $250 (B40), from V2.1.3's Labor Database (RATE.DOOR_TECH,
+RATE.WIRING, RATE.HEADEND). Beaufort's quote tool (06/15/2026) has the same. OneKey's V1.4 (07/01/25) had $175, $150 and
+$150. Training stays $900 a half day (B47, 6 hours at C35), so it has its own $150 crew.
+
+### V2.1.3 rows (fixes 37, blind test 2 job 09)
+
+The hours above are the same in V2.1.3. It adds these, each one row of `rates.ts`:
+
+| Cell | Hours | Plot reads it from |
+| --- | --- | --- |
+| B6 MARKED EXIT DOOR (DOOR_CAT.MARKED_EXIT) | 0.75 a door | A door whose Typical has an exit device (EDC's OWNCS door types 1 and 2: all five marked exits carry electrified exit devices), or "marked exit", "exit door" or "egress" in its words. Before exterior |
+| C7 Electrified Handle (LOCK.EL_HANDLE) | 2 a door | A lock part that reads lever, handle, cylindrical or ND80 and not mortise (OWNCS types 3 and 4: ND80EU levers) |
+| J14 = ... + M25 x LOCK.EL_EXIT | 5 a leaf | Each exit device past the first on a door Typical whose lock EDC buys (a pair's second leaf; OWNCS M25 = 3) |
+| M26, M27 | 5.5 field (door crew), 8 set-up (head-end crew) | A reader whose Location, Door or Description says elevator. It is no door: J2 leaves it out (OWNCS: 9 doors, 10 readers) |
+| C27 HEADEND.TROVE_4DOOR, Verkada | 1.5 | Verkada AC43, the 4-door controller after the AC42 |
+| C31 HEADEND.IO_BOARD | 2 a board | Mercury MR16IN and MR16OUT, no longer counted as sub reader boards (OWNCS B31 = 1, the elevator's MR16OUT) |
+| C33 WIRING.SHIELDED | 2 a run | A closet of Mercury sub boards with no host of its own: one RS-485 trunk to the host's closet (OWNCS B33 = 1, IDF 312) |
+| C27 to C29, i-Pro | 3, 4.5, 6.5 | Such a closet is its own enclosure, at the tier its sub count reaches (OWNCS: B27 for MDF's MP1502 with one MR52, B28 for IDF 312's three) |
+| C34 WIRING.CAT6_CTRL ("Cat6A field runs for intercom") | 1.5 a run | Each new data run of a desk or master station |
+| M28, M29 | 2 mount, 2 set-up and test (head-end crew) | Once a job with a desk or master station (OWNCS: IX-MV7-W in Main Office 102) |
+
+A Mercury panel hangs as one enclosure, so its boards (MP1502 or LP1502 host, MR52, MR16) are read from the panel list;
+before fixes 37 a Mercury job counted no controller, closet or set-up hours. Not used yet: wireless PIMs and gateways
+(C30, 2.5 h) and wireless doors (C32, 0.33 h), which no Plot job has drawn.
+
+Proof, job 09 rebuilt from its plot-result PLT: 47.65 h, $8,906 before; 55.4 h, $14,220 after (two AC43 at 1.5 h, two
+marked exits, the desk station's mount and set-up, V2.1.3 crews). EDC's 161 h is for 9 doors with EDC-bought locks,
+an elevator and a Mercury head end; Plot's run drew 6 doors with locks by others, so the rest is the design (gaps 1, 6).
 
 ## Cameras
 
@@ -86,8 +114,20 @@ SB/Matrix Mixer/IO Cont/Amps - Per Device", $450, so 2 hours at $225; E50/F50 sy
 $2,700, 12 hours; E54/F54 training, "Half Day Per Location", $900, 4 hours, one a controller (B50 and B54 are both 2);
 E48/F48 "CAT6 Cable Run" $465, the Verkada calculator's 2.9 hours at $160 (its E8 is MROUND(160 x 2.9, 5) = 465).
 
-A job with a Nyquist head end or Nyquist device counts every paging device at E51 (it names analog speakers). An
-amplifier is one of those devices (E51 names "Amps"), never a system controller: only the PA head end takes E50 and E54.
+A job with a Nyquist head end or Nyquist device counts each Nyquist device at E51: "Analog SB" is the analog station
+bridge, then matrix mixers, I/O controllers and amps, and E56 says "additional speakers not Included". An amplifier is
+one of those devices, never a system controller: only the PA head end takes E50 and E54.
+
+An analog speaker (no CAT 6 run, no NQ- model) in a Nyquist job takes the LENS speaker rows below by mount, not E51
+(fixes 37). EDC priced OWNCS's 85 analog speakers in its LENS Quote Tool PAGING 1.6 (rows 133 to 138, "parts only"),
+with all labor on row 130 (LENSINSTALL8, 20.32 days at $1,800). The rows count under the LENS calculator when it is on,
+else under the Nyquist calculator, so turning on either one gives the speakers hours. The LENS tool buys speaker wire as
+parts only (LENSCC5, "Wiring Parts for Paging speakers/horns"), so a speaker wire run, an amplifier's zone run too, is
+in the speakers' hours and the estimate says so, never under No rate. OWNCS, rebuilt from its plot-result PLT: 181.6 h
+before, 116.3 h after (68 ceiling and 4 horn speakers at LENS rates, 4 amps and the phone at E51, the controller,
+training and 4 CAT 6 runs); EDC's row 130 is 162.6 h with Option A cabling, 88 speakers and the backup path.
+Owner's call: OWNCS prices its install day at $1,800 ($225 an hour), where the LENS crew in `rates.ts` is $300 (F107's
+$2,400 day). Plot keeps $300; change it with `plot-labor-rates.json`.
 
 LENS paging, LENS Paging Calculator: column P holds each speaker's hours, P92 ceiling 1, P93 wall 1.333, P94 and P95
 outdoor horn 2.667, P97 and P98 angled wall 1.333, P99 to P101 ceiling and 2x2 1. E107 rounds their sum up to whole
@@ -95,7 +135,7 @@ outdoor horn 2.667, P97 and P98 angled wall 1.333, P99 to P101 ceiling and 2x2 1
 
 ## No rate
 
-Anything else EDC installs (WAPs, clocks, intrusion, desk stations, data outlets, other makers' cameras, speaker wire
+Anything else EDC installs (WAPs, clocks, intrusion, data outlets, other makers' cameras, speaker wire
 runs, a door operator) is listed under `noRate` with its count and Devices, never given hours.
 
 ## Proof: jobs 02 and 04 rebuilt from their plot-result PLT (2026-11-23)
