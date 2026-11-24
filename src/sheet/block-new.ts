@@ -1,5 +1,5 @@
 import { FIGURE_IDS, type FigureId } from "../document/device.ts";
-import type { PlotDocument } from "../document/model.ts";
+import type { Block, PlotDocument } from "../document/model.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO } from "../document/typicals.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { saveState } from "../shell/contracts.ts";
@@ -72,10 +72,39 @@ export function newBlockButtonHtml(edit: boolean): string {
   return `<div class="stencil-new"><button type="button" class="p-btn is-ghost" data-block-new ${edit ? "" : "disabled"} title="Add a Block for a device the Template does not have">${icon("plus", 14)}New Block</button></div>`;
 }
 
-export function newBlockDialogHtml(document: PlotDocument): string {
-  const symbols = FIGURE_IDS.filter((id) => !FURNITURE.has(id))
-    .map((id) => `<option value="${id}" ${id === "equipment" ? "selected" : ""}>${esc(SYMBOL_NAMES[id])}</option>`)
+export function newBlockDialogHtml(document: PlotDocument, editing?: Block): string {
+  const figure = editing?.figure ?? "equipment";
+  const symbols = FIGURE_IDS.filter((id) => !FURNITURE.has(id) || id === editing?.figure)
+    .map((id) => `<option value="${id}" ${id === figure ? "selected" : ""}>${esc(SYMBOL_NAMES[id])}</option>`)
     .join("");
+  if (editing) {
+    const group = document.stencil.categories.find((category) => category.id === editing.categoryId)?.name ?? "";
+    const groupsList = document.stencil.categories.filter((category) => category.id !== "furniture").map((category) => `<option value="${esc(category.name)}"></option>`).join("");
+    // Edit Block (real-user audit, Nov 17: a Block made with a typo could not be renamed or deleted).
+    // Its Devices keep their tags and spots; the tag prefix and Typical stay as they are.
+    return `
+    <div class="dialog-backdrop" data-block-new-dialog data-block-edit="${esc(editing.id)}">
+      <form class="dialog block-new-dialog" role="dialog" aria-modal="true" aria-labelledby="block-new-title" novalidate>
+        <div class="dialog-head">
+          <h2 id="block-new-title">Edit Block</h2>
+          <button type="button" class="p-btn is-icon dialog-x" data-block-new-cancel aria-label="Close">${icon("x", 16)}</button>
+        </div>
+        <p class="dialog-sub">Its Blocks on the plan keep their tags and spots.</p>
+        <label>Name<input type="text" data-kind="name" name="name" maxlength="40" value="${esc(editing.name)}" autocomplete="off" spellcheck="false" /></label>
+        <div class="block-new-symbol">
+          <label>Plan symbol<select name="figure">${symbols}</select></label>
+          <span class="block-new-figure" data-block-new-figure aria-hidden="true">${figureSvg(figure)}</span>
+        </div>
+        <label>Group<input type="text" data-kind="name" name="category" list="block-new-groups" value="${esc(group)}" data-was="${esc(group)}" placeholder="None" autocomplete="off" spellcheck="false" /></label>
+        <datalist id="block-new-groups">${groupsList}</datalist>
+        <p class="pp-error" data-block-new-error role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" data-block-new-cancel>Cancel</button>
+          <button type="submit" data-block-new-add>Save</button>
+        </div>
+      </form>
+    </div>`;
+  }
   const groups = document.stencil.categories.filter((category) => category.id !== "furniture").map((category) => `<option value="${esc(category.name)}"></option>`).join("");
   const typicals = [...document.typicals]
     .sort(compareTypicals)
@@ -134,7 +163,55 @@ function open(): void {
   document.querySelector<HTMLInputElement>('[data-block-new-dialog] input[name="name"]')?.focus();
 }
 
+/** Open Edit Block for this Block (the tile's right-click menu). */
+export function openEditBlock(blockId: string): void {
+  const block = current?.stencil.blocks.find((item) => item.id === blockId);
+  if (!current || !block || document.querySelector("[data-block-new-dialog]")) return;
+  document.body.insertAdjacentHTML("beforeend", newBlockDialogHtml(current, block));
+  const field = document.querySelector<HTMLInputElement>('[data-block-new-dialog] input[name="name"]');
+  field?.focus();
+  field?.select();
+}
+
+/** Delete Block (the tile's right-click menu): only a Block no Device uses goes; the refusal says which do. */
+export function deleteBlockNow(blockId: string): void {
+  const block = current?.stencil.blocks.find((item) => item.id === blockId);
+  const sender = panelAction.peek();
+  if (!block || !sender || saveState.get() === "readonly") return;
+  sender({ type: "deleteBlock", blockId }, `Block ${block.name} deleted`);
+}
+
+function submitEdit(form: HTMLFormElement, blockId: string): void {
+  const value = (name: string): string => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null)?.value.trim() ?? "";
+  const block = current?.stencil.blocks.find((item) => item.id === blockId);
+  const error = form.querySelector<HTMLElement>("[data-block-new-error]");
+  const refuse = (why: string): void => {
+    if (!error) return;
+    error.textContent = why.endsWith(".") ? why : `${why}.`;
+    error.hidden = false;
+  };
+  const sender = panelAction.peek();
+  if (!block || !sender || saveState.get() === "readonly") return refuse("This job is open read-only");
+  const name = value("name");
+  const figure = value("figure");
+  const category = value("category");
+  const was = (form.elements.namedItem("category") as HTMLInputElement | null)?.dataset.was ?? "";
+  const action = {
+    type: "editBlock" as const,
+    blockId,
+    ...(name !== block.name ? { name } : {}),
+    ...(figure && figure !== block.figure ? { figure } : {}),
+    ...(category && category !== was ? { category } : {}),
+  };
+  if (Object.keys(action).length === 2) return close();
+  const refused = sender(action, `Block ${name || block.name} saved`, true);
+  if (typeof refused === "string") return refuse(refused);
+  close();
+}
+
 function submit(form: HTMLFormElement): void {
+  const editing = form.closest<HTMLElement>("[data-block-edit]")?.dataset.blockEdit;
+  if (editing) return submitEdit(form, editing);
   const value = (name: string): string => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null)?.value.trim() ?? "";
   const name = value("name");
   const prefix = value("prefix") || prefixFromName(name);

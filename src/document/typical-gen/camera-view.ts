@@ -1,3 +1,4 @@
+import { boxLabel } from "./box-label.ts";
 import { TEXT, bounds, pt, textWidth, type Box, type Prim } from "./geometry.ts";
 import { bubble } from "./door-view.ts";
 import { keyNumbers } from "./parts.ts";
@@ -90,7 +91,7 @@ export function words(env: ViewEnv, what: "home" | "patch" | "outlet" | "jb"): s
   if (what === "home") return parts.home && ctx.homeCallout ? ctx.homeCallout : null;
   if (what === "patch") return parts.patch && parts.outlet ? [parts.patch.tickText ?? parts.patch.code] : null;
   if (what === "outlet") return parts.outlet ? [parts.outlet.label] : null;
-  return parts.jb ? [parts.jb.label] : null;
+  return parts.jb ? [boxLabel(parts.jb)] : null;
 }
 
 type SceneFn = (env: ViewEnv) => Scene;

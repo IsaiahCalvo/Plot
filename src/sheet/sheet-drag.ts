@@ -40,8 +40,13 @@ let live: {
   scroller: HTMLElement | null;
   scroll0: number;
   along: number;
+  /** The list's own band across the axis; a pointer let go well outside it calls the drag off. */
+  band: { lo: number; hi: number };
+  off: boolean;
   drop: Drop | null;
 } | null = null;
+/** How far past the list's edge (across the axis) a drop still counts. */
+const OFF_PX = 40;
 let settling = false;
 let swallowClick = false;
 
@@ -78,6 +83,13 @@ function dropAt(): { drop: Drop; to: number } | null {
   const next = best.candidates[index];
   const before = next ?? (index > 0 ? best.candidates[index - 1]! : best.head) + 1;
   return { drop: { letter: best.letter, index }, to: before > live.from ? before - 1 : before };
+}
+
+/** The list's extent across the drag axis: the tab strip's height, or the page list's width. */
+function bandOf(source: HTMLElement, kind: Kind, axis: Axis): { lo: number; hi: number } {
+  const host = source.closest<HTMLElement>(kind === "row" ? "[data-sheets-list]" : "[data-sheet-tabs]") ?? source;
+  const box = host.getBoundingClientRect();
+  return axis === "y" ? { lo: box.left, hi: box.right } : { lo: box.top, hi: box.bottom };
 }
 
 function ghostAt(start: number): void {
@@ -148,6 +160,8 @@ function start(x: number, y: number): void {
     scroller,
     scroll0: scroller ? (axis === "y" ? scroller.scrollTop : scroller.scrollLeft) : 0,
     along: axis === "y" ? y : x,
+    band: bandOf(source, kind, axis),
+    off: false,
     drop: null,
   };
   readyGlide(items, source);
@@ -158,6 +172,11 @@ function start(x: number, y: number): void {
 function move(x: number, y: number): void {
   if (!live) return;
   live.along = live.axis === "y" ? y : x;
+  // Well off the list (onto the plan, the panel beside it): nothing takes it,
+  // so the gap closes and letting go glides it home (suite drag rule 5 and 7).
+  const across = live.axis === "y" ? x : y;
+  live.off = across < live.band.lo - OFF_PX || across > live.band.hi + OFF_PX;
+  document.body.classList.toggle("is-sheet-drag-off", live.off);
   // Near the edge of a list that scrolls, scroll it, as a page panel does.
   const box = live.scroller?.getBoundingClientRect();
   if (live.scroller && box) {
@@ -168,7 +187,7 @@ function move(x: number, y: number): void {
   }
   const shift = scrolled();
   ghostAt(Math.min(Math.max(live.along - live.grab, live.min - shift), live.max - shift));
-  const found = dropAt();
+  const found = live.off ? null : dropAt();
   live.drop = found?.drop ?? null;
   const to = found?.to ?? live.from;
   if (to !== live.to) {
@@ -208,7 +227,7 @@ function finish(commit: boolean): void {
       drag.ghost.remove();
       clearGlide(drag.items);
       was.source.classList.remove("is-drag-source");
-      document.body.classList.remove("is-sheet-dragging", "is-row-drag", "is-tab-drag");
+      document.body.classList.remove("is-sheet-dragging", "is-row-drag", "is-tab-drag", "is-sheet-drag-off");
       settling = false;
     });
   }, GLIDE_MS);

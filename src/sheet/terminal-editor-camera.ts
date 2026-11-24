@@ -20,6 +20,12 @@ const MAX_ZOOM = 24;
 const STEP = 1.25;
 /** Fit leaves this much paper round the drawing, as a share of its larger side. */
 const PAD = 0.05;
+/**
+ * Fit never draws a small part larger than this many screen pixels to the inch: a camera's lone box filled the pane
+ * with 25 px words, out of scale with the 12 px editor round it (Isaiah, 2026-11-17). At 200 the part's 6 pt name
+ * reads at 17 px; the + button still zooms past it.
+ */
+const FIT_MAX_PX_PER_IN = 200;
 const regime = createWheelRegimeLock();
 
 const svgOf = (stage: HTMLElement): SVGSVGElement | null => stage.querySelector<SVGSVGElement>(":scope > svg");
@@ -45,7 +51,16 @@ function base(svg: SVGSVGElement): Box {
     // Not rendered yet (no layout): the viewBox alone.
   }
   const pad = Math.max(w, h) * PAD;
-  const box = { x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad };
+  let box = { x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad };
+  const screen = svg.getBoundingClientRect();
+  if (!screen.width || !screen.height) return box;
+  const scale = Math.min(screen.width / box.w, screen.height / box.h);
+  if (scale > FIT_MAX_PX_PER_IN) {
+    const grow = scale / FIT_MAX_PX_PER_IN;
+    const cx = box.x + box.w / 2;
+    const cy = box.y + box.h / 2;
+    box = { x: cx - (box.w * grow) / 2, y: cy - (box.h * grow) / 2, w: box.w * grow, h: box.h * grow };
+  }
   svg.dataset.teBase = `${box.x} ${box.y} ${box.w} ${box.h}`;
   return box;
 }

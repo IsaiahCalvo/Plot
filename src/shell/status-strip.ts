@@ -22,14 +22,11 @@ export function noteFromToastHtml(toastHtml: string | undefined): { text: string
   }
   const kind = /data-kind="([a-z]+)"/.exec(toastHtml)?.[1] ?? "ok";
   const goSheet = /data-go-sheet="([^"]+)"/.exec(toastHtml)?.[1];
-  const action = /data-action="([^"]+)"/.exec(toastHtml)?.[1];
-  const text = toastHtml
-    .replace(/<[^>]*>/g, "")
-    .replaceAll("&amp;", "&")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .trim();
+  const unescape = (value: string): string => value.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+  // The button's words come back plain, as the message's do: "Use 1/8" = 1'-0"" showed &quot; (real-user audit).
+  const rawAction = /data-action="([^"]+)"/.exec(toastHtml)?.[1];
+  const action = rawAction === undefined ? undefined : unescape(rawAction);
+  const text = unescape(toastHtml.replace(/<[^>]*>/g, "")).trim();
   return text.length > 0 ? { text, kind, ...(goSheet ? { goSheet } : {}), ...(action ? { action } : {}) } : null;
 }
 
@@ -137,6 +134,9 @@ export function refreshStatusStrip(root: ParentNode = document): void {
     // Thin spaces round "=", so "3/32" = 1'-0"" fits beside 220% (round 7 review).
     setText(node, scale.replace(" = ", "\u2009=\u2009"));
   });
+  // The right panel's Scale follows a live Viewport zoom; out of Viewport mode it keeps the Page's own.
+  const live = facts.scaleLabel && facts.scaleLabel !== "None" && root.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport";
+  if (live) root.querySelectorAll<HTMLElement>("[data-scale-live]").forEach((node) => setText(node, facts.scaleLabel));
   paintWarning(root, facts.warning);
   // Snap has two faces — the strip toggle and the menu row. They agree always.
   root.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {

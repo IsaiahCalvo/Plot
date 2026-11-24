@@ -1,4 +1,4 @@
-import { parseSymbolKey, type SymbolKey, type SymbolStyle } from "../document/plan-symbols.ts";
+import { parseSymbolKey, symbolKey, type PlanSymbolId, type SymbolKey, type SymbolStyle } from "../document/plan-symbols.ts";
 import { edcArt } from "./figures-edc.ts";
 import { LINE_INK, LINE_OPEN, lineArt } from "./figures-line.ts";
 import { LENS_FIGURES } from "./figures-lens.ts";
@@ -10,6 +10,21 @@ import { letters, turnPath } from "./figures-kit.ts";
  * picks the set: EDC's colored symbols (default) or the Line set. The PDF
  * reads this same SVG (print-figures.ts).
  */
+/**
+ * A Block's own figure, as its tile, ghost and plan show it. A labelled box
+ * (equipment, switch, alarm panel) reads the Block's code: a wireless lock
+ * gateway is GW and a paging adapter PA, not the amplifier's AMP that every
+ * equipment tile used to show (real-user audit, Nov 17).
+ */
+export function blockFigureKey(block: { readonly figure: SymbolKey | string; readonly name: string; readonly symbol?: string }): SymbolKey {
+  const figure = block.figure as SymbolKey;
+  if (!LABEL_BOXES.has(figure)) return figure;
+  const code = block.symbol ?? (/^[A-Z]{2,4}$/.test(block.name.trim()) ? block.name.trim() : "");
+  return code ? symbolKey(figure as unknown as PlanSymbolId, false, code) : figure;
+}
+
+const LABEL_BOXES = new Set<string>(["equipment", "switch", "alarmPanel", "booster"]);
+
 export function figureSvg(key: SymbolKey, extra = "", style: SymbolStyle = "edc", turnDeg = 0): string {
   return `<svg class="figure-svg" viewBox="0 0 24 24" overflow="visible" aria-hidden="true" ${extra}>${symbolBody(key, style, turnDeg)}</svg>`;
 }
