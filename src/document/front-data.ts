@@ -11,6 +11,7 @@ import { deviceField, findBlock, spotToConfirm, type Block, type Device, type Se
 import { isWork, statusOf, type DeviceStatus } from "./device-status.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { deviceSymbol, isHornDevice, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
+import { intercomRfis } from "./intercom-rfi.ts";
 import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
@@ -643,7 +644,7 @@ export function drawingList(host: FrontHost): DrawingList {
   }));
   const attached = attachmentsOf(frontOf(host)).map((item): ListRow => ({ number: ATTACHED_WORD, title: item.title, marks: issues.map(() => false), attached: true }));
   // The few zone and closet questions go ahead of the many spot rows, which can run past the page (blind test 04: 39 spots).
-  const rfis = [...rfisOf(frontOf(host)), ...zoneRfis(host), ...closetRfis(host.closets ?? []), ...spotRfis(host.devices)];
+  const rfis = [...rfisOf(frontOf(host)), ...zoneRfis(host), ...closetRfis(host.closets ?? []), ...intercomRfis(host), ...spotRfis(host.devices)];
   return { issues, rows: [...rows, ...attached], jobNumber: frontOf(host).jobNumber.trim(), ...(rfis.length ? { rfis } : {}) };
 }
 

@@ -168,6 +168,25 @@ function floorsText(devices: readonly Device[], host?: SetScheduleHost): string 
   return unplaced === 0 ? where : `${where} (${unplaced === devices.length ? "" : `${unplaced} `}not on a plan)`;
 }
 
+/**
+ * "10 Blocks", and on a job of several sites each site's share: "10 Blocks (Martin J. Ryerson MS: 3, Peter Cooper ES: 2)".
+ * EDC's Ringwood design (Rev A, 3-2-2026, pp.1 to 4) gives each school's page its own hardware and license box; the
+ * blind test's door contacts, backplates and licenses read "10 Blocks" (blind test 2 round 4, job 07 gap 3).
+ */
+function blocksText(host: SetScheduleHost, ids: ReadonlySet<string>): string {
+  const total = `${ids.size} Block${ids.size === 1 ? "" : "s"}`;
+  if (!manySites(host)) return total;
+  const counts = new Map<string, number>();
+  for (const device of host.devices) {
+    if (!ids.has(device.id)) continue;
+    const site = deviceSite(host, device) || (device.placement.kind === "placed" ? "Site not named" : "Not on a plan");
+    counts.set(site, (counts.get(site) ?? 0) + 1);
+  }
+  if (counts.size === 0) return total;
+  const last = (key: string): number => (/^(Not on a plan|Site not named)$/.test(key) ? 1 : 0);
+  return `${total} (${[...counts.entries()].sort((a, b) => last(a[0]) - last(b[0]) || a[0].localeCompare(b[0], undefined, { numeric: true })).map(([site, count]) => `${site}: ${count}`).join(", ")})`;
+}
+
 /** "Bath: 6, Chocowinity: 22", and a site's floor beside it when that site has more than one ("Bath, Floor 2: 3"). */
 function sitesText(devices: readonly Device[], host: SetScheduleHost): string {
   const floorsAt = new Map<string, Set<number>>();
@@ -1032,7 +1051,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
       // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
-      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${entry.ids.size} Block${entry.ids.size === 1 ? "" : "s"}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
+      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${blocksText(host, entry.ids)}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
     }));
   return { heading: "Parts", rows: bySystem(rows, 1) };
 }
@@ -1352,14 +1371,17 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const wirelessWords = (product: Product): Product => ((build.wireless.length || build.landings.some((landing) => landing.pimBus !== undefined)) && /^AC12$/i.test(product.model.trim()) ? { ...product, description: `${product.description}, up to 16 Wireless Doors on its Gateway Hubs` } : product);
     for (const board of build.boards) add("Board", mark(wirelessWords(board.product)), tag, id);
     // An AC12 takes Verkada's 60 W high-surge PoE++ injector, as EDC's access calculators buy one per AC12 (Varisco, hub
-    // job 4 gap 12; Bridgewater, job 81 gap 4), unless its closet's switches give 802.3bt themselves (KAL-623).
+    // job 4 gap 12; Bridgewater, job 81 gap 4), unless its closet's switches give 802.3bt themselves (KAL-623). On the
+    // owner's network the owner's switch powers it: Verkada runs the AC12 on 802.3at PoE+ (30 W), PoE++ only for PoE
+    // passthrough (help center, "Power I/O on the AC12", "PoE Passthrough on the AC12"), and EDC's Ringwood (Rev A,
+    // 3-2-2026, pp.1 to 4, SOW 2) says "POE+ will be required" and leaves switches and PoE injectors out. Its 30 W
+    // counts on that switch's PoE budget instead (systems/poe-check.ts).
     if (!byOthers && !existing) {
       const ac12s = build.boards.filter((board) => /^AC12\b/i.test(board.product.model.trim())).length;
       const closet = ac12Closet(build.panel.device.id, build.panel.room);
-      if (ac12s > 0 && !closet?.poePlusPlus) {
-        const owners = closet?.owners ?? false;
+      if (ac12s > 0 && !closet?.poePlusPlus && !closet?.owners) {
         const injector = GEAR.POE60HS!;
-        for (let k = 0; k < ac12s; k += 1) add("Injector", { maker: injector.maker, model: injector.partNumber, description: `${injector.description}, for the AC12${owners ? ", only where the owner's switch gives no 802.3bt PoE++ (field verify)" : ""}` }, tag, id);
+        for (let k = 0; k < ac12s; k += 1) add("Injector", { maker: injector.maker, model: injector.partNumber, description: `${injector.description}, for the AC12` }, tag, id);
       }
     }
     // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.
@@ -1589,7 +1611,7 @@ function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGr
 function licenseGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const rows = licenseLines(host, devices).map((line): SetRow => ({
     deviceIds: [...line.ids],
-    cells: [[...line.codes].filter(Boolean).sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), `${line.ids.size} Block${line.ids.size === 1 ? "" : "s"}`],
+    cells: [[...line.codes].filter(Boolean).sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), blocksText(host, line.ids)],
   }));
   return { heading: "Licenses", rows: bySystem(rows, 1) };
 }

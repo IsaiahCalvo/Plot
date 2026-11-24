@@ -54,6 +54,17 @@ function picks(doc: PlotDocument, refs: readonly string[]): Pick[] {
   });
 }
 
+/**
+ * A Device as the reply names it: with its building on a job of several buildings, as the command line reads it
+ * ("Peter Cooper ES/CR-1-01"). Ringwood's reply said "CR-1-01: its intercom runs it" twice and "ACP-1-02 run no door"
+ * with four schools each holding such a tag (blind test 2 round 4, job 07 bug 4).
+ */
+function replyRef(doc: PlotDocument, device: Device): string {
+  const buildings = new Set(doc.devices.map((one) => deviceBuilding(doc as never, one).trim()).filter(Boolean));
+  const building = deviceBuilding(doc as never, device).trim();
+  return buildings.size > 1 && building ? `${building}/${device.name}` : device.name;
+}
+
 /** The tag a door's Panel field takes: with its building when another building has a panel of the same tag (KAL-632). */
 function panelTag(doc: PlotDocument, panel: Device): string {
   const shared = doc.devices.filter((one) => one.name === panel.name && isPanelDevice(doc.stencil, one)).length > 1;
@@ -101,16 +112,16 @@ export const PANEL_DOOR_COMMANDS: Command[] = [
       if (refs.length === 0) throw new Error("Name the doors: their tags, all, or a Sheet like B01.");
       const chosen = picks(job.document, refs);
       const go = chosen.filter((one) => !one.why);
-      const skipped = chosen.filter((one) => one.why).map((one) => `${one.door.name}: ${one.why}`);
+      const skipped = chosen.filter((one) => one.why).map((one) => `${replyRef(job.document, one.door)}: ${one.why}`);
       if (go.length === 0) throw new Error(`No door here takes an AC12 at the door. ${skipped.join(". ")}.`);
-      const panelsBefore = new Map([...landedPanels(job.document).values()].map((one) => [one.panelId, panelTag(job.document, job.document.devices.find((d) => d.id === one.panelId)!)] as const));
+      const panelsBefore = new Map([...landedPanels(job.document).values()].map((one) => [one.panelId, replyRef(job.document, job.document.devices.find((d) => d.id === one.panelId)!)] as const));
       const steps = go.flatMap((one) => atDoorSteps(ctx.root, args.positional[0]!, job.document, one.door, bool(args, "reuse-cable")));
       const { document: doc, ...result } = applySteps(job, steps, { label: `Put an AC12 at ${go.length === 1 ? go[0]!.door.name : `${go.length} doors`}`, dryRun: bool(args, "dry-run") });
       const panelsAfter = new Set([...landedPanels(doc).values()].map((one) => one.panelId));
       const empty = [...panelsBefore].filter(([id]) => !panelsAfter.has(id)).map(([, tag]) => tag);
       return {
         ...result,
-        atDoor: go.map((one) => one.door.name),
+        atDoor: go.map((one) => replyRef(job.document, one.door)),
         ...(skipped.length ? { skipped } : {}),
         ...(empty.length ? { note: `${empty.join(", ")} ${empty.length === 1 ? "runs" : "run"} no door now. Delete ${empty.length === 1 ? "it" : "them"} if the closet needs no panel: plot device delete <job> \"${empty[0]}\".` } : {}),
       };

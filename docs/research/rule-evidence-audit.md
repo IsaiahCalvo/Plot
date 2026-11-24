@@ -570,3 +570,20 @@ one export (`plot labor`), easy to change or drop.
 | The i-PRO floors on top of CORP PRICE | EDC billed both on Drinq Linq ($1,400 and $50), but only because its Labor Calculator was left at 0 while CORP PRICE carried the hours | Billed, as EDC did. A company sets either to 0 in `plot-labor-rates.json` |
 | One cable for a site whose long runs need A8 | Hillsdale runs GameChanger to every pole, short or long (3 boxes, one kind). Plot's pole notes keep runs of 295 ft or less on A7 | No change: A7 under 295 ft. `device set --cable A8` on the short runs orders one kind |
 | The shelf UPS's part on the drawing | The BOM prints LENSUPS1500a for a camera closet; G01's key and `gear list` still print the catalog's LENSUPS1500 (test/kal612-fixes-33.test.ts pins the gear list) | Left: the BOM is what EDC orders from |
+
+## Settled 2026-11-24 (KAL-612 fixes 39, blind test set 2 job 07: Ringwood Verkada doors)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| PoE injector for an AC12 on the owner's network | **Changed: none bought**; the AC12's 30 W counts on the owner's switch in `job check`. On EDC's network each AC12 still buys an ACC-POE-60WHS-NA (KAL-623) | Verkada help center, "Power I/O on the AC12": runs on PoE (802.3af, 802.3at 30 W or 802.3bt 60 W) or 12 V DC; "PoE Passthrough on the AC12": only passthrough needs 802.3bt. EDC Ringwood (Rev A, 3-2-2026) pp.1 to 4: "POE+ will be required to power the AC12 unit"; SOW 2 leaves switches and PoE injectors out |
+| AC12 at the door, labor | **Added: 1 h each** (the closet AC12's row) and a new CAT 6 to it at C34 | EDC Access Control Labor Calculator (OneKey V1.4, LaborCalc C26 "Verkada AC12 1"). Ringwood has no calculator |
+| A door on A40 (its existing intercom runs it), labor | **Changed: monitor only** (C6, 0.25 h), no reader status or type rows | Ringwood p.1, p.3, p.4 AC-Door-1: no reader, only a new DPI. LaborCalc C6 "MONITOR ONLY" |
+| Parts and licenses on a job of several sites | **Changed: the Where column gives each site's share**, "10 Blocks (Martin J. Ryerson MS: 3, ...)" | Ringwood pp.1 to 4: a Proposed Hardware box and a license box on each school's page |
+| Ask which doors already have an intercom | **Added: a Pending RFI Log row** for each building with reader doors when the job's words say an intercom is there today and no door there is on an intercom Typical yet; one row for a door whose own words name an intercom | Ringwood task: "intercoms at some main entrances"; EDC kept Ryerson's and Erskine's AC-Door-1 on the existing intercom (pp.1, 3). The doors are not named in the inputs, so Plot asks |
+
+### Owner's call (fixes 39)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| An injector for each AC12 on EDC's own network | Varisco, Montgomery CC, Precision Textiles and SFA East Windsor calculators buy one per AC12. Verkada runs the AC12 on PoE+; only PoE passthrough needs PoE++. Ringwood (owner's switch) buys none | Keep buying one on EDC's network; none on the owner's. Say if EDC's own PoE+ switches should power AC12s with no injector too |
+

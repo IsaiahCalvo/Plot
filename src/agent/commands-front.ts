@@ -30,6 +30,8 @@ export function frontView(document: PlotDocument) {
     ownAbbreviations: front.abbreviations,
     hiddenAbbreviations: front.abbreviationsHidden,
     pendingRfis: rfisOf(front).map((rfi, index) => ({ row: index + 1, ...rfi })),
+    // Every row the Pending RFI Log prints: his rows above, then Plot's own (zones, closets, intercoms, spots).
+    rfiLog: (list.rfis ?? []).map((rfi) => rfi.description),
     cableTypes: cablesInSet(document).map((type) => type.code),
     typicals: typicalIndex(document),
     drawingList: { issues: list.issues.map((issue) => issue.number), rows: list.rows.map((row) => (row.attached ? { attached: true, title: row.title } : { sheet: row.number, title: row.title, issued: list.issues.filter((_, index) => row.marks[index]).map((issue) => issue.number) })) },
