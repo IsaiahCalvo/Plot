@@ -902,7 +902,7 @@ function laterRun(host: SetScheduleHost, run: CableRun, at: number | undefined):
 }
 
 /**
- * A speaker's 70 V line after the first on its zone's loop runs from the Device before it, not home to the
+ * A speaker's 70 V (or 25 V) line after the first on its zone's loop runs from the Device before it, not home to the
  * amplifier (Specialty Steel gap 3): "To" names that Device, its length is the leg between them. A run he landed
  * or measured himself stays his.
  */
@@ -913,7 +913,7 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   if (linked && (linked.b.kind !== "open" || linked.lengthFt !== undefined)) return run;
   const where = deviceField(link.prev, "location").trim();
   // A gateway leg on no scaled plan still runs from the hub before it, not "to the controller at the door".
-  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name) : `Estimate: 70 V loop from ${link.prev.name}` } : chain?.kind === "gateway" ? { pathway: chainPathway(chain.kind, link.prev.name) } : {};
+  const measured = link.feet !== null ? { feet: link.feet, length: `${link.feet} ft`, pathway: chain ? chainPathway(chain.kind, link.prev.name) : `Estimate: ${"volts" in link ? link.volts : 70} V loop from ${link.prev.name}` } : chain?.kind === "gateway" ? { pathway: chainPathway(chain.kind, link.prev.name) } : {};
   // A coax leg's first antenna runs from the head end's INSIDE port in the closet: one run of its own, not a leg of
   // another (hub job 169 gap 2), so it keeps its closet and takes no feed.
   if (chain?.port) return { ...run, to: `${link.prev.name} ${chain.port}`, ...measured };

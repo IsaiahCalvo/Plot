@@ -5,7 +5,7 @@ import { isHead, lensDevices } from "./lens-roles.ts";
 import { maxRunFt } from "./paging-products.ts";
 import { productNamedIn } from "./products.ts";
 import { homeClosetOf } from "../links/index.ts";
-import { loadedFeetOf, longestOf } from "../set-schedules/paging.ts";
+import { knownFeetOf, loadedFeetOf, longestOf } from "../set-schedules/paging.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { ampEquipment } from "../gear-model/paging-feeds.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
@@ -97,13 +97,18 @@ const zoneWords = (z: Zone) => `Zone ${[z.number, z.name].filter(Boolean).join("
  * Bogen's chart caps at 104 ft, and the check said nothing because no run was drawn). `estimate` when it is Plot's.
  * `loaded` is the line's loaded feet (loadedFeetOf), which the chart is judged on when every run has a length.
  */
-function loopFeet(host: SystemHost, z: Zone): { feet: number; loaded: number | null; estimate: boolean } | null {
+type LoopFeet = { feet: number; loaded: number | null; estimate: boolean; atLeast?: true };
+
+function loopFeet(host: SystemHost, z: Zone): LoopFeet | null {
   if (!host.sections) return z.longestFt !== null ? { feet: z.longestFt, loaded: null, estimate: false } : null;
   const feet = longestOf(host as unknown as SetScheduleHost, z);
-  return feet === null ? null : { feet, loaded: loadedFeetOf(host as unknown as SetScheduleHost, z), estimate: z.longestFt === null };
+  if (feet !== null) return { feet, loaded: loadedFeetOf(host as unknown as SetScheduleHost, z), estimate: z.longestFt === null };
+  // A run with no length left the check silent on a line its other runs already fail (Amity Orange, blind test 04).
+  const known = knownFeetOf(host as unknown as SetScheduleHost, z);
+  return known ? { feet: known.feet, loaded: known.loaded, estimate: true, atLeast: true } : null;
 }
 
-function zoneChecks(out: SystemFinding[], z: Zone, line: { feet: number; loaded: number | null; estimate: boolean } | null): void {
+function zoneChecks(out: SystemFinding[], z: Zone, line: LoopFeet | null): void {
   const devices = z.speakers.map((s) => s.device);
   if (z.lineVs.length > 1) out.push(finding(P, "fail", "volts", `Use one line voltage on ${zoneWords(z)}: it mixes 70 V and 25 V taps. Set every speaker's tap for the zone's line.`, devices));
   // A tap near the amplifier loses less than one at the far end: the chart puts every watt at the end, so the line is
@@ -118,14 +123,16 @@ function zoneChecks(out: SystemFinding[], z: Zone, line: { feet: number; loaded:
     const fix = heavy !== null && judged <= heavy ? "Use 16/2 (U1H) or split the zone"
       : heaviest !== null && judged <= heaviest ? "Use 14/2 (U1L) or split the zone"
       : heaviest !== null ? `Split the zone: even 14/2 (U1L) allows only ${heaviest.toLocaleString("en-US")} ft at this load` : "Split the zone";
-    const about = line.estimate ? "about " : "";
+    const about = line.atLeast ? "at least " : line.estimate ? "about " : "";
     const how = line.estimate ? " by Plot's estimate" : "";
     const length = `${about}${line.feet.toLocaleString("en-US")} ft of ${z.gauge}/2${how}`;
     const chart = `Bogen's chart allows ${z.maxFt.toLocaleString("en-US")} ft`;
+    const most = line.atLeast ? "at least " : "";
+    const unknown = line.atLeast ? " One run on it has no length yet, so the line is longer still." : "";
     const words = line.loaded !== null && line.loaded < line.feet
-      ? `${zoneWords(z)} has ${fmt(z.watts)} W on ${length}. It loses as much power as ${line.loaded.toLocaleString("en-US")} ft with every speaker at the far end, and ${chart}.`
+      ? `${zoneWords(z)} has ${fmt(z.watts)} W on ${length}. It loses as much power as ${most}${line.loaded.toLocaleString("en-US")} ft with every speaker at the far end, and ${chart}.`
       : `${zoneWords(z)} has ${fmt(z.watts)} W on ${length}; ${chart}.`;
-    out.push(finding(P, "fail", "loss", `${words} ${fix}.`, devices));
+    out.push(finding(P, "fail", "loss", `${words}${unknown} ${fix}.`, devices));
   }
   if (!z.amp && !z.pastChannels && z.speakers.some((s) => !s.ip && !s.station)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type ${z.number ? "its zone number" : `\"${z.name}\"`} in an AMP's Zone field, one zone per channel, or in the existing PA head end's Zone field when the new speakers tie into its line.${z.name.includes(",") ? ` Its name holds a comma, and a Zone list splits on commas: put the name in quotes there ("${z.name}").` : ""}`, devices));
 }

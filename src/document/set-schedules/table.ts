@@ -70,6 +70,8 @@ export type SetColumn = {
   readonly align?: "center";
   /** A cell of " / "-joined items prints one item per line. */
   readonly stack?: true;
+  /** Keeps every cell on one line, when that prints fewer lines in all and takes no more than a quarter of the page. */
+  readonly oneLine?: true;
 };
 
 export type SetRow = {

@@ -28,7 +28,7 @@ import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
-import { newSpeakerTap, speakerRoomCode } from "../document/paging-speaker-default.ts";
+import { keepsTypicalTap, newSpeakerTap, speakerRoomCode } from "../document/paging-speaker-default.ts";
 import { poeStationCable } from "../document/poe-station-cable.ts";
 import { isMasterStation, masterStationCode } from "../document/master-station-cable.ts";
 import { defaultCeiling, isSchoolJob } from "../document/paging-speaker-default.ts";
@@ -345,7 +345,10 @@ export function addOneSteps(root: string, given: Args): Step[] {
       // An outdoor-rated camera whose Location reads indoors takes its maker's indoor mount (KAL-695, Del Campo).
       const named = flag(args, "block") === undefined ? undefined : (() => { try { return findBlockRef(doc, flag(args, "block")!); } catch { return undefined; } })();
       // A speaker in a lay-in grid ceiling or a stair takes the speaker EDC draws there (OWNCS, blind test 2 job 08).
-      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, flag(args, "location") ?? "") ?? speakerRoomCode(named, doc.typicals, flag(args, "location") ?? "", flag(args, "ceilingType") ?? "") : null;
+      // A speaker typed with a Model keeps the Block's Typical: the room rule picks a speaker only when none was named
+      // (Amity and NWR7 type LENSSPKR2, the round speaker, blind test 04 and 05).
+      const room = (block: NonNullable<typeof named>) => (typedModel(args) ? null : speakerRoomCode(block, doc.typicals, flag(args, "location") ?? "", flag(args, "ceilingType") ?? ""));
+      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, flag(args, "location") ?? "") ?? room(named) : null;
       if (twin) {
         const flags = new Map(args.flags);
         flags.set("typical", [`library:${twin}`]);
@@ -372,7 +375,8 @@ export function addOneSteps(root: string, given: Args): Step[] {
       const made = next.devices.find((d) => !before.has(d.id));
       const code = made && flag(args, "cable") === undefined ? poeStationCable(next, made) : null;
       // A new indoor speaker on a zone takes EDC's 25 V tap (2 W, 4 W in a cafeteria) unless he typed one (OWNCS p.7).
-      const tap = made && flag(args, "tap") === undefined ? newSpeakerTap(next, made, isWork) : null;
+      // Not one typed with a LENS stock number (LENSSPKR2): it keeps its Typical's 70 V tap (Amity, blind test 04).
+      const tap = made && flag(args, "tap") === undefined && !keepsTypicalTap(flag(args, "model")) ? newSpeakerTap(next, made, isWork) : null;
       return [
         ...(made && code ? [{ type: "setDeviceLinkText", deviceId: made.id, field: "cable", text: code } as PlotAction] : []),
         ...(made && tap ? [{ type: "editScheduleField", deviceId: made.id, field: "tap", value: tap } as PlotAction] : []),
@@ -390,13 +394,16 @@ function withStrobeTypicals(root: string, steps: Step[]): Step[] {
   return [(doc) => ((had = new Set(doc.devices.map((d) => d.id))), []), ...steps, newStrobeTypicalStep(root, () => had)];
 }
 
+/** A Model typed on the row, like LENSSPKR2: the speaker the sale named, which a room or ceiling rule does not change. */
+const typedModel = (row: Args): boolean => !!flag(row, "model")?.trim();
+
 /**
- * New SPK rows with no --ceilingType or --typical take the ceiling their plan names, else EDC's 2x2 lay-in in a school
+ * New SPK rows with no --ceilingType, --typical or --model take the ceiling their plan names, else EDC's 2x2 lay-in in a school
  * (paging-speaker-default.ts defaultCeiling). The reply says which, so he can confirm it at the walk.
  */
 async function withPlanCeilings(doc: PlotDocument, rows: Args[]): Promise<{ rows: Args[]; ceiling?: string }> {
   const wants = (row: Args): string | null => {
-    if (flag(row, "ceilingType") !== undefined || flag(row, "typical") !== undefined || !flag(row, "sheet") || !flag(row, "block")) return null;
+    if (flag(row, "ceilingType") !== undefined || flag(row, "typical") !== undefined || typedModel(row) || !flag(row, "sheet") || !flag(row, "block")) return null;
     const block = (() => { try { return findBlockRef(doc, flag(row, "block")!); } catch { return undefined; } })();
     if (block?.id !== "block-spk") return null;
     try { return findSheetRef(doc, flag(row, "sheet")!).id; } catch { return null; }

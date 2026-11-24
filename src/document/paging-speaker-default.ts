@@ -85,6 +85,19 @@ export function newSpeakerTap(doc: { readonly devices: readonly Device[]; readon
   return CAFETERIA.test(where) ? "4 W @ 25 V" : "2 W @ 25 V";
 }
 
+/**
+ * A speaker typed with one of EDC's LENS stock numbers (LENSSPKR2) keeps its Typical's tap, 1 W @ 70 V, and takes no
+ * 25 V default (newSpeakerTap). Both jobs we hold that sell it hang it on a line set by what is there today: Amity's
+ * restroom speakers come with "Integration with Amity's existing speakers that are 25V/70V" on two NQ-A4120 sold
+ * "alt. BTL", bridged (paging quote 2025-05-27; round 5 printed 70 V, blind test 04), and NWR7's 24 tie into the
+ * owner's lines, voltage field verified (Elements list SO 118541, blind test 05). The 25 V default is for a new Nyquist
+ * design where EDC picks the speaker itself (OWNCS, Schroth, New Hanover). Only a Model typed on `device add` counts:
+ * withDroppedSpeakerModel gives every new V11 speaker LENSSPKR2 by itself.
+ */
+export function keepsTypicalTap(typedModel: string | undefined): boolean {
+  return /^\s*LENS/i.test(typedModel ?? "");
+}
+
 /** "3 Cafeteria @ 25 V" and "3 cafeteria" are one zone. */
 function zoneWordsKey(text: string): string {
   return text.replace(/["']/g, "").replace(/[@(].*$/, "").replace(/\s+/g, " ").trim().toLowerCase();

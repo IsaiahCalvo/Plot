@@ -21,6 +21,8 @@ export type LoopLink = {
   readonly feed: string;
   /** Feet with slack, or null when the two Devices are not on one scaled plan. */
   readonly feet: number | null;
+  /** The zone's line voltage: 25 when every speaker on it is tapped at 25 V, else 70. */
+  readonly volts: 70 | 25;
 };
 
 /**
@@ -57,10 +59,11 @@ function loops(host: SetScheduleHost): { links: Map<string, LoopLink>; later: Ma
   for (const zone of pagingZones(host as unknown as Parameters<typeof pagingZones>[0])) {
     if (!zone.amp) continue;
     const feed = `${zone.amp.device.name}, Ch ${zone.amp.channel}`;
+    const volts = zone.lineVs.length === 1 && zone.lineVs[0] === 25 ? 25 : 70;
     lineParts(host, zoneLine(zone)).forEach((part, at) => {
       part.forEach((device, i) => {
         if (at > 0) later.set(device.id, at);
-        if (i > 0) links.set(device.id, { prev: part[i - 1]!, feed, feet: loopLegFeet(host as never, part[i - 1]!, device) });
+        if (i > 0) links.set(device.id, { prev: part[i - 1]!, feed, feet: loopLegFeet(host as never, part[i - 1]!, device), volts });
       });
     });
   }
