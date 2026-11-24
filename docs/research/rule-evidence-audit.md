@@ -406,6 +406,26 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | The R27 drop pipe: 1-1/2" NPT up to 1.5 m, or 1/2" up to 8 ft? Plot follows i-PRO. | Drinq Linq's calculator buys `1/2" NTP PIPE up to 8'`. i-PRO's "Installation method for WV-QCL100-W / WV-QCL101-W" takes a 1-1/2" NPT pipe, 1.5 m at most, indoors only. |
 | A PTZ hint stronger than a note (a `job check` warning)? Plot gives the note on `device add` only. | Verkada's comparison page backs the note; no maker document says when a PTZ is wrong for a site, so Plot does not fail a job for one. |
 
+## Settled 2026-11-24 (KAL-612 fixes 33, blind test set 2 round 2: Lehmann School and Drinq Linq)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A closet whose recorder is on a wall shelf (one switch's drops, no fiber, EDC's network, Plot's rack size) | **Changed: no rack, cable manager or PDU; the switch hangs on the wall; the UPS is LENSUPS1500 on a wall shelf** | Drinq Linq's i-PRO calculator (3.4, 04.10.2026), Bill of Materials: NVR-SFL-1-20TB-V8, JL686B#ABA, LENSUPS1500a and LENSUPSshelf, no rack, PDU or cable manager. EDC buys the same shelf UPS for small head ends (Davion, Cape May Community Center). Four drops or fewer keep the small fill (Lebanon Library). |
+| Resolution of a 4MP camera on the Storage and Bandwidth table | **Changed: 4M, from the catalog's words** | i-PRO data sheets: WV-U2140LA "4MP", 2688 x 1520 (November 2022); WV-U25501-F3L and WV-U15501-V3L "5MP", 2560 x 1440 in 16:9 (October 2025); WV-U85402-V2L "2 x 4MP", 2688 x 1520 a head. Width alone read the 4MP as 5M. Each U-line entry's size, angle, power and indoor or outdoor matches its sheet. |
+| The injector a camera Typical's note names | **Changed: the one the closet hangs.** R13, R14: ACC-POE-60WHS-NA. S1 to S3 (PTZ): ACC-POE-60W | The closet hangs the 60 W high-surge one for an outdoor Type 3 multisensor (Haven at Davidson, hub job 119 gap 3) and the plain 60 W for a PTZ (Hardyston, hub job 129 gap 4). R13's note named the 90 W (Lehmann, job 03 bug 4). |
+| `device add --dry-run` | **Changed: gives `olderModels` and `ptz` too** | Lehmann (job 03 bug 2): the hint helps most before the write. |
+| A Wipeout's color on a PDF plan | **Changed: `--color plan` reads the PDF page (pdf.js draws it), toned as the plan prints; `--pick x,y` reads one point** | Lehmann (job 03 bug 1): a System Surveyor aerial is a PDF page; the tester sampled the faded render by hand. The tone follows Issue's own steps (print.ts, print-underlay-pdf.ts). A PDF plan still takes paper unless you ask. |
+| A dome on an outside corner (N5) | **Changed: ships in the library, and buys ACC-MNT-SJBOX-1.** R13 and R14 keep no box | Lehmann's scope: "2 of 10 will be mounted on Corner, Arm and Cap with a Backbox" (E-CAM-02, -04; SOW p.1 item 3a), ten SJBOX for ten arms (Verkada Calc 3.7). First NJ Realty's corners with no box were the multisensor's large arm (hub job 122 gap 4). The two jobs differ by mount, so fixes 29's owner's call splits that way. |
+
+### Owner's call (fixes 33)
+
+| Question | Evidence both ways |
+| --- | --- |
+| The patch panel in a closet with a shelf recorder and no rack | Drinq Linq's calculator buys no patch panel; its "Prof Services - Cabling Parts & Labor" lump ($1,400) may hold one. Plot keeps the panel on the wall, as a closet with no rack (`--rack none`) does, so each drop still lands on a port. `gear hide PP-1` takes it off. |
+| The data rate of a 4M camera | EDC's storage calculator (Calvary Old Bridge) prints only 4K and 5M rows. Plot takes the 5M figure, 3,010 Kbps, so a recorder is never sized short. A 4MP figure from i-PRO's own tools would lower it. `device set --recordKbps` sets it per camera. |
+| A Wipeout's color on a picture plan in Photo or Faded | Plot prints a picture plan's Wipeout at the color the picture has, as before (test/wipeout.test.ts reads the raw grass color on a plan it measured as Photo). Issue paints Wipeouts after the plan's tone, so on a Photo or Faded picture the patch prints darker than the plan round it, as the PDF one did. Toning it too needs that test changed. |
+| The PTZ's injector | CP63-E data sheet p.6 lists ACC-POE-90W-NA; EDC's Hardyston calculator buys ACC-POE-60W, which Plot hangs. The note follows the closet. |
+
 ## Labor estimate (KAL-612 fixes 31, blind test set 2)
 
 Rates and cells: `docs/research/labor-rates.md`. The owner chose (2026-11-23) labor in Plot Nightly only, built for EDC's calculators; it is one table and

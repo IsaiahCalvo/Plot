@@ -40,7 +40,12 @@ export function needsPoePlusPlus(host: WallFieldHost, device: Device): boolean {
  * (Haven at Davidson, hub job 119 gap 3); a Type 3 PTZ the plain ACC-POE-60W; anything else the 90 W ACC-POE-90W-NA.
  */
 export function injectorFor(host: WallFieldHost, device: Device): Equipment {
-  const camera = CAMERAS[cameraModel(host, device)];
+  return injectorForCamera(cameraModel(host, device));
+}
+
+/** The injector for a catalog camera model ("CH53-E"): what a Typical's note names, so it matches the closet. */
+export function injectorForCamera(model: string): Equipment {
+  const camera = CAMERAS[model];
   // An i-PRO camera takes i-PRO's own power unit, not Verkada's (Randolph, hub job 159 gap 4).
   if (camera?.maker === "i-PRO") return GEAR.POEIPRO!;
   if (!camera || !/type 3/i.test(camera.power ?? "")) return GEAR.POE90!;
