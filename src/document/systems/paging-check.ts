@@ -11,6 +11,7 @@ import { ampEquipment } from "../gear-model/paging-feeds.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import { findGear } from "../wall-fields/catalog.ts";
 import { tiesIntoExistingPaging } from "./paging-tie-in.ts";
+import { amplifierClosets } from "./paging-owner-gear.ts";
 import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
@@ -218,14 +219,19 @@ function upsLoad(out: SystemFinding[], host: SystemHost, amps: readonly Device[]
     const key = (closets ? homeClosetOf(host as never, amp)?.closet?.id : undefined) ?? "";
     byCloset.set(key, [...(byCloset.get(key) ?? []), amp]);
   }
-  for (const onUps of byCloset.values()) {
+  // An amplifier closet's own LENSUPS1500 carries its amplifiers (paging-owner-gear.ts amplifierClosets), not the head
+  // end's in another room (blind test set 2, job 05 bug B2: the warning named the head end's UPS).
+  const ampRooms = closets ? new Map(amplifierClosets(host as never).map((room) => [room.closet.id, room.closet.name])) : new Map<string, string>();
+  for (const [closetId, onUps] of byCloset) {
     const amperes = onUps.reduce((sum, amp) => sum + (ampEquipment(amp, host as never).amps ?? 0), 0);
     // UPSs he added to the amplifiers' closet (`gear add UPSW`) carry them too (Amity, blind test 04 round 2 gap 5: three
     // wall UPSs a school and the warning still named only the head end's). APC rates the SMT1500C at 1440 VA (gear catalog).
     const addedVa = addedUpsVa(host, onUps);
     const carries = HEAD_UPS_A + (addedVa * 0.8) / 120;
     if (amperes <= carries) continue;
-    const what = addedVa > 0 ? `the head end's 1500 VA UPS and the ${fmt(addedVa, 0)} VA you added carry about ${fmt(carries, 0)} A at 80%` : `the head end's 1500 VA UPS carries about ${fmt(HEAD_UPS_A, 0)} A at 80%`;
+    const room = ampRooms.get(closetId);
+    const base = room ? `${room}'s own 1500 VA UPS` : "the head end's 1500 VA UPS";
+    const what = addedVa > 0 ? `${base} and the ${fmt(addedVa, 0)} VA you added carry about ${fmt(carries, 0)} A at 80%` : `${base} carries about ${fmt(HEAD_UPS_A, 0)} A at 80%`;
     out.push(finding(P, "warn", "ups", `${tagList(onUps)} plug into the UPS and draw ${fmt(amperes)} A; ${what}. Add a UPS sized for the amplifiers in their closet (\`plot gear add <job> <closet> UPSE\` buys one more of EDC's 1500 VA LENSUPS1500), or plug them into building power and change their note.`, onUps));
   }
 }

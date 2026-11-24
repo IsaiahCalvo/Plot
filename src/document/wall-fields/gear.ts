@@ -4,7 +4,7 @@ import { isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { isCoaxReuseType, isDataType } from "../links/slots.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
-import { pagingZones, zoneLine } from "../systems/paging-zones.ts";
+import { isAmplifier, pagingZones, zoneLine } from "../systems/paging-zones.ts";
 import type { Typical } from "../typicals.ts";
 import { findGear, GEAR, type Equipment } from "./catalog.ts";
 import { closetsOf, homeRunsOf, isSwitchDevice, modelClosetText, type Closet, type WallFieldHost } from "./closets.ts";
@@ -22,6 +22,7 @@ import type { HeadEndBox } from "../gear-model/head-ends.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { PAGING_CABINET, pagingCabinetWith, schoolHeads } from "../gear-model/school-heads.ts";
+import { amplifierClosets } from "../systems/paging-owner-gear.ts";
 import { alarmHeads, jobHasAlarmPanel } from "../gear-model/alarm-heads.ts";
 import { boosterWall } from "../gear-model/booster-heads.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
@@ -251,6 +252,8 @@ function alarmGear(host: WallFieldHost, device: Device): boolean {
   return !block || /intrusion|alarm/i.test(block.categoryId ?? "") || !/lock|door|acp|gateway|access/i.test(`${block.categoryId} ${block.figure} ${block.name}`);
 }
 
+/** The slot of an amplifier closet's own UPS. */
+export const AMP_CLOSET_UPS = "amp-ups";
 const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
 
 /**
@@ -336,7 +339,11 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const lensPanel = wall.some((g) => g.partNumber === "LENS");
   const all = closets ?? closetsOf(host);
   // Paging: a speaker an AMP on the plan feeds runs to that AMP's closet (bughunt 2, finding 13).
-  const speakerPlan = pagingPlan(host, closet, all, unique(paging), (d) => typicalOf(host, d), warnings);
+  const plannedPaging = pagingPlan(host, closet, all, unique(paging), (d) => typicalOf(host, d), warnings);
+  // The owner's existing rack holds the Nyquist gear on shelves: no 10U cabinet is bought (fixes 30), so none is drawn
+  // or listed either (blind test set 2, job 05 round 2 gap 10: G01 put each amplifier "in a 10U Wall Cabinet").
+  const ownersRack = closet.setting.rack === "existing";
+  const speakerPlan = ownersRack ? { ...plannedPaging, boxes: plannedPaging.boxes.map((box) => (box.equipment.id.startsWith("NQ-CAB-") ? { ...box, equipment: ampInOwnersRack(box.equipment) } : box)) } : plannedPaging;
   // A head end that feeds zones itself (V17) carries its amplifier inside its own cabinet: its speakers
   // land on that cabinet, not on a second amplifier cabinet drawn beside it (bughunt 19).
   const heads = schoolHeads(host, closet);
@@ -371,7 +378,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     const words = equipment.description ? jobTypeWords(host, equipment.description, "library codes") : equipment.description;
     return words === equipment.description ? equipment : { ...equipment, description: words };
   };
-  for (const box of heads) wall.push(item(typedHere(box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
+  // An amplifier closet's own LENSUPS1500 on its wall shelf, which the BOM buys (paging-owner-gear.ts amplifierClosets):
+  // it was bought but never drawn, so G01 showed only the one more he added (blind test set 2, job 05 round 2 bug B2).
+  if (heads.length === 0 && GEAR.UPSE && [...closet.field, ...closet.headEnds].some((d) => isAmplifier(host as never, d)) && amplifierClosets(host as never).some((room) => room.closet.id === closet.key)) wall.push(item(GEAR.UPSE, AMP_CLOSET_UPS, "UPS-1", false));
+  for (const box of heads) wall.push(item(typedHere(ownersRack && box.equipment.id === PAGING_CABINET.id ? headInOwnersRack(box.equipment) : box.equipment), `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
   // The booster's amplifier, which its Typical buys, and the UPS on its shelf (job 169 gap 6).
   for (const box of cell.boxes) wall.push({ ...item(box.equipment, `booster:${box.tag}`, box.tag, box.byOthers, [], box.deviceId), ...(box.inTypical ? { inTypical: true as const } : {}) });
   // The classroom stations' NQ-E7030 bridges hang beside the Nyquist head end, each with the U5 home runs that land on
@@ -468,7 +478,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
     const rackTags = new Set(rack.items.map((g) => g.tag));
     const taken = new Set([...rackTags, ...wall.map((g) => g.tag)]);
     wall.forEach((g, k) => {
-      if (!g.added || !rackTags.has(g.tag) || edits.get(g.key)?.box?.tag?.trim()) return;
+      if (!(g.added || g.key === AMP_CLOSET_UPS) || !rackTags.has(g.tag) || edits.get(g.key)?.box?.tag?.trim()) return;
       const prefix = /^(.*)-\d+$/.exec(g.tag)?.[1];
       if (!prefix) return;
       let n = 1;
@@ -608,4 +618,15 @@ function coaxPorts(box: GearItem): number {
   const text = `${box.partNumber} ${box.description}`;
   const said = /\b(\d{1,2})[- ]?port\b/i.exec(text)?.[1] ?? /\bNV-CLR-0*(\d{1,2})\b/i.exec(text)?.[1] ?? /\bNV-?EC-?(\d{1,2})\b/i.exec(text)?.[1] ?? /^SW(\d+)$/i.exec(box.id ?? "")?.[1];
   return Number(said) || 24;
+}
+
+/** A Nyquist amplifier in the owner's existing rack: 2U, no cabinet, as one whose Typical says so (paging-feeds.ts). */
+function ampInOwnersRack(equipment: Equipment): Equipment {
+  const { w, d } = equipment.size;
+  return { ...equipment, id: equipment.partNumber || equipment.id.replace(/^NQ-CAB-/, ""), label: "Amplifier", description: `${equipment.description.replace(/, in a 10U Wall Cabinet$/, "")}, in the owner's existing rack`, units: 2, size: { h: 3.5, w, d } };
+}
+
+/** The Nyquist head end on its rack shelf in the owner's existing rack: EDC buys no MA-EWR-10-17SD there (fixes 30). */
+function headInOwnersRack(equipment: Equipment): Equipment {
+  return { ...equipment, label: "Paging Head End", maker: "Bogen", partNumber: "", description: equipment.description.replace(/^10U Wall Cabinet with the (Bogen )?/, "").replace(/(, with amplifier .*)?$/, (tail) => `, on a shelf in the owner's existing rack${tail}`), units: 1, size: { h: 3.5, w: 19, d: 15 } };
 }

@@ -156,7 +156,7 @@ export const HIDDEN_SPEAKER_V24 = wallSpeaker({
 const weatherBox = backBox("BOX", "Weatherproof Box", 120, { w: 2.5, h: 4.5, d: 2.5 }, "weatherBox");
 export const CABINET_A6T_V25 = wallSpeaker({
   // Both Bogen cabinets on one Sheet read as one detail drawn twice (Saddle River V8 and V9, look pass 11): the title names the size.
-  code: "V25", label: "Outdoor Cabinet Speaker", subtitle: "Outdoor Cabinet Speaker, 6.5 in (Bogen A6T)", keyText: "Bogen, 6.5 in All-Weather Cabinet Speaker, 70 V, A6T", productId: "Bogen A6T",
+  code: "V25", label: "Outdoor Cabinet Speaker", subtitle: "Outdoor Cabinet Speaker, 6.5 in (Bogen A6T)", keyText: "Bogen, 6.5 in All-Weather Cabinet Speaker, 70 V, White, A6TWHT", productId: "Bogen A6T",
   size: { w: 7.125, h: 13.4375, d: 7.6875 }, heightIn: 120, tapWatts: 8, taps: "32, 16 or 8 W", mount: "outdoor", caption: "Wall Mounted - Exterior",
   box: weatherBox,
   notes: ["Fix the bracket to the wall over the box and tie a safety strap to the cabinet's brass insert.", "Exterior: 3/4\" conduit and fittings rated for wet locations."],
