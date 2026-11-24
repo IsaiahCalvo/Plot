@@ -775,3 +775,19 @@ one export (`plot labor`), easy to change or drop.
 | How many gateways one panel takes | Mercury: 8 PIMs a reader port (LP1502 data sheet). EDC's East Rockaway design: Verkada, 4 hubs an AC12, so 15 GWEs on 5 AC12s (scope p.1 note 2, "one linear bus per closet") | 8 on a Mercury reader port, 4 on a Verkada controller |
 | C30 counts each gateway twice (B37 and B38) | The East Rockaway calc sums C30 into both the head-end and wiring rows; it may be a formula slip | Plot follows the calc: 5 h a gateway, at two rates |
 | Who powers the far PIMs on a long chain | EDC's Avon calc powers gateways from the head end; Verkada says "Each hub must be powered individually" | Mercury chains are powered from the panel and checked for drop; Verkada hubs are not |
+
+## Settled 2026-11-24 (KAL-612 fixes 51, blind test 3 jobs 03 and 04: Simon & Schuster and Hawthorne paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Horns below their top tap | **Added: the coverage hint and `paging coverage --area` say the top tap covers the floor with fewer horns** | Bogen BDT30A spec sheet: taps 30/15/7.5/3.7/1.8 W, 97 dB at 64 ft on 30 W, 3 dB less each halving, so 81 ft reach at 30 W against 57 ft at 15 W; EDC hangs 48 BDT30A at 30 W at Simon & Schuster, 12 in Warehouse 2 in 3 rows of 4 (PA Design Document p1, calculator sheet C4000) |
+| Two or more lines of horns | **Added: a hint when parallel lines stand more than two reaches apart, or the horns only reach a strip at least twice as long as it is deep** | Simon & Schuster Warehouse 3: Plot's two lines reach about 225 ft of a floor about 300 ft deep, where EDC hangs 5 rows (p1) |
+| Speakers a room takes, on a scan | **Added: `paging room` outlines a room; it takes round(area / (2 x ceiling)²), a corridor one per 2 x ceiling along it, a gym, cafeteria, warehouse or hall one at least** | Bogen CS1EZ Easy Design instructions: spacing about twice the ceiling height, first speaker one ceiling height from each wall; Bogen's Easy Design chart puts 27, 18 and 12 speakers in a 100 x 70 ft room at 8, 10 and 12 ft ceilings, which is the area over (2 x ceiling)² |
+| The scan line in the paging rooms hint | **Changed: it stops asking about a scanned plan once rooms are outlined on it, and lists outlined rooms short of speakers instead** | Hawthorne round 2 gaps 3 and 9: the line was by eye only and never cleared |
+| Bogen's wire loss chart between its columns | **Not built: waits on the owner** | The chart is feet x watts = constant per gauge (14 AWG: 112,000 at every column from 10 to 200 W), so 135 W on 14/2 allows about 830 ft, not the 200 W column's 560 ft (Simon & Schuster round 2, Plot bug 1). Existing tests pin the stepped values (`test/systems-paging.test.ts` lines 53 to 55, `test/kal612-fixes-41-wire.test.ts` lines 30, 31, 54 and 63) |
+
+### Owner's call (fixes 51)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Ceiling height for the room count | Plot reads no ceiling height. Bogen's chart runs 8, 10 and 12 ft; Hawthorne's EDC design has more drop-ins (74) than Plot's round 2 (64), which a lower ceiling would give | 10 ft, the middle of Bogen's chart |

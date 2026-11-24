@@ -324,6 +324,7 @@ const LABELS: Record<string, string | null> = {
   drawWalls: "Draw Walls",
   editWalls: "Change Wall or opening",
   drawZone: "Add Location",
+  outlineZone: "Outline room",
   drawHatch: "Hatch",
   drawZoneDivider: "Location divider",
   drawMatchLine: "Draw match line",

@@ -234,7 +234,7 @@ import { drawZoneDividerOn } from "./zone-divide.ts";
 import { drawMatchLineOn, setMatchLineTargetOn, withMatchLinePartner } from "./match-line-actions.ts";
 import { packRevisions, withRevisionsRead } from "./revisions.ts";
 import { currentRevision } from "./cloud-delta.ts";
-import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
+import { applyWallEdit, drawWallsOn, drawZoneOn, outlineZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
 import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
@@ -849,6 +849,8 @@ export type PlotAction =
   | { readonly type: "drawWalls"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly closed?: boolean; readonly thicknessIn?: number; readonly stroke?: Partial<StrokeStyle>; readonly fill?: FillStyle }
   | { readonly type: "editWalls"; readonly sheetId: string; readonly edit: WallEdit }
   | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
+  /** A Zone traced by its corners, on a plan with no Walls (a scan): `paging room` (wall-actions.ts outlineZoneOn). */
+  | { readonly type: "outlineZone"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly name: string; readonly id?: string }
   /** AutoCAD's HATCH pick point: a Fill inside the closed area around `at`, islands left empty (hatch-fill.ts). */
   | { readonly type: "drawHatch"; readonly sheetId: string; readonly at: DrawPoint; readonly id?: string; readonly fillStyle?: FillStyle }
   /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */
@@ -4043,6 +4045,10 @@ function applyActionCore(input: {
     case "drawZone":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => drawZoneOn(sheet, action)),
+      }));
+    case "outlineZone":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => outlineZoneOn(sheet, action)),
       }));
     case "drawHatch":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
