@@ -71,6 +71,7 @@ import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
 import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallSceneCasingSvg, wallShapeParts } from "./wall-svg.ts";
+import { deskFade, fadeCss, fadedSvg } from "../document/layer-fade.ts";
 import { wordsAndGlyphs } from "../document/wall-scene.ts";
 import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
 import { draftPathway, pathwayDraft } from "./pathway-command.ts";
@@ -1083,7 +1084,7 @@ function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlyS
         return symbolCasingSvg(shape, px, width);
       }
       const mark = svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*"( data-wipeout)?>/, "<g>");
-      return `<g class="plan-casing" style="--cw:${width}px">${mark}</g>`;
+      return fadedSvg(`<g class="plan-casing" style="--cw:${width}px">${mark}</g>`, deskFade(shape.layerId));
     })
     .join("");
 }
@@ -1139,14 +1140,17 @@ export function renderShapeLayerHtml(input: {
   // or a corner that sat on a neighbour picked the neighbour (drag trace,
   // 2026-11-09). Survey draws its handles in one overlay above all marks
   // (SVGSelectionOverlay), as Figma and Visio do.
-  const markOf = (shape: Shape): string =>
+  // A faded Layer's Shapes each sit in a group at its opacity (layer-fade.ts), as the PDF prints them.
+  const markOf = (shape: Shape): string => fadedSvg(
     shape.geom.kind === "dimension"
       ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
-      : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, false);
+      : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, false),
+    deskFade(shape.layerId),
+  );
   const marks = shown.filter((shape) => !under.has(shape.id)).map(markOf).join("");
   const underMarks = under.size > 0 ? shown.filter((shape) => under.has(shape.id)).map(markOf).join("") : "";
   // The handles are their own layer above the Devices and their tags (renderShapeHandlesHtml).
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${underMarks}${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
+  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${underMarks}${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing, input.sheet)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn)}</svg>`;
 }
 
 /**
@@ -1177,7 +1181,7 @@ export function renderWipeoutLayerHtml(input: { sheet: Sheet; selection: PlotSel
   const picked = selectionItems(input.selection);
   const selected = new Set(picked.filter((item) => item.kind === "shape").map((item) => item.id));
   const view = viewportBoxInches(input.sheet);
-  const marks = wipeouts.map((shape) => svgForShape(shape, input.pxPerIn, selected.has(shape.id), input.zoom ?? 1, picked.length === 1)).join("");
+  const marks = wipeouts.map((shape) => fadedSvg(svgForShape(shape, input.pxPerIn, selected.has(shape.id), input.zoom ?? 1, picked.length === 1), deskFade(shape.layerId))).join("");
   return `<svg class="shape-layer wipeout-layer" data-wipeout-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }
 
@@ -1210,7 +1214,7 @@ export function renderTextLayerHtml(input: {
       const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
       // A plan note set regular, as the PDF sets it (UI audit 22).
       const weight = textRegular(geom) ? ` data-weight="regular"` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}${fadeCss(deskFade(shape.layerId))}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

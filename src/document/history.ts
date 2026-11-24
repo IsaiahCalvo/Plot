@@ -388,6 +388,8 @@ const LABELS: Record<string, string | null> = {
   setSheetLayerHidden: "Show or hide a Layer",
   setSheetLayerLocked: "Lock or unlock a Layer",
   setLayerPrint: "Print or don't print a Layer",
+  setLayerOpacity: "Change a Layer's opacity",
+  setLayerLine: "Change a Layer's line",
   setLayerColor: "Change a Layer's color",
   moveItemsToLayer: "Move to another Layer",
   isolateLayers: "Isolate Layers",

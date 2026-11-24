@@ -1,13 +1,13 @@
 // Ported from CADCraft (storytold/cadcraft), © the ArtCraft Team and the CADCraft contributors, MIT OR Apache-2.0
 // (crates/engine/src/cmd/layer.rs: run_state_save, run_state_restore, run_state_rename, run_state_delete, restore_layers).
-import { isLayerHidden, isLayerLocked, setLayerStateOn, type Layer, type SheetLayerState } from "./layers.ts";
+import { cleanLayerOpacity, isLayerHidden, isLayerLocked, setLayerStateOn, type Layer, type SheetLayerState } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
  * Saved Layer sets, AutoCAD's Layer States: every Layer's show, lock and print
  * under a name ("Cameras only"), put back on one Page or on every plan Page in
- * one step. Show and lock are each Page's own; print is the job's, so applying
- * a set sets print for every Page. A Layer made after the set was saved is left
+ * one step. Show and lock are each Page's own; print and opacity are the job's,
+ * so applying a set sets them for every Page. A Layer made after the set was saved is left
  * as it is, and a Layer the set names that is gone is skipped (restore_layers).
  */
 export type LayerSetEntry = {
@@ -15,6 +15,8 @@ export type LayerSetEntry = {
   readonly hidden: boolean;
   readonly locked: boolean;
   readonly noPrint: boolean;
+  /** The Layer's opacity, 0 to 1, like print the job's. A set saved before Layers had one leaves it as it is. */
+  readonly opacity?: number;
 };
 
 export type LayerSet = {
@@ -32,6 +34,7 @@ export function captureLayerSet(sheet: Pick<Sheet, "layerStates">, layers: reado
     hidden: isLayerHidden(sheet.layerStates, layer.id),
     locked: isLayerLocked(sheet.layerStates, layer.id),
     noPrint: layer.noPrint === true,
+    opacity: cleanLayerOpacity(layer.opacity),
   }));
 }
 
@@ -102,14 +105,16 @@ export function applyLayerSetToSheet(sheet: Sheet, set: LayerSet, layers: readon
   return { ...rest, layerStates: states };
 }
 
-/** Each Layer's print from the set; the job's Layers the set does not name stay as they are. */
+/** Each Layer's print and opacity from the set; the job's Layers the set does not name stay as they are. */
 export function applyLayerSetPrint(layers: readonly Layer[], set: LayerSet): Layer[] {
-  const print = new Map(set.layers.map((entry) => [entry.layerId, entry.noPrint]));
+  const entries = new Map(set.layers.map((entry) => [entry.layerId, entry]));
   return layers.map((layer) => {
-    const noPrint = print.get(layer.id);
-    if (noPrint === undefined || noPrint === (layer.noPrint === true)) return layer;
-    const { noPrint: _was, ...rest } = layer;
-    return noPrint ? { ...rest, noPrint: true as const } : rest;
+    const entry = entries.get(layer.id);
+    if (!entry) return layer;
+    const opacity = entry.opacity === undefined ? cleanLayerOpacity(layer.opacity) : cleanLayerOpacity(entry.opacity);
+    if (entry.noPrint === (layer.noPrint === true) && opacity === cleanLayerOpacity(layer.opacity)) return layer;
+    const { noPrint: _was, opacity: _fade, ...rest } = layer;
+    return { ...rest, ...(entry.noPrint ? { noPrint: true as const } : {}), ...(opacity < 1 ? { opacity } : {}) };
   });
 }
 
@@ -124,8 +129,8 @@ export function parseLayerSets(value: unknown): LayerSet[] {
     seen.add(item.id);
     const layers = (Array.isArray(item.layers) ? item.layers : []).flatMap((entry): LayerSetEntry[] => {
       if (typeof entry !== "object" || entry === null || typeof (entry as { layerId?: unknown }).layerId !== "string") return [];
-      const e = entry as { layerId: string; hidden?: unknown; locked?: unknown; noPrint?: unknown };
-      return [{ layerId: e.layerId, hidden: e.hidden === true, locked: e.locked === true, noPrint: e.noPrint === true }];
+      const e = entry as { layerId: string; hidden?: unknown; locked?: unknown; noPrint?: unknown; opacity?: unknown };
+      return [{ layerId: e.layerId, hidden: e.hidden === true, locked: e.locked === true, noPrint: e.noPrint === true, ...(typeof e.opacity === "number" ? { opacity: cleanLayerOpacity(e.opacity) } : {}) }];
     });
     return [{ id: item.id, name: squeeze(item.name).slice(0, NAME_MAX), layers }];
   });

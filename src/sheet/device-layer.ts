@@ -2,6 +2,7 @@ import type { Block, Device, PlotDocument } from "../document/model.ts";
 import { headEndStacks, stackLabelPt } from "../document/head-end-stack.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
 import { isLayerHidden, isDeviceHidden, LAYER_TAGS } from "../document/layers.ts";
+import { deskFades, deviceFade, fadeCss, fadeOf } from "../document/layer-fade.ts";
 import { allSheets } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { figureSvg } from "./figures.ts";
@@ -82,7 +83,10 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   // The symbol its Typical picks, in the job's set, turned by its Rotation or camera heading (plan-symbols.ts).
   const drawn = block ? drawnSymbol(document, device) : null;
   const turn = drawn?.turnDeg ?? 0;
-  const key = `${label.key}|${drawn ? `${drawn.style}|${drawn.key}` : ""}${turn ? `|r${turn}` : ""}${statusKey(device, pxPerIn)}${spotKey(device, pxPerIn)}${spotMarkKey(device)}${stack ? `|stack:${stack}` : ""}`;
+  // Layer opacity (layer-fade.ts): the whole mark at its Layers' fade, its tag at the Tags Layer's too.
+  const fade = deviceFade(deskFades(), device);
+  const tagOwn = fadeOf(deskFades(), LAYER_TAGS);
+  const key = `${fade}|${tagOwn}|${label.key}|${drawn ? `${drawn.style}|${drawn.key}` : ""}${turn ? `|r${turn}` : ""}${statusKey(device, pxPerIn)}${spotKey(device, pxPerIn)}${spotMarkKey(device)}${stack ? `|stack:${stack}` : ""}`;
   const hit = cachedBody(device, block, pxPerIn, key);
   if (hit) {
     return hit;
@@ -92,7 +96,7 @@ function markBody(device: Placed, block: Block | undefined, pxPerIn: number, doc
   const body: Body = {
     attrs: `data-device-id="${escapeAttr(device.id)}" data-block-id="${escapeAttr(device.blockId)}" data-width-in="${device.placement.widthIn}" data-height-in="${device.placement.heightIn}" aria-label="${escapeAttr(deviceMarkName(device, block, block ? tileWords(document, block).name : undefined))}"${statusAttr(device)}`,
     inner: `${drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : ""}${label.html}${spotMarksHtml(device, pxPerIn)}${spotMarkHtml(device)}${device.status ? statusMarksHtml(device, pxPerIn, drawn ? figureSvg(drawn.key, turn ? `style="transform:rotate(${turn}deg)"` : "", drawn.style, turn) : "") : ""}${stack ? `<span class="device-stack-label" aria-hidden="true" style="font-size:${(stackLabelPt(tagSizePt(document.tagSizePt)) / 72) * pxPerIn}px">${escapeAttr(stack)}</span>` : ""}`,
-    size: `--w:${width}px;--h:${height}px`,
+    size: `--w:${width}px;--h:${height}px${fadeCss(fade)}${tagOwn < 1 ? `;--tag-fade:${tagOwn}` : ""}`,
   };
   const p = device.placement;
   bodyCache.set(device.id, { name: device.name, blockId: device.blockId, w: p.widthIn, h: p.heightIn, location: device.fields?.location, block, px: pxPerIn, bubble: key, body });

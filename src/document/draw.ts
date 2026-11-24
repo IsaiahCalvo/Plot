@@ -40,6 +40,7 @@ import {
   type Shape,
   type StrokeStyle,
 } from "./shapes.ts";
+import { byLayerAfterEdit } from "./layer-style.ts";
 import { traceOf, withUnderlayTrace } from "./trace.ts";
 
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -324,7 +325,7 @@ export function setShapeStrokeOn(
   if (!current) {
     throw new Error("That Annotation is not on this Page");
   }
-  const stroke = defaultStroke({ ...current.stroke, ...input.stroke });
+  const stroke = defaultStroke({ ...current.stroke, ...input.stroke, byLayer: byLayerAfterEdit(current.stroke.byLayer, input.stroke ?? {}) });
   let geom = current.geom;
   if (geom.kind === "arrow" && input.heads) {
     geom = { ...geom, heads: defaultHeads({ ...geom.heads, ...input.heads }) };

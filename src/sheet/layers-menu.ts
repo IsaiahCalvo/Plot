@@ -1,5 +1,8 @@
 import { focusDeskForKeys } from "../shell/tab-start.ts";
-import { isBuiltinLayer, layerColor, layerIdForCategory, LAYER_SHAPES, LAYER_SWATCHES } from "../document/layers.ts";
+import { isBuiltinLayer, layerColor, layerIdForCategory, layerOpacity, LAYER_SHAPES, LAYER_SWATCHES } from "../document/layers.ts";
+import { burstAction } from "../shell/selection-panel.ts";
+import { fadesLayer } from "../document/layer-fade.ts";
+import { bindLayerLine, layerLineHtml } from "./layer-line-menu.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { layerContentCount, type LayerAction } from "../document/layer-actions.ts";
 import { icon } from "../shell/icons.ts";
@@ -95,7 +98,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   menu.dataset.layerMenu = "";
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", `${layer.name} Layer`);
-  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p>${swatches}${rows}`;
+  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p>${swatches}${input.colorsOnly ? "" : `${opacityHtml(layer.id, layers)}${layerLineHtml(desk.document, layer)}`}${rows}`;
   document.body.append(menu);
   place(menu, input.x, input.y);
   menu.querySelector<HTMLElement>(".layer-swatch[aria-checked='true'], .layer-swatch")?.focus();
@@ -122,6 +125,8 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   };
   window.addEventListener("pointerdown", away, true);
   window.addEventListener("keydown", onKey, true);
+  bindOpacity(menu, layer.id, layer.name);
+  bindLayerLine(menu, layer);
   menu.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-swatch], [data-layer-item]") : null;
     if (!target) return;
@@ -141,6 +146,36 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     if (what === "down") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index + 1 }, "Layer moved down");
     if (what === "merge") openMergeLayer(layer.id);
     if (what === "delete") openDeleteLayer(layer.id);
+  });
+}
+
+/** Rayon's layer opacity: a slider with its percent, under the colors. Empty for a Layer that holds no marks of its own. */
+function opacityHtml(layerId: string, layers: Parameters<typeof layerOpacity>[0]): string {
+  if (!fadesLayer(layerId)) return "";
+  const value = Math.round(layerOpacity(layers, layerId) * 100);
+  return `<div class="layer-opacity" data-layer-opacity-row>
+      <span class="layer-opacity-label" id="layer-opacity-label">Opacity</span>
+      <div class="pp-slider">
+        <input type="range" min="0" max="100" step="5" value="${value}" data-layer-opacity aria-labelledby="layer-opacity-label" aria-valuetext="${value}%" style="--fill-pct:${value}%" />
+        <output class="pp-slider-value num" data-layer-opacity-value>${value}%</output>
+      </div>
+    </div>`;
+}
+
+/**
+ * Each move of the slider writes the Layer's opacity and repaints the desk; a burst is one undo step (main.ts
+ * dragWrite), as an arrow-key nudge is.
+ */
+function bindOpacity(menu: HTMLElement, layerId: string, name: string): void {
+  const field = menu.querySelector<HTMLInputElement>("[data-layer-opacity]");
+  if (!field) return;
+  field.addEventListener("input", () => {
+    const value = Math.max(0, Math.min(100, Math.round(Number(field.value))));
+    field.style.setProperty("--fill-pct", `${value}%`);
+    field.setAttribute("aria-valuetext", `${value}%`);
+    const out = menu.querySelector("[data-layer-opacity-value]");
+    if (out) out.textContent = `${value}%`;
+    burstAction.peek()?.(`layer-opacity:${layerId}`, { type: "setLayerOpacity", layerId, opacity: value / 100 }, "Change a Layer's opacity", `${name} at ${value}% opacity`);
   });
 }
 
