@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23ba4f2c%27/%3E%3Cpath d=%27M5 12V4h3.5a2.5 2.5 0 0 1 0 5H5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.8%27/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230062e6%27/%3E%3Cpath d=%27M5 12V4h3.5a2.5 2.5 0 0 1 0 5H5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.8%27/%3E%3C/svg%3E" />
     <title>Plot Test Site</title>
     <!-- Appearance (src/shell/appearance.ts): the mode is on <html> before the
          first paint, so the page never flashes the wrong one. -->
@@ -26,15 +26,15 @@
       .boot-note p { margin: 0 0 10px; color: #4a5566; }
       .boot-note .boot-slow { opacity: 0; animation: boot-show 0s linear 12s forwards; }
       .boot-note .boot-file { font: 12px/1.4 ui-monospace, monospace; color: #7a8494; word-break: break-all; }
-      .boot-note button, .load-banner button { font: inherit; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 0; background: #ba4f2c; color: #fff; cursor: pointer; }
+      .boot-note button, .load-banner button { font: inherit; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 0; background: #0062e6; color: #fff; cursor: pointer; }
       .load-banner { position: fixed; z-index: 2147483647; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 8px; background: #fff; border: 1px solid #e3b4b4; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); font: 14px/1.4 system-ui, sans-serif; color: #1c2430; }
       @keyframes boot-show { to { opacity: 1; } }
-      /* Dark (the suite's grey and coral): the same notes before the app's own styles load. */
+      /* Dark (the suite greys and Plot blue): the same notes before the app's own styles load. */
       html[data-theme="dark"] { background: #131315; color-scheme: dark; }
       html[data-theme="dark"] .boot-note, html[data-theme="dark"] .load-banner { color: #e8e7e2; }
       html[data-theme="dark"] .boot-note p { color: #d2d1cc; }
       html[data-theme="dark"] .boot-note .boot-file { color: #9a9a97; }
-      html[data-theme="dark"] .boot-note button, html[data-theme="dark"] .load-banner button { background: #e07a5e; color: #131315; }
+      html[data-theme="dark"] .boot-note button, html[data-theme="dark"] .load-banner button { background: #5b9cff; color: #131315; }
       html[data-theme="dark"] .load-banner { background: #1c1c1e; border-color: #ef4444; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
     </style>
     <script>

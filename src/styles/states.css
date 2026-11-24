@@ -314,7 +314,7 @@
        hid the ring; it wears both.
    -------------------------------------------------------------------------- */
 /* A select shows keyboard focus the way a text field does: the caption
-   grey line (KAL-810; never coral on a field, as in Survey). */
+   grey line (KAL-810; never the accent on a field, as in Survey). */
 :is(#app, body) select:focus-visible {
   border-color: var(--ink-muted);
 }
