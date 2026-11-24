@@ -166,3 +166,50 @@ describe("MR52 boards in a second closet (gap 5)", () => {
     expect(added.subpanels).toBeUndefined();
   });
 });
+
+describe("doors in the second closet's area (follow-up 1)", () => {
+  const setUp = async (job: string) => {
+    await ok("job", "new", job, "--name", job);
+    await ok("sheet", "add", job, "--section", "B", "--name", "Third Floor Plan", "--floor", "3");
+    await ok("sheet", "add", job, "--section", "B", "--name", "Fourth Floor Plan", "--floor", "4");
+    await ok("closet", "add", job, "--floor", "1", "--name", "MDF", "--room", "106");
+    await ok("closet", "add", job, "--floor", "3", "--room", "312");
+    for (const sheet of ["B01", "B02", "B03"]) await ok("device", "add", job, "--block", "CR", "--sheet", sheet, "--at", "10,10", "--typical", "A42");
+    await ok("device", "add", job, "--block", "ACP", "--sheet", "B01", "--at", "16,10", "--location", "MDF");
+  };
+
+  it("lands the doors Plot homes to that closet on its boards, and says so", async () => {
+    await setUp("D");
+    const added = await ok("device", "add", "D", "--block", "ACP", "--sheet", "B02", "--at", "16,10", "--location", "IT 312");
+    expect(added.subpanels?.[0]).toContain("CR-3-01 and CR-4-01, in its closet's area, land on its boards.");
+    const sub = JSON.stringify(await ok("panel", "show", "D", "ACP-3-01"));
+    expect(sub).toContain("CR-3-01");
+    expect(sub).toContain("CR-4-01");
+    expect(JSON.stringify(await ok("panel", "show", "D", "ACP-1-01"))).not.toContain("CR-3-01");
+  });
+
+  it("keeps a door whose panel was typed before", async () => {
+    await setUp("E");
+    await ok("panel", "assign", "E", "CR-4-01", "--panel", "ACP-1-01");
+    const added = await ok("device", "add", "E", "--block", "ACP", "--sheet", "B02", "--at", "16,10", "--location", "IT 312");
+    expect(added.subpanels?.[0]).toContain("CR-3-01, in its closet's area, lands on its boards.");
+    expect(JSON.stringify(await ok("panel", "show", "E", "ACP-1-01"))).toContain("CR-4-01");
+  });
+});
+
+describe("the master station's cable follows its door station (follow-up 3)", () => {
+  const stationCable = async (job: string) => {
+    const groups = (await ok("riser", "show", job)).groups as { devices: string[]; cables: string }[];
+    return groups.find((group) => group.devices.includes("DS-1-01"))?.cables;
+  };
+  it("takes CAT 6A when the IX-DV door station runs on CAT 6A, and CAT 6 otherwise", async () => {
+    for (const [job, cable] of [["Q6A", "A4"], ["Q6", "A1"]] as const) {
+      await ok("job", "new", job, "--name", job);
+      await ok("closet", "add", job, "--floor", "1", "--name", "MDF", "--room", "106");
+      await ok("device", "add", job, "--block", "IC", "--sheet", "B01", "--at", "12,10", "--typical", "A41");
+      if (cable === "A4") await ok("device", "set", job, "IC-1-01", "--cable", "A4");
+      await ok("device", "add", job, "--block", "DS", "--sheet", "B01", "--at", "14,10", "--model", "IX-MV7-W");
+      expect(await stationCable(job)).toBe(`(1) ${cable}`);
+    }
+  });
+});
