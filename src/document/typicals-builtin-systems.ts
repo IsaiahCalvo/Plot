@@ -39,14 +39,28 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   Z8: "Bell Tie-In to a PCM2000 (Master Relay)",
 };
 
+/** "Weatherproof Junction Box (by others)": the words without it, and whether it was there. */
+export function byOthersWords(text: string): { words: string; byOthers: boolean } {
+  const words = text.replace(/\s*\(by others\)\s*$/i, "");
+  return { words: words.trim(), byOthers: words.length !== text.length };
+}
+
 /** "Tomar, LED Strobe, Blue, with Bezel, LENSRECT37B" -> maker, description, part number. */
 function keyedPart(key: number, p: PartSpec, makers?: readonly string[], spec?: TypicalSpec): TypicalPart {
-  const words = (p.keyText ?? p.label).split(", ");
-  // With a makers list, only those lead a row ("Pipe Mast, 1-1/4\", ..." names no maker).
-  const maker = words.length >= 3 && (!makers || makers.includes(words[0]!)) ? words[0]! : "";
-  const partNumber = maker ? words[words.length - 1]! : "";
-  const description = maker ? words.slice(1, -1).join(", ") : words.join(", ");
-  return { key, description, maker, partNumber, byOthers: !!p.byOthers, ...(spec ? keyedQtyField(spec, p) : p.qty && p.qty >= 2 ? { qty: p.qty } : {}) };
+  const split = (text: string): Pick<TypicalPart, "description" | "maker" | "partNumber"> => {
+    const words = text.split(", ");
+    // With a makers list, only those lead a row ("Pipe Mast, 1-1/4\", ..." names no maker).
+    const maker = words.length >= 3 && (!makers || makers.includes(words[0]!)) ? words[0]! : "";
+    return { maker, partNumber: maker ? words[words.length - 1]! : "", description: maker ? words.slice(1, -1).join(", ") : words.join(", ") };
+  };
+  // A part named "..., NEMA 4X (by others)" with no maker or model is a by-others row: its box is ticked and the words
+  // drop it, or the row said by others with its box empty and the box did nothing (Isaiah, N12's pole box, Nov 17).
+  // A bought part keeps the words: "TD53 on a gooseneck pedestal (by others)" means the pedestal.
+  const text = p.keyText ?? p.label;
+  const said = byOthersWords(text);
+  const bare = said.byOthers ? split(said.words) : null;
+  const row = bare && !bare.maker && !bare.partNumber ? bare : split(text);
+  return { key, ...row, byOthers: !!p.byOthers || row === bare, ...(spec ? keyedQtyField(spec, p) : p.qty && p.qty >= 2 ? { qty: p.qty } : {}) };
 }
 
 export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: string, makers?: readonly string[]): Typical {

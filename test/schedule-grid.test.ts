@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, scheduleRowsOf } from "../src/document/index.ts";
 import { parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "../src/document/schedule.ts";
+import { cameraPrintedWords } from "../src/document/tables/camera-grid.ts";
 import { createHistory } from "../src/document/history.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
 import type { PlotDocument } from "../src/document/model.ts";
@@ -180,12 +181,14 @@ describe("Camera Excel export matches the grid (N01's columns)", () => {
     expect(plan.scheduleRows.map((row) => [row.tag, row.description])).toEqual([["C-1-01", "Lobby"]]);
   });
 
-  it("round-trips .xlsx with a typed Model under Camera Part Number, and leaves a blank one blank", async () => {
+  it("round-trips .xlsx with a typed Model under Camera Part Number, and a blank one comes back blank", async () => {
     let document = cameras(2);
     const id = document.devices[0]!.id;
     document = applyAction({ document, action: { type: "editScheduleField", deviceId: id, field: "model", value: "M3086" } });
     const rows = await parseScheduleXlsx(serializeScheduleXlsx(document, "camera"));
-    expect(rows.map((row) => [row.tag, row.type, row.model])).toEqual([["C-1-01", "C", "M3086"], ["C-1-02", "C", ""]]);
+    // The blank one goes out as what N01 prints there, so the file names the camera (real-user audit, Nov 17).
+    const shown = cameraPrintedWords(document).get(document.devices[1]!.id)!;
+    expect(rows.map((row) => [row.tag, row.type, row.model])).toEqual([["C-1-01", "C", "M3086"], ["C-1-02", "C", shown.model]]);
     const applied = applyAction({ document, action: { type: "applyScheduleExcel", kind: "camera", rows } });
     expect(applied.devices.map((device) => device.fields)).toEqual(document.devices.map((device) => device.fields));
   });

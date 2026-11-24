@@ -142,6 +142,18 @@ export function excelViewOf(keys: readonly string[], view: TableView | undefined
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 /**
+ * Rows in the order a view's sort prints them (the same compare as applyTableView), each group in its place. The rows
+ * as they are when the view has no sort or names a column the table lacks.
+ */
+export function sortedByView<T extends { readonly cells: readonly string[]; readonly group?: string }>(rows: readonly T[], keys: readonly string[], view: TableView | undefined): readonly T[] {
+  const at = view?.sort ? keys.indexOf(view.sort.col) : -1;
+  if (at < 0) return rows;
+  const sign = view!.sort!.dir === "desc" ? -1 : 1;
+  const groups = [...new Set(rows.map((row) => row.group ?? ""))];
+  return groups.flatMap((group) => rows.filter((row) => (row.group ?? "") === group).sort((a, b) => sign * collator.compare(a.cells[at] ?? "", b.cells[at] ?? "")));
+}
+
+/**
  * The table as the job prints it: its columns chosen and ordered, its rows
  * sorted inside each group (floor headings and closet groups stay). The same
  * table comes back when the job has no view for it. Leading merged columns

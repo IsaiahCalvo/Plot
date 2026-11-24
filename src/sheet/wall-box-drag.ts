@@ -442,6 +442,7 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot
   const move = (e: PointerEvent): void => {
     if (!dragging && Math.hypot(e.clientX - sx, e.clientY - sy) < SLOP_PX) return;
     dragging = true;
+    document.body.classList.add("is-wall-box-dragging");
     hits.forEach((hit) => hit.classList.add("is-dragging"));
     const p = toSvg(svg, e.clientX, e.clientY);
     if (!p) return;
@@ -486,6 +487,7 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, spots: readonly Spot
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     cancelDrag = null;
+    document.body.classList.remove("is-wall-box-dragging");
     hits.forEach((hit) => hit.classList.remove("is-dragging"));
     drawWallGuides(svg, null, null);
   };
@@ -692,6 +694,22 @@ export function bindWallBoxDrag(): void {
     event.preventDefault();
     startDrag(event, svg, group);
   }, true);
+  // The box hits sit under the plan picture's layer, so their own cursor never shows: the hand is
+  // set from the box under the pointer instead (real-user audit, Nov 17: the arrow stayed over a box).
+  let hoverFrame = 0;
+  window.addEventListener("pointermove", (event) => {
+    if (event.buttons !== 0 || event.pointerType === "touch" || hoverFrame) return;
+    const { clientX, clientY, target } = event;
+    hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0;
+      const desk = target instanceof Element ? target.closest<HTMLElement>("[data-desk]") : null;
+      const old = document.querySelector<HTMLElement>("[data-desk][data-wall-hover]");
+      const hit = desk && desk.dataset.tool === "select" && deskSvg() ? boxUnder(clientX, clientY) : null;
+      const kind = hit ? (hit.hasAttribute("data-wall-move") ? "move" : "pick") : null;
+      if (old && (old !== desk || !kind)) delete old.dataset.wallHover;
+      if (desk && kind && desk.dataset.wallHover !== kind) desk.dataset.wallHover = kind;
+    });
+  }, { passive: true });
   window.addEventListener("dblclick", (event) => {
     if (toolPress(event)) return;
     const target = event.target instanceof Element ? event.target : null;

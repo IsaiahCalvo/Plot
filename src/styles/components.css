@@ -44,7 +44,7 @@
   background: var(--fill);
 }
 
-/* Primary: the coral, line and fill, with its own hover and pressed steps
+/* Primary: the accent, line and fill, with its own hover and pressed steps
    (suite rule, "One look for every control"). A dialog footer's bare buttons
    are primary unless marked `.secondary`; a `.p-btn` there keeps its own kind. */
 .p-btn.is-primary,
@@ -60,6 +60,20 @@
 .calibrate-actions button:not(.secondary, .p-btn):hover {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
+}
+
+/* Danger: a delete that can't be taken back by a glance. Red with its own
+   hover and pressed steps (suite rule: a red delete never falls back to the
+   coral or grey ones). Words on it wear on-coral's ink. */
+.p-btn.is-danger,
+.dialog-actions button.is-danger {
+  background: var(--error);
+  color: var(--ink-inverse);
+}
+
+.p-btn.is-danger:hover,
+.dialog-actions button.is-danger:hover {
+  background: var(--error-hover);
 }
 
 /* Ghost: Survey's tertiary, a quiet word with no box; the mouse firms the
@@ -209,6 +223,22 @@
 .p-seg-btn:hover {
   background: var(--fill);
   color: var(--ink);
+}
+
+/* An item not chosen takes the hover and press steps of a control resting on
+   raised (the track): raised-2, then pressed-2 (suite rule, KAL-798). */
+@media (hover: hover) {
+  #app .seg-item:hover:not([aria-pressed="true"], [aria-selected="true"], :disabled),
+  .p-seg-item:hover input:not(:checked, :disabled) + span,
+  .p-seg-btn:hover:not([aria-pressed="true"], :disabled) {
+    background: var(--fill-2);
+  }
+}
+
+#app .seg-item:active:not([aria-pressed="true"], [aria-selected="true"], :disabled),
+.p-seg-item:active input:not(:checked, :disabled) + span,
+.p-seg-btn:active:not([aria-pressed="true"], :disabled) {
+  background: var(--pressed);
 }
 
 #app .seg-item[aria-pressed="true"],

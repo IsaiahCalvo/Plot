@@ -1473,6 +1473,13 @@ export function retagDevicesOnSheetFloor(input: {
     }
     const ordered = [...group].sort((left, right) => left.sequence - right.sequence);
     let next = nextSequence(staying.concat(renamed), seriesId, floor, series, undefined, sheetTagBuilding(input.sheetId));
+    // A floor with no number of this Series given yet: each Tag keeps its own number and only its floor changes,
+    // so CR-1-05 becomes CR-2-05 and a gap left on purpose stays (real-user audit, Nov 17).
+    const own = new Set(ordered.map((device) => device.sequence));
+    if (next === 1 && own.size === ordered.length && ordered.every((device) => device.sequence >= 1)) {
+      for (const device of ordered) renamed.push(retag({ ...device, buildingFloor: floor }, series));
+      continue;
+    }
     for (const device of ordered) {
       renamed.push(retag({ ...device, buildingFloor: floor, sequence: next }, series));
       next += 1;

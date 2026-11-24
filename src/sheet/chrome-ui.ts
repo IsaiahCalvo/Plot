@@ -5,6 +5,7 @@ import type { PlotShareFacts } from "../document/plot-share.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { appearanceRowHtml } from "../shell/appearance.ts";
+import { nightlyRowHtml } from "../shell/nightly.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -127,6 +128,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
         <div class="menu-rule"></div>
         ${appearanceRowHtml()}
+        ${nightlyRowHtml()}
       </div>
     </div>`;
 }
@@ -189,9 +191,10 @@ export function renderOpenPlotsDialogHtml(input: {
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
         <h2 id="open-plots-title">Open a job</h2>
-        ${rows ? `<ul class="landing-list plots" aria-label="Job files">${rows}</ul>` : `<p class="empty-note">No Projects in the jobs folder yet. New Project makes one.</p>`}
+        ${rows ? `<ul class="landing-list plots" aria-label="Projects">${rows}</ul>` : `<p class="empty-note">No Projects in the jobs folder yet. New Project makes one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
+          ${rows ? "" : `<button type="button" class="p-btn is-primary" data-open-create ${input.busy ? "disabled" : ""}>${icon("plus", 16)}New Project</button>`}
         </div>
       </div>
     </div>`;
@@ -314,8 +317,11 @@ export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { 
           <p class="landing-empty-note">Search looks in each Project's name and job folder.</p>
         </div>`;
   }
+  // Each row hides a folder named as its Project; when every row does, the
+  // column's head goes too, so no heading stands over a blank column (KAL-798).
+  const anyFolder = shown.some((plot) => plot.jobFolder && plot.jobFolder.toLowerCase() !== plot.name.replace(/\.plt$/i, "").toLowerCase());
   return `
-        <div class="landing-cols${suite ? " is-signed-in" : ""}" aria-hidden="true"><span>Name</span><span>Job folder</span><span>Saved</span></div>
+        <div class="landing-cols${suite ? " is-signed-in" : ""}" aria-hidden="true"><span>Name</span><span>${anyFolder ? "Job folder" : ""}</span><span>Saved</span></div>
         <ul class="landing-list${suite ? " is-signed-in" : ""}" aria-label="Projects">${shown.map((plot) => landingRowHtml(plot, false, suite)).join("")}
         </ul>`;
 }

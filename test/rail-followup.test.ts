@@ -30,7 +30,7 @@ describe("several Devices of one kind show one Typical and cable", () => {
     expect(oneKindPick(school, [...ids, byTag(school, "WAP-1-01").id])).toBeNull();
     const html = deviceLinksSection(school, poles(school));
     expect(html).toContain(`data-device-ids="${ids.join(",")}"`);
-    expect(html).toContain("Same as the Block: N2");
+    expect(html).toContain("N2 (Block's)");
     expect(html).not.toContain(">Mixed<");
   });
 

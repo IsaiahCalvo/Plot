@@ -79,6 +79,15 @@ function cardName(name: PageName): string {
   return name.group ? `${name.name}, ${name.group}` : name.name;
 }
 
+/**
+ * The bookmark name of the page last picked ("Bell Oaks 2nd Fl"), or null when the page had none.
+ * Placing a plan names a Page still on its default title after it (real-user audit, Nov 17).
+ */
+let pickedTitle: string | null = null;
+export function lastPickedPageTitle(): string | null {
+  return pickedTitle;
+}
+
 /** Which page of a many-page PDF. Null when he cancels. */
 export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; pageCount: number }): Promise<number | null> {
   const pdf = await pdfjs.getDocument({ data: input.bytes.slice(), disableAutoFetch: true, disableStream: true }).promise;
@@ -145,6 +154,7 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
       open = false;
       host.remove();
       void pdf.destroy();
+      pickedTitle = page !== null && marks.has(page - 1) ? names[page - 1]!.name : null;
       resolve(page);
     };
     host.addEventListener("click", (event) => {
@@ -281,6 +291,7 @@ export function askPlaceAtScale(input: { printed: string; target: string }): Pro
  */
 export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half"): Promise<PlaceUnderlayInput | null> {
   let source = await inspectUnderlayFile(file);
+  pickedTitle = null;
   if ((source.pageCount ?? 1) > 1) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const page = await pickPdfPage({ bytes, fileName: source.fileName, pageCount: source.pageCount ?? 1 });

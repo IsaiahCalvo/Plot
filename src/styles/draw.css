@@ -1996,3 +1996,11 @@ html.is-copy-drag * {
 .plan-casing .shape-letters {
   display: none;
 }
+
+/* Outside Viewport mode a click on a Device picks the Viewport's frame (frame-pick.ts), so the hand
+   that says "click picks this" stays off it (real-user audit, Nov 17: pointer over a camera, then
+   the click picked the Viewport). */
+.desk:not([data-focus="viewport"]) .device-mark,
+.desk:not([data-focus="viewport"]) .device-mark * {
+  cursor: default;
+}

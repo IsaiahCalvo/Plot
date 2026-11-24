@@ -56,7 +56,7 @@ function rowNote(item: SheetRevision, issues: readonly SetIssue[], sheet: Sheet)
   const number = esc(item.row.number);
   if (revisionsByHand(sheet)) return "";
   if (item.source === "issue" && issue) {
-    return `<p class="pp-note">You change revision ${number} on all ${plural(issue.sheetIds.length, "Page")} that went out in it.</p>
+    return `<p class="pp-note">Typing here changes revision ${number} on all ${plural(issue.sheetIds.length, "Page")} it lists.</p>
       <div class="pp-actions"><button type="button" class="pp-btn" data-rev-own data-sheet-id="${esc(sheet.id)}" ${edit}
         title="Keep a different row for revision ${number} on this Page; the other Pages keep the set's row">Change on this Page only</button></div>`;
   }

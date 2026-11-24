@@ -112,6 +112,14 @@ function onChromeClick(event: MouseEvent): void {
   }
 
   // The Next card's "Pick a Typical for 10 doors": the Devices are picked, and the panel shows their Typical row.
+  const nextGo = hit("[data-next-go]");
+  if (nextGo && !(nextGo as HTMLButtonElement).disabled) {
+    event.preventDefault();
+    const id = nextGo.dataset.nextGo ?? "";
+    document.querySelector<HTMLElement>(`[data-sheet-tabs] [data-open-sheet="${CSS.escape(id)}"], [data-open-sheet="${CSS.escape(id)}"]`)?.click();
+    return;
+  }
+
   const nextPick = hit("[data-next-pick]");
   if (nextPick && !(nextPick as HTMLButtonElement).disabled) {
     event.preventDefault();

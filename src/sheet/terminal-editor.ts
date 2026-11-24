@@ -38,6 +38,8 @@ export type EditorState = {
 };
 
 let state: EditorState | null = null;
+/** Opening puts the caret in the first name without selecting it: a blue block of words read as a slip. */
+let opening = false;
 let unwatch: (() => void) | null = null;
 let timer = 0;
 
@@ -86,6 +88,7 @@ export function setNote(note: string | null): void {
 
 export function openTerminalEditor(typicalId: string, partId: string): void {
   state = { typicalId, partId, confirmDelete: null, savingAs: false, note: null, status: null, wholeOpen: false, trace: null, focus: { row: 0, col: "name" } };
+  opening = true;
   unwatch?.();
   unwatch = historyFacts.peek()?.onChange(() => scheduleRender()) ?? null;
   renderNow();
@@ -131,7 +134,7 @@ function restore(root: HTMLElement, focus: EditorState["focus"]): void {
   // Already there (the window changed in place): focusing it again only forced a layout.
   if (el && el === document.activeElement) return;
   el?.focus({ preventScroll: false });
-  if (el instanceof HTMLInputElement) el.select();
+  if (el instanceof HTMLInputElement && !opening) el.select();
 }
 
 export function renderNow(): void {
@@ -171,4 +174,5 @@ export function renderNow(): void {
   if (left) left.scrollTop = scroll;
   applyCameras(root, `${state.typicalId}/${state.partId}`);
   restore(root, focus ?? { key: "close" });
+  opening = false;
 }

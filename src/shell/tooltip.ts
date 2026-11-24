@@ -111,6 +111,53 @@ export function promoteTitle(target: EventTarget | null): void {
   }
 }
 
+let measure: CanvasRenderingContext2D | null = null;
+
+/** True when the words drawn in a field or select are wider than the room it gives them. */
+function fieldClips(field: HTMLInputElement | HTMLSelectElement, text: string): boolean {
+  measure ??= document.createElement("canvas").getContext("2d");
+  if (!measure) return false;
+  const style = getComputedStyle(field);
+  measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const room = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  return measure.measureText(text).width > room + 0.5;
+}
+
+/**
+ * Words cut off with "…" show whole in Plot's tip: the right panel's Typical read "Same as the
+ * Block: …" and hid the one part that mattered (real-user audit, Nov 17). Only a cut-off value
+ * gets a tip, and it goes again once the words fit.
+ */
+export function promoteClipped(target: EventTarget | null): void {
+  if (!(target instanceof Element)) return;
+  let el: HTMLElement | null = null;
+  let text = "";
+  let clipped = false;
+  const field = target.closest("select, input");
+  if ((field instanceof HTMLSelectElement || field instanceof HTMLInputElement) && !["checkbox", "radio", "range", "color", "file"].includes(field.type)) {
+    el = field;
+    text = field instanceof HTMLSelectElement ? (field.selectedOptions[0]?.text ?? "") : field.value || field.placeholder;
+    clipped = text !== "" && fieldClips(field, text);
+  } else {
+    for (let node: Element | null = target, up = 0; node instanceof HTMLElement && up < 3; node = node.parentElement, up += 1) {
+      if (getComputedStyle(node).textOverflow !== "ellipsis") continue;
+      el = node;
+      text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+      clipped = node.scrollWidth > node.clientWidth + 1;
+      break;
+    }
+  }
+  if (!el) return;
+  if (el.dataset.tip !== undefined && el.dataset.tipClipped === undefined) return;
+  if (clipped && text) {
+    el.dataset.tip = text;
+    el.dataset.tipClipped = "";
+  } else if (el.dataset.tipClipped !== undefined) {
+    delete el.dataset.tip;
+    delete el.dataset.tipClipped;
+  }
+}
+
 function onOver(event: PointerEvent): void {
   if (event.pointerType === "touch") {
     return;
@@ -121,6 +168,7 @@ function onOver(event: PointerEvent): void {
     return;
   }
   promoteTitle(event.target);
+  promoteClipped(event.target);
   const from = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
   if (from === target) {
     return;

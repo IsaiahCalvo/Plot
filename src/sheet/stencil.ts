@@ -7,7 +7,7 @@ import { allSheets, viewportBoxInches } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { clampViewportInches, clientRectOf, stencilDropTarget } from "./drop-hit.ts";
 import { clientToViewportWorldInches, liveViewportCam } from "./viewport-camera.ts";
-import { figureSvg } from "./figures.ts";
+import { blockFigureKey, figureSvg } from "./figures.ts";
 import { icon } from "../shell/icons.ts";
 import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
 import { bindLibrary } from "./library-bind.ts";
@@ -20,7 +20,7 @@ import { renderEquipmentStencilHtml } from "./hand-gear-stencil.ts";
 import { bindEquipmentStencil } from "./hand-gear-stencil-bind.ts";
 import { handSheetOf } from "./hand-gear-pick.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { bindNewBlock, newBlockButtonHtml, rememberNewBlockDocument } from "./block-new.ts";
+import { bindNewBlock, deleteBlockNow, newBlockButtonHtml, openEditBlock, rememberNewBlockDocument } from "./block-new.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -233,7 +233,7 @@ function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string 
   const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Block`;
   return `
     <button type="button" class="tile${extra ? " is-more" : ""}" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}"${rank !== undefined && rank >= 0 ? ` data-rank="${rank}"` : ""} aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
-      <span class="tile-fig">${figureSvg(block.figure)}</span>
+      <span class="tile-fig">${figureSvg(blockFigureKey(block))}</span>
       <span class="tile-name">${escapeAttr(words.name)}</span>
       <span class="tile-series">${escapeAttr(words.series)}</span>
     </button>`;
@@ -245,6 +245,8 @@ export function renderTileMenuHtml(input: { blockId: string; blockName: string; 
     <div class="popover tile-menu" data-tile-menu role="menu" style="left:${Math.round(input.x)}px;top:${Math.round(input.y)}px">
       <p class="popover-head">${escapeAttr(input.blockName)}</p>
       <button type="button" class="menu-item" role="menuitem" data-unplaced-block="${escapeAttr(input.blockId)}">${icon("plus", 14)}<span>Add Unplaced</span></button>
+      <button type="button" class="menu-item" role="menuitem" data-edit-block="${escapeAttr(input.blockId)}">${icon("pencil", 14)}<span>Edit Block…</span></button>
+      <button type="button" class="menu-item is-danger" role="menuitem" data-delete-block="${escapeAttr(input.blockId)}">${icon("trash", 14)}<span>Delete Block</span></button>
     </div>`;
 }
 
@@ -280,7 +282,7 @@ export { renderDeviceLayerHtml } from "./device-layer.ts";
 export function renderDeviceGhostHtml(block: Block, name = block.name): string {
   return `
     <div class="device-ghost" data-device-ghost>
-      ${figureSvg(block.figure)}
+      ${figureSvg(blockFigureKey(block))}
       <span class="device-label">${escapeAttr(name)}</span>
     </div>`;
 }
@@ -586,6 +588,16 @@ function openTileMenu(input: {
     window.removeEventListener("pointerdown", away, true);
     input.onCreateUnplaced(input.blockId);
   });
+  menu.querySelector("[data-edit-block]")?.addEventListener("click", () => {
+    menu.remove();
+    window.removeEventListener("pointerdown", away, true);
+    openEditBlock(input.blockId);
+  });
+  menu.querySelector("[data-delete-block]")?.addEventListener("click", () => {
+    menu.remove();
+    window.removeEventListener("pointerdown", away, true);
+    deleteBlockNow(input.blockId);
+  });
   window.addEventListener("pointerdown", away, true);
 }
 
@@ -617,6 +629,7 @@ function startBlockDrag(input: {
   document.body.append(node);
 
   const move = (event: PointerEvent): void => {
+    if (Math.hypot(event.clientX - input.clientX, event.clientY - input.clientY) > 4) document.body.classList.add("is-block-dragging");
     node.style.left = `${event.clientX}px`;
     node.style.top = `${event.clientY}px`;
     const target = dropTargetAt(event.clientX, event.clientY, input.clientX, input.clientY);
@@ -624,13 +637,27 @@ function startBlockDrag(input: {
     document.querySelector("[data-unplaced-well]")?.classList.toggle("is-drop", target === "unplaced");
   };
 
-  const finish = (event: PointerEvent): void => {
+  const stop = (): void => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
+    window.removeEventListener("keydown", cancel, true);
     node.remove();
+    document.body.classList.remove("is-block-dragging");
     document.querySelector("[data-viewport]")?.classList.remove("is-drop");
     document.querySelector("[data-unplaced-well]")?.classList.remove("is-drop");
+  };
+
+  // Escape drops nothing (suite drag rule 7; real-user audit, Nov 17: the Block landed anyway).
+  const cancel = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    stop();
+  };
+
+  const finish = (event: PointerEvent): void => {
+    stop();
     const viewport = document.querySelector<HTMLElement>("[data-viewport]");
     const target = dropTargetAt(event.clientX, event.clientY, input.clientX, input.clientY);
     if (target === "unplaced") {
@@ -666,6 +693,7 @@ function startBlockDrag(input: {
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", finish);
   window.addEventListener("pointercancel", finish);
+  window.addEventListener("keydown", cancel, true);
 }
 
 function dropTargetAt(clientX: number, clientY: number, startX: number, startY: number) {
