@@ -34,6 +34,8 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
     field changes find one (`blockForItem`): the Block whose library id is `typeEntryId`; else
     the Block named `typeName` in the Category (by `categoryEntryId`, else `categoryName`); else,
     with no `typeName`, the Category's one Block when it has only one. Never a guess.
+    Plot checks the exact Category name first, then recognizes Camera/Cameras, Door/Doors
+    and Intercom/Intercoms when there is one match.
     Walkthru has no Category Types, so its items carry `categoryName` (and `categoryEntryId`
     once linked) only. A Category with several Blocks here waits for you to pick one, once a
     Category: the review lists it under "Not in this job" with a menu of its Blocks (every Block
