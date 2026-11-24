@@ -48,6 +48,8 @@ Only `package.json` is needed; `pages/*.pdf` may be left out.
 | Add | A shared id Plot doesn't have | Drops the Block whose name is exactly the item's Category Type (inside its Category); with none, it is listed but can't be accepted |
 | Red line | Each markup | Draws it on the Field marks Layer, in its own color (red if none) |
 
-`--accept all` or `--accept 1,3` takes them in one undo step. A Device Plot has that the file
-leaves out is not a delete: nothing is suggested for it. Reading the same file again after
-accepting lists only what was not taken.
+`--accept all` takes every suggestion that can be accepted, in one undo step, and lists a
+found Device with no matching Block under `skipped` so you add it by hand. `--accept 1,3`
+takes the ones named. A Device Plot has that the file leaves out is not a delete: nothing
+is suggested for it. Reading the same file again after accepting lists only what was not
+taken.
