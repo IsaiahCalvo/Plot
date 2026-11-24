@@ -83,7 +83,7 @@ export function alphaKey(key: string, opacity: number, big: boolean): number | n
  */
 const GRID_COLUMNS = 8;
 const GRID_LIGHTNESS = [88, 72, 56, 44, 32, 20] as const;
-const GRID_GREY_LIGHTNESS = [100, 80, 60, 45, 25, 8] as const;
+const GRID_GRAY_LIGHTNESS = [100, 80, 60, 45, 25, 8] as const;
 const GRID_SATURATION = 85;
 
 const hexPair = (channel: number): string => Math.round(Math.min(255, Math.max(0, channel))).toString(16).padStart(2, "0");
@@ -105,7 +105,7 @@ export function gridColors(): string[] {
   const hues = GRID_COLUMNS - 1;
   return GRID_LIGHTNESS.flatMap((lightness, row) => [
     ...Array.from({ length: hues }, (_, column) => hslToHex(Math.round((column * 360) / hues), GRID_SATURATION, lightness)),
-    hslToHex(0, 0, GRID_GREY_LIGHTNESS[row]!),
+    hslToHex(0, 0, GRID_GRAY_LIGHTNESS[row]!),
   ]);
 }
 

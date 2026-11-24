@@ -91,10 +91,13 @@ function viewBoxOf(node: XmlNode): number[] | null {
 class Reader {
   readonly items: SvgItem[] = [];
   skipped = 0;
-  constructor(
-    private readonly byId: ReadonlyMap<string, XmlNode>,
-    private readonly rules: readonly CssRule[],
-  ) {}
+  private readonly byId: ReadonlyMap<string, XmlNode>;
+  private readonly rules: readonly CssRule[];
+  // Plain fields, not parameter properties: the plot CLI runs this file through Node's type stripping.
+  constructor(byId: ReadonlyMap<string, XmlNode>, rules: readonly CssRule[]) {
+    this.byId = byId;
+    this.rules = rules;
+  }
 
   children(node: XmlNode, ctx: Ctx): void {
     for (const child of node.children) this.element(child, ctx);
