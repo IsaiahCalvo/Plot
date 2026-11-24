@@ -25,7 +25,7 @@ export { paintCommandPrompt } from "./command-bar.ts";
  */
 
 const FILE_ACCEPT =
-  ".pdf,.dxf,.dwg,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp";
+  ".pdf,.dxf,.dwg,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp,.svg,image/svg+xml";
 
 /** One control in the dock: a tool it arms, or a verb it forwards to. */
 type Entry =
@@ -42,6 +42,7 @@ const notesFrame: Entry = { kind: "verb", label: "Keynotes frame", icon: "notes"
 const marker: Entry = { kind: "verb", label: "Keynote", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
 const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "ruler", attrs: `data-forward="[data-calibrate-start]"` };
 const mapBackground: Entry = { kind: "verb", label: "Map background…", icon: "map", attrs: "data-map-open" };
+const importSvg: Entry = { kind: "verb", label: "Import SVG…", icon: "file", attrs: "data-import-svg" };
 const group: Entry = { kind: "verb", label: "Group", icon: "group", key: keyText("group"), attrs: `data-forward="[data-group-pick]"` };
 const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: keyText("ungroup"), attrs: `data-forward="[data-ungroup-pick]"` };
 
@@ -52,7 +53,7 @@ export const DOCK_GROUPS: readonly Group[] = [
   { id: "g-lines", title: "Lines", faces: [t("line"), t("polyline"), t("arc"), t("arrow")], menu: [t("line"), t("polyline"), t("arc"), t("spline"), t("arrow")] },
   { id: "g-shapes", title: "Annotations", faces: [t("rectangle"), t("circle"), t("polygon"), t("cloud")], menu: [t("rectangle"), t("circle"), t("ttr"), t("ttt"), t("polygon"), t("cloud"), t("hatch")] },
   { id: "g-annotate", title: "Annotate", faces: [t("dimension"), t("callout"), t("text"), t("measure")], menu: [t("dimension"), t("measure"), t("text"), t("callout"), t("matchline"), t("arrow"), t("pen"), t("highlighter"), t("freehand")] },
-  { id: "g-place", title: "Place", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, mapBackground, calibrate, t("cropplan"), block, notesFrame, marker, t("view")] },
+  { id: "g-place", title: "Place", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, mapBackground, importSvg, calibrate, t("cropplan"), block, notesFrame, marker, t("view")] },
   { id: "g-modify", title: "Modify", faces: [t("move"), t("copy"), t("rotate"), t("erase")], menu: [t("move"), t("copy"), t("stretch"), t("rotate"), t("scale"), t("mirror"), t("array"), t("polar"), t("patharray"), t("align"), t("offset")] },
   { id: "g-edit", title: "Edit", faces: [t("trim"), t("fillet"), group, ungroup], menu: [t("trim"), t("extend"), t("lengthen"), t("erase"), t("fillet"), t("chamfer"), t("join"), t("explode"), t("break"), t("divide"), t("matchprop"), group, ungroup] },
 ];

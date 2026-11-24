@@ -165,6 +165,8 @@ const ALL = [
   "purgeUnused",
   // A walk's Wing, Location and source page, set on its Sheets and Devices (KAL-616): plot job import-kvjob.
   "setSuiteFields",
+  // An SVG drawing placed as grouped Annotations in one step (Rayon's Import SVG): plot shape svg.
+  "placeImportedShapes",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

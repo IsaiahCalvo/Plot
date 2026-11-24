@@ -15,6 +15,7 @@ import { installTextTools } from "./text-tools-ui.ts";
 import { installBlockSwap } from "./block-swap-ui.ts";
 import { installWipeout } from "./wipeout-ui.ts";
 import { installPlacePicture } from "./picture-ui.ts";
+import { installImportSvg } from "./svg-import-ui.ts";
 import { selectOptionEnter, selectOptionEscape, selectOptionKey } from "./select-options.ts";
 import { currentArgs, editSession, endEdit, flipMode, modeOf, setArg, setMode } from "./edit-state.ts";
 
@@ -237,6 +238,7 @@ export function bindEditKeys(): void {
   installBlockSwap();
   installWipeout();
   installPlacePicture();
+  installImportSvg();
   installCropPlan();
   installPlanLayersCommand();
   window.addEventListener("keydown", onKey, true);

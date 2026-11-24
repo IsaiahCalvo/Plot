@@ -223,6 +223,7 @@ import {
   trimShapeOn,
 } from "./draw.ts";
 import { makeWipeoutsOn } from "./wipeout.ts";
+import { placeImportedShapesOn, type PlaceShapesAction } from "./svg-place.ts";
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
@@ -639,6 +640,8 @@ export type PlotAction =
   | BomItemAction
   /** PURGE: take out what nothing in the job uses (purge.ts). */
   | PurgeAction
+  /** An imported drawing (SVG import) as grouped Annotations, one step (svg-place.ts). */
+  | PlaceShapesAction
   | CellNoteAction
   /** Layouts he draws himself (hand-gear-actions.ts, slice 18). */
   | HandGearAction
@@ -3497,6 +3500,10 @@ function applyActionCore(input: {
       const { asScanned, clean: _clean, ...rest } = was.source;
       const underlay = { ...was, source: { ...rest, mimeType: asScanned.mimeType, bytesBase64: asScanned.bytesBase64 } };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "placeImportedShapes": {
+      const placed = wrapDrawError(() => placeImportedShapesOn({ sheet: requireSheet(document, action.sheetId), groups: document.groups, action }));
+      return { ...updateSheet(document, action.sheetId, placed.sheet, input.now), groups: placed.groups, selection: placed.selection };
     }
     case "addFieldMarks": {
       const current = requireSheet(document, action.sheetId);

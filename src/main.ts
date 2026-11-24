@@ -14,6 +14,7 @@ import { rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument } from "./document/new-project.ts";
+import { importSvg, isSvgFileName } from "./sheet/svg-import-ui.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -3808,6 +3809,13 @@ async function placeUnderlay(file: File): Promise<void> {
   }
   if (file.size === 0) {
     setStatus("That file is empty", "error");
+    render();
+    return;
+  }
+  // An SVG becomes Annotations you can edit, not a floor plan (Rayon's Import SVG; sheet/svg-import-ui.ts).
+  if (isSvgFileName(file.name, file.type)) {
+    const said = await importSvg(file);
+    if (said) setStatus(said.words, said.tone ?? "ok");
     render();
     return;
   }
@@ -8547,7 +8555,7 @@ function provideSlots(): void {
         // A paste or duplicate made from Sheet focus lands in the Viewport, picked. In Sheet focus
         // a click on the plan picks only the frame, so once he clicked away the copy could not be
         // clicked again. He goes into the Viewport with it, as arming a draw tool takes him there.
-        const madeCopy = action.type === "addMarker" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
+        const madeCopy = action.type === "addMarker" || action.type === "placeImportedShapes" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
         const entered = madeCopy && state.focus === "sheet" && !isDiagramPage(selectedSheet());
         if (entered) state.focus = "viewport";
         // With the save that follows any edit, not in the task after this one: on a plan the save
