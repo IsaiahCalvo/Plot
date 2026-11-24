@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createProject, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { customLayout, customTableOf, customTablesOf } from "../src/document/tables/custom.ts";
 import { PAGE_PAD_IN, schedulePageItems } from "../src/document/set-schedules/layout.ts";
+import * as sheetjs from "xlsx";
+import { serializeModelTableXlsx } from "../src/document/tables/index.ts";
+import { readXlsxSheetWith, xlsxMergesOf } from "../src/document/xlsx.ts";
+import { planCustomImport } from "../src/document/tables/custom-excel.ts";
 import {
   clearCovered,
   isCovered,
@@ -151,3 +155,36 @@ describe("merged cells on paper", () => {
     expect(layout.pages[1]!.lines[1]!.merged[0]).toBe(true);
   });
 });
+
+describe("merged cells in Excel", () => {
+  const rows = [["Door hardware for every set", "", "", ""], ["Set 1", "Hinges", "3", ""], ["", "Lockset", "1", ""], ["Set 2", "Closer", "1", ""]];
+
+  it("writes the merges, reads them back, and an empty table takes them with the rows", () => {
+    const { doc, id } = table(rows);
+    const merged = run(doc, { type: "editCustomTable", table: id, merges: [m(0, 0, 1, 4), m(1, 0, 2, 1)] });
+    const bytes = serializeModelTableXlsx(merged, `custom:${id}`);
+    const book = sheetjs.read(bytes, { type: "array" });
+    expect(book.Sheets[book.SheetNames[0]!]!["!merges"]?.map((range) => sheetjs.utils.encode_range(range))).toEqual(["A2:D2", "A3:A4"]);
+    const read = readXlsxSheetWith(sheetjs, bytes);
+    expect(xlsxMergesOf(read)).toEqual([m(1, 0, 1, 4), m(2, 0, 2, 1)]);
+    const { doc: empty, id: other } = withEmpty();
+    const plan = planCustomImport({ table: customTableOf(empty, other)!.table, rows: read, merges: xlsxMergesOf(read) });
+    const after = customTableOf(run(empty, plan.action!), other)!.table;
+    expect(after.merges).toEqual([m(0, 0, 1, 4), m(1, 0, 2, 1)]);
+    expect(after.rows).toHaveLength(4);
+  });
+
+  it("adds a block merged in Excel to a full table, beside its own merges", () => {
+    const { doc, id } = table(rows);
+    const merged = run(doc, { type: "editCustomTable", table: id, merges: [m(0, 0, 1, 4)] });
+    const read = readXlsxSheetWith(sheetjs, serializeModelTableXlsx(merged, `custom:${id}`));
+    const plan = planCustomImport({ table: customTableOf(merged, id)!.table, rows: read, merges: [m(1, 0, 1, 4), m(3, 2, 2, 1)] });
+    expect(plan.action?.what).toBe("Import merged cells into Door Sets");
+    expect(customTableOf(run(merged, plan.action!), id)!.table.merges).toEqual([m(0, 0, 1, 4), m(2, 2, 2, 1)]);
+  });
+});
+
+function withEmpty(): { doc: PlotDocument; id: string } {
+  const doc = run(createProject({ name: "Test School" }), { type: "addCustomTable", section: "G", title: "Empty" });
+  return { doc, id: customTablesOf(doc).at(-1)!.table.id };
+}
