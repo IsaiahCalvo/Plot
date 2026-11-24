@@ -127,7 +127,9 @@ export function tableViewOn(document: PlotDocument, kind: string, view: TableVie
     return { ...rest, ...(tableViews ? { tableViews } : {}) };
   }
   if (isCustomKind(kind)) {
-    if (!customTableOf(document, customIdOf(kind))) throw new ScheduleActionError("That table is gone. It may have been deleted with its Page.");
+    const found = customTableOf(document, customIdOf(kind));
+    if (!found) throw new ScheduleActionError("That table is gone. It may have been deleted with its Page.");
+    if (view?.sort && found.table.merges?.length) throw new ScheduleActionError("You can't sort a table with merged cells. Unmerge them first.");
     const tableViews = withTableView(document.tableViews, kind, view);
     const { tableViews: _old, ...rest } = document;
     // Its later pages follow in the same step (tables/custom-pages.ts).
