@@ -64,18 +64,19 @@ describe("the colours take their values from data-theme", () => {
     expect(tokens).toMatch(/html\[data-theme="dark"\],\s*\n?\s*html\[data-theme="dark"\] :is\(/);
   });
 
-  it("wears the suite's coral, never Plot's old blue", () => {
-    expect(value(light, "--accent")).toBe("#ba4f2c");
-    expect(value(light, "--accent-hover")).toBe("#a64525");
-    expect(value(light, "--accent-press")).toBe("#8f3a1e");
+  it("wears Plot's own blue accent on the suite's shared greys", () => {
+    expect(value(light, "--accent")).toBe("#0062e6");
+    expect(value(light, "--accent-hover")).toBe("#0054c7");
+    expect(value(light, "--accent-press")).toBe("#0046a6");
     expect(value(light, "--ink-inverse")).toBe("#ffffff");
-    expect(value(dark, "--accent")).toBe("#e07a5e");
-    expect(value(dark, "--accent-hover")).toBe("#e89179");
-    expect(value(dark, "--accent-press")).toBe("#c7634a");
-    // White words on the bright coral measure 2.9:1: a dark coral button has dark words.
+    expect(value(dark, "--accent")).toBe("#5b9cff");
+    expect(value(dark, "--accent-hover")).toBe("#7aafff");
+    expect(value(dark, "--accent-press")).toBe("#3f86f0");
+    // The bright dark-mode blue takes dark words, as every suite accent does in dark mode.
     expect(value(dark, "--ink-inverse")).toBe("#131315");
-    expect(tokens.toLowerCase()).not.toContain("0066ff");
-    expect(tokens.toLowerCase()).not.toContain("0a50ba");
+    // Coral is Walkthru's accent now, not Plot's.
+    expect(tokens.toLowerCase()).not.toContain("ba4f2c");
+    expect(tokens.toLowerCase()).not.toContain("e07a5e");
   });
 
   it("gives every light colour a dark one", () => {
@@ -91,9 +92,10 @@ describe("the colours take their values from data-theme", () => {
     expect(tokens).toContain("--paper: #ffffff;");
   });
 
-  it("leaves no blue baked into a picture in the styles", () => {
+  it("leaves no accent baked into a picture in the styles", () => {
     for (const sheet of ["panels.css", "workflow.css", "components.css", "chrome.css"]) {
-      expect(read(`src/styles/${sheet}`).toLowerCase(), sheet).not.toContain("%230066ff");
+      const css = read(`src/styles/${sheet}`).toLowerCase();
+      for (const hex of ["%230066ff", "%230062e6", "%235b9cff", "%23ba4f2c", "%23e07a5e"]) expect(css, sheet).not.toContain(hex);
     }
   });
 });
