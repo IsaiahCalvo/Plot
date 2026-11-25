@@ -1215,3 +1215,24 @@ one export (`plot labor`), easy to change or drop.
 | Item 3, MS Zone 3's blank To | The PDF prints "Zone 3 Gym Auditorium and Multi-Purpose Speakers" wrapped on two lines; `pdftotext -layout` puts the two lines above and below the row | Not a bug; a test pins the cell |
 
 - Hub closet supply (merge of fixes 70, Nov 25): the closet AL600ULACMCB serves two or more ENGAGE hubs past the first in one closet; a lone extra hub keeps the AL175ULX beside it, as bughunt-8 (hub job 115 gap 4) pins. South River and East Rockaway each have several hubs a closet, so both still take the closet supply. Avon (hub job 05: 1 AL600) is the owner's call.
+
+## Settled 2026-11-25 (KAL-612 fixes 75, blind test set 5 round 2: Linde Keasbey fiber, Avon ES reader doors)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A closet tag that grows | **Changed: a plain tag grows about its middle (the spot), not from its left; a step that leaves a backbone off its drawn route says so in its reply, and Issue fails while a route between the two closets ends 5 to 30 ft from a tag** | Linde round 2 gap 4: `closet edit --room "Office by Front Entrance"` moved the tag's middle 0.84 in (12 ft), the backbone fell back to "Backbone, estimate" 249 ft and the BOM to 300 ft, with no word |
+| The route's words on the plan | **Changed: a closet-to-closet route prints each backbone it carries, "BB-01 N1, 260 FT", beside its longest leg** | EDC's Linde layout (7/31/2025) tags its blue route "CP-001 3 Pair ..." |
+| Closet gear on the Legend | **Changed: a set whose plans place no Blocks keys EDC's racks, fiber enclosures and fiber adapter panels under Closet Equipment, with counts** | EDC's Linde layout legend: RACK MA-EWR-10-17SD 2, NPP 3 Pair Fiber C... 2, CP 1, NODE 2. Device jobs keep Schneider's Legend of Blocks only |
+| Rack Power total | **Changed: none when no row carries a current** | Linde G01 printed "SW-1, C9200-24P, Per maker" over "Total 0.00 A"; the Current table already dropped such a total (look pass 3) |
+| A reader's mount | **Added: a hint naming `--wallType Mullion` for each new AD34 whose mount nothing says** | Avon round 2 gap 1: 5 ACC-AD-BP against EDC's 3; Avon design Doors 2 to 5 "New mullion mounted AD34 Reader". Backplate rule as fixes 72 |
+| A door's side | **Changed: "exterior" or "outdoor" in the Hardware words, and the Door Schedule name, count with the Location** | Avon round 2 gap 4. "Entrance" (a lockset function) and "outside trim" (an exit device's lever) in Hardware words are left out on purpose; fixes 62 (entrances exterior, an inner vestibule door inside) and fixes 68 (wireless lock doors inside) stand |
+| Fiber run length | **Kept: route + a 5 ft drop and a 10 ft loop each end; buy = run / 0.85 in 50 ft steps** | EDC's calculator takes the feet bought (D21) and prints the average run as ROUND(0.85 x D21 / runs) (D26, "includes up and down"): Linde 0.85 x 350 = 298, Trenton 0.85 x 350 / 2 = 149. Neither calculator adds a stated slack, rise or percent to a measured route; the 298 ft is worked back from the buy. Plot's 260 ft run buys 350 ft, the same as EDC |
+
+### Owner's calls (fixes 75)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Fiber crew rate | Linde's Fiber Optic Calculator (7/31/2025) C9 $150; Trenton McKnight's (6/11/2026) C9 $175. No other EDC cabling calculator is in the jobs or the rebuilds | $175, the newer sheet (a company sets its own in `plot-labor-rates.json`) |
+| Rack hours on a fiber job | Linde's fiber sheet has no rack row, and it prices no rack either (parts total $1,963 holds no EWR), so the racks were priced off that sheet. Trenton's Copper Calculator: 2 h a rack (A9, "rack and plywood", C159). Hillsdale's Verkada Calculator 3.7: "EDC Install Wall Rack" $600 a wall rack (Parts Calculator row 47) | Kept 2 h for each new EDC rack the fiber ends in, as its own "Rack, supply and install" line; drop it in `plot-labor-rates.json` if the rack is priced elsewhere |
+| The printed run against EDC's | EDC's 298 ft is 85% of what it bought; Plot's 260 ft is the drawn route plus drops and loops | Plot prints its measured run; the buy matches EDC's |
+| Door D at Avon (by a numbered school door) | Nothing in its words says exterior; EDC prices all five doors exterior, the inner vestibule door among them | Interior until a word says otherwise; fixes 62's vestibule rule stands |
