@@ -7,6 +7,7 @@ import { feetAcrossSheets } from "../plan-space.ts";
 import { paperInPerFt } from "../range-resolve.ts";
 import type { Sheet } from "../sheet.ts";
 
+
 /**
  * Wireless lock doors and their gateways (ruling 2026-10-03, decisions audit
  * 3 C1). A battery wireless lock (C1, Schlage AD-400; C3, Schlage LE on
@@ -232,10 +233,15 @@ function distance(a: Device, b: Device, sheets: readonly Sheet[]): number {
 export function pairLocks(locks: readonly JobDoor[], all: readonly JobDoor[], sheets: readonly Sheet[] = []): Map<string, JobDoor> {
   const out = new Map<string, JobDoor>();
   for (const lock of locks) {
-    const named = all.find((g) => g.name.toLowerCase() === lock.panelText.toLowerCase());
     const line = lockLineOf(lock.wiring);
     const gateways = line ? all.filter((g) => { const other = gatewayProductOf(g.wiring)?.line ?? null; return other === null || other === line; }) : all;
     const far = new Map(gateways.map((g) => [g.id, distance(lock.lead, g.lead, sheets)]));
+    // A lock pinned to its hub (`device set <lock> --hub GW-1-02`, its Panel field) pairs with that hub. Two schools
+    // each have a GW-1-01: the one on the lock's own plan wins (blind test set 4 job 01, gap 5: EDC's door map names
+    // each lock's PIM, and the pin used to land on the first school's GW-1-01).
+    const typed = lock.panelText.trim().toLowerCase();
+    const pinned = typed ? all.filter((g) => g.name.toLowerCase() === typed) : [];
+    const named = pinned.length > 1 ? [...pinned].sort((a, b) => distance(lock.lead, a.lead, sheets) - distance(lock.lead, b.lead, sheets))[0] : pinned[0];
     const near = [...gateways].sort((a, b) => (far.get(a.id) === far.get(b.id) ? 0 : far.get(a.id)! - far.get(b.id)!)).find((g) => Number.isFinite(far.get(g.id)!));
     const gateway = named ?? near ?? gateways.find((g) => g.floor === lock.floor);
     if (gateway) out.set(lock.id, gateway);

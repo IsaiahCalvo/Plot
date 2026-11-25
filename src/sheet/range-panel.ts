@@ -82,7 +82,7 @@ function aimRow(document: PlotDocument, device: Device, sheet: Sheet | undefined
 /** What the checks say about this Device, or a short all-clear. */
 function statusNote(document: PlotDocument, device: Device, sheet: Sheet | undefined): string {
   if (!sheet || !paperInPerFt(sheet)) return "";
-  const gaps = coverageGapsOn(document, sheet).filter((gap) => (gap.kind === "lockOut" ? false : gap.radio === device.name || gap.other === device.name));
+  const gaps = coverageGapsOn(document, sheet).filter((gap) => (gap.kind === "lockOut" || gap.kind === "lockOutdoors" ? false : gap.radio === device.name || gap.other === device.name));
   if (gaps.length > 0) return gaps.map((gap) => note(coverageGapText(gap), `data-range-warn`)).join("");
   const other = device.range?.linkTo ? document.devices.find((item) => item.id === device.range?.linkTo) : undefined;
   const feet = other ? feetBetween(sheet, device, other) : null;

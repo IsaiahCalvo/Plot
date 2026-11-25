@@ -75,7 +75,7 @@ function lockMarks(document: PlotDocument, sheet: Sheet, px: number, zoom: numbe
   const out: string[] = [];
   const r = handleSize(16, zoom);
   for (const gap of coverageGapsOn(document, sheet)) {
-    if (gap.kind !== "lockOut") continue;
+    if (gap.kind !== "lockOut" && gap.kind !== "lockOutdoors") continue;
     const lock = document.devices.find((device) => device.name === gap.lock && device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
     if (!lock || lock.placement.kind !== "placed") continue;
     const tip = coverageGapText(gap);

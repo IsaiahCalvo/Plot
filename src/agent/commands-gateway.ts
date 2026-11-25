@@ -23,7 +23,7 @@ function gatewayBlock(doc: PlotDocument, typical: string): string {
   return block?.name ?? "GW";
 }
 
-const view = (one: PlannedGateway) => ({ sheet: one.sheet, at: `${one.at.xIn},${one.at.yIn}`, gateway: one.model, typical: one.typical, locks: one.locks, ...(one.closet ? { closet: one.closet, panel: one.panel ?? "none yet" } : {}) });
+const view = (one: PlannedGateway) => ({ sheet: one.sheet, at: `${one.at.xIn},${one.at.yIn}`, gateway: one.model, typical: one.typical, locks: one.locks, ...(one.location ? { location: one.location } : {}), ...(one.closet ? { closet: one.closet, panel: one.panel ?? "none yet" } : {}) });
 
 export const GATEWAY_COMMANDS: Command[] = [
   {
@@ -44,7 +44,7 @@ export const GATEWAY_COMMANDS: Command[] = [
       if (bool(args, "dry-run")) return { ...reply, dryRun: true };
       const add = DEVICE_COMMANDS.find((command) => command.name === "device add")!;
       const groups = new Map<string, PlannedGateway[]>();
-      for (const one of plan.placed) groups.set(`${one.sheet}|${one.typical}`, [...(groups.get(`${one.sheet}|${one.typical}`) ?? []), one]);
+      for (const one of plan.placed) groups.set(`${one.sheet}|${one.typical}|${one.location ?? ""}`, [...(groups.get(`${one.sheet}|${one.typical}|${one.location ?? ""}`) ?? []), one]);
       const before = new Set(doc.devices.map((device) => device.id));
       for (const list of groups.values()) {
         const now = openJob(ctx.root, job).document;
@@ -53,6 +53,7 @@ export const GATEWAY_COMMANDS: Command[] = [
           ["sheet", [list[0]!.sheet]],
           ["at", list.map((one) => `${one.at.xIn},${one.at.yIn}`)],
           ["typical", [list[0]!.typical]],
+          ...(list[0]!.location ? [["location", [list[0]!.location]] as [string, string[]]] : []),
           ["label", [`Place ${list.length} ${list.length === 1 ? "gateway" : "gateways"}`]],
         ]);
         await add.run(ctx, { positional: [job], flags } satisfies Args);

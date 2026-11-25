@@ -4,6 +4,7 @@ import { deviceCoverage, feetBetween, isWirelessLock, type Coverage } from "./ra
 import { feetAcrossSheets, sheetsOfSameDrawing } from "./plan-space.ts";
 import type { Sheet } from "./sheet.ts";
 import type { Typical } from "./typicals.ts";
+import { acrossOutdoorGap } from "./outdoor-gap.ts";
 
 /**
  * The coverage checks (docs/ui/build-v4/TOOLS-2.md), on scaled plans only:
@@ -21,6 +22,8 @@ type Doc = {
 
 export type CoverageGap =
   | { readonly kind: "lockOut"; readonly lock: string; readonly gateway: string; readonly feet: number; readonly reachFt: number }
+  /** Inside a gateway's feet, but across an outdoor gap from every gateway that reaches it (outdoor-gap.ts). */
+  | { readonly kind: "lockOutdoors"; readonly lock: string; readonly gateway: string; readonly feet: number }
   | { readonly kind: "radioFar"; readonly radio: string; readonly other: string; readonly feet: number; readonly reachFt: number }
   | { readonly kind: "radioOffBeam"; readonly radio: string; readonly other: string };
 
@@ -50,14 +53,18 @@ export function coverageGapsOn(document: Doc, sheet: Sheet): CoverageGap[] {
   for (const lock of here.filter((device) => isWirelessLock(document, device))) {
     let near: { device: Device; feet: number; reachFt: number } | null = null;
     let covered = false;
+    let outdoors: { device: Device; feet: number } | null = null;
     for (const gateway of gateways) {
       const feet = placedOn(gateway, sheet) ? feetBetween(sheet, lock, gateway) : feetAcrossSheets(sheets, lock, gateway);
       const reachFt = reachOf.get(gateway.id)!;
       if (feet === null) continue;
-      if (feet <= reachFt) covered = true;
+      if (feet <= reachFt && acrossOutdoorGap(lock, gateway)) {
+        if (!outdoors || feet < outdoors.feet) outdoors = { device: gateway, feet };
+      } else if (feet <= reachFt) covered = true;
       if (!near || feet < near.feet) near = { device: gateway, feet, reachFt };
     }
-    if (!covered && near) out.push({ kind: "lockOut", lock: lock.name, gateway: near.device.name, feet: Math.round(near.feet), reachFt: Math.round(near.reachFt) });
+    if (!covered && outdoors) out.push({ kind: "lockOutdoors", lock: lock.name, gateway: outdoors.device.name, feet: Math.round(outdoors.feet) });
+    else if (!covered && near) out.push({ kind: "lockOut", lock: lock.name, gateway: near.device.name, feet: Math.round(near.feet), reachFt: Math.round(near.reachFt) });
   }
   const seen = new Set<string>();
   for (const radio of here) {
@@ -90,6 +97,8 @@ export function coverageGapText(gap: CoverageGap): string {
   switch (gap.kind) {
     case "lockOut":
       return `Lock ${gap.lock} is ${ft(gap.feet)} from its nearest gateway, ${gap.gateway}, which reaches only ${ft(gap.reachFt)}.`;
+    case "lockOutdoors":
+      return `Lock ${gap.lock} is ${ft(gap.feet)} from ${gap.gateway}, but in a separate building, so the radio goes through two outside walls. The maker's reach holds inside one building only. Put a gateway on its side, or test the radio on site before you count on it.`;
     case "radioFar":
       return `Radios ${gap.radio} and ${gap.other} are ${ft(gap.feet)} apart. ${gap.radio} reaches ${ft(gap.reachFt)}.`;
     case "radioOffBeam":

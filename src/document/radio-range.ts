@@ -35,6 +35,11 @@ export const RADIO_REACH: { readonly [product: string]: RadioReach } = {
   // ENGAGE GWE Gateway data sheet 110842: 30 ft with obstructions, 100 ft line of sight.
   "Schlage GWE": { role: "gateway", kind: "circle", reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842: 30 ft through normal walls" },
   "Allegion GWE": { role: "gateway", kind: "circle", reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842: 30 ft through normal walls" },
+  // Verkada's own hubs are the same Schlage radios sold under its name (Norwood, hub job 113): the ACCX-HUB-PIM a
+  // PIM400-485, the ACCX-HUB-GWE a GWE. M18's own note 4 says 200 ft; `device range` gave Plot's 30 ft starting figure
+  // (blind test set 4 job 01, gap 6).
+  "Verkada ACCX-HUB-PIM": { role: "gateway", kind: "circle", reachFt: 200, source: "Schlage data sheet 104447 (the ACCX-HUB-PIM is a PIM400-485): 200 ft through normal walls" },
+  "Verkada ACCX-HUB-GWE": { role: "gateway", kind: "circle", reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842 (the ACCX-HUB-GWE is a GWE): 30 ft through normal walls" },
   // Verkada WH32 in hub mode for AL54 locks (AL54 End-to-End Setup Guide: up to 150 ft in a typical building; Plumsted, hub job 75).
   "Verkada WH32": { role: "gateway", kind: "circle", reachFt: 150, source: "Verkada AL54 End-to-End Setup Guide: 150 ft in a typical building" },
   // Aperio AH30 communication hub: "max. 25 m" to the locks.
