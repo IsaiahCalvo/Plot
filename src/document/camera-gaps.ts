@@ -19,10 +19,11 @@ import type { ConePoint } from "./view-cone-geometry.ts";
 /** What an open area's views add up to, at Detect, in EDC's park layout. */
 export const OVERLAP_TIMES = 2.4;
 
-export type GapMount = { readonly kind: "wall" | "area" | "pole"; readonly name?: string; /** Found from the plan's own words, not outlined. */ readonly fromPlan?: "building" | "lot" };
+/** `fromPlan` "pole": a light pole the plan's words mark ("LP"), which takes a dome with no new pole (plan-places.ts). */
+export type GapMount = { readonly kind: "wall" | "area" | "pole"; readonly name?: string; /** Found from the plan's own words, not outlined. */ readonly fromPlan?: "building" | "lot" | "pole" };
 /** `aimDeg`: the aim, degrees clockwise from up, as `device aim --deg` takes it. */
 export type GapSpot = { readonly at: ConePoint; readonly aimAt: ConePoint; readonly aimDeg: number; readonly mount: GapMount; readonly seesSqFt: number };
-export type NamedRing = { readonly name: string; readonly ring: readonly ConePoint[]; readonly fromPlan?: "building" | "lot" };
+export type NamedRing = { readonly name: string; readonly ring: readonly ConePoint[]; readonly fromPlan?: "building" | "lot" | "pole" };
 /** What a dome sees from a spot: its reach and sweep (CameraKind). */
 type DomeView = Pick<CameraKind, "reachFt" | "sweepDeg" | "sqFtEach">;
 
@@ -41,6 +42,26 @@ export const NO_POLE_SHARE = 0.75;
 
 /** True when a spot needs no new pole: a wall, a named area or building, or a lot's light pole. */
 export const needsNoPole = (spot: GapSpot): boolean => spot.mount.kind !== "pole";
+
+/**
+ * Domes that need no new pole at all, for the ground one camera alone sees (blind test 5 job 01, Red Bank Marine Park,
+ * round 6 gap 1: Plot never offered a set of domes on the building and the park's light poles, so a designer it led
+ * still bought an eighth pole). The same groups as gapSpots, but a group no traced Wall, named area, building, lot or
+ * light pole the plan marks reaches is passed by. The caller offers the set as a choice of its own when it names every
+ * dome the overlap takes and they see at least NO_POLE_SHARE of what that kind's spots with new poles see.
+ */
+export function noPoleSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: number, dome: DomeView, walls: readonly (readonly [ConePoint, ConePoint])[], areas: readonly NamedRing[], inside: (p: ConePoint) => boolean, most: number): GapSpot[] {
+  return gapSpots(left, sampleSqFt, perFt, dome, walls, areas, inside, most, NO_POLE_SHARE, true);
+}
+
+/**
+ * True when a set of spots with no new pole stands in for a choice that takes new poles: it names all `n` cameras and
+ * sees at least NO_POLE_SHARE of what the choice's spots see.
+ */
+export function noPoleSetHolds(bare: readonly GapSpot[], withPoles: readonly GapSpot[], n: number): boolean {
+  const sees = (list: readonly GapSpot[]) => list.reduce((sum, spot) => sum + spot.seesSqFt, 0);
+  return bare.length === n && bare.every(needsNoPole) && sees(bare) >= NO_POLE_SHARE * sees(withPoles);
+}
 
 /** New poles a set of spots takes, counting any camera Plot named no spot for as one more pole. */
 export function newPolesFor(spots: readonly GapSpot[], cameras: number): number {
@@ -88,7 +109,7 @@ export function gapMount(c: ConePoint, reach: number, walls: readonly (readonly 
     if (one.dist <= reach && (!best || one.dist < best.dist)) best = one;
   }
   if (best) return { at: round2(best.at), mount: { kind: "wall" } };
-  let area: { at: ConePoint; dist: number; name: string; fromPlan?: "building" | "lot" } | null = null;
+  let area: { at: ConePoint; dist: number; name: string; fromPlan?: "building" | "lot" | "pole" } | null = null;
   for (const { name, ring, fromPlan } of areas) {
     for (let i = 0; i < ring.length; i += 1) {
       const one = nearestOn(c, ring[i]!, ring[(i + 1) % ring.length]!);
@@ -129,7 +150,7 @@ function edgePole(mid: ConePoint, rest: readonly ConePoint[], reach: number, swe
  * group is found, so a spot never asks for a second dome beside it. `perFt`: Viewport inches a foot. `inside`: where a
  * new pole may stand (the area measured); `most` caps the spots.
  */
-export function gapSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: number, dome: DomeView, walls: readonly (readonly [ConePoint, ConePoint])[], areas: readonly NamedRing[], inside: (p: ConePoint) => boolean = () => true, most = MOST_GAPS, noPoleShare = 0): GapSpot[] {
+export function gapSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: number, dome: DomeView, walls: readonly (readonly [ConePoint, ConePoint])[], areas: readonly NamedRing[], inside: (p: ConePoint) => boolean = () => true, most = MOST_GAPS, noPoleShare = 0, onlyNoPole = false): GapSpot[] {
   const reach = dome.reachFt * perFt;
   const r = reach / 2;
   let rest = [...left];
@@ -175,6 +196,12 @@ export function gapSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: 
         break;
       }
     }
+    // Only spots that need no new pole (noPoleSpots): a group no wall, building, lot or light pole reaches is passed by.
+    if (onlyNoPole && mounted.mount.kind === "pole") {
+      const passed = new Set(group);
+      rest = rest.filter((p) => !passed.has(p));
+      continue;
+    }
     const pole = mounted.mount.kind === "pole" ? edgePole(mid, rest, reach, dome.sweepDeg, inside) : null;
     const at = pole ? pole.at : mounted.at;
     const aimDeg = pole ? pole.deg : headingTo(at, mid);
@@ -195,6 +222,7 @@ export function gapSpotWords(spot: GapSpot, aimed = true): string {
   const at = `${spot.at.xIn},${spot.at.yIn}${aimed ? `, aimed ${spot.aimDeg}°` : ""}`;
   if (spot.mount.kind === "wall") return `on the wall at ${at}`;
   if (spot.mount.fromPlan === "lot") return `at "${spot.mount.name}" (the plan's words), on a light pole there or a new pole, at ${at}`;
+  if (spot.mount.fromPlan === "pole") return `on the light pole the plan marks "${spot.mount.name}" at ${at}`;
   if (spot.mount.fromPlan === "building") return `on "${spot.mount.name}" (the plan's words) at ${at}`;
   if (spot.mount.kind === "area") return `on ${spot.mount.name} at ${at}`;
   return `on a new pole at ${at}`;
@@ -203,6 +231,7 @@ export function gapSpotWords(spot: GapSpot, aimed = true): string {
 /** The `on` cell of a spot row: "a wall", an area's name, "a new pole". */
 export function gapSpotOn(spot: GapSpot): string {
   if (spot.mount.kind === "wall") return "a wall";
+  if (spot.mount.kind === "area" && spot.mount.fromPlan === "pole") return `the light pole marked "${spot.mount.name}"`;
   if (spot.mount.kind === "area") return spot.mount.fromPlan === "lot" ? `a light pole or a new pole at "${spot.mount.name}"` : spot.mount.fromPlan ? `"${spot.mount.name}"` : spot.mount.name!;
   return "a new pole";
 }

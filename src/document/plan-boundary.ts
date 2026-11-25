@@ -1,4 +1,5 @@
 import { insideRing } from "./camera-area.ts";
+import { joinLots } from "./plan-lots.ts";
 import type { ConePoint } from "./view-cone-geometry.ts";
 
 /**
@@ -10,13 +11,24 @@ import type { ConePoint } from "./view-cone-geometry.ts";
  *   limit of disturbance first, a fence after. That is how civil sets name them (the National CAD Standard's C-PROP and
  *   V-PROP-LINE, AutoCAD Civil 3D's parcel layers; the Red Bank bid plan keeps "parcels" and "EX-FENC-L").
  * - Pieces join end to end only where exactly two meet, so a line that branches never closes a ring by a choice Plot made.
- * - The ring offered is the smallest closed one that holds every camera on the Sheet. None: Plot offers nothing and says
- *   in one line what to trace. Red Bank's park spans several tax lots, so no one lot line holds all its cameras.
+ * - The ring offered is the smallest closed one that holds every camera on the Sheet. Red Bank's park spans several tax
+ *   lots, so no one lot line holds all its cameras: then the lots on one property line or parcel layer that hold the
+ *   cameras are joined where they share an edge, when they make one closed outline (plan-lots.ts, round 6 gap 2).
+ *   None: Plot offers nothing and says in one line what to trace.
  */
 
 /** A stroked run on the plan, in Viewport inches, and the CAD layer it is drawn on. */
 export type LayerRun = { readonly layer: string; readonly points: readonly ConePoint[] };
-export type PlanBoundary = { readonly layer: string; readonly kind: "line" | "fence"; readonly ring: ConePoint[]; readonly sqIn: number };
+/** `lots`: how many lots that touch were joined into the ring (plan-lots.ts); absent for one closed line. */
+export type PlanBoundary = { readonly layer: string; readonly kind: "line" | "fence"; readonly ring: ConePoint[]; readonly sqIn: number; readonly lots?: number };
+/**
+ * Joined lots keep each lot's curves (a cul-de-sac drawn in hundreds of short lines): their outline is cut to points no
+ * more than this far (Viewport inches) off the lines, so `--area` takes it in a readable line.
+ */
+const JOINED_TOL = 0.1;
+
+/** Lots on a lot line layer that hold the cameras but make no one outline: on how many lots they stand. */
+export type LotsApart = { readonly layer: string; readonly lots: number };
 
 const LINE_LAYER = /PROP(?:ERTY)?[\s_-]*(?:LINE|LN)|V-PROP|C-PROP|PARCEL|BOUNDARY|BNDRY|BNDY|LIMIT[\s_-]*OF[\s_-]*(?:WORK|DISTURB)|(?:^|[\s_|-])(?:LOW|LOD|PL)(?:$|[\s_-])/i;
 const FENCE_LAYER = /FENC/i;
@@ -79,8 +91,12 @@ export function closedRings(runs: readonly (readonly ConePoint[])[]): ConePoint[
   return rings;
 }
 
-/** Drop points that lie within `tol` of the line through their neighbors (Douglas-Peucker on a closed ring). */
-function simplify(ring: readonly ConePoint[], tol = 0.03): ConePoint[] {
+/**
+ * Drop points that lie within `tol` of the line through their neighbors (Douglas-Peucker on a closed ring). `split`
+ * cuts the ring at its point farthest from the first one and simplifies each half: a closed ring's first and last
+ * points are the same, so its chord has no length to measure from (joined lots, plan-lots.ts).
+ */
+function simplify(ring: readonly ConePoint[], tol = 0.03, split = false): ConePoint[] {
   const line = (pts: readonly ConePoint[]): ConePoint[] => {
     if (pts.length < 3) return [...pts];
     const a = pts[0]!;
@@ -95,6 +111,14 @@ function simplify(ring: readonly ConePoint[], tol = 0.03): ConePoint[] {
     if (far <= tol) return [a, b];
     return [...line(pts.slice(0, at + 1)).slice(0, -1), ...line(pts.slice(at))];
   };
+  if (split && ring.length > 3) {
+    let far = 1;
+    ring.forEach((p, i) => {
+      if (Math.hypot(p.xIn - ring[0]!.xIn, p.yIn - ring[0]!.yIn) > Math.hypot(ring[far]!.xIn - ring[0]!.xIn, ring[far]!.yIn - ring[0]!.yIn)) far = i;
+    });
+    const halves = [...line(ring.slice(0, far + 1)).slice(0, -1), ...line([...ring.slice(far), ring[0]!]).slice(0, -1)];
+    if (halves.length >= 3) return halves;
+  }
   const out = line([...ring, ring[0]!]).slice(0, -1);
   return out.length >= 3 ? out : [...ring];
 }
@@ -102,11 +126,21 @@ function simplify(ring: readonly ConePoint[], tol = 0.03): ConePoint[] {
 const round2 = (p: ConePoint): ConePoint => ({ xIn: Math.round(p.xIn * 100) / 100, yIn: Math.round(p.yIn * 100) / 100 });
 
 /**
- * The site's edge on the plan: the smallest closed ring on a property line, parcel or limit layer that holds every
- * camera, else the smallest on a fence layer, else null.
+ * One closed line on the plan round the cameras: the smallest closed ring on a property line, parcel or limit layer
+ * that holds every camera, else the smallest on a fence layer, else null. Lots that touch are not joined here.
  */
 export function planBoundary(runs: readonly LayerRun[], cameras: readonly ConePoint[]): PlanBoundary | null {
-  if (cameras.length === 0) return null;
+  return planEdge(runs, cameras, false).found;
+}
+
+/**
+ * The site's edge `camera coverage` offers: planBoundary's one closed line, else (with `join`) the lots on one property
+ * line or parcel layer that hold the cameras joined into one outline (plan-lots.ts), before a fence. When nothing is
+ * found, `apart` names the lot line layer whose lots hold the cameras but make no one outline.
+ */
+export function planEdge(runs: readonly LayerRun[], cameras: readonly ConePoint[], join = true): { found: PlanBoundary | null; apart: LotsApart | null } {
+  if (cameras.length === 0) return { found: null, apart: null };
+  let apart: LotsApart | null = null;
   for (const kind of ["line", "fence"] as const) {
     const byLayer = new Map<string, ConePoint[][]>();
     for (const run of runs) if (boundaryLayerKind(run.layer) === kind) byLayer.set(run.layer, [...(byLayer.get(run.layer) ?? []), [...run.points]]);
@@ -118,9 +152,22 @@ export function planBoundary(runs: readonly LayerRun[], cameras: readonly ConePo
         if (!best || sqIn < best.sqIn) best = { layer, kind, ring: simplify(ring).map(round2), sqIn: Math.round(sqIn * 100) / 100 };
       }
     }
-    if (best) return best;
+    if (best) return { found: best, apart: null };
+    if (kind !== "line" || !join) continue;
+    // No one line holds every camera: join the lots that hold them, layer by layer, the smallest outline first.
+    for (const [layer, list] of byLayer) {
+      const joined = joinLots(list, cameras);
+      if (!joined) continue;
+      if (joined.ring === null) {
+        if (joined.why === "apart" && joined.lots > 1 && !apart) apart = { layer, lots: joined.lots };
+        continue;
+      }
+      const sqIn = ringSqIn(joined.ring);
+      if (!best || sqIn < best.sqIn) best = { layer, kind, ring: simplify(joined.ring, JOINED_TOL, true).map(round2), sqIn: Math.round(sqIn * 100) / 100, lots: joined.lots };
+    }
+    if (best) return { found: best, apart: null };
   }
-  return null;
+  return { found: null, apart };
 }
 
 /** The outline as `--area` takes it: "x,y x,y x,y". */

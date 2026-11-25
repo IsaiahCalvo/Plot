@@ -14,20 +14,29 @@ export type PlanWord = { readonly text: string; readonly x0: number; readonly y0
 
 const BUILDING = /\b(?:BUILDING|BLDG|COMFORT STATION|REST ?ROOMS?|BATH ?ROOMS?|BATH ?HOUSE|TOILETS?|PAVILION|CONCESSIONS?|BOAT ?HOUSE|FIELD ?HOUSE|GARAGE)\b/i;
 const LOT = /\b(?:PARKING (?:LOT|AREA)|CAR PARK)\b/i;
+/**
+ * A light pole the plan marks: the whole run of words is "LP", "LP BASE", "LIGHT POLE" or the like, existing or new.
+ * A bollard light, a spotlight or a flag pole is no place for a camera, and a word with a number in it (a low point's
+ * grade, "LP 12.35") is no pole. Red Bank's bid plan marks each park light "LP" (blind test 5 job 01, round 6 gap 1).
+ */
+const LIGHT_POLE = /^(?:(?:EX(?:ISTING|\.)?|PROP(?:OSED|\.)?|NEW)\s+)?(?:LP|L\.P\.|LIGHT\s*POLE|POLE\s+LIGHT|LT\.?\s*POLE)(?:\s+BASE)?(?:\s*\(TYP\.?\))?$/i;
 /** A sign, a note, a tax lot ("BLOCK 9 LOT 5") or a long note names no place to hang a camera. */
 const NOT_A_PLACE = /^\s*(?:SIGN|NOTE)\b|\bNO PARKING\b|\bBLOCK\s+\d/i;
 const LONGEST = 40;
 
-/** "building" or "lot" when a run of words names one, else null. */
-export function planPlaceKind(text: string): "building" | "lot" | null {
+export type PlanPlaceKind = "building" | "lot" | "pole";
+
+/** "building", "lot" or "pole" (a light pole) when a run of words names one, else null. */
+export function planPlaceKind(text: string): PlanPlaceKind | null {
   const words = text.replace(/\s+/g, " ").trim();
   if (!words || words.length > LONGEST || NOT_A_PLACE.test(words)) return null;
+  if (LIGHT_POLE.test(words)) return "pole";
   if (BUILDING.test(words)) return "building";
   return LOT.test(words) ? "lot" : null;
 }
 
-/** The buildings and lots the plan names, each its words' box as a ring. `kinds` keeps only some. */
-export function planPlaces(words: readonly PlanWord[], kinds: readonly ("building" | "lot")[] = ["building", "lot"]): NamedRing[] {
+/** The buildings and lots the plan names, each its words' box as a ring. `kinds` keeps only some; light poles on request. */
+export function planPlaces(words: readonly PlanWord[], kinds: readonly PlanPlaceKind[] = ["building", "lot"]): NamedRing[] {
   return words.flatMap((word) => {
     const kind = planPlaceKind(word.text);
     if (!kind || !kinds.includes(kind) || !(word.x1 > word.x0) || !(word.y1 > word.y0)) return [];
