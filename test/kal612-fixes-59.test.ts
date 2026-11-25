@@ -72,6 +72,11 @@ describe("Verkada hub power and cable (gap 1)", () => {
     expect((await bom("H")).find((row) => row["Part Number"] === "AL175ULX")?.Qty).toBe("2");
     expect((await bom("H")).some((row) => row["Part Number"] === "L7")).toBe(false);
     expect(JSON.stringify(await run("typical", "show", "H", "M18"))).toMatch(/18\/2|L7/);
+    // The riser carries one E2 home, and labor counts one shielded run a hub (the calculator's C33), not one a cable.
+    const riser = await run("riser", "show", "H");
+    expect(riser.groups.find((g: { devices: string[] }) => g.devices.includes("GW-1-02"))?.cables).toBe("(3) L7, (1) E2");
+    const labor = (await run("labor", "show", "H")).lines.find((line: { rate: string }) => line.rate === "ac.wire.shielded");
+    expect(labor?.qty).toBe(3);
   }, 120_000);
 
   it("hubs in one room still share one supply (Norwood)", async () => {

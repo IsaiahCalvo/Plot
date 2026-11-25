@@ -30,6 +30,7 @@ import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateway
 import { isIntercomDoor, jobDoors } from "../panel-layout/doors.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
+import { ownSupplyCodes } from "../set-schedules/cable.ts";
 import { rs485Links, rs485OnRiser, subpanelController } from "./riser-rs485.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
@@ -427,7 +428,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const lead = loop ? bucket.devices.reduce((best, device) => (loops.get(device.id)!.at < loops.get(best.id)!.at ? device : best)) : undefined;
     const homeRun = (device: Device) => !lead || device.id === lead.id;
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
-    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeRunItems(host, device, specItems(device.cable), exitIds.has(device.id)))), []);
+    // A hub past the first takes its 12 VDC from its own supply where it hangs (M18's E2): no run of it to the closet.
+    const homeItems = (device: Device): CableItem[] => {
+      const local = ownSupplyCodes(host as never, device);
+      const items = homeRunItems(host, device, specItems(device.cable), exitIds.has(device.id));
+      return local.size ? items.filter((item) => !local.has((findCableType(host.cableTypes, item.cableTypeId)?.code ?? "").toUpperCase())) : items;
+    };
+    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeItems(device))), []);
     const kind = bucket.devices[0]!.cable?.kind;
     const notWork = !isWork(bucket.devices[0]!);
     // Analog phone links ride their own branch to the 66 block, named as such (Mt Vernon gap 7).

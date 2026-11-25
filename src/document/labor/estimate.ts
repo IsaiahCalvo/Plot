@@ -289,7 +289,9 @@ function gatewayLabor(ctx: Ctx, door: AccessDoor): void {
   const tag = ctx.tag(door.lead);
   t.add("ac.gateway", 1, tag);
   t.add("ac.gateway.wiring", 1, tag);
-  t.add("ac.wire.shielded", newRunCount(runsOf(ctx, door.members)), tag);
+  // One shielded run a hub, as the calculator counts them (C33): a hub's 12 VDC pair on a cable of its own (M18's E2) is
+  // no second run (New Hanover calculators, blind test set 4 job 01: 4 runs for 4 hubs).
+  t.add("ac.wire.shielded", new Set(runsOf(ctx, door.members).filter((run) => !run.existing && !run.byOthers).map((run) => run.deviceId)).size, tag);
   // Its own 12 VDC supply beside it (Lock Power "at door"), as the BOM buys it (set-schedules/bom.ts).
   if (door.members.some((device) => isWork(device) && lockPowerValue(deviceField(device, "lockPower")) === "At door")) t.add("ac.gateway.supply", 1, tag);
 }

@@ -936,6 +936,21 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
   return { ...run, to, closet: where ? `${link.prev.name}, ${where}` : link.prev.name, feed: { to: link.feed, closet: run.closet }, ...measured };
 }
 
+/** The codes of a Device's Typical cables that carry power only (M18's E2: Red + and Black − at home). */
+function powerOnlyCodes(host: SetScheduleHost, device: Device): Set<string> {
+  const cables = typicalOf(host, device)?.wiring?.cables ?? [];
+  return new Set(cables.filter((cable) => { const lands = Object.values(cable.homeTerminals ?? {}); return lands.length > 0 && lands.every((name) => /^[+-]$/.test(name)); }).map((cable) => cable.code.toUpperCase()));
+}
+
+/** The cable codes of a hub past the first on its bus that run from its own supply, not home (the riser leaves them off). */
+export function ownSupplyCodes(host: SetScheduleHost, device: Device): Set<string> {
+  const link = deviceChains(host).links.get(device.id);
+  if (!link || !("kind" in link) || link.kind !== "gateway") return new Set();
+  const codes = powerOnlyCodes(host, device);
+  codes.delete(link.code.toUpperCase());
+  return codes;
+}
+
 /**
  * A hub past the first on its bus whose Typical runs the 12 VDC on a cable of its own (M18's E2): that pair comes from
  * the hub's own supply beside it, a few feet, not from the panel (New Hanover, blind test set 4 job 01, p.2 "WIRING
@@ -944,9 +959,7 @@ function looped(host: SetScheduleHost, run: CableRun, link: LoopLink | ChainLink
 function ownSupplyRun(host: SetScheduleHost, run: CableRun, dataCode: string): CableRun | null {
   if (run.part || run.code.toUpperCase() === dataCode.toUpperCase()) return null;
   const device = host.devices.find((item) => item.id === run.deviceId);
-  const cable = device ? typicalOf(host, device)?.wiring?.cables.find((item) => item.code.toUpperCase() === run.code.toUpperCase()) : undefined;
-  const lands = Object.values(cable?.homeTerminals ?? {});
-  if (!device || !cable || lands.length === 0 || !lands.every((name) => /^[+-]$/.test(name))) return null;
+  if (!device || !powerOnlyCodes(host, device).has(run.code.toUpperCase())) return null;
   const feet = estimateFeet(0);
   return { ...run, to: gatewaySupplyName(device.name), closet: `${gatewaySupplyName(device.name)}, beside the hub`, length: `${feet} ft`, feet, pathway: "Estimate: at the hub" };
 }
