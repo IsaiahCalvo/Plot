@@ -57,6 +57,12 @@ export function poleCount(host: SetScheduleHost, devices: readonly Device[]): nu
  */
 export const CAMERA_POLE_ADD = 'plot block add <job> --name "Camera pole" --figure cameraPole --category "Camera poles" --prefix POLE';
 
+/**
+ * Where a pole goes beside its camera, in the words `block find` gives: the same rule view-cone-resolve.ts cameraPoleOf ties
+ * by (POLE_TIE_SYMBOLS, two symbol widths), so the advice always lands inside the tie (Red Bank round 4 bug 2).
+ */
+export const POLE_PLACE_WORDS = "about one symbol off the camera's spot, so the two do not stack. A camera within two symbols of a pole hangs on it, at the pole's height";
+
 export const POLE_PART = { maker: "StrongPoles", partNumber: "SP-SM25XH", description: "25 ft Round Tapered Aluminum Camera Pole, 8 in Base to 6 in Top, Anchor Base" } as const;
 export const POLE_BASE = { maker: "StrongPoles", partNumber: "SP-SM25XH anchor basket", description: "SteadyMax 20/25/30 Anchor Basket Assembly: four 1 in galvanized anchor bolts with nuts and washers, set in the concrete base (concrete by others)" } as const;
 

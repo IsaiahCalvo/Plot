@@ -4,6 +4,7 @@ import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
 import { aimOptics, deviceTypical } from "../document/view-cone-resolve.ts";
 import { pairDoorTwinCode } from "../document/pair-door-twin.ts";
+import { lockFamilyHint } from "../document/wireless-lock-family.ts";
 import { doorHardwareHints, readerMountHint, readerMountUnknown, doorHardwareText, noRexTwinCode } from "../document/door-hardware-words.ts";
 import { gatewayProductOf, isGatewaySpec, lockLineOf } from "../document/panel-layout/wireless.ts";
 import { isWirelessLock } from "../document/range-resolve.ts";
@@ -683,7 +684,9 @@ export const DEVICE_COMMANDS: Command[] = [
       // A door whose hardware words and Typical disagree says so, with the change to make (door-hardware-words.ts).
       const doorHardware = doc.devices.filter((device) => !had.has(device.id)).flatMap((device) => doorHardwareHints(device, deviceTypical(doc, device)));
       const readerMount = readerMountHint(doc.devices.filter((device) => !had.has(device.id) && isWork(device) && readerMountUnknown(device, deviceTypical(doc, device))).map((device) => device.name), arg(args, 0, "the job"));
-      const out = { ...result, ...(readerMount ? { readerMount } : {}), ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
+      // New AD-400 cylindrical locks that read like LE mortise on ENGAGE hubs: a hint, never a change (fixes 79).
+      const lockFamily = lockFamilyHint(doc as never, arg(args, 0, "the job"), new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.id)));
+      const out = { ...result, ...(readerMount ? { readerMount } : {}), ...(lockFamily ? { lockFamily } : {}), ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(doc);

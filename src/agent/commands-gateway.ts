@@ -74,7 +74,11 @@ export const GATEWAY_COMMANDS: Command[] = [
         if (!tagOf[index] || one.locks.length === 0) continue;
         await set.run(ctx, { positional: [job, ...one.lockIds], flags: new Map([["hub", [hits[index]!.id]], ["label", [`Pair ${one.locks.length} ${one.locks.length === 1 ? "lock" : "locks"} with ${tagOf[index]}`]]]) } satisfies Args);
       }
-      return { ...reply, gateways: plan.placed.map((one, index) => ({ tag: tagOf[index], ...view(one) })), placed: tagOf.filter(Boolean) };
+      // In tag number order: a closet hub is added in its own step, so it took the last number but sat in plan order
+      // (blind test set 5 job 02 round 4: "GW-2-10" before "GW-2-09").
+      const byTag = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+      const rows = plan.placed.map((one, index) => ({ tag: tagOf[index]!, ...view(one) })).sort((a, b) => byTag(a.tag, b.tag));
+      return { ...reply, gateways: rows, placed: tagOf.filter(Boolean).sort(byTag) };
     },
   },
 ];

@@ -1900,7 +1900,9 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
     title: "Block Count and Bill of Materials",
     columns: COLUMNS,
     groups,
-    ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length), headEndWords ? totalWords : leftOutWords(host, riding)] } : {}),
+    // The Blocks count adds up the Blocks rows: a panel Head End buys has no row there (set 1 Lopatcong MS round 13: Total
+    // "Blocks 8" over rows adding to 7 once the AC12 moved to Head End), so it leaves the count, and the words say where it went.
+    ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length - underHeadEnd.length), headEndWords ? totalWords : leftOutWords(host, riding)] } : {}),
   };
 }
 

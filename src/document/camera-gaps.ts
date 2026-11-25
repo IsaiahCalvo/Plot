@@ -19,9 +19,12 @@ import type { ConePoint } from "./view-cone-geometry.ts";
 /** What an open area's views add up to, at Detect, in EDC's park layout. */
 export const OVERLAP_TIMES = 2.4;
 
-export type GapMount = { readonly kind: "wall" | "area" | "pole"; readonly name?: string };
-export type GapSpot = { readonly at: ConePoint; readonly aimAt: ConePoint; readonly mount: GapMount; readonly seesSqFt: number };
-export type NamedRing = { readonly name: string; readonly ring: readonly ConePoint[] };
+export type GapMount = { readonly kind: "wall" | "area" | "pole"; readonly name?: string; /** Found from the plan's own words, not outlined. */ readonly fromPlan?: "building" | "lot" };
+/** `aimDeg`: the aim, degrees clockwise from up, as `device aim --deg` takes it. */
+export type GapSpot = { readonly at: ConePoint; readonly aimAt: ConePoint; readonly aimDeg: number; readonly mount: GapMount; readonly seesSqFt: number };
+export type NamedRing = { readonly name: string; readonly ring: readonly ConePoint[]; readonly fromPlan?: "building" | "lot" };
+/** What a dome sees from a spot: its reach and sweep (CameraKind). */
+type DomeView = Pick<CameraKind, "reachFt" | "sweepDeg" | "sqFtEach">;
 
 /** Most gap spots Plot names. */
 const MOST_GAPS = 8;
@@ -38,7 +41,25 @@ function nearestOn(p: ConePoint, a: ConePoint, b: ConePoint): { at: ConePoint; d
 
 const round2 = (p: ConePoint): ConePoint => ({ xIn: Math.round(p.xIn * 100) / 100, yIn: Math.round(p.yIn * 100) / 100 });
 
-/** The mount for a dome aimed at `c`: a traced Wall, else a named room or area's edge, within `reach` (Viewport inches). */
+/** The aim from one spot to another, degrees clockwise from up (y grows down), as `device aim --deg` takes it. */
+export function headingTo(from: ConePoint, to: ConePoint): number {
+  const deg = (Math.atan2(to.xIn - from.xIn, -(to.yIn - from.yIn)) * 180) / Math.PI;
+  return Math.round((deg + 360) % 360) % 360;
+}
+
+/** True when `p` is in the view of a dome at `at` aimed `deg`: within `reach` and half its sweep either side. */
+function inView(p: ConePoint, at: ConePoint, deg: number, reach: number, sweepDeg: number): boolean {
+  const d = Math.hypot(p.xIn - at.xIn, p.yIn - at.yIn);
+  if (d > reach) return false;
+  if (sweepDeg >= 360 || d < 1e-9) return true;
+  const off = Math.abs(((headingTo(at, p) - deg + 540) % 360) - 180);
+  return off <= sweepDeg / 2;
+}
+
+/**
+ * The mount for a dome aimed at `c`: a traced Wall, else a named room or area's edge (a building or lot the plan's words
+ * name too), within `reach` (Viewport inches), else a new pole, which gapSpots moves to the gap's edge.
+ */
 export function gapMount(c: ConePoint, reach: number, walls: readonly (readonly [ConePoint, ConePoint])[], areas: readonly NamedRing[]): { at: ConePoint; mount: GapMount } {
   let best: { at: ConePoint; dist: number } | null = null;
   for (const [a, b] of walls) {
@@ -46,28 +67,54 @@ export function gapMount(c: ConePoint, reach: number, walls: readonly (readonly 
     if (one.dist <= reach && (!best || one.dist < best.dist)) best = one;
   }
   if (best) return { at: round2(best.at), mount: { kind: "wall" } };
-  let area: { at: ConePoint; dist: number; name: string } | null = null;
-  for (const { name, ring } of areas) {
+  let area: { at: ConePoint; dist: number; name: string; fromPlan?: "building" | "lot" } | null = null;
+  for (const { name, ring, fromPlan } of areas) {
     for (let i = 0; i < ring.length; i += 1) {
       const one = nearestOn(c, ring[i]!, ring[(i + 1) % ring.length]!);
-      if (one.dist <= reach && (!area || one.dist < area.dist)) area = { ...one, name };
+      if (one.dist <= reach && (!area || one.dist < area.dist)) area = { ...one, name, ...(fromPlan ? { fromPlan } : {}) };
     }
   }
-  if (area) return { at: round2(area.at), mount: { kind: "area", name: area.name } };
+  if (area) return { at: round2(area.at), mount: { kind: "area", name: area.name, ...(area.fromPlan ? { fromPlan: area.fromPlan } : {}) } };
   return { at: round2(c), mount: { kind: "pole" } };
 }
 
 /**
- * Spots for domes over the gaps left: the group of gap points that is biggest first, while a group still holds a tenth
- * of what one dome sees. `perFt`: Viewport inches a foot.
+ * A new pole for a gap's dome: at the gap's edge, aimed across it (Red Bank round 4 bug 1: the pole stood in the middle
+ * of its gap aimed at itself, so half the gap stayed and Plot asked for a second pole a few feet away). Spots round the
+ * gap's middle, out to most of the dome's reach and inside the area, are each aimed at the middle; the one that sees the
+ * most of what is left wins, the nearest the middle on a tie. EDC's Red Bank layout (p.1) stands its overlook plaza dome
+ * (mark 14) at the event lawn's edge, facing across it.
  */
-export function gapSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: number, dome: CameraKind, walls: readonly (readonly [ConePoint, ConePoint])[], areas: readonly NamedRing[]): GapSpot[] {
+function edgePole(mid: ConePoint, rest: readonly ConePoint[], reach: number, sweepDeg: number, inside: (p: ConePoint) => boolean): { at: ConePoint; deg: number } {
+  const stride = Math.max(1, Math.floor(rest.length / 600));
+  let best = { at: mid, deg: 0, n: -1 };
+  for (const share of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+    for (let a = 0; a < 360; a += 15) {
+      const rad = (a * Math.PI) / 180;
+      const at = round2({ xIn: mid.xIn + Math.sin(rad) * share * reach, yIn: mid.yIn - Math.cos(rad) * share * reach });
+      if (!inside(at)) continue;
+      const deg = headingTo(at, mid);
+      let n = 0;
+      for (let i = 0; i < rest.length; i += stride) if (inView(rest[i]!, at, deg, reach, sweepDeg)) n += 1;
+      if (n > best.n) best = { at, deg, n };
+    }
+  }
+  return best.n >= 0 ? { at: best.at, deg: best.deg } : { at: round2(mid), deg: 0 };
+}
+
+/**
+ * Spots for domes over the gaps left: the group of gap points that is biggest first, while a group still holds a tenth
+ * of what one dome sees. Each dome is aimed at its group's middle, and what it sees comes off the rest before the next
+ * group is found, so a spot never asks for a second dome beside it. `perFt`: Viewport inches a foot. `inside`: where a
+ * new pole may stand (the area measured); `most` caps the spots.
+ */
+export function gapSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: number, dome: DomeView, walls: readonly (readonly [ConePoint, ConePoint])[], areas: readonly NamedRing[], inside: (p: ConePoint) => boolean = () => true, most = MOST_GAPS): GapSpot[] {
   const reach = dome.reachFt * perFt;
   const r = reach / 2;
   let rest = [...left];
   const out: GapSpot[] = [];
   const stride = Math.max(1, Math.floor(left.length / 300));
-  while (rest.length > 0 && out.length < MOST_GAPS) {
+  while (rest.length > 0 && out.length < most) {
     let best: ConePoint | null = null;
     let gain = 0;
     for (let i = 0; i < rest.length; i += stride) {
@@ -79,20 +126,38 @@ export function gapSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: 
     if (!best || gain * sampleSqFt < dome.sqFtEach / 10) break;
     const c = best;
     const group = rest.filter((p) => Math.hypot(p.xIn - c.xIn, p.yIn - c.yIn) <= r);
-    const mid = { xIn: group.reduce((sum, p) => sum + p.xIn, 0) / group.length, yIn: group.reduce((sum, p) => sum + p.yIn, 0) / group.length };
-    const { at, mount } = gapMount(mid, reach * 0.75, walls, areas);
-    out.push({ at, aimAt: round2(mid), mount, seesSqFt: Math.round(gain * sampleSqFt) });
-    rest = rest.filter((p) => Math.hypot(p.xIn - c.xIn, p.yIn - c.yIn) > r);
+    const mid = round2({ xIn: group.reduce((sum, p) => sum + p.xIn, 0) / group.length, yIn: group.reduce((sum, p) => sum + p.yIn, 0) / group.length });
+    const mounted = gapMount(mid, reach * 0.75, walls, areas);
+    const pole = mounted.mount.kind === "pole" ? edgePole(mid, rest, reach, dome.sweepDeg, inside) : null;
+    const at = pole ? pole.at : mounted.at;
+    const aimDeg = pole ? pole.deg : headingTo(at, mid);
+    const seen = rest.filter((p) => inView(p, at, aimDeg, reach, dome.sweepDeg));
+    // A spot that sees none of its group (a wall facing away) still takes the group off, so the loop moves on.
+    const taken = new Set(seen.length ? seen : group);
+    out.push({ at, aimAt: mid, aimDeg, mount: mounted.mount, seesSqFt: Math.round(seen.length * sampleSqFt) });
+    rest = rest.filter((p) => !taken.has(p));
   }
   return out;
 }
 
-/** "on the wall at 3.2,4.1", "on the edge of Bathroom building at ...", "on a new pole at ...". */
-export function gapSpotWords(spot: GapSpot): string {
-  const at = `${spot.at.xIn},${spot.at.yIn}`;
+/**
+ * "on the wall at 3.2,4.1, aimed 200°", "on Bathroom building at ...", "on \"MASONRY BUILDING\" (the plan's words) at ...",
+ * "on a new pole at ...". `aimed` false for a camera that sees all round (a multisensor): its aim says nothing.
+ */
+export function gapSpotWords(spot: GapSpot, aimed = true): string {
+  const at = `${spot.at.xIn},${spot.at.yIn}${aimed ? `, aimed ${spot.aimDeg}°` : ""}`;
   if (spot.mount.kind === "wall") return `on the wall at ${at}`;
+  if (spot.mount.fromPlan === "lot") return `at "${spot.mount.name}" (the plan's words), on a light pole there or a new pole, at ${at}`;
+  if (spot.mount.fromPlan === "building") return `on "${spot.mount.name}" (the plan's words) at ${at}`;
   if (spot.mount.kind === "area") return `on ${spot.mount.name} at ${at}`;
   return `on a new pole at ${at}`;
+}
+
+/** The `on` cell of a spot row: "a wall", an area's name, "a new pole". */
+export function gapSpotOn(spot: GapSpot): string {
+  if (spot.mount.kind === "wall") return "a wall";
+  if (spot.mount.kind === "area") return spot.mount.fromPlan === "lot" ? `a light pole or a new pole at "${spot.mount.name}"` : spot.mount.fromPlan ? `"${spot.mount.name}"` : spot.mount.name!;
+  return "a new pole";
 }
 
 /** How many times over the views add up to the area, to one place, and how many more of `kind` reach OVERLAP_TIMES. */
