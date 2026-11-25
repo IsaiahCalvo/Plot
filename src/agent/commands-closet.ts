@@ -35,6 +35,28 @@ import { gearOfCloset } from "./commands-gear.ts";
  * "34 of 48": switch ports the closet's drops take against the ports of the switches Plot drew, so the 48-port pick
  * shows why (Stepping Stone, hub job 152 gap 2).
  */
+/**
+ * A closet on the owner's network lists the owner's rack (by others) and still buys a 10U cabinet for its amplifiers,
+ * as EDC buys one at Amity (PAGING Bethany p3) where no rack of the owner's was said to have room. Only `closet wall
+ * --rack existing` puts them in the owner's rack (Eastern Regional HS's calculator: no MA-EWR-10-17SD). Simon & Schuster
+ * round 3 (blind test set 3, job 03 bug 4) saw both on IDF 1 and could not tell which to keep, so the reply says how.
+ */
+function withCabinetNote<T extends { closet: string; notes: readonly string[] }>(doc: PlotDocument, job: string, one: T): T {
+  let id: string;
+  try {
+    id = findClosetRef(doc, one.closet).id;
+  } catch {
+    return one;
+  }
+  const gear = wallFieldPlan(doc as never).gear.find((g) => g.closet.key === id);
+  const boxes = gear ? [...gear.wall, ...(gear.rack?.items ?? [])] : [];
+  const ownersRack = boxes.some((box) => box.kind === "rack" && box.byOthers);
+  if (!ownersRack || !boxes.some((box) => box.id.startsWith("NQ-CAB-"))) return one;
+  const q = (text: string): string => (/[\s,"]/.test(text) ? `"${text}"` : text);
+  const note = `${one.closet} lists the owner's rack and buys a 10U cabinet for its amplifiers. If the owner's rack has room for them, run plot closet wall ${q(job)} ${q(one.closet)} --rack existing and Plot buys no cabinet.`;
+  return { ...one, notes: [...one.notes, note] };
+}
+
 function switchPortsOf(document: PlotDocument, closetId: string): { switchPorts?: string } {
   const g = wallFieldPlan(document as never).gear.find((one) => one.closet.key === closetId);
   const switches = g ? [...g.wall, ...(g.rack?.items ?? [])].filter((item) => item.kind === "networkSwitch") : [];
@@ -391,7 +413,7 @@ export const CLOSET_COMMANDS: Command[] = [
       const perArea = args.flags.has("per-area");
       const closets = closetAmps(doc as never, args.positional[0]!, only, perArea);
       if (closets.length === 0) throw new ArgsError(ref === undefined ? "No closet has a 70 V or 25 V paging zone. Give speakers a --zone first." : `No 70 V or 25 V paging zone homes to ${ref}.`);
-      return { rule: perArea ? `${AMP_SIZING_RULE} ${AMP_AREA_RULE}` : AMP_SIZING_RULE, closets };
+      return { rule: perArea ? `${AMP_SIZING_RULE} ${AMP_AREA_RULE}` : AMP_SIZING_RULE, closets: closets.map((one) => withCabinetNote(doc, args.positional[0]!, one)) };
     }),
   },
   {

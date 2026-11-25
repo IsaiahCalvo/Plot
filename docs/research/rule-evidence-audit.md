@@ -821,6 +821,24 @@ one export (`plot labor`), easy to change or drop.
 | Where `sheet scale --snap` resizes an empty plan about | Hawthorne bug 4 (set 3 job 04): the plan shrank toward the two picked points, off to the side, so keep it centered. Amity (set 1) and East Rockaway (set 3 job 02): saved command lists place Devices against the old spot, the middle of the measured line | The plan's middle, as fixes 48 set it. Old lists need a `sheet move-plan` after the snap (Amity B01 `--by -0.460997,-0.109276`, B02 `--by -0.711584,-0.157696`) |
 | The owner's backbone on an NTS plan | Its true length may pass 300 ft, so the link may be fiber; but EDC's design is silent and the length is a guess | No warning. The Cable Schedule still prints it as A1, approximate (±) |
 
+## Settled 2026-11-25 (KAL-612 fixes 55, blind test set 3 jobs 03 and 04 round 3: Simon & Schuster and Hawthorne paging)
+
+| Rule | What changed | Evidence |
+| --- | --- | --- |
+| Two 25 V zones on a 2-channel NQ-A G2 | **Changed: Plot runs an NQ-A2060/A2120/A2300-G2 that lists two 25 V zones as two channels at half the bridged watts; `closet amps` names the smallest one for a 25 V pair in a note.** A 70 V zone keeps it one bridged line, so Kent Place's test stands. This settles fixes 52's open call | Bogen spec sheet 740-00152D: "2-Channel Mode 60W / 120W / 300W @ 25V/4 ohms"; Hawthorne proposal Rev 2.0 p3 buys an NQ-A2120-G2 for the Pavilion's two zones and an NQ-A4120-G2 for four YMC zones, which the rule reproduces from EDC's zone loads. Plot's round 3 run zoned by floor (16 to 45 W a zone), so an NQ-A4060-G2 is still right for its own zones |
+| Current and rack space of the 2-channel NQ-A G2 | **Added: 2, 3, 6 A and 1U, 1U, 2U** (G01 "Per model" before, and the closet's current left it out) | Bogen 740-00152D: maximum AC current 2 A / 3 A / 6 A; 1/2 rack width x 1RU (A2060, A2120), 2RU (A2300) |
+| A speaker on 16/2 or 14/2 on G01's Terminations | **Fixed: lands on its amplifier with its own code (U1H, U1L)**; only U1 landed before | Hawthorne round 3 bug 2: AMP-1-01 and 02 (about 110 speakers on U1L) were missing |
+| A delete that closes its gap (resequence) | **Changed: the counter falls to the last tag left when the Devices after the deleted one move down, so the next new Device (a grid copy too) carries straight on.** Deleting the last tag still retires its number, and so does a number a gap delete retired (critique 8, round-9-tag-counter test) | Simon & Schuster round 3 bugs 2 and 3: HRN-1-47 to 60 then 86 to 99 |
+| What `device delete` says | **Added: `renumbered` (old to new) and a one-line `message`** | Simon & Schuster round 3 bug 3: three commands failed on old tags |
+
+### Owner's calls (fixes 55)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Does a resequence delete free the old top number? | Critique 8: a number once given is never given again. But a resequence already gives the deleted tag to the next Device, and the old top tag's Device lives on under a new tag | Yes, for a delete inside the run; no for the last tag (its own number) |
+| A closet on the owner's network lists the owner's rack (by others) and buys a 10U cabinet for its amplifiers (Simon & Schuster IDF 1, round 3 bug 4) | Amity: the owner's network and an EDC cabinet, as EDC's PAGING Bethany p3 buys. Eastern Regional HS: the owner's existing rack, no cabinet. Simon & Schuster's EDC answer has no second closet at all | Not changed: the cabinet stays until `closet wall --rack existing`; `closet amps` now says so in a note |
+| An amplifier closet's own NQ-T1100 and its set-up labor (Simon & Schuster round 3) | Eastern Regional HS's calculator buys an NQ-T1100 for each of five amplifier areas. Simon & Schuster's EDC answer has no amplifier closet, so it says nothing either way | Not changed |
+
 ## Settled 2026-11-24 (KAL-612 fixes 52, blind test set 3 jobs 03 and 04: Simon & Schuster and Hawthorne paging)
 
 | Rule | What changed | Evidence |

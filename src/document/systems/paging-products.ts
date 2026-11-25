@@ -94,6 +94,15 @@ export const PAGING_PRODUCTS: readonly SystemProduct[] = [
  * 16 AWG in Biamp's constant voltage cable table (5,052 ft against 3,150 ft at 50 W; support.biamp.com, "Constant-voltage
  * speaker systems"), which is the copper area ratio (2.08 against 1.31 mm²).
  */
+/**
+ * Rack units a Nyquist amplifier takes: 2 for the NQ-A4060/A4120/A4300-G2 (spec sheet 740-00153C, 1/2 rack width x
+ * 2RU) and the NQ-A2300-G2, 1 for the NQ-A2060-G2 and NQ-A2120-G2 (740-00152D, 1/2 rack width x 1RU).
+ */
+const NQ_AMP_UNITS: Readonly<Record<string, number>> = { "NQ-A2060-G2": 1, "NQ-A2120-G2": 1 };
+export function nqAmpUnits(model: string): number {
+  return NQ_AMP_UNITS[model.trim().toUpperCase()] ?? 2;
+}
+
 export const BOGEN_LOSS_WATTS = [5, 10, 15, 30, 50, 100, 200] as const;
 export const BOGEN_LOSS_FEET: Readonly<Record<number, readonly number[]>> = {
   14: [16000, 11200, 7360, 3680, 2240, 1120, 560],

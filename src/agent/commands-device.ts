@@ -56,6 +56,35 @@ import { bubbleCable } from "../document/set-schedules/table.ts";
 import { isNightly } from "../document/nightly.ts";
 
 /** The floor plan a Device goes on; any other Sheet is refused in plain words before any change (bughunt 9). */
+/** Each Device a delete renumbered, old tag to new, in the new tags' order (blind test set 3, job 03 bug 3). */
+function renamedTags(before: ReadonlyMap<string, string>, devices: readonly Device[]): { from: string; to: string }[] {
+  return devices
+    .flatMap((device) => {
+      const was = before.get(device.id);
+      return was !== undefined && was !== device.name ? [{ from: was, to: device.name }] : [];
+    })
+    .sort((a, b) => a.to.localeCompare(b.to, undefined, { numeric: true }));
+}
+
+/** "HRN-1-40 to HRN-1-71 are now HRN-1-28 to HRN-1-59.": one line for each run of tags that moved together. */
+function renumberedWords(moved: readonly { from: string; to: string }[]): string {
+  const step = (a: string, b: string): boolean => {
+    const x = /^(.*?)(\d+)$/.exec(a);
+    const y = /^(.*?)(\d+)$/.exec(b);
+    return !!x && !!y && x[1] === y[1] && Number(y[2]) === Number(x[2]) + 1;
+  };
+  const runs: { from: string[]; to: string[] }[] = [];
+  for (const one of moved) {
+    const last = runs[runs.length - 1];
+    if (last && step(last.from[last.from.length - 1]!, one.from) && step(last.to[last.to.length - 1]!, one.to)) {
+      last.from.push(one.from);
+      last.to.push(one.to);
+    } else runs.push({ from: [one.from], to: [one.to] });
+  }
+  const lines = runs.map((run) => (run.from.length === 1 ? `${run.from[0]} is now ${run.to[0]}.` : `${run.from[0]} to ${run.from[run.from.length - 1]} are now ${run.to[0]} to ${run.to[run.to.length - 1]}.`));
+  return `The tags after the deleted ones moved down to close the gap. Use the new tags: ${lines.join(" ")} Add --gap to keep tags as they are.`;
+}
+
 function floorPlanRef(doc: PlotDocument, ref: string, verb: "Place" | "Move") {
   const sheet = findSheetRef(doc, ref);
   if (!holdsDevices(sheet)) throw new Error(notAFloorPlanMessage(doc, sheet, verb));
@@ -704,9 +733,16 @@ export const DEVICE_COMMANDS: Command[] = [
   {
     name: "device delete",
     usage: "plot device delete <job> <device...> [--gap]",
-    summary: "Delete Devices. The rest renumber to close the gap unless --gap.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => deviceRefs(args).map((ref) => ({ type: "deleteDevice", deviceId: findDeviceRef(doc, ref).id, mode: flag(args, "gap") ? "gap" : "resequence" }) as PlotAction)),
+    summary: "Delete Devices. The rest renumber to close the gap unless --gap; the reply's renumbered lists each tag that moved (old to new), so the next command uses the new tags. The next new Device takes the number after the last one left, unless you deleted the last tag: its number is never given again.",
+    run: (ctx, args) => {
+      // Opened once: the step's own document after gives the new tags, with no second read of the file.
+      const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
+      const before = new Map(job.document.devices.map((device) => [device.id, device.name]));
+      const steps = deviceRefs(args).map((ref) => ({ type: "deleteDevice", deviceId: findDeviceRef(job.document, ref).id, mode: flag(args, "gap") ? "gap" : "resequence" }) as PlotAction);
+      const { document, ...result } = applySteps(job, steps, { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
+      const moved = flag(args, "gap") ? [] : renamedTags(before, document.devices);
+      return moved.length === 0 ? result : { ...result, renumbered: moved, message: renumberedWords(moved) };
+    },
   },
   {
     name: "device unplace",

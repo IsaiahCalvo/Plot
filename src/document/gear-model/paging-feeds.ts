@@ -13,6 +13,7 @@ import { homeRunsOf, type Closet, type WallFieldHost } from "../wall-fields/clos
 import { DEFAULT_TAP_W, PAGING_AMP, PAGING_INTERFACE, headEnds, tapOf, type HeadEndBox } from "./head-ends.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import { NQ_RACK } from "../typical-gen/presets/av-nyquist-parts.ts";
+import { nqAmpUnits } from "../systems/paging-products.ts";
 
 /**
  * Speaker lines on the wall layouts (bughunt 2, finding 13): a speaker whose
@@ -33,7 +34,9 @@ export type PagingPlan = {
   readonly noChannel: readonly Device[];
 };
 
-const isU1 = (code: string) => code === "U1";
+// A speaker line on any gauge: 18/2 (U1), or 16/2 (U1H) and 14/2 (U1L) once Bogen's loss chart steps a zone up
+// (paging-wire-step.ts). G01's Terminations left out every speaker on U1L (blind test set 3, job 04 bug 2).
+const isU1 = (code: string) => /^U1[HL]?$/.test(code);
 
 /** The closet an AMP on the plan sits in: the one that lists it, else the riser's home rule, else its floor's. */
 export function ampCloset(host: WallFieldHost, closets: readonly Closet[], amp: Device): Closet | undefined {
@@ -55,7 +58,13 @@ export function ampCloset(host: WallFieldHost, closets: readonly Closet[], amp: 
  * Most AC current each amplifier takes, amps: Bogen spec sheets 740-00153C (NQ-A G2: 4, 6, 12 A) and TPU600-G2
  * (100-240 VAC, 6.0 A). Watchung gap 10: the wall layouts read 0.00 A for every NQ-A4060-G2.
  */
-const AMP_AC_A: Readonly<Record<string, number>> = { "NQ-A4060-G2": 4, "NQ-A4120-G2": 6, "NQ-A4300-G2": 12, "TPU600-G2": 6 };
+/*
+ * The 2-channel NQ-A G2 from Bogen spec sheet 740-00152D: maximum AC current 2, 3 and 6 A; NQ-A2060-G2 and NQ-A2120-G2
+ * are 1/2 rack width x 1RU, NQ-A2300-G2 2RU. G01 printed "Per model" for an NQ-A2060-G2 and left it out of the closet's
+ * current (blind test set 3, job 04 bug 3).
+ */
+const AMP_AC_A: Readonly<Record<string, number>> = { "NQ-A4060-G2": 4, "NQ-A4120-G2": 6, "NQ-A4300-G2": 12, "NQ-A2060-G2": 2, "NQ-A2120-G2": 3, "NQ-A2300-G2": 6, "TPU600-G2": 6 };
+
 
 export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
   const product = ampProduct(amp, host);
@@ -78,7 +87,8 @@ export function ampEquipment(amp: Device, host?: AmpHost): Equipment {
   const typical = host ? typicalOfDevice(host, amp) : undefined;
   if (inExistingRack(typical)) {
     const { amps: _legacy, ...plain } = base;
-    return { ...plain, ...(acA !== undefined ? { amps: acA } : { power: "Per model" }), units: 2, description: `${product.description}, in the existing rack` };
+    const units = nqAmpUnits(product.model);
+    return { ...plain, ...(acA !== undefined ? { amps: acA } : { power: "Per model" }), units, ...(units !== 2 ? { size: { ...size, h: units * 1.75 } } : {}), description: `${product.description}, in the existing rack` };
   }
   const { w, h, d } = NQ_RACK.size;
   const { amps: _legacyAmps, ...rest } = base;

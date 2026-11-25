@@ -3,6 +3,7 @@ import { isWork } from "../device-status.ts";
 import { homeClosetOf } from "../links/closets.ts";
 import { blockNameOf, type SystemHost } from "./host.ts";
 import { SYSTEM_PRODUCTS } from "./products.ts";
+import { nqAmpUnits } from "./paging-products.ts";
 import { ampProduct, isAmplifier, pagingZones, type Zone } from "./paging-zones.ts";
 
 /**
@@ -75,7 +76,9 @@ export function packZones(zones: readonly { readonly zone: string; readonly watt
   return amps.map((amp) => {
     const model = MODELS[tierOfAmp(amp.zones)]!;
     const watts = amp.zones.reduce((sum, zone) => sum + zone.watts, 0);
-    const one = amp.zones.length === 1 ? twoChannelFor(amp.zones[0]!.watts) : undefined;
+    // One zone fits a 2-channel amp's bridged line; two 25 V zones fit its two channels (Bogen 740-00152D).
+    const pair = amp.zones.length === 2 && amp.zones.every((zone) => zone.lineV === 25);
+    const one = amp.zones.length === 1 ? twoChannelFor(amp.zones[0]!.watts) : pair ? twoChannelPairFor(Math.max(...amp.zones.map((zone) => zone.watts))) : undefined;
     return { model: model.model, zones: amp.zones.map((zone) => zone.zone), load: `${Math.round(watts)} of ${Math.round(LOAD * model.bridged * 2)} W (80% of ${model.bridged * 2} W)`, ...(one ? { twoChannel: one } : {}) };
   });
 }
@@ -89,6 +92,15 @@ export function packZones(zones: readonly { readonly zone: string; readonly watt
 const TWO_CHANNEL = ["nq-a2060", "nq-a2120", "nq-a2300"].map((id) => SYSTEM_PRODUCTS.get(id)!).map((product) => ({ model: product.model, bridged: product.rating ?? 0 }));
 export function twoChannelFor(watts: number): string | undefined {
   return TWO_CHANNEL.find((one) => watts <= LOAD * one.bridged)?.model;
+}
+
+/**
+ * The smallest 2-channel NQ-A G2 whose two 25 V channels carry two zones at 80%: Bogen spec sheet 740-00152D,
+ * "2-Channel Mode 60W / 120W / 300W @ 25V/4 ohms". EDC buys an NQ-A2120-G2 for the Pavilion's two zones (Hawthorne
+ * Christian proposal Rev 2.0 p3: Pavilion interior and exterior).
+ */
+export function twoChannelPairFor(watts: number): string | undefined {
+  return TWO_CHANNEL.find((one) => watts <= LOAD * (one.bridged / 2))?.model;
 }
 
 const closetName = (host: SystemHost, device: Device): string => homeClosetOf(host as never, device)?.closet.name ?? "No closet";
@@ -128,11 +140,18 @@ export function closetAmps(host: SystemHost, job: string, only?: string, perArea
     const notes = [
       ...sized.filter((zone) => zone.split).map((zone) => `Zone ${zone.zone} is ${zone.watts} W, more than one ${MODELS[MODELS.length - 1]!.model} channel carries at 80%. Split it into two zones.`),
       ...here.slice(suggested.length).map((amp) => `${amp.name} feeds no zone here once the suggested amplifiers are set. Delete it or move its zones.`),
-      ...suggested.flatMap((amp) => (amp.twoChannel ? [`Zone ${amp.zones[0]} is alone on its amplifier, so a 2-channel ${amp.twoChannel} (1U) carries it too, as EDC buys for a zone on its own amplifier. To use it, put --model ${amp.twoChannel} in that line.`] : [])),
+      ...suggested.flatMap((amp) => (amp.twoChannel && amp.zones.length === 1 ? [`Zone ${amp.zones[0]} is alone on its amplifier, so a 2-channel ${amp.twoChannel} (${nqAmpUnits(amp.twoChannel)}U) carries it too, as EDC buys for a zone on its own amplifier. To use it, put --model ${amp.twoChannel} in that line.`] : [])),
+      ...suggested.flatMap((amp) => (amp.twoChannel && amp.zones.length === 2 ? [pairNote(amp.zones, amp.twoChannel)] : [])),
     ];
     out.push({ closet, zones: sized, now, suggested, commands, notes });
   }
   return out;
+}
+
+/** The note for two 25 V zones that fit a 2-channel amplifier's two channels. */
+function pairNote(zones: readonly string[], model: string): string {
+  const watts = (TWO_CHANNEL.find((one) => one.model === model)?.bridged ?? 0) / 2;
+  return `Zones ${zones[0]} and ${zones[1]} both run at 25 V, so a 2-channel ${model} (${nqAmpUnits(model)}U) carries them too, one on each ${watts} W channel. To use it, put --model ${model} in that line.`;
 }
 
 /**
