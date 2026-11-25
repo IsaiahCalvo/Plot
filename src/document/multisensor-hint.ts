@@ -68,5 +68,5 @@ export function multisensorHint(host: WallFieldHost): string | null {
   if (groups.length === 0) return null;
   const shown = groups.slice(0, 6).map((group) => `${group.where}: ${group.tags.join(", ")}`);
   const more = groups.length > shown.length ? ` and ${groups.length - shown.length} more` : "";
-  return `${groups.length === 1 ? "One pole holds" : `${groups.length} poles each hold`} ${MULTISENSOR_HINT_MIN} or more single cameras (${shown.join("; ")}${more}). One Verkada CH63-E four-sensor camera may replace them on each pole, on pole Typical R17, as EDC did at Carteret Chrome Park. Plot changes nothing. To try it, place a CH63-E with plot device add <job> --block "Verkada CH63-E" --typical R17 and delete the cameras it replaces.`;
+  return `${groups.length === 1 ? "One pole holds" : `${groups.length} poles each hold`} ${MULTISENSOR_HINT_MIN} or more single cameras (${shown.join("; ")}${more}). One Verkada CH63-E four-sensor camera may replace them on each pole, on pole Typical R17. Plot changes nothing. To try it, place a CH63-E with plot device add <job> --block "Verkada CH63-E" --typical R17 and delete the cameras it replaces.`;
 }

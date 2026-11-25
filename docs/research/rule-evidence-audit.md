@@ -857,3 +857,17 @@ one export (`plot labor`), easy to change or drop.
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | How many locks `gateway place` loads on a PIM400 | Schlage data sheet 104447: up to 16. EDC loads far fewer: Hillsdale GGW 71 wireless doors on 19 PIM400s (about 4), South Amboy 11 on 4 | Still 16 (a test from fixes 46 pins 16 + 2 for 18 locks), with a note on a PIM at 16 and `--locks 8` to split. Owner: say if the default should be 8 |
+
+## KAL-612 fixes 57 (blind test 3 job 01, Carteret Chrome Park, round 3)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| Where a pole camera's surge protector is drawn when its detail draws it with no row (R17, S1) | **Changed: still bought with the outdoor enclosure (fixes 49), but drawn at the pole.** G02 leaves it out of the box, its key and its Terminations; `gear list` says it goes in the camera's pole box; the Bill of Materials Where names the cameras | Carteret INT p.3 draws the IDF NEMA enclosure with its POE360s, NetWaySP8X and NetWay5BTs and no surge protector; the Verkada Calculator 3.7 Bill of Materials buys 18 Ditek DTK-MRJPOE for 18 pole cameras. R17's and S1's details already draw the Ditek in the pole box |
+| What existing conduit carries | **Changed: the cables of the home runs drawn along it, plus a Device named on it with no home run.** It takes no Device by distance. Its list, plan label, `pathway gc` and the Cable Schedule read the one list | Round 3 bug 2: B01/12 listed no Device while its label counted 3, and the Cable Schedule left "Existing conduit" off 9 cables. EDC's INT p.2 labels each reused run by the cables in it ("6-Cat6, EST 44% Conduit Fill") |
+| A Verkada camera whose Location names a pole | **Added: it takes its pole Typical** (CB62-E Q16, CB62-TE Q17, CH63-E R17, CP63-E S1, CY63-E R21, CD63-E N12), as an indoor Location takes the indoor twin (KAL-695) | Carteret's calculator buys 18 ACC-MNT-POLE-1 for its 18 pole cameras, with 4 SJBOX-1 (CB62-TE), 11 HPEND-1 (CH63-E), 1 YPEND-1 (CY63-E) and XLARM-1 arms. Ladacin Schroth (hub job 74) buys the CY63-E pole mount. N12 is the owner's pole dome (2026-10-02, Hillsdale) |
+
+### Owner's call (fixes 57)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The Enclosure Schedule note for an outdoor enclosure whose R17 and S1 surge protectors now hang at the poles | It still says "a surge protector here for 14, the rest at their poles", while G02 draws none in the box. test/kal612-fixes-49.test.ts pins "5 cameras, a surge protector here for 4, the rest at their poles" | Unchanged until the owner OKs it. A yes counts only the ones drawn in the box ("5 cameras, each with its surge protector at its pole") and changes that test |
