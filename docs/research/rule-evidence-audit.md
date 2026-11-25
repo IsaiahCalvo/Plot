@@ -1215,3 +1215,24 @@ one export (`plot labor`), easy to change or drop.
 | Item 3, MS Zone 3's blank To | The PDF prints "Zone 3 Gym Auditorium and Multi-Purpose Speakers" wrapped on two lines; `pdftotext -layout` puts the two lines above and below the row | Not a bug; a test pins the cell |
 
 - Hub closet supply (merge of fixes 70, Nov 25): the closet AL600ULACMCB serves two or more ENGAGE hubs past the first in one closet; a lone extra hub keeps the AL175ULX beside it, as bughunt-8 (hub job 115 gap 4) pins. South River and East Rockaway each have several hubs a closet, so both still take the closet supply. Avon (hub job 05: 1 AL600) is the owner's call.
+
+## Settled 2026-11-25 (KAL-612 fixes 74, blind test set 5 job 01 round 2: Red Bank Marine Park cameras)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Level `camera coverage` measures an area at | **Changed: `--level detect\|observe\|recognize\|identify` (IEC 62676-4, 25/62/125/250 px/m, the DORI levels makers print); with none, an area is measured at Detect when every camera there is an outdoor model, else Observe; the reply gives the share at each level** | EDC's Red Bank layout (RB MARINE PARK Layout 7/30/2025, p.1: 9 CD62-E, 4 CH52-E over the park and two lots, about 274,000 sq ft). Through Plot's lenses (CH52-E at 25 ft, CD62-E as its successor CD63-E at 12 ft): Observe 4 x 14,200 + 9 x 4,900 sq ft, about 37% of the area; Detect 4 x 97,000 + 9 x 30,600, about 2.4 times it. Plot's 6 CH63-E on poles: 32% at Observe, 98% at Detect |
+| A mix and spots | **New: `mix` gives what each camera kind on the job, plus a library dome and multisensor of the same maker when the job has none, takes for the area and for the part nobody sees; `spots` places multisensors where each sees the most new floor while it sees more than a dome would; the rest goes to domes** | Red Bank round 2 gap 1: "at least 19 CH63-E" with no spots and no dome. EDC mixes domes on the building and lot with multisensors on open plazas (same layout) |
+| `--area` by name | **New: a room or area outlined with `paging room --name`, or a Sheet area from `sheet area add --name`** | Red Bank round 2 gap 2: the park had to be typed as 15 points |
+| What fits a NEMA box | **New: boards laid on the backplane by the makers' sizes with half an inch round each; Plot picks a WP3, else a WP5; `job check` fails a box its boards don't fit and names the bigger one** | Altronix DS_WP3: 13.3 x 11.3 x 5.59 in, one supply and one sub-assembly spot (NetWay5BT(Q) listed there), two 12 V/7 Ah batteries; DS_WP5: 19.31 x 17.32 x 9.58 in, four 12 V/12 Ah. DS_POE360 board 7.75 x 4.5 in; DS_NetWay5BTQ 5.625 x 4 in. Carteret INT p.1: "(1) NETWAY5BT, (1) WP3 Encl" at a field spot |
+| Where the enclosure's 1500 VA UPS goes | **Changed: indoors, feeding the box ("1500 VA UPS, indoors, feeds the Enclosure"), drawn beside the box on Section G** | APC SMT1500C: 8.62 x 6.73 x 17.28 in, indoor, 0 to 40 °C; Altronix lists only its boards and 12 V batteries for the WP boxes. EDC's Red Bank IDF is inside the bathroom building |
+| Boxes on an outdoor enclosure's Section G | **Changed: every box the Key numbers is drawn (an ISP router added by `gear add ISP`)** | Red Bank round 2 bug 2: Key item 4 with no box |
+| `closet list` switches | **Changed: the maker that prints ("owner's", "Altronix"), the `--switches` choice only when its maker prints** | Bellmawr round 11 regress.md rough spot; Red Bank's enclosure printed Altronix while the list said aruba |
+
+### Owner's calls (fixes 74)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The WP3 and WP5 backplane sizes | Altronix's data sheet drawings print 8.25, 8.85, 10.25, 10.75 in (WP3) and 14.875, 16.75 in (WP5) with no labels on which is the backplane | 10.25 x 8.25 and 16.75 x 14.875 in: these give the WP3 one supply and one NetWay board, as Altronix's position chart and Carteret's field box show |
+| The UPS in the enclosure at all | Carteret's calculator buys two LENSUPS1500a and no shelf for its NEMA power enclosure; no EDC page draws a UPS inside a WP box | Kept on the BOM, placed indoors. A site with no indoor room near the box needs the designer's call (a larger cabinet, or 48 V batteries on the POE360's charger) |
+| Detect as the outdoor default | EDC's Red Bank layout covers the park at about 2.4 times its area at Detect and 37% at Observe; indoors (Bellmawr) no area check is on file | Detect outdoors, Observe indoors; `--level` picks any level |
+| The Verkada CD62-E | Verkada's CD62-E page now shows the CD63-E (4K, 109° to 49°); no CD62-E lens figures are published | Plot counts EDC's CD62-E as a CD63-E for coverage |

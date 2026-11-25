@@ -4,7 +4,7 @@ import { paperInPerFt } from "./range-resolve.ts";
 import type { Sheet } from "./sheet.ts";
 import type { ConePoint } from "./view-cone-geometry.ts";
 import { viewCone } from "./view-cone-geometry.ts";
-import { purposeOf } from "./view-cone.ts";
+import { purposeOf, type ViewPurpose } from "./view-cone.ts";
 import { aimOptics, planWalls, sheetPlanScale } from "./view-cone-resolve.ts";
 import { lensForModel } from "./typical-gen/camera-lens.ts";
 
@@ -16,7 +16,10 @@ import { lensForModel } from "./typical-gen/camera-lens.ts";
  * 62 px/m, IEC 62676-4), stopped at traced Walls. A hint only: Plot changes nothing.
  */
 
-export type CameraSpot = { readonly device: Device; readonly product: string; readonly reachFt: number; readonly angleDeg: number; readonly heads: number; readonly sqFt: number; readonly cone: readonly (readonly ConePoint[])[] };
+export type CameraSpot = { readonly device: Device; readonly product: string; readonly reachFt: number; readonly angleDeg: number; readonly heads: number; readonly sqFt: number; readonly cone: readonly (readonly ConePoint[])[]; readonly purpose: ViewPurpose; readonly heightFt: number | null };
+
+/** The level each camera is measured at; undefined keeps its own (its View's purpose, else Observe). */
+export type PurposeFor = (device: Device) => ViewPurpose | undefined;
 
 export type CameraAreaCoverage = {
   readonly areaSqFt: number;
@@ -27,6 +30,9 @@ export type CameraAreaCoverage = {
   readonly cameras: readonly CameraSpot[];
   /** For each camera model on the Sheet: how many of it the area takes at the least, its views laid edge to edge. */
   readonly takes: readonly { readonly product: string; readonly sqFtEach: number; readonly atLeast: number }[];
+  /** The sample points no camera sees, Viewport inches, and the floor each sample stands for. */
+  readonly missed: readonly ConePoint[];
+  readonly sampleSqFt: number;
 };
 
 const round = (n: number, places = 0): number => Math.round(n * 10 ** places) / 10 ** places;
@@ -85,17 +91,17 @@ function toSegment(p: ConePoint, a: ConePoint, b: ConePoint): number {
  * The floor one camera of this model sees, at its widest, aimed anywhere, for Observe: its lens from its maker's data
  * sheet (camera-lens.ts), mounted `heightFt` up. Null when Plot has no lens for the model.
  */
-export function modelView(model: string, heightFt: number | null): { product: string; sqFt: number; reachFt: number; angleDeg: number; heads: number } | null {
+export function modelView(model: string, heightFt: number | null, purpose?: ViewPurpose): { product: string; sqFt: number; reachFt: number; angleDeg: number; heads: number } | null {
   const lens = lensForModel(model);
   if (!lens) return null;
   // One paper inch a foot, so the cone's square inches are square feet.
-  const cone = viewCone({ lens, view: undefined, heightM: heightFt !== null ? heightFt / 3.28084 : null, paperInPerWorldIn: 1 / 12, apex: { xIn: 0, yIn: 0 } });
+  const cone = viewCone({ lens, view: purpose ? { purpose } : undefined, heightM: heightFt !== null ? heightFt / 3.28084 : null, paperInPerWorldIn: 1 / 12, apex: { xIn: 0, yIn: 0 } });
   if (!cone) return null;
   return { product: model.trim(), sqFt: round(unionArea(cone.polygons)), reachFt: round(cone.reachM * 3.28084), angleDeg: round(cone.angleDeg), heads: cone.polygons.length };
 }
 
 /** Each placed camera on the Sheet with a lens Plot knows, and the floor its full cone sees. */
-export function cameraSpots(host: Parameters<typeof aimOptics>[0] & { readonly devices: readonly Device[] }, sheet: Sheet): CameraSpot[] {
+export function cameraSpots(host: Parameters<typeof aimOptics>[0] & { readonly devices: readonly Device[] }, sheet: Sheet, purposeFor?: PurposeFor): CameraSpot[] {
   const scale = sheetPlanScale(sheet);
   const perFt = paperInPerFt(sheet);
   if (!scale || !perFt) return [];
@@ -105,10 +111,12 @@ export function cameraSpots(host: Parameters<typeof aimOptics>[0] & { readonly d
     if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id || !isWork(device)) continue;
     const optics = aimOptics(host, device);
     if (optics.kind !== "lens" || optics.assumed) continue;
-    const cone = viewCone({ lens: optics.lens, view: device.view, heightM: optics.heightM, paperInPerWorldIn: scale, apex: { xIn: device.placement.xIn, yIn: device.placement.yIn }, walls });
+    const level = purposeFor?.(device);
+    const view = level ? { ...(device.view ?? {}), purpose: level } : device.view;
+    const cone = viewCone({ lens: optics.lens, view, heightM: optics.heightM, paperInPerWorldIn: scale, apex: { xIn: device.placement.xIn, yIn: device.placement.yIn }, walls });
     if (!cone) continue;
     const sqFt = unionArea(cone.polygons) / (perFt * perFt);
-    out.push({ device, product: optics.product, reachFt: round(cone.reachM * 3.28084), angleDeg: round(cone.angleDeg), heads: cone.polygons.length, sqFt: round(sqFt), cone: cone.polygons });
+    out.push({ device, product: optics.product, reachFt: round(cone.reachM * 3.28084), angleDeg: round(cone.angleDeg), heads: cone.polygons.length, sqFt: round(sqFt), cone: cone.polygons, purpose: purposeOf(view?.purpose).id, heightFt: optics.heightM !== null ? round(optics.heightM * 3.28084) : null });
   }
   return out;
 }
@@ -117,11 +125,11 @@ export function cameraSpots(host: Parameters<typeof aimOptics>[0] & { readonly d
 const SAMPLES = 4000;
 
 /** What the Sheet's cameras see of the area (Viewport inches), or null when the plan has no scale. */
-export function cameraAreaCoverage(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, ring: readonly ConePoint[]): CameraAreaCoverage | null {
+export function cameraAreaCoverage(host: Parameters<typeof cameraSpots>[0], sheet: Sheet, ring: readonly ConePoint[], purposeFor?: PurposeFor): CameraAreaCoverage | null {
   const perFt = paperInPerFt(sheet);
   if (!perFt || !sheetPlanScale(sheet)) return null;
   const areaSqFt = ringArea(ring) / (perFt * perFt);
-  const cameras = cameraSpots(host, sheet);
+  const cameras = cameraSpots(host, sheet, purposeFor);
   const xs = ring.map((p) => p.xIn);
   const ys = ring.map((p) => p.yIn);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -155,6 +163,8 @@ export function cameraAreaCoverage(host: Parameters<typeof cameraSpots>[0], shee
     farthestFt: Number.isFinite(farthestIn) ? round(farthestIn / perFt) : 0,
     cameras,
     takes: [...models].filter(([, each]) => each > 0).map(([product, each]) => ({ product, sqFtEach: each, atLeast: Math.max(1, Math.ceil(areaSqFt / each)) })),
+    missed,
+    sampleSqFt: (step * step) / (perFt * perFt),
   };
 }
 

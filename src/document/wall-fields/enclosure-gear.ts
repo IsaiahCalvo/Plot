@@ -18,6 +18,7 @@ import { allSheets } from "../sheet.ts";
 import { closetSpotOn, closetTagPoint } from "../links/types.ts";
 import { paperInPerFt } from "../range-resolve.ts";
 import { ONE_POLE_FT } from "../set-schedules/bom-poles.ts";
+import { enclosureOverfull, enclosureOverfullText, nemaBoxFor } from "./enclosure-fit.ts";
 
 /**
  * What a pole or outdoor enclosure holds (bughunt 14, left 2), from the
@@ -41,8 +42,11 @@ export const DITEK_SURGE: Equipment = {
   id: "DTK-MRJPOE", kind: "surge", label: "Surge", maker: "Ditek", description: "PoE Surge Protector", partNumber: "DTK-MRJPOE", size: { h: 0, w: 0, d: 0 },
 };
 
-/** The NEMA box EDC's Carteret calculator buys for its outdoor head end, Altronix's WP3 (catalog.ts). */
-const NEMA_BOX: Equipment = { ...GEAR.WP3!, size: { h: 0, w: 0, d: 0 } };
+/**
+ * The NEMA box: Altronix's WP3, as EDC's Carteret calculator buys it (catalog.ts), or its WP5 when the boards don't fit a
+ * WP3's backplane (enclosure-fit.ts; Red Bank Marine Park, blind test 5 job 01, bug 1).
+ */
+const nemaBox = (parts: readonly string[]): Equipment => ({ ...nemaBoxFor(parts), size: { h: 0, w: 0, d: 0 } });
 
 
 const COPPER = /^A\d+$/i;
@@ -132,7 +136,10 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
   if (cables.length === 0) warnings.push(`No camera runs to ${closet.name} yet. Send cameras here from their card, or with plot device set --closet.`);
   const runs = new Map<string, number>();
   for (const cable of cables) runs.set(cable.code, (runs.get(cable.code) ?? 0) + 1);
-  return { closet, wall, rack: null, ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })), warnings };
+  const gear: ClosetGear = { closet, wall, rack: null, ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })), warnings };
+  const full = enclosureOverfull(gear);
+  if (full) warnings.push(enclosureOverfullText(full));
+  return gear;
 }
 
 /** The part a switch slot prints after his change (`gear set ... --model`), else Plot's. */
@@ -150,7 +157,7 @@ function pickedPart(host: WallFieldHost, closetKey: string, slot: string, plot: 
  */
 function outdoorBoxes(host: WallFieldHost, closet: Closet, cables: readonly { device: Device; code: string }[], switches: readonly Device[], base: string): GearItem[] {
   const short = closet.name.split(" (")[0];
-  const out: GearItem[] = [item(NEMA_BOX, "enclosure", `ENC-${short}`)];
+  const out: GearItem[] = [];
   const typed = switches[0]?.fields?.model?.trim();
   // Untyped, the switch is Plot's pick for these cameras: the 802.3bt NetWay5BTQ or the PoE+ NetWaySP8WP (hardened-switch.ts).
   const pick = { ...defaultHardenedSwitch(host, cables.map((cable) => cable.device)), size: { h: 0, w: 0, d: 0 } };
@@ -184,7 +191,9 @@ function outdoorBoxes(host: WallFieldHost, closet: Closet, cables: readonly { de
   const watts = cables.reduce((sum, cable) => sum + portWatts(host, cable.device), 0);
   const supplies = suppliesFor(watts);
   for (let k = 0; k < supplies; k += 1) out.push(item(POE360, k === 0 ? "supply" : `supply:${k + 1}`, k === 0 ? `PS-${short}` : `PS-${short}-${k + 1}`));
-  return out;
+  // The box that holds these boards, with the switches he added himself (his `gear set` on the box still wins).
+  const added = addedBoxes(closetEdits(host as OverrideHost, closet.key)).map(({ eq }) => eq.partNumber);
+  return [item(nemaBox([...out.map((g) => g.partNumber), ...added]), "enclosure", `ENC-${short}`), ...out];
 }
 
 /**

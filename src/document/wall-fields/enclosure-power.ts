@@ -39,10 +39,16 @@ export const POE360: Equipment = {
 };
 const POE360_W = 360;
 
-/** EDC's 1500 VA UPS in the enclosure, as the Carteret calculator buys it (two LENSUPS1500a). */
+/**
+ * EDC's 1500 VA UPS for the enclosure, as the Carteret calculator buys it (two LENSUPS1500a). It stands indoors and
+ * feeds the box: a 1500 VA tower is 17.28 in deep and rated for indoors (enclosure-fit.ts), and it fits no NEMA box Plot
+ * picks (Red Bank Marine Park, blind test 5 job 01, bug 1: it was drawn and bought "in the Enclosure", a WP3).
+ */
+export const ENCLOSURE_UPS_WORDS = "1500 VA UPS, indoors, feeds the Enclosure";
+
 export function enclosureUps(): Equipment {
   const { amps: _amps, ...ups } = GEAR.UPSE!;
-  return { ...ups, label: "UPS", description: "1500 VA UPS, in the Enclosure", partNumber: CAMERA_SHELF_UPS_PART, size: { h: 0, w: 0, d: 0 } };
+  return { ...ups, label: "UPS", description: ENCLOSURE_UPS_WORDS, partNumber: CAMERA_SHELF_UPS_PART, size: { h: 0, w: 0, d: 0 } };
 }
 
 /** Supplies for a port budget: one POE360 a 360 W, at least one. */

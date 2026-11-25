@@ -232,6 +232,9 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   NETWAYSP8WP: { id: "NETWAYSP8WP", kind: "networkSwitch", label: "PoE Switch", maker: "Altronix", description: "Outdoor 8-Port Hardened PoE+ Switch, 2 SFP, NEMA 4/4X", partNumber: "NETWAYSP8WP", size: { h: 13.31, w: 11.31, d: 5.59 }, amps: 2.5 },
   NETWAY5BTQ: { id: "NETWAY5BTQ", kind: "networkSwitch", label: "PoE Switch", maker: "Altronix", description: "5-Port Managed Hardened 802.3bt 4PPoE Switch Board", partNumber: "ALT-NETWAY5BTQ", size: { h: 5.63, w: 4, d: 0.75 } },
   WP3: { id: "WP3", kind: "outdoorEnclosure", label: "NEMA 4", maker: "Altronix", description: "NEMA 4/IP 66 Rated Power Supply/Battery Outdoor Enclosure, 13.3\"H x 11.3\"W x 5.6\"D", partNumber: "ALT-WP3", size: { h: 13.3, w: 11.3, d: 5.6 } },
+  // Altronix's larger NEMA 4 box (DS_WP5, read 2026-11-25): 19.31 H x 17.32 W x 9.58 D in, the WP3's backplane and board
+  // list, up to four 12 V/12 Ah batteries. Plot picks it when an outdoor enclosure's boards don't fit a WP3 (enclosure-fit.ts).
+  WP5: { id: "WP5", kind: "outdoorEnclosure", label: "NEMA 4", maker: "Altronix", description: "NEMA 4/IP 66 Rated Power Supply/Battery Outdoor Enclosure, 19.31\"H x 17.32\"W x 9.58\"D", partNumber: "ALT-WP5", size: { h: 19.31, w: 17.32, d: 9.58 } },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };

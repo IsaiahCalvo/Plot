@@ -99,9 +99,15 @@ function portRow(out: Prim[], sw: GearItem, surges: readonly GearItem[], x0: num
  * One box: its outline, its switches (each with its PoE ports), the other boxes stacked under them (`extra`: supplies,
  * UPS units), its surge row and ground bar. Wide enough for the longest port row or surge row.
  */
+/** A box's width: room for its longest port row or surge row. */
+function boxWidth(sws: readonly GearItem[], surges: readonly GearItem[]): number {
+  const slots = Math.max(surges.length, ...sws.map((sw) => slotCount(sw, [])));
+  return Math.max(BOX_W, 0.5 + slots * (SP_W + 0.06));
+}
+
 function box(out: Prim[], x: number, y: number, title: string, sub: string, sws: readonly GearItem[], extra: readonly GearItem[], surges: readonly GearItem[], keyOf: KeyOf, frame: GearItem | null): number {
   const slots = Math.max(surges.length, ...sws.map((sw) => slotCount(sw, [])));
-  const w = Math.max(BOX_W, 0.5 + slots * (SP_W + 0.06));
+  const w = boxWidth(sws, surges);
   // Taller when more switches, supplies and UPS units stack in it than the usual one switch and one supply.
   const BOX_H = boxHeight(sws.length, extra.length);
   out.push({ t: "rect", x, y, w, h: BOX_H, sw: WEIGHT.frame, tag: "enclosure" });
@@ -156,6 +162,24 @@ function boxHeight(switches: number, extras: number): number {
   return Math.max(BOX_H, 0.55 + Math.max(1, switches) * (SW_H + 0.15) + extras * 0.55 + SP_H + 0.6);
 }
 
+/** Kinds the box draws in their own places; the rest stack under the supplies. */
+const DRAWN_KINDS: ReadonlySet<string> = new Set(["outdoorEnclosure", "networkSwitch", "surge", "dcSupply", "ups"]);
+
+/**
+ * The enclosure's UPS units, beside the box and outside it: a 1500 VA tower stands indoors and feeds the box
+ * (enclosure-fit.ts; Red Bank bug 1 drew it inside a WP3 it can't fit).
+ */
+function upsBeside(out: Prim[], ups: readonly GearItem[], x: number, y: number, keyOf: KeyOf): void {
+  ups.forEach((g, n) => {
+    const top = y + n * 0.8;
+    out.push({ t: "rect", x, y: top, w: 1.9, h: 0.55, sw: WEIGHT.box, tag: "ups" });
+    out.push(words(x + 0.1, top + pt(12), `${g.tag}: UPS`, TEXT.body, { bold: true }));
+    out.push(words(x + 0.1, top + pt(23), "Indoors, feeds the box", TEXT.body));
+    if (n === 0) key(out, g, keyOf, x - pt(5), top - pt(4));
+    out.push({ t: "line", x1: x - 0.6, y1: top + 0.28, x2: x, y2: top + 0.28, w: WEIGHT.box, dash: [4, 2], tag: "power" });
+  });
+}
+
 export function enclosurePrims(gear: ClosetGear, keyOf: KeyOf): Prim[] {
   const out: Prim[] = [];
   const pole = gear.closet.enclosure === "pole";
@@ -184,8 +208,12 @@ export function enclosurePrims(gear: ClosetGear, keyOf: KeyOf): Prim[] {
     });
   } else {
     const ups = gear.wall.filter((g) => g.kind === "ups");
-    // Each switch with its ports, then its supplies and UPS units under them (enclosure-gear.ts).
-    const h = box(out, x, y, frame?.tag ?? "Enclosure", "NEMA 4X, on the outside wall", switches, [...supplies, ...ups], surges, keyOf, frame);
+    // Every other box in it (an ISP router he added, an injector) is drawn too: the Key numbers each one (Red Bank Marine
+    // Park, blind test 5 job 01, bug 2: G02's Key listed the ISP router as item 4 and the box left it out).
+    const others = gear.wall.filter((g) => !DRAWN_KINDS.has(g.kind));
+    // Each switch with its ports, then its supplies and the other boxes under them (enclosure-gear.ts).
+    const h = box(out, x, y, frame?.tag ?? "Enclosure", "NEMA 4X, on the outside wall", switches, [...supplies, ...others], surges, keyOf, frame);
+    upsBeside(out, ups, x + boxWidth(switches, surges) + 0.6, y + 0.55, keyOf);
     y += h + 2.2;
   }
   out.push(words(x, y - 0.25, "120 VAC by the electrician. Not to scale.", TEXT.body, { italic: true }));

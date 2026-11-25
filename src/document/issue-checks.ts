@@ -17,6 +17,7 @@ import { isInSet, setSheets, drawingNumber, viewportBoxInches, type PlotLike, ty
 import { wallFieldPlan } from "./wall-fields/columns.ts";
 import { unnamedNvr, unnamedNvrText } from "./wall-fields/gear.ts";
 import { poeShortsIn, poeShortText, type PoeShort } from "./wall-fields/poe-ratings.ts";
+import { enclosureOverfull, enclosureOverfullText, type EnclosureOverfull } from "./wall-fields/enclosure-fit.ts";
 import { recorderShortfall, recorderShortfallText } from "./recorder-storage.ts";
 import { wallClosetKeysOnSheet, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
@@ -178,6 +179,8 @@ export type SetWarning =
   | { readonly kind: "nvrNoModel"; readonly closet: string; readonly tag: string }
   /** A switch, surge protector or injector whose port gives less power than its camera needs (poe-ratings.ts). */
   | { readonly kind: "poeShort"; readonly short: PoeShort }
+  /** An outdoor enclosure whose boards don't fit its NEMA box (enclosure-fit.ts; Red Bank Marine Park bug 1). */
+  | { readonly kind: "enclosureFull"; readonly item: EnclosureOverfull }
   /** The cameras record more than EDC's recorders hold (blind test 2, job 04 bug 2; recorder-storage.ts). */
   | { readonly kind: "nvrTooSmall"; readonly text: string }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number; readonly existing?: true }
@@ -354,7 +357,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host), ...backbonesNoLength(host), ...fiberNotPlenum(host));
-  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...poeShorts(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
+  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...poeShorts(host), ...enclosuresFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -442,6 +445,15 @@ function poeShorts(host: Host): SetWarning[] {
   if (!host.sections || !host.stencil) return [];
   const wall = host as unknown as Parameters<typeof wallFieldPlan>[0];
   return wallFieldPlan(wall).gear.flatMap((gear) => poeShortsIn(wall, gear).map((short) => ({ kind: "poeShort" as const, short })));
+}
+
+/** Outdoor enclosures whose boards don't fit their NEMA box: a 1500 VA UPS and two boards in one WP3 (Red Bank, bug 1). */
+function enclosuresFull(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  return wallFieldPlan(host as unknown as Parameters<typeof wallFieldPlan>[0]).gear.flatMap((gear) => {
+    const item = enclosureOverfull(gear);
+    return item ? [{ kind: "enclosureFull" as const, item }] : [];
+  });
 }
 
 /** EDC's recorders with no model yet: the closet's own gear warning, which never reached the Issue box. */
@@ -965,6 +977,8 @@ export function setWarningText(warning: SetWarning): string {
       return unnamedNvrText(warning.tag, warning.closet);
     case "poeShort":
       return poeShortText(warning.short);
+    case "enclosureFull":
+      return enclosureOverfullText(warning.item);
     case "nvrTooSmall":
       return warning.text;
     case "copperBackbone":

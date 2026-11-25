@@ -66,6 +66,25 @@ function switchPortsOf(document: PlotDocument, closetId: string): { switchPorts?
   return ports ? { switchPorts: `${used} of ${ports} used on ${switches.length} switch${switches.length === 1 ? "" : "es"}` } : {};
 }
 
+/** The words for each `closet wall --switches` choice, as a switch's maker prints. */
+const SWITCH_MAKER_WORDS: Readonly<Record<string, RegExp>> = { aruba: /aruba/i, meraki: /meraki/i, eagleeye: /eagle\s*eye/i };
+
+/**
+ * Who makes the closet's switches, as its pages print them: the `--switches` choice when they print that maker, "owner's"
+ * when they print as the owner's with no maker, else the makers printed, like "Altronix" in an outdoor enclosure.
+ * It said "aruba" for every closet whose switch prints as the owner's (Bellmawr, blind test 1 job 02, round 11).
+ */
+function switchesPrinted(document: PlotDocument, closetId: string, choice: string): string {
+  const g = wallFieldPlan(document as never).gear.find((one) => one.closet.key === closetId);
+  const switches = g ? [...g.wall, ...(g.rack?.items ?? [])].filter((item) => item.kind === "networkSwitch") : [];
+  if (!switches.length) return choice;
+  const makers = [...new Set(switches.map((item) => item.maker.trim()).filter(Boolean))];
+  if (makers.length === 0) return switches.every((item) => item.byOthers) ? "owner's" : "no maker";
+  const words = SWITCH_MAKER_WORDS[choice];
+  if (words && makers.every((maker) => words.test(maker))) return choice;
+  return makers.join(", ");
+}
+
 export function closetList(document: PlotDocument) {
   const plan = closetPlanOf(document);
   const homed = new Map<string, number>();
@@ -89,7 +108,7 @@ export function closetList(document: PlotDocument) {
       rack: closetChoiceOf(document, closet.id)?.rack ?? "auto",
       network: closetNetworkBy(document, closet.id),
       place: closet.verify ? "unknown" : closet.assumed ? "assumed" : "known",
-      switches: closetChoiceOf(document, closet.id)?.switchMaker ?? "aruba",
+      switches: switchesPrinted(document, closet.id, closetChoiceOf(document, closet.id)?.switchMaker ?? "aruba"),
       ...switchPortsOf(document, closet.id),
       ...(backboneText(document, closet.id) ? { backbone: backboneText(document, closet.id) } : {}),
       // Which of the four he set by hand; the rest are Plot's (plot override list shows them too).
@@ -180,7 +199,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet add",
     usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"] [--verify on] [--place assumed|unknown] [--wall new|existing] [--backbone none|existing|new]',
-    summary: "Add a closet. --kind pole or outdoor makes it a pole or outdoor enclosure: Section G draws the enclosure with its switch, surge protectors and power, and the Enclosure Schedule lists it. An outdoor enclosure is an Altronix WP3 NEMA 4 box with as many hardened switches as its drops need until you name the model: the NetWaySP8WP (eight PoE+ ports), or the NetWay5BTQ (four 802.3bt ports) when a camera there needs 802.3bt, such as a multisensor; one Altronix POE360 supply for each 360 W of port budget, and past four drops a 1500 VA UPS for each 10 A it draws. A pole camera whose detail draws its surge protector at the pole buys it there, not in the enclosure. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building. --backbone none adds no backbone (a closet that is already there, on a job that pulls no uplink); --backbone existing draws the owner's cable, Existing (By Others), and buys none. With no --backbone Plot picks by the closet's wall: an existing wall (--wall existing, or later with closet wall) is already on the owner's network, so its backbone is Existing (By Others); a new wall gets the new cable above. The reply says which rule picked it.",
+    summary: "Add a closet. --kind pole or outdoor makes it a pole or outdoor enclosure: Section G draws the enclosure with its switch, surge protectors and power, and the Enclosure Schedule lists it. An outdoor enclosure is an Altronix NEMA 4 box, a WP3, or a WP5 when its boards don't fit a WP3, with as many hardened switches as its drops need until you name the model: the NetWaySP8WP (eight PoE+ ports), or the NetWay5BTQ (four 802.3bt ports) when a camera there needs 802.3bt, such as a multisensor; one Altronix POE360 supply for each 360 W of port budget, and past four drops a 1500 VA UPS for each 10 A it draws, which stands indoors and feeds the box. A pole camera whose detail draws its surge protector at the pole buys it there, not in the enclosure. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building. --backbone none adds no backbone (a closet that is already there, on a job that pulls no uplink); --backbone existing draws the owner's cable, Existing (By Others), and buys none. With no --backbone Plot picks by the closet's wall: an existing wall (--wall existing, or later with closet wall) is already on the owner's network, so its backbone is Existing (By Others); a new wall gets the new cable above. The reply says which rule picked it.",
     run: (ctx, args) => {
       const patch = closetPatch(args);
       // --backbone none: the sources show no uplink (an existing closet on an upgrade job). existing: the owner's
