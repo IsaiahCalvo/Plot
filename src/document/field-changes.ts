@@ -7,6 +7,8 @@ import { locationOf } from "./set-schedules/table.ts";
 import { defaultHeads, type Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
+import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
+import { shownSpot, walkPageKey } from "./walk-page.ts";
 
 /**
  * Field changes back from Survey (KAL-619, suite spec: "Plot owns each device's Tag and spot. Field changes come back
@@ -15,7 +17,8 @@ import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
  * it into suggestions and changes nothing until the designer accepts one.
  *
  * Plain rules only (SUITE-RULES): a Device is matched by its shared id, never by a guess. A page is matched by Plot's
- * own id for it (`source.nativeId` when Plot made the page), else its drawing number (`pageId`, B01). A new Device the
+ * own id for it (`source.nativeId` when Plot made the page), a Walkthru page by the Sheet a walk import made from it
+ * (`Sheet.suitePage`), else its drawing number (`pageId`, B01). A new Device the
  * field found takes the Block whose name is exactly its Category Type.
  */
 
@@ -82,7 +85,19 @@ function suitePageKeys(page: InPage): string[] {
   return keys;
 }
 
-function sheetOfPage(sheets: readonly Sheet[], page: InPage): Sheet | undefined {
+/** A file Walkthru itself wrote (a walk read back): its pages and spots are Walkthru's, as on import. */
+const fromWalkthru = (sourceApp: string | undefined): boolean => sourceApp === "walkthru";
+
+/**
+ * The Sheet a page of the file is. In a file Walkthru wrote (GitHub #534), a page is only the Sheet an import made
+ * from it (`Sheet.suitePage`); Walkthru's P01 is never read as a Plot drawing number. Otherwise: Plot's own Sheet id,
+ * else the drawing number (B01), else a Sheet whose `suitePage` names the page (a Survey send-back of a walk, #619).
+ */
+function sheetOfPage(sheets: readonly Sheet[], page: InPage, sourceApp: string | undefined): Sheet | undefined {
+  if (fromWalkthru(sourceApp)) {
+    const key = walkPageKey(page);
+    return key ? sheets.find((sheet) => sheet.suitePage === key) : undefined;
+  }
   const native = page.source?.app === "plot" ? page.source.nativeId : undefined;
   const direct = sheets.find((sheet) => sheet.id === native) ?? sheets.find((sheet) => drawingNumber(sheet.id) === page.pageId);
   if (direct) return direct;
@@ -92,6 +107,35 @@ function sheetOfPage(sheets: readonly Sheet[], page: InPage): Sheet | undefined 
   return sheets.find((sheet) => Boolean(sheet.suitePage && keys.includes(sheet.suitePage)));
 }
 
+type ToPlan = (at: Fraction) => { xIn: number; yIn: number };
+/** The Sheet a page is; `toPlan` reads a spot of the file there, `toPage` puts a plan spot back in the file's frame. */
+type OnSheet = { readonly sheet: Sheet; readonly toPlan: ToPlan; readonly toPage: (at: { xIn: number; yIn: number }) => Fraction; readonly widthPt: number; readonly heightPt: number };
+
+/**
+ * The Sheet a page is, and how a spot on it reads as plan inches there. A Plot or Survey spot is a fraction of the
+ * exported page. In a file Walkthru wrote, a spot is a fraction of its plan page, upright, so it reads through the
+ * plan the import placed and the page's turn, exactly as the import put the Device there.
+ */
+function onSheet(sheets: readonly Sheet[], page: InPage, sourceApp: string | undefined, turns: ReadonlyMap<string, number>): OnSheet | undefined {
+  const sheet = sheetOfPage(sheets, page, sourceApp);
+  if (!sheet) return undefined;
+  const widthPt = Number(page.widthPt) || 0;
+  const heightPt = Number(page.heightPt) || 0;
+  if (!fromWalkthru(sourceApp)) {
+    const vp = sheetViewports(sheet)[0]!;
+    return { sheet, widthPt, heightPt, toPlan: (at) => planAt(sheet, page, at), toPage: (at) => pageFraction(planToPaper(vp, at), widthPt, heightPt) };
+  }
+  const plan = sheet.viewport.underlay;
+  if (!plan) return undefined;
+  const turn = turns.get(clean(page.pageId)) ?? 0;
+  return {
+    sheet, widthPt, heightPt,
+    toPlan: (at) => { const spot = shownSpot(at, turn); return underlayToViewport({ u: spot.x, v: spot.y }, plan.placement); },
+    // Back from the plan to the upright page: turning the other way undoes the page's turn.
+    toPage: (at) => { const uv = viewportToUnderlay(at, plan.placement); return shownSpot({ x: uv.u, y: uv.v }, (360 - turn) % 360); },
+  };
+}
+
 /** A spot on a page as plan inches on its Sheet's main view. */
 function planAt(sheet: Sheet, page: InPage, at: Fraction): { xIn: number; yIn: number } {
   const paper = paperFromFraction(at, page.widthPt ?? 0, page.heightPt ?? 0);
@@ -99,8 +143,8 @@ function planAt(sheet: Sheet, page: InPage, at: Fraction): { xIn: number; yIn: n
 }
 
 /** A red line as a Plot Shape on the Field marks Layer, in its Sheet's plan inches. Null for one Plot can't draw. */
-export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: string): Shape | null {
-  const pts = (mark.points ?? []).filter(isFraction).map((p) => planAt(sheet, page, p));
+export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: string, toPlan: ToPlan = (p) => planAt(sheet, page, p)): Shape | null {
+  const pts = (mark.points ?? []).filter(isFraction).map(toPlan);
   const color = /^#?[0-9a-f]{6}$/i.test(clean(mark.color)) ? `#${clean(mark.color).replace("#", "")}` : FIELD_RED;
   const stroke = { weightIn: 0.02, dash: [], color };
   const base = { id, layerId: LAYER_FIELD_MARKS, stroke };
@@ -184,7 +228,6 @@ export function blockForItem(document: PlotDocument, item: InItem): Block | unde
   return category && inCategory.length === 1 ? inCategory[0] : undefined;
 }
 
-/** What the field changed, as numbered suggestions. Nothing is written. */
 /**
  * The one line that sums up a read of the field file. "The job already matches" only when nothing was left out:
  * a file whose every item sits on a page this job does not have is not a match (tester report Plot #547).
@@ -198,7 +241,11 @@ export function fieldSummaryLine(suggestions: number, notes: readonly string[]):
     : `Nothing here can go into this job. ${notes.length === 1 ? "The item below is" : `The ${notes.length} items below are`} left out.`;
 }
 
-export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage): { suggestions: FieldSuggestion[]; notes: string[] } {
+/**
+ * What the field changed, as numbered suggestions. Nothing is written. `turns` is each Walkthru page's /Rotate by
+ * page id (walkPageTurns), so a walk's spots read as its import placed them; a page left out is 0.
+ */
+export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage, turns: ReadonlyMap<string, number> = new Map()): { suggestions: FieldSuggestion[]; notes: string[] } {
   const sheets = allSheets(document);
   const pages = new Map((pkg.pages ?? []).map((page) => [clean(page.pageId), page]));
   const bySuite = new Map(document.devices.map((device) => [deviceSuiteId(device), device]));
@@ -207,17 +254,18 @@ export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage): { s
   const push = (s: Unnumbered) => out.push({ ...s, n: out.length + 1 } as FieldSuggestion);
   for (const item of pkg.items ?? []) {
     const page = pages.get(clean(item.pageId));
-    const sheet = page ? sheetOfPage(sheets, page) : undefined;
+    const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
+    const sheet = where?.sheet;
     const device = item.suiteId ? bySuite.get(item.suiteId) : undefined;
     const newTag = clean(item.tag);
     if (!device) {
       if (!sheet || !page || !isFraction(item.position)) { notes.push(`${newTag || "A Device"} is on no page of this job, so it is left out.`); continue; }
       const typeName = clean(item.library?.typeName);
       const block = blockForItem(document, item);
-      push({ kind: "new", sheetId: sheet.id, at: planAt(sheet, page, item.position), blockId: block?.id ?? null, newTag, ...(clean(item.suiteId) ? { suiteId: clean(item.suiteId) } : {}), tag: newTag, sheet: drawingNumber(sheet.id), words: block ? `Add ${newTag || "a Device"} (${block.name}) the field found on ${drawingNumber(sheet.id)}` : `The field found ${newTag || "a Device"} (${[clean(item.library?.categoryName), typeName].filter(Boolean).join(", ") || "no Category"}) on ${drawingNumber(sheet.id)}. No Block in this job matches it, so add it by hand` });
+      push({ kind: "new", sheetId: sheet.id, at: where!.toPlan(item.position), blockId: block?.id ?? null, newTag, ...(clean(item.suiteId) ? { suiteId: clean(item.suiteId) } : {}), tag: newTag, sheet: drawingNumber(sheet.id), words: block ? `Add ${newTag || "a Device"} (${block.name}) the field found on ${drawingNumber(sheet.id)}` : `The field found ${newTag || "a Device"} (${[clean(item.library?.categoryName), typeName].filter(Boolean).join(", ") || "no Category"}) on ${drawingNumber(sheet.id)}. No Block in this job matches it, so add it by hand` });
       continue;
     }
-    moveOf(device, sheet, page, item, push);
+    moveOf(device, where, item, push);
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     const newLocation = clean(item.location);
     const was = clean(locationOf(device, document as never));
@@ -227,11 +275,12 @@ export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage): { s
     const mark = raw as KvjobMarkup;
     if (mark?.kind !== "markup") continue;
     const page = pages.get(clean(mark.pageId));
-    const sheet = page ? sheetOfPage(sheets, page) : undefined;
+    const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
+    const sheet = where?.sheet;
     // Its id comes from the mark itself, so a red line already accepted is not suggested again.
     const id = `field-mark-${markKey(mark)}`;
     if (sheet?.shapes.some((one) => one.id === id)) continue;
-    const shape = sheet && page ? markupShape(sheet, page, mark, id) : null;
+    const shape = where && page ? markupShape(where.sheet, page, mark, id, where.toPlan) : null;
     if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${clean(mark.pageId) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
     const who = clean(mark.author);
     push({ kind: "redline", sheetId: sheet.id, shape, sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${clean(mark.text) ? ` "${clean(mark.text)}"` : ""}${who ? ` by ${who}` : ""}` });
@@ -247,19 +296,19 @@ function markKey(mark: KvjobMarkup): string {
   return h.toString(36);
 }
 
-function moveOf(device: Device, sheet: Sheet | undefined, page: InPage | undefined, item: InItem, push: (s: Unnumbered) => void): void {
+function moveOf(device: Device, where: OnSheet | undefined, item: InItem, push: (s: Unnumbered) => void): void {
   const at = device.placement;
-  if (at.kind !== "placed" || !sheet || !page || !isFraction(item.position)) return;
+  if (at.kind !== "placed" || !where || !isFraction(item.position)) return;
+  const sheet = where.sheet;
   if (sheet.id !== at.sheetId) return;
   const vp = sheetViewports(sheet)[0]!;
-  const to = planAt(sheet, page, item.position);
+  const to = where.toPlan(item.position);
   const a = planToPaper(vp, { xIn: at.xIn, yIn: at.yIn });
   const b = planToPaper(vp, to);
   const paperIn = Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn);
-  const widthPt = Number(page.widthPt) || 0;
-  const heightPt = Number(page.heightPt) || 0;
+  const { widthPt, heightPt } = where;
   if (widthPt > 0 && heightPt > 0) {
-    const from = pageFraction(a, widthPt, heightPt);
+    const from = where.toPage({ xIn: at.xIn, yIn: at.yIn });
     const movedPt = Math.hypot((item.position.x - from.x) * widthPt, (item.position.y - from.y) * heightPt);
     if (movedPt <= SAME_SPOT_PT) return;
   } else if (paperIn <= SAME_SPOT_FALLBACK_IN) {

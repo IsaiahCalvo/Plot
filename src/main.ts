@@ -114,6 +114,7 @@ import {
 } from "./document/model.ts";
 import { kvjobZip } from "./document/kvjob.ts";
 import { acceptActions, fieldSuggestions, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
+import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
@@ -4828,9 +4829,12 @@ async function importFieldChanges(): Promise<void> {
   const file = await pickJobFile();
   if (!file || !state.document) return;
   try {
-    const pkg = readFieldPackage(new Uint8Array(await file.arrayBuffer()));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const pkg = readFieldPackage(bytes);
+    const turns = await walkPageTurns(bytes);
     const rooms = await roomsForBlankLocations(state.document).catch(() => []);
-    const { suggestions, notes } = fieldSuggestions(withRoomsFilled(state.document, rooms), pkg);
+    if (!state.document) return;
+    const { suggestions, notes } = fieldSuggestions(withRoomsFilled(state.document, rooms), pkg, turns);
     const source = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "walkthru" ? "Walkthru" : pkg.sourceApp === "plot" ? "Plot" : file.name;
     openFieldReview({ suggestions, notes, source, onAccept: (picked) => void acceptFieldChanges(picked) });
   } catch (error) {
