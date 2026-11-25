@@ -2019,6 +2019,8 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
 .sc-card[aria-pressed="true"] {
   border-color: var(--accent-soft);
   background: var(--accent-wash);
+  /* The open Schedule's card does nothing more on a click, so it loses the hand (tester C#21). */
+  cursor: default;
 }
 
 /* Schedules with nothing in them yet sit under the ones in use, one short line each. */
