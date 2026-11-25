@@ -8,6 +8,7 @@ import { onDemandCableTypes } from "../src/document/cable-types.ts";
 import { endOfSale, endOfSaleText } from "../src/document/end-of-sale.ts";
 import { estimateOverText, fartherCable, reachCable, type EstimateOver } from "../src/document/max-run.ts";
 import { findGear } from "../src/document/wall-fields/catalog.ts";
+import { setWarningText } from "../src/document/issue-checks.ts";
 import { BUILTIN_VERKADA_CAMERAS } from "../src/document/typicals-builtin-cameras.ts";
 import { typicalCode } from "../src/document/typicals.ts";
 
@@ -114,6 +115,12 @@ describe("item 5: extended-reach cable on a long run inside a building (job 03 g
     expect(reachCable(host as never, "A7", 360)).toBeNull();
     expect(fartherCable(host as never, "A7", 360)).toBe("A8");
     expect(estimateOverText(over("A9"))).toBe("C-01-08 (C-1-08) on B01 is about 360 ft by Plot's estimate. CAT 6 stops at 295 ft. Draw its route to measure it, send C-1-08 to a nearer closet, give it extended-reach CAT 6 (A9), which goes 656 ft, or select it and set Extender to PoE extender midway.");
+  });
+
+  it("offers A9 on a measured route too, and keeps the old words when no A9 fits", () => {
+    const run = { deviceId: "d", tag: "C-1-08", sheetId: "B1", pathwayId: "p", code: "A1", cableWords: "CAT 6", lengthFt: 360, maxFt: 295, overFt: 65, ethernet: true as const };
+    expect(setWarningText({ kind: "runTooLong", sheetId: "B1", number: "B01", over: { ...run, reach: "A9" } } as never)).toBe("C-1-08 on B01 runs 360 ft. CAT 6 stops at 295 ft, so it is 65 ft over. Move the closet end, or give it extended-reach CAT 6 (A9), which goes 656 ft: select C-1-08 and set its cable to A9. Or put a PoE extender midway: select C-1-08 and set Extender (under Typical and cable) to PoE extender midway; the BOM buys a TRENDnet TPE-P521ES.");
+    expect(setWarningText({ kind: "runTooLong", sheetId: "B1", number: "B01", over: run } as never)).toBe("C-1-08 on B01 runs 360 ft. CAT 6 stops at 295 ft, so it is 65 ft over. Move the closet end, or put a PoE extender midway: select C-1-08 and set Extender (under Typical and cable) to PoE extender midway; the BOM buys a TRENDnet TPE-P521ES.");
   });
 
   it("brings A9 into the job when a camera is set to it", async () => {
