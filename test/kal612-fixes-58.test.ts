@@ -142,3 +142,64 @@ describe("bugs 1 and 2: an intercom whose wiring releases nothing", () => {
     expect(buysSecurityRelay(back as never, back.devices.find((one) => one.name === "IC-1-01")!)).toBe(true);
   });
 });
+
+describe("gap 4: labor for a strike pair and a front door's intercom", () => {
+  it("counts each second leaf with a strike as EDC's door row, and as a door in set-up and project management", () => {
+    const est = laborEstimate(doc("Pick"));
+    const line = (rate: string) => est.lines.filter((one) => one.rate === rate).reduce((sum, one) => sum + one.qty, 0);
+    // Three pairs: six door rows of a rim strike, a new install and new wiring (EDC's Norwood calculator, Door Types 1 to 3).
+    expect(line("ac.lock.rim")).toBe(6);
+    expect(line("ac.door.new")).toBe(6);
+    expect(line("ac.wire.new")).toBe(6);
+    expect(line("ac.reader.new")).toBe(3);
+    expect(line("ac.pm.verkada")).toBe(6);
+    expect(line("ac.setup.verkada.door")).toBe(6);
+  });
+
+  it("counts a reader door and the intercom joined to it as one reader, of the intercom type", async () => {
+    await ok("job", "new", "Joined", "--name", "Joined");
+    await ok("device", "add", "Joined", "--block", "ACP", "--sheet", "B01", "--at", "10,10", "--model", "AC43");
+    await ok("device", "add", "Joined", "--block", "CR", "--sheet", "B01", "--at", "2,2", "--door", "Front", "--typical", "library:A6");
+    await ok("device", "add", "Joined", "--block", "IC", "--sheet", "B01", "--at", "3,2", "--door", "Front", "--typical", "library:A9");
+    const est = laborEstimate(doc("Joined"));
+    const qty = (rate: string) => est.lines.filter((one) => one.rate === rate).reduce((sum, one) => sum + one.qty, 0);
+    expect([qty("ac.reader.new"), qty("ac.type.intercom"), qty("ac.type.reader")]).toEqual([1, 1, 0]);
+  });
+});
+
+describe("bug 4: --typical none says Issue will stop", () => {
+  it("names the Device and the way to pick a Typical", async () => {
+    await ok("job", "new", "Bare", "--name", "Bare");
+    const out = await ok("device", "add", "Bare", "--block", "IC", "--sheet", "B01", "--at", "2,2", "--typical", "none");
+    expect(out.noTypical).toMatch(/^IC-1-01 has no Typical, so Issue stops on it/);
+    expect(out.noTypical).toContain("plot device set <job> IC-1-01 --typical <code>");
+    const plain = await ok("device", "add", "Bare", "--block", "IC", "--sheet", "B01", "--at", "4,2");
+    expect(plain.noTypical).toBeUndefined();
+  });
+});
+
+describe("gap 5: a free-air job's door details draw no conduit", () => {
+  it("prints the free-air callout when a plan note says no conduit, and the Typical's conduit otherwise", async () => {
+    const callouts = (job: string) => {
+      const d = doc(job);
+      const sheets = d.sections.flatMap((s) => s.sheets);
+      return sheets.flatMap((sheet) => typicalsOnDetailSheet(d as never, sheet)).filter((t) => t.kind === "door").map((t) => (typicalWiring(t)!.context as { conduit?: string }).conduit);
+    };
+    expect(callouts("Pick").every((words) => /Conduit/.test(words ?? "") && !/Free Air/.test(words ?? ""))).toBe(true);
+    await ok("sheet", "notes", "Pick", "B01", "--add", "Run cable free-air above the corridor drop ceiling and inside the walls. No conduit.");
+    const after = callouts("Pick");
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((words) => words === "Cable, Free Air (No Conduit)")).toBe(true);
+  });
+});
+
+describe("bug 3: plot check on library A32", () => {
+  it("finds a spot for the removable mullion", async () => {
+    await ok("job", "new", "Mullion", "--name", "Mullion");
+    await ok("device", "add", "Mullion", "--block", "CR", "--sheet", "B01", "--at", "2,2", "--typical", "library:A32");
+    const check = await ok("check", "Mullion");
+    const a32 = check.results.find((r: any) => r.typical === "A32");
+    expect(a32.drawing.conflicts).toEqual([]);
+    expect(check.pass).toBe(true);
+  });
+});

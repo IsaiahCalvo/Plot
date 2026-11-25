@@ -927,3 +927,27 @@ one export (`plot labor`), easy to change or drop.
 | Hours for a gateway supply | EDC's calculators have no supply row; East Rockaway prices its four AL600s inside the closet row (C25, 1.75 h a closet) | 1.75 h a supply at the head-end rate |
 | When a gateway is far down its chain with no nearer closet known | EDC East Rockaway: about 1,500 ft for 15 runs, about 100 ft a run | A hint past 500 ft (five runs), naming the farthest gateway of each panel |
 | The existing `gateway place` note names East Rockaway ("five AC12s in five closets") and Hillsdale | App words must name no customer (round 3 summary, item 2) | Left: kal612-fixes-50.test.ts pins both texts word for word |
+
+## Settled 2026-11-25 (KAL-612 fixes 58, blind test 4 job 02: Norwood modular building doors and intercom)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A pair of doors with crash bars and a removable mullion, on a Verkada reader | **Added: library A44.** A 24 VDC HES 9500-630 on the mullion for each leaf, both on one output of a 24 V Altronix AL600ULACMCB in the closet, triggered by the door relay set dry (None); crash bars kept, no EPT; one ADI 0E-RXD a door on the controller's 12 V AUX, on all the time; a recessed contact a leaf in series | EDC Norwood design REV A 11-13-2026 notes 2 to 5 and 7, scope In Scope 1 to 4, calculator (6 x 9500-630, 3 x 0E-RXD, 1 x AL600ULACMCB). HES strike catalog AADSS1058482 (250 mA at 24 VDC); ADI 0E-RXD manual; Altronix ACM series guide (SW1 OFF for 24 VDC, IN and GND trigger) |
+| The same pair on a TD53 that is the door's own controller | **Added: library A45** (A9's wiring: contacts in series on IN 1, REX on IN 2, relay 1 to the supply's trigger) | Norwood note 1 ("use TD53 as the front controller/intercom; connect contacts to IN1 and REX to IN2"), note 5, scope In Scope 2 and 3. TD53 install guide p.20 |
+| Which lock supply model a panel buys | **Changed: AL600ULACMCB (24 V, Class 2 outputs) when every new lock on its outputs is set for 24 VDC** (A44, A45); AL600ULACM otherwise, as before | Norwood calculator; Avon, Adelphi and East Rockaway calculators sell AL600ULACMCB |
+| Which Typical a Verkada door dropped with no `--typical` takes when its words say a pair with crash bars | **Changed: A44 for a reader, A45 for an intercom** (`--leaves 2` or "pair", "double door" with "crash bar", "panic", "exit device"); A6 and A9 otherwise | Norwood, all three entrances |
+| A security relay for an intercom whose wiring releases nothing | **Fixed: none bought**; I01 says the intercom unlocks the door through the controller in Command | The relay replaces the intercom's relay 1 on a release pair (ACC-IOX-RELAY guide p.7, p.10); with no release pair it has nothing to do |
+| Labor for a pair with a strike on each leaf | **Added: each second leaf is a door row**: new install, the door's side, the strike, new wiring and its distance, and a door in set-up and project management | Norwood Labor Calculator, Door Type 3 (3 x RIM Surface Strike, 1 + 0.5 + 2 h door, 2 + 0.5 h wiring), 6 doors at B45 ($1,050) and B46 ($240) |
+| A reader door and an intercom joined by its Door field, labor | **Changed: one reader, type INTERCOM** (was two readers) | Norwood Door Type 1: Reader Status NEW 1.25 h, Reader Type INTERCOM 2 h, one door |
+| A door detail's conduit callout on a job whose plan notes say free air or no conduit | **Changed: "Cable, Free Air (No Conduit)"** | Norwood note 6 and scope Pathway Options ("free-air ... no conduit") |
+
+### Owner's calls (fixes 58)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| REX on a crash-bar pair: the bars' RX switches through EPT-2s, or one motion REX a door | Meadowbrook ES (hub job 167) and OCVTS Jackson (168): HES 9500 with the exit device's RX, no motion REX; Norwood: one 0E-RXD a door, no transfers ("mullion power transfer only if needed") | Both kept: A32 and A33 for the RX switch, A44 and A45 for the motion REX. A dropped crash-bar pair takes A44 or A45 |
+| One strike a pair or one a leaf | Meadowbrook: "an HES 9500" a door (A32, active leaf only); Norwood: two a mullion, both leaves released together | A44 and A45 buy two; A32 keeps one |
+| A CAT 6 run hour for a TD53 that is its own controller | Norwood counts it ("Cat6 Runs for Controllers: 2", the TD53 and the AC43); Beaufort's two intercom calculators count 0 for their TD53 doors | Kept: no run hour for a Verkada intercom (two calculators against one) |
+| The wiring distance band | Norwood calls every opening "Normal <100FT" on a 100 ft cable allowance; Plot's routes on the scaled plan run 128 and 105 ft (138 and 115 ft with slack) | Kept: the band follows the measured run |
+| A security relay on a TD53 strike pair | Berje, Hardyston, OLSS, Union Catholic and Beaufort buy one ACC-IOX-RELAY a Verkada intercom door; Norwood's calculator buys none | Kept: one a door (five jobs against one) |
+| Batteries for the lock supply | Norwood's calculator buys none for its AL600ULACMCB | Kept: Plot's standby batteries, as before |
