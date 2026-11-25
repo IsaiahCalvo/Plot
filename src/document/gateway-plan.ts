@@ -8,6 +8,8 @@ import { planScaleOf } from "./pathways.ts";
 import { deviceCoverage, isWirelessLock } from "./range-resolve.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { typicalCode } from "./typicals.ts";
+import type { Typical } from "./typicals.ts";
+import type { PanelFamily } from "./panel-layout/catalog.ts";
 import { inSeparateStructure } from "./outdoor-gap.ts";
 import { sitesSeparate } from "./site-split.ts";
 import { deviceSite } from "./closet-homes.ts";
@@ -33,6 +35,8 @@ export type PlannedGateway = {
   readonly model: string;
   readonly typical: string;
   readonly locks: readonly string[];
+  /** The locks' Device ids, in the same order. */
+  readonly lockIds: readonly string[];
   /** For a gateway out in a separate building (a modular, a detached building): where it hangs, so it reads on that side. */
   readonly location?: string;
   /** The nearest closet shown on its plan, and the panel there that serves it: blank when the plan shows none. */
@@ -50,12 +54,28 @@ const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" :
  * that Typical draws: a job on M18 places Verkada ACCX-HUB-PIMs, not "Schlage PIM400-485" (blind test set 4 job 01,
  * gap 6: the dry run named the Schlage part while it placed M18).
  */
-function gatewayTypical(doc: PlotDocument, product: GatewayProduct): { code: string; product: GatewayProduct } {
-  const used = doc.devices.map((device) => deviceTypical(doc as never, device)).find((typical) => typical && isGatewaySpec(typical.wiring) && gatewayProductOf(typical.wiring)?.line === product.line);
-  const own = used ?? doc.typicals.find((typical) => isGatewaySpec(typical.wiring) && gatewayProductOf(typical.wiring)?.line === product.line);
-  if (!own) return { code: `library:${product.type}`, product };
+function gatewayTypical(doc: PlotDocument, product: GatewayProduct, family: PanelFamily | null = null): { code: string; product: GatewayProduct; passed?: string } {
+  const lineOf = (typical: Typical | null | undefined) => (typical && isGatewaySpec(typical.wiring) ? gatewayProductOf(typical.wiring) : null);
+  const used = doc.devices.map((device) => deviceTypical(doc as never, device)).find((typical) => lineOf(typical)?.line === product.line);
+  const same = doc.typicals.find((typical) => lineOf(typical)?.model === product.model);
+  const other = doc.typicals.find((typical) => lineOf(typical)?.line === product.line);
+  // On Verkada panels a job Typical of the Schlage hub that no gateway uses yet (the old guide's `--typical M4`) gives
+  // way to Verkada's own hub, as EDC buys it; a placed gateway's Typical still wins (blind test set 5 job 02, gap 1).
+  const passed = !used && !same && other && family === "verkada" && lineOf(other)?.model !== product.model ? typicalCode(other) : undefined;
+  const own = used ?? same ?? (passed ? undefined : other);
+  if (!own) return { code: `library:${product.type}`, product, ...(passed ? { passed } : {}) };
   const drawn = gatewayProductOf(own.wiring);
   return { code: typicalCode(own), product: drawn?.locks && drawn.reachFt ? drawn : product };
+}
+
+/** The panels' maker when every panel in the job is one kind (Verkada), else null. */
+export function accessFamilyOf(doc: PlotDocument): PanelFamily | null {
+  try {
+    const families = new Set(panelJob(doc as never).builds.map((build) => build.family));
+    return families.size === 1 ? [...families][0]! : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -115,30 +135,81 @@ function spotFor(members: readonly Spot[], seed: { x: number; y: number }, reach
   return far(members, central) < far(members, atDoor) ? central : atDoor;
 }
 
-/** Groups of locks, each inside one gateway's reach of a spot by its doors and no bigger than its lock count. */
-function groups(spots: Spot[], reachIn: number, most: number): { center: { x: number; y: number }; members: Spot[] }[] {
+/**
+ * Groups of locks, each inside one gateway's reach of a spot by its doors and no bigger than its lock count. Of the
+ * locks whose group would be the biggest, the outermost goes first, so the last group is made of middle locks near
+ * each other, not two stragglers from opposite ends of the floor: blind test set 5 job 02 grouped room 209's lock with
+ * room 211's, and their middle sat over the roof (gap 2).
+ */
+function groups(spots: Spot[], reachIn: number, most: number, inside: (at: { x: number; y: number }) => boolean): { center: { x: number; y: number }; members: Spot[] }[] {
   const out: { center: { x: number; y: number }; members: Spot[] }[] = [];
+  const order = new Map(spots.map((spot, at) => [spot, at] as const));
   let left = [...spots];
   while (left.length > 0) {
     let best: Spot[] = [];
     let seed = left[0]!;
+    let seedSum = -1;
+    const sum = (c: Spot) => left.reduce((total, other) => total + Math.hypot(c.x - other.x, c.y - other.y), 0);
     for (const c of left) {
       const near = left.filter((s) => Math.hypot(s.x - c.x, s.y - c.y) <= reachIn).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)).slice(0, most);
-      if (near.length > best.length) {
+      const outer = sum(c);
+      if (near.length > best.length || (near.length === best.length && outer > seedSum + 1e-9)) {
         best = near;
         seed = c;
+        seedSum = outer;
       }
     }
-    out.push({ center: spotFor(best, seed, reachIn), members: best });
+    const center = spotFor(best, seed, reachIn);
+    // A spot off the doors stays inside the floor: never over a roof or a courtyard past the building's edge.
+    const door = nearDoors(best);
+    out.push({ center: inside(center) ? center : { x: door.x, y: door.y }, members: best });
     left = left.filter((s) => !best.includes(s));
   }
-  return out;
+  const first = (group: { members: Spot[] }) => Math.min(...group.members.map((m) => order.get(m) ?? 0));
+  return out.sort((x, y) => first(x) - first(y));
+}
+
+/**
+ * Inside the floor: within the outline of the Sheet's placed Devices (their convex hull), give or take a foot. A spot on
+ * a door is always inside; this guards the spots Plot works out between doors, which sit on a run between two of them.
+ */
+function insideFloor(points: readonly { x: number; y: number }[], marginIn: number): (at: { x: number; y: number }) => boolean {
+  const hull = convexHull(points);
+  if (hull.length < 3) return () => true;
+  return (at) => {
+    for (let i = 0; i < hull.length; i += 1) {
+      const a = hull[i]!;
+      const b = hull[(i + 1) % hull.length]!;
+      const cross = (b.x - a.x) * (at.y - a.y) - (b.y - a.y) * (at.x - a.x);
+      // Counterclockwise hull in y-down Sheet inches: an inside point is on the same side of every edge.
+      if (cross / (Math.hypot(b.x - a.x, b.y - a.y) || 1) < marginIn) return false;
+    }
+    return true;
+  };
+}
+
+function convexHull(points: readonly { x: number; y: number }[]): { x: number; y: number }[] {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (sorted.length < 3) return sorted;
+  const turn = (o: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const half = (list: { x: number; y: number }[]) => {
+    const out: { x: number; y: number }[] = [];
+    for (const p of list) {
+      while (out.length >= 2 && turn(out[out.length - 2]!, out[out.length - 1]!, p) <= 0) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(sorted), ...half([...sorted].reverse())];
 }
 
 export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { readonly most?: number } = {}): GatewayPlan {
   const placed: PlannedGateway[] = [];
   const notes: string[] = [];
   const sheets = onlySheet ? [onlySheet] : allSheets(doc);
+  const family = accessFamilyOf(doc);
+  const passedNoted = new Set<string>();
   for (const sheet of sheets) {
     const here = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
     const locks = here.filter((device) => isWirelessLock(doc as never, device) && !isStandaloneLock(deviceTypical(doc as never, device)?.wiring));
@@ -160,7 +231,7 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
     for (const lock of locks) {
       if (lock.placement.kind !== "placed") continue;
       const line = lockLineOf(deviceTypical(doc as never, lock)?.wiring);
-      const product = gatewayForLine(line);
+      const product = gatewayForLine(line, family);
       if (!product?.locks || !product.reachFt) {
         notes.push(`${lock.name}: Plot does not know which gateway its lock talks to. Place one by hand.`);
         continue;
@@ -173,21 +244,30 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
       const key = `${product.model}|${remote}`;
       byLine.set(key, { product, spots: [...(byLine.get(key)?.spots ?? []), { device: lock, x, y }] });
     }
+    const inside = insideFloor(here.flatMap((device) => (device.placement.kind === "placed" ? [{ x: device.placement.xIn, y: device.placement.yIn }] : [])), -perFt);
     for (const { product: line, spots } of byLine.values()) {
-      const { code: typical, product } = gatewayTypical(doc, line);
+      const { code: typical, product, passed } = gatewayTypical(doc, line, family);
+      if (passed && !passedNoted.has(passed)) {
+        passedNoted.add(passed);
+        notes.push(`The panels are Verkada, so Plot places Verkada's own hub, the ${product.name} (${product.type}), not your ${passed}. To keep ${passed}, set it on the new hubs: plot device set <job> <hub tags> --typical ${passed}.`);
+      }
       const most = opts.most && opts.most > 0 ? Math.min(opts.most, product.locks!) : product.locks!;
-      for (const group of groups(spots, product.reachFt! * perFt, most)) {
-        // A PIM whose closet reaches all its locks hangs in that closet beside the panel, on a short local link with no
-        // cable run: EDC's Murrayville PIM-2 sits "in the IDF next to the AC12" (SOW Rev B 4.2: "short local interconnect
-        // only (no counted cable run)"). A short-reach ENGAGE gateway stays by its doors (East Rockaway scope).
-        const closet = line.line === "ad" && !group.members.some((m) => inSeparateStructure(m.device)) ? closetReaching(doc, sheet, group.members, product.reachFt! * perFt) : null;
+      const list = groups(spots, product.reachFt! * perFt, most, inside);
+      // A PIM whose closet reaches all its locks hangs in that closet beside the panel, on a short local link with no
+      // cable run: EDC's Murrayville PIM-2 sits "in the IDF next to the AC12" (SOW Rev B 4.2: "short local interconnect
+      // only (no counted cable run)"). A short-reach ENGAGE gateway stays by its doors (East Rockaway scope). One hub a
+      // closet: EDC hangs the rest in the corridor ceiling by their locks (South River ES design p.1 and p.2; blind test
+      // set 5 job 02, gap 2: Plot stacked nine PIMs in two closets, locks up to 150 ft away through classroom walls).
+      const closets = line.line === "ad" ? closetPicks(doc, sheet, list.map((group) => (group.members.some((m) => inSeparateStructure(m.device)) ? [] : group.members)), product.reachFt! * perFt) : [];
+      for (const [index, group] of list.entries()) {
+        const closet = closets[index] ?? null;
         if (closet) group.center = { x: closet.x, y: closet.y };
         const at = { xIn: round(group.center.x), yIn: round(group.center.y - 0.3) };
         const home = servedFrom(doc, sheet, at);
         // A gateway hung at a door out in a separate building says so, so a second run counts it on that side.
         const door = group.members.find((m) => Math.hypot(m.x - group.center.x, m.y - group.center.y) < 0.01 && inSeparateStructure(m.device));
         const location = closet ? closet.name : door ? `By ${deviceField(door.device, "location").trim() || door.device.name}` : undefined;
-        placed.push({ sheet: drawingNumber(sheet.id), sheetId: sheet.id, at, model: product.name, typical, locks: group.members.map((m) => m.device.name), ...(location ? { location } : {}), ...home });
+        placed.push({ sheet: drawingNumber(sheet.id), sheetId: sheet.id, at, model: product.name, typical, locks: group.members.map((m) => m.device.name), lockIds: group.members.map((m) => m.device.id), ...(location ? { location } : {}), ...home });
         // At the maker's most, a door added later has no room (gap 2: one B02 PIM took 16 locks).
         if (group.members.length >= product.locks! && !opts.most) notes.push(`${drawingNumber(sheet.id)} ${at.xIn},${at.yIn}: this ${product.model} takes ${group.members.length} locks, the most it serves (${product.source}), with no room for a door added later. EDC loads about 4 a PIM (Hillsdale GGW: 71 wireless doors on 19 PIM400s). Run again with --locks 8 to split it.`);
       }
@@ -197,11 +277,21 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
   return { placed, notes, panels: panelRoom(doc, placed) };
 }
 
-/** The closet on this plan nearest these locks, when it is inside the gateway's reach of every one of them. */
-function closetReaching(doc: PlotDocument, sheet: Sheet, members: readonly Spot[], reachIn: number): { name: string; x: number; y: number } | null {
-  const far = (c: { x: number; y: number }) => Math.max(...members.map((m) => Math.hypot(m.x - c.x, m.y - c.y)));
-  const best = closetsOn(doc, sheet).sort((a, b) => far(a) - far(b))[0];
-  return best && far(best) <= reachIn ? best : null;
+/**
+ * For each group, the closet on this plan it hangs in, or none: a closet within reach of every lock of the group, at
+ * most one group a closet, the group whose farthest lock is nearest taking it.
+ */
+function closetPicks(doc: PlotDocument, sheet: Sheet, list: readonly (readonly Spot[])[], reachIn: number): ({ name: string; x: number; y: number } | null)[] {
+  const picks: ({ name: string; x: number; y: number } | null)[] = list.map(() => null);
+  const far = (members: readonly Spot[], c: { x: number; y: number }) => Math.max(...members.map((m) => Math.hypot(m.x - c.x, m.y - c.y)));
+  const pairs = closetsOn(doc, sheet).flatMap((closet) => list.flatMap((members, index) => (members.length && far(members, closet) <= reachIn ? [{ closet, index, d: far(members, closet) }] : [])));
+  const taken = new Set<string>();
+  for (const pair of pairs.sort((a, b) => a.d - b.d)) {
+    if (taken.has(pair.closet.name) || picks[pair.index]) continue;
+    taken.add(pair.closet.name);
+    picks[pair.index] = pair.closet;
+  }
+  return picks;
 }
 
 /** The job's closets shown on a plan, with where. */
