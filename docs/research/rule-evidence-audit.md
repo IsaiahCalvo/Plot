@@ -927,3 +927,25 @@ one export (`plot labor`), easy to change or drop.
 | Hours for a gateway supply | EDC's calculators have no supply row; East Rockaway prices its four AL600s inside the closet row (C25, 1.75 h a closet) | 1.75 h a supply at the head-end rate |
 | When a gateway is far down its chain with no nearer closet known | EDC East Rockaway: about 1,500 ft for 15 runs, about 100 ft a run | A hint past 500 ft (five runs), naming the farthest gateway of each panel |
 | The existing `gateway place` note names East Rockaway ("five AC12s in five closets") and Hillsdale | App words must name no customer (round 3 summary, item 2) | Left: kal612-fixes-50.test.ts pins both texts word for word |
+
+## Settled 2026-11-25 (KAL-612 fixes 61, blind test set 4 job 04: Brigantine paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Zones with one number in two buildings | **Changed: two buildings that each hold a PA or AMP keep their zones apart; a speaker joins its own building's zone of that number, or the one building whose amplifiers list it** | Brigantine bug 1: Zone 4 of the middle and the elementary school made one row, and closet amps put both on one closet. EDC's design gives each school its own amplifiers and zones (nyquist_Brigantine_MS+ES.pdf pp1-2) |
+| Closets with one name on two sites in closet amps | **Changed: "MDF, Bethany Campus" and "MDF, Orange Campus" are two closets; the lines name a repeated tag with its building** | Amity, rechecked: closet amps sized both schools' MDFs as one and printed `device set Amity AMP-1-02` twice |
+| A zone an amplifier lists with no speakers drawn | **Changed: the Zone column keeps its number; on a job that keeps existing paging, or for a zone named for the existing speakers, closet amps keeps it on its amplifier at 0 W, takes no new zone onto that amplifier and keeps its model** | Brigantine bug 5 (it keeps its exterior horns); Amity's "existing speakers" zones. Plot can't count watts on existing wiring, so it can't know what is left on that amplifier. On an all-new job a bare listing is a zone still to draw or left over, as kal612-fixes-52 pins |
+| ATS signboards and their integrator | **Changed: the first ATS in a building takes X8 (integrator and sign); each one added after takes X15 (the sign alone, 120 VAC cord); job check names a second X8** | American Time PS03188: one EverAlert Integrator drives every display over Wi-Fi; Brigantine bug 2: 13 signs on X8 bought 13 integrators and 2,920 ft of 18/2 |
+| Two Nyquist controllers in two buildings of one site | **Added: a hint, never a fault** | EDC's Brigantine design: one controller and I/O box in the elementary school, only 2 amplifiers and a pre-amp in the middle school (pp1-2); Hawthorne's YMC and Pavilion share one controller (set 3 job 04). Schools on their own sites each keep one (Amity; Linwood gap 112; New Hanover gap 107), so the hint asks only about one site |
+| Digital wireless clock and network repeater | **Added: Z9 (Sapling SBL-31S-404-1R, 120 VAC feed behind it) and Z10 (Sapling SMA 1000 Network Repeater, CAT6 and a 120 VAC cord); a new DW takes Z9, a new RPT whose Model says network or that runs a CAT6 takes Z10** | Sapling SBL 3000 spec V4.9 (14.13 x 7.56 x 4.38 in, 45 mA at 115 VAC); Sapling Network Repeater spec V3.1 (85-264 VAC, RJ45 LAN, 11 x 8 x 1.7 in); SMA 1000 Network Repeater manual V5.1 (wall mount, indoors) |
+| A TDR between two LENS heads | **Changed: owed only when the job adds or changes one of them; two existing heads are the owner's systems as they stand** | Brigantine bug 4; lens-design.md item 6 (the TDR is for controllers EDC links) |
+| A wire guard in a room off the gym | **Changed: "Gym Office", "Gym Storage" and the like owe none; the gym and the locker room still do** | Brigantine bug 5; clock-design.md (guards for the rooms that see ball play) |
+
+### Owner's calls (fixes 61)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Labor for an ATS sign, its integrator, a wireless clock and a clock repeater | The LENS tool's signboard row (LENSSIGN2) carries no install; there is no EDC clock calculator; the tool's per-item wall install (LENSINSTALL1) and assembly install (LENSINSTALL4) are its nearest rows | $250 a sign, clock or repeater; $100 an integrator (labor-rates.md) |
+| One integrator per building or per site | Brigantine has an existing LENS head in each building, so two systems; a campus on one LENS head would share one integrator | One per building, as LENS systems are counted (lens-roles.ts) |
+| The network repeater's part number | Sapling's spec sheet gives no plain ordering code | The key names "SMA 1000 Network Repeater" with no part number |
+| Where X8's network and alert runs are measured | They still measure to the first sign's spot, not to the integrator beside the LENS cabinet | Left as it was |

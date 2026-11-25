@@ -21,7 +21,7 @@ const BY_PREFIX: Readonly<Record<string, ClockRole>> = {
   CW: "cw", CWG: "cwg", "CW-2": "cw2", CWD: "cw2", CP: "cp", "CP-2": "cp2", CPD: "cp2", CL: "cl", DW: "dw", MC: "mc", RPT: "rpt", CB: "cb",
 };
 
-const BY_CODE: Readonly<Record<string, ClockRole>> = { Z1: "mc", Z2: "cw", Z3: "cwg", Z4: "cw2", Z5: "cp", Z6: "rpt", Z7: "cl" };
+const BY_CODE: Readonly<Record<string, ClockRole>> = { Z1: "mc", Z2: "cw", Z3: "cwg", Z4: "cw2", Z5: "cp", Z6: "rpt", Z7: "cl", Z9: "dw", Z10: "rpt" };
 
 export function clockRole(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): ClockRole | null {
   return BY_BLOCK[device.blockId] ?? BY_PREFIX[seriesPrefix(host, device).toUpperCase()] ?? BY_CODE[typicalCodeOf(host, device)] ?? null;
@@ -48,6 +48,8 @@ export function clockProduct(device: Device, role: ClockRole): SystemProduct | u
   const model = deviceField(device, "model");
   const known = [...SYSTEM_PRODUCTS.values()].find((p) => p.system === "clock" && model && model.toUpperCase().includes(p.model.toUpperCase()));
   if (known) return known;
+  // A repeater on the LAN (Type Z10, or a Model that says so) is Sapling's network repeater, not the radio one.
+  if (role === "rpt" && /\bnetwork\b/i.test(model)) return SYSTEM_PRODUCTS.get("nrpt");
   const id: Record<ClockRole, string> = { cw: "sal16", cwg: "sal16", cw2: "sal12", cp: "sap12", cp2: "sap12", cl: "sam12", dw: "sbl3100", mc: "sma3000", rpt: "rpt", cb: "scb" };
   return SYSTEM_PRODUCTS.get(id[role]);
 }

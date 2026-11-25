@@ -207,7 +207,7 @@ export function closetLabelIn(closet: Closet, all: readonly NamedCloset[]): stri
   return hasTwin(closet, all) ? closetFullLabel(closet) : closetLabel(closet);
 }
 
-type NamedCloset = { readonly id: string; readonly name: string; readonly building?: string };
+export type NamedCloset = { readonly id: string; readonly name: string; readonly building?: string };
 
 /** Another building has a closet of this name, so the name alone could mean either (bughunt 15). */
 export function hasTwin(closet: NamedCloset, all: readonly NamedCloset[]): boolean {

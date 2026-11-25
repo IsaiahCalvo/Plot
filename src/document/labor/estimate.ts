@@ -28,7 +28,7 @@ import { inOwnersRack } from "../systems/paging-owner-gear.ts";
 import { preampRuns } from "../systems/paging-preamp-runs.ts";
 import { lensDevices } from "../systems/lens-roles.ts";
 import { clockDevices, isWireless } from "../systems/clock-roles.ts";
-import { ATS_SIGN_ID } from "../systems/lens-sign-typicals.ts";
+import { ATS_INTEGRATOR_ID } from "../systems/lens-sign-typicals.ts";
 import { typicalOfDevice } from "../systems/host.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
@@ -695,8 +695,8 @@ function schoolSystemsLabor(ctx: Ctx): void {
     if (role !== "ats" || !isWork(device) || ctx.handled.has(device.id)) continue;
     ctx.handled.add(device.id);
     t.add("lens.sign", 1, ctx.tag(device));
-    // X15 is a sign on the system's integrator; X8 (or a job's own copy of it) holds the integrator too.
-    if (typicalOfDevice(doc as never, device)?.library?.id !== ATS_SIGN_ID) t.add("lens.integrator", 1, ctx.tag(device));
+    // X8 (or a job's own copy of it) holds the integrator too; X15, or a sign on no Typical, is the sign alone.
+    if (typicalOfDevice(doc as never, device)?.library?.id === ATS_INTEGRATOR_ID) t.add("lens.integrator", 1, ctx.tag(device));
   }
   for (const { device, role } of clockDevices(doc as never)) {
     if (!(isWireless(role) || role === "rpt") || !isWork(device) || ctx.handled.has(device.id)) continue;

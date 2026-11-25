@@ -1,6 +1,6 @@
 import { drawingNumber } from "../document/sheet.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
-import { closetPlanOf } from "../document/closets.ts";
+import { closetNameIn, closetPlanOf } from "../document/closets.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetNetworkBy } from "../document/closet-network.ts";
 import { deviceBuilding, deviceHome, type HomeHost } from "../document/closet-homes.ts";
@@ -409,7 +409,7 @@ export const CLOSET_COMMANDS: Command[] = [
     summary: "Size the Nyquist amplifiers in each closet, read only: each 70 V or 25 V zone that homes there with its watts and the channel that feeds it now, the amplifiers there now, and the NQ-A G2 amplifiers the zones take by Bogen's rule (at 70 V a zone takes one bridged channel, at 25 V one single channel, and a channel carries 80% of its watts at most). A zone sits in the closet most of its speakers home to. commands lists the device set and device add lines that make the closet match; run them yourself. IP speakers and classroom stations ride no amplifier and are left out. With --per-area, it follows EDC's area layout instead: the same packing, and each closet's first amplifier is at least an NQ-A4120-G2.",
     run: (ctx, args) => read(ctx, args, (doc) => {
       const ref = args.positional[1];
-      const only = ref === undefined ? undefined : findClosetRef(doc, ref).name;
+      const only = ref === undefined ? undefined : closetNameIn(findClosetRef(doc, ref), doc.closets ?? []);
       const perArea = args.flags.has("per-area");
       const closets = closetAmps(doc as never, args.positional[0]!, only, perArea);
       if (closets.length === 0) throw new ArgsError(ref === undefined ? "No closet has a 70 V or 25 V paging zone. Give speakers a --zone first." : `No 70 V or 25 V paging zone homes to ${ref}.`);

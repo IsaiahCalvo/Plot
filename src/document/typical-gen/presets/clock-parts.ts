@@ -78,3 +78,25 @@ export function wiredClock(id: string, remote = false): PartSpec {
     within: remote ? undefined : "BOX",
   };
 }
+
+/**
+ * Sapling SBL 3100 wireless digital clock, 4 in red digits, 115 VAC: 14.13 x 7.56 x 4.38 in surface mount, 45 mA at
+ * 115 VAC (Sapling SBL 3000 spec V4.9). It has no battery model, so it needs a 120 VAC feed (clock-design.md 2).
+ */
+export const DIGITAL_CLOCK: PartSpec = {
+  id: "CLK", kind: "other", label: "Wireless Digital Clock", nameLines: ["Wireless Digital Clock, 4 in", "(Sapling SBL, 120 VAC)"],
+  keyText: "Sapling, Wireless Digital Clock, 4 in Red, 4 Digits, 120 VAC, SBL-31S-404-1R", productId: "Sapling SBL-31S-404-1R",
+  size: { w: 14.13, h: 7.56, d: 4.38 }, mount: { heightIn: 96, ref: "floor" }, slot: "wall", face: "both", dimension: true, terminals: [CORD],
+};
+
+/**
+ * Sapling SMA 1000 Network Repeater: takes the time from the master over the LAN and sends it on 900 MHz in a building
+ * the master's radio cannot reach (Sapling Network Repeater spec V3.1: 85-264 VAC, RJ45 LAN input, 11 x 8 x 1.7 in, 7 in
+ * antenna; SMA 1000 Network Repeater manual V5.1: wall mount, indoors only). Sapling's sheet gives no plain ordering
+ * code, so the key names the product, not a part number.
+ */
+export const NETWORK_REPEATER: PartSpec = {
+  id: "RPT", kind: "other", label: "Network Repeater", nameLines: ["Network Repeater, 900 MHz", "(Sapling SMA 1000)"],
+  keyText: "Sapling, SMA 1000 Network Repeater, Wall Mount, 900 MHz, LAN Input", productId: "Sapling SMA 1000 Network Repeater",
+  size: { w: 11, h: 8, d: 1.7 }, mount: { heightIn: 100, ref: "floor" }, slot: "wall", face: "both", dimension: true, terminals: [RJ45, CORD],
+};
