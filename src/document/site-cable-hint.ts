@@ -48,5 +48,5 @@ const ft = (feet: number): string => `${Math.round(feet).toLocaleString("en-US")
 export function siteCableHint(host: SetScheduleHost): string | null {
   const mix = siteCableMix(host);
   if (!mix) return null;
-  return `The site runs ${ft(mix.outdoorFt)} of ${mix.outdoor} and ${ft(mix.fartherFt)} of ${mix.farther}, so the parts list buys ${mix.now} boxes of 1000 ft. One cable on every run buys ${mix.one}. On Hillsdale, EDC ran one direct-burial cable to every pole. To do the same: plot device set <job> ${mix.tags.join(" ")} --cable ${mix.farther}.`;
+  return `The site runs ${ft(mix.outdoorFt)} of ${mix.outdoor} and ${ft(mix.fartherFt)} of ${mix.farther}, so the parts list buys ${mix.now} boxes of 1000 ft. One cable on every run buys ${mix.one}. A site job often runs one direct-burial cable to every pole. To do the same: plot device set <job> ${mix.tags.join(" ")} --cable ${mix.farther}.`;
 }

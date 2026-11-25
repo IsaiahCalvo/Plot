@@ -9,7 +9,7 @@ import { read, write, type Command } from "./command-types.ts";
 import { findClosetRef } from "./refs.ts";
 
 /**
- * `plot paging group|colors|music`: the paging plan past the wired zones (paging-plan.ts), as EDC's Hawthorne proposal
+ * `plot paging group|colors|outdoor|music`: the paging plan past the wired zones (paging-plan.ts), as EDC's Hawthorne proposal
  * sets it up (blind test set 3, job 04): combined zones and a page-all per building, zone colors on the plans, and a
  * Bluetooth music input.
  */
@@ -91,7 +91,32 @@ export const PAGING_COMMANDS: Command[] = [
       const word = (args.positional[1] ?? "on").trim().toLowerCase();
       if (!["on", "off"].includes(word)) throw new ArgsError(`Say on or off, not "${word}".`);
       const on = word === "on";
-      return write(ctx, args, (doc) => [setPagingPlanAction({ ...(planOf(doc).groups ? { groups: planOf(doc).groups } : {}), ...(on ? { zoneColors: true as const } : {}) })], on ? "Show zone colors" : "Hide zone colors");
+      // The rest of the plan (groups, high rooms, outdoor horn counts) stays as it is.
+      return write(ctx, args, (doc) => [setPagingPlanAction({ ...planOf(doc), zoneColors: on ? true : undefined })], on ? "Show zone colors" : "Hide zone colors");
+    },
+  },
+  {
+    name: "paging outdoor",
+    usage: 'plot paging outdoor <job> [--building "Bethany Campus"] [--horns 0 | --clear]',
+    summary: "Record how many outdoor horns a building gets, from the paging survey or the sale's PA diagram: 0 when the owner wants none. job check's outside horn hint then follows the count: quiet at 0, and with a count it asks only while fewer horns hang outside. With no --building the count holds for every building. --clear takes the count off. With no --horns, lists the counts.",
+    run: (ctx, args) => {
+      const building = (flag(args, "building") ?? "").trim();
+      if (building === "true") throw new ArgsError('Give --building a name, like --building "Main Building", or leave it out for every building.');
+      const horns = flag(args, "horns");
+      const clear = bool(args, "clear");
+      const list = (plan: PagingPlan) => Object.entries(plan.outdoorHorns ?? {}).map(([name, count]) => ({ building: name || "every building", horns: count }));
+      if (horns === undefined && !clear) return read(ctx, args, (doc) => ({ outdoorHorns: list(planOf(doc)) }));
+      if (horns !== undefined && clear) throw new ArgsError("Give --horns or --clear, not both.");
+      if (horns !== undefined && !/^\d{1,3}$/.test(horns.trim())) throw new ArgsError(`--horns takes a whole number, like 0 or 6. "${horns}" is not one.`);
+      const result = write(ctx, args, (doc) => {
+        const plan = planOf(doc);
+        const known = [...new Set(doc.sections.flatMap((section) => section.sheets).map((sheet) => (sheet.building ?? "").trim()).filter(Boolean))];
+        if (building && known.length && !known.some((name) => name.toLowerCase() === building.toLowerCase())) throw new ArgsError(`No Sheet is in a building named "${building}". The buildings: ${known.join(", ")}.`);
+        const others = Object.entries(plan.outdoorHorns ?? {}).filter(([name]) => name.trim().toLowerCase() !== building.toLowerCase());
+        const outdoorHorns = Object.fromEntries(clear ? others : [...others, [building, Number(horns)]]);
+        return [setPagingPlanAction({ ...plan, outdoorHorns })];
+      }, clear ? "Clear outdoor horn count" : "Outdoor horn count");
+      return { ...result, outdoorHorns: list(read(ctx, args, planOf)) };
     },
   },
   {

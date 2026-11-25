@@ -857,3 +857,23 @@ one export (`plot labor`), easy to change or drop.
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | How many locks `gateway place` loads on a PIM400 | Schlage data sheet 104447: up to 16. EDC loads far fewer: Hillsdale GGW 71 wireless doors on 19 PIM400s (about 4), South Amboy 11 on 4 | Still 16 (a test from fixes 46 pins 16 + 2 for 18 locks), with a note on a PIM at 16 and `--locks 8` to split. Owner: say if the default should be 8 |
+
+## Settled 2026-11-25 (KAL-612 fixes 54, blind test 3 job 04 round 3: Hawthorne paging; set 1 job 04 Amity)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Speakers `paging room` asks for in a room | **Changed: one ceiling speaker per 900 sq ft, rounded, one at least; a corridor (20 ft wide or less and 2.5 times as long) keeps Bogen's one per 20 ft** | OWNCS PA-S01 (Rev G): every classroom, lab and office of 74 to 650 sq ft takes one. Hawthorne zone diagram pp1 to 4: classrooms and labs of 700 to 1,300 sq ft take one, Y201 (1,475) and Y301 (1,608) two, the Loft (3,321) four. NWR7 Elements list: one per office. Bogen's 400 sq ft asked 98 drop-ins at Hawthorne to EDC's 74; with 900 sq ft the round 3 rooms ask 80 (64 + 16), 108% |
+| A high room with no ceiling grid | **Added: `paging room --high` (or `--name X --high`/`--low` later); it takes one speaker at least, and the rooms hint names the flag for a short room of 3,000 sq ft or more** | Hawthorne's Pavilion Main Area (5,000 sq ft, open side walls) has no ceiling speaker; EDC pages it with 6 horns round the outside (diagram p5). The Loft (3,321 sq ft) has a ceiling and takes 4, so size alone can't tell |
+| Room names on the issued set | **Changed: 10 pt on Arch D (4.6 pt on 11x17), line spacing with it** | set-check MIN_TEXT_PT 4.5 pt on 11x17 (LANL CSM200 212.1D); 8 pt printed 3.67 pt and failed job check (Hawthorne round 3 bug 1) |
+| Zone colors | **Changed: a different color for every zone: 24 plain colors (the NQ-C4000-B3's 24 zones), then dark and light shades, then mixed colors** | Hawthorne round 3 bug 5: zone 11 repeated zone 1's blue. Bogen 750-00031E: B3 24 zones, NQ-C4000PZK adds 3 each |
+| The outside horn hint and a recorded count | **Added: `paging outdoor <job> [--building X] --horns N`; the hint follows it (quiet at 0, asks only while fewer hang outside)** | Amity's PA System Diagram (an input) says "0 - Outdoor Speakers" on each campus, and EDC's survey says the same (PAGING reports p2); the hint fired on Bethany (set 1 round 8 regress.md) |
+| Hint words | **Changed: the outside horn and coverage hints, and the multisensor, site cable, `closet backup`, `panel door`, `pathway size` and `device import` words, name no customer or job** | Plot is sold to any contractor; the outside horn hint quoted Hawthorne's answer key and the coverage hint Simon & Schuster's |
+
+### Owner's calls (fixes 54)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Corridor spacing | Bogen: two ceiling heights, 20 ft at 10 ft (pinned by a fixes 51 test). EDC hangs hall speakers farther apart: Hawthorne about 26 ft (17 in 451 ft of corridor), OWNCS about 30 ft (PA-S01 hall tags SP-3-20 to 22, SP-4-22 to 24, 222 to 244 pt apart at about 7.5 pt a foot) | Bogen's 20 ft kept; at 25 ft Hawthorne's round 3 would ask 75 |
+| Big common rooms | OWNCS hangs more than one per 900 sq ft in its library (897 sq ft: 4), lobby (637: 3), kitchen (368: 2) and cafeteria (1,800: 6); Hawthorne hangs one in its 1,275 sq ft Media Center | One per 900 sq ft; the hint asks fewer there, never more. Bogen's chart stays in `speakersForRoom` |
+| A horn at every outside door | Hawthorne hangs most of its 14 horns by exterior doors (diagram pp1, 2, 5); Fort Lee hangs one SPT15A at Entrance 2 only (clickup-rebuilds gap 15); Kent Place hangs 23 round the outside | No door rule: the hint still clears once two sides have a horn (a fixes 52 test pins it), or follows a recorded count |
+| Customer names left in app words | Tests pin "On Ringwood, EDC kept ..." (retrofit hint, fixes 36), "Hillsdale GGW" and "East Rockaway: five AC12s" (gateway notes, fixes 50); `closet amps` prints "as Eastern Regional HS hangs one" (AMP_AREA_RULE, fixes 55's lane); calculator names in labor rows name jobs (labor/rates.ts); product `source` lines cite jobs | Left as they are, for the owner: changing them breaks those tests. "EDC" itself is in about 140 app strings ("By EDC", "EDC library") |

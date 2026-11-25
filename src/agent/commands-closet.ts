@@ -397,7 +397,7 @@ export const CLOSET_COMMANDS: Command[] = [
   {
     name: "closet backup",
     usage: "plot closet backup <job> <closet>",
-    summary: "Hang an analog paging backup path in the closet, for a job whose RFP asks for an analog mic or an independent failover path (EDC's OWNCS set): Bogen TPU250 backup amplifiers, one for each line voltage on the job's zones and one more for each 200 W past that; an Altronix RB1224 transfer relay for each zone; an AL600ULACMCB 24 V supply; two RBSNTTL push-to-talk relays and a BC100 box; and a Bogen VAR1 with its PRS40C supply when a zone is the gym. Boxes already there count, so a second run adds only what is missing. The DDU250 backup mic then stays on the parts list beside a placed Nyquist phone. Undo takes it all back.",
+    summary: "Hang an analog paging backup path in the closet, for a job whose RFP asks for an analog mic or an independent failover path: Bogen TPU250 backup amplifiers, one for each line voltage on the job's zones and one more for each 200 W past that; an Altronix RB1224 transfer relay for each zone; an AL600ULACMCB 24 V supply; two RBSNTTL push-to-talk relays and a BC100 box; and a Bogen VAR1 with its PRS40C supply when a zone is the gym. Boxes already there count, so a second run adds only what is missing. The DDU250 backup mic then stays on the parts list beside a placed Nyquist phone. Undo takes it all back.",
     run: (ctx, args) => {
       const ref = arg(args, 1, 'the closet, like MDF or "IDF 1"');
       const plan = read(ctx, args, (document) => backupActions(document, args.positional[0]!, ref));

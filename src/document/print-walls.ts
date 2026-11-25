@@ -100,8 +100,8 @@ export function sceneLayers(sheet: Sheet): SceneLayers {
 /** One printed line of a room tag: words, size, and baseline below the tag's spot. */
 export type PrintRoomLine = { readonly text: string; readonly pt: number; readonly dyIn: number };
 
-/** Paper inches between a room tag's baselines. */
-const ROOM_LINE_IN = 0.13;
+/** Paper inches between a room tag's baselines: the type's size and a fifth more. */
+const ROOM_LINE_IN = (ARCH_ROOM_PT / 72) * 1.2;
 
 /**
  * A room tag as Schneider prints it: the name, the number under it, both

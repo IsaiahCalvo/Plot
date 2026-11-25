@@ -5,6 +5,7 @@ import { isHornDevice } from "../plan-symbols.ts";
 import { seriesPrefix, type SystemHost } from "./host.ts";
 import { isPagingSpeaker } from "./paging-zones.ts";
 import { jobHasOwnPagingHead } from "./paging-tie-in.ts";
+import { pagingPlanOf } from "../paging-plan.ts";
 
 /**
  * A school building paged inside with no horn outside, or with its outside horns all on one side (blind test set 3,
@@ -16,6 +17,13 @@ import { jobHasOwnPagingHead } from "./paging-tie-in.ts";
  * its outdoor speaker count, none included (Amity, blind test 04: "Outdoor Speakers Quantity: 0" at Bethany and at Orange,
  * PAGING reports p2), so the hint asks the question; it is never a fault. A warehouse or office job need
  * not: Simon & Schuster hangs every horn inside (blind test set 3, job 03), so the hint asks only on a school job.
+ *
+ * Once the job records a building's outdoor horn count (`paging outdoor`, from the survey or the sale's PA diagram:
+ * Amity's "0 - Outdoor Speakers" on each campus's PA System Diagram, blind test 04 inputs), the hint follows it: none
+ * wanted, no hint; some wanted, a hint only while fewer hang outside. Set 1's Amity replay fired on Bethany, where the
+ * survey wants none (round 8 regress.md). Horns at every outside door: Hawthorne hangs most of its 14 by the exterior
+ * doors (diagram pp1, 2 and 5), but Fort Lee hangs one SPT15A at Entrance 2 only (clickup-rebuilds gap 15), so the
+ * evidence splits and the hint still clears once two sides have a horn (rule-evidence-audit.md, owner's call).
  */
 
 const SCHOOL = /\b(school|schools|academy|campus|district|boe|board of education|elementary|college|university|high school)\b/i;
@@ -24,7 +32,7 @@ const EXTERIOR = /\b(exterior|outside|outdoor|ext\.?)\b/i;
 const INDOOR = /\b(gym|gymnasium|cafeteria|cafe|auditorium|multi-?purpose|kitchen|natatorium|pool|shop|warehouse|indoor|interior|hall|room|office|lobby|corridor)\b/i;
 
 type Side = "north" | "south" | "east" | "west" | "front" | "rear";
-export type ExteriorHornHint = { readonly building: string; readonly kind: "none" | "oneSide"; readonly horns: readonly string[]; readonly side?: Side };
+export type ExteriorHornHint = { readonly building: string; readonly kind: "none" | "oneSide" | "short"; readonly horns: readonly string[]; readonly side?: Side; readonly wanted?: number };
 
 const whereOf = (device: Device): string => `${deviceField(device, "location")} ${device.description ?? ""}`;
 /** A paging horn, or a LENS wireless horn (WHN), which pages the outside too: Amity's ball fields (blind test 04). */
@@ -77,6 +85,11 @@ export function exteriorHornHints(host: SystemHost): ExteriorHornHint[] {
   const out: ExteriorHornHint[] = [];
   for (const [building, devices] of byBuilding) {
     const outside = horns.filter((device) => deviceBuilding(host as never, device) === building);
+    const wanted = recordedOutdoorHorns(host, building);
+    if (wanted !== null) {
+      if (outside.length < wanted) out.push({ building, kind: "short", horns: outside.map((horn) => horn.name), wanted });
+      continue;
+    }
     if (devices.length < 4 && outside.length === 0) continue;
     if (outside.length === 0) {
       out.push({ building, kind: "none", horns: [] });
@@ -88,6 +101,14 @@ export function exteriorHornHints(host: SystemHost): ExteriorHornHint[] {
   return out;
 }
 
+/** The outdoor horns the job records for a building (`paging outdoor`), else for the whole job, else null. */
+export function recordedOutdoorHorns(host: SystemHost, building: string): number | null {
+  const counts = pagingPlanOf(host as never).outdoorHorns ?? {};
+  const key = Object.keys(counts).find((name) => name.trim().toLowerCase() === building.trim().toLowerCase());
+  if (key !== undefined) return counts[key]!;
+  return counts[""] ?? null;
+}
+
 /** The job check hint as one line, or null. A hint, never a fault. */
 export function exteriorHornHint(host: SystemHost): string | null {
   const hints = exteriorHornHints(host);
@@ -95,6 +116,11 @@ export function exteriorHornHint(host: SystemHost): string | null {
   const name = (hint: ExteriorHornHint) => hint.building || "The building";
   const lines = hints.map((hint) => (hint.kind === "none"
     ? `${name(hint)} has paging inside but no horn outside.`
-    : `${name(hint)}'s outside horns (${hint.horns.join(", ")}) all hang on its ${hint.side} side.`));
-  return `${lines.join(" ")} EDC's paging survey counts the outdoor speakers of each school building, even when the answer is none (Amity: none at Bethany or Orange), and Hawthorne Christian hangs 14 horns outside, round the Pavilion and at the YMC's north wall and front entrance. Add horns where doors, play areas or fields need a page, or check with the owner that none are wanted.`;
+    : hint.kind === "short"
+      ? `The job records ${hint.wanted} outdoor horn${hint.wanted === 1 ? "" : "s"} for ${name(hint)}, and ${hint.horns.length || "none"} hang${hint.horns.length === 1 ? "s" : ""} outside.`
+      : `${name(hint)}'s outside horns (${hint.horns.join(", ")}) all hang on its ${hint.side} side.`));
+  const first = hints.find((hint) => hint.kind !== "short");
+  // Words stay general: no customer, school or answer key (Plot is sold to any contractor).
+  const record = first ? ` A school's paging survey counts the outdoor horns of each building, even when the answer is none. Record that count and Plot follows it: plot paging outdoor <job>${first.building ? ` --building "${first.building}"` : ""} --horns 0.` : "";
+  return `${lines.join(" ")} Add horns where doors, play areas or fields need a page, or check with the owner that none are wanted.${record}`;
 }

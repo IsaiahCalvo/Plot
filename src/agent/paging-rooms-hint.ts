@@ -7,7 +7,7 @@ import { inkCrossings, roomInSight } from "../sheet/room-sight.ts";
 import { readLabelsNode } from "./plan-rooms-cli.ts";
 import { readPdfText } from "./plan-text.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
-import { CEILING_FT, roomCounts, speakersOn } from "../document/systems/speaker-rooms.ts";
+import { CEILING_FT, ROOM_SQ_FT_PER_SPEAKER, roomCounts, speakersOn } from "../document/systems/speaker-rooms.ts";
 
 /**
  * The rooms EDC puts a paging speaker in that a designer skips: stairs, toilets, small offices and closets. EDC's OWNCS
@@ -126,6 +126,22 @@ export function roomsShort(doc: PlotDocument, scanned: ReadonlySet<string>): str
   });
 }
 
+/**
+ * The largest short room of 3,000 sq ft or more, which may be a high room with no ceiling grid: Hawthorne's Pavilion
+ * Main Area (5,000 sq ft, open side walls) asked for 13 ceiling speakers where EDC hangs none and pages it from horns
+ * round the outside (zone diagram p5). The Loft (3,321 sq ft) has a ceiling and takes 4, so size alone can't tell.
+ */
+function bigShortRoom(doc: PlotDocument, listed: readonly string[]): { sheet: string; room: string } | null {
+  let best: { sheet: string; room: string; sqFt: number } | null = null;
+  for (const sheet of doc.sections.flatMap((section) => section.sheets)) {
+    for (const room of roomCounts(doc, sheet)) {
+      if (room.has >= room.takes || room.high || (room.sqFt ?? 0) < 3000 || !listed.some((line) => line.includes(`${room.room} (`))) continue;
+      if (!best || room.sqFt! > best.sqFt) best = { sheet: drawingNumber(sheet.id), room: room.room, sqFt: room.sqFt! };
+    }
+  }
+  return best ? { sheet: best.sheet, room: best.room } : null;
+}
+
 /** Scanned plan Sheets with no room outlined on them yet: once a plan's rooms are outlined, Plot counts them instead. */
 function unoutlined(doc: PlotDocument, scanned: readonly string[]): string[] {
   const outlined = new Set(doc.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.shapes.some((shape) => shape.geom.kind === "zone")).map((sheet) => drawingNumber(sheet.id)));
@@ -144,8 +160,10 @@ export async function pagingRoomsHint(doc: PlotDocument): Promise<string | null>
   const scanWords = scanned.length
     ? `Plot can't read room names on ${listWords(scanned)}: ${scanned.length > 1 ? "their plans are scans" : "its plan is a scan"} with no words in them. Check by eye that each stair, toilet, small office and closet has a speaker, or outline each room and Plot counts the speakers it takes: plot paging room <job> ${scanned[0]} --name "Stair A" --area "x,y x,y". Plot stops asking about a plan once you outline its rooms.`
     : "";
+  const big = bigShortRoom(doc, short);
+  const highWords = big ? ` A high room with no ceiling grid takes horns or wall speakers instead. Mark it, and Plot asks for one: plot paging room <job> ${big.sheet} --name "${big.room}" --high.` : "";
   const shortWords = short.length
-    ? `These rooms need more speakers: ${short.join("; ")}. Bogen spaces ceiling speakers two ceiling heights apart, so at a ${CEILING_FT} ft ceiling a room takes about one per ${(2 * CEILING_FT) ** 2} sq ft and a corridor one per ${2 * CEILING_FT} ft.`
+    ? `These rooms need more speakers: ${short.join("; ")}. A room takes about one ceiling speaker per ${ROOM_SQ_FT_PER_SPEAKER} sq ft, and a corridor one every ${2 * CEILING_FT} ft.${highWords}`
     : "";
   const extra = [shortWords, scanWords].filter(Boolean).join(" ");
   if (missed.length === 0) return extra || null;

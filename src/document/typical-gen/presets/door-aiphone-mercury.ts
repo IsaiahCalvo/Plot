@@ -53,6 +53,6 @@ export const DOOR_AIPHONE_IX_DV_MERCURY: TypicalSpec = {
     ],
   },
   circuitExceptions: [
-    { key: "exposed:IC", why: "The station's output 1 only asks the panel to open the door (EDC's OWNCS SEC-K01: the MR52 operates the lock power supply). The panel, on the secure side, still switches the lock, and the input is supervised, so a cut or shorted pair reports a fault." },
+    { key: "exposed:IC", why: "The station's output 1 only asks the panel to open the door (the MR52 operates the lock power supply). The panel, on the secure side, still switches the lock, and the input is supervised, so a cut or shorted pair reports a fault." },
   ],
 };

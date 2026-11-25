@@ -637,7 +637,7 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
   for (const { items: all } of items) {
     for (const item of all) {
       if (item.byOthers || item.kind === "pagingHead" || !PAGING_BACKUP_IDS.has(item.id)) continue;
-      t.miss("Paging", `${item.label} ${item.partNumber}`.trim(), item.tag, "No EDC paging calculator gives hours for the analog backup relays and supplies. EDC prices them inside its install line (OWNCS, LENS tool row 130).");
+      t.miss("Paging", `${item.label} ${item.partNumber}`.trim(), item.tag, "No EDC paging calculator gives hours for the analog backup relays and supplies. EDC prices them inside its install line (LENS tool row 130).");
     }
   }
   // A station bridge or amplifier with no Device of its own is still one device on E51 in a Nyquist job.

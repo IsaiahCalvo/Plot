@@ -223,7 +223,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "pathway size",
     usage: "plot pathway size <job> [--sheet B01]",
-    summary: "Size each site conduit, and each home run drawn with a size, by what it carries: NEC Chapter 9 fill on 0.300 in direct-burial CAT 6, at least 1-1/2\" for one pole's branch and 2-1/2\" for a trunk of two or more runs, as EDC's Hillsdale design draws them. Run it after the branches are drawn: a trunk grows as branches join it.",
+    summary: "Size each site conduit, and each home run drawn with a size, by what it carries: NEC Chapter 9 fill on 0.300 in direct-burial CAT 6, at least 1-1/2\" for one pole's branch and 2-1/2\" for a trunk of two or more runs. Run it after the branches are drawn: a trunk grows as branches join it.",
     run: (ctx, args) => {
       const actions = read(ctx, args, (doc) => {
         const only = flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined;
