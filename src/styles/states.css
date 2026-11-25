@@ -392,6 +392,14 @@ html.is-grabbing * {
   user-select: none;
 }
 
+/* A Ctrl (Cmd) drag drops a copy: the pointer wears the copy cursor, an arrow with a plus, as
+   Visio's does, so the drag says it copies (copy-drag.ts sets the class; B#15). After the rule
+   above, so it wins while both are on. */
+html.is-copy-drag,
+html.is-copy-drag * {
+  cursor: copy !important;
+}
+
 /* A Block on its way to the plan, over chrome that cannot take it. */
 html.is-carrying-block :is(.props-panel, .dock-slot, .sheet-tabs, [data-title-block]),
 html.is-carrying-block :is(.props-panel, .dock-slot, .sheet-tabs, [data-title-block]) * {
