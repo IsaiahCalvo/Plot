@@ -15,6 +15,8 @@ export type PagingGroup = {
   readonly name: string;
   /** The zones it pages, as each speaker's Zone field names them ("1", "Gym"). */
   readonly zones: readonly string[];
+  /** A page-all of one building (`--zones all --building`): only that building's zones of those numbers. */
+  readonly building?: string;
 };
 
 export type PagingPlan = {
@@ -53,9 +55,9 @@ export function parsePagingPlan(raw: unknown): PagingPlan | null {
   const groups = Array.isArray(value.groups)
     ? value.groups.flatMap((one): PagingGroup[] => {
       if (!one || typeof one !== "object") return [];
-      const row = one as { id?: unknown; name?: unknown; zones?: unknown };
+      const row = one as { id?: unknown; name?: unknown; zones?: unknown; building?: unknown };
       const zones = Array.isArray(row.zones) ? row.zones.map(text).filter(Boolean) : [];
-      return text(row.id) && text(row.name) && zones.length ? [{ id: text(row.id), name: text(row.name), zones }] : [];
+      return text(row.id) && text(row.name) && zones.length ? [{ id: text(row.id), name: text(row.name), zones, ...(text(row.building) ? { building: text(row.building) } : {}) }] : [];
     })
     : [];
   const highRooms = Array.isArray(value.highRooms) ? value.highRooms.map(text).filter(Boolean) : [];

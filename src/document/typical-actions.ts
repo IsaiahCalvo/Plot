@@ -77,7 +77,8 @@ export type TypicalAction =
   | { readonly type: "setTypicalWiring"; readonly typicalId: string; readonly wiring: TypicalSpec }
   | { readonly type: "setTypicalCode"; readonly typicalId: string; readonly family: string; readonly number: number }
   | { readonly type: "renumberTypicals"; readonly family: string }
-  | { readonly type: "deleteTypical"; readonly typicalId: string }
+  /** toLibrary: a Block that defaulted to this unused library copy points at the library entry again, waiting for its next Device. */
+  | { readonly type: "deleteTypical"; readonly typicalId: string; readonly toLibrary?: boolean }
   | { readonly type: "setDeviceTypical"; readonly deviceIds: readonly string[]; readonly value: TypicalSlot | "default" }
   | { readonly type: "setDeviceCable"; readonly deviceIds: readonly string[]; readonly value: CableSpec | "default" }
   | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "typical" | "cable"; readonly text: string }
@@ -324,9 +325,11 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       if (pinnedOn.length > 0) {
         throw new TypicalActionError(`${typicalCode(current)} is set on ${pinnedOn.length === 1 ? pinnedOn[0]!.name : `${pinnedOn.length} Blocks`}; give ${pinnedOn.length === 1 ? "it" : "them"} another Typical first`);
       }
-      // A Block that defaulted to it gives no default now; its Devices go blank with it.
+      // A Block that defaulted to it gives no default now; its Devices go blank with it. A library copy a batch brought in
+      // and no Device kept (toLibrary) leaves the Block on the library entry, as a new job's Blocks start.
+      const libraryId = action.toLibrary ? current.library?.id : undefined;
       const stencil = host.stencil.blocks.some((block) => block.defaultTypicalId === current.id)
-        ? { ...host.stencil, blocks: host.stencil.blocks.map((block) => (block.defaultTypicalId === current.id ? withoutDefault(block) : block)) }
+        ? { ...host.stencil, blocks: host.stencil.blocks.map((block) => (block.defaultTypicalId === current.id ? (libraryId ? { ...block, defaultTypicalId: libraryId } : withoutDefault(block)) : block)) }
         : host.stencil;
       return { typicals: host.typicals.filter((item) => item.id !== current.id), stencil };
     }

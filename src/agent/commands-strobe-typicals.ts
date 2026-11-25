@@ -3,6 +3,7 @@ import { newStrobesOnDefault, strobeTypicalSwaps } from "../document/systems/len
 import { ATS_SIGN_ID, newSignsPastIntegrator } from "../document/systems/lens-sign-typicals.ts";
 import { newClockTypicalSwaps } from "../document/systems/clock-new-typicals.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
+import { typicalOfDevice } from "../document/systems/host.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { shownLibrary } from "./library.ts";
 import type { Step } from "./session.ts";
@@ -54,6 +55,19 @@ export function newSignTypicalStep(root: string, before: () => ReadonlySet<strin
 /** The step a batch of new Devices ends with: a new digital wireless clock takes Z9, a new network repeater Z10. */
 export function newClockTypicalStep(root: string, before: () => ReadonlySet<string>): Step {
   return (doc) => newClockTypicalSwaps(doc as never, freshIds(doc, before())).flatMap((swap) => libraryTypicalActions(root, doc, swap.libraryId, swap.devices.map((d) => d.id)));
+}
+
+/**
+ * The step a batch of new Devices ends on: a library Typical the batch copied in that no Device uses once the steps
+ * above moved them off it goes again. A network repeater copied in Z6, its Block's default, then took Z10; Z6 stayed
+ * unprinted, so after Renumber the set printed Z1, Z2, Z3 and Z5 (blind test set 4, job 04, round 2 bug 4).
+ */
+export function dropUnusedNewTypicalsStep(before: () => ReadonlySet<string>): Step {
+  return (doc) => {
+    const had = before();
+    const used = new Set(doc.devices.map((d) => typicalOfDevice(doc as never, d)?.id).filter(Boolean));
+    return doc.typicals.filter((t) => !had.has(t.id) && t.library?.id && !used.has(t.id)).map((t): PlotAction => ({ type: "deleteTypical", typicalId: t.id, toLibrary: true }));
+  };
 }
 
 const USAGE = "plot device strobe-typicals <job>";

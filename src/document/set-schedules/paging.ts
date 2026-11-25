@@ -187,7 +187,9 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
   // Zones named by letters carry no number (Hazlet's BS, MR, CR; Kent Place): the Zone column printed empty
   // beside Name (look pass 10). With no number on any zone it is left out, as the AV list leaves out its own.
   // Zone groups the controller pages as one (paging-plan.ts) list under the zones, out of the total (Hawthorne, blind test set 3 job 04).
-  const grouped = rows.length ? groupRows(plan, all) : [];
+  const buildingOf = (device: Device) => deviceBuilding(host as never, device);
+  const listed = host.devices.filter((device) => isWork(device) && isAmplifier(host as never, device)).flatMap((amp) => ampZones(amp).map((words) => ({ building: buildingOf(amp), words })));
+  const grouped = rows.length ? groupRows(plan, all, { buildingOf, listed }) : [];
   const groups = (cells: (row: { cells: string[] }) => string[]) => [{ heading: "", rows: rows.map((row) => ({ ...row, cells: cells(row) })) }, ...(grouped.length ? [{ heading: "Zone groups", rows: grouped.map((row) => ({ ...row, cells: cells(row) })) }] : [])];
   if (rows.length > 0 && rows.every((row) => !row.cells[0])) {
     const keep = (_: unknown, index: number) => index !== 0;

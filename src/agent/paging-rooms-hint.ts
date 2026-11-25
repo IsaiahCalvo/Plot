@@ -1,6 +1,9 @@
 import type { PlotDocument } from "../document/model.ts";
 import { deviceField, findBlock } from "../document/device.ts";
-import { isWork } from "../document/device-status.ts";
+import { isExisting, isWork } from "../document/device-status.ts";
+import { deviceBuilding } from "../document/closet-homes.ts";
+import { isHornDevice } from "../document/plan-symbols.ts";
+import { ampsOnExistingWiring } from "../document/systems/paging-amp-sizing.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { deviceWordsOf, insideCrop, namesADevice, roomWords, type SeenLabel } from "../sheet/room-match.ts";
 import { inkCrossings, roomInSight } from "../sheet/room-sight.ts";
@@ -22,14 +25,21 @@ type Missed = { readonly sheet: string; readonly room: string };
 
 /** Named rooms of those kinds on a plan with paging speakers that no speaker sits in, Sheet by Sheet. */
 export async function roomsWithNoSpeaker(doc: PlotDocument): Promise<Missed[]> {
-  const speakers = doc.devices.filter((device) => isWork(device) && device.placement.kind === "placed" && findBlock(doc.stencil, device.blockId)?.figure === "speaker" && deviceField(device, "zone").trim());
+  const isSpeaker = (device: PlotDocument["devices"][number]) => device.placement.kind === "placed" && findBlock(doc.stencil, device.blockId)?.figure === "speaker" && deviceField(device, "zone").trim();
+  const speakers = doc.devices.filter((device) => isWork(device) && isSpeaker(device));
   if (speakers.length === 0) return [];
+  // An existing speaker that stays covers its room as a new one does (blind test set 4, job 04, round 2).
+  const covering = doc.devices.filter((device) => (isWork(device) || isExisting(device)) && isSpeaker(device));
+  const keptInside = buildingsOnExistingWiring(doc);
   const words = deviceWordsOf(doc);
   const out: Missed[] = [];
   for (const sheet of doc.sections.flatMap((section) => section.sheets)) {
     const underlay = sheet.viewport.underlay;
-    const here = speakers.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
+    const here = covering.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
     if (!underlay || underlay.source.kind !== "pdf" || here.length === 0) continue;
+    // A building whose amplifiers keep zones on the existing wiring keeps its indoor speakers, drawn or not: its rooms
+    // are covered unless you draw new indoor speakers there too (horns outside cover no room).
+    if (here.every((device) => keptInside.has(deviceBuilding(doc as never, device).trim().toLowerCase())) && !here.some((device) => isWork(device) && !isHornDevice(doc as never, device))) continue;
     const plan = await readLabelsNode(underlay, { turned: true }).catch(() => null);
     if (!plan) continue;
     const labels = plan.labels.filter((label) => insideCrop(underlay, label) && !namesADevice(label.text, words));
@@ -60,6 +70,11 @@ export async function roomsWithNoSpeaker(doc: PlotDocument): Promise<Missed[]> {
     for (const label of labels) if (COVERED_ROOM.test(label.text) && !seen.has(label)) out.push({ sheet: drawingNumber(sheet.id), room: roomWords(label.text) });
   }
   return out;
+}
+
+/** The buildings (lower case) whose amplifiers feed a zone on the existing wiring. */
+function buildingsOnExistingWiring(doc: PlotDocument): Set<string> {
+  return new Set(ampsOnExistingWiring(doc as never).map((amp) => deviceBuilding(doc as never, amp).trim().toLowerCase()));
 }
 
 const ROOM_WORD_SAME: Readonly<Record<string, string>> = { rm: "room", rms: "room", bath: "bathroom", restroom: "toilet", restrooms: "toilet", toilets: "toilet", stairs: "stair", offices: "office", jan: "janitor" };
