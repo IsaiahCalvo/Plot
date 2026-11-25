@@ -362,7 +362,40 @@ export function drawnChannels(host: Pick<SystemHost, "stencil" | "typicals">, de
 /** The channels of an amplifier Plot has figures for, by its typed Model or its Typical's part; 0 when it knows none. */
 export function modelChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
   const product = ampProduct(device, host);
+  if (product && twoChannelMode(host, device, product)) return 2;
   return product && SYSTEM_PRODUCTS.get(product.id) === product ? product.unbridged ?? product.channels ?? 0 : 0;
+}
+
+/** Bogen's 2-channel NQ-A G2 amplifiers (spec sheet 740-00152D). */
+const TWO_CHANNEL_AMPS = new Set(["nq-a2060", "nq-a2120", "nq-a2300"]);
+
+/**
+ * A 2-channel NQ-A G2 run in 2-channel mode: it lists two zones and both are 25 V. Bogen spec sheet 740-00152D gives
+ * "2-Channel Mode 60W / 120W / 300W @ 25V/4 ohms" beside one bridged channel of 120, 240 or 600 W at 70 V or 25 V, so
+ * two 25 V zones take a channel each at half the bridged watts. EDC buys an NQ-A2120-G2 for the Pavilion's two zones
+ * (Hawthorne Christian proposal Rev 2.0 p3: interior and exterior). A 70 V zone needs the bridged line, so an amplifier
+ * with one stays one line (Kent Place's NQ-A2120-G2 on two 70 V zones, look pass 11).
+ */
+export function twoChannelMode(host: Pick<SystemHost, "stencil" | "typicals">, device: Device, product = ampProduct(device, host)): boolean {
+  if (!product || !TWO_CHANNEL_AMPS.has(product.id) || SYSTEM_PRODUCTS.get(product.id) !== product) return false;
+  if (ampZones(device).length !== 2) return false;
+  // Each zone's voltage from its speakers' own taps or the amplifier's Zone list, never through the zone's feed: the feed
+  // asks this amplifier how many channels it has.
+  const typed = ampZoneVolts(device);
+  const full = host as Partial<SystemHost>;
+  const site = full.devices ? zoneSite(full as SystemHost, device) : "";
+  return ampZones(device).every((name) => {
+    const key = zoneKey(name);
+    const speakers = (full.devices ?? []).filter((one) => zoneKey(deviceField(one, "zone").trim()) === key && isPagingSpeaker(full as SystemHost, one) && zoneSite(full as SystemHost, one) === site);
+    if (speakers.length === 0) return typed.get(key) === 25;
+    return speakers.every((one) => (tapLineV(one) ?? typed.get(key) ?? partLineV(full as SystemHost, one)) === 25);
+  });
+}
+
+/** The line voltage a speaker's Typical part taps at ("1 W @ 25 V"); 70 V when it says none. */
+function partLineV(host: SystemHost, device: Device): 70 | 25 {
+  const m = /@\s*(70|25)\s*V/i.exec(mainPart(host, device)?.tapText ?? "");
+  return m ? (Number(m[1]) as 70 | 25) : 70;
 }
 
 /** One amplifier channel as it runs: its watts and whether it is a bridged pair. */
@@ -376,6 +409,7 @@ export type AmpChannel = { readonly rating: number | undefined; readonly bridged
 export function ampChannelPlan(host: Pick<SystemHost, "stencil" | "typicals">, device: Device, product = ampProduct(device, host)): AmpChannel[] {
   const base = Math.max(1, product?.channels ?? 2);
   const rating = product?.rating;
+  if (product && rating !== undefined && twoChannelMode(host, device, product)) return [{ rating: rating / 2, bridged: false }, { rating: rating / 2, bridged: false }];
   if (!product?.unbridged || SYSTEM_PRODUCTS.get(product.id) !== product) return Array.from({ length: base }, () => ({ rating, bridged: /^NQ-A\d/.test(product?.model ?? "") }));
   const fed = Math.min(ampZones(device).length, ampChannels(host, device) || Infinity, product.unbridged);
   if (fed <= base) return Array.from({ length: base }, () => ({ rating, bridged: true }));

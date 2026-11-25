@@ -237,7 +237,7 @@ import { currentRevision } from "./cloud-delta.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, outlineZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
-import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
+import { countersAfterResequence, parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
 import { fitNotesFrame, legacyNotesPlaced, wasAutoHeight } from "./notes-fit.ts";
 import { notesFreedOffPlan } from "./notes-off-plan.ts";
 import { withGeneralNotes } from "./general-notes.ts";
@@ -2313,7 +2313,9 @@ function deleteDeviceActionOn(input: {
       mode,
     }),
   );
-  return withDevices(input.document, result.devices, input.now, { deviceDeleteMode: result.mode });
+  const counters = result.mode === "resequence" && current ? countersAfterResequence(input.document.stencil, input.document.devices, result.devices, current, input.document.tagCounters) : input.document.tagCounters;
+  const done = withDevices(input.document, result.devices, input.now, { deviceDeleteMode: result.mode });
+  return counters === input.document.tagCounters ? done : { ...done, tagCounters: counters };
 }
 
 function trimApertureIn(zoom?: number): number {

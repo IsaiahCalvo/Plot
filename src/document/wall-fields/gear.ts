@@ -19,6 +19,7 @@ import { closetAccess } from "../gear-model/closet-access.ts";
 import { relayBoxes } from "../gear-model/relay-boxes.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { pagingPlan, pairedAmpCabinet } from "../gear-model/paging-feeds.ts";
+import { nqAmpUnits } from "../systems/paging-products.ts";
 import type { HeadEndBox } from "../gear-model/head-ends.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
@@ -364,7 +365,12 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const racked = speakerPlan.boxes.filter((box) => box.equipment.id.startsWith("NQ-CAB-") && !heads.some((head) => head.deviceId === box.deviceId));
   const riding = cabinetHead ? racked[0] : undefined;
   const pairs = racked.filter((box) => box !== riding);
-  const landsOf = (box: HeadEndBox): Landing[] => box.lands.map((l) => ({ ...l, code: "U1", ...((loops ??= loopedSpeakers(host)).has(l.deviceId) ? { looped: true as const } : {}) }));
+  // Each speaker lands on its own line's code: U1, or U1H or U1L where the loss chart stepped its zone up (blind test set 3, job 04 bug 2).
+  const lineCode = (deviceId: string): string => {
+    const device = host.devices.find((d) => d.id === deviceId);
+    return (device && homeRunsOf(host, device).find((run) => /^U1[HL]?$/.test(run.code))?.code) || "U1";
+  };
+  const landsOf = (box: HeadEndBox): Landing[] => box.lands.map((l) => ({ ...l, code: lineCode(l.deviceId), ...((loops ??= loopedSpeakers(host)).has(l.deviceId) ? { looped: true as const } : {}) }));
   for (const box of speakerPlan.boxes) {
     if (box === riding || pairs.includes(box)) continue;
     if (box.deviceId && heads.some((head) => head.deviceId === box.deviceId)) headLands.set(box.deviceId, [...(headLands.get(box.deviceId) ?? []), ...landsOf(box)]);
@@ -656,10 +662,11 @@ function coaxPorts(box: GearItem): number {
   return Number(said) || 24;
 }
 
-/** A Nyquist amplifier in the owner's existing rack: 2U, no cabinet, as one whose Typical says so (paging-feeds.ts). */
+/** A Nyquist amplifier in the owner's existing rack: 2U (1U for an NQ-A2060-G2 or A2120-G2), no cabinet, as one whose Typical says so (paging-feeds.ts). */
 function ampInOwnersRack(equipment: Equipment): Equipment {
   const { w, d } = equipment.size;
-  return { ...equipment, id: equipment.partNumber || equipment.id.replace(/^NQ-CAB-/, ""), label: "Amplifier", description: `${equipment.description.replace(/, in a 10U Wall Cabinet$/, "")}, in the owner's existing rack`, units: 2, size: { h: 3.5, w, d } };
+  const units = nqAmpUnits(equipment.partNumber);
+  return { ...equipment, id: equipment.partNumber || equipment.id.replace(/^NQ-CAB-/, ""), label: "Amplifier", description: `${equipment.description.replace(/, in a 10U Wall Cabinet$/, "")}, in the owner's existing rack`, units, size: { h: units * 1.75, w, d } };
 }
 
 /** The Nyquist head end on its rack shelf in the owner's existing rack: EDC buys no MA-EWR-10-17SD there (fixes 30). */
