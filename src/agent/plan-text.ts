@@ -16,7 +16,7 @@ type PdfPage = {
   getTextContent(): Promise<{ items: readonly TextItem[] }>;
   getAnnotations?(o?: { intent?: string }): Promise<Parameters<typeof shxLinesOf>[0]>;
 };
-type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
+type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void>; getOptionalContentConfig?(): Promise<Iterable<[string, { name?: string | null }]>> };
 type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile> } };
 const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
 
@@ -117,7 +117,7 @@ function joinRuns(runs: Run[]): PlanLine[] {
  * placed drawing (a PDF form, as a floor plan placed under a Sheet prints),
  * so it is the background, not what was drawn over it.
  */
-export type PlanStroke = { color: string; width: number; dash?: number[]; inPlaced?: true; clip?: Clip; points: [number, number][] };
+export type PlanStroke = { color: string; width: number; dash?: number[]; inPlaced?: true; clip?: Clip; points: [number, number][]; /** The CAD layer it is drawn on, when asked for (`layers`). */ layer?: string };
 
 type OpList = { fnArray: number[]; argsArray: unknown[][] };
 type PdfObjs = { get(id: string, callback: (data: unknown) => void): void };
@@ -125,7 +125,7 @@ type OpPage = PdfPage & { getOperatorList(): Promise<OpList>; objs: PdfObjs; com
 type Mat = [number, number, number, number, number, number];
 const times = (m: Mat, n: Mat): Mat => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 // pdf.js's operator numbers (OPS) and its path codes (DrawOPS), version 5.
-const OP = { save: 10, restore: 11, transform: 12, dash: 6, width: 2, rgb: 58, fillRgb: 59, formBegin: 74, formEnd: 75, path: 91, image: 85, inlineImage: 86, clip: 29, eoClip: 30 };
+const OP = { save: 10, restore: 11, transform: 12, dash: 6, width: 2, rgb: 58, fillRgb: 59, formBegin: 74, formEnd: 75, path: 91, image: 85, inlineImage: 86, clip: 29, eoClip: 30, markBegin: 69, markBeginProps: 70, markEnd: 71 };
 
 /** A clip's box on the page, points from the top left: x0, y0, x1, y1. Only a box, the clip path's bounds. */
 export type Clip = readonly [number, number, number, number];
@@ -193,13 +193,17 @@ function decodedImage(page: OpPage, arg: unknown, m: Mat): Promise<PlanImagePixe
  * Every stroked line on a page, curves cut to their ends (walls, conduits,
  * home runs, match lines), and the box of every picture on it.
  */
-export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number, options: { readonly pixels?: boolean } = {}): Promise<{ strokes: PlanStroke[]; fills: PlanFill[]; images: PlanImage[] }> {
+export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number, options: { readonly pixels?: boolean; readonly layers?: boolean } = {}): Promise<{ strokes: PlanStroke[]; fills: PlanFill[]; images: PlanImage[] }> {
   const pdf = await openPdf(bytes);
   try {
     if (pageNumber < 1 || pageNumber > pdf.numPages) throw new RangeError(`page ${pageNumber} of ${pdf.numPages}`);
     const page = (await pdf.getPage(pageNumber)) as OpPage;
     const view = page.getViewport({ scale: 1 }).transform as Mat;
     const ops = await page.getOperatorList();
+    // `layers`: each stroke's CAD layer, from the page's marked content (`/OC /L0 BDC` ... `EMC`) and the file's layer names.
+    const names = new Map<string, string>();
+    if (options.layers && pdf.getOptionalContentConfig) for (const [id, group] of await pdf.getOptionalContentConfig()) if (group?.name) names.set(id, group.name);
+    const marks: (string | null)[] = [];
     type State = { m: Mat; color: string; fill: string; width: number; dash: number[]; placed: boolean; clip: Clip | null };
     let state: State = { m: view, color: "000000", fill: "000000", width: 1, dash: [], placed: false, clip: null };
     // "W n": the clip op comes before the path it clips with (pdf.js order); the path's box narrows the clip.
@@ -225,6 +229,11 @@ export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number, opti
       else if (fn === OP.dash) state = { ...state, dash: Array.isArray(args[0]) ? (args[0] as number[]).map(Number) : [] };
       else if (fn === OP.fillRgb) state = { ...state, fill: String(args[0]).replace("#", "").toLowerCase() };
       else if (fn === OP.clip || fn === OP.eoClip) clipNext = true;
+      else if (options.layers && fn === OP.markBeginProps) {
+        const group = args?.[0] === "OC" ? (args[1] as { id?: string } | null) : null;
+        marks.push(group?.id && names.has(group.id) ? names.get(group.id)! : (marks[marks.length - 1] ?? null));
+      } else if (options.layers && fn === OP.markBegin) marks.push(marks[marks.length - 1] ?? null);
+      else if (options.layers && fn === OP.markEnd) marks.pop();
       else if (fn === OP.path) {
         const data = (args[1] as Record<string, number>[] | null)?.[0];
         if (clipNext) {
@@ -234,7 +243,8 @@ export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number, opti
         }
         if (!data) return;
         const clip = state.clip ? { clip: state.clip } : {};
-        if (STROKES.has(Number(args[0]))) out.push(...strokesOf(state, data).map((one) => ({ ...one, ...clip })));
+        const layer = options.layers && marks[marks.length - 1] ? { layer: marks[marks.length - 1]! } : {};
+        if (STROKES.has(Number(args[0]))) out.push(...strokesOf(state, data).map((one) => ({ ...one, ...clip, ...layer })));
         if (FILLS.has(Number(args[0]))) fills.push(...strokesOf(state, data).map(({ points, inPlaced }) => ({ color: state.fill, ...(inPlaced ? { inPlaced } : {}), ...clip, points })));
       }
       else if (fn === OP.image || fn === OP.inlineImage) {

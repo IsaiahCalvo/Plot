@@ -66,11 +66,21 @@ function upsBacks(gear: ClosetGear): string {
   return `Backs up ${tags.length > 1 ? `${tags.slice(0, -1).join(", ")} and ${tags[tags.length - 1]}` : tags[0]}`;
 }
 
+/**
+ * A box's size: its own, else its maker's (enclosure-fit.ts makerSize). A part Plot has no size for lists none, rather
+ * than 0 x 0 x 0 (Red Bank Marine Park, blind test 5 round 5, bug 2).
+ */
+function sizeOf(g: GearItem): { size?: string } {
+  if (g.size.h > 0 || g.size.w > 0 || g.size.d > 0) return { size: sizeText(g) };
+  const maker = makerSize(g.partNumber);
+  return maker ? { size: sizeText({ ...g, size: maker }) } : {};
+}
+
 function boxView(row: BoxRow, gear: ClosetGear) {
   const g = row.item;
   return {
     slot: g.key, tag: g.tag, where: row.where, ...(row.hidden ? { hidden: true } : {}), kind: g.kind, maker: g.maker, model: g.partNumber, description: g.description,
-    size: sizeText(g.size.h > 0 || g.size.w > 0 || g.size.d > 0 ? g : { ...g, size: makerSize(g.partNumber) ?? g.size }), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
+    ...sizeOf(g), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
     amps: g.amps ?? g.power ?? null, by: g.byOthers ? "others" : "edc", why: whyChosen(g, gear),
     ...(g.offset ? { offset: g.offset } : {}), ...(g.openPorts !== undefined ? { openPorts: g.openPorts } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
     swaps: swapsFor(g).map((eq) => eq.id),
