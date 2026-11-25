@@ -9,6 +9,7 @@ import { readPlot, readRevision, writePlot } from "../document/plot-store.ts";
 import { speakerWireSteps } from "../document/paging-wire-step.ts";
 import { masterStationFollowSteps } from "../document/master-station-cable.ts";
 import { ampLineSteps } from "../document/paging-amp-lines.ts";
+import { routesLost } from "../document/backbone-route-check.ts";
 import { keepStep, readJournal, recordStep, stepDocument, writeJournal } from "./journal.ts";
 import { changesBetween, type Changes } from "./changes.ts";
 
@@ -75,6 +76,8 @@ export type StepResult = {
   readonly dryRun?: boolean;
   /** The job's Excel holds edits the job lacks, so the save left it as it was (plot-store writePatchingSidecar). */
   readonly excel?: string;
+  /** What the step changed that he may not have meant: a backbone that lost its drawn route (backbone-route-check.ts). */
+  readonly warnings?: readonly string[];
 };
 
 export const EXCEL_KEPT = "Your job Excel has edits Plot lacks, so Plot left it as it is. To take them, apply the job's Excel in the Patching Schedule, or run plot patching apply <job>.";
@@ -127,8 +130,10 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   const changes = changesBetween(before, next);
   // A step that leaves the saved file as it was (a north arrow turned to where it points) saves no empty undo step (CLI-E2E-2).
   const changed = next !== before && savedForm(next) !== savedForm(before);
+  const lost = changed ? routesLost(before, next) : [];
+  const warned = lost.length ? { warnings: lost } : {};
   if (!changed || options.dryRun) {
-    return { job: job.relative, label, changed, revision: job.revision, changes, document: next, ...(options.dryRun ? { dryRun: true } : {}) };
+    return { job: job.relative, label, changed, revision: job.revision, changes, document: next, ...warned, ...(options.dryRun ? { dryRun: true } : {}) };
   }
   // Saved as the file reads back, so an undo that writes the step before gives the very bytes, and the revision, that step saved (bughunt 5).
   const stored = parsePlot(serializePlot(next));
@@ -136,7 +141,7 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   recordStep(job.path, { label, at: new Date().toISOString(), document: before, revision: saved.revision });
   job.document = stored;
   job.revision = saved.revision;
-  return { job: job.relative, label, changed, revision: saved.revision, changes, document: next, ...(saved.patchingExcelKept ? { excel: EXCEL_KEPT } : {}) };
+  return { job: job.relative, label, changed, revision: saved.revision, changes, document: next, ...warned, ...(saved.patchingExcelKept ? { excel: EXCEL_KEPT } : {}) };
 }
 
 /** The file's contents with its last-edited time left out: what a step really changed. */

@@ -48,8 +48,8 @@ export const PATHWAY_LABEL_MIN_PT = 7;
  * over the plan and under the Devices, as the desk stacks them. The caller
  * has already clipped to the Viewport.
  */
-export function drawPathways(page: PdfPageBuilder, document: { readonly layers?: readonly Layer[]; readonly devices: readonly Device[] }, sheet: Sheet, leaving: ReadonlyMap<string, RunLeave> = new Map(), planText: readonly PlanTextBox[] = []): void {
-  const quiet = pathwayScene(sheet, document.devices, leaving, planText);
+export function drawPathways(page: PdfPageBuilder, document: { readonly layers?: readonly Layer[]; readonly devices: readonly Device[] }, sheet: Sheet, leaving: ReadonlyMap<string, RunLeave> = new Map(), planText: readonly PlanTextBox[] = [], carried: ReadonlyMap<string, string> = new Map()): void {
+  const quiet = pathwayScene(sheet, document.devices, leaving, planText, carried);
   if (quiet.length === 0) return;
   const kindOf = new Map((sheet.pathways ?? []).map((pathway) => [pathway.id, pathway.kind]));
   const apart = homeRunsStandApart(sheet);

@@ -246,7 +246,13 @@ export function closetSpotsInStep<H extends SpotHost>(host: H, before?: SpotHost
       const at = closetTagPoint(shape);
       const text = spotWords(closet, spot, at ? sheetAtSpot(sheet, at) : sheet);
       if ((shape.geom.kind !== "text" && shape.geom.kind !== "callout") || (shape.geom.text === text && shape.geom.sizePt === sizePt)) continue;
-      const geom = { ...shape.geom, text, sizePt, heightIn: Math.max(shape.geom.heightIn, heightFor(sizePt)), widthIn: Math.max(shape.geom.widthIn, widthFor(text, sizePt)) };
+      const widthIn = Math.max(shape.geom.widthIn, widthFor(text, sizePt));
+      const heightIn = Math.max(shape.geom.heightIn, heightFor(sizePt));
+      // A plain tag grows about its middle, the spot cables and drawn routes measure to: grown from its left, a longer
+      // room name moved the spot 12 ft and dropped the J-hook route it ended on (Linde Keasbey, blind test set 5 job 03
+      // round 2, gap 4). A Callout's spot is its tip, which its box never moves.
+      const origin = shape.geom.kind === "text" ? { xIn: shape.geom.origin.xIn - (widthIn - shape.geom.widthIn) / 2, yIn: shape.geom.origin.yIn - (heightIn - shape.geom.heightIn) / 2 } : shape.geom.origin;
+      const geom = { ...shape.geom, text, sizePt, heightIn, widthIn, origin };
       const next: Sheet = { ...sheet, shapes: sheet.shapes.map((item) => (item.id === shape.id ? { ...item, geom } : item)) };
       sections = sections.map((section) => (section.sheets.includes(sheet) ? { ...section, sheets: section.sheets.map((item) => (item === sheet ? next : item)) } : section));
     }

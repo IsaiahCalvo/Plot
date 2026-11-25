@@ -282,7 +282,9 @@ function rackColumn(gear: ClosetGear, keys: Map<string, number>): Drawn | null {
   const rows: [string, string][] = [...powered.map((g): [string, string] => [`${g.tag || g.label}, ${g.partNumber || g.label}`, g.amps !== undefined ? amps(g.amps) : g.power!]), ...injectors.map((i) => i.row)];
   return both(drawn.prims, [
     keyBlock([gear.rack.frame, ...gear.rack.items], keys),
-    (y, w) => (rows.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], rows, [closetUps(gear) ? "Total on the UPS" : "Total", amps(total)], 0, y, w) : null),
+    // No total when no row carries a current: an owner's switch "Per maker" summed to "Total 0.00 A" (Linde Keasbey G01,
+    // blind test set 5 job 03 round 2, gap 3), as the Current table's foot already reads.
+    (y, w) => (rows.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], rows, rackPowerTotal(rows, total, Boolean(closetUps(gear))), 0, y, w) : null),
     termBlock(gear.rack.items),
   ]);
 }
@@ -305,6 +307,12 @@ function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
 function currentTotal(rows: readonly [string, string][], total: number): [string, string] | null {
   if (!rows.some((r) => / A$/.test(r[1]))) return null;
   return [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)];
+}
+
+/** The Rack Power table's foot: none when no row carries a current, else its total ("Total on the UPS" when a UPS carries the rack). */
+function rackPowerTotal(rows: readonly [string, string][], total: number, ups: boolean): [string, string] | null {
+  if (!rows.some((r) => / A$/.test(r[1]))) return null;
+  return [ups ? "Total on the UPS" : "Total", amps(total)];
 }
 
 /** True when an existing wall's page has something to list: gear to fit, a current, a key or a termination. */

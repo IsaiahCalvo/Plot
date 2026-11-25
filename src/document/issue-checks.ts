@@ -57,6 +57,7 @@ import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layou
 import { camerasWithNoView, cablesWithNoEnd, titleLinesThatDiffer } from "./issue-better.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 import { TIE_IN_PATHWAY } from "./systems/paging-tie-in.ts";
+import { backboneRouteMisses, routeMissText, type RouteMiss } from "./backbone-route-check.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -187,6 +188,8 @@ export type SetWarning =
   /** Backbones EDC pulls that nothing measures: two buildings' closets no plan shows together (campus bughunt, Nov 17). */
   | { readonly kind: "fiberNotPlenum"; readonly code: string; readonly from: string; readonly to: string; readonly installation: string; readonly part: string | null }
   | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string }[] }
+  /** A backbone that takes no drawn route though one ends near its closets, as after a tag moved (backbone-route-check.ts). */
+  | { readonly kind: "backboneRouteMiss"; readonly miss: RouteMiss }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
@@ -357,6 +360,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host), ...backbonesNoLength(host), ...fiberNotPlenum(host));
+  if (host.cableTypes) out.push(...backboneRouteMisses(host as never).map((miss): SetWarning => ({ kind: "backboneRouteMiss", miss })));
   out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...poeShorts(host), ...enclosuresFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
@@ -986,6 +990,8 @@ export function setWarningText(warning: SetWarning): string {
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs and name its fiber instead (--existing on --cables N1).`;
     case "fiberNotPlenum":
       return `${warning.code} runs from ${warning.from} to ${warning.to} inside one building, but its jacket is ${warning.installation ? `"${warning.installation}"` : "not named"}, not plenum. Fiber above a ceiling needs a plenum jacket. Make it plenum: plot cable edit <job> ${warning.code} --installation "Plenum, Indoor"${warning.part ? ` ${warning.part}` : ""}.`;
+    case "backboneRouteMiss":
+      return routeMissText(warning.miss);
     case "backboneNoLength": {
       const first = warning.lines[0]!;
       const which = warning.lines.length === 1 ? `The backbone from ${first.from} to ${first.to} has` : `${warning.lines.length} backbones have`;

@@ -37,6 +37,11 @@ export type LegendInput = {
   readonly siteWork?: readonly (readonly string[])[];
   /** The kinds of route some plan in the set draws, home runs left out (they say where they go): each gets its line under the Symbols. */
   readonly pathways?: readonly Exclude<PathwayKind, "homeRun">[];
+  /**
+   * The racks and fiber gear EDC furnishes in the closets, with their counts, on a set whose plans place no Blocks: then
+   * the closets' gear is what the set draws (EDC's Linde Keasbey legend keys RACK and the fiber panels, round 2 gap 3).
+   */
+  readonly closetGear?: readonly { readonly words: string; readonly qty: number }[];
 };
 
 export type CoverageRole = "gateway" | "radio" | "motion" | "other";
@@ -98,7 +103,7 @@ export function legendLines(rows: readonly LegendSymbol[]): LegendLine[] {
 /** A Building's Qty heading: its name, or "Other" for Devices on a Sheet with no Building. */
 const buildingHead = (building: string): string => building || "Other";
 
-function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"], coverage?: LegendInput["coverage"], buildings: readonly string[] = [], pathways: readonly Exclude<PathwayKind, "homeRun">[] = []): void {
+function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"], coverage?: LegendInput["coverage"], buildings: readonly string[] = [], pathways: readonly Exclude<PathwayKind, "homeRun">[] = [], gear: LegendInput["closetGear"] = []): void {
   let y = heading(out, x, TOP, w, "Symbols", HEAD_PT);
   // The status marks take their rows at the foot of the column, only for the statuses the job uses.
   const marks = statuses.filter((status) => status !== "new");
@@ -116,6 +121,7 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
   if (rows.length === 0) {
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Blocks on a plan. Each kind you place gets a row here.", sizePt: 18 });
     if (pathways.length > 0) pathwayRows(out, pathways, x, y + 0.6, w, BODY_PT);
+    if (gear.length > 0) closetGearRows(out, gear, x, y + 0.6 + (pathways.length > 0 ? 0.4 + pathways.length * DORI_ROW : 0), w, BODY_PT);
     return;
   }
   // SE-011's pitch is 0.21 in on ANSI B, 0.46 in here; a long list tightens to fit, down to 0.3 in.
@@ -175,6 +181,22 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
     y += 0.4 + reach.length * DORI_ROW;
   }
   if (pathways.length > 0) pathwayRows(out, pathways, x, y + 0.15, w, body);
+}
+
+/** The closets' racks and fiber gear: a small box, the gear's name and part, and its count in the Qty column. */
+function closetGearRows(out: FrontItem[], rows: NonNullable<LegendInput["closetGear"]>, x: number, y0: number, w: number, body: number): void {
+  out.push(text(x, y0 + body / 72, "Closet Equipment", body, true));
+  out.push(text(x + w, y0 + body / 72, "Qty", body, true, "end"));
+  let y = y0 + 0.3;
+  for (const row of rows) {
+    const left = x + 0.2;
+    const top = y + 0.06;
+    out.push({ kind: "ring", points: [{ x: left, y: top }, { x: left + 0.3, y: top }, { x: left + 0.3, y: top + 0.22 }, { x: left, y: top + 0.22 }], weight: 0.015 } as FrontItem);
+    const mid = y + 0.17;
+    out.push(text(x + 0.95, mid + (body / 72) * 0.35, fitName(row.words, w - 1.05 - 0.75, body), body));
+    out.push(text(x + w, mid + (body / 72) * 0.35, String(row.qty), body, false, "end"));
+    y += DORI_ROW;
+  }
 }
 
 /** One short dash run from `x1` to `x2` at height `y`: `on` drawn, `off` left blank. */
@@ -548,7 +570,7 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const c1 = narrow ? w * 0.27 : w * 0.28;
   const c2 = narrow ? w * 0.3 : w * 0.28;
   const c3 = w - c1 - c2 - gap * 2;
-  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses, input.dori, input.coverage, input.buildings, input.pathways);
+  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses, input.dori, input.coverage, input.buildings, input.pathways, input.closetGear);
   const x2 = x0 + c1 + gap;
   const below = abbreviationsBlock(out, input.abbreviations, x2, TOP, c2, input.labeling ? h * 0.6 : h - 0.2);
   // Device Labeling sits under the abbreviations; when a long list leaves it no room above the frame's

@@ -2,6 +2,7 @@ import { deviceField, type Device } from "./device.ts";
 import { doorPartRole, keptParts } from "./door-kept.ts";
 import { readerSwapOnly } from "./door-takeover.ts";
 import type { Typical } from "./typicals.ts";
+import { isOwnerFurnished, statusOf } from "./device-status.ts";
 
 /**
  * What a door's own hardware words say, read off its Hardware, Description and Location (blind test set 5 job 04,
@@ -89,4 +90,31 @@ export function doorHardwareHints(device: Device, typical: Typical | null | unde
     out.push(`${tag}: the door's own hardware lets people out, so it may need no REX motion sensor. For the same door with no REX, on the same composite cable: plot device set <job> ${tag} --typical library:A8 --cable L.`);
   }
   return out;
+}
+
+/** Words that say where a reader mounts: on the door frame's mullion, or on a wall of some kind. */
+const MOUNT_WORDS = /\b(mullion|brick|block|cmu|concrete|stone|masonry|drywall|gypsum|sheet ?rock|wall|gang box|backbox|back box|single gang)\b/i;
+
+/**
+ * A new Verkada AD34 reader whose mount nobody has said: Plot buys its ACC-AD-BP backplate (bom.ts), which a reader on
+ * the door's mullion does not take. Avon ES (blind test set 5 job 04, round 2 gap 1): five backplates bought, EDC's three,
+ * with Doors 2 to 5 "New mullion mounted AD34 Reader" and nothing asked. False when the Typical keys the backplate itself.
+ */
+export function readerMountUnknown(device: Device, typical: Typical | null | undefined): boolean {
+  if (!typical || statusOf(device) === "relocate" || isOwnerFurnished(device)) return false;
+  const readers = typical.parts.filter((row) => /^verkada$/i.test(row.maker.trim()) && /^AD34\b/i.test(row.partNumber.trim()) && !row.byOthers && !row.existing && !/(?:^|,\s*|\(\s*)existing\b/i.test(row.description));
+  if (readers.length === 0 || keptParts(device).has("reader") || typical.parts.some((row) => /^ACC-AD-BP/i.test(row.partNumber.trim()))) return false;
+  const words = [deviceField(device, "wallType"), deviceField(device, "surface"), deviceField(device, "model"), deviceField(device, "location"), deviceField(device, "hardware"), device.description ?? "", typical.subtitle ?? "", ...readers.map((row) => row.description)].join(" ");
+  return !MOUNT_WORDS.test(words);
+}
+
+/**
+ * One hint for the readers whose mount is not known, naming the Wall type that settles each: a mullion takes no backplate,
+ * a wall keeps it. Null when every reader's mount is known.
+ */
+export function readerMountHint(tags: readonly string[]): string | null {
+  if (tags.length === 0) return null;
+  const shown = tags.length > 6 ? `${tags.slice(0, 6).join(", ")} and ${tags.length - 6} more` : tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(", ")} and ${tags.at(-1)}`;
+  const one = tags.length === 1;
+  return `${shown}: Plot buys ${one ? "a backplate (ACC-AD-BP) for the reader" : "a backplate (ACC-AD-BP) for each reader"}, since nothing says how ${one ? "it mounts" : "they mount"}. A reader on the door's mullion needs none: plot device set <job> ${tags[0]} --wallType Mullion. A reader on a wall keeps it: --wallType Brick or --wallType Drywall.`;
 }

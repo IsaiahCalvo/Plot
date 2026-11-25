@@ -228,6 +228,7 @@ function wordsOf(doc: PlotDocument, device: Device, typical: Typical | null): st
 // EXTERIOR (Labor Calculator B6, D6, F6), as the BOM's rain hood reads "entrance" as outside (set-schedules/bom.ts).
 // A vestibule's inner door at an entrance stays inside (Lopatcong MS CR-1-04, "Main Entrance Vestibule, Inner Door").
 const EXTERIOR = /\b(exterior|outside|outdoor)\b/i;
+const HARDWARE_OUTSIDE = /\b(exterior|outdoor)\b(?!\s+trim)/i;
 const outsideDoor = (words: string) => EXTERIOR.test(words) || (/\bentrance\b/i.test(words) && !/\b(inner|interior|inside)\b/i.test(words));
 
 /** The calculator's lock row for a lock part on the door's Typical; null for a door operator or turnstile. */
@@ -380,7 +381,14 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
     t.add(intercom || joined.length > 0 ? "ac.type.intercom" : "ac.type.reader", 1, tag);
   }
   const words = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ") + typicals.map((typical) => ` ${typical.title} ${typical.subtitle}`).join("");
-  const outside = outsideDoor(words) || typicals.some((typical) => typicalIsOutdoor(typical));
+  // Which side the door is on reads its own words too: its name on the Door Schedule and its Hardware ("exterior door,
+  // existing exit device"), not its Location alone (Avon ES, blind test set 5 job 04 round 2, gap 4). They feed the side
+  // only, never the marked exit test, so an exit device in the Hardware words keeps its door's side (EDC's Avon calculator
+  // prices its two exit device doors EXTERIOR). An entrance's inner vestibule door stays inside (fixes 62).
+  // Hardware words count only for "exterior" or "outdoor": "entrance" there is a lockset's function and "outside trim" an
+  // exit device's lever, on inside doors as often as not.
+  const hardware = door.members.map((device) => deviceField(device, "hardware")).join(" ");
+  const outside = outsideDoor(`${words} ${door.door}`) || HARDWARE_OUTSIDE.test(hardware) || typicals.some((typical) => typicalIsOutdoor(typical));
   const doorLocks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
   // V2.1.3's MARKED EXIT DOOR (0.75 h): EDC's OWNCS doors with electrified exit devices are all marked exits.
   const marked = doorLocks.some((part) => part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(part.label)) || MARKED_EXIT.test(words);

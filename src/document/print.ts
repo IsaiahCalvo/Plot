@@ -1,3 +1,4 @@
+import { backboneRouteLabels } from "./set-schedules/cable.ts";
 import { planLayersKey } from "./plan-layers.ts";
 import { runsLeavingFloor } from "./pathway-floors.ts";
 import { drawCustomTableSheet, drawSetScheduleSheet } from "./print-set-schedule.ts";
@@ -563,7 +564,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawRanges(page, document, sheet);
     drawShapes(page, sheet, "strokes", planText, document.devices);
     // Cable pathways run over the plan and its walls, under the Devices they serve.
-    drawPathways(page, document, sheet, runsLeavingFloor(document, sheet), planText);
+    drawPathways(page, document, sheet, runsLeavingFloor(document, sheet), planText, backboneRouteLabels(document as never, sheet.id));
     // Words go over the routes, as the desk stacks them: a room name's white halo breaks the line behind it,
     // where the line used to run through the letters (St Leos B02 "VP", "NURSE", hub Nov 12).
     drawShapes(page, sheet, "text");
