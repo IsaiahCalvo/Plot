@@ -88,6 +88,27 @@
   grid-row: 1;
 }
 
+/*
+ * A long Typical name wraps to a second line before it is cut: in the EDC
+ * library A1 and A5 both read "Card Reader Door, Elect…" on one line, and the
+ * part that tells them apart was the part cut off (UI audit KAL-798, B#23).
+ * Past two lines it ends in "…" and Plot's tip shows the whole name.
+ */
+.ty-list .ty-row .ty-name,
+.ty-lib-row .ty-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ty-lib-row {
+  padding-top: var(--sp-05);
+  padding-bottom: var(--sp-05);
+}
+
 .ty-list .ty-row .ty-facts {
   grid-column: 2;
   grid-row: 2;

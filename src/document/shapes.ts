@@ -128,6 +128,12 @@ export type PolylineGeom = {
    * (hatch-fill.ts). It shows its Fill only, no outline, as AutoCAD's hatch.
    */
   readonly region?: "hatch";
+  /**
+   * A hatch region's edges: the ids of the Shapes it was traced from ("walls" for Wall faces). When one of them
+   * changes, the region is traced again inside its new edges, as AutoCAD's associative hatch (hatch-fill.ts
+   * followBoundHatches). Absent: the region stays as drawn.
+   */
+  readonly boundBy?: readonly string[];
   /** Islands left empty inside a closed region's Fill (even-odd), each a ring. */
   readonly holes?: readonly (readonly Point[])[];
   /**
@@ -1643,6 +1649,9 @@ function parseGeom(value: unknown): ShapeGeom {
       ...(fill ? { fill } : {}),
       ...(value.source === "osm" ? { source: "osm" as const } : {}),
       ...(value.closed === true && value.region === "hatch" ? { region: "hatch" as const } : {}),
+      ...(value.closed === true && value.region === "hatch" && Array.isArray(value.boundBy)
+        ? { boundBy: value.boundBy.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 80).slice(0, 200) }
+        : {}),
       ...(value.closed === true ? parseHoles(value.holes) : {}),
       ...polylineBulges(value),
     };
