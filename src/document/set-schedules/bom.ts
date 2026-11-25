@@ -1854,6 +1854,33 @@ function leftOutWords(host: SetScheduleHost, riding: ReadonlySet<string>): strin
   return parts.length ? `New work only. The plans and Legend also show ${parts.join(", ")}` : "";
 }
 
+/**
+ * New Verkada panels that are one controller each (an AC12 on the wall, no enclosure, no second board): Head End buys that
+ * controller under the panel's tag, so a Blocks row for the panel would print the same part and count again (blind test
+ * set 5 job 02 round 3: "AC12, 5" under Blocks and under Head End; EDC's calculators list each AC12 once, South River ES
+ * Hardware+ BOM, New Hanover Bill of Materials). A panel of two or more boards, or in an enclosure, keeps its Blocks row
+ * ("one panel, 2 boards"), and so does a kept, moved or owner's panel.
+ */
+function panelsBoughtAsBoards(host: SetScheduleHost): Map<string, string> {
+  const out = new Map<string, string>();
+  let job: ReturnType<typeof panelJob>;
+  try {
+    job = panelJob(host as unknown as PanelHost);
+  } catch {
+    return out;
+  }
+  for (const build of job.builds) {
+    const device = build.panel.device;
+    const board = build.boards.length === 1 ? build.boards[0]! : null;
+    if (build.family !== "verkada" || build.enclosure || !board || build.controller || (build.subpanels ?? []).length) continue;
+    if (!isWork(device) || isOwnerFurnished(device) || statusOf(device) === "relocate") continue;
+    const typed = deviceField(device, "model").trim();
+    if (typed && typed.toUpperCase() !== board.product.model.trim().toUpperCase()) continue;
+    out.set(device.id, board.product.model.trim());
+  }
+  return out;
+}
+
 export function bomSchedule(host: SetScheduleHost): SetTable {
   const devices = counted(host);
   const riding = doorHardwareIds(host);
@@ -1862,13 +1889,18 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const own = bought.filter((device) => !riding.has(device.id));
   // A camera pole buys its pole and base, not a Block row with no Typical (bom-poles.ts).
   const poles = own.filter((device) => isCameraPole(host, device));
-  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  const boards = panelsBoughtAsBoards(host);
+  const underHeadEnd = own.filter((device) => boards.has(device.id));
+  const models = [...new Set(underHeadEnd.map((device) => boards.get(device.id)!))];
+  const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
+  const totalWords = [leftOutWords(host, riding), headEndWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
+  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",
     columns: COLUMNS,
     groups,
-    ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length), leftOutWords(host, riding)] } : {}),
+    ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length), headEndWords ? totalWords : leftOutWords(host, riding)] } : {}),
   };
 }
 

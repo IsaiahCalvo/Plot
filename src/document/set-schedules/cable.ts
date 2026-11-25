@@ -453,7 +453,21 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   if (drawn) return { closet, ...drawn };
   // A hub that hangs in its controller's closet runs a few feet to it there, not "to the controller at the door"
   // (blind test set 5 job 02 round 2: GW-1-01 beside ACP-1-01 in IDF 1).
-  const pathway = !panelOffCloset(host, panel) && inPanelCloset(host, device, panel) ? IN_THE_PANEL_CLOSET : TO_THE_DOOR_PANEL;
+  const inCloset = !panelOffCloset(host, panel);
+  let pathway = inCloset && inPanelCloset(host, device, panel) ? IN_THE_PANEL_CLOSET : TO_THE_DOOR_PANEL;
+  // A first hub out in the corridor runs to its controller's closet, not to a controller at the door (blind test set 5
+  // job 02 round 3: PIM-01-05, PIM-02-02 and PIM-02-05 read "to the controller at the door" beside hubs chained "along the
+  // drawn route"). Along the route drawn on its plan when both ends sit on it, as the hubs after it measure; else square
+  // across, saying no route reaches it. A plan with no route drawn at all keeps the old words, which
+  // test/kal612-fixes-68.test.ts pins for a hub with no route (docs/research/rule-evidence-audit.md, fixes 76).
+  if (inCloset && pathway === TO_THE_DOOR_PANEL && sheet && scale) {
+    const routed = routeInchesBetween(sheet, device, panel);
+    if (routed !== null) {
+      const feet = estimateFeet(routed / scale / 12);
+      return { closet, length: `${feet} ft`, feet, pathway: ALONG_THE_ROUTE_TO_CLOSET };
+    }
+    if ((sheet.pathways ?? []).some((route) => route.points.length > 1)) pathway = NO_ROUTE_TO_CLOSET;
+  }
   if (!scale) return { closet, length: "", feet: null, pathway };
   // The real spots (a Device's placement is always its real spot, wherever its symbol sits), squared to the building.
   const a = device.placement;
@@ -465,6 +479,9 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
 
 /** The Pathway of a hub's cable to the controller in the same closet. */
 const IN_THE_PANEL_CLOSET = "Estimate: in the closet with the controller";
+/** The Pathway of a first hub's cable out in the corridor to its controller's closet. */
+const ALONG_THE_ROUTE_TO_CLOSET = "Estimate: along the drawn route to the closet";
+const NO_ROUTE_TO_CLOSET = "Estimate: no route drawn to the closet";
 
 /** A Device whose Location names its panel's closet (its name or room), as `gateway place` writes it for a closet hub. */
 function inPanelCloset(host: SetScheduleHost, device: Device, panel: Device): boolean {

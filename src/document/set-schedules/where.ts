@@ -112,10 +112,35 @@ export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | 
     const drawn = drawnRunOf(host, device);
     return { feet: run.lengthFt, length: `${run.lengthFt} ft`, pathway: drawn?.label ?? (run.pathway ? "Drawn route" : "") };
   }
-  const drawn = drawnRunOf(host, device);
+  const drawn = drawnRunOf(host, device) ?? closetMateRun(host, device);
   const routed = drawn ? drawnRouteFeet(host, device, drawn.pathwayId, drawn.label, landing) : estimatedRouteFeet(host, device, landing);
   if (routed) return { feet: routed.feet, length: routed.feet === null ? "" : `${routed.feet} ft`, pathway: routed.pathway };
   return { feet: drawn?.lengthFt ?? null, length: cableLengthText(drawn), pathway: drawn?.label ?? (run?.pathway ? "Drawn route" : "") };
+}
+
+/**
+ * A panel stands in its closet beside the others there: when the route drawn to that closet takes one of them, it takes
+ * them all, though one's symbol sits a little further off the route. Blind test set 5 job 02 round 3: three AC12s in the
+ * MDF, ACP-2-01 and ACP-2-02 read "J-hooks every 4 ft", and ACP-2-03, 0.4 in further down the page, read "Estimate: no
+ * route drawn". The nearest panel of the same closet on the same Sheet that a route serves lends its route; the length
+ * is still measured from this panel's own spot. Null for anything else.
+ */
+function closetMateRun(host: SetScheduleHost, device: Device): DeviceRun | null {
+  const isPanel = (one: Device): boolean => host.stencil.blocks.find((block) => block.id === one.blockId)?.categoryId === "acp";
+  const at = device.placement;
+  if (at.kind !== "placed" || !isPanel(device)) return null;
+  const closetOf = (one: Device): string | undefined => deviceHome(host as unknown as HomeHost, one)?.closet.id;
+  const closetId = closetOf(device);
+  if (!closetId) return null;
+  const near = host.devices
+    .flatMap((one) => {
+      const there = one.placement;
+      if (one.id === device.id || there.kind !== "placed" || there.sheetId !== at.sheetId || !isPanel(one) || closetOf(one) !== closetId) return [];
+      const run = drawnRunOf(host, one);
+      return run ? [{ run, d: Math.hypot(there.xIn - at.xIn, there.yIn - at.yIn) }] : [];
+    })
+    .sort((a, b) => a.d - b.d)[0];
+  return near?.run ?? null;
 }
 
 /**

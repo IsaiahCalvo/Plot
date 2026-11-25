@@ -273,10 +273,21 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
       // The closet keeps the maker's full reach: Murrayville's PIM-2 sits in the IDF beside the AC12 (New Hanover SOW Rev B),
       // where 150 ft would send its lock's hub out to the door (an owner's call, rule-evidence-audit.md fixes 73).
       const closets = line.line === "ad" ? closetPicks(doc, sheet, list.map((group) => (group.members.some((m) => inSeparateStructure(m.device)) ? [] : group.members)), product.reachFt! * perFt) : [];
-      for (const [index, group] of list.entries()) {
-        const closet = closets[index] ?? null;
+      list.forEach((group, index) => {
+        const closet = closets[index];
         if (closet) group.center = { x: closet.x, y: closet.y };
+      });
+      const joined = product.planFt && product.planFt < product.reachFt! ? joinLoneLocks(list, closets, product.reachFt! * perFt, most) : new Map<number, number>();
+      for (const [index, group] of list.entries()) {
+        if (joined.has(index)) continue;
+        const closet = closets[index] ?? null;
         const at = { xIn: round(group.center.x), yIn: round(group.center.y - 0.3) };
+        for (const [from, to] of joined) {
+          if (to !== index) continue;
+          const lock = list[from]!.members[0]!;
+          const feet = Math.round(Math.hypot(lock.x - group.center.x, lock.y - group.center.y) / perFt);
+          notes.push(`${lock.device.name} joins the ${closet ? `hub in ${closet.name}` : `hub at ${drawingNumber(sheet.id)} ${at.xIn},${at.yIn}`}, ${feet} ft away: past the ${product.planFt} ft you plan on, inside the maker's ${product.reachFt} ft. A hub of its own would serve this one lock alone. Test the radio from the door on site before you fix the hub.`);
+        }
         const home = servedFrom(doc, sheet, at);
         // A gateway hung at a door out in a separate building says so, so a second run counts it on that side.
         const door = group.members.find((m) => Math.hypot(m.x - group.center.x, m.y - group.center.y) < 0.01 && inSeparateStructure(m.device));
@@ -289,6 +300,39 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
   }
   notes.push(...closetsWithNoPanel(doc, placed));
   return { placed, notes, panels: panelRoom(doc, placed) };
+}
+
+/**
+ * A lock the planning distance leaves alone on a hub of its own joins a hub that reaches it inside the maker's range and
+ * has room, the closet's hub first, else the nearest: EDC avoids a hub for one lock that would push a school past one
+ * controller's four hubs. New Hanover's Murrayville (SOW Rev B door schedule) hangs PIM-2 in the IDF beside the AC12 for
+ * the west 500 wing door (196 ft) and the north wing door (182 ft), and PIM-3 by Rm 308 takes the east 300 wing door with
+ * the modulars; "relocate PIM only if RF fails after best-effort placement". South River ES plans "150' Range to AD400
+ * Locks" for the groups themselves. Only for a hub planned short of its maker's reach (the PIM: 150 ft of Schlage's 200).
+ * Hands back each joined group's index and the group it joins.
+ */
+function joinLoneLocks(list: readonly { center: { x: number; y: number }; members: Spot[] }[], closets: readonly ({ name: string } | null)[], reachIn: number, most: number): Map<number, number> {
+  const joined = new Map<number, number>();
+  const size = list.map((group) => group.members.length);
+  list.forEach((group, index) => {
+    if (size[index] !== 1 || closets[index]) return;
+    const lock = group.members[0]!;
+    // A lock in a separate building keeps a hub on its side (outdoor-gap.ts).
+    if (inSeparateStructure(lock.device)) return;
+    const reach = (at: number) => Math.hypot(lock.x - list[at]!.center.x, lock.y - list[at]!.center.y);
+    const takers = list
+      .map((_, at) => at)
+      .filter((at) => at !== index && !joined.has(at) && size[at]! < most && reach(at) <= reachIn + 1e-6 && !list[at]!.members.some((m) => inSeparateStructure(m.device)))
+      .sort((a, b) => Number(!!closets[b]) - Number(!!closets[a]) || reach(a) - reach(b));
+    const to = takers[0];
+    if (to === undefined) return;
+    joined.set(index, to);
+    size[to]! += 1;
+    size[index] = 0;
+  });
+  // The lock rides on its new hub's group.
+  for (const [from, to] of joined) (list[to]!.members as Spot[]).push(list[from]!.members[0]!);
+  return joined;
 }
 
 /**
