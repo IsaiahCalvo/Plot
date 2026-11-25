@@ -85,7 +85,7 @@
   background: var(--chrome);
   box-shadow: var(--shadow-float);
   color: var(--ink);
-  font: 400 13px/16px var(--font-ui);
+  font: var(--menu-font);
   letter-spacing: 0.1px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -109,10 +109,10 @@
   display: flex;
   align-items: center;
   /* Survey's row: a 14 px glyph, 10 px before the words (KAL-792). */
-  gap: 10px;
+  gap: var(--menu-item-gap);
   width: 100%;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--menu-item-pad-x);
   border: 0;
   border-radius: var(--r-menu-row);
   background: transparent;

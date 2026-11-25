@@ -23,22 +23,32 @@ function group(title: string, count: number, rows: readonly string[]): string {
 /**
  * One row for each Category Plot can't match by itself, with a menu of the Blocks to place its Nodes as. Walkthru has
  * no Category Types, so a Category with several Blocks here waits for a pick; until then it is left out.
+ *
+ * A Category with a Block picked comes in, so it is not "Not in this job": its row moves under its own heading,
+ * "Block for each Category", counted by its rows. "Not in this job" counts only the devices still left out
+ * (tester report #550: it said 0 over three picked rows).
  */
 function pickGroup(plan: WalkPlan): string {
   if (plan.notInJob.length === 0) return "";
-  const left = plan.notInJob.reduce((sum, one) => sum + one.count, 0);
-  const rows = plan.notInJob.map((one, index) => {
+  const row = (one: WalkPlan["notInJob"][number], index: number): string => {
     const tags = one.blockId ? "" : `${one.tags.length ? `: ${one.tags.join(", ")}` : ""}`;
     const what = one.blockId ? `${escapeHtml(one.category)} comes in as ${escapeHtml(one.block ?? "")}` : `${one.count} × ${escapeHtml(one.category)}${escapeHtml(tags)}`;
     const options = [`<option value="">Leave out</option>`, ...one.choices.map((choice) => `<option value="${escapeHtml(choice.blockId)}"${choice.blockId === one.blockId ? " selected" : ""}>${escapeHtml(choice.name)}</option>`)];
     return `<li class="wr-li wr-pick"><label class="ir-why" for="wr-pick-${index}">${what}</label><select id="wr-pick-${index}" class="p-input ir-pick" data-wr-pick="${escapeHtml(one.category)}" aria-label="Block for ${escapeHtml(one.category)}"${one.choices.length ? "" : " disabled"}>${options.join("")}</select></li>`;
-  });
-  return `
+  };
+  const numbered = plan.notInJob.map((one, index) => ({ one, index }));
+  const left = numbered.filter(({ one }) => !one.blockId);
+  const picked = numbered.filter(({ one }) => one.blockId);
+  const hint = `<p class="wr-hint">Pick a Block to bring a Category in, or leave it out.</p>`;
+  const section = (title: string, count: number, rows: typeof numbered, withHint: boolean): string => `
     <section class="ir-group">
-      <h3>Not in this job <span class="num">${left}</span></h3>
-      <p class="wr-hint">Pick a Block to bring a Category in, or leave it out.</p>
-      <ul class="ir-rows">${rows.join("")}</ul>
+      <h3>${title} <span class="num">${count}</span></h3>
+      ${withHint ? hint : ""}
+      <ul class="ir-rows">${rows.map(({ one, index }) => row(one, index)).join("")}</ul>
     </section>`;
+  const leftOut = left.length ? section("Not in this job", left.reduce((sum, { one }) => sum + one.count, 0), left, true) : "";
+  const brought = picked.length ? section("Block for each Category", picked.length, picked, left.length === 0) : "";
+  return `${leftOut}${brought}`;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

@@ -55,6 +55,12 @@ typography:
     fontWeight: 500
     lineHeight: "16px"
     letterSpacing: "0.5px"
+  menu-row:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: "16px"
+    letterSpacing: "0.1px"
   badge:
     fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "9px"
@@ -136,7 +142,7 @@ components:
   menu:
     backgroundColor: "{colors.chrome}"
     textColor: "{colors.ink}"
-    typography: "{typography.body}"
+    typography: "{typography.menu-row}"
     rounded: "{rounded.menu}"
     padding: "4px"
   dock:
@@ -175,8 +181,10 @@ and the tokens disagree, the tokens win and this file is fixed.
 **Key characteristics**
 
 - No top title bar and no tool band. The canvas runs edge to edge between the rail and the panel.
-- Geist 12/16 for all chrome text, 500 for buttons, 600 for section titles, 9px only in badges.
-  Geist Mono 12/500 with 0.5px tracking for shortcut hints. Arial only on the paper.
+- Geist 12/16 for chrome text, 500 for buttons, 600 for section titles, 9px only in badges.
+  Menu and popover rows are Survey's 13/16 with a 10px side inset and a 10px gap after the icon
+  (`--menu-font`, `--menu-item-pad-x`, `--menu-item-gap`; owner 2026-11-25, SUITE-RULES "Menu text
+  and save status"). Geist Mono 12/500 with 0.5px tracking for shortcut hints. Arial only on the paper.
 - Radii follow Rayon's measured surfaces: 7 on every 28px control, 11 on menus and toasts, 12 on the
   dock and command bars, 15 on side cards and dialogs.
 - Lucide icons at 20px in the rail and dock, 16px in menus.
@@ -191,7 +199,7 @@ and the tokens disagree, the tokens win and this file is fixed.
 | Sheet tabs | Top-left of the canvas, 30px | Section letter, then Sheet ids (`B` `B1`, `D` `PS1`), then `+`. |
 | Toast | Top-center of the canvas, 8px down, max 434 x 38 | Radius 11, float shadow. Two lines at most. May carry one text action ("Go to PS1"). |
 | Canvas readout | Top-right of the canvas | Pointer position in paper or plan units. |
-| Properties panel | 264px, right, always open | 48px header: Project name, Saved state, the blue `Issue` button. Rows on a 28px grid, 34px pitch, label column 76px. |
+| Properties panel | 264px, right, always open | 48px header: Project name, the save chip (Survey's sync chip in its narrow face: a 28px button with the dot alone, a spinner while saving, and "Up to date", "Saving...", "Not saved" or "Read-only" as its tooltip; a click saves now or opens the details), the blue `Issue` button. Rows on a 28px grid, 34px pitch, label column 76px. |
 | Dock | 608 x 68, centered on the canvas, 16px above the bottom | White, radius 12, padding 5, float shadow. Groups of 2 x 2 28px buttons with a 16px caret column that opens the group's menu above it. |
 | Command bar | 578 x 38 in the dock's slot | Replaces the dock while a command runs: tool icon on accent wash, the prompt with bold nouns, blue `Done`. Argument pills card above-left, mode toggles (Once / Loop) above-right. |
 | Command line | 578 wide in the dock's slot, grows upward | Ctrl K or type-anywhere. Five results at most, shortcut in Geist Mono. |

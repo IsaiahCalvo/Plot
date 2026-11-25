@@ -14,7 +14,7 @@ import "../styles/save-guard.css";
 import { parsePlot, type PlotDocument } from "../document/model.ts";
 import { jsonBody } from "../document/save-body.ts";
 import { SAVE_WORD, saveDotClass, saveState } from "./contracts.ts";
-import { renderSaveStateHtml } from "./title-bar.ts";
+import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
 import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
 import { lastClashAt, mergeOutsideEdit } from "../document/merge-outside.ts";
@@ -406,10 +406,14 @@ async function restore(path: string, backup: string): Promise<void> {
  * paint's slot diff lands on the same HTML, so nothing fights.
  */
 function paintSaveState(): void {
+  // Up to date shuts the details card for good, so a later failure does not open it unasked.
+  if (saveState.get() === "saved") setSaveDetailsOpen(false);
+  const hadFocus = document.activeElement?.closest("[data-save-state]") != null;
   const html = renderSaveStateHtml().replace(/<!--[^>]*-->/g, "");
   for (const el of document.querySelectorAll("[data-save-state]")) {
     el.outerHTML = html;
   }
+  if (hadFocus) document.querySelector<HTMLElement>("[data-save-chip]")?.focus({ preventScroll: true });
   const value = saveState.get();
   for (const el of document.querySelectorAll(".phone-chip-save")) {
     el.textContent = SAVE_WORD[value];
@@ -528,6 +532,35 @@ export function configureSaveGuard(next: Deps): void {
   });
   window.addEventListener("online", () => retryNow());
   document.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("[data-save-retry]")) retryNow();
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("[data-save-retry]")) {
+      setSaveDetailsOpen(false);
+      retryNow();
+      paintSaveState();
+      return;
+    }
+    // Survey's sync chip: up to date, a click saves now; otherwise it opens or shuts the details.
+    if (target?.closest("[data-save-chip]")) {
+      if (saveState.get() === "saved") {
+        document.querySelector<HTMLButtonElement>("#save-plot:not(:disabled)")?.click();
+        return;
+      }
+      setSaveDetailsOpen(!saveDetailsShown());
+      paintSaveState();
+      return;
+    }
+    if (saveDetailsShown() && !target?.closest(".save-details")) {
+      setSaveDetailsOpen(false);
+      paintSaveState();
+    }
   });
+  // Esc shuts the details card first, and the focus goes back to the chip.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !saveDetailsShown()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setSaveDetailsOpen(false);
+    paintSaveState();
+    document.querySelector<HTMLElement>("[data-save-chip]")?.focus({ preventScroll: true });
+  }, true);
 }
