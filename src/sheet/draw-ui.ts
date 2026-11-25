@@ -56,7 +56,7 @@ import {
   gripSize,
 } from "./handles.ts";
 import { kitSvg } from "./handle-svg.ts";
-import { openingPrompt } from "./wall-focus.ts";
+import { openingPrompt, zonePrompt } from "./wall-focus.ts";
 import { kitFrame } from "./handle-kit.ts";
 import { shapePin } from "./pin-state.ts";
 import { hitStrokeUnits } from "./hit.ts";
@@ -386,7 +386,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return openingPrompt();
   }
   if (tool === "zone") {
-    return "Click inside a room closed by walls";
+    return zonePrompt();
   }
   if (tool === "hatch") {
     return "Click inside an area closed by lines, walls or arcs to fill it";
