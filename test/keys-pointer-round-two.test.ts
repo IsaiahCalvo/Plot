@@ -28,7 +28,7 @@ describe("a Mac's keys", () => {
     expect(src("src/shell/status-strip.ts")).toMatch(/platformKeys\(note\.text\)/);
     expect(src("src/sheet/edit-bar.ts")).toMatch(/platformKeys\(promptNow\(picked\)\)/);
     expect(src("src/sheet/schedule-ui.ts")).toMatch(/platformKeys\(hint\)/);
-    expect(src("src/shell/title-bar.ts")).toMatch(/platformKeys\("Not saved yet/);
+    expect(src("src/shell/title-bar.ts")).toMatch(/platformKeys\("Your changes save to the job file in a moment. Press Ctrl\+S/);
   });
 
   it("shows the Control-only keys with the Mac's Control sign", () => {
