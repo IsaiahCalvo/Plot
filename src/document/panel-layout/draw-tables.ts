@@ -4,6 +4,7 @@ import { portText, type Landing, type PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { distributionName } from "./names.ts";
 import { hasGateway } from "./wireless.ts";
+import { namesListed } from "./hub-groups.ts";
 
 /**
  * The tables a panel sheet carries: the Termination Schedule (which board and
@@ -228,7 +229,14 @@ export function budgetTable(build: PanelBuild, others: readonly PanelBuild[] = [
     return { ...entry, row: { ...entry.row, supply } };
   });
   const all = [...own, ...more];
-  const rows = all.map(({ row, raw }) => budgetCells(row, watts.get(raw)));
+  // A page that stands for several panels names the hub each board powers (blind test 5 job 02 round 7: H01 read
+  // "ACP-1-01 AC12 (Position A), 1 hub" and named none). EDC's closet boxes name each AC12's hubs: South River ES design
+  // p.1, "AC12 (1) GWE-13 -> 12 -> 11 -> 10".
+  const hubNames = (row: BudgetRow): string => {
+    const names = [...new Set(row.loads.filter((load) => load.hub && load.door).map((load) => load.door))];
+    return sharing.length > 0 && isBoard(row) && names.length > 0 && !row.unratedHubs ? ` (${namesListed(names)})` : "";
+  };
+  const rows = all.map(({ row, raw }) => { const cells = budgetCells(row, watts.get(raw)); cells[2] = `${cells[2]}${hubNames(row)}`; return cells; });
   const printed = rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]];
   const cells = { kind: "", keys: [], why: BUDGET_WHY, devices: rows.length > 0 ? all.map(({ panels }) => panels.map((one) => one.panel.device.id)) : [[build.panel.device.id]] };
   return { title: "Power Budget", head: [...BUDGET_HEAD], rows: printed, ...(rows.some((row) => (row[3] ?? "").endsWith("*")) ? { foot: ESTIMATE_FOOT } : {}), cells };

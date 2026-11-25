@@ -1,4 +1,4 @@
-import { routeInchesBetween } from "../panel-layout/bus-route.ts";
+import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
 import { rs485Links, rs485OnRiser, rs485Words, subpanelController } from "../riser/riser-rs485.ts";
 import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById } from "../device-index.ts";
@@ -461,7 +461,7 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   // across, saying no route reaches it. A plan with no route drawn at all keeps the old words, which
   // test/kal612-fixes-68.test.ts pins for a hub with no route (docs/research/rule-evidence-audit.md, fixes 76).
   if (inCloset && pathway === TO_THE_DOOR_PANEL && sheet && scale) {
-    const routed = routeInchesBetween(sheet, device, panel);
+    const routed = routeInchesBetween(sheet, device, panel) ?? (busOnRoute(host, device, sheet) ? routeInchesBetween(sheet, device, panel, true) : null);
     if (routed !== null) {
       const feet = estimateFeet(routed / scale / 12);
       return { closet, length: `${feet} ft`, feet, pathway: ALONG_THE_ROUTE_TO_CLOSET };
@@ -768,13 +768,31 @@ function hopWhere(host: SetScheduleHost, device: Device, head: Device): Where | 
   // On another plan the hop cannot be measured: the run keeps its home-run length, which errs long, never blank.
   if (a.kind !== "placed" || b.kind !== "placed" || a.sheetId !== b.sheetId || !scale) return null;
   // Along the drawn route when both gateways are on it: the bus runs down the corridor, not across the rooms (fixes 46).
-  const routed = sheet ? routeInchesBetween(sheet, device, head) : null;
+  const routed = sheet ? (routeInchesBetween(sheet, device, head) ?? (busOnRoute(host, device, sheet) ? routeInchesBetween(sheet, device, head, true) : null)) : null;
   if (routed !== null) {
     const feet = estimateFeet(routed / scale / 12);
     return { closet, length: `${feet} ft`, feet, pathway: `Estimate: along the drawn route, chained from ${head.name}` };
   }
   const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: `Estimate: no route drawn, chained from ${head.name}` };
+}
+
+/**
+ * The drawn route takes this hub's bus (two or more of its hubs sit on it), so Plot chains the bus along the route and
+ * every leg of it measures along the route too, a hub or panel just off it hung on by its nearest point (blind test 5
+ * job 02 round 7: GW-2-12 read "no route drawn to the closet" while GW-2-13, chained behind it, read "along the drawn
+ * route"; the AC12 hung 0.9 in off the route's end in the MDF).
+ */
+function busOnRoute(host: SetScheduleHost, device: Device, sheet: Sheet): boolean {
+  const job = panelJob(host as unknown as PanelHost);
+  for (const build of job.builds) {
+    const landing = build.landings.find((item) => item.door.members.some((member) => member.id === device.id));
+    if (!landing) continue;
+    if (landing.pimBus === undefined) return false;
+    const mates = build.landings.filter((item) => item.pimBus !== undefined && item.board === landing.board && item.port === landing.port).map((item) => item.door.lead);
+    return routeTakesBus(sheet, mates);
+  }
+  return false;
 }
 
 /** Where Section H lands the door this Device is on: its board, port and lock output. */

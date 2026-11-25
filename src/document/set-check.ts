@@ -159,11 +159,12 @@ function jobChecks(document: PlotDocument): Pick<SetCheck, "plans" | "camerasWit
   // A site Sheet with no plan under it (a pole in a lot, Camden) is blank paper on purpose: nothing to point north on or measure.
   // A plan marked not to scale prints NTS and no bar scale on purpose, with a working scale or none (hub, Hazlet's scanned plans).
   // A plan marked "north not known" (`sheet north --unknown`: the sources give none) is not asked for an arrow it would have to make up.
+  // A plan that shows its own north arrow (`sheet north --on-plan`) is not asked for a second.
   // An elevation or photo Sheet (Harrington Park's street photo) has no north to point or plan scale to bar.
   const plans = sheets.filter((sheet) => isFloorPlanSheet(sheet) && sheet.viewport.underlay && !sheet.elevation).flatMap((sheet) => {
     // The plan furniture Layer hidden or set not to print takes the arrow and the bar off the paper.
     const off = !printsLayer(sheet, document.layers, LAYER_PLAN_FURNITURE);
-    const missing = [...((off || northDegOf(sheet) === null) && !sheet.north?.unknown ? (["north arrow"] as const) : []), ...((off || planScaleOf(sheet) === null) && !sheet.notToScale ? (["bar scale"] as const) : [])];
+    const missing = [...((off || northDegOf(sheet) === null) && !sheet.north?.unknown && !sheet.north?.onPlan ? (["north arrow"] as const) : []), ...((off || planScaleOf(sheet) === null) && !sheet.notToScale ? (["bar scale"] as const) : [])];
     return missing.length ? [{ sheet: drawingNumber(sheet.id), missing }] : [];
   });
   const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));

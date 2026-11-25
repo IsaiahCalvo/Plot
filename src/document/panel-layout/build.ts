@@ -171,6 +171,8 @@ export interface PanelBuild {
   readonly controller?: { readonly tag: string; readonly room: string };
   /** A subpanel enclosure's boards take addresses after this many on its controller's bus. */
   readonly addressFrom?: number;
+  /** Too many hubs on the board's bus: the groups to split them into by where they hang, in bus order (hub-groups.ts). */
+  readonly hubGroups?: readonly (readonly string[])[];
   /** The subpanel enclosures this panel's controller runs over RS-485, each in its own closet. */
   readonly subpanels?: readonly { readonly tag: string; readonly room: string }[];
 }

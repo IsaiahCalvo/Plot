@@ -511,10 +511,16 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "sheet north",
-    usage: "plot sheet north <job> <sheet> [--deg 30] [--off | --on | --unknown] [--corner lower-left] [--shift -3,0]",
-    summary: "Turn a floor plan's north arrow to point where north is on the plan (degrees clockwise from straight up), or hide it (--off) or show it (--on). --corner moves the arrow, the key plan and the bar scale together to lower-left, upper-left or upper-right when a Device or camera cone sits in the lower right corner (lower-right puts them back); --shift moves them on from their corner by inches on the Sheet (minus is left and up; 0,0 clears it), for a clear spot along an edge. --unknown: the job's sources give no north (a diagram over a picture of the plan), so the arrow stays off and job check does not ask for one; --deg or --on ends that.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => [{ type: "setNorthArrow", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, ...(num(args, "deg") !== undefined ? { deg: num(args, "deg")! } : {}), ...(bool(args, "unknown") ? { unknown: true } : bool(args, "off") ? { hidden: true } : bool(args, "on") ? { hidden: false } : {}), ...(flag(args, "corner") !== undefined ? { corner: flag(args, "corner") as "lower-right" } : {}), ...(flag(args, "shift") !== undefined ? { shift: (({ x, y }) => ({ xIn: x, yIn: y }))(parsePairArg(args, "shift", "--shift takes inches across and down, like -3,0.")) } : {}) }]),
+    usage: "plot sheet north <job> <sheet> [--deg 30] [--off | --on | --unknown | --on-plan] [--corner lower-left] [--shift -3,0]",
+    summary: "Turn a floor plan's north arrow to point where north is on the plan (degrees clockwise from straight up), or hide it (--off) or show it (--on). --corner moves the arrow, the key plan and the bar scale together to lower-left, upper-left or upper-right when a Device or camera cone sits in the lower right corner (lower-right puts them back); --shift moves them on from their corner by inches on the Sheet (minus is left and up; 0,0 clears it), for a clear spot along an edge. --unknown: the job's sources give no north (a diagram over a picture of the plan), so the arrow stays off and job check does not ask for one; --deg or --on ends that. --on-plan: the plan already shows its own north arrow, so Plot's stays off and the set prints one; job check does not ask for Plot's; --deg or --on ends that.",
+    run: (ctx, args) => {
+      const result = write(ctx, args, (doc) => [{ type: "setNorthArrow", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, ...(num(args, "deg") !== undefined ? { deg: num(args, "deg")! } : {}), ...(bool(args, "on-plan") ? { onPlan: true } : bool(args, "unknown") ? { unknown: true } : bool(args, "off") ? { hidden: true } : bool(args, "on") ? { hidden: false } : {}), ...(flag(args, "corner") !== undefined ? { corner: flag(args, "corner") as "lower-right" } : {}), ...(flag(args, "shift") !== undefined ? { shift: (({ x, y }) => ({ xIn: x, yIn: y }))(parsePairArg(args, "shift", "--shift takes inches across and down, like -3,0.")) } : {}) }]);
+      // A plan over a picture or a PDF page may carry its own north arrow: then the set would print two (blind test 5
+      // job 02 round 7: B01 and B02 printed the plan's arrow and Plot's). EDC prints the plan's own and no second.
+      const sheet = read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet")));
+      const shows = sheet.viewport.underlay && !sheet.north?.hidden && num(args, "deg") !== undefined;
+      return shows ? { ...result, hint: `If the plan already shows its own north arrow, run plot sheet north "${arg(args, 0, "the job")}" ${drawingNumber(sheet.id)} --on-plan, so the set prints one arrow, not two.` } : result;
+    },
   },
   {
     name: "sheet floor",

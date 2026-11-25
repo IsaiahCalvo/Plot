@@ -717,7 +717,7 @@ export type PlotAction =
   | { readonly type: "setOwnKeyPlan"; readonly sheetId: string; readonly size: { readonly widthIn: number; readonly heightIn: number; readonly shapeId?: string } | null }
   /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
   | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
-  | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly unknown?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
+  | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean; readonly unknown?: boolean; readonly onPlan?: boolean; readonly corner?: FurnitureCorner | "lower-right"; readonly shift?: { readonly xIn: number; readonly yIn: number } }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
   | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint; readonly only?: boolean; /** The top left of the words, apart from the spot: a Callout whose tip is the spot. With no `at`, the tag already on the Sheet keeps its spot. */ readonly label?: DrawPoint; /** Where that leader bends. Left out, it takes the elbow that crosses the fewest Walls. */ readonly knee?: DrawPoint; /** Where the leader's arrow points, when the spot sits on a wall line: cables still measure to the spot. */ readonly aim?: DrawPoint; /** The width of the words' box, when a long name should wrap. */ readonly labelWidthIn?: number; /** A riser tag on another floor of the closet's building (Mt Vernon gap 8); absent keeps what the tag on that Sheet is. */ readonly riser?: boolean }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
@@ -1313,21 +1313,23 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
   return { ...doc, closets, ...(separate ? { riser: { ...riserData, separateSites: true as const } } : {}), selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };
 }
 
-function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | undefined, hidden: boolean | undefined, corner: FurnitureCorner | "lower-right" | undefined, shift: { readonly xIn: number; readonly yIn: number } | undefined, now?: Date, unknown?: boolean): PlotDocument {
+function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | undefined, hidden: boolean | undefined, corner: FurnitureCorner | "lower-right" | undefined, shift: { readonly xIn: number; readonly yIn: number } | undefined, now?: Date, unknown?: boolean, onPlan?: boolean): PlotDocument {
   const current = requireSheet(document, sheetId);
   if (deg !== undefined && !Number.isFinite(deg)) throw new PlotDocumentError("Type the north arrow's angle in degrees.");
   if (corner !== undefined && corner !== "lower-right" && !FURNITURE_CORNERS.includes(corner)) throw new PlotDocumentError("Pick a corner: lower-right, lower-left, upper-left or upper-right.");
   const turn = deg === undefined ? (current.north?.deg ?? 0) : Math.round((((deg % 360) + 360) % 360) * 100) / 100;
   // North not known: the arrow is off and says why. An angle typed, or the arrow shown again, is a north found.
-  const lost = unknown ?? (deg === undefined && hidden !== false && Boolean(current.north?.unknown));
-  const hide = lost || (hidden ?? (current.north?.unknown ? false : Boolean(current.north?.hidden)));
+  const lost = unknown ?? (onPlan ? false : deg === undefined && hidden !== false && Boolean(current.north?.unknown));
+  // The plan shows its own north arrow: Plot's stays off, so the set prints one. An angle typed, or --on, ends that.
+  const own = onPlan ?? (deg === undefined && hidden !== false && !unknown && Boolean(current.north?.onPlan));
+  const hide = lost || own || (hidden ?? (current.north?.unknown || current.north?.onPlan ? false : Boolean(current.north?.hidden)));
   const at = corner === undefined ? current.north?.corner : corner === "lower-right" ? undefined : corner;
   if (shift !== undefined && !(Number.isFinite(shift.xIn) && Number.isFinite(shift.yIn))) throw new PlotDocumentError("Type the shift as two numbers of inches, like -3,0.");
   // A new corner starts from that corner: the old shift was measured from the old one.
   const moved = shift ?? (corner === undefined ? current.north?.shift : undefined);
   const by = moved && (moved.xIn !== 0 || moved.yIn !== 0) ? { xIn: Math.round(moved.xIn * 100) / 100, yIn: Math.round(moved.yIn * 100) / 100 } : undefined;
   const { north: _was, ...rest } = current;
-  const next: Sheet = turn === 0 && !hide && !at && !by ? rest : { ...rest, north: { deg: turn, ...(hide ? { hidden: true as const } : {}), ...(lost ? { unknown: true as const } : {}), ...(at ? { corner: at } : {}), ...(by ? { shift: by } : {}) } };
+  const next: Sheet = turn === 0 && !hide && !at && !by ? rest : { ...rest, north: { deg: turn, ...(hide ? { hidden: true as const } : {}), ...(lost ? { unknown: true as const } : {}), ...(own && !lost ? { onPlan: true as const } : {}), ...(at ? { corner: at } : {}), ...(by ? { shift: by } : {}) } };
   return updateSheet(document, sheetId, next, now);
 }
 
@@ -3434,7 +3436,7 @@ function applyActionCore(input: {
         now: input.now,
       });
     case "setNorthArrow":
-      return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now, action.unknown);
+      return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now, action.unknown, action.onPlan);
     case "placeClosetSpot":
       return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, action.only === true, action.label, input.now, action.knee, action.aim, action.labelWidthIn, action.riser);
     case "addGeneralNotes":
@@ -4909,7 +4911,7 @@ function parseSelection(value: unknown): PlotSelection {
 function northField(value: unknown): { north?: Sheet["north"] } {
   if (!isRecord(value) || typeof value.deg !== "number" || !Number.isFinite(value.deg)) return {};
   const corner = FURNITURE_CORNERS.find((one) => one === value.corner);
-  return { north: { deg: value.deg, ...(value.hidden === true ? { hidden: true as const } : {}), ...(value.hidden === true && value.unknown === true ? { unknown: true as const } : {}), ...(corner ? { corner } : {}), ...(isRecord(value.shift) && typeof value.shift.xIn === "number" && typeof value.shift.yIn === "number" && Number.isFinite(value.shift.xIn) && Number.isFinite(value.shift.yIn) ? { shift: { xIn: value.shift.xIn, yIn: value.shift.yIn } } : {}) } };
+  return { north: { deg: value.deg, ...(value.hidden === true ? { hidden: true as const } : {}), ...(value.hidden === true && value.unknown === true ? { unknown: true as const } : {}), ...(value.hidden === true && value.onPlan === true ? { onPlan: true as const } : {}), ...(corner ? { corner } : {}), ...(isRecord(value.shift) && typeof value.shift.xIn === "number" && typeof value.shift.yIn === "number" && Number.isFinite(value.shift.xIn) && Number.isFinite(value.shift.yIn) ? { shift: { xIn: value.shift.xIn, yIn: value.shift.yIn } } : {}) } };
 }
 
 function parseSheet(value: unknown, projectName: string): Sheet {

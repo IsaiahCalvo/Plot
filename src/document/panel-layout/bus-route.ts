@@ -14,7 +14,7 @@ import type { JobDoor } from "./doors.ts";
  * With no drawn route through two or more of the gateways, the order stays the door order it always was.
  */
 
-type Point = { readonly x: number; readonly y: number };
+export type Point = { readonly x: number; readonly y: number };
 /** A gateway this far from every pathway, in Sheet inches, is not on the drawn route. */
 const ON_ROUTE_IN = 0.75;
 /** A pathway's end this close to another pathway joins it there. */
@@ -187,20 +187,91 @@ export function busRouteOrder(panel: Device, gateways: readonly JobDoor[], sheet
 /**
  * Sheet inches from one Device to the next along the routes drawn on its Sheet: a gateway chained from the one before it
  * runs along the drawn route, not square across the rooms (blind test 3 job 02, gap 3). Null when either is off the
- * route or on another Sheet.
+ * route or on another Sheet. `hang`: an end off the route hangs on it by its nearest point, as `busRouteOrder` hangs a
+ * gateway just off the route, so every hub on a bus the route takes measures the same way (blind test 5 job 02 round 7:
+ * GW-2-12 read "no route drawn to the closet" while GW-2-13, chained behind it, read "along the drawn route").
  */
-export function routeInchesBetween(sheet: Sheet, from: Device, to: Device): number | null {
+export function routeInchesBetween(sheet: Sheet, from: Device, to: Device, hang = false): number | null {
   const a = placedOn(from, sheet.id);
   const b = placedOn(to, sheet.id);
   const pathways = (sheet.pathways ?? []).filter((path) => path.points.length > 1);
   if (!a || !b || pathways.length === 0) return null;
-  const onRoute = (p: Point, device: Device) =>
-    pathways.some((path) => path.deviceIds.includes(device.id) || path.points.slice(1).some((q, i) => project(p, { x: path.points[i]!.xIn, y: path.points[i]!.yIn }, { x: q.xIn, y: q.yIn }).off <= ON_ROUTE_IN));
-  if (!onRoute(a, from) || !onRoute(b, to)) return null;
+  if (!hang && (!onDrawnRoute(pathways, a, from) || !onDrawnRoute(pathways, b, to))) return null;
   const { graph, attached } = network(pathways, new Map([["a", a], ["b", b]]));
   const start = attached.get("a");
   const end = attached.get("b");
   if (!start || !end) return null;
   const far = shortest(graph, start).far.get(end);
   return far === undefined ? null : far;
+}
+
+function onDrawnRoute(pathways: readonly Pathway[], p: Point, device: Device): boolean {
+  return pathways.some((path) => path.deviceIds.includes(device.id) || path.points.slice(1).some((q, i) => project(p, { x: path.points[i]!.xIn, y: path.points[i]!.yIn }, { x: q.xIn, y: q.yIn }).off <= ON_ROUTE_IN));
+}
+
+/**
+ * The drawn route takes a bus when two or more of its gateways sit on it (its one gateway, on a bus of one): then
+ * `busRouteOrder` chains the bus along the route, and each leg of it measures along the route too (`routeInchesBetween`
+ * with `hang`). Round 7's GW-2-13, alone on ACP-2-04, sat on the route that stopped short of the AC12.
+ */
+export function routeTakesBus(sheet: Sheet, devices: readonly Device[]): boolean {
+  const pathways = (sheet.pathways ?? []).filter((path) => path.points.length > 1);
+  if (pathways.length === 0) return false;
+  return devices.length > 0 && devices.filter((device) => { const p = placedOn(device, sheet.id); return p !== null && onDrawnRoute(pathways, p, device); }).length >= Math.min(2, devices.length);
+}
+
+/**
+ * Sheet inches between any two of these spots: along the drawn routes when the Sheet has any (each spot hung on the route
+ * by its nearest point), else straight across. For grouping hubs by where they hang (hub-groups.ts).
+ */
+export function spotInches(sheet: Sheet | undefined, spots: ReadonlyMap<string, Point>): (a: string, b: string) => number {
+  const pathways = (sheet?.pathways ?? []).filter((path) => path.points.length > 1);
+  const straight = (a: string, b: string): number => dist(spots.get(a)!, spots.get(b)!);
+  if (pathways.length === 0) return straight;
+  const { graph, attached } = network(pathways, spots);
+  const memo = new Map<string, Map<string, number>>();
+  return (a, b) => {
+    const from = attached.get(a);
+    const to = attached.get(b);
+    if (!from || !to) return straight(a, b);
+    if (!memo.has(a)) memo.set(a, shortest(graph, from).far);
+    return memo.get(a)!.get(to) ?? straight(a, b);
+  };
+}
+
+/**
+ * The gateways in the order a tree through their spots walks them from the panel, for a plan with no route drawn: each
+ * joins the tree at its nearest spot (Prim), and the walk finishes the shorter branch first, as `busRouteOrder` does
+ * along a drawn route. A stand-in for the corridor a designer would run the bus down.
+ */
+export function spotTreeOrder<T>(root: Point, items: readonly { readonly item: T; readonly at: Point }[]): T[] {
+  const nodes = [{ at: root, item: null as T | null }, ...items.map((one) => ({ at: one.at, item: one.item as T | null }))];
+  const parent = new Array<number>(nodes.length).fill(-1);
+  const best = nodes.map((node) => dist(node.at, root));
+  const inTree = new Set<number>([0]);
+  for (let i = 1; i < nodes.length; i += 1) parent[i] = 0;
+  while (inTree.size < nodes.length) {
+    let next = -1;
+    for (let i = 0; i < nodes.length; i += 1) if (!inTree.has(i) && (next < 0 || best[i]! < best[next]!)) next = i;
+    inTree.add(next);
+    for (let i = 0; i < nodes.length; i += 1) {
+      if (inTree.has(i)) continue;
+      const d = dist(nodes[i]!.at, nodes[next]!.at);
+      if (d < best[i]!) { best[i] = d; parent[i] = next; }
+    }
+  }
+  const kids = nodes.map((_, i) => nodes.map((__, j) => j).filter((j) => j !== 0 && parent[j] === i));
+  const reach = new Map<number, number>();
+  const deepest = (i: number, from: number): number => {
+    if (!reach.has(i)) reach.set(i, Math.max(from, ...kids[i]!.map((k) => deepest(k, from + dist(nodes[i]!.at, nodes[k]!.at)))));
+    return reach.get(i)!;
+  };
+  deepest(0, 0);
+  const out: T[] = [];
+  const walk = (i: number): void => {
+    if (i !== 0) out.push(nodes[i]!.item as T);
+    for (const k of [...kids[i]!].sort((m, n) => reach.get(m)! - reach.get(n)!)) walk(k);
+  };
+  walk(0);
+  return out;
 }

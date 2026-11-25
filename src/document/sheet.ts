@@ -114,9 +114,11 @@ export type Sheet = {
    * them on from their corner by main view inches (right and down are plus),
    * kept on the drawing area. `unknown`: the job's sources give no north (a
    * Visio diagram over a raster plan, Manchester Phase 3 and the Rahway sets),
-   * so the arrow stays off on purpose and the set check does not ask for one.
+   * so the arrow stays off on purpose and the set check does not ask for one. `onPlan`: the plan under the Sheet
+   * shows its own north arrow, so Plot's stays off and the set prints one, as EDC prints the plan's own (South River
+   * ES design p.1 and p.2); the set check does not ask for Plot's.
    */
-  readonly north?: { readonly deg: number; readonly hidden?: true; readonly unknown?: true; readonly corner?: FurnitureCorner; readonly shift?: { readonly xIn: number; readonly yIn: number } };
+  readonly north?: { readonly deg: number; readonly hidden?: true; readonly unknown?: true; readonly onPlan?: true; readonly corner?: FurnitureCorner; readonly shift?: { readonly xIn: number; readonly yIn: number } };
   /**
    * A plan that is not drawn to scale (an evacuation plan, a hand sketch). It keeps its working scale, so cones
    * and cable lengths still measure, but the title block prints "NTS", the bar scale is left off and the Cable
