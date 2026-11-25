@@ -194,4 +194,31 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(shownSpot(p, 180).x).toBeCloseTo(0.9);
     expect(shownSpot(p, 270)).toEqual({ x: 0.2, y: 0.9 });
   });
+
+  it("parses First Floor, Second Floor and Cellar cleanly and keeps unparsed floor words in untitled Sheet names (#530)", async () => {
+    await ok("job", "new", "FL", "--name", "FL");
+    const pkg = {
+      format: "kalvoe.job", version: 1, sourceApp: "walkthru",
+      job: { suiteJobId: "walk-fl", name: "Floors walk", source: src("walk-fl") },
+      pages: [
+        { pageId: "P01", file: "pages/p.pdf", pageIndex: 0, widthPt: 1224, heightPt: 792, floor: "Cellar", source: src("fl-1") },
+        { pageId: "P02", file: "pages/p.pdf", pageIndex: 1, widthPt: 1224, heightPt: 792, floor: "First Floor", source: src("fl-2") },
+        { pageId: "P03", file: "pages/p.pdf", pageIndex: 2, widthPt: 1224, heightPt: 792, floor: "Second Floor", source: src("fl-3") },
+        { pageId: "P04", file: "pages/p.pdf", pageIndex: 3, widthPt: 1224, heightPt: 792, floor: "Cellar mezzanine", source: src("fl-4") },
+      ],
+      items: [], annotations: [], media: [],
+    };
+    const file = path.join(root, "floors.kvjob");
+    writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/p.pdf": await pdf(4) }));
+    const done = await ok("job", "import-kvjob", "FL", file);
+    const sheets = allSheets(readPlot(path.join(root, "FL", "FL.plt")).document);
+    const bySuite = (k: string) => sheets.find((s) => s.suitePage === k)!;
+    expect(bySuite("walkthru:fl-1").buildingFloor).toBe(-1);
+    expect(bySuite("walkthru:fl-2").buildingFloor).toBe(1);
+    expect(bySuite("walkthru:fl-3").buildingFloor).toBe(2);
+    expect(bySuite("walkthru:fl-4").name).toBe("Cellar mezzanine Plan");
+    // Only the truly unreadable label emits a fallback note.
+    expect(done.notes.filter((n: string) => n.includes("can't read"))).toHaveLength(1);
+    expect(done.notes.join(" ")).toContain("Cellar mezzanine");
+  });
 });

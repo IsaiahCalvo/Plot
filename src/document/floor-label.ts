@@ -99,26 +99,40 @@ export function floorText(floor: number): string {
   return floor < 0 ? `Level ${floorLabel(floor)}` : `Floor ${floor}`;
 }
 
+const ORDINAL_WORDS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth"];
+const ORDINAL_MAP = new Map(ORDINAL_WORDS.map((w, i) => [w.toLowerCase(), i + 1]));
+
 /**
- * A floor typed by hand: "2", "P1", "p2", "Level P1", "-1" or "B1" (a
- * basement level, the same as P1); "M1", "Mezzanine" or "Mezz" (over floor
- * 1), "M2" or "Floor 2 Mezzanine"; "R", "RF" or "Roof"; "LL" or "Lower
- * Level". Null for anything
- * else, 0 among them.
+ * A floor typed by hand: "2", "2nd Floor", "Second Floor", "P1", "p2", "Level P1",
+ * "-1", "B1", "Basement" or "Cellar" (a basement level, the same as P1); "M1",
+ * "Mezzanine" or "Mezz" (over floor 1), "M2", "Floor 2 Mezzanine" or "Second Floor
+ * Mezzanine"; "R", "RF" or "Roof"; "LL" or "Lower Level"; "G" or "Ground Floor".
+ * Null for anything else, 0 among them.
  */
 export function parseFloor(text: unknown): number | null {
   if (typeof text === "number") return isBuildingFloor(text) ? text : null;
   if (typeof text !== "string") return null;
   const word = text.trim().replace(/^(level|floor|lvl)\s*/i, "").replace(/\s+/g, "");
   let value = Number.NaN;
-  const below = /^[PB](\d+)$/i.exec(word);
-  const mezz = /^(?:M|Mezz(?:anine)?)(\d*)$/i.exec(word) ?? /^(\d+)(?:st|nd|rd|th)?(?:Floor)?Mezz(?:anine)?$/i.exec(word);
-  if (below) value = -Number(below[1]);
+  const below = /^[PB](\d+)$/i.exec(word)
+    ?? /^(?:Basement|Cellar)(\d*)$/i.exec(word)
+    ?? /^(?:Basement|Cellar)(?:Floor|Level)$/i.exec(word);
+  const subBasement = /^Sub-?basement(\d*)$/i.exec(word);
+  const mezz = /^(?:M|Mezz(?:anine)?)(\d*)$/i.exec(word)
+    ?? /^(\d+)(?:st|nd|rd|th)?(?:Floor|Level)?Mezz(?:anine)?$/i.exec(word);
+  const wordMezz = /^([a-z]+?)(?:Floor|Level)?Mezz(?:anine)?$/i.exec(word);
+  const numOrd = /^(\d+)(?:st|nd|rd|th)?(?:Floor|Level|Lvl)?$/i.exec(word);
+  const wordOrd = /^([a-z]+?)(?:Floor|Level|Lvl)?$/i.exec(word);
+  if (below) value = -Number(below[1] || 1);
+  else if (subBasement) value = -(Number(subBasement[1] || 1) + 1);
   else if (mezz) value = Number(mezz[1] || 1) + 0.5;
-  else if (/^(R|RF|Roof)$/i.test(word)) value = ROOF_FLOOR;
-  else if (/^(LL|Lower(Level)?)$/i.test(word)) value = LOWER_LEVEL;
-  else if (/^(G|GF|GND|Ground(Floor)?)$/i.test(word)) value = GROUND_FLOOR;
+  else if (wordMezz && ORDINAL_MAP.has(wordMezz[1]!.toLowerCase())) value = ORDINAL_MAP.get(wordMezz[1]!.toLowerCase())! + 0.5;
+  else if (/^(R|RF|Roof(?:Floor|Level)?)$/i.test(word)) value = ROOF_FLOOR;
+  else if (/^(LL|Lower(?:Level|Floor)?)$/i.test(word)) value = LOWER_LEVEL;
+  else if (/^(G|GF|GND|Ground(?:Floor|Level)?)$/i.test(word)) value = GROUND_FLOOR;
   else if (/^-?\d+$/.test(word)) value = Number(word);
+  else if (numOrd) value = Number(numOrd[1]);
+  else if (wordOrd && ORDINAL_MAP.has(wordOrd[1]!.toLowerCase())) value = ORDINAL_MAP.get(wordOrd[1]!.toLowerCase())!;
   return isBuildingFloor(value) ? value : null;
 }
 
@@ -172,8 +186,6 @@ export const FLOOR_IN_TAG = "\\d+|[PpMm]\\d+|LL|ll|[RrGg]";
 export function floorPattern(floor: number): string {
   return floorLabel(floor);
 }
-
-const ORDINAL_WORDS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth"];
 
 /**
  * The title a new plan Sheet takes from its floor: "Second Floor Plan", "Roof Plan", "Basement Floor Plan".
