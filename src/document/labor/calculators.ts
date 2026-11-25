@@ -13,6 +13,8 @@ export const LABOR_CALCULATORS = [
   { id: "ipro", name: "i-PRO Video Calculator", words: /\bi-?pro\b/i },
   { id: "nyquist", name: "Nyquist Calculator", words: /nyquist/i },
   { id: "lens", name: "LENS Paging Calculator", words: /\blens\b/i },
+  // EDC's Fiber Optic Calculator, with its book's Copper Calculator for racks (Trenton McKnight, 2026).
+  { id: "cabling", name: "Fiber Optic Calculator", words: /\b(fiber|fibre|backbone|cabling)\b/i },
 ] as const;
 
 export type LaborCalculatorId = (typeof LABOR_CALCULATORS)[number]["id"];
@@ -34,6 +36,7 @@ export function calculatorOfRate(rateId: string): LaborCalculatorId {
   if (rateId.startsWith("vk.") || rateId.startsWith("radio.")) return "verkada";
   if (rateId.startsWith("nq.")) return "nyquist";
   if (rateId.startsWith("lens.")) return "lens";
+  if (rateId.startsWith("fiber.") || rateId.startsWith("cabling.")) return "cabling";
   return "access";
 }
 

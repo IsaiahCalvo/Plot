@@ -41,7 +41,8 @@ export function rackPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
     if (k !== undefined) keys.set(g.key, k);
   }
   const units = rack.frame.units ?? 45;
-  const caption = `${rack.frame.label} - Front`;
+  // A wall rack he stands on the floor says so, where the scope sets it there for now (gear set --stand floor).
+  const caption = `${rack.frame.label}${rack.frame.stand === "floor" ? ", on the Floor" : ""} - Front`;
   const spec = { code: "", title: "", parts, cables: [], context: { kind: "net", ceilingIn: 108, plenumIn: 24, views: [] } } as unknown as TypicalSpec;
   const out = netRack(spec, { mount: rack.onWall ? "rack4" : "rack2", caption, units }, parts, keys, 0, 0);
   // A wall rack hangs on the plywood: its height stays, the floor line does not.

@@ -12,6 +12,7 @@ import { frontOf } from "./front-matter.ts";
 import { siteWork, siteWorkRows } from "./site-work.ts";
 import { frontSheetOf, isFrontSheet, listSheetsOf } from "./front-sheets.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { PATHWAY_KINDS, type PathwayKind } from "./pathways.ts";
 
 /**
  * Every item one front Sheet draws in its Viewport, in Viewport inches. The
@@ -48,12 +49,22 @@ function coverageInSet(host: FrontHost): LegendInput["coverage"] {
   return roles.size > 0 ? { color: layerColor(LAYER_COVERAGE, host.layers), roles: [...roles] } : undefined;
 }
 
+/** The kinds of route the set's plans draw, in the order Plot offers them, home runs left out. */
+function pathwaysInSet(host: FrontHost): Exclude<PathwayKind, "homeRun">[] {
+  const kinds = new Set<PathwayKind>();
+  for (const sheet of host.sections.flatMap((section) => section.sheets)) {
+    for (const pathway of sheet.pathways ?? []) if (!isLayerHidden(sheet.layerStates, pathway.layerId)) kinds.add(pathway.kind);
+  }
+  return PATHWAY_KINDS.filter((kind): kind is Exclude<PathwayKind, "homeRun"> => kind !== "homeRun" && kinds.has(kind));
+}
+
 function legendInput(host: FrontHost): LegendInput {
   const legend = legendSymbolRows(host);
   const dori = doriInSet(host);
   const coverage = coverageInSet(host);
   const buildings = legendBuildings(host, legend.rows);
   const site = siteWorkRows(siteWork(host, host.sections.flatMap((section) => section.sheets)));
+  const pathways = pathwaysInSet(host);
   return {
     symbols: legend.rows,
     ...(buildings.length > 0 ? { buildings } : {}),
@@ -66,6 +77,7 @@ function legendInput(host: FrontHost): LegendInput {
     ...(dori ? { dori } : {}),
     ...(coverage ? { coverage } : {}),
     ...(site.length > 0 ? { siteWork: site } : {}),
+    ...(pathways.length > 0 ? { pathways } : {}),
   };
 }
 

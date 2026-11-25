@@ -4,7 +4,7 @@ import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { backboneCableFeet, backboneOffNts, closetOfLabel, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
+import { backboneCableFeet, backboneOffNts, backboneRouteOf, closetOfLabel, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
 import { preampRuns, type PreampRun } from "../systems/paging-preamp-runs.ts";
 import { drawingNumber } from "../sheet.ts";
@@ -54,7 +54,8 @@ import { tieInSpeakers, TIE_IN_CLOSET, TIE_IN_PATHWAY, TIE_IN_TO } from "../syst
 import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
-import { planScaleOf } from "../pathways.ts";
+import { PATHWAY_WORD, planScaleOf } from "../pathways.ts";
+import { isFiberType } from "./fiber-backbone.ts";
 import { loopLinks, loopRunNumbers, type LoopLink } from "./paging-loop.ts";
 import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
 import { gatewaySupplyName } from "../panel-layout/gateway-supply.ts";
@@ -1088,15 +1089,20 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
     const from = plan.closets.find((closet) => closet.id === line.fromClosetId);
     const to = plan.closets.find((closet) => closet.id === line.toClosetId);
     if (!from || !to) continue;
-    const feet = backboneCableFeet(host as never, line);
+    const copperFeet = backboneCableFeet(host as never, line);
+    // A route drawn closet to closet names itself: "J-hooks, B01/1" (Linde Keasbey, blind test set 5 job 03).
+    const drawn = line.rs485 ? null : backboneRouteOf(host as never, line);
+    const drawnWords = drawn ? `${PATHWAY_WORD[drawn.route.kind]}, ${drawingNumber(drawn.sheet.id)}/${(drawn.sheet.pathways ?? []).indexOf(drawn.route) + 1}` : null;
     // On a campus each school has its IDF 1 and MDF: the row names the closet as its Location does ("IDF 1, Burke
     // Elementary School") and prints its Building, and a length measured on an NTS plan is "±" as a camera's is (Bellmawr, round 5).
     const name = (closet: typeof from) => (closetText({ ...closet, room: "" }, closets));
     const building = (from.building || to.building).trim();
-    const length = feet === null ? "" : `${backboneOffNts(host, line) ? APPROX_MARK : ""}${Math.round(feet)} ft`;
     for (const item of line.cables) {
       const type = host.cableTypes.find((one) => one.id === item.cableTypeId);
       if (!type || item.count <= 0) continue;
+      // A new fiber run takes a drop and a service loop at each end (fiber-backbone.ts), as the Bill of Materials counts it.
+      const feet = isFiberType(type) ? backboneCableFeet(host as never, line, true) : copperFeet;
+      const length = feet === null ? "" : `${backboneOffNts(host, line) ? APPROX_MARK : ""}${Math.round(feet)} ft`;
       const code = item.count > 1 ? `(${item.count}) ${type.code}` : type.code;
       rows.push({
         deviceIds: [],
@@ -1109,7 +1115,7 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
           closetText(to, closets),
           name(to),
           "",
-          line.rs485 ? `${rs485Words(line)}${feet === null ? "" : ", estimate"}` : line.lengthFt ? "Backbone" : feet === null ? "Backbone" : "Backbone, estimate",
+          line.rs485 ? `${rs485Words(line)}${feet === null ? "" : ", estimate"}` : line.lengthFt ? "Backbone" : drawnWords ?? (feet === null ? "Backbone" : "Backbone, estimate"),
           length,
           "",
           riser ? drawingNumber(riser.id) : "",

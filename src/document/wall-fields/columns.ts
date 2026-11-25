@@ -487,11 +487,24 @@ function wallFieldPlanOf(host: WallFieldHost): { gear: ClosetGear[]; entries: Wa
     if (c.setting.wall === "existing") {
       // Nothing to fit, nothing to list: no page. A sheet with only "Fit the equipment listed below." is a blank
       // customer sheet (look pass 3, Specialty Steel G01, Englewood's Rink IDF).
-      if (!existingLists(g)) continue;
+      // A new rack EDC buys for a closet whose wall stays as it is still gets its elevation, with no plywood, trough
+      // or outlet drawn round it (Linde Keasbey, blind test set 5 job 03 gap 5: --wall existing dropped the rack page,
+      // and --wall new drew a board and a trough the job does not have). When the rack holds all there is, its
+      // elevation says it all: no column of "Rack space" beside it.
+      // Only a rack he picked (a size, a part number or who furnishes it): Plot's own pick for a wall nobody surveyed
+      // stays a line under "Equipment to fit".
+      const picked = (c.setting.rack !== undefined && !["auto", "existing", "none"].includes(c.setting.rack)) || Boolean(g.rack?.frame.hand?.length);
+      const newRack = Boolean(g.rack && !g.rack.frame.byOthers && picked);
+      const rackOnly = newRack && g.wall.every((item) => item.kind === "rack") && noChannelRows(g).length === 0;
+      if (!existingLists(g) || rackOnly) {
+        if (newRack) entries.push({ id: `${c.key}:rack`, kind: "rack", title: `Rack Elevation ${c.name}`, gear: g });
+        continue;
+      }
       // A wall traced from its photo is a drawing, not a column of tables: it takes its own page, as a new wall does.
       const photo = wallPhotoOf(host, c.key);
       if (photo && tracedWall(photo)) entries.push({ id: `${c.key}:traced`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g, photo });
       else entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g });
+      if (newRack) entries.push({ id: `${c.key}:rack`, kind: "rack", title: `Rack Elevation ${c.name}`, gear: g });
       continue;
     }
     // All of the closet's gear sits in the owner's existing rack: no plywood, trough or wall to draw, only what to fit

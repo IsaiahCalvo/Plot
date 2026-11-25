@@ -82,6 +82,10 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // rack: EGAV-PRE6U600D, enclosed, lockable front door, 600 mm deep, two 1U shelves, 132 lb, 23.6 x 23.6 x 14.6 in
   // (echogear.com product page, read 2026-11-24). Plot picks it for a camera closet's one switch (rack-fill.ts).
   RACK6E: { id: "RACK6E", kind: "rack", label: "Wall Rack, 6U", maker: "Echogear", description: "6U Enclosed Wall Mount Network Rack, 600 mm Deep, Lockable Door", partNumber: "EGAV-PRE6U600D", size: { h: 14.6, w: 23.6, d: 23.6 }, units: 6 },
+  // The 10U EWR EDC's scopes name: MA-EWR-10-17SD (Linde Keasbey 7/31/25, legend "RACK MA-EWR-10-17SD 2"; CPC High Point 23,
+  // Rumson 145). 24.5 H x 23.4 W x 17.3 D in, 10 RU, 15 in usable depth, 150 lb (Middle Atlantic EWR spec sheet, via
+  // CableOrganizer; Markertek EWR-10-17SD listing, read 2026-11-25).
+  RACK10: { id: "RACK10", kind: "rack", label: "Wall Rack, 10U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 10U, 17 in Deep, Solid Door", partNumber: "EWR-10-17SD", size: { h: 24.5, w: 23.4, d: 17.3 }, units: 10 },
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
   // The same 12U EWR at 22 in deep, for a rack whose gear is deeper than the 17 in EWR takes (15 in): an i-PRO rack NVR
   // is 21.5 in. Del Campo (blind test 03) put its i-PRO rack NVR in an EWR-10-22SD. EWR-12-22SD: 28 H x 23.375 W x
@@ -309,7 +313,7 @@ export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
  * The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, the existing rack, by others, or none:
  * a small closet whose switch hangs on the wall or sits on a shelf, with no rack, cable manager or PDU (job 63 gap 3).
  */
-export type RackChoice = "auto" | "3" | "4" | "6" | "12" | "18" | "18f" | "25" | "42" | "existing" | "none";
+export type RackChoice = "auto" | "3" | "4" | "6" | "6e" | "10" | "12" | "18" | "18f" | "25" | "42" | "existing" | "none";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
 export type SwitchMaker = "aruba" | "meraki" | "eagleeye";
@@ -334,7 +338,19 @@ export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipm
   return drops <= 18 ? GEAR.SW24M! : GEAR.SW48M!;
 }
 
-export const RACK_BY_CHOICE: Readonly<Record<"3" | "4" | "6" | "12" | "18" | "18f" | "25" | "42", Equipment>> = { "3": GEAR.RACK3!, "4": GEAR.RACK4!, "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
+/**
+ * The rack each sized choice buys. "6" is saved jobs' small pick, the 8U EWR-8-17SD (KAL-627: Middle Atlantic makes no 6U
+ * closed rack); "6e" is a true 6U, Echogear's EGAV-PRE6U600D; "10" the 10U EWR-10-17SD.
+ */
+export const RACK_BY_CHOICE: Readonly<Record<SizedRack, Equipment>> = { "3": GEAR.RACK3!, "4": GEAR.RACK4!, "6": GEAR.RACK6!, "6e": GEAR.RACK6E!, "10": GEAR.RACK10!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
+export type SizedRack = Exclude<RackChoice, "auto" | "existing" | "none">;
+
+/** The rack choice a typed part number buys ("EWR-10-17SD", "MA-EWR-10-17SD", "EGAV-PRE6U600D"), or null. */
+export function rackChoiceOfModel(text: string): SizedRack | null {
+  const want = text.trim().toUpperCase().replace(/^Q?MA-(?=EWR|VPM)/, "");
+  const hit = (Object.entries(RACK_BY_CHOICE) as [SizedRack, Equipment][]).find(([, eq]) => eq.partNumber.toUpperCase() === want);
+  return hit ? hit[0] : null;
+}
 
 /** Racks that stand on the floor, not hung on the plywood. */
 export const FLOOR_RACKS: ReadonlySet<string> = new Set(["RACK45", "RACK18F", "RACK25F", "RACK42F"]);

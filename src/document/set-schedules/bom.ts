@@ -19,6 +19,8 @@ import { cableRunsOf, compositeParts, ownZoneLine, preampCableRuns } from "./cab
 import { edcSoldAs, productNamedIn, systemProduct, type SystemProduct } from "../systems/products.ts";
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
+import { fiberBuyFeet, isFiberType, newFiberBackbones } from "./fiber-backbone.ts";
+import { fiberEndParts } from "./fiber-parts.ts";
 import { cablePartText, isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { closetNameIn, closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
@@ -1271,7 +1273,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       // A backbone ties closets together: the network's.
       entry.systems.add(line.rs485 ? "Access Control" : "Network");
       // No length typed: the leg Plot measures for the door cables on it, with slack (bughunt 36).
-      const feet = backboneCableFeet(host, line);
+      const feet = backboneCableFeet(host, line, isFiberType(type));
       if (feet !== null) {
         entry.feet += feet * item.count;
         entry.measured += item.count;
@@ -1302,7 +1304,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const part = type ? cablePartText(type) : "";
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       const riding = backbone.get(code) ?? 0;
-      const boxes = boxesText(entry, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
+      const boxes = isFiberType(type) ? fiberOrderText(entry) : boxesText(entry, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
       return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry, code)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
   return { heading: "Cables", rows: bySystem(rows, 1) };
@@ -1358,6 +1360,15 @@ export function boxesText(entry: { runs: number; feet: number; measured: number;
   const reels = (n: number): string => `${n} reel${n === 1 ? "" : "s"}`;
   if (full === 0) return `; order ${reels(half)} of ${HALF_FT} ft`;
   return `; order ${reels(full)} of ${BOX_FT} ft${half ? ` and 1 of ${HALF_FT} ft` : ""}`;
+}
+
+/**
+ * Fiber is cut to length, with EDC's calculator's waste: the run is 85% of the cable bought, in 50 ft steps
+ * (fiber-backbone.ts). "; order 350 ft, cut length" for a 260 ft run, once every run is measured.
+ */
+export function fiberOrderText(entry: { runs: number; feet: number; measured: number; legsOpen?: number }): string {
+  if (entry.measured !== entry.runs || (entry.legsOpen ?? 0) > 0 || entry.feet <= 0) return "";
+  return `; order ${fiberBuyFeet(entry.feet).toLocaleString("en-US")} ft, cut length`;
 }
 
 /** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
@@ -1662,22 +1673,12 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     }
   }
   // A new fiber backbone ends in connectors and adapter panels inside the fiber enclosure Plot buys at each end: two
-  // connectors a strand (one at each end) and a 12-fiber adapter panel per 12 strands at each end (Trenton McKnight, job
-  // 172 gap 6: EDC's calc buys 48 LC for two 12-strand backbones; Linde Alpha, job 109 gap 1: enclosures with nothing in
-  // them). LC, the scope's and the enclosure's connector; single mode or multimode as the cable reads.
-  const planOfClosets = closetPlanOf(host as unknown as ClosetSource);
-  const closetName = (id: string): string => { const found = planOfClosets.closets.find((one) => one.id === id); return found ? closetNameIn(found, planOfClosets.closets) : id; };
-  for (const line of planOfClosets.backbones) {
-    if (line.existing) continue;
-    for (const item of line.cables) {
-      const type = host.cableTypes.find((one) => one.id === item.cableTypeId);
-      const words = type ? `${type.application} ${type.description}` : "";
-      const strands = Number(/(\d+)\s*(?:strand|fiber|fibre)/i.exec(type?.description ?? "")?.[1] ?? 0);
-      if (!type || item.count <= 0 || isUnboughtCable(type) || !FIBER.test(words) || strands <= 0) continue;
-      const mode = /single.?mode|\bOS\d/i.test(words) ? "Single Mode" : "Multimode";
-      const where = `${closetName(line.fromClosetId)} to ${closetName(line.toClosetId)} (${type.code})`;
-      for (let n = 0; n < strands * 2 * item.count; n += 1) add("Fiber Connector", { maker: "", model: "", description: `LC Connector, ${mode}` }, where, undefined, "Network");
-      for (let n = 0; n < Math.ceil(strands / 12) * 2 * item.count; n += 1) add("Fiber Adapter Panel", { maker: "", model: "", description: `LC Duplex Adapter Panel, 12 Fiber, ${mode}` }, where, undefined, "Network");
+  // connectors a strand (one at each end) and adapter panels for its strands at each end (Trenton McKnight, job 172 gap 6:
+  // EDC's calc buys 48 LC for two 12-strand backbones; Linde Alpha, job 109 gap 1: enclosures with nothing in them).
+  // Then a duplex patch cord at each end to the switch, and a certification test of every strand (fiber-parts.ts).
+  for (const fiber of newFiberBackbones(host)) {
+    for (const part of fiberEndParts(fiber)) {
+      for (let n = 0; n < part.qty; n += 1) add(part.item, { maker: part.maker, model: part.model, description: part.description }, fiber.where, undefined, "Network");
     }
   }
   const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };

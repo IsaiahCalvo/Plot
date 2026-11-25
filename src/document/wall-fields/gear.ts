@@ -119,6 +119,8 @@ export type GearItem = Equipment & {
   readonly openPorts?: number;
   /** The part number he typed, when his model is not in the catalog (gear-overrides.ts). */
   readonly typed?: TypedModel;
+  /** A wall rack he set on the floor, where the scope says so (gear-overrides.ts). */
+  readonly stand?: "floor";
   /** A box he added from the catalog. */
   readonly added?: true;
   /**

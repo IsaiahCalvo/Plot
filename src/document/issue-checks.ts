@@ -48,7 +48,8 @@ import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetsOf } from "./links/types.ts";
 import { backboneFeet, backboneOffNts, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
-import { closetNameIn } from "./closets.ts";
+import { closetNameIn, sameBuilding } from "./closets.ts";
+import { newFiberBackbones } from "./set-schedules/fiber-backbone.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
 import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
 import { camerasWithNoView, cablesWithNoEnd, titleLinesThatDiffer } from "./issue-better.ts";
@@ -178,6 +179,7 @@ export type SetWarning =
   | { readonly kind: "nvrTooSmall"; readonly text: string }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number; readonly existing?: true }
   /** Backbones EDC pulls that nothing measures: two buildings' closets no plan shows together (campus bughunt, Nov 17). */
+  | { readonly kind: "fiberNotPlenum"; readonly code: string; readonly from: string; readonly to: string; readonly installation: string; readonly part: string | null }
   | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string }[] }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
@@ -348,7 +350,7 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const move of portsMovedSinceIssue(host as never)) out.push({ kind: "portMoved", deviceId: move.deviceId, move });
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
-  out.push(...copperBackbones(host), ...backbonesNoLength(host));
+  out.push(...copperBackbones(host), ...backbonesNoLength(host), ...fiberNotPlenum(host));
   out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
@@ -474,6 +476,30 @@ function copperBackbones(host: Host): SetWarning[] {
     // Each closet by the name riser show gives it ("IDF 2, Burke Elementary School" where two buildings have an IDF 2),
     // so the warning says where it is and its command finds the closet (Bellmawr, blind test 02 round 7).
     out.push({ kind: "copperBackbone", from: closetNameIn(from, closets), to: closetNameIn(to, closets), code: copper.code, feet: Math.round(feet / 5) * 5, ...(line.existing ? { existing: true as const } : {}) });
+  }
+  return out;
+}
+
+/**
+ * A new fiber backbone that stays inside one building on a Cable Type with no plenum jacket. EDC's fiber calculators
+ * buy plenum fiber, armored or not, for runs inside a building (Linde Keasbey D18 "Plenum" for an armored warehouse run;
+ * Trenton McKnight D18, 2026), and NEC 770.154 asks for a plenum (OFNP or OFCP) cable in a space that moves air. N1, Plot's
+ * fiber between buildings, is indoor/outdoor. One warning a cable code.
+ */
+function fiberNotPlenum(host: Host): SetWarning[] {
+  if (!host.cableTypes) return [];
+  const closets = closetsOf(host as never);
+  const out: SetWarning[] = [];
+  const seen = new Set<string>();
+  for (const fiber of newFiberBackbones(host as never)) {
+    const from = closets.find((closet) => closet.id === fiber.line.fromClosetId);
+    const to = closets.find((closet) => closet.id === fiber.line.toClosetId);
+    if (!from || !to || !sameBuilding(from.building ?? "", to.building ?? "") || /plenum/i.test(fiber.type.installation) || seen.has(fiber.type.code)) continue;
+    seen.add(fiber.type.code);
+    // The armored plenum twin of N1: CommScope P-006-DZ-5L-FSUAQ, 6 fiber OM3, interlocking armor, plenum (NEC OFCP)
+    // (commscope.com item 760127639, read 2026-11-25). Other cables get no part named.
+    const part = fiber.strands === 6 && fiber.mode === "Multimode" ? "--maker CommScope --partNumber P-006-DZ-5L-FSUAQ" : null;
+    out.push({ kind: "fiberNotPlenum", code: fiber.type.code, from: closetNameIn(from, closets), to: closetNameIn(to, closets), installation: fiber.type.installation.trim(), part });
   }
   return out;
 }
@@ -932,6 +958,8 @@ export function setWarningText(warning: SetWarning): string {
     case "copperBackbone":
       if (warning.existing) return `The owner's backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft, so the link there is fiber or passes another switch. Ask the owner, then name its cable: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1.`;
       return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs and name its fiber instead (--existing on --cables N1).`;
+    case "fiberNotPlenum":
+      return `${warning.code} runs from ${warning.from} to ${warning.to} inside one building, but its jacket is ${warning.installation ? `"${warning.installation}"` : "not named"}, not plenum. Fiber above a ceiling needs a plenum jacket. Make it plenum: plot cable edit <job> ${warning.code} --installation "Plenum, Indoor"${warning.part ? ` ${warning.part}` : ""}.`;
     case "backboneNoLength": {
       const first = warning.lines[0]!;
       const which = warning.lines.length === 1 ? `The backbone from ${first.from} to ${first.to} has` : `${warning.lines.length} backbones have`;

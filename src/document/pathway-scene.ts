@@ -47,8 +47,13 @@ export const HOME_RUN_IN = 0.02;
 /** A home run's white edge on a photo: about 0.6 pt each side, the width of a label's halo at 3 pt type. */
 export const HOME_RUN_HALO_IN = 0.008;
 export const CONDUIT_IN = 0.035;
-export const JHOOK_IN = 0.015;
-export const JHOOK_DASH: readonly number[] = [0.1, 0.06];
+/**
+ * A J-hook route is the job's pathway for a backbone, so it prints at a conduit's weight in long dashes: at 0.015 in with
+ * short dashes it printed as a faint dotted line, under half a point on 11x17, that a scan lost (Linde Keasbey, blind
+ * test set 5 job 03 gap 5; EDC's own layout draws its route bold).
+ */
+export const JHOOK_IN = CONDUIT_IN;
+export const JHOOK_DASH: readonly number[] = [0.2, 0.08];
 export const TRAY_RAIL_IN = 0.01;
 const ARROW_LONG_IN = 0.13;
 const ARROW_HALF_IN = 0.05;
