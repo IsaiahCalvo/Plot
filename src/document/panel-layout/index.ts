@@ -1,4 +1,7 @@
 import { busRouteOrder } from "./bus-route.ts";
+import { CHAIN_REACH_FT, hubGroupsByPlace } from "./hub-groups.ts";
+import { planScaleOf } from "../pathways.ts";
+import { estimateFeet } from "../set-schedules/route-estimate.ts";
 import { deviceField } from "../device.ts";
 import { placeFreeOverrides } from "../overrides.ts";
 import { homeClosetOf } from "../links/closets.ts";
@@ -196,6 +199,21 @@ export function panelJob(host: PanelHost): PanelJob {
       builds[at] = { ...one, addressFrom: next };
       next += addressed(one);
     }
+  }
+  // A board with more hubs on its bus than Verkada allows: the panel check names how to split them by where they hang,
+  // not by tag (hub-groups.ts; blind test 5 job 02 round 7).
+  const sheetsAll = host.sections.flatMap((section) => section.sheets);
+  for (let i = 0; i < builds.length; i += 1) {
+    const build = builds[i]!;
+    if (build.family !== "verkada" || build.boards.length !== 1) continue;
+    const bus = build.landings.filter((l) => l.pimBus !== undefined && l.board === build.boards[0]);
+    if (bus.length <= VERKADA_GATEWAYS || !bus.every((l) => l.door.gateway)) continue;
+    const at = build.panel.device.placement;
+    const sheet = at.kind === "placed" ? sheetsAll.find((one) => one.id === at.sheetId) : undefined;
+    const scale = sheet ? planScaleOf(sheet) : null;
+    const feet = scale && Number.isFinite(scale) && scale > 0 ? (inches: number) => estimateFeet(inches / scale / 12) : undefined;
+    const split = hubGroupsByPlace(build.panel.device, [...bus].sort((a, b) => a.pimBus! - b.pimBus!).map((l) => l.door), sheetsAll, VERKADA_GATEWAYS, undefined, feet, feet ? CHAIN_REACH_FT : undefined);
+    if (split) builds[i] = { ...build, hubGroups: split.groups.map((group) => group.map((door) => door.name)) };
   }
   const groups = new Map<string, PanelBuild[]>();
   for (const build of builds) {

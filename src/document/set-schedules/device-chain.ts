@@ -1,4 +1,4 @@
-import { routeInchesBetween } from "../panel-layout/bus-route.ts";
+import { routeInchesBetween, routeTakesBus } from "../panel-layout/bus-route.ts";
 import { planScaleOf } from "../pathways.ts";
 import { estimateFeet } from "./route-estimate.ts";
 import { CELLULAR_WORDS, systemHead } from "../closet-homes.ts";
@@ -45,13 +45,17 @@ export type ChainLink = {
   readonly routed?: true;
 };
 
-/** A gateway leg's feet along the route drawn on its Sheet, or null when either end is off the route. */
-function routedLegFeet(host: SetScheduleHost, from: Device, to: Device): number | null {
+/**
+ * A gateway leg's feet along the route drawn on its Sheet, or null when either end is off the route. On a bus the route
+ * takes (`line`: two or more of its gateways on it), an end just off the route hangs on at its nearest point, so every
+ * leg of the bus measures the same way (blind test 5 job 02 round 7).
+ */
+function routedLegFeet(host: SetScheduleHost, from: Device, to: Device, line: readonly Device[] = []): number | null {
   const a = from.placement;
   if (a.kind !== "placed") return null;
   const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === a.sheetId);
   const scale = sheet ? planScaleOf(sheet) : null;
-  const inches = sheet && scale ? routeInchesBetween(sheet, from, to) : null;
+  const inches = sheet && scale ? (routeInchesBetween(sheet, from, to) ?? (routeTakesBus(sheet, line) ? routeInchesBetween(sheet, from, to, true) : null)) : null;
   return inches !== null && scale ? estimateFeet(inches / scale / 12) : null;
 }
 
@@ -151,7 +155,7 @@ const shared = sharedAnswer((host: SetScheduleHost): Chains => {
     if (!code) continue;
     for (const device of line) members.add(device.id);
     line.slice(1).forEach((device, i) => {
-      const routed = routedLegFeet(host, line[i]!, device);
+      const routed = routedLegFeet(host, line[i]!, device, line);
       links.set(device.id, { prev: line[i]!, feed: build.panel.tag, feet: routed ?? loopLegFeet(host as never, line[i]!, device), code, kind: "gateway", ...(routed !== null ? { routed: true as const } : {}) });
     });
   }

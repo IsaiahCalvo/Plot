@@ -1420,3 +1420,19 @@ one export (`plot labor`), easy to change or drop.
 | "LP" on a plan | A lighting plan marks light poles "LP" (Red Bank p.8); a grading plan writes "LP" for a low point, but with its grade beside it | Whole words only, no number: "LP 12.35" is not a pole |
 | A multisensor on a light pole | Carteret hangs CH63-E multisensors on park light poles; Red Bank's EDC layout keeps its multisensors on 25 ft poles, and a park light is lower than the 20 ft Plot measures a pole camera at | Domes only |
 | "feeds the Enclosure" in the UPS hint (round 6 bug 1) | writing-rules.md asks for normal case in the app's own sentence; test/kal612-fixes-77, 78 and 81 pin the capital E word for word | Not changed in fixes 83: the pinned tests need the owner's word first |
+
+### Fixes 85 (blind test 5 round 7: South River ES wireless locks)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Hubs split over controllers | **Changed: too many hubs on one Verkada board's bus get a split by where they hang (`panel list`), not a tag-order tail.** The hubs go in bus order along the drawn route, else along a tree through their spots, and the cuts take the least cable with every chain inside 500 ft, else make the longest chain as short as it can be (hub-groups.ts). PIMs at doors (C2) keep the old words | South River ES design p.1: MDF B206 "AC12 (1) GWE-13 -> 12 -> 11 -> 10", "AC12 (3) GWE-14 -> 1 -> 2"; IDF near 212 "AC12 (5) GWE-15 -> 7 -> 8 -> 9"; p.2 IDF near 106 "AC12 (9) GWE-16 -> 24 -> 23 -> 22". East Rockaway HS-MS p.1 note 2, "one linear bus per closet" |
+| Regroup before a new closet | **Added: `gatewayCloset` offers the regroup of a far chain's closet first, with the `panel assign` commands, when it keeps every chain under 500 ft on that closet's own one-board controllers** (the least cable that does) | Round 7: the hint named GW-2-12 at 550 ft and asked for a closet; moving GW-2-12 to ACP-2-04 cleared it. EDC adds closets only where a bus would run long (East Rockaway scope, "originate in the assigned network closet") |
+| H01 names each board's hub | **Added on an H01 that stands for several panels: "1 hub (GW-1-02)"** on the board's Power Budget row | EDC's closet boxes name each AC12's hubs (design p.1 and p.2). A page for one panel keeps "1 hub": test/rebuild-gaps-171 pins it |
+| Each hub on a bus measures the same way | **Changed: when the drawn route takes a bus (two or more of its hubs on it), every leg of it measures along the route, an end just off it hung on at its nearest point**, as `busRouteOrder` already chained it | Round 7: GW-2-12 read "no route drawn to the closet" (ACP-2-04 hung 0.9 in off the route's end) while GW-2-13, chained behind it, read "along the drawn route". A route that takes none of a bus's hubs still reads "no route drawn" (test/kal612-fixes-76) |
+| One north arrow | **Added: `sheet north --on-plan`**: the plan shows its own arrow, so Plot's stays off and `job check` does not ask for one; `sheet north --deg` on a plan hints at it | South River ES design p.1 and p.2 print the plan picture's own arrow and no second; round 7 B01 and B02 printed both (Plot draws its arrow on every plan by default, and a raster plan's arrow cannot be read) |
+
+### Owner's calls (fixes 85)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The closet hub supply's part on G01 (round 7 item 3) | G01's Power Supply Board Schedule names the board, AL600ULXB, as Schneider's board schedules do for an AL600ULACM (Columbia SEC-J07: "LPS1-C-01 AL600ULXB", with the ACM8CB on its own row); the BOM, Enclosure Schedule, G02 and H01 name the kit, AL600ULACMCB, and the hub supply has no distribution board row. test/kal612-fixes-82 pins "Altronix AL600ULXB" on that row word for word | Not changed in fixes 85: printing AL600ULACMCB there changes a pinned test, so it waits for the owner's word. Recommended: the kit name on the hub supply row, which has no distribution board row to pair with |

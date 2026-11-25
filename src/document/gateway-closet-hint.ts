@@ -1,6 +1,9 @@
 import type { PlotDocument } from "./model.ts";
 import { closetsOn, panelIn } from "./gateway-plan.ts";
-import { panelJob, type PanelHost } from "./panel-layout/index.ts";
+import { panelJob, type PanelBuild, type PanelHost } from "./panel-layout/index.ts";
+import { CHAIN_REACH_FT, hubGroupsByPlace, namesListed, panelsForGroups } from "./panel-layout/hub-groups.ts";
+import { VERKADA_GATEWAYS } from "./panel-layout/wireless.ts";
+import { estimateFeet } from "./set-schedules/route-estimate.ts";
 import { planScaleOf } from "./pathways.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
@@ -20,7 +23,7 @@ import { allSheets, drawingNumber } from "./sheet.ts";
  *   there is one. 500 ft is five of EDC's average runs (Plot's pick; an owner's call in docs/research/rule-evidence-audit.md).
  */
 
-const FAR_CHAIN_FT = 500;
+const FAR_CHAIN_FT = CHAIN_REACH_FT;
 const NEARER_BY_FT = 100;
 
 export type NearerCloset = { readonly closet: string; readonly sheet: string; readonly panel: string; readonly gateways: readonly { readonly name: string; readonly closetFt: number; readonly panelFt: number }[] };
@@ -83,18 +86,75 @@ export function gatewayClosets(doc: PlotDocument): { nearer: NearerCloset[]; far
   return { nearer: [...nearer.values()], far };
 }
 
+/** A closet's hubs regrouped over its own controllers by where they hang, every chain inside the far line. */
+export type ClosetRegroup = { readonly closet: string; readonly routed: boolean; readonly longestFt: number; readonly groups: readonly { readonly panel: string; readonly hubs: readonly string[] }[]; readonly moves: readonly { readonly panel: string; readonly hubs: readonly string[] }[] };
+
+/**
+ * Regroup before a new closet (blind test 5 job 02 round 7, item 1: the hint named GW-2-12 at 550 ft and asked for a
+ * closet, while the MDF's four AC12s, their hubs grouped by place along the drawn route, all ran short chains). EDC groups
+ * each closet's hubs by place, four to an AC12 (South River ES design p.1, MDF B206: "AC12 (1) GWE-13 -> 12 -> 11 -> 10",
+ * "AC12 (3) GWE-14 -> 1 -> 2"; p.2, IDF near 106: "AC12 (9) GWE-16 -> 24 -> 23 -> 22"), and adds a closet only where its
+ * buses would run long (East Rockaway HS-MS: "Gateway and controller cabling shall originate in the assigned network
+ * closet"). Each closet with a far chain whose Verkada one-board panels can hold its hubs gets the regroup that keeps
+ * the longest chain shortest, when that chain is inside 500 ft.
+ */
+export function closetRegroups(doc: PlotDocument, farPanels: ReadonlySet<string>): ClosetRegroup[] {
+  let builds: readonly PanelBuild[];
+  try {
+    builds = panelJob(doc as unknown as PanelHost).builds;
+  } catch {
+    return [];
+  }
+  const sheets = allSheets(doc);
+  const bus = (build: PanelBuild) => build.landings.filter((l) => l.pimBus !== undefined).sort((a, b) => a.pimBus! - b.pimBus!);
+  const byCloset = new Map<string, PanelBuild[]>();
+  for (const build of builds) {
+    const at = build.panel.device.placement;
+    if (build.family !== "verkada" || build.boards.length !== 1 || at.kind !== "placed" || bus(build).length === 0 || !bus(build).every((l) => l.door.gateway)) continue;
+    const key = `${at.sheetId}|${build.panel.room}`;
+    byCloset.set(key, [...(byCloset.get(key) ?? []), build]);
+  }
+  const out: ClosetRegroup[] = [];
+  for (const list of byCloset.values()) {
+    if (!list.some((build) => farPanels.has(build.panel.tag))) continue;
+    const doors = list.flatMap((build) => bus(build).map((l) => l.door));
+    if (doors.length > VERKADA_GATEWAYS * list.length) continue;
+    const lead = list[0]!.panel.device;
+    const sheet = lead.placement.kind === "placed" ? sheets.find((one) => one.id === (lead.placement as { sheetId: string }).sheetId) : undefined;
+    const scale = sheet ? planScaleOf(sheet) : null;
+    if (!sheet || !scale || !Number.isFinite(scale) || scale <= 0) continue;
+    const split = hubGroupsByPlace(lead, doors, sheets, VERKADA_GATEWAYS, list.length, (inches) => estimateFeet(inches / scale / 12), FAR_CHAIN_FT);
+    if (!split) continue;
+    const longestFt = Math.max(...split.chains);
+    if (longestFt > FAR_CHAIN_FT) continue;
+    const now = new Map(list.map((build) => [build.panel.tag, bus(build).map((l) => l.door.name)] as const));
+    const names = split.groups.map((group) => group.map((door) => door.name));
+    const panels = panelsForGroups(names, now);
+    const groups = names.map((hubs, i) => ({ panel: panels[i]!, hubs })).sort((a, b) => a.panel.localeCompare(b.panel));
+    const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((name) => b.includes(name));
+    const moves = groups.filter((group) => group.panel && !same(group.hubs, now.get(group.panel) ?? []));
+    if (moves.length === 0 || groups.some((group) => !group.panel)) continue;
+    out.push({ closet: list[0]!.panel.room, routed: (sheet.pathways ?? []).some((path) => path.points.length > 1), longestFt, groups, moves });
+  }
+  return out;
+}
+
 /** The job check hint, or null when every gateway runs a short bus from its own closet. */
 export function gatewayClosetHint(doc: PlotDocument, job?: string): string | null {
   const { nearer, far } = gatewayClosets(doc);
-  const lines = nearer.map((one) => {
+  const regroups = closetRegroups(doc, new Set(far.map((one) => one.panel)));
+  const regrouped = new Set(regroups.flatMap((one) => one.groups.map((group) => group.panel)));
+  const name = job ? `"${job}"` : "<job>";
+  const lines = regroups.map((one) => `Regroup the hubs in ${one.closet} by where they hang${one.routed ? " along the drawn route" : ""}, and every chain stays under ${FAR_CHAIN_FT} ft (the longest about ${one.longestFt} ft), with no new closet: ${one.groups.map((group) => `${group.panel} takes ${namesListed(group.hubs)}`).join("; ")}. Run ${one.moves.map((move) => `plot panel assign ${name} ${move.hubs.join(" ")} --panel ${move.panel}`).join(", then ")}.`);
+  lines.push(...nearer.map((one) => {
     const names = one.gateways.map((g) => g.name);
     const closetFt = Math.max(...one.gateways.map((g) => g.closetFt));
     const panelFt = Math.min(...one.gateways.map((g) => g.panelFt));
     return `${one.closet} has no panel, and ${listed(names)} ${names.length === 1 ? "is" : "are"} about ${closetFt} ft from it, and at least ${panelFt} ft from ${one.panel}. Put an ACP in ${one.closet} (plot device add <job> --block ACP --sheet ${one.sheet} --location ${one.closet} ...), so ${names.length === 1 ? "it runs" : "they run"} a short bus from there. A controller in each closet that serves locks keeps each bus short.`;
-  });
+ }));
   // The farthest gateway of each panel: one line a panel, not one a gateway.
   const byPanel = new Map<string, FarGateway>();
-  for (const one of far) if ((byPanel.get(one.panel)?.chainFt ?? 0) < one.chainFt) byPanel.set(one.panel, one);
+  for (const one of far) if (!regrouped.has(one.panel) && (byPanel.get(one.panel)?.chainFt ?? 0) < one.chainFt) byPanel.set(one.panel, one);
   // The reorder comes before a new closet (blind test 5 job 02 round 4: GW-2-01, off the drawn route, ran last on its
   // chain, and the hint only asked for a closet). Plot chains the hubs along the drawn route, nearest the panel first, so
   // a hub no route reaches is the one to fix first.

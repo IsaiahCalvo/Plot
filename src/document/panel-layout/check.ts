@@ -11,6 +11,7 @@ import { ESTIMATE_MA, mAText, powerBudget, supplyLimitMa } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 import { isIntercomDoor } from "./doors.ts";
 import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER } from "./catalog.ts";
+import { namesListed } from "./hub-groups.ts";
 import { gatewayModel, gatewayProductOf, hasPim, MERCURY_ADDRESSES, MERCURY_GATEWAYS, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
 
 /**
@@ -98,6 +99,21 @@ function shortName(part: PartSpec): string {
 
 const fixCase = (text: string, tag: string): string => text.replaceAll(tag.toLowerCase(), tag);
 
+const ORDINALS = ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"];
+
+/**
+ * How to split a bus of too many hubs by where they hang (hub-groups.ts), not by tag: the group holding most of the
+ * panel's first hubs stays, each other group gets a controller of its own. EDC groups each closet's hubs into short
+ * chains by place (South River ES design p.1: "AC12 (3) GWE-14 -> 1 -> 2"), so the words never name a tag-order tail.
+ */
+function hubSplitWords(groups: readonly (readonly string[])[], first: readonly string[], tag: string): string {
+  const kept = groups.map((group) => group.filter((name) => first.includes(name)).length);
+  const stay = kept.indexOf(Math.max(...kept));
+  const others = groups.filter((_, i) => i !== stay);
+  const moves = others.map((group, i) => `${namesListed(group)} on ${i === 0 ? "a second controller" : `a ${ORDINALS[i] ?? "further"}`}`);
+  return `Split them by where they hang, so each controller runs one short chain. Keep ${namesListed(groups[stay]!)} on ${tag}; put ${moves.join("; ")}. Add each controller in the same closet, then move its hubs with panel assign.`;
+}
+
 /**
  * Wireless locks and their gateways (ruling 2026-10-03, audit 3 C1; sources in wireless.ts): a
  * Verkada AC62 or AC43 takes no PIM400-485, a PIM serves 16 locks, a Verkada controller 4 PIMs,
@@ -129,7 +145,8 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
       const mine = bus.filter((l) => l.board === overBoard);
       const over = mine.filter((l) => l.pimBus! > VERKADA_GATEWAYS).map((l) => l.door.name);
       const extra = over.length > 1 ? `${over.slice(0, -1).join(", ")} and ${over.at(-1)}` : over[0]!;
-      out.push({ panel: tag, kind: "port", text: `Too many ${gatewayModel(mine[0]!.door) === "PIM400-485" ? "PIMs" : "gateways"}: ${mine.length} ${gatewayModel(mine[0]!.door)}s share ${b.model === "AC41" ? "the AUX cassette" : `${b.portWord} 1`} on ${tag}'s ${b.model}, and Verkada allows ${VERKADA_GATEWAYS}. Move ${extra} to another controller.` });
+      const fix = build.hubGroups && build.hubGroups.length > 1 ? hubSplitWords(build.hubGroups, mine.filter((l) => l.pimBus! <= VERKADA_GATEWAYS).map((l) => l.door.name), tag) : `Move ${extra} to another controller.`;
+      out.push({ panel: tag, kind: "port", text: `Too many ${gatewayModel(mine[0]!.door) === "PIM400-485" ? "PIMs" : "gateways"}: ${mine.length} ${gatewayModel(mine[0]!.door)}s share ${b.model === "AC41" ? "the AUX cassette" : `${b.portWord} 1`} on ${tag}'s ${b.model}, and Verkada allows ${VERKADA_GATEWAYS}. ${fix}` });
     } else if (bus.length === 0 && gateways.length > VERKADA_GATEWAYS * Math.max(1, build.boards.length)) out.push({ panel: tag, kind: "port", text: `Too many gateways: ${gateways.length} ${gatewayModel(gateways[0]!)}s land on ${tag}. A Verkada controller takes ${VERKADA_GATEWAYS} at most. Move some to another controller.` });
   }
   // Each gateway serves its own maker's count: a PIM400-485 16 locks, an ENGAGE GWE 5 (wireless.ts).
