@@ -1097,7 +1097,13 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
  * Keasbey layout, blind test set 5 job 03 round 2, gap 3). Keyed by the route's id; none on another Sheet.
  */
 export function backboneRouteLabels(host: SetScheduleHost, sheetId: string): Map<string, string> {
+  // The desk paints a plan many times between edits: one answer per document and Sheet.
+  const seen = routeLabelMemo.get(host) ?? new Map<string, Map<string, string>>();
+  routeLabelMemo.set(host, seen);
+  const had = seen.get(sheetId);
+  if (had) return had;
   const out = new Map<string, string>();
+  seen.set(sheetId, out);
   // Only a plan with a route other than a home run can carry a backbone.
   const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === sheetId);
   if (!sheet?.pathways?.some((route) => route.kind !== "homeRun")) return out;
@@ -1111,6 +1117,8 @@ export function backboneRouteLabels(host: SetScheduleHost, sheetId: string): Map
   }
   return out;
 }
+
+const routeLabelMemo = new WeakMap<object, Map<string, Map<string, string>>>();
 
 function backboneLines(host: SetScheduleHost): { row: SetRow; drawn: { sheet: Sheet; route: Pathway } | null }[] {
   const plan = closetPlanOf(host as unknown as ClosetSource);
