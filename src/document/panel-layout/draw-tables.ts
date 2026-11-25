@@ -1,4 +1,5 @@
-import { gatewaySupplyRows, hubSupplyRows, mAText, ownLockSupply, powerBudget, type BudgetRow } from "./budget.ts";
+import { gatewaySupplyRows, hubSupplyRows, mAText, ownLockSupply, powerBudget, type BudgetRow, type Load } from "./budget.ts";
+import { HUB_CLOSET_AMPS, HUB_CLOSET_PART, hubClosetSupplies } from "./gateway-supply.ts";
 import { portText, type Landing, type PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { distributionName } from "./names.ts";
@@ -162,24 +163,73 @@ export const ESTIMATE_FOOT = "* Includes usual draws for parts whose datasheet g
  * own boards print a row each too, named by the panel's tag, since each board powers its own doors and first hub (round
  * 4: one "AC12 (Position A)" row stood for five AC12s).
  */
+type BudgetEntry = { readonly row: BudgetRow; readonly panels: readonly PanelBuild[]; readonly raw: string };
+const isHubCloset = (row: BudgetRow): boolean => row.product === `Altronix ${HUB_CLOSET_PART}` && row.supply.startsWith("Hub Supply in ");
+
+/**
+ * One closet's hub supply rows, one row each per AL600ULACMCB the BOM buys for that closet (set-schedules/bom.ts
+ * hubSupplyPlan): every panel in the closet shares it, so it is not one supply a panel. Blind test set 5 job 02 round
+ * 5: H01 printed 5 AL600ULACMCB rows, one a panel, while the BOM bought 2, one a closet. A closet whose hubs need more
+ * than 6 A or 8 outputs prints a row for each supply ("(1 of 2)"). Rows already in `earlier` (this page's own panel)
+ * take the other panels' hubs in.
+ */
+function sharedHubClosetRows(entries: readonly BudgetEntry[], earlier: BudgetEntry[] = []): BudgetEntry[] {
+  const out: BudgetEntry[] = [];
+  const merge = (list: BudgetEntry[], entry: BudgetEntry): boolean => {
+    const at = list.findIndex((one) => isHubCloset(one.row) && one.row.supply.replace(/ \(\d+ of \d+\)$/, "") === entry.row.supply);
+    if (at < 0) return false;
+    const group = list.filter((one) => isHubCloset(one.row) && one.row.supply.replace(/ \(\d+ of \d+\)$/, "") === entry.row.supply);
+    const loads = [...group.flatMap((one) => one.row.loads), ...entry.row.loads];
+    const panels = [...new Set([...group.flatMap((one) => one.panels), ...entry.panels])];
+    const split = hubClosetSplit(entry.row.supply, entry.row.product, loads, panels, entry.raw);
+    const rest = list.filter((one) => !group.includes(one));
+    list.splice(0, list.length, ...rest.slice(0, at), ...split, ...rest.slice(at));
+    return true;
+  };
+  for (const entry of entries) {
+    if (!isHubCloset(entry.row)) {
+      out.push(entry);
+      continue;
+    }
+    if (merge(earlier, entry) || merge(out, entry)) continue;
+    out.push(...hubClosetSplit(entry.row.supply, entry.row.product, entry.row.loads, entry.panels, entry.raw));
+  }
+  return out;
+}
+
+/** A closet's hub loads on as many AL600ULACMCB rows as Altronix's 6 A and 8 outputs need, each hub on one. */
+function hubClosetSplit(supply: string, product: string, loads: readonly Load[], panels: readonly PanelBuild[], raw: string): BudgetEntry[] {
+  const doors = [...new Set(loads.map((load) => load.door))];
+  const mA = loads.reduce((total, load) => total + load.mA, 0);
+  const count = Math.max(1, hubClosetSupplies(mA, doors.length));
+  const each = Math.ceil(doors.length / count);
+  return Array.from({ length: count }, (_, i) => {
+    const mine = new Set(doors.slice(i * each, (i + 1) * each));
+    const part = loads.filter((load) => mine.has(load.door));
+    const row: BudgetRow = { supply: count === 1 ? supply : `${supply} (${i + 1} of ${count})`, product, loads: part, totalMa: part.reduce((total, load) => total + load.mA, 0), capacityMa: HUB_CLOSET_AMPS * 1000 };
+    return { row, panels, raw };
+  });
+}
+
 export function budgetTable(build: PanelBuild, others: readonly PanelBuild[] = []): Table {
   const watts = new Map(build.boards.map((b) => [`${b.product.model} (Position ${b.position})`, b.product.builtInWatts]));
   const sharing = others.filter((other) => other !== build);
   const isBoard = (row: BudgetRow): boolean => /\(Position \w+\)/.test(row.supply);
   const named = (row: BudgetRow, panel: PanelBuild): BudgetRow => (sharing.length > 0 && isBoard(row) ? { ...row, supply: `${panel.panel.tag} ${row.supply}` } : row);
-  const own = powerBudget(build).map((row) => ({ row: named(row, build), panel: build, raw: row.supply }));
+  const own = sharedHubClosetRows(powerBudget(build).map((row) => ({ row: named(row, build), panels: [build], raw: row.supply })));
   const names = new Set(own.map(({ row }) => row.supply));
-  const more = sharing.flatMap((other) =>
-    [...powerBudget(other).filter(isBoard).map((row) => named(row, other)), ...gatewaySupplyRows(other), ...hubSupplyRows(other)].map((row) => {
-      // Two panels' hub supplies in one closet both read "Hub Supply in MDF": the second names its panel.
-      const supply = names.has(row.supply) ? `${row.supply} (${other.panel.tag})` : row.supply;
-      names.add(supply);
-      return { row: { ...row, supply }, panel: other, raw: row.supply.replace(/^\S+ (?=\S+ \(Position )/, "") };
-    }),
-  );
+  const more = sharedHubClosetRows(
+    sharing.flatMap((other) => [...powerBudget(other).filter(isBoard).map((row) => named(row, other)), ...gatewaySupplyRows(other), ...hubSupplyRows(other)].map((row) => ({ row, panels: [other], raw: row.supply.replace(/^\S+ (?=\S+ \(Position )/, "") }))),
+    own,
+  ).map((entry) => {
+    // Two panels' supplies of one name ("Supply at GW-1-04" twice): the second names its panel.
+    const supply = names.has(entry.row.supply) ? `${entry.row.supply} (${entry.panels[0]!.panel.tag})` : entry.row.supply;
+    names.add(supply);
+    return { ...entry, row: { ...entry.row, supply } };
+  });
   const all = [...own, ...more];
   const rows = all.map(({ row, raw }) => budgetCells(row, watts.get(raw)));
   const printed = rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]];
-  const cells = { kind: "", keys: [], why: BUDGET_WHY, devices: rows.length > 0 ? all.map(({ panel }) => [panel.panel.device.id]) : [[build.panel.device.id]] };
+  const cells = { kind: "", keys: [], why: BUDGET_WHY, devices: rows.length > 0 ? all.map(({ panels }) => panels.map((one) => one.panel.device.id)) : [[build.panel.device.id]] };
   return { title: "Power Budget", head: [...BUDGET_HEAD], rows: printed, ...(rows.some((row) => (row[3] ?? "").endsWith("*")) ? { foot: ESTIMATE_FOOT } : {}), cells };
 }

@@ -5,6 +5,7 @@ import type { PlotDocument } from "./model.ts";
 import { isSchoolJob } from "./paging-speaker-default.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
+import { accessFamilyOf } from "./gateway-plan.ts";
 
 /**
  * A hint, never a change: a new Schlage AD-400 cylindrical lock (library C1) on a door that reads like a Schlage LE
@@ -65,8 +66,8 @@ export function lockFamilyAsks(doc: PlotDocument, only?: ReadonlySet<string>): L
   }
   if (said.length + classrooms.length === 0) return null;
   // Verkada panels take Verkada's own ENGAGE hub; any other panel takes Schlage's GWE (gateway-plan.ts picks the same).
-  const verkada = doc.typicals.some((typical) => typical.parts.some((row) => /^ACCX-HUB-/i.test(row.partNumber.trim()))) || doc.devices.some((device) => /^AC(12|42|43|62)\b/i.test(deviceField(device, "model").trim()));
-  return { said, classrooms, code, hub: verkada ? "M17" : "M10", scope };
+  // One test with gateway place's, so the hint and the dry run name the same hub (blind test set 5 job 02 round 5).
+  return { said, classrooms, code, hub: accessFamilyOf(doc) === "verkada" ? "M17" : "M10", scope };
 }
 
 const shown = (tags: readonly string[]): string => (tags.length > 3 ? `${tags.slice(0, 3).join(", ")} and ${tags.length - 3} more` : tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(", ")} and ${tags.at(-1)}`);

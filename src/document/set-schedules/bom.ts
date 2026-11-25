@@ -43,7 +43,7 @@ import { newNyquistAmps, nyquistAddOn } from "../systems/paging-addon.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
 import { isGatewaySpec } from "../panel-layout/wireless.ts";
-import { GATEWAY_SUPPLY_BATTERY } from "../panel-layout/gateway-supply.ts";
+import { GATEWAY_SUPPLY_BATTERY, HUB_CLOSET_BATTERY, hubClosetSupplies } from "../panel-layout/gateway-supply.ts";
 import { makerOfModel, surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount, poleLines } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
@@ -499,7 +499,8 @@ export function hubSupplyPlan(host: SetScheduleHost, devices: readonly Device[])
     }
   }
   return {
-    closets: [...closets].map(([key, list]) => ({ key, hubs: list, qty: Math.ceil(list.reduce((total, device) => total + drawOf(device), 0) / 1000 / HUB_CLOSET_SUPPLY.amps) })),
+    // One per 6 A or per 8 hubs, as Altronix rates the AL600ULACMCB (panel-layout/gateway-supply.ts hubClosetSupplies).
+    closets: [...closets].map(([key, list]) => ({ key, hubs: list, qty: hubClosetSupplies(list.reduce((total, device) => total + drawOf(device), 0), list.length) })),
     local: { qty: local.reduce((sum, room) => sum + room.qty, 0), rooms: local, users },
   };
 }
@@ -1079,7 +1080,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       const codes = new Set(fed.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; }));
       const systems = new Set<BomSystem>(fed.map((device) => deviceSystem(host, device)));
       parts.set("altronix\u0000al600ulacmcb-hubs", { maker: "Altronix", part: HUB_CLOSET_SUPPLY.part, description: HUB_CLOSET_SUPPLY.description, qty: supplies, codes, ids: new Set(fed.map((device) => device.id)), systems, byOthers: false, pole: false });
-      parts.set("\u0000battery-12v6ah-hubs", { maker: "", part: "", description: `${GATEWAY_SUPPLY_BATTERY.description}, for the Wireless Lock Hub power supply`, qty: supplies, codes, ids: new Set(fed.map((device) => device.id)), systems, byOthers: false, pole: false });
+      parts.set("altronix\u0000bt126-hubs", { maker: HUB_CLOSET_BATTERY.maker, part: HUB_CLOSET_BATTERY.model, description: `${HUB_CLOSET_BATTERY.description}, for the Wireless Lock Hub power supply`, qty: supplies, codes, ids: new Set(fed.map((device) => device.id)), systems, byOthers: false, pole: false });
     }
     if (plan.local.qty > 0) {
       const users = plan.local.users;

@@ -1,7 +1,7 @@
 import { deviceField, lockPowerValue } from "../device.ts";
 import { isExisting, isOwnerFurnished } from "../device-status.ts";
 import { gatewayPartOf, hubChainsPower, isGatewaySpec } from "./wireless.ts";
-import { ALTRONIX_AL175, BATTERY_6AH, type Battery, type Supply } from "./catalog.ts";
+import { ALTRONIX_AL175, BATTERY_6AH, BATTERY_7AH, type Battery, type Supply } from "./catalog.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 
 /**
@@ -97,14 +97,77 @@ const CLOSET_FED_HUBS = /ACCX-HUB-GWE/i;
  * room, a hub not on a plan, and a kept or owner's hub keep the old way. Marks each landing so fed (Landing.closetHubSupply).
  */
 export function withHubClosetSupply(build: PanelBuild): PanelBuild {
-  if (build.family !== "verkada" || build.panel.room.trim() === "") return build;
-  const fed = build.landings.filter((l) => {
+  const fed = closetHubCandidates(build);
+  if (fed.length < 2) return build;
+  return markClosetFed(build, fed);
+}
+
+/** The hubs past the first on a Verkada panel in a closet room that the closet's hub supply can feed. */
+function closetHubCandidates(build: PanelBuild): Landing[] {
+  if (build.family !== "verkada" || build.panel.room.trim() === "") return [];
+  return build.landings.filter((l) => {
     if ((l.pimBus ?? 1) < 2 || l.localPower || l.board?.product.maker !== "Verkada" || !l.door.wiring || !isGatewaySpec(l.door.wiring) || hubChainsPower(l.door.wiring)) return false;
     if (!CLOSET_FED_HUBS.test(`${gatewayPartOf(l.door.wiring)?.productId ?? ""} ${gatewayPartOf(l.door.wiring)?.keyText ?? ""}`)) return false;
     const members = l.door.members.length ? l.door.members : [l.door.lead];
     return l.door.lead.placement.kind === "placed" && !members.some((m) => isExisting(m) || isOwnerFurnished(m));
   });
-  if (fed.length < 2) return build;
+}
+
+function markClosetFed(build: PanelBuild, fed: readonly Landing[]): PanelBuild {
   const marked = new Set(fed);
   return { ...build, landings: build.landings.map((l) => (marked.has(l) ? { ...l, closetHubSupply: true as const } : l)) };
+}
+
+/**
+ * The closet's hub supply, as Altronix rates the AL600ULACMCB: 6 A at 12 VDC to the ACM8CB, and eight PTC outputs rated
+ * 2 A each (Altronix ACMCB Series installation guide), one output a hub.
+ */
+export const HUB_CLOSET_AMPS = 6;
+/**
+ * The closet hub supply's battery, from the supply maker's own advice: Altronix says "Connect one (1) 12VDC battery ...
+ * for 12VDC operation", sealed lead acid or gel (ACMCB Series installation guide), and sells the BT126, 12 VDC 7 Ah, for
+ * it (altronix.com/products/BT126). EDC's calculators buy a generic "12V 6AH battery" (South River ES, East Rockaway),
+ * which named no maker or part, so the BOM read TBD (blind test set 5 job 02 round 5, gap 5).
+ */
+export const HUB_CLOSET_BATTERY: Battery = BATTERY_7AH;
+export const HUB_CLOSET_OUTPUTS = 8;
+/** A hub's draw at 12 VDC: its part's own, else the ENGAGE GWE's 330 mA (Schlage data sheet 110842). */
+export const hubDrawMa = (landing: Landing): number => (landing.door.wiring?.parts ?? []).reduce((sum, part) => sum + (part.drawMa ?? 0), 0) || 330;
+/** AL600ULACMCB supplies for hubs drawing `mA` on `outputs` outputs: one more per 6 A or per 8 outputs. */
+export const hubClosetSupplies = (mA: number, outputs: number): number => (outputs === 0 ? 0 : Math.max(Math.ceil(mA / 1000 / HUB_CLOSET_AMPS), Math.ceil(outputs / HUB_CLOSET_OUTPUTS)));
+
+/**
+ * A lone ENGAGE hub past the first on its panel takes the hub supply in its panel's closet when that closet already has
+ * one with room (outputs and amps as Altronix rates them), or when two lone ones in one closet can share one, instead
+ * of an AL175ULX by the hub. EDC buys one AL600ULACMCB and battery a closet for all the closet's hubs, and no AL175ULX
+ * (South River ES calculator and design p.1 and p.2 closet boxes, blind test set 5 job 02; round 5 gap 5: Plot bought
+ * 2 AL175ULX by GW-1-09 and GW-2-13 while each closet's AL600 had about 5 A spare). A closet with no other hub supply
+ * keeps the lone hub's AL175ULX where it hangs (hub job 115 gap 4, test/kal612-fixes-73.test.ts).
+ */
+export function shareHubClosetSupply(builds: readonly PanelBuild[]): PanelBuild[] {
+  const out = [...builds];
+  const rooms = new Map<string, number[]>();
+  out.forEach((build, index) => {
+    const room = build.family === "verkada" ? build.panel.room.trim().toLowerCase() : "";
+    if (room) rooms.set(room, [...(rooms.get(room) ?? []), index]);
+  });
+  for (const list of rooms.values()) {
+    const fed = list.flatMap((index) => out[index]!.landings.filter((l) => l.closetHubSupply));
+    const lone = list.flatMap((index) => {
+      const own = closetHubCandidates(out[index]!);
+      return own.length === 1 && !own[0]!.closetHubSupply ? [{ index, landing: own[0]! }] : [];
+    });
+    if (lone.length === 0 || fed.length + lone.length < 2) continue;
+    let mA = fed.reduce((sum, l) => sum + hubDrawMa(l), 0);
+    let count = fed.length;
+    // Supplies the closet buys anyway (at least one once two hubs share it); a lone hub joins while they hold it.
+    const bought = Math.max(1, hubClosetSupplies(mA, count));
+    for (const { index, landing } of lone) {
+      if (hubClosetSupplies(mA + hubDrawMa(landing), count + 1) > bought) continue;
+      mA += hubDrawMa(landing);
+      count += 1;
+      out[index] = markClosetFed(out[index]!, [landing]);
+    }
+  }
+  return out;
 }

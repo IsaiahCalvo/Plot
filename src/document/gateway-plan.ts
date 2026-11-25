@@ -69,14 +69,28 @@ function gatewayTypical(doc: PlotDocument, product: GatewayProduct, family: Pane
   return { code: typicalCode(own), product: drawn?.locks && drawn.reachFt ? drawn : product };
 }
 
-/** The panels' maker when every panel in the job is one kind (Verkada), else null. */
+/**
+ * The panels' maker when every panel in the job is one kind (Verkada), else null. Before any panel is placed, a job
+ * Typical that draws a Verkada hub (ACCX-HUB-) or a Device typed with a Verkada controller model reads as Verkada, the
+ * same test the lock family hint makes (wireless-lock-family.ts): blind test set 5 job 02 round 5, the dry run before
+ * the AC12s named Schlage's GWE (M10) while the hint had just named Verkada's hub (M17).
+ */
 export function accessFamilyOf(doc: PlotDocument): PanelFamily | null {
+  let builds: ReturnType<typeof panelJob>["builds"] = [];
   try {
-    const families = new Set(panelJob(doc as never).builds.map((build) => build.family));
-    return families.size === 1 ? [...families][0]! : null;
+    builds = panelJob(doc as never).builds;
   } catch {
     return null;
   }
+  const families = new Set(builds.map((build) => build.family));
+  if (families.size === 1) return [...families][0]!;
+  if (families.size > 1) return null;
+  return verkadaSigns(doc) ? "verkada" : null;
+}
+
+/** A job Typical that draws a Verkada hub, or a Device typed with a Verkada controller model. */
+export function verkadaSigns(doc: Pick<PlotDocument, "typicals" | "devices">): boolean {
+  return doc.typicals.some((typical) => typical.parts.some((row) => /^ACCX-HUB-/i.test(row.partNumber.trim()))) || doc.devices.some((device) => /^AC(12|42|43|62)\b/i.test(deviceField(device, "model").trim()));
 }
 
 /**
@@ -281,7 +295,12 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
       for (const [index, group] of list.entries()) {
         if (joined.has(index)) continue;
         const closet = closets[index] ?? null;
-        const at = { xIn: round(group.center.x), yIn: round(group.center.y - 0.3) };
+        const at = hangSpot(group.members, group.center, planIn);
+        // Say plainly which lock the spot leaves past the hub's reach, so the next job check is no surprise.
+        for (const m of group.members) {
+          const feet = Math.hypot(m.x - at.xIn, m.y - at.yIn) / perFt;
+          if (feet > product.reachFt! + 1e-6) notes.push(`${m.device.name} is ${Math.round(feet)} ft from its ${product.model} at ${drawingNumber(sheet.id)} ${at.xIn},${at.yIn}, past its ${product.reachFt} ft reach. Move the hub nearer that lock, or give the lock a hub of its own.`);
+        }
         for (const [from, to] of joined) {
           if (to !== index) continue;
           const lock = list[from]!.members[0]!;
@@ -294,12 +313,43 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
         const location = closet ? closet.name : door ? `By ${deviceField(door.device, "location").trim() || door.device.name}` : undefined;
         placed.push({ sheet: drawingNumber(sheet.id), sheetId: sheet.id, at, model: product.name, typical, locks: group.members.map((m) => m.device.name), lockIds: group.members.map((m) => m.device.id), ...(location ? { location } : {}), ...home });
         // At the maker's most, a door added later has no room (gap 2: one B02 PIM took 16 locks).
-        if (group.members.length >= product.locks! && !opts.most) notes.push(`${drawingNumber(sheet.id)} ${at.xIn},${at.yIn}: this ${product.model} takes ${group.members.length} locks, the most it serves (${product.source}), with no room for a door added later. EDC loads about 4 a PIM (Hillsdale GGW: 71 wireless doors on 19 PIM400s). Run again with --locks 8 to split it.`);
+        if (group.members.length >= product.locks! && !opts.most) notes.push(fullHubNote(`${drawingNumber(sheet.id)} ${at.xIn},${at.yIn}`, product, group.members.length));
       }
     }
   }
   notes.push(...closetsWithNoPanel(doc, placed));
   return { placed, notes, panels: panelRoom(doc, placed) };
+}
+
+/**
+ * The note for a hub at the maker's most, with a --locks that splits it. A PIM (16 locks) keeps its words and --locks 8
+ * (test/kal612-fixes-50.test.ts). A smaller hub, as the ENGAGE GWE (5 locks, Schlage data sheet 110842), takes one
+ * lock fewer than its most, so each hub keeps room for a door added later: EDC loads its ENGAGE hubs 2 to 4 locks
+ * each (South River ES calculator, blind test set 5 job 02: 65 LEBMB on 24 ACCX-HUB-GWE; Somers Point, hub job 148:
+ * 124 on 53; Avon, hub job 05: 24 on 6). Round 5 of that job: the GWE's note said "about 4 a PIM ... --locks 8",
+ * which splits nothing on a 5 lock hub.
+ */
+function fullHubNote(where: string, product: GatewayProduct, locks: number): string {
+  const full = `${where}: this ${product.model} takes ${locks} locks, the most it serves (${product.source}), with no room for a door added later.`;
+  if (product.locks! > 8) return `${full} EDC loads about 4 a PIM (Hillsdale GGW: 71 wireless doors on 19 PIM400s). Run again with --locks 8 to split it.`;
+  const fewer = Math.max(1, product.locks! - 1);
+  return `${full} Run again with --locks ${fewer} to leave room for one more door on each hub.`;
+}
+
+/**
+ * Where the hub hangs: a little above its group's spot (0.3 in up), so its symbol sits off the door it is by, unless that
+ * nudge takes a lock past the distance the group was planned on. Then a nudge down or to either side, then a smaller
+ * one, then the spot itself. Blind test set 5 job 02 round 5: the nudge up put GW-1-09 33 ft from CR-1-23, past the
+ * ENGAGE GWE's 30 ft (Schlage data sheet 110842), and the next job check failed on a hub Plot had just placed.
+ */
+function hangSpot(members: readonly Spot[], center: { x: number; y: number }, planIn: number): { xIn: number; yIn: number } {
+  const most = Math.max(planIn, far(members, center)) + 1e-6;
+  const nudges = [[0, -0.3], [0, 0.3], [-0.3, 0], [0.3, 0], [0, -0.15], [0, 0.15], [-0.15, 0], [0.15, 0]] as const;
+  for (const [dx, dy] of nudges) {
+    const at = { xIn: round(center.x + dx), yIn: round(center.y + dy) };
+    if (far(members, { x: at.xIn, y: at.yIn }) <= most) return at;
+  }
+  return { xIn: round(center.x), yIn: round(center.y) };
 }
 
 /**

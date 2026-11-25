@@ -1353,3 +1353,23 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | LE mortise on ENGAGE hubs, or AD-400 on PIMs, for school classroom doors | LE mortise on GWE: South River ES, Somers Point's two schools, Avon ES, Jackson Street Pre-K (rows above). AD-400 on PIM400: Hillsdale George G. White MS (hub job 12: 71 doors on 19 PIM400s); New Hanover's two schools kept their AD-400s (set 4 job 01) | A hint only, on new C1 locks at classroom doors or with mortise words; Plot never changes the Typical. An office does not ask (South River and Jackson Street put offices on LE too: the owner may widen it) |
 | Murrayville's 300 wing east door (fresh plan: a hub of its own) | EDC's PIM-3 by Rm 308 takes the east door with the modulars (SOW Rev B). Plot's modular hub hangs out by MC2, on the modulars' side (a lock in a separate building keeps a hub on its side, outdoor-gap.ts), so the 200 ft join of fixes 76 never takes a main-building lock onto it; the door is about 105 ft from it. Letting the join cross the building line would weaken that rule, and EDC itself added PIM-4 "for radio reach" to the modulars, so its 4 hubs match Plot's 4 | Unchanged: the east door keeps its own hub. South River has no separate buildings, so neither choice moves it |
+
+### Fixes 80 (blind test 5 round 5: South River ES locks)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Where `gateway place` hangs a hub | **Changed: the nudge off the spot (0.3 in up) is kept only when every lock stays inside the distance the group was planned on; else down, to a side, half as far, or the spot itself.** A note names any lock still past the maker's reach | Round 5 gap 6: the nudge up put GW-1-09 33 ft from CR-1-23, past the ENGAGE GWE's 30 ft (Schlage data sheet 110842), and the next `job check` failed |
+| The hub a dry run plans before any controller | **Changed: a job Typical with a Verkada hub (ACCX-HUB-) or a Device typed AC12/AC42/AC43/AC62 makes the plan Verkada's**, the same test the `lockFamily` hint makes, so both name M17 | Round 5 gap 6: the dry run named Schlage GWE M10 while the hint named M17 |
+| A full GWE's note | **Changed: "Run again with --locks 4 to leave room for one more door on each hub"** on a hub of 8 locks or fewer; the PIM's note keeps its words (test/kal612-fixes-50 pins them) | GWE takes 5 (data sheet 110842). EDC's ENGAGE hubs carry 2 to 4 locks: South River ES 65 on 24, Somers Point (hub job 148) 124 on 53, Avon (hub job 05) 24 on 6 |
+| Closet hub supply count | **Changed: one AL600ULACMCB per 8 hubs or per 6 A**, one PTC output a hub | Altronix ACMCB Series installation guide: 6 A at 12 VDC to the ACM8CB, eight outputs rated 2 A. East Rockaway (blind test set 3 job 02): "provide each GWE an individual 12VDC feed" |
+| A lone ENGAGE hub past the first | **Changed: it takes its panel closet's AL600 when that closet already has one with room (or two lone ones share one)**, else keeps its AL175ULX | South River ES calculator and design p.1, p.2 closet boxes: one AL600 and battery a closet, no AL175ULX; round 5 gap 5 |
+| H01's closet hub supply rows | **Changed: one row a closet for all the panels in it, split "(1 of 2)" as the BOM buys them** | Round 5 gap 5: H01 printed 5 AL600 rows, one a panel; the BOM bought 2 |
+| The closet hub supply's battery | **Changed: Altronix BT126, 12 V 7 Ah** | Altronix ACMCB guide: "Connect one (1) 12VDC battery ... for 12VDC operation", sealed lead acid or gel; altronix.com/products/BT126: "supplies 12VDC/7AH" |
+
+### Owner's calls (fixes 80)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The closet hub battery: 6 Ah or 7 Ah | EDC's calculators buy a generic "12V 6AH battery" with no maker (South River ES, East Rockaway). Altronix, the supply's maker, sells the BT126 at 12 V 7 Ah for its supplies | Altronix BT126. The AL175ULX gateway supply keeps its 12 V 6 Ah (test/kal612-fixes-56 pins it) |
+| Two hubs on one AL600 output | Altronix rates each output 2 A, so two 330 mA hubs fit one electrically. EDC's East Rockaway scope asks an individual feed for each GWE | One hub an output, so a ninth hub in a closet buys a second AL600 |
+| L6's maker and part (round 5 gap 8) | EDC buys "ShPL 18/4" (shielded plenum 18/4, South River ES calculator); Schlage's GWE guide names Belden 9842. Isaiah's 2026-10-02 ruling gave L6 no part number, and test/cable-codes.test.ts pins its blank maker and part | Unchanged: L6 stays with no maker or part until the owner rules |
