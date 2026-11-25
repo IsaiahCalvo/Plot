@@ -30,6 +30,22 @@ const BOARDS: Readonly<Record<string, Size & { readonly d: number }>> = {
   POE360: { h: 7.75, w: 4.5, d: 1.375 },
 };
 
+/**
+ * Other parts an outdoor enclosure buys that the catalog gives no size (Red Bank Marine Park, blind test 5 round 5, bug 2:
+ * gear list printed 0 x 0 x 0 for them). DITEK DTK-MRJPOE: 3.0 L x 1.7 W x 1.2 H in, 4 oz (DITEK's DTK-MRJPOE spec
+ * sheet); it lies flat on the plate, so its length is its height on the wall and its own height its depth.
+ */
+const OTHER_SIZES: Readonly<Record<string, Size & { readonly d: number }>> = {
+  "DTK-MRJPOE": { h: 3, w: 1.7, d: 1.2 },
+  "DITEK-DTK-MRJPOE": { h: 3, w: 1.7, d: 1.2 },
+};
+
+/**
+ * A part number EDC's calculators write for a catalog part: LENSUPS1500a is the camera calculators' name for the shelf
+ * UPS the catalog holds as LENSUPS1500 (shelf-ups.ts CAMERA_SHELF_UPS_PART), so it takes that UPS's size.
+ */
+const SAME_PART: Readonly<Record<string, string>> = { LENSUPS1500A: "LENSUPS1500" };
+
 /** The NEMA boxes Plot picks from, smallest first, with the backplane each one's drawing gives. */
 const BOXES: readonly { readonly id: string; readonly plate: Size }[] = [
   { id: "WP3", plate: { h: 10.25, w: 8.25 } },
@@ -54,9 +70,10 @@ export function boardSize(partNumber: string): Size | null {
 export function makerSize(partNumber: string): { readonly h: number; readonly w: number; readonly d: number } | null {
   const key = bare(partNumber);
   if (!key) return null;
-  const board = BOARDS[key];
+  const board = BOARDS[key] ?? OTHER_SIZES[key];
   if (board) return board;
-  const eq = Object.values(GEAR).find((one) => one && bare(one.partNumber) === key && one.size.h > 0);
+  const part = SAME_PART[key] ?? key;
+  const eq = Object.values(GEAR).find((one) => one && bare(one.partNumber) === part && one.size.h > 0);
   return eq ? eq.size : null;
 }
 

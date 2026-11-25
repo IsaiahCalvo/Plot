@@ -4,6 +4,7 @@ import { paperInPerFt } from "./range-resolve.ts";
 import { allSheets, type Sheet } from "./sheet.ts";
 import type { NamedRing } from "./camera-gaps.ts";
 import { namedAreas } from "./sheet-named-areas.ts";
+import { planWordsInSentence } from "./plan-places.ts";
 import type { ConePoint } from "./view-cone-geometry.ts";
 import { wallFieldPlan } from "./wall-fields/columns.ts";
 import { ENCLOSURE_UPS_WORDS } from "./wall-fields/enclosure-power.ts";
@@ -18,6 +19,9 @@ import { TYPED_LIMITS } from "./wall-fields/gear-overrides.ts";
  *
  * Round 4 (gap 3): the plan's own words count too, so "MASONRY BUILDING" beside the box is named (plan-places.ts), and
  * the `gear set` line always fits the 60 characters a gear description takes, whatever the building is called.
+ *
+ * Round 5 (bug 1): the plan's capitals no longer reach the printed set: the hint names "the masonry building", so G02's
+ * UPS box and the BOM read "In the masonry building" (plan-places.ts planWordsInSentence).
  */
 
 /** Buildings the plan's words name, by Sheet id (plan-places.ts planPlaces), read by the caller. */
@@ -57,9 +61,10 @@ function nearestPlace(doc: PlotDocument, closet: Closet, buildings: PlanBuilding
       const ft = there ? Math.hypot(there.xIn - at.xIn, there.yIn - at.yIn) / perFt : Infinity;
       if (ft < (best?.ft ?? Infinity)) best = { name: one.room ? `${one.name} (${one.room})` : one.name, ft };
     }
+    // A building in the plan's own words goes into the hint's sentence and the UPS's words in sentence case (round 5).
     for (const area of [...namedAreas(sheet), ...(buildings.get(sheet.id) ?? [])]) {
       const ft = toRing(at, area.ring) / perFt;
-      if (ft < (best?.ft ?? Infinity)) best = { name: area.name, ft };
+      if (ft < (best?.ft ?? Infinity)) best = { name: "fromPlan" in area && area.fromPlan ? planWordsInSentence(area.name) : area.name, ft };
     }
   }
   return best;

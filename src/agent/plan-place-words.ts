@@ -5,7 +5,8 @@ import type { PlotDocument } from "../document/model.ts";
 import { planPlaces, type PlanWord } from "../document/plan-places.ts";
 import { allSheets, type Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
-import { readPdfText } from "./plan-text.ts";
+import { readPdfDrawing, readPdfText } from "./plan-text.ts";
+import { boundaryLayerKind, type LayerRun } from "../document/plan-boundary.ts";
 
 /**
  * The words on a Sheet's PDF plan, each run's box in Viewport inches, AutoCAD SHX words too (plan-text.ts reads them from
@@ -41,4 +42,23 @@ export async function enclosurePlanBuildings(doc: PlotDocument): Promise<PlanBui
     if (found.length) out.set(sheet.id, found);
   }
   return out;
+}
+
+/**
+ * The runs a Sheet's PDF plan draws on a property line, parcel, limit or fence layer (plan-boundary.ts), in Viewport
+ * inches. Null for a plan that keeps no CAD layers (a picture, a flat PDF), so the caller says what to trace.
+ */
+export async function sheetBoundaryRuns(sheet: Sheet): Promise<{ layered: boolean; runs: LayerRun[] }> {
+  const underlay = sheet.viewport?.underlay;
+  if (!underlay || underlay.source.kind !== "pdf" || !(underlay.source.width > 0)) return { layered: false, runs: [] };
+  try {
+    const drawing = await readPdfDrawing(decodeUnderlayBytes(underlay.source.bytesBase64), Math.max(1, underlay.source.page), { layers: true });
+    const place = underlay.placement;
+    const k = place.widthIn / underlay.source.width;
+    const layered = drawing.strokes.some((stroke) => stroke.layer);
+    const runs = drawing.strokes.flatMap((stroke) => (stroke.layer && boundaryLayerKind(stroke.layer) ? [{ layer: stroke.layer, points: stroke.points.map(([x, y]) => ({ xIn: place.xIn + x * k, yIn: place.yIn + y * k })) }] : []));
+    return { layered, runs };
+  } catch {
+    return { layered: false, runs: [] };
+  }
 }

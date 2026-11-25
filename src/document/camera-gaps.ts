@@ -26,6 +26,27 @@ export type NamedRing = { readonly name: string; readonly ring: readonly ConePoi
 /** What a dome sees from a spot: its reach and sweep (CameraKind). */
 type DomeView = Pick<CameraKind, "reachFt" | "sweepDeg" | "sqFtEach">;
 
+/**
+ * A spot that needs no new pole (a traced Wall, a named building or area, a building or lot the plan's words name) is
+ * named ahead of a new pole when it sees at least this share of what the best new-pole spot's group holds (blind test 5
+ * job 01, Red Bank Marine Park, round 5 gap 1: the overlap hint named a multisensor on a new pole first, though its dome
+ * spots on the plan's building and lot needed none). A new pole costs a pole and anchor base (bom-poles.ts), a concrete
+ * footing, a trench, two conduits and a hand-hole: the Red Bank bid's item 94 sets each 25 ft pole on a 6 ft footing
+ * with a NEMA box, a GFI outlet and two conduits from the cabinet. A dome on a wall or a lot's light pole takes a mount.
+ * So EDC's Red Bank layout (RB MARINE PARK Layout 7/30/2025, p.1) hangs 9 domes on the bathroom building and round
+ * the lots and puts only 4 multisensors on poles, and its Carteret Chrome Park design (INT p.1 to p.3) hangs every
+ * camera on the park's own light poles. The share itself is the owner's call (docs/research/rule-evidence-audit.md).
+ */
+export const NO_POLE_SHARE = 0.75;
+
+/** True when a spot needs no new pole: a wall, a named area or building, or a lot's light pole. */
+export const needsNoPole = (spot: GapSpot): boolean => spot.mount.kind !== "pole";
+
+/** New poles a set of spots takes, counting any camera Plot named no spot for as one more pole. */
+export function newPolesFor(spots: readonly GapSpot[], cameras: number): number {
+  return spots.filter((spot) => !needsNoPole(spot)).length + Math.max(0, cameras - spots.length);
+}
+
 /** Most gap spots Plot names. */
 const MOST_GAPS = 8;
 
@@ -108,26 +129,52 @@ function edgePole(mid: ConePoint, rest: readonly ConePoint[], reach: number, swe
  * group is found, so a spot never asks for a second dome beside it. `perFt`: Viewport inches a foot. `inside`: where a
  * new pole may stand (the area measured); `most` caps the spots.
  */
-export function gapSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: number, dome: DomeView, walls: readonly (readonly [ConePoint, ConePoint])[], areas: readonly NamedRing[], inside: (p: ConePoint) => boolean = () => true, most = MOST_GAPS): GapSpot[] {
+export function gapSpots(left: readonly ConePoint[], sampleSqFt: number, perFt: number, dome: DomeView, walls: readonly (readonly [ConePoint, ConePoint])[], areas: readonly NamedRing[], inside: (p: ConePoint) => boolean = () => true, most = MOST_GAPS, noPoleShare = 0): GapSpot[] {
   const reach = dome.reachFt * perFt;
   const r = reach / 2;
   let rest = [...left];
   const out: GapSpot[] = [];
   const stride = Math.max(1, Math.floor(left.length / 300));
+  const groupAt = (c: ConePoint) => rest.filter((p) => Math.hypot(p.xIn - c.xIn, p.yIn - c.yIn) <= r);
+  const middle = (group: readonly ConePoint[]) => round2({ xIn: group.reduce((sum, p) => sum + p.xIn, 0) / group.length, yIn: group.reduce((sum, p) => sum + p.yIn, 0) / group.length });
   while (rest.length > 0 && out.length < most) {
-    let best: ConePoint | null = null;
-    let gain = 0;
+    const ranked: { c: ConePoint; n: number }[] = [];
     for (let i = 0; i < rest.length; i += stride) {
       const c = rest[i]!;
       let n = 0;
       for (const p of rest) if (Math.hypot(p.xIn - c.xIn, p.yIn - c.yIn) <= r) n += 1;
-      if (n > gain) [gain, best] = [n, c];
+      ranked.push({ c, n });
     }
-    if (!best || gain * sampleSqFt < dome.sqFtEach / 10) break;
-    const c = best;
-    const group = rest.filter((p) => Math.hypot(p.xIn - c.xIn, p.yIn - c.yIn) <= r);
-    const mid = round2({ xIn: group.reduce((sum, p) => sum + p.xIn, 0) / group.length, yIn: group.reduce((sum, p) => sum + p.yIn, 0) / group.length });
-    const mounted = gapMount(mid, reach * 0.75, walls, areas);
+    ranked.sort((a, b) => b.n - a.n);
+    const gain = ranked[0]?.n ?? 0;
+    if (!ranked[0] || gain * sampleSqFt < dome.sqFtEach / 10) break;
+    let group = groupAt(ranked[0].c);
+    let mid = middle(group);
+    let mounted = gapMount(mid, reach * 0.75, walls, areas);
+    // A spot that needs no new pole wins when it sees about as much as the new pole would (NO_POLE_SHARE): a pole costs
+    // a footing and a trench. Both are measured on what is left, the pole at the gap's edge where it would stand.
+    if (noPoleShare > 0 && mounted.mount.kind === "pole") {
+      const pole = edgePole(mid, rest, reach, dome.sweepDeg, inside);
+      let poleSees = 0;
+      for (const p of rest) if (inView(p, pole.at, pole.deg, reach, dome.sweepDeg)) poleSees += 1;
+      // Each candidate a quarter reach from those tried, so one group is weighed once.
+      const tried: ConePoint[] = [ranked[0].c];
+      for (const one of ranked.slice(1)) {
+        if (one.n < noPoleShare * Math.min(gain, poleSees)) break;
+        if (tried.some((t) => Math.hypot(t.xIn - one.c.xIn, t.yIn - one.c.yIn) < r / 2)) continue;
+        tried.push(one.c);
+        const g = groupAt(one.c);
+        const m = middle(g);
+        const on = gapMount(m, reach * 0.75, walls, areas);
+        if (on.mount.kind === "pole") continue;
+        const deg = headingTo(on.at, m);
+        let sees = 0;
+        for (const p of rest) if (inView(p, on.at, deg, reach, dome.sweepDeg)) sees += 1;
+        if (sees < noPoleShare * poleSees) continue;
+        [group, mid, mounted] = [g, m, on];
+        break;
+      }
+    }
     const pole = mounted.mount.kind === "pole" ? edgePole(mid, rest, reach, dome.sweepDeg, inside) : null;
     const at = pole ? pole.at : mounted.at;
     const aimDeg = pole ? pole.deg : headingTo(at, mid);

@@ -35,3 +35,28 @@ export function planPlaces(words: readonly PlanWord[], kinds: readonly ("buildin
     return [{ name: word.text.replace(/\s+/g, " ").trim(), ring, fromPlan: kind }];
   });
 }
+
+/** Short words a plan writes in capitals that read as plain words, not as an abbreviation such as HMA or CMU. */
+const SHORT_WORDS = new Set(["A", "AN", "AND", "AT", "BY", "CAR", "NEW", "OF", "OLD", "ON", "THE", "TO", "LOT", "BOX", "BUS", "MAN", "SEA", "WAY", "EAST", "WEST"]);
+
+/**
+ * A place in the plan's own words as the app writes it into its own sentence: "MASONRY BUILDING" reads "the masonry
+ * building", "HMA PARKING LOT" "the HMA parking lot" (Red Bank Marine Park, blind test 5 round 5, bug 1: G02 and the BOM
+ * printed "In MASONRY BUILDING"; docs/ui/writing-rules.md asks for plain sentence case). Only words in all capitals
+ * change: a word of four letters or more with a vowel, or a short plain word, goes to lower case, and the rest (an
+ * abbreviation, a word with a digit) stays as the plan writes it. Words already in mixed case are the plan's own and stay.
+ */
+export function planWordsInSentence(text: string): string {
+  const words = text.replace(/\s+/g, " ").trim();
+  if (!words || /[a-z]/.test(words) || !/[A-Z]/.test(words)) return words;
+  const low = words
+    .split(" ")
+    .map((word) => {
+      const letters = word.replace(/[^A-Z]/g, "");
+      if (/\d/.test(word) || letters.length === 0) return word;
+      const plain = SHORT_WORDS.has(letters) || (letters.length >= 4 && /[AEIOUY]/.test(letters));
+      return plain ? word.toLowerCase() : word;
+    })
+    .join(" ");
+  return /^(?:the|a|an)\s/.test(low) ? low : `the ${low}`;
+}
