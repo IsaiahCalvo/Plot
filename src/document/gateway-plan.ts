@@ -270,7 +270,9 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
       // only (no counted cable run)"). A short-reach ENGAGE gateway stays by its doors (East Rockaway scope). One hub a
       // closet: EDC hangs the rest in the corridor ceiling by their locks (South River ES design p.1 and p.2; blind test
       // set 5 job 02, gap 2: Plot stacked nine PIMs in two closets, locks up to 150 ft away through classroom walls).
-      const closets = line.line === "ad" ? closetPicks(doc, sheet, list.map((group) => (group.members.some((m) => inSeparateStructure(m.device)) ? [] : group.members)), planIn) : [];
+      // The closet keeps the maker's full reach: Murrayville's PIM-2 sits in the IDF beside the AC12 (New Hanover SOW Rev B),
+      // where 150 ft would send its lock's hub out to the door (an owner's call, rule-evidence-audit.md fixes 73).
+      const closets = line.line === "ad" ? closetPicks(doc, sheet, list.map((group) => (group.members.some((m) => inSeparateStructure(m.device)) ? [] : group.members)), product.reachFt! * perFt) : [];
       for (const [index, group] of list.entries()) {
         const closet = closets[index] ?? null;
         if (closet) group.center = { x: closet.x, y: closet.y };
