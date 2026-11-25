@@ -7,6 +7,7 @@ import { modelProblems } from "../document/links/document.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { typicalGaps, typicalGapText } from "../document/typical-numbers.ts";
+import { preampPortClashes } from "../document/systems/preamp-ports.ts";
 
 /**
  * One finding Issue lists. `owed`: the set prints the gap as TBD or field verify on purpose, so it is said, not a
@@ -52,6 +53,7 @@ export function issueFindings(document: PlotDocument): IssueFinding[] {
   for (const item of tbdTypicals(document)) owed(tbdTypicalText(item));
   for (const item of tbdWarnings(document)) owed(tbdWarningText(item));
   for (const item of modelProblems(document)) fault(item.text);
+  for (const text of preampPortClashes(document as never)) fault(text);
   for (const item of setWarnings(document)) (owedSetWarning(item) ? owed : fault)(setWarningText(item));
   // A finding that belongs to no panel yet (a wireless lock with no gateway) has no name to lead with (Daybright, hub job 143 gap 4).
   for (const item of panelJob(document).findings) fault(item.panel ? `${item.panel}: ${item.text}` : item.text);

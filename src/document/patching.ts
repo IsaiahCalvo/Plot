@@ -18,6 +18,7 @@ import { patchingExcelKeys, sortPatchingLines, type PatchingPrintKey } from "./p
 import { isDataType, patchRunOf, portViewOfEnd, runsOfDevice } from "./links/index.ts";
 import type { SlotHost } from "./links/slots.ts";
 import { subpanelController } from "./riser/riser-rs485.ts";
+import { preampLandings } from "./systems/preamp-ports.ts";
 
 export const PATCHING_SECTION = "D";
 export const PATCHING_SECTION_TITLE = "Schedules";
@@ -236,6 +237,11 @@ export type PatchingRowView = {
    * line (Rahway Franklin hub fault 2). Absent on a Device's own row, which the grid and Excel edit.
    */
   readonly jack?: number;
+  /**
+   * A row for closet gear that is no Device: the NQ-P0100 pre-amp beside the amplifiers, on its own switch port
+   * (preamp-ports.ts). Paper and Excel only, read only; an import leaves its row alone.
+   */
+  readonly gear?: true;
 };
 
 /** A printed line: a closet heading across the table, or a Device's row. */
@@ -472,11 +478,32 @@ export function patchingRowsOf(document: PatchingRowsHost): PatchingRowView[] {
 
 /** Every printed line: each closet's heading then its rows, or just the rows with one closet or none. */
 export function patchingLinesOf(document: PatchingRowsHost): PatchingLine[] {
+  const gear = preampPatchingRows(document);
   return patchingDeviceGroups(document).flatMap((group) => [
     ...(group.heading ? [{ kind: "band" as const, heading: group.heading }] : []),
     ...group.devices.flatMap((device) => deviceLines(document, device, group.closet ?? group.heading)),
+    // The pre-amp sits under its amplifier's closet: it was missing from the Patching Schedule (blind test 4, job 04 round 3 bug 1).
+    ...gear.filter((one) => group.devices.some((device) => device.id === one.ampId)).map((one) => ({ kind: "row" as const, row: one.row(group.closet ?? group.heading) })),
   ]);
 }
+
+/** The pre-amps' rows (preamp-ports.ts): its tag, its amplifier's Location and Page, and its own switch port. */
+function preampPatchingRows(document: PatchingRowsHost): { ampId: string; row: (closet: string) => PatchingRowView }[] {
+  const host = document as Partial<SlotHost>;
+  if (!host.cableRuns || !host.cableTypes) return [];
+  return preampLandings(document as never).flatMap(({ amp, end, run, switchName, port }) => {
+    if (!amp || !end) return [];
+    const row = (closet: string): PatchingRowView => {
+      // The amplifier's Typical is not the pre-amp's: the row names none.
+      const { typical: _typical, ...like } = rowViewOf(amp, closet, document);
+      return { ...like, deviceId: "", tag: run.tag, description: "", blockName: PREAMP_WORDS, switch: switchName, switchPort: port, patchPanelPort: "", vlan: "", ip: "", subnetMask: "", gateway: "", mac: "", gear: true };
+    };
+    return [{ ampId: amp.id, row }];
+  });
+}
+
+/** The pre-amp's words on the Patching Schedule, as the Bill of Materials names the NQ-P0100. */
+export const PREAMP_WORDS = "Nyquist Matrix Mixer Preamp (NQ-P0100)";
 
 export function snapshotPatching(document: PatchingRowsHost, rooms?: AutoRooms): PatchingCopyRow[] {
   const byId = new Map(document.devices.map((device) => [device.id, device]));
@@ -1032,7 +1059,9 @@ export function applyPatchingExcelOn(input: {
   baseline?: readonly PatchingCopyRow[];
 }): { devices: Device[]; copies: readonly PatchingCopyRow[]; report: ImportReport } {
   const { stencil } = input.document;
-  const retagged = retagPatchingRows(parsePatchingRows(input.rows).filter((row) => row.tag !== ""), input.document.devices);
+  // The pre-amp's row is Plot's own closet gear, no Device: an import leaves it alone, as it does a closet heading.
+  const gear = new Set(preampLandings(input.document as never).map((landing) => landing.run.tag.toUpperCase()));
+  const retagged = retagPatchingRows(parsePatchingRows(input.rows).filter((row) => row.tag !== "" && !gear.has(row.tag.trim().toUpperCase())), input.document.devices);
   const unique = firstRowPerTag(matchTagCase(retagged.rows, input.document.devices.map((device) => device.name)));
   const skipped: SkippedRow[] = [...untaggedPatchingRows(input.rows), ...retagged.skipped, ...unique.skipped];
   // The workbook Plot wrote is newer than any export: its cells win for the tags it holds (bughunt nov17).

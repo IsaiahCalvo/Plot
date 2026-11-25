@@ -10,7 +10,8 @@ import { campusPreampClosets } from "./paging-owner-gear.ts";
  * Isaiah's cabling rules: CAT 6 is always A1) to the switch in the closet its line names, as each amplifier does.
  * Not an option line, and none when the job has no A1 Cable Type to buy.
  */
-export type PreampRun = { readonly tag: string; readonly code: string; readonly closet: string };
+/** `closetId`: the closet itself, when Plot knows it (the campus pre-amp kept with its amplifiers); else `closet` names it. */
+export type PreampRun = { readonly tag: string; readonly code: string; readonly closet: string; readonly closetId?: string };
 
 type Host = { readonly bomItems?: readonly BomItem[]; readonly cableTypes: readonly CableType[] };
 
@@ -25,6 +26,6 @@ export function preampRuns(host: Host): PreampRun[] {
     for (let n = 0; n < Math.max(0, item.qty); n += 1) out.push({ tag: `PRE-${String(out.length + 1).padStart(2, "0")}`, code: a1.code, closet: item.note.trim() });
   }
   // The pre-amp a building paged from another building's head end keeps with its amplifiers takes its CAT 6 too.
-  for (const room of campusPreampClosets(host as never)) out.push({ tag: `PRE-${String(out.length + 1).padStart(2, "0")}`, code: a1.code, closet: room.closet.name });
+  for (const room of campusPreampClosets(host as never)) out.push({ tag: `PRE-${String(out.length + 1).padStart(2, "0")}`, code: a1.code, closet: room.closet.name, closetId: room.closet.id });
   return out;
 }

@@ -1083,3 +1083,20 @@ one export (`plot labor`), easy to change or drop.
 | A pre-amp in every amplifier building that has no controller | Brigantine buys one in the middle school (p.1). Hawthorne (set 3 job 04) adds amplifiers to the owner's own Nyquist system in two buildings and buys one NQ-P0100, for the Bluetooth music, not one per building (proposal p.3) | Only on a job that buys a new head end (V17) in another building; an add-on to the owner's system buys none, so Hawthorne does not change |
 | How near is "beside the LENS cabinet" | X8's note 1 gives 15 ft for the 18/2; a corridor sign right outside the LENS room could fall inside 15 ft | 15 ft on the plan's scale, and only when the system has other signs |
 | The rooms hint's words name EDC ("EDC puts one in each stair ...") | The suite rule says app words never name a customer; test/kal612-fixes-41-paging.test.ts pins the words | Left as it was: changing it changes that test's expectation |
+
+## Settled 2026-11-25 (KAL-612 fixes 66, blind test set 4 round 3: Brigantine ports, Kuhl ports)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The NQ-P0100 pre-amp takes its own switch port | The lowest port no cable holds on its amplifiers' switch (from Port 7 on a head end's own switch), worked out each time; listed on the Patching Schedule; `job check` fails on a shared port | Bogen NQ-P0100 spec sheet: one RJ45 network port, so one switch port. Brigantine round 3 printed PRE-01 on AMP-1-01's port 2 |
+| A Device whose cable is `--` holds no switch port | Land all frees it; panels and existing Devices keep theirs | A port with no cable patches nothing. Brigantine round 3: the Wi-Fi sign (X15) kept SW-IDF 1 port 1 |
+| The rack in an existing closet on the owner's network | "Existing Rack (by others)", and the owner's switch, PDU and UPS with no model, whatever the drop count | The same rule Plot already gave a closet of four drops or fewer and the owner's existing rack (fixes 29, Great Meadows hub job 163, Amity). Brigantine round 3: the MS closet's six drops printed an EWR-12-17SD nobody gave |
+| The site walk's open ports | Printed with the switch in the closet's key | Kuhl EDC page: "9 open ports" called out on the switch photo |
+| `device set --closet` across buildings | A hint naming the Device's own building's closet; the move stands | Kuhl SOW 2.5: each camera wires to a switch in its own building. A deliberate cross-building run is allowed (a backbone) |
+
+### Owner's calls (fixes 66)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| EDC's patch panel and cable manager in the owner's existing rack with five or more drops | Watchung Hills and St Leos (existing rack: EDC buys none); Brigantine's MS closet still buys PP-1 and HCM-1 for six drops | Unchanged: only the rack's name and the owner's gear words follow the existing-closet rule; the panel stays EDC's until a job shows which |
+| Item 3, MS Zone 3's blank To | The PDF prints "Zone 3 Gym Auditorium and Multi-Purpose Speakers" wrapped on two lines; `pdftotext -layout` puts the two lines above and below the row | Not a bug; a test pins the cell |

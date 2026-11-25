@@ -141,7 +141,12 @@ export function rackFor(input: RackInput): RackOut | null {
   // existing PoE switch" (Greenwich Twp, hub job 150 gap 1). A model he picks or types still wins (applyEdits below).
   // A box he set EDC's (gear set --by edc) is Plot's own pick again. Only in the owner's existing rack: a new rack with
   // the network by others still shows the model Plot sized it to.
-  const owners = (eq: Equipment, key: string): Equipment => (others && input.choice === "existing" && input.edits?.get(key)?.byOthers !== false ? unnamedOwners(eq) : eq);
+  // An existing closet (wall marked existing) on the owner's network has the owner's rack too, whatever the drop count:
+  // with six drops it printed "EWR Closed Lockable Wall Rack, 12U ... EWR-12-17SD (by others)" and an Aruba switch, a
+  // UPS and a PDU by model, all nobody gave, where the same school's other closet, with four, read "Existing Rack (by
+  // others)" (blind test set 4, job 04 round 3 bug 4). His rack pick (a size, or a box he changed) still wins.
+  const ownersCloset = others && input.closet.setting.wall === "existing" && (input.choice ?? "auto") === "auto" && !rackEdited(input.edits);
+  const owners = (eq: Equipment, key: string): Equipment => (others && (input.choice === "existing" || ownersCloset) && input.edits?.get(key)?.byOthers !== false ? unnamedOwners(eq) : eq);
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).
   const panels: GearItem[] = [];
   // A panel model he picked on PP-1 that has more ports (Leviton 69586-U48) lands that many drops a panel: the typed
@@ -213,7 +218,7 @@ export function rackFor(input: RackInput): RackOut | null {
   const deep = [...top, ...bottom].some((g) => (g.size?.d ?? 0) > EWR17_FITS_IN);
   if (deep && picked.id === GEAR.RACK12!.id) picked = GEAR.RACK12D!;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
-  const frameEq = choice === "existing" || ownersSmall ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
+  const frameEq = choice === "existing" || ownersSmall || ownersCloset ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);
   const warning = units > frameEq.units! ? `The gear takes ${used}U and the ${frameEq.units}U rack holds ${frameEq.units}U. Pick a bigger rack.` : undefined;
   const placed: GearItem[] = [];

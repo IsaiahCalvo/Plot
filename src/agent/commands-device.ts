@@ -29,7 +29,7 @@ import { cableRunsOf } from "../document/set-schedules/cable.ts";
 import { renumberPick, renumberSeries } from "./renumber-order.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
-import { homeClosetActions } from "./commands-closet.ts";
+import { homeClosetActions, homeClosetHints } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
 import { poleTwinCode } from "../document/camera-pole-twin.ts";
@@ -117,6 +117,24 @@ function withModelHints(ctx: Parameters<Command["run"]>[0], args: Args, result: 
     }),
   );
   return hints.length > 0 ? { ...result, hints } : result;
+}
+
+/** `--closet` in another building: a hint that names the Device's own building's closet (commands-closet.ts homeClosetHints). */
+function withClosetHints(ctx: Parameters<Command["run"]>[0], args: Args, result: unknown, refs: () => string[]): unknown {
+  if (flag(args, "closet") === undefined || typeof result !== "object" || result === null) return result;
+  const hints = read(ctx, args, (doc) => {
+    const ids = refs().flatMap((ref) => {
+      try {
+        return [findDeviceRef(doc, ref).id];
+      } catch {
+        return [];
+      }
+    });
+    return homeClosetHints(doc, ids, args);
+  });
+  if (hints.length === 0) return result;
+  const had = (result as { hints?: string[] }).hints ?? [];
+  return { ...result, hints: [...had, ...hints] };
 }
 
 /**
@@ -732,7 +750,8 @@ export const DEVICE_COMMANDS: Command[] = [
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
         return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
       });
-      return withStillPrints(ctx, args, withModelHints(ctx, args, result, () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args))), () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args)));
+      const refs = () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args));
+      return withClosetHints(ctx, args, withStillPrints(ctx, args, withModelHints(ctx, args, result, refs), refs), refs);
     },
   },
   {

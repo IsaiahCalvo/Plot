@@ -12,7 +12,7 @@ import { ArgsError, arg, bool, flag, flags, need, num, floorFlag, type Args } fr
 import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { clearClosetLabel, closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
-import { landAllPlan, landAllPlans } from "../document/land-all.ts";
+import { landAllPlan, landAllPlans, portsWithoutCable } from "../document/land-all.ts";
 import { AMP_AREA_RULE, AMP_SIZING_RULE, closetAmps } from "../document/systems/paging-amp-sizing.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import { parsePair } from "./refs.ts";
@@ -395,10 +395,14 @@ export const CLOSET_COMMANDS: Command[] = [
       let notes: string[] = [];
       const result = write(ctx, args, (doc) => {
         const ref = args.positional[1];
-        const plans = ref === undefined ? landAllPlans(doc) : [landAllPlan(doc, findClosetRef(doc, ref))].flatMap((plan) => plan ?? []);
-        if (plans.length === 0) throw new ArgsError(ref === undefined ? "No closet has data cables waiting for a switch port." : `No data cables homed to ${ref} wait for a switch port.`);
-        notes = plans.flatMap((plan) => plan.note ?? []);
-        return plans.map((plan) => plan.action as PlotAction);
+        const closet = ref === undefined ? undefined : findClosetRef(doc, ref);
+        const plans = closet === undefined ? landAllPlans(doc) : [landAllPlan(doc, closet)].flatMap((plan) => plan ?? []);
+        // A Device with no cable gives up the port an earlier landing gave it (land-all.ts portsWithoutCable).
+        const freed = portsWithoutCable(doc, closet);
+        if (plans.length === 0 && freed.length === 0) throw new ArgsError(ref === undefined ? "No closet has data cables waiting for a switch port." : `No data cables homed to ${ref} wait for a switch port.`);
+        notes = [...plans.flatMap((plan) => plan.note ?? []), ...freed.map(({ device, where }) => `${device.name} has no cable, so it gives up ${where}.`)];
+        const frees: PlotAction[] = freed.flatMap(({ device }) => (["patchPanelPort", "switchPort", "switch"] as const).map((field) => ({ type: "editPatchingField" as const, deviceId: device.id, field, value: "" })));
+        return [...frees, ...plans.map((plan) => plan.action as PlotAction)];
       }, "Land all");
       return notes.length ? { ...result, notes } : result;
     },
@@ -463,4 +467,32 @@ export function homeClosetActions(document: PlotDocument, deviceIds: readonly st
   if (bool(args, "closet")) throw new ArgsError('Give --closet a closet, like "IDF 1", none (no closet) or floor (the floor rule)');
   const closetId = /^none$/i.test(want.trim()) ? NO_HOME_CLOSET : /^(floor|rule|floor rule|auto)$/i.test(want.trim()) ? null : findClosetRef(document, want, { buildings: document.devices.filter((device) => deviceIds.includes(device.id)).map((device) => deviceBuilding(document, device)) }).id;
   return [{ type: "setHomeCloset", deviceIds: [...deviceIds], closetId }];
+}
+
+/**
+ * `device set --closet` to a closet in another building: a hint, never a refusal, that names the Device's own
+ * building's closet. A camera sent across the site ran a 265 ft "backbone to IDF 1, Building 8" with no word (blind test
+ * set 4, job 03 round 3 gap 10), where the job's scope wires each camera to a switch in its own building (Kuhl SOW 2.5).
+ * A deliberate move stays: the hint only says where its cable now runs.
+ */
+export function homeClosetHints(document: PlotDocument, deviceIds: readonly string[], args: Args): string[] {
+  const want = flag(args, "closet")?.trim() ?? "";
+  if (!want || /^(none|floor|rule|floor rule|auto)$/i.test(want)) return [];
+  const closets = document.closets ?? [];
+  const homeHost = document as unknown as HomeHost;
+  const out: string[] = [];
+  for (const id of deviceIds) {
+    const device = document.devices.find((one) => one.id === id);
+    const closet = device?.homeClosetId ? closets.find((one) => one.id === device.homeClosetId) : undefined;
+    if (!device || !closet) continue;
+    const building = deviceBuilding(homeHost, device).trim();
+    const there = (closet.building ?? "").trim();
+    if (!building || !there || building.toLowerCase() === there.toLowerCase()) continue;
+    const own = closets.filter((one) => (one.building ?? "").trim().toLowerCase() === building.toLowerCase());
+    const sent = `${device.name} is in ${building}, but you sent it to ${closetNameIn(closet, closets)} in ${there}, so its cable runs between buildings.`;
+    out.push(own.length > 0
+      ? `${sent} Its own building's closet is ${own.map((one) => closetNameIn(one, closets)).join(" or ")}: plot device set <job> "${building}/${device.name}" --closet "${own[0]!.name}".`
+      : `${sent} ${building} has no closet of its own.`);
+  }
+  return out;
 }
