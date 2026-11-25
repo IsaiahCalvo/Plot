@@ -97,7 +97,7 @@ export function newBlockDialogHtml(document: PlotDocument, editing?: Block): str
           <label>Plan symbol<select name="figure">${symbols}</select></label>
           <span class="block-new-figure" data-block-new-figure aria-hidden="true">${figureSvg(figure)}</span>
         </div>
-        <label>Group<input type="text" data-kind="name" name="category" list="block-new-groups" value="${esc(group)}" data-was="${esc(group)}" placeholder="None" autocomplete="off" spellcheck="false" /></label>
+        <label>Category<input type="text" data-kind="name" name="category" list="block-new-groups" value="${esc(group)}" data-was="${esc(group)}" placeholder="None" autocomplete="off" spellcheck="false" /></label>
         <datalist id="block-new-groups">${groupsList}</datalist>
         <p class="pp-error" data-block-new-error role="alert" hidden></p>
         <div class="dialog-actions">
@@ -120,13 +120,13 @@ export function newBlockDialogHtml(document: PlotDocument, editing?: Block): str
           <button type="button" class="p-btn is-icon dialog-x" data-block-new-cancel aria-label="Close">${icon("x", 16)}</button>
         </div>
         <p class="dialog-sub">For a device the Template has no Block for. Its Blocks number from the tag prefix, like PA-1-01.</p>
-        <label>Name<input type="text" data-kind="name" name="name" maxlength="40" placeholder="Vape sensor" autocomplete="off" spellcheck="false" /></label>
+        <label>Name<input type="text" data-kind="name" name="name" maxlength="40" placeholder="Pool alarm" autocomplete="off" spellcheck="false" /></label>
         <div class="block-new-symbol">
           <label>Plan symbol<select name="figure">${symbols}</select></label>
           <span class="block-new-figure" data-block-new-figure aria-hidden="true">${figureSvg("equipment")}</span>
         </div>
-        <label>Tag prefix<input type="text" data-kind="prefix" name="prefix" maxlength="6" placeholder="VS" autocomplete="off" spellcheck="false" /></label>
-        <label>Group<input type="text" data-kind="name" name="category" list="block-new-groups" placeholder="None" autocomplete="off" spellcheck="false" /></label>
+        <label>Tag prefix<input type="text" data-kind="prefix" name="prefix" maxlength="6" placeholder="PA" autocomplete="off" spellcheck="false" /></label>
+        <label>Category<input type="text" data-kind="name" name="category" list="block-new-groups" placeholder="None" autocomplete="off" spellcheck="false" /></label>
         <datalist id="block-new-groups">${groups}</datalist>
         <label>Typical<select name="typical"><option value="">None yet</option>${typicals}</select></label>
         <p class="pp-error" data-block-new-error role="alert" hidden></p>
@@ -268,7 +268,7 @@ export function bindNewBlock(): void {
     }
     if (field instanceof HTMLInputElement && field.name === "name") {
       const prefix = dialog.querySelector<HTMLInputElement>('input[name="prefix"]');
-      if (prefix) prefix.placeholder = prefixFromName(field.value) || "VS";
+      if (prefix) prefix.placeholder = prefixFromName(field.value) || "PA";
     }
   });
   document.addEventListener(

@@ -3,7 +3,7 @@ import { overrideRefuses, spendSnapOverride, takeFromBase, throughFrom, throughM
 import { tangentTarget } from "../document/curve-actions.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Point } from "../document/geom.ts";
-import { canOffset } from "../document/edit-offset.ts";
+import { canOffset, offsetRefusal } from "../document/edit-offset.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn } from "./viewport-camera.ts";
 import { turnedMarquee } from "../document/select.ts";
@@ -403,7 +403,7 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
   }
   if (tool === "offset") {
     if (!canOffset(shape)) {
-      say(OFFSET_ASK);
+      say(offsetRefusal(shape.geom.kind));
       return;
     }
     s.shapes = [shape.id];
@@ -559,6 +559,12 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       }
       const crossing = raw.xIn < press.at.xIn;
       paintEditOverlay(editOverlay(input.desk, input.sheet), "", `<rect class="edit-marquee ${crossing ? "is-crossing" : ""}" stroke-width="${px(1, z)}" ${crossing ? `stroke-dasharray="${px(3, z)} ${px(3, z)}"` : ""} x="${box.x * PX_PER_IN}" y="${box.y * PX_PER_IN}" width="${box.w * PX_PER_IN}" height="${box.h * PX_PER_IN}" />`, z);
+      return;
+    }
+    // Offset's side: a ghost of the copy follows the pointer (D#9), as AutoCAD's does.
+    if (s.tool === "offset" && s.shapes.length === 1) {
+      s.cursor = raw;
+      paintPreview();
       return;
     }
     // Before the base point too, so resting on a snap point acquires it for tracking.

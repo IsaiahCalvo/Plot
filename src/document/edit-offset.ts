@@ -14,6 +14,17 @@ import type { Sheet } from "./sheet.ts";
 
 export const OFFSET_KINDS = ["line", "wall", "polyline", "rectangle", "circle", "arc"] as const;
 
+/** What a refused Offset pick is called, so the note names it (D#9: an Arrow click did nothing, silently). */
+const OFFSET_REFUSED: Readonly<Record<string, string>> = {
+  arrow: "an Arrow", text: "a Text box", callout: "a Callout", cloud: "a Cloud", dimension: "a Dimension", polygon: "a Polygon",
+  pen: "Pen ink", freehand: "Freehand ink", spline: "a Spline", zone: "a Location", divider: "a Location divider", pathway: "a Pathway",
+};
+
+/** Not a "Click ..." line: those are the command bar's own, and stay off the toast. */
+export function offsetRefusal(kind: string): string {
+  return `Offset can't copy ${OFFSET_REFUSED[kind] ?? "that Annotation"}. Pick a Line, Wall, Polyline, Rectangle, Circle or Arc`;
+}
+
 export function canOffset(shape: Pick<Shape, "geom">): boolean {
   return (OFFSET_KINDS as readonly string[]).includes(shape.geom.kind);
 }
@@ -107,6 +118,16 @@ function offsetGeom(shape: Shape, through: Point, distanceIn: number | null): Sh
     return { ...g, r };
   }
   throw new Error("Offset works on a Line, a Wall, a Polyline, a Rectangle, a Circle, or an Arc");
+}
+
+/** The copy Offset would make through `through`, for the preview while he picks the side (D#9). Null where it can't. */
+export function offsetPreview(shape: Shape, through: Point, distanceIn: number | null): Shape | null {
+  if (!canOffset(shape)) return null;
+  try {
+    return { ...shape, geom: offsetGeom(shape, through, distanceIn) } as Shape;
+  } catch {
+    return null;
+  }
 }
 
 export function offsetShapeOn(sheet: Sheet, input: { shapeId: string; through: Point; distanceIn?: number | null }): { sheet: Sheet; made: Shape } {

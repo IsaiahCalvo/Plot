@@ -21,7 +21,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { isRiserSheet, pickedRiserGroups } from "../document/riser/riser-sheets.ts";
 import { alsoPickedGroups } from "../sheet/riser-also-pick.ts";
 import { selectionItems } from "../document/select.ts";
-import { cableLengthTbd, deviceField, isIpDevice, type Device } from "../document/device.ts";
+import { cableLengthTbd, deviceField, isIpDevice, type Block, type Device } from "../document/device.ts";
 import { ampZones, isAmplifier, isPagingSpeaker, speakerTap, tapWords, zoneKey } from "../document/systems/paging-zones.ts";
 import { tapProblem } from "../document/systems/tap-text.ts";
 import { defaultStroke, geomBox, isTurnedRectangle, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
@@ -317,6 +317,26 @@ function jobSwapRow(document: PlotDocument, picked: readonly { blockId: string }
   return row("Whole job", selectBox(`data-pp-block-job="${esc(block.id)}" title="Every ${esc(blockLabel(document, block))} on every Page changes to the model you choose"`, options, `Swap all ${all} ${blockLabel(document, block)} in the job`));
 }
 
+/**
+ * The Block row for a Block outside the Schedules (a speaker, a reader's
+ * kin): a pick of its Category's other Blocks, as cameras and doors have, or a
+ * plain word that says why there is nothing to pick (KAL-798, tester B#9).
+ * The swap keeps the tag (`setDeviceBlock`, as Change Block does).
+ */
+function plainBlockValue(document: PlotDocument, device: Device, block: Block | undefined): string {
+  if (!block) return stat("None", "The library Block this one came from");
+  const siblings = block.categoryId ? document.stencil.blocks.filter((item) => item.categoryId === block.categoryId) : [];
+  if (siblings.length > 1 && canEdit()) {
+    return selectBox(
+      `data-pp-block-plain data-device-id="${esc(device.id)}"`,
+      siblings.map((item) => ({ value: item.id, label: blockLabel(document, item), on: item.id === block.id })),
+      "Block",
+    );
+  }
+  const why = !block.categoryId ? "It has no Category, so there is no other Block to swap to" : siblings.length <= 1 ? "The only Block in its Category" : "The library Block this one came from";
+  return stat(blockLabel(document, block), why);
+}
+
 /** Several Devices of one typed Category (cameras, doors): one Block field for the pick. */
 function manyBlockRows(document: PlotDocument, devices: readonly Device[]): string {
   const first = document.stencil.blocks.find((item) => item.id === devices[0]?.blockId);
@@ -355,7 +375,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
         siblings.map((item) => ({ value: item.name, label: blockLabel(document, item), on: item.id === block?.id })),
         "Block",
       )
-    : stat(block ? blockLabel(document, block) : "None", "The library Block this one came from");
+    : plainBlockValue(document, device, block);
   const who = `data-device-id="${esc(device.id)}"`;
   // Location fills itself from the room (Zone) the Device sits in, shown gray;
   // what he types wins, and clearing it gives the room back (Isaiah, 2026-10-02).
@@ -588,19 +608,23 @@ function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale
  */
 function positionRows(box: { xIn: number; yIn: number }, who: string, scale: number | null): string {
   const data = (paperIn: number): string => `${who} data-pp-paper="${paperIn}"${scale ? ` data-pp-scale="${scale}"` : ""}`;
+  // X,Y are the box's top-left corner, not the pin: a corner drag that keeps that corner keeps
+  // them, whatever Pin Pos says (D#8), so the row says which point they are.
+  const xWords = "X of the top-left corner, from the Page's left edge";
+  const yWords = "Y of the top-left corner, from the Page's top edge";
   if (!scale) {
-    return row("X,Y", pair(
-      { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: data(box.xIn) },
-      { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: data(box.yIn) },
+    return row("Top left", pair(
+      { edit: "shape-x", value: num(box.xIn), label: xWords, unit: "in", numeric: true, data: data(box.xIn) },
+      { edit: "shape-y", value: num(box.yIn), label: yWords, unit: "in", numeric: true, data: data(box.yIn) },
     ));
   }
   const x = formatPosition(box.xIn, scale);
   const y = formatPosition(box.yIn, scale);
   return sizeRows(
-    input({ edit: "shape-x", value: x, label: "X, from the Page's left edge", kind: "length", data: data(box.xIn) }),
-    input({ edit: "shape-y", value: y, label: "Y, from the Page's top edge", kind: "length", data: data(box.yIn) }),
+    input({ edit: "shape-x", value: x, label: xWords, kind: "length", data: data(box.xIn) }),
+    input({ edit: "shape-y", value: y, label: yWords, kind: "length", data: data(box.yIn) }),
     [x, y],
-    ["X,Y", "X", "Y"],
+    ["Top left", "Left edge", "Top edge"],
   );
 }
 
@@ -1055,7 +1079,12 @@ function refuse(field: PanelField, why: string): void {
   note.textContent = !was ? `${why}.` : `${why}, so it is still “${was}”.`;
   row?.after(note);
   field.setAttribute("aria-describedby", note.id);
-  sayAtField(field, why);
+  // The tip keeps off the next row: under the Tag it hid the Block row while it showed (KAL-798, tester B#10).
+  sayAtField(field, why, () => {
+    let next = row?.nextElementSibling ?? null;
+    while (next && !next.matches(".pp-row")) next = next.nextElementSibling;
+    return next;
+  });
   const clear = (): void => {
     if (refusals.get(field) !== clear) return;
     refusals.delete(field);
@@ -1200,6 +1229,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     send({ type: "setDeviceStatus", deviceIds, status }, status === "relocate" ? "Marked to relocate. Drag it to the new spot; the old spot stays dashed." : `Marked ${STATUS_WORDS[status]}${many}`);
   } else if (field.dataset.ppBlock !== undefined && field.dataset.deviceId) {
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
+  } else if (field.dataset.ppBlockPlain !== undefined && field.dataset.deviceId && field.value) {
+    const target = panelPinHost?.document.stencil.blocks.find((block) => block.id === field.value);
+    send({ type: "setDeviceBlock", deviceIds: [field.dataset.deviceId], blockId: field.value }, `Changed to ${target && panelPinHost ? blockLabel(panelPinHost.document, target) : "that Block"}`);
   } else if (field.dataset.ppBlockMany !== undefined && field.value) {
     const deviceIds = field.dataset.ppBlockMany.split(",").filter(Boolean);
     send({ type: "setDevicesBlock", deviceIds, value: field.value }, `Swapped ${deviceIds.length} Blocks for ${field.value}`);

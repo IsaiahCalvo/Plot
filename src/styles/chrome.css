@@ -700,6 +700,16 @@ button:disabled,
 
 /* The zoom has a fixed slot, so "Plan 100%" never squeezes the scale word
    down to "No sca…". */
+/* "View" before the percent while you work inside a Viewport (KAL-798, B#32). */
+.scale-zoom-in {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+}
+
+.scale-zoom-in[hidden] {
+  display: none;
+}
+
 .scale-zoom {
   flex: 0 0 auto;
   min-width: 4ch;
@@ -1492,6 +1502,14 @@ label.dock-btn {
 /* The zoom menu has one check row, Minimap. Its plain rows keep the check's
    room too, so every label lines up, as Rayon's checked menus do (polish 3). */
 #app .zoom-menu .menu-item:not(.is-check):not(:has(> .ic)) {
+  padding-left: 25px;
+}
+
+/* Its headings and notes start where the words do: "Zoom" and "Drawing Scale"
+   sat 15 px left of every label (KAL-798, A#24). Calibrate lost its lone icon
+   for the same reason. */
+#app .zoom-menu .menu-group,
+#app .zoom-menu .menu-note {
   padding-left: 25px;
 }
 

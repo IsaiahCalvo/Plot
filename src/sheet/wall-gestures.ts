@@ -7,7 +7,9 @@ import { chromeState } from "../shell/chrome-state.ts";
 import { burstAction, panelAction } from "../shell/selection-panel.ts";
 import { PX_PER_IN } from "./camera.ts";
 import type { DeskTool } from "./draw-ui.ts";
-import { draftOpeningWidthIn, focusedOpening, setFocusedOpening, setOpeningSwingNext, wallDraft } from "./wall-focus.ts";
+import { draftOpeningWidthIn, focusedOpening, setFocusedOpening, setOpeningSwingNext, setZoneTraceCorners, wallDraft } from "./wall-focus.ts";
+import { roomsOn } from "../document/wall-actions.ts";
+import { pointInRing } from "../document/wall-geometry.ts";
 import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { nearestWall, openingGhostSvg, openingOf, placeOn, swingFor } from "./wall-tools.ts";
 import { sheetScale } from "../document/wall-scene.ts";
@@ -55,6 +57,50 @@ let ctx: Ctx | null = null;
 let anchor: Anchor | null = null;
 let slide: Slide | null = null;
 let stretch: Stretch | null = null;
+/** D#5: the corners of a room he traces by clicks, where no Walls close it (a PDF plan). Null when not tracing. */
+let trace: Point[] | null = null;
+/** How near the first corner a click closes the trace, in screen pixels. */
+const CLOSE_TRACE_PX = 8;
+
+function setTrace(next: Point[] | null): void {
+  trace = next;
+  setZoneTraceCorners(next ? next.length : null);
+  if (typeof document !== "undefined") paintCommandPrompt(document, "zone", 0);
+}
+
+/** The traced corners so far, and a dashed run to the pointer, closed back to the first corner. */
+export function zoneTraceSvg(points: readonly Point[], cursor: Point | null): string {
+  const all = cursor ? [...points, cursor] : [...points];
+  if (all.length === 0) return "";
+  const xy = (p: Point): string => `${p.xIn * PX_PER_IN} ${p.yIn * PX_PER_IN}`;
+  const d = `M${all.map(xy).join(" L")}${all.length > 2 ? " Z" : ""}`;
+  const dots = points.map((p) => `<circle cx="${p.xIn * PX_PER_IN}" cy="${p.yIn * PX_PER_IN}" r="3" />`).join("");
+  return `<g class="zone-trace" data-zone-trace fill="#a1620714" stroke="#a16207" stroke-width="1.5" stroke-dasharray="6 4"><path d="${d}" />${dots}</g>`;
+}
+
+function finishTrace(c: Ctx): void {
+  const points = trace;
+  if (!points || points.length < 3) return;
+  setTrace(null);
+  paint("");
+  const id = crypto.randomUUID();
+  send({ type: "outlineZone", sheetId: c.sheet.id, points, name: "", id }, "Added a Location");
+  afterZone(id);
+}
+
+/** Once: Rayon leaves what it just placed picked, with its name ready to type. */
+function afterZone(id: string): void {
+  if (chromeState().drawRepeat === "once" && ctx?.sheet.shapes.some((shape) => shape.id === id)) {
+    armTool.peek()?.("select");
+    selectItems.peek()?.([{ kind: "shape", id }]);
+    // Review 8: as after a divider's split, its name is ready to type.
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLInputElement>('[data-wall-edit="zone-name"]');
+      field?.focus({ preventScroll: true });
+      field?.select();
+    });
+  }
+}
 
 /** Sets or clears the first click, and steps the command bar's words with it. */
 function setAnchor(next: Anchor | null): void {
@@ -113,18 +159,24 @@ function onToolDown(event: PointerEvent): void {
   event.preventDefault();
   event.stopPropagation();
   if (c.tool === "zone") {
+    if (trace) {
+      const first = trace[0];
+      const nearFirst = first && Math.hypot(point.xIn - first.xIn, point.yIn - first.yIn) * PX_PER_IN * c.zoom() <= CLOSE_TRACE_PX;
+      if (nearFirst && trace.length >= 3) finishTrace(c);
+      else {
+        setTrace([...trace, point]);
+        paint(zoneTraceSvg(trace!, null));
+      }
+      return;
+    }
+    // A PDF plan's rooms are not Plot Walls (D#5): the click that finds no room starts a trace by corners.
+    if (!roomsOn(c.sheet).some((ring) => pointInRing(point, ring))) {
+      setTrace([]);
+      return;
+    }
     const id = crypto.randomUUID();
     send({ type: "drawZone", sheetId: c.sheet.id, at: point, id }, "Added a Location");
-    if (chromeState().drawRepeat === "once" && ctx?.sheet.shapes.some((shape) => shape.id === id)) {
-      armTool.peek()?.("select");
-      selectItems.peek()?.([{ kind: "shape", id }]);
-      // Review 8: as after a divider's split, its name is ready to type.
-      requestAnimationFrame(() => {
-        const field = document.querySelector<HTMLInputElement>('[data-wall-edit="zone-name"]');
-        field?.focus({ preventScroll: true });
-        field?.select();
-      });
-    }
+    afterZone(id);
     return;
   }
   const ghost = ghostAt(c, point);
@@ -197,6 +249,10 @@ function onStretchUp(event: PointerEvent): void {
 
 function onToolMove(event: PointerEvent): void {
   const c = ctx;
+  if (c && c.tool === "zone" && trace && trace.length > 0) {
+    paint(zoneTraceSvg(trace, c.pointFrom(event)));
+    return;
+  }
   if (!c || c.tool !== "opening" || slide || stretch) {
     return;
   }
@@ -282,6 +338,22 @@ function onKey(event: KeyboardEvent): void {
   if (!c || isTyping(event.target)) {
     return;
   }
+  if (trace && c.tool === "zone") {
+    if (event.key === "Escape" || (event.key === "Enter" && trace.length >= 3) || event.key === "Backspace") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.key === "Enter") finishTrace(c);
+      else if (event.key === "Backspace" && trace.length > 0) {
+        setTrace(trace.slice(0, -1));
+        paint(zoneTraceSvg(trace!, null));
+      } else {
+        // Esc drops the trace; the tool stays armed, as one Esc is one step back.
+        setTrace(null);
+        paint("");
+      }
+      return;
+    }
+  }
   if (event.key === "Escape" && (anchor || slide || stretch)) {
     event.preventDefault();
     event.stopPropagation();
@@ -330,6 +402,7 @@ let installed = false;
 export function bindWallGestures(next: Ctx): () => void {
   if (ctx?.tool !== next.tool || ctx?.sheet.id !== next.sheet.id) {
     anchor = null;
+    if (trace) setTrace(null);
     endStretch();
     setOpeningSwingNext(false);
   }

@@ -23,6 +23,8 @@ export const placeMode = { repeat: "loop" as PlaceRepeat };
 
 type Placing = { name: string; next: string } | null;
 let placing: Placing = null;
+/** The Keynote number a click drops, while Keynote placing is armed (main.ts `pendingMarkerNoteId`). */
+let markerNumber: string | null = null;
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -46,6 +48,15 @@ export function nextTagPreview(document: PlotDocument, block: Block, floor: numb
   // Each building numbers from 01 (job 150 gap 3), so the preview reads the Sheet's building as the drop does.
   const sequence = withTagBuildings(sheetBuildingsOf(document.sections), () => nextSequence(document.devices, series.id, floor, series, document.tagCounters, sheetTagBuilding(sheetId)));
   return formatDeviceName(series, floor, sequence);
+}
+
+/**
+ * `main.ts` says which Keynote a click drops (D#6): typed B, Enter, the bar asks for the click,
+ * as every other tool does. Placing a Keynote stops on Esc, Done or its own button again, not on
+ * the Escape the Block bar sends, so it stays out of `isPlacing`.
+ */
+export function setPlacingMarker(number: number | string | null): void {
+  markerNumber = number === null ? null : String(number);
 }
 
 export function isPlacing(): boolean {
@@ -109,6 +120,9 @@ function noteShowing(now: number = performance.now()): boolean {
 /** The bar's line: the note while it stands, else what a click drops and the next tag. */
 function promptHtml(): string {
   const symbol = !placing && libraryView.armed ? librarySymbol(libraryView.armed) : undefined;
+  if (!placing && !symbol && markerNumber !== null) {
+    return `${isTouch() ? "Tap" : "Click"} the plan to drop <b>Keynote ${esc(markerNumber)}</b> · each click drops one more`;
+  }
   if (!placing && !symbol) return "";
   if (note && noteShowing()) return `<span class="command-note">${esc(note.text)}</span>`;
   // A finger taps and has no arrow keys: the phone's line is short enough to show the tag.
@@ -126,6 +140,17 @@ function promptHtml(): string {
 export function renderPlacingStackHtml(): string {
   const prompt = promptHtml();
   if (!prompt) return "";
+  if (!placing && !libraryView.armed && markerNumber !== null) {
+    // Done presses the Keynote verb again, which stops placing (main.ts togglePlaceMarker).
+    return `
+    <div class="command-stack" data-place-stack data-place-marker-stack>
+      <div class="command-bar" role="status" aria-live="polite">
+        <span class="command-mark" aria-hidden="true">${icon("marker")}</span>
+        <span class="command-prompt">${slot("place-prompt", prompt)}</span>
+        <button type="button" class="p-btn is-primary command-done" data-forward="[data-place-marker]" data-tip="Stop placing" data-tip-key="${keyText("stop")}">Done</button>
+      </div>
+    </div>`;
+  }
   return `
     <div class="command-stack" data-place-stack>
       <div class="command-cards"><span class="grow"></span>

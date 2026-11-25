@@ -49,6 +49,28 @@ export function openingPrompt(): string {
   return swingNext ? "Click the side the door opens to" : "Click a wall to place the opening, or drag along it for the width, then the side it swings to";
 }
 
+/**
+ * D#5: the Location tool's corners, while he traces a room no Walls close (a PDF plan). Null
+ * when the tool waits for a click inside a room. An empty list means the trace has started.
+ */
+let zoneCorners: number | null = null;
+
+export function setZoneTraceCorners(count: number | null): void {
+  zoneCorners = count;
+}
+
+export function zoneTraceCorners(): number | null {
+  return zoneCorners;
+}
+
+/** The Location tool's line on the command bar: a click inside a room, or the trace by corners. */
+export function zonePrompt(): string {
+  if (zoneCorners === null) return "Click inside a room closed by Plot walls. On a plan with no walls, click once, then click each corner of the room";
+  if (zoneCorners === 0) return "No walls close this room. Click its first corner";
+  if (zoneCorners < 3) return "Click the next corner · Backspace takes the last one back";
+  return "Click the next corner, or click the first corner or press Enter to close the room";
+}
+
 /** A picked opening only stands while its Wall is the one thing selected. */
 export function syncOpeningFocus(selectedShapeIds: readonly string[]): void {
   if (focus && !(selectedShapeIds.length === 1 && selectedShapeIds[0] === focus.wallId)) {

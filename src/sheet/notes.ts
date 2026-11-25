@@ -193,7 +193,16 @@ export function renderNotesFrameHtml(input: {
   const L = NOTES_LAYOUT;
   // One layout for screen and paper (notes-layout.ts): draw.css reads these sizes, in paper inches.
   const vars = `--nt-size:${L.textIn}in;--nt-line:${L.lineIn}in;--nt-head:${L.headPitchIn - L.lineIn}in;--nt-num:${L.numberIndentIn}in;--nt-text:${L.textIndentIn - L.numberIndentIn}in;--nt-pad:${L.padIn}in`;
-  const picked = selectedId !== null && input.frame.notes.some((note) => note.id === selectedId);
+  // The frame wears its grips only when the frame or a note in it is picked. A picked Keynote
+  // symbol on the plan lights its note's row, not the whole frame (D#6: the frame jumped into
+  // selection after each Keynote drop).
+  const frameNoteId =
+    input.selection.kind === "note"
+      ? input.selection.noteId
+      : input.selection.kind === "pick"
+        ? (input.selection.items.find((item) => item.kind === "note")?.id ?? null)
+        : null;
+  const picked = frameNoteId !== null && input.frame.notes.some((note) => note.id === frameNoteId);
   const box = input.backing ? notesBackingBox(input.frame, input.words, input.view) : null;
   const px = input.pxPerIn;
   const backing = box

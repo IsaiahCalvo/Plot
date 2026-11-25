@@ -1,4 +1,5 @@
 import { createFocusTrap, type FocusTrap } from "focus-trap";
+import { ensureDialogX } from "./dialog-close.ts";
 import { recentMenuSpot, returnSpot, spotElement } from "./menu-keys.ts";
 
 /**
@@ -131,7 +132,11 @@ function sweep(): void {
       focusTrap.deactivate();
     }
   }
-  document.querySelectorAll<HTMLElement>(MODAL).forEach(trap);
+  document.querySelectorAll<HTMLElement>(MODAL).forEach((modal) => {
+    // Every dialog closes by an X at its title, as Survey's do (KAL-798, A#17).
+    ensureDialogX(modal);
+    trap(modal);
+  });
 }
 
 let bound = false;

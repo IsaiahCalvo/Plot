@@ -20,7 +20,7 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, keptRows, orderedRows, scheduleContextItems } from "./schedule-link.ts";
 import { openMenuAt } from "./context-menu-bind.ts";
 import type { Row } from "./context-menu.ts";
-import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
+import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns, storeColumnWidths, storedColumnWidths } from "./schedule-columns.ts";
 import { toTsv } from "../document/delimited.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
@@ -287,8 +287,31 @@ function sync(state: Live, view: GridView): void {
   } finally {
     state.syncing = false;
   }
+  growAutoColumns(state);
   markRows(state);
   paintSummary(state);
+}
+
+/** True while the grid widens a column on its own: no width to keep, no undo step. */
+let autoFitting = false;
+
+/**
+ * The rooms the plan gives (auto Location) can arrive after the table opened with blank Location cells, so the
+ * column fitted its header alone and cut "Conferenc..." (tester C#23). It grows to fit them once they come, unless
+ * he set its width himself. It never shrinks on its own, so nothing jumps while he works.
+ */
+function growAutoColumns(state: Live): void {
+  const x = state.view.columns.findIndex((column) => column.key === "location");
+  if (x < 0 || storedColumnWidths(state.kind).has("location")) return;
+  const now = Number([state.sheet.getWidth(x)].flat()[0]);
+  const want = state.fit(x);
+  if (!(want > now + 1)) return;
+  autoFitting = true;
+  try {
+    state.sheet.setWidth(x, want);
+  } finally {
+    autoFitting = false;
+  }
 }
 
 /** The Device a drawn row finds on the plan: its own id, or the panel an enclosure or board row names. */
@@ -671,9 +694,11 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     };
     return { type: "dropdown", source: pickSource(input.view, index, pick), autocomplete: true, filter } as Partial<jspreadsheet.Column>;
   };
+  // A width he dragged before stays, as Excel keeps it (tester C#23).
+  const kept = storedColumnWidths(input.kind);
   const columns: jspreadsheet.Column[] = input.view.columns.map((column, index) => ({
     title: column.title,
-    width: fitWidth(input.view, column, index, isPick(input.view, index), column.key === "type" ? typeNames : undefined),
+    width: kept.get(column.key) ?? fitWidth(input.view, column, index, isPick(input.view, index), column.key === "type" ? typeNames : undefined),
     readOnly: column.readOnly,
     align: "left",
     ...columnPick(index),
@@ -915,9 +940,13 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       showPickedType(td, Array.isArray(own) ? (own as jspreadsheet.DropdownSourceItem[]) : source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? ""));
     },
     onresizecolumn: (_sheet: unknown, column: number | number[], width: number | number[], old: number | number[]) => {
-      if (!state || replayingWidths) return;
+      if (!state || autoFitting) return;
       const columns = [column].flat().map(Number);
       const list = (value: number | number[]): number[] => columns.map((_, at) => Number(Array.isArray(value) ? value[at] ?? value[0] : value));
+      const now = list(width);
+      const view = state.view;
+      storeColumnWidths(state.kind, new Map(columns.flatMap((x, at) => (view.columns[x] ? [[view.columns[x]!.key, now[at]!] as const] : []))));
+      if (replayingWidths) return;
       state.handlers.onColumnWidths?.(state.kind, columns, list(width), list(old));
     },
     oneditionend: () => {
@@ -2776,6 +2805,7 @@ function keyTarget(state: Live): GridKeyTarget {
  * rest of the header still selects the column.
  */
 function installSortClick(host: HTMLElement, sheet: jspreadsheet.WorksheetInstance): void {
+  markHeaderZones(host);
   host.addEventListener("mousedown", (event) => {
     const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("thead td[data-x]") : null;
     if (!cell) return;
@@ -2795,6 +2825,33 @@ function installSortClick(host: HTMLElement, sheet: jspreadsheet.WorksheetInstan
     const current = held === null ? null : "col" in held ? held : (held[0] ?? null);
     sheet.orderBy(col, current && current.col === col && current.dir === 0 ? 1 : 0);
   }, true);
+}
+
+/**
+ * Which part of a header the pointer is over: the sort arrow (a button: the hand) or the right edge (drag to
+ * widen: col-resize), so the cursor says it before the press (tester C#21). The engine only set col-resize
+ * while its grid had the keys, and the arrow showed the plain arrow.
+ */
+function markHeaderZones(host: HTMLElement): void {
+  let marked: HTMLElement | null = null;
+  const clear = (): void => {
+    marked?.classList.remove("is-sort-zone", "is-edge-zone");
+    marked = null;
+  };
+  host.addEventListener("mousemove", (event) => {
+    const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("thead td[data-x]") : null;
+    if (cell !== marked) clear();
+    if (!cell) return;
+    // Held down, the zone stays as it was: a press on the arrow keeps its press look, a resize keeps its cursor.
+    if (event.buttons !== 0 && marked) return;
+    const box = cell.getBoundingClientRect();
+    const edge = event.clientX > box.right - RESIZE_EDGE;
+    const sort = !edge && event.clientX >= box.right - 24;
+    cell.classList.toggle("is-edge-zone", edge);
+    cell.classList.toggle("is-sort-zone", sort);
+    marked = cell;
+  });
+  host.addEventListener("mouseleave", clear);
 }
 
 /** Scroll the open grid to a Device's row and wash it, from outside (Find). */

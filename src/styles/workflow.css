@@ -142,6 +142,11 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   flex: none;
 }
 
+/* The rotate grip sat on the first chip; nothing turns while you renumber (KAL-798, B#14). */
+body.is-renumbering .kit-rotate {
+  display: none;
+}
+
 .renumber-badges {
   position: fixed;
   inset: 0;
@@ -635,6 +640,7 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   background-position: right 8px center;
   background-size: 12px 12px;
   cursor: default;
+  transition: background-color var(--motion-state) var(--ease-out);
 }
 
 .sc-grid .jss_worksheet > thead > tr > td.arrow-up,
@@ -645,12 +651,36 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   background-position: right 8px center;
 }
 
-.sc-grid .jss_worksheet > thead > tr > td.arrow-up {
+/* The engine marks A to Z "arrow-down" and Z to A "arrow-up". Excel's button points up for A to Z, so the
+   glyphs swap: a down chevron on A to Z read as Z to A (tester C#21). */
+.sc-grid .jss_worksheet > thead > tr > td.arrow-down {
   background-image: var(--glyph-sort-up);
 }
 
-.sc-grid .jss_worksheet > thead > tr > td.arrow-down {
+.sc-grid .jss_worksheet > thead > tr > td.arrow-up {
   background-image: var(--glyph-sort-down);
+}
+
+/* Over the sort arrow the header is a button: the hand, the hover step, the press step (tester C#21).
+   The header rests on raised, so it hovers to raised-2 and presses to pressed-2. */
+.sc-grid .jss_worksheet > thead > tr > td.is-sort-zone {
+  cursor: pointer;
+  background-color: var(--fill-2);
+}
+
+.sc-grid .jss_worksheet > thead > tr > td.is-sort-zone:active {
+  background-color: var(--pressed);
+  transition-duration: 0s;
+}
+
+/* The column's right edge drags its width, so it says so before the press, not only once dragging. */
+.sc-grid .jss_worksheet > thead > tr > td.is-edge-zone {
+  cursor: col-resize;
+}
+
+/* A cell picks on a click, as Excel's do: Excel's cell cross, not the text I-beam the words gave. */
+.sc-grid .jss_worksheet > tbody > tr > td {
+  cursor: cell;
 }
 
 .schedule-card.is-wide {
