@@ -331,6 +331,8 @@ export function deviceSystem(host: Pick<HomeHost, "stencil" | "typicals">, devic
   const fromKind = typical && !dcSignal ? KIND_SYSTEM[typical.kind] : undefined;
   if (fromKind) return fromKind;
   const block = findBlock(host.stencil, device.blockId);
+  // A camera pole holds cameras but no cable runs to it, as a hand-hole (bom-poles.ts).
+  if (block?.figure === "cameraPole") return null;
   const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
   // An intercom master station on PoE (IX-MV7-W) runs its CAT 6A home to the closet like the door station it answers:
   // EDC's OWNCS riser draws both (blind test 2 job 09 bug B1). Verkada's Wi-Fi iPad stays off the riser.

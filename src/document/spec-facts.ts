@@ -36,7 +36,7 @@ export const SPEC_FACT_WORDS: Readonly<Record<SpecFact, string>> = {
 };
 
 /** Kinds that are not devices: furniture never takes a row, nor does the GC's hand-hole (no Typical, nothing to spec). */
-const NOT_DEVICES = new Set(["chair", "table", "sofa", "handhole"]);
+const NOT_DEVICES = new Set(["chair", "table", "sofa", "handhole", "cameraPole"]);
 // A pedestal (D2's gate intercom, bughunt 23) is the Device's box: it mounts on the pedestal's own plate.
 // A drop-in speaker's back can is its box (Bogen CSD2X2: wire nuts in its own electrical box, Hazlet 7).
 const BOX = /back ?box|back ?can|junction box|gang box|j-box|\bbox\b|recessed|mount|pedestal/i;

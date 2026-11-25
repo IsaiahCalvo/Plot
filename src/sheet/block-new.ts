@@ -59,6 +59,7 @@ const SYMBOL_NAMES: Readonly<Record<FigureId, string>> = {
   deskStation: "Intercom desk station (iPad)",
   viewingStation: "Video viewing station and monitor",
   handhole: "Ground hand-hole",
+  cameraPole: "Camera pole",
   lock: "Electronic lock (strike, maglock, mortise)",
 };
 

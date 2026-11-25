@@ -1,6 +1,7 @@
 import { endOfSale, endOfSaleText } from "../document/end-of-sale.ts";
 import { FIGURE_IDS } from "../document/device.ts";
 import { HANDHOLE_ADD } from "../document/site-work.ts";
+import { CAMERA_POLE_ADD } from "../document/set-schedules/bom-poles.ts";
 import { typicalCode } from "../document/typicals.ts";
 import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
 import { FIGURE_WORDS } from "../sheet/block-search.ts";
@@ -73,9 +74,13 @@ export const BLOCK_COMMANDS: Command[] = [
             .map((b) => b.id),
         );
         const found = blockList(doc).filter((b) => hits.has(b.id));
+        // A camera pole draws and buys from its figure, but a new job ships no pole Block: name the one command (bom-poles.ts).
+        const poleWords = words.some((w) => /^(?:camera-?)?poles?$/.test(w)) && words.every((w) => FIGURE_WORDS.cameraPole.includes(w.replace(/s$/, "")));
+        const poleHint = poleWords && !doc.stencil.blocks.some((b) => b.figure === "cameraPole") ? `No camera pole Block yet. Make it with ${CAMERA_POLE_ADD}, then place one beside each pole camera with device add --block "Camera pole", a little off the camera's spot so the two do not stack. It draws the pole symbol, takes a Legend row, and buys a 25 ft pole and its anchor base in the Bill of Materials.` : undefined;
         // A Block for a camera its maker no longer sells says so here too, before it is placed (end-of-sale.ts).
         const olderModels = [...new Set(found.map((b) => endOfSale(b.block)).filter((row) => row !== null))].map(endOfSaleText);
-        if (found.length) return olderModels.length ? { found, olderModels } : { found };
+        if (found.length) return { found, ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : {}) };
+        if (poleHint) return { found, hint: poleHint };
         // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
         // and the one command that makes its Block, so the model is not swapped for the nearest one.
         const library = libraryMatches(shownLibrary(ctx.root).typicals, words);

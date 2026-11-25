@@ -155,6 +155,9 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       return `${ring(pen("#ff0000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
     case "dataOutlet":
       return shape(pen("#0b4f8a", 0.8), "M12 4.5 L19.8 18.5 H4.2 Z", "#1f78c8");
+    case "cameraPole":
+      // The NCS pole in plan: a circle with a solid center.
+      return `${ring(BLACK, 12, 12, 7.5, "#ffffff")}${dot(12, 12, 3, "#000000")}`;
     case "handhole":
       // EDC's Hillsdale design: a red octagon, "Ground Hand-Hole Conduit Junction Box to be installed by GC".
       return shape(BLACK, HANDHOLE_OCTAGON, "#ff0000");

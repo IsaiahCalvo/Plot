@@ -1,5 +1,6 @@
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
+import { shxLinesOf } from "./plan-marks.ts";
 
 /**
  * `plot plan text`: the words on a PDF page and where they sit, so an agent
@@ -13,13 +14,17 @@ type TextItem = { str?: string; transform?: number[]; width?: number };
 type PdfPage = {
   getViewport(o: { scale: number }): { width: number; height: number; transform: number[] };
   getTextContent(): Promise<{ items: readonly TextItem[] }>;
+  getAnnotations?(o?: { intent?: string }): Promise<Parameters<typeof shxLinesOf>[0]>;
 };
 type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
 type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile> } };
 const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
 
-/** One run of words on one baseline. x, y: its left end and baseline; cx, cy: its middle. */
-export type PlanLine = { text: string; x: number; y: number; w: number; size: number; cx: number; cy: number; angle?: number };
+/**
+ * One run of words on one baseline. x, y: its left end and baseline; cx, cy: its middle. `shx`: AutoCAD drew these
+ * words as strokes and stored them in a hidden "AutoCAD SHX Text" comment, which is where Plot read them.
+ */
+export type PlanLine = { text: string; x: number; y: number; w: number; size: number; cx: number; cy: number; angle?: number; shx?: true };
 export type PageText = { page: number; pageCount: number; widthPt: number; heightPt: number; lines: PlanLine[] };
 
 const round = (value: number, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
@@ -40,11 +45,21 @@ export async function readPdfText(bytes: Uint8Array, pages?: readonly number[]):
       const page = await pdf.getPage(n);
       const view = page.getViewport({ scale: 1 });
       const items = (await page.getTextContent()).items;
-      out.push({ page: n, pageCount: pdf.numPages, widthPt: round(view.width), heightPt: round(view.height), lines: joinRuns(runsOf(items, view.transform)) });
+      const shx = await shxLines(page, view.transform);
+      out.push({ page: n, pageCount: pdf.numPages, widthPt: round(view.width), heightPt: round(view.height), lines: [...joinRuns(runsOf(items, view.transform)), ...shx] });
     }
     return out;
   } finally {
     await pdf.destroy();
+  }
+}
+
+/** The page's AutoCAD SHX words (plan-marks.ts shxLinesOf); none when pdf.js can't read its comments. */
+async function shxLines(page: PdfPage, vt: number[]): Promise<PlanLine[]> {
+  try {
+    return page.getAnnotations ? shxLinesOf(await page.getAnnotations({ intent: "display" }), vt) : [];
+  } catch {
+    return [];
   }
 }
 

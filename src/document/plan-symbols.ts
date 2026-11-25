@@ -159,6 +159,7 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
   alarmPanel: "Alarm panel", siren: "Siren strobe", alarmContact: "Alarm door contact", alarmMotion: "Alarm motion sensor",
   deskStation: "Intercom desk station", viewingStation: "Video viewing station", lock: "Electronic lock",
   handhole: "Ground hand-hole, by GC",
+  cameraPole: "Camera pole",
   booster: CELLULAR_WORDS.booster, antennaDome: CELLULAR_WORDS.dome, antennaLowProfile: CELLULAR_WORDS.lowProfile, antennaPanel: CELLULAR_WORDS.panel,
 };
 

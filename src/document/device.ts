@@ -69,6 +69,9 @@ export const FIGURE_IDS = [
   // A ground hand-hole, the GC's pull box at a pole (blind test set 2 job 06, EDC's Hillsdale design: a red octagon,
   // "Ground Hand-Hole Conduit Junction Box to be installed by GC"). Drawn as draw.io's octagon (mxgraph.basic.octagon2).
   "handhole",
+  // A camera pole Plot's job buys or the electrician sets (blind test 5 job 01, Red Bank Marine Park, gap 8): the
+  // NCS pole in plan, a circle with a solid center, as civil site plans draw a light or camera pole.
+  "cameraPole",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
