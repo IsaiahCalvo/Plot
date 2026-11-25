@@ -42,7 +42,7 @@ Only `package.json` is needed; `pages/*.pdf` may be left out.
 
 | Suggestion | When | Accepting it |
 | --- | --- | --- |
-| Move | Same shared id, same page, spot more than 0.05 in away on the printed sheet | Moves the Device there |
+| Move | Same shared id, same page, spot more than 1 PDF pt away on the exported page (matching Survey) | Moves the Device there |
 | Retag | Same shared id, another Tag | Sets the Tag |
 | Location | Same shared id, another Location (blank in the file is no change) | Sets the Location |
 | Add | A shared id Plot doesn't have | Drops the Block whose name is exactly the item's Category Type (inside its Category); with none, it is listed but can't be accepted |

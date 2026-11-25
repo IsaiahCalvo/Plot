@@ -98,6 +98,33 @@ describe("what Survey sends that Plot reads", () => {
     const ring = markupShape(sheet, page, { kind: "markup", shape: "ellipse", pageId: "B01", points: [{ x: 0.2, y: 0.2 }, { x: 0.4, y: 0.3 }] }, "e1")!;
     expect(ring.geom).toMatchObject({ kind: "polyline", closed: true });
   });
+
+  it("uses Survey's 1 PDF pt move threshold so 2 pt moves are suggested and 0.5 pt stays put (#529)", async () => {
+    const d = doc();
+    const sheet = allSheets(d).find((s: any) => s.kind === "plan") ?? allSheets(d)[0]!;
+    const device = d.devices.find((one: any) => one.placement.kind === "placed" && one.placement.sheetId === sheet.id)!;
+    const { pageFraction } = await import("../src/document/kvjob.ts");
+    const { planToPaper, sheetViewports } = await import("../src/document/viewports.ts");
+    const { fieldSuggestions } = await import("../src/document/field-changes.ts");
+    const paper = planToPaper(sheetViewports(sheet)[0]!, device.placement);
+    const runAt = (widthPt: number, heightPt: number, movePt: number) => {
+      const origin = pageFraction(paper, widthPt, heightPt);
+      const pkg = {
+        format: "kalvoe.job",
+        sourceApp: "survey",
+        pages: [{ pageId: "B01", widthPt, heightPt, source: { app: "plot", nativeId: sheet.id } }],
+        items: [{ suiteId: device.suiteId || device.id, tag: device.name, pageId: "B01", position: { x: origin.x + movePt / widthPt, y: origin.y } }],
+      };
+      return fieldSuggestions(d, pkg).suggestions.filter((s) => s.kind === "move");
+    };
+    // Arch D (36x24 in = 2592x1728 pt): 0.5 pt stays put, 2 pt (~0.028 in, under old 0.05 in) is suggested.
+    expect(runAt(2592, 1728, 0.5)).toHaveLength(0);
+    expect(runAt(2592, 1728, 2)).toHaveLength(1);
+    expect(runAt(2592, 1728, 6)).toHaveLength(1);
+    // 11x17 (1224x792 pt): same 1 PDF pt rule on the exported page.
+    expect(runAt(1224, 792, 0.5)).toHaveLength(0);
+    expect(runAt(1224, 792, 2)).toHaveLength(1);
+  });
 });
 
 describe("the desk's Field changes window", () => {
