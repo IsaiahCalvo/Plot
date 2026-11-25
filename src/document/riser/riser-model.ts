@@ -28,6 +28,8 @@ import { findTypical, typicalCode, type Typical } from "../typicals.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateways, pairLocks } from "../panel-layout/wireless.ts";
 import { isIntercomDoor, jobDoors } from "../panel-layout/doors.ts";
+import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { isLockCable } from "../typical-gen/lock-home.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
 import { ownSupplyCodes } from "../set-schedules/cable.ts";
@@ -131,7 +133,14 @@ export type RiserClosetInfo = {
 export type Onward = { readonly closet: Closet; readonly cables: readonly CableItem[]; readonly deviceIds: readonly string[] };
 
 /** `heads`: the head-end Devices named in the box (LENS-1-01, AMP-1-01). */
-export type DirectRun = { readonly code: string; readonly lines: readonly string[]; readonly here: boolean; readonly heads?: readonly string[] };
+export type DirectRun = {
+  readonly code: string;
+  readonly lines: readonly string[];
+  readonly here: boolean;
+  readonly heads?: readonly string[];
+  /** Codes that land on this gear from the right trunk's doors too: the readers' lock legs on the lock supply, "(2) L4". */
+  readonly fromRight?: string;
+};
 
 /** Field codes the patch panel takes: the A family (CAT6, CAT6A, outdoor CAT6). */
 export function patched(code: string): boolean {
@@ -553,7 +562,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const dcCodes = dcCables.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code && !patched(x.code));
     const dcRun: DirectRun[] = dcCodes.length ? [{ code: dcCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply (24 VDC)"], here: true }] : [];
     const supplyCodes = supplyCables.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code);
-    if (supplyCodes.length) dcRun.push({ code: supplyCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply"], here: true });
+    // The panel's own doors whose locks run on that supply land there too: their lock legs leave the right trunk for it, as
+    // the Cable Schedule's LU rows end on its outputs (blind test set 4 job 02 round 3, bug 4: C01 drew only the intercom's L).
+    const fromRight = supplyCodes.length ? readerSupplyCodes(host, mine.filter((group) => group.side === "right" && group.system === "access")) : "";
+    if (supplyCodes.length) dcRun.push({ code: supplyCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply"], here: true, ...(fromRight ? { fromRight } : {}) });
     // The booster's legs land on the amplifier, not the patch panel (job 169 gap 6).
     const cellRun = boosterRun(host, heads, boosterIds, left);
     const lens = lensHead(host, closet.building);
@@ -674,6 +686,23 @@ export function panelBound(host: RiserHost, device: Device): readonly CableItem[
     const named = cables.filter((cable) => cable.code.toUpperCase() === code);
     return named.length === 0 || named.some((cable) => /panel|board|controller|lock power|power supply/i.test(cable.home ?? ""));
   });
+}
+
+/**
+ * The lock legs of a panel's doors that land on a lock supply output (Landing.lockOutput), counted by code: "(2) L4". A
+ * door on the panel takes its reader, contact and REX legs to the board and its lock leg to the supply.
+ */
+function readerSupplyCodes(host: RiserHost, groups: readonly RiserGroup[]): string {
+  const ids = new Set(groups.flatMap((group) => group.deviceIds));
+  if (ids.size === 0) return "";
+  const counts = new Map<string, number>();
+  for (const landing of panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.landings)) {
+    const spec = landing.door.wiring;
+    if (!landing.lockOutput || !spec || !landing.door.members.some((member) => ids.has(member.id))) continue;
+    const code = spec.cables.find((cable) => isLockCable(spec, cable))?.code;
+    if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return [...counts].map(([code, count]) => `(${count}) ${code}`).join(", ");
 }
 
 /** A door's cables whose Typical homes them on a lock power supply (an intercom door's E1, E2 and L4). */

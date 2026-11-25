@@ -42,7 +42,7 @@ import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { exitReaderCableCodes } from "../exit-readers.ts";
-import { panelTerminal } from "../panel-layout/terminals.ts";
+import { intercomSupplyTerminals, panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import { headSwitchOf } from "../systems/paging-head-switch.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
@@ -108,6 +108,8 @@ export type CableRun = {
   readonly pathway: string;
   /** Furnished and pulled by others (the Typical's cable says so): no cable to buy. */
   readonly byOthers?: true;
+  /** What the Typical's cable carries when its code's own words name something else (CableSpec.carries): the Cable Type cell leads with it. */
+  readonly carries?: string;
   /** Already in the walls: its Cable Type is marked existing, or its Device is a takeover door that keeps its wiring (KAL-699). */
   readonly existing?: true;
   /**
@@ -610,6 +612,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
         terminations: spare ? SPARE_LEG_ENDS : terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         ...(cable?.byOthers ? { byOthers: true as const } : {}),
+        ...(cable?.carries?.trim() ? { carries: cable.carries.trim() } : {}),
         runId: run.id,
         ...(parts.length > 1 ? { part: true } : {}),
       };
@@ -639,11 +642,23 @@ function terminationsText(host: SetScheduleHost, device: Device, code: string, c
   if (onPanel) return onPanel;
   // No port on its panel: no terminal to name (bughunt 22: "Red: DPI" named no door port at all).
   if (landing && !landing.board) return "";
+  // An intercom door's cable to the panel's lock supply names its own output there, as a reader door's lock does (blind
+  // test set 4 job 02 round 3, bug 1: LU-01-01 printed "Red: NO, Black: COM" while H01 gave the door Output 3).
+  const onSupply = !landing && cable && POWER_HOME.test(homeText(cable.home)) ? intercomSupplyText(host, device, cable) : "";
+  if (onSupply) return onSupply;
   const own = cable ? homeTerminalsText(cable) : "";
   if (own) return own;
   const lens = /^S1$/i.test(code) ? lensLanding(host, device) : null;
   if (lens) return lens.output;
   return /^S2$/i.test(code) && !cable?.home && lensInputHead(host, device) ? "Input" : "";
+}
+
+/** An intercom door's cable on its lock supply output (panel-layout/build.ts intercomLocks), or "" when it has none. */
+function intercomSupplyText(host: SetScheduleHost, device: Device, cable: WiringCable): string {
+  const lock = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.intercomLocks ?? []).find((item) => item.door.members.some((member) => member.id === device.id));
+  const spec = lock?.door.wiring;
+  const wired = spec?.cables.find((item) => item.id === cable.id && item.code === cable.code);
+  return lock && spec && wired ? intercomSupplyTerminals(spec, lock.door, lock, wired) : "";
 }
 
 /**
@@ -810,6 +825,7 @@ function cabledRunsNow(host: SetScheduleHost, device: Device): CableRun[] {
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
     ...(cable.byOthers ? { byOthers: true as const } : {}),
+    ...(cable.carries?.trim() ? { carries: cable.carries.trim() } : {}),
   });
   const left = [...wiring];
   const runs: CableRun[] = [];
@@ -998,6 +1014,16 @@ export function cableTypeText(host: SetScheduleHost, code: string): string {
   return `${words}${isExistingCable(type) ? (said ? "" : " (existing, reused)") : type.byOthers ? " (by others)" : ""}`;
 }
 
+/**
+ * A leg the Typical uses for something its code's words don't say, typed by what it carries: A45's L1 is the L composite's
+ * reader leg, but it takes the TD53's relay to the lock supply's trigger and powers the motion sensor, and the door has no
+ * reader cable (blind test set 4 job 02 round 3, bug 2: RLY-01-01 read "Card Reader (OSDP, RS-485)").
+ */
+function carriesTypeText(host: SetScheduleHost, code: string, carries: string): string {
+  const type = cableTypeOf(host, code);
+  return type ? `${carries}, ${type.description}` : carries;
+}
+
 function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {
   const locked = [...(tag ? ["tag"] : []), ...(location ? ["location"] : [])];
   return locked.length ? { locked } : {};
@@ -1132,7 +1158,7 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
   };
   const runRow = (device: (typeof devices)[number], run: CableRun): SetRow => ({
       deviceIds: [device.id],
-      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : reusedLeg(run) ? " (existing, reused)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, lengthOf(device, run), run.typical, sheetOf(device)],
+      cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, `${run.carries ? carriesTypeText(host, run.code, run.carries) : cableTypeText(host, run.code)}${run.byOthers ? " (by others)" : reusedLeg(run) ? " (existing, reused)" : ""}`, device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, lengthOf(device, run), run.typical, sheetOf(device)],
       ...(run.runId ? { runId: run.runId } : {}),
       // A composite's parts share one run and one typed tag: type it on a plain cable only.
       // Gear in a closet prints its closet, so its Location takes no typing either.
