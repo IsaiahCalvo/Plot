@@ -106,6 +106,16 @@ function legendInput(host: FrontHost): LegendInput {
   };
 }
 
+/**
+ * True when the Legend would print only its headings: no symbol, no closet gear, no route, no hand-hole, no
+ * abbreviation and no cable. Issue names it, as it names an empty plan Page (tester A#16: a new job printed a
+ * Legend with "Symbols" and "Abbreviations" and nothing under them, and Issue said nothing).
+ */
+export function legendIsEmpty(host: FrontHost): boolean {
+  const input = legendInput(host);
+  return input.symbols.length === 0 && !input.closetGear?.length && !input.siteWork?.length && !input.pathways?.length && input.abbreviations.length === 0 && input.cables.length === 0;
+}
+
 export function frontItems(host: FrontHost, sheet: Sheet): FrontItem[] {
   if (!isFrontSheet(sheet)) return [];
   const box = viewportBoxInches(sheet);

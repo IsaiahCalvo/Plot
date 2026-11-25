@@ -2,13 +2,13 @@ import { floorLabel, floorText, isBuildingFloor } from "./floor-label.ts";
 import { isExistingCable } from "./cable-types.ts";
 import { tagChangeText, tagsChangedSinceIssue, type TagChange } from "./cable-tag-changes.ts";
 import { missingAttachments } from "./print-attachments.ts";
-import type { FrontMatter, SetIssue } from "./front-matter.ts";
+import { frontOf, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import type { Device } from "./device.ts";
 import type { PlotDocument } from "./model.ts";
 import { isLocked } from "./recipes/page-state.ts";
 import { pageOutOfDate } from "./recipes/out-of-date.ts";
 import { cablesInSet, type FrontHost } from "./front-data.ts";
-import { listOverflow } from "./front-layout.ts";
+import { legendIsEmpty, listOverflow } from "./front-layout.ts";
 import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { scaleOffPrinted, type ScaleOffPrinted } from "./printed-check.ts";
@@ -94,6 +94,8 @@ export type SetWarning =
   | { readonly kind: "matchDraft"; readonly sheetId: string; readonly number: string; readonly target: string }
   /** A plan Sheet with Devices and no floor plan: they print on blank paper (bughunt 13). Count 0: nothing on it at all (bughunt 26). */
   | { readonly kind: "noPlan"; readonly sheetId: string; readonly number: string; readonly count: number }
+  /** The Legend Page in the set has nothing to list yet: it prints only its headings (tester A#16). */
+  | { readonly kind: "emptyLegend"; readonly sheetId: string; readonly number: string }
   | { readonly kind: "schematicPlan"; readonly sheetId: string; readonly number: string; readonly count: number }
   /** A picture plan stretched past its pixels prints blurry (picture-sharpness.ts). */
   | { readonly kind: "blurryPlan"; readonly sheetId: string; readonly number: string; readonly ppi: number }
@@ -108,9 +110,9 @@ export type SetWarning =
   /** A fact Verkada's spec wants on each device's row that Plot has no source for (spec-facts.ts). */
   | { readonly kind: "specFact"; readonly fact: SpecFact; readonly tags: readonly string[] }
   /** Placed Devices with no Typical: no parts or wiring yet (blind test 01: three fire doors placed as bare D). */
-  | { readonly kind: "noTypical"; readonly tags: readonly string[] }
+  | { readonly kind: "noTypical"; readonly tags: readonly string[]; readonly deviceId?: string }
   /** Contacts and REXes on no reader door, with no cable of their own: nothing reaches them (door-parts.ts). */
-  | { readonly kind: "doorPartAlone"; readonly tags: readonly string[] }
+  | { readonly kind: "doorPartAlone"; readonly tags: readonly string[]; readonly deviceId?: string }
   /** A contact or REX still New on a reader door whose reader is Remove: its cable went with the reader (bughunt 38). */
   | { readonly kind: "halfRemoved"; readonly deviceId: string; readonly part: string; readonly status: string; readonly reader: string }
   /** A wireless lock past every gateway's reach, or two aimed radios that can't see each other. Scaled plans only. */
@@ -199,6 +201,18 @@ const LISTED = 5;
 export const LONG_TAG_LETTERS = 16;
 /** Linework a hand-drawn floor plan is made of. */
 const DRAWN = new Set(["line", "polyline", "rectangle", "circle", "arc", "pen", "curve", "image"]);
+
+/**
+ * The first named Device that sits on a plan, so the line's Show me can take you to it (tester C#18: two of the
+ * four checks had no Show me). Tags can repeat across Buildings; the first placed one is enough to start from.
+ */
+function firstPlaced(host: Host, tags: readonly string[]): { deviceId?: string } {
+  for (const tag of tags) {
+    const device = host.devices.find((item) => item.name === tag && item.placement.kind === "placed");
+    if (device) return { deviceId: device.id };
+  }
+  return {};
+}
 
 export function setWarnings(host: Host): SetWarning[] {
   const out: SetWarning[] = [];
@@ -298,11 +312,11 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil) {
     const alone = strandedDoorParts(host as unknown as DoorPartHost);
-    if (alone.length > 0) out.push({ kind: "doorPartAlone", tags: alone });
+    if (alone.length > 0) out.push({ kind: "doorPartAlone", tags: alone, ...firstPlaced(host, alone) });
     for (const { part, reader } of halfRemovedParts(host as unknown as DoorPartHost)) out.push({ kind: "halfRemoved", deviceId: part.id, part: part.name, status: STATUS_WORDS[statusOf(part)], reader: reader.name });
   }
   const bare = noTypicalTags(host);
-  if (bare.length > 0) out.push({ kind: "noTypical", tags: bare });
+  if (bare.length > 0) out.push({ kind: "noTypical", tags: bare, ...firstPlaced(host, bare) });
   for (const gap of specGaps(host)) out.push({ kind: "specFact", fact: gap.fact, tags: gap.tags });
   if (host.stencil) {
     const doc = host as unknown as Parameters<typeof coverageGapsOn>[0];
@@ -330,6 +344,8 @@ export function setWarnings(host: Host): SetWarning[] {
     out.push({ kind: "noSystems", sheetId: blank[0]!.id, numbers: blank.map((sheet) => drawingNumber(sheet.id)) });
   }
   if (host.stencil) {
+    const legend = sheets.find((sheet) => sheet.kind === "legend");
+    if (legend && !frontOf(host as FrontHost).combineLegendAndList && legendIsEmpty(host as FrontHost)) out.push({ kind: "emptyLegend", sheetId: legend.id, number: drawingNumber(legend.id) });
     const over = listOverflow(host as FrontHost);
     if (over.sheets > 0 || over.attached > 0 || over.rfis > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets, attached: over.attached, words: over.words });
   }
@@ -818,6 +834,8 @@ export function setWarningText(warning: SetWarning): string {
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
     case "blurryPlan":
       return blurryPlanText(warning.number, warning.ppi);
+    case "emptyLegend":
+      return `The Legend on ${warning.number} is empty: no Block is on a plan yet, so it prints only its headings. Place Blocks on a plan, or take ${warning.number} out of the set.`;
     case "noPlan": {
       if (warning.count === 0) return `${warning.number} is empty, so it prints a blank page. Place a floor plan on ${warning.number}, or take it out of the set.`;
       const one = warning.count === 1;

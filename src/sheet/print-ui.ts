@@ -335,7 +335,7 @@ function setHtml(prompt: PrintPrompt): string {
   const list = prompt.sets ?? [];
   if (list.length === 0) return "";
   const show = (item: SetWarning): string =>
-    item.kind === "noRooms" || item.kind === "noScale" || item.kind === "scaleOffPlan" || item.kind === "noPlan" || item.kind === "schematicPlan" || item.kind === "blurryPlan" || item.kind === "isolated" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "notesOverPicture" || item.kind === "matchDraft" || item.kind === "runTooLong" || item.kind === "runEndAway" || item.kind === "runNoCloset" || item.kind === "closetTagAway" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
+    item.kind === "noRooms" || item.kind === "emptyLegend" || item.kind === "noScale" || item.kind === "scaleOffPlan" || item.kind === "noPlan" || item.kind === "schematicPlan" || item.kind === "blurryPlan" || item.kind === "isolated" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "notesOverPicture" || item.kind === "matchDraft" || item.kind === "runTooLong" || item.kind === "runEndAway" || item.kind === "runNoCloset" || item.kind === "closetTagAway" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
       ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}"${pickAttr(item)}>Show me</button>`
       : item.kind === "noLength" || item.kind === "otherCloset" || item.kind === "fireTyped" || item.kind === "estimateTooLong" || item.kind === "indoorOutside" || item.kind === "offPlan" || item.kind === "sameDoor" || item.kind === "doorSpread" || item.kind === "readerByDoor" || item.kind === "otherFloorTag" || item.kind === "devicesUnderNotes" || item.kind === "devicesUnderText" || item.kind === "doorPanelNoCable" || item.kind === "portMoved" || item.kind === "halfRemoved"
         ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.kind === "fireTyped" ? item.clash.deviceId : item.deviceId)}">Show me</button>`
@@ -343,8 +343,8 @@ function setHtml(prompt: PrintPrompt): string {
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
         : item.kind === "titleDiffers"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="${escapeAttr(item.field)}">Show me</button>`
-        : item.kind === "noView" || item.kind === "noFarEnd"
-        ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.deviceId)}">Show me</button>`
+        : item.kind === "noView" || item.kind === "noFarEnd" || ((item.kind === "doorPartAlone" || item.kind === "noTypical") && item.deviceId)
+        ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.deviceId ?? "")}">Show me</button>`
         : item.kind === "noRevision"
         ? ` <button type="button" class="p-link" data-print-put-in="${escapeAttr(item.revision)}" data-print-numbers="${escapeAttr(item.numbers.join(","))}">Put ${item.numbers.length === 1 ? "it" : "them"} in revision ${escapeAttr(item.revision)}${newIssue(item.revision) ? " instead" : ""}</button>`
         : "";
@@ -366,7 +366,7 @@ function setHtml(prompt: PrintPrompt): string {
   // Folded by default, so a long list never pushes the Issue button and its error off a small screen.
   const tags = new Set(facts.flatMap((item) => (item.kind === "specFact" ? item.tags : [])));
   const specs = facts.length
-    ? `<details class="print-warn print-spec" role="alert" data-print-spec-list><summary class="p-group">Block rows:${facts.length} fact${facts.length === 1 ? "" : "s"} missing on ${tags.size} Block${tags.size === 1 ? "" : "s"}</summary>
+    ? `<details class="print-warn print-spec" role="alert" data-print-spec-list><summary class="p-group">Block rows: ${facts.length} fact${facts.length === 1 ? "" : "s"} missing on ${tags.size} Block${tags.size === 1 ? "" : "s"}</summary>
       <p class="print-warn-lead">The spec wants these on every block's row. Give the Block a Typical, or fill the field.</p><ul>${rows(facts)}</ul></details>`
     : "";
   const relabel = group(`Cable tags changed since revision ${since}: re-label ${moved.length === 1 ? "this cable" : "these cables"}`, moved, "data-print-tag-changes");

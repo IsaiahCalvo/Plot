@@ -56,6 +56,38 @@ export function showAllColumns(kind: OpenScheduleKind, store: Store | null = sto
   }
 }
 
+/**
+ * The widths he dragged a Schedule's columns to, by column key, as Excel keeps them (tester C#23: a dragged
+ * Location column snapped back on reload while the dock's height stayed). Like a hidden column, it is how he
+ * looks at the table, so it lives in this browser and not in the job file. A column with no width here fits
+ * its words when the table opens.
+ */
+function widthsKey(kind: OpenScheduleKind): string {
+  return `plot.schedule.widths.${kind}`;
+}
+
+export function storedColumnWidths(kind: OpenScheduleKind, store: Store | null = storage()): Map<string, number> {
+  try {
+    const raw = store?.getItem(widthsKey(kind));
+    const saved = raw ? (JSON.parse(raw) as unknown) : null;
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return new Map();
+    return new Map(Object.entries(saved as Record<string, unknown>).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]) && entry[1] >= 20 && entry[1] <= 2000));
+  } catch {
+    return new Map();
+  }
+}
+
+export function storeColumnWidths(kind: OpenScheduleKind, widths: ReadonlyMap<string, number>, store: Store | null = storage()): void {
+  if (widths.size === 0) return;
+  const next = storedColumnWidths(kind, store);
+  for (const [key, width] of widths) if (key && Number.isFinite(width) && width > 0) next.set(key, Math.round(width));
+  try {
+    store?.setItem(widthsKey(kind), JSON.stringify(Object.fromEntries(next)));
+  } catch {
+    // A private window keeps no storage; the width holds until the grid is rebuilt.
+  }
+}
+
 type HeaderMenuItem = { title: string; onclick?: () => void; type?: "line"; disabled?: boolean };
 
 /** The header's right-click rows: hide this one, or bring them all back. */
