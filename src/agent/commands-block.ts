@@ -32,6 +32,16 @@ export function libraryMatches(typicals: readonly Typical[], words: readonly str
   }).slice(0, 5);
 }
 
+/**
+ * The Typical `block find`'s hint makes the Block on: a wall detail first, then any that is not a pole or a cellular
+ * one, else the first. A camera Block defaults to its wall detail, as the CB62-TE's Block takes Q7 and EDC hung the
+ * CB63-TE on the building wall (blind test 4 job 03, Kuhl design page and Scope of Work); the hint named the pole
+ * detail Q3 only because it came first (round 2 bug E).
+ */
+export function hintTypical<T extends { readonly title: string }>(library: readonly T[]): T {
+  return library.find((one) => /\bwall\b/i.test(one.title)) ?? library.find((one) => !/\bpole\b|\bcellular\b/i.test(one.title)) ?? library[0]!;
+}
+
 export function typicalByCode(doc: PlotDocument, want: string) {
   if (LIBRARY_CODE.test(want)) {
     const copy = jobCopyOfLibrary(doc.typicals, want);
@@ -69,7 +79,11 @@ export const BLOCK_COMMANDS: Command[] = [
         // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
         // and the one command that makes its Block, so the model is not swapped for the nearest one.
         const library = libraryMatches(shownLibrary(ctx.root).typicals, words);
-        if (library.length) return { found, library, hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${library[0]!.model || words.join(" ")}" --figure ${library[0]!.figure} --category ${library[0]!.category} --prefix ${library[0]!.prefix} --typical ${library[0]!.code}, then place it with device add --block "${library[0]!.model || words.join(" ")}".` };
+        if (library.length) {
+          const pick = hintTypical(library);
+          const name = pick.model || words.join(" ");
+          return { found, library, hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
+        }
         // The GC's hand-hole is no Block a new job ships (a test pins the default list), but Plot draws it: name the one command.
         if (words.every((w) => FIGURE_WORDS.handhole.includes(w))) return { found, hint: `No Block matches. Make the GC's hand-hole Block with ${HANDHOLE_ADD}, then place one at each pole with device add --block "Hand-hole (by GC)".` };
         return { found, hint: 'No Block matches. Add one with plot block add <job> --name PA --figure equipment --category Paging' };

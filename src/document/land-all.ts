@@ -155,6 +155,15 @@ export function freeSfpPorts(host: LandHost, equipment: Equipment | null, count:
 }
 
 /** The next `count` free ports, from 1; fewer when the switch's port count runs out. */
+/**
+ * The ports `count` cables take in this closet: none numbered on the owner's switch, whose IT gives each port, as Land
+ * all lands there; else the switch's next free ports. One rule for every way a cable lands (blind test 4 job 03 bug D:
+ * three cameras sent by `device set --closet` read "port 1" to "port 3" on the owner's switch beside two "port by owner IT").
+ */
+function closetPorts(host: LandHost, closet: Closet, equipment: Equipment | null, count: number): string[] {
+  return ownersSwitch(host, closet) ? Array.from({ length: count }, () => "") : freePorts(host, equipment, count);
+}
+
 export function freePorts(host: LandHost, equipment: Equipment | null, count: number): string[] {
   const taken = equipment ? takenPorts(host, equipment.id) : new Set<string>();
   const limit = portCountOf(host, equipment) ?? 48;
@@ -552,7 +561,7 @@ export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
     const sw = closetSwitch(host, closet);
     if (!sw || isPoleCloset(closet)) continue;
     const equipment = sw.kind === "equipment" ? sw.equipment : null;
-    const ports = freePorts(host, equipment, runs.length);
+    const ports = closetPorts(host, closet, equipment, runs.length);
     const target = equipment ?? { id: `eq:${sw.kind === "device" ? sw.device.id : closet.id}:switch`, kind: "switch" as const, name: sw.name, closetId: closet.id, ...(sw.kind === "device" ? { deviceId: sw.device.id } : {}) };
     // A full first switch hands on to the closet's next switch already on the wall (SW-2); no new switch by itself.
     const slots = ports.map((port) => ({ equipmentId: target.id, port }));
@@ -644,7 +653,7 @@ function landOnCloset<H extends LandHost>(host: H, closet: Closet, runs: readonl
   // A pole's NetWay takes them after this step, port by port (pole-switch.ts landPoles).
   if (!sw || isPoleCloset(closet)) return host;
   const known = sw.kind === "equipment" ? sw.equipment : null;
-  const ports = freePorts(host, known, runs.length);
+  const ports = closetPorts(host, closet, known, runs.length);
   if (ports.length === 0) return host;
   const target = known ?? { id: `eq:${sw.kind === "device" ? sw.device.id : closet.id}:switch`, kind: "switch" as const, name: sw.name, closetId: closet.id, ...(sw.kind === "device" ? { deviceId: sw.device.id } : {}) };
   const equipment = known ? equipmentOf(host) : [...equipmentOf(host), target];
