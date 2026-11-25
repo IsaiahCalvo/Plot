@@ -1495,6 +1495,14 @@ label.dock-btn {
   padding-left: 25px;
 }
 
+/* Its headings and notes start where the words do: "Zoom" and "Drawing Scale"
+   sat 15 px left of every label (KAL-798, A#24). Calibrate lost its lone icon
+   for the same reason. */
+#app .zoom-menu .menu-group,
+#app .zoom-menu .menu-note {
+  padding-left: 25px;
+}
+
 .menu-item.is-check .ic {
   position: absolute;
   left: 6px;

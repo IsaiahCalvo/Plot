@@ -32,12 +32,35 @@ function nameRows(document: PlotDocument): string {
     ${row("Pages", stat(count.words, count.why))}`;
 }
 
+/**
+ * Sizes as a person would pick them (KAL-798, A#27): a new job read "0.38 in"
+ * and "6.19 pt", which looked like a slip. A symbol on a 1/16 in step shows as
+ * the fraction (3/8), which the field reads back; tags show to a tenth (6.2).
+ */
+export function symbolSizeText(inches: number): string {
+  const sixteenths = Math.round(inches * 16);
+  if (Math.abs(sixteenths - inches * 16) > 1e-6 || sixteenths <= 0) return String(Math.round(inches * 100) / 100);
+  const whole = Math.floor(sixteenths / 16);
+  let top = sixteenths % 16;
+  let bottom = 16;
+  while (top > 0 && top % 2 === 0) {
+    top /= 2;
+    bottom /= 2;
+  }
+  if (top === 0) return String(whole);
+  return whole > 0 ? `${whole} ${top}/${bottom}` : `${top}/${bottom}`;
+}
+
+export function tagSizeText(points: number): string {
+  return String(Math.round(points * 10) / 10);
+}
+
 function symbolRows(document: PlotDocument): string {
-  const { row, input, selectBox, num, canEdit } = ppKit;
+  const { row, input, selectBox, canEdit } = ppKit;
   const off = canEdit() ? "" : "disabled";
   return `
-    ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Block symbol size on paper, every Page", unit: "in", numeric: true }))}
-    ${row("Tags", input({ edit: "project-tag", value: num(printedTagPt(document, projectTagPt(document))), label: `How tall Block tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Block tags print on ${tagPaperName(document)}"` }))}
+    ${row("Symbols", input({ edit: "project-symbol", value: symbolSizeText(projectSymbolSizeIn(document)), label: "Block symbol size on paper, every Page", unit: "in", numeric: true }))}
+    ${row("Tags", input({ edit: "project-tag", value: tagSizeText(printedTagPt(document, projectTagPt(document))), label: `How tall Block tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Block tags print on ${tagPaperName(document)}"` }))}
     ${row("Symbol set", selectBox(`data-pp-symbol-set ${off}`, [
       { value: "edc", label: "EDC color", on: !document.lineSymbols },
       { value: "line", label: "Line", on: Boolean(document.lineSymbols) },
