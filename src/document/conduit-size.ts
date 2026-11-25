@@ -1,5 +1,5 @@
 import type { Point } from "./geom.ts";
-import { nearestOnPolyline, type Pathway } from "./pathways.ts";
+import { existingConduitCables, nearestOnPolyline, type Pathway } from "./pathways.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
@@ -120,22 +120,11 @@ export type ExistingFill = { readonly pathwayId: string; readonly size: string; 
  * Carteret INT p.2 labels each existing run with its CAT6 count and "EST 44% Conduit Fill"). Null fill: no size given.
  */
 export function existingConduitFill(sheet: Pick<Sheet, "pathways">): ExistingFill[] {
-  const all = (sheet.pathways ?? []).filter((pathway) => pathway.points.length > 1);
-  const homeRuns = all.filter((pathway) => pathway.kind === "homeRun");
-  return all.filter((pathway) => pathway.kind === "existingConduit").map((pathway) => {
-    let most = 0;
-    for (let i = 1; i < pathway.points.length; i += 1) {
-      const a = pathway.points[i - 1]!;
-      const b = pathway.points[i]!;
-      const length = Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn);
-      if (length <= 0) continue;
-      const slices = Math.min(MAX_SLICES, Math.max(1, Math.ceil(length / SLICE_IN)));
-      for (let k = 0; k < slices; k += 1) {
-        const p = pointAt(a, b, k / slices);
-        const q = pointAt(a, b, (k + 1) / slices);
-        most = Math.max(most, new Set(homeRuns.filter((route) => along(route.points, p, q)).flatMap((route) => route.deviceIds)).size);
-      }
-    }
+  const all = sheet.pathways ?? [];
+  // The same cables the Cable Schedule and pathway list name for it (pathways.ts existingConduitCables).
+  const carried = existingConduitCables(all);
+  return all.filter((pathway) => pathway.kind === "existingConduit" && pathway.points.length > 1).map((pathway) => {
+    const most = carried.get(pathway.id)?.most ?? 0;
     const size = (pathway.size ?? "").replace(/\s+/g, "");
     const area = PVC40.find((one) => one.size === size)?.areaIn2;
     const used = most * Math.PI * (SITE_CABLE_OD_IN / 2) ** 2;

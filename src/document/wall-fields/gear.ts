@@ -119,6 +119,11 @@ export type GearItem = Equipment & {
   readonly typed?: TypedModel;
   /** A box he added from the catalog. */
   readonly added?: true;
+  /**
+   * A surge protector the enclosure buys that hangs at its camera's pole, in the pole box the camera's Typical draws:
+   * listed and bought here, drawn on the pole detail, never inside the enclosure (enclosure-gear.ts).
+   */
+  readonly atPole?: true;
 };
 
 export type ClosetGear = {

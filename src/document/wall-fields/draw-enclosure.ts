@@ -160,7 +160,8 @@ export function enclosurePrims(gear: ClosetGear, keyOf: KeyOf): Prim[] {
   const out: Prim[] = [];
   const pole = gear.closet.enclosure === "pole";
   const switches = gear.wall.filter((g) => g.kind === "networkSwitch");
-  const surges = gear.wall.filter((g) => g.kind === "surge");
+  // A surge protector that hangs at its camera's pole is drawn on that pole's detail, not in this box (enclosure-gear.ts).
+  const surges = gear.wall.filter((g) => g.kind === "surge" && !g.atPole);
   const frame = gear.wall.find((g) => g.kind === "outdoorEnclosure") ?? null;
   const supplies = gear.wall.filter((g) => g.kind === "dcSupply");
   let x = pole ? 0.9 : 0.3;

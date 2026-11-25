@@ -143,7 +143,9 @@ export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
   // the cables go, not a Device the route serves.
   const last = points[points.length - 1]!;
   const closet = action.kind === "homeRun" ? new Set(devicesNearRoute([last, last], devices, sheet.id)) : new Set<string>();
-  const passed = devicesNearRoute(points, devices, sheet.id).filter((id) => !closet.has(id));
+  // Existing conduit takes no Device by distance: it carries the cables of the home runs drawn along it
+  // (pathways.ts existingConduitCables), and a Device named on it whose cable rides it alone.
+  const passed = action.kind === "existingConduit" ? [] : devicesNearRoute(points, devices, sheet.id).filter((id) => !closet.has(id));
   const pathway = shaped({
     id: action.id ?? crypto.randomUUID(),
     kind: action.kind,
