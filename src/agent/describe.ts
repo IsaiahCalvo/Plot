@@ -132,10 +132,11 @@ function spotXy(device: Device): [number, number] | null {
   return spot.kind === "placed" ? [round(spot.xIn), round(spot.yIn)] : null;
 }
 
-export function deviceList(document: PlotDocument, sheetId?: string) {
+export function deviceList(document: PlotDocument, sheetId?: string, blockIds?: readonly string[]) {
   const blocks = new Map(document.stencil.blocks.map((block) => [block.id, block.name]));
   return document.devices
     .filter((device) => !sheetId || (device.placement.kind === "placed" && device.placement.sheetId === sheetId))
+    .filter((device) => !blockIds || blockIds.includes(device.blockId))
     .map((device) => ({
       device: device.name,
       id: device.id,

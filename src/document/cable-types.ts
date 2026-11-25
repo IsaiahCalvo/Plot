@@ -184,8 +184,11 @@ const ON_DEMAND_CABLES: readonly Seed[] = [
   // solid, gel-filled, direct burial; 2.5 Gbps and 100 W PoE to 656 ft (200 m), 10 Mbps to 850 ft (max-run.ts).
   ["A8", "22AWG – 4P", "Ethernet, Data (CAT 6), Outdoor, Extended Reach", "Paige", "258320804", "Outdoor, Direct Burial"],
   // A Verkada PIM hub's RS-485 data pair, apart from its 12 VDC pair (E2): EDC's New Hanover design (blind test set 4
-  // job 01, p.1 and p.2 "CABLE STANDARD (PIM <-> AC12)": "DATA: 18/2 shielded RS-485 - linear bus"). No part named.
-  ["L7", "18AWG – 1P, Shielded", "Wireless Lock Hub Data (RS-485)", "", ""],
+  // job 01, p.1 and p.2 "CABLE STANDARD (PIM <-> AC12)": "DATA: 18/2 shielded RS-485 - linear bus"). EDC's calculators
+  // name no maker ("18/2 Sheilded", New Hanover; "ShPL 18/4", South River ES), so the BOM row read blank (blind test set 5
+  // job 02 round 3). Belden 88760 is that cable as a plenum part: 18 AWG, 1 pair, foil shield with drain, CMP (Belden
+  // 88760 data sheet), beside the 6300FE 18/2 plenum Plot already buys for the 12 VDC pair (E2).
+  ["L7", "18AWG – 1P, Shielded", "Wireless Lock Hub Data (RS-485)", "Belden", "88760"],
   // A long run inside a building (Kuhl Corporation, blind test 4 job 03): EDC's scope runs eight standard CAT 6 cameras and
   // "one new GameChanger extended-distance run" free-air to the far wall. Paige 258310333, GameChanger riser (CMR), 22 AWG
   // solid, 4 pair: 2.5 Gbps and 100 W PoE to 656 ft (200 m), 10 Mbps to 850 ft (Paige data sheet).

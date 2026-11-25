@@ -23,7 +23,7 @@ import { closetPlanOf } from "../document/closets.ts";
 import { deviceBuilding } from "../document/closet-homes.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
-import { arg, ArgsError, bool, flag, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
+import { arg, ArgsError, bool, flag, flags, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
 import { cableTypeList, deviceList } from "./describe.ts";
 import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
 import { cableRunsOf } from "../document/set-schedules/cable.ts";
@@ -623,7 +623,13 @@ function doorPanels(doc: PlotDocument): Map<string, string> {
 }
 
 export const DEVICE_COMMANDS: Command[] = [
-  { name: "device list", usage: "plot device list <job> [--sheet B01]", summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts.", run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)) },
+  {
+    name: "device list",
+    usage: "plot device list <job> [--sheet B01] [--block GW]",
+    summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts. --sheet keeps those on one Sheet, --block those of one Block (give it more than once, or GW,ACP, for several).",
+    // Blind test set 5 job 02 round 3: `device list --block GW` was refused when the tester wanted the hubs alone.
+    run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined, flag(args, "block") !== undefined ? flags(args, "block").flatMap((ref) => ref.split(",")).map((ref) => ref.trim()).filter(Boolean).map((ref) => findBlockRef(doc, ref).id) : undefined)),
+  },
   {
     name: "device add",
     usage: ADD_USAGE,
