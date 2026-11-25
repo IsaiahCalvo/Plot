@@ -1196,3 +1196,20 @@ one export (`plot labor`), easy to change or drop.
 | Backplates on Avon | EDC's notes say Door 1 brick and Doors 3 to 5 mullion (Door 2 says neither), which by KAL-699's rule buys 2; the calculator buys 3 | The rule stays: one with each AD34 not on a mullion |
 | Library A8 typed by hand runs three cables (L1, L3, L4); A8 picked from the hardware words runs the composite L | Avon runs composite to every no-REX door; A8's own note says "No REX, so no composite" | A typed A8 is unchanged; the hint to A8 adds `--cable L` |
 | REX on a kept-hardware door | Avon and Washington Twp leave it off; Pinelands (161) keeps the old REX on a takeover door | No new REX where the words or `--kept` say the lock stays; a reader swap keeps everything, as before |
+
+## Settled 2026-11-25 (KAL-612 fixes 66, blind test set 4 round 3: Brigantine ports, Kuhl ports)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The NQ-P0100 pre-amp takes its own switch port | The lowest port no cable holds on its amplifiers' switch (from Port 7 on a head end's own switch), worked out each time; listed on the Patching Schedule; `job check` fails on a shared port | Bogen NQ-P0100 spec sheet: one RJ45 network port, so one switch port. Brigantine round 3 printed PRE-01 on AMP-1-01's port 2 |
+| A Device whose cable is `--` holds no switch port | Land all frees it; panels and existing Devices keep theirs | A port with no cable patches nothing. Brigantine round 3: the Wi-Fi sign (X15) kept SW-IDF 1 port 1 |
+| The rack in an existing closet on the owner's network | "Existing Rack (by others)", and the owner's switch, PDU and UPS with no model, whatever the drop count | The same rule Plot already gave a closet of four drops or fewer and the owner's existing rack (fixes 29, Great Meadows hub job 163, Amity). Brigantine round 3: the MS closet's six drops printed an EWR-12-17SD nobody gave |
+| The site walk's open ports | Printed with the switch in the closet's key | Kuhl EDC page: "9 open ports" called out on the switch photo |
+| `device set --closet` across buildings | A hint naming the Device's own building's closet; the move stands | Kuhl SOW 2.5: each camera wires to a switch in its own building. A deliberate cross-building run is allowed (a backbone) |
+
+### Owner's calls (fixes 66)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| EDC's patch panel and cable manager in the owner's existing rack with five or more drops | Watchung Hills and St Leos (existing rack: EDC buys none); Brigantine's MS closet still buys PP-1 and HCM-1 for six drops | Unchanged: only the rack's name and the owner's gear words follow the existing-closet rule; the panel stays EDC's until a job shows which |
+| Item 3, MS Zone 3's blank To | The PDF prints "Zone 3 Gym Auditorium and Multi-Purpose Speakers" wrapped on two lines; `pdftotext -layout` puts the two lines above and below the row | Not a bug; a test pins the cell |

@@ -730,3 +730,26 @@ export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H)
   for (const { closet, runs } of byCloset.values()) host = landOnCloset(host, closet, runs);
   return host;
 }
+
+/**
+ * Devices whose cable is "--" (none) that still hold a switch port from an earlier Land all: a sign landed on CAT 6,
+ * then moved to a Wi-Fi Typical (X15), kept SW-IDF 1 port 1 on the Patching Schedule with Cable "--" (blind test set 4,
+ * job 04 round 3 bug 2). A Device with no cable home takes no port, so Land all frees it. A panel keeps its port (it
+ * takes one with no cable code: unlandedPanels), and so does an existing Device, which is the owner's to patch.
+ * With `closet`, only those whose port is in that closet or who home there.
+ */
+export function portsWithoutCable(host: LandHost, closet?: Closet): { device: Device; where: string }[] {
+  const devices = new Map(host.devices.map((device) => [device.id, device]));
+  const equipment = new Map(equipmentOf(host).map((item) => [item.id, item]));
+  const out: { device: Device; where: string }[] = [];
+  for (const run of runsOf(host)) {
+    if (run.cord || run.a.kind !== "device" || run.slot !== PATCH_SLOT || run.cableTypeId !== null || run.b.kind !== "port") continue;
+    const device = devices.get(run.a.deviceId);
+    if (!device || device.cable?.kind !== "none" || !isWork(device) || ["acp", "switch"].includes(figureOf(host, device))) continue;
+    const on = equipment.get(run.b.equipmentId);
+    if (!on || (on.kind !== "switch" && on.kind !== "patchPanel")) continue;
+    if (closet && on.closetId !== closet.id && homeClosetOf(host, device)?.closet.id !== closet.id) continue;
+    out.push({ device, where: run.b.port ? `${on.name} port ${run.b.port}` : on.name });
+  }
+  return out.sort((a, b) => a.device.name.localeCompare(b.device.name, undefined, { numeric: true }));
+}

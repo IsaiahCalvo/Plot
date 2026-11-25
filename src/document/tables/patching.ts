@@ -1,4 +1,4 @@
-import { patchingRowsOf } from "../patching.ts";
+import { patchingLinesOf, patchingRowsOf } from "../patching.ts";
 import { CABLE, LOCATION, SHEET, TAG, TYPICAL, linkCells, typed } from "./device-columns.ts";
 import { plural, type ColumnSpec, type TableSpec } from "./spec.ts";
 
@@ -45,9 +45,16 @@ export const patchingSpec: TableSpec = {
     const link = linkCells(document);
     const cell = (row: (typeof rows)[number], key: string): string =>
       link(row.deviceId, key) ?? (key === "location" ? row.room : key === "sheet" ? row.sheet : String(row[key as keyof typeof row] ?? ""));
+    // Closet gear that is no Device (the pre-amp beside the amplifiers) reads here as it prints, and takes no typing.
+    const gear = patchingLinesOf(document).flatMap((line) => (line.kind === "row" && line.row.gear ? [line.row] : []));
+    // Its CAT 6 is A1, as paging-preamp-runs.ts gives every pre-amp (CAT 6 is always A1).
+    const gearCell = (row: (typeof rows)[number], key: string): string => (key === "cable" ? "A1" : key === "description" ? row.blockName ?? "" : cell(row, key));
     return {
       columns,
-      rows: rows.map((row) => ({ key: row.deviceId, refs: [row.deviceId], ...(row.closet ? { group: row.closet } : {}), cells: columns.map((column) => cell(row, column.key)) })),
+      rows: [
+        ...rows.map((row) => ({ key: row.deviceId, refs: [row.deviceId], ...(row.closet ? { group: row.closet } : {}), cells: columns.map((column) => cell(row, column.key)) })),
+        ...gear.map((row) => ({ key: `gear:${row.tag}`, refs: [], ...(row.closet ? { group: row.closet } : {}), cells: columns.map((column) => gearCell(row, column.key)), locked: columns.map((column) => column.key) })),
+      ],
     };
   },
 };
