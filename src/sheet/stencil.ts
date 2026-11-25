@@ -20,6 +20,7 @@ import { renderEquipmentStencilHtml } from "./hand-gear-stencil.ts";
 import { bindEquipmentStencil } from "./hand-gear-stencil-bind.ts";
 import { handSheetOf } from "./hand-gear-pick.ts";
 import { sheetHost } from "./sheet-manage.ts";
+import { nextTagPreview } from "../shell/place-bar.ts";
 import { bindNewBlock, deleteBlockNow, newBlockButtonHtml, openEditBlock, rememberNewBlockDocument } from "./block-new.ts";
 
 function escapeAttr(value: string): string {
@@ -619,7 +620,10 @@ function startBlockDrag(input: {
     return;
   }
   const ghost = document.createElement("div");
-  ghost.innerHTML = renderDeviceGhostHtml(block);
+  // The ghost wears the tag the drop will give, as click-to-place's "next MD-1-01" does, not the bare prefix (KAL-798, B#34).
+  const sheetId = document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId;
+  const sheet = sheetId ? allSheets(input.document).find((item) => item.id === sheetId) : undefined;
+  ghost.innerHTML = renderDeviceGhostHtml(block, nextTagPreview(input.document, block, sheet?.buildingFloor ?? 1, sheet?.id) || block.name);
   const node = ghost.firstElementChild;
   if (!(node instanceof HTMLElement)) {
     return;

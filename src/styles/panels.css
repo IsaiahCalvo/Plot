@@ -648,16 +648,32 @@ span.cat-fold {
   padding: 0 0 var(--sp-15);
 }
 
+/* A long group name wraps to two lines, as the tile names do: "Desk statio…" and
+   "Point-to-po…" were cut with room to spare (KAL-798, tester B#22). Each group
+   spans two rows of a subgrid, so the names in one row share its height and
+   the tiles under them still start level. */
+[data-stencil] .cat-flow .cat {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+
 [data-stencil] .cat-flow .cat-head {
+  position: relative;
   gap: var(--sp-1);
-  height: var(--h-control);
-  padding: 0;
+  align-items: flex-end;
+  height: auto;
+  min-height: var(--h-control);
+  padding: 0 0 var(--sp-05, 2px);
 }
 
 [data-stencil] .cat-flow .cat-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 /* In the side-by-side flow the IP badge sits on its tile's corner, so the
@@ -668,7 +684,7 @@ span.cat-fold {
 
 [data-stencil] .cat-flow .cat-head .ip-badge {
   position: absolute;
-  top: calc(var(--h-control) + var(--sp-1));
+  top: calc(100% + var(--sp-1));
   right: var(--sp-1);
   z-index: 1;
   pointer-events: none;

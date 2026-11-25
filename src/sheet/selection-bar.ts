@@ -21,6 +21,7 @@ import { anchorBox, clearBarSpot, planPickElements, unobstructedBarSpot, gridRow
 import { selectedDeviceIds } from "../document/select.ts";
 import { alsoPickedGroups } from "./riser-also-pick.ts";
 import { typicalOptions } from "./typical-fields.ts";
+import { typicalKindsOf } from "./rail-typical.ts";
 import { OPENING_WORD } from "../document/walls.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { deleteOpening } from "./wall-gestures.ts";
@@ -363,16 +364,25 @@ function typicalRows(d: EditDesk, ids: readonly string[]): Row[] {
   const picked = d.document.devices.filter((x) => ids.includes(x.id));
   const keys = new Set(picked.map((x) => (x.typical?.override ? (x.typical.kind === "ref" ? x.typical.typicalId : x.typical.kind) : "default")));
   const selected = keys.size === 1 ? [...keys][0]! : "";
-  return typicalOptions(d.document, selected, "Same as the Block").map((option) => {
+  const rows = typicalOptions(d.document, selected, "Same as the Block").map((option) => {
     const value: TypicalSlot | "default" = option.value === "default" ? "default" : option.value === "tbd" ? { kind: "tbd" } : option.value === "blank" ? { kind: "blank" } : { kind: "ref", typicalId: option.value };
-    return {
+    const row: Row = {
       kind: "item" as const,
       id: `typical:${option.value}`,
       label: option.label,
       ...(option.on ? { icon: "check" as const } : {}),
       run: () => run({ type: "setDeviceTypical", deviceIds: ids, value }, option.value === "default" ? "Typical follows the Block" : "Typical set"),
     };
+    return { row, value: option.value, on: option.on };
   });
+  // The pick's own kind first, the rest behind one row, as the right panel's list does: a door reader
+  // was offered some 70 Typicals, camera N1 and paging V11 among them (KAL-798, tester B#24).
+  const kinds = typicalKindsOf(d.document, picked);
+  const kindOf = new Map(d.document.typicals.map((typical) => [typical.id, typical.kind]));
+  const fits = (entry: { value: string; on: boolean }): boolean => kinds.size === 0 || !kindOf.has(entry.value) || kinds.has(kindOf.get(entry.value)!) || entry.on;
+  const own = rows.filter(fits).map((entry) => entry.row);
+  const others = rows.filter((entry) => !fits(entry)).map((entry) => entry.row);
+  return others.length === 0 ? own : [...own, { kind: "rule" }, { kind: "sub", id: "typical-other-kinds", label: "Other kinds", rows: others }];
 }
 
 function act(id: SelectionBarAction, button: HTMLElement): void {

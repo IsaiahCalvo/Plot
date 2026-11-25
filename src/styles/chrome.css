@@ -700,6 +700,16 @@ button:disabled,
 
 /* The zoom has a fixed slot, so "Plan 100%" never squeezes the scale word
    down to "No sca…". */
+/* "View" before the percent while you work inside a Viewport (KAL-798, B#32). */
+.scale-zoom-in {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+}
+
+.scale-zoom-in[hidden] {
+  display: none;
+}
+
 .scale-zoom {
   flex: 0 0 auto;
   min-width: 4ch;
