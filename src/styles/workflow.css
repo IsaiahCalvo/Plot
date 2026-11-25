@@ -142,6 +142,11 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   flex: none;
 }
 
+/* The rotate grip sat on the first chip; nothing turns while you renumber (KAL-798, B#14). */
+body.is-renumbering .kit-rotate {
+  display: none;
+}
+
 .renumber-badges {
   position: fixed;
   inset: 0;

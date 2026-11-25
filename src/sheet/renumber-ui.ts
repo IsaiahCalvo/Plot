@@ -99,6 +99,28 @@ function paint(): void {
     html.push(`<span class="renumber-badge num ${tone}" data-renumber-id="${esc(id)}" style="left:${Math.round(box.left + box.width / 2)}px;top:${Math.round(box.top)}px">${esc(next.name)}</span>`);
   }
   badges.innerHTML = html.join("");
+  unstackBadges(badges);
+}
+
+/**
+ * Two Blocks side by side put their chips on top of each other ("CR-1 CR-1-04"), so the
+ * order could not be read before Done (KAL-798, tester B#14). A chip that would cover one
+ * already placed moves up a row, as a leader-less label stack does in CAD.
+ */
+function unstackBadges(layer: HTMLElement): void {
+  const placed: { left: number; right: number; top: number; bottom: number }[] = [];
+  const chips = [...layer.querySelectorAll<HTMLElement>(".renumber-badge")];
+  const rects = chips.map((chip) => chip.getBoundingClientRect());
+  // Lowest first, so a stack grows up from its Blocks.
+  const order = chips.map((_, i) => i).sort((a, b) => rects[b]!.top - rects[a]!.top || rects[a]!.left - rects[b]!.left);
+  for (const i of order) {
+    const rect = rects[i]!;
+    let lift = 0;
+    const hits = (dy: number): boolean => placed.some((other) => rect.left < other.right + 2 && rect.right > other.left - 2 && rect.top - dy < other.bottom + 2 && rect.bottom - dy > other.top - 2);
+    for (let tries = 0; tries < 12 && hits(lift); tries += 1) lift += rect.height + 2;
+    if (lift > 0) chips[i]!.style.top = `${parseFloat(chips[i]!.style.top) - lift}px`;
+    placed.push({ left: rect.left, right: rect.right, top: rect.top - lift, bottom: rect.bottom - lift });
+  }
 }
 
 function loop(): void {
