@@ -37,7 +37,7 @@ import { journalTimeline } from "./journal.ts";
 import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { kvjobZip } from "../document/kvjob.ts";
-import { acceptActions, fieldSuggestions, readFieldPackage } from "../document/field-changes.ts";
+import { acceptActions, fieldSuggestions, fieldSummaryLine, readFieldPackage } from "../document/field-changes.ts";
 import { planWalkImport, readWalkFile, walkCategoryWords } from "../document/walk-import.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
@@ -182,14 +182,14 @@ export const JOB_COMMANDS: Command[] = [
       // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
       const listed = fieldSuggestions(await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document), pkg);
       const view = (list: typeof listed.suggestions) => list.map((s) => ({ n: s.n, kind: s.kind, words: s.words }));
-      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : "Nothing to change: the job already matches the field." };
+      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
       const wanted = accept.trim().toLowerCase() === "all" ? listed.suggestions : accept.split(",").map((one) => {
         const n = Number(one.trim());
         const hit = listed.suggestions.find((s) => s.n === n);
         if (!hit) throw new ArgsError(`There is no suggestion ${one.trim()}. This file has ${listed.suggestions.length}.`);
         return hit;
       });
-      if (wanted.length === 0) return { changed: false, note: "Nothing to change: the job already matches the field." };
+      if (wanted.length === 0) return { changed: false, note: fieldSummaryLine(0, listed.notes) };
       const flags = new Map(args.flags);
       if (!flags.has("label")) flags.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
       const result = write(ctx, { ...args, flags }, (doc) => acceptActions(doc, wanted));

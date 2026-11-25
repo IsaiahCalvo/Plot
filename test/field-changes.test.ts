@@ -119,5 +119,10 @@ describe("the desk's Field changes window", () => {
     const none = renderFieldReviewHtml({ source: "Survey", notes: [], suggestions: [] });
     expect(none).toContain("the job already matches the field");
     expect(none).not.toContain("data-fr-accept");
+    // Plot #547: every item left out is not "already matches".
+    const allOut = renderFieldReviewHtml({ source: "Survey", notes: ["IC-1-01 is on no page of this job, so it is left out.", "D-1-01 is on no page of this job, so it is left out."], suggestions: [] });
+    expect(allOut).not.toContain("already matches");
+    expect(allOut).toContain("all 2 items are on pages it doesn't have");
+    expect(allOut).toContain("Import the walk into this job first");
   });
 });
