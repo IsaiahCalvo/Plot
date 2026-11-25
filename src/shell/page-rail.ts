@@ -280,7 +280,7 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   // A Sheet that already holds drawing (a Duplicate or a Detach of a page Plot drew) is not a floor waiting for its plan.
   const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && sheet.shapes.length === 0 && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
   const paging = pagingSteps(document, sheet.id);
-  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets), ...paging });
+  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), openSheetId: sheet.id, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets), ...paging });
   if (!step) return "";
   const where = step.sheetId && step.sheetId !== sheet.id ? sheets.find((item) => item.id === step.sheetId) : null;
   const on = where ? ` on ${ppKit.esc(drawingNumber(where.id))}` : "";
