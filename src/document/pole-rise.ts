@@ -1,6 +1,6 @@
 import { gaugeText, type CableType } from "./cable-types.ts";
 import type { Device } from "./device.ts";
-import { cameraOptics, deviceTypical } from "./view-cone-resolve.ts";
+import { cameraOptics, cameraPoleOf, deviceTypical } from "./view-cone-resolve.ts";
 import type { Typical } from "./typicals.ts";
 
 /**
@@ -34,14 +34,16 @@ export function poleAllowanceFt(host: Host, device: Device, type: Pick<CableType
   // Ethernet only (max-run.ts isEthernet, kept apart so the Cable Schedule need not load the limit checks).
   if (!/^CAT (5e|6|6A)$/.test(gaugeText(type)) || !/ethernet|data/i.test(type.application)) return 0;
   const typical = deviceTypical(host, device);
-  if (!isPoleTypical(typical)) return 0;
-  return Math.ceil(poleHeightFt(host, device, typical!) + 2 * BURIAL_FT + POLE_LOOP_FT);
+  // A camera beside a camera pole Device climbs that pole too, whatever its Typical draws (Red Bank, set 5 job 01 round 3).
+  if (!isPoleTypical(typical) && !cameraPoleOf(host, device)) return 0;
+  // Rounded to a hundredth first: 240 in through meters and back is 20.000000001 ft, not 21.
+  return Math.ceil(Math.round((poleHeightFt(host, device, typical) + 2 * BURIAL_FT + POLE_LOOP_FT) * 100) / 100);
 }
 
-function poleHeightFt(host: Host, device: Device, typical: Typical): number {
+function poleHeightFt(host: Host, device: Device, typical: Typical | null): number {
   const optics = cameraOptics(host, device);
   if (optics.kind === "lens" && optics.heightM) return optics.heightM * FT_PER_M;
-  const camera = typical.wiring?.parts.find((part) => part.kind === "camera");
+  const camera = typical?.wiring?.parts.find((part) => part.kind === "camera");
   const heightIn = (camera?.mount as { readonly heightIn?: number } | undefined)?.heightIn;
   return typeof heightIn === "number" && heightIn > 0 ? heightIn / 12 : DEFAULT_POLE_FT;
 }

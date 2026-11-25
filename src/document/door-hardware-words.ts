@@ -112,9 +112,13 @@ export function readerMountUnknown(device: Device, typical: Typical | null | und
  * One hint for the readers whose mount is not known, naming the Wall type that settles each: a mullion takes no backplate,
  * a wall keeps it. Null when every reader's mount is known.
  */
-export function readerMountHint(tags: readonly string[]): string | null {
+export function readerMountHint(tags: readonly string[], job?: string): string | null {
   if (tags.length === 0) return null;
   const shown = tags.length > 6 ? `${tags.slice(0, 6).join(", ")} and ${tags.length - 6} more` : tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(", ")} and ${tags.at(-1)}`;
   const one = tags.length === 1;
-  return `${shown}: Plot buys ${one ? "a backplate (ACC-AD-BP) for the reader" : "a backplate (ACC-AD-BP) for each reader"}, since nothing says how ${one ? "it mounts" : "they mount"}. A reader on the door's mullion needs none: plot device set <job> ${tags[0]} --wallType Mullion. A reader on a wall keeps it: --wallType Brick or --wallType Drywall.`;
+  // Several readers get one ready line that sets them all, with the job's own name (Avon ES, set 5 job 04 round 3: the
+  // hint named four readers and gave a command for the first only). One reader keeps the line test/kal612-fixes-75 pins.
+  const set = one || !job ? `plot device set <job> ${tags[0]} --wallType Mullion` : `plot device set "${job}" ${tags.join(" ")} --wallType Mullion`;
+  const mullion = one || !job ? `A reader on the door's mullion needs none: ${set}.` : `A reader on the door's mullion needs none. To set them all: ${set}.`;
+  return `${shown}: Plot buys ${one ? "a backplate (ACC-AD-BP) for the reader" : "a backplate (ACC-AD-BP) for each reader"}, since nothing says how ${one ? "it mounts" : "they mount"}. ${mullion} A reader on a wall keeps it: --wallType Brick or --wallType Drywall.`;
 }

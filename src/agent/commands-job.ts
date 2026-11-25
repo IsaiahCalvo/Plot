@@ -1,5 +1,6 @@
 import path from "node:path";
 import { gatewayClosetHint } from "../document/gateway-closet-hint.ts";
+import { enclosureUpsHint } from "../document/enclosure-ups-hint.ts";
 import { wirelessPanelHint } from "../document/wireless-panel-hint.ts";
 import { campusControllerHint } from "../document/systems/campus-controller.ts";
 import { pagingRoomsHint } from "./paging-rooms-hint.ts";
@@ -257,13 +258,14 @@ export const JOB_COMMANDS: Command[] = [
       const gate = gateHint(settled);
       const doorHardware = settled.devices.filter(isWork).flatMap((device) => doorHardwareHints(device, deviceTypical(settled, device)));
       // Readers nobody said the mount of buy a backplate a mullion reader does not take (Avon ES, set 5 job 04 round 2).
-      const readerMount = readerMountHint(settled.devices.filter((device) => isWork(device) && readerMountUnknown(device, deviceTypical(settled, device))).map((device) => device.name));
+      const readerMount = readerMountHint(settled.devices.filter((device) => isWork(device) && readerMountUnknown(device, deviceTypical(settled, device))).map((device) => device.name), jobArg(args));
       const siteCable = siteCableHint(settled as never);
       const multisensor = multisensorHint(settled as never);
       const pagingRooms = await pagingRoomsHint(settled);
       const hornCoverage = hornCoverageHint(settled);
       const exteriorHorns = exteriorHornHint(settled as never);
       const gatewayCloset = gatewayClosetHint(settled as never);
+      const enclosureUps = enclosureUpsHint(settled, jobArg(args));
       const wirelessPanel = wirelessPanelHint(settled as never);
       const campusController = campusControllerHint(settled as never);
       const checks = {
@@ -312,6 +314,8 @@ export const JOB_COMMANDS: Command[] = [
         ...(readerMount ? { readerMount: { ok: true, hint: readerMount } } : {}),
         // Outdoor and extended-reach CAT 6 on one site, where one cable buys fewer boxes: a hint (Hillsdale calc, 3 boxes of one cable).
         ...(siteCable ? { siteCable: { ok: true, hint: siteCable } } : {}),
+        // An outdoor enclosure's UPS stands indoors: which building, nothing said (Red Bank, set 5 job 01 round 3). A hint.
+        ...(enclosureUps.length ? { enclosureUps: { ok: true, hints: enclosureUps } } : {}),
         // Three or more single cameras on one pole, where one four-sensor camera may do: a hint (Carteret, EDC's CH63-E a pole).
         ...(multisensor ? { multisensor: { ok: true, hint: multisensor } } : {}),
         // A speaker-only add-on: a hint, never a fault, so a head end left out by mistake still shows (KAL-695).

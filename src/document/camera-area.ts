@@ -33,6 +33,8 @@ export type CameraAreaCoverage = {
   /** The sample points no camera sees, Viewport inches, and the floor each sample stands for. */
   readonly missed: readonly ConePoint[];
   readonly sampleSqFt: number;
+  /** The share of the area two cameras or more see: the overlap that keeps a spot seen when one camera is blocked. */
+  readonly seenByTwoPercent: number;
 };
 
 const round = (n: number, places = 0): number => Math.round(n * 10 ** places) / 10 ** places;
@@ -136,14 +138,18 @@ export function cameraAreaCoverage(host: Parameters<typeof cameraSpots>[0], shee
   const step = Math.max(Math.sqrt(((x1 - x0) * (y1 - y0)) / SAMPLES), 1e-3);
   let total = 0;
   let seen = 0;
+  let twice = 0;
   const missed: ConePoint[] = [];
   for (let y = y0 + step / 2; y < y1; y += step) {
     for (let x = x0 + step / 2; x < x1; x += step) {
       const p = { xIn: x, yIn: y };
       if (!insideRing(p, ring)) continue;
       total += 1;
-      if (cameras.some((cam) => cam.cone.some((cone) => insideRing(p, cone)))) seen += 1;
+      let by = 0;
+      for (const cam of cameras) if (cam.cone.some((cone) => insideRing(p, cone)) && (by += 1) >= 2) break;
+      if (by > 0) seen += 1;
       else missed.push(p);
+      if (by >= 2) twice += 1;
     }
   }
   const edges = cameras.flatMap((cam) => cam.cone.flatMap((cone) => cone.map((a, i) => [a, cone[(i + 1) % cone.length]!] as const)));
@@ -165,6 +171,7 @@ export function cameraAreaCoverage(host: Parameters<typeof cameraSpots>[0], shee
     takes: [...models].filter(([, each]) => each > 0).map(([product, each]) => ({ product, sqFtEach: each, atLeast: Math.max(1, Math.ceil(areaSqFt / each)) })),
     missed,
     sampleSqFt: (step * step) / (perFt * perFt),
+    seenByTwoPercent: total ? round((twice / total) * 100) : 0,
   };
 }
 

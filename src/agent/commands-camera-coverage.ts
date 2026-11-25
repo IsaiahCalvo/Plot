@@ -1,22 +1,17 @@
 import { cameraAreaCoverage, cameraSpots, modelView, type PurposeFor } from "../document/camera-area.ts";
+import { gapSpots, gapSpotWords, OVERLAP_TIMES, overlapOf, type GapSpot } from "../document/camera-gaps.ts";
 import { cameraKinds, defaultLevel, levelName, levelOf, planSpots, sameCamera, type CameraKind } from "../document/camera-plan.ts";
+import { planWalls } from "../document/view-cone-resolve.ts";
 import { paperInPerFt } from "../document/range-resolve.ts";
 import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { DORI_PURPOSES, purposeOf, type ViewPurpose } from "../document/view-cone.ts";
-import type { ZoneGeom } from "../document/zones.ts";
-import { zoneRoomLabel } from "../document/zones.ts";
+import { namedAreas } from "../document/sheet-named-areas.ts";
 import { arg, ArgsError, flag, num } from "./args.ts";
 import { read, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
 
 type Ring = { xIn: number; yIn: number }[];
 
-/** The rooms and areas on a Sheet you can name: outlined rooms and areas (zones), and Sheet areas (`sheet area add --name`). */
-function namedAreas(sheet: Sheet): { name: string; ring: Ring }[] {
-  const zones = sheet.shapes.flatMap((shape) => (shape.geom.kind === "zone" ? [{ name: zoneRoomLabel(shape.geom as ZoneGeom), ring: (shape.geom as ZoneGeom).points.map((p) => ({ xIn: p.xIn, yIn: p.yIn })) }] : []));
-  const floors = (sheet.floorAreas ?? []).flatMap((area) => (area.name ? [{ name: area.name, ring: [{ xIn: area.xIn, yIn: area.yIn }, { xIn: area.xIn + area.widthIn, yIn: area.yIn }, { xIn: area.xIn + area.widthIn, yIn: area.yIn + area.heightIn }, { xIn: area.xIn, yIn: area.yIn + area.heightIn }] }] : []));
-  return [...zones, ...floors].filter((one) => one.name.trim() && one.ring.length >= 3);
-}
 
 /** --area: two corners (a rectangle) or an outline, Viewport inches, or the name of a room or area on the Sheet. */
 function ringArg(text: string, sheet: Sheet): { ring: Ring; name?: string } {
@@ -40,21 +35,41 @@ function ringArg(text: string, sheet: Sheet): { ring: Ring; name?: string } {
 const sqFt = (n: number): string => Math.round(n).toLocaleString("en-US");
 const plural = (n: number, product: string): string => `${n} ${product}${n === 1 ? "" : "s"}`;
 
+/** "on a new pole at 23.5,9.05", "on the wall at ... and 2 more spots under gapSpots". */
+function gapWords(gaps: readonly GapSpot[]): string {
+  if (gaps.length === 0) return "";
+  const first = gapSpotWords(gaps[0]!);
+  return gaps.length === 1 ? `, ${first}` : `, the first ${first}, the rest under "gapSpots"`;
+}
+
 /** The second hint: what the rest takes at this level, each kind alone, and the mix at the spots Plot found. */
-function planWords(level: ViewPurpose, restSqFt: number, kinds: readonly CameraKind[], plan: { disc: CameraKind; spots: number; dome: CameraKind | null; domes: number } | null): string {
+function planWords(level: ViewPurpose, restSqFt: number, kinds: readonly CameraKind[], plan: { disc: CameraKind; spots: number; dome: CameraKind | null; domes: number; gaps: readonly GapSpot[] } | null): string {
   const at = `At ${levelName(level)}`;
   if (restSqFt <= 0) return `${at}, the cameras see the whole area.`;
   const alone = kinds.map((one) => `${plural(Math.max(1, Math.ceil(restSqFt / one.sqFtEach)), one.product)}${one.onJob ? "" : " (not on the job yet)"}`);
-  const domes = plan?.dome && plan.domes > 0 ? `about ${plural(plan.domes, plan.dome.product)} aimed at the gaps${plan.spots > 0 ? " left" : ""}, such as from a building wall` : "";
+  const count = plan ? Math.max(plan.domes, plan.gaps.length) : 0;
+  const where = plan && plan.gaps.length ? gapWords(plan.gaps) : ", such as from a building wall";
+  const domes = plan?.dome && count > 0 ? `about ${plural(count, plan.dome.product)} aimed at the gaps${plan.spots > 0 ? " left" : ""}${where}` : "";
   const mix = plan && plan.spots > 0 ? ` A mix: ${plural(plan.spots, plan.disc.product)} at the spots under "spots"${domes ? `, and ${domes}` : ""}. A hint only: check the spots on the plan.` : domes ? ` The gaps are small: ${domes}.` : "";
   return `${at}, the part no camera sees, about ${sqFt(restSqFt)} sq ft, takes ${alone.join(", or ")}, edge to edge.${mix}`;
 }
+
+/** The overlap hint for an open area at Detect: views that add up to less than twice the area leave spots one camera sees. */
+function overlapWords(timesOver: number, byTwo: number, more: { n: number; kind: CameraKind }[]): string {
+  const now = `The cameras' views add up to about ${timesOver} times the area, and two cameras or more see ${byTwo}% of it.`;
+  if (more.length === 0) return `${now} That is overlap enough for an open site.`;
+  const takes = more.map((one) => `${one.n} more ${one.kind.product}${one.n === 1 ? "" : "s"}${one.kind.onJob ? "" : " (not on the job yet)"}`).join(", or ");
+  return `${now} An open site laid out with overlap, so a blocked camera leaves no blind spot, has views that add up to about ${OVERLAP_TIMES} times the area: that takes about ${takes}. A hint only.`;
+}
+
+/** Said when a gap's dome stands on a new pole and the plan has no traced Wall or named area to put it on. */
+const OUTLINE_WORDS = " To put a dome on a building or lot instead, outline it with plot sheet area add --name.";
 
 export const CAMERA_COVERAGE_COMMANDS: Command[] = [
   {
     name: "camera coverage",
     usage: 'plot camera coverage <job> <sheet> [--area "x,y x,y" | "x,y x,y x,y ..." | "<room or area name>"] [--level detect|observe|recognize|identify] [--model CH63-E [--height 25]]',
-    summary: "How much floor each camera on a scaled plan sees: its maker's field of view, aimed as you set it, out to where its picture still holds the level's pixels (Detect 25, Observe 62, Recognize 125, Identify 250 a meter, IEC 62676-4), stopped at traced Walls. --level picks the level for every camera; with none each keeps its own. --area, two corners or an outline in Viewport inches, or the name of a room, area or Sheet area on the plan, adds the share of that area the cameras see at each level, the spot farthest from any view, how many of each camera kind on the job it takes, a dome and a multisensor from the library when the job has none, and spots for multisensors over the parts nobody sees. With no --level an area is measured at Detect when every camera there is an outdoor model (an open outdoor area), else at Observe. --model, with --height in feet, adds a camera you have not placed yet. A hint only: it writes nothing and never fails a check.",
+    summary: "How much floor each camera on a scaled plan sees: its maker's field of view, aimed as you set it, out to where its picture still holds the level's pixels (Detect 25, Observe 62, Recognize 125, Identify 250 a meter, IEC 62676-4), stopped at traced Walls. --level picks the level for every camera; with none each keeps its own. --area, two corners or an outline in Viewport inches, or the name of a room, area or Sheet area on the plan, adds the share of that area the cameras see at each level, the spot farthest from any view, how many of each camera kind on the job it takes, a dome and a multisensor from the library when the job has none, spots for multisensors on poles over the parts nobody sees, and a spot for each gap's dome (a traced Wall, a named room or area such as a building or lot, else a new pole). At Detect it weighs the overlap: what the views add up to over the area, against the 2.4 times an open site laid out with overlap reaches. With no --level an area is measured at Detect when every camera there is an outdoor model (an open outdoor area), else at Observe. --model, with --height in feet, adds a camera you have not placed yet. A hint only: it writes nothing and never fails a check.",
     run: (ctx, args) =>
       read(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
@@ -99,7 +114,18 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
         const disc = [...kinds].filter((one) => one.sweepDeg >= 300).sort((a, b) => b.sqFtEach - a.sqFtEach)[0] ?? null;
         const dome = [...kinds].filter((one) => one.sweepDeg < 300).sort((a, b) => b.sqFtEach - a.sqFtEach)[0] ?? null;
         const planned = disc && restSqFt > 0 ? planSpots(found.missed, found.sampleSqFt, perFt, disc, dome?.sqFtEach ?? 0) : null;
-        const domes = planned && dome ? Math.ceil(planned.restSqFt / dome.sqFtEach) : 0;
+        // With no multisensor kind the whole rest is the domes' gaps.
+        const left = planned ? planned.left : restSqFt > 0 ? [...found.missed] : [];
+        const domes = dome ? Math.ceil((planned ? planned.restSqFt : restSqFt) / dome.sqFtEach) : 0;
+        const others = namedAreas(sheet).filter((one) => !name || one.name !== name);
+        const gaps = dome && left.length ? gapSpots(left, found.sampleSqFt, perFt, dome, planWalls(sheet), others) : [];
+        // An open area at Detect is weighed for overlap (camera-gaps.ts OVERLAP_TIMES): EDC's park layout adds up to 2.4 times.
+        const viewsSqFt = found.cameras.reduce((sum, one) => sum + one.sqFt, 0);
+        const best = [...kinds].sort((a, b) => b.sqFtEach - a.sqFtEach)[0] ?? null;
+        const overlap = level === "detect" && found.cameras.length > 0 ? overlapOf(viewsSqFt, found.areaSqFt, best) : null;
+        // The cameras it takes to reach the overlap: the biggest kind, or the job's dome kind when it differs.
+        const moreOf = overlap && overlap.more > 0 ? [best, dome].filter((one, i, all): one is CameraKind => one !== null && all.indexOf(one) === i).map((kind) => ({ n: overlapOf(viewsSqFt, found.areaSqFt, kind).more, kind })) : [];
+        const bare = gaps.some((spot) => spot.mount.kind === "pole") && planWalls(sheet).length === 0 && others.length === 0;
         return {
           sheet: number,
           ...(name ? { areaName: name } : {}),
@@ -110,8 +136,10 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
           takes,
           hint,
           mix: kinds.map((one) => ({ camera: one.product, onJob: one.onJob, ...(one.heightFt !== null ? { heightFt: one.heightFt } : {}), reachFt: one.reachFt, seesSqFt: one.sqFtEach, forArea: Math.max(1, Math.ceil(found.areaSqFt / one.sqFtEach)), forRest: restSqFt > 0 ? Math.max(1, Math.ceil(restSqFt / one.sqFtEach)) : 0 })),
-          ...(planned && disc && planned.spots.length ? { spots: planned.spots.map((spot) => ({ camera: disc.product, at: `${spot.at.xIn},${spot.at.yIn}`, seesSqFt: spot.seesSqFt })) } : {}),
-          plan: planWords(level, restSqFt, kinds, planned && disc ? { disc, spots: planned.spots.length, dome, domes } : null),
+          ...(planned && disc && planned.spots.length ? { spots: planned.spots.map((spot) => ({ camera: disc.product, at: `${spot.at.xIn},${spot.at.yIn}`, on: "a pole", seesSqFt: spot.seesSqFt })) } : {}),
+          ...(dome && gaps.length ? { gapSpots: gaps.map((spot) => ({ camera: dome.product, at: `${spot.at.xIn},${spot.at.yIn}`, on: spot.mount.kind === "wall" ? "a wall" : spot.mount.kind === "area" ? spot.mount.name : "a new pole", aimAt: `${spot.aimAt.xIn},${spot.aimAt.yIn}`, seesSqFt: spot.seesSqFt })) } : {}),
+          plan: `${planWords(level, restSqFt, kinds, disc || dome ? { disc: disc ?? dome!, spots: planned?.spots.length ?? 0, dome, domes, gaps } : null)}${bare ? OUTLINE_WORDS : ""}`,
+          ...(overlap ? { overlap: { timesOver: overlap.timesOver, seenByTwoPercent: found.seenByTwoPercent, ...(moreOf.length ? { more: moreOf.map((one) => ({ camera: one.kind.product, count: one.n })) } : {}), hint: overlapWords(overlap.timesOver, found.seenByTwoPercent, moreOf) } } : {}),
           cameras: found.cameras.map(row),
         };
       }),

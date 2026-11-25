@@ -24,7 +24,77 @@ export type CameraOptics =
 type Doc = {
   readonly typicals?: readonly Typical[];
   readonly stencil: { readonly blocks: readonly Block[] };
+  /** A whole job also gives its Devices and Sheets: a camera beside a camera pole Device takes the pole's height. */
+  readonly devices?: readonly Device[];
+  readonly sections?: readonly { readonly sheets: readonly { readonly id: string }[] }[];
 };
+
+/**
+ * Where a camera on a pole sits, inches above grade (blind test 5 job 01, Red Bank Marine Park, round 3 bug 1: six
+ * CH63-E on 25 ft poles printed 8 ft, the wall height Columbia O2's swaps carry, so coverage and each cable's pole
+ * allowance came out about 12 ft short). Red Bank's bid book (bid item 94, Division 16) sets the NEMA box and GFI outlet
+ * 20 ft up its 25 ft poles, the height Plot's pole Block buys (SP-SM25XH, bom-poles.ts), and the camera hangs there;
+ * Plot's pole detail draws a 20 ft pole top (camera-typical.ts) and `camera coverage` sets its library multisensor at
+ * 20 ft. EDC's Hillsdale design draws its light-pole cameras at 10 ft (elevation P1 to P3): a shorter, existing pole,
+ * which a typed Mount Height on the pole or the camera gives (owner's call in docs/research/rule-evidence-audit.md).
+ */
+export const POLE_CAMERA_IN = 240;
+/** Cameras this close to a camera pole Device hang on it (bom-poles.ts ONE_POLE_FT). */
+const ON_POLE_FT = 5;
+/**
+ * Under this, a pole Typical's camera sits at the wall height cameraTypical gives a view that names none (8 ft, about
+ * 7 to 8 ft at the camera's center): Columbia O2 and its pole swaps carry it. EDC draws no pole camera that low (its
+ * lowest, Hillsdale's light poles, 10 ft); a pole preset that names its own height (N12's 14 ft) keeps it.
+ */
+const UNSET_WALL_IN = 108;
+
+/** The camera pole Device this camera hangs on: a cameraPole Block's Device within 5 ft on the same scaled plan. */
+export function cameraPoleOf(document: Doc, device: Device): Device | null {
+  const at = device.placement;
+  if (at.kind !== "placed" || !document.devices || !document.sections) return null;
+  const poles = new Set(document.stencil.blocks.filter((block) => block.figure === "cameraPole").map((block) => block.id));
+  if (poles.size === 0 || poles.has(device.blockId)) return null;
+  const sheet = document.sections.flatMap((section) => section.sheets).find((one) => one.id === at.sheetId) as Sheet | undefined;
+  const scale = sheet?.viewport ? sheetPlanScale(sheet) : null;
+  if (!scale) return null;
+  const perFt = scale * 12;
+  let best: Device | null = null;
+  let bestFt = ON_POLE_FT;
+  for (const pole of document.devices) {
+    const there = pole.placement;
+    if (!poles.has(pole.blockId) || there.kind !== "placed" || there.sheetId !== at.sheetId) continue;
+    const ft = Math.hypot(there.xIn - at.xIn, there.yIn - at.yIn) / perFt;
+    if (ft <= bestFt) [best, bestFt] = [pole, ft];
+  }
+  return best;
+}
+
+/** True when the Typical's pole view dimensions the camera's height: the height is its rule (an LPR's 8 to 10 ft). */
+function heightIsRule(typical: Typical | null): boolean {
+  const context = typical?.wiring?.context as { readonly views?: readonly { readonly mount?: string; readonly heightDim?: boolean }[] } | undefined;
+  return context?.views?.some((view) => view.heightDim === true) === true;
+}
+
+/** True when the Typical draws its camera on a pole (pole-rise.ts isPoleTypical, kept here to spare a cycle). */
+function onPoleView(typical: Typical | null): boolean {
+  const context = typical?.wiring?.context as { readonly views?: readonly { readonly mount?: string }[] } | undefined;
+  return context?.views?.some((view) => view.mount === "pole") === true;
+}
+
+/**
+ * A pole camera's height in meters when the pole sets it, else null (the drawing's stands): a typed Mount Height on its
+ * pole Device, else 20 ft on a camera pole Device, else 20 ft for a pole Typical that names no height of its own.
+ */
+function poleHeightM(document: Doc, device: Device, typical: Typical | null, drawnM: number | null): number | null {
+  if (heightIsRule(typical)) return null;
+  const pole = cameraPoleOf(document, device);
+  if (pole) {
+    const typedIn = parseHeightIn(deviceField(pole, "mountHeight"));
+    return (typedIn !== null && typedIn > 0 ? typedIn : POLE_CAMERA_IN) * 0.0254;
+  }
+  const unset = drawnM === null || drawnM / 0.0254 < UNSET_WALL_IN;
+  return onPoleView(typical) && unset ? POLE_CAMERA_IN * 0.0254 : null;
+}
 
 /** The Typical a Device follows: the one set on it, else its Block's default. */
 export function deviceTypical(document: Doc, device: Device): Typical | null {
@@ -86,17 +156,18 @@ export function cameraOptics(document: Doc, device: Device): CameraOptics {
   // A Model typed on the Device that Plot has a lens for is the camera bought (bom.ts boughtModel), so it is the cone
   // too: Luxfer's QNV-C8083R typed on a C drew nothing (job 47 gap 5).
   const typed = deviceField(device, "model").trim();
+  const onPole = poleHeightM(document, device, typical, camera?.heightM ?? null);
   const onCamera = camera !== null || document.stencil.blocks.find((item) => item.id === device.blockId)?.categoryId === "cameras";
   const typedLens = typed && onCamera ? lensForModel(typed) : null;
   if (typedLens) {
     const typedIn = parseHeightIn(deviceField(device, "mountHeight"));
-    return { kind: "lens", product: typed, lens: typedLens, heightM: typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : camera?.heightM ?? null };
+    return { kind: "lens", product: typed, lens: typedLens, heightM: typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : onPole ?? camera?.heightM ?? null };
   }
   if (!camera) return { kind: "none" };
   const lens = lensForProduct(camera.product);
   // A Mount Height he types wins over the drawing's (UI audit 20), so Reach and the cone use the height the cell prints.
   const typedIn = parseHeightIn(deviceField(device, "mountHeight"));
-  const heightM = typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : camera.heightM;
+  const heightM = typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : onPole ?? camera.heightM;
   return lens ? { kind: "lens", product: camera.product, lens, heightM } : { kind: "noLens", product: camera.product };
 }
 
