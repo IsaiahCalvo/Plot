@@ -1044,19 +1044,27 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     // closet, on the same 18/4 as their RS-485: EDC buys one Altronix AL600ULACMCB and a 12 V 6 Ah battery a closet
     // (South River ES calculator, blind test set 5 job 02: 4 for 4 closets; East Rockaway, blind test set 3 job 02: 4,
     // none in the closet whose one hub the AC12 powers; Avon, hub job 05: 1). Norwood (hub job 113) bought AL175UL
-    // instead: an owner's call in docs/research/rule-evidence-audit.md. A hub with no closet keeps the AL175ULX rule.
+    // instead: an owner's call in docs/research/rule-evidence-audit.md. A hub with no closet, or the only one past the first
+    // in its closet, keeps the AL175ULX rule.
     const closetHubs = new Map<string, Device[]>();
     for (const group of groups.values()) {
       if (group.length < 2) continue;
       const rest = [...group].sort((a, b) => (busOrder.get(a.id) ?? 99) - (busOrder.get(b.id) ?? 99)).slice(1);
       const rooms = new Map<string, Device[]>();
+      // A closet supply serves two or more hubs past the first; a lone one keeps its AL175ULX where it hangs (hub job 115
+      // gap 4, bughunt-8: a second ENGAGE hub on an AC42's bus takes the AL175ULX).
+      const inCloset = new Map<string, Device[]>();
       for (const device of rest) {
         const closet = engageHubCloset(host, device);
-        if (closet) closetHubs.set(closet, [...(closetHubs.get(closet) ?? []), device]);
+        if (closet) inCloset.set(closet, [...(inCloset.get(closet) ?? []), device]);
+      }
+      const sharesCloset = (device: Device): boolean => { const closet = engageHubCloset(host, device); return !!closet && (inCloset.get(closet)?.length ?? 0) >= 2; };
+      for (const device of rest) {
+        if (sharesCloset(device)) closetHubs.set(engageHubCloset(host, device)!, [...(closetHubs.get(engageHubCloset(host, device)!) ?? []), device]);
         else rooms.set(hubRoom(device), [...(rooms.get(hubRoom(device)) ?? []), device]);
       }
       for (const room of rooms.values()) qty += Math.ceil(room.reduce((sum, device) => sum + drawOf(device), 0) / 1000 / 1.75);
-      if (rooms.size) users.push(...group.filter((device) => !engageHubCloset(host, device)));
+      if (rooms.size) users.push(...group.filter((device) => !sharesCloset(device)));
     }
     if (closetHubs.size) {
       const fed = [...closetHubs.values()].flat();

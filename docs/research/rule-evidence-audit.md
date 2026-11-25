@@ -1213,3 +1213,5 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | EDC's patch panel and cable manager in the owner's existing rack with five or more drops | Watchung Hills and St Leos (existing rack: EDC buys none); Brigantine's MS closet still buys PP-1 and HCM-1 for six drops | Unchanged: only the rack's name and the owner's gear words follow the existing-closet rule; the panel stays EDC's until a job shows which |
 | Item 3, MS Zone 3's blank To | The PDF prints "Zone 3 Gym Auditorium and Multi-Purpose Speakers" wrapped on two lines; `pdftotext -layout` puts the two lines above and below the row | Not a bug; a test pins the cell |
+
+- Hub closet supply (merge of fixes 70, Nov 25): the closet AL600ULACMCB serves two or more ENGAGE hubs past the first in one closet; a lone extra hub keeps the AL175ULX beside it, as bughunt-8 (hub job 115 gap 4) pins. South River and East Rockaway each have several hubs a closet, so both still take the closet supply. Avon (hub job 05: 1 AL600) is the owner's call.

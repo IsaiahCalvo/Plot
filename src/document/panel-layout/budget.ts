@@ -204,9 +204,12 @@ export function hubSupplyRows(build: PanelBuild): BudgetRow[] {
   if (build.family !== "verkada") return [];
   const past = build.landings.filter((l) => (l.pimBus ?? 1) > 1 && !l.localPower && l.board?.product.maker === "Verkada" && l.door.wiring && isGatewaySpec(l.door.wiring) && !hubChainsPower(l.door.wiring) && /ACCX-HUB-/i.test(`${gatewayPartOf(l.door.wiring)?.productId ?? ""} ${gatewayPartOf(l.door.wiring)?.keyText ?? ""}`));
   const rooms = new Map<string, Landing[]>();
+  const isEngage = (landing: Landing): boolean => /ACCX-HUB-GWE/i.test(`${gatewayPartOf(landing.door.wiring)?.productId ?? ""}`) && landing.door.lead.placement.kind === "placed" && build.panel.room.trim() !== "";
+  // As the BOM: the closet supply serves two or more; a lone hub past the first keeps its AL175ULX.
+  const engageCount = past.filter(isEngage).length;
   for (const landing of past) {
     const lead = landing.door.lead;
-    const engage = /ACCX-HUB-GWE/i.test(`${gatewayPartOf(landing.door.wiring)?.productId ?? ""}`) && lead.placement.kind === "placed" && build.panel.room.trim() !== "";
+    const engage = isEngage(landing) && engageCount >= 2;
     const room = engage ? "closet" : deviceField(lead, "location").trim().toLowerCase() || (lead.placement.kind === "placed" ? `${lead.placement.sheetId} ${Math.round(lead.placement.xIn)},${Math.round(lead.placement.yIn)}` : lead.id);
     rooms.set(room, [...(rooms.get(room) ?? []), landing]);
   }
