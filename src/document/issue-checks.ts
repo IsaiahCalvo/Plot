@@ -19,7 +19,7 @@ import { unnamedNvr, unnamedNvrText } from "./wall-fields/gear.ts";
 import { recorderShortfall, recorderShortfallText } from "./recorder-storage.ts";
 import { wallClosetKeysOnSheet, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
-import { estimateOverText, EXTENDED_REACH_MAX_RUN_FT, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
+import { estimateOverText, EXTENDED_REACH_MAX_RUN_FT, estimatesOver, reachWords, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
 import { roomOf, type SetScheduleHost } from "./set-schedules/table.ts";
 import { deviceSystem, isHeadEnd } from "./closet-homes.ts";
 import { indoorOutside, indoorOutsideText, type IndoorOutside } from "./indoor-outdoor.ts";
@@ -755,6 +755,7 @@ export function setWarningText(warning: SetWarning): string {
       return systemFindingText(warning.finding);
     case "runTooLong":
       if (warning.over.farther) return `${runOverText(warning.over, true)} Give it extended-reach outdoor CAT 6 (${warning.over.farther}), which goes ${EXTENDED_REACH_MAX_RUN_FT} ft with no pole switch: select ${warning.over.tag} and set its cable to ${warning.over.farther}. Or move the closet end, or feed the pole with fiber to a NetWay pole switch.`;
+      if (warning.over.ethernet && warning.over.reach) return `${runOverText(warning.over, true)} Move the closet end, or ${reachWords(warning.over.reach)}: select ${warning.over.tag} and set its cable to ${warning.over.reach}. Or put a PoE extender midway: select ${warning.over.tag} and set Extender (under Typical and cable) to PoE extender midway; the BOM buys a TRENDnet TPE-P521ES.`;
       return `${runOverText(warning.over, true)} ${warning.over.ethernet ? `Move the closet end, or put a PoE extender midway: select ${warning.over.tag} and set Extender (under Typical and cable) to PoE extender midway; the BOM buys a TRENDnet TPE-P521ES.` : "Move the closet end or pick a cable that goes farther."}`;
     case "estimateTooLong":
       return estimateOverText(warning.over);

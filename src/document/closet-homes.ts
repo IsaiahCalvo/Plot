@@ -193,10 +193,16 @@ function siteShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen: R
   if (tagged.length === 0) return null;
   const byPanel = panelCloset(host, plan, device, seen);
   if (byPanel) return { closet: byPanel, reason: "nearest" };
+  // A Device a plan area puts in a Building runs to that Building's own closet first, never over the backbone to a
+  // nearer one in the next building (blind test 4 job 03: three Plastics Building cameras went to Building 8's and
+  // the Main Building's closets; EDC's scope reads "Each camera is hardwired to a switch within the same building").
+  const own = (device as Partial<Pick<Device, "building">>).building?.trim() ?? "";
+  const mine = own ? tagged.filter((item) => sameBuilding(item.closet.building, own)) : [];
+  const pool = mine.length ? mine : tagged;
   const cx = placed.xIn + placed.widthIn / 2;
   const cy = placed.yIn + placed.heightIn / 2;
   const far = (item: Shown) => Math.hypot(item.at.xIn - cx, item.at.yIn - cy);
-  return { closet: [...tagged].sort((a, b) => far(a) - far(b))[0]!.closet, reason: "nearest" };
+  return { closet: [...pool].sort((a, b) => far(a) - far(b))[0]!.closet, reason: "nearest" };
 }
 
 const squash = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, "");

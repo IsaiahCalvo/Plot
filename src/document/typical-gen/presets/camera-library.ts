@@ -263,6 +263,12 @@ export const EDC_Q5 = swapDevices(RC_Q2, "Q5", "Verkada CB62-E Bullet – Exteri
 // The CB62-TE telephoto bullet on the wall, as Q5 (Perth Amboy Marina, hub job 79).
 export const EDC_Q7 = swapDevices(RC_Q2, "Q7", "Verkada CB62-TE Telephoto Bullet – Exterior Wall", { CAM: "CB62-TE" });
 export const EDC_Q6 = swapDevices(RC_Q2, "Q6", "Verkada CB52-E Bullet – Exterior Wall", { CAM: "CB52-E" });
+/**
+ * Q18: the CB63-TE telephoto bullet on the wall, as Q7 hangs the CB62-TE. Verkada names the CB63-TE in the CB62-TE's
+ * place (end-of-sale notice "CB62", final orders August 5, 2026), and EDC's Kuhl Corporation design puts one on the
+ * Main Building, aimed down the drive for plates (blind test 4 job 03, design PDF C-1-01).
+ */
+export const EDC_Q18 = swapDevices(RC_Q2, "Q18", "Verkada CB63-TE Telephoto Bullet – Exterior Wall", { CAM: "CB63-TE" });
 export const EDC_R12 = onP3Wall(swapDevices(RC_P3, "R12", "Verkada CH52-E Multisensor – Exterior Large Arm", { CAM: "CH52-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-XLARM-1" }), ["MK2", "MK1", "CAM"], [
   { items: [83, 84], by: [0.044, -0.162] },
   { items: [81, 82], by: [0.1575, -0.2] },
@@ -308,4 +314,4 @@ export const EDC_P14 = recam(EDC_P13, "P14", "i-PRO S4556LA 360 Fisheye with AI 
 // KAL-606, Marine Park (hub job 166 gap 4): the CD63-E on the ARM-1 with the ACC-MNT-8 cap, as N24 hangs the CD52-E.
 export const EDC_N39: TypicalSpec = { ...swapDevices(EDC_N24, "N39", "Verkada CD63-E Outdoor Dome – Wall Arm, ACC-MNT-8 Cap", { CAM: "CD63-E" }), sceneSwap: EDC_N24.sceneSwap! };
 
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_P7, EDC_P10, EDC_P11, EDC_P12, EDC_N40, EDC_N41, EDC_N42, EDC_N39, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_P13, EDC_P14, EDC_N43, EDC_N44, EDC_Q15, EDC_R27];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_P7, EDC_P10, EDC_P11, EDC_P12, EDC_N40, EDC_N41, EDC_N42, EDC_N39, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_P13, EDC_P14, EDC_N43, EDC_N44, EDC_Q15, EDC_R27, EDC_Q18];

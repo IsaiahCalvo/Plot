@@ -44,18 +44,26 @@ export function findDeviceRef(document: PlotDocument, ref: string): Device {
   if (named.length === 1) return named[0]!;
   const sheets = allSheets(document);
   const sheetOf = (device: Device): Sheet | undefined => (device.placement.kind === "placed" ? sheets.find((sheet) => sheet.id === (device.placement as { sheetId: string }).sheetId) : undefined);
+  // A plan area names a Building on the Device itself (floor-areas.ts), so four buildings on one site plan each hold
+  // their own C-1-01: name them by that Building, never by the one Sheet they share (blind test 4 job 03 bug B).
+  const buildingOf = (device: Device): string => device.building?.trim() || sheetOf(device)?.building?.trim() || "";
   // Each building numbers from 01 (job 150 gap 3), so two buildings can both hold C-1-01: never pick one at
   // random. Name it with its building or its Sheet: "Broad St/C-1-01" or "B02/C-1-01".
   if (named.length > 1) {
-    const where = named.map((device) => `${sheetOf(device)?.building?.trim() || drawingNumber(sheetOf(device)?.id ?? "") || "Unplaced"}/${device.name}`);
+    const label = (device: Device): string => buildingOf(device) || drawingNumber(sheetOf(device)?.id ?? "") || "Unplaced";
+    const labels = named.map(label);
+    // Two of one tag in one building and on one Sheet: only the Device's id tells them apart.
+    const where = named.map((device, at) => (labels.filter((one) => norm(one) === norm(labels[at]!)).length > 1 ? device.id : `${labels[at]}/${device.name}`));
     throw new AgentRefError(`${named[0]!.name} is in more than one building. Name the one you mean: ${where.join(", ")}.`);
   }
   const cut = ref.lastIndexOf("/");
   if (cut > 0) {
     const place = norm(ref.slice(0, cut));
     const tag = norm(ref.slice(cut + 1));
-    const hits = document.devices.filter((device) => {
-      if (norm(device.name) !== tag) return false;
+    const tagged = document.devices.filter((device) => norm(device.name) === tag);
+    const inBuilding = tagged.filter((device) => norm(buildingOf(device)) === place);
+    if (inBuilding.length === 1) return inBuilding[0]!;
+    const hits = tagged.filter((device) => {
       const sheet = sheetOf(device);
       return !!sheet && (norm(sheet.building ?? "") === place || norm(drawingNumber(sheet.id)) === place || norm(sheet.id) === place);
     });

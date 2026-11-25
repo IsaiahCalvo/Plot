@@ -186,9 +186,13 @@ const ON_DEMAND_CABLES: readonly Seed[] = [
   // A Verkada PIM hub's RS-485 data pair, apart from its 12 VDC pair (E2): EDC's New Hanover design (blind test set 4
   // job 01, p.1 and p.2 "CABLE STANDARD (PIM <-> AC12)": "DATA: 18/2 shielded RS-485 - linear bus"). No part named.
   ["L7", "18AWG – 1P, Shielded", "Wireless Lock Hub Data (RS-485)", "", ""],
+  // A long run inside a building (Kuhl Corporation, blind test 4 job 03): EDC's scope runs eight standard CAT 6 cameras and
+  // "one new GameChanger extended-distance run" free-air to the far wall. Paige 258310333, GameChanger riser (CMR), 22 AWG
+  // solid, 4 pair: 2.5 Gbps and 100 W PoE to 656 ft (200 m), 10 Mbps to 850 ft (Paige data sheet).
+  ["A9", "22AWG – 4P", "Ethernet, Data (CAT 6), Extended Reach", "Paige", "258310333", "Riser, Indoor"],
 ];
 
-/** The codes a job takes only when it uses them (A8), as Cable Types. */
+/** The codes a job takes only when it uses them (A8, A9), as Cable Types. */
 export function onDemandCableTypes(): CableType[] {
   return seeded(ON_DEMAND_CABLES);
 }
