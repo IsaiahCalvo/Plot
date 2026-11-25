@@ -109,6 +109,16 @@ function offsetGeom(shape: Shape, through: Point, distanceIn: number | null): Sh
   throw new Error("Offset works on a Line, a Wall, a Polyline, a Rectangle, a Circle, or an Arc");
 }
 
+/** The copy Offset would make through `through`, for the preview while he picks the side (D#9). Null where it can't. */
+export function offsetPreview(shape: Shape, through: Point, distanceIn: number | null): Shape | null {
+  if (!canOffset(shape)) return null;
+  try {
+    return { ...shape, geom: offsetGeom(shape, through, distanceIn) } as Shape;
+  } catch {
+    return null;
+  }
+}
+
 export function offsetShapeOn(sheet: Sheet, input: { shapeId: string; through: Point; distanceIn?: number | null }): { sheet: Sheet; made: Shape } {
   const shape = sheet.shapes.find((item) => item.id === input.shapeId);
   if (!shape) throw new Error("That Annotation is not on this Page");

@@ -34,6 +34,16 @@ import type { PickItem } from "../document/select.ts";
 
 const DRAG_PX = 5;
 const OFFSET_ASK = "Click a Line, Wall, Polyline, Rectangle, Circle or Arc";
+/** What a refused Offset pick is called, so the note names it (D#9: an Arrow click did nothing, silently). */
+const OFFSET_REFUSED: Readonly<Record<string, string>> = {
+  arrow: "an Arrow", text: "a Text box", callout: "a Callout", cloud: "a Cloud", dimension: "a Dimension", polygon: "a Polygon",
+  pen: "Pen ink", freehand: "Freehand ink", spline: "a Spline", zone: "a Location", divider: "a Location divider", pathway: "a Pathway",
+};
+
+/** Not a "Click ..." line: those are the command bar's own, and stay off the toast. */
+export function offsetRefusal(kind: string): string {
+  return `Offset can't copy ${OFFSET_REFUSED[kind] ?? "that Annotation"}. Pick a Line, Wall, Polyline, Rectangle, Circle or Arc`;
+}
 const TWO_POINT: readonly EditTool[] = ["move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar"];
 const WORD: Partial<Record<EditTool, string>> = {
   move: "Moved", copy: "Copied", stretch: "Stretched", rotate: "Rotated", scale: "Scaled", mirror: "Mirrored", array: "Array made", polar: "Polar array made",
@@ -403,7 +413,7 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
   }
   if (tool === "offset") {
     if (!canOffset(shape)) {
-      say(OFFSET_ASK);
+      say(offsetRefusal(shape.geom.kind));
       return;
     }
     s.shapes = [shape.id];
@@ -559,6 +569,12 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       }
       const crossing = raw.xIn < press.at.xIn;
       paintEditOverlay(editOverlay(input.desk, input.sheet), "", `<rect class="edit-marquee ${crossing ? "is-crossing" : ""}" stroke-width="${px(1, z)}" ${crossing ? `stroke-dasharray="${px(3, z)} ${px(3, z)}"` : ""} x="${box.x * PX_PER_IN}" y="${box.y * PX_PER_IN}" width="${box.w * PX_PER_IN}" height="${box.h * PX_PER_IN}" />`, z);
+      return;
+    }
+    // Offset's side: a ghost of the copy follows the pointer (D#9), as AutoCAD's does.
+    if (s.tool === "offset" && s.shapes.length === 1) {
+      s.cursor = raw;
+      paintPreview();
       return;
     }
     // Before the base point too, so resting on a snap point acquires it for tracking.
