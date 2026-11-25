@@ -53,6 +53,7 @@ import { readMarkupPages } from "./markups.ts";
 import { readVerkadaCsv, verkadaRows } from "./verkada-csv.ts";
 import { accessDoors } from "../document/set-schedules/access.ts";
 import { applySteps, openJob } from "./session.ts";
+import { doorLandings, keepLandingsActions } from "./keep-landings.ts";
 import type { Step } from "./session.ts";
 import { dropUnusedNewTypicalsStep, newClockTypicalStep, newSignTypicalStep, newStrobeTypicalStep } from "./commands-strobe-typicals.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
@@ -551,12 +552,7 @@ function keepDoorsStep(before: () => ReadonlyMap<string, { readonly tag: string;
   return (next) => {
     const added = next.devices.filter((device) => !had().has(device.id));
     if (!added.some((device) => isPanelDevice(next.stencil, device))) return [];
-    const now = doorLandings(next);
-    return [...before()].flatMap(([door, was]) => {
-      const after = now.get(door);
-      if (!after || after.tag === was.tag || !next.devices.some((device) => device.id === was.leadId)) return [];
-      return [{ type: "editScheduleField", deviceId: was.leadId, field: "panel", value: was.tag } as PlotAction];
-    });
+    return keepLandingsActions(before(), next);
   };
 }
 
@@ -616,11 +612,6 @@ function subpanelStep(which: (doc: PlotDocument) => ReadonlySet<string>, typed: 
 const listWords = (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
 const boardFamilyOf = (family: string): string => (family === "ipro" ? "mercury" : family);
-
-/** Each door's panel tag and the Device its Panel field sits on, by the door's name (panels Plot builds). */
-function doorLandings(doc: PlotDocument): Map<string, { tag: string; leadId: string }> {
-  return new Map(panelJob(doc).builds.flatMap((build) => build.landings.map((landing) => [landing.door.name, { tag: build.panel.tag, leadId: landing.door.lead.id }] as const)));
-}
 
 /** Each door's panel by the door's name, built panels and Existing ones alike. */
 function doorPanels(doc: PlotDocument): Map<string, string> {

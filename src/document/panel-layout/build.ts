@@ -99,6 +99,8 @@ export interface Landing {
    * beside this gateway; else it hangs beside a gateway before it on the bus.
    */
   readonly localPower?: { readonly tag: string; readonly here: boolean };
+  /** A Verkada hub past the first on the hub supply in its panel's closet (gateway-supply.ts withHubClosetSupply). */
+  readonly closetHubSupply?: true;
 }
 
 /** Where a landing sits on its board: "Door 2", "AUX" for an M4 gateway on an AC41, "AUX IN1" for a monitor point on a Verkada controller. */

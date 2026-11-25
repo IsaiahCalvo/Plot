@@ -21,7 +21,8 @@ import { deviceTypical } from "./view-cone-resolve.ts";
  * with the locks near it, up to the gateway's lock count and inside its reach, and each group gets one gateway at its
  * middle. The numbers are the makers':
  *
- * - PIM400-485, AD-400 locks: 16 locks, 200 ft through normal walls (Schlage data sheet 104447).
+ * - PIM400-485, AD-400 locks: 16 locks, 200 ft through normal walls (Schlage data sheet 104447), planned at 150 ft
+ *   as EDC plans it (GatewayProduct.planFt).
  * - ENGAGE GWE, LE and NDE locks: 5 locks, about 30 ft (Schlage data sheet 110842).
  * - Verkada WH32, AL54 locks: 16 locks, 150 ft (Verkada AL54 End-to-End Setup Guide).
  *
@@ -141,7 +142,7 @@ function spotFor(members: readonly Spot[], seed: { x: number; y: number }, reach
  * each other, not two stragglers from opposite ends of the floor: blind test set 5 job 02 grouped room 209's lock with
  * room 211's, and their middle sat over the roof (gap 2).
  */
-function groups(spots: Spot[], reachIn: number, most: number, inside: (at: { x: number; y: number }) => boolean): { center: { x: number; y: number }; members: Spot[] }[] {
+function groups(spots: Spot[], reachIn: number, most: number, inside: (at: { x: number; y: number }) => boolean, planIn = reachIn): { center: { x: number; y: number }; members: Spot[] }[] {
   const out: { center: { x: number; y: number }; members: Spot[] }[] = [];
   const order = new Map(spots.map((spot, at) => [spot, at] as const));
   let left = [...spots];
@@ -159,10 +160,20 @@ function groups(spots: Spot[], reachIn: number, most: number, inside: (at: { x: 
         seedSum = outer;
       }
     }
-    const center = spotFor(best, seed, reachIn);
-    // A spot off the doors stays inside the floor: never over a roof or a courtyard past the building's edge.
-    const door = nearDoors(best);
-    out.push({ center: inside(center) ? center : { x: door.x, y: door.y }, members: best });
+    // No lock past the planning distance of its hub (GatewayProduct.planFt): the farthest one waits for a later group.
+    const placeIn = (members: Spot[]) => {
+      const spot = spotFor(members, members.includes(seed) ? seed : nearDoors(members), reachIn);
+      const door = nearDoors(members);
+      // A spot off the doors stays inside the floor: never over a roof or a courtyard past the building's edge.
+      return inside(spot) ? spot : { x: door.x, y: door.y };
+    };
+    let center = placeIn(best);
+    while (best.length > 1 && far(best, center) > planIn + 1e-6) {
+      const out1 = best.reduce((worst, m) => (Math.hypot(m.x - center.x, m.y - center.y) > Math.hypot(worst.x - center.x, worst.y - center.y) ? m : worst), best[0]!);
+      best = best.filter((m) => m !== out1);
+      center = placeIn(best);
+    }
+    out.push({ center, members: best });
     left = left.filter((s) => !best.includes(s));
   }
   const first = (group: { members: Spot[] }) => Math.min(...group.members.map((m) => order.get(m) ?? 0));
@@ -252,12 +263,15 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
         notes.push(`The panels are Verkada, so Plot places Verkada's own hub, the ${product.name} (${product.type}), not your ${passed}. To keep ${passed}, set it on the new hubs: plot device set <job> <hub tags> --typical ${passed}.`);
       }
       const most = opts.most && opts.most > 0 ? Math.min(opts.most, product.locks!) : product.locks!;
-      const list = groups(spots, product.reachFt! * perFt, most, inside);
+      const planIn = (product.planFt ?? product.reachFt!) * perFt;
+      const list = groups(spots, product.reachFt! * perFt, most, inside, planIn);
       // A PIM whose closet reaches all its locks hangs in that closet beside the panel, on a short local link with no
       // cable run: EDC's Murrayville PIM-2 sits "in the IDF next to the AC12" (SOW Rev B 4.2: "short local interconnect
       // only (no counted cable run)"). A short-reach ENGAGE gateway stays by its doors (East Rockaway scope). One hub a
       // closet: EDC hangs the rest in the corridor ceiling by their locks (South River ES design p.1 and p.2; blind test
       // set 5 job 02, gap 2: Plot stacked nine PIMs in two closets, locks up to 150 ft away through classroom walls).
+      // The closet keeps the maker's full reach: Murrayville's PIM-2 sits in the IDF beside the AC12 (New Hanover SOW Rev B),
+      // where 150 ft would send its lock's hub out to the door (an owner's call, rule-evidence-audit.md fixes 73).
       const closets = line.line === "ad" ? closetPicks(doc, sheet, list.map((group) => (group.members.some((m) => inSeparateStructure(m.device)) ? [] : group.members)), product.reachFt! * perFt) : [];
       for (const [index, group] of list.entries()) {
         const closet = closets[index] ?? null;

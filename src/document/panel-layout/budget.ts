@@ -6,6 +6,7 @@ import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
 import { gatewayPartOf, gatewayProductOf, hasGateway, hubChainsPower, isGatewaySpec } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
+import { HUB_CLOSET_PART, hubClosetSupplyName } from "./gateway-supply.ts";
 import { auxPartsOf, lockSupplyAuxPartsOf } from "./rex-power.ts";
 
 export { ESTIMATE_MA };
@@ -195,28 +196,24 @@ export function powerBudget(build: PanelBuild): BudgetRow[] {
 }
 
 /**
- * The Verkada hubs past the first on a bus, on the supplies the BOM buys for them (set-schedules/bom.ts): an ENGAGE
- * hub out on the plan on its closet's AL600ULACMCB, any other Verkada hub on an AL175ULX where it hangs. The board's
- * row feeds only the first hub, so without these H01 read "1 hub, 250 mA" for an AC12 with four (blind test set 5
- * job 02, gap 5).
+ * The Verkada hubs past the first on a bus, on the supplies the BOM buys for them (set-schedules/bom.ts): two or more
+ * on the hub supply in the panel's closet (gateway-supply.ts withHubClosetSupply), a lone one on an AL175ULX where it
+ * hangs. The board's row feeds only the first hub, so without these H01 read "1 hub, 250 mA" for an AC12 with four
+ * (blind test set 5 job 02, gap 5).
  */
 export function hubSupplyRows(build: PanelBuild): BudgetRow[] {
   if (build.family !== "verkada") return [];
   const past = build.landings.filter((l) => (l.pimBus ?? 1) > 1 && !l.localPower && l.board?.product.maker === "Verkada" && l.door.wiring && isGatewaySpec(l.door.wiring) && !hubChainsPower(l.door.wiring) && /ACCX-HUB-/i.test(`${gatewayPartOf(l.door.wiring)?.productId ?? ""} ${gatewayPartOf(l.door.wiring)?.keyText ?? ""}`));
   const rooms = new Map<string, Landing[]>();
-  const isEngage = (landing: Landing): boolean => /ACCX-HUB-GWE/i.test(`${gatewayPartOf(landing.door.wiring)?.productId ?? ""}`) && landing.door.lead.placement.kind === "placed" && build.panel.room.trim() !== "";
-  // As the BOM: the closet supply serves two or more; a lone hub past the first keeps its AL175ULX.
-  const engageCount = past.filter(isEngage).length;
   for (const landing of past) {
     const lead = landing.door.lead;
-    const engage = isEngage(landing) && engageCount >= 2;
-    const room = engage ? "closet" : deviceField(lead, "location").trim().toLowerCase() || (lead.placement.kind === "placed" ? `${lead.placement.sheetId} ${Math.round(lead.placement.xIn)},${Math.round(lead.placement.yIn)}` : lead.id);
+    const room = landing.closetHubSupply ? "closet" : deviceField(lead, "location").trim().toLowerCase() || (lead.placement.kind === "placed" ? `${lead.placement.sheetId} ${Math.round(lead.placement.xIn)},${Math.round(lead.placement.yIn)}` : lead.id);
     rooms.set(room, [...(rooms.get(room) ?? []), landing]);
   }
   return [...rooms].map(([room, list]) => {
     const loads = list.flatMap((l) => doorLoads({ ...l, pimBus: 1 }).filter((load) => !onLockSupply(load)));
     const closet = room === "closet";
-    return { supply: closet ? `Hub Supply in ${build.panel.room.trim()}` : `Supply at ${list[0]!.door.name}`, product: closet ? "Altronix AL600ULACMCB" : "Altronix AL175ULX", loads, totalMa: sum(loads), capacityMa: closet ? 6000 : 1750 };
+    return { supply: closet ? hubClosetSupplyName(build.panel.room.trim()) : `Supply at ${list[0]!.door.name}`, product: closet ? `Altronix ${HUB_CLOSET_PART}` : "Altronix AL175ULX", loads, totalMa: sum(loads), capacityMa: closet ? 6000 : 1750 };
   });
 }
 

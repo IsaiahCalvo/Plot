@@ -41,7 +41,7 @@ import { poleAllowanceFt, withPoleWords } from "../pole-rise.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
-import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
+import { panelJob, type Landing, type PanelBuild, type PanelHost } from "../panel-layout/index.ts";
 import { exitReaderCableCodes } from "../exit-readers.ts";
 import { intercomSupplyTerminals, panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
@@ -59,7 +59,7 @@ import { PATHWAY_WORD, planScaleOf, type Pathway } from "../pathways.ts";
 import { isFiberType } from "./fiber-backbone.ts";
 import { loopLinks, loopRunNumbers, type LoopLink } from "./paging-loop.ts";
 import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
-import { gatewaySupplyName } from "../panel-layout/gateway-supply.ts";
+import { gatewaySupplyName, hubClosetSupplyName } from "../panel-layout/gateway-supply.ts";
 import { BOOSTER_COAX, donorRuns, oneTrunkRun } from "./coax-rows.ts";
 import { typicalCode } from "../typicals.ts";
 import { numberedFor } from "../links/pim-number.ts";
@@ -451,13 +451,27 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   const closet = location ? `${panel.name}, ${location}` : panel.name;
   const drawn = drawnHomeToPanel(host, device, run, panel);
   if (drawn) return { closet, ...drawn };
-  if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
+  // A hub that hangs in its controller's closet runs a few feet to it there, not "to the controller at the door"
+  // (blind test set 5 job 02 round 2: GW-1-01 beside ACP-1-01 in IDF 1).
+  const pathway = !panelOffCloset(host, panel) && inPanelCloset(host, device, panel) ? IN_THE_PANEL_CLOSET : TO_THE_DOOR_PANEL;
+  if (!scale) return { closet, length: "", feet: null, pathway };
   // The real spots (a Device's placement is always its real spot, wherever its symbol sits), squared to the building.
   const a = device.placement;
   const b = panel.placement;
   if (a.kind !== "placed" || b.kind !== "placed") return null;
   const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
-  return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
+  return { closet, length: `${feet} ft`, feet, pathway };
+}
+
+/** The Pathway of a hub's cable to the controller in the same closet. */
+const IN_THE_PANEL_CLOSET = "Estimate: in the closet with the controller";
+
+/** A Device whose Location names its panel's closet (its name or room), as `gateway place` writes it for a closet hub. */
+function inPanelCloset(host: SetScheduleHost, device: Device, panel: Device): boolean {
+  const closet = panelClosetOf(host, panel) ?? homeClosetOf(host, panel);
+  const location = deviceField(device, "location").trim().toLowerCase();
+  if (!closet || !location) return false;
+  return [closet.name, closet.room].some((words) => { const key = (words ?? "").trim().toLowerCase(); return key !== "" && (location === key || location.startsWith(`${key} `) || location.startsWith(`${key},`)); });
 }
 
 /**
@@ -502,7 +516,7 @@ function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Wh
   // A typed length answers the TBD a verify-in-field closet owes: Issue said "4 cables print TBD" beside 200 ft (Beaufort, hub job 111 gap 8).
   const { tbd: _owed, ...known } = where;
   void _owed;
-  return { ...known, ...flag, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL ? where.pathway : TYPED_LENGTH };
+  return { ...known, ...flag, length: `${typed} ft`, feet: typed, pathway: where.pathway === "Drawn route" || where.pathway === AT_THE_DOOR || where.pathway === TO_THE_DOOR_PANEL || where.pathway === IN_THE_PANEL_CLOSET ? where.pathway : TYPED_LENGTH };
 }
 
 /**
@@ -987,9 +1001,16 @@ function powerOnlyCodes(host: SetScheduleHost, device: Device): Set<string> {
 export function ownSupplyCodes(host: SetScheduleHost, device: Device): Set<string> {
   const link = deviceChains(host).links.get(device.id);
   if (!link || !("kind" in link) || link.kind !== "gateway") return new Set();
+  // A hub on its closet's hub supply runs its 12 VDC pair home to that closet, as the riser then draws it.
+  if (closetHubBuild(host, device)) return new Set();
   const codes = powerOnlyCodes(host, device);
   codes.delete(link.code.toUpperCase());
   return codes;
+}
+
+/** The panel whose closet hub supply feeds this hub (Landing.closetHubSupply), else null. */
+function closetHubBuild(host: SetScheduleHost, device: Device): PanelBuild | null {
+  return panelJob(host as unknown as PanelHost).builds.find((build) => build.landings.some((landing) => landing.closetHubSupply && landing.door.members.some((member) => member.id === device.id))) ?? null;
 }
 
 /**
@@ -1001,6 +1022,13 @@ function ownSupplyRun(host: SetScheduleHost, run: CableRun, dataCode: string): C
   if (run.part || run.code.toUpperCase() === dataCode.toUpperCase()) return null;
   const device = host.devices.find((item) => item.id === run.deviceId);
   if (!device || !powerOnlyCodes(host, device).has(run.code.toUpperCase())) return null;
+  // Two or more past the first take it from the hub supply in their panel's closet instead, on a home run beside their
+  // RS-485 (South River ES design p.1: "12V + RS-485" from the closet AL600; panel-layout/gateway-supply.ts).
+  const build = closetHubBuild(host, device);
+  if (build) {
+    const room = build.panel.room.trim();
+    return { ...run, to: hubClosetSupplyName(room), closet: room, ...(run.pathway === TO_THE_DOOR_PANEL ? { pathway: "Estimate: home run to the hub supply in the closet" } : {}) };
+  }
   const feet = estimateFeet(0);
   return { ...run, to: gatewaySupplyName(device.name), closet: `${gatewaySupplyName(device.name)}, beside the hub`, length: `${feet} ft`, feet, pathway: "Estimate: at the hub" };
 }
