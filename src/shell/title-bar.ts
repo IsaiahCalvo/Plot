@@ -45,8 +45,9 @@ export function setSaveDetailsOpen(open: boolean): void {
 }
 
 /**
- * Survey's sync chip (src/components/SyncStatusChip.jsx, the row pill): a dot,
- * or a spinner while it saves, and a short word in one pill. Up to date, a
+ * Survey's sync chip (src/components/SyncStatusChip.jsx) in its narrow face,
+ * as in Survey's left rail: the dot alone, or a spinner while it saves, and
+ * the word as its tooltip. The header has no room for the word. Up to date, a
  * click saves now, as Survey's flushes; otherwise it opens the details card,
  * with Retry when the save failed.
  */
@@ -58,7 +59,7 @@ export function renderSaveStateHtml(): string {
     ? `<span class="save-spin" aria-hidden="true"></span>`
     : `<span class="save-dot ${saveDotClass(value)}" aria-hidden="true"></span>`;
   const open = saveDetailsShown();
-  const tip = open ? "" : ` data-tip="${escapeAttr(SAVE_WHY[value])}" data-tip-side="bottom"`;
+  const tip = open ? "" : ` data-tip="${escapeAttr(word)}" data-tip-side="bottom"`;
   const label = `${word.replace(/\.\.\.$/, "")}. ${SAVE_WHY[value]}`;
   const retry = value === "failed" ? `<button type="button" class="save-retry" data-save-retry>Retry</button>` : "";
   const details = open
@@ -66,7 +67,7 @@ export function renderSaveStateHtml(): string {
     : "";
   return slot(
     "save",
-    `<span class="save-state" data-save-state="${value}"><button type="button" class="save-chip" data-save-chip aria-live="polite" aria-label="${escapeAttr(label)}" aria-expanded="${open}" aria-controls="save-details"${tip}>${shape}<span class="save-word">${word}</span></button>${details}</span>`,
+    `<span class="save-state" data-save-state="${value}"><button type="button" class="save-chip" data-save-chip aria-live="polite" aria-label="${escapeAttr(label)}" aria-expanded="${open}" aria-controls="save-details"${tip}>${shape}</button>${details}</span>`,
   );
 }
 

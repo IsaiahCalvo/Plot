@@ -118,14 +118,14 @@ describe("the frame's header pieces", () => {
     const html = rightPanel();
     expect(html).toContain('data-save-state="unsaved"');
     expect(html).toContain("save-spin");
-    expect(html).toContain(">Saving...<");
+    expect(html).toContain('data-tip="Saving..."');
     saveState.set("failed");
     expect(rightPanel()).toContain('save-dot is-failed');
-    expect(rightPanel()).toContain(">Not saved<");
+    expect(rightPanel()).toContain('data-tip="Not saved"');
     saveState.set("saved");
     const saved = rightPanel();
     expect(saved).toContain('save-dot is-saved');
-    expect(saved).toContain(">Up to date<");
+    expect(saved).toContain('data-tip="Up to date"');
     expect(saved).toContain('aria-label="Up to date. Plot saves every change to the job file as you work."');
   });
 

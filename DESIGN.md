@@ -199,7 +199,7 @@ and the tokens disagree, the tokens win and this file is fixed.
 | Sheet tabs | Top-left of the canvas, 30px | Section letter, then Sheet ids (`B` `B1`, `D` `PS1`), then `+`. |
 | Toast | Top-center of the canvas, 8px down, max 434 x 38 | Radius 11, float shadow. Two lines at most. May carry one text action ("Go to PS1"). |
 | Canvas readout | Top-right of the canvas | Pointer position in paper or plan units. |
-| Properties panel | 264px, right, always open | 48px header: Project name, the save chip (Survey's sync chip, the 24px row pill: a dot, a spinner while saving, and "Up to date", "Saving...", "Not saved" or "Read-only"; a click saves now or opens the details), the blue `Issue` button. Rows on a 28px grid, 34px pitch, label column 76px. |
+| Properties panel | 264px, right, always open | 48px header: Project name, the save chip (Survey's sync chip in its narrow face: a 28px button with the dot alone, a spinner while saving, and "Up to date", "Saving...", "Not saved" or "Read-only" as its tooltip; a click saves now or opens the details), the blue `Issue` button. Rows on a 28px grid, 34px pitch, label column 76px. |
 | Dock | 608 x 68, centered on the canvas, 16px above the bottom | White, radius 12, padding 5, float shadow. Groups of 2 x 2 28px buttons with a 16px caret column that opens the group's menu above it. |
 | Command bar | 578 x 38 in the dock's slot | Replaces the dock while a command runs: tool icon on accent wash, the prompt with bold nouns, blue `Done`. Argument pills card above-left, mode toggles (Once / Loop) above-right. |
 | Command line | 578 wide in the dock's slot, grows upward | Ctrl K or type-anywhere. Five results at most, shortcut in Geist Mono. |

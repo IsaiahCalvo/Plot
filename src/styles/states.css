@@ -163,10 +163,10 @@
     background-color: var(--fill-2);
   }
 
-  /* The save chip rests on raised (Survey's sync chip, chrome.css), so it
-     hovers to raised-2. Its press is section 2's pressed-2. */
+  /* The save chip is an icon button on the panel (Survey's narrow sync
+     chip, chrome.css): the one hover fill. Its press is section 2's. */
   :is(#app, body) .save-chip:hover {
-    background-color: var(--fill-2);
+    background-color: var(--fill);
   }
 
   /* The Typical rows, and the phone's own buttons, on the one hover step. */

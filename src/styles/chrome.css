@@ -524,12 +524,13 @@ button:disabled,
   font-weight: var(--weight-regular);
 }
 
-/* The save state: Survey's sync chip, the row pill (SyncStatusChip.jsx,
-   owner 2026-11-25). 24 tall, 9px sides, a 6px gap, an 8px dot (a 12px
-   spinner while it saves) and 11.5/500 words in body ink in every state:
-   only the dot carries the colour. It rests on raised, a step up from the
-   header's panel, as Survey's rests one step up from its footer, so it
-   hovers to raised-2 and presses to pressed-2 (states.css). */
+/* The save state: Survey's sync chip (SyncStatusChip.jsx, owner 2026-11-25)
+   in its narrow face, as in Survey's left rail (SUITE-RULES "Menu text and
+   save status": where there is no room for the word, the dot shows alone and
+   the word is its tooltip). A 28px button with a 10px dot, or a 14px spinner
+   while it saves; only the dot carries the colour. The worded pill took 91px
+   of the 264px header and cut the project name to one letter. It hovers and
+   presses like every icon button (states.css). */
 .save-state {
   position: relative;
   display: inline-flex;
@@ -537,21 +538,18 @@ button:disabled,
 }
 
 #app .save-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-15);
+  display: inline-grid;
+  place-items: center;
   box-sizing: border-box;
-  height: 24px;
-  min-height: 24px;
+  width: var(--h-control);
+  height: var(--h-control);
+  min-height: var(--h-control);
   margin: 0;
-  padding: 0 9px;
-  border: 1px solid var(--hairline-mid);
-  border-radius: var(--r-thumb);
-  background: var(--fill);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
   color: var(--ink-body);
-  font: var(--weight-medium) var(--text-tip) / 1 var(--font-ui);
-  white-space: nowrap;
-  user-select: none;
   cursor: pointer;
 }
 
@@ -564,8 +562,8 @@ button:disabled,
 }
 
 .save-chip .save-dot {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 .save-dot.is-unsaved {
@@ -576,8 +574,8 @@ button:disabled,
 .save-spin {
   flex: none;
   box-sizing: border-box;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: var(--r-thumb);
   border: 2px solid color-mix(in srgb, var(--ink-muted) 25%, transparent);
   border-top-color: var(--warn);
