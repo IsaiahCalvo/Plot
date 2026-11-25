@@ -1,5 +1,5 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { wirelessOnlyPanelHint } from "../document/wireless-panel-hint.ts";
+import { panelCommandRef, wirelessOnlyPanelHint } from "../document/wireless-panel-hint.ts";
 import { landingWords, panelJob, panelModelHint, powerBudget, FAMILY_WORDS, type ExistingPanel, type PanelBuild } from "../document/panel-layout/index.ts";
 import { sheetBuildingOf } from "../document/panel-layout/doors.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
@@ -76,10 +76,11 @@ export function findPanelRef(document: PlotDocument, ref: string): PanelBuild {
 }
 
 /** A Model that names no board Plot knows: one line saying which board Plot draws instead. */
-function modelHint(build: PanelBuild): { hint?: string; smallerModel?: string } {
+function modelHint(document: PlotDocument, builds: readonly PanelBuild[], build: PanelBuild): { hint?: string; smallerModel?: string } {
   const hint = panelModelHint(build);
-  // A new AC42 that runs only wireless lock hubs: EDC uses an AC12 there (wireless-panel-hint.ts).
-  const smaller = wirelessOnlyPanelHint(build);
+  // A new AC42 that runs only wireless lock hubs: EDC uses an AC12 there (wireless-panel-hint.ts). Its command names
+  // the building when two buildings share the tag, as job check's hint does.
+  const smaller = wirelessOnlyPanelHint(build, panelCommandRef(document, builds, build));
   return { ...(hint ? { hint } : {}), ...(smaller ? { smallerModel: smaller } : {}) };
 }
 
@@ -90,7 +91,7 @@ export function panelList(document: PlotDocument) {
       panel: build.panel.tag,
       model: build.panel.model,
       family: FAMILY_WORDS[build.family],
-      ...modelHint(build),
+      ...modelHint(document, job.builds, build),
       ...typeOf(document, build),
       room: build.panel.room,
       doors: build.landings.map((landing) => landing.door.name),
@@ -108,7 +109,7 @@ export function panelShow(document: PlotDocument, build: PanelBuild) {
     model: build.panel.model,
     family: FAMILY_WORDS[build.family],
     fixed: build.fixed,
-    ...modelHint(build),
+    ...modelHint(document, panelJob(document).builds, build),
     ...typeOf(document, build),
     room: build.panel.room,
     ...(build.controller ? { controller: build.controller.tag } : {}),

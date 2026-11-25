@@ -76,6 +76,8 @@ function workWords(host: SetScheduleHost, device: Device): string {
     if (kept) return `Remove the existing reader and turn it over to the owner. Keep the door's ${kept.toLowerCase().replace("rex", "REX")}: ${landerWords(host, device)} ${kept.includes(" and ") ? "them" : "it"}.`;
     return "Remove the existing reader and turn it over to the owner.";
   }
+  // An old unit that hangs elsewhere (`device status replace --from "Rm 35"`) comes off there, not at the new spot.
+  if (isReplacement(device) && device.relocatedFrom) return `Remove the existing unit in ${device.relocatedFrom} and turn it over to the owner. The new Block goes at its own spot on the plan; reuse the old cable only where the Cable Schedule says so.`;
   if (isReplacement(device)) return "Remove the existing unit at this spot and turn it over to the owner. The new Block goes in its place; reuse its cable only where the Cable Schedule says so.";
   if (isHeadEnd(host, device)) return "Remove the Block from the closet. Turn it over to the owner.";
   return "Remove the Block and its cable back to the closet. Turn it over to the owner.";
@@ -84,10 +86,14 @@ function workWords(host: SetScheduleHost, device: Device): string {
 export function demoSchedule(host: SetScheduleHost): SetTable {
   const rows = demoDevices(host).map((device) => ({
     deviceIds: [device.id],
+    // The old unit's spot is typed on the status, not the new Device's Location: the cell takes no typing then.
+    ...(isReplacement(device) && device.relocatedFrom ? { locked: ["location"] } : {}),
     cells: [
       device.name,
       floorLabel(device.buildingFloor),
-      locationOf(device, host),
+      // A replaced unit that hangs elsewhere is listed where it hangs (blind test set 4 job 01 round 3: the old hub in
+      // Rm 35 printed at the new hub's corridor spot).
+      isReplacement(device) && device.relocatedFrom ? device.relocatedFrom : locationOf(device, host),
       deviceWords(host, device),
       // The old unit's model when no Description was typed: "LenelS2 MicroNode controller" printed blank (blind test set
       // 4 job 01, gap 8), though --oldModel names what comes off.

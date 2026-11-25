@@ -31,6 +31,16 @@ export function wirelessOnlyPanelHint(build: PanelBuild, ref = build.panel.tag):
   return `${tag} runs only ${what}, so an AC12 does the job: it takes ${VERKADA_GATEWAYS} hubs and ${VERKADA_WIRELESS_LOCKS} wireless locks on Reader 1. On the AC42, Doors 2 to 4 sit empty. Unless you plan wired doors there, set its Model to AC12: plot device set <job> ${/\s/.test(tag) ? `"${tag}"` : tag} --model AC12.`;
 }
 
+/**
+ * How a command names this panel: its tag, or "Building/ACP-1-01" when two buildings each have that tag, as `device
+ * set` takes it (a bare ACP-1-01 is refused there: blind test set 4 job 01 round 3, `panel list`'s AC12 hint).
+ */
+export function panelCommandRef(doc: Parameters<typeof panelJob>[0], builds: readonly PanelBuild[], build: PanelBuild): string {
+  const twice = builds.filter((one) => one.panel.tag === build.panel.tag).length > 1;
+  const building = twice ? deviceSite(doc as never, build.panel.device) : "";
+  return building ? `${building}/${build.panel.tag}` : build.panel.tag;
+}
+
 /** Every such panel on the job, one line each: a `job check` hint. Null when there is none. */
 export function wirelessPanelHint(doc: Parameters<typeof panelJob>[0]): string | null {
   let builds: readonly PanelBuild[];
@@ -40,10 +50,6 @@ export function wirelessPanelHint(doc: Parameters<typeof panelJob>[0]): string |
     return null;
   }
   // Two buildings that each have an ACP-1-01 name each one with its building, as the commands take it.
-  const twice = (tag: string) => builds.filter((build) => build.panel.tag === tag).length > 1;
-  const lines = builds.flatMap((build) => {
-    const building = twice(build.panel.tag) ? deviceSite(doc as never, build.panel.device) : "";
-    return wirelessOnlyPanelHint(build, building ? `${building}/${build.panel.tag}` : build.panel.tag) ?? [];
-  });
+  const lines = builds.flatMap((build) => wirelessOnlyPanelHint(build, panelCommandRef(doc, builds, build)) ?? []);
   return lines.length > 0 ? lines.join(" ") : null;
 }

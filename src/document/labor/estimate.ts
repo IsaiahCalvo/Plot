@@ -355,8 +355,8 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const typicals = door.members.map((device) => deviceTypical(doc, device)).filter((typical): typical is Typical => Boolean(typical));
   const doorRuns = runsOf(ctx, door.members);
   const allKept = doorRuns.length > 0 && newRunCount(doorRuns) === 0;
-  // A wireless lock (AD-400, LE, NDE) carries its own reader: EDC's V2 sets the reader rows to N/A, the door to INTERIOR
-  // (or exterior), and counts it a door on the head end (J2) and on C32, 0.33 h (East Rockaway, 46 doors: B2, B4, B6, B32).
+  // A wireless lock (AD-400, LE, NDE) carries its own reader: EDC's V2 sets the reader rows to N/A, the door to INTERIOR,
+  // and counts it a door on the head end (J2) and on C32, 0.33 h (East Rockaway, 46 doors: B2, B4, B6, B32).
   const wireless = !intercom && typicals.some((typical) => (typical.wiring ? partsWithRowWords(typical) : []).some((part) => LOCK_KINDS.has(part.kind) && !part.existing && lockRateOf(part) === "ac.lock.wireless"));
   // A C2 door draws its PIM with the lock: the PIM is a gateway (C30) and its run a shielded run (C33), not door wiring.
   const ownPim = wireless && door.members.some((device) => hasGateway(deviceTypical(doc, device)?.wiring));
@@ -371,7 +371,10 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const doorLocks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
   // V2.1.3's MARKED EXIT DOOR (0.75 h): EDC's OWNCS doors with electrified exit devices are all marked exits.
   const marked = doorLocks.some((part) => part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(part.label)) || MARKED_EXIT.test(words);
-  t.add(!hasReader && !wireless ? "ac.side.monitor" : marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
+  // A wireless lock door is INTERIOR whatever side it is on: the lock's own body is the work, with no cable at the
+  // door. New Hanover's calculators (blind test set 4 job 01, Door Type 2, D6) price Murrayville's eleven AD400s
+  // INTERIOR, the SOW's "exterior door" ones among them; East Rockaway's V2 (46) and OneKey's V1.4 (column C) agree.
+  t.add(!hasReader && !wireless ? "ac.side.monitor" : wireless ? "ac.side.interior" : marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
   let secondLeaves = 0;
   if (!kept.has("lock")) {
     const locks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
@@ -444,7 +447,8 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   const byId = new Map(doc.devices.map((device) => [device.id, device]));
   // A Mercury panel hangs as one enclosure ("unified"); its boards (MP1502 host, MR52 subs, MR16 I/O) are inside it.
   // Count them as the panel list shows them, so the calculator's controller rows see them (blind test 2 job 09).
-  const builds = new Map(panelJob(doc as unknown as PanelHost).builds.map((build) => [build.panel.tag, build]));
+  const panels = panelJob(doc as unknown as PanelHost).builds;
+  const builds = new Map(panels.map((build) => [build.panel.tag, build]));
   const inside = (item: GearItem): GearItem[] => {
     const build = item.kind === "unified" && item.panelTag ? builds.get(item.panelTag) : undefined;
     if (!build || build.boards.length === 0) return [];
@@ -508,11 +512,18 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     ctx.handled.add(device.id);
     t.add(`ac.board.ac${/\bAC(12|42|43|62)\b/i.exec(deviceField(device, "model"))![1]}`, 1, ctx.tag(device));
   }
-  const boardRuns = boardDevices.reduce((sum, device) => sum + newRunCount(ctx.runs.get(device.id) ?? [], true), 0);
-  for (const device of boardDevices) t.add("ac.board.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
+  // A controller that runs only wireless lock hubs (an AC12 in Schlage mode) takes no CAT 6 run hour: EDC's calculators
+  // leave C34 empty for East Rockaway's five AC12s and 15 GWEs (blind test 3 job 02) and for New Hanover's AC12 at
+  // each school (blind test set 4 job 01, both calculators). Wired door controllers keep theirs (Norwood's AC43,
+  // OneKey's AC42s: C34 = 2).
+  const hubOnly = new Set(panels.filter((build) => build.landings.length > 0 && build.landings.every((landing) => landing.door.gateway || hasGateway(landing.door.wiring))).map((build) => build.panel.device.id));
+  const boardRun = (device: Device): number => (hubOnly.has(device.id) ? 0 : newRunCount(ctx.runs.get(device.id) ?? [], true));
+  const boardRuns = boardDevices.reduce((sum, device) => sum + boardRun(device), 0);
+  for (const device of boardDevices) t.add("ac.board.run", boardRun(device), ctx.tag(device));
   // An intercom that is its own door controller (A9, A45) is a controller on the job's network too: with a new
   // controller's CAT 6 run beside it, the calculator counts the intercom's (Norwood, Labor Calculator B34: "Cat6 Runs
-  // for Controllers: 2", the AC43 and the TD53). Beaufort's intercom-only jobs, with no new controller, leave C34 empty.
+  // for Controllers: 2", the AC43 and the TD53). Beaufort's intercom-only jobs, with no new controller, leave C34 empty,
+  // and so does New Hanover, whose only new controllers run wireless lock hubs alone (both calculators, C34).
   if (boardRuns > 0) for (const device of ownIntercoms(ctx)) t.add("ac.board.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
   // One training half day a site ("Training Half Days (Required per Site)", calculator A35): New Hanover's two schools
   // each buy one (blind test set 4 job 01, both calculators C35). Buildings on one campus share it.

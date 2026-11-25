@@ -72,6 +72,21 @@ export function findDeviceRef(document: PlotDocument, ref: string): Device {
   return miss("Device", ref, document.devices.map((device) => device.name));
 }
 
+/**
+ * A Device named on a command that already names its Sheet (`pathway add --sheet B01 --devices GW-1-01`): a bare tag
+ * two buildings share is the one on that Sheet, when only one is there. Any other ref reads as findDeviceRef does
+ * (blind test set 4 job 01: refused as "in more than one building" though B01 named Bradley Creek's).
+ */
+export function findDeviceOnSheet(document: PlotDocument, ref: string, sheetId: string): Device {
+  if (!ref.includes("/") && !document.devices.some((device) => device.id === ref.trim())) {
+    const want = norm(ref);
+    const named = document.devices.filter((device) => norm(device.name) === want);
+    const here = named.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId);
+    if (named.length > 1 && here.length === 1) return here[0]!;
+  }
+  return findDeviceRef(document, ref);
+}
+
 export function findBlockRef(document: PlotDocument, ref: string): Block {
   const want = norm(ref);
   const blocks = document.stencil.blocks;

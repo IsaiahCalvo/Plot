@@ -250,6 +250,8 @@ export type Device = {
   /**
    * Where a relocated Device came from when that is another Device or spot not on this plan: "IC-1-01 (exterior
    * door)" for a reader moved to an interior door on a plan-less job (South River trailer, hub job 116 gap 5).
+   * On a Replace Device, where the old unit hangs when the new one goes elsewhere ("Rm 35"): the Demolition List
+   * takes it off there (blind test set 4 job 01 round 3: the old hub printed at the new hub's spot).
    */
   readonly relocatedFrom?: string;
   /**
@@ -1726,7 +1728,7 @@ function parseDevice(value: unknown): Device {
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),
     ...parseStatus(value.status),
     ...(value.status === "relocate" ? parseMovedFrom(value.movedFrom) : {}),
-    ...(value.status === "relocate" && typeof value.relocatedFrom === "string" && value.relocatedFrom.trim() ? { relocatedFrom: value.relocatedFrom.trim() } : {}),
+    ...((value.status === "relocate" || value.status === "replace") && typeof value.relocatedFrom === "string" && value.relocatedFrom.trim() ? { relocatedFrom: value.relocatedFrom.trim() } : {}),
     ...(value.status === "existing" && typeof value.removedTag === "string" && value.removedTag.trim() ? { removedTag: value.removedTag.trim() } : {}),
     ...keptText(value, "suiteId"),
     ...keptText(value, "wing"),

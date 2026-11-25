@@ -3920,7 +3920,7 @@ function applyActionCore(input: {
       // A reader door's contact, REX and motion follow its reader, since its cables carry theirs (bughunt 37): a
       // reader marked Remove took the door's cables off and left DC-1-04 printing as new work. Relocate moves the reader only.
       const parts = action.status === "relocate" ? [] : [...readerDoorParts(document)].filter(([, reader]) => action.deviceIds.includes(reader.id)).map(([id]) => id);
-      if (action.from !== undefined && action.status !== "relocate") throw new PlotDocumentError("Where a Block came from goes with relocate.");
+      if (action.from !== undefined && action.status !== "relocate" && action.status !== "replace") throw new PlotDocumentError("Where a Block came from goes with relocate or replace.");
       // A tagged camera set to Existing gives its tag to the Removed box (EDC's Bellmawr set, KAL-685): a tag from the
       // plan or an old set (INT-26), or one an issued set printed. A tag Plot made for an untagged camera (C-1-45) that
       // never went out stays its own: EDC's box lists only plan tags (blind test round 2, Bellmawr B04).

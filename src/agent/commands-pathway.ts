@@ -7,7 +7,7 @@ import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { HANDHOLE_ADD, siteWork, siteWorkRows } from "../document/site-work.ts";
 import { conduitNeeds } from "../document/conduit-size.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
-import { findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
+import { findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { paperTagsFor, sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
 import { tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
@@ -127,7 +127,7 @@ export function continuedFeet(document: PlotDocument, text: string): { feet: num
   return { feet: Math.round(feet * 10) / 10, toLabel: to ? `${to} (cont. on ${drawingNumber(sheet.id)})` : `cont. on ${drawingNumber(sheet.id)}` };
 }
 
-function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: number; yIn: number }[]): PathwayPatch {
+function patchArgs(document: PlotDocument, args: Args, sheetId: string, drawn?: readonly { xIn: number; yIn: number }[]): PathwayPatch {
   const patch: { -readonly [K in keyof PathwayPatch]: PathwayPatch[K] } = {};
   const kind = kindArg(args);
   if (kind) patch.kind = kind;
@@ -159,7 +159,7 @@ function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: n
   const square = squareArg(args);
   if (square !== undefined && (patch.points ?? drawn)) patch.points = squaredRoute(patch.points ?? drawn!, square);
   // --devices none: the route carries no Device's cable (the Cable Schedule names no pathway for them).
-  if (flag(args, "devices") !== undefined) patch.deviceIds = flag(args, "devices")!.trim().toLowerCase() === "none" ? [] : flags(args, "devices").map((tag) => findDeviceRef(document, tag).id);
+  if (flag(args, "devices") !== undefined) patch.deviceIds = flag(args, "devices")!.trim().toLowerCase() === "none" ? [] : flags(args, "devices").map((tag) => findDeviceOnSheet(document, tag, sheetId).id);
   return patch;
 }
 
@@ -259,7 +259,7 @@ export const PATHWAY_COMMANDS: Command[] = [
           const homeOnly = ["to", "beyond", "continues"].filter((name) => flag(args, name) !== undefined);
           if (homeOnly.length) throw new ArgsError(`Only a home run takes ${homeOnly.map((name) => `--${name}`).join(" or ")}. Draw it with --kind homeRun to name its closet, or leave ${homeOnly.length === 1 ? "it" : "them"} off.`);
         }
-        const patch = patchArgs(doc, args);
+        const patch = patchArgs(doc, args, sheet.id);
         if (!patch.points) throw new ArgsError('Give --points, like "1,1 5,1 5,4"');
         const points = trunk ? joinedRoute(patch.points, trunk.pathway.points) : patch.points;
         const id = crypto.randomUUID();
@@ -278,7 +278,7 @@ export const PATHWAY_COMMANDS: Command[] = [
     run: (ctx, args) =>
       withContinues(ctx, args, write(ctx, args, (doc) => {
         const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));
-        const patch = patchArgs(doc, args, pathway.points);
+        const patch = patchArgs(doc, args, sheet.id, pathway.points);
         if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --label, --spacing, --beyond, --points, --square or --devices");
         return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }];
       })),

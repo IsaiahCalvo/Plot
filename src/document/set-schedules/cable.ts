@@ -4,7 +4,7 @@ import { closetSpotsOf, closetsOf, PATCH_SLOT } from "../links/types.ts";
 import { deviceById } from "../device-index.ts";
 import { isDataCode } from "../links/slots.ts";
 import { sharedAnswer } from "./device-reads.ts";
-import { backboneCableFeet, backboneOffNts, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
+import { backboneCableFeet, backboneOffNts, closetOfLabel, deviceHomeFeet, estimateFeet, namesCloset, squareAcross } from "./route-estimate.ts";
 import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
 import { preampRuns, type PreampRun } from "../systems/paging-preamp-runs.ts";
 import { drawingNumber } from "../sheet.ts";
@@ -45,7 +45,7 @@ import { exitReaderCableCodes } from "../exit-readers.ts";
 import { intercomSupplyTerminals, panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import { headSwitchOf } from "../systems/paging-head-switch.ts";
-import { closetText, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
+import { closetText, drawnRunOf, homeClosetOf, panelClosetOf, runClosetOf, homeDeviceOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { panelAtDoor, panelOffCloset, TO_THE_DOOR_PANEL } from "../panel-at-door.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isHead, isStrobe, lensDevices, lensHeadFor, lensRole } from "../systems/lens-roles.ts";
@@ -447,6 +447,8 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   const scale = sheet ? planScaleOf(sheet) : null;
   const location = deviceField(panel, "location").trim();
   const closet = location ? `${panel.name}, ${location}` : panel.name;
+  const drawn = drawnHomeToPanel(host, device, run, panel);
+  if (drawn) return { closet, ...drawn };
   if (!scale) return { closet, length: "", feet: null, pathway: TO_THE_DOOR_PANEL };
   // The real spots (a Device's placement is always its real spot, wherever its symbol sits), squared to the building.
   const a = device.placement;
@@ -454,6 +456,24 @@ function atTheDoorPanel(host: SetScheduleHost, device: Device, run: LinkRun | nu
   if (a.kind !== "placed" || b.kind !== "placed") return null;
   const feet = estimateFeet((sheet ? squareAcross(a, b, sheet) : 0) / scale / 12);
   return { closet, length: `${feet} ft`, feet, pathway: TO_THE_DOOR_PANEL };
+}
+
+/**
+ * A hub's home run drawn to the closet its controller hangs in: the cable runs along it, as the Door Schedule measures
+ * it, not straight to the controller. New Hanover's Bradley Creek hub (blind test set 4 job 01 round 3) read
+ * "Estimate: to the controller at the door", 200 ft, beside a 182 ft home run drawn to the IDF. Null for a panel at its
+ * door, or with no such route drawn.
+ */
+function drawnHomeToPanel(host: SetScheduleHost, device: Device, run: LinkRun | null, panel: Device): Pick<Where, "length" | "feet" | "pathway"> | null {
+  if (panelOffCloset(host, panel) || device.placement.kind !== "placed") return null;
+  const home = homeClosetOf(host, panel);
+  const drawn = home ? drawnRunOf(host, device) : null;
+  if (!home || !drawn) return null;
+  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === drawn.sheetId);
+  const route = sheet?.pathways?.find((item) => item.id === drawn.pathwayId);
+  if (route?.kind !== "homeRun" || closetOfLabel(host as never, route.toLabel, sheet)?.id !== home.id) return null;
+  const measured = runRoute(host, device, run, home);
+  return measured.feet === null ? null : { length: measured.length, feet: measured.feet, pathway: measured.pathway };
 }
 
 /** Pathway of a reused cable nobody drew or typed a length for. */
