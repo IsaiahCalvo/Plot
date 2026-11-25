@@ -208,7 +208,7 @@ export function rackFor(input: RackInput): RackOut | null {
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
   const auto = (cameraHead ? [GEAR.RACK6E!, ...RACKS] : RACKS).find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
-  let picked = small ? (choice === "3" ? GEAR.RACK3! : GEAR.RACK4!) : choice === "3" || choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "18f" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
+  let picked = small ? (choice === "3" ? GEAR.RACK3! : GEAR.RACK4!) : choice !== "auto" && choice !== "existing" && choice !== "none" ? RACK_BY_CHOICE[choice] : auto;
   // Gear deeper than the 17 in EWR's 15 in (an i-PRO rack NVR, 21.5 in) takes the 22 in deep EWR of the same size.
   const deep = [...top, ...bottom].some((g) => (g.size?.d ?? 0) > EWR17_FITS_IN);
   if (deep && picked.id === GEAR.RACK12!.id) picked = GEAR.RACK12D!;
@@ -222,7 +222,8 @@ export function rackFor(input: RackInput): RackOut | null {
   let low = 1;
   for (const g of bottom.slice().reverse()) { placed.push({ ...g, rackU: { at: low, units: g.units! } }); low += g.units!; }
   const plotFrame = make(frameEq, "rack", `RACK-${floorLabel(input.closet.floor)}-${String(input.rackNumber ?? 1).padStart(2, "0")}`, others || choice === "existing");
-  const onWall = !FLOOR_RACKS.has(frameEq.id);
+  // A wall rack he stands on the floor (a scope that says "floor mounted") draws on the floor, not on the plywood.
+  const onWall = !FLOOR_RACKS.has(frameEq.id) && edits?.get("rack")?.stand !== "floor";
   const frame = editBox(plotFrame, edits?.get("rack"), onWall).item ?? plotFrame;
   // The camera closet's UPS is EDC's 1500 VA one on a wall shelf beside the rack; a change he made to UPS-1 still holds.
   const shelfUps = cameraHead ? editBox(make(GEAR.UPSE!, "ups", "UPS-1", false), edits?.get("ups"), true) : null;

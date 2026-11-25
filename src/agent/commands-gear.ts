@@ -4,7 +4,7 @@ import { closetKeyOf } from "../document/wall-fields/closets.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import type { ClosetGear, GearItem } from "../document/wall-fields/gear.ts";
 import { addBoxActions } from "../document/wall-fields/gear-add.ts";
-import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
+import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, standActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { sizeText } from "../document/wall-fields/draw-wall.ts";
 import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
 import { gearKey, MAX_OPEN_PORTS, TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
@@ -117,6 +117,14 @@ function byFlag(args: Args): boolean | null | undefined {
  * --open-ports: the ports the site walk found open on a switch (a walk note such as "one switch with 9 open ports"),
  * so job check can say when more cables land there; plot clears it. Only a switch has ports to give.
  */
+function standFlag(args: Args): "floor" | "wall" | null | undefined {
+  const text = flag(args, "stand")?.trim().toLowerCase();
+  if (text === undefined) return undefined;
+  if (text === "floor" || text === "wall") return text;
+  if (text === "plot") return null;
+  throw new ArgsError(`--stand takes floor, wall or plot, not "${text}".`);
+}
+
 function openPortsFlag(args: Args, row: BoxRow): number | null | undefined {
   const text = flag(args, "open-ports");
   if (text === undefined) return undefined;
@@ -183,8 +191,8 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear set",
-    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot] [--open-ports 9|plot]',
-    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. plot puts Plot's value back.",
+    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot] [--open-ports 9|plot] [--stand floor|wall]',
+    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. --stand floor sets a wall rack on the floor, where the scope says so; --stand wall hangs it again. On a rack, --model with a rack part number (EWR-10-17SD) picks that rack size. plot puts Plot's value back.",
     run: (ctx, args) => {
       let note: string | undefined;
       const result = write(ctx, args, (document) => {
@@ -195,7 +203,8 @@ export const GEAR_COMMANDS: Command[] = [
         const typedNow = row.item.hand?.includes("model") ? row.item.typed : undefined;
         const typed = typedFlags(args, model, typedNow);
         const open = openPortsFlag(args, row);
-        if (model === undefined && typed === null && by === undefined && offset === undefined && open === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, --open-ports, or a typed part's --maker, --description, --size, --units or --amps");
+        const stand = standFlag(args);
+        if (model === undefined && typed === null && by === undefined && offset === undefined && open === undefined && stand === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, --open-ports, --stand, or a typed part's --maker, --description, --size, --units or --amps");
         const shelf = model !== undefined && typed === null ? shelfRecorder(row, model) : null;
         if (shelf) {
           if (by !== undefined || offset !== undefined) throw new ArgsError(`Swap ${row.item.tag} to the ${shelf.id} first, then give --by or --offset on the new box.`);
@@ -210,6 +219,7 @@ export const GEAR_COMMANDS: Command[] = [
           // follows it (Harrington Park gap 2: the riser kept "SW (by others)" after --by edc).
           ...(by !== undefined && by !== null && row.item.kind === "networkSwitch" ? [{ type: "setClosetSetting", closetKey: gear.closet.key, by: "cli", network: by ? "others" : "edc" } as PlotAction] : []),
           ...(open !== undefined && (open !== null || row.item.openPorts !== undefined) && open !== row.item.openPorts ? [{ type: "setOverride", key: gearKey(gear.closet.key, row.item.key, "openPorts"), value: open ?? undefined, by: "cli" } as PlotAction] : []),
+          ...(stand !== undefined ? standActions(gear, row, stand, "cli") : []),
           ...(offset !== undefined ? offsetActions(gear, row, /^plot$/i.test(offset) ? null : (({ x, y }) => ({ dxIn: x, dyIn: y }))(parsePair(offset, "--offset")), "cli") : []),
         ]);
         if (actions.length === 0) throw new AgentError(`${row.item.tag || row.item.key} already reads that way. Nothing changed.`);

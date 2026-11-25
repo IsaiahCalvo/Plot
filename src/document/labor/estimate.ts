@@ -21,6 +21,9 @@ import { isIntercomDoor, isPanelDevice } from "../panel-layout/doors.ts";
 import { hasGateway, isGatewaySpec } from "../panel-layout/wireless.ts";
 import { panelAtDoor } from "../panel-at-door.ts";
 import { cableRunsOf, type CableRun } from "../set-schedules/cable.ts";
+import { backboneCableFeet } from "../set-schedules/route-estimate.ts";
+import { FIBER_RUN_SHARE, fiberBuyFeet, newFiberBackbones, type FiberBackbone } from "../set-schedules/fiber-backbone.ts";
+import { closetPlanOf } from "../closets.ts";
 import { isDataCode } from "../links/slots.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { GearItem } from "../wall-fields/gear.ts";
@@ -126,6 +129,16 @@ class Tally {
       const was = this.perDevice.get(tag) ?? { system: rate.system, hours: 0 };
       this.perDevice.set(tag, { system: was.system, hours: was.hours + rate.hours * qty });
     }
+  }
+
+  /** Hours counted so far on a calculator's lines. */
+  hoursSoFar(calculator: LaborCalculatorId): number {
+    let sum = 0;
+    for (const [key, line] of this.qty) {
+      const [owner, id] = key.split("|");
+      if (owner === calculator) sum += (this.rate(id!).hours ?? 0) * line.qty;
+    }
+    return sum;
   }
 
   /** Count one unit of a dollars rate at a sum worked out from the job (a top-up to a calculator's minimum). */
@@ -769,6 +782,79 @@ function schoolSystemsLabor(ctx: Ctx): void {
 }
 
 const WAREHOUSE = /\b(warehouse|distribution cent(er|re)|loading dock|high[- ]bay)\b/i;
+
+/**
+ * New fiber backbones, as EDC's Fiber Optic Calculator prices them (rates.ts fiber.*): set-up, the cable bought times
+ * its run factors, a sixth of an hour a connector, the enclosures, a third of an hour a strand to certify each run,
+ * and the sum rounded up to whole hours (C11). A rack a new backbone lands in takes the Copper Calculator's rack row.
+ * Linde Keasbey (blind test set 5 job 03) priced 15 h; Plot gave 0 h and an empty noRate.
+ */
+function fiberLabor(ctx: Ctx): void {
+  const { doc, t } = ctx;
+  const fibers = newFiberBackbones(doc as never);
+  if (fibers.length === 0) return;
+  const start = t.hoursSoFar("cabling");
+  const runs = fibers.reduce((sum, one) => sum + one.count, 0);
+  t.add("fiber.setup", 1);
+  t.add("fiber.setup.runs", Math.ceil(runs / 5));
+  // The cable bought, as the Bill of Materials buys it: each code's runs plus waste, in 50 ft steps (fiber-backbone.ts).
+  const feetByCode = new Map<string, number>();
+  const unmeasured: string[] = [];
+  for (const one of fibers) {
+    const feet = backboneCableFeet(doc as never, one.line, true);
+    if (feet === null) unmeasured.push(one.where);
+    else feetByCode.set(one.type.code, (feetByCode.get(one.type.code) ?? 0) + feet * one.count);
+  }
+  for (const where of unmeasured) t.miss("Network", "Fiber backbone cable", where, "No length yet: draw its route or type its length (plot riser backbone edit --length).");
+  const bought = [...feetByCode.values()].reduce((sum, feet) => sum + fiberBuyFeet(feet), 0);
+  if (bought > 0) {
+    const factors = fiberRunFactors(doc, fibers, bought / runs);
+    t.add("fiber.run", round2(bought * (1 + factors.total)));
+    t.notes.push(`Fiber pulling counts ${bought.toLocaleString("en-US")} ft bought${factors.words.length ? `, plus ${factors.words.join(", ")}` : ""}.`);
+  }
+  t.add("fiber.connector", fibers.reduce((sum, one) => sum + one.strands * 2 * one.count, 0));
+  t.add("fiber.test", fibers.reduce((sum, one) => sum + one.strands * one.count, 0));
+  // The enclosures and racks in the closets a new backbone ends in: rack mount or on the wall, EDC's own (not by others).
+  const ends = new Set(fibers.flatMap((one) => [one.line.fromClosetId, one.line.toClosetId]));
+  for (const gear of wallFieldPlan(doc).gear) {
+    if (!ends.has(gear.closet.key)) continue;
+    const name = gear.closet.name;
+    for (const item of gear.rack?.items ?? []) if (item.kind === "fiberEnclosure" && !item.byOthers) t.add("fiber.enclosure.rack", 1, name);
+    for (const item of gear.wall) if (item.kind === "fiberEnclosure" && !item.byOthers) t.add("fiber.enclosure.wall", 1, name);
+    if (gear.rack && !gear.rack.frame.byOthers) t.add("cabling.rack", 1, name);
+  }
+  // The calculator rounds its whole total up to the hour (C11).
+  const hours = t.hoursSoFar("cabling") - start;
+  const up = round2(Math.ceil(hours - 0.001) - hours);
+  if (up > 0) t.add("fiber.round", up);
+}
+
+/**
+ * The calculator's run factors (B8:F8), added to 1 and times the feet bought: the difficulty of the runs (B8), the
+ * average run's length (C8), and armored or outdoor cable (D8). Plot reads the difficulty off the job: closets in two
+ * buildings take "Riser Between Buildings - Conduit" (0.2), on two floors "Occupied Office area- Multiple floors" (0.5),
+ * a warehouse in the job's or closets' words "Occupied Warehouse" (0.5), else "Occupied Office area- 1 floor" (0).
+ */
+function fiberRunFactors(doc: PlotDocument, fibers: readonly FiberBackbone[], averageBought: number): { total: number; words: string[] } {
+  const words: string[] = [];
+  const closets = closetPlanOf(doc as never).closets;
+  const ends = closets.filter((closet) => fibers.some((one) => one.line.fromClosetId === closet.id || one.line.toClosetId === closet.id));
+  const buildings = new Set(ends.map((closet) => (closet.building ?? "").trim().toLowerCase()));
+  const floors = new Set(ends.map((closet) => closet.buildingFloor));
+  const named = `${doc.project.name} ${systemsWords(doc)} ${ends.map((closet) => `${closet.name} ${closet.room ?? ""}`).join(" ")}`;
+  let difficulty = 0;
+  if (buildings.size > 1) (difficulty = 0.2), words.push("0.2 for a riser between buildings");
+  else if (floors.size > 1) (difficulty = 0.5), words.push("0.5 for an occupied building on several floors");
+  else if (WAREHOUSE.test(named)) (difficulty = 0.5), words.push("0.5 for an occupied warehouse");
+  // C8 reads the average run, 85% of the cable bought for each run (row 26).
+  const run = Math.round(FIBER_RUN_SHARE * averageBought);
+  const length = run > 2000 ? 1.5 : run > 1400 ? 1.2 : run > 900 ? 0.9 : run > 500 ? 0.6 : run > 200 ? 0.3 : 0;
+  if (length) words.push(`${length} for a ${run} ft average run`);
+  const cable = fibers.map((one) => `${one.type.description} ${one.type.installation}`).join(" ");
+  const jacket = /armou?red/i.test(cable) ? 0.2 : /outdoor/i.test(cable) && !/indoor/i.test(cable) ? 0.5 : 0;
+  if (jacket) words.push(`${jacket} for ${jacket === 0.2 ? "armored" : "outdoor"} cable`);
+  return { total: difficulty + length + jacket, words };
+}
 const CONFIG_PART = /^NQ-(P0100|E7010|E7030|T1\d00)\b/i;
 
 /** The Nyquist boxes the Bill of Materials buys that E51 counts, less those already counted as Devices. */
@@ -921,6 +1007,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   }
   pagingLabor(ctx, items);
   schoolSystemsLabor(ctx);
+  fiberLabor(ctx);
 
   // Everything else EDC installs: no calculator covers it, so it shows as a hole, never a guess.
   const gearDevices = new Set(items.flatMap(({ items: boxes }) => boxes.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));

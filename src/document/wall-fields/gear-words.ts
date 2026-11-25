@@ -19,7 +19,7 @@ import { isEnclosureScheduleSheet, isWallFieldSheet, wallPageGroups, WALL_FIELD_
 /** A closet choice in the closet card's own words. */
 export const CHOICE_WORDS: Record<ChoiceProp, { readonly name: string; readonly values: Readonly<Record<string, string>> }> = {
   wall: { name: "Wall", values: { new: "new plywood, Plot lays it out", existing: "existing wall, field verify" } },
-  rack: { name: "Rack", values: { auto: "Plot picks: 12U, or 18U if it's full", "3": "3U vertical panel mount", "4": "4U vertical panel mount", "6": "6U wall rack", "12": "12U wall rack", "18": "18U wall rack", "25": "25U floor cabinet", "42": "42U floor cabinet", existing: "existing rack, by others" } },
+  rack: { name: "Rack", values: { auto: "Plot picks: 12U, or 18U if it's full", "3": "3U vertical panel mount", "4": "4U vertical panel mount", "6": "6U wall rack", "6e": "6U wall rack, Echogear EGAV-PRE6U600D", "10": "10U wall rack", "12": "12U wall rack", "18": "18U wall rack", "25": "25U floor cabinet", "42": "42U floor cabinet", existing: "existing rack, by others" } },
   switches: { name: "Switches", values: { aruba: "HPE Aruba CX 6100", meraki: "Cisco Meraki MS130", eagleeye: "Eagle Eye Networks" } },
   network: { name: "Rack, switches, UPS and PDU", values: { edc: "by EDC", others: "by others" } },
 };

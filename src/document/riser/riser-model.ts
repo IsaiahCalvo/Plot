@@ -1,4 +1,5 @@
 import { isLens3 } from "../systems/lens-roles.ts";
+import { isFiberType } from "../set-schedules/fiber-backbone.ts";
 import { isVoiceLink } from "../voice-link.ts";
 import { sitesSeparate, type SiteHost } from "../site-split.ts";
 import { isSitePlanSheet } from "../plan-furniture.ts";
@@ -584,11 +585,24 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const copper = fed.map((item) => findCableType(host.cableTypes, item.cableTypeId)?.application ?? "").filter((app) => /\bCAT\s?\d/i.test(app));
     const cat6a = plotWords && copper.length > 0 && copper.every((app) => /\bCAT\s?6A\b/i.test(app));
     const panelWords = cat6a ? { ...closet, contents: closet.contents.map((item) => (/^\s*PP\s*\(C6\)\s*$/i.test(item) ? "PP (C6A)" : item)) } : closet;
-    const kept = panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : panelWords;
+    // A closet that only ends a new fiber backbone (no drops of its own, no head end) holds the fiber enclosure Plot
+    // buys, not a CAT 6 patch panel: Plot's "PP (C6)" reads "FE (N1)", and no "Patch Cords" (Linde Keasbey, blind test
+    // set 5 job 03: C01 drew PP, C6 and Patch Cords in two fiber-only closets).
+    const fiberCodes = plotWords && fed.length === 0 && shown.length === 0 && handHeads.length === 0 && !hand.stack.length ? newFiberCodesAt(closet.id) : [];
+    const fiberWords = fiberCodes.length ? { ...closet, contents: closet.contents.map((item) => (PATCH_PANEL_ENTRY.test(item) ? `FE (${fiberCodes.join(", ")})` : item)) } : null;
+    const kept = fiberWords ?? (panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : panelWords);
     return { closet: rack?.closet ?? kept, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
   });
   function newBackboneAt(closetId: string): boolean {
     return plan.backbones.some((one) => (one.fromClosetId === closetId || one.toClosetId === closetId) && one.cables.length > 0 && !one.existing && !one.wireless);
+  }
+  /** The fiber codes of the new backbones that end in this closet, when it ends no copper one. */
+  function newFiberCodesAt(closetId: string): string[] {
+    const codes = plan.backbones
+      .filter((one) => (one.fromClosetId === closetId || one.toClosetId === closetId) && !one.existing && !one.wireless)
+      .flatMap((one) => one.cables.filter((item) => item.count > 0).map((item) => findCableType(host.cableTypes, item.cableTypeId)));
+    if (codes.length === 0 || codes.some((type) => !isFiberType(type))) return [];
+    return [...new Set(codes.map((type) => type!.code))];
   }
   function rackPick(closetId: string): string {
     const pick = closetChoicesOf(host as never).find((one) => one.key === closetId)?.rack ?? "auto";

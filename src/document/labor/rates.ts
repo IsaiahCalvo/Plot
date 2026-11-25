@@ -8,7 +8,7 @@
 
 export const LABOR_RATES_FILE = "plot-labor-rates.json";
 
-export type LaborSystem = "Access Control" | "Video" | "Paging" | "Radios" | "Emergency Notification" | "Clocks";
+export type LaborSystem = "Access Control" | "Video" | "Paging" | "Radios" | "Emergency Notification" | "Clocks" | "Network";
 
 /** Who does the work, and what an hour of it sells for. */
 export type LaborCrew = { readonly id: string; readonly name: string; readonly dollarsPerHour: number; readonly source: string };
@@ -41,6 +41,11 @@ const NQ = "EDC Nyquist Calculator (Eastern Regional, March 2025), C4000";
 const LENS = "EDC LENS Quote Tool PAGING 1.6 (Eastern Regional), LENS Paging Calculator";
 const NQ26 = "EDC Nyquist Calculator, January 2026 update (Simon & Schuster), C4000";
 const AC3 = "EDC Access Control Calculator V2 (East Rockaway HS-MS Wireless Locks, 2026), Labor Calculator";
+// EDC's Fiber Optic Calculator: one sheet, the same rows on Linde Keasbey (7/31/25, $150 an hour) and Trenton McKnight
+// (6/11/2026, $175, with the Copper Calculator in the same book). Its hours breakdown is rows 94 to 101 (Trenton 97 to 104).
+const FIBER = "EDC Fiber Optic Calculator (Trenton McKnight, 6-11-2026), Fiber Calculator";
+const FIBER_LINDE = "EDC Fiber Optic Calculator (Linde Keasbey, 7-31-2025), Sheet1";
+const COPPER = "EDC Copper Calculator (Trenton McKnight, 6-11-2026), Copper Calculator";
 const LENS_DB = "EDC LENS Quote Tool PAGING 1.6 (OWNCS Nyquist Calculator, Option A), Database (Parts_Table)";
 
 export const LABOR_CREWS: readonly LaborCrew[] = [
@@ -55,6 +60,8 @@ export const LABOR_CREWS: readonly LaborCrew[] = [
   { id: "vk-cable", name: "Verkada cabling crew", dollarsPerHour: 160, source: `${VK}!I20` },
   { id: "nq-install", name: "Nyquist install and set-up crew", dollarsPerHour: 225, source: `${NQ}!F51 ($450 for 2 hours)` },
   { id: "nq-cable", name: "Nyquist cabling crew", dollarsPerHour: 160, source: `${NQ}!F48 ($465 a run, 2.9 hours as ${VK}!E8)` },
+  // Trenton's book (2026) is EDC's newest at $175; Linde's (2025) had $150 (rule-evidence-audit.md, "Fiber labor").
+  { id: "cabling", name: "Cabling crew (fiber and copper)", dollarsPerHour: 175, source: `${FIBER}!C9` },
   { id: "lens-install", name: "LENS paging install crew", dollarsPerHour: 300, source: `${LENS}!F107 ($2,400 a day of 8 hours)` },
 ];
 
@@ -180,6 +187,19 @@ export const LABOR_RATES: readonly LaborRate[] = [
   r("lens.sign", "Emergency Notification", "ATS signboard, hang on the wall", "signboard", usd(250), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)")`),
   r("lens.integrator", "Emergency Notification", "ATS EverAlert integrator beside the LENS cabinet", "integrator", usd(100), `${LENS_DB}!K97 (LENSINSTALL4, "Installation as assembly, install within 20'")`),
   r("lens.clock", "Clocks", "Wireless clock or clock repeater, hang on the wall", "item", usd(250), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)")`),
+  // Fiber backbones (EDC Fiber Optic Calculator). Its total is ROUNDUP(misc + innerduct + run + connectors + enclosures +
+  // test + breakout kits, 0), cell C11; Plot leaves out innerduct, lifts and breakout kits, which it can't see.
+  r("fiber.setup", "Network", "Fiber job set-up and misc", "job", h(4, "cabling"), `${FIBER}!C97 (4 + ROUNDUP(runs / 5, 0)); ${FIBER_LINDE}!C94`),
+  r("fiber.setup.runs", "Network", "Fiber set-up for each 5 runs", "5 runs", h(1, "cabling"), `${FIBER}!C97 (ROUNDUP(runs / 5, 0))`),
+  r("fiber.run", "Network", "Pull fiber cable, with the calculator's run factors", "foot", h(0.008, "cabling"), `${FIBER}!C99 ((1 + B8:F8) x feet bought x 0.008)`),
+  r("fiber.connector", "Network", "Fiber connector, terminate", "connector", h(1 / 6, "cabling"), `${FIBER}!C100 (connectors / 6)`),
+  r("fiber.enclosure.rack", "Network", "Fiber enclosure, rack mount", "enclosure", h(0.5, "cabling"), `${FIBER}!C101 ((C73 + C75) x 0.5)`),
+  r("fiber.enclosure.wall", "Network", "Fiber enclosure, wall mount", "enclosure", h(1, "cabling"), `${FIBER}!C101 (C72 + C74)`),
+  r("fiber.test", "Network", "Certify fiber strands (a third of an hour a strand, each run)", "strand", h(1 / 3, "cabling"), `${FIBER}!C102 (A8 x runs, A8 = ROUNDUP(strands / 3, 1))`),
+  r("fiber.round", "Network", "Round fiber hours up to whole hours", "hour", h(1, "cabling"), `${FIBER}!C11 (ROUNDUP of the hours, 0)`),
+  // A wall rack a new fiber backbone lands in: no fiber row prices it, so the Copper Calculator's rack row in the same
+  // book, "Supply and Install How many Open Bay Racks?", 2 hours a rack (an owner's call, rule-evidence-audit.md).
+  r("cabling.rack", "Network", "Rack, supply and install", "rack", h(2, "cabling"), `${COPPER}!A9 (racks x 2), C159 "rack and plywood"`),
 ];
 
 /** What a company's `plot-labor-rates.json` may hold: new hours or dollars by rate id, new dollars an hour by crew id. */

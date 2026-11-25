@@ -1083,3 +1083,32 @@ one export (`plot labor`), easy to change or drop.
 | A pre-amp in every amplifier building that has no controller | Brigantine buys one in the middle school (p.1). Hawthorne (set 3 job 04) adds amplifiers to the owner's own Nyquist system in two buildings and buys one NQ-P0100, for the Bluetooth music, not one per building (proposal p.3) | Only on a job that buys a new head end (V17) in another building; an add-on to the owner's system buys none, so Hawthorne does not change |
 | How near is "beside the LENS cabinet" | X8's note 1 gives 15 ft for the 18/2; a corridor sign right outside the LENS room could fall inside 15 ft | 15 ft on the plan's scale, and only when the system has other signs |
 | The rooms hint's words name EDC ("EDC puts one in each stair ...") | The suite rule says app words never name a customer; test/kal612-fixes-41-paging.test.ts pins the words | Left as it was: changing it changes that test's expectation |
+
+## Settled 2026-11-25 (KAL-612 fixes 69, blind test set 5 job 03: Linde Keasbey fiber backbone)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Labor for a new fiber backbone (Plot Nightly) | **Added: calculator `cabling`, EDC's Fiber Optic Calculator C11: 4 h set-up, 1 h per 5 runs, feet bought x (1 + run factors) x 0.008, connectors / 6, enclosures 0.5 h in a rack or 1 h on a wall, strands / 3 per run for the test, rounded up to whole hours** | Linde 7/31/25 and Trenton McKnight 6/11/26 calculators, rows 8 to 11 and 94 to 102. Run factors: Occupied Warehouse 0.5, length past 200 ft 0.3, armored 0.2 (row 8) |
+| Fiber run length | **Changed: the drawn route between the two closets when there is one (ends within 5 ft or 1/4 in of each spot), else a typed length, else the estimate; fiber adds 30 ft (a 5 ft drop and a 10 ft service loop at each end) in place of copper's 10 ft** | Calculator row 26 "includes up and down"; BICSI TDMM 3 m slack in the TR; LSU spec 27 13 00 3.1 A.2 "10-foot-long service loop" |
+| Fiber bought | **Added: the run over 0.85, in 50 ft steps ("order 350 ft, cut length")** | Calculator row 26 = ROUND(0.85 x bought / runs); Linde 350 ft for a 298 ft run, Trenton 350 ft for two 149 ft runs |
+| Fiber end parts | **Changed: Leviton FASTCAM connectors on every strand at both ends; a 6-fiber SC HDX plate up to 6 strands, 12-fiber LC plates past that; one duplex 3 m cord to the switch at each end; a "Fiber Test" line per cable** | Linde calc rows 77 and 80 ("6 position SC connector panel", SC connectors), D45:D47 cords, row 43 certified; Leviton specs 49991 and 5FUHD |
+| Rack sizes | **Added: `--rack 10` (Middle Atlantic EWR-10-17SD, 24.5 x 23.4 x 17.3 in, 10 RU); `gear set ... RACK --model <part>` picks a catalog rack; `--stand floor`** | Linde legend "RACK MA-EWR-10-17SD 2"; Middle Atlantic EWR data sheet (8, 10, 12, 16U only) |
+| Riser contents of a fiber-only closet | **Changed: "FE (N1)" in place of Plot's "PP (C6)" and Patch Cords** | Linde C01 drew a CAT 6 panel in two closets with no copper |
+| Rack page for a closet whose wall stays | **Changed: a rack he picked, EDC's, prints its elevation; with nothing else to list, no existing-conditions column** | Linde gap 5: `--wall existing` printed no rack, `--wall new` drew plywood, a trough and an outlet the job lacks |
+| J-hook route weight | **Changed: a conduit's weight (0.035 in) in long dashes** | Linde B01 printed the route under half a point on 11x17; EDC's layout draws it bold |
+| Legend with no Devices | **Added: a Pathways key for each route kind the plans draw (home runs left out)** | Linde A02 listed nothing; EDC's legend keys the route |
+| Fiber jacket inside one building | **Added: an Issue warning when it is not plenum, naming CommScope P-006-DZ-5L-FSUAQ for 6-strand OM3** | Linde calc D17:D19 armored plenum multimode |
+
+### Owner's calls (fixes 69)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Fiber labor rate | Trenton's calculator prices $175 an hour; Linde's (2025) $150 | $175, the newer sheet |
+| Buy step | Both calculators land on 350 ft; neither states a step. A reel or a cut to the 50 ft is the plain reading | 50 ft |
+| Drop at each end | The calculator says only "includes up and down"; Plot's 10 ft ceiling to a rack on the plywood is about 5 ft | 5 ft |
+| SC or LC for 6 strands | Linde's calculator prices SC panels and connectors; the scope and the blind test inputs say LC; Leviton makes no 6-fiber LC HDX plate | SC up to 6 strands, LC past that |
+| Patch cords | Linde buys 2 (one each end); Trenton's sheet lists 6 | One duplex cord at each end |
+| Strands terminated | Linde terminated 4 of 6 (D28); nothing in the inputs says to leave 2 dark | Every strand |
+| Rack labor on a fiber job | Linde's fiber calc has no rack line; Trenton's copper calc gives 2 h a rack ("rack and plywood") | 2 h for each new EDC rack in a closet the fiber ends in |
+| `--rack 6` | Middle Atlantic makes no 6U EWR; existing tests (wall-fields.test.ts "takes his 6U", rebuild-gaps-152 152-1) pin 6 to the 8U EWR-8-17SD | 6 stays the 8U; its reply names the Echogear EGAV-PRE6U600D as the true 6U by `gear set --model` |
+| A wall rack on the floor | Linde's notes set IDF 2's rack on the floor; Middle Atlantic's EWR sheet says nothing on floor use | Allowed by hand (`--stand floor`), never by Plot |
