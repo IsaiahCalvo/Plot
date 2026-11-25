@@ -262,7 +262,7 @@ import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
 import { devicesAtPlanChanges } from "./document/plan-diff.ts";
 import { clearPlanChanges, comparePlans, followPlanChanges, showPlanChanges, stepPlanChange } from "./sheet/plan-changes.ts";
-import { placeMode, setPlacing } from "./shell/place-bar.ts";
+import { placeMode, setPlacing, setPlacingMarker } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
 import { setWarnings } from "./document/issue-checks.ts";
@@ -2499,6 +2499,7 @@ function fillSlots(paint: SplitPaint): string {
 function appHtml(): string {
   const sheet = selectedSheet();
   setPlacing(state.document ?? null, sheet ?? null, state.pendingBlockId);
+  setPlacingMarker(state.pendingMarkerNoteId ? sheet?.notes?.notes.find((note) => note.id === state.pendingMarkerNoteId)?.number ?? "?" : null);
   const stencil = state.document
     ? renderStencilHtml({
         document: state.document,
