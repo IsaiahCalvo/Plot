@@ -1,4 +1,4 @@
-import { isWork } from "../device-status.ts";
+import { isExisting, isWork } from "../device-status.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceBuilding, type HomeHost } from "../closet-homes.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
@@ -159,6 +159,7 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
   // speakers and taps "Existing" (Linwood, hub job 112 gap 3: the schedule was empty on a head end swap).
   const zones = pagingZones(host);
   const drawn = rows.length;
+  const keepsPaging = host.devices.some((device) => isExisting(device) && (isPagingSpeaker(host as never, device) || isAmplifier(host as never, device)));
   for (const amp of ampScheduleDevices(host).sort(byFloorThenTag)) {
     const outputs = ampOutputPlan(host as never, amp, ampProduct(amp, host as never));
     const plan = outputs ?? ampChannelPlan(host as never, amp, ampProduct(amp, host as never));
@@ -173,7 +174,9 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
       // a Pending RFI row to name it (front-data.ts zoneRfis).
       // "1 Classrooms" is Zone 1, Classrooms, as a speaker's Zone reads: the Zone cell printed blank beside the Name
       // "1 Classrooms" (Brigantine, blind test set 4 job 04 bug 3).
-      const numbered = /^(\d+)\s+(.+)$/.exec(name.trim());
+      // Only on a job that keeps the owner's paging (an existing speaker, horn or amplifier), or a zone named for it, as
+      // closet amps reads existing wiring (paging-amp-sizing existingWiringZones): elsewhere the row keeps a blank Zone.
+      const numbered = keepsPaging || /\bexisting\b/i.test(name) ? /^(\d+)\s+(.+)$/.exec(name.trim()) : null;
       rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : numbered ? numbered[1]! : "", unnamed ? UNNAMED_ZONE_WORDS : numbered ? numbered[2]! : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "", "Yes"] });
     });
   }

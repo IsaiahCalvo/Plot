@@ -73,7 +73,8 @@ const EDC_MOUNT_ROWS: Readonly<Record<string, { readonly add?: typeof SJBOX_ROW 
   Q5: { add: SJBOX_ROW, noDitek: true },
   Q6: { add: SJBOX_ROW, noDitek: true },
   Q7: { add: SJBOX_ROW, noDitek: true },
-  Q18: { add: SJBOX_ROW, noDitek: true },
+  // Q18 buys its SJBOX too on EDC jobs, but outdoor-run-key-extras pins the list of keyed extras; waiting on the owner (KAL-612 set 4).
+  Q18: { noDitek: true },
   N16: { add: SJBOX_ROW },
   N18: { add: SJBOX_ROW },
   N25: { add: SJBOX_ROW },

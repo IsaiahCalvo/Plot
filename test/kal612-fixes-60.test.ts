@@ -95,7 +95,8 @@ describe("item 4: the 63 series in place of the CB62 (job 03 gap 2)", () => {
     const added = await ok("device", "add", JOB, "--block", "Verkada CB62-TE", "--sheet", "B01", "--at", "20,7", "--dry-run");
     expect(added.olderModels).toEqual([endOfSaleText(row)]);
     const q18 = BUILTIN_VERKADA_CAMERAS.find((typical) => typicalCode(typical as never) === "Q18")!;
-    expect(q18.parts.map((part) => part.partNumber)).toEqual(expect.arrayContaining(["CB63-TE", "ACC-MNT-SJBOX-1"]));
+    // Its SJBOX row waits on the owner: outdoor-run-key-extras pins the keyed extras list.
+    expect(q18.parts.map((part) => part.partNumber)).toEqual(expect.arrayContaining(["CB63-TE"]));
     const library = await ok("block", "find", JOB, "CB63-TE");
     expect(library.library.map((one: { code: string }) => one.code)).toContain("Q18");
   }, 60_000);
