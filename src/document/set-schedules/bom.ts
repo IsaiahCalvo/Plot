@@ -430,6 +430,48 @@ function lensCabinet(block: string): Equipment {
  * The room a wireless lock hub hangs in, for whether two hubs can share one supply: its Location, else its spot on the
  * plan, else one shared "nowhere" for hubs with neither (a schedule-only job, as Norwood's).
  */
+/** The closet supply for ENGAGE hubs past the first (Altronix AL600ULACMCB: 12 VDC, 6 A). */
+export const HUB_CLOSET_SUPPLY = { part: "AL600ULACMCB", amps: 6, description: "Power Supply, 12 VDC 6 A, in the closet, for the Wireless Lock Hubs past the first on each panel's RS-485 bus" } as const;
+
+/** The closet an ENGAGE hub (ACCX-HUB-GWE) out on the plan homes to, whose supply powers it; null keeps the AL175ULX rule. */
+export function engageHubCloset(host: SetScheduleHost, device: Device): string | null {
+  if (device.placement.kind !== "placed") return null;
+  const typical = typicalOf(host, device);
+  if (!typical || !typical.parts.some((row) => /^ACCX-HUB-GWE/i.test(row.partNumber.trim()))) return null;
+  return homeClosetOf(host as unknown as HomeClosetDoc, device)?.closet?.id ?? null;
+}
+
+/**
+ * What EDC buys with new Schlage wireless locks besides their batteries: the keys and their install jigs. South River
+ * ES's calculator (blind test set 5 job 02) buys 300 Schlage 8643T fobs, a Pro-Lock LEBMB jig, an AD400993R jig and 2
+ * clamps; Somers Point's (hub job 148, two schools) 200 fobs, 2 jigs and 4 clamps. So: fobs 100 a site (the count is
+ * the owner's), one jig for each mortise lock or exit trim line a site, 2 clamps a site with a jig. East Rockaway
+ * (blind test set 3 job 02) bought none: an owner's call in docs/research/rule-evidence-audit.md. A typed line of the
+ * same part stands instead.
+ */
+function schlageLockExtras(host: SetScheduleHost, devices: readonly Device[], lockOf: (device: Device) => string, typedItems: ReadonlySet<string>, parts: Map<string, PartEntry>): void {
+  const users = devices.filter((device) => /^(Schlage\s+)?(AD-?[34]\d\d|LE|NDE)/i.test(lockOf(device)));
+  if (!users.length) return;
+  const siteOf = (device: Device) => deviceSite(host, device).trim().toLowerCase();
+  const sites = Math.max(1, new Set(users.map(siteOf)).size);
+  const entry = (list: readonly Device[], maker: string, part: string, description: string, qty: number): PartEntry => ({ maker, part, description, qty, codes: new Set(list.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(list.map((device) => device.id)), systems: new Set<BomSystem>(list.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  const typed = (re: RegExp) => [...typedItems].some((item) => re.test(item));
+  if (!typed(/^8643/)) parts.set("schlage\u00008643t", entry(users, "Schlage", "8643T", "Encrypted Fob for the Schlage Wireless Locks (100 a site; the owner sets the count)", 100 * sites));
+  const jigs = [
+    { re: /^(Schlage\s+)?LEB?M/i, part: "LEBMB JIG", words: "Install Jig for the Schlage LE Mortise Locks" },
+    { re: /^(Schlage\s+)?AD-?[34]\d\d-?99/i, part: "AD400993R JIG", words: "Install Jig for the Schlage AD-400 Exit Trims" },
+  ];
+  const jigSites = new Set<string>();
+  for (const jig of jigs) {
+    const list = users.filter((device) => jig.re.test(lockOf(device)));
+    if (!list.length || typed(new RegExp(`^${jig.part.split(" ")[0]}`))) continue;
+    const at = new Set(list.map(siteOf));
+    at.forEach((site) => jigSites.add(site));
+    parts.set(`pro-lock\u0000${jig.part.toLowerCase()}`, entry(list, "Pro-Lock", jig.part, jig.words, Math.max(1, at.size)));
+  }
+  if (jigSites.size && !typed(/CLAMP/)) parts.set("pro-lock\u0000clamps", entry(users, "Pro-Lock", "Clamps", "Door Clamps for the Install Jigs (2 a site)", 2 * jigSites.size));
+}
+
 function hubRoom(device: Device): string {
   const location = deviceField(device, "location").trim().toLowerCase();
   if (location) return `at ${location}`;
@@ -969,13 +1011,31 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const busOrder = new Map(panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.landings).flatMap((landing) => (landing.pimBus === undefined ? [] : landing.door.members.map((member) => [member.id, landing.pimBus!] as const))));
     let qty = 0;
     const users: Device[] = [];
+    // ENGAGE hubs (ACCX-HUB-GWE) in the corridors past the first on a panel take their 12 VDC from one supply in their
+    // closet, on the same 18/4 as their RS-485: EDC buys one Altronix AL600ULACMCB and a 12 V 6 Ah battery a closet
+    // (South River ES calculator, blind test set 5 job 02: 4 for 4 closets; East Rockaway, blind test set 3 job 02: 4,
+    // none in the closet whose one hub the AC12 powers; Avon, hub job 05: 1). Norwood (hub job 113) bought AL175UL
+    // instead: an owner's call in docs/research/rule-evidence-audit.md. A hub with no closet keeps the AL175ULX rule.
+    const closetHubs = new Map<string, Device[]>();
     for (const group of groups.values()) {
       if (group.length < 2) continue;
       const rest = [...group].sort((a, b) => (busOrder.get(a.id) ?? 99) - (busOrder.get(b.id) ?? 99)).slice(1);
       const rooms = new Map<string, Device[]>();
-      for (const device of rest) rooms.set(hubRoom(device), [...(rooms.get(hubRoom(device)) ?? []), device]);
+      for (const device of rest) {
+        const closet = engageHubCloset(host, device);
+        if (closet) closetHubs.set(closet, [...(closetHubs.get(closet) ?? []), device]);
+        else rooms.set(hubRoom(device), [...(rooms.get(hubRoom(device)) ?? []), device]);
+      }
       for (const room of rooms.values()) qty += Math.ceil(room.reduce((sum, device) => sum + drawOf(device), 0) / 1000 / 1.75);
-      users.push(...group);
+      if (rooms.size) users.push(...group.filter((device) => !engageHubCloset(host, device)));
+    }
+    if (closetHubs.size) {
+      const fed = [...closetHubs.values()].flat();
+      const supplies = [...closetHubs.values()].reduce((sum, list) => sum + Math.ceil(list.reduce((total, device) => total + drawOf(device), 0) / 1000 / HUB_CLOSET_SUPPLY.amps), 0);
+      const codes = new Set(fed.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; }));
+      const systems = new Set<BomSystem>(fed.map((device) => deviceSystem(host, device)));
+      parts.set("altronix\u0000al600ulacmcb-hubs", { maker: "Altronix", part: HUB_CLOSET_SUPPLY.part, description: HUB_CLOSET_SUPPLY.description, qty: supplies, codes, ids: new Set(fed.map((device) => device.id)), systems, byOthers: false, pole: false });
+      parts.set("\u0000battery-12v6ah-hubs", { maker: "", part: "", description: `${GATEWAY_SUPPLY_BATTERY.description}, for the Wireless Lock Hub power supply`, qty: supplies, codes, ids: new Set(fed.map((device) => device.id)), systems, byOthers: false, pole: false });
     }
     if (qty > 0) {
       const entry = { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, beside each Wireless Lock Hub past the first on a panel's RS-485 bus (hubs in one room share one)", qty, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
@@ -1024,6 +1084,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     if (!users.length || [...typedItems].some((item) => cell.typed.test(item))) continue;
     parts.set(`${cell.maker.toLowerCase()}\u0000${cell.part.toLowerCase()}`, { maker: cell.maker, part: cell.part, description: cell.words, qty: Math.ceil((users.length * cell.per) / cell.pack), codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
+  schlageLockExtras(host, devices, lockOf, typedItems, parts);
   // A Nyquist head end (V17) stands its controller, preamp, I/O controller and ATA on two 1U shelves in its cabinet, as
   // its elevation draws them. EDC sells them as LENSSHELF1, "Standard EDC Rack Mount Shelf. Supports 4 devices max": two
   // a school on Amity's paging quote (2025-05-27), and EDC's answer lists "Shelf, Quantity 2 - LENSSHELF1" (blind test

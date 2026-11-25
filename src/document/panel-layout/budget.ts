@@ -191,7 +191,30 @@ function auxRows(board: PlacedBoard, landings: readonly Landing[]): BudgetRow[] 
 /** One row per supply: Verkada controllers power their own doors; Mercury and i-PRO split boards and locks. */
 export function powerBudget(build: PanelBuild): BudgetRow[] {
   const own = build.family === "verkada" ? build.boards.flatMap((b) => [boardRow(b, build.landings), ...auxRows(b, build.landings)]) : [];
-  return [...own, ...build.supplies.map((s) => supplyRow(s, build)), ...gatewaySupplyRows(build)];
+  return [...own, ...build.supplies.map((s) => supplyRow(s, build)), ...gatewaySupplyRows(build), ...hubSupplyRows(build)];
+}
+
+/**
+ * The Verkada hubs past the first on a bus, on the supplies the BOM buys for them (set-schedules/bom.ts): an ENGAGE
+ * hub out on the plan on its closet's AL600ULACMCB, any other Verkada hub on an AL175ULX where it hangs. The board's
+ * row feeds only the first hub, so without these H01 read "1 hub, 250 mA" for an AC12 with four (blind test set 5
+ * job 02, gap 5).
+ */
+export function hubSupplyRows(build: PanelBuild): BudgetRow[] {
+  if (build.family !== "verkada") return [];
+  const past = build.landings.filter((l) => (l.pimBus ?? 1) > 1 && !l.localPower && l.board?.product.maker === "Verkada" && l.door.wiring && isGatewaySpec(l.door.wiring) && !hubChainsPower(l.door.wiring) && /ACCX-HUB-/i.test(`${gatewayPartOf(l.door.wiring)?.productId ?? ""} ${gatewayPartOf(l.door.wiring)?.keyText ?? ""}`));
+  const rooms = new Map<string, Landing[]>();
+  for (const landing of past) {
+    const lead = landing.door.lead;
+    const engage = /ACCX-HUB-GWE/i.test(`${gatewayPartOf(landing.door.wiring)?.productId ?? ""}`) && lead.placement.kind === "placed" && build.panel.room.trim() !== "";
+    const room = engage ? "closet" : deviceField(lead, "location").trim().toLowerCase() || (lead.placement.kind === "placed" ? `${lead.placement.sheetId} ${Math.round(lead.placement.xIn)},${Math.round(lead.placement.yIn)}` : lead.id);
+    rooms.set(room, [...(rooms.get(room) ?? []), landing]);
+  }
+  return [...rooms].map(([room, list]) => {
+    const loads = list.flatMap((l) => doorLoads({ ...l, pimBus: 1 }).filter((load) => !onLockSupply(load)));
+    const closet = room === "closet";
+    return { supply: closet ? `Hub Supply in ${build.panel.room.trim()}` : `Supply at ${list[0]!.door.name}`, product: closet ? "Altronix AL600ULACMCB" : "Altronix AL175ULX", loads, totalMa: sum(loads), capacityMa: closet ? 6000 : 1750 };
+  });
 }
 
 /** Each supply beside a wireless lock gateway, with the gateways it powers (gateway-supply.ts). */

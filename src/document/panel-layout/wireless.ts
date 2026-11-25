@@ -193,8 +193,17 @@ export function isGatewaySpec(spec: TypicalSpec | undefined): boolean {
   return hasGateway(spec) && !spec!.parts.some((p) => p.kind === "lock");
 }
 
-/** "Schlage GWE (Type M10)" for the gateway this lock line needs, for the "No gateway" check. */
-export function gatewayForLine(line: LockLine | null): GatewayProduct | null {
+/**
+ * "Schlage GWE (Type M10)" for the gateway this lock line needs, for the "No gateway" check. On a job whose panels are
+ * Verkada, Verkada's own hub for that radio (M18 for AD-400, M17 for LE and NDE): EDC buys ACCX-HUB-GWE and
+ * ACCX-HUB-PIM on its Verkada lock jobs (South River ES calculator, blind test set 5 job 02: 24 GWE and 2 PIM hubs;
+ * Norwood, hub job 113; Somers Point, hub job 148; Montgomery, hub job 81), the hubs Verkada sells to pair Schlage
+ * locks with its AC12 and AC42. Avon (hub job 05) kept Schlage's own GWE and PIM400-485: an owner's call in
+ * docs/research/rule-evidence-audit.md.
+ */
+export function gatewayForLine(line: LockLine | null, family?: PanelFamily | null): GatewayProduct | null {
+  if (family === "verkada" && line === "ad") return VERKADA_PIM_GATEWAY;
+  if (family === "verkada" && line === "engage") return VERKADA_GWE_GATEWAY;
   return line === "ad" ? PIM400_GATEWAY : line === "engage" ? GWE_GATEWAY : line === "vlink" ? WH32_GATEWAY : null;
 }
 

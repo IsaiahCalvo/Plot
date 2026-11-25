@@ -880,6 +880,14 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     if (kind === "monitor") monitors += 1;
     if (kind) doorWords.push(...door.members.map((device) => wordsOf(doc, device, deviceTypical(doc, device))));
   }
+  // A gateway on a Block of its own category (the guide's `block add --name GW --figure gateway --category "Wireless
+  // Locks"`) is on no Door Schedule row, yet it is the same hub to the calculator: 2.5 h install and wiring and one
+  // shielded run (South River ES calculator, blind test set 5 job 02: 26 hubs, C30 65 h, C33 52 h; Plot listed its 16
+  // gateways under No rate).
+  for (const device of doc.devices) {
+    if (ctx.handled.has(device.id) || !isGatewaySpec(deviceTypical(doc, device)?.wiring)) continue;
+    gatewayLabor(ctx, { lead: device, members: [device], reader: "", contact: "", rex: "", door: device.name });
+  }
   // An intercom door with no panel in the job is still a door, every row of it (Beaufort: the TD53 is its own
   // controller, and the calculator counts its install, side, strike and wiring). With a panel, accessDoors has it.
   // So is an intercom door that lands on a panel port but on no Door Schedule row: OWNCS's A41, an Aiphone IX-DV door

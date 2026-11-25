@@ -1101,3 +1101,27 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | The TD53's security relay, 12 V relay supply and AL175ULX at the door, against one AL600ULACM a school | New Hanover's calculators buy one AL600ULACM a school and no relay; the SOW lists ACC-IOX-RELAY "as needed" and the design page "if strike load exceeds TD53 relay". Beaufort's first issue (and Berje, Hardyston, OLSS, Union Catholic) buy the relay on single-strike TD53 doors; Beaufort Rev B drops it. Verkada's relay guide puts the relay on the secure side for an outside door | Left as it is (A9 buys the relay; A45 does not, fixes 62). No points ride on it. Say if a TD53 on a reused strike should drop the relay |
 | A wireless lock at an outside door that is new, not reused | No calculator has one: every wireless lock column seen is INTERIOR | INTERIOR, as the reused ones |
+
+## Settled 2026-11-25 (KAL-612 fixes 70, blind test set 5 job 02: South River ES wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The hub `gateway place` and the guide pick on Verkada panels | **Changed: Verkada's own hub**, M18 (ACCX-HUB-PIM) for AD-400 locks and M17 (ACCX-HUB-GWE) for LE and NDE, over a Schlage hub Typical no gateway uses yet | South River ES calculator (24 ACCX-HUB-GWE, 2 ACCX-HUB-PIM); Norwood (hub job 113), Somers Point (148), Montgomery (81) |
+| Hubs in a closet | **Changed: one PIM a closet**, only when its locks sit within three quarters of its reach (150 ft); the rest by their locks | South River ES design p.1, p.2: each hub in the corridor ceiling by 2 to 4 locks; task notes take PIM reach as 150 ft. Murrayville PIM-2 in the IDF stays |
+| How locks group | **Changed: of the seeds with the biggest group, the outermost first**, and a spot between doors kept inside the floor's outline | Round 1 grouped rooms 209 and 211 and hung their hub over the roof |
+| A lock's hub after `gateway place` | **Changed: its own group's hub**, written to its Panel field | Round 1: all 23 lower level locks paired with GW-1-01 |
+| Labor for a hub on a Block of its own category | **Changed: priced as a hub** (C30 2.5 h install and wiring, C33 one shielded run) | South River ES calculator: 26 hubs, 65 h and 52 h |
+| C3 and C5 locks | **Changed: bought** (LEBMB, NDEB), no longer by others | South River ES (65 LEBMB), Somers Point (124 LEBMB), Avon (LEBMS), Norwood and Montgomery (NDEB), Manchester (NDEBBD) |
+| Wireless lock extras | **Added: 8643T fobs, 100 a site; a Pro-Lock jig a lock line a site (LE mortise, AD-400 exit trim); 2 clamps a site** | South River ES: 300 fobs, LEBMB and AD400993R jigs, 2 clamps; Somers Point: 200 fobs, 2 jigs, 4 clamps for two schools |
+| Power for ENGAGE hubs past the first | **Changed: one AL600ULACMCB and one 12 V 6 Ah battery a closet** for M17 hubs out on the plan; other Verkada hubs keep an AL175ULX where they hang; H01 lists every hub on its supply | South River ES (4 for 4 closets), East Rockaway (4, none where the AC12 powers its one hub), Avon (1) |
+| A route drawn closet first | **Added: `pathway add` warns** of the long runs it makes, with the far-end-first fix | Round 1: an AC12 in the MDF read 394 ft of CAT 6 with no word until job check |
+
+### Owner's calls (fixes 70)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Verkada's hub or Schlage's on a Verkada job | Avon (hub job 05) kept Schlage's own GWE and PIM400-485 on its existing Verkada system | Verkada's hub; type `--typical M4` or M10 on the hubs to keep Schlage's |
+| AL600 or AL175 for an ENGAGE hub closet | Norwood (hub job 113) bought an AL175UL a hub closet; three jobs bought AL600 | AL600ULACMCB a closet; a hub not on a plan keeps the AL175ULX rule |
+| One or two 12 V 6 Ah batteries an AL600 | East Rockaway two each, South River ES one each | One |
+| Fobs and jigs | East Rockaway (46 LEB locks) bought neither; the fob count is the owner's (300 and 200 seen) | Bought: 100 fobs a site, one jig a line a site |
+| PIM hubs (M18) in the corridors past the first | New Hanover: one supply each where it hangs; South River ES fed its two PIMs from the closet AL600 | One AL175ULX each where it hangs, as before |

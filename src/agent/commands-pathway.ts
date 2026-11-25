@@ -9,6 +9,9 @@ import { conduitNeeds } from "../document/conduit-size.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { openJob } from "./session.ts";
+import { runOverText, runsOverOn } from "../document/max-run.ts";
+import { closetsOn } from "../document/gateway-plan.ts";
 import { paperTagsFor, sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
 import { tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
 
@@ -125,6 +128,29 @@ export function continuedFeet(document: PlotDocument, text: string): { feet: num
   const feet = routeLengthIn(pathway.points, join) / scale / 12 + beyondFtOf(sheet.pathways ?? [], pathway);
   const to = pathway.toLabel?.trim() ?? "";
   return { feet: Math.round(feet * 10) / 10, toLabel: to ? `${to} (cont. on ${drawingNumber(sheet.id)})` : `cont. on ${drawingNumber(sheet.id)}` };
+}
+
+/**
+ * What a route just drawn makes too long, said when it is drawn, not first at job check: a J-hook route drawn from the
+ * closet outward ran an AC12 beside its switch 394 ft along the whole route, and nothing said so (blind test set 5 job
+ * 02, other bugs). A route that starts at a closet and ends away from it gets the fix: give its points far end first.
+ */
+export function drawnRouteWarnings(doc: PlotDocument, drawn: { id: string; sheetId: string; points: readonly { xIn: number; yIn: number }[] }): string[] {
+  const sheet = allSheets(doc).find((one) => one.id === drawn.sheetId);
+  if (!sheet) return [];
+  const over = runsOverOn(doc as never, sheet).filter((one) => one.pathwayId === drawn.id);
+  if (!over.length) return [];
+  const out = over.map((one) => runOverText(one));
+  const scale = planScaleOf(sheet);
+  const first = drawn.points[0];
+  const last = drawn.points[drawn.points.length - 1];
+  const near = (p: { xIn: number; yIn: number }) => closetsOn(doc, sheet).find((closet) => scale && Math.hypot(closet.x - p.xIn, closet.y - p.yIn) / scale / 12 <= 15);
+  const start = first && last ? near(first) : undefined;
+  if (start && last && !near(last)) {
+    const reversed = [...drawn.points].reverse().map((p) => `${p.xIn},${p.yIn}`).join(" ");
+    out.push(`This route starts at ${start.name}. Plot takes a route's last point as its closet end, so its cables measure to the far end. List the points far end first: plot pathway edit <job> ${findPathwayRef(doc, drawn.id).name} --points "${reversed}".`);
+  }
+  return out;
 }
 
 function patchArgs(document: PlotDocument, args: Args, sheetId: string, drawn?: readonly { xIn: number; yIn: number }[]): PathwayPatch {
@@ -245,8 +271,9 @@ export const PATHWAY_COMMANDS: Command[] = [
     name: "pathway add",
     usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--beyond 150 | --continues B01/2[@x,y]] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
     summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it (existing conduit instead carries the cables of the home runs drawn along it); with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
-    run: (ctx, args) =>
-      withContinues(ctx, args, write(ctx, args, (doc) => {
+    run: (ctx, args) => {
+      let drawn: { id: string; sheetId: string; points: readonly { xIn: number; yIn: number }[] } | null = null;
+      const result = withContinues(ctx, args, write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         // --joins B04/1: the leg ends on that route and rides it to the closet, with the trunk's kind, size and closet label.
         const trunk = flag(args, "joins") !== undefined ? findPathwayRef(doc, flag(args, "joins")!) : null;
@@ -268,8 +295,13 @@ export const PATHWAY_COMMANDS: Command[] = [
         // named and no other (DO-2-03, only passed, joined DO-2-04's run).
         // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
         const exact = patch.deviceIds !== undefined;
+        drawn = { id, sheetId: sheet.id, points };
         return exact ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds: patch.deviceIds } }] : [action];
-      })),
+      }));
+      if (!drawn || bool(args, "dry-run")) return result;
+      const warnings = drawnRouteWarnings(openJob(ctx.root, arg(args, 0, "the job")).document, drawn);
+      return warnings.length ? { ...result, warnings } : result;
+    },
   },
   {
     name: "pathway edit",

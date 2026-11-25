@@ -127,7 +127,13 @@ const BUILTIN_C1: Typical = {
 /** M4: the wireless lock gateway, a Schlage PIM400-485 on the wall near the panel, one L6 to the panel. */
 const BUILTIN_M4: Typical = systemTypical(GATEWAY_M4, "misc", "Wireless Lock Gateway (Schlage PIM400-485)", ["Schlage"]);
 
-/** C3: the Schlage LE wireless mortise lock alone at the door, linked by Bluetooth to its ENGAGE gateway (M10). No cable. */
+/**
+ * C3: the Schlage LE wireless mortise lock alone at the door, linked by Bluetooth to its ENGAGE gateway (M10). No cable.
+ * EDC buys the lock (South River ES calculator, blind test set 5 job 02: 65 LEBMB-GRW-BD-06-626-A-RH-10-136-1 3/4";
+ * Somers Point, hub job 148: 124 LEBMB; Avon, hub job 05: LEBMS), so it is no longer by others: a kept or owner's lock
+ * says so with device status --keep lock or a Lock Model that says by others. C5's NDEB the same (Norwood, hub job 113;
+ * Montgomery, hub job 81; Manchester, hub job 32: NDEBBD).
+ */
 const BUILTIN_C3: Typical = {
   id: "lib-door-c3",
   kind: "door",
@@ -138,7 +144,7 @@ const BUILTIN_C3: Typical = {
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
     { ...part(1, "Door Position Sensor, built into the LE lock"), partOfLock: true },
-    part(2, "Wireless Lock, LE Mortise with ENGAGE, Card Reader, REX and Door Position Sensor, 4 AA Batteries (Function and Trim per Door Hardware Schedule)", "Schlage", "LE Series", true),
+    part(2, "Wireless Lock, LE Mortise with ENGAGE, Card Reader, REX and Door Position Sensor, 4 AA Batteries (Function and Trim per Door Hardware Schedule)", "Schlage", "LEBMB"),
   ],
   operation: {
     ingress: "The lock reads the card and sends it by Bluetooth to its gateway (Schlage GWE, Type M10), which passes it to the access control panel over RS-485. A valid card unlocks the outside lever.",
@@ -206,7 +212,7 @@ const TRIM_ROWS = [
 const BUILTIN_SCHLAGE_MORE: readonly Typical[] = [
   wirelessDoor(5, "Wireless Lock on its Gateway (Schlage NDE ENGAGE Cylindrical, Type M10)", [
     part(1, "Door Position Sensor, built into the NDE lock"),
-    part(2, "Wireless Lock, NDE Cylindrical with ENGAGE, Card Reader, REX and Door Position Sensor, 4 AA Batteries (Function and Lever per Door Hardware Schedule)", "Schlage", "NDEB", true),
+    part(2, "Wireless Lock, NDE Cylindrical with ENGAGE, Card Reader, REX and Door Position Sensor, 4 AA Batteries (Function and Lever per Door Hardware Schedule)", "Schlage", "NDEB"),
   ], DOOR_WIRELESS_C5),
   wirelessDoor(6, "Wireless Exit Trim on an Exit Device (Schlage AD-400-993, Type M4)", TRIM_ROWS, DOOR_WIRELESS_C6),
   wirelessDoor(7, "Wireless Exit Trim on a Pair of Doors (Schlage AD-400-993, Type M4)", TRIM_ROWS, DOOR_WIRELESS_C7),
