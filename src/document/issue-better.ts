@@ -26,12 +26,31 @@ const TITLE_WORDS: Record<string, string> = {
   legalLine: "Property notice",
 };
 
+type TitleSheet = Pick<Sheet, "ownSite" | "building">;
+
+/**
+ * The groups of Sheets a title block line must read the same across. A Sheet with its own site (a second school in
+ * one set) prints its own Site and Address on purpose. On a campus job (two or more buildings named by `sheet
+ * building`) the site and address belong to a building, as `sheet title` keeps them: each building's Sheets agree
+ * among themselves, and the Sheets of no building (the cover, the riser) among themselves. Ringwood (blind test 2
+ * job 07) typed each school's site on its own Sheet and failed job check until `sheet own-site` ran on each.
+ */
+export function titleLinePools<T extends TitleSheet>(sheets: readonly T[], field: string): T[][] {
+  const site = field === "site" || field === "address";
+  if (!site) return [[...sheets]];
+  const pool = sheets.filter((sheet) => !sheet.ownSite);
+  const key = (sheet: T) => (sheet.building ?? "").trim().toLowerCase();
+  const buildings = new Set(pool.map(key).filter(Boolean));
+  if (buildings.size < 2) return [pool];
+  const groups = new Map<string, T[]>();
+  for (const sheet of pool) groups.set(key(sheet), [...(groups.get(key(sheet)) ?? []), sheet]);
+  return [...groups.values()];
+}
+
 /** Check 9: a set-wide title block line most Sheets agree on and a few do not. SE-011's job number reads three ways. */
 export function titleLinesThatDiffer(sheets: readonly Sheet[]): SetWarning[] {
   const out: SetWarning[] = [];
-  for (const field of ["projectName", ...SET_WIDE_TITLE_FIELDS] as const) {
-    // A Sheet with its own site (a second school in one set) prints its own Site and Address on purpose.
-    const pool = sheets.filter((sheet) => !((field === "site" || field === "address") && sheet.ownSite));
+  for (const field of ["projectName", ...SET_WIDE_TITLE_FIELDS] as const) for (const pool of titleLinePools(sheets, field)) {
     const groups = new Map<string, Sheet[]>();
     for (const sheet of pool) {
       const value = sheet.titleBlock[field].trim();

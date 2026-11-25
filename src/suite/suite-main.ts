@@ -44,8 +44,12 @@ export function startSuiteLanding(input: Hooks): void {
   if (suiteOff()) return;
   hooks = input;
   let was = "";
+  let shown = "";
   onSuiteChange((next) => {
-    if (!input.jobOpen()) input.paint();
+    // An open job paints too when who is signed in changes: its header's account button and Settings show it.
+    const who = `${next.ready}|${next.email ?? ""}`;
+    if (!input.jobOpen() || who !== shown) input.paint();
+    shown = who;
     // Send when Plot comes online or someone signs in, not on every fresh list.
     const now = next.online && next.email ? next.email : "";
     if (now && now !== was) void sendShared();
@@ -185,12 +189,38 @@ function setDialog(next: SuiteDialog | null): void {
   if (next?.kind === "share") document.querySelector<HTMLInputElement>('input[name="suite-share"]:checked')?.focus();
 }
 
+/** True when Plot can reach Survey at all: the hosted demo has no sign-in. */
+export function suiteAvailable(): boolean {
+  return hooks !== null && !suiteOff();
+}
+
+/** The Sign in dialog, from the Projects page or the desk's account menu and Settings. */
+export function openSignIn(): void {
+  if (!suiteAvailable()) return;
+  setDialog({ kind: "sign-in", email: "", error: "", busy: false });
+}
+
+/** Sign out. The job files stay on this computer. */
+export function signOutNow(): void {
+  void signOut().then(() => hooks?.status("Signed out. Your job files stay on this computer.", "ok"));
+}
+
+/**
+ * Share the open job (the desk's Share button): the same Share dialog as a row's on the Projects page.
+ * The job list is read again first, so the dialog knows where the file is shared now.
+ */
+export async function openShareFor(job: { readonly path: string; readonly name: string }): Promise<void> {
+  if (!hooks || !suiteAvailable()) return;
+  if (!suiteState().email) return openSignIn();
+  if (!hooks.plots().some((each) => each.path === job.path)) await hooks.refreshPlots();
+  const plot = hooks.plots().find((each) => each.path === job.path);
+  setDialog({ kind: "share", path: job.path, name: job.name, choice: plot?.share?.suite?.projectId ?? "", error: "", busy: false });
+}
+
 /** Bind the bar's buttons, the rows' Share buttons and the open dialog. */
 export function bindSuiteLanding(root: ParentNode): void {
-  root.querySelector("[data-suite-sign-in]")?.addEventListener("click", () => setDialog({ kind: "sign-in", email: "", error: "", busy: false }));
-  root.querySelector("[data-suite-sign-out]")?.addEventListener("click", () => {
-    void signOut().then(() => hooks?.status("Signed out. Your job files stay on this computer.", "ok"));
-  });
+  root.querySelector("[data-suite-sign-in]")?.addEventListener("click", () => openSignIn());
+  root.querySelector("[data-suite-sign-out]")?.addEventListener("click", () => signOutNow());
   bindShareButtons(root);
   root.querySelectorAll<HTMLButtonElement>("[data-suite-copy]").forEach((button) => {
     button.addEventListener("click", () => void copyHere(button.dataset.suiteCopy ?? ""));

@@ -25,17 +25,27 @@ export type SystemHost = {
 /** fail: the set is wrong; warn: check it; info: a fact the sheet should say. */
 export type FindingLevel = "fail" | "warn" | "info";
 
+/** The system a finding is filed under: a school system, or "poe" for a switch's PoE budget that feeds several. */
+export type FindingSystem = SystemName | "poe";
+
 export type SystemFinding = {
-  readonly system: SystemName;
+  readonly system: FindingSystem;
   readonly level: FindingLevel;
   /** Stable key: the rule and the Devices it names. */
   readonly key: string;
   /** One plain sentence, answer first (docs/ui/writing-rules.md). */
   readonly text: string;
   readonly deviceIds: readonly string[];
+  /**
+   * The set asks someone else for the answer on purpose (the owner's IT's PoE budget, on the Pending RFI Log), so Issue
+   * lists it and job check passes it, as a TBD cable (agent/issue-warnings.ts).
+   */
+  readonly owed?: true;
+  /** How to fix it, after the finding's own words: the numbers and the steps (gateway-drop-check.ts). */
+  readonly hint?: string;
 };
 
-export function finding(system: SystemName, level: FindingLevel, rule: string, text: string, devices: readonly Device[] = []): SystemFinding {
+export function finding(system: FindingSystem, level: FindingLevel, rule: string, text: string, devices: readonly Device[] = []): SystemFinding {
   return { system, level, key: `${system}:${rule}:${devices.map((d) => d.id).join(",")}`, text, deviceIds: devices.map((d) => d.id) };
 }
 

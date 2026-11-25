@@ -13,6 +13,7 @@ export const EXEMPT: Record<string, string> = {
   "device-mark": PAPER,
   "ds-hit": PAPER,
   "ds-box-hit": PAPER,
+  "dxp-stage": PAPER,
   "enlarged-plan": PAPER,
   "match-line-hit": PAPER,
   minimap: PAPER,

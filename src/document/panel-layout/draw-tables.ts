@@ -1,4 +1,4 @@
-import { mAText, ownLockSupply, powerBudget, type BudgetRow } from "./budget.ts";
+import { gatewaySupplyRows, hubSupplyRows, mAText, ownLockSupply, powerBudget, type BudgetRow } from "./budget.ts";
 import { portText, type Landing, type PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { distributionName } from "./names.ts";
@@ -155,10 +155,27 @@ export function budgetCells(row: BudgetRow, watts?: number): string[] {
 export const BUDGET_HEAD = ["Supply", "Part", "Feeds", "Load at 12 VDC", "Gives", "Spare"] as const;
 export const ESTIMATE_FOOT = "* Includes usual draws for parts whose datasheet gives none (strike 450 mA, lock 300 mA, maglock 500 mA, reader 150 mA at 12 VDC). Confirm them before you order the supply.";
 
-export function budgetTable(build: PanelBuild): Table {
+/**
+ * The Power Budget of a panel's page. A page that stands for other panels too ("Typical for ACP-1-01, ACP-1-02 ...") adds
+ * each other panel's supplies out by its hubs: they power its own hubs, so the first panel's rows never stand for them
+ * (blind test set 5 job 02 round 3: H01 listed ACP-1-01's three hub supplies of the eleven the BOM buys). The panels'
+ * own boards and supplies are the same by Panel Type, so they print once.
+ */
+export function budgetTable(build: PanelBuild, others: readonly PanelBuild[] = []): Table {
   const watts = new Map(build.boards.map((b) => [`${b.product.model} (Position ${b.position})`, b.product.builtInWatts]));
-  const rows = powerBudget(build).map((row) => budgetCells(row, watts.get(row.supply)));
+  const own = powerBudget(build).map((row) => ({ row, panel: build }));
+  const names = new Set(own.map(({ row }) => row.supply));
+  const more = others.filter((other) => other !== build).flatMap((other) =>
+    [...gatewaySupplyRows(other), ...hubSupplyRows(other)].map((row) => {
+      // Two panels' hub supplies in one closet both read "Hub Supply in MDF": the second names its panel.
+      const supply = names.has(row.supply) ? `${row.supply} (${other.panel.tag})` : row.supply;
+      names.add(supply);
+      return { row: { ...row, supply }, panel: other };
+    }),
+  );
+  const all = [...own, ...more];
+  const rows = all.map(({ row }) => budgetCells(row, watts.get(row.supply)));
   const printed = rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]];
-  const cells = { kind: "", keys: [], why: BUDGET_WHY, devices: printed.map(() => [build.panel.device.id]) };
+  const cells = { kind: "", keys: [], why: BUDGET_WHY, devices: rows.length > 0 ? all.map(({ panel }) => [panel.panel.device.id]) : [[build.panel.device.id]] };
   return { title: "Power Budget", head: [...BUDGET_HEAD], rows: printed, ...(rows.some((row) => (row[3] ?? "").endsWith("*")) ? { foot: ESTIMATE_FOOT } : {}), cells };
 }

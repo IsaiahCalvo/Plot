@@ -53,7 +53,7 @@ export async function checkReadOnlyTab(ctx, browser, baseUrl, openJob, width = 1
   // Only the fold toggles may take focus; at 1024 the idle panel offers none.
   ctx.report(`readonly-tab-order-${width}`, stops.every((stop) => !stop.fixed), { stops });
   // Take over: this tab edits again, the other turns read-only.
-  await second.getByRole("button", { name: "Take over editing" }).click();
+  await second.getByRole("button", { name: "Take over editing", exact: true }).click();
   await second.waitForTimeout(2500);
   const after = await panelFacts(second);
   const lost = await panelFacts(first);

@@ -138,6 +138,19 @@ export function blockForItem(document: PlotDocument, item: InItem): Block | unde
 }
 
 /** What the field changed, as numbered suggestions. Nothing is written. */
+/**
+ * The one line that sums up a read of the field file. "The job already matches" only when nothing was left out:
+ * a file whose every item sits on a page this job does not have is not a match (tester report Plot #547).
+ */
+export function fieldSummaryLine(suggestions: number, notes: readonly string[]): string {
+  if (suggestions > 0) return `${suggestions} change${suggestions === 1 ? "" : "s"} from the field. Nothing changes until you accept. Red lines go on the Field marks Layer.`;
+  if (notes.length === 0) return "Nothing to change: the job already matches the field.";
+  const offPage = notes.some((note) => note.includes("is on no page of this job"));
+  return offPage
+    ? `Nothing here can go into this job: ${notes.length === 1 ? "the item is" : `all ${notes.length} items are`} on pages it doesn't have. Import the walk into this job first, then import the field changes.`
+    : `Nothing here can go into this job. ${notes.length === 1 ? "The item below is" : `The ${notes.length} items below are`} left out.`;
+}
+
 export function fieldSuggestions(document: PlotDocument, pkg: FieldPackage): { suggestions: FieldSuggestion[]; notes: string[] } {
   const sheets = allSheets(document);
   const pages = new Map((pkg.pages ?? []).map((page) => [clean(page.pageId), page]));

@@ -9,6 +9,7 @@ import { backboneText } from "../document/riser/riser-draw-backbones.ts";
 import { tagRange } from "../document/riser/riser-words.ts";
 import { wallColumnsOnSheet, enclosureScheduleRows } from "../document/wall-fields/sheets.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
+import { printedGear } from "../document/wall-fields/shelf-ups.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { typicalsOnDetailSheet } from "../document/detail-sheets.ts";
 import { typicalCode } from "../document/typicals.ts";
@@ -95,7 +96,8 @@ function riserItems(document: PlotDocument, sheet: Sheet) {
 function wallItems(document: PlotDocument, sheet: Sheet) {
   const columns = wallColumnsOnSheet(document, sheet);
   const keys = new Set(columns.map((column) => column.closetKey));
-  const gear = wallFieldPlan(document).gear.filter((item) => keys.has(item.closet.key));
+  // Each box under the part G01 prints (shelf-ups.ts: the shelf UPS the BOM buys).
+  const gear = wallFieldPlan(document).gear.filter((item) => keys.has(item.closet.key)).map((item) => printedGear(document as never, item));
   return {
     columns: columns.map((column) => ({ title: column.title, kind: column.kind, closetRef: `closet:${column.closetKey}` })),
     closets: gear.map((item) => {

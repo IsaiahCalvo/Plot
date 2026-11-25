@@ -2,14 +2,15 @@ import { lockPowerAtDoor } from "../device.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
-import { isIntercomDoor, type JobDoor, type JobPanel } from "./doors.ts";
+import { isIntercomDoor, pickedFamily, type JobDoor, type JobPanel } from "./doors.ts";
 import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
+import type { GatewaySupply } from "./gateway-supply.ts";
 import { boardByModel, supplyByModel, supplyStem, type BatteryPick, type PanelHand } from "./hand.ts";
 import { batteryOf, enclosureByModel, enclosureChoices, isTrove1Kit } from "./hand-enclosure.ts";
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
@@ -93,6 +94,13 @@ export interface Landing {
   readonly input?: true;
   /** A Verkada monitor point on a door port's spare REX2 input, once the AUX inputs are full (hub job 167 gap 2). */
   readonly rex2?: true;
+  /**
+   * A gateway that runs on a supply of its own and not the board supply (gateway-supply.ts): `here`, the supply hangs
+   * beside this gateway; else it hangs beside a gateway before it on the bus.
+   */
+  readonly localPower?: { readonly tag: string; readonly here: boolean };
+  /** A Verkada hub past the first on the hub supply in its panel's closet (gateway-supply.ts withHubClosetSupply). */
+  readonly closetHubSupply?: true;
 }
 
 /** Where a landing sits on its board: "Door 2", "AUX" for an M4 gateway on an AC41, "AUX IN1" for a monitor point on a Verkada controller. */
@@ -154,6 +162,8 @@ export interface PanelBuild {
   readonly intercomLocks?: readonly { readonly door: JobDoor; readonly supply: PlacedSupply; readonly output: number }[];
   /** His port picks, for the Panel Type: a panel with its own ports gets its own page. */
   readonly pinSig?: string;
+  /** Supplies beside wireless lock gateways set to Lock Power "at door", each with the gateways it powers (gateway-supply.ts). */
+  readonly gatewaySupplies?: readonly GatewaySupply[];
   /**
    * A subpanel enclosure: its boards run on this controller's RS-485 from another closet (Mountain Lakes HS
    * gap 2). It holds MR52s (and MR16INs) only, no controller.
@@ -202,6 +212,16 @@ export function keepsOwnLockPower(door: JobDoor): boolean {
 }
 
 const LOCK_KINDS = new Set(["lock", "strike", "maglock", "exitDevice"]);
+
+/** A lock part set for 24 VDC: its words say "24 VDC" on their own, not "12/24 VDC" (HES 9500 at 24 V in A44 and A45). */
+export const isLock24 = (part: { readonly kind: string; readonly keyText?: string; readonly label: string }): boolean =>
+  LOCK_KINDS.has(part.kind) && /(?<![/\d])24 ?VDC\b/.test(`${part.keyText ?? ""} ${part.label}`);
+
+/** Doors with locks, every one of them at 24 VDC. */
+function locksAt24(doors: readonly JobDoor[]): boolean {
+  const locks = doors.flatMap((door) => (door.wiring?.parts ?? []).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing));
+  return locks.length > 0 && locks.every(isLock24);
+}
 
 /** A door on a dry-relay panel whose Typical homes its lock run to the panel, not to a lock supply. */
 export function lockRunsToPanel(door: JobDoor, family: PanelFamily): boolean {
@@ -302,7 +322,9 @@ function mercuryBoards(family: PanelFamily, count: number, model = "", controlle
       return [...Array.from({ length: heads }, () => head), ...Array.from({ length: Math.ceil(Math.max(0, count - heads) / more.doors) }, () => more)];
     }
   }
-  const mp = MP1502_WORDS.test(model);
+  // i-PRO sells MonitorCast's host as the MC-MP1502: EDC's OWNCS calculator buys it, and the common-parts list it
+  // harvests from 48 EDC access jobs names no MC-LP1502. A Model that names the LP1502 keeps it.
+  const mp = MP1502_WORDS.test(model) || (family === "ipro" && !/\bLP[\s-]?15/i.test(model));
   const [first, more] = family === "ipro" ? [mp ? IPRO_MP1502 : IPRO_LP1502, IPRO_MR52] : [mp ? MERCURY_MP1502 : MERCURY_LP1502, MERCURY_MR52];
   // One controller for each gateway chain (8 on its Reader 1), then MR52s for the other doors.
   const heads = Math.max(1, controllers);
@@ -471,12 +493,54 @@ function pimBusBoards(boards: readonly PlacedBoard[]): PlacedBoard[] {
  * own pick of two AC42s puts the fifth PIM on the second AC42's Door 1 (decisions audit 5). PIMs past
  * the last board's four stay on it, and the panel check warns.
  */
-function pimBusOf(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[], each = VERKADA_GATEWAYS): Map<JobDoor, { board: PlacedBoard; place: number }> {
-  const out = new Map<JobDoor, { board: PlacedBoard; place: number }>();
+function pimBusOf(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[], each = VERKADA_GATEWAYS): Map<JobDoor, { board: PlacedBoard; port: number; place: number }> {
+  const out = new Map<JobDoor, { board: PlacedBoard; port: number; place: number }>();
   pims.forEach((door, i) => {
     const at = Math.min(Math.floor(i / each), busBoards.length - 1);
-    out.set(door, { board: busBoards[at]!, place: i - at * each + 1 });
+    out.set(door, { board: busBoards[at]!, port: 1, place: i - at * each + 1 });
   });
+  return out;
+}
+
+/**
+ * The gateways he put on a Mercury controller's reader port by hand (`panel port <job> GW-1-03 --board A --port "Reader
+ * 2"`): each port he names carries its own RS-485 bus. Allegion allows up to 8 PIM400-485s on each of a Mercury
+ * controller's RS-485 ports (Imron "Schlage AD-400 and AD-300 technical overview"; Genetec Synergis Softwire guide,
+ * "Up to 8 PIM400-485 modules can be connected per RS-485 data line"), and the LP1502 has two reader ports. A T-shaped
+ * floor then takes two short buses, not one that doubles back (East Rockaway HS, blind test 3 job 02 gap 3).
+ */
+function mercuryBusPins(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[], hand: PanelHand | null): Map<JobDoor, { board: PlacedBoard; port: number }> {
+  const out = new Map<JobDoor, { board: PlacedBoard; port: number }>();
+  for (const door of pims) {
+    const pin = hand?.ports.get(door.id);
+    const board = pin ? busBoards.find((one) => one.position === pin.board) : undefined;
+    if (pin && board && Number.isInteger(pin.port) && pin.port >= 1 && pin.port <= board.product.doors) out.set(door, { board, port: pin.port });
+  }
+  return out;
+}
+
+/**
+ * Plot's own bus places with his pinned gateways added, each bus numbered in the gateways' route order. A gateway he
+ * did not pin follows the last one he pinned before it on the same controller: a linear bus split at one gateway takes
+ * the gateways farther out with it (East Rockaway HS, blind test 3 job 02 round 2: GW-1-04 moved to Reader 2 left
+ * GW-1-05, past it on the same home run, on Reader 1, chained 755 ft back). Pin a gateway to Reader 1 to keep it there.
+ */
+function withBusPins(plot: Map<JobDoor, { board: PlacedBoard; port: number; place: number }>, order: readonly JobDoor[], pins: ReadonlyMap<JobDoor, { board: PlacedBoard; port: number }>): Map<JobDoor, { board: PlacedBoard; port: number; place: number }> {
+  if (pins.size === 0) return plot;
+  const out = new Map<JobDoor, { board: PlacedBoard; port: number; place: number }>();
+  const count = new Map<string, number>();
+  const lead = new Map<string, { board: PlacedBoard; port: number }>();
+  for (const door of order) {
+    const pin = pins.get(door);
+    if (pin) lead.set(pin.board.position, pin);
+    const own = plot.get(door);
+    const at = pin ?? (own ? lead.get(own.board.position) ?? own : undefined);
+    if (!at) continue;
+    const bus = `${at.board.position}|${at.port}`;
+    const place = (count.get(bus) ?? 0) + 1;
+    count.set(bus, place);
+    out.set(door, { board: at.board, port: at.port, place });
+  }
   return out;
 }
 
@@ -492,14 +556,14 @@ function mercuryBusBoards(boards: readonly PlacedBoard[]): PlacedBoard[] {
   return boards.filter((b) => MERCURY_CONTROLLER.test(b.product.model));
 }
 
-export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null, issued: ReadonlyMap<string, IssuedPort> | null = null): PanelBuild {
+export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null, issued: ReadonlyMap<string, IssuedPort> | null = null, busOrder: (pims: readonly JobDoor[]) => readonly JobDoor[] = (pims) => pims): PanelBuild {
   // A Verkada intercom door is its own controller: it takes no port on this panel, whatever
   // its boards are, so it never turns a Mercury panel into a Verkada one. Alone, it still says Verkada.
   // One he pinned to a port runs its relay into the panel instead, and takes that port (hub job 98 gap 3).
   const intercoms = given.filter((door) => isIntercomDoor(door) && !hand?.ports.has(door.id));
   const rest = given.filter((door) => !intercoms.includes(door));
   const wired = rest.filter((door) => !door.gateway);
-  const family = panel.family ?? familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given);
+  const family = panel.family ?? pickedFamily(panel, familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given));
   // Subpanels on another panel's RS-485: Mercury and i-PRO MR52s. Other systems keep a controller in each box.
   const sub = !!panel.controller && (family === "mercury" || family === "ipro");
   // A gateway (M4) lands its RS-485 pair on this family's reader port words.
@@ -586,7 +650,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const sfx = tagSuffix(panel.tag);
   // His "none" takes a supply off (Ringwood Cooper, job 89: the AC12 powers its one reused strike off PoE+, no supply bought).
   const handNone = (s: PlacedSupply): boolean => /^none$/i.test(hand?.supplies.get(supplyStem(s.tag, sfx)) ?? "");
+  // Every lock on its outputs set for 24 VDC (A44, A45): the 24 V Class 2 model, as EDC sells it (catalog ALTRONIX_LOCK_24).
+  const at24 = locksAt24([...dry, ...intercomDry]);
   const power = supplies(family, panel.tag, dry.length + intercomDry.length, amag?.cabinet ?? null, lsp, kit).filter((s) => !handNone(s)).map((s): PlacedSupply => {
+    if (at24 && s.product === ALTRONIX_LOCK) s = { ...s, product: ALTRONIX_LOCK_24 };
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;
     if (model && !product) notes.push({ text: `Supply unknown: you picked ${model} for ${s.tag}, and Plot doesn't know it. Plot draws ${s.product.model}.` });
@@ -611,8 +678,13 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // Verkada AC12 and AC42: every PIM rides Door 1's (Reader 1's) RS-485, daisy-chained, and takes no other
   // door port; Door 1 then holds no wired door (ruling 2026-10-03, sources in pimBusBoards).
   const busBoards = family === "verkada" ? pimBusBoards(boards) : mercuryBus ? mercuryBusBoards(boards) : [];
-  const onBus = pimBusOf(busBoards, busBoards.length > 0 ? doors.filter((door) => door.gateway || hasGateway(door.wiring)) : [], family === "verkada" ? VERKADA_GATEWAYS : MERCURY_GATEWAYS);
-  const reservedOn = new Set([...onBus.values()].map((b) => b.board));
+  // The gateways in the order the drawn route passes them (bus-route.ts), else in door order.
+  const pimDoors = busBoards.length > 0 ? busOrder(doors.filter((door) => door.gateway || hasGateway(door.wiring))) : [];
+  // Mercury: a gateway he put on a controller's other reader port starts a second bus there (East Rockaway, gap 3).
+  const busPins = mercuryBus ? mercuryBusPins(busBoards, pimDoors, hand) : new Map<JobDoor, { board: PlacedBoard; port: number }>();
+  const onBus = withBusPins(pimBusOf(busBoards, pimDoors.filter((door) => !busPins.has(door)), family === "verkada" ? VERKADA_GATEWAYS : MERCURY_GATEWAYS), pimDoors, busPins);
+  const reservedOn = new Set([...onBus.values()].filter((b) => b.port === 1).map((b) => b.board));
+  const reservedPorts = new Set([...onBus.values()].filter((b) => b.port !== 1).map((b) => `${b.board.position}|${b.port}`));
   // An M4 gateway on an AC41 lands on the AUX cassette and takes no door port (decisions audit 5, item 2).
   const auxBoard = family === "verkada" ? boards.find((b) => b.product.model === "AC41") : undefined;
   const onAux = (door: JobDoor): boolean => !!auxBoard && !!door.gateway && !onBus.has(door);
@@ -623,7 +695,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     : boards.filter(isInputBoard).flatMap((board) => Array.from({ length: MR16IN_INPUTS }, (_, i) => ({ board, port: i + 1 })));
   const inputOf = new Map<JobDoor, { board: PlacedBoard; port: number; rex2?: true } | null>(monitors.map((door, i) => [door, inputSlots[i] ?? null] as const));
   const kept = new Map(fitsIn(boards).map(([id, was]) => [id, { board: was.board, port: was.port }] as const));
-  const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept);
+  const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept, reservedPorts);
   // Past the AUX inputs, a Verkada monitor point lands on a door port's spare REX2, as EDC wires two DPIs beside a door
   // on one AC12 (Meadowbrook, hub job 167 gap 2): a door whose Typical lands nothing on REX2, or an empty port.
   if (family === "verkada") {
@@ -639,7 +711,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
       : `No free input: ${doorWords(door)} is a door monitor point, and ${panel.tag} has ${inputSlots.length} MR16IN inputs, all taken. Add an MR16IN.` });
   }
   notes.push(...ports.notes);
-  for (const door of doors) if ((onBus.has(door) || onAux(door)) && hand?.ports.has(door.id)) notes.push({ door: door.name, text: `Gateway chain: ${doorWords(door)} has a ${gatewayModel(door)} on the RS-485 chain, which Plot places, so your port for it is not used.` });
+  for (const door of doors) if ((onBus.has(door) || onAux(door)) && hand?.ports.has(door.id) && !busPins.has(door)) notes.push({ door: door.name, text: `Gateway chain: ${doorWords(door)} has a ${gatewayModel(door)} on the RS-485 chain, which Plot places, so your port for it is not used.` });
   // Every PIM on an AC41, a C2 door's or a gateway's, rides the AUX cassette's one RS-485, chained in door
   // order, four at most, as on the AC42's Door 1 (Verkada: "daisy chained to AUX/Door 1 RS-485 inputs").
   const auxPlace = new Map((auxBoard ? doors.filter((door) => !onBus.has(door) && (door.gateway || hasGateway(door.wiring))) : []).map((door, i) => [door, i + 1] as const));
@@ -647,7 +719,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const bus = onBus.get(door);
     if (bus) {
       const lockOutput = null;
-      return { door, board: bus.board, port: 1, lockOutput, dryLock: false, pimBus: bus.place };
+      return { door, board: bus.board, port: bus.port, lockOutput, dryLock: false, pimBus: bus.place, ...(busPins.has(door) ? { pinned: true as const } : {}) };
     }
     if (inputOf.has(door)) {
       const slot = inputOf.get(door);
@@ -702,7 +774,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
       if (at) landings[i] = { ...landings[i]!, boardPower: at };
     }
   }
-  const pinSig = landings.filter((l) => l.pinned).map((l) => `${l.door.id}@${l.board?.position}${l.port}`).join(",");
+  // A gateway pinned to a reader port marks that port as a bus, not the gateway: two panels alike with a bus on each
+  // reader port share one Panel Type (East Rockaway, blind test 3 job 02 round 2: ACP-1-01 and ACP-2-01 printed H01 and H02).
+  const pinSig = [...new Set(landings.filter((l) => l.pinned).map((l) => `${l.pimBus !== undefined ? "bus" : l.door.id}@${l.board?.position}${l.port}`))].join(",");
   // With his picks, list the doors by board and port, so the Termination Schedule reads in port order.
   const rank = (l: Landing): number => (l.board ? boards.indexOf(l.board) * 100 + l.port : 1e6);
   if (pinSig) landings.sort((a, b) => rank(a) - rank(b));

@@ -1,9 +1,11 @@
-import { isWork } from "../device-status.ts";
+import { isExisting, isWork } from "../device-status.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceBuilding, type HomeHost } from "../closet-homes.ts";
 import { fmt, typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
-import { ampChannelPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, isUnnamedZone, pagingZones, speakerTap, UNNAMED_ZONE_WORDS, unnamedZoneNumber, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { ampChannelPlan, ampOutputPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, isUnnamedZone, pagingZones, speakerTap, UNNAMED_ZONE_WORDS, unnamedZoneNumber, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { cableRunsOf } from "./cable.ts";
+import { pagingPlanOf } from "../paging-plan.ts";
+import { coloredName, groupRows } from "./paging-groups-rows.ts";
 import { bubbleCable, byFloorThenTag, cableCodesOf, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -17,7 +19,7 @@ const col = (key: string, header: string, weight: number): SetColumn => ({ key, 
 const ZONE_COLUMNS: readonly SetColumn[] = [
   col("zone", "Zone", 0.5), { key: "name", header: "Name", weight: 1.3 }, col("type", "Type", 0.9), col("fedBy", "Fed By (Amp, Channel)", 1.2),
   col("volts", "Line V", 0.5), col("speakers", "Speakers", 0.6), col("taps", "Tap W Total", 0.7), col("channel", "Channel W", 0.7),
-  col("load", "Load %", 0.6), col("cable", "Cable", 0.5), col("longest", "Longest Run (ft)", 0.8), col("max", "Max Allowed (ft)", 0.8), col("allCall", "All Call", 0.5),
+  col("load", "Load %", 0.6), col("cable", "Cable", 0.5), col("longest", "Longest Run (ft)", 0.8), col("loaded", "Loaded Run (ft)", 0.8), col("max", "Max Allowed (ft)", 0.8), col("allCall", "All Call", 0.5),
 ];
 
 export function zoneScheduleDevices(host: SetScheduleHost): Device[] {
@@ -50,11 +52,79 @@ export function longestOf(host: SetScheduleHost, z: Zone): number | null {
   return Math.max(most, z.longestFt ?? 0);
 }
 
+/**
+ * The line's loaded feet: each run's feet weighed by the square of the share of the zone's watts it carries, so the
+ * wire loss of the real line equals that of one run this long with every watt at its end, which is how Bogen's
+ * chart is laid out (all watts at the far end, 10% lost). EDC's own Zone table works the loss this way on its tree
+ * (OWNCS Nyquist PA, Rev G, p.6: 42 W of taps on a 602 ft tree of 16/2 at 25 V loads the channel 44.01 W, about 5%
+ * lost). Null when a run has no length.
+ */
+export function loadedFeetOf(host: SetScheduleHost, z: Zone): number | null {
+  const line = zoneLine(z);
+  if (line.length === 0 || z.watts <= 0) return null;
+  const runs = cableRunsOf(host);
+  const legs = line.map((device, at) => {
+    const run = runs.find((one) => one.deviceId === device.id && /^U1/.test(one.code));
+    const watts = z.speakers.find((s) => s.device === device)?.watts ?? 0;
+    return { feet: run?.feet ?? null, chained: at > 0 && run?.to === line[at - 1]!.name, watts };
+  });
+  if (legs.some((leg) => leg.feet === null)) return null;
+  let total = 0;
+  let carried = 0;
+  for (let at = legs.length - 1; at >= 0; at--) {
+    const leg = legs[at]!;
+    carried += leg.watts;
+    total += leg.feet! * (carried / z.watts) ** 2;
+    if (!leg.chained) carried = 0;
+  }
+  return Math.round(total);
+}
+
+/**
+ * The least a line can be when a run on it has no length yet (Amity Orange, blind test 04: the first run from an
+ * amplifier in a closet whose room is unknown): its feet and loaded feet with each unknown run taken as 0 ft. Every
+ * unknown run only adds, so a line whose known runs already pass Bogen's chart fails it for sure. Null when every run
+ * has a length (longestOf and loadedFeetOf then give the line) or none has.
+ */
+export function knownFeetOf(host: SetScheduleHost, z: Zone): { readonly feet: number; readonly loaded: number } | null {
+  const line = zoneLine(z);
+  if (line.length === 0 || z.watts <= 0) return null;
+  const runs = cableRunsOf(host);
+  const legs = line.map((device, at) => {
+    const run = runs.find((one) => one.deviceId === device.id && /^U1/.test(one.code));
+    const watts = z.speakers.find((s) => s.device === device)?.watts ?? 0;
+    return { feet: run?.feet ?? null, chained: at > 0 && run?.to === line[at - 1]!.name, watts };
+  });
+  const known = legs.filter((leg) => leg.feet !== null).length;
+  if (known === 0 || known === legs.length) return null;
+  let far = 0;
+  let most = 0;
+  for (const leg of legs) {
+    far = (leg.chained ? far : 0) + (leg.feet ?? 0);
+    most = Math.max(most, far);
+  }
+  let loaded = 0;
+  let carried = 0;
+  for (let at = legs.length - 1; at >= 0; at--) {
+    const leg = legs[at]!;
+    carried += leg.watts;
+    loaded += (leg.feet ?? 0) * (carried / z.watts) ** 2;
+    if (!leg.chained) carried = 0;
+  }
+  return { feet: Math.round(most), loaded: Math.round(loaded) };
+}
+
 export function zoneSchedule(host: SetScheduleHost): SetTable {
   const stations = new Set(stationScheduleDevices(host).map((device) => device.id));
   const runs = cableRunsOf(host);
-  const rows = pagingZones(host).map((z) => {
+  const plan = pagingPlanOf(host as never);
+  const all = pagingZones(host);
+  const rows = all.map((z) => {
     const longest = longestOf(host, z);
+    // The feet the loss check judges against Bogen's chart: each run weighed by the share of the watts it carries
+    // (loadedFeetOf), as the check does. Longest Run beside Max Allowed read as eight failing zones on Hawthorne while
+    // job check passed them (blind test set 3, job 04 bug 3).
+    const loaded = longest === null ? null : loadedFeetOf(host, z) ?? knownFeetOf(host, z)?.loaded ?? longest;
     const rating = z.amp?.rating ?? z.amp?.product?.rating;
     // A zone of network speakers only has no 70 V line: no line volts, taps or line length limit, and its cable is
     // the speakers' own data cable. CPC High Point's three Algo speakers read "70 V, 0 W, U1, 9000 ft" (look pass 11).
@@ -72,26 +142,29 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
         cells: [
           z.number, z.name, "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
           z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), fmt(z.watts), rating ? String(rating) : "",
-          rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", own, far ? String(Math.round(far)) : "", "", "Yes",
+          rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", own, far ? String(Math.round(far)) : "", "", "", "Yes",
         ],
       };
     }
     return {
       deviceIds: z.speakers.map((s) => s.device.id),
       cells: [
-        z.number, z.name, ip ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
+        z.number, coloredName(plan, all, z), ip ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
         ipOnly ? "" : z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.filter((x) => !x.onLine).length), ipOnly ? "" : fmt(z.watts), rating ? String(rating) : "",
-        rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", ipOnly ? own : z.code, longest === null ? "" : String(longest), ipOnly || z.maxFt === null ? "" : String(z.maxFt), "Yes",
+        rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", ipOnly ? own : z.code, longest === null ? "" : String(longest), ipOnly || ip || loaded === null ? "" : String(loaded), ipOnly || z.maxFt === null ? "" : String(z.maxFt), "Yes",
       ],
     };
   });
   // A zone an amp lists by name with no new speaker runs on the school's existing wiring: a row for it, its
   // speakers and taps "Existing" (Linwood, hub job 112 gap 3: the schedule was empty on a head end swap).
   const zones = pagingZones(host);
+  const drawn = rows.length;
+  const keepsPaging = host.devices.some((device) => isExisting(device) && (isPagingSpeaker(host as never, device) || isAmplifier(host as never, device)));
   for (const amp of ampScheduleDevices(host).sort(byFloorThenTag)) {
-    const plan = ampChannelPlan(host as never, amp, ampProduct(amp, host as never));
+    const outputs = ampOutputPlan(host as never, amp, ampProduct(amp, host as never));
+    const plan = outputs ?? ampChannelPlan(host as never, amp, ampProduct(amp, host as never));
     ampZones(amp).forEach((name, at) => {
-      const channel = at + 1;
+      const channel = outputs ? outputs[at]!.channel : at + 1;
       if (zones.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
       const unnamed = isUnnamedZone(name);
       if (/^\d+$/.test(name.trim()) && !unnamed) return;
@@ -99,17 +172,30 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
       // A zone the amp lists as "3 ?", with no speaker naming it, is a zone the sale has and nobody has named yet
       // (Amity sells "three zones" a school and asks "What are the 3 zones?", PAGING Bethany p3; KAL-694). It prints, with
       // a Pending RFI row to name it (front-data.ts zoneRfis).
-      rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : "", unnamed ? UNNAMED_ZONE_WORDS : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "Yes"] });
+      // "1 Classrooms" is Zone 1, Classrooms, as a speaker's Zone reads: the Zone cell printed blank beside the Name
+      // "1 Classrooms" (Brigantine, blind test set 4 job 04 bug 3).
+      // Only on a job that keeps the owner's paging (an existing speaker, horn or amplifier), or a zone named for it, as
+      // closet amps reads existing wiring (paging-amp-sizing existingWiringZones): elsewhere the row keeps a blank Zone.
+      const numbered = keepsPaging || /\bexisting\b/i.test(name) ? /^(\d+)\s+(.+)$/.exec(name.trim()) : null;
+      rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : numbered ? numbered[1]! : "", unnamed ? UNNAMED_ZONE_WORDS : numbered ? numbered[2]! : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "", "Yes"] });
     });
   }
-  const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + (Number(r.cells[5]) || 0), 0)), fmt(rows.reduce((s, r) => s + (Number(r.cells[6]) || 0), 0)), "", "", "", "", "", ""];
+  // New and existing zones print in zone order: Zone 4's new horns printed above existing Zones 1 to 3 (Brigantine,
+  // blind test set 4 job 04). A schedule of only new or only existing zones keeps its order.
+  if (drawn > 0 && rows.length > drawn && rows.every((row) => /^\d+$/.test(row.cells[0] ?? ""))) rows.sort((a, b) => Number(a.cells[0]) - Number(b.cells[0]));
+  const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + (Number(r.cells[5]) || 0), 0)), fmt(rows.reduce((s, r) => s + (Number(r.cells[6]) || 0), 0)), "", "", "", "", "", "", ""];
   // Zones named by letters carry no number (Hazlet's BS, MR, CR; Kent Place): the Zone column printed empty
   // beside Name (look pass 10). With no number on any zone it is left out, as the AV list leaves out its own.
+  // Zone groups the controller pages as one (paging-plan.ts) list under the zones, out of the total (Hawthorne, blind test set 3 job 04).
+  const buildingOf = (device: Device) => deviceBuilding(host as never, device);
+  const listed = host.devices.filter((device) => isWork(device) && isAmplifier(host as never, device)).flatMap((amp) => ampZones(amp).map((words) => ({ building: buildingOf(amp), words })));
+  const grouped = rows.length ? groupRows(plan, all, { buildingOf, listed }) : [];
+  const groups = (cells: (row: { cells: string[] }) => string[]) => [{ heading: "", rows: rows.map((row) => ({ ...row, cells: cells(row) })) }, ...(grouped.length ? [{ heading: "Zone groups", rows: grouped.map((row) => ({ ...row, cells: cells(row) })) }] : [])];
   if (rows.length > 0 && rows.every((row) => !row.cells[0])) {
     const keep = (_: unknown, index: number) => index !== 0;
-    return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS.filter(keep), groups: [{ heading: "", rows: rows.map((row) => ({ ...row, cells: row.cells.filter(keep) })) }], total: total.filter(keep) };
+    return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS.filter(keep), groups: groups((row) => row.cells.filter(keep)), total: total.filter(keep) };
   }
-  return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS, groups: [{ heading: "", rows }], ...(rows.length ? { total } : {}) };
+  return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS, groups: groups((row) => row.cells), ...(rows.length ? { total } : {}) };
 }
 
 const AMP_COLUMNS: readonly SetColumn[] = [
@@ -129,16 +215,20 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
     const nyquist = /^NQ-A\d/.test(product?.model ?? "");
     // A TPU or any one-line amplifier has one 70 V output: one row, not a "Spare" second channel it lacks (Specialty Steel gap 1).
     // A four-channel NQ-A G2 on three or four zones runs single channels at half the watts (hub job 107 gap 1).
-    const plan = ampChannelPlan(host as never, amp, product);
+    // An NQ-A G2 on 25 V zones runs its outputs A to D as Bogen's manual sets them: a 70 V zone bridged on a pair, a 25 V
+    // zone on one output (ampOutputPlan), numbered 1 to 4 (blind test 2, job 08 bug 4).
+    const outputs = ampOutputPlan(host as never, amp, product);
+    const plan = outputs ?? ampChannelPlan(host as never, amp, product);
     return plan.map((one, at) => {
-      const channel = at + 1;
+      const channel = outputs ? outputs[at]!.channel : at + 1;
+      const zoneAt = outputs ? outputs[at]!.zoneAt : at;
       const rating = one.rating;
       const z = zones.find((x) => x.amp?.device.id === amp.id && x.amp.channel === channel);
       const mode = nyquist ? (one.bridged ? "Bridged, " : "Single, ") : "";
       // A zone the amp lists with no new speaker on the plan runs on the school's existing wiring: name it, not
       // "Spare" (Linwood, hub job 112 gap 3: a head end swap printed every channel Spare).
       // A bare number ("1, 2") is a zone still to be drawn: it stays Spare.
-      const named = z ? undefined : ampZones(amp)[at];
+      const named = z || zoneAt === null ? undefined : ampZones(amp)[zoneAt];
       const listed = named && !/^\d+$/.test(named.trim()) ? named : undefined;
       return {
         deviceIds: [amp.id],

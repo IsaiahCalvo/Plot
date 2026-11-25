@@ -23,6 +23,7 @@ import { withTextSize } from "./text-size.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { syncByLayer } from "./layer-style.ts";
 import { parseLayerIsolation } from "./layer-isolate.ts";
 import { parseLayerSets, type LayerSet } from "./layer-sets.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
@@ -34,7 +35,7 @@ import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from ".
 import { modelViewSpot } from "./view-spot.ts";
 import { fitIntoFrame, scaleWordsFor11x17, slideSheet } from "./old-frame.ts";
 import { enlargedPlansField } from "./enlarged-plans.ts";
-import { renumberDevicesOn, sheetFloorsOf, stencilAcross, type RenumberAction } from "./renumber.ts";
+import { devicesOntoSeries, renumberDevicesOn, sheetFloorsOf, stencilAcross, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, lowestFreeSheetId, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
@@ -223,6 +224,7 @@ import {
   trimShapeOn,
 } from "./draw.ts";
 import { makeWipeoutsOn } from "./wipeout.ts";
+import { placeImportedShapesOn, type PlaceShapesAction } from "./svg-place.ts";
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
 import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./resize.ts";
@@ -232,10 +234,10 @@ import { drawZoneDividerOn } from "./zone-divide.ts";
 import { drawMatchLineOn, setMatchLineTargetOn, withMatchLinePartner } from "./match-line-actions.ts";
 import { packRevisions, withRevisionsRead } from "./revisions.ts";
 import { currentRevision } from "./cloud-delta.ts";
-import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
+import { applyWallEdit, drawWallsOn, drawZoneOn, outlineZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
-import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
+import { countersAfterResequence, parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
 import { fitNotesFrame, legacyNotesPlaced, wasAutoHeight } from "./notes-fit.ts";
 import { notesFreedOffPlan } from "./notes-off-plan.ts";
 import { withGeneralNotes } from "./general-notes.ts";
@@ -290,6 +292,7 @@ import { readyBlockDefault } from "./block-defaults.ts";
 import { withDroppedStrobeMatched } from "./systems/lens-strobe-typicals.ts";
 import { voiceLinksOffSwitches } from "./voice-link.ts";
 import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
+import { packOutdoorSwitches } from "./outdoor-switches.ts";
 import { tagIsAway } from "./closet-tag-floor.ts";
 import { closetSpotsOf, closetsOf, closetTagPoint, equipmentOf, sameBuildingName } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
@@ -342,6 +345,7 @@ import { frontOf } from "./front-matter.ts";
 import { openSchedules, scheduleAloneOn, scheduleInSetOn, tableViewOn, withBoardPages, withPatchingHost } from "./schedule-actions.ts";
 import { boardRideOf, PANEL_SECTION } from "./panel-sheets.ts";
 import { applyBomItemAction, BomItemError, isBomItemAction, parseBomItems, type BomItem, type BomItemAction } from "./bom-items.ts";
+import { applyLaborAction, LaborError, parseJobLabor, type JobLabor, type LaborAction } from "./labor/job.ts";
 import { isPurgeAction, purgeOn, PurgeError, type PurgeAction } from "./purge.ts";
 import { applyCellNoteAction, isCellNoteAction, parseCellNotes, shiftCustomNotes, type CellNote, type CellNoteAction } from "./cell-notes.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
@@ -550,6 +554,11 @@ export type PlotDocument = {
    * a cable, as new cable. "device": one row per Device for all its reused cables. "off": none, and one line says so.
    */
   readonly existingCables?: "device" | "off";
+  /**
+   * The intercom desk station the Bill of Materials buys for a site with Verkada intercoms and no desk station Device
+   * (desk-station-default.ts). Missing: on a school job only. "on": on any job. "off": never.
+   */
+  readonly deskStations?: "on" | "off";
   /** The Verkada license term the Bill of Materials buys, in years (bom-licenses.ts). Missing: EDC's default (license-years.ts). */
   readonly licenseYears?: LicenseYears;
   /** The door licenses' own term (LIC-AC), when it differs from the job's (license-years.ts). Missing: the job's term. */
@@ -605,6 +614,8 @@ export type PlotDocument = {
   readonly tableViews?: TableViews;
   /** Loose items he typed onto the Bill of Materials (bom-items.ts). Absent: none. */
   readonly bomItems?: readonly BomItem[];
+  /** Plot Nightly: the job's labor calculators and its own rates (labor/job.ts). Absent: the company table and default calculators. */
+  readonly labor?: JobLabor;
   /** Excel-style notes on schedule cells: never printed or exported (cell-notes.ts). */
   readonly cellNotes?: readonly CellNote[];
   /** His hand changes to the pages Plot draws, keyed `<recipe>/<item>/<prop>` (overrides.ts). Absent: none. */
@@ -637,8 +648,12 @@ export type PlotAction =
   | CustomTableAction
   /** Loose items on the Bill of Materials (bom-items.ts). */
   | BomItemAction
+  /** Plot Nightly: the job's labor calculators and rates (labor/job.ts). */
+  | LaborAction
   /** PURGE: take out what nothing in the job uses (purge.ts). */
   | PurgeAction
+  /** An imported drawing (SVG import) as grouped Annotations, one step (svg-place.ts). */
+  | PlaceShapesAction
   | CellNoteAction
   /** Layouts he draws himself (hand-gear-actions.ts, slice 18). */
   | HandGearAction
@@ -654,6 +669,7 @@ export type PlotAction =
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
   | { readonly type: "setFireAlarmTieIn"; readonly tie: "yes" | "no" | "" }
   | { readonly type: "setExistingCables"; readonly rows: "each" | "device" | "off" }
+  | { readonly type: "setDeskStations"; readonly mode: "auto" | "on" | "off" }
   | { readonly type: "setLicenseYears"; /** Missing: the job keeps its term (a door or intercom term set on its own). */ readonly years?: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean; /** Hand edits by listed part: a count, the part bought in its place; null puts Plot's line back. */ readonly edits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string } | null>>; /** A system on its own term; null puts it back on the job's term; missing leaves it. */ readonly door?: LicenseYears | null; readonly intercom?: LicenseYears | null }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
@@ -839,6 +855,8 @@ export type PlotAction =
   | { readonly type: "drawWalls"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly closed?: boolean; readonly thicknessIn?: number; readonly stroke?: Partial<StrokeStyle>; readonly fill?: FillStyle }
   | { readonly type: "editWalls"; readonly sheetId: string; readonly edit: WallEdit }
   | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
+  /** A Zone traced by its corners, on a plan with no Walls (a scan): `paging room` (wall-actions.ts outlineZoneOn). */
+  | { readonly type: "outlineZone"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly name: string; readonly id?: string }
   /** AutoCAD's HATCH pick point: a Fill inside the closed area around `at`, islands left empty (hatch-fill.ts). */
   | { readonly type: "drawHatch"; readonly sheetId: string; readonly at: DrawPoint; readonly id?: string; readonly fillStyle?: FillStyle }
   /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */
@@ -2304,7 +2322,14 @@ function deleteDeviceActionOn(input: {
       mode,
     }),
   );
-  return withDevices(input.document, result.devices, input.now, { deviceDeleteMode: result.mode });
+  const counters = result.mode === "resequence" && current ? countersAfterResequence(input.document.stencil, input.document.devices, result.devices, current, input.document.tagCounters) : input.document.tagCounters;
+  // Equipment tied to the Block goes with it, and the cables landed there wait to land again: a paging head end's own
+  // switch stayed with its amplifiers landed on it, and `job check` failed "PA-1-01 is tied to a Block that is gone"
+  // (blind test set 4, job 04, round 2 bug 1). A closet's switch stays: the closet takes it back (land-all.ts, bughunt 6).
+  const tied = equipmentOf(input.document).filter((item) => item.deviceId === input.deviceId && !item.closetId);
+  const cleared = tied.reduce<PlotDocument>((doc, item) => ({ ...doc, ...applyLinkAction(doc, { type: "deleteEquipment", equipmentId: item.id }) }), input.document);
+  const done = withDevices(cleared, result.devices, input.now, { deviceDeleteMode: result.mode });
+  return counters === input.document.tagCounters ? done : { ...done, tagCounters: counters };
 }
 
 function trimApertureIn(zoom?: number): number {
@@ -2389,7 +2414,8 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = edited === input.document ? edited : withTagScope(edited, () => settleFloorAreas(input.document, edited));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return syncStep(input.document, notesOffPlanInStep(input.document, held, input.action), input.action);
+  // Outlines set By layer take their Layer's color, weight and dash after every step (layer-style.ts).
+  return syncStep(input.document, syncByLayer(notesOffPlanInStep(input.document, held, input.action)), input.action);
 }
 
 /** A plan placed again, cropped, sized or moved under a hand-set Notes block gives the block back to Plot (notes-off-plan.ts). */
@@ -2407,7 +2433,7 @@ function notesOffPlanInStep(before: PlotDocument, after: PlotDocument, action: P
  * a frame of a drag paints from. The drag writes its one real step on release, with `applyAction`.
  */
 export function previewAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
-  const core = withTagScope(input.document, () => applyActionCore(input));
+  const core = syncByLayer(withTagScope(input.document, () => applyActionCore(input)));
   const mode = holdModeFor(input.action);
   return mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
 }
@@ -2713,11 +2739,17 @@ function closetSpotsStep(before: PlotDocument, after: PlotDocument): PlotDocumen
 function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before) return after;
   const same = after.devices === before.devices && after.cableTypes === before.cableTypes && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules;
-  if (same) return after;
+  // A gear change (a hardened switch's model) repacks an outdoor enclosure's cables (outdoor-switches.ts).
+  if (same) {
+    if (after.overrides === before.overrides) return after;
+    const packed = packOutdoorSwitches(after);
+    return packed === after ? after : { ...packed, ...linksStep(packed, packed.devices) };
+  }
   const changed = linksStep(after, before.devices);
   const stepped = Object.keys(changed).length === 0 ? after : { ...after, ...changed };
   // A new camera or access point lands on its closet's switch by itself, one marked Existing or Remove lets go (land-all.ts), then its patch text reads back.
-  const landed = adoptSwitchDevices(autoLandNew(before, rehomeLanded(before, freeRetired(before, stepped))));
+  // An outdoor enclosure's cables then pack onto its hardened switches, a switch's worth each (outdoor-switches.ts).
+  const landed = adoptSwitchDevices(packOutdoorSwitches(autoLandNew(before, rehomeLanded(before, freeRetired(before, stepped)))));
   return landed === stepped ? stepped : { ...landed, ...linksStep(landed, landed.devices) };
 }
 
@@ -3157,6 +3189,15 @@ function applyActionCore(input: {
       throw new PlotDocumentError(error instanceof PurgeError ? error.message : "Plot can't clean up the job");
     }
   }
+  if (action.type === "setLabor") {
+    try {
+      const labor = applyLaborAction(document.labor, action);
+      const { labor: _was, ...rest } = document;
+      return { ...rest, ...(labor ? { labor } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof LaborError ? error.message : "Plot can't change the labor");
+    }
+  }
   if (isBomItemAction(action)) {
     try {
       const items = applyBomItemAction(document.bomItems ?? [], action);
@@ -3210,6 +3251,12 @@ function applyActionCore(input: {
       if ((document.existingCables ?? "each") === action.rows) return document;
       const { existingCables: _was, ...rest } = document;
       return { ...rest, ...(action.rows === "each" ? {} : { existingCables: action.rows }), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
+    case "setDeskStations": {
+      if (!["auto", "on", "off"].includes(action.mode)) throw new PlotDocumentError("Desk stations are auto, on or off");
+      if ((document.deskStations ?? "auto") === action.mode) return document;
+      const { deskStations: _was, ...rest } = document;
+      return { ...rest, ...(action.mode === "auto" ? {} : { deskStations: action.mode }), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setFireAlarmTieIn": {
       if (!["yes", "no", ""].includes(action.tie)) throw new PlotDocumentError("The fire alarm tie-in is yes, no or blank (the doors decide)");
@@ -3500,6 +3547,10 @@ function applyActionCore(input: {
       const { asScanned, clean: _clean, ...rest } = was.source;
       const underlay = { ...was, source: { ...rest, mimeType: asScanned.mimeType, bytesBase64: asScanned.bytesBase64 } };
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
+    case "placeImportedShapes": {
+      const placed = wrapDrawError(() => placeImportedShapesOn({ sheet: requireSheet(document, action.sheetId), groups: document.groups, action }));
+      return { ...updateSheet(document, action.sheetId, placed.sheet, input.now), groups: placed.groups, selection: placed.selection };
     }
     case "addFieldMarks": {
       const current = requireSheet(document, action.sheetId);
@@ -3872,7 +3923,7 @@ function applyActionCore(input: {
       // A reader door's contact, REX and motion follow its reader, since its cables carry theirs (bughunt 37): a
       // reader marked Remove took the door's cables off and left DC-1-04 printing as new work. Relocate moves the reader only.
       const parts = action.status === "relocate" ? [] : [...readerDoorParts(document)].filter(([, reader]) => action.deviceIds.includes(reader.id)).map(([id]) => id);
-      if (action.from !== undefined && action.status !== "relocate") throw new PlotDocumentError("Where a Block came from goes with relocate.");
+      if (action.from !== undefined && action.status !== "relocate" && action.status !== "replace") throw new PlotDocumentError("Where a Block came from goes with relocate or replace.");
       // A tagged camera set to Existing gives its tag to the Removed box (EDC's Bellmawr set, KAL-685): a tag from the
       // plan or an old set (INT-26), or one an issued set printed. A tag Plot made for an untagged camera (C-1-45) that
       // never went out stays its own: EDC's box lists only plan tags (blind test round 2, Bellmawr B04).
@@ -4016,6 +4067,10 @@ function applyActionCore(input: {
     case "drawZone":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => drawZoneOn(sheet, action)),
+      }));
+    case "outlineZone":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => outlineZoneOn(sheet, action)),
       }));
     case "drawHatch":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -4446,6 +4501,8 @@ function applyActionCore(input: {
     case "moveLayer":
     case "setLayerColor":
     case "setLayerPrint":
+    case "setLayerOpacity":
+    case "setLayerLine":
     case "isolateLayers":
     case "unisolateLayers":
     case "saveLayerSet":
@@ -4480,10 +4537,11 @@ function applyActionCore(input: {
     }
     case "renumberDevices": {
       // "Across the job" sets the Series first, so the pick numbers as one run (KAL-692).
-      const stencil = stencilAcross(document.stencil, document.devices, action.deviceIds, action.across);
+      const onto = action.toSeries ? devicesOntoSeries(document.devices, action.deviceIds, action.toSeries) : { devices: document.devices, moved: new Set<string>() };
+      const stencil = stencilAcross(document.stencil, onto.devices, action.deviceIds, action.across);
       return withDevices(
         stencil === document.stencil ? document : { ...document, stencil },
-        wrapDeviceError(() => renumberDevicesOn({ stencil, devices: document.devices, deviceIds: action.deviceIds, sheetFloors: sheetFloorsOf(document.sections) })),
+        wrapDeviceError(() => renumberDevicesOn({ stencil, devices: onto.devices, deviceIds: action.deviceIds, sheetFloors: sheetFloorsOf(document.sections), moved: onto.moved })),
         input.now,
       );
     }
@@ -5040,6 +5098,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.fireAlarmTieIn === "yes" || raw.fireAlarmTieIn === "no" ? { fireAlarmTieIn: raw.fireAlarmTieIn } : {}),
     ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
+    ...(raw.deskStations === "on" || raw.deskStations === "off" ? { deskStations: raw.deskStations } : {}),
     ...((years) => (years ? { licenseYears: years } : {}))(savedLicenseYears(raw.licenseYears)),
     ...((years) => (years ? { doorLicenseYears: years } : {}))(savedLicenseYears(raw.doorLicenseYears)),
     ...((years) => (years ? { intercomLicenseYears: years } : {}))(savedLicenseYears(raw.intercomLicenseYears)),
@@ -5048,6 +5107,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     ...((sets) => (sets.length > 0 ? { layerSets: sets } : {}))(parseLayerSets(raw.layerSets)),
     ...((items) => (items ? { bomItems: items } : {}))(parseBomItems(raw.bomItems)),
+    ...((labor) => (labor ? { labor } : {}))(parseJobLabor(raw.labor)),
     ...((notes) => (notes ? { cellNotes: notes } : {}))(parseCellNotes(raw.cellNotes)),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters), sheetBuildingsOf(sections)),

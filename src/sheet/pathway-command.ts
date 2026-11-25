@@ -54,7 +54,7 @@ export const pathwayDraft: {
 export function draftFields(): { kind: PathwayKind; size?: string; toLabel?: string; spacingFt?: number } {
   const kind = pathwayDraft.kind;
   if (kind === "homeRun") return pathwayDraft.closet ? { kind, toLabel: pathwayDraft.closet } : { kind };
-  if (kind === "conduit") return { kind, size: pathwayDraft.conduitSize };
+  if (kind === "conduit" || kind === "existingConduit") return { kind, size: pathwayDraft.conduitSize };
   if (kind === "tray") return { kind, size: pathwayDraft.traySize };
   return { kind, spacingFt: pathwayDraft.spacingFt };
 }
@@ -95,7 +95,7 @@ export function pathwayArgsCardHtml(tool: DeskTool): string | null {
   const field =
     kind === "homeRun"
       ? pill("To", "data-pathway-closet", pathwayDraft.closet, "", false, "Home closet")
-      : kind === "conduit"
+      : kind === "conduit" || kind === "existingConduit"
         ? pill("Size", "data-pathway-size", pathwayDraft.conduitSize, "")
         : kind === "tray"
           ? pill("Width", "data-pathway-size", pathwayDraft.traySize, "")
@@ -103,7 +103,7 @@ export function pathwayArgsCardHtml(tool: DeskTool): string | null {
   return `<div class="command-card command-args">${field}</div>`;
 }
 
-const SHORT: Readonly<Record<PathwayKind, string>> = { homeRun: "Home run", conduit: "Conduit", jHooks: "J-hooks", tray: "Tray" };
+const SHORT: Readonly<Record<PathwayKind, string>> = { homeRun: "Home run", conduit: "Conduit", jHooks: "J-hooks", tray: "Tray", existingConduit: "Existing" };
 
 /** Home run, Conduit, J-hooks, Tray, as Rayon's in-command mode toggles. */
 export function pathwayModesHtml(tool: DeskTool): string {

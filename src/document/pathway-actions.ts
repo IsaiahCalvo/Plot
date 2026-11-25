@@ -108,7 +108,9 @@ function cleanBeyond(value: number | null | undefined): number | undefined {
 
 /** The Pathway as stored: words trimmed, empty ones left off. */
 function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt" | "beyondFt" | "labelAt"> & { size?: string; toLabel?: string; spacingFt?: number; beyondFt?: number; labelAt?: Point }): Pathway {
-  const size = kindHasSize(input.kind) ? cleanText(input.size) : undefined;
+  // A home run keeps a trade size typed on it: it runs in that conduit, and the GC count (site-work.ts) adds its feet
+  // (Hillsdale drew each pole's home run with --size 2", and the size was dropped; blind test 2 round 5, job 06 gap 3).
+  const size = kindHasSize(input.kind) || input.kind === "homeRun" ? cleanText(input.size) : undefined;
   const toLabel = input.kind === "homeRun" ? cleanText(input.toLabel) : undefined;
   // A label spot means nothing once there are no words to print there.
   const labelAt = toLabel && input.labelAt ? requirePoint(input.labelAt, "Closet label spot") : undefined;
@@ -141,7 +143,9 @@ export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], acti
   // the cables go, not a Device the route serves.
   const last = points[points.length - 1]!;
   const closet = action.kind === "homeRun" ? new Set(devicesNearRoute([last, last], devices, sheet.id)) : new Set<string>();
-  const passed = devicesNearRoute(points, devices, sheet.id).filter((id) => !closet.has(id));
+  // Existing conduit takes no Device by distance: it carries the cables of the home runs drawn along it
+  // (pathways.ts existingConduitCables), and a Device named on it whose cable rides it alone.
+  const passed = action.kind === "existingConduit" ? [] : devicesNearRoute(points, devices, sheet.id).filter((id) => !closet.has(id));
   const pathway = shaped({
     id: action.id ?? crypto.randomUUID(),
     kind: action.kind,

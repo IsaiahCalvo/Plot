@@ -78,13 +78,13 @@ function paintSceneCasing(page: PdfPageBuilder, scene: WallScene, o: Offset, lay
  * walls, which merge into shared outlines: their Layer when they all share
  * one, else Walls.
  */
-type SceneLayers = {
+export type SceneLayers = {
   readonly walls: string;
   readonly zone: (zone: SceneZone) => string | undefined;
   readonly opening: (opening: SceneOpening) => string | undefined;
 };
 
-function sceneLayers(sheet: Sheet): SceneLayers {
+export function sceneLayers(sheet: Sheet): SceneLayers {
   const byId = new Map(sheet.shapes.map((shape) => [shape.id, shape]));
   const walls = new Set(sheet.shapes.filter((shape) => shape.geom.kind === "wall" && !isLayerHidden(sheet.layerStates, shape.layerId)).map((shape) => shape.layerId));
   return {
@@ -100,8 +100,8 @@ function sceneLayers(sheet: Sheet): SceneLayers {
 /** One printed line of a room tag: words, size, and baseline below the tag's spot. */
 export type PrintRoomLine = { readonly text: string; readonly pt: number; readonly dyIn: number };
 
-/** Paper inches between a room tag's baselines. */
-const ROOM_LINE_IN = 0.13;
+/** Paper inches between a room tag's baselines: the type's size and a fifth more. */
+const ROOM_LINE_IN = (ARCH_ROOM_PT / 72) * 1.2;
 
 /**
  * A room tag as Schneider prints it: the name, the number under it, both

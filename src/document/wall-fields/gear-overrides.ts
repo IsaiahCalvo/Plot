@@ -14,8 +14,10 @@ import type { GearItem } from "./gear.ts";
  * Schedule all read the same result, and they survive every redraw.
  */
 
-export type GearProp = "model" | "byOthers" | "hidden" | "offset" | "box";
-export const GEAR_PROPS: readonly GearProp[] = ["model", "byOthers", "hidden", "offset", "box"];
+export type GearProp = "model" | "byOthers" | "hidden" | "offset" | "box" | "openPorts" | "stand";
+export const GEAR_PROPS: readonly GearProp[] = ["model", "byOthers", "hidden", "offset", "box", "openPorts", "stand"];
+/** Most open ports he can give an owner's switch: a 96-port chassis. */
+export const MAX_OPEN_PORTS = 96;
 
 /**
  * A catalog box, or a part number he typed that Plot does not know: its
@@ -47,6 +49,10 @@ export type SlotEdit = {
   readonly hidden?: boolean;
   readonly offset?: WallOffset;
   readonly box?: AddedBox;
+  /** The ports still open on the owner's switch, from the site walk (`gear set <closet> <switch> --open-ports 9`). */
+  readonly openPorts?: number;
+  /** A wall rack set on the floor for now, to go on the wall later (`gear set <closet> RACK-1-01 --stand floor`). */
+  readonly stand?: "floor";
 };
 
 const PREFIX = "wall/";
@@ -88,6 +94,8 @@ export function gearValueOk(prop: string, value: unknown): boolean {
   if (prop === "hidden") return value === true;
   if (prop === "offset") return isWallOffset(value);
   if (prop === "box") return isAddedBox(value);
+  if (prop === "openPorts") return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_OPEN_PORTS;
+  if (prop === "stand") return value === "floor";
   return false;
 }
 

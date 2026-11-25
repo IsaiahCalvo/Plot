@@ -141,6 +141,10 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       const cy = hy + U.headH / 2;
       out.push({ kind: "box", x: u.x(sx), y: u.x(hy), w: u.x(hw), h: u.x(U.headH), widthPt: u.pt(U.boxW), trace });
       out.push(text(u.x(sx + hw / 2), u.x(cy + 1.8), head.name, { size: u.pt(U.textPt), anchor: "middle", trace }));
+      if (head.rs485) {
+        if (heads.findIndex((h) => !h.system) === index) right = { x: sx + hw, y: cy };
+        return;
+      }
       // Off the patch panel's left side, so the run starts on gear even with no field feed coming in.
       out.push(roundedPath([[u.x(pp.x), u.x(ppY)], [u.x(forkX), u.x(ppY)], [u.x(forkX), u.x(cy)], [u.x(sx), u.x(cy)]], u.x(U.bend / 2), lw, trace));
       const codes = (head.codes || patch).split(",").filter(Boolean);
@@ -154,6 +158,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       if (last && last.kind === "text") codes.slice(0, -1).forEach((one, n) => out.push({ ...last, y: last.y - u.x((codes.length - 1 - n) * U.linePitch), text: `${one},` }));
       if (!head.system && heads.findIndex((h) => !h.system) === index) right = { x: sx + hw, y: cy };
     });
+    out.push(...rightSupplyRuns(u, box, centers, right, x, trace));
     return { items: out, anchors: { left: { x: pp.x, y: ppY }, right } };
   }
   // More gear than one column holds stands in columns side by side (riser-bands.ts headColumns).
@@ -186,6 +191,11 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
         // Left of the tick, toward the patch panel: on the right the codes ran over the box's dashed side.
         if (head.codes) out.push(text(u.x(px - U.tickRy - 2), u.x(ty + 1.8), head.codes, { size: u.pt(U.textPt), bold: true, anchor: "end", trace }));
       }
+      return;
+    }
+    // A subpanel on RS-485 alone (riser-model.ts HeadEnd.rs485) takes no run from the patch panel: its doors still land on it.
+    if (head.rs485) {
+      if (cols === 1 && heads.findIndex((h) => !h.system) === at) right = { x: hx + hw, y: cy };
       return;
     }
     const tx = hx - (U.headX - U.headTick);
@@ -221,5 +231,30 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     // Access runs leave from the first ACP; a paging adapter or master clock (bughunt 2) feeds no door.
     if (!head.system && cols === 1 && heads.findIndex((h) => !h.system) === at) right = { x: hx + hw, y: cy };
   });
+  out.push(...rightSupplyRuns(u, box, centers, right, x, trace));
   return { items: out, anchors: { left: { x: stub ? forkX - U.bend / 2 : pp.x, y: ppY }, right } };
+}
+
+/**
+ * The panel's doors' lock legs that land on a lock supply in the stack (DirectRun.fromRight): they drop off the right
+ * trunk inside the box and run to the supply's right side, their codes by the tick, as the intercom's runs reach it from
+ * the left (blind test set 4 job 02 round 3, bug 4: C01 drew the readers' L leaving ACP-1-01 only, their L4 legs on
+ * LPS1-1-01 nowhere).
+ */
+function rightSupplyRuns(u: Units, box: ClosetBox, centers: readonly { x: number; y: number; w: number; h: number }[], right: { x: number; y: number }, x: number, trace: RiserTrace): RiserItem[] {
+  const out: RiserItem[] = [];
+  const edge = x + box.w;
+  box.stack.forEach((item, index) => {
+    const codes = item.direct?.here ? item.direct.fromRight : undefined;
+    const at = centers[index];
+    if (!codes || !at || at.x + at.w >= edge) return;
+    // The drop sits midway between the panel and the box's dashed side, on the trunk the doors leave by.
+    const dropX = right.x < edge - 2 ? (right.x + edge) / 2 : edge - DIRECT_EDGE_U;
+    const cy = at.y + at.h / 2;
+    const sx = at.x + at.w;
+    out.push(roundedPath([[u.x(dropX), u.x(right.y)], [u.x(dropX), u.x(cy)], [u.x(sx), u.x(cy)]], u.x(U.bend / 2), u.pt(U.lineW), trace));
+    const tx = sx + (dropX - sx) * 0.3;
+    out.push(tick(u, tx, cy, false, trace), ...codeLabel(u, tx, cy, codes, "right", trace));
+  });
+  return out;
 }

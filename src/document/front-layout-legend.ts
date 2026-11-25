@@ -6,6 +6,7 @@ import type { SymbolStyle } from "./plan-symbols.ts";
 import type { FigureLook } from "./figure-look.ts";
 import { STATUS_LEGEND, STATUS_MARK, type DeviceStatus } from "./device-status.ts";
 import { DORI_PURPOSES, DORI_TONE, type ViewPurpose } from "./view-cone.ts";
+import { PATHWAY_WORD, type PathwayKind } from "./pathways.ts";
 import { fitName, FRONT_PAD_IN, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
 
 /**
@@ -32,6 +33,15 @@ export type LegendInput = {
   readonly dori?: { readonly color: string; readonly purposes: readonly ViewPurpose[] };
   /** The kinds of coverage some plan in the set draws (Coverage Layer on), and that Layer's color: each gets a swatch under the Symbols. */
   readonly coverage?: { readonly color: string; readonly roles: readonly CoverageRole[] };
+  /** The GC's hand-holes and conduit, when the job draws a hand-hole (site-work.ts siteWorkRows): item, quantity, notes. */
+  readonly siteWork?: readonly (readonly string[])[];
+  /** The kinds of route some plan in the set draws, home runs left out (they say where they go): each gets its line under the Symbols. */
+  readonly pathways?: readonly Exclude<PathwayKind, "homeRun">[];
+  /**
+   * The racks and fiber gear EDC furnishes in the closets, with their counts, on a set whose plans place no Blocks: then
+   * the closets' gear is what the set draws (EDC's Linde Keasbey legend keys RACK and the fiber panels, round 2 gap 3).
+   */
+  readonly closetGear?: readonly { readonly words: string; readonly qty: number }[];
 };
 
 export type CoverageRole = "gateway" | "radio" | "motion" | "other";
@@ -93,7 +103,7 @@ export function legendLines(rows: readonly LegendSymbol[]): LegendLine[] {
 /** A Building's Qty heading: its name, or "Other" for Devices on a Sheet with no Building. */
 const buildingHead = (building: string): string => building || "Other";
 
-function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"], coverage?: LegendInput["coverage"], buildings: readonly string[] = []): void {
+function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = [], dori?: LegendInput["dori"], coverage?: LegendInput["coverage"], buildings: readonly string[] = [], pathways: readonly Exclude<PathwayKind, "homeRun">[] = [], gear: LegendInput["closetGear"] = []): void {
   let y = heading(out, x, TOP, w, "Symbols", HEAD_PT);
   // The status marks take their rows at the foot of the column, only for the statuses the job uses.
   const marks = statuses.filter((status) => status !== "new");
@@ -104,9 +114,14 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
   // And the key to coverage shapes (hub, 2026-11-12: a beam printed green with nothing on the Legend to say what it was).
   const reach = coverage ? COVERAGE_WORDS.filter((item) => coverage.roles.includes(item.role)) : [];
   h -= reach.length > 0 ? 0.4 + reach.length * DORI_ROW : 0;
+  // And the key to the routes the plans draw: a fiber job's J-hook route was the only thing on its plan, and the Legend
+  // listed nothing (Linde Keasbey, blind test set 5 job 03 gap 5; EDC's legend there keys the route with the racks).
+  h -= pathways.length > 0 ? 0.4 + pathways.length * DORI_ROW : 0;
   const rows = legendLines(symbols);
   if (rows.length === 0) {
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Blocks on a plan. Each kind you place gets a row here.", sizePt: 18 });
+    if (pathways.length > 0) pathwayRows(out, pathways, x, y + 0.6, w, BODY_PT);
+    if (gear.length > 0) closetGearRows(out, gear, x, y + 0.6 + (pathways.length > 0 ? 0.4 + pathways.length * DORI_ROW : 0), w, BODY_PT);
     return;
   }
   // SE-011's pitch is 0.21 in on ANSI B, 0.46 in here; a long list tightens to fit, down to 0.3 in.
@@ -161,7 +176,52 @@ function symbolsColumn(out: FrontItem[], symbols: readonly LegendSymbol[], x: nu
     doriRows(out, zones, dori.color, x, y + 0.15, w, body);
     y += 0.4 + zones.length * DORI_ROW;
   }
-  if (coverage && reach.length > 0) coverageRows(out, reach.map((item) => item.words), coverage.color, x, y + 0.15, w, body);
+  if (coverage && reach.length > 0) {
+    coverageRows(out, reach.map((item) => item.words), coverage.color, x, y + 0.15, w, body);
+    y += 0.4 + reach.length * DORI_ROW;
+  }
+  if (pathways.length > 0) pathwayRows(out, pathways, x, y + 0.15, w, body);
+}
+
+/** The closets' racks and fiber gear: a small box, the gear's name and part, and its count in the Qty column. */
+function closetGearRows(out: FrontItem[], rows: NonNullable<LegendInput["closetGear"]>, x: number, y0: number, w: number, body: number): void {
+  out.push(text(x, y0 + body / 72, "Closet Equipment", body, true));
+  out.push(text(x + w, y0 + body / 72, "Qty", body, true, "end"));
+  let y = y0 + 0.3;
+  for (const row of rows) {
+    const left = x + 0.2;
+    const top = y + 0.06;
+    out.push({ kind: "ring", points: [{ x: left, y: top }, { x: left + 0.3, y: top }, { x: left + 0.3, y: top + 0.22 }, { x: left, y: top + 0.22 }], weight: 0.015 } as FrontItem);
+    const mid = y + 0.17;
+    out.push(text(x + 0.95, mid + (body / 72) * 0.35, fitName(row.words, w - 1.05 - 0.75, body), body));
+    out.push(text(x + w, mid + (body / 72) * 0.35, String(row.qty), body, false, "end"));
+    y += DORI_ROW;
+  }
+}
+
+/** One short dash run from `x1` to `x2` at height `y`: `on` drawn, `off` left blank. */
+function dashes(out: FrontItem[], x1: number, x2: number, y: number, on: number, off: number, weight: number): void {
+  for (let a = x1; a < x2 - 1e-6; a += on + off) out.push({ kind: "rule", x1: a, y1: y, x2: Math.min(a + on, x2), y2: y, weight });
+}
+
+/** The key to the routes on the plans, each drawn as pathway-scene.ts draws it: J-hooks dashed with hooks, conduit solid, tray two rails. */
+function pathwayRows(out: FrontItem[], kinds: readonly Exclude<PathwayKind, "homeRun">[], x: number, y0: number, w: number, body: number): void {
+  out.push(text(x, y0 + body / 72, "Pathways", body, true));
+  let y = y0 + 0.3;
+  for (const kind of kinds) {
+    const left = x + 0.13;
+    const right = left + 0.44;
+    const mid = y + 0.17;
+    if (kind === "jHooks") {
+      dashes(out, left, right, mid, 0.12, 0.05, 0.02);
+      for (const at of [left + 0.1, left + 0.32]) out.push({ kind: "rule", x1: at, y1: mid, x2: at, y2: mid - 0.07, weight: 0.012 }, { kind: "rule", x1: at, y1: mid - 0.07, x2: at + 0.03, y2: mid - 0.07, weight: 0.012 });
+    } else if (kind === "tray") {
+      out.push({ kind: "rule", x1: left, y1: mid - 0.04, x2: right, y2: mid - 0.04, weight: 0.01 }, { kind: "rule", x1: left, y1: mid + 0.04, x2: right, y2: mid + 0.04, weight: 0.01 });
+    } else if (kind === "existingConduit") dashes(out, left, right, mid, 0.08, 0.04, 0.02);
+    else out.push({ kind: "rule", x1: left, y1: mid, x2: right, y2: mid, weight: 0.02 });
+    out.push(text(x + 0.95, mid + (body / 72) * 0.35, fitName(PATHWAY_WORD[kind], w - 1.05, body), body));
+    y += DORI_ROW;
+  }
 }
 
 /** The key to coverage on the plans: a swatch in the Coverage Layer's color at the plan's tone, and what the shape stands for. */
@@ -445,7 +505,14 @@ function labelingHeight(labeling: Labeling, w: number): number {
   return lowest(trial);
 }
 
-function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number, labeling: Labeling | null = null): void {
+/** The GC's site work under the Cable Types (EDC's Hillsdale legend lists its hand-holes and conduit by GC). Returns the y under it. */
+function siteWorkBlock(out: FrontItem[], rows: readonly (readonly string[])[], x: number, y0: number, w: number, size: number, maxY: number): number {
+  const y = heading(out, x, y0, w, "Site Work by GC", HEAD_PT);
+  const columns: Column[] = [{ label: "Item", w: w * 0.34 }, { label: "Qty", w: w * 0.16 }, { label: "Notes", w: w * 0.5 }];
+  return openTable(out, { x, y, columns, rows, sizePt: size, maxY }).y + 0.6;
+}
+
+function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number, labeling: Labeling | null = null, siteWork: readonly (readonly string[])[] = []): void {
   // Device Labeling moved here from under the abbreviations: it takes its room under the Cable Types.
   const labelH = labeling ? labelingHeight(labeling, w) : 0;
   const reserve = labeling ? labelH + 0.5 : 0;
@@ -477,6 +544,7 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     out.push(text(x + 0.15, y + 0.5, more > 0 ? `${more} more cable type${more === 1 ? "" : "s"} did not fit. Equivalent cable may be used with prior approval.` : "Equivalent cable may be used with prior approval.", size));
     y += 1.05;
   }
+  if (siteWork.length > 0 && y < h - 1.5) y = siteWorkBlock(out, siteWork, x, y, w, size, h - 0.6 - reserve);
   if (labeling) {
     labelingBlock(out, labeling, x, y, w);
     y += labelH + 0.6;
@@ -502,7 +570,7 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const c1 = narrow ? w * 0.27 : w * 0.28;
   const c2 = narrow ? w * 0.3 : w * 0.28;
   const c3 = w - c1 - c2 - gap * 2;
-  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses, input.dori, input.coverage, input.buildings);
+  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses, input.dori, input.coverage, input.buildings, input.pathways, input.closetGear);
   const x2 = x0 + c1 + gap;
   const below = abbreviationsBlock(out, input.abbreviations, x2, TOP, c2, input.labeling ? h * 0.6 : h - 0.2);
   // Device Labeling sits under the abbreviations; when a long list leaves it no room above the frame's
@@ -510,6 +578,6 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const labelTop = Math.max(below, TOP);
   const moved = input.labeling !== null && labelTop + labelingHeight(input.labeling, c2) > h;
   if (input.labeling && !moved) labelingBlock(out, input.labeling, x2, labelTop, c2);
-  cablesBlock(out, input.cables, input.typicals, x2 + c2 + gap, c3, h, moved ? input.labeling : null);
+  cablesBlock(out, input.cables, input.typicals, x2 + c2 + gap, c3, h, moved ? input.labeling : null, input.siteWork);
   return out;
 }

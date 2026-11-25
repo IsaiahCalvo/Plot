@@ -1,4 +1,5 @@
 import { mkdirSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { LABOR_RATES_FILE } from "../document/labor/rates.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
@@ -46,6 +47,9 @@ import { parseCableTypes } from "../document/cable-types.ts";
 import { readVendorArt, vendorArtDir } from "./vendor-art.ts";
 import { handleMapApi } from "./map-api.ts";
 import { notesLibraryRoute } from "../document/notes-library-api.ts";
+import { jobTemplatesRoute } from "../document/job-template-api.ts";
+import { JOB_TEMPLATES_FOLDER } from "../document/job-template.ts";
+import { jobTemplatesStore } from "./job-templates-store.ts";
 import { emptyNotesLibrary, NOTES_LIBRARY_FILE, parseNotesLibrary, type NotesLibrary } from "../document/notes-library.ts";
 import { COMMANDS, runCommand } from "../agent/commands.ts";
 import { lastStepFor } from "../agent/journal.ts";
@@ -170,6 +174,8 @@ function jobsRoot(): string {
 function listJobFolders(root: string): string[] {
   return readdirSync(root)
     .filter((name) => {
+      // Job templates sit in their own folder; it is not a job.
+      if (name === JOB_TEMPLATES_FOLDER) return false;
       try {
         return statSync(path.join(root, name)).isDirectory();
       } catch {
@@ -235,6 +241,31 @@ export function plotLocalApi(): Plugin {
             return;
           }
 
+          // Plot Nightly's company labor rates (labor/job.ts): a file beside the job folders, read and saved whole.
+          if (req.method === "GET" && url === "/api/labor-rates") {
+            const file = path.join(root, LABOR_RATES_FILE);
+            let rates: unknown = {};
+            try {
+              rates = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+            } catch {
+              sendJson(res, 400, { error: `${LABOR_RATES_FILE} is not JSON Plot can read` });
+              return;
+            }
+            sendJson(res, 200, { rates });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/labor-rates") {
+            const body = await readJson(req);
+            const rates = isRecord(body) && isRecord(body.rates) ? body.rates : {};
+            const file = path.join(root, LABOR_RATES_FILE);
+            const temp = `${file}.${process.pid}.tmp`;
+            writeFileSync(temp, `${JSON.stringify(rates, null, 2)}\n`);
+            renameSync(temp, file);
+            sendJson(res, 200, { rates });
+            return;
+          }
+
           if (req.method === "GET" && url === "/api/tool-settings") {
             sendJson(res, 200, { settings: readToolSettings(root) });
             return;
@@ -245,6 +276,12 @@ export function plotLocalApi(): Plugin {
             const settings = parseToolSettings(isRecord(body) ? body.settings : null);
             writeToolSettings(root, settings);
             sendJson(res, 200, { settings });
+            return;
+          }
+
+          const templates = await jobTemplatesRoute(req.method ?? "GET", url, () => readJson(req), jobTemplatesStore(root));
+          if (templates) {
+            sendJson(res, templates.status, templates.body);
             return;
           }
 

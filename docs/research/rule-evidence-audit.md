@@ -346,3 +346,974 @@ Not reachable from the cloud today: the ClickUp calc files (the attachment host 
 | Question | Evidence both ways |
 | --- | --- |
 | The Nyquist head end's wall cabinet: Middle Atlantic MA-EWR-10-17SD (10U) or SBX-7 (7U)? | Amity's sale and EDC's answer name LENSNQMASBX7, "MA SBX7 Wall Mount Cabinet" (PAGING Bethany p3). Middle Atlantic's SBX-7 sheet: 7 spaces, 15.5 H x 22.3 W x 17 D in, locking door. EDC's ClickUp paging quotes (paging-design.md 0), CPC High Point (hub job 23) and Rumson (hub job 145) name the MA-EWR-10-17SD. V17's drawn stack (switch, two shelves, vent, two 2U amplifiers) is 8U, more than the SBX-7 holds. Default kept: MA-EWR-10-17SD. Say if a LENS-bundled Nyquist sale should take the SBX-7. |
+
+## Settled 2026-11-23 (KAL-612 fixes 28, blind test set 2 jobs 01 and 02)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A TD53 intercom door with a strike and a door contact and no REX | **Added: library A39**, the strike released by Verkada's security relay (ACC-IOX-RELAY) in the IDF. Cables: A1 home, G1 (RS-485, White A, Green B) and L4 (18/2, the relay's wet 12 VDC on NO and COM) to the relay, L3 to the intercom's IN 1 | EDC's Beaufort County Schools design, first issue (WHS Design.pdf pp.1-2; SOW 3 and 4A; both calculators: TD52/TD53, ACC-IOX-RELAY, ACC-INT-ANGLE-2, no REX, no lock supply). Verkada's ACC-IOX-RELAY install guide pp.6, 7, 10, 11 (secure side, RS-485 link, 12 VDC 20 W in, wet 12 VDC 0.75 A out, fail secure on NO and COM). Every library TD53 door had a REX (A9) or no contact (A29). EDC's SOW names no RS-485 run; Verkada's guide says the relay talks to the intercom over RS-485 only, so A39 adds G1. |
+| Lock Power at door | **Changed: the BOM buys one Altronix AL175ULX at each door set "at door" whose lock is new** (no batteries). A door whose lock power cable is reused, a takeover door or a door with no lock buys none; a typed AL175 or lock power supply line stands instead | Beaufort (blind test 2 job 01, bug B1): after Issue's own "a supply at the door may be the better buy" advice, the set bought no supply at all. EDC buys the AL175ULX for one or two intercom strikes (Precision Textiles 91, Good Counsel 94). |
+| Riser, Lock Power at door | **Changed: L4, E1 and E2 that end on the door's own supply are not home runs on the riser**, as the Cable Schedule already said | Beaufort bug B2: C01 drew "(2) A1, (2) L4, (2) E1, (2) E2" from the IDF. |
+| TD53 and TD63 angle mounts | **Added: one ACC-INT-ANGLE-2 per TD53, ACC-INT-ANGLE-3 per TD63** on a wall; none on a pedestal, the surface conduit mount, or where the Device says flush | Beaufort WHS and CMS calcs ("ACC-INT-ANGLE-2 facing walkway", 4 of 4), Good Counsel 94 (2 of 2), South River 116, Somerset 07, Precision Textiles 91 (TD63, ANGLE-3). |
+| A card box with new Verkada readers | **Added: one ACC-EV3-1, "Verkada EV3 Encrypted Cards (Qty 100)", per job with a new Verkada AD reader** | OneKey Hackensack calc (blind test 2 job 02: 9 doors, 1 box); Union Catholic 147, Hoboken 171, Pinelands 161, Davion 01, Somerset 07, Berje 136 (all bom adds). |
+| An NTS plan Sheet with Blocks and no floor plan | **Changed: Issue notes it as a schematic, not a fault** | OneKey Hackensack (blind test 2 job 02): no floor plan came in, so the doors sit in a row on an NTS door map; Issue failed the set with no way to say a schematic was meant. |
+| Plot's first pick of AC43 boards (OneKey gap 14) | **Kept** | Verkada ended AC42 sales 2026-07-16 and EDC's calculator uses the AC43 from September 2026 (panel-layout/catalog.ts). EDC's OneKey calc (July 2025) predates that. Doors land on the nearest ACP, as `device add` says; the 3, 2, 4 split came from three ACP spots on a schematic, each inside four doors. Not a rule error. |
+
+### Owner's call (KAL-612 fixes 28)
+
+| Question | Evidence both ways |
+| --- | --- |
+| A TD53's strike release: Verkada's security relay in the IDF (A39), or a 12 V supply in the IDF switched by the TD53's own relay 1? | First issue (6/24/2026, SOW and both calcs): ACC-IOX-RELAY in the IDF, 18/2 to the strike; Hardyston 129, OLSS 138 and Union Catholic 147 buy an IOX relay per TD53; Verkada's relay guide p.7 puts it on the secure side. Rev B (8/14/2026, "Wire Diagram for Intercom and 12V PS.pdf"): no relay; a 12 V 2 A plug-in supply in the IDF, its + through the TD53's Relay 1 COM and NO at the door to the strike (12 V 250 mA), inside the TD53's 30 VDC 1 A dry rating (TD53 guide p.3). Default: A39 (the relay), the issue the test scores and the one Verkada's guide backs for the unsecured side. Say if Rev B's wiring should be its own Typical. |
+| A rain hood on an outdoor TD53 that also gets the angle mount? | Beaufort buys 4 angle mounts and no hood on 4 exterior doors. Good Counsel 94 buys 2 angle mounts and 1 hood. Berje 136 buys a hood on each outdoor intercom (and conduit mounts). Default kept: the hood stays on an outdoor intercom beside the angle mount. |
+| A card box on a job of intercoms alone? | Clifton 35 (two TD33s) buys one ACC-EV3-1; Beaufort, Good Counsel 94 and Precision Textiles 91 (intercoms alone) buy none. Default: no box without an AD reader. |
+
+## Settled 2026-11-23 (KAL-612 fixes 30, blind test set 2 job 05: Eastern Regional HS paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A typed Model that only runs on past the row's part number in the same word | **Changed: buys the typed model** (CSD2X2VR stays CSD2X2VR, not the row's CSD2X2VRU) | EDC buys the CSD2X2VR at Eastern (calculator "eastern_RHS_Nyquist Calc Update March 2025") and the CSD2X2VRU at Schroth (hub job 99). Only a suffix after a dash keeps the row's fuller SKU (CD63 typed on CD63-512E-HW). |
+| A cable given a switch but no port | **Changed: Land all lands it on that switch's next free port** | Eastern's IP speakers moved to a second switch were left with no port, Land all said nothing waited, and Issue failed "Not landed" (gap B2). |
+| NQ-S1810WBC IP wall speaker with clock | **Added as a library part `bogen-nq-s1810wbc`**; swap-part rewrites the note's PoE class and watts | Bogen's spec sheet (2024-08): "PoE Class 3 - IEEE 802.3af compliant". Eastern's calculator buys 211 (C4000 sheet). |
+| 10U wall cabinet for a head end or amplifier in the owner's existing rack (`closet wall --rack existing`) | **Changed: none bought; the head end takes one rack shelf, not two** | Eastern's calculator: MA-EWR-10-17SD 0; the System Surveyor layout puts the head end in the school's own closet. New Hanover (107) and Linwood (112) put their head ends in the existing rack and buy no cabinet. Amity (blind 04) has no existing rack and buys one. |
+| PBX integration service and 3-year updates | **Changed: one NQ-C4000PBXI and one NQ-C4SWUP3YR (bundle tier) per C4000 bundle** unless typed | PBXI: Eastern, Amity, New Hanover and Lavallette buy it; Linwood does not. Updates: Eastern, Amity ("3-Year Extended System Software Updates - Bundle-1", solution summary 5.27.25), Linwood and Lavallette buy them; New Hanover does not. Each is the majority. |
+| Admin phone, UPS and shelf for an amplifier closet | **Added: a closet with new NQ-A amplifiers and no head end buys one NQ-T1100, one LENSUPS1500 and one LENSSHELF1** | Eastern's calculator buys five of each for the five amplifier areas of the layout (p.1: gray, navy, green, blue, pink). A Nyquist phone homed there, a typed NQ-T1100, or a UPS added on that wall wins. |
+| Amplifier sizing | **Added: `closet amps`, read only** | Bogen NQ-A G2 manual: at 70 V the amplifier runs bridged only (2 x 120, 240 or 600 W); 4 x 60, 120 or 300 W is for 25 V; "The combined total power of each speaker tap must not exceed 80% of the rated amplifier power". |
+
+### Owner's call (fixes 30)
+
+| Question | Evidence both ways |
+| --- | --- |
+| The head end's TL-SG1016PE, HT813 and DDU250 when the head end sits on the owner's network and the job has IP speakers | Eastern's calculator buys none of them (TL-SG1016PE has no row; HT813 0, DDU250 0) and buys the PBX service; its 211 IP speakers ride the school's PoE network. HT813 bought: New Hanover (107), Lavallette (131), Ladacin (99); not bought: Linwood (112), Amity (SIP, set to 0). DDU250 bought: Linwood, New Hanover; not: Amity, Eastern, Ladacin, Lavallette. Plot drops all three only when the head end's closet is `--network others` and the job has IP speakers (Eastern's case); every analog job keeps them as before. Linwood drops its switch without IP speakers; that stays a hand edit. |
+| One NQ-A4120-G2 per area at 200 to 218 W (EDC p.1) against the 80% rule | EDC's p.1 puts one A4120 on each area (gray 200 W, navy 142 W, green 216 W, pink 208 W, blue 218 W plus a 74 W A4060). At 70 V each area fits when its zones split over the amplifier's two bridged channels (192 W each at 80%); one area on one channel would pass 80%. `closet amps` packs by channel, so it may suggest more amplifiers than EDC where one zone carries a whole area. |
+| A 70 V zone on a single channel of a four-channel NQ-A G2 | Bogen's manual runs 70 V bridged only, so `closet amps` gives each 70 V zone a bridged channel. New Hanover (107) runs three zones on one amplifier, one bridged and two single, and Plot still prints that plan when the amplifier lists three zones. |
+
+## Settled 2026-11-23 (KAL-612 fixes 29, blind test set 2: Lehmann School and Drinq Linq)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The owner's switch, PDU and UPS in the owner's existing rack | **Changed: no maker or model; "Owner's existing ..., field verify".** A new rack with the network by others keeps Plot's sized pick | Lehmann's G01 printed JL677A, AP9562 and SMX2000LVUS "by others" for gear nobody had seen (job 03 bug 1); EDC's answer names no model for the school's gear. |
+| Land all on the owner's switch | **Changed: no port number; the cable reads "port by owner IT"**. The injector a PTZ lands on stays in G01's Terminations; the Cable Schedule's To does not name it yet | Lehmann (job 03 bug 2): ports 1 to 7 on the owner's switch. The riser already says "port by owner IT" (Isaiah, 2026-10-02). |
+| A dome on the wall arm with its pendant cap (N20, N24, N39) | **Changed: buys ACC-MNT-SJBOX-1** | Lehmann's Verkada calculator (3.7, 09.30.2025): 10 ARM, 10 PEND, 10 SJBOX; scope "Arm and Cap with Backbox". |
+| The U85402-V2L on a pendant (R27) | **New: WV-QCL101-W, WV-QSR507F1-W and a drop pipe, on Schneider's Galaxy N17 pendant section** | Drinq Linq's i-PRO calculator rows 12, 13, 44; i-PRO's data sheet lists both brackets. |
+| Verkada's end-of-sale models on `device add` | **New: CD42, CD52 (and -E) name the CD43 or CD53; CH52-E names the CH53-E** | Verkada's end-of-sale notices (final orders July 31, 2025; February 1, 2026). Lehmann's calculator (v3.7) sells the CD53-E. |
+| A PTZ on `device add` | **New: a hint that it records only where it points** | Verkada's "PTZ vs. Fisheye vs. Multi-Sensor Cameras" (info.verkada.com). EDC sold fixed domes, not PTZs, at Lehmann (job 03 gap 2). |
+
+### Owner's call (fixes 29)
+
+| Question | Evidence both ways |
+| --- | --- |
+| Does a dome on a corner mount (R13, R14 and the corner arm details) buy the square box too? Plot says no. | Lehmann's scope says "Arm and Cap with Backbox" for the corner cameras too, and its calculator counts 10 SJBOX for 10 arms (2 of them corners). First NJ Realty (hub job 122 gap 4) bought no box on corners, the rule R9 keeps. |
+| The R27 drop pipe: 1-1/2" NPT up to 1.5 m, or 1/2" up to 8 ft? Plot follows i-PRO. | Drinq Linq's calculator buys `1/2" NTP PIPE up to 8'`. i-PRO's "Installation method for WV-QCL100-W / WV-QCL101-W" takes a 1-1/2" NPT pipe, 1.5 m at most, indoors only. |
+| A PTZ hint stronger than a note (a `job check` warning)? Plot gives the note on `device add` only. | Verkada's comparison page backs the note; no maker document says when a PTZ is wrong for a site, so Plot does not fail a job for one. |
+
+## Settled 2026-11-24 (KAL-612 fixes 33, blind test set 2 round 2: Lehmann School and Drinq Linq)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A closet whose recorder is on a wall shelf (one switch's drops, no fiber, EDC's network, Plot's rack size) | **Changed: no rack, cable manager or PDU; the switch hangs on the wall; the UPS is LENSUPS1500 on a wall shelf** | Drinq Linq's i-PRO calculator (3.4, 04.10.2026), Bill of Materials: NVR-SFL-1-20TB-V8, JL686B#ABA, LENSUPS1500a and LENSUPSshelf, no rack, PDU or cable manager. EDC buys the same shelf UPS for small head ends (Davion, Cape May Community Center). Four drops or fewer keep the small fill (Lebanon Library). |
+| Resolution of a 4MP camera on the Storage and Bandwidth table | **Changed: 4M, from the catalog's words** | i-PRO data sheets: WV-U2140LA "4MP", 2688 x 1520 (November 2022); WV-U25501-F3L and WV-U15501-V3L "5MP", 2560 x 1440 in 16:9 (October 2025); WV-U85402-V2L "2 x 4MP", 2688 x 1520 a head. Width alone read the 4MP as 5M. Each U-line entry's size, angle, power and indoor or outdoor matches its sheet. |
+| The injector a camera Typical's note names | **Changed: the one the closet hangs.** R13, R14: ACC-POE-60WHS-NA. S1 to S3 (PTZ): ACC-POE-60W | The closet hangs the 60 W high-surge one for an outdoor Type 3 multisensor (Haven at Davidson, hub job 119 gap 3) and the plain 60 W for a PTZ (Hardyston, hub job 129 gap 4). R13's note named the 90 W (Lehmann, job 03 bug 4). |
+| `device add --dry-run` | **Changed: gives `olderModels` and `ptz` too** | Lehmann (job 03 bug 2): the hint helps most before the write. |
+| A Wipeout's color on a PDF plan | **Changed: `--color plan` reads the PDF page (pdf.js draws it), toned as the plan prints; `--pick x,y` reads one point** | Lehmann (job 03 bug 1): a System Surveyor aerial is a PDF page; the tester sampled the faded render by hand. The tone follows Issue's own steps (print.ts, print-underlay-pdf.ts). A PDF plan still takes paper unless you ask. |
+| A dome on an outside corner (N5) | **Changed: ships in the library, and buys ACC-MNT-SJBOX-1.** R13 and R14 keep no box | Lehmann's scope: "2 of 10 will be mounted on Corner, Arm and Cap with a Backbox" (E-CAM-02, -04; SOW p.1 item 3a), ten SJBOX for ten arms (Verkada Calc 3.7). First NJ Realty's corners with no box were the multisensor's large arm (hub job 122 gap 4). The two jobs differ by mount, so fixes 29's owner's call splits that way. |
+
+### Owner's call (fixes 33)
+
+| Question | Evidence both ways |
+| --- | --- |
+| The patch panel in a closet with a shelf recorder and no rack | Drinq Linq's calculator buys no patch panel; its "Prof Services - Cabling Parts & Labor" lump ($1,400) may hold one. Plot keeps the panel on the wall, as a closet with no rack (`--rack none`) does, so each drop still lands on a port. `gear hide PP-1` takes it off. |
+| The data rate of a 4M camera | EDC's storage calculator (Calvary Old Bridge) prints only 4K and 5M rows. Plot takes the 5M figure, 3,010 Kbps, so a recorder is never sized short. A 4MP figure from i-PRO's own tools would lower it. `device set --recordKbps` sets it per camera. |
+| A Wipeout's color on a picture plan in Photo or Faded | Plot prints a picture plan's Wipeout at the color the picture has, as before (test/wipeout.test.ts reads the raw grass color on a plan it measured as Photo). Issue paints Wipeouts after the plan's tone, so on a Photo or Faded picture the patch prints darker than the plan round it, as the PDF one did. Toning it too needs that test changed. |
+| The PTZ's injector | CP63-E data sheet p.6 lists ACC-POE-90W-NA; EDC's Hardyston calculator buys ACC-POE-60W, which Plot hangs. The note follows the closet. |
+
+## Settled 2026-11-24 (KAL-612 fixes 34, blind test set 2 round 2 job 05: Eastern Regional HS paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A blank port on the owner's switch | **Changed: Issue and Land all read it the same way.** A switch is the owner's when its wall box is set `--by others`, when it is marked by others, or when its closet is the owner's rack on the owner's network; `--by edc` makes it EDC's. A blank port is no port, never "port 0". | Fixes 29 (Isaiah, 2026-10-02: the owner's IT gives the port). Round 2 bug B1: once SW-MDF had a model, Issue read 40 blank ports as "port 0", and SW-1 set `--by others` still failed "Not landed". |
+| An amplifier closet's own UPS | **Changed: drawn on its wall layout (G01, G02) and bought from it; `gear add UPSE` there buys one more; the UPS check names that closet's own UPS** | Eastern's calculator buys one LENSUPS1500 per amplifier area (fixes 30). Round 2 bug B2: `gear add UPSE` took the place of the closet's own, so 14 A rode on one 1500 VA UPS (1500 VA at 80% and 120 V carries 10 A) with no warning. |
+| PoE budget of the owner's switch with no model | **Changed: `plot check` says it does not know the budget and asks for it, instead of using the TL-SG1016PE's 110 W** | Round 2 bug B4: the TL-SG1016PE is the head end's own switch, which this job does not buy. The owner's switch is unknown until the owner's IT says. |
+| Head end and amplifiers in the owner's existing rack on the wall layout | **Changed: listed on a shelf and "in the owner's existing rack", no 10U cabinet** | Fixes 30 already buys no MA-EWR-10-17SD there (Eastern's calculator: 0; New Hanover 107, Linwood 112). G01 still listed each amplifier "in a 10U Wall Cabinet" (round 2 gap 10). |
+| LENSSPKR8 typed on a Device whose Typical draws Bogen's MB8TSLVR | **Changed: the BOM row reads Bogen MB8TSLVR, "EDC LENSSPKR8"** | Eastern's LENS Paging Calculator sells 31 LENSSPKR8, "Angled Metal Wall Speaker with Volume Control (EDC Preferred Speaker)"; its System Surveyor BOM lists the same 31 as Bogen BOG-MB8TSLVR. With no such Typical, LENSSPKR8 stays EDC's own stock (a test pins that, `test/kal-670-library.test.ts`). |
+| The outdoor cabinet speaker ("armadillo", V25) | **Changed: buys Bogen A6TWHT (white)** | Bogen sells the A6T only by finish: A6TWHT and A6TBLK (Bogen A6T spec sheet; ADI BO-A6TWHT; Full Compass sells the A6TWHT as the "Armadillo Speaker"). Eastern's System Surveyor BOM buys 11 "A6TW" (its LENS tool: 11 "Model A6T"); Saddle River typed A6TWHT. Set 1's paging jobs (Amity, NWR7) buy no outdoor cabinet speaker. A typed A6TBLK still wins. |
+
+### Owner's call (fixes 34)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| One NQ-A4120-G2 in every amplifier area, or amplifiers sized by watts? | Eastern hangs an NQ-A4120-G2 in each of its five areas plus one NQ-A4060-G2 (layout p.1; calculator B36, B37). Amity buys two NQ-A4120-G2 for its one closet a school (PAGING Bethany p3). Rumson (hub job 145) runs six NQ-A4060-G2 and no A4120; Linwood (112) three amplifiers a school. | Bogen's 80% rule stays. `closet amps --per-area` shows EDC's area layout (each closet's first amplifier at least an NQ-A4120-G2) with its own commands. |
+| Should LENSSPKR8 be Bogen's MB8TSLVR everywhere, not only where the Typical draws it? | Eastern's two files tie them (31 and 31). Specialty Steel's calculator and NWR7's notes name no maker part, and a test pins "EDC's own stock" for the bare number. | Only where the Typical draws the MB8TSLVR. Say so to make it every LENSSPKR8; that changes the pinned test. |
+
+## Labor estimate (KAL-612 fixes 31, blind test set 2)
+
+Rates and cells: `docs/research/labor-rates.md`. The owner chose (2026-11-23) labor in Plot Nightly only, built for EDC's calculators; it is one table and
+one export (`plot labor`), easy to change or drop.
+
+### Owner's call (labor)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Access control crew rates | OneKey's calculator (V1.4 CORP, 07/01/25): door $175, wiring $150, head end $150 (LaborCalc B17, B18, B40). Beaufort's quote tool (06/15/2026) and OWNCS's V2.1.3 (09/16/2026, Labor Database RATE.DOOR_TECH, RATE.WIRING, RATE.HEADEND): $300, $180, $250. Hours are the same in all three | **Changed (fixes 37): V2.1.3's $300, $180, $250**, the newest calculator and two jobs of three. Training keeps $900 a half day (B47). Change with `plot-labor-rates.json` |
+| i-PRO camera hours: CORP PRICE sheet or Labor Calculator | Drinq Linq's file holds both. CORP PRICE (indoor 1 h, outdoor 2 h, run 2 h, NVR 2 h, VMS 8 h, switch 5 h) is the 89 hours EDC sold. Its Labor Calculator (indoor 0.62 + 2.15 h, outdoor 0.62 + 6 h, run 2.9 h, NVR 24.44 h) was left at zero, minimums only | CORP PRICE, what EDC priced the job with |
+| A lock by others | EDC's calculator counts the locking mechanism's install; OneKey's reused locks are N/A. Plot's library door Typicals mark the strike by others | No hours, and the estimate names the doors |
+| Electric strike with no rim or surface word | The calculator splits recessed (3 h) and rim surface (2 h); Beaufort chose rim for its door | Recessed, unless the part says rim, surface or HES 9400 to 9600 |
+| Exterior door | The calculator has EXTERIOR 0.5 h and INTERIOR 0.25 h. OneKey's EDC calc put all 9 doors as INTERIOR, though its customer named 3 exterior | Exterior when the Location, Door, Description or Typical says exterior, outside or outdoor |
+| Which calculators a job uses (Nightly) | EDC picks one calculator file per system it quotes: OneKey used the AC calculator, Drinq Linq the i-PRO one, Lehmann the Verkada one, Eastern Regional the Nyquist and LENS tools. No file says how to pick for a mixed job | The ones the job's Devices call on, plus any the title block's Systems name. The job can change it |
+| An intercom door's hours | Beaufort's intercom quote tool has the same Labor Calculator rows as the AC calculator, INTERCOM reader type 2 h. OneKey's AC calculator also has INTERCOM | Counted under the Intercom tool, at the AC rows, so turning the Intercom tool off takes them out |
+| Analog speakers on a Nyquist head end | The Nyquist calculator's per-device line names analog speakers (C4000 E51). The LENS paging tool has its own speaker hours (P92 to P101) | Nyquist's 2 hours each when the job has a Nyquist head end or device; LENS hours otherwise. Speaker wire runs have no rate |
+
+## Settled 2026-11-24 (KAL-612 fixes 32, blind test set 2 round 2)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A39's security relay in the closet | **Added: each A39 door hangs one ACC-IOX-RELAY (SR-1, SR-2) in its closet**, on the wall layout, Equipment to fit, Terminations (G1 and L4 land on it) and the riser. The BOM still buys it with the intercom | Beaufort first issue: "Two (2) Verkada ACC-IOX-RELAY installed here [the IDF]" (WHS Design.pdf pp.1-2 IDF note; SOW 3A). Size from Verkada's ACC-IOX-RELAY datasheet p.1 (3.1 x 1.2 in, 1.9 in long, 10 to 13.6 VDC, 20 W max) |
+| The relay's 12 VDC supply | **Added: one 12 VDC supply a relay, by others**, on the wall beside it and as a by-others BOM line | Relay install guide p.6 (12 VDC, 20 W max, ACC-WA-30W/12V or another 12 VDC 30 W supply). Beaufort SOW 4A gives the wiring sub "Provide 12V power feed as required for the relays" |
+| Labor, intercom doors with no panel in the job | **Changed: each intercom door counts every row** (install, side, lock, wiring), and the closet it homes to counts as an AC closet | Beaufort's two calculators: C25 = 1 closet a school with no Trove at all; C3 NEW, C6 EXTERIOR, C7 rim strike, C8 new wiring on each intercom door |
+| Labor, a lock typed with `--lockModel` | **Changed: counts at its lock row**, even where the Typical draws the lock by others, as the BOM buys it | Beaufort calcs C7 "RIM Surface Strike" 2 h on the doors that get an HES 9500 |
+| Labor, indoor or outdoor camera | **Changed: as the Camera Schedule's In/Out prints it** (Location, then Typical), not as the model is rated. The Camera counts box keeps the model | Drinq Linq CORP PRICE: 16 indoor, 11 outdoor, though 21 of the cameras are outdoor-rated |
+| Labor, Nyquist amplifiers | **Changed: an amplifier is a device on E51**, not a system controller on E50 | Eastern Regional Nyquist calc C4000 E51: "Analog SB/Matrix Mixer/IO Cont/ Amps - Per Device" |
+
+### Owner's call (fixes 32)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The RS-485 run (G1) from a TD53 to its security relay | Beaufort's first issue (SOW 3A, both calcs) names Cat6 and 18/2 only. Verkada's relay install guide p.10: the relay talks to the intercom over RS-485 only, shielded cable. Beaufort Rev B (8/14/2026) drops the relay for exactly this reason: "Using it would require a local 12V supply plus an RS-485 homerun from each intercom" | Keep G1: the maker needs it and EDC's own Rev B says so. Say if A39 should leave it to the field |
+| The relay's 12 VDC supply: by others or bought | First issue: the wiring sub provides it (SOW 4A). Rev B: EDC supplies a 12 V 2 A plug-in supply a door (UltraTech 0E-PPS12V2AS) | By others, one a relay, as the issue the test scores |
+| A per-door "who does it" field (EDC, wiring sub, locksmith, school) | Beaufort's door notes say "EDC will replace the current non-electric latch" and "EDC will install a new TD53" (WHS Design.pdf), while the SOW gives the strike retrofit to the locksmith sub and the cable, EMT and back boxes to the wiring sub, by discipline for each school, not per door (SOW 4A to 4C). The two disagree, and neither is a per-door field | No field. The split stays in the Systems Description and door notes. Say if you want a per-door field, and which trades it lists |
+| Nyquist system controllers: one or two for Eastern Regional | C4000 B50 = 2 and B54 = 2 (two controller installs, two trainings) for one school; the layout shows one head end | One a PA head end (Plot now counts 1, was 4 with the amplifiers) |
+
+## Settled 2026-11-24 (KAL-612 fixes 35, blind test set 2 round 3 job 06: Hillsdale Memorial Park)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Hand-holes and conduit for the GC | **Changed: a hand-hole figure (draw.io's octagon) for a Hand-hole (by GC) Block that `block find hand-hole` tells you how to make (HH tags), a Site Work by GC table on the Legend, and `pathway gc` (hand-hole count, conduit feet by size)** | EDC's Hillsdale design (p. 1): a red octagon at every pole, "Ground Hand-Hole Conduit Junction Box to be installed by GC", and 2.5 in and 1.5 in underground conduit by the GC, each in its legend. The calculator buys none of it, so the hand-hole stays out of the BOM, the count check and the spec questions. The octagon is draw.io's `mxgraph.basic.octagon2` (JGraph, Apache 2.0). |
+| A pole enclosure's backbone | **Changed: new 6-strand OM3 fiber (N1), even in the MDF's own Building** | Isaiah, 2026-10-02 (pole switch on fiber, NetWay SFP); Hillsdale bug 1: two pole enclosures got indoor CAT6 (A1). |
+| Pole Typicals' cable | **Changed: R17, S1, R21 and R25 start on A7 (outdoor, direct burial)** | N12 and Q3 already do (cable-codes.md rule 12); Hillsdale bug 3. |
+| Extended-reach outdoor CAT6 | **Changed: new code A8, Paige 258320804 (GameChanger), 656 ft. It joins a job's Cable Types only when a Device or a Typical is set to it, so a new job seeds as before (test/typicals-model.test.ts pins the seed list)** | Hillsdale's Verkada calculator 3.7 buys 3 x 1000 ft Paige 258320804, and its drawing runs every pole home on "3000' Gamechanger Direct Burial Cat6". Paige's data sheet: 22 AWG solid, gel-filled; 2.5 Gbps and 100 W PoE to 656 ft (200 m). |
+| One switch for many PoE++ cameras | **Changed: an EDC Aruba closet of more than four drops with four or more 802.3bt cameras gets the JL809A (600 W, eight Class 6 ports) and no injectors** | Hillsdale's calculator: one JL809A for 12 CH52-E and a CP52-E, no injector. Ladacin (hub job 74 gap 2): JL809A for four CH63-E and a CP63-E. Haven at Davidson (hub job 119): four drops or fewer keep the JL681A and an injector a camera. |
+| A pole camera's cable length | **Changed: adds the pole's height (the Camera Schedule's mount height), 2 ft down and 2 ft up out of the trench, and a 10 ft loop, only on a run that goes down the pole to a closet (not to gear on the same pole); an estimate keeps 5 ft steps** | Hillsdale gap 6: Plot's 1,252 ft against EDC's 3,000 ft. EDC draws its pole cameras at 10 ft (P1 to P3). NEC Table 300.5: 24 in of cover over direct-burial cable; the GC note on that job asked a 24 in trench. The loop matches Plot's 10 ft slack at the closet (BICSI's 3 m). |
+| `shape text --size` with a bare small number | **Changed: a bare size that would print under 4.5 pt reads as printed points on 11x17, with a warning** | Hillsdale bug 4: `--size 7` printed 3.2 pt and failed the text-height check. A bare size of 9.82 or more stays canvas points, as tests pin. |
+
+### Owner's call (fixes 35)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A pole run past 295 ft: fiber and a pole switch, or extended-reach copper? | Isaiah, 2026-10-02: fiber to a NetWay pole switch (the N13 note, which a test pins). EDC's Hillsdale design runs Paige GameChanger copper up to about 650 ft with no pole switch. | The notes and the long-run warning offer both: A8 to 656 ft, fiber and N13 past that. `device set --cable A8` picks the copper. |
+| Surge protector on every pole camera | The pole Typicals' notes and drawings, N12 and Q3 buy a Ditek. Hillsdale's and Wyckoff's (hub job 51) calculators buy none. | N12 and Q3 buy it; R17, S1, R21 and R25 do not yet (held back, see the row below on their Ditek). `typical edit --patch` adds the row on a job that wants it. |
+| How many PoE++ cameras make the JL809A worth it | Hillsdale (13 cameras) and Ladacin (5) buy it; Haven at Davidson (4 drops) buys the JL681A and injectors. No EDC job between 4 and 5 drops. | Four or more 802.3bt cameras in a closet of more than four drops. `gear set` picks another switch. |
+| The loop at a pole's hand-hole | Plot's 10 ft slack (BICSI 3 m) against campus outside-plant specs: University of North Dakota 27 10 10, 3.01.H, asks 50 ft of backbone slack in each hand-hole. | 10 ft: a camera drop is not a campus backbone. `device cable-length` types the true length. |
+| R17, S1, R21 and R25 and their Ditek (Hillsdale bug 2) | Their notes and drawings ask for the surge protector in the NEMA box, as N12 and Q3 buy. Ditek's data sheets: DTK-MRJPOES for 802.3bt (R17, S1, R25), DTK-MRJPOE (802.3af/at) for R21's CY63-E. test/rebuild-gaps-74.test.ts pins R21's parts and test/outdoor-run-key-extras.test.ts pins every library key. | Keys unchanged: waiting on the owner's OK (asked 2026-11-24); a yes changes the two pinned tests. |
+| Should a new job ship the hand-hole Block? | EDC draws one at every pole on site jobs (Hillsdale). test/device.test.ts pins the default Block and Category lists. | Not shipped: `block find hand-hole` and `pathway gc` give the one `block add` command. Say so to ship it; that changes the pinned test. |
+| Who digs the trench and sets the hand-holes in the labor estimate | EDC's calculator gives no hours for GC work; the labor estimate lists the hand-holes as "No EDC calculator gives hours for this." | Left to the labor owner (src/document/labor/ is another builder's): the Site work by GC Category could join the furniture in having no hours. |
+
+## Settled 2026-11-24 (KAL-612 fixes 36, blind test set 2 round 3: Ringwood and OWNCS)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A Verkada AC12 at the door | **Added: `plot panel at-door`** puts an AC12 beside each named door, on the door's own drop (`--reuse-cable` makes it the old cable, reused), and lands the door on it. `job check` offers it when the job names an IP reader system (ISONAS, Pure IP, PoE reader) or a Verkada door keeps its old cable while it runs home to a closet panel | EDC Ringwood (Rev A, 3-2-2026) pp.1 to 4: "Cat5e wiring used for iSonos IP reader to be reused for AC12 door controller. POE+ will be required", "Verkada AC12 will be installed and wall mounted near the door". Lopatcong MS (blind test 01): "AC12 for the gym reader. With existing wiring" |
+| A door its existing Verkada intercom runs | **Added: library A40.** Only the door contact and its L3 to the intercom's IN 1 are new; the intercom, lock, supply and their cables are existing. No panel port, no door license | Ringwood pp.1, 3, 4, AC-Door-1 at three schools: "The intercom will act as the door controller for this door ... Reuse all locking hardware", "1 Door on existing intercom license", "(3) Dpi Sensors". Verkada TD53 install guide p.20: "DPI must connect to IN 1" |
+| An Aiphone IX-DV on a Mercury door | **Added: library A41.** The station's output 1 closes a supervised panel input (1 k series and parallel resistors at the station); the panel switches the lock supply. Desk station model IX-MV7-W names Aiphone | OWNCS (Rev G, Option A, 11-17-2026) SEC-K01 p.8: "The IX-DV built-in contact signals the MR52 in MDF 106. The MR52 operates the lock power supply"; REL-1-01 "IX-DV contact ... MR52 supervised input". Aiphone IX-DV Technical Spec (Form C, 24 V 1 A); IX-MV7 data sheet (PoE 802.3af Class 0) |
+| Locks EDC buys as allowances | **Added: library A42** (Schlage ND80EU-RX lever, EPT-10) **and A43** (Von Duprin 9927-EO with RX, M996L motorized trim, EPT-10, per leaf). Bought, and their rows say allowance | OWNCS Parts Calculator: ND80EU-L-626 with RX, 9927-F-EO x 3' x 626, M996L-R/V-06-626, EPT10-689, 12 for 12 leaves; SEC-L01 note 1 "Hardware remains an allowance pending the approved door schedule". Schlage ND-Series Electrified data sheet 104999 |
+| A gate bought new on a retrofit | **Added: a `job check` hint** when a gate is all new while other access doors are not. `device status ... replace --keep lock,contact,rex` already drops its strike, panic bar and EPT-2 | Ringwood p.4, Hewitt AC-Door-3: the iron gate door is an existing electrified door, hardware reused |
+| `closet spot` on a closet whose place is unknown | **Changed: the place reads assumed**, not known, and the reply says so. The Pending RFI Log asks to confirm the room. `--place` sets it outright | Blind test 2 job 07 bug 1: the run lost all four "Name the room for MDF" rows. A tag at a guessed spot is a guess (Amity, KAL-714: EDC's "Assumption Per Seo") |
+| Site and address on a campus | **Changed: `job check` compares them within each building**, as the docs say a campus's site and address belong to a building | Blind test 2 job 07 bug 2: four schools with their own addresses failed unless each Sheet was `sheet own-site` |
+| A PoE finding with no paging | **Changed: it starts "PoE:"** unless every Device it names is paging or clock | Blind test 2 job 09 bug 1 |
+| The security relay the BOM buys for an intercom door | **Added: the printed detail draws it** (A9, A11, A17, A22, D2 and the other Verkada intercom doors with a release pair on relay 1): the ACC-IOX-RELAY in the door's junction box on the intercom's RS-485, its dry output on the release pair, keyed in the parts list, with its 12 VDC supply by others in the notes. The release pair keeps its code and far end, so the Cable Schedule is unchanged | Blind test 2 job 09 bug 2: the BOM bought it and the detail did not draw it. EDC buys one a Verkada intercom door (Berje Carteret, hub job 136 gap 5; Hardyston 129; OLSS 138; Union Catholic 147). ACC-IOX-RELAY install guide p.7 (secure side, in a junction box), p.10 (RS-485, White A, Green B), p.6 (12 VDC 20 W; dry output 1 A 30 VDC) |
+
+### Owner's call (fixes 36)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| An owner's switch with no known PoE budget | Job 09: the PoE warning fails `job check`, and only a made-up switch model clears it. EDC asks the owner's IT, which is a question, not a fault | Still a fault. Say if it should pass as owed, like a TBD length |
+| Mercury MP1502 host with MR52 boards in two closets | OWNCS p.1, p.2, p.5: one MP1502 with one MR52 in MDF 106, three MR52 in IDF 312, each in an MC-T2MK7F8MC | No change: `panel set --model MP1502`, `panel set <IDF panel> --controller <host>` and `panel set --enclosure` already build it |
+
+| LENS paging crew in a Nyquist job | OWNCS (set 2 job 08) prices its LENS install day at $1,800 (row 130, "keep the unit rate at or below $1,875"); Eastern Regional's LENS tool has $2,400 (F107) | Owner's call (fixes 37): Plot keeps $300 an hour (F107). Change with `plot-labor-rates.json` (crew `lens-install`) |
+
+## Settled 2026-11-24 (KAL-612 fixes 37, blind test set 2 job 08: OWNCS paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Analog paging backup path | **Added: `closet backup` hangs the set**: a TPU250 for each line voltage (one more each 200 W), an RB1224 a zone, an AL600ULACMCB, two RBSNTTL, a BC100, and a VAR1 on a PRS40C for a gym zone | OWNCS Nyquist PA Rev G p.1 and p.6 (2 TPU250, 8 RB1224 for 8 zones, RBSNTTL + BC100, AL600ULACMCB, VAR1 + PRS40C); Bogen TPU manual 54-5900-01E p.11 (250 W, 25 V and 70 V) |
+| DDU250 beside a placed Nyquist phone | **Changed: kept when a TPU250 hangs in the head end's closet**; still dropped otherwise (Amity, Lavallette) | OWNCS p.7 draws the DDU250 on its own lead to the backup relays; RFP section 5 asks for "an analog microphone or equivalent independent failover path" |
+| NQ-ZPMS-G2 gooseneck mic | **Added as a Nyquist product**; like the NQ-T1000 it is the office's paging station, so no NQ-T1100 beside it | OWNCS p.7 M-1-02, no admin phone drawn; Bogen's NQ-ZPMS-G2 information sheet (2026-01): gooseneck, PoE or PoE+ |
+| Speaker by room | **Added: a new SPK with a grid, lay-in, drop or ACT `--ceilingType` takes V20 (CSD2X2VRU); one whose Location says stair takes V22 (MB8TSLVR)** | OWNCS p.1, p.3 and p.4: 79 CSD2X2VRU in lay-in ceilings, 6 MB8TSLVR at the stairs |
+| A speaker's tap and line voltage | **Added: `device set --tap "2 W @ 25 V"`**; `closet amps` then packs 25 V zones on single channels (OWNCS: 3 amps, not 4) | OWNCS p.6: 25 V, 2 W taps (4 W cafeteria), gym 70 V |
+
+### Owner's call (fixes 37)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The speaker default: 8 in round at 70 V 1 W, or 2x2 drop-in at 25 V 2 W | Amity (set 1 job 04) and NWR7 (set 1 job 05, a tie-in to existing speakers) sell LENSSPKR2, the 8 in round, at 70 V. OWNCS (set 2 job 08, a new build with lay-in ceilings) draws CSD2X2VRU at 25 V, 2 W | Keep V11, LENSSPKR2, 1 W @ 70 V; the agent says the room with `--ceilingType` and the tap with `--tap` |
+| Head end cabinet | OWNCS buys one SR25UB 25U cabinet on a MID-U1 shelf, amps on a PA backboard, and "Owner IT supplies active LAN and rack UPS/PDU". Plot's head end Typical (V3, KAL-694) buys a MA-EWR-10-17SD 10U wall cabinet, and each amplifier closet one more | Not changed: each head end still buys its 10U cabinet. Ask whether EDC's 2026 Nyquist head ends go in a 25U floor cabinet |
+| A room on the plan with no speaker | OWNCS covers ADA restrooms, janitor and IT closets and storage; Amity and NWR7 leave such rooms out | No check: Plot reads room names as loose page text with no room outline, so it cannot tell which room a speaker covers |
+
+## Settled 2026-11-24 (KAL-612 fixes 38, blind test set 2 round 4: Drinq Linq 04 and Hillsdale 06)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A camera closet's head end (every drop a camera, EDC's network, Plot's rack size, one switch, no fiber or rack recorder, more than four drops, the switch inside a 1500 VA UPS's 10 A) | **Changed: the switch in EDC's 6U wall rack (Echogear EGAV-PRE6U600D), EDC's 1500 VA UPS on a wall shelf, no patch panel, cable manager or PDU.** With a shelf recorder, no rack, as before | Hillsdale's Verkada calculator 3.7 (Parts Calculator rows 42 to 47): LENSUPS1500a, JL809A, "ECHOGEAR 6U Compact Wall Rack", for 12 cameras. Drinq Linq's i-PRO calculator 3.4 (Bill of Materials): JL686B#ABA and LENSUPS1500a for 27 cameras. Paterson Charter (hub job 164 gap 5): JL809A and a LENS 1500 VA UPS and shelf for 26 cameras. None buys a patch panel, cable manager or PDU. Plot bought a 12U rack, NM2, AP9562 and a 2000 VA SMX2000LVUS. Echogear's only 6U wall rack is the EGAV-PRE6U600D (echogear.com, read 2026-11-24) |
+| The UPS's size | **Sized from the load**: the shelf UPS only when the switch draws 10 A or less (1500 VA at 80 % and 120 V), else the rack kit's 2000 VA UPS | The same 10 A rule the paging UPS check uses (paging-check.ts). A JL809A draws 6.6 A |
+| A shelf UPS in a closet with no paging gear | **Changed: System Network, part LENSUPS1500a** | EDC's camera and access calculators write LENSUPS1500a (Drinq Linq Bill of Materials C13; Hillsdale row 42; Cape May's three camera calculators; River Edge; Avon). Its paging sales write LENSUPS1500 (Amity, Bethany p3, Kuhl), which a paging closet keeps |
+| A UPS with no rack | **Changed: "Backs up" names the switch and recorder** ("Backs up NVR-1 and SW-MDF") | Drinq Linq round 3 bug 2: "Backs up the rack" with no rack |
+| Extended-reach CAT 6 (A8) in the closet | **Changed: each A8 run takes its switch port like A7**, so the gear list, G01's Terminations and the switch pick count every camera | Hillsdale round 3 bug 1: 5 of 10 cameras counted. The Cable and Patching Schedules already put all 10 on SW-MDF |
+| JL809A's amps | **Added: 6.6 A** (790 W at 120 VAC) | HPE Networking Instant On Switch 1960 QuickSpecs (a50002593enw): JL809A maximum power rating 790 W at 100-127 V, input 7.9 A. Hillsdale round 3 bug 2: the rack power table totalled 0.00 A |
+| Cable boxes | **Checked, no change: each cable kind rounds up to whole boxes on its own** | A box holds one cable. Every EDC calculator orders by part: Hillsdale buys 3 x 1000 ft of Paige 258320804 (row 44), its one cable for the site |
+| Labor: project management and the cabling minimum (Nightly) | **Added.** Verkada: project management $14 a camera and $110.50 a switch, at least $50; the camera set-up line keeps 60 % of its 0.15 h and the switch 90 % of its 4.9 h, so nothing counts twice; cabling topped up to $2,800 ($1,400 under 5 cameras). i-PRO: $1,400 cabling and $50 project management a job | Verkada 3.7 Labor Calculator I6:J9, C16, C19 (Hillsdale: $278.50 PM for 12 cameras and a switch, $252 set-up). i-PRO 3.4: Drinq Linq's Parts Calculator J59 and J62, from its Labor Calculator's floors C24 and C27 with its inputs left at 0 |
+
+### Owner's call (fixes 38)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A patch panel in a camera closet | Drinq Linq, Hillsdale, Paterson, Lebanon Library (hub job 155) and OLSS (hub job 138) buy none. Cape May's Community Center, Welcome Center and Police calculators each buy SEMUP6F1-24L-RS panels (hub job 04 gap notes) | None (the newer and larger set). `gear add <job> <closet> PP6` adds one. A closet of four drops or fewer keeps the small 4U fill and its panel (Lebanon's tests pin it) |
+| A rack for a camera closet's one switch | Hillsdale buys a 6U wall rack; Paterson and Drinq Linq buy none (Drinq's switch sits by its shelf recorder) | The 6U rack, unless a shelf recorder is on the wall. `closet wall --rack none` hangs the switch on the wall |
+| Where the 1500 VA UPS sits | Hillsdale's and Drinq Linq's shelf line (LENSUPSshelf) is at qty 0; the Echogear rack comes with two 1U shelves, so EDC may stand the UPS in the rack | On a wall shelf beside the rack, as fixes 33 drew Drinq Linq's |
+| The i-PRO floors on top of CORP PRICE | EDC billed both on Drinq Linq ($1,400 and $50), but only because its Labor Calculator was left at 0 while CORP PRICE carried the hours | Billed, as EDC did. A company sets either to 0 in `plot-labor-rates.json` |
+| One cable for a site whose long runs need A8 | Hillsdale runs GameChanger to every pole, short or long (3 boxes, one kind). Plot's pole notes keep runs of 295 ft or less on A7 | No change: A7 under 295 ft. `device set --cable A8` on the short runs orders one kind |
+| The shelf UPS's part on the drawing | The BOM prints LENSUPS1500a for a camera closet; G01's key and `gear list` still print the catalog's LENSUPS1500 (test/kal612-fixes-33.test.ts pins the gear list) | Left: the BOM is what EDC orders from |
+
+## Settled 2026-11-24 (KAL-612 fixes 39, blind test set 2 job 07: Ringwood Verkada doors)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| PoE injector for an AC12 on the owner's network | **Changed: none bought**; the AC12's 30 W counts on the owner's switch in `job check`. On EDC's network each AC12 still buys an ACC-POE-60WHS-NA (KAL-623) | Verkada help center, "Power I/O on the AC12": runs on PoE (802.3af, 802.3at 30 W or 802.3bt 60 W) or 12 V DC; "PoE Passthrough on the AC12": only passthrough needs 802.3bt. EDC Ringwood (Rev A, 3-2-2026) pp.1 to 4: "POE+ will be required to power the AC12 unit"; SOW 2 leaves switches and PoE injectors out |
+| AC12 at the door, labor | **Added: 1 h each** (the closet AC12's row) and a new CAT 6 to it at C34 | EDC Access Control Labor Calculator (OneKey V1.4, LaborCalc C26 "Verkada AC12 1"). Ringwood has no calculator |
+| A door on A40 (its existing intercom runs it), labor | **Changed: monitor only** (C6, 0.25 h), no reader status or type rows | Ringwood p.1, p.3, p.4 AC-Door-1: no reader, only a new DPI. LaborCalc C6 "MONITOR ONLY" |
+| Parts and licenses on a job of several sites | **Changed: the Where column gives each site's share**, "10 Blocks (Martin J. Ryerson MS: 3, ...)" | Ringwood pp.1 to 4: a Proposed Hardware box and a license box on each school's page |
+| Ask which doors already have an intercom | **Added: a Pending RFI Log row** for each building with reader doors when the job's words say an intercom is there today and no door there is on an intercom Typical yet; one row for a door whose own words name an intercom | Ringwood task: "intercoms at some main entrances"; EDC kept Ryerson's and Erskine's AC-Door-1 on the existing intercom (pp.1, 3). The doors are not named in the inputs, so Plot asks |
+
+### Owner's call (fixes 39)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| An injector for each AC12 on EDC's own network | Varisco, Montgomery CC, Precision Textiles and SFA East Windsor calculators buy one per AC12. Verkada runs the AC12 on PoE+; only PoE passthrough needs PoE++. Ringwood (owner's switch) buys none | Keep buying one on EDC's network; none on the owner's. Say if EDC's own PoE+ switches should power AC12s with no injector too |
+
+
+## Settled 2026-11-24 (KAL-612 fixes 40, blind test set 2 job 09: OWNCS access and intercom)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A pair's second leaf | **Fixed: a door whose Typical buys an exit device per leaf takes `ac.leaf.pair` for `--leaves 2`** | EDC's OWNCS Access Control Calculator: the A43 pair takes the second leaf row (5 h) |
+| A41 intercom door | **Fixed: it takes its own door rows, counts in Mercury set-up, and its IX-DV's CAT 6A run beside the master station's** | OWNCS calculator: the IX-DV door has door, wire and intercom run rows |
+| IX-MV7-W master station | **Fixed: PoE, so a CAT 6 home run (A1) to the switch, drawn on the riser** | Aiphone IX-MV7-W data sheet: PoE 802.3af Class 0 (a Class 0 port budgets 15.4 W); OWNCS SEC-K01 p.8 runs ANS-1-01 home to the MDF switch. EDC draws CAT 6A there; Plot gives A1, as A41's own IX-DV takes, and `device set --cable A4` makes it CAT 6A |
+| Owner's switch PoE budget | **Changed: not a failing check; the Pending RFI Log asks the owner's IT** | OWNCS scope: "OWNCS sizes PoE ... Confirm actual switch" |
+| MonitorCast parts | **Added: a job that names MonitorCast buys MC-MP1502, MC-MR52-S3B, MC-T2MK7F8MC and MC-BT1212** | OWNCS calculator BOM: 1 MC-MP1502, 4 MC-MR52-S3B, 2 MC-T2MK7F8MC, 4 MC-BT1212; EDC's Recommended Parts list names MC-MP1502 and no MC-LP1502 |
+| MonitorCast licenses | **Added: one "Bundled with boards" row, the boards' own count** | OWNCS scope: "Eleven bundled reader licenses cover ten active readers and one spare input"; no license line on its BOM |
+| Second closet | **Added: a new blank ACP in another closet of a Mercury or i-PRO job holds MR52s on the main controller over RS-485** | OWNCS PDF: 150 ft shielded two-pair RS-485 MDF to IDF 312; calculator: 200 ft RS-485 allowance |
+
+### Owner's call (fixes 40)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| RS-485 reach to MR52 boards | Mercury's MR52-S3B datasheet: "RS-485, 2-wire, 4,000 ft (twisted pair with shield, Belden 9841)". i-PRO's MC-MR52-S3B line in EDC's OWNCS calculator: "Maximum RS485 Distance is 2,000 ft" | Plot says 4,000 ft, the maker of the board; an i-PRO job may want the shorter figure |
+| When a Mercury job is MonitorCast | OWNCS names MonitorCast in its scope and notes; other Mercury jobs (Linden, Mountain Lakes) buy plain Mercury | Only when the job's Systems field, a Sheet note or an ACP model names MonitorCast; otherwise Mercury |
+| EDC's spare license | OWNCS counts one spare input in its eleven licenses | Plot lists the boards' bundled count, with no spare added |
+| RS-485 cable between closets | EDC's OWNCS legend: "B1 24 AWG shielded 2-pair, 120 ohm. RS-485 uses a data pair and separate signal common" (150 ft MDF to IDF 312). Mercury's LP1502 manual (PLT-05244): "1-twisted pair with drain wire and shield, 120Ω impedance, 24 AWG, 4,000 feet", with a GND terminal on the port; MR52-S3B sheet: Belden 9841 (one pair). Mountain Lakes HS (job 72) runs Schneider's G1, 22/1P | Keep G1, one shielded pair, as Mercury asks; a job that wants EDC's two-pair edits G1 (`cable edit <job> G1`) |
+| IX-MV7-W cable | EDC's OWNCS draws ANS-1-01 on CAT 6A (SEC-K01 p.8), as every field cable there (Option A). Aiphone's IX-MV7 manual and IX-EA sheet name "Cat-5e/6" and never CAT 6A | A1 (CAT 6), as A41's own IX-DV; A4 when the job's door station already runs on CAT 6A |
+| Doors in a second closet | OWNCS puts IDF 312's five upper doors on its MR52s (EDC's OWNCS design notes: "IDF 312 serves five upper doors via 150 ft RS-485") | The doors Plot homes to that closet move onto its boards when its ACP is added; typed Panel fields stay |
+
+## Settled 2026-11-24 (KAL-612 fixes 41, blind test set 2 job 08: OWNCS paging, round 4)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Tap of a new indoor speaker | **Changed: an SPK on V11, V20 or V22 placed with a zone and a room takes 2 W @ 25 V (4 W @ 25 V in a cafeteria)**; outside, or on a zone already at 70 V, the tap stays blank (1 W @ 70 V) | OWNCS Nyquist PA Rev G p.6 and p.7 (every indoor zone 25 V, 2 W, cafeteria 4 W; gym and outdoor 70 V); Schroth (rebuild 99, CSD2X2VRU at 25 V); New Hanover (rebuild 107, indoor 25 V, outdoor 70 V); LENS PAGING 1.6 "Indoor speakers typically use 1-2W". 25 V zones take single channels, so `closet amps` gives OWNCS 3 amps, as EDC drew |
+| Wire loss on a line | **Changed: the check judges the line's loaded feet** (each run weighed by the square of the share of the watts it carries) against Bogen's chart, which puts every watt at the far end | OWNCS p.6 works loss on its real tree: 42 W of taps on 602 ft of 16/2 at 25 V loads the channel 44.01 W (5%). On full length every OWNCS 25 V zone failed; on loaded feet 2 of 8 fail, and those are true (long chains on 18/2) |
+| Ceiling of a new speaker | **Added: `device add` reads the Sheet's PDF plan.** Lay-in words give V20; a school plan with no ceiling word gives V20; hard-ceiling words keep V11 | OWNCS (no ceiling word on its plans, 79 CSD2X2VRU), Fort Lee 15, Hazlet 24, Saddle River 14, Schroth 99 and Elmwood Park 132 (LENSSPKR10) all buy the 2x2 in schools |
+| Gym horn labor | **Changed: a horn in a gym, cafeteria or other indoor room takes LENS's indoor horn row** (LENSSPKR6, P96, 2.667 h) | LENS PAGING 1.6: LENSSPKR6 "Suitable for gyms, cafes"; LENSSPKR12 is the outdoor horn |
+| PoE paging mic cable | **Added: an NQ-ZPMS-G2 or other PoE station on no Typical takes one CAT 6 (A1)**, and `job check` fails a desk station with no cable | OWNCS p.6 and p.7 run CAT 6 to the gooseneck from the head-end switch; Bogen powers it by PoE (NQ-ZPMS-G2 sheet) |
+| Speaker wire by the loss chart | **Added: a zone that fails the chart at its taps steps its wire up, 18/2 (U1) to 16/2 (U1H) to 14/2 (U1L), after each command-line edit, and the BOM buys it** | OWNCS p.6 (16/2 on every 25 V zone, loss worked per tree); Bogen's wire loss chart (bogen.com cablcht.pdf, 16 to 24 AWG, 10% lost); its 14 AWG row from Biamp's constant voltage table (14 to 16 AWG = 5,052 to 3,150 ft, 1.6 times). Job 08's replay: zones 2, 6, 7, 8 on 16/2, zone 4 on 14/2, job check passes |
+| Rooms with no speaker | **Added: a `job check` hint** naming stairs, toilets, small offices and closets on the plan that no speaker covers (replaces the fixes 37 "no check") | OWNCS p.7 covers every stair, WC, janitor and IT closet, storage and office. Plot now tells a room by `roomInSight`, which stops at walls |
+
+### Owner's call (fixes 41)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| 2x2 drop-in or 8 in round in a school with no ceiling stated | Six school jobs buy the 2x2 (OWNCS, Fort Lee, Hazlet, Saddle River, Schroth, Elmwood Park); NWR7 and Amity sell the round LENSSPKR2 with a tile bridge | 2x2 (V20), only when the plan is a PDF Plot can read and names no ceiling; with no plan, V11 as before |
+| Gym horn tap | OWNCS taps its gym horns at 15 W on a bridged 70 V channel; Plot's horn Typical keeps Schroth's 7.5 W | Not changed: 7.5 W. Type `--tap "15 W @ 70 V"` where the gym is large |
+| 25 V lines on 18/2 or 16/2 | OWNCS runs every zone on 16/2 (p.6, P1 = 16/2); Plot's speaker Typicals buy 18/2 (U1); the rebuilds moved only the zones the chart failed to 16/2 (Saddle River 14, Kent Place, Berkeley Heights 139) | 18/2, stepped up by the command line where the line fails: 16/2 (U1H), then 14/2 (U1L). No EDC paging job we hold buys 14/2; it is the next step past 16/2 where OWNCS would branch its tree instead. Never steps down |
+| Hours for the analog backup set | No EDC calculator has a row for RB1224, AL600ULACMCB, RBSNTTL, BC100, VAR1 or PRS40C; OWNCS prices them in one install lump (LENS tool row 130) | Listed under No rate, never guessed. The TPU250 still counts as a Nyquist device |
+
+## Settled 2026-11-24 (KAL-612 fixes 42, blind test set 2 round 5: cameras 04 and 06, Verkada doors 07, Mercury doors 09)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Site conduit size | **Changed: `pathway gc` names each conduit drawn at another size than its cables need, and `pathway size` sets it.** The fill size from NEC Chapter 9 (Table 1: 53 % one cable, 31 % two, 40 % more; Table 4 PVC Schedule 40 areas) on a 0.300 in cable, at least 1-1/2" for one run and 2-1/2" for two or more | EDC's Hillsdale design, p.1 legend: 2.5" trunk, 1.5" branches. Paige GameChanger 258320804 data sheet, 2.4.2: 0.300 in jacket. Fill alone would give 1/2" for one cable; EDC's sizes are the floor |
+| Home run with a trade size | **Changed: it keeps the size and counts as conduit for the GC** | Hillsdale's replay drew each pole's home run with `--size 2"` and the size was dropped, so each pole needed a second branch drawn (round 5, gap 3) |
+| One site cable | **Added: a `job check` hint** when outdoor CAT 6 (A7) and extended-reach CAT 6 (A8) runs on one site buy more 1000 ft boxes than one cable | Hillsdale Parts Calculator: 3 boxes of Paige 258320804, one cable to every pole; Plot bought 2 of A7 and 3 of A8 |
+| Door contact on a door its intercom runs (A40) | **Changed: a few feet at the door**, not measured to the closet | Ringwood design pp.2 and 4: the contact wire stays at the intercom by the door (Cooper and Hewitt, 145 and 195 ft before) |
+| Intercom RFI | **Changed: asks about the entrance doors first** (entrance, entry, vestibule in the Location) | Ringwood design: intercoms at the main entrances only; the round 5 score took 0.5 for a list of every door |
+| Owner's switch in a closet with no wall layout | **Changed: joins the shared owner's-switch row** | Ringwood G05: Cooper's switch printed on its own row with its tag as the Item, the other four on one row |
+| MR52 alone in a closet | **Changed: billed by the doors it runs** on rows B26 to B29 ("2/4/8/16 Door Trove"), two doors an MR52 | OWNCS V2.1.3 rows B26 to B29; one MR52 was billed as a 1502 with a sub (B27), 1.5 h too much |
+| MR52 on the riser | **Changed: no patch panel line** for a subpanel on another closet's controller | It talks over RS-485 only (Mercury MR52-S3B sheet); the riser joined OWNCS's IDF 312 panel to the patch panel |
+| A41 strike | **Changed: an allowance, HES 1006-630**, bought, not by others | OWNCS calculator, Recommended Parts rows 22 to 24: HES 1006-630 the "Standard" recessed strike |
+| Master station cable | **Changed: follows the door station's cable when that changes later**, in the same undo step; a typed cable stays | SEC-K01 p.8 and V2.1.3 C34: both Aiphone runs on CAT 6A (fixes 40 rule, now kept up to date) |
+
+### Owner's call (fixes 42)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| 2 h "new door wiring" on an intercom or AC12 door | docs/research/labor-rates.md C8: "NEW WIRING 2, REUSE 0", any new cable on the door; Beaufort's calcs charge C8 on intercom doors. The round 5 score called it too much on Ringwood | Kept: a door with any new cable takes C8. A door whose cable is all kept takes none |
+| One site cable or two | EDC's Hillsdale buys one direct-burial cable for every pole; Plot's pole Typical note says A7 up to 295 ft | A7 stays the Typical's cable; `job check` offers the move to A8 only when it saves a box |
+
+## Settled 2026-11-24 (KAL-612 fixes 43, blind test set 2 job 08: OWNCS paging, round 5)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| An NQ-A G2 on three or four zones | **Changed: the job's V18 draws the amplifier's four outputs, A to D, by itself** when an amplifier on it lists more zones than V18 draws and they fit: a 25 V zone takes one output, a 70 V zone a bridged pair. V18 changed by hand stays | Bogen NQ-A4060/A4120/A4300-G2 install manual, steps 4 and 5: two pairs, A+B and C+D, each bridged (70 V, line across A+ and B−) or two channels (25 V); outputs "A +/−, B +/−, C +/− and D +/−". OWNCS p.6: AMP 1 on A, B, C, D at 25 V; AMP 2 gym "A+/B− BRIDGED", then C and D |
+| Channel numbers and watts of a three or four zone NQ-A G2 | **Changed: each zone is numbered by its first output (A to D as 1 to 4) and a single channel reads half the bridged watts** (60 W on an NQ-A4060-G2). Two zones stay two bridged channels, Ch 1 and Ch 2 | Same manual ("60 Watts by four channels ... into 25V", "120 Watts Bridged by two channels"); spec sheet 740-00153C. The Zone Schedule read 120 W for every zone: the channel's watts were lost between the zones and the schedule |
+| Wire of a speaker added to a zone | **Changed: it takes the heaviest wire the zone's new speakers already run** (never a step down) | One zone line is one wire; OWNCS p.6 runs each zone on one cable (P1) |
+| Where a zone line starts when its amplifier is not placed | **Changed: at its closet's riser spot on the speakers' floor**, not at the first speaker by tag | OWNCS p.6 works each zone as a tree from the riser ("Tree ft": third floor teaching 641 ft for 14 speakers). From SPK-3-01 the home run crossed the floor at full load: 865 ft, and the check split the zone. Now the whole 20-speaker zone passes on one line |
+| Rooms with no speaker | **Changed: a speaker's Location names its room first** (all the label's words in the Location, the same room number first, then the nearest); the sight test reads only speakers whose Location names no room on the plan. Side-turned room words ("MDF RM") are read too | Round 5 bug 3: offices whose labels print below the room, past the wall, stayed on the hint with a speaker in them ("109 Principal") |
+
+### Owner's call (fixes 43)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Read Bogen's loss chart at the zone's own watts, or at the next column up? | Bogen's chart rows hold feet × watts nearly constant (16 AWG: 69,000 to 70,000 from 10 W to 200 W), and copper's resistance (16 AWG, 4.0 Ω a 1,000 ft) gives 10% loss at 229 ft for 34 W at 25 V. OWNCS third floor teaching on Plot's line: 226 loaded ft, so it passes on 16/2 at its watts but fails the 50 W column (175 ft) and steps to 14/2. EDC runs it on 16/2 (p.6) | The next column up, as before (tests pin `maxRunFt` and its messages). Say if the chart should be read at the zone's watts; OWNCS would then stay on 16/2 |
+| Amplifiers past the head end's cabinet: wall-mount, or another 10U cabinet? | OWNCS p.1: "Wall-mount all five amps on the adjoining backboard", "(3) Supplied NQ Wall Mounts", "(1) PA Wall Backboard"; Bogen's spec sheet: "Wall, Rack, or Shelf mountable" (the rack kit NQ-RMK03 is sold apart). Plot's two-to-a-cabinet rule (2026-10-07, made by Claude) has no EDC job behind it | Not changed: test/bughunt-19 pins two cabinets for three amplifiers. Say if amplifiers should hang on the backboard |
+| Head end switch and UPS when the owner's IT gives the LAN | OWNCS p.1: "Owner IT supplies active LAN and rack UPS/PDU", no switch or UPS bought; Linwood drops its switch too. New Hanover, Amity and Lavallette buy one switch and a LENSUPS1500 a head end | Not changed: an analog job keeps its TL-SG1016PE and UPS |
+| How many speakers in a library | OWNCS p.7 hangs 4 in library 313; Plot's hint checks only that a room has one | Not changed: no room-size rule yet |
+
+## Settled 2026-11-24 (KAL-612 fixes 44, regressions on the round 5 jobs 01, 02, 04 and 05)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A speaker typed with a Model and a drop ceiling, or in a stair | **Changed: it keeps the Block's Typical (V11)**; the ceiling, plan and stair rules pick V20 or V22 only when no Model is typed | Amity and NWR7 type LENSSPKR2, the round Bogen S86T725PG8WVR, and EDC sells it with LENSSPKENC and LENSBRDG (Amity quote 2025-05-27; NWR7 Elements list SO 118541). Round 5 printed V11 with RE84 and TB8 on both |
+| The 25 V tap default on a speaker typed with an EDC LENS number | **Changed: LENSSPKR2 keeps 1 W @ 70 V** | Both jobs that sell it hang it on a line set by what is there: Amity "Integration with Amity's existing speakers that are 25V/70V", two NQ-A4120 "alt. BTL"; NWR7 ties into the owner's lines |
+| A zone line with a run of no length | **Changed: the loss check judges the runs that have a length, as "at least"** | Amity Orange (blind test 04): the first run from a closet of unknown room had no length, and the check said nothing on 985 ft of 18/2 against a 175 ft chart |
+| The Building column on a campus schedule | **Changed: it keeps to one line while it takes a quarter of the page or less** | Bellmawr (blind test 02): school names wrapped on 120 camera rows once 12 backbone rows named the school in From and To; the Cable Schedule took a fifth page |
+
+### Owner's call (fixes 44)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Warn when a zone's full line is longer than Bogen's chart, though its loaded feet pass? | Amity Bethany at 25 V printed Longest Run 1025 ft beside Max Allowed 460 ft with no finding (loaded feet 365). Fixes 41 judges on loaded feet, as OWNCS p.6 works its trees, and its test passes such a line with no message | Not changed: no warning. Amity is back at 70 V (2,800 ft allowed) |
+| `gear set` that asks for what is already true | Amity round 5's four `gear set ... --by others` now fail ("already reads that way"); test/gear-overrides.test.ts and test/typed-part.test.ts require that failure | Not changed |
+
+## Settled 2026-11-24 (KAL-612 fixes 45, blind test 3 job 01: Carteret Chrome Park, Verkada cameras on park light poles)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Switches in an outdoor enclosure | **Changed: as many hardened switches as the drops need, by the ports the model names** (NetWaySP8 8, NetWay5BT, 4E and SP4BT 4, NV-CLR-024 24, else a "24P" or "24-port" in its words); `gear add` takes one more with no rack refusal | Carteret's IDF holds a NetWaySP8X and three NetWay5BTQ for its drops (Verkada 3.7, Bill of Materials). Round 1 drew one 24-port switch for 42 drops and refused a second ("no rack") |
+| An untyped hardened switch | **Eight ports, the NetWaySP8** | Englewood Parks (hub job 13), Hopatcong Shelter, Senior and Modick (63, 64, 66) buy NETWAYSP8WP; Paramus 44, Wyckoff 51 and Eastern Christian 52 buy four-port NetWay5BTWPX |
+| The enclosure's power supply | **Changed: one Altronix POE360 for each 360 W of port budget** (802.3af 15.4 W, at 30 W, bt 60 W, bt Type 4 90 W; a camera Plot can't read takes 30 W) | Carteret buys three ALT-POE360 for 11 CH63-E, 2 CP63 and 4 CB62-TE (900 W). Altronix DS_POE360: 56 VDC, 360 W, up to 3 A in at 100 to 265 VAC |
+| The enclosure's UPS | **Changed: past four drops, one 1500 VA LENSUPS1500a for each 10 A drawn** (supplies or port watts at 120 V, plus the switches' own amps) | Fixes 38's head-end rule: a UPS past four drops, 1500 VA at 80 % and 120 V is 10 A. Carteret buys two LENSUPS1500a |
+| A pole camera's surge protector | **Changed: bought at the pole when the camera's detail draws it in its pole box and the camera stands more than a pole's reach from its enclosure**; the enclosure keeps one for each other drop | Carteret buys 18 DTK-MRJPOE, one a pole camera, and draws none in the IDF (INT p.3). Round 1 bought 42 in the IDF and 2 at poles |
+| A bullet on a pole | **Added: Q16 (CB62-E) and Q17 (CB62-TE)** on ACC-MNT-SJBOX-1 and ACC-MNT-POLE-1, with N12's pole box, surge protector and ground | Verkada's mount matrix (help.verkada.com 10706965): SJBOX-1 is the bullet's junction box mount and pairs with POLE-1. Carteret buys POLE-1 at 18 pole cameras and SJBOX-1 at its 4 bullets |
+| Gridless 5G with no solar | **Added: parts gridless-gso-5g-4 (Sentry 0, 120 VAC, four PoE ports) and gridless-gsx-h5g-t (the 5G add-on)** | Carteret buys one GSO-5G-4 for the pole with power and no network (INT p.2, p.3 "Gridless Kit 1, 120V 24/7") and a GSX-H5G-T with its GS2-000-3 |
+| Existing conduit | **Added: pathway kind existingConduit**, drawn dashed "(E)"; no GC work, a run along it adds no conduit feet, `pathway gc` reports its cables and NEC fill | Carteret INT p.2 labels each existing run with its CAT6 count and "EST 44% Conduit Fill" |
+| Three or more single cameras on one pole | **Added: a `job check` hint only**: one CH63-E on R17 may replace them | Carteret puts one CH63-E four-sensor camera on each light pole where the round drew three or four bullets |
+| Pole site labor (Nightly) | **Added: `vk.lift` $3,499 a job, `vk.gridless` $2,800 a kit, `vk.pole.enclosure` $2,800 an enclosure** | Carteret's Parts Calculator J61 to J63 (labor-rates.md) |
+| Switch ports past the first hardened switch | **Changed: after each edit Plot packs an outdoor enclosure's cables onto its switches in order, a switch's worth each, adding SW-IDF-2 as the first fills and dropping one it added once empty**; the Cable and Patching Schedules and G02 name the same switch and port | Round 1 follow-up: Land all numbered Carteret's 42 cables SW-IDF ports 1 to 42, while G02 drew 24 on SW-IDF and 18 on SW-IDF-2 |
+| `spec from` on a Typical with a row at qty 0 | **Fixed: each part keeps the row of its own key as drawn** | Round 1 bug 1: dropping row 2 moved each later part onto the row before its own, so the copy listed ACC-MNT-PEND-1 at key 2 while it drew ACC-MNT-ARM-1 |
+
+### Owner's call (fixes 45)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How many UPS for a 900 W enclosure | Carteret buys two LENSUPS1500a for three POE360 and the switches. Plot's 10 A rule gives one for 30 bullets (three POE360 at 3 A), two for Carteret's 42 drops (11.5 A) | The 10 A rule, as fixes 38 |
+| Surge protectors when the enclosure is not spotted on the plan | A closet with no spot can't be measured to its cameras. test/pole-enclosure.test.ts line 73 pins three surges in such an enclosure | Unspotted: the old rule, a surge in the enclosure for each drop. Spot the closet (`closet spot`) to buy them at the poles |
+| Gridless GSO-5G-4's ports and size | Gridless publishes no data sheet. GS2-000-3 on the same bill is the "3 POE Ports" Sentry 2, so the last digit reads as ports | Four PoE ports, the Sentry 2's outline. Confirm on the Gridless quote |
+| A pole enclosure line for Carteret's IDF | EDC bills J63 "Pole Enclosure Install" once, and its one enclosure is the IDF at the main panel, an outdoor closet in Plot | `vk.pole.enclosure` for a closet of kind pole only |
+
+## Settled 2026-11-24 (KAL-612 fixes 47, blind test 3 job 03: Simon & Schuster warehouse paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A horn in a warehouse | **Changed: an HRN whose Location reads as an open floor (warehouse, distribution, loading dock, plant, factory, rack aisle, high bay) takes V19, the BDT30A two-way horn on its 30 W tap** | EDC p.1 "70V dual directional 30W Horns"; S&S calculator row 59, 48 BDT30A; zone sums at 36 W a horn (30 W × 1.2). Specialty Steel (rebuild 09, a plant) hangs 13 BDT30A at 30 W |
+| How far a horn carries a page | **New: 95 dB at the horn's tap from its maker's chart, drawn as a circle; `paging coverage` and a `job check` hint** | Bogen BDT30A spec sheet: 97 dB at 64 ft on 30 W, 3 dB less a halving of the tap, 6 dB less a doubling of distance. A busy warehouse runs near 85 dBA and a page wants 10 dB over it. EDC's Warehouse 2 grid, 3 rows of 4 about 130 ft by 80 ft apart, leaves no spot past about 76 ft (95.5 dB). So 81 ft at 30 W, 57 ft at 15 W, 40 ft at 7.5 W |
+| Head end replacement, maintenance, warehouse logistics | **New labor lines (Nightly)**, see labor-rates.md | S&S calculator C4000 rows 51, 52 and 64 |
+| The head end's mixer, I/O controller and phone | **Changed: they count on the per device set-up row** | S&S calculator row 50, qty 7 with four amplifiers |
+| System Diagram on a paging job with no LENS | **Fixed: no LENS box** | Round 1 item 15; the diagram drew "LENS Lockdown System" from the PA's tie rule alone |
+| Speaker wire stepped to 14/2 or 12/2 | **Fixed: in step with its speakers' Typical (U1)** | Plot steps the wire (U1H, U1L); the Cable Schedule called all 71 horns out of step |
+| "Zone 9" | **Fixed: reads as zone 9** | The Cable Schedule printed "Zone Zone 9 Speakers" |
+| The owner's copper backbone past 300 ft | **Changed: it warns on Issue, as a new one does** | TIA-568 holds a copper channel to 100 m; S&S's tester marked a 685 ft CAT 6 backbone existing and it passed |
+| School words on a warehouse | **Fixed: "Network Switch (By Others)" on V17, "Network" on the paging riser off a school, horn labor names warehouses** | Round 1 item 15 |
+
+### Owner's call (fixes 47)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The zone loss check pushed a second closet where EDC runs 792 W from the MDF | Bogen's loss chart (10% loss): Zone 9 at 210 W on 1,119 loaded ft needs heavier wire than 14/2 allows (533 ft), and Plot's test run moved amplifiers to a new closet. EDC's S&S sale states no wire gauge and no loss figure; its one rule is "do not exceed 600 W per bridged channel" (scope B144). OWNCS's worked loss (fixes 41) uses Bogen's chart | Not changed: Bogen's chart stays the rule, since it is the maker's figure and EDC's design does not say what loss it took. Say if a warehouse should allow more loss, or 12/2 wire, before a second closet |
+| Which device is S&S's 7th set-up device | Row 50 counts 7; four amplifiers, the mixer and the I/O controller make 6 | The Nyquist phone (an office station) |
+| Maintenance on every Nyquist job, or only with a replacement | S&S is the only calculator with it, and it is also the only replacement | Only with a replacement |
+| When a head end is a replacement | S&S: "existing rack", an owner's system replaced. No other EDC job yet | Paging marked existing, removed, replaced or relocated, or the PA in the owner's rack |
+| A rack elevation that shows the owner's rack and the new gear | S&S p.2 draws EDC's gear in the owner's rack. Plot's wall page draws plywood for `--rack existing` | Left open: it needs a new wall page kind |
+| The 95 dB page target | A quiet warehouse may page well at 90 dB; a loud one needs more. EDC's grid matches 95 dB | 95 dB. Say if another target fits EDC's sites |
+
+## Settled 2026-11-24 (KAL-612 fixes 48, blind test set 3 job 04, Hawthorne paging add-on)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A job that adds to the owner's Nyquist system | **New: an existing PA on V17 (or a Nyquist model) with new NQ-A amplifiers and no new head end is an add-on.** His head end is the controller; the job buys one NQ-C4000CCLX, no controller or bundle | Hawthorne proposal Rev 2.0 p.3 sells "NQ-C4000CCLX ... (Add 10 CCLs)" (LENSNQ4CCLX) and no controller; Bogen 750-00031E: each bundle holds 10 calls and the pack adds 10 "to any system" |
+| A 2U shelf in each add-on amplifier closet | **New: LENSNQ2USHELF, one a closet** | Hawthorne p.3: 2 x "Midatlantic Shelf 2U" for its two amplifier closets (YMC MDF, Pavilion IDF). Jobs with a new head end keep LENSSHELF1 |
+| Controller set-up and training on an add-on (Nightly labor) | **New: one controller set-up (C4000!E50) for each amplifier closet, one training (E54); an NQ-P0100 under Other Items is one more device (E51)** | Hawthorne p.3: 2 x "Config and Install of Nyquist System Controller" at $2,700, 4 device configs, 1 onsite training. EDC charged $350 a device and $780 training there, below the calculator's $450 and $900: Plot keeps the calculator's rates |
+| Bluetooth music input | **New: `paging music` buys an Esinkin W29-US and, with no new V17, a Bogen NQ-P0100** | Hawthorne p.3 sells W29-US with an NQ-P0100; Bogen 750-00019: the NQ-P0100 "is designed to bring external audio into the Nyquist system" |
+
+## Owner's calls (fixes 48)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A UPS for each amplifier closet on an add-on? | Hawthorne (add-on) sells no UPS for its two amplifier closets. Eastern Regional HS (blind test set 2 job 05, a new head end) buys a LENSUPS1500 for each of five amplifier closets. No other add-on with new amplifiers is on file | None on an add-on: the amplifiers plug into the owner's UPS, and the UPS load warning is off. A new head end job keeps one a closet |
+| Zone colors on the plans | Hawthorne's zone diagram colors each speaker by zone; Plot's other paging jobs (Amity, NWR7, OWNCS) print no zone colors | Off until `paging colors on`, so older sets print as before |
+| Read room names off a scanned plan | Tesseract (Apache 2.0) reads words off a picture, but it needs its language data shipped with Plot to work offline (suite rule: every app works offline) | Not yet: `job check` says which plan Sheets are scans it can't read |
+
+## Settled 2026-11-24 (KAL-612 fixes 46, blind test 3 job 02: East Rockaway wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A wireless lock gateway in the labor estimate | **Changed: gateway rows (C30 install and wiring, C33 shielded run), never door rows** | EDC East Rockaway calc V2, Labor Calculator: C30 15 gateways × 2.5 h into B37 and B38, C32 46 × 0.33 h, C33 15 × 2 h; B2 counts 46 doors, not 61 |
+| PIMs on one Mercury reader port | **Kept: 8** | Mercury LP1502 data sheet ("up to 8 PIMs multi-dropped"), Imron KB, Genetec Synergis Softwire guide ("Up to 8 PIM400-485 modules ... per RS-485 data line"); 16 locks a PIM, 64 a 1502-class controller (Allegion 112377) |
+| Gateway chain order | **Changed: along the routes drawn on the Sheet, near to far, the shorter branch first** | Verkada AD Series setup: "daisy chained ... in a linear bus topology"; East Rockaway's home run was drawn through GW-1-05 and GW-1-04 while the chain ran in tag order |
+| Voltage down a PIM chain the panel powers | **Added: warn under 9.5 V, PIM400-485 only** (a GWE takes PoE or its own 12/24 VDC, data sheet 110842, and gives no low limit) | Schlage PIM400-485 user guide p.9 "Draws 250mA max"; data sheet 104447: 9.5 to 26 VDC; EDC powers gateways from the head end over shielded 18/4 (Avon calc) |
+| Licenses on a Mercury or AMAG job | **Added: a words-only "Door license" row a door, only when the panel's Model names Mercury or AMAG** (a bare ACP is Plot's guess) | East Rockaway BOM buys 46 LIC-AC-1Y-CAP for 46 doors (Verkada). LenelS2, Genetec and AMAG sell per reader or door by quote, with no part Plot can know |
+| The M4 notes on a Mercury panel | **Changed: the panel's reader port words, and 8 PIMs a port** | LP1502 data sheet terminals VO, GND, TR+, TR−; the job 02 agent had to type the notes again |
+
+### Owner's call (fixes 46)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How many gateways one panel takes | Mercury: 8 PIMs a reader port (LP1502 data sheet). EDC's East Rockaway design: Verkada, 4 hubs an AC12, so 15 GWEs on 5 AC12s (scope p.1 note 2, "one linear bus per closet") | 8 on a Mercury reader port, 4 on a Verkada controller |
+| C30 counts each gateway twice (B37 and B38) | The East Rockaway calc sums C30 into both the head-end and wiring rows; it may be a formula slip | Plot follows the calc: 5 h a gateway, at two rates |
+| Who powers the far PIMs on a long chain | EDC's Avon calc powers gateways from the head end; Verkada says "Each hub must be powered individually" | Mercury chains are powered from the panel and checked for drop; Verkada hubs are not |
+
+## Settled 2026-11-24 (KAL-612 fixes 49, blind test 3 job 01 round 2: Carteret Chrome Park)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A pole camera whose detail draws its Ditek with no row for it (R17, S1, R21, R25, i-PRO R3, or an older copy) | **Changed: the outdoor enclosure buys its surge protector**; a detail that keeps a Ditek row (N12, Q16, Q17, or Q1's row at qty 0) still buys at the pole or none, as fixes 45 | Carteret's Verkada Calc 3.7 Bill of Materials buys 18 Ditek DTK-MRJPOE for 18 cameras (11 CH63-E, 4 CB62-TE, 2 CP63, 1 CY63). Round 2 bought 4: the IDF skipped R1 and S1 because their details draw the Ditek at the pole, and their parts lists buy none. Now 4 at the poles plus 14 in the IDF, 18 |
+| Telephoto and license plate bullets in the multisensor hint | **Changed: left out** (a catalog camera whose name says telephoto, license plate or LPR) | Carteret keeps 4 CB62-TE beside its 11 CH63-E (Ext p.1 legend; calculator CB62-512TE-HW x4); a multisensor's wide lenses can't read plates. Round 2's hint swept 5 into the swap |
+| Existing conduit's words on the plan | **Changed: its size, then its cables and fill, `2"C (E), 6 CABLES, 13% FILL`**, the same count and fill `pathway gc` reports; only the size while no home run lies along it | Carteret INT p.2 labels each reused run in red, "6-Cat6, EST 44% Conduit Fill" |
+
+### Owner's call (fixes 49)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Buy R17's, S1's, R21's and R25's Ditek on their own Typical rows (at the pole) | Their drawings put it in the pole box, and Carteret buys one a camera. test/kal612-fixes-35.test.ts ("keeps their keys until the owner OKs the surge protector") pins no DTK-MRJPOE row on all four (row 505 above) | No row yet: the enclosure buys it, so the count is right and the key list is unchanged. A yes adds the rows and changes that test |
+| POE360 supplies beside a switch with its own AC supply (Phybridge NV-CLR-024-10G) | Carteret's three POE360 feed Altronix NetWay boards (INT p.3), which take 54 VDC; a Phybridge CLEER24 takes 120 VAC. test/kal612-fixes-45.test.ts ("buys POE360 supplies for the port budget...") types NV-CLR-024-10G and pins three ALT-POE360 | Unchanged: POE360 by the port budget whatever the switch. A yes changes that test |
+
+## Settled 2026-11-24 (KAL-612 fixes 51, blind test 3 jobs 03 and 04: Simon & Schuster and Hawthorne paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Horns below their top tap | **Added: the coverage hint and `paging coverage --area` say the top tap covers the floor with fewer horns** | Bogen BDT30A spec sheet: taps 30/15/7.5/3.7/1.8 W, 97 dB at 64 ft on 30 W, 3 dB less each halving, so 81 ft reach at 30 W against 57 ft at 15 W; EDC hangs 48 BDT30A at 30 W at Simon & Schuster, 12 in Warehouse 2 in 3 rows of 4 (PA Design Document p1, calculator sheet C4000) |
+| Two or more lines of horns | **Added: a hint when parallel lines stand more than two reaches apart, or the horns only reach a strip at least twice as long as it is deep** | Simon & Schuster Warehouse 3: Plot's two lines reach about 225 ft of a floor about 300 ft deep, where EDC hangs 5 rows (p1) |
+| Speakers a room takes, on a scan | **Added: `paging room` outlines a room; it takes round(area / (2 x ceiling)²), a corridor one per 2 x ceiling along it, a gym, cafeteria, warehouse or hall one at least** | Bogen CS1EZ Easy Design instructions: spacing about twice the ceiling height, first speaker one ceiling height from each wall; Bogen's Easy Design chart puts 27, 18 and 12 speakers in a 100 x 70 ft room at 8, 10 and 12 ft ceilings, which is the area over (2 x ceiling)² |
+| The scan line in the paging rooms hint | **Changed: it stops asking about a scanned plan once rooms are outlined on it, and lists outlined rooms short of speakers instead** | Hawthorne round 2 gaps 3 and 9: the line was by eye only and never cleared |
+| Bogen's wire loss chart between its columns | **Not built: waits on the owner** | The chart is feet x watts = constant per gauge (14 AWG: 112,000 at every column from 10 to 200 W), so 135 W on 14/2 allows about 830 ft, not the 200 W column's 560 ft (Simon & Schuster round 2, Plot bug 1). Existing tests pin the stepped values (`test/systems-paging.test.ts` lines 53 to 55, `test/kal612-fixes-41-wire.test.ts` lines 30, 31, 54 and 63) |
+
+### Owner's call (fixes 51)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Ceiling height for the room count | Plot reads no ceiling height. Bogen's chart runs 8, 10 and 12 ft; Hawthorne's EDC design has more drop-ins (74) than Plot's round 2 (64), which a lower ceiling would give | 10 ft, the middle of Bogen's chart |
+
+## Settled 2026-11-24 (KAL-612 fixes 53, regressions from fixes 47 and 48 in blind test set 1 round 7)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The owner's copper backbone past 300 ft (fixes 47) | **Changed: the warning names each closet as `riser show` does ("IDF 2, Bell Oaks Elementary School") where two buildings share a closet name, warns once a run, and its `riser backbone edit` command now finds the closet. It skips the owner's backbone whose length comes off a plan marked not to scale** | Bellmawr round 7: four warnings named no school, two read "IDF 2 to MDF", and the printed command failed ("More than one closet is named IDF 2"). EDC's Bellmawr design (cameras V3, 2.24.26, four NTS plans) draws no backbone and names no cable for the owner's IDF to MDF links; Plot's A1 is its own default and the feet come off a guessed working scale. S&S (to scale, a 685 ft CAT 6 link the tester saw) still warns, and so does a new EDC copper backbone on an NTS plan |
+| `sheet scale --snap` on an empty plan (fixes 48) | **Not changed: still about the plan's middle** | Old command lists (set 1 Amity, set 3 East Rockaway round 1) were typed against the old pivot, the middle of the measured line, and now land 8 to 13 ft off. Fixes 48's own test (test/blind3-hawthorne-paging.test.ts, "keeps the plan centered ... (bug 4)") snaps an empty, fitted plan and pins its middle, which is the same input as Amity's and East Rockaway's. No rule tells them apart, so this is the owner's call below |
+
+### Owner's call (fixes 53)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Where `sheet scale --snap` resizes an empty plan about | Hawthorne bug 4 (set 3 job 04): the plan shrank toward the two picked points, off to the side, so keep it centered. Amity (set 1) and East Rockaway (set 3 job 02): saved command lists place Devices against the old spot, the middle of the measured line | The plan's middle, as fixes 48 set it. Old lists need a `sheet move-plan` after the snap (Amity B01 `--by -0.460997,-0.109276`, B02 `--by -0.711584,-0.157696`) |
+| The owner's backbone on an NTS plan | Its true length may pass 300 ft, so the link may be fiber; but EDC's design is silent and the length is a guess | No warning. The Cable Schedule still prints it as A1, approximate (±) |
+
+## Settled 2026-11-25 (KAL-612 fixes 55, blind test set 3 jobs 03 and 04 round 3: Simon & Schuster and Hawthorne paging)
+
+| Rule | What changed | Evidence |
+| --- | --- | --- |
+| Two 25 V zones on a 2-channel NQ-A G2 | **Changed: Plot runs an NQ-A2060/A2120/A2300-G2 that lists two 25 V zones as two channels at half the bridged watts; `closet amps` names the smallest one for a 25 V pair in a note.** A 70 V zone keeps it one bridged line, so Kent Place's test stands. This settles fixes 52's open call | Bogen spec sheet 740-00152D: "2-Channel Mode 60W / 120W / 300W @ 25V/4 ohms"; Hawthorne proposal Rev 2.0 p3 buys an NQ-A2120-G2 for the Pavilion's two zones and an NQ-A4120-G2 for four YMC zones, which the rule reproduces from EDC's zone loads. Plot's round 3 run zoned by floor (16 to 45 W a zone), so an NQ-A4060-G2 is still right for its own zones |
+| Current and rack space of the 2-channel NQ-A G2 | **Added: 2, 3, 6 A and 1U, 1U, 2U** (G01 "Per model" before, and the closet's current left it out) | Bogen 740-00152D: maximum AC current 2 A / 3 A / 6 A; 1/2 rack width x 1RU (A2060, A2120), 2RU (A2300) |
+| A speaker on 16/2 or 14/2 on G01's Terminations | **Fixed: lands on its amplifier with its own code (U1H, U1L)**; only U1 landed before | Hawthorne round 3 bug 2: AMP-1-01 and 02 (about 110 speakers on U1L) were missing |
+| A delete that closes its gap (resequence) | **Changed: the counter falls to the last tag left when the Devices after the deleted one move down, so the next new Device (a grid copy too) carries straight on.** Deleting the last tag still retires its number, and so does a number a gap delete retired (critique 8, round-9-tag-counter test) | Simon & Schuster round 3 bugs 2 and 3: HRN-1-47 to 60 then 86 to 99 |
+| What `device delete` says | **Added: `renumbered` (old to new) and a one-line `message`** | Simon & Schuster round 3 bug 3: three commands failed on old tags |
+
+### Owner's calls (fixes 55)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Does a resequence delete free the old top number? | Critique 8: a number once given is never given again. But a resequence already gives the deleted tag to the next Device, and the old top tag's Device lives on under a new tag | Yes, for a delete inside the run; no for the last tag (its own number) |
+| A closet on the owner's network lists the owner's rack (by others) and buys a 10U cabinet for its amplifiers (Simon & Schuster IDF 1, round 3 bug 4) | Amity: the owner's network and an EDC cabinet, as EDC's PAGING Bethany p3 buys. Eastern Regional HS: the owner's existing rack, no cabinet. Simon & Schuster's EDC answer has no second closet at all | Not changed: the cabinet stays until `closet wall --rack existing`; `closet amps` now says so in a note |
+| An amplifier closet's own NQ-T1100 and its set-up labor (Simon & Schuster round 3) | Eastern Regional HS's calculator buys an NQ-T1100 for each of five amplifier areas. Simon & Schuster's EDC answer has no amplifier closet, so it says nothing either way | Not changed |
+
+## Settled 2026-11-24 (KAL-612 fixes 52, blind test set 3 jobs 03 and 04: Simon & Schuster and Hawthorne paging)
+
+| Rule | What changed | Evidence |
+| --- | --- | --- |
+| A Nyquist NQ-A G2 on one or two zones runs each on a bridged channel, 25 V too | **Changed: `closet amps` sizes such zones at the bridged watts**, as the Zone Schedule already printed them | Bogen spec sheet 740-00153C: "2-Ch. Bridged Mode 120W @ 70V/25V/8 ohms"; Schroth (hub job 99) runs two zones on Ch 1 and Ch 2 |
+| A zone alone on its amplifier fits a 2-channel NQ-A G2 | **Added: a note names the NQ-A2060-G2, NQ-A2120-G2 or NQ-A2300-G2 that carries it; Plot knows the A2060 and A2300 now** | Bogen spec sheet 740-00152D (1 x 120, 240, 600 W bridged); Hawthorne proposal Rev 2.0 p3 buys an NQ-A2060-G2 for the front exterior zone "on its own amp" |
+| The Zone Schedule's run figures | **Added: Loaded Run (ft)**, the feet the loss check judges | Hawthorne gap: Longest Run beside Max Allowed read as 8 failing zones while the check passed them; the check's loaded feet follow OWNCS p.6 |
+| An NQ-P0100 pre-amp bought by `paging music` takes a CAT 6 run | **Added: Cable Schedule row, BOM A1 count, labor run** | Bogen NQ-P0100 is a Nyquist network device with one RJ45; labor already set it up as a device |
+| A closet in the owner's existing rack prints no plywood | **Changed: it prints the owner's rack's equipment list** | Simon & Schuster p2: EDC fits the owner's 42U rack; G01 drew a plywood board |
+| A school building with no horn outside, or horns on one side | **Added: `job check` hint `exteriorHorns`** | EDC's System Surveyor paging reports give each school building an Exterior page with its outdoor speaker count (Amity: 0 at Bethany and Orange); Hawthorne 14 horns outside; Kent Place 23; Fort Lee and Watchung SPT15A outside |
+
+## Owner's calls (fixes 52)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Should `closet amps` pick the 2-channel amp itself for a lone zone? | Hawthorne buys an NQ-A2060-G2 and an NQ-A2120-G2 (p3); Eastern Regional HS, Rumson and Amity buy only 4-channel amps, and tests pin the NQ-A4060-G2 for a lone zone | Keep the NQ-A4060-G2, and name the 2-channel amp in a note |
+| Two 25 V zones on a 2-channel amp in 2-channel mode (Hawthorne's Pavilion NQ-A2120-G2) | Bogen allows 2 x 60/120/300 W at 25 V; Plot runs a 2-channel amp as one bridged line (Kent Place's NQ-A2120-G2, pinned by a test) | Not offered; `closet amps` suggests a 4-channel amp bridged for two zones |
+| Should the BOM print EDC's LENSSPKR10 for the 2x2 drop-in? | Hawthorne, Schroth and Elmwood Park sell LENSSPKR10; OWNCS buys CSD2X2VRU; no EDC file ties LENSSPKR10 to a maker part | Print the Typical's CSD2X2VRU; type `--model LENSSPKR10` to buy EDC's number. A design call, not changed |
+| Do warehouse and office jobs need the exterior horn hint? | Simon & Schuster hangs every horn inside; EDC's surveys with an Exterior page are schools | School jobs only |
+
+## Settled 2026-11-24 (KAL-612 fixes 50, blind test 3 job 02 round 2: East Rockaway wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A gateway moved to another reader port | **Changed: the gateways after it on the route follow it, until the next one he pinned** | A linear bus split at one gateway (Verkada AD Series setup: "linear bus topology"); East Rockaway round 2: GW-1-05 stayed on Reader 1, 755 ft back, after GW-1-04 moved |
+| The fix the drop warning gives | **Added: the lowest gateway to two places, a reader port move only when it clears both buses, and the gateways that need their own 12 VDC supply** | Allegion AD-400/401 RS-485 network architecture diagram 113237: PIMs past the ones the controller feeds are "powered from an external 12/24VDC power supply"; EDC East Rockaway scope: "four (4) new local AL600 gateway power supplies" |
+| A gateway on its own supply | **Added: Lock Power "at door" on a gateway; its chain's power starts over there, and the BOM buys an Altronix AL175ULX** | Allegion 113237 (above); EDC Norwood (hub job 113 gap 2) buys an AL175UL for hub power |
+| Where `gateway place` puts a gateway | **Changed: at the door nearest its group's other doors, not their middle** | EDC East Rockaway scope: hubs "above accessible ceilings ... within the planned 30-foot building range of their assigned locks"; Hillsdale GGW: each PIM400 at the corridor label beside its star |
+| The panel a placed gateway runs to | **Added: the nearest closet shown on its plan and that closet's ACP, and a note for a closet with gateways and no ACP** | EDC East Rockaway scope: "Gateway and controller cabling shall originate in the assigned network closet ... no common MDF home-run"; five AC12s in five closets |
+| Two alike panels with gateways pinned to the same reader ports | **Changed: one Panel Type, a bus note that names no one panel's gateways, and no contact or REX note on a gateway-only panel** | East Rockaway round 2 printed H01 and H02 for one build |
+
+### Owner's call (fixes 50)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How many locks `gateway place` loads on a PIM400 | Schlage data sheet 104447: up to 16. EDC loads far fewer: Hillsdale GGW 71 wireless doors on 19 PIM400s (about 4), South Amboy 11 on 4 | Still 16 (a test from fixes 46 pins 16 + 2 for 18 locks), with a note on a PIM at 16 and `--locks 8` to split. Owner: say if the default should be 8 |
+
+## Settled 2026-11-25 (KAL-612 fixes 54, blind test 3 job 04 round 3: Hawthorne paging; set 1 job 04 Amity)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Speakers `paging room` asks for in a room | **Changed: one ceiling speaker per 900 sq ft, rounded, one at least; a corridor (20 ft wide or less and 2.5 times as long) keeps Bogen's one per 20 ft** | OWNCS PA-S01 (Rev G): every classroom, lab and office of 74 to 650 sq ft takes one. Hawthorne zone diagram pp1 to 4: classrooms and labs of 700 to 1,300 sq ft take one, Y201 (1,475) and Y301 (1,608) two, the Loft (3,321) four. NWR7 Elements list: one per office. Bogen's 400 sq ft asked 98 drop-ins at Hawthorne to EDC's 74; with 900 sq ft the round 3 rooms ask 80 (64 + 16), 108% |
+| A high room with no ceiling grid | **Added: `paging room --high` (or `--name X --high`/`--low` later); it takes one speaker at least, and the rooms hint names the flag for a short room of 3,000 sq ft or more** | Hawthorne's Pavilion Main Area (5,000 sq ft, open side walls) has no ceiling speaker; EDC pages it with 6 horns round the outside (diagram p5). The Loft (3,321 sq ft) has a ceiling and takes 4, so size alone can't tell |
+| Room names on the issued set | **Changed: 10 pt on Arch D (4.6 pt on 11x17), line spacing with it** | set-check MIN_TEXT_PT 4.5 pt on 11x17 (LANL CSM200 212.1D); 8 pt printed 3.67 pt and failed job check (Hawthorne round 3 bug 1) |
+| Zone colors | **Changed: a different color for every zone: 24 plain colors (the NQ-C4000-B3's 24 zones), then dark and light shades, then mixed colors** | Hawthorne round 3 bug 5: zone 11 repeated zone 1's blue. Bogen 750-00031E: B3 24 zones, NQ-C4000PZK adds 3 each |
+| The outside horn hint and a recorded count | **Added: `paging outdoor <job> [--building X] --horns N`; the hint follows it (quiet at 0, asks only while fewer hang outside)** | Amity's PA System Diagram (an input) says "0 - Outdoor Speakers" on each campus, and EDC's survey says the same (PAGING reports p2); the hint fired on Bethany (set 1 round 8 regress.md) |
+| Hint words | **Changed: the outside horn and coverage hints, and the multisensor, site cable, `closet backup`, `panel door`, `pathway size` and `device import` words, name no customer or job** | Plot is sold to any contractor; the outside horn hint quoted Hawthorne's answer key and the coverage hint Simon & Schuster's |
+
+### Owner's calls (fixes 54)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Corridor spacing | Bogen: two ceiling heights, 20 ft at 10 ft (pinned by a fixes 51 test). EDC hangs hall speakers farther apart: Hawthorne about 26 ft (17 in 451 ft of corridor), OWNCS about 30 ft (PA-S01 hall tags SP-3-20 to 22, SP-4-22 to 24, 222 to 244 pt apart at about 7.5 pt a foot) | Bogen's 20 ft kept; at 25 ft Hawthorne's round 3 would ask 75 |
+| Big common rooms | OWNCS hangs more than one per 900 sq ft in its library (897 sq ft: 4), lobby (637: 3), kitchen (368: 2) and cafeteria (1,800: 6); Hawthorne hangs one in its 1,275 sq ft Media Center | One per 900 sq ft; the hint asks fewer there, never more. Bogen's chart stays in `speakersForRoom` |
+| A horn at every outside door | Hawthorne hangs most of its 14 horns by exterior doors (diagram pp1, 2, 5); Fort Lee hangs one SPT15A at Entrance 2 only (clickup-rebuilds gap 15); Kent Place hangs 23 round the outside | No door rule: the hint still clears once two sides have a horn (a fixes 52 test pins it), or follows a recorded count |
+| Customer names left in app words | Tests pin "On Ringwood, EDC kept ..." (retrofit hint, fixes 36), "Hillsdale GGW" and "East Rockaway: five AC12s" (gateway notes, fixes 50); `closet amps` prints "as Eastern Regional HS hangs one" (AMP_AREA_RULE, fixes 55's lane); calculator names in labor rows name jobs (labor/rates.ts); product `source` lines cite jobs | Left as they are, for the owner: changing them breaks those tests. "EDC" itself is in about 140 app strings ("By EDC", "EDC library") |
+
+## KAL-612 fixes 57 (blind test 3 job 01, Carteret Chrome Park, round 3)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| Where a pole camera's surge protector is drawn when its detail draws it with no row (R17, S1) | **Changed: still bought with the outdoor enclosure (fixes 49), but drawn at the pole.** G02 leaves it out of the box, its key and its Terminations; `gear list` says it goes in the camera's pole box; the Bill of Materials Where names the cameras | Carteret INT p.3 draws the IDF NEMA enclosure with its POE360s, NetWaySP8X and NetWay5BTs and no surge protector; the Verkada Calculator 3.7 Bill of Materials buys 18 Ditek DTK-MRJPOE for 18 pole cameras. R17's and S1's details already draw the Ditek in the pole box |
+| What existing conduit carries | **Changed: the cables of the home runs drawn along it, plus a Device named on it with no home run.** It takes no Device by distance. Its list, plan label, `pathway gc` and the Cable Schedule read the one list | Round 3 bug 2: B01/12 listed no Device while its label counted 3, and the Cable Schedule left "Existing conduit" off 9 cables. EDC's INT p.2 labels each reused run by the cables in it ("6-Cat6, EST 44% Conduit Fill") |
+| A Verkada camera whose Location names a pole | **Added: it takes its pole Typical** (CB62-E Q16, CB62-TE Q17, CH63-E R17, CP63-E S1, CY63-E R21, CD63-E N12), as an indoor Location takes the indoor twin (KAL-695) | Carteret's calculator buys 18 ACC-MNT-POLE-1 for its 18 pole cameras, with 4 SJBOX-1 (CB62-TE), 11 HPEND-1 (CH63-E), 1 YPEND-1 (CY63-E) and XLARM-1 arms. Ladacin Schroth (hub job 74) buys the CY63-E pole mount. N12 is the owner's pole dome (2026-10-02, Hillsdale) |
+
+### Owner's call (fixes 57)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The Enclosure Schedule note for an outdoor enclosure whose R17 and S1 surge protectors now hang at the poles | It still says "a surge protector here for 14, the rest at their poles", while G02 draws none in the box. test/kal612-fixes-49.test.ts pins "5 cameras, a surge protector here for 4, the rest at their poles" | Unchanged until the owner OKs it. A yes counts only the ones drawn in the box ("5 cameras, each with its surge protector at its pole") and changes that test |
+
+## Settled 2026-11-25 (KAL-612 fixes 56, blind test 3 job 02 round 3: East Rockaway wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A gateway on its own supply, past the BOM and the drop check | **Changed: the supply powers that gateway and the ones after it in the Cable Schedule, the Point Schedule, H01's Power Budget, Battery Standby and notes, and M01; the plan marks it PS** | Allegion 113237 (fixes 50); round 3 bug 1: DPS1 fed "1 board, 5 hubs" where 3 were on the panel |
+| The gateway supply's battery | **Added: one 12 V 6 Ah battery a supply** | Altronix AL175ULX installation guide: "Connect one (1) 12VDC battery" at 12 VDC, BC300 box holds up to two 12 V 7 Ah; EDC East Rockaway calc: "Standard Battery, 12V 6AH battery" |
+| Where the PIM's power lands on a Mercury reader port bus | **Kept the Cable Schedule's DPS1; M01 adds a note that lands Red and Black on DPS1, not VO and GND** | Mercury LP1502 data sheet: "Reader Power 12-24 Vdc ± 10 % regulated, 300 mA maximum each reader"; a PIM draws 250 mA (Schlage 24303034 p.9), so a second PIM on a port is past VO. Note 1's "Red VO, Black GND" and note 5's "from the panel's reader port" are pinned by kal612-fixes-46.test.ts, so the new note says where the pair goes |
+| A panel in a nearer closet | **Added: the drop hint ends with it, and `job check`'s `gatewayCloset` hint names a closet with no panel at most half as far from a gateway as its panel and 100 ft nearer** | EDC East Rockaway scope: "Gateway and controller cabling shall originate in the assigned network closet ... no common MDF home-run is assumed"; five AC12s in five of nine closets |
+
+### Owner's calls (fixes 56)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Which supply powers a gateway on its own | EDC East Rockaway buys AL600ULACMCB gateway supplies with two 12 V 6 Ah batteries each, in the serving closets; EDC Norwood buys an AL175UL for hub power | AL175ULX beside the gateway, one 12 V 6 Ah battery (kal612-fixes-50.test.ts pins the AL175ULX row). A supply in a closet is the nearer-panel hint's job |
+| Hours for a gateway supply | EDC's calculators have no supply row; East Rockaway prices its four AL600s inside the closet row (C25, 1.75 h a closet) | 1.75 h a supply at the head-end rate |
+| When a gateway is far down its chain with no nearer closet known | EDC East Rockaway: about 1,500 ft for 15 runs, about 100 ft a run | A hint past 500 ft (five runs), naming the farthest gateway of each panel |
+| The existing `gateway place` note names East Rockaway ("five AC12s in five closets") and Hillsdale | App words must name no customer (round 3 summary, item 2) | Left: kal612-fixes-50.test.ts pins both texts word for word |
+
+## Settled 2026-11-25 (KAL-612 fixes 58, blind test 4 job 02: Norwood modular building doors and intercom)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A pair of doors with crash bars and a removable mullion, on a Verkada reader | **Added: library A44.** A 24 VDC HES 9500-630 on the mullion for each leaf, both on one output of a 24 V Altronix AL600ULACMCB in the closet, triggered by the door relay set dry (None); crash bars kept, no EPT; one ADI 0E-RXD a door on the controller's 12 V AUX, on all the time; a recessed contact a leaf in series | EDC Norwood design REV A 11-13-2026 notes 2 to 5 and 7, scope In Scope 1 to 4, calculator (6 x 9500-630, 3 x 0E-RXD, 1 x AL600ULACMCB). HES strike catalog AADSS1058482 (250 mA at 24 VDC); ADI 0E-RXD manual; Altronix ACM series guide (SW1 OFF for 24 VDC, IN and GND trigger) |
+| The same pair on a TD53 that is the door's own controller | **Added: library A45** (A9's wiring: contacts in series on IN 1, REX on IN 2, relay 1 to the supply's trigger) | Norwood note 1 ("use TD53 as the front controller/intercom; connect contacts to IN1 and REX to IN2"), note 5, scope In Scope 2 and 3. TD53 install guide p.20 |
+| Which lock supply model a panel buys | **Changed: AL600ULACMCB (24 V, Class 2 outputs) when every new lock on its outputs is set for 24 VDC** (A44, A45); AL600ULACM otherwise, as before | Norwood calculator; Avon, Adelphi and East Rockaway calculators sell AL600ULACMCB |
+| Which Typical a Verkada door dropped with no `--typical` takes when its words say a pair with crash bars | **Changed: A44 for a reader, A45 for an intercom** (`--leaves 2` or "pair", "double door" with "crash bar", "panic", "exit device"); A6 and A9 otherwise | Norwood, all three entrances |
+| A security relay for an intercom whose wiring releases nothing | **Fixed: none bought**; I01 says the intercom unlocks the door through the controller in Command | The relay replaces the intercom's relay 1 on a release pair (ACC-IOX-RELAY guide p.7, p.10); with no release pair it has nothing to do |
+| Labor for a pair with a strike on each leaf | **Added: each second leaf is a door row**: new install, the door's side, the strike, new wiring and its distance, and a door in set-up and project management | Norwood Labor Calculator, Door Type 3 (3 x RIM Surface Strike, 1 + 0.5 + 2 h door, 2 + 0.5 h wiring), 6 doors at B45 ($1,050) and B46 ($240) |
+| A reader door and an intercom joined by its Door field, labor | **Changed: one reader, type INTERCOM** (was two readers) | Norwood Door Type 1: Reader Status NEW 1.25 h, Reader Type INTERCOM 2 h, one door |
+| A door detail's conduit callout on a job whose plan notes say free air or no conduit | **Changed: "Cable, Free Air (No Conduit)"** | Norwood note 6 and scope Pathway Options ("free-air ... no conduit") |
+
+### Owner's calls (fixes 58)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| REX on a crash-bar pair: the bars' RX switches through EPT-2s, or one motion REX a door | Meadowbrook ES (hub job 167) and OCVTS Jackson (168): HES 9500 with the exit device's RX, no motion REX; Norwood: one 0E-RXD a door, no transfers ("mullion power transfer only if needed") | Both kept: A32 and A33 for the RX switch, A44 and A45 for the motion REX. A dropped crash-bar pair takes A44 or A45 |
+| One strike a pair or one a leaf | Meadowbrook: "an HES 9500" a door (A32, active leaf only); Norwood: two a mullion, both leaves released together | A44 and A45 buy two; A32 keeps one |
+| A CAT 6 run hour for a TD53 that is its own controller | Norwood counts it ("Cat6 Runs for Controllers: 2", the TD53 and the AC43); Beaufort's two intercom calculators count 0 for their TD53 doors | Kept: no run hour for a Verkada intercom (two calculators against one) |
+| The wiring distance band | Norwood calls every opening "Normal <100FT" on a 100 ft cable allowance; Plot's routes on the scaled plan run 128 and 105 ft (138 and 115 ft with slack) | Kept: the band follows the measured run |
+| A security relay on a TD53 strike pair | Berje, Hardyston, OLSS, Union Catholic and Beaufort buy one ACC-IOX-RELAY a Verkada intercom door; Norwood's calculator buys none | Kept: one a door (five jobs against one) |
+| Batteries for the lock supply | Norwood's calculator buys none for its AL600ULACMCB | Kept: Plot's standby batteries, as before |
+
+## Settled 2026-11-25 (KAL-612 fixes 59, blind test set 4 job 01: New Hanover door locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Verkada ACCX-HUB-PIM cable (M18) | **Changed: two cables, L7 (18/2 shielded RS-485, hub to hub) and E2 (18/2 12 VDC, panel to first hub only); each next hub's E2 runs a few feet from its own supply** | EDC New Hanover design p.1 and p.2 "CABLE STANDARD (PIM <-> AC12): DATA: 18/2 shielded RS-485 - linear bus. POWER: 18/2 unshielded 12V"; "WIRING RULES": "Do NOT daisy-chain power across PIMs ... each additional PIM needs its own external 12VDC PSU"; SOW Rev B 5.1. M4 (Schlage PIM on other panels) keeps L6 |
+| Supplies for hubs past the first | **Changed: one AL175ULX a room (hubs in one room still share, one per 1.75 A)** | New Hanover buys 3 supplies for 4 hubs in 4 spots; Norwood (hub job 113 gap 2) bought one for hubs together (rebuild-gaps-113.test.ts pins it) |
+| ACCX-HUB-PIM reach | **Fixed: 200 ft, as the PIM400-485 it is; ACCX-HUB-GWE 30 ft as the GWE** | Schlage data sheet 104447; M18 note 4 |
+| A lock across an outdoor gap | **Added: a lock whose Location or Description names a modular, portable, trailer or detached building counts only a gateway on its side; `gateway place` hangs one out there; a PIM whose closet reaches all its locks hangs in that closet** | Schlage PIM400-485 guide 24303034 p.5: 200 ft "through normal walls", same floor; REPTR400 / ANT400-REM for remote spots. EDC Murrayville added PIM-4 "for radio reach" to the modulars (SOW 5.2 "RF range validation"); PIM-2 "in the IDF next to the AC12" |
+| Pin a lock to a hub | **Added: `device set <lock> --hub GW-1-02`, written to its Panel, wins over the nearest hub; two buildings' same-named hubs take the one nearer the lock** | EDC Murrayville p.2 "PIM -> DOOR MAP"; SOW 4 names each lock's PIM |
+| A kept reader or wireless lock on the BOM | **Changed: its Blocks row prints Qty 0** (words unchanged) | Gap 4: "Qty 15" beside "(existing reader, kept)" read as a purchase |
+| Demolition List with no Description | **Changed: prints the old model (`--oldModel`)** | Gap 8: MicroNode and Aiphone rows printed blank |
+| An intercom that is its own controller on the riser | **Changed: its CAT 6 comes off the switch side, not off the ACP** | EDC New Hanover p.1: "IDF / PA Headend Rack -> Cable to Network Switch" |
+| Access training | **Changed: one half day a site on separate sites** | Both New Hanover calculators, C35 "Training Half Days (Required per Site)": one each |
+| New controllers replacing an old system | **Changed: the head end takes C23 "AC System Type: EXISTING" (0.25 h a door), the takeover row** | Both New Hanover calculators put EXISTING on C23 for a new AC12 replacing LenelS2 (1 h for 4 doors, 3 h for 12). The calculators have no removal row |
+
+### Owner's calls (fixes 59)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A desk station with Verkada intercoms when none is drawn | Bought: New Hanover (both schools), Hillsdale, St Leo's, OLSS, Hardyston, Lavallette, Davion, Precision Textiles, Church and Mercy Hall. Not bought: Somerset (3 doors + 1 intercom), Kent Place. bom-systems-licenses.test.ts pins a job that names no school, with an A9 and no desk station license | On a school job (the project or title block names a school): one iPad, stand and LIC-TX a site, none when a DS Block is placed. `schedule desk-stations <job> on` for any job, `off` for none |
+| Removing the old access system | EDC's calculators have no removal row; SOW 6.3 lists decommissioning as labor | Priced through the takeover row (C23 EXISTING), with a labor note; no separate line |
+| A PIM hung in its closet versus at a corridor | Murrayville PIM-2 sits in the IDF; Bradley Creek's PIM moved out of the Media Center to Corridor C/G for reach | In the closet only when every lock it serves is within its reach of the closet; else by its locks |
+
+## KAL-612 fixes 60 (blind test 4 job 03, Kuhl Corporation, Flemington: Verkada outdoor cameras, four buildings)
+
+| Rule | Change | Evidence |
+| --- | --- | --- |
+| Which closet a camera in a Building runs to | **Changed: its own Building's closet first**, never a nearer one in the next building over the backbone | Kuhl SOW 2.5: "Each camera is hardwired to a switch within the same building"; SOW 1: "a new local copper cable run to network equipment within the same building". The run sent three Plastics Building cameras to Building 8's and Main's closets |
+| Naming one of two Devices with one tag on one site Sheet | **Changed: the error names them by Building ("Building 8/C-1-01"), and that form works**; two in one Building and Sheet are named by id | Kuhl run, bug B: four areas on B01 each held C-1-01, the error offered "B01/C-1-01" four times, and that name was refused |
+| Models Verkada stopped selling | **Added: CB52-E (next CB53-E), CB62-E (next CB63-E), CB62-TE (next CB63-TE)**, said by `device add` and now `block find` | Verkada help center, end-of-sale notices "CB52" and "CB62" (announced May 7, 2026, final orders August 5, 2026), which name the CB53-E/TE and CB63-E/TE in their place. Verkada's end-of-sale list (read 2026-11-25) has no notice for the CD53, CH53 or CY53, so Plot says nothing of them: the 63 series is sold beside them |
+| A CB63-TE on a wall | **Added: Q18**, the CB63-TE with its ACC-MNT-SJBOX-1, as Q7 hangs the CB62-TE | Kuhl design PDF C-1-01: a CB63-TE on the Main Building aimed down the drive; SOW 2.1 "(1) CB63-1TBTE-HW" |
+| An indoor CAT 6 run past 295 ft | **Added: the warning offers extended-reach riser CAT 6 (A9, Paige GameChanger 258310333, CMR, 656 ft)** beside a nearer closet and a PoE extender | Kuhl install note "C-1-08 will receive GameChanger cable"; SOW 2.2 "one new GameChanger extended-distance run", free-air inside the building. Paige data sheet: 2.5 Gbps and 100 W PoE to 656 ft. Outdoor CAT 6 (A7) keeps A8 |
+| TRENDnet TPE-119GI | **Added to the gear catalog (POE95)**, so `gear set <job> <closet> <INJ> --model POE95` buys it | Kuhl SOW 2.1, 2.4: three TPE-119GI 95 W injectors beside the owner's switches. TPE-119GI data sheet |
+
+### Owner's calls (fixes 60)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The injector for an outdoor four-sensor camera | Verkada's power table (help center, "Camera power requirements"): the CH63-E and CH53-E draw 35 W with IR and 51 W in extended temperature, 802.3bt; 51 W is the Class 6 (Type 3) limit, which a 60 W injector gives. EDC Haven at Davidson (hub job 119 gap 3) buys Verkada's 60 W ACC-POE-60WHS-NA for its outdoor multisensors; EDC Kuhl buys TRENDnet's 95 W TPE-119GI, and one for a CY63-E (802.3at, 25.5 W) on the owner's switch as well, but none for the other CY63-E | Kept: sized from the camera's PoE class (Type 3 outdoor: ACC-POE-60WHS-NA; otherwise ACC-POE-90W-NA). `gear set ... --model POE95` buys the TRENDnet |
+| A switch and patch panel for four drops or fewer in a small building | EDC Kuhl hangs the JL681A next to the router and uplinks it with a 5 ft patch cord (SOW 2.2), no rack or panel; EDC Lebanon Library's calculator buys only the switch (hub job 155 gap 1). Plot's small fill (a VPM-4 with the switch and a 24-port panel) is pinned by test/rebuild-gaps-152.test.ts | Kept: the VPM-4 small fill. `closet wall <job> <closet> --rack none` hangs the switch on the wall with no rack. Both EDC jobs point to no rack and no panel: the owner should say whether to change the default and that test |
+| `closet land-all` when nothing waits for a port | The Kuhl run read ok: false, "No closet has data cables waiting for a switch port.", on a job with every cable on an owner's switch, and asked for ok: true with a note. test/fixes-30-paging-bugs.test.ts and test/fixes-34-paging.test.ts (an owner's closet whose switch is by others) pin that error | Kept: the error. Changing it changes those two tests' expectations |
+
+## Settled 2026-11-25 (KAL-612 fixes 61, blind test set 4 job 04: Brigantine paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Zones with one number in two buildings | **Changed: two buildings that each hold a PA or AMP keep their zones apart; a speaker joins its own building's zone of that number, or the one building whose amplifiers list it** | Brigantine bug 1: Zone 4 of the middle and the elementary school made one row, and closet amps put both on one closet. EDC's design gives each school its own amplifiers and zones (nyquist_Brigantine_MS+ES.pdf pp1-2) |
+| Closets with one name on two sites in closet amps | **Changed: "MDF, Bethany Campus" and "MDF, Orange Campus" are two closets; the lines name a repeated tag with its building** | Amity, rechecked: closet amps sized both schools' MDFs as one and printed `device set Amity AMP-1-02` twice |
+| A zone an amplifier lists with no speakers drawn | **Changed: the Zone column keeps its number; on a job that keeps existing paging, or for a zone named for the existing speakers, closet amps keeps it on its amplifier at 0 W, takes no new zone onto that amplifier and keeps its model** | Brigantine bug 5 (it keeps its exterior horns); Amity's "existing speakers" zones. Plot can't count watts on existing wiring, so it can't know what is left on that amplifier. On an all-new job a bare listing is a zone still to draw or left over, as kal612-fixes-52 pins |
+| ATS signboards and their integrator | **Changed: the first ATS in a building takes X8 (integrator and sign); each one added after takes X15 (the sign alone, 120 VAC cord); job check names a second X8** | American Time PS03188: one EverAlert Integrator drives every display over Wi-Fi; Brigantine bug 2: 13 signs on X8 bought 13 integrators and 2,920 ft of 18/2 |
+| Two Nyquist controllers in two buildings of one site | **Added: a hint, never a fault** | EDC's Brigantine design: one controller and I/O box in the elementary school, only 2 amplifiers and a pre-amp in the middle school (pp1-2); Hawthorne's YMC and Pavilion share one controller (set 3 job 04). Schools on their own sites each keep one (Amity; Linwood gap 112; New Hanover gap 107), so the hint asks only about one site |
+| Digital wireless clock and network repeater | **Added: Z9 (Sapling SBL-31S-404-1R, 120 VAC feed behind it) and Z10 (Sapling SMA 1000 Network Repeater, CAT6 and a 120 VAC cord); a new DW takes Z9, a new RPT whose Model says network or that runs a CAT6 takes Z10** | Sapling SBL 3000 spec V4.9 (14.13 x 7.56 x 4.38 in, 45 mA at 115 VAC); Sapling Network Repeater spec V3.1 (85-264 VAC, RJ45 LAN, 11 x 8 x 1.7 in); SMA 1000 Network Repeater manual V5.1 (wall mount, indoors) |
+| A TDR between two LENS heads | **Changed: owed only when the job adds or changes one of them; two existing heads are the owner's systems as they stand** | Brigantine bug 4; lens-design.md item 6 (the TDR is for controllers EDC links) |
+| A wire guard in a room off the gym | **Changed: "Gym Office", "Gym Storage" and the like owe none; the gym and the locker room still do** | Brigantine bug 5; clock-design.md (guards for the rooms that see ball play) |
+
+### Owner's calls (fixes 61)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Labor for an ATS sign, its integrator, a wireless clock and a clock repeater | The LENS tool's signboard row (LENSSIGN2) carries no install; there is no EDC clock calculator; the tool's per-item wall install (LENSINSTALL1) and assembly install (LENSINSTALL4) are its nearest rows | $250 a sign, clock or repeater; $100 an integrator (labor-rates.md) |
+| One integrator per building or per site | Brigantine has an existing LENS head in each building, so two systems; a campus on one LENS head would share one integrator | One per building, as LENS systems are counted (lens-roles.ts) |
+| The network repeater's part number | Sapling's spec sheet gives no plain ordering code | The key names "SMA 1000 Network Repeater" with no part number |
+| Where X8's network and alert runs are measured | They still measure to the first sign's spot, not to the integrator beside the LENS cabinet | Left as it was |
+
+## Settled 2026-11-25 (KAL-612 fixes 62, blind test set 4 job 02 round 2: Norwood modular building)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A security relay on A45 (TD53 as its pair's own controller, relay 1 on the supply's trigger) | **Changed: none bought or drawn** (TypicalSpec `noSecurityRelay`). A9 and the other intercom doors keep one a door | A45's only source is Norwood, whose design (REV A notes 1 and 5) and calculator buy no ACC-IOX-RELAY. The five jobs that buy one (Berje, Hardyston, OLSS, Union Catholic, Beaufort) are single-strike A9/A39 doors, so fixes 58's "five against one" did not apply to A45 |
+| A45's cable | **Changed: A1 plus one composite L home to the lock supply** (L1: relay 1 on IN and GND, REX power from AUX; L4: the strikes), L2 and L3 at the intercom. Was E1, E2 and L4 as three cables | Norwood scope, Assumptions: "100 feet of composite door cable per opening (300 feet total), 100 feet of Cat6 to the intercom"; calculator: 300 ft composite, 125 ft Cat6 |
+| The riser for an intercom that is its own controller, in a closet with an ACP, whose other runs land on the lock supply | **Changed: drawn off the network side (A1 to the patch panel), its supply runs forking to "Lock Power Supply"** as a 24 VDC horn's do. A closet whose supply is its only head end draws the supply box as before | Norwood gaps.md bug 4 (C01 drew A1, E1, E2, L4 leaving ACP-1-01); New Hanover's fix (59) only covered an intercom whose runs are all data |
+| A Model that names another intercom than the Typical draws | **Added: `device set` hint and a job check fault** | Norwood bug 2: TD52 printed over A45's TD53 parts, mounts and notes |
+| A reader and an intercom on one door, each Typical buying the lock | **Added: a job check fault** | Norwood bug 3: four strikes, two REX and two supply outputs for one pair; A45's note says the TD53 is the door's controller |
+| Door side for labor | **Changed: a door whose words say "entrance" is exterior**, unless they also say inner, interior or inside | Norwood calculator B6, D6, F6: EXTERIOR for Front, Left and Right Entrance. Lopatcong MS CR-1-04 ("Main Entrance Vestibule, Inner Door") stays interior |
+| Intercom master station rows (M28, M29) for a desk station with no cable, answering an intercom that is its own controller | **Changed: none** | Norwood and Beaufort (WHS, CMS) calculators buy ACCX-TBL-3 with no M28 or M29; OWNCS's wired IX-MV7-W keeps both (fixes-37 test) |
+| A CAT 6 run hour for a TD53 that is its own controller | **Changed: counted when the job also has a new controller with its CAT 6 run** | Norwood B34 "Cat6 Runs for Controllers: 2" (AC43 and TD53). Beaufort's calculators, with no new controller, leave C34 empty, so both hold |
+
+### Owner's calls (fixes 62)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The CAT 6 run hour for an own-controller intercom | Norwood counts it; Beaufort's intercom-only jobs count none (but have no new controller at all) | Counted only beside a new controller's run |
+| "Entrance" as exterior | Norwood's three entrances are EXTERIOR; an indoor "gym entrance" would read exterior too | Exterior unless the words say inner, interior or inside |
+| The wiring distance band (gaps 3c) | Norwood calls all three openings "Normal <100FT"; Plot measures 112 to 138 ft | Left as fixes 58 kept it: the band follows the measured run |
+
+## Settled 2026-11-25 (KAL-612 fixes 63, blind test set 4 job 01: New Hanover door locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Where `gateway place` hangs a hub | **Changed: at the door nearest the group's other doors, as before, unless that door leaves a lock past three quarters of the reach; then on the straight run between two of the group's doors, at the spot whose farthest lock is nearest** | New Hanover design PDF p.1 and SOW Rev B: Bradley Creek PIM-1 moved to Corridor C/G, between AC-AD-1/2 and AC-AD-3, "better RF for AD-1/2/3"; Plot's door spot left AC-AD-3 187 ft away, the central spot 100 ft. East Rockaway (blind test 3 job 02) still hangs each group by its doors or in its closet; two of its dry-run spots move onto the run between their doors (178 and 151 ft down to 89 ft) |
+| `device range` gaps | **Changed: `gaps` lists the gaps that name the Device; `sheetGaps` the rest of its Sheet's** | Round 2 bug: GW-1-02 listed GW-1-01's five lines as its own |
+| To of a cable on a supply set at the door | **Changed: "Lock Power Supply at IC-1-01", as its Termination Location says** | Round 2 bug: it read "Lock Power Supply, ACP-1-01" |
+| Controllers needed for the gateways | **Changed: counted for each site when the sites are separate** | Round 2: two schools, one AC each, read "5 gateways need at least 2 controllers" |
+| The IDF hub's short link in labor | **Kept: it counts as a shielded run** | Murrayville calculator, Labor Calculator: "How many Shielded Runs for GWE or Sub Boards: 4" for 4 PIMs (8 h), Bradley Creek 1 for 1. The SOW's "no counted cable run" (4.2) is cable bought: the calculator buys 3 runs of 18/2 shielded and 3 of 18/2 unshielded. The tester's 4 runs was the cable count, not the labor count |
+| A new AC42 that runs only wireless lock hubs | **Added: a hint, never a fault, in `panel list`, `panel show` and `job check`** | EDC puts an AC12 on a panel of hubs alone: New Hanover (one AC12 a school, 1 and 4 hubs), Hillsdale (8 AC12s for PIM400s, AC62 and AC43s for wired doors), Norwood (AC12s for hubs, AC42s for wired doors), Woodland Park Library, Somers Point. South River HS runs AH30 hubs on existing AC42s: existing panels get no hint |
+
+### Owner's calls (fixes 63)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How far out a lock may sit before the hub moves off the door | Schlage gives 200 ft as a typical reach that walls cut (104447); EDC moved Bradley Creek's PIM when its far lock sat near that edge; no EDC page gives a number | Three quarters of the maker's reach (150 ft of 200) |
+| Plot's own pick for a blank-model Verkada panel of 2 to 4 hubs | Plot still picks an AC42 (ruling 2026-10-03, made by Claude); EDC's jobs above use an AC12 | Left as it was; the new hint names the AC12 for a typed or picked AC42 |
+
+## Settled 2026-11-25 (KAL-612 fixes 64, blind test set 4 job 03 round 2: Kuhl cameras)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Which closet `closet land-all` lands a camera on | **Changed: the same pick as `device list` (the plan area's Building first); `homeClosetOf` passes the whole Device** | Kuhl round 2 bug A: three Plastics Building cameras landed on Building 8's and the Main Building's switches over the backbone. SOW 2.5: "Each camera is hardwired to a switch within the same building" |
+| A cable sent to the owner's switch by `device set --closet`, or landed by an edit | **Changed: no port number, "port by owner IT", as Land all lands there** | Kuhl round 2 bug D; fixes 29 (blind test 2 job 05 bug B1): the owner's IT gives each port |
+| Which Typical `block find`'s hint makes a Block on | **Changed: the wall detail first, then any not on a pole or cellular, else the first listed** | Kuhl round 2 bug E: the CB63-TE hint named Q3 (pole). The CB62-TE Block takes Q7 (wall); EDC's Kuhl page hangs the CB63-TE on the Main Building's wall |
+| A camera count far past the scope | **Not added: Plot holds no scope count.** The task text never reaches the job (the job keeps a name, systems and title fields), so there is nothing to check a count against | Kuhl task-full.md gives 8 to 11 for scoring only; the task the designer saw gives no count |
+| An owner's switch out of open ports | **Added: `gear set <closet> <switch> --open-ports N`; job check fails past N and notes when the cables fill all N** | Kuhl walk note: Building 8's switch has 9 open ports; the round 2 design put 9 cameras there with no word from Plot. EDC's SOW puts 5 there |
+
+## Settled 2026-11-25 (KAL-612 fixes 65, blind test set 4 job 04 round 2: Brigantine paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A building paged from another building's head end | **Added: one NQ-P0100 pre-amp with its amplifiers, in its first amplifier closet (Head End group), with a CAT 6 run; the campus controller hint says so** | EDC's Brigantine design: "2 amps and 1 pre-amp" in the middle school, the controller and I/O box in the elementary school (nyquist_Brigantine_MS+ES.pdf p.1). Following the hint took the middle school's pre-amp away with its head end (round 2 row 4) |
+| Equipment tied to a deleted Device | **Changed: it goes with the Device, and the cables landed on it wait to land again** | Brigantine round 2 bug 1: the head end's own switch stayed with two amplifiers landed on it, and job check failed "PA-1-01 is tied to a Block that is gone" |
+| The EverAlert integrator drawn beside LENS | **Changed: an ATS on X8 within 15 ft of its system's LENS head end, with other signs in the system, buys no display and no sign labor** | X8's own note 1 (American Time: the 18/2 to Input 1 at 15 ft or less, so the integrator hangs beside the LENS cabinet); American Time PS03188 sells the integrator and each display apart. Brigantine round 2 bug 3: 15 displays for 13 signs |
+| Rooms an existing speaker covers | **Changed: an existing speaker covers its room in the rooms hint, and a building whose amplifiers keep zones on the existing wiring has its rooms covered unless new indoor speakers are drawn there** | Brigantine round 2: the school keeps its indoor speakers on Zones 1 to 3, drawn nowhere, and the hint asked for speakers in every stair, toilet and office; EDC's answer adds none |
+| A building's page-all | **Changed: `--zones all` takes the zones an amplifier lists with no speaker drawn; `--building` keeps the group to that building's zones and speakers** | Brigantine round 2 bug 2: the group kept only "4 Exterior" and counted both buildings' horns (16) |
+| A library Typical a `device add` batch copied in and no Device kept | **Changed: it goes again, and its Block points at the library entry, as a new job's Blocks start** | Brigantine round 2 bug 4: a network repeater copied in Z6, its Block's default, then took Z10; Z6 stayed unprinted, so the set printed Z1, Z2, Z3 and Z5. On the set 1 Amity replay an unused Z1 (master clocks set to no Typical) goes too; nothing printed changes |
+
+### Owner's calls (fixes 65)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A pre-amp in every amplifier building that has no controller | Brigantine buys one in the middle school (p.1). Hawthorne (set 3 job 04) adds amplifiers to the owner's own Nyquist system in two buildings and buys one NQ-P0100, for the Bluetooth music, not one per building (proposal p.3) | Only on a job that buys a new head end (V17) in another building; an add-on to the owner's system buys none, so Hawthorne does not change |
+| How near is "beside the LENS cabinet" | X8's note 1 gives 15 ft for the 18/2; a corridor sign right outside the LENS room could fall inside 15 ft | 15 ft on the plan's scale, and only when the system has other signs |
+| The rooms hint's words name EDC ("EDC puts one in each stair ...") | The suite rule says app words never name a customer; test/kal612-fixes-41-paging.test.ts pins the words | Left as it was: changing it changes that test's expectation |
+
+## Settled 2026-11-25 (KAL-612 fixes 68, blind test set 4 job 01 round 3: New Hanover door locks, with job 02 Norwood held level)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A CAT 6 run hour (C34) for a controller that runs only wireless lock hubs | **Changed: none.** A controller with a wired door keeps its run, and a TD53 that is its own controller still counts its run only beside a counted one (fixes 62) | New Hanover's two calculators leave C34 empty for the AC12 of hubs at each school (Bradley Creek 071626, Murrayville 081226), though the SOW has EDC give the AC12 a network drop. East Rockaway's V2 (blind test 3 job 02) leaves it empty for five AC12s of 15 GWEs. Norwood counts 2 for its wired AC43 and its TD53; OneKey's V1.4 counts 2 for its AC42s; Beaufort's intercom-only tools count none. One rule fits all five: the hour belongs to a controller of wired doors. New Hanover labor goes from $21,527.50 to $19,772.50 against EDC's $19,895; Norwood stays $15,002.50; Lopatcong MS replays with no change |
+| Door side (C6) for a wireless lock door | **Changed: always INTERIOR**, whatever its words say | New Hanover Door Type 2 (both calculators, D6): every reused AD400 is INTERIOR, the SOW's five Murrayville "exterior" doors among them. East Rockaway (46) and OneKey (column C) price their wireless locks INTERIOR too. No calculator puts a wireless lock on EXTERIOR. Fixes 62's "entrance is exterior" stays for wired doors (Norwood) |
+| `panel list` and `panel show`'s AC12 hint on a job where two buildings share the panel's tag | **Changed: the command names the building** ("Bradley Creek ES/ACP-1-01"), as `job check`'s hint did | Round 3 gaps: the bare tag was refused by `device set` |
+| Cable Schedule Pathway for a hub on an AC12 in a closet, with a home run drawn to that closet | **Changed: the drawn route** ("Home run to IDF", 192 ft) in place of "Estimate: to the controller at the door" (200 ft) | Round 3 gaps: the Door Schedule already read the drawn run. An AC12 at its door, and a hub with no route drawn, keep the estimate |
+| A bare tag in `pathway add` / `pathway edit --devices` that two buildings share | **Changed: the one on the route's Sheet**, when only one is there; otherwise still refused | Round 3 gaps (still there from round 1): `--sheet B01` already named the building |
+| Where the Demolition List takes off a replaced unit whose new Device goes elsewhere | **Added: `device status <job> GW-1-01 replace --from "Rm 35"`**: Location reads Rm 35 and Work says to remove the unit there. Replacing a hub without `--from` gives a hint | New Hanover design PDF p.1 and SOW 5.2: Bradley Creek's new PIM-1 is "intentionally relocated from the existing Media Center PIM toward Corridor G", so the old PIM comes off in another room. A camera or reader swap keeps "at this spot", as before |
+
+### Owner's calls (fixes 68)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The TD53's security relay, 12 V relay supply and AL175ULX at the door, against one AL600ULACM a school | New Hanover's calculators buy one AL600ULACM a school and no relay; the SOW lists ACC-IOX-RELAY "as needed" and the design page "if strike load exceeds TD53 relay". Beaufort's first issue (and Berje, Hardyston, OLSS, Union Catholic) buy the relay on single-strike TD53 doors; Beaufort Rev B drops it. Verkada's relay guide puts the relay on the secure side for an outside door | Left as it is (A9 buys the relay; A45 does not, fixes 62). No points ride on it. Say if a TD53 on a reused strike should drop the relay |
+| A wireless lock at an outside door that is new, not reused | No calculator has one: every wireless lock column seen is INTERIOR | INTERIOR, as the reused ones |
+
+## Settled 2026-11-25 (KAL-612 fixes 70, blind test set 5 job 02: South River ES wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The hub `gateway place` and the guide pick on Verkada panels | **Changed: Verkada's own hub**, M18 (ACCX-HUB-PIM) for AD-400 locks and M17 (ACCX-HUB-GWE) for LE and NDE, over a Schlage hub Typical no gateway uses yet | South River ES calculator (24 ACCX-HUB-GWE, 2 ACCX-HUB-PIM); Norwood (hub job 113), Somers Point (148), Montgomery (81) |
+| Hubs in a closet | **Changed: one PIM a closet**, with its locks inside its reach; the rest by their locks | South River ES design p.1, p.2: each hub in the corridor ceiling by 2 to 4 locks. Murrayville PIM-2 in the IDF stays (New Hanover p.1), so the closet keeps the full reach |
+| How locks group | **Changed: of the seeds with the biggest group, the outermost first**, and a spot between doors kept inside the floor's outline | Round 1 grouped rooms 209 and 211 and hung their hub over the roof |
+| A lock's hub after `gateway place` | **Changed: its own group's hub**, written to its Panel field | Round 1: all 23 lower level locks paired with GW-1-01 |
+| Labor for a hub on a Block of its own category | **Changed: priced as a hub** (C30 2.5 h install and wiring, C33 one shielded run) | South River ES calculator: 26 hubs, 65 h and 52 h |
+| C3 and C5 locks | **Changed: bought** (LEBMB, NDEB), no longer by others | South River ES (65 LEBMB), Somers Point (124 LEBMB), Avon (LEBMS), Norwood and Montgomery (NDEB), Manchester (NDEBBD) |
+| Wireless lock extras | **Added: 8643T fobs, 100 a site; a Pro-Lock jig a lock line a site (LE mortise, AD-400 exit trim); 2 clamps a site** | South River ES: 300 fobs, LEBMB and AD400993R jigs, 2 clamps; Somers Point: 200 fobs, 2 jigs, 4 clamps for two schools |
+| Power for ENGAGE hubs past the first | **Changed: one AL600ULACMCB and one 12 V 6 Ah battery a closet** for M17 hubs out on the plan; other Verkada hubs keep an AL175ULX where they hang; H01 lists every hub on its supply | South River ES (4 for 4 closets), East Rockaway (4, none where the AC12 powers its one hub), Avon (1) |
+| A route drawn closet first | **Added: `pathway add` warns** of the long runs it makes, with the far-end-first fix | Round 1: an AC12 in the MDF read 394 ft of CAT 6 with no word until job check |
+
+### Owner's calls (fixes 70)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Verkada's hub or Schlage's on a Verkada job | Avon (hub job 05) kept Schlage's own GWE and PIM400-485 on its existing Verkada system | Verkada's hub; type `--typical M4` or M10 on the hubs to keep Schlage's |
+| AL600 or AL175 for an ENGAGE hub closet | Norwood (hub job 113) bought an AL175UL a hub closet; three jobs bought AL600 | AL600ULACMCB a closet; a hub not on a plan keeps the AL175ULX rule |
+| One or two 12 V 6 Ah batteries an AL600 | East Rockaway two each, South River ES one each | One |
+| Fobs and jigs | East Rockaway (46 LEB locks) bought neither; the fob count is the owner's (300 and 200 seen) | Bought: 100 fobs a site, one jig a line a site |
+| PIM hubs (M18) in the corridors past the first | New Hanover: one supply each where it hangs; South River ES fed its two PIMs from the closet AL600 | One AL175ULX each where it hangs, as before |
+
+## Settled 2026-11-25 (KAL-612 fixes 69, blind test set 5 job 03: Linde Keasbey fiber backbone)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Labor for a new fiber backbone (Plot Nightly) | **Added: calculator `cabling`, EDC's Fiber Optic Calculator C11: 4 h set-up, 1 h per 5 runs, feet bought x (1 + run factors) x 0.008, connectors / 6, enclosures 0.5 h in a rack or 1 h on a wall, strands / 3 per run for the test, rounded up to whole hours** | Linde 7/31/25 and Trenton McKnight 6/11/26 calculators, rows 8 to 11 and 94 to 102. Run factors: Occupied Warehouse 0.5, length past 200 ft 0.3, armored 0.2 (row 8) |
+| Fiber run length | **Changed: the drawn route between the two closets when there is one (ends within 5 ft or 1/4 in of each spot), else a typed length, else the estimate; fiber adds 30 ft (a 5 ft drop and a 10 ft service loop at each end) in place of copper's 10 ft** | Calculator row 26 "includes up and down"; BICSI TDMM 3 m slack in the TR; LSU spec 27 13 00 3.1 A.2 "10-foot-long service loop" |
+| Fiber bought | **Added: the run over 0.85, in 50 ft steps ("order 350 ft, cut length")** | Calculator row 26 = ROUND(0.85 x bought / runs); Linde 350 ft for a 298 ft run, Trenton 350 ft for two 149 ft runs |
+| Fiber end parts | **Changed: Leviton FASTCAM connectors on every strand at both ends; a 6-fiber SC HDX plate up to 6 strands, 12-fiber LC plates past that; one duplex 3 m cord to the switch at each end; a "Fiber Test" line per cable** | Linde calc rows 77 and 80 ("6 position SC connector panel", SC connectors), D45:D47 cords, row 43 certified; Leviton specs 49991 and 5FUHD |
+| Rack sizes | **Added: `--rack 10` (Middle Atlantic EWR-10-17SD, 24.5 x 23.4 x 17.3 in, 10 RU); `gear set ... RACK --model <part>` picks a catalog rack; `--stand floor`** | Linde legend "RACK MA-EWR-10-17SD 2"; Middle Atlantic EWR data sheet (8, 10, 12, 16U only) |
+| Riser contents of a fiber-only closet | **Changed: "FE (N1)" in place of Plot's "PP (C6)" and Patch Cords** | Linde C01 drew a CAT 6 panel in two closets with no copper |
+| Rack page for a closet whose wall stays | **Changed: a rack he picked, EDC's, prints its elevation; with nothing else to list, no existing-conditions column** | Linde gap 5: `--wall existing` printed no rack, `--wall new` drew plywood, a trough and an outlet the job lacks |
+| J-hook route weight | **Changed: a conduit's weight (0.035 in) in long dashes** | Linde B01 printed the route under half a point on 11x17; EDC's layout draws it bold |
+| Legend with no Devices | **Added: a Pathways key for each route kind the plans draw (home runs left out)** | Linde A02 listed nothing; EDC's legend keys the route |
+| Fiber jacket inside one building | **Added: an Issue warning when it is not plenum, naming CommScope P-006-DZ-5L-FSUAQ for 6-strand OM3** | Linde calc D17:D19 armored plenum multimode |
+
+### Owner's calls (fixes 69)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Fiber labor rate | Trenton's calculator prices $175 an hour; Linde's (2025) $150 | $175, the newer sheet |
+| Buy step | Both calculators land on 350 ft; neither states a step. A reel or a cut to the 50 ft is the plain reading | 50 ft |
+| Drop at each end | The calculator says only "includes up and down"; Plot's 10 ft ceiling to a rack on the plywood is about 5 ft | 5 ft |
+| SC or LC for 6 strands | Linde's calculator prices SC panels and connectors; the scope and the blind test inputs say LC; Leviton makes no 6-fiber LC HDX plate | SC up to 6 strands, LC past that |
+| Patch cords | Linde buys 2 (one each end); Trenton's sheet lists 6 | One duplex cord at each end |
+| Strands terminated | Linde terminated 4 of 6 (D28); nothing in the inputs says to leave 2 dark | Every strand |
+| Rack labor on a fiber job | Linde's fiber calc has no rack line; Trenton's copper calc gives 2 h a rack ("rack and plywood") | 2 h for each new EDC rack in a closet the fiber ends in |
+| `--rack 6` | Middle Atlantic makes no 6U EWR; existing tests (wall-fields.test.ts "takes his 6U", rebuild-gaps-152 152-1) pin 6 to the 8U EWR-8-17SD | 6 stays the 8U; its reply names the Echogear EGAV-PRE6U600D as the true 6U by `gear set --model` |
+| A wall rack on the floor | Linde's notes set IDF 2's rack on the floor; Middle Atlantic's EWR sheet says nothing on floor use | Allowed by hand (`--stand floor`), never by Plot |
+
+## Settled 2026-11-25 (KAL-612 fixes 71, blind test set 5 job 01: Red Bank Marine Park cameras)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Power class at the switch, surge protector and injector | **Changed: `job check` fails when a box in a camera's path gives less than its camera needs, naming the 802.3bt part and the `gear set` command** | CH63-E pole detail (R17): switch and surge protector must carry 802.3bt. Altronix DS_NetWaySP8WP and DS_NetWaySP8X2: 802.3af/at, 30 W a port. DS_NetWay5BTQ: four 90 W 802.3bt ports. DS_NetWaySP8BTWPX: four 90 W, four 30 W |
+| The outdoor enclosure's parts | **Changed: an Altronix WP3 NEMA 4 box, with the NetWaySP8WP (PoE+), or the NetWay5BTQ board when a camera there needs 802.3bt; no TBD part** | EDC's Carteret calculator (set 3 job 01): ALT-WP3, ALT-NETWAY5BTQ x3 for the CH63-E poles, ALT-POE360. EDC buys NETWAYSP8WP on Englewood Parks 13, Hopatcong 63, Senior 64, Modick 66 (clickup-rebuilds) |
+| `gear set` words on a catalog box with no `--model` | **Changed: it keeps the box's part and takes the words; a box with no part asks for `--model` with them** | Red Bank commands.log line 51 failed with no way to name the switch |
+| Camera pole | **Changed: a `cameraPole` symbol, a Legend row, and a Camera Poles BOM group with the pole and its anchor basket; `block find pole` gives the command** | StrongPoles 25 ft SteadyMax spec sheet (SP-SM25XH: 6063-T6, 8 in to 6 in round tapered, rated for three cameras); SteadyMax 20/25/30 Anchor Basket Assembly (four 1 in galvanized bolts) |
+| Camera coverage | **New: `camera coverage` gives each camera's floor at Observe (62 px/m, IEC 62676-4) through its maker's lens, and with `--area` the share seen and the least count of each model; a hint only** | Red Bank gap 2; paging coverage --area for horns |
+| AutoCAD SHX words and the graphic scale bar | **Changed: `plan text` and `sheet plan` read the "AutoCAD SHX Text" notes AutoCAD keeps beside words drawn as lines, and a graphic scale bar's numbers** | Red Bank bid set p.8: 568 SHX notes, "GRAPHIC SCALE" over 0, 20, 40, 80, and "1 inch = ft." with the 40 in its own box |
+
+### Owner's calls (fixes 71)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Does DITEK's DTK-MRJPOE carry 802.3bt | DITEK's older DTK-MRJPOE sheet names 802.3af/at only. DITEK's listing and the 2024 DTK-MRJPOES and DTK-MRJPOEX sheets name 802.3bt Type 3 and 4, up to 144 W, and EDC's Carteret calculator buys DTK-MRJPOE for each CH63-E | Passes as 802.3bt (144 W). Swap to DTK-MRJPOES if the owner wants the newer sheet's part |
+| The NetWaySP8WP has its own NEMA 4/4X box and 120 W supply | DS_NetWaySP8WP: a complete outdoor unit. Plot still draws it inside the WP3 with POE360 supplies, as the enclosure layout always has | Kept the WP3 and POE360s, so the fixes 45 expectations hold |
+| A camera pole Block in every new job | test/device.test.ts pins the default Block list; the GC hand-hole took the same road | No stock Block: `block find pole` gives the one `block add` command |
+| The anchor basket's part number | StrongPoles' spec sheet names the SteadyMax 20/25/30 Anchor Basket Assembly with no part number | Prints "SP-SM25XH anchor basket" |
+| A pole and its camera on one spot | The sameSpot check fails a pole placed on its camera's own spot | The hint says to place the pole just beside its camera |
+
+## Settled 2026-11-25 (KAL-612 fixes 72, blind test set 5 job 04: Avon ES reader doors)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A Verkada reader door whose exit device has no electric hardware, or that keeps its electric hardware | **Changed: dropped with no `--typical`, it takes library A8 (no REX) in place of A6, on the composite L (L2 spare).** A typed Typical stays, and `device add` and `job check` offer A8 as a hint (`doorHardware`) | Avon ES design REV A 2-20-2025 and calculator: no REX on any of five doors (Doors 3, 5 exit devices; 1, 2, 4 reuse their hardware), "Run new comp cable to the door" on each, 2 x 500 ft composite. Washington Twp Library (hub job 46): inside doors keep their lock, no REX. Meadowbrook ES (167): rim exit pairs with no motion REX |
+| An exit device with no electric hardware, strike by others | **Added: a hint** naming `--lockModel "HES 9600-630"` (surface rim strike for the bar's latch), never a silent buy | Avon Doors 3 and 5: "New HES 9600 RIM Strike for Exit Device 3/4 Latch"; calculator 2 x HES 9600-630 |
+| Hardware words that say the door keeps its electric hardware | **Added: a hint** naming `--kept lock` | Avon Doors 1, 2, 4: "Reuse the electronic hardware currently installed" |
+| Hardware words that say electric latch retraction (QEL) on a strike Typical | **Added: a hint** naming A28 | Ringwood Ryerson (hub job 96): A6 retyped for a QEL bar |
+| A reader's Wall type | **Changed: `--wallType Mullion` buys no ACC-AD-BP, as mullion words did; Brick (block, CMU, concrete, stone) keeps it, and the Access schedule's Notes say "Reader brick mounted, on its backplate."** | Avon Door 1 "New Brick mounted AD34 Reader", Doors 3 to 5 "New mullion mounted AD34 Reader". Backplate rule as KAL-699 (Mt Holly 46 of 46; Morehead City none on mullions) |
+| The ACP's Blocks row beside its boards under Head End | **Changed: "ACP (one panel, 2 boards), see Head End ..." when a panel holds more than one board** | Avon calculator lists one line, AC42-HW Qty 2; Plot's "AC43, 1" beside "AC43, 2" read as three controllers |
+| A scale measured from two points | **Changed: within 2% of a standard scale, on a plan with nothing on it yet, it rounds to it (reply `roundedFrom`; `--snap off` keeps it). Past 2% the reply's note says the scale is measured and names the nearest standard one** | Avon's scans have no scale bar; title blocks printed 1" = 22'-2 5/8" and 1" = 21'-7 3/4". Two points picked on a scan miss by about 1% |
+| `plot labor --help` | **Fixed: a group word with --help prints that group's usage** | Avon gaps.md, Plot bugs |
+
+### Owner's calls (fixes 72)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Backplates on Avon | EDC's notes say Door 1 brick and Doors 3 to 5 mullion (Door 2 says neither), which by KAL-699's rule buys 2; the calculator buys 3 | The rule stays: one with each AD34 not on a mullion |
+| Library A8 typed by hand runs three cables (L1, L3, L4); A8 picked from the hardware words runs the composite L | Avon runs composite to every no-REX door; A8's own note says "No REX, so no composite" | A typed A8 is unchanged; the hint to A8 adds `--cable L` |
+| REX on a kept-hardware door | Avon and Washington Twp leave it off; Pinelands (161) keeps the old REX on a takeover door | No new REX where the words or `--kept` say the lock stays; a reader swap keeps everything, as before |
+
+## Settled 2026-11-25 (KAL-612 fixes 66, blind test set 4 round 3: Brigantine ports, Kuhl ports)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| The NQ-P0100 pre-amp takes its own switch port | The lowest port no cable holds on its amplifiers' switch (from Port 7 on a head end's own switch), worked out each time; listed on the Patching Schedule; `job check` fails on a shared port | Bogen NQ-P0100 spec sheet: one RJ45 network port, so one switch port. Brigantine round 3 printed PRE-01 on AMP-1-01's port 2 |
+| A Device whose cable is `--` holds no switch port | Land all frees it; panels and existing Devices keep theirs | A port with no cable patches nothing. Brigantine round 3: the Wi-Fi sign (X15) kept SW-IDF 1 port 1 |
+| The rack in an existing closet on the owner's network | "Existing Rack (by others)", and the owner's switch, PDU and UPS with no model, whatever the drop count | The same rule Plot already gave a closet of four drops or fewer and the owner's existing rack (fixes 29, Great Meadows hub job 163, Amity). Brigantine round 3: the MS closet's six drops printed an EWR-12-17SD nobody gave |
+| The site walk's open ports | Printed with the switch in the closet's key | Kuhl EDC page: "9 open ports" called out on the switch photo |
+| `device set --closet` across buildings | A hint naming the Device's own building's closet; the move stands | Kuhl SOW 2.5: each camera wires to a switch in its own building. A deliberate cross-building run is allowed (a backbone) |
+
+### Owner's calls (fixes 66)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| EDC's patch panel and cable manager in the owner's existing rack with five or more drops | Watchung Hills and St Leos (existing rack: EDC buys none); Brigantine's MS closet still buys PP-1 and HCM-1 for six drops | Unchanged: only the rack's name and the owner's gear words follow the existing-closet rule; the panel stays EDC's until a job shows which |
+| Item 3, MS Zone 3's blank To | The PDF prints "Zone 3 Gym Auditorium and Multi-Purpose Speakers" wrapped on two lines; `pdftotext -layout` puts the two lines above and below the row | Not a bug; a test pins the cell |
+
+- Hub closet supply (merge of fixes 70, Nov 25): the closet AL600ULACMCB serves two or more ENGAGE hubs past the first in one closet; a lone extra hub keeps the AL175ULX beside it, as bughunt-8 (hub job 115 gap 4) pins. South River and East Rockaway each have several hubs a closet, so both still take the closet supply. Avon (hub job 05: 1 AL600) is the owner's call.
+
+## Settled 2026-11-25 (KAL-612 fixes 74, blind test set 5 job 01 round 2: Red Bank Marine Park cameras)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Level `camera coverage` measures an area at | **Changed: `--level detect\|observe\|recognize\|identify` (IEC 62676-4, 25/62/125/250 px/m, the DORI levels makers print); with none, an area is measured at Detect when every camera there is an outdoor model, else Observe; the reply gives the share at each level** | EDC's Red Bank layout (RB MARINE PARK Layout 7/30/2025, p.1: 9 CD62-E, 4 CH52-E over the park and two lots, about 274,000 sq ft). Through Plot's lenses (CH52-E at 25 ft, CD62-E as its successor CD63-E at 12 ft): Observe 4 x 14,200 + 9 x 4,900 sq ft, about 37% of the area; Detect 4 x 97,000 + 9 x 30,600, about 2.4 times it. Plot's 6 CH63-E on poles: 32% at Observe, 98% at Detect |
+| A mix and spots | **New: `mix` gives what each camera kind on the job, plus a library dome and multisensor of the same maker when the job has none, takes for the area and for the part nobody sees; `spots` places multisensors where each sees the most new floor while it sees more than a dome would; the rest goes to domes** | Red Bank round 2 gap 1: "at least 19 CH63-E" with no spots and no dome. EDC mixes domes on the building and lot with multisensors on open plazas (same layout) |
+| `--area` by name | **New: a room or area outlined with `paging room --name`, or a Sheet area from `sheet area add --name`** | Red Bank round 2 gap 2: the park had to be typed as 15 points |
+| What fits a NEMA box | **New: boards laid on the backplane by the makers' sizes with half an inch round each; Plot picks a WP3, else a WP5; `job check` fails a box its boards don't fit and names the bigger one** | Altronix DS_WP3: 13.3 x 11.3 x 5.59 in, one supply and one sub-assembly spot (NetWay5BT(Q) listed there), two 12 V/7 Ah batteries; DS_WP5: 19.31 x 17.32 x 9.58 in, four 12 V/12 Ah. DS_POE360 board 7.75 x 4.5 in; DS_NetWay5BTQ 5.625 x 4 in. Carteret INT p.1: "(1) NETWAY5BT, (1) WP3 Encl" at a field spot |
+| Where the enclosure's 1500 VA UPS goes | **Changed: indoors, feeding the box ("1500 VA UPS, indoors, feeds the Enclosure"), drawn beside the box on Section G** | APC SMT1500C: 8.62 x 6.73 x 17.28 in, indoor, 0 to 40 °C; Altronix lists only its boards and 12 V batteries for the WP boxes. EDC's Red Bank IDF is inside the bathroom building |
+| Boxes on an outdoor enclosure's Section G | **Changed: every box the Key numbers is drawn (an ISP router added by `gear add ISP`)** | Red Bank round 2 bug 2: Key item 4 with no box |
+| `closet list` switches | **Changed: the maker that prints ("owner's", "Altronix"), the `--switches` choice only when its maker prints** | Bellmawr round 11 regress.md rough spot; Red Bank's enclosure printed Altronix while the list said aruba |
+
+### Owner's calls (fixes 74)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The WP3 and WP5 backplane sizes | Altronix's data sheet drawings print 8.25, 8.85, 10.25, 10.75 in (WP3) and 14.875, 16.75 in (WP5) with no labels on which is the backplane | 10.25 x 8.25 and 16.75 x 14.875 in: these give the WP3 one supply and one NetWay board, as Altronix's position chart and Carteret's field box show |
+| The UPS in the enclosure at all | Carteret's calculator buys two LENSUPS1500a and no shelf for its NEMA power enclosure; no EDC page draws a UPS inside a WP box | Kept on the BOM, placed indoors. A site with no indoor room near the box needs the designer's call (a larger cabinet, or 48 V batteries on the POE360's charger) |
+| Detect as the outdoor default | EDC's Red Bank layout covers the park at about 2.4 times its area at Detect and 37% at Observe; indoors (Bellmawr) no area check is on file | Detect outdoors, Observe indoors; `--level` picks any level |
+| The Verkada CD62-E | Verkada's CD62-E page now shows the CD63-E (4K, 109° to 49°); no CD62-E lens figures are published | Plot counts EDC's CD62-E as a CD63-E for coverage |
+
+## Settled 2026-11-25 (KAL-612 fixes 75, blind test set 5 round 2: Linde Keasbey fiber, Avon ES reader doors)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A closet tag that grows | **Changed: a plain tag grows about its middle (the spot), not from its left; a step that leaves a backbone off its drawn route says so in its reply, and Issue fails while a route between the two closets ends 5 to 30 ft from a tag** | Linde round 2 gap 4: `closet edit --room "Office by Front Entrance"` moved the tag's middle 0.84 in (12 ft), the backbone fell back to "Backbone, estimate" 249 ft and the BOM to 300 ft, with no word |
+| The route's words on the plan | **Changed: a closet-to-closet route prints each backbone it carries, "BB-01 N1, 260 FT", beside its longest leg** | EDC's Linde layout (7/31/2025) tags its blue route "CP-001 3 Pair ..." |
+| Closet gear on the Legend | **Changed: a set whose plans place no Blocks keys EDC's racks, fiber enclosures and fiber adapter panels under Closet Equipment, with counts** | EDC's Linde layout legend: RACK MA-EWR-10-17SD 2, NPP 3 Pair Fiber C... 2, CP 1, NODE 2. Device jobs keep Schneider's Legend of Blocks only |
+| Rack Power total | **Changed: none when no row carries a current** | Linde G01 printed "SW-1, C9200-24P, Per maker" over "Total 0.00 A"; the Current table already dropped such a total (look pass 3) |
+| A reader's mount | **Added: a hint naming `--wallType Mullion` for each new AD34 whose mount nothing says** | Avon round 2 gap 1: 5 ACC-AD-BP against EDC's 3; Avon design Doors 2 to 5 "New mullion mounted AD34 Reader". Backplate rule as fixes 72 |
+| A door's side | **Changed: "exterior" or "outdoor" in the Hardware words, and the Door Schedule name, count with the Location** | Avon round 2 gap 4. "Entrance" (a lockset function) and "outside trim" (an exit device's lever) in Hardware words are left out on purpose; fixes 62 (entrances exterior, an inner vestibule door inside) and fixes 68 (wireless lock doors inside) stand |
+| Fiber run length | **Kept: route + a 5 ft drop and a 10 ft loop each end; buy = run / 0.85 in 50 ft steps** | EDC's calculator takes the feet bought (D21) and prints the average run as ROUND(0.85 x D21 / runs) (D26, "includes up and down"): Linde 0.85 x 350 = 298, Trenton 0.85 x 350 / 2 = 149. Neither calculator adds a stated slack, rise or percent to a measured route; the 298 ft is worked back from the buy. Plot's 260 ft run buys 350 ft, the same as EDC |
+
+### Owner's calls (fixes 75)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Fiber crew rate | Linde's Fiber Optic Calculator (7/31/2025) C9 $150; Trenton McKnight's (6/11/2026) C9 $175. No other EDC cabling calculator is in the jobs or the rebuilds | $175, the newer sheet (a company sets its own in `plot-labor-rates.json`) |
+| Rack hours on a fiber job | Linde's fiber sheet has no rack row, and it prices no rack either (parts total $1,963 holds no EWR), so the racks were priced off that sheet. Trenton's Copper Calculator: 2 h a rack (A9, "rack and plywood", C159). Hillsdale's Verkada Calculator 3.7: "EDC Install Wall Rack" $600 a wall rack (Parts Calculator row 47) | Kept 2 h for each new EDC rack the fiber ends in, as its own "Rack, supply and install" line; drop it in `plot-labor-rates.json` if the rack is priced elsewhere |
+| The printed run against EDC's | EDC's 298 ft is 85% of what it bought; Plot's 260 ft is the drawn route plus drops and loops | Plot prints its measured run; the buy matches EDC's |
+| Door D at Avon (by a numbered school door) | Nothing in its words says exterior; EDC prices all five doors exterior, the inner vestibule door among them | Interior until a word says otherwise; fixes 62's vestibule rule stands |
+
+## Settled 2026-11-25 (KAL-612 fixes 73, blind test set 5 job 02 round 2: South River ES wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Power for Verkada hubs past the first | **Kept for now: ENGAGE hubs on the closet AL600ULACMCB, PIM hubs on an AL175ULX each**; the GWE hubs' terminations now name the AL600 the BOM buys (they read AL175ULX). Extending the closet supply to ACCX-HUB-PIM breaks test/kal612-fixes-59.test.ts ("runs L7 data hub to hub and E2 power to the first hub only; each next hub takes a supply of its own", "hubs in one room still share one supply (Norwood)") and kal612-fixes-70.test.ts ("counts every hub on H01 ... ": 3 "Supply at" rows), so it waits for the owner; one line turns it on (gateway-supply.ts CLOSET_FED_HUBS) and the BOM, H01, terminations and E2 runs follow | For the PIM: South River ES design p.1 and p.2, the AD400 gateways on "12V + RS-485" from the closet AL600, 4 for 4 closets; New Hanover SOW Rev B: "18/2 unshielded (12 V power) cable runs between remote PIMs and the AC12", "Home-run power may be separate". Against: New Hanover's page, "each additional PIM needs its own external 12VDC PSU" |
+| Labor for hub supplies (Nightly) | **Added: 1.75 h (ac.gateway.supply) for each AL175ULX by a hub and for a closet hub supply in a closet with no controller**; a closet AL600 rides on the closet row | East Rockaway V2 and South River ES price their AL600s inside C25 (closets x 1.75 h) |
+| PIM reach in `gateway place` | **Changed: planned at 150 ft** (GatewayProduct.planFt); the coverage circle and `device range` keep Schlage's 200 ft. A lock past 150 ft of the group's hub spot waits for another hub. The closet PIM keeps the maker's 200 ft: New Hanover's Murrayville hangs PIM-2 in the IDF beside the AC12 for locks out past 150 ft. The central move (fixes 63) already fires past 150 ft, so both read one number | South River ES design p.1, p.2: "150' Range to AD400 Locks"; New Hanover moved Bradley Creek's hub off a door 187 ft from its far lock "for better RF"; Schlage 104447: 200 ft typical; Verkada's AD Series setup page gives no distance |
+| AA batteries | **Changed: AD-400 locks buy them too**, with LE: Duracell PC1500BKD, 4 AA a lock, boxes of 24; kept locks none | South River ES: 13 boxes for 65 LE and 5 AD-400; East Rockaway: 8 for 46 LE; AD-400 user guide 104387 p.12: 4 AA |
+| Pro-Lock clamps | **Kept: 2 a site with a jig**; the guide said "2 clamps a site" for any new Schlage lock | South River ES (2 with 2 jigs), Somers Point (4 with jigs, two schools), East Rockaway (no jigs, no clamps) |
+| A door `panel assign` does not name | **Changed: it stays**: Plot writes its Panel field when landing the named ones would move it, and the reply lists it under `kept` (or `doorsMoved` if it still moves). `device add` of an ACP now pins until no door moves | Round 2: adding two AC12s moved GW-2-01..04, and assigning GW-2-09/10 moved GW-2-01/02 unnamed |
+| A hub's run to the controller in its own closet | **Changed: "Estimate: in the closet with the controller"** | Round 2: GW-1-01 beside ACP-1-01 in IDF 1 read "to the controller at the door" |
+| A guessed switch PoE budget an RFI asks about | **Changed: a note that passes job check**, "The Pending RFI Log asks for its real budget." when a typed RFI names PoE and the switch or its closet | Round 2: the RFI naming PoE and MDF left SW-MDF failing |
+
+### Owner's calls (fixes 73)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| One closet AL600 or one 12 V supply a PIM | New Hanover's page: "each additional PIM needs its own external 12VDC PSU" (3 at Murrayville), its calculators price none (one AL600ULACM a school, also at 1-hub Bradley Creek); South River ES buys one AL600ULACMCB a closet for GWE and PIM hubs alike | Recommended: one AL600ULACMCB a closet (8 fused outputs, one a hub, so no power is shared hub to hub). Not shipped: two existing tests hold the AL175ULX a PIM |
+| AA boxes | 4 AA a lock gives 12 boxes for South River's 70 locks; EDC bought 13. East Rockaway's 8 for 46 matches 4 a lock exactly | 4 a lock, rounded up to whole boxes |
+| A far hub's run to a controller in the closet | It still reads "Estimate: to the controller at the door": test/kal612-fixes-68.test.ts holds that wording for New Hanover's South ES hub (AC12 in the IDF, hub in the corridor). A hub on the closet hub supply reads "Estimate: home run to the hub supply in the closet" on its E2 | Left for the owner: change the wording and that test together |
+| Murrayville's hubs at 150 ft | Planning at 150 ft splits CR-1-07 off Murrayville's corridor group, so `gateway place` gives 5 hubs on B02 where New Hanover drew 4 (that lock sat past 150 ft of the old shared spot). South River's design notes plan "150' Range to AD400 Locks" | 150 ft, the one EDC page that names a planning number; a job that wants the 4 moves CR-1-07 with `device set --hub` |
+
+## Settled 2026-11-25 (KAL-612 fixes 76, blind test set 5 job 02 round 3 and set 4 job 01 round 4: wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A lock the 150 ft plan leaves alone | **Changed: it joins a hub that reaches it inside the maker's 200 ft and has room, the closet's hub first, else the nearest; the reply notes the join and says to test the radio on site.** Groups still form at 150 ft. Only for a hub planned short of its reach (the PIM). A lock or hub out in a separate building keeps its own side | New Hanover SOW Rev B door schedule: Murrayville PIM-2 in the IDF beside the AC12 takes the west 500 wing door (196 ft) and the north wing door (182 ft); PIM-3 by Rm 308 takes the east 300 wing door with the modulars; "relocate PIM only if RF fails after best-effort placement". South River ES design p.1, p.2: "150' Range to AD400 Locks", and its tester's `--locks 4` plan has no lone lock, so it does not change. Fresh dry run: Murrayville 4 hubs, 1 controller (was 5 and 2), as EDC drew |
+| A first hub out in the corridor, controller in the closet | **Changed: "Estimate: along the drawn route to the closet"**, measured along the route, when the plan's route takes the hub and the controller; "Estimate: no route drawn to the closet" when a route on the plan misses it | Round 3: PIM-01-05, PIM-02-02 and PIM-02-05 read "to the controller at the door" beside hubs chained "along the drawn route" |
+| Hub supplies on a shared panel page | **Changed: H01's Power Budget adds each other panel's hub supplies** (the panels' own boards print once, as the page's Panel Type) | Round 3: H01 "Typical for ACP-1-01, ACP-1-02, ACP-2-01 to ACP-2-03" listed 3 of the 11 AL175ULX the BOM buys |
+| Panels in one closet | **Changed: a panel no route takes measures along the route that takes another panel of its closet on its Sheet** | Round 3: ACP-2-01 and ACP-2-02 read J-hooks, ACP-2-03 0.4 in further off read "no route drawn"; all three hang in the MDF |
+| L7 part | **Changed: Belden 88760** (18 AWG 1 pair, foil shield and drain, CMP plenum, Belden data sheet) | EDC names no maker ("18/2 Sheilded", New Hanover calculators; "ShPL 18/4", South River ES); Plot's E2 is already Belden 6300FE plenum |
+| A one-board Verkada panel on the BOM | **Changed: its Blocks row is dropped; the Head End Board row is the one line, and the Total says "Head End buys the N AC12 controllers."** A panel of two or more boards, in an enclosure, or kept, moved or owner's keeps its Blocks row; Mercury and i-PRO keep theirs (test/kal612-fixes-42 and rebuild-gaps-162 pin them) | Round 3: AC12 x5 under Blocks and under Head End; EDC's calculators list each AC12 once (South River ES Hardware+ BOM, New Hanover Bill of Materials). Lopatcong's AC12 (set 1) also prints once now |
+
+### Owner's calls (fixes 76)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Labor for an AL175ULX by a PIM hub (Nightly) | Neither New Hanover calculator has a row for its 12 V hub supplies (Murrayville buys 3, prices head end as system 3 h + 1 closet 1.75 h + 1 AC12 + 4 PIMs 10 h + doors). South River ES has no hub supplies at all: its 4 AL600ULACMCB are its 4 closets, priced in C25 (closets x 1.75 h), which Plot already counts. So no EDC job prices a supply by a hub. Removing the 1.75 h breaks test/kal612-fixes-73.test.ts ("PIM hubs past the first keep an AL175ULX each, and each takes 1.75 h": 2; "a lone hub past the first keeps its AL175ULX by it, and it takes 1.75 h": [[1, 1.75]]) | Kept for now (1.75 h each). Recommended: no hours for a hub supply; the closet row and the hub's own 2.5 h cover it (New Hanover would then come out 0.6% under EDC) |
+| A first hub with no route on its plan at all | test/kal612-fixes-68.test.ts pins "Estimate: to the controller at the door" for New Hanover's South ES hub (AC12 in the IDF, hub in the corridor, nothing drawn). The same hub on a plan with a route elsewhere reads "no route drawn to the closet" | Kept for that one case; recommended "Estimate: no route drawn to the closet" there too |
+
+### Fixes 77 (blind test 5 round 3: Red Bank Marine Park cameras, Avon ES reader doors)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A camera on a pole: its height | **Changed: a camera within 5 ft of a camera pole Device takes the pole's typed Mount Height, else 20 ft; a pole Typical that names no height of its own (R17, S1, R21, R25, N6, R3: Columbia O2's swaps, which carried the 8 ft wall height) is 20 ft too.** A Typical whose height is its rule (the LPR's 9 ft, Q3 and Q10) and a pole preset with its own height (N12's 14 ft) keep theirs; a typed Mount Height on the camera wins. The Camera Schedule, cones, `camera coverage` and the cable's pole climb read it | Red Bank's bid book (bid item 94, Division 16): NEMA box and GFI outlet 20 ft up each 25 ft pole, Plot's pole Block (SP-SM25XH); Plot's pole detail draws a 20 ft pole top; `camera coverage`'s library multisensor at 20 ft. Red Bank round 3: six CH63-E printed 8 ft, so each run came out 12 ft short ("plus 23 ft at the pole", now 34) |
+| The cable up a pole | Unchanged rule (pole height, 2 ft down and up at the trench, 10 ft loop), now on 20 ft, and also on a camera hung on a camera pole Device whose Typical draws no pole | Hillsdale gap 6 (rows above); EDC's Hillsdale drawing (P1 to P3 elevation) |
+| Box sizes in `gear list` | **Changed: a box drawn inside an outdoor enclosure (WP3, WP5, NetWay5BTQ, POE360) prints its maker's size, not 0 x 0 x 0** | DS_WP5, DS_NetWay5BTQ, DS_POE360 (enclosure-fit.ts) |
+| A spot for each gap in `camera coverage` | **Added: `gapSpots`**: the gaps grouped half a dome's reach wide; each dome on the nearest traced Wall in reach, else a named room or area's edge (a building, a lot), else a new pole in the gap | EDC's Red Bank layout (RB MARINE PARK Layout 7/30/2025, p.1): 9 domes on the bathroom building and round the lots, 4 multisensors on poles in the open |
+| Overlap at Detect | **Added: `overlap`**: what the views add up to over the area, the share two cameras see, and the cameras it takes (the biggest kind, or the dome) to reach 2.4 times the area | Red Bank's layout adds up to about 2.4 times the park and lots at Detect (4 x 97,000 + 9 x 30,600 over 274,000 sq ft) |
+| The enclosure's UPS | **Added: `job check` `enclosureUps` hint**: the UPS stands indoors, which building is not said; it names the nearest closet or named room or area on the plan and the `gear set ... --description` step | Red Bank round 3 gap 3: EDC's answer puts the gear in an IDF in the park's bathroom building (NODE-002) |
+| Several readers with no mount | **Changed: one `device set "<job>" CR-1-02 CR-1-03 ... --wallType Mullion` line sets them all**, with the job's own name | Avon ES round 3: four readers, a command for the first only |
+
+### Owner's calls (fixes 77)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How high a pole camera hangs | Red Bank's bid: 20 ft on a 25 ft pole. EDC's Hillsdale drawing: light-pole cameras at 10 ft (elevation P1 to P3). The N12 preset: a lot pole dome at 14 ft (UI audit 20) | 20 ft on Plot's 25 ft pole and on a pole Typical with no height of its own; type the pole's or the camera's Mount Height for a shorter pole |
+| How much overlap an open site wants | One EDC park layout (Red Bank) at about 2.4 times; no other EDC park measured yet | 2.4 times the area, at Detect only, as a hint |
+| The single-reader `readerMount` line still prints `<job>` | test/kal612-fixes-75.test.ts pins "plot device set <job> CR-1-01 --wallType Mullion" for a job with one reader. Set 1 Lopatcong (six readers) now gets the named line | Left as the test pins it for one reader; the several-reader line names the job. A yes from the owner changes that test |

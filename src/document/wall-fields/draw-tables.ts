@@ -14,7 +14,11 @@ const ROW = pt(8.5);
 export type Block = { prims: Prim[]; h: number };
 
 export function keyLine(g: GearItem): string {
-  const words = [g.maker, g.description, g.partNumber].filter(Boolean).join(", ");
+  // The open ports the site walk found on a switch (`gear set --open-ports`) print with it, so the installer reads that
+  // the owner's switch is full on the set, not only in job check (blind test set 4, job 03 round 3 gap 9; EDC's Kuhl
+  // page calls out "9 open ports" on its switch photo).
+  const open = g.kind === "networkSwitch" && g.openPorts !== undefined ? `${g.openPorts} open port${g.openPorts === 1 ? "" : "s"} at the site walk` : "";
+  const words = [g.maker, g.description, g.partNumber, open].filter(Boolean).join(", ");
   // The existing rack's description already ends "(by others)"; say it once (River Edge gap 9).
   return words + (g.byOthers && !/\(by others\)\s*$/i.test(words) ? " (by others)" : "");
 }
@@ -105,7 +109,7 @@ export function currentRows(gear: ClosetGear): { rows: [string, string][]; total
   const rack = gear.rack?.items.filter((g) => g.kind !== "ups") ?? [];
   if (ups && gear.rack) {
     const load = [...rack, ...onUps].reduce((s, g) => s + (g.amps ?? 0), 0);
-    rows.push([`${ups.tag}, ${ups.partNumber} (feeds the rack)`, amps(load)]);
+    rows.push([`${ups.tag}, ${ups.partNumber || ups.label} (feeds the rack)`, amps(load)]);
     total += load;
   } else if (rack.some((g) => g.amps)) {
     // A rack with its UPS hidden still draws: the closet's total and its circuit count keep the rack's load.

@@ -1,0 +1,242 @@
+/**
+ * The labor rate table: every hour Plot's labor estimate counts, each from one of EDC's own calculators, by sheet and
+ * cell (docs/research/labor-rates.md). One table, so a company changes a rate in one place: in the jobs root a
+ * `plot-labor-rates.json` beside the jobs overrides any rate's hours or dollars, and any crew's dollars an hour.
+ * A system no calculator covers has no rate here, and the estimate lists it under "No rate" (blind test set 2,
+ * KAL-612: 02 OneKey and 04 Drinq Linq lost 20 points for no labor).
+ */
+
+export const LABOR_RATES_FILE = "plot-labor-rates.json";
+
+export type LaborSystem = "Access Control" | "Video" | "Paging" | "Radios" | "Emergency Notification" | "Clocks" | "Network";
+
+/** Who does the work, and what an hour of it sells for. */
+export type LaborCrew = { readonly id: string; readonly name: string; readonly dollarsPerHour: number; readonly source: string };
+
+/**
+ * One rate: hours for each unit, worked by a crew, or dollars for each unit when the calculator gives dollars and no
+ * hours (the access calculator's set-up and project management lines).
+ */
+export type LaborRate = {
+  readonly id: string;
+  readonly system: LaborSystem;
+  readonly task: string;
+  /** What one unit is: "door", "camera", "cable run", "closet", "job". */
+  readonly per: string;
+  readonly hours?: number;
+  readonly dollars?: number;
+  readonly crew?: string;
+  readonly source: string;
+};
+
+export type LaborTable = { readonly crews: readonly LaborCrew[]; readonly rates: readonly LaborRate[] };
+
+const AC = "EDC Access Control Labor Calculator (OneKey, V1.4 CORP 07/01/25), LaborCalc";
+const AC2 = "EDC Access Control Calculator V2.1.3 (OWNCS, 09/16/2026), Labor Calculator";
+const IPRO = "EDC i-PRO Video Surveillance Calculator 3.4 (Drinq Linq), CORP PRICE";
+const VK = "EDC Verkada Calculator 3.7 (Lehmann School), Labor Calculator";
+const VK_CARTERET = "EDC Verkada Calculator 3.7 (Carteret Chrome Park, 8-27-2025), Parts Calculator";
+const IPRO3 = "EDC i-PRO Video Surveillance Calculator 3.4 (Drinq Linq), Labor Calculator";
+const NQ = "EDC Nyquist Calculator (Eastern Regional, March 2025), C4000";
+const LENS = "EDC LENS Quote Tool PAGING 1.6 (Eastern Regional), LENS Paging Calculator";
+const NQ26 = "EDC Nyquist Calculator, January 2026 update (Simon & Schuster), C4000";
+const AC3 = "EDC Access Control Calculator V2 (East Rockaway HS-MS Wireless Locks, 2026), Labor Calculator";
+// EDC's Fiber Optic Calculator: one sheet, the same rows on Linde Keasbey (7/31/25, $150 an hour) and Trenton McKnight
+// (6/11/2026, $175, with the Copper Calculator in the same book). Its hours breakdown is rows 94 to 101 (Trenton 97 to 104).
+const FIBER = "EDC Fiber Optic Calculator (Trenton McKnight, 6-11-2026), Fiber Calculator";
+const FIBER_LINDE = "EDC Fiber Optic Calculator (Linde Keasbey, 7-31-2025), Sheet1";
+const COPPER = "EDC Copper Calculator (Trenton McKnight, 6-11-2026), Copper Calculator";
+const LENS_DB = "EDC LENS Quote Tool PAGING 1.6 (OWNCS Nyquist Calculator, Option A), Database (Parts_Table)";
+
+export const LABOR_CREWS: readonly LaborCrew[] = [
+  // V2.1.3, EDC's newest access calculator, and Beaufort's quote tool (06/15/2026) agree on $300, $180 and $250;
+  // OneKey's V1.4 (07/01/25) had $175, $150 and $150 (rule-evidence-audit.md, "Access control crew rates").
+  { id: "ac-door", name: "Field tech or locksmith (doors)", dollarsPerHour: 300, source: `${AC2}!B17 (Labor Database RATE.DOOR_TECH)` },
+  { id: "ac-wiring", name: "Wiring tech", dollarsPerHour: 180, source: `${AC2}!B18 (Labor Database RATE.WIRING)` },
+  { id: "ac-head", name: "Access control field tech (head end)", dollarsPerHour: 250, source: `${AC2}!B40 (Labor Database RATE.HEADEND)` },
+  { id: "ac-training", name: "Access control training", dollarsPerHour: 150, source: `${AC2}!B47 ($900 a half day of 6 hours, C35)` },
+  { id: "ipro", name: "i-PRO install crew", dollarsPerHour: 150, source: `${IPRO}!E2` },
+  { id: "vk-install", name: "Verkada install and set-up crew", dollarsPerHour: 225, source: `${VK}!I17:I19` },
+  { id: "vk-cable", name: "Verkada cabling crew", dollarsPerHour: 160, source: `${VK}!I20` },
+  { id: "nq-install", name: "Nyquist install and set-up crew", dollarsPerHour: 225, source: `${NQ}!F51 ($450 for 2 hours)` },
+  { id: "nq-cable", name: "Nyquist cabling crew", dollarsPerHour: 160, source: `${NQ}!F48 ($465 a run, 2.9 hours as ${VK}!E8)` },
+  // Trenton's book (2026) is EDC's newest at $175; Linde's (2025) had $150 (rule-evidence-audit.md, "Fiber labor").
+  { id: "cabling", name: "Cabling crew (fiber and copper)", dollarsPerHour: 175, source: `${FIBER}!C9` },
+  { id: "lens-install", name: "LENS paging install crew", dollarsPerHour: 300, source: `${LENS}!F107 ($2,400 a day of 8 hours)` },
+];
+
+const r = (id: string, system: LaborSystem, task: string, per: string, size: { hours: number; crew: string } | { dollars: number }, source: string): LaborRate => ({ id, system, task, per, ...size, source });
+const h = (hours: number, crew: string) => ({ hours, crew });
+const usd = (dollars: number) => ({ dollars });
+
+export const LABOR_RATES: readonly LaborRate[] = [
+  // Access control: each door's hours, then the head end's (EDC Access Control Labor Calculator).
+  r("ac.door.new", "Access Control", "New door install", "door", h(1, "ac-door"), `${AC}!C3`),
+  r("ac.reader.new", "Access Control", "Reader, new", "reader", h(1.25, "ac-door"), `${AC}!C4`),
+  r("ac.reader.upgrade", "Access Control", "Reader, upgrade", "reader", h(0.75, "ac-door"), `${AC}!C4`),
+  r("ac.reader.keep", "Access Control", "Reader, keep", "reader", h(0.5, "ac-door"), `${AC}!C4`),
+  r("ac.type.reader", "Access Control", "Reader type: reader or keypad", "reader", h(0.25, "ac-door"), `${AC}!C5`),
+  r("ac.type.intercom", "Access Control", "Reader type: intercom", "intercom", h(2, "ac-door"), `${AC}!C5`),
+  r("ac.side.exterior", "Access Control", "Door: exterior", "door", h(0.5, "ac-door"), `${AC}!C6`),
+  r("ac.side.interior", "Access Control", "Door: interior", "door", h(0.25, "ac-door"), `${AC}!C6`),
+  r("ac.side.monitor", "Access Control", "Door: monitor only", "door", h(0.25, "ac-door"), `${AC}!C6`),
+  r("ac.side.marked", "Access Control", "Door: marked exit", "door", h(0.75, "ac-door"), `${AC2}!B6 (DOOR_CAT.MARKED_EXIT)`),
+  r("ac.lock.recessed", "Access Control", "Lock: recessed strike", "door", h(3, "ac-door"), `${AC}!C7`),
+  r("ac.lock.rim", "Access Control", "Lock: rim surface strike", "door", h(2, "ac-door"), `${AC}!C7`),
+  r("ac.lock.maglock", "Access Control", "Lock: maglock", "door", h(2.5, "ac-door"), `${AC}!C7`),
+  r("ac.lock.exit", "Access Control", "Lock: electrified exit device", "door", h(5, "ac-door"), `${AC}!C7`),
+  r("ac.lock.mortise", "Access Control", "Lock: electrified mortise lock or handle", "door", h(2, "ac-door"), `${AC}!C7`),
+  r("ac.lock.handle", "Access Control", "Lock: electrified handle (lever)", "door", h(2, "ac-door"), `${AC2}!F7 (LOCK.EL_HANDLE)`),
+  r("ac.leaf.pair", "Access Control", "Second leaf of a pair: electrified exit device", "leaf", h(5, "ac-door"), `${AC2}!J14 (M25 x LOCK.EL_EXIT)`),
+  r("ac.elevator.field", "Access Control", "Elevator reader, field work", "elevator", h(5.5, "ac-door"), `${AC2}!M26 (into J14)`),
+  r("ac.lock.wireless", "Access Control", "Lock: wireless", "door", h(0.75, "ac-door"), `${AC}!C7`),
+  r("ac.wire.new", "Access Control", "New door wiring", "door", h(2, "ac-wiring"), `${AC}!C8`),
+  r("ac.wire.normal", "Access Control", "Wiring distance: 25 to 100 ft", "door", h(0.5, "ac-wiring"), `${AC}!C9`),
+  r("ac.wire.far", "Access Control", "Wiring distance: 100 to 300 ft", "door", h(1, "ac-wiring"), `${AC}!C9`),
+  r("ac.wire.farther", "Access Control", "Wiring distance: 300 ft or more", "door", h(2, "ac-wiring"), `${AC}!C9`),
+  r("ac.system.new", "Access Control", "Head end, new system", "door", h(0.15, "ac-head"), `${AC}!C23`),
+  r("ac.system.existing", "Access Control", "Head end, add to a system", "door", h(0.25, "ac-head"), `${AC}!C23`),
+  r("ac.closet", "Access Control", "Access control closet", "closet", h(1.75, "ac-head"), `${AC}!C25`),
+  r("ac.board.ac12", "Access Control", "Controller, Verkada AC12", "controller", h(1, "ac-head"), `${AC}!C26`),
+  r("ac.board.ac42", "Access Control", "Controller, Verkada AC42", "controller", h(1.5, "ac-head"), `${AC}!C27`),
+  r("ac.board.ac43", "Access Control", "Controller, Verkada AC43 (4 doors)", "controller", h(1.5, "ac-head"), `${AC2}!C27 (HEADEND.TROVE_4DOOR, Verkada)`),
+  r("ac.board.ac62", "Access Control", "Controller, Verkada AC62", "controller", h(3.75, "ac-head"), `${AC}!C29`),
+  r("ac.board.mercury0", "Access Control", "Controller, Mercury 1501 or 1502", "controller", h(1.5, "ac-head"), `${AC}!C26 (i-Pro)`),
+  r("ac.board.mercury1", "Access Control", "Controller, Mercury 1502 with 1 sub board", "controller", h(3, "ac-head"), `${AC}!C27 (i-Pro)`),
+  r("ac.board.mercury3", "Access Control", "Controller, Mercury 1502 with up to 3 sub boards", "controller", h(4.5, "ac-head"), `${AC}!C28 (i-Pro)`),
+  r("ac.board.mercury7", "Access Control", "Controller, Mercury 1502 with up to 7 sub boards", "controller", h(6.5, "ac-head"), `${AC}!C29 (i-Pro)`),
+  r("ac.board.io", "Access Control", "I/O board", "board", h(2, "ac-head"), `${AC2}!C31 (HEADEND.IO_BOARD)`),
+  r("ac.board.run", "Access Control", "CAT 6 run to a controller", "cable run", h(1.5, "ac-wiring"), `${AC}!C34, priced at B18 (B43)`),
+  r("ac.wire.shielded", "Access Control", "Shielded run (RS-485) to a gateway or sub board closet", "cable run", h(2, "ac-wiring"), `${AC2}!C33 (WIRING.SHIELDED; ${AC3}!A33 "How many Shielded Runs for GWE or Sub Boards")`),
+  // A wireless lock gateway (PIM400-485, ENGAGE GWE, Verkada hub) is no door: its own row, C30 = B30 x 2.5, which the
+  // calculator sums into both the head end (B37 = SUM(C23:C32)) and the wiring (B38 = C30 + C34 + C33). East Rockaway:
+  // 15 GWEs, 37.5 h at $250 and 37.5 h at $180 (B42, B43).
+  r("ac.gateway", "Access Control", "Wireless lock gateway (PIM or GWE), install", "gateway", h(2.5, "ac-head"), `${AC3}!C30 (into B37)`),
+  r("ac.gateway.wiring", "Access Control", "Wireless lock gateway (PIM or GWE), wiring", "gateway", h(2.5, "ac-wiring"), `${AC3}!C30 (into B38)`),
+  // A wireless lock gateway's own supply (Lock Power "at door"): EDC's calculator has no supply row. East Rockaway's
+  // V2 prices its four AL600 gateway supplies inside the closet row (C25, 1.75 h, one per serving closet, each holding
+  // its supply), so a supply hung beside a gateway outside any closet takes that row's hours (blind test 3 job 02
+  // round 3, bug 2: 0 h). An owner's call in docs/research/rule-evidence-audit.md.
+  r("ac.gateway.supply", "Access Control", "Wireless lock gateway power supply and battery, mount and wire", "supply", h(1.75, "ac-head"), `${AC3}!C25 (the closet row its AL600 gateway supplies are priced in)`),
+  r("ac.wireless.door", "Access Control", "Wireless door, head end", "door", h(0.33, "ac-head"), `${AC3}!C32 (into B37)`),
+  r("ac.intercom.run", "Access Control", "CAT 6A run to an intercom or master station", "cable run", h(1.5, "ac-wiring"), `${AC2}!C34 (WIRING.CAT6_CTRL)`),
+  r("ac.intercom.mount", "Access Control", "Intercom master station, mount", "job", h(2, "ac-head"), `${AC2}!M28 (into B37)`),
+  r("ac.intercom.setup", "Access Control", "Intercom, set up and test", "job", h(2, "ac-head"), `${AC2}!M29 (priced at B40 in B45)`),
+  r("ac.elevator.setup", "Access Control", "Elevator, set up and test", "elevator", h(8, "ac-head"), `${AC2}!M27 (priced at B40 in B45)`),
+  r("ac.training", "Access Control", "Training, half day", "site", h(6, "ac-training"), `${AC}!C35 ($900, B47)`),
+  r("ac.setup.verkada.door", "Access Control", "System set-up, Verkada", "door", usd(112.5), `${AC}!B45`),
+  r("ac.setup.verkada.sensor", "Access Control", "System set-up, Verkada", "monitor-only door", usd(75), `${AC}!B45`),
+  r("ac.setup.verkada.job", "Access Control", "System set-up, Verkada", "job", usd(375), `${AC}!B45`),
+  r("ac.setup.mercury.door", "Access Control", "System set-up, Mercury", "door", usd(300), `${AC}!B45 (i-Pro)`),
+  r("ac.setup.mercury.sensor", "Access Control", "System set-up, Mercury", "monitor-only door", usd(100), `${AC}!B45 (i-Pro)`),
+  r("ac.setup.mercury.job", "Access Control", "System set-up, Mercury", "job", usd(1200), `${AC}!B45 (i-Pro)`),
+  r("ac.pm.verkada", "Access Control", "Project management, engineering and documents", "door", usd(40), `${AC}!B46`),
+  r("ac.pm.mercury", "Access Control", "Project management, engineering and documents", "door", usd(50), `${AC}!B46 (i-Pro)`),
+  // Cameras: i-PRO from the CORP PRICE sheet EDC priced Drinq Linq with; Verkada from its Labor Calculator.
+  r("ipro.indoor", "Video", "Indoor camera, mount and focus", "camera", h(1, "ipro"), `${IPRO}!C3`),
+  r("ipro.outdoor", "Video", "Outdoor camera, mount and focus", "camera", h(2, "ipro"), `${IPRO}!C4`),
+  r("ipro.run", "Video", "Indoor cable run", "cable run", h(2, "ipro"), `${IPRO}!C5`),
+  r("ipro.nvr", "Video", "NVR, rack and mount", "NVR", h(2, "ipro"), `${IPRO}!C6`),
+  r("ipro.vms", "Video", "Set up the VMS", "job", h(8, "ipro"), `${IPRO}!C7`),
+  r("ipro.switch", "Video", "Network switch, rack, mount and set up", "switch", h(5, "ipro"), `${IPRO}!C8`),
+  // The i-PRO calculator's Parts Calculator bills its Labor Calculator's floors on top of CORP PRICE: EDC left the Labor
+  // Calculator's inputs at 0 on Drinq Linq, so C24 = MAX(G22, E24) gave $1,400 (E24: fewer than 5 cameras typed there)
+  // and C27 = MAX(J22, E27) gave $50 (Parts Calculator J59 and J62, both bought, qty 1).
+  r("ipro.cabling.min", "Video", "Cabling parts and labor, the calculator's minimum", "job", usd(1400), `${IPRO3}!C24 (E24; Parts Calculator!J59)`),
+  r("ipro.pm.min", "Video", "Project management, the calculator's minimum", "job", usd(50), `${IPRO3}!C27 (E27; Parts Calculator!J62)`),
+  r("vk.indoor", "Video", "Indoor camera, mount", "camera", h(2, "vk-cable"), `${VK}!O6`),
+  r("vk.outdoor", "Video", "Outdoor camera, mount", "camera", h(4, "vk-cable"), `${VK}!O7`),
+  // A camera's 0.15 h of data work (N6:N7) is priced 60 % set-up (I6:I7) and 40 % project management (J6:J7); a switch's
+  // 4.9 h (N9) 90 % install (H9) and 10 % project management (J9). Hillsdale's 3.7: 12 cameras and a switch, $278.50 of PM.
+  r("vk.setup", "Video", "Camera set-up", "camera", h(0.09, "vk-install"), `${VK}!I6:I7 (60% of N6:N7, 0.15 h)`),
+  r("vk.run", "Video", "CAT 6 cable run", "cable run", h(2.9, "vk-cable"), `${VK}!O8`),
+  r("vk.switch", "Video", "Network switch", "switch", h(4.41, "vk-install"), `${VK}!H9 (90% of N9, 4.9 h)`),
+  r("vk.pm.camera", "Video", "Project management", "camera", usd(14), `${VK}!J6:J7 (40% of D7, MROUND($225 x 0.15 h, $5) = $35)`),
+  r("vk.pm.switch", "Video", "Project management", "switch", usd(110.5), `${VK}!J9 (10% of D9, MROUND($225 x 4.9 h, $5) = $1,105)`),
+  r("vk.pm.min", "Video", "Project management, the calculator's minimum", "job", usd(50), `${VK}!C19 (MAX(J14, E19))`),
+  // C16 = MAX(G14, E16): the cabling (cameras' mounts and CAT 6 runs) is billed at least $2,800, or $1,400 under 5 cameras.
+  r("vk.cabling.min", "Video", "Cabling, up to the calculator's minimum", "job", usd(2800), `${VK}!C16 (E16: $2,800, 5 cameras or more)`),
+  r("vk.cabling.min.small", "Video", "Cabling, up to the calculator's minimum", "job", usd(1400), `${VK}!C16 (E16: $1,400, under 5 cameras)`),
+  r("vk.training", "Video", "Training, half day", "job", h(4, "vk-install"), `${VK}!N13 (C13: 1)`),
+  // The pole site's lines, bought on the Parts Calculator as dollars (Carteret Chrome Park, blind test 3 job 01).
+  r("vk.lift", "Video", "Lift rental, 30 ft bucket truck, 2 weeks", "job", usd(3499), `${VK_CARTERET}!J61 ("EDC Lift Rental, 30' Bucket Truck 2 Week Rental")`),
+  r("vk.gridless", "Video", "Gridless install, 2 men 1 day", "kit", usd(2800), `${VK_CARTERET}!J62 ("Prof Services - Gridless Install Labor (2 Man 1 Day)")`),
+  r("vk.pole.enclosure", "Video", "Pole enclosure install", "enclosure", usd(2800), `${VK_CARTERET}!J63 ("Prof Services - Pole Enclosure Install Labor")`),
+  r("radio.mount", "Radios", "Wireless radio, mount", "radio", h(6, "vk-cable"), `${VK}!O10 (i-PRO calculator, Labor Calculator!O18, the same)`),
+  r("radio.setup", "Radios", "Wireless radio, set up", "radio", h(2, "vk-install"), `${VK}!N10 (i-PRO calculator, Labor Calculator!N18, the same)`),
+  // Paging: Nyquist from its calculator (dollars, with the hours its own words give); LENS speakers by mount.
+  r("nq.device", "Paging", "Nyquist device, 1 hour set-up and 1 hour install", "device", h(2, "nq-install"), `${NQ}!E51:F51`),
+  r("nq.run", "Paging", "CAT 6 cable run", "cable run", h(2.9, "nq-cable"), `${NQ}!E48:F48`),
+  r("nq.controller", "Paging", "Nyquist system controller, install and set up (a day and a half)", "controller", h(12, "nq-install"), `${NQ}!E50:F50`),
+  r("nq.training", "Paging", "Training, half day", "head end", h(4, "nq-install"), `${NQ}!E54:F54`),
+  // The January 2026 calculator's head-end lines (Simon & Schuster, blind test 3 job 03): a fixed price, no hours.
+  r("nq.replace", "Paging", "Head end replacement for a customer with an existing system", "head end", usd(7000), `${NQ26}!E51:F51 (EDC Nyquist HE Replacement)`),
+  r("nq.maintenance", "Paging", "EDC one year hardware maintenance", "head end", usd(1800), `${NQ26}!E52:F52 (EDC Maintenance)`),
+  r("nq.logistics", "Paging", "Commercial warehouse logistics (lifts, aisles, site rules)", "job", usd(5600), `${NQ26}!C64:F64 (LABORMISCCWH)`),
+  r("lens.ceiling", "Paging", "Ceiling speaker install", "speaker", h(1, "lens-install"), `${LENS}!P92, P99:P101`),
+  r("lens.wall", "Paging", "Wall speaker install", "speaker", h(4 / 3, "lens-install"), `${LENS}!P93, P97:P98`),
+  r("lens.horn", "Paging", "Outdoor horn install", "speaker", h(8 / 3, "lens-install"), `${LENS}!P94:P95`),
+  // The tool's indoor horn is its own row: LENSSPKR6 "Indoor Loudspeaker ... Suitable for gyms, cafes" (row 96, P96 =
+  // 2.667 h a horn, the same hours as the outdoor horns). OWNCS's gym horns (blind test 2 job 08) took the outdoor row.
+  r("lens.hornIndoor", "Paging", "Indoor horn install (gym, cafeteria or warehouse)", "speaker", h(8 / 3, "lens-install"), `${LENS}!P96`),
+  r("lens.days", "Paging", "Round speaker install up to whole days", "hour", h(1, "lens-install"), `${LENS}!E107 (ROUNDUP of hours / 8)`),
+  // The tool's per-item install for a device hung on a sheetrock wall (LENSINSTALL1, $25 field and $225 cabling): EDC's
+  // nearest line for an ATS signboard, a wireless clock or a clock repeater, which no calculator prices (its own
+  // signboard row, LENSSIGN2, carries no install). The integrator beside the LENS cabinet is the tool's assembly install
+  // within 20 ft (LENSINSTALL4). An owner's call in docs/research/rule-evidence-audit.md (blind test set 4, job 04).
+  r("lens.sign", "Emergency Notification", "ATS signboard, hang on the wall", "signboard", usd(250), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)")`),
+  r("lens.integrator", "Emergency Notification", "ATS EverAlert integrator beside the LENS cabinet", "integrator", usd(100), `${LENS_DB}!K97 (LENSINSTALL4, "Installation as assembly, install within 20'")`),
+  r("lens.clock", "Clocks", "Wireless clock or clock repeater, hang on the wall", "item", usd(250), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)")`),
+  // Fiber backbones (EDC Fiber Optic Calculator). Its total is ROUNDUP(misc + innerduct + run + connectors + enclosures +
+  // test + breakout kits, 0), cell C11; Plot leaves out innerduct, lifts and breakout kits, which it can't see.
+  r("fiber.setup", "Network", "Fiber job set-up and misc", "job", h(4, "cabling"), `${FIBER}!C97 (4 + ROUNDUP(runs / 5, 0)); ${FIBER_LINDE}!C94`),
+  r("fiber.setup.runs", "Network", "Fiber set-up for each 5 runs", "5 runs", h(1, "cabling"), `${FIBER}!C97 (ROUNDUP(runs / 5, 0))`),
+  r("fiber.run", "Network", "Pull fiber cable, with the calculator's run factors", "foot", h(0.008, "cabling"), `${FIBER}!C99 ((1 + B8:F8) x feet bought x 0.008)`),
+  r("fiber.connector", "Network", "Fiber connector, terminate", "connector", h(1 / 6, "cabling"), `${FIBER}!C100 (connectors / 6)`),
+  r("fiber.enclosure.rack", "Network", "Fiber enclosure, rack mount", "enclosure", h(0.5, "cabling"), `${FIBER}!C101 ((C73 + C75) x 0.5)`),
+  r("fiber.enclosure.wall", "Network", "Fiber enclosure, wall mount", "enclosure", h(1, "cabling"), `${FIBER}!C101 (C72 + C74)`),
+  r("fiber.test", "Network", "Certify fiber strands (a third of an hour a strand, each run)", "strand", h(1 / 3, "cabling"), `${FIBER}!C102 (A8 x runs, A8 = ROUNDUP(strands / 3, 1))`),
+  r("fiber.round", "Network", "Round fiber hours up to whole hours", "hour", h(1, "cabling"), `${FIBER}!C11 (ROUNDUP of the hours, 0)`),
+  // A wall rack a new fiber backbone lands in: no fiber row prices it, so the Copper Calculator's rack row in the same
+  // book, "Supply and Install How many Open Bay Racks?", 2 hours a rack (an owner's call, rule-evidence-audit.md).
+  r("cabling.rack", "Network", "Rack, supply and install", "rack", h(2, "cabling"), `${COPPER}!A9 (racks x 2), C159 "rack and plywood"`),
+];
+
+/** What a company's `plot-labor-rates.json` may hold: new hours or dollars by rate id, new dollars an hour by crew id. */
+export type LaborOverrides = {
+  readonly rates?: Readonly<Record<string, { readonly hours?: number; readonly dollars?: number }>>;
+  readonly crews?: Readonly<Record<string, number>>;
+};
+
+const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+/**
+ * The table with a company's changes on top. A rate keeps its kind: hours stay hours and dollars stay dollars.
+ * Returns the table and what it could not use, in words, so a typo is never silent.
+ */
+export function laborTable(overrides: unknown = {}): { table: LaborTable; changed: string[]; problems: string[] } {
+  const changed: string[] = [];
+  const problems: string[] = [];
+  const o = (overrides && typeof overrides === "object" ? overrides : {}) as LaborOverrides;
+  const rateEdits = o.rates && typeof o.rates === "object" ? o.rates : {};
+  const crewEdits = o.crews && typeof o.crews === "object" ? o.crews : {};
+  for (const id of Object.keys(rateEdits)) if (!LABOR_RATES.some((rate) => rate.id === id)) problems.push(`No rate is "${id}". plot labor rates lists them.`);
+  for (const id of Object.keys(crewEdits)) if (!LABOR_CREWS.some((crew) => crew.id === id)) problems.push(`No crew is "${id}". plot labor rates lists them.`);
+  const crews = LABOR_CREWS.map((crew) => {
+    const value = crewEdits[crew.id];
+    if (value === undefined) return crew;
+    if (!isNumber(value)) return problems.push(`Crew "${crew.id}" needs dollars an hour as a number.`), crew;
+    changed.push(`crew ${crew.id}`);
+    return { ...crew, dollarsPerHour: value, source: LABOR_RATES_FILE };
+  });
+  const rates = LABOR_RATES.map((rate) => {
+    const edit = rateEdits[rate.id];
+    if (!edit) return rate;
+    const field = rate.hours !== undefined ? "hours" : "dollars";
+    const value = (edit as Record<string, unknown>)[field];
+    if (!isNumber(value)) return problems.push(`Rate "${rate.id}" takes ${field} as a number.`), rate;
+    changed.push(rate.id);
+    return { ...rate, [field]: value, source: LABOR_RATES_FILE };
+  });
+  return { table: { crews, rates }, changed, problems };
+}

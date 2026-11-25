@@ -13,10 +13,13 @@ import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
 import { DOOR_VERKADA_TD52 } from "./typical-gen/presets/door-verkada-td52.ts";
 import { DOOR_VERKADA_TD33_MAGLOCK } from "./typical-gen/presets/door-verkada-td33-maglock.ts";
 import { DOOR_VERKADA_TD53_MAGLOCK } from "./typical-gen/presets/door-verkada-td53-maglock.ts";
+import { DOOR_VERKADA_TD53_IOX } from "./typical-gen/presets/door-verkada-iox.ts";
 import { DOOR_VERKADA_TD53_OPERATOR } from "./typical-gen/presets/door-verkada-td53-operator.ts";
 import { DOOR_VERKADA_MAGLOCK_PB } from "./typical-gen/presets/door-verkada-maglock-pb.ts";
 import { DOOR_VERKADA_DOUBLE } from "./typical-gen/presets/door-verkada-double.ts";
 import { DOOR_VERKADA_RIM_PAIR } from "./typical-gen/presets/door-rim-exit.ts";
+import { DOOR_VERKADA_STRIKE_PAIR } from "./typical-gen/presets/door-verkada-strike-pair.ts";
+import { DOOR_VERKADA_TD53_STRIKE_PAIR } from "./typical-gen/presets/door-verkada-td53-strike-pair.ts";
 import { DOOR_VERKADA_QEL_PAIR } from "./typical-gen/presets/door-verkada-qel-pair.ts";
 import { DOOR_BUTTERFLYMX } from "./typical-gen/presets/door-butterflymx.ts";
 import { READER_ONLY } from "./typical-gen/presets/reader-only.ts";
@@ -232,6 +235,22 @@ export const BUILTIN_A29 = verkadaDoor(
     part(3, "Junction Box", "", "", true),
   ],
   DOOR_VERKADA_TD53_NO_REX, cables("A1", "L4", "E1"),
+);
+
+/**
+ * A39: the TD53 intercom door EDC drew for Beaufort County Schools (blind test set 2 job 01): a door contact on the
+ * intercom, no REX, and the strike powered by Verkada's security relay (ACC-IOX-RELAY) in the IDF over an 18/2. The BOM
+ * buys the relay with the intercom (bom.ts) and lists its 12 VDC supply by others: the wiring sub provides it (EDC SOW 4A).
+ */
+export const BUILTIN_A39 = verkadaDoor(
+  "lib-door-a39", "A", 39, "Verkada TD53 Intercom Door, Electric Strike on a Security Relay, Door Contact, No REX",
+  [
+    DOOR_CONTACT_ROW,
+    part(2, "Video Intercom with Built-in Card Reader, on its angle mount", "Verkada", "TD53"),
+    part(3, "Electric Strike, fail-secure, 12 VDC", "", "", true),
+    part(4, "Junction Box", "", "", true),
+  ],
+  DOOR_VERKADA_TD53_IOX, cables("A1", "G1", "L4", "L3"),
 );
 
 /** A21: the TS12-N audio intercom door (Boogie Bakery, hub job 62). */
@@ -533,4 +552,33 @@ export const BUILTIN_A18 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK_PB, cables("L1", "L2", "D1", "L4", "L3"),
 );
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A34, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A35, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A36, BUILTIN_A29, BUILTIN_A30, BUILTIN_A31, BUILTIN_A32, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];
+/**
+ * The rows A44 and A45 share: a 24 V HES 9500 on the mullion for each leaf, an ADI 0E-RXD motion REX, a recessed
+ * contact on each leaf, the crash bars kept (EDC's Norwood modular building: calculator 6 x 9500-630, 3 x 0E-RXD).
+ */
+const STRIKE_PAIR_ROWS = (from: number): TypicalPart[] => [
+  { ...part(from, "Surface Electric Strike for Rim Exit Device, fail-secure, at 24 VDC, one per leaf", "HES", "9500-630"), qty: 2 },
+  part(from + 1, "Request-to-exit Motion Sensor", "ADI", "0E-RXD"),
+  { ...part(from + 2, "Rim Exit Device (Crash Bar), existing, stays", "", "", true), qty: 2 },
+  part(from + 3, "Removable Mullion, Quick Disconnect", "", "", true),
+  part(from + 4, "Junction Box", "", "", true),
+];
+
+/** A44: a pair of doors, a 24 V strike on the mullion for each leaf on one lock supply output, crash bars kept, one motion REX. */
+export const BUILTIN_A44 = verkadaDoor(
+  "lib-door-a44", "A", 44, "Verkada Pair of Doors, Two HES 9500 Strikes on the Mullion at 24 VDC, Lock Power Supply, REX Motion Sensor",
+  [{ ...DOOR_CONTACT_ROW, qty: 2 }, READER(2), ...STRIKE_PAIR_ROWS(3)],
+  DOOR_VERKADA_STRIKE_PAIR, cables("L"),
+);
+
+/** A45: A44 with a Verkada TD53 as the door's own controller, its relay 1 on the lock supply's trigger. */
+export const BUILTIN_A45: Typical = {
+  ...verkadaDoor(
+    "lib-door-a45", "A", 45, "Verkada TD53 Intercom on a Pair of Doors, Two HES 9500 Strikes at 24 VDC, Lock Power Supply, REX Motion Sensor",
+    [part(1, "Video Intercom with Built-in Card Reader", "Verkada", "TD53"), { ...DOOR_CONTACT_ROW, key: 2, qty: 2 }, ...STRIKE_PAIR_ROWS(3)],
+    DOOR_VERKADA_TD53_STRIKE_PAIR, cables("A1", "L"),
+  ),
+  cableLabelRule: "IC-xx-yy",
+};
+
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_A11, BUILTIN_A12, BUILTIN_A13, BUILTIN_A34, BUILTIN_A14, BUILTIN_A15, BUILTIN_A16, BUILTIN_A17, BUILTIN_A35, BUILTIN_A18, BUILTIN_A19, BUILTIN_A20, BUILTIN_A21, BUILTIN_A22, BUILTIN_A23, BUILTIN_A24, BUILTIN_A25, BUILTIN_A26, BUILTIN_A27, BUILTIN_A28, BUILTIN_A36, BUILTIN_A29, BUILTIN_A39, BUILTIN_A30, BUILTIN_A31, BUILTIN_A32, BUILTIN_A44, BUILTIN_A45, BUILTIN_B8, BUILTIN_D1, BUILTIN_D2, BUILTIN_D3, BUILTIN_C2];

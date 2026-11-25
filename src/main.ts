@@ -1,4 +1,9 @@
 import { frontOf } from "./document/front-matter.ts";
+import { isNightly } from "./document/nightly.ts";
+import { companyLabor, jobEstimate } from "./document/labor/table.ts";
+import { jobLaborTable } from "./document/labor/job.ts";
+import { laborFileName, laborXlsx } from "./document/labor/export.ts";
+import { loadCompanyLabor, saveCompanyLabor } from "./sheet/labor-rates-client.ts";
 import { rehomedWords } from "./document/closet-homes.ts";
 import { pointPromptActive } from "./sheet/snap-override.ts";
 import { installPlanLineSnap } from "./sheet/underlay-vector-cache.ts";
@@ -14,6 +19,8 @@ import { rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument } from "./document/new-project.ts";
+import { importSvg, isSvgFileName } from "./sheet/svg-import-ui.ts";
+import { bindJobTemplates, jobFromPickedTemplate, jobTemplateStartHtml, pickedJobTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -115,6 +122,7 @@ import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
 import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
 import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
+import { watchDragCursor } from "./shell/drag-cursor.ts";
 import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
@@ -221,6 +229,7 @@ import {
   scheduleIsFull,
 } from "./sheet/schedule-ui.ts";
 import { openWindowKey } from "./shell/rail-more.ts";
+import { bindAreaFilter } from "./sheet/area-filter-pick.ts";
 import { mountScheduleGrid, prepareScheduleGrid, refreshScheduleGrid, scheduleGridReady, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
@@ -286,6 +295,8 @@ import { writeXlsxSheet } from "./document/xlsx.ts";
 import { bindMarkupsPanel, markupsSummaryRows } from "./sheet/markups-panel.ts";
 import { bindLinksPanel, showLinkedDevice } from "./sheet/links-panel.ts";
 import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
+import { bindTextEditBar } from "./sheet/text-edit-bar.ts";
+import { editDeviceTag } from "./sheet/tag-edit.ts";
 import {
   bindPrintDialog,
   printPromptFrom,
@@ -317,7 +328,10 @@ import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
 import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
-import { bindShareButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, resetCreateShare, landingRows, sendShared, startSuiteLanding, suiteDialogNow } from "./suite/suite-main.ts";
+import { bindShareButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, resetCreateShare, landingRows, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { suiteState } from "./suite/suite-account.ts";
+import { installHeadMenus, setAccountSource } from "./shell/head-menus.ts";
+import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -2538,6 +2552,7 @@ function appHtml(): string {
           systemsDescription: createExtras.systemsDescription,
           jobNumber: createExtras.jobNumber,
           shareHtml: createShareHtml(),
+          startHtml: jobTemplateStartHtml(),
         })
       : "";
   const openDialog =
@@ -2568,7 +2583,7 @@ function appHtml(): string {
       ${scheduleDock}
       ${createDialog}
       ${openDialog}
-      ${state.document ? "" : suiteDialogNow()}
+      ${suiteDialogNow()}
       ${dialogSlot("delete", deleteDialog)}
       ${dialogSlot("duplicate", duplicateDialog)}
       ${dialogSlot("print", printDialog)}
@@ -3259,6 +3274,8 @@ function bind(): void {
     });
     // Dimension and Measure: their own presses, overlay and command bar (src/sheet/annotate-wire.ts).
     bindAnnotate({ root: stack, sheet: sheet ?? null, document: state.document, tool: state.tool });
+    // The schedule's area filter: its outline on the plan, and a pick in progress (area-filter-menu.ts).
+    bindAreaFilter();
     };
     rebindDesk = { stack, run: deskBind };
     bindDeskScope(stack, deskBind);
@@ -3359,6 +3376,8 @@ function bind(): void {
       },
       customDocument: () => state.document,
       onCustomEdit: (action: GridEditAction) => void commitTableActions([action]),
+      onLaborEdit: (action: GridEditAction) => void commitTableActions([action]),
+      onLaborSave: () => void saveLaborForLaterJobs(),
     };
     bindScheduleView(scheduleViewInput);
     bindScheduleDockNow = (dock) => bindScheduleView({ ...scheduleViewInput, root: dock });
@@ -3852,6 +3871,13 @@ async function placeUnderlay(file: File): Promise<void> {
   }
   if (file.size === 0) {
     setStatus("That file is empty", "error");
+    render();
+    return;
+  }
+  // An SVG becomes Annotations you can edit, not a floor plan (Rayon's Import SVG; sheet/svg-import-ui.ts).
+  if (isSvgFileName(file.name, file.type)) {
+    const said = await importSvg(file);
+    if (said) setStatus(said.words, said.tone ?? "ok");
     render();
     return;
   }
@@ -4726,8 +4752,10 @@ async function importWalk(): Promise<void> {
   try {
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()));
     const source = walk.pkg.job?.name?.trim() || "Walkthru";
-    // A Block picked for a Category Plot can't match by itself plans the walk again with it.
-    const picks: Record<string, string> = {};
+    // A Block picked for a Category Plot can't match by itself plans the walk again with it. Picks from the last
+    // import come back, so the next file from the same walk doesn't reset Camera to Leave out (Plot #540). A pick
+    // whose Block this job doesn't have is ignored by the plan.
+    const picks: Record<string, string> = readWalkPicks();
     const show = async (): Promise<void> => {
       if (!state.document) return;
       const plan = await planWalkImport(state.document, walk, picks);
@@ -4738,6 +4766,7 @@ async function importWalk(): Promise<void> {
         onPick: (category, blockId) => {
           if (blockId) picks[category] = blockId;
           else delete picks[category];
+          saveWalkPicks(picks);
           void show();
         },
       });
@@ -4745,6 +4774,26 @@ async function importWalk(): Promise<void> {
     await show();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
+  }
+}
+
+const WALK_PICKS_KEY = "plot.walkPicks.v1";
+
+function readWalkPicks(): Record<string, string> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(WALK_PICKS_KEY) ?? "{}") as unknown;
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+    return Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  } catch {
+    return {};
+  }
+}
+
+function saveWalkPicks(picks: Record<string, string>): void {
+  try {
+    localStorage.setItem(WALK_PICKS_KEY, JSON.stringify(picks));
+  } catch {
+    // Storage blocked: the picks last for this import only.
   }
 }
 
@@ -4778,6 +4827,14 @@ async function exportScheduleXlsx(): Promise<void> {
     // (owner's decision 2026-09-29), and the copy remembers it was automatic.
     const rooms = await planRoomsOf(state.document);
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
+    if (kind === "labor") {
+      // Plot Nightly: the labor book (Labor, By Device, Rates), as plot labor export writes it. Nothing is kept in the job.
+      const file = laborFileName(state.document.project.name);
+      downloadBytes(laborXlsx(jobEstimate(state.document), jobLaborTable(companyLabor(), state.document.labor).table), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      setStatus(`Exported ${file}`);
+      render();
+      return;
+    }
     if (isReadOnlyScheduleKind(kind)) {
       // Read off the model: the file goes out, and its white cells stay as the base the next import compares against.
       const file = tableFileName(state.document.project.name, kind);
@@ -5429,6 +5486,14 @@ function commitGridCells(kind: OpenScheduleKind, edits: readonly GridEdit[]): vo
 }
 
 /** A custom table's own step (Columns control, row menu): one undo step, said in the status line (slice 17). */
+/** Plot Nightly: the Labor card's Save for later jobs. */
+async function saveLaborForLaterJobs(): Promise<void> {
+  if (!state.document) return;
+  const reply = await saveCompanyLabor(state.document.labor);
+  setStatus(reply.message, reply.ok ? "ok" : "error");
+  render();
+}
+
 async function commitTableActions(actions: readonly GridEditAction[]): Promise<void> {
   if (!state.document || actions.length === 0) return;
   try {
@@ -7417,11 +7482,15 @@ function isEditKey(event: KeyboardEvent): boolean {
   return edits.some((id) => matchesShortcut(event, id));
 }
 
-/** Enter or F2 on one selected Text box or Callout types into it, as in draw.io. */
-function editSelectedText(): boolean {
+/**
+ * Enter or F2 on one selected Text box or Callout types into it, as in draw.io. F2 on one Block types
+ * into its Tag; Enter there still repeats the last command, as AutoCAD's does.
+ */
+function editSelectedText(key = "Enter"): boolean {
   const items = state.document ? selectionItems(state.document.selection) : [];
-  const only = items.length === 1 && items[0]!.kind === "shape" ? items[0]! : null;
-  return only ? editShapeTextInPlace(only.id) : false;
+  const only = items.length === 1 ? items[0]! : null;
+  if (only?.kind === "device") return key === "F2" && editDeviceTag(only.id);
+  return only?.kind === "shape" ? editShapeTextInPlace(only.id) : false;
 }
 
 /** True while a running command shows the Once / Loop toggle on screen. */
@@ -7759,7 +7828,7 @@ function bindGlobalKeys(): void {
       return;
     }
     const onControl = event.target instanceof Element && event.target.closest("button, a, [role=button], [role=menuitem], [role=option], summary") !== null;
-    if (matchesShortcut(event, "edit-text") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText()) {
+    if (matchesShortcut(event, "edit-text") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText(event.key)) {
       event.preventDefault();
       return;
     }
@@ -7869,7 +7938,11 @@ async function createAndSave(): Promise<void> {
     // not on an empty desk that needs one more click (workflow audit 14).
     // It also starts with the front of the set (A01 Cover, A02 Legend, A03
     // Drawing List) and EDC's default Typicals: new-project.ts, as `plot job new`.
-    const made = newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
+    // A picked job template gives the job its Pages, Template and Layers (src/shell/job-templates.ts).
+    const fromTemplate = pickedJobTemplate();
+    const made = fromTemplate
+      ? await jobFromPickedTemplate(fromTemplate, { name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber })
+      : newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
     // Picked in "Share in": the job is in that Survey Project from its first save (KAL-580).
     const suite = createShareLink(made.project);
     const document = suite ? { ...made, project: { ...made.project, suite } } : made;
@@ -8140,6 +8213,9 @@ function openCreateDialog(): void {
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   resetCreateShare();
+  resetJobTemplateStart();
+  bindJobTemplates();
+  void refreshJobTemplates();
   closeChromeMenus();
   closePhoneDrawer();
   state.fileDialog = "create";
@@ -8236,7 +8312,36 @@ async function boot(): Promise<void> {
   }
 }
 
+/**
+ * The header's Share and account menus and the Settings window (docs/suite/SUITE-RULES.md
+ * "Where things sit", "Settings"): the same sign-in, Share dialog and export the Projects page
+ * and the File menu already have.
+ */
+function installHeaderAccount(): void {
+  setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email }));
+  installHeadMenus({
+    share: () => {
+      if (!state.document || !state.openPath) return;
+      void openShareFor({ path: state.openPath, name: state.document.project.name });
+    },
+    exportKvjob: () => {
+      const command = commandById("export-kvjob");
+      if (command && (!command.enabled || command.enabled())) command.run();
+    },
+    signIn: () => openSignIn(),
+    signOut: () => signOutNow(),
+    settings: () => openSettings(),
+  });
+  installSettingsWindow({
+    signIn: () => openSignIn(),
+    signOut: () => signOutNow(),
+    shortcuts: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
+    toolSets: () => setChromeState({ flyout: "g-sets" }),
+  });
+}
+
 async function bootSteps(): Promise<void> {
+  watchDragCursor();
   void loadVendorArt(() => render());
   startSuiteLanding({
     paint: () => render(),
@@ -8245,6 +8350,7 @@ async function bootSteps(): Promise<void> {
     status: (words, kind) => setStatus(words, kind),
     jobOpen: () => state.document !== null,
   });
+  installHeaderAccount();
   // The test site fetches the drawing art after its first screen (typical-gen/art.ts): paint again when it lands.
   if (!artReady()) void loadArt().then(() => render(), () => undefined);
   const saved = readSession();
@@ -8298,12 +8404,13 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}) }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);
     },
   });
+  bindTextEditBar();
   repaintApp.provide(() => {
     render();
   });
@@ -8479,6 +8586,7 @@ function provideSlots(): void {
     render();
   });
   void loadToolSettings();
+  if (isNightly()) void loadCompanyLabor().then(() => render());
   showPatchingRow.provide((deviceId) => {
     void openSchedule("patching").then(() => window.requestAnimationFrame(() => linkScheduleRow(deviceId)));
   });
@@ -8663,7 +8771,7 @@ function provideSlots(): void {
         // A paste or duplicate made from Sheet focus lands in the Viewport, picked. In Sheet focus
         // a click on the plan picks only the frame, so once he clicked away the copy could not be
         // clicked again. He goes into the Viewport with it, as arming a draw tool takes him there.
-        const madeCopy = action.type === "addMarker" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
+        const madeCopy = action.type === "addMarker" || action.type === "placeImportedShapes" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
         const entered = madeCopy && state.focus === "sheet" && !isDiagramPage(selectedSheet());
         if (entered) state.focus = "viewport";
         // With the save that follows any edit, not in the task after this one: on a plan the save

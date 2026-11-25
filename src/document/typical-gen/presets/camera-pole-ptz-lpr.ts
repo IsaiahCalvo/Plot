@@ -29,7 +29,12 @@ const MOUNTING = "Refer to camera mounting instructions for additional informati
  * NetWaySP4BTWPX (N13). A short copper pole keeps outdoor CAT6 into a NEMA
  * box with a surge protector (N12, Q3, S1).
  */
-export const SHORT_COPPER_POLE = "Copper run of 295 ft or less: outdoor CAT6 into the NEMA box with its surge protector. Fiber, or a longer run, gets the NetWay pole switch (Type N13).";
+/**
+ * A longer copper run (blind test set 2, job 06): EDC ran every Hillsdale pole camera home to one switch on Paige's
+ * GameChanger direct-burial CAT6, which carries PoE to 656 ft (A8, cable-types.ts), not fiber and a pole switch. The
+ * NetWay keeps fiber and runs past that. Owner's call logged in docs/research/rule-evidence-audit.md (fixes 35).
+ */
+export const SHORT_COPPER_POLE = "Copper run of 295 ft or less: outdoor CAT6 (A7) into the NEMA box with its surge protector. Up to 656 ft: extended-reach outdoor CAT6 (A8), with no pole switch. Fiber, or a longer run, gets the NetWay pole switch (Type N13).";
 const DITEK = "Ditek, PoE Surge Protector, DTK-MRJPOE";
 /** Pole switch (Isaiah, 2026-10-02): hardened outdoor PoE switch with an SFP uplink, on its pole mount kit. */
 // Maker, what, part number: the Bill of Materials reads it in that order (bughunt 15).
@@ -104,8 +109,30 @@ export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
     { kind: "converter", label: "PoE Switch", within: "NW", connector: "lc", ports: ["SFP", "PoE Out"], rank: 20 },
     ...surgeToCamera(21, "NW"),
   ],
-  notes: [MOUNTING, "For a pole fed by fiber, or by more than 295 ft of copper.", "120VAC to the NetWay switch by the electrician. The switch has its own power supply."],
+  notes: [MOUNTING, "For a pole fed by fiber, or by more than 295 ft of copper. Up to 656 ft, extended-reach outdoor CAT6 (A8) needs no pole switch.", "120VAC to the NetWay switch by the electrician. The switch has its own power supply."],
 });
+
+/**
+ * Q16 and Q17: Verkada's CB62-E bullet and CB62-TE telephoto bullet on a pole (blind test 3 job 01, Carteret Chrome
+ * Park: the library had bullets on walls only, so N1 and N2 were built by hand from N12). Verkada's camera mount matrix
+ * (help.verkada.com 10706965, read 2026-11-24): the Square Junction Box Mount ACC-MNT-SJBOX-1 is the bullet series'
+ * junction box mount and pairs with the Pole Mount ACC-MNT-POLE-1. EDC's Carteret calculator (Verkada 3.7, Bill of
+ * Materials) buys a pole mount at each of 18 pole cameras, an SJBOX at each of its 4 CB62-TE, and a DTK-MRJPOE at each
+ * camera: N12's pole box with its surge protector and ground, at N12's height.
+ */
+const BULLET_POLE_MOUNTS = ["ACC-MNT-SJBOX-1", "ACC-MNT-POLE-1"];
+const bulletPole = (code: string, title: string, camera: string): TypicalSpec =>
+  pole(code, title, {
+    camera,
+    mounts: BULLET_POLE_MOUNTS,
+    mountHeightIn: POLE_DOME_HEIGHT_IN,
+    cableCode: "A7",
+    homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 295 ft Max."],
+    chain: [{ kind: "outlet", label: "Data Outlet (by others)", within: "JB" }, ...surgeToCamera(20)],
+    notes: [MOUNTING, SHORT_COPPER_POLE],
+  });
+export const EDC_Q16 = bulletPole("Q16", "Verkada CB62-E Bullet – Pole, Outdoor CAT6", "CB62-E");
+export const EDC_Q17 = bulletPole("Q17", "Verkada CB62-TE Telephoto Bullet – Pole, Outdoor CAT6", "CB62-TE");
 
 /** Q3: Verkada telephoto bullet for license plates on a pole, at Verkada's 8 to 10 ft. */
 export const EDC_Q3 = pole("Q3", "Verkada License Plate Camera – Pole", {
@@ -162,11 +189,23 @@ export const EDC_Q10 = pole("Q10", "Verkada License Plate Camera – Pole, Cellu
   ],
 });
 
+/**
+ * A camera on a pole runs outdoors: its home run is the outdoor, direct-burial CAT6 (A7) that N12 and Q3 take, never
+ * the indoor A1 O2's swaps kept (blind test set 2, job 06 bug 3: R17, S1, R21 and R25 defaulted to A1).
+ */
+export function outdoorHomeRun(spec: TypicalSpec): TypicalSpec {
+  return { ...spec, cables: spec.cables.map((cable) => (cable.code === "A1" ? { ...cable, code: "A7" } : cable)) };
+}
+
 const PTZ = { CAM: "CP63-E", MK1: "CP63-CAP", MK2: "ACC-MNT-XLARM-1" };
 const PTZ_KEYS = { MK1: "Verkada, Pendant Cap (included with Camera)" };
-/** CP63-E datasheet p.2: 802.3bt Type 3, 48 W with IR, 51 W extended temperature; p.6: ACC-POE-90W-NA injector. */
+/**
+ * CP63-E datasheet p.2: 802.3bt Type 3, 48 W with IR, 51 W extended temperature; p.6 lists the ACC-POE-90W-NA. EDC buys
+ * the 60 W ACC-POE-60W for a PTZ (Hardyston, hub job 129 gap 4), and the closet hangs that one (poe-injectors.ts), so the
+ * note names it: a note that named another injector than the closet bought misled (blind test 2, job 03 bug 4).
+ */
 const PTZ_POE =
-  "The camera needs 802.3bt power: a 60 W PoE switch port or Verkada's ACC-POE-90W-NA injector. Any surge protector on its cable must be rated for 802.3bt.";
+  "The camera needs 802.3bt power: a 60 W PoE switch port or Verkada's ACC-POE-60W injector. Any surge protector on its cable must be rated for 802.3bt.";
 
 /**
  * S1: PTZ on a pole, Columbia O2 with only the devices swapped. The pole mount
@@ -177,7 +216,7 @@ const PTZ_POE =
  * bubbles follow their parts. O2's own pendant canopy and arm underside
  * lines go with the parts they drew.
  */
-const S1_BASE = swapDevices(COL_O2, "S1", "Verkada PTZ – Pole", { ...PTZ, MK3: "ACC-MNT-POLE-1" }, PTZ_KEYS);
+const S1_BASE = outdoorHomeRun(swapDevices(COL_O2, "S1", "Verkada PTZ – Pole", { ...PTZ, MK3: "ACC-MNT-POLE-1" }, PTZ_KEYS));
 export const EDC_S1: TypicalSpec = {
   ...S1_BASE,
   sceneStack: { parts: ["MK3", "MK2", "MK1", "CAM"], box: [1.82, 1.28, 0.2644, 0.5278] },
@@ -200,7 +239,7 @@ export const EDC_S1: TypicalSpec = {
  * the four-camera pendant cap (ACC-MNT-HPEND-1) on the large arm, on the pole mount, as Verkada's mount
  * matrix pairs them. The CH63-E takes 802.3bt Type 3 power, as the PTZ does.
  */
-const R17_BASE = swapDevices(COL_O2, "R17", "Verkada CH63-E Multisensor – Pole", { CAM: "CH63-E", MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" });
+const R17_BASE = outdoorHomeRun(swapDevices(COL_O2, "R17", "Verkada CH63-E Multisensor – Pole", { CAM: "CH63-E", MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" }));
 const CH_POE = "The camera needs 802.3bt Type 3 power: a 60 W PoE switch port or an 802.3bt injector. Any surge protector on its cable must be rated for 802.3bt.";
 export const EDC_R17: TypicalSpec = {
   ...R17_BASE,
@@ -217,7 +256,7 @@ export const EDC_R17: TypicalSpec = {
  * large arm and the YPEND cap): R17's stack with the two-camera pendant cap (ACC-MNT-YPEND-1), as Verkada's mount
  * matrix pairs them.
  */
-const R21_BASE = swapDevices(COL_O2, "R21", "Verkada CY63-E – Pole", { CAM: "CY63-E", MK1: "ACC-MNT-YPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-YPEND-1" });
+const R21_BASE = outdoorHomeRun(swapDevices(COL_O2, "R21", "Verkada CY63-E – Pole", { CAM: "CY63-E", MK1: "ACC-MNT-YPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-YPEND-1" }));
 export const EDC_R21: TypicalSpec = {
   ...R21_BASE,
   sceneStack: EDC_R17.sceneStack!,
@@ -253,7 +292,7 @@ export const EDC_S2: TypicalSpec = {
 
 /** CP52-E-F datasheet p.2: 802.3bt Type 3, 42.3 W with IR, 44 W extended temperature; 802.3at (23.3 W) with IR off. */
 const CP52_POE =
-  "The camera needs 802.3bt power with IR on: a 60 W PoE switch port or Verkada's ACC-POE-90W-NA injector (802.3at is enough with IR off). Any surge protector on its cable must be rated for 802.3bt.";
+  "The camera needs 802.3bt power with IR on: a 60 W PoE switch port or Verkada's ACC-POE-60W injector (802.3at is enough with IR off). Any surge protector on its cable must be rated for 802.3bt.";
 
 /**
  * S3: the older 5MP CP52-E PTZ on the wall arm, S2's drawing with the camera swapped (the CP52-E has the CP63-E's
@@ -299,3 +338,9 @@ export const EDC_S6: TypicalSpec = { ...EDC_S5, ...swapDevices(EDC_S5, "S6", "i-
 
 /** Pole, PTZ and LPR typicals in library order. */
 export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2, EDC_S3, EDC_R17, EDC_S4, EDC_S5, EDC_S6, EDC_Q10];
+
+/**
+ * The bullets on a pole (Q16, Q17: fixes 45). Generated as N12 is, with no Schneider scene under them, so they join
+ * the job library (typicals-builtin-cameras.ts POLE_CAMERAS) as R21 does, not the lifted-scene set EDC_CAMERAS.
+ */
+export const EDC_POLE_BULLETS: TypicalSpec[] = [EDC_Q16, EDC_Q17];

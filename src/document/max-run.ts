@@ -20,6 +20,37 @@ import { jobKey, sameJob } from "./job-key.ts";
 export const ETHERNET_MAX_RUN_FT = 295;
 
 /**
+ * Extended-reach outdoor CAT 6 (A8, Paige GameChanger OSP): 2.5 Gbps and 100 W PoE to 656 ft, 200 m (Paige data sheet
+ * 258320804). EDC runs it to pole cameras past 295 ft with no pole switch (Hillsdale Memorial Park, blind test set 2 job 06).
+ */
+export const EXTENDED_REACH_MAX_RUN_FT = 656;
+
+/** Cable sold to run Ethernet and PoE past 100 m: its application says "Extended Reach". */
+export function isExtendedReach(type: Pick<CableType, "application">): boolean {
+  return /extended reach/i.test(type.application);
+}
+
+/** Extended-reach cable rated for outdoors or burial (A8), not the riser one run inside a building (A9). */
+export function isOutdoorExtendedReach(type: Pick<CableType, "application" | "installation">): boolean {
+  return isExtendedReach(type) && /outdoor|burial/i.test(`${type.application} ${type.installation}`);
+}
+
+/**
+ * Indoor CAT 6 (or 5e) that stops at 295 ft: extended-reach riser CAT 6 (A9, Paige GameChanger 258310333, CMR) carries
+ * 2.5 Gbps and 100 W PoE to 656 ft (Paige data sheet). EDC ran one camera on it past 295 ft inside a building, beside
+ * standard CAT 6 for the rest (Kuhl Corporation, blind test 4 job 03: install note "C-1-08 will receive GameChanger
+ * cable"; scope 2.2 "one new GameChanger extended-distance run"). CAT 6A stays out: the cable tops out at 2.5 Gbps.
+ */
+export function isIndoorEthernet(type: Pick<CableType, "description" | "application" | "installation">): boolean {
+  return isEthernet(type) && !isExtendedReach(type) && !/outdoor|burial/i.test(`${type.application} ${type.installation}`) && gaugeText(type) !== "CAT 6A";
+}
+
+/** Outdoor or direct-burial Ethernet that stops at 295 ft: an extended-reach outdoor cable (A8) goes farther with no pole switch. */
+export function isOutdoorEthernet(type: Pick<CableType, "description" | "application" | "installation">): boolean {
+  return isEthernet(type) && !isExtendedReach(type) && /outdoor|burial/i.test(`${type.application} ${type.installation}`);
+}
+
+/**
  * A door's cables (bughunt 21, Left 5; ruling 2026-10-13): Verkada's wire guide for its access controllers
  * ("Recommended Wires for Access Controllers") rates a reader 250 ft on 22 AWG, 300 ft on 20 AWG and 500 ft
  * on 18 AWG, power 600 ft on 22 AWG and 1,500 ft on 18 AWG, a REX and a door contact 1,500 ft. A reader
@@ -56,7 +87,7 @@ function doorLimit(type: Pick<CableType, "description" | "application">): { maxF
 export function cableMaxRunFt(type: Pick<CableType, "description" | "application"> & { readonly maxRunFt?: number }): number | null {
   if (typeof type.maxRunFt === "number" && Number.isFinite(type.maxRunFt)) return type.maxRunFt > 0 ? type.maxRunFt : null;
   const cat = /^CAT (5e|6|6A)$/.test(gaugeText(type));
-  if (cat && /ethernet|data/i.test(type.application)) return ETHERNET_MAX_RUN_FT;
+  if (cat && /ethernet|data/i.test(type.application)) return isExtendedReach(type) ? EXTENDED_REACH_MAX_RUN_FT : ETHERNET_MAX_RUN_FT;
   return doorLimit(type)?.maxFt ?? null;
 }
 
@@ -64,6 +95,7 @@ export function cableMaxRunFt(type: Pick<CableType, "description" | "application
 export function cableLimitWords(type: Pick<CableType, "code" | "description" | "application"> & { readonly maxRunFt?: number }): string {
   // A limit he typed is his, not Verkada's: name the cable, not the rule.
   if (typeof type.maxRunFt === "number") return gaugeText(type) || type.code;
+  if (isExtendedReach(type) && /^CAT /.test(gaugeText(type))) return `Extended-reach ${gaugeText(type)}`;
   return doorLimit(type)?.words ?? (gaugeText(type) || type.code);
 }
 
@@ -86,6 +118,10 @@ export type RunOver = {
   readonly overFt: number;
   /** Ethernet with no extender yet, so the warning can offer one. */
   readonly ethernet?: true;
+  /** Outdoor CAT 6 (A7) that extended-reach outdoor CAT 6 (A8) would carry the whole way, so the warning offers it. */
+  readonly farther?: string;
+  /** Indoor CAT 6 (A1) that extended-reach riser CAT 6 (A9) would carry the whole way, so the warning offers it. */
+  readonly reach?: string;
 };
 
 type Host = SetScheduleHost;
@@ -160,9 +196,30 @@ function overOn(host: Host, sheet: Sheet): RunOver[] {
     printed ??= scheduleFeet(host);
     const lengthFt = printed.get(device.id)?.get(limit.code) ?? run.lengthFt;
     if (lengthFt <= limit.maxFt) return [];
-    return [{ deviceId: device.id, tag: device.name, sheetId: sheet.id, pathwayId: run.pathwayId, code: limit.code, cableWords: limit.words, lengthFt, maxFt: limit.maxFt, overFt: lengthFt - limit.maxFt, ...(limit.ethernet ? { ethernet: true as const } : {}) }];
+    const farther = fartherCable(host, limit.code, lengthFt);
+    const reach = limit.ethernet ? reachCable(host, limit.code, lengthFt) : null;
+    return [{ deviceId: device.id, tag: device.name, sheetId: sheet.id, pathwayId: run.pathwayId, code: limit.code, cableWords: limit.words, lengthFt, maxFt: limit.maxFt, overFt: lengthFt - limit.maxFt, ...(limit.ethernet ? { ethernet: true as const } : {}), ...(farther ? { farther } : {}), ...(reach ? { reach } : {}) }];
   });
 }
+
+/** The job's extended-reach outdoor cable code when this outdoor CAT 6 run is past 295 ft and within its 656 ft, else null. */
+export function fartherCable(host: Host, code: string, lengthFt: number): string | null {
+  const type = cableTypeOf(host, code);
+  if (!type || !isOutdoorEthernet(type) || lengthFt > EXTENDED_REACH_MAX_RUN_FT) return null;
+  const types = (host as { readonly cableTypes?: readonly CableType[] }).cableTypes ?? [];
+  return types.find((one) => isOutdoorExtendedReach(one) && isEthernet(one) && !one.existing && !one.byOthers)?.code ?? "A8";
+}
+
+/** The job's extended-reach riser cable code when this indoor CAT 6 run is past 295 ft and within its 656 ft, else null. */
+export function reachCable(host: Host, code: string, lengthFt: number): string | null {
+  const type = cableTypeOf(host, code);
+  if (!type || !isIndoorEthernet(type) || lengthFt > EXTENDED_REACH_MAX_RUN_FT) return null;
+  const types = (host as { readonly cableTypes?: readonly CableType[] }).cableTypes ?? [];
+  return types.find((one) => isExtendedReach(one) && !isOutdoorExtendedReach(one) && isEthernet(one) && !one.existing && !one.byOthers)?.code ?? "A9";
+}
+
+/** "give it extended-reach CAT 6 (A9), which goes 656 ft" */
+export const reachWords = (code: string): string => `give it extended-reach CAT 6 (${code}), which goes ${EXTENDED_REACH_MAX_RUN_FT} ft`;
 
 /** Every Device over its limit, Sheet by Sheet. */
 export function runsOver(host: Host): RunOver[] {
@@ -222,6 +279,10 @@ export type EstimateOver = {
   readonly maxFt: number;
   readonly door?: true;
   readonly ethernet?: true;
+  /** Outdoor CAT 6 that extended-reach outdoor CAT 6 would carry the whole way (RunOver's `farther`). */
+  readonly farther?: string;
+  /** Indoor CAT 6 that extended-reach riser CAT 6 would carry the whole way (RunOver's `reach`). */
+  readonly reach?: string;
   /** Old cable kept, landing on a new panel: the panel it cannot reach (blind test 01, round 3 bug 6). */
   readonly reusedTo?: string;
 };
@@ -239,7 +300,9 @@ export function estimatesOver(host: Host): EstimateOver[] {
     const device = host.devices.find((item) => item.id === row.deviceId);
     const maxFt = type ? withExtender(device ?? {}, type, cableMaxRunFt(type)) : null;
     if (!type || maxFt === null || row.feet <= maxFt || device?.placement.kind !== "placed") return [];
-    return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type), lengthFt: row.feet, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}), ...(isEthernet(type) && !hasExtender(device) ? { ethernet: true as const } : {}) }];
+    const farther = fartherCable(host, row.code, row.feet);
+    const reach = isEthernet(type) && !hasExtender(device) ? reachCable(host, row.code, row.feet) : null;
+    return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type), lengthFt: row.feet, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}), ...(isEthernet(type) && !hasExtender(device) ? { ethernet: true as const } : {}), ...(farther ? { farther } : {}), ...(reach ? { reach } : {}) }];
   });
 }
 
@@ -267,6 +330,6 @@ function reusedOver(host: Host, row: CableRun): EstimateOver[] {
 /** "W-01-02 (WAP-1-02) on B01 is about 365 ft by Plot's estimate. CAT 6 stops at 295 ft. ..." */
 export function estimateOverText(over: EstimateOver): string {
   if (over.reusedTo) return `${over.cableTag} (${over.tag}) on ${drawingNumber(over.sheetId)} keeps its old cable, but new panel ${over.reusedTo} is about ${over.lengthFt} ft away by Plot's estimate. ${over.cableWords} stops at ${over.maxFt} ft, so the old cable cannot reach it. Put a panel where the old controller was, or run new cable to ${over.reusedTo}.`;
-  const fix = over.door ? `Land ${over.tag} on a panel nearer the door, or draw its route to measure it.` : over.ethernet ? `Draw its route to measure it, send ${over.tag} to a nearer closet, or select it and set Extender to PoE extender midway.` : `Draw its route to measure it, or send ${over.tag} to a nearer closet.`;
+  const fix = over.farther ? `Draw its route to measure it, or give it extended-reach outdoor CAT 6 (${over.farther}), which goes ${EXTENDED_REACH_MAX_RUN_FT} ft with no pole switch.` : over.door ? `Land ${over.tag} on a panel nearer the door, or draw its route to measure it.` : over.ethernet && over.reach ? `Draw its route to measure it, send ${over.tag} to a nearer closet, ${reachWords(over.reach)}, or select it and set Extender to PoE extender midway.` : over.ethernet ? `Draw its route to measure it, send ${over.tag} to a nearer closet, or select it and set Extender to PoE extender midway.` : `Draw its route to measure it, or send ${over.tag} to a nearer closet.`;
   return `${over.cableTag} (${over.tag}) on ${drawingNumber(over.sheetId)} is about ${over.lengthFt} ft by Plot's estimate. ${over.cableWords} stops at ${over.maxFt} ft. ${fix}`;
 }

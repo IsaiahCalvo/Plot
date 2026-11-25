@@ -46,6 +46,12 @@ function oldTagOrder(document: PlotDocument, devices: readonly Device[]): Device
   return [...plan].sort((a, b) => key(a) - key(b) || at.get(a.id)! - at.get(b.id)!);
 }
 
+/** The Series `--block` gives its pick: a Device moved to the Block (`device block`) takes the Block's tags. */
+export function renumberSeries(document: PlotDocument, args: Args): string | undefined {
+  const blockRef = flag(args, "block");
+  return blockRef ? findBlockRef(document, blockRef).seriesId : undefined;
+}
+
 export function renumberPick(document: PlotDocument, args: Args): string[] {
   const refs = args.positional.slice(1);
   const blockRef = flag(args, "block");
@@ -54,8 +60,10 @@ export function renumberPick(document: PlotDocument, args: Args): string[] {
   if (refs.length > 0 && blockRef) throw new Error("Name the Devices or give --block, not both.");
   let picked: Device[];
   if (blockRef) {
-    const series = findBlockRef(document, blockRef).seriesId;
-    picked = document.devices.filter((device) => device.seriesId === series);
+    const block = findBlockRef(document, blockRef);
+    // A Device moved to this Block with `device block` keeps its old tags until renumbered (Brigantine, blind test
+    // set 4 job 04 bug 6: "No Device uses ATS Signboard's tags yet" after 13 signs moved to it).
+    picked = document.devices.filter((device) => device.seriesId === block.seriesId || device.blockId === block.id);
     if (picked.length === 0) throw new Error(`No Device uses ${blockRef}'s tags yet, so there is nothing to renumber.`);
   } else {
     if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01, or give --block SPK");

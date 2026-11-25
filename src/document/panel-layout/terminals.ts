@@ -8,6 +8,7 @@ import { portText, type Landing } from "./build.ts";
 import { readerSwapOnly } from "../door-takeover.ts";
 import { ownLockSupply } from "./budget.ts";
 import { hubChainsPower } from "./wireless.ts";
+import { HUB_CLOSET_PART } from "./gateway-supply.ts";
 
 /**
  * The panel end of each home-run conductor, as the board or supply prints
@@ -107,11 +108,14 @@ const PIM_PART = /PIM400/i;
 /**
  * The supply a chained gateway past the first takes its 12 VDC from (Verkada: "Each hub must be powered individually").
  * An existing or owner-furnished hub keeps the supply it has (South River, hub job 115 gap 4: four reused AL600s); a
- * new Verkada hub takes the Altronix AL175ULX the BOM buys for it (bom.ts); anything else a supply Plot does not name.
+ * new Verkada hub takes the closet's AL600ULACMCB or the Altronix AL175ULX the BOM buys for it (bom.ts); anything else
+ * a supply Plot does not name.
  */
 function hubSupply(spec: TypicalSpec, landing: Landing): string {
   const members = landing.door.members.length ? landing.door.members : [landing.door.lead];
   if (members.every((m) => isExisting(m) || isOwnerFurnished(m))) return "Existing 12 VDC supply";
+  // Two or more past the first share the hub supply in the panel's closet (gateway-supply.ts withHubClosetSupply).
+  if (landing.closetHubSupply) return `${HUB_CLOSET_PART} 12 VDC supply`;
   if (spec.parts.some((p) => /\bACCX-HUB-/i.test(`${p.productId ?? ""} ${p.keyText ?? ""}`))) return "AL175ULX 12 VDC supply";
   return "Separate 12 VDC supply";
 }
@@ -119,23 +123,46 @@ function hubSupply(spec: TypicalSpec, landing: Landing): string {
 /** "−" for a printed minus, as the sheets write it. */
 const sign = (s: string): string => s.replace(/-(?=$| \()/, "−");
 
+type LockOutput = NonNullable<Landing["lockOutput"]>;
+
+/** Where a lock cable's conductor lands on its door's lock supply output: "LPS1-1-01 Output 2 NO", or "+" and "−". */
+function lockOutputTerminal(spec: TypicalSpec, door: Landing["door"], { supply, output }: LockOutput, k: Conductor): string {
+  const plus = /red|white/i.test(k.color);
+  if (supply.product.distribution?.model === "ACM8") {
+    // ACM8 (install guide p4): fail-safe on NC and COM, fail-secure on NO and COM. Fail safe or
+    // secure is one rule with I01's Lock Type (typical-gen/lock-fail.ts).
+    // What he typed in the door's Unlock on FA wins, as on I01 (UI audit 13).
+    const typed = door.members.map((m) => deviceField(m, "fireRelease").trim()).find(Boolean) ?? "";
+    const failSafe = doorLockFail(door.typical ? partsWithRowWords(door.typical) : spec.parts, spec.cables, door.typical?.operation.fireAlarm || fireAlarmWords(spec), typed) === "Fail Safe";
+    return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? (failSafe ? "NC" : "NO") : "COM"}`;
+  }
+  return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;
+}
+
+/**
+ * Where an intercom door's cable to the panel's lock supply lands, conductor by conductor (bughunt 16 gives the door its
+ * own output). The lock cable prints its output as a reader door's does; the TD53's relay leg (A45's L1) takes that
+ * output's trigger input, by the Typical's own words ("IN", "GND"), and its sensor power pair the supply's AUX (blind test
+ * set 4 job 02 round 3, bug 1: LU-01-01 read "Red: NO, Black: COM" and RLY-01-01 "White: IN" with no output). Empty when
+ * a conductor has no home words to place.
+ */
+export function intercomSupplyTerminals(spec: TypicalSpec, door: Landing["door"], lock: LockOutput, cable: CableSpec): string {
+  const lockCable = isLockCable(spec, cable);
+  const words = cable.conductors.flatMap((k) => {
+    if (k.spare) return [];
+    if (lockCable) return [`${k.color}: ${lockOutputTerminal(spec, door, lock, k)}`];
+    const named = cable.homeTerminals?.[k.color]?.trim();
+    if (!named) return [];
+    return [`${k.color}: ${sign(/^AUX\b/i.test(named) ? `${lock.supply.tag} ${named}` : `${lock.supply.tag} ${lock.supply.product.outputWord} ${lock.output} ${named}`)}`];
+  });
+  return words.length === cable.conductors.filter((k) => !k.spare).length ? words.join(", ") : "";
+}
+
 export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableSpec, k: Conductor): string | null {
   if (k.spare) return null;
   const board = landing.board;
   const port = portText(landing);
-  if (isLockCable(spec, cable) && landing.lockOutput) {
-    const { supply, output } = landing.lockOutput;
-    const plus = /red|white/i.test(k.color);
-    if (supply.product.distribution?.model === "ACM8") {
-      // ACM8 (install guide p4): fail-safe on NC and COM, fail-secure on NO and COM. Fail safe or
-      // secure is one rule with I01's Lock Type (typical-gen/lock-fail.ts).
-      // What he typed in the door's Unlock on FA wins, as on I01 (UI audit 13).
-      const typed = landing.door.members.map((m) => deviceField(m, "fireRelease").trim()).find(Boolean) ?? "";
-      const failSafe = doorLockFail(landing.door.typical ? partsWithRowWords(landing.door.typical) : spec.parts, spec.cables, landing.door.typical?.operation.fireAlarm || fireAlarmWords(spec), typed) === "Fail Safe";
-      return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? (failSafe ? "NC" : "NO") : "COM"}`;
-    }
-    return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;
-  }
+  if (isLockCable(spec, cable) && landing.lockOutput) return lockOutputTerminal(spec, landing.door, landing.lockOutput, k);
   // A door monitor point (E1) on an MR16IN input: each input is a pair of screws with no polarity, so
   // each wire prints its own screw, as the Mercury board inputs do ("Input 3 (1st)", "Input 3 (2nd)").
   // On a Verkada controller's AUX input: the signal on IN, the return on the GND beside it (hub job 138 gap 1).
@@ -152,6 +179,10 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // A gateway on a Mercury controller's Reader 1 bus: its data pair lands on (or chains onto) the port, and
   // every gateway takes 12 VDC from the board supply, since four GWEs (1.32 A) are past any reader port.
   if (named && landing.pimBus !== undefined && board && board.product.maker !== "Verkada" && board.product.maker !== "AMAG") {
+    // A gateway on a supply of its own (Lock Power "at door", gateway-supply.ts): its pair back toward the panel carries
+    // no power, and the gateways after it take 12 VDC from that supply (East Rockaway, blind test 3 job 02 round 3, bug 1).
+    if ((named === "VO" || named === "GND") && landing.localPower?.here) return `Not landed: ${landing.door.name} runs on its own supply`;
+    if ((named === "VO" || named === "GND") && landing.localPower) return `${landing.localPower.tag} ${named === "VO" ? "+" : "−"} 12 VDC`;
     if (named === "VO" || named === "GND") return `${landing.boardPower ?? "DPS1"} ${named === "VO" ? "+" : "−"} ${landing.gatewayVolts ?? 12} VDC`;
     return landing.pimBus > 1 ? `${port} ${sign(named)} (chained)` : `${port} ${sign(named)}`;
   }

@@ -1,7 +1,7 @@
 import type { PlanSymbolId } from "../document/plan-symbols.ts";
 import { arcPath, at, box, dot, f, hatchCircle, hatchRect, letters, line, ring, shape, waves, type Pen } from "./figures-kit.ts";
 import { CAMERA_LENSES } from "../document/typical-gen/camera-lens.ts";
-import { CROSS } from "./figures-line.ts";
+import { CROSS, HANDHOLE_OCTAGON } from "./figures-line.ts";
 
 /**
  * The EDC set: the symbols EDC's own Visio designs use, redrawn clean
@@ -23,10 +23,11 @@ const pen = (ink: string, w = 1): Pen => ({ ink, w });
  * four keep theirs and every other model gets its own from Sasha Trubetskoy's
  * 20 distinct colors (red is the bullet's, grey the Line set's, so they are
  * left out). Bullets, PTZs, multisensors and fisheyes keep EDC's own shapes.
+ * Trubetskoy's green comes last: i-PRO's fourteenth dome (the U line, blind test 2 job 04) needed one more color.
  */
 const CONE_COLORS = [
   "#ffff00", "#2e8b9a", "#9b59d6", "#92d050",
-  "#4363d8", "#f58231", "#42d4f4", "#f032e6", "#bfef45", "#fabed4", "#dcbeff", "#9a6324", "#fffac8", "#800000", "#aaffc3", "#808000", "#ffd8b1", "#000075",
+  "#4363d8", "#f58231", "#42d4f4", "#f032e6", "#bfef45", "#fabed4", "#dcbeff", "#9a6324", "#fffac8", "#800000", "#aaffc3", "#808000", "#ffd8b1", "#000075", "#3cb44b",
 ] as const;
 /** Where the colors after the gallery's four and CD63's blue start: the ones another maker's cameras take. */
 const OTHERS_FROM = 5;
@@ -40,7 +41,7 @@ const VERKADA_CONES = ["CD53", "CD43", "CD63-E", "CM42", "CD63", "CD43-E", "CM42
  */
 const OTHER_CONES = [
   ["P3265-LV", "P3265-LVE", "P3245-LV", "P3245-V", "P3245-LVE", "P3247-LVE", "M3045-V", "M3065-V", "M3075-V", "Q8414-LVS", "F2105-RE", "F1035-E", "FA1105"],
-  ["WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S22500-F3L", "WV-S25500-F3L", "WV-S25700-V2LN", "WV-U31401-F2L", "WV-U2540LA", "WV-S2236LA", "WV-S2536LNA", "WV-S32402-F2L"],
+  ["WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L", "WV-S22500-F3L", "WV-S25500-F3L", "WV-S25700-V2LN", "WV-U31401-F2L", "WV-U2540LA", "WV-S2236LA", "WV-S2536LNA", "WV-S32402-F2L", "WV-U22750-F3L", "WV-U2140LA", "WV-U25501-F3L"],
   ["XND-C6083RV", "QNV-C8083R", "QNV-C8011R", "QNV-C9011R", "QNV-6082R1"],
 ];
 
@@ -154,6 +155,12 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       return `${ring(pen("#ff0000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
     case "dataOutlet":
       return shape(pen("#0b4f8a", 0.8), "M12 4.5 L19.8 18.5 H4.2 Z", "#1f78c8");
+    case "cameraPole":
+      // The NCS pole in plan: a circle with a solid center.
+      return `${ring(BLACK, 12, 12, 7.5, "#ffffff")}${dot(12, 12, 3, "#000000")}`;
+    case "handhole":
+      // EDC's Hillsdale design: a red octagon, "Ground Hand-Hole Conduit Junction Box to be installed by GC".
+      return shape(BLACK, HANDHOLE_OCTAGON, "#ff0000");
     case "gateway":
       return `${ring(pen("#000000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
     case "pim":

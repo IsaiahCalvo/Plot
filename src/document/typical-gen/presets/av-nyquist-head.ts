@@ -63,7 +63,7 @@ export const NQ_HEAD_V17: TypicalSpec = {
   parts: [NQ_RACK, SW, CTRL, PRE, ATA, IO, AMP, UPS],
   cables: [
     ...PATCHES.map((p) => p.cable),
-    { id: "UP", code: "A1", label: "PA-yy-zz", home: "To School Network Switch (By Others)", plugTo: "SW", conductors: [] },
+    { id: "UP", code: "A1", label: "PA-yy-zz", home: "To Network Switch (By Others)", plugTo: "SW", conductors: [] },
     zone(1), zone(2),
     { id: "LN", code: "U3", label: "PA-yy-zz", home: "From LENS Relay", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
     { id: "TEL", code: "", tickText: "RJ11 Line Cord", home: "From Phone System Paging Port or Trunk (By Others)", plugTo: "ATA", conductors: [] },

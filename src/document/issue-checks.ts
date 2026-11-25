@@ -16,9 +16,12 @@ import { planScaleOf, polylineToBox } from "./pathways.ts";
 import { isInSet, setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { wallFieldPlan } from "./wall-fields/columns.ts";
 import { unnamedNvr, unnamedNvrText } from "./wall-fields/gear.ts";
+import { poeShortsIn, poeShortText, type PoeShort } from "./wall-fields/poe-ratings.ts";
+import { enclosureOverfull, enclosureOverfullText, type EnclosureOverfull } from "./wall-fields/enclosure-fit.ts";
+import { recorderShortfall, recorderShortfallText } from "./recorder-storage.ts";
 import { wallClosetKeysOnSheet, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
-import { estimateOverText, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
+import { estimateOverText, EXTENDED_REACH_MAX_RUN_FT, estimatesOver, reachWords, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
 import { roomOf, type SetScheduleHost } from "./set-schedules/table.ts";
 import { deviceSystem, isHeadEnd } from "./closet-homes.ts";
 import { indoorOutside, indoorOutsideText, type IndoorOutside } from "./indoor-outdoor.ts";
@@ -30,6 +33,7 @@ import { STATUS_WORDS, statusOf } from "./device-status.ts";
 import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
 import { drawnPartClashes, drawnPartText, type DrawnPartClash } from "./drawn-part-checks.ts";
+import { doubleControlledDoors, doubleDoorText, intercomModelClashes, modelClashText, type DoubleDoor, type ModelClash } from "./door-controller-checks.ts";
 import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
 import { readersBesideDoors } from "./door-schedule.ts";
 import { deviceField } from "./device.ts";
@@ -44,14 +48,16 @@ import { notesBackingBox } from "./print-notes.ts";
 import { panelAtDoor, panelOffCloset } from "./panel-at-door.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 import { closetSpotOn, closetsOf } from "./links/types.ts";
-import { backboneFeet, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
+import { backboneFeet, backboneOffNts, closetOfLabel, closetPointOn, FLOOR_TO_FLOOR_FT, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetPlanOf, UPLINK_COPPER_MAX_FT } from "./closet-actions.ts";
-import { closetNameIn } from "./closets.ts";
+import { closetNameIn, sameBuilding } from "./closets.ts";
+import { newFiberBackbones } from "./set-schedules/fiber-backbone.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
 import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
 import { camerasWithNoView, cablesWithNoEnd, titleLinesThatDiffer } from "./issue-better.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 import { TIE_IN_PATHWAY } from "./systems/paging-tie-in.ts";
+import { backboneRouteMisses, routeMissText, type RouteMiss } from "./backbone-route-check.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -88,6 +94,7 @@ export type SetWarning =
   | { readonly kind: "matchDraft"; readonly sheetId: string; readonly number: string; readonly target: string }
   /** A plan Sheet with Devices and no floor plan: they print on blank paper (bughunt 13). Count 0: nothing on it at all (bughunt 26). */
   | { readonly kind: "noPlan"; readonly sheetId: string; readonly number: string; readonly count: number }
+  | { readonly kind: "schematicPlan"; readonly sheetId: string; readonly number: string; readonly count: number }
   /** A picture plan stretched past its pixels prints blurry (picture-sharpness.ts). */
   | { readonly kind: "blurryPlan"; readonly sheetId: string; readonly number: string; readonly ppi: number }
   /** A school-system check (LENS, paging, clocks): systems/index.ts. */
@@ -141,6 +148,10 @@ export type SetWarning =
   /** Devices on a Layer hidden on their Sheet, or set to Don't print: no plan shows them, yet every schedule lists them (bughunt 25). */
   /** Two doors with one typed door number in one building (bughunt 29): I01 lists the number twice. `deviceId` is the later door's lead. */
   | { readonly kind: "sameDoor"; readonly door: string; readonly tags: readonly string[]; readonly deviceId: string }
+  /** A Model that names another intercom than its Typical draws (a TD52 on A45's TD53): the BOM and the detail disagree. */
+  | { readonly kind: "modelNotTypical"; readonly clash: ModelClash }
+  /** A reader and an intercom on one door, each Typical buying the door's lock: its hardware is bought twice. */
+  | { readonly kind: "twoControllers"; readonly item: DoubleDoor }
   /** Hardware far apart on one Sheet that names one door, as two readers both typed "Room 104": they merge into one door point (Davion gap 8). */
   | { readonly kind: "doorSpread"; readonly door: string; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly feetApart: number | null; readonly deviceId: string }
   /** Readers at a Door Block whose Door field names other doors, so one opening prints as two or three doors (Lopatcong MS, KAL-686). */
@@ -163,11 +174,22 @@ export type SetWarning =
   | { readonly kind: "noFarEnd"; readonly tags: readonly string[]; readonly deviceId: string }
   /** A rack his choice made too small for the gear in it: the Rack Elevation draws units past its top (Rocket Sports gap 2). */
   | { readonly kind: "rackFull"; readonly closet: string; readonly used: number; readonly holds: number }
+  /** More cables land on a switch than the open ports the site walk found on it (`gear set --open-ports`); `cables` equal to `open` is a note. */
+  | { readonly kind: "switchFull"; readonly closet: string; readonly tag: string; readonly cables: number; readonly open: number }
   /** EDC's recorder with no model buys nothing (KAL-677): gear list said so, Issue and job check did not (blind test round 2 bug 5). */
   | { readonly kind: "nvrNoModel"; readonly closet: string; readonly tag: string }
-  | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number }
+  /** A switch, surge protector or injector whose port gives less power than its camera needs (poe-ratings.ts). */
+  | { readonly kind: "poeShort"; readonly short: PoeShort }
+  /** An outdoor enclosure whose boards don't fit its NEMA box (enclosure-fit.ts; Red Bank Marine Park bug 1). */
+  | { readonly kind: "enclosureFull"; readonly item: EnclosureOverfull }
+  /** The cameras record more than EDC's recorders hold (blind test 2, job 04 bug 2; recorder-storage.ts). */
+  | { readonly kind: "nvrTooSmall"; readonly text: string }
+  | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number; readonly existing?: true }
   /** Backbones EDC pulls that nothing measures: two buildings' closets no plan shows together (campus bughunt, Nov 17). */
+  | { readonly kind: "fiberNotPlenum"; readonly code: string; readonly from: string; readonly to: string; readonly installation: string; readonly part: string | null }
   | { readonly kind: "backboneNoLength"; readonly lines: readonly { readonly from: string; readonly to: string }[] }
+  /** A backbone that takes no drawn route though one ends near its closets, as after a tag moved (backbone-route-check.ts). */
+  | { readonly kind: "backboneRouteMiss"; readonly miss: RouteMiss }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
@@ -200,7 +222,10 @@ export function setWarnings(host: Host): SetWarning[] {
     // A plan Sheet with nothing on it prints a blank page (bughunt 26); one with only words on it is his.
     // A site Sheet he gave a scale with no plan (a pole in a lot, Camden gap 12) is blank paper on purpose.
     const scaleOnly = count > 0 && !!sheet.viewport.drawingScale?.trim();
-    if (!scaleOnly && (count > 0 || sheet.shapes.length === 0)) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
+    // A plan he marked not to scale with Blocks and no plan is a schematic door map on purpose (OneKey Hackensack, blind
+    // test 2 job 02: no floor plan came in, so the doors sit in a row on NTS paper). Said, not a fault.
+    if (!scaleOnly && count > 0 && sheet.notToScale) out.push({ kind: "schematicPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
+    else if (!scaleOnly && (count > 0 || sheet.shapes.length === 0)) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
   }
   for (const sheet of sheets) {
     // A plan he marked not to scale (`sheet scale --nts`) prints NTS on purpose, with a working scale or none
@@ -318,6 +343,8 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const clash of fireTypedClashes(host as unknown as SetScheduleHost)) out.push({ kind: "fireTyped", clash });
     out.push(...sameDoors(host as unknown as SetScheduleHost));
+    for (const clash of intercomModelClashes(host as never)) out.push({ kind: "modelNotTypical", clash });
+    for (const item of doubleControlledDoors(host as never)) out.push({ kind: "twoControllers", item });
     out.push(...spreadDoors(host as unknown as SetScheduleHost));
     for (const { door, readers } of readersBesideDoors(host.stencil, host.devices, host.sections.flatMap((section) => section.sheets))) {
       const named = [...new Set(readers.map((reader) => deviceField(reader, "door").trim()))];
@@ -332,8 +359,9 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const move of portsMovedSinceIssue(host as never)) out.push({ kind: "portMoved", deviceId: move.deviceId, move });
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
-  out.push(...copperBackbones(host), ...backbonesNoLength(host));
-  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...nvrsNoModel(host), ...smallLockSupplies(host));
+  out.push(...copperBackbones(host), ...backbonesNoLength(host), ...fiberNotPlenum(host));
+  if (host.cableTypes) out.push(...backboneRouteMisses(host as never).map((miss): SetWarning => ({ kind: "backboneRouteMiss", miss })));
+  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...poeShorts(host), ...enclosuresFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -374,6 +402,8 @@ function wallsNotSurveyed(host: Host): SetWarning[] {
   for (const entry of wallFieldPlan(walls).entries) {
     // A wall he traced from its photo is drawn to scale (KAL-499): nothing to remind him of.
     if (entry.kind !== "existing" || entry.photo) continue;
+    // A closet whose gear all rides in the owner's rack has no wall to survey (wall-fields/columns.ts ownersRackOnly).
+    if (entry.gear.closet.setting.wall !== "existing") continue;
     const key = entry.gear.closet.key;
     const sheet = sheets.find((one) => isInSet(one) && wallClosetKeysOnSheet(walls, one).includes(key));
     // A page he keeps as a draft goes to no customer: nothing to remind him of.
@@ -399,6 +429,37 @@ function racksFull(host: Host): SetWarning[] {
   return out;
 }
 
+/**
+ * Switches whose open ports run out: the walk found "9 open ports" on the owner's switch and nine or more cameras land
+ * there (blind test 4 job 03: Building 8's switch had 9 open ports and the design put 9 cameras on it; EDC's Scope of
+ * Work puts 5 there). Only a switch he gave open ports to is checked.
+ */
+function switchesFull(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  return wallFieldPlan(host as unknown as Parameters<typeof wallFieldPlan>[0]).gear.flatMap((gear) =>
+    [...gear.wall, ...(gear.rack?.items ?? [])].flatMap((item) => {
+      if (item.kind !== "networkSwitch" || item.openPorts === undefined || item.lands.length < item.openPorts || item.lands.length === 0) return [];
+      return [{ kind: "switchFull" as const, closet: gear.closet.name, tag: item.tag || "the switch", cables: item.lands.length, open: item.openPorts }];
+    }),
+  );
+}
+
+/** Gear that gives a camera less power than it needs: an 802.3bt multisensor on a PoE+ switch (Red Bank, gap 5). */
+function poeShorts(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const wall = host as unknown as Parameters<typeof wallFieldPlan>[0];
+  return wallFieldPlan(wall).gear.flatMap((gear) => poeShortsIn(wall, gear).map((short) => ({ kind: "poeShort" as const, short })));
+}
+
+/** Outdoor enclosures whose boards don't fit their NEMA box: a 1500 VA UPS and two boards in one WP3 (Red Bank, bug 1). */
+function enclosuresFull(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  return wallFieldPlan(host as unknown as Parameters<typeof wallFieldPlan>[0]).gear.flatMap((gear) => {
+    const item = enclosureOverfull(gear);
+    return item ? [{ kind: "enclosureFull" as const, item }] : [];
+  });
+}
+
 /** EDC's recorders with no model yet: the closet's own gear warning, which never reached the Issue box. */
 function nvrsNoModel(host: Host): SetWarning[] {
   if (!host.sections || !host.stencil) return [];
@@ -408,6 +469,13 @@ function nvrsNoModel(host: Host): SetWarning[] {
   });
 }
 
+/** The recorders hold less than the Storage and Bandwidth table totals. */
+function nvrsTooSmall(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const gap = recorderShortfall(host as unknown as Parameters<typeof recorderShortfall>[0]);
+  return gap ? [{ kind: "nvrTooSmall", text: recorderShortfallText(gap) }] : [];
+}
+
 /** Copper backbones (a CAT cable, A codes) between closets farther apart than a copper channel runs. */
 function copperBackbones(host: Host): SetWarning[] {
   if (!host.cableTypes) return [];
@@ -415,15 +483,49 @@ function copperBackbones(host: Host): SetWarning[] {
   // The job's closets, with their spots on the plans: the plan's copies carry none to measure from.
   const closets = closetsOf(host as never);
   const out: SetWarning[] = [];
+  const seen = new Set<string>();
   for (const line of plan.backbones) {
-    if (line.existing) continue;
+    // The owner's backbone too: a CAT 6 link of 685 ft cannot work, existing or not, and the Cable Schedule printed
+    // it as CAT 6 at that length (blind test 3, Simon & Schuster bug 4). Its cable is fiber, or a switch stands between.
+    // Not the owner's backbone measured on a plan marked not to scale: its feet come from a guessed working scale and its
+    // cable is Plot's default, not his. EDC's Bellmawr design (cameras V3, 2.24.26: four NTS plans) draws no backbone and
+    // names no cable for the owner's IDF to MDF links, and four warnings asked about a link EDC never touches.
+    if (line.existing && backboneOffNts(host as never, line)) continue;
     const from = closets.find((closet) => closet.id === line.fromClosetId);
     const to = closets.find((closet) => closet.id === line.toClosetId);
-    if (!from || !to) continue;
+    if (!from || !to || seen.has(`${from.id}>${to.id}`)) continue;
     const copper = line.cables.map((item) => host.cableTypes!.find((type) => type.id === item.cableTypeId)).find((type) => type && /^A\d/i.test(type.code));
     if (!copper) continue;
     const feet = line.lengthFt ?? backboneFeet(host as never, from, to);
-    if (feet !== null && feet > UPLINK_COPPER_MAX_FT) out.push({ kind: "copperBackbone", from: from.name, to: to.name, code: copper.code, feet: Math.round(feet / 5) * 5 });
+    if (feet === null || feet <= UPLINK_COPPER_MAX_FT) continue;
+    seen.add(`${from.id}>${to.id}`);
+    // Each closet by the name riser show gives it ("IDF 2, Burke Elementary School" where two buildings have an IDF 2),
+    // so the warning says where it is and its command finds the closet (Bellmawr, blind test 02 round 7).
+    out.push({ kind: "copperBackbone", from: closetNameIn(from, closets), to: closetNameIn(to, closets), code: copper.code, feet: Math.round(feet / 5) * 5, ...(line.existing ? { existing: true as const } : {}) });
+  }
+  return out;
+}
+
+/**
+ * A new fiber backbone that stays inside one building on a Cable Type with no plenum jacket. EDC's fiber calculators
+ * buy plenum fiber, armored or not, for runs inside a building (Linde Keasbey D18 "Plenum" for an armored warehouse run;
+ * Trenton McKnight D18, 2026), and NEC 770.154 asks for a plenum (OFNP or OFCP) cable in a space that moves air. N1, Plot's
+ * fiber between buildings, is indoor/outdoor. One warning a cable code.
+ */
+function fiberNotPlenum(host: Host): SetWarning[] {
+  if (!host.cableTypes) return [];
+  const closets = closetsOf(host as never);
+  const out: SetWarning[] = [];
+  const seen = new Set<string>();
+  for (const fiber of newFiberBackbones(host as never)) {
+    const from = closets.find((closet) => closet.id === fiber.line.fromClosetId);
+    const to = closets.find((closet) => closet.id === fiber.line.toClosetId);
+    if (!from || !to || !sameBuilding(from.building ?? "", to.building ?? "") || /plenum/i.test(fiber.type.installation) || seen.has(fiber.type.code)) continue;
+    seen.add(fiber.type.code);
+    // The armored plenum twin of N1: CommScope P-006-DZ-5L-FSUAQ, 6 fiber OM3, interlocking armor, plenum (NEC OFCP)
+    // (commscope.com item 760127639, read 2026-11-25). Other cables get no part named.
+    const part = fiber.strands === 6 && fiber.mode === "Multimode" ? "--maker CommScope --partNumber P-006-DZ-5L-FSUAQ" : null;
+    out.push({ kind: "fiberNotPlenum", code: fiber.type.code, from: closetNameIn(from, closets), to: closetNameIn(to, closets), installation: fiber.type.installation.trim(), part });
   }
   return out;
 }
@@ -721,11 +823,15 @@ export function setWarningText(warning: SetWarning): string {
       const one = warning.count === 1;
       return `${warning.number} has ${one ? "a Block" : `${warning.count} Blocks`} and no floor plan, so ${one ? "it prints" : "they print"} on blank paper. Place a floor plan on ${warning.number}, or move the Blocks to a Page that has one.`;
     }
+    case "schematicPlan":
+      return `${warning.number} is a schematic, not to scale: it has no floor plan, so its ${warning.count === 1 ? "Block prints" : `${warning.count} Blocks print`} on blank paper. Place a floor plan on ${warning.number} once you have one.`;
     case "matchDraft":
       return `A match line on ${warning.number} says SEE ${warning.target}, and ${warning.target} is a draft that is not in the set. Put ${warning.target} in the set, or point the line at another Page.`;
     case "system":
       return systemFindingText(warning.finding);
     case "runTooLong":
+      if (warning.over.farther) return `${runOverText(warning.over, true)} Give it extended-reach outdoor CAT 6 (${warning.over.farther}), which goes ${EXTENDED_REACH_MAX_RUN_FT} ft with no pole switch: select ${warning.over.tag} and set its cable to ${warning.over.farther}. Or move the closet end, or feed the pole with fiber to a NetWay pole switch.`;
+      if (warning.over.ethernet && warning.over.reach) return `${runOverText(warning.over, true)} Move the closet end, or ${reachWords(warning.over.reach)}: select ${warning.over.tag} and set its cable to ${warning.over.reach}. Or put a PoE extender midway: select ${warning.over.tag} and set Extender (under Typical and cable) to PoE extender midway; the BOM buys a TRENDnet TPE-P521ES.`;
       return `${runOverText(warning.over, true)} ${warning.over.ethernet ? `Move the closet end, or put a PoE extender midway: select ${warning.over.tag} and set Extender (under Typical and cable) to PoE extender midway; the BOM buys a TRENDnet TPE-P521ES.` : "Move the closet end or pick a cable that goes farther."}`;
     case "estimateTooLong":
       return estimateOverText(warning.over);
@@ -836,6 +942,10 @@ export function setWarningText(warning: SetWarning): string {
         ? `${warning.tags[0]} sits at door ${warning.door}, but its Door field names ${warning.named[0]}, so the set prints two doors there. If it is ${warning.door}'s reader, clear its Door field.`
         : `${warning.tags.join(" and ")} sit at door ${warning.door}, but their Door fields name ${warning.named.join(" and ")}, so the set prints ${count} doors there. If they read in and out of ${warning.door}, clear their Door fields: Plot makes one door, and the second reader reads out.`;
     }
+    case "modelNotTypical":
+      return modelClashText(warning.clash);
+    case "twoControllers":
+      return doubleDoorText(warning.item);
     case "sameDoor": {
       const two = warning.tags.length === 2;
       return `${two ? warning.tags.join(" and ") : listed(warning.tags)} sit on ${two ? "two" : warning.tags.length} doors numbered ${warning.door}, so the schedules can't tell them apart. Give each door its own number.`;
@@ -860,10 +970,28 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.closet}'s wall is marked existing and has no layout: ${warning.number} prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
     case "rackFull":
       return `${warning.closet}'s gear takes ${warning.used}U and its ${warning.holds}U rack holds ${warning.holds}U, so the Rack Elevation runs past the top. Pick a bigger rack: plot closet wall <job> "${warning.closet}" --rack auto (or a size), or hide a box it does not need.`;
+    case "switchFull": {
+      const land = `${warning.cables} cable${warning.cables === 1 ? " lands" : "s land"} on ${warning.tag} in ${warning.closet}`;
+      const ports = `${warning.open} open port${warning.open === 1 ? "" : "s"}`;
+      if (warning.cables === warning.open) return `${land} and fill${warning.cables === 1 ? "s" : ""} its ${ports}, so none is left spare. Ask the owner's IT to confirm the ports, or plan for another switch.`;
+      const more = warning.cables - warning.open;
+      return `${land}, but it has only ${ports}. Ask the owner's IT for ${more} more port${more > 1 ? "s" : ""}, send ${more > 1 ? "some cables" : "a cable"} to another closet, or add a PoE switch there: plot gear add <job> "${warning.closet}" SW8.`;
+    }
     case "nvrNoModel":
       return unnamedNvrText(warning.tag, warning.closet);
+    case "poeShort":
+      return poeShortText(warning.short);
+    case "enclosureFull":
+      return enclosureOverfullText(warning.item);
+    case "nvrTooSmall":
+      return warning.text;
     case "copperBackbone":
-      return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs instead (--existing on): Plot then leaves its length to them.`;
+      if (warning.existing) return `The owner's backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft, so the link there is fiber or passes another switch. Ask the owner, then name its cable: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1.`;
+      return `The backbone from ${warning.from} to ${warning.to} is ${warning.code}, copper, and about ${warning.feet} ft. A copper run stops at ${UPLINK_COPPER_MAX_FT} ft. Make it fiber: plot riser backbone edit <job> --from "${warning.from}" --to "${warning.to}" --cables N1. If the owner's network already links these closets, mark it theirs and name its fiber instead (--existing on --cables N1).`;
+    case "fiberNotPlenum":
+      return `${warning.code} runs from ${warning.from} to ${warning.to} inside one building, but its jacket is ${warning.installation ? `"${warning.installation}"` : "not named"}, not plenum. Fiber above a ceiling needs a plenum jacket. Make it plenum: plot cable edit <job> ${warning.code} --installation "Plenum, Indoor"${warning.part ? ` ${warning.part}` : ""}.`;
+    case "backboneRouteMiss":
+      return routeMissText(warning.miss);
     case "backboneNoLength": {
       const first = warning.lines[0]!;
       const which = warning.lines.length === 1 ? `The backbone from ${first.from} to ${first.to} has` : `${warning.lines.length} backbones have`;

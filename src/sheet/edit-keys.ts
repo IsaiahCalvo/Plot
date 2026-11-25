@@ -1,5 +1,7 @@
+import { bindJobTemplates } from "../shell/job-templates.ts";
 import { installCropPlan } from "./crop-plan.ts";
 import { installPlanLayersCommand } from "./plan-layers-command.ts";
+import { installShapeCommands } from "./shape-command.ts";
 import type { AlignTo } from "../document/edit-arrange.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { armTool } from "../shell/contracts.ts";
@@ -15,6 +17,7 @@ import { installTextTools } from "./text-tools-ui.ts";
 import { installBlockSwap } from "./block-swap-ui.ts";
 import { installWipeout } from "./wipeout-ui.ts";
 import { installPlacePicture } from "./picture-ui.ts";
+import { installImportSvg } from "./svg-import-ui.ts";
 import { selectOptionEnter, selectOptionEscape, selectOptionKey } from "./select-options.ts";
 import { currentArgs, editSession, endEdit, flipMode, modeOf, setArg, setMode } from "./edit-state.ts";
 
@@ -237,8 +240,11 @@ export function bindEditKeys(): void {
   installBlockSwap();
   installWipeout();
   installPlacePicture();
+  installImportSvg();
+  bindJobTemplates();
   installCropPlan();
   installPlanLayersCommand();
+  installShapeCommands();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("input", onInput, true);
   document.addEventListener("click", onClick, true);

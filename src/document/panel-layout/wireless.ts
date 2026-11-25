@@ -7,6 +7,7 @@ import { feetAcrossSheets } from "../plan-space.ts";
 import { paperInPerFt } from "../range-resolve.ts";
 import type { Sheet } from "../sheet.ts";
 
+
 /**
  * Wireless lock doors and their gateways (ruling 2026-10-03, decisions audit
  * 3 C1). A battery wireless lock (C1, Schlage AD-400; C3, Schlage LE on
@@ -43,6 +44,13 @@ export interface GatewayProduct {
   readonly locks: number | null;
   /** Lock to gateway, feet, through normal walls. */
   readonly reachFt: number | null;
+  /**
+   * How far out `gateway place` puts a lock from its gateway, when that is less than the maker's figure: EDC plans the
+   * AD-400 radio at 150 ft ("150' Range to AD400 Locks", South River ES design p.1 and p.2, blind test set 5 job 02),
+   * against Schlage's 200 ft "typical" through normal walls (data sheet 104447), and moved New Hanover's Bradley Creek
+   * hub off a door spot 187 ft from its far lock "for better RF" (SOW Rev B). The coverage circle keeps the maker's.
+   */
+  readonly planFt?: number;
   /** Where the numbers came from. */
   readonly source: string;
   /** Its draw at 24 VDC, when its data sheet gives one (the GWE: 100 mA, against 330 mA at 12 VDC). */
@@ -51,12 +59,12 @@ export interface GatewayProduct {
   readonly ownController?: true;
 }
 
-const PIM400_GATEWAY: GatewayProduct = { model: "PIM400-485", name: "Schlage PIM400-485", type: "M4", line: "ad", locks: 16, reachFt: 200, source: "Schlage data sheet 104447" };
+const PIM400_GATEWAY: GatewayProduct = { model: "PIM400-485", name: "Schlage PIM400-485", type: "M4", line: "ad", locks: 16, reachFt: 200, planFt: 150, source: "Schlage data sheet 104447" };
 /**
  * PIM400-1501: a PIM400 with a Mercury LP1501 inside, on PoE over CAT6, its own IP controller (South Amboy,
  * gap 3). Same AD radio as the PIM400-485 (16 locks, 200 ft); it lands on the network, never on a panel port.
  */
-const PIM1501_GATEWAY: GatewayProduct = { model: "PIM400-1501", name: "Schlage PIM400-1501", type: "", line: "ad", locks: 16, reachFt: 200, source: "Schlage PIM400 data sheets", ownController: true };
+const PIM1501_GATEWAY: GatewayProduct = { model: "PIM400-1501", name: "Schlage PIM400-1501", type: "", line: "ad", locks: 16, reachFt: 200, planFt: 150, source: "Schlage PIM400 data sheets", ownController: true };
 const GWE_GATEWAY: GatewayProduct = { model: "GWE", name: "Schlage ENGAGE GWE", type: "M10", line: "engage", locks: 5, reachFt: 30, source: "Schlage ENGAGE GWE data sheet 110842", mA24: 100 };
 /** Verkada WH32 in hub mode for AL54 locks (AL54 End-to-End Setup Guide: 16 locks a hub, 150 ft; Plumsted, hub job 75). */
 const WH32_GATEWAY: GatewayProduct = { model: "WH32", name: "Verkada WH32", type: "M16", line: "vlink", locks: 16, reachFt: 150, source: "Verkada AL54 End-to-End Setup Guide" };
@@ -192,8 +200,17 @@ export function isGatewaySpec(spec: TypicalSpec | undefined): boolean {
   return hasGateway(spec) && !spec!.parts.some((p) => p.kind === "lock");
 }
 
-/** "Schlage GWE (Type M10)" for the gateway this lock line needs, for the "No gateway" check. */
-export function gatewayForLine(line: LockLine | null): GatewayProduct | null {
+/**
+ * "Schlage GWE (Type M10)" for the gateway this lock line needs, for the "No gateway" check. On a job whose panels are
+ * Verkada, Verkada's own hub for that radio (M18 for AD-400, M17 for LE and NDE): EDC buys ACCX-HUB-GWE and
+ * ACCX-HUB-PIM on its Verkada lock jobs (South River ES calculator, blind test set 5 job 02: 24 GWE and 2 PIM hubs;
+ * Norwood, hub job 113; Somers Point, hub job 148; Montgomery, hub job 81), the hubs Verkada sells to pair Schlage
+ * locks with its AC12 and AC42. Avon (hub job 05) kept Schlage's own GWE and PIM400-485: an owner's call in
+ * docs/research/rule-evidence-audit.md.
+ */
+export function gatewayForLine(line: LockLine | null, family?: PanelFamily | null): GatewayProduct | null {
+  if (family === "verkada" && line === "ad") return VERKADA_PIM_GATEWAY;
+  if (family === "verkada" && line === "engage") return VERKADA_GWE_GATEWAY;
   return line === "ad" ? PIM400_GATEWAY : line === "engage" ? GWE_GATEWAY : line === "vlink" ? WH32_GATEWAY : null;
 }
 
@@ -232,10 +249,15 @@ function distance(a: Device, b: Device, sheets: readonly Sheet[]): number {
 export function pairLocks(locks: readonly JobDoor[], all: readonly JobDoor[], sheets: readonly Sheet[] = []): Map<string, JobDoor> {
   const out = new Map<string, JobDoor>();
   for (const lock of locks) {
-    const named = all.find((g) => g.name.toLowerCase() === lock.panelText.toLowerCase());
     const line = lockLineOf(lock.wiring);
     const gateways = line ? all.filter((g) => { const other = gatewayProductOf(g.wiring)?.line ?? null; return other === null || other === line; }) : all;
     const far = new Map(gateways.map((g) => [g.id, distance(lock.lead, g.lead, sheets)]));
+    // A lock pinned to its hub (`device set <lock> --hub GW-1-02`, its Panel field) pairs with that hub. Two schools
+    // each have a GW-1-01: the one on the lock's own plan wins (blind test set 4 job 01, gap 5: EDC's door map names
+    // each lock's PIM, and the pin used to land on the first school's GW-1-01).
+    const typed = lock.panelText.trim().toLowerCase();
+    const pinned = typed ? all.filter((g) => g.name.toLowerCase() === typed) : [];
+    const named = pinned.length > 1 ? [...pinned].sort((a, b) => distance(lock.lead, a.lead, sheets) - distance(lock.lead, b.lead, sheets))[0] : pinned[0];
     const near = [...gateways].sort((a, b) => (far.get(a.id) === far.get(b.id) ? 0 : far.get(a.id)! - far.get(b.id)!)).find((g) => Number.isFinite(far.get(g.id)!));
     const gateway = named ?? near ?? gateways.find((g) => g.floor === lock.floor);
     if (gateway) out.set(lock.id, gateway);

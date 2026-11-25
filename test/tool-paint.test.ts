@@ -59,6 +59,13 @@ describe("Next shape fields", () => {
     expect(paintAfterEdit(base, "background", "none")?.background).toBe("none");
   });
 
+  it("sets weight or dash By layer, and a value of its own takes only that part off the Layer", () => {
+    const by = paintAfterEdit(paintAfterEdit(base, "weight", "layer")!, "dash", "layer")!;
+    expect(by.stroke.byLayer).toEqual({ weight: true, dash: true });
+    expect(paintAfterEdit(by, "dash", "solid")?.stroke.byLayer).toEqual({ weight: true });
+    expect(paintAfterEdit(paintAfterEdit(by, "weight", "0.02")!, "dash", "dash")?.stroke).not.toHaveProperty("byLayer");
+  });
+
   it("refuses values that make no sense", () => {
     expect(paintAfterEdit(base, "color", "red")).toBeNull();
     expect(paintAfterEdit(base, "weight", "0")).toBeNull();

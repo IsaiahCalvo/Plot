@@ -2,6 +2,7 @@ import { deviceField, type Device } from "../device.ts";
 import { isFuture, isRemoved } from "../device-status.ts";
 import { cameraOptics } from "../view-cone-resolve.ts";
 import type { CameraLens } from "../typical-gen/camera-lens.ts";
+import { CAMERAS } from "../typical-gen/camera-catalog.ts";
 import { cameraDevices } from "./camera.ts";
 import type { SetColumn, SetRow, SetScheduleHost, SetTable } from "./table.ts";
 
@@ -85,8 +86,25 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "storage", header: "Storage (GB)", weight: 0.8, align: "center" },
 ];
 
-/** The calculator's resolution word for one head of the camera: 4K or 5M, or "" when it is neither. */
-export function resolutionOf(lens: CameraLens): "4K" | "5M" | "" {
+/**
+ * The megapixels a head of the camera has, as its catalog words name them ("4MP Indoor Dome Camera", "2 x 4MP
+ * Multi-Directional Camera"); null when they name none.
+ */
+export function catalogMegapixels(product: string): number | null {
+  const words = product.trim().toUpperCase();
+  const hit = Object.values(CAMERAS).find((one) => words === one.model.toUpperCase() || words.endsWith(` ${one.model.toUpperCase()}`));
+  const mp = hit ? /(\d+(?:\.\d+)?)\s*MP\b/i.exec(hit.what)?.[1] : undefined;
+  return mp ? Number(mp) : null;
+}
+
+/**
+ * The calculator's resolution word for one head of the camera: 4K, 5M or 4M, or "" when it is none of them.
+ * Width alone can't tell a 4MP from a 5MP camera: the 4MP WV-U2140LA is 2688 x 1520 and the 5MP WV-U25501-F3L
+ * 2560 x 1440 in 16:9 (i-PRO data sheets, November 2022 and October 2025). So a head its catalog words call 4MP
+ * reads 4M (blind test 2, job 04 bug 2: the U2140LA read 5M).
+ */
+export function resolutionOf(lens: CameraLens, megapixels: number | null = null): "4K" | "5M" | "4M" | "" {
+  if (megapixels === 4 && lens.layout !== "fisheye" && lens.hPixels < 3500) return "4M";
   // A fisheye's figure is its image circle; the Calvary calculator counted the 12MP fisheye as 4K.
   // A 2192 px circle (i-PRO WV-S4556L, a 5MP fisheye) is about 4.8 MP.
   if (lens.layout === "fisheye") return lens.hPixels >= 2800 ? "4K" : lens.hPixels >= 2000 ? "5M" : "";
@@ -115,10 +133,12 @@ export function recordingOf(host: SetScheduleHost, device: Device): Setting | nu
   const motion = Math.min(100, positive(deviceField(device, "motion")) ?? DEFAULT_MOTION);
   const days = positive(deviceField(device, "recordDays")) ?? DEFAULT_DAYS;
   const lens = optics.kind === "lens" ? optics.lens : null;
-  const resolution = lens ? resolutionOf(lens) : "";
+  const resolution = lens ? resolutionOf(lens, catalogMegapixels(product)) : "";
   // Each head of a multi-sensor camera sends its own stream.
   const heads = lens?.layout === "heads" ? (lens.sensors ?? 1) : 1;
-  const table = resolution ? RATES[`${resolution}@${fps}`] : undefined;
+  // EDC's calculator prints no 4MP rate, so a 4M head takes the 5M figure, the nearest row above it: the recorder
+  // is never sized short.
+  const table = resolution ? RATES[`${resolution === "4M" ? "5M" : resolution}@${fps}`] : undefined;
   const shown = resolution && heads > 1 ? `${resolution} x ${heads}` : resolution;
   if (verkada) {
     const published = verkadaKbps(/verkada/i.test(product) ? product : `Verkada ${model}`);
@@ -180,4 +200,26 @@ export function storageSchedule(host: SetScheduleHost): SetTable {
   if (rows.length === 0) return table;
   const left = unknown > 0 ? `${count} (${unknown} with no data rate)` : String(count);
   return { ...table, total: [left, "", "", "", "", "", "", "", `${fixed(mbpsTotal, 1)} Mbps`, recorded > 0 ? `${fixed(gbTotal / 1000, 2)} TB` : "On camera"] };
+}
+
+/** The recorder storage the Storage and Bandwidth table totals, in decimal GB: the cameras that record on a recorder. */
+export function recordedGb(host: SetScheduleHost): number {
+  let gb = 0;
+  for (const device of storageDevices(host)) {
+    const setting = recordingOf(host, device)!;
+    if (setting.kbps === null || setting.onCamera) continue;
+    gb += ((setting.kbps / 1000) * (setting.motion / 100) * setting.days * SECONDS_A_DAY) / 8 / 1000;
+  }
+  return gb;
+}
+
+/**
+ * What a recorder holds, in TB, read from its own words: the usable figure when it gives one ("48 TB raw (32 TB usable,
+ * RAID 5)"), else its drive size ("NVR-SFL-1-20TB-V8", one 20 TB drive). Null when nothing says (a recorder with no model).
+ */
+export function recorderTb(text: string): number | null {
+  const usable = /(\d+(?:\.\d+)?)\s*TB\s*usable/i.exec(text);
+  if (usable) return Number(usable[1]);
+  const size = /(\d+(?:\.\d+)?)\s*TB\b/i.exec(text);
+  return size ? Number(size[1]) : null;
 }

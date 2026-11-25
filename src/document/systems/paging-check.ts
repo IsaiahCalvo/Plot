@@ -5,12 +5,14 @@ import { isHead, lensDevices } from "./lens-roles.ts";
 import { maxRunFt } from "./paging-products.ts";
 import { productNamedIn } from "./products.ts";
 import { homeClosetOf } from "../links/index.ts";
-import { longestOf } from "../set-schedules/paging.ts";
+import { knownFeetOf, loadedFeetOf, longestOf } from "../set-schedules/paging.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { ampEquipment } from "../gear-model/paging-feeds.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import { findGear } from "../wall-fields/catalog.ts";
 import { tiesIntoExistingPaging } from "./paging-tie-in.ts";
+import { amplifierClosets } from "./paging-owner-gear.ts";
+import { nyquistAddOn, ownersNyquistHead } from "./paging-addon.ts";
 import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone } from "./paging-zones.ts";
 
 /**
@@ -94,23 +96,44 @@ const zoneWords = (z: Zone) => `Zone ${[z.number, z.name].filter(Boolean).join("
  * The zone's line in feet, as the Zone Schedule prints it: the drawn runs when every one is drawn, else the Cable
  * Schedule's loop with its estimates (Specialty Steel, Nov 9 audit: the schedule printed a 1,330 ft loop on 18/2 that
  * Bogen's chart caps at 104 ft, and the check said nothing because no run was drawn). `estimate` when it is Plot's.
+ * `loaded` is the line's loaded feet (loadedFeetOf), which the chart is judged on when every run has a length.
  */
-function loopFeet(host: SystemHost, z: Zone): { feet: number; estimate: boolean } | null {
-  if (!host.sections) return z.longestFt !== null ? { feet: z.longestFt, estimate: false } : null;
+type LoopFeet = { feet: number; loaded: number | null; estimate: boolean; atLeast?: true };
+
+function loopFeet(host: SystemHost, z: Zone): LoopFeet | null {
+  if (!host.sections) return z.longestFt !== null ? { feet: z.longestFt, loaded: null, estimate: false } : null;
   const feet = longestOf(host as unknown as SetScheduleHost, z);
-  return feet === null ? null : { feet, estimate: z.longestFt === null };
+  if (feet !== null) return { feet, loaded: loadedFeetOf(host as unknown as SetScheduleHost, z), estimate: z.longestFt === null };
+  // A run with no length left the check silent on a line its other runs already fail (Amity Orange, blind test 04).
+  const known = knownFeetOf(host as unknown as SetScheduleHost, z);
+  return known ? { feet: known.feet, loaded: known.loaded, estimate: true, atLeast: true } : null;
 }
 
-function zoneChecks(out: SystemFinding[], z: Zone, line: { feet: number; estimate: boolean } | null): void {
+function zoneChecks(out: SystemFinding[], z: Zone, line: LoopFeet | null): void {
   const devices = z.speakers.map((s) => s.device);
   if (z.lineVs.length > 1) out.push(finding(P, "fail", "volts", `Use one line voltage on ${zoneWords(z)}: it mixes 70 V and 25 V taps. Set every speaker's tap for the zone's line.`, devices));
-  if (line && z.maxFt !== null && line.feet > z.maxFt) {
+  // A tap near the amplifier loses less than one at the far end: the chart puts every watt at the end, so the line is
+  // judged on its loaded feet (OWNCS p.6 works its 25 V trees this way). Every 25 V zone failed on its full length.
+  const judged = line ? line.loaded ?? line.feet : 0;
+  if (line && z.maxFt !== null && judged > z.maxFt) {
     // 16/2 only helps when it reaches: 391 W allows 179 ft on 16/2, so a 1,330 ft loop must be split.
-    const heavy = z.gauge > 16 ? maxRunFt(z.watts, 16, z.lineVs.length === 1 && z.lineVs[0] === 25 ? 25 : 70) : null;
-    const fix = heavy !== null && line.feet <= heavy ? "Use 16/2 (U1H) or split the zone" : heavy !== null ? `Split the zone: even 16/2 (U1H) allows only ${heavy.toLocaleString("en-US")} ft at this load` : "Split the zone";
-    const about = line.estimate ? "about " : "";
+    const volts = z.lineVs.length === 1 && z.lineVs[0] === 25 ? 25 : 70;
+    const heavy = z.gauge > 16 ? maxRunFt(z.watts, 16, volts) : null;
+    // 14/2 (U1L) is the last step (paging-wire-step.ts): the command line moves a zone onto it by itself.
+    const heaviest = z.gauge > 14 ? maxRunFt(z.watts, 14, volts) : null;
+    const fix = heavy !== null && judged <= heavy ? "Use 16/2 (U1H) or split the zone"
+      : heaviest !== null && judged <= heaviest ? "Use 14/2 (U1L) or split the zone"
+      : heaviest !== null ? `Split the zone: even 14/2 (U1L) allows only ${heaviest.toLocaleString("en-US")} ft at this load` : "Split the zone";
+    const about = line.atLeast ? "at least " : line.estimate ? "about " : "";
     const how = line.estimate ? " by Plot's estimate" : "";
-    out.push(finding(P, "fail", "loss", `${zoneWords(z)} has ${fmt(z.watts)} W on ${about}${line.feet.toLocaleString("en-US")} ft of ${z.gauge}/2${how}; Bogen's chart allows ${z.maxFt.toLocaleString("en-US")} ft. ${fix}.`, devices));
+    const length = `${about}${line.feet.toLocaleString("en-US")} ft of ${z.gauge}/2${how}`;
+    const chart = `Bogen's chart allows ${z.maxFt.toLocaleString("en-US")} ft`;
+    const most = line.atLeast ? "at least " : "";
+    const unknown = line.atLeast ? " One run on it has no length yet, so the line is longer still." : "";
+    const words = line.loaded !== null && line.loaded < line.feet
+      ? `${zoneWords(z)} has ${fmt(z.watts)} W on ${length}. It loses as much power as ${most}${line.loaded.toLocaleString("en-US")} ft with every speaker at the far end, and ${chart}.`
+      : `${zoneWords(z)} has ${fmt(z.watts)} W on ${length}; ${chart}.`;
+    out.push(finding(P, "fail", "loss", `${words}${unknown} ${fix}.`, devices));
   }
   if (!z.amp && !z.pastChannels && z.speakers.some((s) => !s.ip && !s.station)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type ${z.number ? "its zone number" : `\"${z.name}\"`} in an AMP's Zone field, one zone per channel, or in the existing PA head end's Zone field when the new speakers tie into its line.${z.name.includes(",") ? ` Its name holds a comma, and a Zone list splits on commas: put the name in quotes there ("${z.name}").` : ""}`, devices));
 }
@@ -195,7 +218,9 @@ function bundleCheck(out: SystemFinding[], host: SystemHost): void {
 
 function controllerCheck(out: SystemFinding[], host: SystemHost, amps: readonly Device[]): void {
   const library = (d: Device) => typicalOfDevice(host, d)?.library?.id;
-  if (host.devices.some((d) => isWork(d) && library(d) === "lib-av-v17")) return;
+  // The owner's own head end, kept, is the controller on an add-on to his Nyquist system (Hawthorne, blind test set 3
+  // job 04 bug 1: "need a Nyquist system controller" though PA-1-01 was the existing campus controller).
+  if (host.devices.some((d) => (isWork(d) || isExisting(d)) && library(d) === "lib-av-v17") || ownersNyquistHead(host)) return;
   const nyquist = amps.filter((d) => isWork(d) && library(d) === "lib-av-v18");
   if (nyquist.length === 0) return;
   const one = nyquist.length === 1;
@@ -210,6 +235,9 @@ const HEAD_UPS_A = (1500 * 0.8) / 120;
  * NQ-A4060-G2 at 4 A each in the existing rack, V2 note 4 "into a UPS receptacle", and nothing warned).
  */
 function upsLoad(out: SystemFinding[], host: SystemHost, amps: readonly Device[]): void {
+  // On an add-on the amplifiers plug into the owner's own UPS, which Plot cannot size: EDC sold none (Hawthorne, blind
+  // test set 3 job 04; an owner's call in docs/research/rule-evidence-audit.md).
+  if (nyquistAddOn(host)) return;
   const plugged = amps.filter((amp) => isWork(amp) && (typicalOfDevice(host, amp)?.notes ?? []).some((note) => /\binto (a|the) UPS\b/i.test(note)));
   // Each closet's amplifiers load that closet's UPS: Amity's two schools added all four onto one (blind test 04, KAL-672).
   const closets = (host as { closets?: unknown }).closets;
@@ -218,14 +246,19 @@ function upsLoad(out: SystemFinding[], host: SystemHost, amps: readonly Device[]
     const key = (closets ? homeClosetOf(host as never, amp)?.closet?.id : undefined) ?? "";
     byCloset.set(key, [...(byCloset.get(key) ?? []), amp]);
   }
-  for (const onUps of byCloset.values()) {
+  // An amplifier closet's own LENSUPS1500 carries its amplifiers (paging-owner-gear.ts amplifierClosets), not the head
+  // end's in another room (blind test set 2, job 05 bug B2: the warning named the head end's UPS).
+  const ampRooms = closets ? new Map(amplifierClosets(host as never).map((room) => [room.closet.id, room.closet.name])) : new Map<string, string>();
+  for (const [closetId, onUps] of byCloset) {
     const amperes = onUps.reduce((sum, amp) => sum + (ampEquipment(amp, host as never).amps ?? 0), 0);
     // UPSs he added to the amplifiers' closet (`gear add UPSW`) carry them too (Amity, blind test 04 round 2 gap 5: three
     // wall UPSs a school and the warning still named only the head end's). APC rates the SMT1500C at 1440 VA (gear catalog).
     const addedVa = addedUpsVa(host, onUps);
     const carries = HEAD_UPS_A + (addedVa * 0.8) / 120;
     if (amperes <= carries) continue;
-    const what = addedVa > 0 ? `the head end's 1500 VA UPS and the ${fmt(addedVa, 0)} VA you added carry about ${fmt(carries, 0)} A at 80%` : `the head end's 1500 VA UPS carries about ${fmt(HEAD_UPS_A, 0)} A at 80%`;
+    const room = ampRooms.get(closetId);
+    const base = room ? `${room}'s own 1500 VA UPS` : "the head end's 1500 VA UPS";
+    const what = addedVa > 0 ? `${base} and the ${fmt(addedVa, 0)} VA you added carry about ${fmt(carries, 0)} A at 80%` : `${base} carries about ${fmt(HEAD_UPS_A, 0)} A at 80%`;
     out.push(finding(P, "warn", "ups", `${tagList(onUps)} plug into the UPS and draw ${fmt(amperes)} A; ${what}. Add a UPS sized for the amplifiers in their closet (\`plot gear add <job> <closet> UPSE\` buys one more of EDC's 1500 VA LENSUPS1500), or plug them into building power and change their note.`, onUps));
   }
 }

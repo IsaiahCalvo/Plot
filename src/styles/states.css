@@ -163,6 +163,12 @@
     background-color: var(--fill-2);
   }
 
+  /* The save chip is an icon button on the panel (Survey's narrow sync
+     chip, chrome.css): the one hover fill. Its press is section 2's. */
+  :is(#app, body) .save-chip:hover {
+    background-color: var(--fill);
+  }
+
   /* The Typical rows, and the phone's own buttons, on the one hover step. */
   :is(#app, body) .ty-row:hover:not([aria-current="true"]),
   :is(#app, body) .layer-add-row:hover,
@@ -326,6 +332,14 @@
   box-shadow: var(--focus-ring);
 }
 
+/* A field reached with Tab wears the ring too (suite rule: every control
+   reached with Tab shows it). Its own focus look, the caption grey line on
+   raised-2 (panels.css), stays under it. The fields set box-shadow: none,
+   which hid chrome.css's ring. */
+:is(#app, body) :is(.pp-input input, .pp-input textarea, .pp-select select, .p-input, .p-select):focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
 :is(#app, body) .seg-item:is([aria-pressed="true"], [aria-selected="true"]):focus-visible {
   box-shadow: var(--focus-ring), var(--shadow-float);
 }
@@ -370,16 +384,17 @@
 
 /* Picked up: grabbing for the whole drag, over anything. Each drag leaves a
    mark in the page while it runs (a lifted row, a ghost on the body, the
-   Devices' drag layer), and that mark is what this reads. */
-html:has(.is-lifted, body > .device-ghost, body > .lib-ghost, body > .sheet-drag-ghost, .device-drag-layer, .device-mark.is-dragging, .marker-mark.is-dragging),
-html:has(.is-lifted, body > .device-ghost, body > .lib-ghost, body > .sheet-drag-ghost, .device-drag-layer, .device-mark.is-dragging, .marker-mark.is-dragging) * {
+   Devices' drag layer); drag-cursor.ts sees it and sets the class. Never a :has()
+   on html here: it restyled the whole page on every pointer move. */
+html.is-grabbing,
+html.is-grabbing * {
   cursor: grabbing !important;
   user-select: none;
 }
 
 /* A Block on its way to the plan, over chrome that cannot take it. */
-html:has(body > .device-ghost, body > .lib-ghost) :is(.props-panel, .dock-slot, .sheet-tabs, [data-title-block]),
-html:has(body > .device-ghost, body > .lib-ghost) :is(.props-panel, .dock-slot, .sheet-tabs, [data-title-block]) * {
+html.is-carrying-block :is(.props-panel, .dock-slot, .sheet-tabs, [data-title-block]),
+html.is-carrying-block :is(.props-panel, .dock-slot, .sheet-tabs, [data-title-block]) * {
   cursor: not-allowed !important;
 }
 

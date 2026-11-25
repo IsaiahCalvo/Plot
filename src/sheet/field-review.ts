@@ -1,4 +1,4 @@
-import type { FieldSuggestion } from "../document/field-changes.ts";
+import { fieldSummaryLine, type FieldSuggestion } from "../document/field-changes.ts";
 
 /**
  * Field changes from Survey (KAL-619): each suggestion the job file brings back, ticked, for the designer to accept
@@ -42,9 +42,7 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
       <ul class="ir-rows">${input.notes.map((note) => `<li><span class="ir-why">${escapeHtml(note)}</span></li>`).join("")}</ul>
     </section>`;
   const count = input.suggestions.filter(canAccept).length;
-  const sub = input.suggestions.length === 0
-    ? "Nothing to change: the job already matches the field."
-    : `${input.suggestions.length} change${input.suggestions.length === 1 ? "" : "s"} from the field. Nothing changes until you accept. Red lines go on the Field marks Layer.`;
+  const sub = fieldSummaryLine(input.suggestions.length, input.notes);
   return `
     <div class="dialog-backdrop" data-field-review>
       <div class="dialog import-review" role="dialog" aria-modal="true" aria-labelledby="field-review-title">

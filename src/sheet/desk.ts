@@ -15,7 +15,7 @@ import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
-import { isLayerHidden, isLayerLocked, LAYER_SCHEDULE_TABLE } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet, ViewportView } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -44,6 +44,7 @@ import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
 import { breakpointFor, CHROME_SURFACES, type BreakpointName } from "../shell/layout.ts";
 import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
+import { deskFade, fadeAttr, fadeCss, setDeskLayerFades } from "../document/layer-fade.ts";
 import {
   camera as cameraStore,
   cameraApi,
@@ -193,6 +194,7 @@ import { holdUnderlayDetail, refreshUnderlayDetail } from "./underlay-detail.ts"
 import { paperTagsFor } from "../document/print-devices.ts";
 import { planTextNow, planTextPending } from "../document/plan-text-read.ts";
 import { reattachTextEditor } from "./text-edit.ts";
+import { editDeviceTag, tagAt } from "./tag-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
@@ -708,6 +710,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
  * are drawn for; the desk leaves them out.
  */
 export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { liveVp?: ReturnType<typeof liveExtraViewport>; cam?: ViewportCam; zoom?: number } = {}): string {
+  // Every painter below reads the Layers' opacity from here (layer-fade.ts).
+  setDeskLayerFades(input.document.layers);
   const liveVp = opts.liveVp ?? null;
   const cam = opts.cam ?? viewportCamFor(sheet.id);
   const zoom = opts.zoom ?? layerZoomFor(sheet.id);
@@ -740,7 +744,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
-              <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.source.kind === "image" ? ` data-underlay-picture="${escapeAttr(`${sheet.viewport.underlay.source.mimeType}:${sheet.viewport.underlay.source.bytesBase64.length}`)}"` : ""}${sheet.viewport.underlay?.clip ? ` style="clip-path:${underlayHostClip(sheet.viewport.underlay)}"` : ""}></div>
+              <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.source.kind === "image" ? ` data-underlay-picture="${escapeAttr(`${sheet.viewport.underlay.source.mimeType}:${sheet.viewport.underlay.source.bytesBase64.length}`)}"` : ""}${underlayHostStyle(sheet)}></div>
               ${slot("pdf-marks", pdfMarksLayerHtml(sheet, seen.layerStates))}
               ${slot("wipeouts", renderWipeoutLayerHtml({ sheet: seen, selection: input.document.selection, pxPerIn: PX_PER_IN, zoom }))}
               ${slot("cones", renderViewConeLayerHtml({
@@ -853,6 +857,14 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
  * open. Version 1 rendered it from the bottom strip that W1 deleted, so it lives
  * with the desk now and `bindCalibrateForm` finds it here.
  */
+/** The plan's crop, and its Layer's opacity over the plan's own (desk-underlay.ts sets that one on the picture). */
+function underlayHostStyle(sheet: Sheet): string {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay) return "";
+  const style = `${underlay.clip ? `clip-path:${underlayHostClip(underlay)}` : ""}${fadeCss(deskFade(underlay.layerId))}`.replace(/^;/, "");
+  return style ? ` style="${style}"` : "";
+}
+
 function calibrateCardHtml(sheet: Sheet): string {
   const session = calibrate.session?.sheetId === sheet.id ? calibrate.session : null;
   return session ? `<div class="calibrate-card">${calibrateFormHtml(sheet, session)}</div>` : "";
@@ -2796,6 +2808,15 @@ export function bindDesk(input: {
           // opens its properties, as AutoCAD's does (the attribute editor on a block, Quick
           // Properties on the rest). A Device's tag is Plot's to number, so the keys go to its
           // Location, the words he does type. A dimension's second press is in desk-tools.ts.
+          // On the Tag's own words, Rayon's rule: type the Tag right there (tag-edit.ts).
+          const tagged = tagAt(event.clientX, event.clientY);
+          if (tagged) {
+            event.preventDefault();
+            event.stopPropagation();
+            input.onSelectItems?.([{ kind: "device", id: tagged }]);
+            if (!editDeviceTag(tagged)) focusPanel('[data-pp-edit="device-location"]');
+            return;
+          }
           const device = devicesAt(event.clientX, event.clientY)[0];
           if (device) {
             event.preventDefault();
@@ -2899,6 +2920,8 @@ export function bindDesk(input: {
             ? drawHint(input.tool as DeskTool, 0)
             : pickHint(input.tool ?? "select", false);
         }
+        // The command bar asks for the first point again (it still asked for the second).
+        if (isDrawTool(input.tool ?? "select")) paintCommandPrompt(input.root, input.tool as DeskTool, 0);
         const overlay = input.root.querySelector<SVGSVGElement>("[data-draw-overlay]");
         if (overlay && input.sheet) {
           paintDrawOverlay(overlay, input.sheet, null, camera.zoom);
@@ -3529,7 +3552,7 @@ function planLegendHtml(document: PlotDocument, sheet: Sheet): string {
   const view = viewportBoxInches(sheet);
   const k = PX_PER_IN;
   const b = legend.box;
-  return `<svg class="front-sheet plan-legend" data-plan-legend aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}"><rect class="fs-paper" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>${legend.items.map(frontItemSvg).join("")}</svg>`;
+  return `<svg class="front-sheet plan-legend" data-plan-legend aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible${fadeCss(deskFade(LAYER_PLAN_LEGEND))}" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}"><rect class="fs-paper" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/>${legend.items.map(frontItemSvg).join("")}</svg>`;
 }
 
 /** EDC's camera count box and Removed box, when their Layers show, as the Issue prints them (plan-boxes.ts). */
@@ -3538,7 +3561,7 @@ function planBoxesHtml(document: PlotDocument, sheet: Sheet): string {
   if (boxes.length === 0) return "";
   const view = viewportBoxInches(sheet);
   const k = PX_PER_IN;
-  const body = boxes.map((one) => `<g data-plan-box="${one.layerId}"><rect class="fs-paper" x="${one.box.x}" y="${one.box.y}" width="${one.box.w}" height="${one.box.h}"/>${one.items.map(frontItemSvg).join("")}</g>`).join("");
+  const body = boxes.map((one) => `<g data-plan-box="${one.layerId}"${fadeAttr(deskFade(one.layerId))}><rect class="fs-paper" x="${one.box.x}" y="${one.box.y}" width="${one.box.w}" height="${one.box.h}"/>${one.items.map(frontItemSvg).join("")}</g>`).join("");
   return `<svg class="front-sheet plan-legend" data-plan-boxes aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}">${body}</svg>`;
 }
 

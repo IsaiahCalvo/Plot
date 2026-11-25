@@ -54,7 +54,7 @@ export async function checkWebLock(ctx, browser, baseUrl) {
   const back = await lockState(first);
   ctx.report("lock-background-tab-keeps-editing", frozen.readonly && !back.readonly, { frozen, back });
   // Take over: the second tab edits, the first turns read-only.
-  await second.getByRole("button", { name: "Take over editing" }).click();
+  await second.getByRole("button", { name: "Take over editing", exact: true }).click();
   const took = await until(async () => { const s = await lockState(second); const f = await lockState(first); return !s.readonly && s.banner === "" && f.readonly && /took over this job/.test(f.banner); }, 10_000);
   ctx.report("lock-take-over", took, { second: await lockState(second), first: await lockState(first) });
   await ctx.shot(first, "lock-2-after-take-over");
@@ -82,7 +82,7 @@ export async function checkFallbackLock(ctx, browser, baseUrl) {
   const a = await lockState(first);
   const b = await lockState(second);
   ctx.report("fallback-second-tab-readonly", a.held === null && !a.readonly && b.readonly, { a, b });
-  await second.getByRole("button", { name: "Take over editing" }).click();
+  await second.getByRole("button", { name: "Take over editing", exact: true }).click();
   const took = await until(async () => { const s = await lockState(second); const f = await lockState(first); return !s.readonly && s.banner === "" && f.readonly && /took over this job/.test(f.banner); }, 10_000);
   ctx.report("fallback-take-over", took, { second: await lockState(second), first: await lockState(first) });
   await ctx.shot(second, "lock-3-fallback-after-take-over");

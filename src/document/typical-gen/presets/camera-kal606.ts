@@ -3,7 +3,7 @@ import type { TypicalSpec } from "../types.ts";
 import { RC_N3, RC_Q2, RC_R1 } from "./camera-rock-center.ts";
 import { swapDevices } from "./camera-swap.ts";
 import { COL_O2 } from "./camera-columbia.ts";
-import { EDC_R17, SHORT_COPPER_POLE } from "./camera-pole-ptz-lpr.ts";
+import { EDC_R17, outdoorHomeRun, SHORT_COPPER_POLE } from "./camera-pole-ptz-lpr.ts";
 
 /**
  * Camera mounts from the KAL-606 hand-fix thread (ClickUp rebuilds, Nov 16). Each one is a mount EDC's own scope or
@@ -18,7 +18,7 @@ const withNote = (spec: TypicalSpec, words: string): TypicalSpec["notes"] =>
  * and the pole mount for each CH52-E. R17's stack with the ACC-MNT-8 cap in place of the four-camera HPEND-1, the way
  * R15 hangs the CH52-E on a wall (Kent Place's order). With IR on the CH52-E needs 802.3bt (R12's note).
  */
-const R25_BASE = swapDevices(COL_O2, "R25", "Verkada CH52-E Multisensor – Pole, ACC-MNT-8 Cap", { CAM: "CH52-E", MK1: "ACC-MNT-8", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" });
+const R25_BASE = outdoorHomeRun(swapDevices(COL_O2, "R25", "Verkada CH52-E Multisensor – Pole, ACC-MNT-8 Cap", { CAM: "CH52-E", MK1: "ACC-MNT-8", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-POLE-1" }));
 export const EDC_R25: TypicalSpec = {
   ...R25_BASE,
   sceneStack: EDC_R17.sceneStack!,

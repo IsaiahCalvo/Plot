@@ -1,9 +1,11 @@
 import type { Device } from "../device.ts";
+import { defaultDeskStations } from "../desk-station-default.ts";
 import { licenseTermsOf, type LicenseYears } from "./license-years.ts";
 import { partQty, typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { blockOf, typicalOf, type SetScheduleHost } from "./table.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { familyOfModel } from "../panel-layout/doors.ts";
 import { deviceBuilding } from "../closet-homes.ts";
 import { isExisting, isOwnerFurnished } from "../device-status.ts";
 import { deviceField } from "../device.ts";
@@ -51,7 +53,16 @@ const LIC = {
   // Brivo Access, the cloud service an ACS6100 runs on: one door subscription per reader door (Bethlehem Township, hub job 128
   // gap 2). Brivo sells it through dealers by quote and publishes no part number, so the row names it in words.
   brivo: { part: "Brivo Access Door", description: "Brivo Access Cloud Subscription, per Door (term and tier per Brivo quote)", maker: "Brivo" },
+  // The door license the owner's access software takes for each door on a Mercury or AMAG panel (blind test 3 job 02, gap
+  // 10: EDC's East Rockaway BOM buys 46 LIC-AC-1Y-CAP for 46 doors, one a door, on Verkada). LenelS2 OnGuard, Genetec
+  // Synergis and AMAG Symmetry each license per reader or door and sell by quote, so the row names it in words and he
+  // types the part (`schedule licenses --part`), or turns it off when the owner's software has room.
+  softwareDoor: { part: "Door license", description: "Access Control Software Door License, per Door, for the owner's software (LenelS2 OnGuard, Genetec Synergis, AMAG Symmetry: part and term per its quote)", maker: "Per quote" },
   monitorCast: { part: "IPMC-UL", description: "Monitor Cast License per Door, VI/Monitor Cast", maker: "i-PRO" },
+  // The door licenses the MC- boards bring, listed so the set shows them: EDC's OWNCS scope says "Eleven bundled reader
+  // licenses cover ten active readers and one spare input" (1 MC-MP1502, 4 MC-MR52-S3B, 1 MC-MP1501; blind test 2 job 09
+  // gap 3). They come with the boards, so the row buys nothing on its own.
+  monitorCastBundled: { part: "Bundled with boards", description: "MonitorCast Door License, bundled with the i-PRO boards (no separate charge)", maker: "i-PRO" },
   // A third-party camera on a Video Insight server takes one i-PRO single camera license with maintenance (Bedminster,
   // hub job 141 gap 4: typed by hand as "confirm part"); an i-PRO or ADVIDIA camera comes with its own (licenseLines).
   // Eagle Eye Cloud VMS, one PR1 30-day licence per camera (Brandywine, hub job 160 gap 1: 38 domes buy 38). Eagle Eye:
@@ -173,6 +184,9 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
       hubs.add(gateway.id);
     }
   }
+  // A software license he already typed under Other Items stands: no second row.
+  const typedSoftware = ((host as { readonly bomItems?: readonly { readonly description?: string; readonly partNumber?: string }[] }).bomItems ?? []).some((item) => /licen[cs]e/i.test(`${item.description ?? ""} ${item.partNumber ?? ""}`) && /door|reader|onguard|lenel|genetec|synergis|symmetry/i.test(`${item.description ?? ""} ${item.partNumber ?? ""}`));
+  const softwareDoors = new Set<string>();
   for (const build of job.builds) {
     if (build.family === "ipro") {
       const monitorCast = poolOf(build.panel.device);
@@ -189,6 +203,19 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
         if (landing.input || landing.door.typical?.kind === "misc" || landing.door.exitOf || !bought.has(lead.id)) continue;
         const t = typicalOf(host, lead);
         add(LIC.brivo, lead, t ? typicalCode(t) : "", "Access Control");
+      }
+    }
+    // Only a panel whose Model names Mercury or AMAG (LP1502, Lenel, Symmetry): a panel with no Model is Plot's guess from
+    // its doors, and a job that names no access software has not said whose license it buys (the demo job's bare ACP).
+    const named = familyOfModel(build.panel.model);
+    if ((build.family === "mercury" || build.family === "amag") && (named === "mercury" || named === "amag") && !typedSoftware) {
+      const gateways = new Set(build.wireless.map((lock) => lock.gateway.id));
+      const leads = [...build.landings.filter((landing) => !landing.input && !gateways.has(landing.door.id) && landing.door.typical?.kind !== "misc" && !landing.door.exitOf).map((landing) => landing.door.lead), ...build.wireless.map((lock) => lock.door.lead)];
+      for (const lead of leads) {
+        if (!bought.has(lead.id) || softwareDoors.has(lead.id)) continue;
+        softwareDoors.add(lead.id);
+        const t = typicalOf(host, lead);
+        add(LIC.softwareDoor, lead, t ? typicalCode(t) : "", "Access Control");
       }
     }
     if (build.family !== "verkada") continue;
@@ -237,6 +264,8 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     // door's controller (A9) takes one only on a panel's count above.
     if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id) && !licensedDoorMembers.has(device.id))) add(at(LIC.door), device, code, system || "Access Control");
   }
+  // A desk station Plot buys for a site's intercoms runs the app too: one license each (desk-station-default.ts).
+  for (const site of defaultDeskStations(host, devices)) add(at(LIC.desk), site.intercoms[0]!, "DS", "Intercom");
   // An existing camera kept on a Verkada Command Connector takes a camera license a channel (Hopatcong PD, hub job 67 gap 3:
   // 27 cameras stay on a CC500). Read off an Existing camera Device whose words say Command Connector or name a CC model.
   for (const device of host.devices) {
@@ -324,6 +353,19 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     const reason = `${doors} door${doors === 1 ? "" : "s"} less ${included} the boards include`;
     const line = { part: LIC.monitorCast.part, description: `${LIC.monitorCast.description}: ${reason}`, maker: LIC.monitorCast.maker, qty: extra, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(["Access Control"]) };
     for (const door of short.flatMap((pool) => pool.doors)) {
+      line.ids.add(door.id);
+      const typical = typicalOf(host, door);
+      if (typical) line.codes.add(typicalCode(typical));
+    }
+    lines.set(line.part, line);
+  }
+  // Every door within what the boards bring: the bundled licenses still show, as EDC's scope counts them.
+  const covered = [...pools.values()].filter((pool) => pool.doors.length > 0 && pool.included > 0);
+  if (short.length === 0 && covered.length > 0 && !typed) {
+    const doors = covered.reduce((sum, pool) => sum + pool.doors.length, 0);
+    const included = covered.reduce((sum, pool) => sum + pool.included, 0);
+    const line = { part: LIC.monitorCastBundled.part, description: `${LIC.monitorCastBundled.description}: ${doors} door${doors === 1 ? "" : "s"} use ${doors} of ${included}`, maker: LIC.monitorCastBundled.maker, qty: included, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(["Access Control"]) };
+    for (const door of covered.flatMap((pool) => pool.doors)) {
       line.ids.add(door.id);
       const typical = typicalOf(host, door);
       if (typical) line.codes.add(typicalCode(typical));

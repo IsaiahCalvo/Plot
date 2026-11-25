@@ -1,14 +1,15 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
 import { backBox, cat6 } from "./av-parts.ts";
 import { PCMCPU } from "./av-nyquist-parts.ts";
-import { CONVERTER, DOUBLE, GUARD, IP_CLOCK, REPEATER, analogClock, masterWith, wiredClock } from "./clock-parts.ts";
+import { CONVERTER, DIGITAL_CLOCK, DOUBLE, GUARD, IP_CLOCK, NETWORK_REPEATER, REPEATER, analogClock, masterWith, wiredClock } from "./clock-parts.ts";
 import { ROOM, cable, landed } from "./lens-kit.ts";
 
 /**
  * EDC's clock typicals, family Z (2026-10-02; docs/reference/clock-design.md
  * 4d): Z1 the master clock head end, Z2 a classroom wireless clock, Z3 a gym
  * clock with its guard, Z4 a two-sided corridor clock, Z5 an IP clock, Z6 a
- * wireless repeater, Z7 a 2-wire run, Z8 the bell tie-in to a PCM2000 that stays.
+ * wireless repeater, Z7 a 2-wire run, Z8 the bell tie-in to a PCM2000 that stays, Z9 a wireless digital
+ * clock on 120 VAC, Z10 a network repeater on CAT6 for a building the master cannot reach.
  */
 
 const LEGEND = ["Cable Label:", "xx-Floor Number", "yy-Device Number"];
@@ -133,4 +134,32 @@ export const CLOCK_Z8: TypicalSpec = landed({
   ] },
 });
 
-export const CLOCK_TYPICALS: readonly TypicalSpec[] = [CLOCK_Z1, CLOCK_Z2, CLOCK_Z3, CLOCK_Z4, CLOCK_Z5, CLOCK_Z6, CLOCK_Z7, CLOCK_Z8];
+export const CLOCK_Z9: TypicalSpec = landed({
+  ...base("Z9"),
+  context: { kind: "av", ...ROOM, views: [WALL("Classroom Wall - Elevation")] },
+  parts: [DIGITAL_CLOCK],
+  cables: [cord("AC", "To 120 VAC Feed Behind the Clock (Electrician)")],
+  avLines: [{ cable: "AC", drops: [{ part: "CLK", lands: ["AC"] }] }],
+  operation: { heading: "Clock Operation", paragraphs: ["The clock hears the master (or a repeater) on 900 MHz and sets itself. It runs on 120 VAC and passes the time on to its neighbors."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. No battery model: the electrician brings a 120 VAC outlet or a box with a 120 V feed behind the clock. 45 mA at 115 VAC.",
+    "2. Gym, multipurpose and locker room clocks get a wire guard (Sapling SDG-2017).",
+    "3. Clock shall be mounted {CLK} AFF to center, unless otherwise noted.",
+  ] },
+});
+
+export const CLOCK_Z10: TypicalSpec = landed({
+  ...base("Z10"),
+  context: { kind: "av", ...ROOM, views: [WALL("Second Building Wall - Elevation")], cableCallout: ["CAT6 Cable (A1)", "thru J-hooks or 3/4\" conduit"] },
+  parts: [NETWORK_REPEATER],
+  cables: [cat6("A1", "To Network Switch (By Others)", "RPT-xx-yy", "RPT"), cord("AC", "To 120 VAC Outlet (Electrician)")],
+  avLines: [{ cable: "A1", drops: [{ part: "RPT", lands: ["ETH"] }] }, { cable: "AC", drops: [{ part: "RPT", lands: ["AC"] }] }],
+  operation: { heading: "Network Repeater", paragraphs: ["The repeater gets the time from the master over the network and sends it on 900 MHz to the clocks in its building."] },
+  notes: { heading: "Notes:", paragraphs: [
+    "1. One per building the master's radio cannot reach, on the same network as the master. CAT6 (A1) to a switch port.",
+    "2. Indoors only. Antenna up, near the middle of the building. 120 VAC outlet within reach of its cord.",
+    "3. Repeater shall be mounted {RPT} AFF to center, unless otherwise noted.",
+  ] },
+});
+
+export const CLOCK_TYPICALS: readonly TypicalSpec[] = [CLOCK_Z1, CLOCK_Z2, CLOCK_Z3, CLOCK_Z4, CLOCK_Z5, CLOCK_Z6, CLOCK_Z7, CLOCK_Z8, CLOCK_Z9, CLOCK_Z10];

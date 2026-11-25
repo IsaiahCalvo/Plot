@@ -1,3 +1,4 @@
+import { pagePictureShapes } from "../document/move-plan.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,8 +8,9 @@ import { planPartPng } from "./plan-part.ts";
 import { ownKeyPlanBox } from "../document/plan-furniture.ts";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
+import { graphicScaleOf } from "../document/graphic-scale.ts";
 import { pdfBytesMeasure } from "../document/pdf-measure.ts";
-import { drawingScaleForSheet, formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
+import { drawingScaleForSheet, formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales, type StandardScale } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { planMeasure, underlayInkShare } from "./plan-tone.ts";
 import { trimClip, trimWorthIt } from "../document/ink-box.ts";
@@ -27,7 +29,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "../document/mod
 import { planPastViewport, planView } from "./describe.ts";
 import { AgentError, openJob } from "./session.ts";
 import { onSheet, readPdfDrawing, readPdfText, registerOnSheet, type PageText, type Registration } from "./plan-text.ts";
-import { legendOf, readPdfMarks, spotsOf, withLegendFrom, type MarkLegend, type PlanMark } from "./plan-marks.ts";
+import { legendOf, readPdfMarks, shxLinesOf, spotsOf, withLegendFrom, type MarkLegend, type PlanMark } from "./plan-marks.ts";
 import { photoPage } from "./photo-page.ts";
 import { countPdfMarks } from "../document/pdf-marks.ts";
 
@@ -38,7 +40,7 @@ import { countPdfMarks } from "../document/pdf-marks.ts";
  * printed scale through pdf.js's legacy build, an image's size from its header.
  */
 
-type PdfPage = { getViewport(o: { scale: number }): { width: number; height: number }; getTextContent(): Promise<{ items: readonly { str?: string }[] }> };
+type PdfPage = { getViewport(o: { scale: number }): { width: number; height: number; transform?: number[] }; getTextContent(): Promise<{ items: readonly { str?: string }[] }> };
 type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
 type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile> } };
 const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
@@ -78,17 +80,29 @@ async function inspectPdf(file: string, bytes: Uint8Array, page: number, whole =
     const one = await pdf.getPage(page);
     const view = one.getViewport({ scale: 1 });
     const text = (await one.getTextContent()).items.map((item) => item.str ?? "").join(" ");
+    // AutoCAD SHX words live in hidden comments (plan-marks.ts shxLinesOf): read them for the scale note and the bar.
+    const shx = await shxWordsOf(one, view);
     const single = pdf.numPages > 1 && !whole ? await onlyPage(bytes, page) : null;
     return {
       input: single
         ? { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(single), page: 1, pageCount: 1, sourceWidth: view.width, sourceHeight: view.height }
         : { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page, pageCount: pdf.numPages, sourceWidth: view.width, sourceHeight: view.height },
       // No scale note in the words (outlined text, or none): the scale the PDF stores for measuring, if any.
-      printed: printedScalesIn(text)[0] ?? (await pdfBytesMeasure(bytes, page - 1))?.paperInPerWorldIn ?? null,
+      printed: printedScalesIn(`${text} ${shx.map((line) => line.text).join(" ")}`)[0] ?? graphicScaleOf(shx) ?? (await pdfBytesMeasure(bytes, page - 1))?.paperInPerWorldIn ?? null,
       ...(single ? { filePage: { page, pages: pdf.numPages } } : {}),
     };
   } finally {
     await pdf.destroy();
+  }
+}
+
+/** A page's AutoCAD SHX word runs, none when pdf.js can't read its comments. */
+async function shxWordsOf(page: unknown, view: { transform?: number[] }): Promise<ReturnType<typeof shxLinesOf>> {
+  try {
+    const one = page as { getAnnotations?(o?: { intent?: string }): Promise<Parameters<typeof shxLinesOf>[0]> };
+    return one.getAnnotations && view.transform ? shxLinesOf(await one.getAnnotations({ intent: "display" }), view.transform) : [];
+  } catch {
+    return [];
   }
 }
 
@@ -366,7 +380,11 @@ export const PLAN_COMMANDS: Command[] = [
       const keptScale = bool(args, "fit") && before?.drawingScale && job?.drawingScale
         ? `--fit kept ${drawingNumberOf(arg(args, 1, ""))}'s Drawing Scale (${job.drawingScale}) and its box (${job.box.w} x ${job.box.h} in at ${job.box.x}, ${job.box.y}), because the page is the same size: it did not refit. Work out sheet scale's --from and --to points from this box, not from an earlier fit. To refit it to the Viewport with every Device riding along, use plot sheet resize-plan <job> ${drawingNumberOf(arg(args, 1, ""))} --fit.`
         : undefined;
-      const warning = [past, turnedBack, keptScale, look?.photos].filter(Boolean).join(" ");
+      // A PDF page whose scale note Plot can't read went on fitted with no Drawing Scale and no word (OWNCS, blind test 2 job 08).
+      const noScale = seen.input.mimeType === "application/pdf" && native === null && !bool(args, "fit") && !job?.drawingScale
+        ? `Plot found no printed scale on page ${seen.filePage?.page ?? seen.input.page ?? 1}, so the plan is fitted with no Drawing Scale. Give --printed with the scale the architect drew it at, or set one with plot sheet scale.`
+        : undefined;
+      const warning = [past, turnedBack, keptScale, noScale, look?.photos].filter(Boolean).join(" ");
       const alone = seen.filePage ? `${drawingNumberOf(arg(args, 1, ""))} holds page ${seen.filePage.page} of ${seen.filePage.pages} of ${seen.input.fileName} on its own, so the job keeps it as page 1 of 1.` : undefined;
       const notes = [note, alone, look?.marks].filter(Boolean).join(" ");
       // The page kept alone is page 1 of 1 in the job; the reply also names it as it is in the file he named (job 01 gap 5:
@@ -649,7 +667,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet scale",
     usage: SCALE_USAGE,
     summary:
-      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. --pages all sets every page of the same PDF. Other Sheets that show the same page take the scale too, unless one reads as another drawing there (another scale before this step, or a measured whole page beside a crop): the reply names each Sheet it changed or left alone. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. A scale is always written as it prints, not per Viewport inch: Viewport inches (what --at, --from and --to count) are about 2.18 to a printed inch on 11x17, so 1\" = 40'-0\" is 18.33 ft per Viewport inch, and the reply's feetPerInch is that Viewport figure. --scale none clears it (cones and measured lengths on that Sheet go with it). For a plan that is not drawn to scale use --nts instead: the Sheet keeps its working scale for cones and lengths, prints NTS with no bar scale, and the Cable Schedule marks its lengths approximate (±21 ft); --nts off undoes it.",
+      "Set a plan Sheet's Drawing Scale off two points on its floor plan a known length apart (Viewport inches, from sheet list's plan box), as Set Scale does. --snap resizes the plan so that length reads at a standard scale. A measured scale within 2% of a standard one rounds to it on a plan with nothing on it yet (the reply's roundedFrom gives the measured one); --snap off keeps it as measured. A scale that is no standard one prints as measured, and the reply's note says so. --pages all sets every page of the same PDF. Other Sheets that show the same page take the scale too, unless one reads as another drawing there (another scale before this step, or a measured whole page beside a crop): the reply names each Sheet it changed or left alone. A Sheet with no floor plan (a small site job: a pole in a lot) takes --scale with a scale as printed on 11x17, like 1\" = 20'-0\": Devices, pathways and cable lengths measure at it and the title block prints it. A scale is always written as it prints, not per Viewport inch: Viewport inches (what --at, --from and --to count) are about 2.18 to a printed inch on 11x17, so 1\" = 40'-0\" is 18.33 ft per Viewport inch, and the reply's feetPerInch is that Viewport figure. --scale none clears it (cones and measured lengths on that Sheet go with it). For a plan that is not drawn to scale use --nts instead: the Sheet keeps its working scale for cones and lengths, prints NTS with no bar scale, and the Cable Schedule marks its lengths approximate (±21 ft); --nts off undoes it.",
     run: (ctx, args) => {
       const nts = flag(args, "nts");
       if (nts !== undefined) {
@@ -682,25 +700,45 @@ export const PLAN_COMMANDS: Command[] = [
       const a = parsePairArg(args, "from", "the first point, x,y");
       const b = parsePairArg(args, "to", "the second point, x,y");
       const length = need(args, "length", "the real length between the points, like 40' or 12'-6\"");
-      scaleArg(args, "snap", "half");
+      // --snap off keeps the measured scale as it is, even within 2% of a standard one.
+      const snapOff = /^(off|none|no)$/i.test(flag(args, "snap")?.trim() ?? "");
+      if (!snapOff) scaleArg(args, "snap", "half");
+      const round: { to: { from: string; to: string } | null } = { to: null };
       const pages = flag(args, "pages") ?? "this";
       if (pages !== "this" && pages !== "all") throw new ArgsError("--pages takes this or all.");
       const steps = (doc: PlotDocument): PlotAction[] => {
         // --snap reads true on the paper the set prints on: 1/8" = 1'-0" on Arch D is Arch D's 1/8" (S11).
         const paper = paperOf(doc);
-        const snap = scaleArg(args, "snap", paper);
+        const snap = snapOff ? undefined : scaleArg(args, "snap", paper);
         if (snap !== undefined && !standardScales("architectural", paper).concat(standardScales("engineering", paper)).some((s) => Math.abs(s.paperInPerWorldIn - snap) < 1e-9)) {
           throw new ArgsError("--snap takes a standard scale, like 1/8\" = 1'-0\" or 1\" = 20'-0\".");
         }
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (!sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has no floor plan. Place one first (plot sheet plan), or give the Sheet a scale with no plan: --scale "1\" = 20'-0\"".`);
-        return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap } : {}) }];
+        // On a plan with nothing on it yet, a snap resizes the plan about its own middle, as the desk's Set Scale does, so a
+        // plan fitted to its Viewport stays centered (Hawthorne, blind test set 3 job 04 bug 4: the designer snapped each
+        // plan before placing anything, and it shrank toward the two picked points, off to the side). Once Devices, runs or
+        // marks sit on it, the snap keeps the measured line in place and takes them along about it (S3).
+        const p = sheet.viewport.underlay.placement;
+        const empty = !doc.devices.some((d) => d.placement.kind === "placed" && d.placement.sheetId === sheet.id)
+          && sheet.shapes.length === pagePictureShapes(sheet).size && sheet.markers.length === 0 && !(sheet.pathways ?? []).length;
+        const about = empty ? { snapAbout: { xIn: p.xIn + p.widthIn / 2, yIn: p.yIn + p.heightIn / 2 } } : {};
+        const action: PlotAction = { type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap, ...about } : {}) };
+        // Two points picked on a scan are rarely exact: a measured scale within 2% of a standard one rounds to it, on a plan
+        // with nothing on it yet, so the title block prints 1" = 20'-0", not 1" = 20'-4 1/4" (blind test set 5 job 04).
+        const near = snap === undefined && !snapOff && empty ? nearStandardScale(applyAction({ document: doc, action }), sheet.id, paper) : null;
+        round.to = near ? { from: near.from, to: near.to.label } : null;
+        return [near ? { ...action, snapTo: near.to.paperInPerWorldIn, ...about } as PlotAction : action];
       };
       const was = openJob(ctx.root, arg(args, 0, "the job")).document;
       const result = write(ctx, args, steps, "Set Drawing Scale");
       const shared = samePageWords(was, docAfter(ctx, args, steps), arg(args, 1, ""));
       const warning = [pastAfter(ctx, args, steps), shared.changed].filter(Boolean).join(" ");
-      return { ...result, plan: planAfter(ctx, args, steps), ...(warning ? { warning } : {}), ...(shared.kept ? { note: shared.kept } : {}) };
+      const plan = planAfter(ctx, args, steps);
+      const rounded = round.to;
+      const measured = scaleWords(plan?.drawingScale, rounded, drawingNumberOf(arg(args, 1, "")), paperOf(docAfter(ctx, args, steps)));
+      const note = [shared.kept, measured].filter(Boolean).join(" ");
+      return { ...result, plan, ...(rounded ? { roundedFrom: rounded.from } : {}), ...(warning ? { warning } : {}), ...(note ? { note } : {}) };
     },
   },
 ];
@@ -754,6 +792,14 @@ async function planText(ctx: Ctx, args: Args) {
     .map((line) => (registration ? { ...line, at: onSheet(registration, line.cx, line.cy) } : line));
   const drawing = bool(args, "strokes") ? await strokesOn(file, page, args, box, registration) : null;
   const marks = await marksOn(file, page, text, box, registration);
+  const shx = text.lines.filter((line) => line.shx).length;
+  const bar = graphicScaleOf(text.lines);
+  const scaleNote = printedScalesIn(text.lines.map((line) => line.text).join(" "))[0] ?? bar;
+  const note = shx > 0
+    ? `Page ${page} draws its words as lines (AutoCAD SHX fonts), not as text. Plot read ${shx} runs of words from the hidden notes AutoCAD keeps with them (each marked shx). A run's spot is its box, and one run can hold several lines.`
+    : text.lines.length === 0
+      ? `Plot found no words on page ${page}. Its words are drawn as lines or are part of a picture, so Plot can't read them. Read them off a picture of the page.`
+      : undefined;
   return {
     file,
     page,
@@ -762,6 +808,8 @@ async function planText(ctx: Ctx, args: Args) {
     units: "points from the page's top left (72 to the inch); x, y: a line's left end and baseline; cx, cy: its middle" + (registration ? `; at: its middle on ${sheetRef!.toUpperCase()}, Viewport inches` : ""),
     ...(registration ? { sheet: { sheet: sheetRef!.toUpperCase(), linedUpBy: registration.by, words: registration.words, worstMissIn: registration.worstIn, inchesPerPoint: Math.round(registration.scale * 1e6) / 1e6, offsetIn: { x: Math.round(registration.dx * 1e4) / 1e4, y: Math.round(registration.dy * 1e4) / 1e4 } } } : {}),
     count: lines.length,
+    ...(scaleNote ? { printed: formatPhysicalScale(scaleNote), ...(bar && scaleNote === bar ? { printedFrom: "the graphic scale bar's numbers" } : {}) } : {}),
+    ...(note ? { note } : {}),
     lines,
     ...(drawing ?? {}),
     ...(marks ? { marks } : {}),
@@ -975,6 +1023,43 @@ function samePageWords(before: PlotDocument, after: PlotDocument, ref: string): 
     ...(changed.length ? { changed: `This also changed the scale of ${name(changed)}, which ${changed.length === 1 ? "shows" : "show"} the same PDF page as ${me}: ${changed.map((sheet) => `${drawingNumber(sheet.id)} was ${was.get(sheet.id) ?? "not scaled"}, now ${sheet.viewport.drawingScale}`).join("; ")}. If ${changed.length === 1 ? "it shows" : "they show"} another drawing on that page, set ${changed.length === 1 ? "its" : "each"} scale again from two points on ${changed.length === 1 ? "it" : "each one"}.` } : {}),
     ...(kept.length ? { kept: `${name(kept)} ${kept.length === 1 ? "shows" : "show"} the same PDF page as ${me} but kept ${kept.length === 1 ? "its" : "their"} own scale, as ${kept.length === 1 ? "it reads as another drawing" : "they read as other drawings"} on that page. To give ${kept.length === 1 ? "it" : "them"} this scale too, run sheet scale on ${kept.length === 1 ? "it" : "each one"}.` } : {}),
   };
+}
+
+/** The standard scales a plan may print on this paper, architect's and engineer's. */
+function printableScales(paper: "half" | "arch-d"): readonly StandardScale[] {
+  return [...standardScales("architectural", paper), ...standardScales("engineering", paper)];
+}
+
+/** The standard scale nearest a canvas scale, and how far off it is (as a ratio, 0.02 for 2%). */
+function nearestPrintable(paperInPerWorldIn: number, paper: "half" | "arch-d"): { scale: StandardScale; off: number } | null {
+  let best: { scale: StandardScale; off: number } | null = null;
+  for (const scale of printableScales(paper)) {
+    const off = Math.abs(Math.log(paperInPerWorldIn / scale.paperInPerWorldIn));
+    if (!best || off < best.off) best = { scale, off };
+  }
+  return best ? { scale: best.scale, off: Math.exp(best.off) - 1 } : null;
+}
+
+/** How close a measured scale must be to a standard one to round to it: about what two points picked on a scan miss by. */
+export const MEASURED_ROUND = 0.02;
+
+/** A measured scale within 2% of a standard one (but not already printing as it), with the words it measured. */
+function nearStandardScale(doc: PlotDocument, sheetId: string, paper: "half" | "arch-d"): { from: string; to: StandardScale } | null {
+  const underlay = allSheets(doc).find((sheet) => sheet.id === sheetId)?.viewport.underlay;
+  const measured = underlay ? pageScaleOf(underlay)?.paperInPerWorldIn : undefined;
+  if (!measured || !(measured > 0)) return null;
+  const near = nearestPrintable(measured, paper);
+  if (!near || near.off > MEASURED_ROUND || near.off < 0.002) return null;
+  return { from: scaleLabelOnPaper(measured, paper), to: near.scale };
+}
+
+/** What sheet scale says about a measured scale: rounded to a standard one, or printed as it is. */
+function scaleWords(label: string | null | undefined, rounded: { from: string; to: string } | null, number: string, paper: "half" | "arch-d"): string {
+  if (rounded) return `${number} measured ${rounded.from}, within 2% of ${rounded.to}, so Plot resized the plan to read ${rounded.to}. To keep the measured scale: plot undo <job>, then run this again with --snap off.`;
+  const scale = label ? scaleOfLabel(label, paper) : null;
+  if (!label || !scale || printableScales(paper).some((one) => one.label === label)) return "";
+  const near = nearestPrintable(scale, paper);
+  return `${number} reads ${label}: a scale measured from two points, not a standard one, and the title block prints it as it is.${near ? ` To print a standard scale, add --snap "${near.scale.label.replace(/"/g, '\\"')}" (the plan resizes to it), or mark the plan --nts.` : ""}`;
 }
 
 function pastAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]): string | null {

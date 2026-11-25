@@ -64,13 +64,36 @@
   background: var(--error);
 }
 
-.save-state[data-save-state="failed"],
-.save-state[data-save-state="conflict"] {
-  color: var(--error);
-  font-weight: var(--weight-medium);
+/* The details card under the chip: Survey's sync details, one sentence and
+   Retry when the save failed. Survey's opens upward from its footer; Plot's
+   chip sits in the header, so the card drops below it, right edges together. */
+.save-details {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 32px));
+  padding: 7px 8px 7px 10px;
+  border-radius: var(--r-card);
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / 1.3 var(--font-ui);
+  white-space: normal;
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+.save-details > span {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .save-retry {
+  flex: none;
   height: 20px;
   padding: 0 var(--sp-15, 6px);
   border: 0;

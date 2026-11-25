@@ -7,6 +7,7 @@ import { parseDeviceRange, type DeviceRange } from "./range.ts";
 import { parseMovedFrom, parseStatus, type DeviceStatus, type MovedFrom } from "./device-status.ts";
 import { FLOOR_HINT, FLOOR_IN_TAG, floorLabel, parseFloor } from "./floor-label.ts";
 import { parsePartSpots, type PartSpot } from "./part-spots.ts";
+import { productNamedIn } from "./systems/products.ts";
 
 
 /** Device.homeClosetId for a Device he sent to no closet: no home run, no closet's wall layout (River Edge gap 6). */
@@ -65,6 +66,12 @@ export const FIGURE_IDS = [
   "viewingStation",
   // An electrified lock on its own Block (Schneider SE-011's "Electronic Lock", a box with the mortise coil); the letter says which kind.
   "lock",
+  // A ground hand-hole, the GC's pull box at a pole (blind test set 2 job 06, EDC's Hillsdale design: a red octagon,
+  // "Ground Hand-Hole Conduit Junction Box to be installed by GC"). Drawn as draw.io's octagon (mxgraph.basic.octagon2).
+  "handhole",
+  // A camera pole Plot's job buys or the electrician sets (blind test 5 job 01, Red Bank Marine Park, gap 8): the
+  // NCS pole in plan, a circle with a solid center, as civil site plans draw a light or camera pole.
+  "cameraPole",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -246,6 +253,8 @@ export type Device = {
   /**
    * Where a relocated Device came from when that is another Device or spot not on this plan: "IC-1-01 (exterior
    * door)" for a reader moved to an interior door on a plan-less job (South River trailer, hub job 116 gap 5).
+   * On a Replace Device, where the old unit hangs when the new one goes elsewhere ("Rm 35"): the Demolition List
+   * takes it off there (blind test set 4 job 01 round 3: the old hub printed at the new hub's spot).
    */
   readonly relocatedFrom?: string;
   /**
@@ -1051,7 +1060,18 @@ export function isIpBlock(stencil: Stencil, block: Block): boolean {
 
 export function isIpDevice(stencil: Stencil, device: Device): boolean {
   const block = findBlock(stencil, device.blockId);
+  if (block?.categoryId === "desk-stations" && poeMasterStation(deviceField(device, "model"))) return true;
   return block ? isIpBlock(stencil, block) : false;
+}
+
+/**
+ * An intercom master station typed on a desk station Block, which runs on PoE: Aiphone's IX-MV7-W (802.3af). It is an
+ * IP Device, with a CAT 6 home run, a switch port and its PoE, where Verkada's Wi-Fi iPad brings no cable. EDC's OWNCS
+ * design runs it on its own CAT6A home run to the MDF switch (SEC-K01 p.8; blind test 2 job 09 bug B1).
+ */
+export function poeMasterStation(model: string): boolean {
+  const product = model.trim() ? productNamedIn(model, (one) => one.system === "access") : null;
+  return Boolean(product?.poeW);
 }
 
 /**
@@ -1711,7 +1731,7 @@ function parseDevice(value: unknown): Device {
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),
     ...parseStatus(value.status),
     ...(value.status === "relocate" ? parseMovedFrom(value.movedFrom) : {}),
-    ...(value.status === "relocate" && typeof value.relocatedFrom === "string" && value.relocatedFrom.trim() ? { relocatedFrom: value.relocatedFrom.trim() } : {}),
+    ...((value.status === "relocate" || value.status === "replace") && typeof value.relocatedFrom === "string" && value.relocatedFrom.trim() ? { relocatedFrom: value.relocatedFrom.trim() } : {}),
     ...(value.status === "existing" && typeof value.removedTag === "string" && value.removedTag.trim() ? { removedTag: value.removedTag.trim() } : {}),
     ...keptText(value, "suiteId"),
     ...keptText(value, "wing"),

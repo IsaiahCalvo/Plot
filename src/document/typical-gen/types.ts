@@ -437,6 +437,12 @@ export interface CableSpec {
   /** Cable label pattern, e.g. "CR-D-xx-yy". Empty = no label box. */
   label?: string;
   /**
+   * What the cable carries, when its code's own words name something else: A45's L1 is the L composite's reader leg,
+   * but it carries the intercom's relay to the lock supply's trigger and the motion sensor's power. The Cable Schedule's
+   * Cable Type cell prints these words before the code's wire sizes. Omitted: the code's own words.
+   */
+  carries?: string;
+  /**
    * Home-run end words, e.g. "To Access Control Panel". Omit for local cables.
    * A lock cable's home is one of `LOCK_HOMES` (lock-home.ts), chosen per typical.
    */
@@ -1061,4 +1067,10 @@ export interface TypicalSpec {
    * carry one only with a reason written for Isaiah.
    */
   circuitExceptions?: { key: string; why: string }[];
+  /**
+   * True on an intercom door whose relay only triggers the lock supply's input in the closet, where the maker's design
+   * buys no security relay (ACC-IOX-RELAY) for it: the Bill of Materials buys none and the detail draws none. A45, from
+   * EDC's Norwood modular building (design REV A notes 1 and 5, calculator: no ACC-IOX-RELAY).
+   */
+  noSecurityRelay?: boolean;
 }

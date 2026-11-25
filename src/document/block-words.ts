@@ -49,6 +49,8 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   deskStation: "Intercom desk station",
   viewingStation: "Video viewing station",
   lock: "Electronic lock",
+  handhole: "Ground hand-hole",
+  cameraPole: "Camera pole",
 };
 
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */

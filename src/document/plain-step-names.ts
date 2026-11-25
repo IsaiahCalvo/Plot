@@ -81,6 +81,8 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
     }
     case "setFireAlarmTieIn":
       return action.tie === "yes" ? "Tie the access control into the fire alarm" : action.tie === "no" ? "Leave the fire alarm tie-in out" : "Let the doors decide the fire alarm tie-in";
+    case "setDeskStations":
+      return action.mode === "off" ? "Buy no desk stations for the intercoms" : action.mode === "on" ? "Buy a desk station for each site's intercoms" : "Buy desk stations for school intercoms";
     case "setCableRounding": {
       const words = CABLE_ROUNDING_WORDS[action.rounding];
       return `Round cable lengths ${words[0]!.toLowerCase()}${words.slice(1)}`;

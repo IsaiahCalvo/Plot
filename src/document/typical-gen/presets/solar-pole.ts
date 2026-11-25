@@ -242,3 +242,34 @@ export const SOLAR_CR63_Q9: TypicalSpec = {
     ],
   },
 };
+
+// ---- Gridless 5G parts (blind test 3 job 01, Carteret Chrome Park) -----------------------------------------------
+
+/**
+ * Gridless's Sentry 0 communications kit with 5G and no solar or battery: EDC's Carteret calculator (Verkada 3.7, Bill
+ * of Materials) buys one GSO-5G-4, "Gridless Sentry 0 All-in-one Communications Kit/Rugged Case Built in Antenna/Ac
+ * Powered required", for the Borough's pole that has 120 V but no network (INT p.2 "Gridless-2 (GSO-5G-4)"; INT p.3
+ * "Gridless Kit 1, 120V 24/7": a 5G modem and a PoE++ switch in one case). Gridless publishes no data sheet: the four
+ * PoE ports follow the part number's last digit, as the GS2-000-3 on the same bill is the "3 POE Ports" Sentry 2, and
+ * the outline is the Sentry 2's (above). Confirm both on the Gridless quote.
+ */
+export const GRIDLESS_SENTRY0_5G: PartSpec = {
+  id: "SEN0", kind: "powerSupply", label: "5G Communications Unit", keyText: "Gridless, Sentry 0 Communications Kit, 5G, Built-In Antenna, 120 VAC Powered, GSO-5G-4", productId: "Gridless GSO-5G-4",
+  size: { w: 16, h: 20, d: 9 }, mount: { heightIn: 120, ref: "floor" }, slot: "wall", face: "both",
+  terminals: [
+    { name: "AC L", text: "120 VAC L", role: "mains" },
+    { name: "AC N", text: "120 VAC N", role: "mains" },
+    rj("PoE 1", "PoE++ OUT 1"), rj("PoE 2", "PoE++ OUT 2"), rj("PoE 3", "PoE++ OUT 3"), rj("PoE 4", "PoE++ OUT 4"),
+  ],
+};
+
+/**
+ * The 5G modem a Sentry 2 takes in place of its LTE (Carteret's calculator: one GSX-H5G-T, "Gridless - 5G Modem Add-on
+ * High Speed Dual Simm Router", with the GS2-000-3 on the Union St pole; Englewood Parks, hub job 13, bought the older
+ * GSX-5G-EXT with each GS2-000-4). It rides in the Sentry's case and links to it by Ethernet.
+ */
+export const GRIDLESS_5G_ADDON: PartSpec = {
+  id: "M5G", kind: "other", label: "5G Modem Add-On", keyText: "Gridless, 5G Modem Add-On, High Speed Dual SIM Router, GSX-H5G-T", productId: "Gridless GSX-H5G-T",
+  size: { w: 6, h: 8, d: 2 }, mount: { heightIn: 120, ref: "floor" }, slot: "wall", face: "both",
+  terminals: [rj("LAN", "LAN to the Sentry")],
+};

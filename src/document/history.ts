@@ -260,6 +260,7 @@ const LABELS: Record<string, string | null> = {
   setBlockSymbolStyle: "Change a symbol's set",
   setPrintPaper: "Change paper size",
   setBomItems: "Change an item on the Bill of Materials",
+  setLabor: "Change the labor",
   deleteBomItems: "Take items off the Bill of Materials",
   setCellNote: "Edit a note",
   useProjectSymbolSize: "Use Project symbol size",
@@ -323,6 +324,7 @@ const LABELS: Record<string, string | null> = {
   drawWalls: "Draw Walls",
   editWalls: "Change Wall or opening",
   drawZone: "Add Location",
+  outlineZone: "Outline room",
   drawHatch: "Hatch",
   drawZoneDivider: "Location divider",
   drawMatchLine: "Draw match line",
@@ -345,6 +347,7 @@ const LABELS: Record<string, string | null> = {
   drawPolygon: "Draw Polygon",
   drawCloud: "Draw Cloud",
   addFieldMarks: "Accept field red lines",
+  placeImportedShapes: "Import SVG",
   drawPen: "Draw Pen",
   drawFreehand: "Draw Freehand",
   drawSpline: "Draw Spline",
@@ -387,6 +390,8 @@ const LABELS: Record<string, string | null> = {
   setSheetLayerHidden: "Show or hide a Layer",
   setSheetLayerLocked: "Lock or unlock a Layer",
   setLayerPrint: "Print or don't print a Layer",
+  setLayerOpacity: "Change a Layer's opacity",
+  setLayerLine: "Change a Layer's line",
   setLayerColor: "Change a Layer's color",
   moveItemsToLayer: "Move to another Layer",
   isolateLayers: "Isolate Layers",
@@ -591,6 +596,13 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   if (action.type === "editTitleBlockField") {
     const word = TITLE_FIELD_WORD[action.edit.field];
     return word ? `${label}: ${word}` : label;
+  }
+  // A wireless lock gateway takes a port too, and it is no door (blind test 3 job 02 round 3: "Move door to a port"
+  // for GW-1-03): the step names the Device it moves.
+  if (action.type === "setPanelPort") {
+    const device = before.devices.find((item) => item.id === action.doorId);
+    if (!device) return label;
+    return action.board === null ? `Give ${device.name} back to Plot's port` : `Move ${device.name} to a port`;
   }
   if (action.type === "dropDevice" || action.type === "deleteSelection") {
     const had = new Set(before.devices.map((device) => device.id));

@@ -69,12 +69,17 @@ export function setAppearance(choice: Appearance): void {
   applyAppearance(choice);
 }
 
-/** The Appearance row of a menu: its name, and the three choices side by side. */
-export function appearanceRowHtml(choice: Appearance = savedAppearance()): string {
+/** Light, Dark and Match system side by side; a click on one is handled below, wherever it sits. */
+export function appearanceChoicesHtml(choice: Appearance = savedAppearance(), labelledBy = "appearance-label"): string {
   const items = CHOICES.map(
     ([value, label]) => `<button type="button" class="p-seg-btn" data-appearance="${value}" aria-pressed="${value === choice}">${label}</button>`,
   ).join("");
-  return `<div class="menu-appearance">${icon("appearance")}<span id="appearance-label">Appearance</span><div class="p-seg" role="group" aria-labelledby="appearance-label">${items}</div></div>`;
+  return `<div class="p-seg" role="group" aria-labelledby="${labelledBy}">${items}</div>`;
+}
+
+/** The Appearance row of a menu: its name, and the three choices side by side. */
+export function appearanceRowHtml(choice: Appearance = savedAppearance()): string {
+  return `<div class="menu-appearance">${icon("appearance")}<span id="appearance-label">Appearance</span>${appearanceChoicesHtml(choice)}</div>`;
 }
 
 if (typeof document !== "undefined") {

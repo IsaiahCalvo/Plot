@@ -9,8 +9,13 @@ import { coverItems } from "./front-layout-cover.ts";
 import { drawingListItems, leftOverWords, listTableWidth, planList, rfiLayout, rfiLeftWords } from "./front-layout-list.ts";
 import { legendItems, type CoverageRole, type LegendInput } from "./front-layout-legend.ts";
 import { frontOf } from "./front-matter.ts";
+import { siteWork, siteWorkRows } from "./site-work.ts";
 import { frontSheetOf, isFrontSheet, listSheetsOf } from "./front-sheets.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { PATHWAY_KINDS, type PathwayKind } from "./pathways.ts";
+import { wallFieldPlan } from "./wall-fields/columns.ts";
+import { newFiberBackbones } from "./set-schedules/fiber-backbone.ts";
+import { fiberEndParts } from "./set-schedules/fiber-parts.ts";
 
 /**
  * Every item one front Sheet draws in its Viewport, in Viewport inches. The
@@ -47,11 +52,43 @@ function coverageInSet(host: FrontHost): LegendInput["coverage"] {
   return roles.size > 0 ? { color: layerColor(LAYER_COVERAGE, host.layers), roles: [...roles] } : undefined;
 }
 
+/** The kinds of route the set's plans draw, in the order Plot offers them, home runs left out. */
+function pathwaysInSet(host: FrontHost): Exclude<PathwayKind, "homeRun">[] {
+  const kinds = new Set<PathwayKind>();
+  for (const sheet of host.sections.flatMap((section) => section.sheets)) {
+    for (const pathway of sheet.pathways ?? []) if (!isLayerHidden(sheet.layerStates, pathway.layerId)) kinds.add(pathway.kind);
+  }
+  return PATHWAY_KINDS.filter((kind): kind is Exclude<PathwayKind, "homeRun"> => kind !== "homeRun" && kinds.has(kind));
+}
+
+/**
+ * The racks, fiber enclosures and fiber panels EDC furnishes in the closets, with their counts: by others left out. EDC's
+ * Linde Keasbey layout keys "RACK MA-EWR-10-17SD 2" and the fiber panels beside its route (blind test set 5 job 03, round 2
+ * gap 3). Only for a set whose plans place no Blocks, where the closets' gear is all the set draws; a Device job's Legend
+ * keys its Blocks, as every Schneider Legend does.
+ */
+function closetGearInSet(host: FrontHost): { words: string; qty: number }[] {
+  const counts = new Map<string, number>();
+  const add = (words: string, qty = 1) => counts.set(words, (counts.get(words) ?? 0) + qty);
+  const named = (label: string, part: string) => (part.trim() ? `${label} (${part.trim()})` : label);
+  for (const gear of wallFieldPlan(host as never).gear) {
+    if (gear.rack && !gear.rack.frame.byOthers) add(named(gear.rack.frame.label, gear.rack.frame.partNumber));
+    for (const item of [...(gear.rack?.items ?? []), ...gear.wall]) if (item.kind === "fiberEnclosure" && !item.byOthers) add(named(item.label, item.partNumber));
+  }
+  for (const fiber of newFiberBackbones(host as never)) {
+    for (const part of fiberEndParts(fiber)) if (part.item === "Fiber Adapter Panel") add(named(part.item, part.model), part.qty);
+  }
+  return [...counts].map(([words, qty]) => ({ words, qty }));
+}
+
 function legendInput(host: FrontHost): LegendInput {
   const legend = legendSymbolRows(host);
   const dori = doriInSet(host);
   const coverage = coverageInSet(host);
   const buildings = legendBuildings(host, legend.rows);
+  const site = siteWorkRows(siteWork(host, host.sections.flatMap((section) => section.sheets)));
+  const pathways = pathwaysInSet(host);
+  const gear = legend.rows.length === 0 && host.cableTypes ? closetGearInSet(host) : [];
   return {
     symbols: legend.rows,
     ...(buildings.length > 0 ? { buildings } : {}),
@@ -63,6 +100,9 @@ function legendInput(host: FrontHost): LegendInput {
     statuses: DEVICE_STATUSES.filter((status) => status !== "new" && host.devices.some((device) => statusOf(device) === status)),
     ...(dori ? { dori } : {}),
     ...(coverage ? { coverage } : {}),
+    ...(site.length > 0 ? { siteWork: site } : {}),
+    ...(pathways.length > 0 ? { pathways } : {}),
+    ...(gear.length > 0 ? { closetGear: gear } : {}),
   };
 }
 

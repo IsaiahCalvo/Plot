@@ -4,6 +4,7 @@ import { cableSpecText, parseCableText, type CableItem } from "../document/devic
 import { closetPlanOf, isRiserSystem, riserStatusesOf, RISER_STATUS_DEFAULT, RISER_SYSTEMS, type Backbone, type RiserSystem } from "../document/closets.ts";
 import { buildRiserModel, type RiserHost } from "../document/riser/riser-model.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
+import { rs485Count, rs485Links, rs485Words } from "../document/riser/riser-rs485.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { DEVICE_STATUSES, statusFromWords, type DeviceStatus } from "../document/device-status.ts";
 import { ArgsError, arg, flag, flags, need, num, type Args } from "./args.ts";
@@ -37,6 +38,7 @@ export function riserView(document: PlotDocument) {
     return closet ? closetName(closet) : id;
   };
   const tags = new Map(document.devices.map((device) => [device.id, device.name]));
+  const rs485 = plan.hiddenSystems.includes("access") ? [] : rs485Links(document as never, plan);
   return {
     main: plan.mainId ? name(plan.mainId) : null,
     sheets: allSheets(document).filter(isRiserSheet).map((sheet) => ({ sheet: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
@@ -47,6 +49,8 @@ export function riserView(document: PlotDocument) {
     buildings: model.buildings,
     closets: model.closets.map((info) => ({ closet: name(info.closet.id), floor: info.closet.buildingFloor, main: info.main, headEnd: info.headEnd, left: cablesText(document, info.bundles.left), right: cablesText(document, info.bundles.right) })),
     backbones: plan.backbones.map((backbone) => ({ backbone: backboneName(document, backbone), id: backbone.id, from: name(backbone.fromClosetId), to: name(backbone.toClosetId), cables: cablesText(document, backbone.cables), ...(backbone.existing ? { existing: true } : {}) })),
+    // A controller's RS-485 to its subpanels in another closet, as C01 draws it: found from the subpanel's Panel field, never stored.
+    ...(rs485.length ? { rs485: rs485.map((link) => ({ from: name(link.fromClosetId), to: name(link.toClosetId), cables: link.cables.length ? cablesText(document, link.cables) : rs485Count(link), runs: rs485Words(link) })) } : {}),
     groups: model.groups.map((group) => ({ label: group.label, closet: name(group.closetId), floor: group.floor, system: group.system, side: group.side, cables: group.cableText, devices: group.deviceIds.map((id) => tags.get(id) ?? id), ...(group.doorBranches ? { doorBranches: group.doorBranches.map((branch) => ({ label: `${branch.head} ${branch.tags}`, cables: branch.codeText, devices: branch.deviceIds.map((id) => tags.get(id) ?? id) })) } : {}) })),
   };
 }

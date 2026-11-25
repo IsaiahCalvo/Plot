@@ -1,10 +1,10 @@
 import { floorLabel } from "../floor-label.ts";
-import { keptSentence } from "../door-kept.ts";
+import { doorPartRole, keptSentence, type KeptPart } from "../door-kept.ts";
 import type { Device } from "../device.ts";
 import { blockPlainName } from "../block-words.ts";
 import { isHeadEnd } from "../closet-homes.ts";
 import { isExisting, isFuture, isRemoved, isReplacement, isWork, STATUS_WORDS } from "../device-status.ts";
-import { blockOf, categoryNameOf, locationOf, sheetOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { blockOf, categoryNameOf, locationOf, sheetOf, typicalOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * The Demolition List (bughunt 14, left 1): every Device marked Remove, one
@@ -39,13 +39,45 @@ function deviceWords(host: SetScheduleHost, device: Device): string {
 }
 
 /**
+ * The parts a door's Typical has, so the Demolition List keeps only those: A39 has no REX, yet a door kept as "lock,
+ * contact, REX" said "Keep the door's lock, contact and REX" (blind test 2 round 2, OneKey finding 12). With no
+ * Typical, every kept part counts.
+ */
+function doorHas(host: SetScheduleHost, device: Device): ReadonlySet<KeptPart> | undefined {
+  const typical = typicalOf(host, device);
+  if (!typical?.parts.length) return undefined;
+  const roles = new Set<KeptPart>(["reader"]);
+  for (const part of typical.parts) {
+    const role = doorPartRole(part);
+    if (role && role !== "box") roles.add(role);
+    // A lock "with REX Switch" or "with DPS" holds the switch inside it: still a REX or contact the door keeps.
+    if (/\b(REX|request[- ]to[- ]exit)\b/i.test(part.description)) roles.add("rex");
+    if (/\b(DPS|DPI|door position|position switch|contact)\b/i.test(part.description)) roles.add("contact");
+  }
+  return roles;
+}
+
+/** Who lands what the door keeps: an intercom that is its own controller, and its security relay (A39), or the controller. */
+function landerWords(host: SetScheduleHost, device: Device): string {
+  const wiring = typicalOf(host, device)?.wiring;
+  if (!wiring?.parts.some((part) => part.kind === "intercom")) return "the new controller lands";
+  return wiring.cables.some((cable) => /security relay|ACC-IOX-RELAY/i.test(cable.home ?? "")) ? "the new intercom and its security relay land" : "the new intercom lands";
+}
+
+/**
  * What the installer does. Gear that stands in the closet (an ACP, a switch)
  * has no cable back to the closet: "its cable back to the closet" read wrong
  * for ACP-1-02 in IDF 1 (bughunt 37).
  */
 function workWords(host: SetScheduleHost, device: Device): string {
   // A door that keeps its lock, contact or REX loses only its reader (KAL-693, Lopatcong MS).
-  if (isReplacement(device) && keptSentence(device)) return `Remove the existing reader and turn it over to the owner. Keep the door's ${keptSentence(device).toLowerCase().replace("rex", "REX")}: the new controller lands ${keptSentence(device).includes(" and ") ? "them" : "it"}.`;
+  if (isReplacement(device) && keptSentence(device)) {
+    const kept = keptSentence(device, doorHas(host, device));
+    if (kept) return `Remove the existing reader and turn it over to the owner. Keep the door's ${kept.toLowerCase().replace("rex", "REX")}: ${landerWords(host, device)} ${kept.includes(" and ") ? "them" : "it"}.`;
+    return "Remove the existing reader and turn it over to the owner.";
+  }
+  // An old unit that hangs elsewhere (`device status replace --from "Rm 35"`) comes off there, not at the new spot.
+  if (isReplacement(device) && device.relocatedFrom) return `Remove the existing unit in ${device.relocatedFrom} and turn it over to the owner. The new Block goes at its own spot on the plan; reuse the old cable only where the Cable Schedule says so.`;
   if (isReplacement(device)) return "Remove the existing unit at this spot and turn it over to the owner. The new Block goes in its place; reuse its cable only where the Cable Schedule says so.";
   if (isHeadEnd(host, device)) return "Remove the Block from the closet. Turn it over to the owner.";
   return "Remove the Block and its cable back to the closet. Turn it over to the owner.";
@@ -54,12 +86,18 @@ function workWords(host: SetScheduleHost, device: Device): string {
 export function demoSchedule(host: SetScheduleHost): SetTable {
   const rows = demoDevices(host).map((device) => ({
     deviceIds: [device.id],
+    // The old unit's spot is typed on the status, not the new Device's Location: the cell takes no typing then.
+    ...(isReplacement(device) && device.relocatedFrom ? { locked: ["location"] } : {}),
     cells: [
       device.name,
       floorLabel(device.buildingFloor),
-      locationOf(device, host),
+      // A replaced unit that hangs elsewhere is listed where it hangs (blind test set 4 job 01 round 3: the old hub in
+      // Rm 35 printed at the new hub's corridor spot).
+      isReplacement(device) && device.relocatedFrom ? device.relocatedFrom : locationOf(device, host),
       deviceWords(host, device),
-      device.description,
+      // The old unit's model when no Description was typed: "LenelS2 MicroNode controller" printed blank (blind test set
+      // 4 job 01, gap 8), though --oldModel names what comes off.
+      device.description.trim() || (device.fields?.oldModel ?? "").trim(),
       workWords(host, device),
       sheetOf(device),
     ],

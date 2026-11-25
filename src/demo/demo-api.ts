@@ -7,6 +7,7 @@
  */
 import { APPEARANCE_KEY } from "../shell/appearance.ts";
 import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-library-api.ts";
+import { jobTemplatesRoute, JobTemplateError, type JobTemplateStore } from "../document/job-template-api.ts";
 import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../document/notes-library.ts";
 import { parsePlot, type PlotDocument } from "../document/model.ts";
 import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
@@ -317,6 +318,52 @@ function folders(store: Store): string[] {
   return [...new Set(Object.keys(store).map((p) => p.split("/")[0]!))].sort();
 }
 
+/** The demo's job templates live in this browser, as its jobs do (job-template-api.ts). */
+const templateStore: JobTemplateStore = {
+  list() {
+    return Object.entries(readTemplates()).map(([name, row]) => {
+      let document: PlotDocument | null = null;
+      try {
+        document = parsePlot(JSON.stringify(row.document));
+      } catch {
+        // A damaged one is left out of the list.
+      }
+      return { name, document, savedAt: row.savedAt };
+    });
+  },
+  read(name) {
+    const row = readTemplates()[name];
+    return row ? parsePlot(JSON.stringify(row.document)) : null;
+  },
+  create(name, document) {
+    writeTemplates({ ...readTemplates(), [name]: { document, savedAt: new Date().toISOString() } });
+  },
+  remove(name) {
+    const all = readTemplates();
+    if (!all[name]) return false;
+    delete all[name];
+    writeTemplates(all);
+    return true;
+  },
+};
+
+function readTemplates(): Record<string, { document: unknown; savedAt: string }> {
+  try {
+    const raw = localStorage.getItem(key("job-templates.v1"));
+    return raw ? (JSON.parse(raw) as Record<string, { document: unknown; savedAt: string }>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTemplates(all: Record<string, { document: unknown; savedAt: string }>): void {
+  try {
+    localStorage.setItem(key("job-templates.v1"), JSON.stringify(all));
+  } catch {
+    throw new JobTemplateError("This browser has no room left, so Plot can't save the job template.");
+  }
+}
+
 async function body(init?: RequestInit): Promise<Record<string, unknown>> {
   const raw = init?.body instanceof Blob ? await init.body.text() : init?.body;
   return raw ? (JSON.parse(String(raw)) as Record<string, unknown>) : {};
@@ -330,6 +377,22 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   const store = load();
   if (method === "GET" && url === "/api/jobs-root") return json(200, { jobsRoot: options.jobsRoot ?? "Demo (saved in this browser)" });
   if (method === "GET" && url === "/api/jobs") return json(200, { jobFolders: folders(store) });
+  // Plot Nightly's company labor rates, kept in this browser.
+  if (method === "GET" && url === "/api/labor-rates") {
+    try {
+      return json(200, { rates: JSON.parse(localStorage.getItem("plot.demo.labor-rates.v1") ?? "{}") as unknown });
+    } catch {
+      return json(200, { rates: {} });
+    }
+  }
+  if (method === "POST" && url === "/api/labor-rates") {
+    try {
+      localStorage.setItem("plot.demo.labor-rates.v1", JSON.stringify((await body(init)).rates ?? {}));
+    } catch {
+      return json(400, { error: "This browser keeps no storage, so Plot can't save the company rates" });
+    }
+    return json(200, { ok: true });
+  }
   if (method === "GET" && url === "/api/tool-settings") return json(200, { settings: parseToolSettings(readToolSettings()) });
   if (method === "POST" && url === "/api/tool-settings") {
     const settings = parseToolSettings((await body(init)).settings);
@@ -340,6 +403,8 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     }
     return json(200, { settings });
   }
+  const templates = await jobTemplatesRoute(method, url, () => body(init), templateStore);
+  if (templates) return json(templates.status, templates.body);
   const notes = await notesLibraryRoute(method, url, () => body(init), notesStore);
   if (notes) return json(notes.status, notes.body);
   if (method === "GET" && url === "/api/typicals-library") return json(200, { library: readLibrary() });

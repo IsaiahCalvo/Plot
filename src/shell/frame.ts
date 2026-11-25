@@ -10,6 +10,7 @@ import { noteFromToastHtml, renderCanvasReadoutHtml, renderToastHtml } from "./s
 import { chromeState, setChromeState } from "./chrome-state.ts";
 import "./about.ts";
 import "./appearance.ts";
+import "./nightly.ts";
 import "./shortcuts.ts";
 import { slot } from "./paint-slots.ts";
 import {

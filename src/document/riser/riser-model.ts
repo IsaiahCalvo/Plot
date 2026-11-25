@@ -1,4 +1,5 @@
 import { isLens3 } from "../systems/lens-roles.ts";
+import { isFiberType } from "../set-schedules/fiber-backbone.ts";
 import { isVoiceLink } from "../voice-link.ts";
 import { sitesSeparate, type SiteHost } from "../site-split.ts";
 import { isSitePlanSheet } from "../plan-furniture.ts";
@@ -27,15 +28,19 @@ import { deviceCoverage } from "../range-resolve.ts";
 import { findTypical, typicalCode, type Typical } from "../typicals.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateways, pairLocks } from "../panel-layout/wireless.ts";
-import { jobDoors } from "../panel-layout/doors.ts";
+import { isIntercomDoor, jobDoors } from "../panel-layout/doors.ts";
+import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import { isLockCable } from "../typical-gen/lock-home.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
-import { rs485Links } from "./riser-rs485.ts";
+import { ownSupplyCodes } from "../set-schedules/cable.ts";
+import { rs485Links, rs485OnRiser, subpanelController } from "./riser-rs485.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
 import { acrossLink, linkWords, wirelessLinks, type LinkHome } from "./riser-wireless.ts";
 import { closetsOf as wallClosetsOf, homeRunsOf, type WallFieldHost } from "../wall-fields/closets.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
+import { relayBoxes } from "../gear-model/relay-boxes.ts";
 import { panelOffCloset, panelOutsideCloset } from "../panel-at-door.ts";
 import { closetChoicesOf } from "../wall-fields/closet-choices.ts";
 import { linkWordsOf, wirelessLinkOf, type WirelessLink } from "../door-wireless-link.ts";
@@ -129,7 +134,14 @@ export type RiserClosetInfo = {
 export type Onward = { readonly closet: Closet; readonly cables: readonly CableItem[]; readonly deviceIds: readonly string[] };
 
 /** `heads`: the head-end Devices named in the box (LENS-1-01, AMP-1-01). */
-export type DirectRun = { readonly code: string; readonly lines: readonly string[]; readonly here: boolean; readonly heads?: readonly string[] };
+export type DirectRun = {
+  readonly code: string;
+  readonly lines: readonly string[];
+  readonly here: boolean;
+  readonly heads?: readonly string[];
+  /** Codes that land on this gear from the right trunk's doors too: the readers' lock legs on the lock supply, "(2) L4". */
+  readonly fromRight?: string;
+};
 
 /** Field codes the patch panel takes: the A family (CAT6, CAT6A, outdoor CAT6). */
 export function patched(code: string): boolean {
@@ -137,7 +149,7 @@ export function patched(code: string): boolean {
 }
 
 /** `system`: school-system gear (the LENS cabinet, an AMP), drawn where its runs land. */
-export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true };
+export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead; /** A lock supply: power only, no network run to the patch panel. */ readonly power?: true; /** A subpanel on another closet's controller, over RS-485 only: no network run to the patch panel. */ readonly rs485?: true };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 /** One kind of cell-linked Device on a building's riser: "To Cameras (Typ. of 3):" "C-1-01, C-1-02, C-1-07". */
@@ -302,6 +314,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   const exitIds = new Set(doorList.filter((door) => door.exitOf).map((door) => door.id));
   const bareDoor = (device: Device): boolean => findBlock(host.stencil, device.blockId)?.figure === "door" && specItems(device.cable).length === 0 && device.cable?.kind !== "tbd" && !deviceTypical(host as never, device);
   const offRiserDoors = new Set(doorList.flatMap((door) => door.members.filter((member) => bareDoor(member) && (door.members.length > 1 || !isWork(member))).map((member) => member.id)));
+  // A door its Verkada intercom runs takes no port on an AC12 at another door, so that AC12's branch does not count it
+  // (Ringwood C01 and C02 said "serving (3) doors" for two AC12s: blind test 2 round 4, job 07 bug 2).
+  const intercomDoorIds = new Set(doorList.filter(isIntercomDoor).flatMap((door) => door.members.map((member) => member.id)));
   if (radioLocks.length > 0) for (const gateway of pairLocks(radioLocks, jobGateways(host as never), host.sections.flatMap((section) => section.sheets) as never).values()) served.set(gateway.id, (served.get(gateway.id) ?? 0) + 1);
   for (const device of host.devices) {
     // A cellular booster and its antennas are their own system (job 169 gap 6): the amplifier is closet gear.
@@ -326,7 +341,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if ((isHeadEnd(host, device) || cell === "booster") && !fieldExpander && !atDoor) {
       if (cell === "booster") boosters.set(home.closet.id, [...(boosters.get(home.closet.id) ?? []), device]);
       const system = systemHead(host, device);
-      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
+      const codes = codesText(specItems(device.cable), host.cableTypes);
+      // An MR52 subpanel on a controller in another closet talks to it on RS-485 alone: the riser ran a patch panel
+      // line with patch cords to it (OWNCS IDF 312, blind test 2 round 5 job 09 bug B1).
+      const subOnly = !system && !codes && (() => { const head = subpanelController(host, device); return !!head && rs485OnRiser(host, device, head); })();
+      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes, ...(system ? { system } : {}), ...(subOnly ? { rs485: true as const } : {}) }]);
       // An alarm board whose RS-485 bus comes from a board in another closet: that cable goes on to that closet
       // (Davion: BE-1-01 in the IDF to the panel in IDF 2; the wall layouts and the Cable Schedule had it, the riser none).
       const bus = alarm.get(device.id)?.from;
@@ -369,8 +388,10 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if (readerDoorOf(host, device) || offRiserDoors.has(device.id)) continue;
     // A door on a controller at the door runs its cables a few feet to it, none to the closet: the controller's
     // branch counts it ("serving (2) doors"), as the Cable Schedule's "to the controller at the door" rows say.
+    // Such a door whose new cables all end at its intercom (A40: the door contact's L3 to IN 1) runs nothing to the closet.
+    if (intercomDoorIds.has(device.id) && homeRunItems(host, device, specItems(device.cable), false).length === 0) continue;
     const doorPanel = system === "access" && !atDoor ? panelFor(host as unknown as SetScheduleHost, device) : undefined;
-    if (doorPanel && doorPanel.id !== device.id && panelOffCloset(host, doorPanel)) {
+    if (doorPanel && doorPanel.id !== device.id && panelOffCloset(host, doorPanel) && !intercomDoorIds.has(device.id)) {
       doorsAt.set(doorPanel.id, [...(doorsAt.get(doorPanel.id) ?? []), device]);
       continue;
     }
@@ -407,6 +428,9 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
   // controller, its strike on the closet's LPS-1) draws that supply, so L4, E1 and E2 land on it, as the Cable
   // Schedule and the wall layout say (Harrington Park, job 54 gap 4: three cables ran into the IDF to nothing).
   for (const [closetId, supplies] of lockSupplies(host, new Set(headEnd.keys()))) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...supplies]);
+  // A door's security relay in the closet (A39's ACC-IOX-RELAY) takes its G1 and L4, as the wall layout hangs it: C01
+  // showed them leaving the IDF with nothing to land on (blind test 2 round 2, gap 1).
+  for (const [closetId, relays] of securityRelays(host)) headEnd.set(closetId, [...(headEnd.get(closetId) ?? []), ...relays]);
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
     const loop = loops.get(bucket.devices[0]!.id);
     // On a 70 V loop one Device runs to the closet and every other one is fed from the one before it. A zone that
@@ -414,7 +438,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const lead = loop ? bucket.devices.reduce((best, device) => (loops.get(device.id)!.at < loops.get(best.id)!.at ? device : best)) : undefined;
     const homeRun = (device: Device) => !lead || device.id === lead.id;
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
-    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeRunItems(host, device, specItems(device.cable), exitIds.has(device.id)))), []);
+    // A hub past the first takes its 12 VDC from its own supply where it hangs (M18's E2): no run of it to the closet.
+    const homeItems = (device: Device): CableItem[] => {
+      const local = ownSupplyCodes(host as never, device);
+      const items = homeRunItems(host, device, specItems(device.cable), exitIds.has(device.id));
+      return local.size ? items.filter((item) => !local.has((findCableType(host.cableTypes, item.cableTypeId)?.code ?? "").toUpperCase())) : items;
+    };
+    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeItems(device))), []);
     const kind = bucket.devices[0]!.cable?.kind;
     const notWork = !isWork(bucket.devices[0]!);
     // Analog phone links ride their own branch to the 66 block, named as such (Mt Vernon gap 7).
@@ -441,12 +471,26 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if (bucket.link || bucket.doorLink) {
       return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: bucket.devices.map((device) => device.id), label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
     }
+    // An intercom that is its own door controller runs only its CAT 6 home, to the closet's switch: the riser draws it off
+    // the network side, not off the ACP (blind test set 4 job 01, gap 8: C01 drew the TD53's A1 as a branch of ACP-1-01;
+    // EDC's design p.1: "IDF / PA Headend Rack -> Cable to Network Switch").
+    // Its lock supply's runs (E1, E2, L4) land on the supply, so in a closet with an ACP it still draws off the network
+    // side, those runs forking to the supply as a 24 VDC horn's do (blind test set 4 job 02, bug 4: C01 drew a TD53's
+    // A1, E1, E2 and L4 leaving ACP-1-01). A closet whose supply is its only head end draws it as a box, as before.
+    const supplyBox = (headEnd.get(bucket.closetId) ?? []).some((head) => head.id.startsWith("lock-supply:"));
+    const codeOf = (item: CableItem) => findCableType(host.cableTypes, item.cableTypeId)?.code ?? "";
+    const offSwitchOk = (device: Device) => {
+      const toSupply = new Set(supplyBound(host, device).map((item) => item.cableTypeId));
+      return homeItems(device).every((item) => patched(codeOf(item)) || toSupply.has(item.cableTypeId));
+    };
+    const onSwitch = bucket.system === "access" && cables.length > 0 && bucket.devices.every((device) => intercomDoorIds.has(device.id))
+      && (cables.every((item) => patched(codeOf(item))) || (!supplyBox && cables.some((item) => patched(codeOf(item))) && bucket.devices.every(offSwitchOk)));
     return {
       key,
       building: bucket.building,
       floor: bucket.floor,
       system: bucket.system,
-      side: bucket.system === "access" ? "right" : "left",
+      side: bucket.system === "access" && !onSwitch ? "right" : "left",
       closetId: bucket.closetId,
       deviceIds: bucket.devices.map((device) => device.id),
       label: `${head} ${tags}`,
@@ -502,7 +546,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const dcDevice = (id: string) => { const d = (host.devices as readonly Device[]).find((x) => x.id === id); return !!d && d.typical?.kind === "ref" && isDcSignalTypical(findTypical(host.typicals, d.typical.typicalId)); };
     const dcGroups = mine.filter((group) => group.deviceIds.length > 0 && group.deviceIds.every(dcDevice));
     const dcCables = dcGroups.reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
-    const left = mine.filter((group) => group.side === "left" && !dcGroups.includes(group)).reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
+    // An intercom that is its own controller drawn off the network side: its lock supply's runs fork to the supply.
+    const supplyIds = (group: RiserGroup) => group.system !== "access" || group.side !== "left" || group.deviceIds.length === 0 || !group.deviceIds.every((id) => intercomDoorIds.has(id)) ? new Set<string>()
+      : new Set(group.deviceIds.flatMap((id) => { const d = (host.devices as readonly Device[]).find((x) => x.id === id); return d ? supplyBound(host, d).map((item) => item.cableTypeId) : []; }));
+    const supplyCables = mine.reduce<CableItem[]>((all, group) => { const ids = supplyIds(group); return addCables(all, group.cables.filter((item) => ids.has(item.cableTypeId))); }, []);
+    const left = mine.filter((group) => group.side === "left" && !dcGroups.includes(group)).reduce<CableItem[]>((all, group) => { const ids = supplyIds(group); return addCables(all, group.cables.filter((item) => !ids.has(item.cableTypeId))); }, []);
     const heads = headEnd.get(closet.id) ?? [];
     // The AMP on the plan that feeds this closet's speakers, when it sits in another closet (bughunt 2, finding 13).
     const fedBy = mine.filter((group) => group.system === "paging").flatMap((group) => group.deviceIds).map((id) => feeds.get(id)).find((amp) => !!amp && headHome.get(amp.id) !== closet.id);
@@ -514,6 +562,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const ampHeads = heads.map((head) => (head.system === "pa" && feeders.has(head.id) ? { ...head, system: "amp" as const } : head));
     const dcCodes = dcCables.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code && !patched(x.code));
     const dcRun: DirectRun[] = dcCodes.length ? [{ code: dcCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply (24 VDC)"], here: true }] : [];
+    const supplyCodes = supplyCables.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code);
+    // The panel's own doors whose locks run on that supply land there too: their lock legs leave the right trunk for it, as
+    // the Cable Schedule's LU rows end on its outputs (blind test set 4 job 02 round 3, bug 4: C01 drew only the intercom's L).
+    const fromRight = supplyCodes.length ? readerSupplyCodes(host, mine.filter((group) => group.side === "right" && group.system === "access")) : "";
+    if (supplyCodes.length) dcRun.push({ code: supplyCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply"], here: true, ...(fromRight ? { fromRight } : {}) });
     // The booster's legs land on the amplifier, not the patch panel (job 169 gap 6).
     const cellRun = boosterRun(host, heads, boosterIds, left);
     const lens = lensHead(host, closet.building);
@@ -544,11 +597,24 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const copper = fed.map((item) => findCableType(host.cableTypes, item.cableTypeId)?.application ?? "").filter((app) => /\bCAT\s?\d/i.test(app));
     const cat6a = plotWords && copper.length > 0 && copper.every((app) => /\bCAT\s?6A\b/i.test(app));
     const panelWords = cat6a ? { ...closet, contents: closet.contents.map((item) => (/^\s*PP\s*\(C6\)\s*$/i.test(item) ? "PP (C6A)" : item)) } : closet;
-    const kept = panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : panelWords;
+    // A closet that only ends a new fiber backbone (no drops of its own, no head end) holds the fiber enclosure Plot
+    // buys, not a CAT 6 patch panel: Plot's "PP (C6)" reads "FE (N1)", and no "Patch Cords" (Linde Keasbey, blind test
+    // set 5 job 03: C01 drew PP, C6 and Patch Cords in two fiber-only closets).
+    const fiberCodes = plotWords && fed.length === 0 && shown.length === 0 && handHeads.length === 0 && !hand.stack.length ? newFiberCodesAt(closet.id) : [];
+    const fiberWords = fiberCodes.length ? { ...closet, contents: closet.contents.map((item) => (PATCH_PANEL_ENTRY.test(item) ? `FE (${fiberCodes.join(", ")})` : item)) } : null;
+    const kept = fiberWords ?? (panelOnly ? { ...closet, contents: closet.contents.filter((item) => !PATCH_PANEL_ENTRY.test(item)) } : panelWords);
     return { closet: rack?.closet ?? kept, main: isMainOf(closet), headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}), ...(feedCodes.length ? { feedCodes } : {}), ...(rightCodes.length > 1 ? { rightCodes } : {}) };
   });
   function newBackboneAt(closetId: string): boolean {
     return plan.backbones.some((one) => (one.fromClosetId === closetId || one.toClosetId === closetId) && one.cables.length > 0 && !one.existing && !one.wireless);
+  }
+  /** The fiber codes of the new backbones that end in this closet, when it ends no copper one. */
+  function newFiberCodesAt(closetId: string): string[] {
+    const codes = plan.backbones
+      .filter((one) => (one.fromClosetId === closetId || one.toClosetId === closetId) && !one.existing && !one.wireless)
+      .flatMap((one) => one.cables.filter((item) => item.count > 0).map((item) => findCableType(host.cableTypes, item.cableTypeId)));
+    if (codes.length === 0 || codes.some((type) => !isFiberType(type))) return [];
+    return [...new Set(codes.map((type) => type!.code))];
   }
   function rackPick(closetId: string): string {
     const pick = closetChoicesOf(host as never).find((one) => one.key === closetId)?.rack ?? "auto";
@@ -633,6 +699,39 @@ export function panelBound(host: RiserHost, device: Device): readonly CableItem[
     const code = findCableType(host.cableTypes, item.cableTypeId)?.code.toUpperCase() ?? "";
     const named = cables.filter((cable) => cable.code.toUpperCase() === code);
     return named.length === 0 || named.some((cable) => /panel|board|controller|lock power|power supply/i.test(cable.home ?? ""));
+  });
+}
+
+/**
+ * The lock legs of a panel's doors that land on a lock supply output (Landing.lockOutput), counted by code: "(2) L4". A
+ * door on the panel takes its reader, contact and REX legs to the board and its lock leg to the supply.
+ */
+function readerSupplyCodes(host: RiserHost, groups: readonly RiserGroup[]): string {
+  const ids = new Set(groups.flatMap((group) => group.deviceIds));
+  if (ids.size === 0) return "";
+  const counts = new Map<string, number>();
+  for (const landing of panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.landings)) {
+    const spec = landing.door.wiring;
+    if (!landing.lockOutput || !spec || !landing.door.members.some((member) => ids.has(member.id))) continue;
+    const code = spec.cables.find((cable) => isLockCable(spec, cable))?.code;
+    if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return [...counts].map(([code, count]) => `(${count}) ${code}`).join(", ");
+}
+
+/** A door's cables whose Typical homes them on a lock power supply (an intercom door's E1, E2 and L4). */
+export function supplyBound(host: RiserHost, device: Device): readonly CableItem[] {
+  const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
+  const cables = typical?.wiring?.cables ?? [];
+  const toSupply = (code: string) => { const named = cables.filter((cable) => cable.code.toUpperCase() === code); return named.length > 0 && named.every((cable) => /lock power|power supply/i.test(cable.home ?? "")); };
+  const atDoor = (code: string) => { const named = cables.filter((cable) => cable.code.toUpperCase() === code); return named.length > 0 && named.every((cable) => /^\s*(to\s+)?(video\s+)?intercom\b/i.test(cable.home ?? "")); };
+  return specItems(device.cable).filter((item) => {
+    const type = findCableType(host.cableTypes, item.cableTypeId);
+    const code = type?.code.toUpperCase() ?? "";
+    if (toSupply(code)) return true;
+    // A composite (A45's L) whose legs land on the supply or on the intercom at the door: one home run to the supply.
+    const legs = (type?.description ?? "").split(/\s*,\s*/).filter(Boolean).map((leg) => leg.toUpperCase());
+    return legs.length > 1 && legs.every((leg) => /^[A-Z]{1,2}\d{1,2}$/.test(leg)) && legs.every((leg) => toSupply(leg) || atDoor(leg)) && legs.some(toSupply);
   });
 }
 
@@ -869,6 +968,22 @@ function lockSupplies(host: RiserHost, hasHeads: ReadonlySet<string>): Map<strin
     // The runs that land on it: the doors' home runs that are not data (L4, E1, E2; the A1 goes on to the patch panel).
     const codes = [...new Set(doors.flatMap((device) => homeBound(host, device, specItems(device.cable)).map((item) => findCableType(host.cableTypes, item.cableTypeId)?.code ?? "")).filter((code) => code && !patched(code)))].join(",");
     out.set(closet.key, boxes.map((box) => ({ id: `lock-supply:${closet.key}:${box.tag}`, name: box.tag || "LPS", codes, power: true as const })));
+  }
+  return out;
+}
+
+/** The security relays the wall layout hangs in each closet (gear-model/relay-boxes.ts), as power-only head-end boxes. */
+function securityRelays(host: RiserHost): Map<string, HeadEnd[]> {
+  const out = new Map<string, HeadEnd[]>();
+  const wallHost = host as unknown as WallFieldHost;
+  for (const closet of wallClosetsOf(wallHost)) {
+    const doors = closet.field.filter((device) => !isOffJob(device) && homeRunsOf(wallHost, device).some((run) => DOOR_RUN.test(run.code)));
+    const relays = relayBoxes(wallHost, doors).filter((box) => box.equipment.kind === "relay");
+    if (relays.length === 0) continue;
+    // One box for the closet's relays: two power-only boxes stacked, the second sat on the feed line.
+    const name = relays.length <= 2 ? relays.map((box) => box.tag).join(", ") : `${relays[0]!.tag} to ${relays[relays.length - 1]!.tag}`;
+    const codes = [...new Set(relays.flatMap((box) => box.lands.map((land) => land.code)))].join(",");
+    out.set(closet.key, [{ id: `relay:${closet.key}`, name, codes, power: true as const }]);
   }
   return out;
 }

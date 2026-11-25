@@ -1,3 +1,4 @@
+import { busRouteOrder } from "./bus-route.ts";
 import { deviceField } from "../device.ts";
 import { placeFreeOverrides } from "../overrides.ts";
 import { homeClosetOf } from "../links/closets.ts";
@@ -6,8 +7,9 @@ import { tiesFireAlarm } from "../fire-alarm-tie.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
 import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
+import { withGatewaySupplies, withHubClosetSupply } from "./gateway-supply.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
-import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
+import { assignDoors, jobDoors, jobPanels, pickedFamily, sheetBuildingOf, type JobDoor, type JobPanel, type PanelHost, type SplitManTrap } from "./doors.ts";
 import { gatewayForLine, gatewayModel, gatewayProductOf, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardByModel, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
@@ -118,7 +120,7 @@ function typeLetter(index: number): string {
 
 /** The family an existing panel's new boards come from: its Model's, or its doors' Typicals'. */
 export function existingFamily(panel: JobPanel, doors: readonly JobDoor[]) {
-  return panel.family ?? familyOfDoors(doors);
+  return panel.family ?? pickedFamily(panel, familyOfDoors(doors));
 }
 
 function addedToExisting(panel: JobPanel, doors: readonly JobDoor[], models: readonly string[]): Board[] {
@@ -166,8 +168,8 @@ export function panelJob(host: PanelHost): PanelJob {
   // A panel with no doors yet keeps the maker of the job's doors: an empty second ACP in a Verkada job turned into a
   // Mercury LP1502 with two Altronix supplies (blind test 01 round 4, bug 2).
   const jobFamily = ported.length > 0 ? familyOfDoors(ported) : null;
-  const ownFamily = (panel: JobPanel): JobPanel => (panel.family || !jobFamily || ported.some((door) => landed.get(door.id) === panel) ? panel : { ...panel, family: jobFamily });
-  const builds = panels.filter((panel) => !isExisting(panel.device)).map((panel) => withFireTie(host,
+  const ownFamily = (panel: JobPanel): JobPanel => (panel.family || !jobFamily || ported.some((door) => landed.get(door.id) === panel) ? panel : { ...panel, family: pickedFamily(panel, jobFamily) });
+  const builds = panels.filter((panel) => !isExisting(panel.device)).map((panel) => withFireTie(host, withHubClosetSupply(withGatewaySupplies(
     buildPanel(
       ownFamily(panel),
       ported.filter((door) => landed.get(door.id) === panel),
@@ -177,7 +179,8 @@ export function panelJob(host: PanelHost): PanelJob {
       }),
       hands.get(panel.device.id) ?? null,
       issued,
-    )),
+      (pims) => busRouteOrder(panel.device, pims, host.sections.flatMap((section) => section.sheets)) ?? pims,
+    )))),
   );
   // Each controller learns the subpanel enclosures on its RS-485, for its page's notes.
   // The subpanels' addresses go on after the controller's own MR52s, so none repeats on the one bus.

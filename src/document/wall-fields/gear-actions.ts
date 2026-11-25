@@ -1,6 +1,7 @@
 import type { OverrideAction, OverrideBy, OverrideHost } from "../overrides.ts";
 import { overridesOf } from "../overrides.ts";
-import { addableGear, findGear, fitsAs, swapsFor } from "./catalog.ts";
+import { addableGear, findGear, fitsAs, rackChoiceOfModel, swapsFor } from "./catalog.ts";
+import { choiceKey } from "./closet-choices.ts";
 import type { ClosetGear, GearItem } from "./gear.ts";
 import { fixedBox } from "./gear-edit.ts";
 import { ALTRONIX_AL175, ALTRONIX_BOARD, ALTRONIX_LOCK, LSP_FPO150, LSP_FPO250 } from "../panel-layout/catalog.ts";
@@ -45,7 +46,7 @@ const set = (closetKey: string, slot: string, prop: GearProp, value: unknown, by
 
 function why(item: GearItem, gear: ClosetGear, retype = true): string {
   if (fixedBox(item)) {
-    if (item.kind === "rack") return `A rack has no model to type: pick its size in ${gear.closet.name}'s card (plot closet wall --rack 4|8|12|18|18f|25|42). To say who furnishes it, give --by others alone; the Bill of Materials then lists it "by others".`;
+    if (item.kind === "rack") return `Plot has no rack with that part number. Pick its size in ${gear.closet.name}'s card (plot closet wall --rack 4|8|10|12|18|18f|25|42), or give a catalog rack's part number (EWR-10-17SD, EGAV-PRE6U600D; plot gear catalog lists them). To say who furnishes it, give --by others alone; the Bill of Materials then lists it "by others".`;
     const name = boxName(item);
     // A panel's own supply is picked on the panel (Precision Textiles, hub job 91: gear set refused LPS-1-01 with no way on).
     const supply = /^([LD]PS)/i.exec(name)?.[1]?.toUpperCase();
@@ -91,6 +92,16 @@ export function checkTyped(item: GearItem, typed: TypedModel): TypedModel {
 /** Swap a box's model to a catalog box (id or part number) or a typed part number (with maker, words and size); null puts Plot's back. */
 export function modelActions(gear: ClosetGear, row: BoxRow, text: string | TypedModel | null, by: OverrideBy = "desk"): OverrideAction[] {
   const { item } = row;
+  // A rack's part number picks the closet's rack size: the scope's "MA-EWR-10-17SD" is the 10U choice (Linde Keasbey,
+  // blind test set 5 job 03: gear set refused it). "plot" puts Plot's size back.
+  if (item.kind === "rack" && (text === null || typeof text === "string")) {
+    const choice = text === null ? "auto" : rackChoiceOfModel(text);
+    if (choice) {
+      const now = gear.closet.setting.rack ?? "auto";
+      if (now === choice) return [];
+      return [{ type: "setOverride", key: choiceKey(gear.closet.key, "rack"), value: choice === "auto" ? undefined : choice, by }];
+    }
+  }
   const refuse = why(item, gear);
   if (refuse) throw new GearError(refuse);
   const reset = (): OverrideAction[] => (item.hand?.includes("model") ? [set(gear.closet.key, item.key, "model", undefined, by)] : []);
@@ -99,7 +110,7 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
     // Size it from Plot's box, not the box as swapped now.
     const base = { ...item, size: item.plot?.size ?? item.size, ...(item.plot?.units !== undefined ? { units: item.plot.units } : {}) };
     // A closet with no rack (rack none) hangs its switch on the wall: size it in inches, not rack units (job 122 gap 2).
-    if (gear.closet.setting.rack === "none" && row.where === "wall") delete (base as { units?: number }).units;
+    if ((gear.closet.setting.rack === "none" || gear.shelf) && row.where === "wall") delete (base as { units?: number }).units;
     const pick = checkTyped(base, text);
     const known = findGear(pick.partNumber);
     if (known && fitsAs(known, item) && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined) return modelActions(gear, row, pick.partNumber, by);
@@ -120,13 +131,33 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
   }
   if (eq && !fitsAs(eq, item)) {
     const where = eq.kind === item.kind ? (item.units !== undefined ? ", and it doesn't go in the rack" : ", and it goes in a rack") : "";
-    throw new GearError(`${eq.partNumber || eq.id} is a ${eq.label}, not a ${item.label}${where}. Pick one of: ${swapsFor(item).map((one) => one.id).join(", ")}.`);
+    // A recorder that only sits elsewhere (rack or wall shelf) says how to get it (blind test 2, job 04 bug 3).
+    const recorder = eq.kind === "nvr" && item.kind === "nvr" ? (item.units !== undefined ? ` To put it in this one's place: plot gear set <job> "${gear.closet.name}" ${item.tag} --model ${eq.id} from the command line, or plot gear add <job> "${gear.closet.name}" ${eq.id}.` : item.added ? ` To use a rack NVR, take this one out (plot gear hide <job> "${gear.closet.name}" ${item.tag}): the rack NVR comes back.` : "") : "";
+    throw new GearError(`${eq.partNumber || eq.id} is a ${eq.label}, not a ${item.label}${where}. Pick one of: ${swapsFor(item).map((one) => one.id).join(", ")}.${recorder}`);
   }
   const plotId = item.plot?.id ?? item.id;
   const pick: ModelPick = eq ? { id: eq.id } : { partNumber: typed };
   if (eq && eq.id === plotId && !item.added) return reset();
   if (item.hand?.includes("model") && (eq ? item.id === eq.id : item.partNumber === typed)) return [];
   return [set(gear.closet.key, item.key, "model", pick, by)];
+}
+
+/**
+ * Set a wall rack on the floor for now ("floor"), or back on the wall ("wall", or null). Only a wall rack: a floor rack
+ * or cabinet stands on the floor already. EDC's Linde Keasbey layout (7/31/25): IDF 2's EWR-10-17SD "installed on the
+ * floor in the area where the current cabinet is", to be wall mounted later. Middle Atlantic's EWR sheet names no floor
+ * mount and forbids none (rule-evidence-audit.md, an owner's call).
+ */
+export function standActions(gear: ClosetGear, row: BoxRow, value: "floor" | "wall" | null, by: OverrideBy = "desk"): OverrideAction[] {
+  const { item } = row;
+  if (item.kind !== "rack") throw new GearError(`${boxName(item)} is no rack. Only a wall rack takes --stand.`);
+  const stands = gear.rack?.frame.stand === "floor";
+  if (value === "floor") {
+    if (stands) return [];
+    if (gear.rack && !gear.rack.onWall) throw new GearError(`${boxName(item)} is a floor rack already.`);
+    return [set(gear.closet.key, item.key, "stand", "floor", by)];
+  }
+  return stands ? [set(gear.closet.key, item.key, "stand", undefined, by)] : [];
 }
 
 /** Mark a box by others (true) or by EDC (false); null puts Plot's back. */
@@ -162,7 +193,7 @@ export function addActions(host: OverrideHost, gear: ClosetGear, text: string, t
   const eq = findGear(text);
   const can = addableGear();
   if (!eq || !can.includes(eq)) throw new GearError(`Plot's catalog has no box "${text.trim()}" you can add. Pick one of: ${can.map((one) => one.id).join(", ")}.`);
-  if (eq.units !== undefined && !gear.rack && gear.closet.setting.rack !== "none") throw new GearError(`${gear.closet.name} has no rack, so a ${eq.label} has nowhere to go. Plot adds a rack once the closet has drops.`);
+  if (eq.units !== undefined && !gear.rack && !gear.closet.enclosure && gear.closet.setting.rack !== "none" && !gear.shelf) throw new GearError(`${gear.closet.name} has no rack, so a ${eq.label} has nowhere to go. Plot adds a rack once the closet has drops.`);
   const name = tag?.trim();
   if (name && closetBoxes(gear).some((row) => row.item.tag.toLowerCase() === name.toLowerCase())) throw new GearError(`${gear.closet.name} already has a box ${name}. Pick another tag.`);
   const slot = nextAddSlot(host, gear.closet.key);

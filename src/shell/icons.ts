@@ -21,13 +21,17 @@ export type IconName =
   | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network" | "hammer"
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
   | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette"
-  | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user";
+  | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user" | "bold" | "annotations"
+  | "share" | "person" | "settings" | "logIn" | "logOut";
 // Layers 2: Don't print, and hide in this view only.
 export type LayerIconName = "printOff" | "viewEye" | "viewEyeOff";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
-  // Lucide history and list, for the History and Markups panels.
+  // The suite's one Annotations glyph (SUITE-RULES, "One icon for one thing"):
+  // a list led by a circle, a square and a triangle, as Survey and Walkthru draw it.
+  annotations: `<circle cx="5.5" cy="5.75" r="2.25"/><rect x="3.25" y="9.75" width="4.5" height="4.5" rx="0.5"/><path d="M5.5 16.5 7.9 20.75H3.1Z"/><path d="M11 6h9.5M11 12h9.5M11 18.5h9.5"/>`,
+  // Lucide history and list.
   history: `<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>`,
   // Lucide clipboard-list, for the Typicals panel: numbered install details.
   typical: `<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>`,
@@ -41,7 +45,10 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   redo: `<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>`,
   select: `<path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>`,
   lasso: `<path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.9c.96.4 1.96.7 3 .9"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8a7.2 7.2 0 0 1-.33 2"/><circle cx="5" cy="16" r="2"/>`,
-  line: `<path d="M4 20 20 4"/>`,
+  // Line, Arrow, Polyline, Polygon, Rectangle, Circle and Cloud are Survey's
+  // own tool glyphs, copied path for path (Isaiah 2026-11-23: one icon for one
+  // tool in all three apps; SUITE-RULES "One icon for one thing").
+  line: `<line x1="3" y1="21" x2="21" y2="3"/>`,
   // Lucide door-open, square-dashed and flip-horizontal-2, for Rayon's Opening, Zone and swing flip.
   opening: `<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/>`,
   zone: `<path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h1"/><path d="M14 3h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M21 14v1"/>`,
@@ -60,15 +67,15 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   scale: `<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="M9 21H3v-6"/><path d="m3 21 7-7"/>`,
   mirror: `<path d="M12 3v18"/><path d="M12 7 5 17h7"/><path d="M12 7l7 10h-7"/>`,
   array: `<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>`,
-  arrow: `<path d="M13 4h7v7"/><path d="M20 4 4 20"/>`,
-  polyline: `<path d="M3 19 9 9l5 6 7-11"/>`,
+  arrow: `<line x1="3" y1="21" x2="21" y2="3"/><path d="M12 3h9v9"/>`,
+  polyline: `<g><path d="M5.52 16.49 8.34 9.68"/><path d="M10.67 9.07 12.61 10.59"/><path d="M15.45 10.28 17.98 7.2"/></g><circle cx="4.75" cy="18.34" r="2"/><circle cx="9.1" cy="7.83" r="2"/><circle cx="14.18" cy="11.82" r="2"/><circle cx="19.25" cy="5.66" r="2"/>`,
   arc: `<path d="M3 19a13 13 0 0 1 18-13"/>`,
-  square: `<rect x="4" y="4" width="16" height="16" rx="1"/>`,
-  circle: `<circle cx="12" cy="12" r="8"/>`,
-  polygon: `<path d="M12 3l8 6-3 10H7L4 9z"/>`,
+  square: `<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>`,
+  circle: `<circle cx="12" cy="12" r="9.3"/>`,
+  polygon: `<g><path d="M12.77 5.41 7.85 6.64"/><path d="M5.67 9.12 5.01 14.74"/><path d="M6.7 17.25 11.66 18.57"/><path d="M14.93 17.6 17.89 14.32"/><path d="M18.24 11.09 15.7 6.66"/></g><circle cx="14.71" cy="4.92" r="2"/><circle cx="5.91" cy="7.13" r="2"/><circle cx="4.77" cy="16.73" r="2"/><circle cx="13.59" cy="19.08" r="2"/><circle cx="19.23" cy="12.83" r="2"/>`,
   // Lucide "map".
   map: `<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>`,
-  cloud: `<path d="M6 16a3 3 0 0 1 .5-6 4 4 0 0 1 7.3-2A3.5 3.5 0 0 1 19 11a3 3 0 0 1-1 5.8"/><path d="M6 16h12"/>`,
+  cloud: `<g transform="translate(12 12) scale(0.93) translate(-12 -12)"><path d="M17.4776 10.0001C17.485 10 17.4925 10 17.5 10C19.9853 10 22 12.0147 22 14.5C22 16.9853 19.9853 19 17.5 19H7C4.23858 19 2 16.7614 2 14C2 11.4003 3.98398 9.26407 6.52042 9.0227M17.4776 10.0001C17.4924 9.83536 17.5 9.66856 17.5 9.5C17.5 6.46243 15.0376 4 12 4C9.12324 4 6.76233 6.20862 6.52042 9.0227M17.4776 10.0001C17.3753 11.1345 16.9286 12.1696 16.2428 13M6.52042 9.0227C6.67826 9.00768 6.83823 9 7 9C8.12582 9 9.16474 9.37209 10.0005 10"/></g>`,
   // Lucide paint-bucket, for Hatch: click inside a closed area to fill it.
   hatch: `<path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/>`,
   pen: `<path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/>`,
@@ -163,6 +170,15 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   // Lucide users and circle-user: a job shared in a Survey Project, and the signed-in account (KAL-580).
   users: `<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>`,
   user: `<circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/>`,
+  // Lucide bold, for the text bar beside a box you type in (text-edit-bar.ts).
+  bold: `<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/>`,
+  // Lucide share-2, user, settings, log-in and log-out: the header's Share button and the account menu
+  // (docs/suite/SUITE-RULES.md "Where things sit" and "One icon for one thing").
+  share: `<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/>`,
+  person: `<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>`,
+  settings: `<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>`,
+  logIn: `<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>`,
+  logOut: `<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>`,
   ...EDIT_SYMBOLS,
 };
 

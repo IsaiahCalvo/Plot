@@ -44,7 +44,8 @@ export type DxfEntity = DxfLook &
 
 export type DxfAttDef = { readonly tag: string; readonly prompt: string; readonly at: DxfPoint; readonly height: number; readonly invisible?: boolean };
 export type DxfBlock = { readonly name: string; readonly entities: readonly DxfEntity[]; readonly attdefs: readonly DxfAttDef[] };
-export type DxfLayer = { readonly name: string; readonly color: string; readonly off?: boolean; readonly locked?: boolean; readonly noPlot?: boolean };
+/** `weightMm` and `linetype` are the Layer's own line, for BYLAYER entities; absent is Default and Continuous. */
+export type DxfLayer = { readonly name: string; readonly color: string; readonly off?: boolean; readonly locked?: boolean; readonly noPlot?: boolean; readonly weightMm?: number; readonly linetype?: string };
 /** Dash > 0, gap < 0, dot = 0, as LTYPE group 49. */
 export type DxfLinetype = { readonly name: string; readonly description: string; readonly pattern: readonly number[] };
 
@@ -465,9 +466,9 @@ function writeTables(o: Out, d: DxfDrawing, ext: { min: DxfPoint; max: DxfPoint 
     const aci = nearestAci(layer.color);
     o.i(62, layer.off ? -aci : aci);
     o.i(420, trueColor(layer.color));
-    o.s(6, "Continuous");
+    o.s(6, layer.linetype ?? "Continuous");
     if (layer.noPlot) o.i(290, 0);
-    o.i(370, -3);
+    o.i(370, layer.weightMm !== undefined ? dxfLineweight(layer.weightMm) : -3);
     o.s(390, hs.normal);
   }
   o.s(0, "ENDTAB");

@@ -95,7 +95,21 @@ function wrapCellNow(text: string, maxIn: number, sizePt: number, bold: boolean)
   return lines;
 }
 
-type Line = { readonly kind: "row" | "band" | "total"; readonly raw: readonly string[]; readonly cells: readonly string[][]; readonly h: number; readonly merged: readonly boolean[] };
+type Line = {
+  readonly kind: "row" | "band" | "total";
+  readonly raw: readonly string[];
+  readonly cells: readonly string[][];
+  readonly h: number;
+  /** Each cell carries on the cell above it: no rule over it, its words drawn once for the run. */
+  readonly merged: readonly boolean[];
+  /** A custom table's merged block: how many columns each cell spans, 0 under a block to its left. Absent: one each. */
+  readonly span?: readonly number[];
+  /** The words of the block a carried-on cell belongs to, shown again when the block runs on to the next page. */
+  readonly carry?: readonly (string | undefined)[];
+};
+
+/** How a row of a custom table sits in its merged blocks (lineOf). */
+type LineMerge = { readonly span?: readonly number[]; readonly carry?: readonly (string | undefined)[]; readonly tall?: readonly boolean[] };
 
 export type SchedulePage = { readonly lines: readonly Line[] };
 
@@ -115,33 +129,90 @@ export type ScheduleLayout = {
 /** Columns that print one item per line: "CR(L1)-Reader 1 / DC(L3)-…" stacks as SE-011 stacks it. */
 let stackedNow: readonly boolean[] = [];
 
-function lineOf(kind: Line["kind"], cells: readonly string[], widths: readonly number[], typePt: number, lineIn: number, merged: readonly boolean[] = []): Line {
+/** The width a cell takes: its column, or every column its merged block spans. */
+function spanWidth(widths: readonly number[], index: number, span: readonly number[] | undefined): number {
+  const count = Math.max(1, span?.[index] ?? 1);
+  let width = 0;
+  for (let at = index; at < index + count; at += 1) width += widths[at] ?? 0;
+  return width || 1;
+}
+
+function lineOf(kind: Line["kind"], cells: readonly string[], widths: readonly number[], typePt: number, lineIn: number, merged: readonly boolean[] = [], how: LineMerge = {}): Line {
   const bold = kind !== "row";
-  const fit = (text: string, index: number): string[] => wrapCell(text, (widths[index] ?? 1) - LEFT_INSET * 2, typePt, bold);
+  const { span, carry, tall } = how;
+  const fit = (text: string, index: number): string[] => wrapCell(text, spanWidth(widths, index, span) - LEFT_INSET * 2, typePt, bold);
   const wrapped =
     kind === "band"
       ? [[cells[0] ?? ""]]
-      : cells.map((cell, index) => (merged[index] ? [""] : kind === "row" && stackedNow[index] ? cell.split(" / ").flatMap((part) => fit(part, index)) : fit(cell, index)));
-  const count = Math.max(1, ...wrapped.map((cell) => cell.length));
+      : cells.map((cell, index) => (merged[index] || span?.[index] === 0 ? [""] : kind === "row" && stackedNow[index] ? cell.split(" / ").flatMap((part) => fit(part, index)) : fit(cell, index)));
+  // A block merged down several rows spreads its words over them: it does not stretch its first row (linesOf).
+  const count = Math.max(1, ...wrapped.map((cell, index) => (tall?.[index] ? 1 : cell.length)));
   const stacked = kind === "row" && wrapped.some((cell, index) => stackedNow[index] && cell.length > 1);
-  return { kind, raw: cells, cells: wrapped, h: count * lineIn + (stacked ? STACK_PAD_Y : CELL_PAD_Y) * 2, merged };
+  return { kind, raw: cells, cells: wrapped, h: count * lineIn + (stacked ? STACK_PAD_Y : CELL_PAD_Y) * 2, merged, ...(span ? { span } : {}), ...(carry ? { carry } : {}) };
+}
+
+/** The row's cells with a running block's words back in place, for its first row on a new page. */
+function carried(line: Line): readonly string[] {
+  const carry = line.carry;
+  return carry ? line.raw.map((cell, index) => carry[index] ?? cell) : line.raw;
 }
 
 /** The table's rows as printed lines, each knowing its height, with merged repeats blanked. */
 function linesOf(table: SetTable, widths: readonly number[], typePt: number, lineIn: number): Line[] {
   const out: Line[] = [];
   const merge = table.mergedColumns ?? 0;
+  const flat = table.merges?.length ? table.groups.flatMap((group) => group.rows.map((row) => row.cells)) : [];
+  const rowLine: number[] = [];
   for (const group of table.groups) {
     if (group.heading && table.groups.length > 1) out.push(lineOf("band", [group.heading], widths, typePt, lineIn));
     let previous: readonly string[] | null = null;
     for (const row of group.rows) {
-      const merged = row.cells.map((cell, index) => index < merge && previous !== null && row.cells.slice(0, index + 1).every((value, at) => value === previous![at]));
-      out.push(lineOf("row", row.cells, widths, typePt, lineIn, merged));
+      const block = blockMerge(table, flat, rowLine.length);
+      rowLine.push(out.length);
+      const merged = block?.merged ?? row.cells.map((cell, index) => index < merge && previous !== null && row.cells.slice(0, index + 1).every((value, at) => value === previous![at]));
+      out.push(lineOf("row", row.cells, widths, typePt, lineIn, merged, block?.how));
       previous = row.cells;
     }
   }
+  // A block merged down whose words need more room than its rows give grows its last row, so the words never spill.
+  for (const block of table.merges ?? []) {
+    if (block.rows < 2 || block.row + block.rows > rowLine.length) continue;
+    const lines = rowLine.slice(block.row, block.row + block.rows);
+    const need = (out[lines[0]!]!.cells[block.col]?.length ?? 1) * lineIn + CELL_PAD_Y * 2;
+    const have = lines.reduce((sum, at) => sum + out[at]!.h, 0);
+    const last = lines.at(-1)!;
+    if (need > have) out[last] = { ...out[last]!, h: out[last]!.h + need - have };
+  }
   if (table.total) out.push(lineOf("total", table.total, widths, typePt, lineIn));
   return out;
+}
+
+/** A custom table row's place in its merged blocks: the columns each cell spans, the cells that carry on from above, and their words. */
+function blockMerge(table: SetTable, flat: readonly (readonly string[])[], r: number): { merged: boolean[]; how: LineMerge } | null {
+  const width = table.columns.length;
+  const span = Array.from({ length: width }, () => 1);
+  const merged = Array.from({ length: width }, () => false);
+  const carry: (string | undefined)[] = Array.from({ length: width }, () => undefined);
+  const tall = Array.from({ length: width }, () => false);
+  let any = false;
+  for (const block of table.merges ?? []) {
+    if (r < block.row || r >= block.row + block.rows || block.col >= width) continue;
+    any = true;
+    for (let c = block.col; c < Math.min(width, block.col + block.cols); c += 1) {
+      span[c] = c === block.col ? Math.min(block.cols, width - block.col) : 0;
+      merged[c] = r > block.row;
+    }
+    if (r > block.row) carry[block.col] = flat[block.row]?.[block.col] ?? "";
+    if (r === block.row && block.rows > 1) tall[block.col] = true;
+  }
+  return any ? { merged, how: { span, carry, tall } } : null;
+}
+
+/** True for a cell inside a block merged across columns: its words spread over the block, so it sizes no one column. */
+function wideCellOf(table: SetTable): (row: number, col: number) => boolean {
+  const wide = (table.merges ?? []).filter((block) => block.cols > 1);
+  if (wide.length === 0) return () => false;
+  return (row, col) => wide.some((block) => row >= block.row && row < block.row + block.rows && col >= block.col && col < block.col + block.cols);
 }
 
 /**
@@ -155,10 +226,12 @@ function linesOf(table: SetTable, widths: readonly number[], typePt: number, lin
 function columnNeeds(table: SetTable, typePt: number, twoLines = false): number[] {
   const rows = table.groups.flatMap((group) => group.rows);
   const pad = LEFT_INSET * 2 + 0.02;
+  const wide = wideCellOf(table);
   return table.columns.map((column, index) => {
     const header = Math.max(0, ...column.header.split(" ").map((word) => widthIn(word, typePt, true)));
     let cells = 0;
-    for (const row of rows) {
+    for (const [at, row] of rows.entries()) {
+      if (wide(at, index)) continue;
       const cell = row.cells[index] ?? "";
       for (const part of column.stack ? cell.split(" / ") : [cell]) {
         const whole = widthIn(part, typePt, false);
@@ -217,20 +290,35 @@ export function columnWidths(table: SetTable, inner: number, typePt: number): nu
   // breaks into "Unplace" and "d" (Del Campo N01, blind test round 3).
   const floor = columnFloors(table, typePt);
   const floors = floor.reduce((sum, width) => sum + width, 0) <= inner;
-  const fixed = new Map<number, number>();
-  for (;;) {
-    const wide = all.filter((index) => !fixed.has(index));
-    const used = [...fixed.values()].reduce((sum, width) => sum + width, 0);
-    const share = byWeight(wide, inner - used);
-    const fits = wide.filter((index) => need[index]! <= share.get(index)!);
-    const pinned = floors ? wide.filter((index) => !fits.includes(index) && share.get(index)! < floor[index]!) : [];
-    if (wide.length === 0 || (fits.length === 0 && pinned.length === 0) || fits.length === wide.length) {
-      return need.map((width, index) => (fixed.has(index) ? fixed.get(index)! : fits.includes(index) ? width : share.get(index)!));
+  const fill = (start: ReadonlyMap<number, number>): number[] => {
+    const fixed = new Map(start);
+    for (;;) {
+      const wide = all.filter((index) => !fixed.has(index));
+      const used = [...fixed.values()].reduce((sum, width) => sum + width, 0);
+      const share = byWeight(wide, inner - used);
+      const fits = wide.filter((index) => need[index]! <= share.get(index)!);
+      const pinned = floors ? wide.filter((index) => !fits.includes(index) && share.get(index)! < floor[index]!) : [];
+      if (wide.length === 0 || (fits.length === 0 && pinned.length === 0) || fits.length === wide.length) {
+        return need.map((width, index) => (fixed.has(index) ? fixed.get(index)! : fits.includes(index) ? width : share.get(index)!));
+      }
+      for (const index of fits) fixed.set(index, need[index]!);
+      // Pin the short-changed columns only once no column fits its share, so a fitting column frees its room first.
+      if (fits.length === 0) for (const index of pinned) fixed.set(index, floor[index]!);
     }
-    for (const index of fits) fixed.set(index, need[index]!);
-    // Pin the short-changed columns only once no column fits its share, so a fitting column frees its room first.
-    if (fits.length === 0) for (const index of pinned) fixed.set(index, floor[index]!);
-  }
+  };
+  const plain = fill(new Map());
+  // A one-line column (Building) keeps its words on one line when that prints fewer lines in all: Bellmawr's Cable
+  // Schedule wrapped every school name once 12 backbone rows named the school in From and To, and took a fifth page.
+  const oneLine = all.filter((index) => table.columns[index]!.oneLine && plain[index]! < need[index]!);
+  const lifted = oneLine.reduce((sum, index) => sum + need[index]! - floor[index]!, 0);
+  if (oneLine.length === 0 || !floors || oneLine.reduce((sum, index) => sum + need[index]!, 0) > inner / 4 || floor.reduce((sum, width) => sum + width, 0) + lifted > inner) return plain;
+  const kept = fill(new Map(oneLine.map((index) => [index, need[index]!])));
+  return wrappedLines(rows, kept, typePt) < wrappedLines(rows, plain, typePt) ? kept : plain;
+}
+
+/** How many printed lines the rows take at these widths. */
+function wrappedLines(rows: readonly { readonly cells: readonly string[] }[], widths: readonly number[], typePt: number): number {
+  return rows.reduce((sum, row) => sum + Math.max(1, ...row.cells.map((cell, index) => wrapCell(cell, (widths[index] ?? 1) - LEFT_INSET * 2, typePt).length)), 0);
 }
 
 /** The narrowest each column can print without breaking a word: its longest word, header (bold) or cell, where `wrapCell` may break. */
@@ -238,9 +326,10 @@ function columnFloors(table: SetTable, typePt: number): number[] {
   const rows = table.groups.flatMap((group) => group.rows);
   const pad = LEFT_INSET * 2 + 0.02;
   const longest = (text: string, bold: boolean): number => Math.max(0, ...text.split(/(?<=[ /,])/).map((word) => widthIn(word.trimEnd(), typePt, bold)));
+  const wide = wideCellOf(table);
   return table.columns.map((column, index) => {
     let words = longest(column.header, true);
-    for (const row of rows) words = Math.max(words, longest(row.cells[index] ?? "", false));
+    for (const [at, row] of rows.entries()) if (!wide(at, index)) words = Math.max(words, longest(row.cells[index] ?? "", false));
     return words + pad;
   });
 }
@@ -285,7 +374,7 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
         page = [];
         used = 0;
       }
-      const shown = page.length === 0 && line.merged.some(Boolean) ? lineOf(line.kind, line.raw, widths, typePt, pitch) : line;
+      const shown = page.length === 0 && line.merged.some(Boolean) ? lineOf(line.kind, carried(line), widths, typePt, pitch, [], line.span ? { span: line.span } : {}) : line;
       page.push(shown);
       used += shown.h;
     }
@@ -346,7 +435,7 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
         // The words that print sit where they would with no mark; the mark trails them on the desk.
         const tail = line.kind === "row" ? SCREEN_TAIL.exec(text)?.[0] ?? "" : "";
         const plain = tail ? text.slice(0, -tail.length) : text;
-        const x = middle ? left + Math.max(LEFT_INSET, ((layout.widths[col] ?? 0) - widthIn(plain, layout.typePt, bold)) / 2) : left + LEFT_INSET;
+        const x = middle ? left + Math.max(LEFT_INSET, (spanWidth(layout.widths, col, line.span) - widthIn(plain, layout.typePt, bold)) / 2) : left + LEFT_INSET;
         items.push({ kind: "text", x, y: top + CELL_PAD_Y + shift + layout.lineIn * (at + 0.78), text: plain, sizePt: layout.typePt, bold, ...(tail ? { screenTail: tail } : {}) });
       });
     });
@@ -357,7 +446,7 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
   items.push({ kind: "rule", x1: x0, y1: y, x2: right, y2: y, heavy: true });
   y += layout.header.h;
   items.push({ kind: "rule", x1: x0, y1: y, x2: right, y2: y, heavy: true });
-  const columnBreaks: { y0: number; y1: number; band: boolean }[] = [{ y0: layout.top, y1: y, band: false }];
+  const columnBreaks: { y0: number; y1: number; band: boolean; span?: readonly number[] }[] = [{ y0: layout.top, y1: y, band: false }];
   for (const line of page.lines) {
     if (line.kind === "band") {
       items.push({ kind: "fill", x: x0, y, w: right - x0, h: line.h, color: BAND_FILL });
@@ -369,12 +458,13 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
       });
       words(line, y);
     }
-    columnBreaks.push({ y0: y, y1: y + line.h, band: line.kind === "band" });
+    columnBreaks.push({ y0: y, y1: y + line.h, band: line.kind === "band", ...(line.span ? { span: line.span } : {}) });
     y += line.h;
   }
   items.push({ kind: "rule", x1: x0, y1: y, x2: right, y2: y, heavy: true });
   for (const run of columnBreaks) {
-    const edges = run.band ? [x0, right] : [...lefts, right];
+    // A block merged across columns has no rule inside it.
+    const edges = run.band ? [x0, right] : [...lefts.filter((_, col) => run.span?.[col] !== 0), right];
     for (const x of edges) items.push({ kind: "rule", x1: x, y1: run.y0, x2: x, y2: run.y1, heavy: x === x0 || x === right });
   }
   return items;

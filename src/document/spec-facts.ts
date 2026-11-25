@@ -11,6 +11,7 @@ import { isHeadEnd } from "./wall-fields/closets.ts";
 import { isBellController } from "./systems/bell-controller.ts";
 import { systemHead } from "./closet-homes.ts";
 import { isWork } from "./device-status.ts";
+import { isVerkadaDesk } from "./desk-station.ts";
 
 /** A camera's power from the catalog ("802.3at"): PoE is its voltage. */
 const POWERED = new Set(Object.values(CAMERAS).filter((item) => item.power).map((item) => `${item.maker} ${item.model}`));
@@ -34,8 +35,8 @@ export const SPEC_FACT_WORDS: Readonly<Record<SpecFact, string>> = {
   termination: "panel termination",
 };
 
-/** Kinds that are not devices: furniture never takes a row. */
-const NOT_DEVICES = new Set(["chair", "table", "sofa"]);
+/** Kinds that are not devices: furniture never takes a row, nor does the GC's hand-hole (no Typical, nothing to spec). */
+const NOT_DEVICES = new Set(["chair", "table", "sofa", "handhole", "cameraPole"]);
 // A pedestal (D2's gate intercom, bughunt 23) is the Device's box: it mounts on the pedestal's own plate.
 // A drop-in speaker's back can is its box (Bogen CSD2X2: wire nuts in its own electrical box, Hazlet 7).
 const BOX = /back ?box|back ?can|junction box|gang box|j-box|\bbox\b|recessed|mount|pedestal/i;
@@ -265,6 +266,22 @@ function specDevices(host: Host & { readonly stencil: Stencil }): Device[] {
 
 const byTag = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
+/**
+ * Desk stations on no Typical that are not Verkada's iPad (a Nyquist phone or gooseneck mic on a hand-made PH Block):
+ * they skip the spec rows an iPad on Wi-Fi needs none of, but they do run a cable home. With none the riser printed
+ * "Cable not set" while job check passed (blind test 2 job 08, round 2 bug 2), so Issue names them under "No cable".
+ */
+function stationsWithNoCable(host: Host & { readonly stencil: Stencil }): Device[] {
+  const stencil = host.stencil;
+  const sheets = new Set(authoredSheets(host).map((sheet) => sheet.id));
+  return host.devices.filter((device) => {
+    if (device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId) || !isWork(device)) return false;
+    if (findBlock(stencil, device.blockId)?.figure !== "deskStation" || isVerkadaDesk(device)) return false;
+    if (deviceTypical({ stencil, typicals: host.typicals ?? [] }, device)) return false;
+    return !hasCable(device, null);
+  });
+}
+
 /** Per fact, the tags of the placed Devices missing it, in tag order. */
 export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
   const stencil = host.stencil;
@@ -273,6 +290,7 @@ export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
   for (const device of specDevices({ ...host, stencil })) {
     for (const fact of missingFacts({ ...host, stencil }, device)) gaps.set(fact, [...(gaps.get(fact) ?? []), device.name]);
   }
+  for (const device of stationsWithNoCable({ ...host, stencil })) gaps.set("cable", [...(gaps.get("cable") ?? []), device.name]);
   return SPEC_FACTS.filter((fact) => gaps.has(fact)).map((fact) => ({ fact, tags: gaps.get(fact)!.sort(byTag) }));
 }
 

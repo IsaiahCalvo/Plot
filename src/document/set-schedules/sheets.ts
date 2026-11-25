@@ -609,7 +609,7 @@ function patchingRideTable(host: PatchingRideHost): { table: SetTable; note: str
   const groups: { heading: string; rows: { deviceIds: string[]; cells: string[] }[] }[] = [];
   for (const line of lines) {
     if (line.kind === "band" || groups.length === 0) groups.push({ heading: line.kind === "band" ? line.heading : "", rows: [] });
-    if (line.kind === "row") groups.at(-1)!.rows.push({ deviceIds: [line.row.deviceId], cells: printed.map((column) => patchingPrintCell(line.row, column.key, host)) });
+    if (line.kind === "row") groups.at(-1)!.rows.push({ deviceIds: line.row.deviceId ? [line.row.deviceId] : [], cells: printed.map((column) => patchingPrintCell(line.row, column.key, host)) });
   }
   const rows = lines.flatMap((line) => (line.kind === "row" ? [line.row] : []));
   return {

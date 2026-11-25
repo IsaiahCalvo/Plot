@@ -6,10 +6,13 @@ import { repaintApp } from "./contracts.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../document/tool-settings.ts";
 import { defaultStroke } from "../document/shapes.ts";
+import { byLayerAfterEdit, layerLine, strokeFromLayer } from "../document/layer-style.ts";
 import { cleanLetters } from "../document/letter-line.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { openColorPopover } from "./color-popover.ts";
-import { OUTLINE_DASHES } from "./fill-style-panel.ts";
+import { LAYER_CHOICE, OUTLINE_DASHES } from "./fill-style-panel.ts";
+import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
+import { editDesk } from "../sheet/edit-command.ts";
 import { openFillTypeMenu } from "./fill-type-menu.ts";
 import { panelAction } from "./selection-panel.ts";
 import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
@@ -47,6 +50,8 @@ export function describeStyleEdit(edit: ShapeStyleEdit, base?: FillStyle): strin
 }
 
 function describeColorEdit(edit: ShapeStyleEdit, base?: FillStyle): string {
+  const by = edit.stroke?.byLayer;
+  if (by) return `Outline ${by.color ? "color" : by.weight ? "weight" : "dash"}: By layer`;
   if (edit.stroke?.color) return `Outline: ${colorWords(edit.stroke.color)}`;
   if (edit.stroke?.letters !== undefined) return edit.stroke.letters ? `Letters: ${edit.stroke.letters}` : "Letters taken off";
   if (edit.stroke) return "Outline changed";
@@ -112,12 +117,20 @@ function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
     // The Hatch tool always lays a Fill: its first one is ANSI31 (hatch-fill.ts).
     const base = paint.fill ?? (tool === "hatch" ? DEFAULT_REGION_FILL : { kind: "none" as const });
     const fill = edit.fill ? cleanFillStyle(edit.fill, base, { scale: 0.5, solid: FILL_GRAY, hatch: HATCH_COLOR }) : paint.fill;
-    const stroke = edit.stroke ? defaultStroke({ ...paint.stroke, ...edit.stroke, ...(edit.stroke.dash ? { dash: [...edit.stroke.dash] } : {}) }) : paint.stroke;
+    const stroke = edit.stroke ? defaultStroke({ ...paint.stroke, ...edit.stroke, ...(edit.stroke.dash ? { dash: [...edit.stroke.dash] } : {}), byLayer: byLayerAfterEdit(paint.stroke.byLayer, edit.stroke, edit.stroke.byLayer) }) : paint.stroke;
     const { fill: _old, ...rest } = paint;
-    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke, ...(fill && fill.kind !== "none" ? { fill } : {}) }));
+    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke: strokeFromLayer(stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)), ...(fill && fill.kind !== "none" ? { fill } : {}) }));
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
+}
+
+/** The color a By layer outline would take: the picked Shape's Layer, or Annotations for a tool's next shape. */
+function swatchLayerColor(swatch: HTMLElement): string {
+  const desk = editDesk();
+  const first = (swatch.dataset.fsIds ?? "").split(",")[0];
+  const layerId = desk?.sheet.shapes.find((shape) => shape.id === first)?.layerId ?? LAYER_SHAPES;
+  return layerColor(layerId, desk?.document.layers);
 }
 
 function showRefusal(field: HTMLElement, why: string | void): void {
@@ -157,6 +170,7 @@ function onClick(event: MouseEvent): void {
       value: swatch.dataset.fsColor || null,
       opacity: pct === "" ? null : Math.min(100, Math.max(0, Number(pct) || 0)) / 100,
       findAnchor: () => document.querySelector<HTMLElement>(key),
+      ...(which === "line" ? { byLayer: { on: swatch.hasAttribute("data-fs-by-layer"), color: swatchLayerColor(swatch), pick: () => applyStyleEdit(swatch, { stroke: { byLayer: { color: true } } }, true) } } : {}),
       onPick: (hex, opacity) => {
         // Opacity rides along only when it moved, so a plain color pick reads "Fill: Solid blue".
         const alpha = opacity !== undefined && Math.round(opacity * 100) !== Number(swatch.dataset.fsOpacity ?? 100) ? { opacity } : {};
@@ -177,7 +191,10 @@ function onClick(event: MouseEvent): void {
 function onChange(event: Event): void {
   const field = event.target;
   if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
-  if (field.matches("[data-fs-weight]") && field.value) {
+  if (field.matches("[data-fs-weight], [data-fs-dash]") && field.value === LAYER_CHOICE) {
+    const part = field.matches("[data-fs-weight]") ? "weight" : "dash";
+    showRefusal(field, applyStyleEdit(field, { stroke: { byLayer: { [part]: true } } }));
+  } else if (field.matches("[data-fs-weight]") && field.value) {
     showRefusal(field, applyStyleEdit(field, { stroke: { weightIn: Number(field.value) } }));
   } else if (field.matches("[data-fs-dash]") && field.value) {
     const dash = OUTLINE_DASHES.find((d) => d.key === field.value)?.dash;

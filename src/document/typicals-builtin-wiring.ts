@@ -24,6 +24,8 @@ import { BP42, BP52, QM11_R } from "./typical-gen/presets/verkada-alarm-parts.ts
 import { SCHLAGE_623RD_EX, SCHLAGE_M420P, SCHLAGE_SCAN_II } from "./typical-gen/presets/schlage-door-parts.ts";
 import { DOOR_VERKADA_TD33 } from "./typical-gen/presets/door-verkada-td33.ts";
 import { VERKADA_TD52 } from "./typical-gen/presets/door-verkada-td52.ts";
+import { NQ_WALL_CLOCK } from "./typical-gen/presets/av-ip.ts";
+import { GRIDLESS_5G_ADDON, GRIDLESS_SENTRY0_5G } from "./typical-gen/presets/solar-pole.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import type { LibraryPart } from "./typicals-library-parts.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
@@ -291,6 +293,8 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "verkada-yjbox", name: "Dual-sensor junction box mount, Verkada ACC-MNT-YJBOX-1", part: EDC_R7.parts.find((p) => p.id === "MK2")!, version: 1 },
     // Denville (hub job 55): a Q1 retyped CB63-TE kept drawing the CB63-E.
     { id: "verkada-cb63-te", name: "Telephoto bullet camera (LPR), Verkada CB63-TE", part: swapDevices(RC_Q2, "Q1", "", { CAM: "CB63-TE" }).parts.find((p) => p.id === "CAM")!, version: 1 },
+    // Eastern Regional HS (blind test set 2, job 05 bug B3): V21 draws the Algo 8180, and the NQ-S1810WBC EDC sells could only be named with --as.
+    { id: "bogen-nq-s1810wbc", name: "IP wall speaker with clock, Bogen NQ-S1810WBC", part: NQ_WALL_CLOCK, version: 1 },
     { id: "verkada-sv21", name: "Air quality sensor, Verkada SV21", part: VERKADA_SV21, version: 1 },
     { id: "verkada-sv23", name: "Vape and air quality sensor, Verkada SV23", part: VERKADA_SV23, version: 1 },
     { id: "verkada-sv25", name: "Vape, air quality and sound sensor, Verkada SV25", part: VERKADA_SV25, version: 1 },
@@ -323,5 +327,8 @@ export function builtinLibraryParts(): LibraryPart[] {
     { id: "shure-slxd24d-sm58", name: "Dual wireless mic system, two SM58 handhelds, Shure SLXD24D/SM58", part: FIELD_RX, version: 1 },
     { id: "symetrix-prism-4x4", name: "Audio processor, PoE+, Symetrix Prism 4x4", part: FIELD_DSP, version: 1 },
     { id: "rdl-tx-tpr2a", name: "Format-A stereo receiver, RDL TX-TPR2A", part: FIELD_BTR, version: 1 },
+    // Carteret Chrome Park (blind test 3 job 01 gap 4): a pole with 120 V and no network, and the Sentry 2's 5G modem.
+    { id: "gridless-gso-5g-4", name: "5G communications kit, 120 VAC, no solar, Gridless Sentry 0 GSO-5G-4", part: GRIDLESS_SENTRY0_5G, version: 1 },
+    { id: "gridless-gsx-h5g-t", name: "5G modem add-on for the Sentry 2, Gridless GSX-H5G-T", part: GRIDLESS_5G_ADDON, version: 1 },
   ];
 }

@@ -234,7 +234,7 @@ function typeTermination(type: PanelType, sheetOf: SheetOf, room: number, kinds:
   const leftOut = (left: readonly PanelBuild[]): string =>
     `${typicalFor(left.map((b) => b.panel)).join(", ")} ${left.length === 1 ? "lands its doors" : "land their doors"} the same way. The Access Control Point Schedule lists each door's terminations.`;
   const tall = (table: Table): number => drawTable(new Ink(), 0, 0, table, columnWidths(table)) + 0.35;
-  const left = room - tall(budgetTable(builds[0]!)) - (standby ? tall(standby) : 0) - Math.max(0, ...kinds.map((landing) => wiringHeight(landing, kinds.length > 1) + 0.3));
+  const left = room - tall(budgetTable(builds[0]!, builds)) - (standby ? tall(standby) : 0) - Math.max(0, ...kinds.map((landing) => wiringHeight(landing, kinds.length > 1) + 0.3));
   const sizes = builds.map((build) => terminationTable(build, sheetOf).rows.length);
   for (let kept = builds.length; kept > 1; kept -= 1) {
     const table = typeTerminationTable(builds, sheetOf, sizes.slice(0, kept).reduce((sum, n) => sum + n, 0), leftOut);
@@ -252,7 +252,7 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   // and the Termination Schedule's head (look pass, Nov 9: Cape May PD H02).
   const top = Math.max(0.6, paraEnd + 0.04);
   const kinds = doorTypes(build);
-  const tables = build.family === "lens" ? [] : [typeTermination(type, sheetOf, h - top - 0.3, kinds, standby), budgetTable(build)];
+  const tables = build.family === "lens" ? [] : [typeTermination(type, sheetOf, h - top - 0.3, kinds, standby), budgetTable(build, type.builds)];
   const narrow = twoColumns(tables, kinds, top, w, h);
   const rightW = Math.max(WIRING_W, narrow ? narrow * 2 + GAP : 0, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
   // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.

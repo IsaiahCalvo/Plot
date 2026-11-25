@@ -32,10 +32,13 @@ export function homeClosetOf(doc: HomeClosetDoc, device: Pick<Device, "buildingF
   // The same pick as the riser's deviceHome, the closet its own plan shows nearest included (bughunt 16).
   const placement = device.placement ?? { kind: "unplaced" as const };
   const devices = (doc as { readonly devices?: readonly Device[] }).devices;
-  const full = device as Partial<Pick<Device, "id" | "fields">>;
-  const floorHome = placedFloorHome({ closets, sections: doc.sections ?? [], devices }, plan, { buildingFloor: device.buildingFloor, placement, id: full.id, fields: full.fields });
+  // The whole Device, its Building too, so this pick is the riser's deviceHome pick: dropping the plan area's
+  // Building sent three Plastics Building cameras over the backbone at `closet land-all` while `device list`
+  // homed them in their own building (blind test 4 job 03, round 2 bug A).
+  const placed = { ...(device as Partial<Device>), buildingFloor: device.buildingFloor, placement };
+  const floorHome = placedFloorHome({ closets, sections: doc.sections ?? [], devices }, plan, placed);
   // A door Plot homes runs to the closet of the panel it lands on (KAL-699 gap 5).
-  const home = landedHome(doc, plan, { buildingFloor: device.buildingFloor, placement, id: full.id, fields: full.fields }, floorHome) ?? floorHome;
+  const home = landedHome(doc, plan, placed, floorHome) ?? floorHome;
   const closet = home ? closets.find((item) => item.id === home.closet.id) : undefined;
   if (!home || !closet) return null;
   return { closet, why: home.reason === "floor" ? "rule" : "nearest" };

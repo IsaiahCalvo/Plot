@@ -4,12 +4,14 @@ import { closetKeyOf } from "../document/wall-fields/closets.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import type { ClosetGear, GearItem } from "../document/wall-fields/gear.ts";
 import { addBoxActions } from "../document/wall-fields/gear-add.ts";
-import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
+import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, standActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { sizeText } from "../document/wall-fields/draw-wall.ts";
+import { makerSize } from "../document/wall-fields/enclosure-fit.ts";
 import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
-import { TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
+import { gearKey, MAX_OPEN_PORTS, TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { findClosetRef, parsePair } from "./refs.ts";
 import { AgentError } from "./session.ts";
+import { recorderShortfall, recorderShortfallText } from "../document/recorder-storage.ts";
 import { read, write, type Command } from "./command-types.ts";
 
 /**
@@ -44,30 +46,44 @@ function whyChosen(item: GearItem, gear: ClosetGear): string {
     case "networkSwitch": return `Switches ${lands} drops`;
     case "fiberEnclosure": return "Ends the backbone fiber to the other closets";
     case "cableManager": return "Dresses the cords between panels and switches";
-    case "ups": return "Backs up the rack";
+    // A closet with no rack (a shelf recorder's) read "Backs up the rack" (Drinq Linq, blind test 2 job 04 bug 2).
+    case "ups": return gear.rack ? "Backs up the rack" : upsBacks(gear);
     case "pdu": return "Feeds the rack";
     case "nvr": return "Records the cameras that are not Verkada";
     case "gateway": return "Routes the site's network to the internet";
     // An existing switch that already gives PoE++ needs none: its words say so and the injectors go (Hillside, hub job 130 gap 6).
+    // Bought with the enclosure, hung at the camera: its pole detail draws it, G02 does not (enclosure-gear.ts atPole).
+    case "surge": return item.atPole ? `Bought here for ${item.lands[0]?.tag ?? "a pole camera"}. It goes in the camera's pole box, as its Typical draws it, not in this enclosure` : lands ? `${lands} Devices land on it` : "Plot's pick for the closet";
     case "poeInjector": return `Feeds ${item.lands[0]?.tag ?? "a camera"} 802.3bt (PoE++) power${item.inTypical ? "" : ". When the closet's switch already gives PoE++, say so with gear set on the switch (--description \"... 802.3bt (PoE++) ports\") and the injectors go"}`;
     default: return lands ? `${lands} Devices land on it` : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
   }
+}
+
+/** What a UPS with no rack backs up: the closet's switches, recorders and gateways on the wall, by tag. */
+function upsBacks(gear: ClosetGear): string {
+  const tags = gear.wall.filter((g) => (g.kind === "networkSwitch" || g.kind === "nvr" || g.kind === "gateway") && g.tag).map((g) => g.tag);
+  if (tags.length === 0) return "Backs up the gear on the wall";
+  return `Backs up ${tags.length > 1 ? `${tags.slice(0, -1).join(", ")} and ${tags[tags.length - 1]}` : tags[0]}`;
 }
 
 function boxView(row: BoxRow, gear: ClosetGear) {
   const g = row.item;
   return {
     slot: g.key, tag: g.tag, where: row.where, ...(row.hidden ? { hidden: true } : {}), kind: g.kind, maker: g.maker, model: g.partNumber, description: g.description,
-    size: sizeText(g), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
+    size: sizeText(g.size.h > 0 || g.size.w > 0 || g.size.d > 0 ? g : { ...g, size: makerSize(g.partNumber) ?? g.size }), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
     amps: g.amps ?? g.power ?? null, by: g.byOthers ? "others" : "edc", why: whyChosen(g, gear),
-    ...(g.offset ? { offset: g.offset } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
+    ...(g.offset ? { offset: g.offset } : {}), ...(g.openPorts !== undefined ? { openPorts: g.openPorts } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
     swaps: swapsFor(g).map((eq) => eq.id),
   };
 }
 
 function listView(document: PlotDocument, ref: string | undefined) {
   const all = ref === undefined ? wallFieldPlan(document).gear : [gearOfCloset(document, ref)];
-  return { closets: all.map((gear) => ({ closet: gear.closet.name, key: gear.closet.key, boxes: closetBoxes(gear).map((row) => boxView(row, gear)), warnings: gear.warnings })) };
+  // The job's recorders against the Storage and Bandwidth table: the warning sits on the closet that holds a recorder.
+  const gap = recorderShortfall(document as never);
+  const short = gap ? recorderShortfallText(gap) : null;
+  const holds = new Set(gap?.recorders.map((one) => one.closet) ?? []);
+  return { closets: all.map((gear) => ({ closet: gear.closet.name, key: gear.closet.key, boxes: closetBoxes(gear).map((row) => boxView(row, gear)), warnings: short && holds.has(gear.closet.name) ? [...gear.warnings, short] : gear.warnings })) };
 }
 
 /** The box a command names, in the named closet. */
@@ -98,8 +114,30 @@ function byFlag(args: Args): boolean | null | undefined {
   throw new ArgsError(`--by is others, edc or plot, not "${by}"`);
 }
 
+/**
+ * --open-ports: the ports the site walk found open on a switch (a walk note such as "one switch with 9 open ports"),
+ * so job check can say when more cables land there; plot clears it. Only a switch has ports to give.
+ */
+function standFlag(args: Args): "floor" | "wall" | null | undefined {
+  const text = flag(args, "stand")?.trim().toLowerCase();
+  if (text === undefined) return undefined;
+  if (text === "floor" || text === "wall") return text;
+  if (text === "plot") return null;
+  throw new ArgsError(`--stand takes floor, wall or plot, not "${text}".`);
+}
+
+function openPortsFlag(args: Args, row: BoxRow): number | null | undefined {
+  const text = flag(args, "open-ports");
+  if (text === undefined) return undefined;
+  if (row.item.kind !== "networkSwitch") throw new ArgsError(`--open-ports is for a switch, and ${row.item.tag || row.item.key} is not one.`);
+  if (/^plot$/i.test(text)) return null;
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 0 || n > MAX_OPEN_PORTS) throw new ArgsError(`--open-ports is a whole number from 0 to ${MAX_OPEN_PORTS}, or plot, not "${text}"`);
+  return n;
+}
+
 /** --maker, --description, --size WxH and --units with a typed --model: a part number Plot does not know. */
-function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel): TypedModel | null {
+function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel, own?: { readonly partNumber: string; readonly maker: string }): TypedModel | null {
   const maker = flag(args, "maker");
   const description = flag(args, "description");
   const size = flag(args, "size");
@@ -111,11 +149,40 @@ function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel
     const change = typedFlags(args, typedNow.partNumber);
     return change && { ...typedNow, ...change };
   }
+  // A catalog box keeps its own part number: --description or --amps alone retypes its words (blind test 5 job 01,
+  // gap 7). A new maker or size is a new part, so it still takes --model.
+  const wordsOnly = maker === undefined && size === undefined && units === undefined;
+  if (model === undefined && wordsOnly && own?.partNumber.trim()) {
+    const words = typedFlags(args, own.partNumber.trim());
+    return words && { ...(own.maker ? { maker: own.maker } : {}), ...words };
+  }
+  if (model === undefined && wordsOnly) throw new ArgsError('This box has no part number yet, so give --model with its part number too, like --model NETWAY5BTQ --description "Hardened 802.3bt PoE Switch". Run plot gear catalog for the parts Plot knows.');
   if (model === undefined || /^plot$/i.test(model)) throw new ArgsError("--maker, --description, --size, --units and --amps describe a part you type. This box is a catalog part, so give --model with the part number too (its own, to keep it).");
   const wh = size === undefined ? null : /^\s*([\d.]+)\s*x\s*([\d.]+)\s*$/i.exec(size);
   if (size !== undefined && !wh) throw new ArgsError(`--size is width x height in inches, like 12x16, not "${size}"`);
   if (amps !== undefined && (!(amps >= 0) || amps > TYPED_LIMITS.maxAmps)) throw new ArgsError(`--amps is the box's draw at 120 VAC, 0 to ${TYPED_LIMITS.maxAmps}, not "${amps}"`);
   return { partNumber: model, ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}), ...(amps !== undefined ? { amps } : {}) };
+}
+
+/**
+ * A rack NVR given a recorder that sits on a wall shelf (NVRSFL) is that shelf recorder in its place, the way gear add
+ * NVRSFL already does it (blind test 2, job 04 bug 3: gear set refused Plot's own NVR-SFL-1-20TB-V8). Null for any
+ * other model.
+ */
+function shelfRecorder(row: BoxRow, model: string): Equipment | null {
+  const eq = findGear(model.trim());
+  return eq && row.item.kind === "nvr" && eq.kind === "nvr" && row.item.units !== undefined && eq.units === undefined ? eq : null;
+}
+
+/** What a new wall recorder did to the rack one: its tag moved over and the rack NVR came off (job 04 bug 4). */
+function recorderSwapNote(before: PlotDocument, after: PlotDocument, closet: ClosetGear, job: string): string | undefined {
+  const old = closet.rack?.items.find((g) => g.kind === "nvr");
+  if (!old) return undefined;
+  const now = gearOfCloset(after, closet.closet.name);
+  const had = new Set(closetBoxes(gearOfCloset(before, closet.closet.name)).map((row) => row.item.key));
+  const made = now.wall.find((g) => g.kind === "nvr" && !had.has(g.key));
+  if (!made || now.rack?.items.some((g) => g.kind === "nvr")) return undefined;
+  return `${made.tag} is now the ${made.partNumber || made.label}, on a wall shelf. The rack NVR${old.partNumber ? ` (${old.partNumber})` : ""} is off. To put it back, take this one out: plot gear hide ${job} "${closet.closet.name}" ${made.tag}.`;
 }
 
 export const GEAR_COMMANDS: Command[] = [
@@ -133,35 +200,50 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear set",
-    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot]',
-    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). plot puts Plot's value back.",
-    run: (ctx, args) =>
-      write(ctx, args, (document) => {
+    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot] [--open-ports 9|plot] [--stand floor|wall]',
+    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. --stand floor sets a wall rack on the floor, where the scope says so; --stand wall hangs it again. On a rack, --model with a rack part number (EWR-10-17SD) picks that rack size. plot puts Plot's value back.",
+    run: (ctx, args) => {
+      let note: string | undefined;
+      const result = write(ctx, args, (document) => {
         const { gear, row } = boxArgs(document, args);
         const model = flag(args, "model");
         const by = byFlag(args);
         const offset = flag(args, "offset");
         const typedNow = row.item.hand?.includes("model") ? row.item.typed : undefined;
-        const typed = typedFlags(args, model, typedNow);
-        if (model === undefined && typed === null && by === undefined && offset === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, or a typed part's --maker, --description, --size, --units or --amps");
+        const typed = typedFlags(args, model, typedNow, row.item);
+        const open = openPortsFlag(args, row);
+        const stand = standFlag(args);
+        if (model === undefined && typed === null && by === undefined && offset === undefined && open === undefined && stand === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, --open-ports, --stand, or a typed part's --maker, --description, --size, --units or --amps");
+        const shelf = model !== undefined && typed === null ? shelfRecorder(row, model) : null;
+        if (shelf) {
+          if (by !== undefined || offset !== undefined) throw new ArgsError(`Swap ${row.item.tag} to the ${shelf.id} first, then give --by or --offset on the new box.`);
+          const add = guard(() => addBoxActions(document, gear, shelf.id, undefined, "cli")) as PlotAction[];
+          note = recorderSwapNote(document, add.reduce((doc, action) => applyAction({ document: doc, action }), document), gear, arg(args, 0, "the job"));
+          return add;
+        }
         const actions = guard(() => [
           ...(typed !== null ? modelActions(gear, row, typed, "cli") : model !== undefined ? modelActions(gear, row, /^plot$/i.test(model) ? null : model, "cli") : []),
           ...(by !== undefined ? byActions(gear, row, by, "cli") : []),
           // A switch said by EDC or by others is the closet's network choice too, so the riser's "SW (By ...)"
           // follows it (Harrington Park gap 2: the riser kept "SW (by others)" after --by edc).
           ...(by !== undefined && by !== null && row.item.kind === "networkSwitch" ? [{ type: "setClosetSetting", closetKey: gear.closet.key, by: "cli", network: by ? "others" : "edc" } as PlotAction] : []),
+          ...(open !== undefined && (open !== null || row.item.openPorts !== undefined) && open !== row.item.openPorts ? [{ type: "setOverride", key: gearKey(gear.closet.key, row.item.key, "openPorts"), value: open ?? undefined, by: "cli" } as PlotAction] : []),
+          ...(stand !== undefined ? standActions(gear, row, stand, "cli") : []),
           ...(offset !== undefined ? offsetActions(gear, row, /^plot$/i.test(offset) ? null : (({ x, y }) => ({ dxIn: x, dyIn: y }))(parsePair(offset, "--offset")), "cli") : []),
         ]);
         if (actions.length === 0) throw new AgentError(`${row.item.tag || row.item.key} already reads that way. Nothing changed.`);
         return actions as PlotAction[];
-      }, "Change a box"),
+      }, "Change a box");
+      return note ? { ...result, note } : result;
+    },
   },
   {
     name: "gear add",
     usage: 'plot gear add <job> <closet> <catalog id or part number> [--tag FE-2] [--model "typed part" --maker --description --units|--size --amps]',
     summary: "Add a box from the catalog (plot gear catalog), or a switch part the catalog doesn't know (GSM4212UX goes in as SW24 typed GSM4212UX): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one. With --model (and --maker, --description, --units or --size, --amps) the new box is that typed part in one step: a second JL684B goes in as SW24 --model JL684B.",
-    run: (ctx, args) =>
-      write(ctx, args, (document) => {
+    run: (ctx, args) => {
+      let note: string | undefined;
+      const result = write(ctx, args, (document) => {
         const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
         const typedPart = arg(args, 2, "the box to add: a catalog id like FE, or a part number");
         // A part the catalog doesn't know goes in as the box it stands in for, typed as that part (job 122 gap 2).
@@ -170,6 +252,7 @@ export const GEAR_COMMANDS: Command[] = [
         const racked = num(args, "units") !== undefined ? rackBoxFor(stand ? stand.id : typedPart) : undefined;
         const what = racked ? racked.id : stand ? stand.id : typedPart;
         const add = guard(() => addBoxActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
+        note = recorderSwapNote(document, add.reduce((doc, action) => applyAction({ document: doc, action }), document), gear, arg(args, 0, "the job"));
         const model = flag(args, "model") ?? (stand ? typedPart : undefined);
         if (model === undefined) return add;
         // Typed in the same step (Covenant House gap 7: a second JL684B went in as SW24 and was retyped after).
@@ -183,7 +266,9 @@ export const GEAR_COMMANDS: Command[] = [
         const words = stand ? standInWords(model) : {};
         const full = Object.keys(words).length ? { ...words, ...(typed ?? { partNumber: model }) } : typed ?? model;
         return [...add, ...(guard(() => modelActions(now, made, full, "cli")) as PlotAction[])];
-      }, "Add a box"),
+      }, "Add a box");
+      return note ? { ...result, note } : result;
+    },
   },
   {
     name: "gear hide",

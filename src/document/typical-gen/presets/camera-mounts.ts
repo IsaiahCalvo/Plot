@@ -117,10 +117,12 @@ export const EDC_R9 = onP3Wall(R9_BASE, ["MK2", "MK1", "CAM"], [
  * ACC-MNT-CORNER-1, ACC-MNT-XLARM-1 on its face plate and ACC-MNT-HPEND-1 on
  * the arm's 1.5 in NPT. Verkada's mount matrix lists XLARM-1 on CORNER-1 and
  * HPEND-1 on XLARM-1 (help.verkada.com camera mount matrix, read 2026-11-03).
- * Both cameras take 802.3bt Type 3 with IR, so the closet gets Verkada's 90 W
- * injector for each (wall-fields/poe-injectors.ts).
+ * Both cameras take 802.3bt Type 3 with IR and hang outside, so the closet gets
+ * Verkada's 60 W high-surge injector for each (wall-fields/poe-injectors.ts
+ * injectorFor), and the note names that one: it named the 90 W while the closet
+ * bought the 60WHS (blind test 2, job 03 bug 4).
  */
-const BT_NOTE = "The camera needs an 802.3bt (PoE++) port: Verkada's ACC-POE-90W-NA injector in the closet feeds it.";
+const BT_NOTE = "The camera needs an 802.3bt (PoE++) port: Verkada's ACC-POE-60WHS-NA injector in the closet feeds it.";
 const cornerArm = (code: string, title: string, camera: string): TypicalSpec =>
   onP3Wall(
     swapDevices(P3_CORNER, code, title, { CAM: camera, MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-CORNER-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-HPEND-1" }),

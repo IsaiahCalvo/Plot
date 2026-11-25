@@ -5,9 +5,11 @@ import { isWork } from "./device-status.ts";
 import { closetsOf, equipmentOf, hasPatchText, homeClosetOf, isCoaxReuseType, isDataCode, isReusedDataType, portCountOf, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
 import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
-import { closetSwitchByOthers } from "./closet-network.ts";
+import { closetSettingOf, closetSwitchByOthers, type NetworkHost } from "./closet-network.ts";
+import { isOwnersSwitch } from "./links/owners-switch.ts";
 import { typicalCodeOf, typicalOfDevice } from "./systems/host.ts";
 import { headSwitchOf } from "./systems/paging-head-switch.ts";
+import { headSwitchSkipped } from "./systems/paging-owner-gear.ts";
 import { isPoeKeypad, isWirelessPanel } from "./systems/intrusion-points.ts";
 import { isAmplifier } from "./systems/paging-zones.ts";
 import { isPoleCloset, landPoles, poleLandAction, poleLands } from "./pole-switch.ts";
@@ -47,6 +49,15 @@ export function newSwitchName(closet: Closet, closets: readonly Closet[] = []): 
   const twin = closets.some((other) => other.id !== closet.id && other.name.trim().toLowerCase() === name.toLowerCase());
   const building = (closet.building ?? "").trim();
   return twin && building ? `SW-${name} ${building}` : `SW-${name}`;
+}
+
+/**
+ * The owner's existing rack and network (the closet card's rack "existing" and network "by others", as gear.ts reads
+ * `ownersPanels`): Plot lands its cables on that switch with no port, for the owner's IT to give. A by-others switch in
+ * a rack Plot sizes (Schneider's default "SW (By Others)") still takes Land all's ports, as before.
+ */
+export function ownersSwitch(host: LandHost, closet: Closet): boolean {
+  return closetSettingOf(host as NetworkHost, closet.id)?.rack === "existing" && switchByOthers(host, closet);
 }
 
 /** The closet's switch is by others: the closet card's choice, one setting with its "SW (By Others)" words. */
@@ -144,6 +155,15 @@ export function freeSfpPorts(host: LandHost, equipment: Equipment | null, count:
 }
 
 /** The next `count` free ports, from 1; fewer when the switch's port count runs out. */
+/**
+ * The ports `count` cables take in this closet: none numbered on the owner's switch, whose IT gives each port, as Land
+ * all lands there; else the switch's next free ports. One rule for every way a cable lands (blind test 4 job 03 bug D:
+ * three cameras sent by `device set --closet` read "port 1" to "port 3" on the owner's switch beside two "port by owner IT").
+ */
+function closetPorts(host: LandHost, closet: Closet, equipment: Equipment | null, count: number): string[] {
+  return ownersSwitch(host, closet) ? Array.from({ length: count }, () => "") : freePorts(host, equipment, count);
+}
+
 export function freePorts(host: LandHost, equipment: Equipment | null, count: number): string[] {
   const taken = equipment ? takenPorts(host, equipment.id) : new Set<string>();
   const limit = portCountOf(host, equipment) ?? 48;
@@ -164,26 +184,30 @@ const PAGING_SWITCH_PORTS = 16;
 export function pagingHeadFor(host: LandHost, device: Device): Device | null {
   if (!host.typicals || !isAmplifier(host, device)) return null;
   const typicals = host.typicals;
-  const heads = host.devices.filter((d) => d.id !== device.id && typicalCodeOf({ typicals, stencil: host.stencil }, d) === "V17");
+  // Only a head end EDC puts in has a switch of EDC's: the owner's own, kept on an add-on, is not landed on (Hawthorne,
+  // blind test set 3 job 04 bug 2: Land all moved the amplifiers onto the existing campus controller's port 7).
+  const heads = host.devices.filter((d) => d.id !== device.id && isWork(d) && typicalCodeOf({ typicals, stencil: host.stencil }, d) === "V17");
   if (heads.length === 0) return null;
   const mine = homeClosetOf(host, device)?.closet.id;
   // The head end in the amplifier's own closet: two schools each with a head end read the first school's, so the
   // second school's amplifiers went to its closet switch while the first's went to the head end (Amity, blind test
   // round 3 gap 10).
   const same = mine ? heads.find((head) => homeClosetOf(host, head)?.closet.id === mine) : undefined;
-  if (same) return same;
+  if (same) return headSwitchSkipped(host as never, same) ? null : same;
   const head = heads[0]!;
   // An amplifier out in an IDF patches to that closet's own switch, not to a port across the building on the head
   // end's (Watchung gap 5: ten IDF amplifiers piled onto PA-1-01, each "Wrong closet").
   const theirs = homeClosetOf(host, head)?.closet.id;
   if (mine && theirs && mine !== theirs) return null;
-  return head;
+  // A head end on the owner's network buys no switch of its own, so its amplifiers patch to the closet's switch
+  // beside the IP speakers (Eastern Regional HS, blind test set 2 job 05).
+  return headSwitchSkipped(host as never, head) ? null : head;
 }
 
-/** Free ports on the head end's switch for `count` amplifiers, from Port 7. */
-function pagingPorts(host: LandHost, head: Device, count: number): string[] {
+/** Free ports on the head end's switch for `count` amplifiers, from Port 7, past any `held` by another closet's plan. */
+function pagingPorts(host: LandHost, head: Device, count: number, held: ReadonlySet<string> = new Set()): string[] {
   const tied = equipmentOf(host).find((item) => item.deviceId === head.id);
-  const taken = tied ? takenPorts(host, tied.id) : new Set<string>();
+  const taken = new Set([...(tied ? takenPorts(host, tied.id) : []), ...held]);
   const out: string[] = [];
   for (let port = PAGING_SWITCH_FIRST_PORT; port <= PAGING_SWITCH_PORTS && out.length < count; port += 1) if (!taken.has(String(port))) out.push(String(port));
   return out;
@@ -200,9 +224,27 @@ function ampsOffHead(host: LandHost, closet: Closet, headOf: (run: CableRun) => 
     if (run.cord || run.a.kind !== "device" || run.b.kind !== "port" || !isDataRun(host, run)) return false;
     const head = headOf(run);
     const on = equipment.get(run.b.equipmentId);
-    if (!head || !on || on.kind !== "switch" || on.deviceId === head.id) return false;
+    // A switch he typed with no port yet is his choice: it waits for that switch's next free port (portlessIn), not the head end's.
+    if (!head || !on || on.kind !== "switch" || on.deviceId === head.id || run.b.port === "") return false;
     const device = host.devices.find((item) => item.id === (run.a as { deviceId: string }).deviceId);
     return !!device && homeClosetOf(host, device)?.closet.id === closet.id;
+  });
+}
+
+/**
+ * Amplifiers still on a head end's own switch that the job no longer buys (on the owner's network, Eastern Regional HS,
+ * blind test set 2 job 05): Land all moves them to the closet's switch beside the IP speakers.
+ */
+function ampsOnSkippedHead(host: LandHost, closet: Closet): CableRun[] {
+  const devices = new Map(host.devices.map((device) => [device.id, device]));
+  const equipment = new Map(equipmentOf(host).map((item) => [item.id, item]));
+  return runsOf(host).filter((run) => {
+    if (run.cord || run.a.kind !== "device" || run.b.kind !== "port" || !isDataRun(host, run)) return false;
+    const device = devices.get(run.a.deviceId);
+    const on = equipment.get(run.b.equipmentId);
+    const head = on?.kind === "switch" && on.deviceId ? devices.get(on.deviceId) : undefined;
+    if (!device || !head || !isWork(device) || !isAmplifier(host, device) || !headSwitchSkipped(host as never, head)) return false;
+    return homeClosetOf(host, device)?.closet.id === closet.id;
   });
 }
 
@@ -220,19 +262,65 @@ function pastLastPort(host: LandHost, closet: Closet): CableRun[] {
   });
 }
 
+/**
+ * Data cables sent to a switch with no port chosen (`device set --switch SW-1 --switchPort ""`): Issue says "Not
+ * landed ... reaches SW-1, but no port is chosen". Land all gives each the next free port on that same switch, in
+ * tag order (blind test set 2, job 05 bug B2: 19 IP speakers moved to a second owner's switch waited, and Land all
+ * said nothing waited). The switch's closet owns them; a switch on no closet goes with the Device's own closet. On the
+ * owner's own switch (rack existing, network by others) a blank port is the owner's IT's to give, so none wait there.
+ */
+export function portlessIn(host: LandHost, closet: Closet): { runId: string; port: string; on: LandTarget }[] {
+  const devices = new Map(host.devices.map((device) => [device.id, device]));
+  const switches = new Map(equipmentOf(host).filter((item) => item.kind === "switch").map((item) => [item.id, item]));
+  const name = (run: CableRun): string => (run.a.kind === "device" ? devices.get(run.a.deviceId)?.name ?? "" : "");
+  const waiting = runsOf(host)
+    .filter((run) => {
+      if (run.cord || run.a.kind !== "device" || run.b.kind !== "port" || run.b.port !== "" || !isDataRun(host, run)) return false;
+      const device = devices.get(run.a.deviceId);
+      const on = switches.get(run.b.equipmentId);
+      if (!device || !isWork(device) || !on) return false;
+      return on.closetId ? on.closetId === closet.id : homeClosetOf(host, device)?.closet.id === closet.id;
+    })
+    // The owner's own switch takes no port from Plot: its IT gives each one (fixes 29). The rule is the switch's own,
+    // as Issue reads it (owners-switch.ts): a switch he set `--by others` waits for none, and one set `--by edc` in
+    // the owner's closet takes Plot's ports (job 05 bug B1).
+    .filter((run) => !isOwnersSwitch(host as Parameters<typeof isOwnersSwitch>[0], switches.get((run.b as { equipmentId: string }).equipmentId)))
+    .sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }));
+  const out: { runId: string; port: string; on: LandTarget }[] = [];
+  const bySwitch = new Map<string, CableRun[]>();
+  for (const run of waiting) bySwitch.set((run.b as { equipmentId: string }).equipmentId, [...(bySwitch.get((run.b as { equipmentId: string }).equipmentId) ?? []), run]);
+  for (const [equipmentId, runs] of bySwitch) {
+    const ports = freePorts(host, switches.get(equipmentId)!, runs.length);
+    ports.forEach((port, index) => out.push({ runId: runs[index]!.id, port, on: { equipmentId } }));
+  }
+  return out;
+}
+
 export type LandAllPlan = { readonly closet: Closet; readonly switchName: string; readonly isNew: boolean; readonly count: number; readonly action: LinkAction; readonly note?: string };
 
 /** What "Land all" does in one closet, or null when nothing waits there. */
-export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null {
+export function landAllPlan(host: LandHost, closet: Closet, held: ReadonlyMap<string, ReadonlySet<string>> = new Map()): LandAllPlan | null {
+  const chosen = portlessIn(host, closet);
+  const plan = landAllPlanOpen(host, closet, held);
+  if (chosen.length === 0) return plan;
+  const switchNames = [...new Set(chosen.map((land) => equipmentOf(host).find((item) => "equipmentId" in land.on && item.id === land.on.equipmentId)?.name ?? "the switch"))];
+  if (!plan) return { closet, switchName: switchNames.join(" and "), isNew: false, count: chosen.length, action: { type: "landRuns", on: chosen[0]!.on, lands: chosen } };
+  const action = plan.action as Extract<LinkAction, { type: "landRuns" }>;
+  if (action.type !== "landRuns") return plan;
+  return { ...plan, switchName: [...new Set([plan.switchName, ...switchNames])].join(" and "), count: plan.count + chosen.length, action: { ...action, lands: [...action.lands, ...chosen] } };
+}
+
+/** Land all for the cables with no switch yet, the strays and the amplifiers: everything but a chosen switch's portless cables. */
+function landAllPlanOpen(host: LandHost, closet: Closet, held: ReadonlyMap<string, ReadonlySet<string>>): LandAllPlan | null {
   const devices = new Map(host.devices.map((device) => [device.id, device]));
   const headOf = (run: CableRun): Device | null => (run.a.kind === "device" && devices.has(run.a.deviceId) ? pagingHeadFor(host, devices.get(run.a.deviceId)!) : null);
-  const waiting = [...unlandedIn(host, closet), ...strayIn(host, closet), ...ampsOffHead(host, closet, headOf), ...pastLastPort(host, closet)];
+  const waiting = [...unlandedIn(host, closet), ...strayIn(host, closet), ...ampsOffHead(host, closet, headOf), ...ampsOnSkippedHead(host, closet), ...pastLastPort(host, closet)];
   const panels = isPoleCloset(closet) ? [] : unlandedPanels(host, closet);
   if (waiting.length === 0 && panels.length === 0) return null;
   const amps = waiting.filter((run) => headOf(run));
   const runs = waiting.filter((run) => !amps.includes(run));
   const head = amps.length > 0 ? headOf(amps[0]!) : null;
-  const ampLands = head ? pagingPorts(host, head, amps.length).map((port, index) => ({ runId: amps[index]!.id, port, on: { deviceId: head.id, closetId: null } as LandTarget })) : [];
+  const ampLands = head ? pagingPorts(host, head, amps.length, held.get(head.id)).map((port, index) => ({ runId: amps[index]!.id, port, on: { deviceId: head.id, closetId: null } as LandTarget })) : [];
   if (runs.length === 0 && panels.length === 0) {
     if (!head || ampLands.length === 0) return null;
     return { closet, switchName: `${head.name} ${headSwitchOf(host.typicals ? typicalOfDevice({ typicals: host.typicals, stencil: host.stencil }, head) : null).model}`, isNew: false, count: ampLands.length, action: { type: "landRuns", on: ampLands[0]!.on, lands: ampLands } };
@@ -263,10 +351,14 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
       : { newSwitch: { name: newSwitchName(closet, closetsOf(host)), closetId: closet.id, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } };
   // The closet's switches in rack order: a full first switch hands on to SW-2 on the wall, then to a new one (Kent, shared.md S24-3).
   const need = copper.length + panels.length;
-  const slots = freePorts(host, equipment, need).map((port) => ({ port, on }));
+  // The owner's own switch, chosen so on the closet card: its IT gives each port, so Land all lands the cable on the
+  // switch and numbers no port (blind test 2, job 03 bug 2: ports 1 to 7 on a switch nobody had seen). The riser
+  // already says "port by owner IT" for a copper uplink to it (Isaiah, 2026-10-02).
+  const owners = ownersSwitch(host, closet);
+  const slots = owners ? Array.from({ length: need }, () => ({ port: "", on })) : freePorts(host, equipment, need).map((port) => ({ port, on }));
   if (slots.length < need) for (const next of moreSwitches(host, closet, sw, need - slots.length, "newSwitch" in on ? on.newSwitch.name : undefined)) slots.push(...next.ports.map((port) => ({ port, on: next.on })));
   const copperSlots = slots.slice(0, copper.length);
-  const ports: { runId: string; port: string; on?: LandTarget }[] = [...copperSlots.map((slot, index) => ({ runId: copper[index]!.id, port: slot.port, ...(slot.on !== on ? { on: slot.on } : {}) })), ...freeSfpPorts(host, equipment, fiber.length).map((port, index) => ({ runId: fiber[index]!.id, port })), ...coaxLands];
+  const ports: { runId: string; port: string; on?: LandTarget }[] = [...copperSlots.map((slot, index) => ({ runId: copper[index]!.id, port: slot.port, ...(slot.on !== on ? { on: slot.on } : {}) })), ...(owners ? fiber.map(() => "") : freeSfpPorts(host, equipment, fiber.length)).map((port, index) => ({ runId: fiber[index]!.id, port })), ...coaxLands];
   // Panels' ports are on one switch: the one the first panel's port is on.
   const rest = slots.slice(copper.length);
   const panelOn = rest[0]?.on ?? on;
@@ -413,7 +505,19 @@ export function addedSwitches(host: LandHost, closet: Closet): { name: string; p
 }
 
 export function landAllPlans(host: LandHost): LandAllPlan[] {
-  return closetsOf(host).flatMap((closet) => landAllPlan(host, closet) ?? []);
+  // Two closets' amplifiers on one head end take its ports in turn: each closet's plan took Port 7 (Hawthorne, blind
+  // test set 3 job 04 bug 3: "Port taken: AMP-1-01 and AMP-1-01 both land on PA-1-01 port 7").
+  const held = new Map<string, Set<string>>();
+  return closetsOf(host).flatMap((closet) => {
+    const plan = landAllPlan(host, closet, held);
+    if (plan?.action.type === "landRuns") {
+      for (const land of plan.action.lands) {
+        const on = (land as { on?: LandTarget }).on ?? plan.action.on;
+        if ("deviceId" in on && on.closetId === null && land.port) held.set(on.deviceId, new Set([...(held.get(on.deviceId) ?? []), land.port]));
+      }
+    }
+    return plan ?? [];
+  });
 }
 
 /** A Verkada BP32 or a BK22 on PoE: its one CAT6 lands on the closet switch. */
@@ -457,7 +561,7 @@ export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
     const sw = closetSwitch(host, closet);
     if (!sw || isPoleCloset(closet)) continue;
     const equipment = sw.kind === "equipment" ? sw.equipment : null;
-    const ports = freePorts(host, equipment, runs.length);
+    const ports = closetPorts(host, closet, equipment, runs.length);
     const target = equipment ?? { id: `eq:${sw.kind === "device" ? sw.device.id : closet.id}:switch`, kind: "switch" as const, name: sw.name, closetId: closet.id, ...(sw.kind === "device" ? { deviceId: sw.device.id } : {}) };
     // A full first switch hands on to the closet's next switch already on the wall (SW-2); no new switch by itself.
     const slots = ports.map((port) => ({ equipmentId: target.id, port }));
@@ -549,7 +653,7 @@ function landOnCloset<H extends LandHost>(host: H, closet: Closet, runs: readonl
   // A pole's NetWay takes them after this step, port by port (pole-switch.ts landPoles).
   if (!sw || isPoleCloset(closet)) return host;
   const known = sw.kind === "equipment" ? sw.equipment : null;
-  const ports = freePorts(host, known, runs.length);
+  const ports = closetPorts(host, closet, known, runs.length);
   if (ports.length === 0) return host;
   const target = known ?? { id: `eq:${sw.kind === "device" ? sw.device.id : closet.id}:switch`, kind: "switch" as const, name: sw.name, closetId: closet.id, ...(sw.kind === "device" ? { deviceId: sw.device.id } : {}) };
   const equipment = known ? equipmentOf(host) : [...equipmentOf(host), target];
@@ -625,4 +729,27 @@ export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H)
   let host: H = { ...after, cableRuns: runsOf(after).map((run) => (leaving.has(run.id) ? { ...run, b: { kind: "open" as const } } : run)) };
   for (const { closet, runs } of byCloset.values()) host = landOnCloset(host, closet, runs);
   return host;
+}
+
+/**
+ * Devices whose cable is "--" (none) that still hold a switch port from an earlier Land all: a sign landed on CAT 6,
+ * then moved to a Wi-Fi Typical (X15), kept SW-IDF 1 port 1 on the Patching Schedule with Cable "--" (blind test set 4,
+ * job 04 round 3 bug 2). A Device with no cable home takes no port, so Land all frees it. A panel keeps its port (it
+ * takes one with no cable code: unlandedPanels), and so does an existing Device, which is the owner's to patch.
+ * With `closet`, only those whose port is in that closet or who home there.
+ */
+export function portsWithoutCable(host: LandHost, closet?: Closet): { device: Device; where: string }[] {
+  const devices = new Map(host.devices.map((device) => [device.id, device]));
+  const equipment = new Map(equipmentOf(host).map((item) => [item.id, item]));
+  const out: { device: Device; where: string }[] = [];
+  for (const run of runsOf(host)) {
+    if (run.cord || run.a.kind !== "device" || run.slot !== PATCH_SLOT || run.cableTypeId !== null || run.b.kind !== "port") continue;
+    const device = devices.get(run.a.deviceId);
+    if (!device || device.cable?.kind !== "none" || !isWork(device) || ["acp", "switch"].includes(figureOf(host, device))) continue;
+    const on = equipment.get(run.b.equipmentId);
+    if (!on || (on.kind !== "switch" && on.kind !== "patchPanel")) continue;
+    if (closet && on.closetId !== closet.id && homeClosetOf(host, device)?.closet.id !== closet.id) continue;
+    out.push({ device, where: run.b.port ? `${on.name} port ${run.b.port}` : on.name });
+  }
+  return out.sort((a, b) => a.device.name.localeCompare(b.device.name, undefined, { numeric: true }));
 }

@@ -577,6 +577,9 @@ export function buildDiagramModel(host: DiagramHost): DiagramModel {
     // A cable that lands on its own system's head end is that system's wiring, not a tie.
     if (own === here) return;
     if (!own && rule.end === "intercom") return;
+    // A head end's LENS input runs only when the job has LENS (paging-zones.ts lensLine): a paging-only job drew a
+    // "LENS Lockdown System" it does not have (blind test 3, Simon & Schuster bug 1).
+    if (!own && rule.end === "lens" && !facts.some((one) => one.system === "lens")) return;
     const there = own?.key ?? outsideEnd(rule.end, /by others/i.test(said)).key;
     const [from, to] = rule.flow === "in" ? [there, here.key] : [here.key, there];
     const pair = [from, to].sort().join(">");

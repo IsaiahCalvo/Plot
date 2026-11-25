@@ -3,7 +3,7 @@ import { closetSpotOnCut } from "./closet-spot-cuts.ts";
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import { closetSpotOn, closetTagPoint, type Closet as LinkCloset } from "./links/types.ts";
 import { devicesNamedLoosely } from "./device-index.ts";
-import { deviceField, findBlock, findCategory, findSeries, NO_HOME_CLOSET, onOwnGateway, type Device, type Stencil } from "./device.ts";
+import { deviceField, findBlock, findCategory, findSeries, NO_HOME_CLOSET, onOwnGateway, poeMasterStation, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
 import { isOffJob } from "./device-status.ts";
@@ -193,10 +193,16 @@ function siteShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen: R
   if (tagged.length === 0) return null;
   const byPanel = panelCloset(host, plan, device, seen);
   if (byPanel) return { closet: byPanel, reason: "nearest" };
+  // A Device a plan area puts in a Building runs to that Building's own closet first, never over the backbone to a
+  // nearer one in the next building (blind test 4 job 03: three Plastics Building cameras went to Building 8's and
+  // the Main Building's closets; EDC's scope reads "Each camera is hardwired to a switch within the same building").
+  const own = (device as Partial<Pick<Device, "building">>).building?.trim() ?? "";
+  const mine = own ? tagged.filter((item) => sameBuilding(item.closet.building, own)) : [];
+  const pool = mine.length ? mine : tagged;
   const cx = placed.xIn + placed.widthIn / 2;
   const cy = placed.yIn + placed.heightIn / 2;
   const far = (item: Shown) => Math.hypot(item.at.xIn - cx, item.at.yIn - cy);
-  return { closet: [...tagged].sort((a, b) => far(a) - far(b))[0]!.closet, reason: "nearest" };
+  return { closet: [...pool].sort((a, b) => far(a) - far(b))[0]!.closet, reason: "nearest" };
 }
 
 const squash = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, "");
@@ -209,7 +215,7 @@ function wordsName(raw: Pick<LinkCloset, "name" | "room">, label: string | undef
 }
 
 /** Where a room closet shows on this Sheet: its tag, else the end of a home run that names it (Viewport inches). */
-function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet): { xIn: number; yIn: number; tag?: true } | null {
+export function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet): { xIn: number; yIn: number; tag?: true } | null {
   if (!raw || (raw.kind && raw.kind !== "room")) return null;
   const spot = closetSpotOn(raw, sheet.id);
   if (spot) {
@@ -325,7 +331,12 @@ export function deviceSystem(host: Pick<HomeHost, "stencil" | "typicals">, devic
   const fromKind = typical && !dcSignal ? KIND_SYSTEM[typical.kind] : undefined;
   if (fromKind) return fromKind;
   const block = findBlock(host.stencil, device.blockId);
+  // A camera pole holds cameras but no cable runs to it, as a hand-hole (bom-poles.ts).
+  if (block?.figure === "cameraPole") return null;
   const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
+  // An intercom master station on PoE (IX-MV7-W) runs its CAT 6A home to the closet like the door station it answers:
+  // EDC's OWNCS riser draws both (blind test 2 job 09 bug B1). Verkada's Wi-Fi iPad stays off the riser.
+  if (category?.id === "desk-stations" && poeMasterStation(deviceField(device, "model"))) return "intercom";
   // A Block he made with no Category ("GW" on M4) reads by its Typical's title and subtitle too: "Wireless Lock Gateway" is
   // access, so the riser lists the gateway (bughunt 8). The Category still wins when it names a system.
   const read = systemFromWords(`${category?.id ?? ""} ${category?.name ?? ""} ${block?.name ?? ""}`) ?? (typical ? systemFromWords(`${typical.title} ${typical.subtitle ?? ""}`) : null);

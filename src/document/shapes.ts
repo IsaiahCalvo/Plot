@@ -2,6 +2,7 @@ import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cloudOutline } from "./cloud.ts";
 import { cleanLetters } from "./letter-line.ts";
+import { cleanByLayer, type ByLayer } from "./layer-style.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT } from "./text-size.ts";
 import { fitTextGeom, shapeTextHeightIn, textHugsWords, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, isUnknownDimension, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
@@ -52,6 +53,8 @@ export type StrokeStyle = {
   readonly letters?: string;
   /** "multiply": a Highlighter's ink, laid over the plan so its lines and words stay dark under it. Absent is plain paint. */
   readonly blend?: "multiply";
+  /** The parts that follow the Shape's Layer (layer-style.ts); their values stay baked in here. Absent: none do. */
+  readonly byLayer?: ByLayer;
 };
 
 /** The Highlighter's ink (Okular, Xournal++ and PDF.js all have one): wide, yellow, see-through, multiplied over the plan. */
@@ -365,7 +368,8 @@ export function defaultStroke(partial?: Partial<StrokeStyle>): StrokeStyle {
     throw new Error("Opacity runs from 0 to 100 percent.");
   }
   const letters = cleanLetters(partial?.letters);
-  return { weightIn, dash, color, ...(opacity !== undefined && opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}), ...(letters ? { letters } : {}), ...(partial?.blend === "multiply" ? { blend: "multiply" as const } : {}) };
+  const byLayer = cleanByLayer(partial?.byLayer);
+  return { weightIn, dash, color, ...(opacity !== undefined && opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}), ...(letters ? { letters } : {}), ...(partial?.blend === "multiply" ? { blend: "multiply" as const } : {}), ...(byLayer ? { byLayer } : {}) };
 }
 
 export function defaultHeads(partial?: Partial<Arrowheads>): Arrowheads {
@@ -1583,6 +1587,7 @@ function parseStroke(value: unknown): StrokeStyle {
     ...(typeof value.opacity === "number" && Number.isFinite(value.opacity) && value.opacity >= 0 && value.opacity < 1 ? { opacity: value.opacity } : {}),
     ...(typeof value.letters === "string" ? { letters: value.letters } : {}),
     ...(value.blend === "multiply" ? { blend: "multiply" as const } : {}),
+    byLayer: cleanByLayer(value.byLayer),
   });
 }
 

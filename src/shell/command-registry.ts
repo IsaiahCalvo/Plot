@@ -27,6 +27,8 @@ export type Command = {
   key?: string | null;
   /** AutoCAD's typed name, an exact match like the key: RO, CO, PL, DIM. */
   alias?: string | null;
+  /** More AutoCAD names that run it the same way: RECTANG for Rectangle. */
+  aliases?: readonly string[];
   /** Extra words that should find it: "rec" finds Rectangle anyway; "pdf" finds Issue. */
   words?: string;
   run: () => void;
@@ -63,6 +65,7 @@ function toolCommands(): Command[] {
     icon: TOOL_FACTS[tool].icon,
     key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
     alias: TOOL_FACTS[tool].alias ?? null,
+    ...(tool === "rectangle" ? { aliases: ["RECTANG"] } : {}),
     words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : tool === "highlighter" ? "highlight marker yellow mark done checked" : tool === "patharray" ? "measure divide along path blocks devices speakers strobes corridor spacing" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
@@ -225,7 +228,7 @@ export function allCommands(): Command[] {
     panel("closets", "Closets and riser", "network", keyText("pane-6"), "backbone fiber rack land all send to closet mdf idf building campus"),
     panel("links", "Links", "route", keyText("pane-7")),
     panel("notes", "Keynotes", "notes", keyText("pane-8"), "notes markers"),
-    panel("markups", "Markups", "list", keyText("pane-9")),
+    panel("markups", "Annotations", "annotations", keyText("pane-9")),
     panel("history", "History", "history"),
     // Keeps the old "zoom:Fit sheet" id; "sheet" still finds it.
     { ...zoom("Fit page", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")), id: "zoom:Fit sheet", words: "zoom view sheet" },
@@ -261,6 +264,11 @@ export function allCommands(): Command[] {
  * names that start with what he typed, then words inside names, then anything
  * that contains it. Disabled actions sink to the bottom but stay findable.
  */
+/** True when `q` (lower case) is one of the command's AutoCAD names. */
+function namedAs(command: Command, q: string): boolean {
+  return (command.alias ?? "").toLowerCase() === q || (command.aliases ?? []).some((name) => name.toLowerCase() === q);
+}
+
 export function searchCommands(query: string, limit = 5): Command[] {
   const q = query.trim().toLowerCase();
   if (!q) {
@@ -273,7 +281,7 @@ export function searchCommands(query: string, limit = 5): Command[] {
       const key = (command.key ?? "").toLowerCase();
       const words = `${label} ${command.words ?? ""}`.split(/\s+/);
       let score = 0;
-      if (key === q || (command.alias ?? "").toLowerCase() === q) score = 100;
+      if (key === q || namedAs(command, q)) score = 100;
       else if (label.startsWith(q)) score = 80 - label.length / 100;
       else if (words.some((word) => word.startsWith(q))) score = 60 - label.length / 100;
       // Two words ("move plan", "cable sched"): each one starts a word of the name or its extra words.
@@ -298,7 +306,7 @@ export function searchCommands(query: string, limit = 5): Command[] {
 export function exactShortName(query: string): Command | undefined {
   const q = query.trim().toLowerCase();
   if (!q) return undefined;
-  const hits = allCommands().filter((command) => (command.key ?? "").toLowerCase() === q || (command.alias ?? "").toLowerCase() === q);
+  const hits = allCommands().filter((command) => (command.key ?? "").toLowerCase() === q || namedAs(command, q));
   return hits.find((command) => !command.enabled || command.enabled()) ?? hits[0];
 }
 

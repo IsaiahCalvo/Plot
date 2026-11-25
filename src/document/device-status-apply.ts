@@ -29,6 +29,10 @@ export function withDeviceStatus(devices: readonly Device[], ids: readonly strin
     } else if (status === "existing") {
       const removed = device.status === "existing" ? device.removedTag : dropsTag?.(device) ? device.name : undefined;
       out = { ...rest, status, ...(removed ? { removedTag: removed } : {}) };
+    } else if (status === "replace") {
+      // Where the old unit hangs, when the new one goes elsewhere: typed now, else kept from before.
+      const words = relocatedFrom === undefined ? (device.status === "replace" ? device.relocatedFrom : undefined) : relocatedFrom.trim() || undefined;
+      out = { ...rest, status, ...(words ? { relocatedFrom: words } : {}) };
     } else if (status !== "new") {
       out = { ...rest, status };
     }

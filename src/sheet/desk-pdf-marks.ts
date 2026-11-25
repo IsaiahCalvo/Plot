@@ -1,5 +1,6 @@
 import type { Sheet, Underlay } from "../document/model.ts";
 import { isLayerHidden, LAYER_CUSTOMER_MARKS } from "../document/layers.ts";
+import { deskFade, fadeCss } from "../document/layer-fade.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { underlayHostClip } from "./underlay-host-clip.ts";
@@ -114,5 +115,5 @@ export function pdfMarksLayerHtml(sheet: Sheet, layerStates: Sheet["layerStates"
   const box = [place.xIn, place.yIn, place.widthIn, place.heightIn].map((v) => `${Math.round(v * PX_PER_IN * 100) / 100}px`);
   const clip = underlayHostClip(underlay);
   const src = typeof got === "string" ? ` src="${got}"` : " hidden";
-  return `<div class="pdf-marks-host" data-pdf-marks-host${clip === "none" ? "" : ` style="clip-path:${clip}"`}><img class="pdf-marks" data-pdf-marks="${key}" alt="" draggable="false"${src} style="left:${box[0]};top:${box[1]};width:${box[2]};height:${box[3]}"></div>`;
+  return `<div class="pdf-marks-host" data-pdf-marks-host${clip === "none" ? "" : ` style="clip-path:${clip}"`}><img class="pdf-marks" data-pdf-marks="${key}" alt="" draggable="false"${src} style="left:${box[0]};top:${box[1]};width:${box[2]};height:${box[3]}${fadeCss(deskFade(LAYER_CUSTOMER_MARKS))}"></div>`;
 }

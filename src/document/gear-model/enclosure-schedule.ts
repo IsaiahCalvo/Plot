@@ -58,12 +58,18 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layou
     if (g.closet.enclosure) {
       const boxes = g.wall.filter((x) => (g.closet.enclosure === "pole" ? x.kind === "networkSwitch" : x.kind === "outdoorEnclosure"));
       const cams = g.wall.filter((x) => x.kind === "surge").length;
+      // A pole camera whose detail draws its surge protector at the pole has none here (enclosure-gear.ts): count its
+      // drop, and say where its surge protector is (Carteret Chrome Park printed "0 cameras").
+      const drops = new Set(g.wall.filter((x) => x.kind === "networkSwitch").flatMap((x) => x.lands.map((land) => land.tag))).size;
+      const surgeNote = drops <= cams ? `${cams} camera${cams === 1 ? "" : "s"}, a surge protector each`
+        : cams === 0 ? `${drops} camera${drops === 1 ? "" : "s"}, each with its surge protector at its pole`
+        : `${drops} cameras, a surge protector here for ${cams}, the rest at their poles`;
       for (const box of boxes) {
         rows.push({
           floor: floorLabel(g.closet.floor), location: g.closet.name, name: box.tag,
           description: g.closet.enclosure === "pole" ? "Pole Enclosure (Network), Outdoor PoE Switch" : "Outdoor Enclosure (Network), NEMA 4X",
           partNumber: box.partNumber || "Typed: choose", panelType: "", drawing: layoutOf(g.closet.key),
-          notes: [`${cams} camera${cams === 1 ? "" : "s"}, a surge protector each`, "120 VAC by the electrician"].join(". "),
+          notes: [surgeNote, "120 VAC by the electrician"].join(". "),
         });
       }
       continue;

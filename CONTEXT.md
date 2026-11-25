@@ -17,6 +17,9 @@ _Avoid_: Template (for the paper and title block).
 **Template**: what the screen calls the Stencil, the job's Categories and Blocks in the left panel.
 _Avoid_: Stencil.
 
+**Job template**: a whole job saved to start new ones from (Rayon's Templates tab). It keeps the Pages, title block, Template, Layers, Typicals and settings, and leaves out Devices, Pathways, floor plans and the site's details. Saved from the file menu, picked in New Project; kept as PLTs in the "Plot Job Templates" folder in the jobs root (code: `src/document/job-template.ts`).
+_Avoid_: Template (alone), Project template.
+
 **Block**: on screen, anything dropped on a Page, the AutoCAD way: what the code calls a Device, and the library entry it is dropped from. A Block with a Category gets a Tag; furniture with no Category does not.
 _Avoid_: Device (on screen).
 
@@ -165,3 +168,8 @@ _Avoid_: passwords, licenses, BACnet, servers, Github as a column name (that is 
 _Avoid_: export (that is not a second format), mixed page sizes, letter paper.
 
 _Avoid_: drawing (too vague), pin (that is Walkthru's Node), takeoff (that is measuring), element (say Block), type (say Category), folder (say Category), figure for a line or circle (that is an Annotation), legend (say Key).
+
+**Nightly**: Plot with the features built for Eastern DataComm that are still being tried, such as the Labor estimate. Off for everyone until turned on: `?nightly=1` in the desk, `PLOT_NIGHTLY=1` or `--nightly` on the command line. Off, no Nightly feature or word shows. See `docs/suite/plot-nightly.md`.
+
+**Labor**: a Nightly table of the hours and dollars a job takes, counted at EDC's own calculator rates (Access Control, Intercom, Verkada, i-PRO, Nyquist, LENS). The job picks its calculators and may change a rate for itself; the company table (`plot-labor-rates.json` in the jobs root) holds the rates later jobs start from. Labor never prints on a Sheet.
+_Avoid_: estimate (alone), quote.

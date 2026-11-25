@@ -1,9 +1,13 @@
+import { endOfSale, endOfSaleText } from "../document/end-of-sale.ts";
 import { FIGURE_IDS } from "../document/device.ts";
+import { HANDHOLE_ADD } from "../document/site-work.ts";
+import { CAMERA_POLE_ADD } from "../document/set-schedules/bom-poles.ts";
 import { typicalCode } from "../document/typicals.ts";
 import { jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf } from "../document/typical-numbers.ts";
 import { FIGURE_WORDS } from "../sheet/block-search.ts";
 import { arg, ArgsError, flag, need } from "./args.ts";
-import { libraryCopySteps } from "./library.ts";
+import { libraryCopySteps, shownLibrary } from "./library.ts";
+import type { Typical } from "../document/typicals.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { blockList } from "./describe.ts";
 import { findBlockRef, findDeviceRef } from "./refs.ts";
@@ -15,6 +19,29 @@ import { read, write, type Command } from "./command-types.ts";
  * dropped Block, so a new system's device needs a Block before it can go on
  * a floor plan or the Schedule.
  */
+
+/** Library Typicals whose title or key words hold every one of the words: a model number finds its Typical. */
+export function libraryMatches(typicals: readonly Typical[], words: readonly string[]): { code: string; title: string; model: string; figure: string; category: string; prefix: string }[] {
+  if (words.length === 0) return [];
+  return typicals.flatMap((t) => {
+    const text = [t.title, t.subtitle ?? "", ...t.parts.map((row) => `${row.maker} ${row.partNumber} ${row.description}`)].join(" ").toLowerCase();
+    if (!words.every((w) => text.includes(w))) return [];
+    const camera = t.kind === "camera";
+    const first = t.parts.find((row) => row.partNumber.trim());
+    const model = camera && first ? `${first.maker} ${first.partNumber}`.trim() : "";
+    return [{ code: typicalCode(t), title: t.subtitle || t.title, model, figure: camera ? "camera" : "equipment", category: camera ? "Cameras" : "Other", prefix: camera ? "C" : "EQ" }];
+  }).slice(0, 5);
+}
+
+/**
+ * The Typical `block find`'s hint makes the Block on: a wall detail first, then any that is not a pole or a cellular
+ * one, else the first. A camera Block defaults to its wall detail, as the CB62-TE's Block takes Q7 and EDC hung the
+ * CB63-TE on the building wall (blind test 4 job 03, Kuhl design page and Scope of Work); the hint named the pole
+ * detail Q3 only because it came first (round 2 bug E).
+ */
+export function hintTypical<T extends { readonly title: string }>(library: readonly T[]): T {
+  return library.find((one) => /\bwall\b/i.test(one.title)) ?? library.find((one) => !/\bpole\b|\bcellular\b/i.test(one.title)) ?? library[0]!;
+}
 
 export function typicalByCode(doc: PlotDocument, want: string) {
   if (LIBRARY_CODE.test(want)) {
@@ -47,7 +74,24 @@ export const BLOCK_COMMANDS: Command[] = [
             .map((b) => b.id),
         );
         const found = blockList(doc).filter((b) => hits.has(b.id));
-        return { found, ...(found.length ? {} : { hint: 'No Block matches. Add one with plot block add <job> --name PA --figure equipment --category Paging' }) };
+        // A camera pole draws and buys from its figure, but a new job ships no pole Block: name the one command (bom-poles.ts).
+        const poleWords = words.some((w) => /^(?:camera-?)?poles?$/.test(w)) && words.every((w) => FIGURE_WORDS.cameraPole.includes(w.replace(/s$/, "")));
+        const poleHint = poleWords && !doc.stencil.blocks.some((b) => b.figure === "cameraPole") ? `No camera pole Block yet. Make it with ${CAMERA_POLE_ADD}, then place one beside each pole camera with device add --block "Camera pole", a little off the camera's spot so the two do not stack. It draws the pole symbol, takes a Legend row, and buys a 25 ft pole and its anchor base in the Bill of Materials.` : undefined;
+        // A Block for a camera its maker no longer sells says so here too, before it is placed (end-of-sale.ts).
+        const olderModels = [...new Set(found.map((b) => endOfSale(b.block)).filter((row) => row !== null))].map(endOfSaleText);
+        if (found.length) return { found, ...(olderModels.length ? { olderModels } : {}), ...(poleHint ? { hint: poleHint } : {}) };
+        if (poleHint) return { found, hint: poleHint };
+        // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
+        // and the one command that makes its Block, so the model is not swapped for the nearest one.
+        const library = libraryMatches(shownLibrary(ctx.root).typicals, words);
+        if (library.length) {
+          const pick = hintTypical(library);
+          const name = pick.model || words.join(" ");
+          return { found, library, hint: `No Block matches, but the EDC library has ${library.map((one) => one.code).join(", ")}. Make its Block with plot block add <job> --name "${name}" --figure ${pick.figure} --category ${pick.category} --prefix ${pick.prefix} --typical ${pick.code}, then place it with device add --block "${name}".` };
+        }
+        // The GC's hand-hole is no Block a new job ships (a test pins the default list), but Plot draws it: name the one command.
+        if (words.every((w) => FIGURE_WORDS.handhole.includes(w))) return { found, hint: `No Block matches. Make the GC's hand-hole Block with ${HANDHOLE_ADD}, then place one at each pole with device add --block "Hand-hole (by GC)".` };
+        return { found, hint: 'No Block matches. Add one with plot block add <job> --name PA --figure equipment --category Paging' };
       }),
   },
   {

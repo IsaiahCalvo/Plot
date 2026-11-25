@@ -10,6 +10,8 @@ import { closetGear, type ClosetGear, type GearItem } from "./gear.ts";
 import { wallPrims, sizeText } from "./draw-wall.ts";
 import { rackPrims } from "./draw-rack.ts";
 import { enclosureGear } from "./enclosure-gear.ts";
+import { printedGear } from "./shelf-ups.ts";
+import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { enclosurePrims } from "./draw-enclosure.ts";
 import { amps, closetUps, currentRows, injectorPowerRows, injectorsOnUps, keyLine, keyList, table, tagRanges, terminationRows, type Block } from "./draw-tables.ts";
 
@@ -280,7 +282,9 @@ function rackColumn(gear: ClosetGear, keys: Map<string, number>): Drawn | null {
   const rows: [string, string][] = [...powered.map((g): [string, string] => [`${g.tag || g.label}, ${g.partNumber || g.label}`, g.amps !== undefined ? amps(g.amps) : g.power!]), ...injectors.map((i) => i.row)];
   return both(drawn.prims, [
     keyBlock([gear.rack.frame, ...gear.rack.items], keys),
-    (y, w) => (rows.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], rows, [closetUps(gear) ? "Total on the UPS" : "Total", amps(total)], 0, y, w) : null),
+    // No total when no row carries a current: an owner's switch "Per maker" summed to "Total 0.00 A" (Linde Keasbey G01,
+    // blind test set 5 job 03 round 2, gap 3), as the Current table's foot already reads.
+    (y, w) => (rows.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], rows, rackPowerTotal(rows, total, Boolean(closetUps(gear))), 0, y, w) : null),
     termBlock(gear.rack.items),
   ]);
 }
@@ -289,10 +293,10 @@ function rackColumn(gear: ClosetGear, keys: Map<string, number>): Drawn | null {
 function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
   const { rows, total } = currentRows(gear);
   return both(enclosurePrims(gear, (g) => keys.get(g.id)), [
-    keyBlock(gear.wall, keys),
+    keyBlock(inEnclosure(gear.wall), keys),
     // A NetWay publishes no current here: no total of nothing.
     (y, w) => (rows.length ? table("Current (120 VAC, by the electrician)", ["Equipment", "Max. Amps"], rows, rows.some((r) => / A$/.test(r[1])) ? ["Total of published currents", amps(total)] : null, 0, y, w) : null),
-    termBlock(gear.wall),
+    termBlock(inEnclosure(gear.wall)),
   ]);
 }
 
@@ -305,6 +309,12 @@ function currentTotal(rows: readonly [string, string][], total: number): [string
   return [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)];
 }
 
+/** The Rack Power table's foot: none when no row carries a current, else its total ("Total on the UPS" when a UPS carries the rack). */
+function rackPowerTotal(rows: readonly [string, string][], total: number, ups: boolean): [string, string] | null {
+  if (!rows.some((r) => / A$/.test(r[1]))) return null;
+  return [ups ? "Total on the UPS" : "Total", amps(total)];
+}
+
 /** True when an existing wall's page has something to list: gear to fit, a current, a key or a termination. */
 function existingLists(gear: ClosetGear): boolean {
   return gear.wall.length > 0 || (gear.rack?.items.length ?? 0) > 0 || currentRows(gear).rows.length > 0 || noChannelRows(gear).length > 0;
@@ -312,7 +322,9 @@ function existingLists(gear: ClosetGear): boolean {
 
 /** A box's "Equipment to fit" row: tag, part number and size. A part with no number yet printed an empty place between commas ("PA-1-01, , 8.4"x...", Hazlet G01 and Calvary G02, look pass 8). */
 export function fitName(g: GearItem): string {
-  return `${[g.tag, g.partNumber, sizeText(g)].filter(Boolean).join(", ")}${g.byOthers ? " (by others)" : ""}`;
+  // A plug-in supply with no published size (a relay's 12 VDC brick) prints no 0"x0"x0".
+  const size = g.size.h > 0 || g.size.w > 0 ? sizeText(g) : "";
+  return `${[g.tag, g.partNumber, size].filter(Boolean).join(", ")}${g.byOthers ? " (by others)" : ""}`;
 }
 
 /** What a box that is already on the wall says for its power (gear-model: the existing PA, an existing ACP). */
@@ -324,8 +336,10 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>, photo?: Wal
   // would go (look pass 2, Nov 9, item 6: eight sets printed a dashed blank with "This wall or rack was not
   // surveyed"). The page says what the installer does, then lists what must fit. The reminder to survey the
   // wall is the Issue box's (issue-checks.ts, `wallNotSurveyed`).
-  const wallItems = gear.wall.filter((g) => g.kind !== "rack");
-  const rackItems = gear.rack?.items ?? [];
+  // In the owner's rack the shelved boxes take rack space, not wall room.
+  const owners = ownersRackOnly(gear);
+  const wallItems = gear.wall.filter((g) => g.kind !== "rack" && !(owners && (g.units ?? 0) > 0));
+  const rackItems = owners ? gear.wall.filter((g) => (g.units ?? 0) > 0) : gear.rack?.items ?? [];
   // Gear by others still needs room in the existing rack, so it is listed, marked so, never as EDC's (bughunt 14).
   const space = (items: readonly GearItem[], others: boolean): [string, string][] => {
     const units = items.reduce((s, g) => s + (g.units ?? 0), 0);
@@ -345,16 +359,25 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>, photo?: Wal
   const total = current.total;
   // A wall he traced from its photo draws to scale, with EDC's boxes where they fit (KAL-499).
   const traced = photo ? existingWallPrims(photo, itemsToFit(gear.wall, gear.rack), (g) => keys.get(g.id)) : null;
-  const words = ["Existing conditions, field verify", traced ? "Traced from a site photo. Verify sizes and spacing on site." : fit.length ? "Fit the equipment listed below." : "Existing equipment to remain."];
+  const words = ["Existing conditions, field verify", traced ? "Traced from a site photo. Verify sizes and spacing on site." : fit.length ? (owners ? "Fit the equipment listed below in the owner's existing rack." : "Fit the equipment listed below.") : "Existing equipment to remain."];
   const box: Prim[] = [];
   words.forEach((s, k) => box.push({ t: "text", x: 0, y: pt(9) + k * pt(11), s, size: k === 0 ? TEXT.name : TEXT.body, bold: k === 0, tag: "existingWords" }));
   if (traced) box.push(...shift(traced.prims, 0, pt(18)));
   return both(box, [
     (y) => (fit.length ? table("Equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
     (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, currentTotal(rows, total), 0, y, w) : null),
-    keyBlock([...gear.wall, ...rackItems], keys),
-    termBlock([...gear.wall, ...rackItems], noChannelRows(gear)),
+    keyBlock([...new Set([...gear.wall, ...rackItems])], keys),
+    termBlock([...new Set([...gear.wall, ...rackItems])], noChannelRows(gear)),
   ], true);
+}
+
+/**
+ * A closet set to the owner's existing rack (`closet wall <job> MDF --rack existing`) whose every box rides in that rack:
+ * the Nyquist head end and amplifiers on their shelves (units set) and the UPS beside them. A box that hangs on a wall
+ * (a lock power supply, a panel) still needs the plywood.
+ */
+export function ownersRackOnly(gear: ClosetGear): boolean {
+  return gear.closet?.setting?.rack === "existing" && !gear.rack && gear.wall.length > 0 && gear.wall.every((g) => (g.units ?? 0) > 0 || g.kind === "ups");
 }
 
 let memo: { key: readonly unknown[]; set: WallFieldSet } | null = null;
@@ -472,11 +495,30 @@ function wallFieldPlanOf(host: WallFieldHost): { gear: ClosetGear[]; entries: Wa
     if (c.setting.wall === "existing") {
       // Nothing to fit, nothing to list: no page. A sheet with only "Fit the equipment listed below." is a blank
       // customer sheet (look pass 3, Specialty Steel G01, Englewood's Rink IDF).
-      if (!existingLists(g)) continue;
+      // A new rack EDC buys for a closet whose wall stays as it is still gets its elevation, with no plywood, trough
+      // or outlet drawn round it (Linde Keasbey, blind test set 5 job 03 gap 5: --wall existing dropped the rack page,
+      // and --wall new drew a board and a trough the job does not have). When the rack holds all there is, its
+      // elevation says it all: no column of "Rack space" beside it.
+      // Only a rack he picked (a size, a part number or who furnishes it): Plot's own pick for a wall nobody surveyed
+      // stays a line under "Equipment to fit".
+      const picked = (c.setting.rack !== undefined && !["auto", "existing", "none"].includes(c.setting.rack)) || Boolean(g.rack?.frame.hand?.length);
+      const newRack = Boolean(g.rack && !g.rack.frame.byOthers && picked);
+      const rackOnly = newRack && g.wall.every((item) => item.kind === "rack") && noChannelRows(g).length === 0;
+      if (!existingLists(g) || rackOnly) {
+        if (newRack) entries.push({ id: `${c.key}:rack`, kind: "rack", title: `Rack Elevation ${c.name}`, gear: g });
+        continue;
+      }
       // A wall traced from its photo is a drawing, not a column of tables: it takes its own page, as a new wall does.
       const photo = wallPhotoOf(host, c.key);
       if (photo && tracedWall(photo)) entries.push({ id: `${c.key}:traced`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g, photo });
       else entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g });
+      if (newRack) entries.push({ id: `${c.key}:rack`, kind: "rack", title: `Rack Elevation ${c.name}`, gear: g });
+      continue;
+    }
+    // All of the closet's gear sits in the owner's existing rack: no plywood, trough or wall to draw, only what to fit
+    // there (Simon & Schuster, blind test set 3 job 03 bug 2: G01 said "in the owner's existing rack" and drew a board).
+    if (ownersRackOnly(g)) {
+      entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Owner's Rack ${c.name}, Existing Conditions`, gear: g });
       continue;
     }
     if (g.wall.length > 0 || !g.rack) entries.push({ id: `${c.key}:wall`, kind: "wall", title: `Wall Layout ${c.name}`, gear: g });
@@ -496,8 +538,11 @@ function columnKeys(e: WallEntry): Map<string, number> {
   const g = e.gear;
   if (e.kind === "wall") return drawingKeys(g.wall);
   if (e.kind === "rack") return drawingKeys(g.rack ? [g.rack.frame, ...g.rack.items] : []);
-  return drawingKeys([...g.wall, ...(g.rack?.items ?? [])]);
+  return drawingKeys([...inEnclosure(g.wall), ...(g.rack?.items ?? [])]);
 }
+
+/** An enclosure's boxes drawn in it: a surge protector that hangs at its camera's pole is on that pole's detail (enclosure-gear.ts). */
+const inEnclosure = (items: readonly GearItem[]): GearItem[] => items.filter((g) => !g.atPole);
 
 const existingMemo = new WeakMap<ClosetGear, WallColumn>();
 
@@ -523,7 +568,9 @@ function buildSet(host: WallFieldHost): WallFieldSet {
   const columns = entries.map((e) => {
     const draw = (): Drawn => {
       const keys = columnKeys(e);
-      return e.kind === "enclosure" ? enclosureColumn(e.gear, keys) : e.kind === "existing" ? existingColumn(e.gear, keys, e.photo) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? { prims: [], beside: () => null };
+      // The shelf UPS prints the part the Bill of Materials buys (shelf-ups.ts).
+      const g = printedGear(host as unknown as SetScheduleHost, e.gear);
+      return e.kind === "enclosure" ? enclosureColumn(g, keys) : e.kind === "existing" ? existingColumn(g, keys, e.photo) : e.kind === "wall" ? wallColumn(g, keys) : rackColumn(g, keys) ?? { prims: [], beside: () => null };
     };
     return column(e.id, e.gear.closet, e.kind, e.title, draw);
   });

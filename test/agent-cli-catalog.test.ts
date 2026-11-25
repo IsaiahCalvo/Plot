@@ -89,6 +89,8 @@ const ALL = [
   "setDeviceStatus",
   // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.
   "setLayerPrint", "isolateLayers", "unisolateLayers",
+  // Rayon's layer opacity and layer styles, from the Layers panel's row menu: plot sheet layer --opacity, --weight, --dash.
+  "setLayerOpacity", "setLayerLine",
   // Saved Layer sets (AutoCAD's Layer States), from the Layers panel's Layer sets menu. plot act only.
   "saveLayerSet", "applyLayerSet", "renameLayerSet", "deleteLayerSet", "keepLayerWalk",
   // AutoCAD's LAYMRG from the Layers panel's row menu. plot act only.
@@ -165,6 +167,14 @@ const ALL = [
   "purgeUnused",
   // A walk's Wing, Location and source page, set on its Sheets and Devices (KAL-616): plot job import-kvjob.
   "setSuiteFields",
+  // An SVG drawing placed as grouped Annotations in one step (Rayon's Import SVG): plot shape svg.
+  "placeImportedShapes",
+  // Plot Nightly: the job's labor calculators and rates (KAL-612): plot labor calculators, plot labor set.
+  "setLabor",
+  // A room traced by its corners on a scanned plan, for the paging rooms hint (KAL-612): plot paging room.
+  "outlineZone",
+  // The intercom desk stations Plot buys for a site with none drawn (blind test set 4 job 01): plot schedule desk-stations.
+  "setDeskStations",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

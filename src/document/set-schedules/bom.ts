@@ -1,30 +1,33 @@
 import { chainNoun } from "./device-chain.ts";
+import { buysSecurityRelay } from "../security-relay-printed.ts";
 import { BELL_CONTROLLER_WORDS, isBellController } from "../systems/bell-controller.ts";
 import { deviceSite } from "../closet-homes.ts";
 import { rs485Links } from "../riser/riser-rs485.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import { coaxOnEcHeadEnd } from "../land-all.ts";
 import { floorText } from "../floor-label.ts";
-import { deviceField, hasExtender, type Device } from "../device.ts";
+import { deviceField, hasExtender, lockPowerValue, type Device } from "../device.ts";
 import { SURE_FI_KIT, wirelessLinkOf } from "../door-wireless-link.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injectors.ts";
-import { POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
+import { AMP_CLOSET_UPS, POE_PLUS_PLUS_SWITCH, ROUTER_BOX, type GearItem } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
-import { cableRunsOf, compositeParts, ownZoneLine } from "./cable.ts";
+import { cableRunsOf, compositeParts, ownZoneLine, preampCableRuns } from "./cable.ts";
 import { edcSoldAs, productNamedIn, systemProduct, type SystemProduct } from "../systems/products.ts";
 import { allIpPaging, headEndAmpUnused, isAmpProduct, jobZoneCount, pagingZones } from "../systems/paging-zones.ts";
 import { backboneCableFeet } from "./route-estimate.ts";
+import { fiberBuyFeet, isFiberType, newFiberBackbones } from "./fiber-backbone.ts";
+import { fiberEndParts } from "./fiber-parts.ts";
 import { cablePartText, isExistingCable, isUnboughtCable } from "../cable-types.ts";
 import { closetNameIn, closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
 import { exitReaderBuys } from "../exit-readers.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
-import { batteryBoxes } from "../panel-layout/build.ts";
-import { BATTERY_7AH, type Product } from "../panel-layout/catalog.ts";
+import { batteryBoxes, type PanelBuild } from "../panel-layout/build.ts";
+import { BATTERY_12AH, BATTERY_7AH, IPRO_BT1212, type Product } from "../panel-layout/catalog.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
 import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
 import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
@@ -34,21 +37,28 @@ import { PAGING_PRODUCTS } from "../systems/paging-products.ts";
 import { LENS3_BLOCK_PARTS } from "../systems/lens-products.ts";
 import { stationPorts, stationScheduleDevices } from "./paging.ts";
 import { inExistingRack, PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
+import { integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
+import { amplifierClosets, campusPreampClosets, inOwnersRack, nyquistOnOwnersNetwork, ownerGearSkips } from "../systems/paging-owner-gear.ts";
+import { newNyquistAmps, nyquistAddOn } from "../systems/paging-addon.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
+import { isGatewaySpec } from "../panel-layout/wireless.ts";
+import { GATEWAY_SUPPLY_BATTERY } from "../panel-layout/gateway-supply.ts";
 import { makerOfModel, surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
-import { poleBoxKeys, poleCount } from "./bom-poles.ts";
+import { poleBoxKeys, poleCount, poleLines } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
 import { keepsReader, keepsRow } from "../door-kept.ts";
+import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
 import { isLens3, lensDevices } from "../systems/lens-roles.ts";
-import { GEAR, type Equipment } from "../wall-fields/catalog.ts";
+import { GEAR, PAGING_BACKUP_IDS, type Equipment } from "../wall-fields/catalog.ts";
+import { isPagingCloset, isShelfUps, shelfUpsPart } from "../wall-fields/shelf-ups.ts";
 import type { BomItem } from "../bom-items.ts";
 import { blockOf, cableTypeOf, categoryNameOf, typicalOf, type SetColumn, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -107,8 +117,26 @@ function tbd(value: string, byOthers: boolean): string {
 }
 
 function counted(host: SetScheduleHost): Device[] {
-  // Existing and demolished Devices are not EDC's to buy or pull cable to (device-status.ts).
-  return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isWork(device));
+  // Existing and demolished Devices are not EDC's to buy or pull cable to (device-status.ts). Nor is the GC's hand-hole
+  // (site-work.ts): EDC's Hillsdale calculator buys none, the GC puts it in (blind test set 2 job 06).
+  return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isWork(device) && !isGcHandhole(host, device));
+}
+
+function isCameraPole(host: SetScheduleHost, device: Device): boolean {
+  return blockOf(host, device)?.figure === "cameraPole";
+}
+
+/** Camera poles and their bases (bom-poles.ts poleLines). */
+function poleGroup(devices: readonly Device[]): SetGroup {
+  const rows = poleLines(devices, isOwnerFurnished).map((line): SetRow => ({
+    deviceIds: line.devices.map((device) => device.id),
+    cells: [line.item, "Video", line.description, line.maker || (line.others ? "" : "TBD"), line.part || (line.others ? "" : "TBD"), String(line.qty), line.devices.map((device) => device.name).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(", ")],
+  }));
+  return { heading: "Camera Poles", rows };
+}
+
+function isGcHandhole(host: SetScheduleHost, device: Device): boolean {
+  return blockOf(host, device)?.figure === "handhole";
 }
 
 /**
@@ -159,6 +187,25 @@ function floorsText(devices: readonly Device[], host?: SetScheduleHost): string 
   // "Floor 1: 1, 1 not on a plan" read as two).
   const where = parts.join(", ");
   return unplaced === 0 ? where : `${where} (${unplaced === devices.length ? "" : `${unplaced} `}not on a plan)`;
+}
+
+/**
+ * "10 Blocks", and on a job of several sites each site's share: "10 Blocks (Martin J. Ryerson MS: 3, Peter Cooper ES: 2)".
+ * EDC's Ringwood design (Rev A, 3-2-2026, pp.1 to 4) gives each school's page its own hardware and license box; the
+ * blind test's door contacts, backplates and licenses read "10 Blocks" (blind test 2 round 4, job 07 gap 3).
+ */
+function blocksText(host: SetScheduleHost, ids: ReadonlySet<string>): string {
+  const total = `${ids.size} Block${ids.size === 1 ? "" : "s"}`;
+  if (!manySites(host)) return total;
+  const counts = new Map<string, number>();
+  for (const device of host.devices) {
+    if (!ids.has(device.id)) continue;
+    const site = deviceSite(host, device) || (device.placement.kind === "placed" ? "Site not named" : "Not on a plan");
+    counts.set(site, (counts.get(site) ?? 0) + 1);
+  }
+  if (counts.size === 0) return total;
+  const last = (key: string): number => (/^(Not on a plan|Site not named)$/.test(key) ? 1 : 0);
+  return `${total} (${[...counts.entries()].sort((a, b) => last(a[0]) - last(b[0]) || a[0].localeCompare(b[0], undefined, { numeric: true })).map(([site, count]) => `${site}: ${count}`).join(", ")})`;
 }
 
 /** "Bath: 6, Chocowinity: 22", and a site's floor beside it when that site has more than one ("Bath, Floor 2: 3"). */
@@ -378,6 +425,11 @@ function boughtModel(device: Device, row: Typical["parts"][number] | undefined, 
   if (!typed || !row || typed.toLowerCase() === own.toLowerCase()) return "";
   // A door's typed Model takes its reader only when it names a reader (Cape May's AD64), not the intercom at that door (Somerset's TD53).
   if (kind === "cardReader" && !READER_MODEL.test(typed)) return "";
+  // A row number that only runs on past the typed model in the same word (CSD2X2VRU over a typed CSD2X2VR) is another
+  // model, not its fuller SKU: Bogen sells both, and EDC buys the CSD2X2VR at Eastern Regional HS (blind test set 2,
+  // job 05 bug B1: System Surveyor parts list "BOG-CSD2X2VR") and the CSD2X2VRU at Schroth (hub job 99). Only a suffix
+  // after a dash (CD63 typed on CD63-512E-HW) keeps the row's fuller SKU.
+  if (own.toUpperCase().startsWith(typed.toUpperCase()) && /[A-Z0-9]/i.test(own.charAt(typed.length))) return typed;
   // Its model stem: "CD63" of CD63-E; a maker prefix with no digit takes the next part too ("NQ-GA40P3", not "NQ").
   const pieces = typed.toUpperCase().split("-");
   const base = /\d/.test(pieces[0]!) || pieces.length < 2 ? pieces[0]! : `${pieces[0]}-${pieces[1]}`;
@@ -389,10 +441,123 @@ function lensCabinet(block: string): Equipment {
   return /^EXP\b/i.test(block) ? LENS_EXP : /LENS-?3/i.test(block) ? LENS_3_HEAD : /LENS-?2/i.test(block) ? LENS_2_HEAD : LENS_IP_HEAD;
 }
 
+/**
+ * The room a wireless lock hub hangs in, for whether two hubs can share one supply: its Location, else its spot on the
+ * plan, else one shared "nowhere" for hubs with neither (a schedule-only job, as Norwood's).
+ */
+/** The closet supply for ENGAGE hubs past the first (Altronix AL600ULACMCB: 12 VDC, 6 A). */
+export const HUB_CLOSET_SUPPLY = { part: "AL600ULACMCB", amps: 6, description: "Power Supply, 12 VDC 6 A, in the closet, for the Wireless Lock Hubs past the first on each panel's RS-485 bus" } as const;
+
+/** The supplies Verkada's hubs past the first on a panel's bus take, as the BOM buys them and labor prices them. */
+export type HubSupplyPlan = {
+  /** Each closet's hub supply (AL600ULACMCB): the hubs it feeds and how many supplies, one per 6 A. */
+  readonly closets: readonly { readonly key: string; readonly hubs: readonly Device[]; readonly qty: number }[];
+  /** AL175ULX supplies where the hubs hang (hubs in one room share one, one per 1.75 A), and the hubs they serve. */
+  readonly local: { readonly qty: number; readonly rooms: readonly { readonly hubs: readonly Device[]; readonly qty: number }[]; readonly users: readonly Device[] };
+};
+
+/**
+ * Verkada's wireless lock hubs chain on one RS-485 bus a panel, but a door port powers one device only (Verkada
+ * "Third-Party Wireless Locks": never daisy-chain power from a door port), so the hubs past the first need 12 VDC of
+ * their own. Two or more past the first on a panel in a closet share the closet's hub supply, each on its own output
+ * (panel-layout/gateway-supply.ts withHubClosetSupply has the evidence; Landing.closetHubSupply marks them): one
+ * Altronix AL600ULACMCB a closet, one more per 6 A. The rest each take an Altronix AL175ULX where they hang, one per
+ * 1.75 A, hubs in one room sharing one (Norwood, hub job 113 gap 2), as power never runs hub to hub (New Hanover, blind
+ * test set 4 job 01, design p.2 "WIRING RULES"). Grouped by the hub's Panel field, else its home closet. An
+ * owner-furnished hub keeps the supply it has (South River, hub job 115 gap 4).
+ */
+export function hubSupplyPlan(host: SetScheduleHost, devices: readonly Device[]): HubSupplyPlan {
+  const none: HubSupplyPlan = { closets: [], local: { qty: 0, rooms: [], users: [] } };
+  const isHub = (device: Device): boolean => (typicalOf(host, device)?.parts ?? []).some((row) => /^ACCX-HUB-/i.test(row.partNumber));
+  const hubs = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && isHub(device));
+  if (hubs.length < 2) return none;
+  const groups = new Map<string, Device[]>();
+  for (const device of hubs) {
+    const key = deviceField(device, "panel").trim().toUpperCase() || `closet:${homeClosetOf(host as never, device)?.closet?.id ?? ""}`;
+    groups.set(key, [...(groups.get(key) ?? []), device]);
+  }
+  const drawOf = (device: Device): number => ((typicalOf(host, device) ? typicalWiring(typicalOf(host, device)!) : null)?.parts ?? []).reduce((sum, part) => sum + (part.drawMa ?? 0), 0) || 330;
+  // The hub the panel powers is the first on its bus (the wall layout's order).
+  const builds = panelJob(host as unknown as PanelHost).builds;
+  const landed = new Map(builds.flatMap((build) => build.landings.flatMap((landing) => (landing.pimBus === undefined ? [] : landing.door.members.map((member) => [member.id, { landing, build }] as const)))));
+  const closetOf = (build: PanelBuild): string => homeClosetOf(host as never, build.panel.device)?.closet?.id ?? `room:${build.panel.room.trim().toLowerCase()}`;
+  const closets = new Map<string, Device[]>();
+  const local: { hubs: Device[]; qty: number }[] = [];
+  const users: Device[] = [];
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const rest = [...group].sort((a, b) => (landed.get(a.id)?.landing.pimBus ?? 99) - (landed.get(b.id)?.landing.pimBus ?? 99)).slice(1);
+    const rooms = new Map<string, Device[]>();
+    for (const device of rest) {
+      const at = landed.get(device.id);
+      if (at?.landing.closetHubSupply) closets.set(closetOf(at.build), [...(closets.get(closetOf(at.build)) ?? []), device]);
+      else rooms.set(hubRoom(device), [...(rooms.get(hubRoom(device)) ?? []), device]);
+    }
+    for (const room of rooms.values()) local.push({ hubs: room, qty: Math.ceil(room.reduce((sum, device) => sum + drawOf(device), 0) / 1000 / 1.75) });
+    if (rooms.size) {
+      users.push(...group.filter((device) => !landed.get(device.id)?.landing.closetHubSupply));
+    }
+  }
+  return {
+    closets: [...closets].map(([key, list]) => ({ key, hubs: list, qty: Math.ceil(list.reduce((total, device) => total + drawOf(device), 0) / 1000 / HUB_CLOSET_SUPPLY.amps) })),
+    local: { qty: local.reduce((sum, room) => sum + room.qty, 0), rooms: local, users },
+  };
+}
+
+/**
+ * What EDC buys with new Schlage wireless locks besides their batteries: the keys and their install jigs. South River
+ * ES's calculator (blind test set 5 job 02) buys 300 Schlage 8643T fobs, a Pro-Lock LEBMB jig, an AD400993R jig and 2
+ * clamps; Somers Point's (hub job 148, two schools) 200 fobs, 2 jigs and 4 clamps. So: fobs 100 a site (the count is
+ * the owner's), one jig for each mortise lock or exit trim line a site, 2 clamps a site with a jig. East Rockaway
+ * (blind test set 3 job 02) bought none: an owner's call in docs/research/rule-evidence-audit.md. A typed line of the
+ * same part stands instead.
+ */
+function schlageLockExtras(host: SetScheduleHost, devices: readonly Device[], lockOf: (device: Device) => string, typedItems: ReadonlySet<string>, parts: Map<string, PartEntry>): void {
+  const users = devices.filter((device) => /^(Schlage\s+)?(AD-?[34]\d\d|LE|NDE)/i.test(lockOf(device)));
+  if (!users.length) return;
+  const siteOf = (device: Device) => deviceSite(host, device).trim().toLowerCase();
+  const sites = Math.max(1, new Set(users.map(siteOf)).size);
+  const entry = (list: readonly Device[], maker: string, part: string, description: string, qty: number): PartEntry => ({ maker, part, description, qty, codes: new Set(list.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(list.map((device) => device.id)), systems: new Set<BomSystem>(list.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  const typed = (re: RegExp) => [...typedItems].some((item) => re.test(item));
+  if (!typed(/^8643/)) parts.set("schlage\u00008643t", entry(users, "Schlage", "8643T", "Encrypted Fob for the Schlage Wireless Locks (100 a site; the owner sets the count)", 100 * sites));
+  const jigs = [
+    { re: /^(Schlage\s+)?LEB?M/i, part: "LEBMB JIG", words: "Install Jig for the Schlage LE Mortise Locks" },
+    { re: /^(Schlage\s+)?AD-?[34]\d\d-?99/i, part: "AD400993R JIG", words: "Install Jig for the Schlage AD-400 Exit Trims" },
+  ];
+  const jigSites = new Set<string>();
+  for (const jig of jigs) {
+    const list = users.filter((device) => jig.re.test(lockOf(device)));
+    if (!list.length || typed(new RegExp(`^${jig.part.split(" ")[0]}`))) continue;
+    const at = new Set(list.map(siteOf));
+    at.forEach((site) => jigSites.add(site));
+    parts.set(`pro-lock\u0000${jig.part.toLowerCase()}`, entry(list, "Pro-Lock", jig.part, jig.words, Math.max(1, at.size)));
+  }
+  if (jigSites.size && !typed(/CLAMP/)) parts.set("pro-lock\u0000clamps", entry(users, "Pro-Lock", "Clamps", "Door Clamps for the Install Jigs (2 a site)", 2 * jigSites.size));
+}
+
+function hubRoom(device: Device): string {
+  const location = deviceField(device, "location").trim().toLowerCase();
+  if (location) return `at ${location}`;
+  const spot = device.placement;
+  return spot.kind === "placed" ? `${spot.sheetId} ${Math.round(spot.xIn)},${Math.round(spot.yIn)}` : "";
+}
+
+/**
+ * " (one panel, 2 boards)" for ACPs that hold more than one board each: the Blocks row names the panel and its first
+ * board's model, and Head End buys each board, so "AC43, 1" beside "AC43, 2" read as three controllers (Avon ES, blind
+ * test set 5 job 04; EDC's calculator lists one line, AC42-HW Qty 2). Blank when each panel holds one board.
+ */
+function panelBoardsWords(host: SetScheduleHost, panels: readonly Device[]): string {
+  const ids = new Set(panels.map((device) => device.id));
+  const boards = panelJob(host as unknown as PanelHost).builds.filter((build) => ids.has(build.panel.device.id)).reduce((sum, build) => sum + build.boards.length, 0);
+  if (boards <= panels.length) return "";
+  return ` (${panels.length === 1 ? "one panel" : `${panels.length} panels`}, ${boards} boards)`;
+}
+
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
-  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; kept?: boolean; lock?: boolean; devices: Device[] }>();
+  const buckets = new Map<string, { block: string; category: string; typical: Typical | null; model: string; owner: boolean; kept?: boolean; lock?: boolean; boardMaker?: string; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     const block = blockOf(host, device)?.name ?? "";
@@ -409,7 +574,10 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     const lockModel = typedLock && !/\b(existing|reused?|re-used|by others|owner|locksmith)\b/i.test(typedLock) ? typedLock : "";
     // An ACP reads its first board as the panel layout builds it: a sub-panel run from another's controller is its MR52,
     // though its Model still says LP1502 (OCVTS Jackson, hub job 168 gap 4).
-    const panelBoard = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id)?.boards[0]?.product.model : undefined;
+    // It buys by the board's order code and maker, as Head End lists it: the Blocks row said MC-MR52 with no maker where
+    // Head End said i-PRO MC-MR52-S3B (OWNCS, blind test 2 round 5 job 09 bug B3).
+    const firstBoard = !typical && blockOf(host, device)?.figure === "acp" ? panelJob(host as unknown as PanelHost).builds.find((build) => build.panel.device.id === device.id)?.boards[0]?.product : undefined;
+    const panelBoard = firstBoard ? firstBoard.orderAs ?? firstBoard.model : undefined;
     // A LENS-3 head end on a Typical drawn on the LENS-2 cabinet (X12's PA tie-in) buys EDC's LENSBASE3A, the LENS-2 board
     // with the wireless base station, not a LENS-2 (Amity Orange, blind test round 2 bug 6; Amity LENS-3 quote 2025-05-27).
     const lens3Head = !!named && named.partNumber.trim().toUpperCase() === LENS_2_HEAD.partNumber && isLens3(device);
@@ -418,7 +586,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     // A door that keeps its own reader on a controller swap: listed, not bought (KAL-693; Norwood, hub job 113 gap 4).
     const kept = !owner && keepsReader(device);
     const key = `${block}\u0000${typical?.id ?? ""}\u0000${model.toLowerCase()}\u0000${owner}\u0000${kept}`;
-    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, kept, lock: !!lockModel, devices: [] };
+    const bucket = buckets.get(key) ?? { block, category: categoryNameOf(host, device), typical, model, owner, kept, lock: !!lockModel, devices: [], ...(panelBoard && firstBoard?.maker ? { boardMaker: firstBoard.maker } : {}) };
     bucket.devices.push(device);
     buckets.set(key, bucket);
   }
@@ -443,7 +611,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
         const swap = (text: string): string => text.replace(new RegExp(`\\b(WV-)?${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi"), (hit, wv) => (wv ? bucket.model : bucket.model.replace(/^WV-/i, "")));
         named = swap(named);
       }
-      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing reader, kept)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
+      let what = typical ? (bucket.owner ? `${named} (owner furnished, EDC installs)` : bucket.kept ? `${named} (existing reader, kept)` : named) : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}${panelBoardsWords(host, bucket.devices)}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the Panel Layouts"}` : `${bucket.category}, no Typical yet`;
       // A LENS cabinet is bought whole and drawn on its wall layout: it names itself, it is not short a Typical
       // (look passes 6 and 9: CPC and Calvary printed "LENS, no Typical yet" for their expansions).
       const cabinet = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "lensPanel") ? lensCabinet(bucket.block) : null;
@@ -469,18 +637,21 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       // EDC's bell controller has no Typical by design (bell-controller.ts): it names itself, it is not short one.
       if (!typical && bucket.devices.every(isBellController)) what = BELL_CONTROLLER_WORDS;
       // A typed model Plot knows takes that product's maker, as its parts row does (Specialty Steel's LENSSPKR8 read Bogen).
-      const typedMaker = bucket.model ? productNamedIn(bucket.model)?.maker ?? makerOfModel(bucket.model) : undefined;
+      const typedMaker = bucket.model ? bucket.boardMaker ?? productNamedIn(bucket.model)?.maker ?? makerOfModel(bucket.model) : undefined;
       // Words typed for the model ("Existing long-range vehicle tag reader") name another product, not the row's maker's:
       // no maker unless the words lead with one (Berje Carteret, hub job 136 gap 7 printed Verkada). A bare part number
       // (AD64) is still the row maker's.
       const wordsModel = !typedMaker && /\s/.test(bucket.model.trim());
       // EDC's own number for a maker's part (LENSSPKR2) buys the maker's part, and the row still names EDC's number.
-      const sold = bucket.model && !bucket.lock ? edcSoldAs(bucket.model) : null;
-      const [maker, part] = bucket.lock ? typedLockParts(bucket.model, first?.maker ?? "") : splitMaker(typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), sold?.model ?? (bucket.model || (first?.partNumber ?? "")), makers);
+      const sold = bucket.model && !bucket.lock ? edcSoldAs(bucket.model) ?? stockAsDrawn(bucket.model, first) : null;
+      const [maker, part] = bucket.lock ? typedLockParts(bucket.model, first?.maker ?? "") : splitMaker(sold?.maker ?? typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), sold?.model ?? (bucket.model || (first?.partNumber ?? "")), makers);
       if (sold) what = `${what}, EDC ${sold.edcPart}`;
+      // A kept reader is listed, not bought: its row buys none (blind test set 4 job 01, gap 4: 15 kept AD-400 wireless
+      // locks printed "Qty 15" beside "(existing reader, kept)", and a buyer read that as a purchase).
+      const qty = bucket.kept ? "0" : String(packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).qty);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).qty), floorsText(bucket.devices, host)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${bucket.kept ? "" : packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", qty, floorsText(bucket.devices, host)],
       };
     });
   return { heading: "Blocks", rows: bySystem(rows, 1) };
@@ -585,7 +756,8 @@ function ownersAccessory(device: Device, part: TypicalPart, lead: TypicalPart | 
 
 /** A Nyquist phone on the plan (NQ-T1000, sold as LENSNQPHONB, or NQ-T1100), by its Model or its Typical's lead part. */
 function isNyquistPhone(host: SetScheduleHost, device: Device): boolean {
-  const phone = (product: SystemProduct): boolean => product.id === "nq-t1000" || product.id === "nq-t1100";
+  // The NQ-ZPMS-G2 gooseneck mic is the office's paging station too: EDC's OWNCS design draws it with no admin phone (job 08, p.7).
+  const phone = (product: SystemProduct): boolean => product.id === "nq-t1000" || product.id === "nq-t1100" || product.id === "nq-zpms-g2";
   if (productNamedIn(deviceField(device, "model"), phone)) return true;
   const typical = typicalOf(host, device);
   const lead = typical ? (typical.wiring ? leadPart(typical) : typical.parts.find((part) => part.key === 1)) : undefined;
@@ -649,6 +821,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const boxSurged = new Set(boxSurge.flatMap((item) => item.lands.map((land) => land.deviceId)));
   const leadControllers: { code: string; users: Device[] }[] = [];
   const exitReaders = exitReaderIdsOf(host);
+  const integratorOnly = integratorOnlyIds(host as never);
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
     // The part the Devices row prints (deviceGroup's lead), even one a typed Model never names (a BR33 panic button).
@@ -681,9 +854,13 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const mounted = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? partUsers.filter((device) => !surfaceInGarage(host, device, typical)) : partUsers;
       // The paging cabinet of an amplifier its Typical puts in the existing rack is not bought (Rumson, hub job 145 gap 1).
-      const racked = part.partNumber.trim().toUpperCase() === PAGING_CABINET && inExistingRack(typical) ? [] : mounted;
+      // A Nyquist head end or amplifier on the owner's rack or network buys no cabinet, paging switch or ATA there
+      // (blind test set 2, job 05; paging-owner-gear.ts).
+      const racked = (part.partNumber.trim().toUpperCase() === PAGING_CABINET && inExistingRack(typical) ? [] : mounted).filter((device) => !ownerGearSkips(host as never, typical, part, device));
       // An exit reader buys its reader, never a second lock, contact, REX or box for its door (blind test round 2 bug 1).
-      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? racked.filter((device) => !boxSurged.has(device.id)) : racked).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead) && (!exitReaders.has(device.id) || exitReaderBuys(typical, typed)));
+      // The EverAlert integrator drawn beside LENS buys no display: each sign mark buys its one (lens-sign-typicals.ts).
+      const signed = SIGN_DISPLAY.test(part.partNumber.trim()) ? racked.filter((device) => !integratorOnly.has(device.id)) : racked;
+      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? signed.filter((device) => !boxSurged.has(device.id)) : signed).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead) && (!exitReaders.has(device.id) || exitReaderBuys(typical, typed)));
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
@@ -722,11 +899,21 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   for (const entry of parts.values()) if (entry.pole) entry.qty = poleCount(host, [...entry.ids].map((id) => byId.get(id)!));
   // An amplifier that rides in the head end's cabinet, or shares another amplifier's, buys no cabinet of its own.
   const cabinet = [...parts.values()].find((entry) => entry.part === PAGING_CABINET);
-  if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device), (device) => headEndAmpUnused(host as never, device)));
+  if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device), (device) => headEndAmpUnused(host as never, device), (device) => inOwnersRack(host as never, device)));
   const desks = devices.filter((device) => isDeskStation(host, device));
   if (desks.length) {
     const block = blockOf(host, desks[0]!)?.name ?? "DS";
     parts.set("\u0000desk-stand", { maker: DESK_STAND.maker, part: DESK_STAND.part, description: DESK_STAND.description, qty: desks.length, codes: new Set([block]), ids: new Set(desks.map((device) => device.id)), systems: new Set(desks.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
+  // A site with Verkada intercoms and no desk station drawn takes one: the iPad and its stand (desk-station-default.ts).
+  const deskSites = defaultDeskStations(host, devices);
+  if (deskSites.length) {
+    const users = deskSites.flatMap((site) => site.intercoms);
+    const entry = (part: { maker: string; part: string; description: string }) => ({ maker: part.maker, part: part.part, description: part.description, qty: deskSites.length, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+    parts.set("\u0000desk-default-ipad", entry({ ...DESK_IPAD, description: `${DESK_IPAD.description.replace(/\)$/, "")}, one a site with intercoms)` }));
+    const stand = parts.get("\u0000desk-stand");
+    if (stand) { stand.qty += deskSites.length; users.forEach((device) => stand.ids.add(device.id)); }
+    else parts.set("\u0000desk-stand", entry(DESK_STAND));
   }
   // A camera on reused coax reaches its closet's coax switch through an NVT EC-Link at the camera: one each, the Plus
   // (PoE+) for a PoE++ camera or one on an EC10 head end, unless its Typical keys one (Collier NYC and Hardyston, hub jobs 135, 129 and 125: all
@@ -775,8 +962,16 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     return typicalIsOutdoor(typical) || /\b(gate|entrance|entry|exterior|outdoors?|outside|parking|vestibule door)\b/i.test(`${typical?.subtitle ?? ""} ${deviceField(device, "location")}`);
   };
   const talk = devices.filter((device) => isWork(device) && intercomOf(device));
+  const onAngle = (device: Device): boolean => {
+    const typical = typicalOf(host, device);
+    const words = `${deviceField(device, "surface")} ${deviceField(device, "wallType")} ${deviceField(device, "location")}`;
+    const rows = (typical?.parts ?? []).map((row) => row.description).join(" ");
+    if (keys(device, /^ACC-INT-(ANGLE|COND)/i) || /\b(pedestal|gooseneck)\b/i.test(`${rows} ${typical?.subtitle ?? ""}`)) return false;
+    return !/\bconduit\b/i.test(words) && !/(^|[^-\w])flush\b/i.test(words);
+  };
   const extras = [
-    { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => typicalOf(host, device)?.kind === "door" && !keys(device, /^ACC-IOX/i) && !doorHasNoLock(device)) },
+    // The detail draws the same relay in the door's box (security-relay-printed.ts), so it and this row agree.
+    { part: "ACC-IOX-RELAY", words: "Security Relay, for the Intercom's Door Release", users: talk.filter((device) => buysSecurityRelay(host as never, device)) },
     { part: "ACC-INT-HOOD-1", words: "TD53/TD63 Rain Hood", users: talk.filter((device) => /^TD[56]3\b/.test(intercomOf(device)!) && weather(device) && !keys(device, /^ACC-INT-HOOD/i)) },
     // The TD33's angle mount, one each, on the mullion beside the door (Pinelands, hub job 161 gap 3; Paterson 164 gap 4:
     // EDC's calcs buy one per TD33). Verkada sells it as ACC-INT-ANGLE-4, "TD33 Angle Mount".
@@ -784,11 +979,27 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     // A TD53 fed by surface conduit sits on Verkada's surface conduit mount (Paterson, hub job 164 gap 4; Livingston 45,
     // OLSS 138, Union Catholic 147: all bom adds). Plot buys it when the Device's Surface, Wall Type or Location says conduit.
     { part: "ACC-INT-COND-2", words: "TD53 Surface Conduit Mount", users: talk.filter((device) => /^TD53\b/.test(intercomOf(device)!) && /\bconduit\b/i.test(`${deviceField(device, "surface")} ${deviceField(device, "wallType")} ${deviceField(device, "location")}`) && !keys(device, /^ACC-INT-COND/i)) },
+    // The TD53's angle mount, ACC-INT-ANGLE-2 (the TD63's ACC-INT-ANGLE-3), one per intercom on a wall: EDC's calcs buy one
+    // with each (Beaufort WHS and CMS, blind test 2 job 01: "ACC-INT-ANGLE-2 facing walkway"; Good Counsel 94, South River
+    // 116, Somerset 07; Precision Textiles 91 the TD63's). Not on a pedestal, on the surface conduit mount, or where the
+    // Device's Surface, Wall Type or Location says flush.
+    { part: "ACC-INT-ANGLE-2", words: "TD53 Angle Mount", users: talk.filter((device) => /^TD53\b/.test(intercomOf(device)!) && onAngle(device)) },
+    { part: "ACC-INT-ANGLE-3", words: "TD63 Angle Mount", users: talk.filter((device) => /^TD63\b/.test(intercomOf(device)!) && onAngle(device)) },
   ];
-  for (const extra of extras) {
-    if (extra.users.length === 0 || typedItems.has(extra.part)) continue;
-    const key = `verkada\u0000${extra.part.toLowerCase()}`;
-    const entry = parts.get(key) ?? { maker: "Verkada", part: extra.part, description: extra.words, qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: false, pole: false };
+  // The security relay's 12 VDC supply, one a relay (it draws up to 20 W; Verkada's ACC-WA-30W/12V gives 30 W: relay
+  // install guide p.6). EDC's Beaufort issue leaves it to the wiring sub ("Provide 12V power feed as required for the
+  // relays", SOW 4A), so it is a by-others line; Rev B has EDC buy a 12 V 2 A supply a door (owner's call in
+  // rule-evidence-audit.md). A supply the Typical keys, or a typed line, stands instead.
+  const relays = extras[0]!.users.filter((device) => !keys(device, /^ACC-WA-30W/i));
+  const supplies = [...typedItems].some((item) => /^ACC-WA-30W/.test(item)) ? [] : relays;
+  const allExtras: { part: string; words: string; users: Device[]; maker?: string; byOthers?: true }[] = [
+    ...extras,
+    { part: "", maker: "", words: "12 VDC Supply for the Security Relay, 30 W, such as Verkada's ACC-WA-30W/12V", users: supplies, byOthers: true },
+  ];
+  for (const extra of allExtras) {
+    if (extra.users.length === 0 || (extra.part && typedItems.has(extra.part))) continue;
+    const key = extra.byOthers ? `others\u0000${extra.words.toLowerCase()}` : `verkada\u0000${extra.part.toLowerCase()}`;
+    const entry = parts.get(key) ?? { maker: extra.maker ?? "Verkada", part: extra.part, description: extra.words, qty: 0, codes: new Set<string>(), ids: new Set<string>(), systems: new Set<BomSystem>(), byOthers: extra.byOthers ?? false, pole: false };
     entry.qty += extra.users.length;
     for (const device of extra.users) {
       entry.ids.add(device.id);
@@ -798,17 +1009,51 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     }
     parts.set(key, entry);
   }
+  // One box of Verkada EV3 cards with a job's new Verkada card readers: EDC's calcs buy one ACC-EV3-1, "Verkada EV3
+  // Encrypted Cards (Qty 100)" (OneKey Hackensack, blind test 2 job 02: 9 doors; Union Catholic 147, Hoboken 171, Pinelands
+  // 161, Davion 01, Somerset 07, Berje 136: all bom adds). A job of intercoms alone buys none (Beaufort, Good Counsel 94,
+  // Precision Textiles 91). A typed EV3 line stands instead.
+  const readerJob = devices.some((device) => isWork(device) && !isOwnerFurnished(device) && !keepsReader(device) && (typicalOf(host, device)?.parts ?? []).some((row) => /^verkada$/i.test(row.maker.trim()) && /^AD\d{2}\b/i.test(row.partNumber.trim()) && partQty(row) > 0 && !row.byOthers && !row.existing));
+  if (readerJob && ![...typedItems].some((item) => /EV3/.test(item))) {
+    const users = devices.filter((device) => isWork(device) && (typicalOf(host, device)?.parts ?? []).some((row) => /^AD\d{2}\b/i.test(row.partNumber.trim())));
+    // One box for the job, not a Typical's part: its Item names no Typical, as the IXGW-TGW's does not.
+    parts.set("verkada\u0000acc-ev3-1", { maker: "Verkada", part: "ACC-EV3-1", description: "Verkada EV3 Encrypted Cards (Qty 100)", qty: 1, codes: new Set<string>(), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(["Access Control"]), byOthers: false, pole: false });
+  }
+  // A lock powered at the door (Lock Power: at door) takes its own small supply there: EDC buys an Altronix AL175ULX for
+  // one or two intercom strikes (Precision Textiles and job 94, hub jobs 91 and 94), with no batteries. Without it the
+  // set bought no supply at all once the closet's was dropped (Beaufort, blind test 2 job 01 bug B1). A door whose old
+  // lock power cable is reused keeps its old supply; a typed AL175 or lock supply line stands instead.
+  const atDoor = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && lockPowerValue(deviceField(device, "lockPower")) === "At door" && needsDoorSupply(host, device));
+  const typedSupply = ((host as { readonly bomItems?: readonly { readonly partNumber?: string; readonly description?: string }[] }).bomItems ?? []).some((item) => /^AL175/i.test((item.partNumber ?? "").trim()) || /\block power supply\b/i.test(item.description ?? ""));
+  if (atDoor.length && !typedSupply) {
+    parts.set("altronix\u0000al175ulx-door", { maker: "Altronix", part: "AL175ULX", description: "Lock Power Supply, 12/24 VDC 1.75 A, 2 PTC Outputs, at the door on the secure side", qty: atDoor.length, codes: new Set(atDoor.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(atDoor.map((device) => device.id)), systems: new Set<BomSystem>(atDoor.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
+  // A wireless lock gateway set to Lock Power "at door" runs on its own 12 VDC supply beside it, as Allegion powers the
+  // PIM400-485s the panel cannot (AD-400/401 RS-485 network architecture diagram 113237: "powered from an external
+  // 12/24VDC power supply") and as EDC buys a supply for hub power (Norwood, hub job 113 gap 2: an AL175UL; East Rockaway
+  // scope: local gateway supplies). The gateway drop check (systems/gateway-drop-check.ts) names the gateways that need it.
+  const ownPower = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && lockPowerValue(deviceField(device, "lockPower")) === "At door" && isGatewaySpec(typicalOf(host, device) ? typicalWiring(typicalOf(host, device)!) ?? undefined : undefined));
+  if (ownPower.length && !typedSupply) {
+    parts.set("altronix\u0000al175ulx-gateway", { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, beside the Wireless Lock Gateway it powers", qty: ownPower.length, codes: new Set(ownPower.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(ownPower.map((device) => device.id)), systems: new Set<BomSystem>(ownPower.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+    // Its standby battery: one 12 V battery at 12 VDC ("Connect one (1) 12VDC battery", Altronix AL175ULX installation
+    // guide; the BC300 box holds up to two 12 V 7 Ah), EDC's 12 V 6 Ah (East Rockaway HS-MS calculator, "Standard
+    // Battery, 12V 6AH battery", two for each AL600 gateway supply). Without it a power cut darks the gateways the panel
+    // battery does not carry, and a lockdown cannot reach their locks (blind test 3 job 02 round 3, bug 2).
+    parts.set("\u0000battery-12v6ah-gateway", { maker: "", part: "", description: `${GATEWAY_SUPPLY_BATTERY.description}, for the Wireless Lock Gateway's power supply`, qty: ownPower.length, codes: new Set(ownPower.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(ownPower.map((device) => device.id)), systems: new Set<BomSystem>(ownPower.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
   // The AD34's back plate, ACC-AD-BP ("AD34 Single Gang Anodized Aluminum Backplate", $99): sold apart, as the reader's
   // box holds only its plastic single gang and mullion mount plates (Verkada AD34 datasheet, "Included accessories" and
   // "Ordering information", read 2026-11-17). EDC's calcs buy one with each new AD34 (Mt Holly 46 of 46, KAL-699 gap 10;
   // Hardyston 39, Kent Place 27, Union Catholic 14: all bom adds), not on a mullion (Morehead City's calc; Lavallette
-  // buys 5 for 7). A row the Typical keys, or a line typed under Other Items, stands instead.
+  // buys 5 for 7). A row the Typical keys, or a line typed under Other Items, stands instead. The Wall type field counts
+  // too: --wallType Mullion takes none, --wallType Brick keeps it (Avon ES, blind test set 5 job 04: Door 1's reader brick
+  // mounted, the others on the mullion).
   const plates = new Map<Device, number>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
     if (!typical || !isWork(device) || statusOf(device) === "relocate" || isOwnerFurnished(device) || keys(device, /^ACC-AD-BP/i)) continue;
     const readers = typical.parts.filter((row) => /^verkada$/i.test(row.maker.trim()) && /^AD34\b/i.test(row.partNumber.trim()) && !row.byOthers && !row.existing && !EXISTING_ROW.test(row.description));
-    const mullion = /\bmullion\b/i.test(`${readers.map((row) => row.description).join(" ")} ${typical.subtitle ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")} ${deviceField(device, "surface")} ${device.description ?? ""}`);
+    const mullion = /\bmullion\b/i.test(`${readers.map((row) => row.description).join(" ")} ${typical.subtitle ?? ""} ${deviceField(device, "model")} ${deviceField(device, "location")} ${deviceField(device, "surface")} ${deviceField(device, "wallType")} ${device.description ?? ""}`);
     const count = mullion ? 0 : readers.reduce((sum, row) => sum + partQty(row), 0);
     if (count > 0) plates.set(device, count);
   }
@@ -823,29 +1068,22 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const entry = { maker: "Aiphone", part: "IXGW-TGW", description: "IXG Series Mobile App and Cellular Gateway, one per system, DIN rail in the head end", qty: 1, codes: new Set<string>(), ids: new Set(ixg.map((device) => device.id)), systems: new Set<BomSystem>(ixg.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
     parts.set("aiphone\u0000ixgw-tgw", entry);
   }
-  // Verkada's wireless lock hubs chain on one RS-485 bus a panel, but a door port powers one device only (Verkada
-  // "Third-Party Wireless Locks": never daisy-chain power from a door port). So a panel with two or more hubs buys an
-  // Altronix AL175ULX for the hubs past the first, one per 1.75 A they draw (Norwood, hub job 113 gap 2: bought by bom
-  // add). Grouped by the hub's Panel field, else its home closet. A typed AL175 line or a keyed supply stands instead; an
-  // owner-furnished hub keeps the supply it has (South River, hub job 115 gap 4).
-  const hubs = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && keys(device, /^ACCX-HUB-/i));
-  if (hubs.length > 1 && ![...typedItems].some((item) => /^AL175/.test(item))) {
-    const groups = new Map<string, Device[]>();
-    for (const device of hubs) {
-      const key = deviceField(device, "panel").trim().toUpperCase() || `closet:${homeClosetOf(host as never, device)?.closet?.id ?? ""}`;
-      groups.set(key, [...(groups.get(key) ?? []), device]);
+  // The hubs' supplies past the first on each bus (hubSupplyPlan): a closet's AL600ULACMCB and its 12 V 6 Ah battery
+  // (EDC: one battery a closet supply, South River ES; two at East Rockaway, an owner's call), else an AL175ULX where
+  // the hub hangs. A typed AL175 line or a keyed supply stands instead.
+  if (![...typedItems].some((item) => /^AL175/.test(item))) {
+    const plan = hubSupplyPlan(host, devices);
+    if (plan.closets.length) {
+      const fed = plan.closets.flatMap((closet) => closet.hubs);
+      const supplies = plan.closets.reduce((sum, closet) => sum + closet.qty, 0);
+      const codes = new Set(fed.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; }));
+      const systems = new Set<BomSystem>(fed.map((device) => deviceSystem(host, device)));
+      parts.set("altronix\u0000al600ulacmcb-hubs", { maker: "Altronix", part: HUB_CLOSET_SUPPLY.part, description: HUB_CLOSET_SUPPLY.description, qty: supplies, codes, ids: new Set(fed.map((device) => device.id)), systems, byOthers: false, pole: false });
+      parts.set("\u0000battery-12v6ah-hubs", { maker: "", part: "", description: `${GATEWAY_SUPPLY_BATTERY.description}, for the Wireless Lock Hub power supply`, qty: supplies, codes, ids: new Set(fed.map((device) => device.id)), systems, byOthers: false, pole: false });
     }
-    const drawOf = (device: Device): number => ((typicalOf(host, device) ? typicalWiring(typicalOf(host, device)!) : null)?.parts ?? []).reduce((sum, part) => sum + (part.drawMa ?? 0), 0) || 330;
-    let qty = 0;
-    const users: Device[] = [];
-    for (const group of groups.values()) {
-      if (group.length < 2) continue;
-      const amps = group.slice(1).reduce((sum, device) => sum + drawOf(device), 0) / 1000;
-      qty += Math.ceil(amps / 1.75);
-      users.push(...group);
-    }
-    if (qty > 0) {
-      const entry = { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, for the Wireless Lock Hubs past the first on each panel's RS-485 bus", qty, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
+    if (plan.local.qty > 0) {
+      const users = plan.local.users;
+      const entry = { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, beside each Wireless Lock Hub past the first on a panel's RS-485 bus (hubs in one room share one)", qty: plan.local.qty, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
       parts.set("altronix\u0000al175ulx-hubs", entry);
     }
   }
@@ -874,7 +1112,10 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   // A battery wireless lock EDC buys takes its batteries (Hoboken Jackson St, KAL-710 gap 5: both calcs buy them,
   // Plot bought none). Verkada AL54: "8xAA L91 lithium batteries" (AL54-MS data sheet; AL54-CY install guide the same),
   // not in the box; one Energizer L91 8 pack a lock, as EDC's calc buys. Schlage LE: "Uses 4 AA batteries" (LE Series
-  // data sheet 111389); Duracell Procell boxes of 24, EDC's PC1500BKD. A typed battery line stands instead.
+  // data sheet 111389), and the AD-400 the same (user guide 104387 p.12); Duracell Procell boxes of 24, EDC's PC1500BKD,
+  // for both: South River ES's calculator buys 13 for its 65 LE and 5 AD-400 locks (blind test set 5 job 02; 4 AA a lock
+  // makes 12), East Rockaway's 8 for 46 LE (blind test set 3 job 02). A kept lock buys none (New Hanover reused its
+  // AD-400s, blind test set 4 job 01). A typed battery line stands instead.
   const lockOf = (device: Device): string => {
     const typical = typicalOf(host, device);
     const row = typical ? lockPart(typical) : undefined;
@@ -884,20 +1125,34 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   };
   const cells = [
     { pattern: /^(Verkada\s+)?AL54\b/i, maker: "Energizer", part: "L91SBP-8", per: 8, pack: 8, typed: /^(L91|AA\s*L91)/, words: "Ultimate Lithium AA Batteries, 8 Pack, for the AL54 Wireless Locks (8 AA L91 a lock)" },
-    { pattern: /^(Schlage\s+)?LE(B|M|\s|$)/i, maker: "Duracell", part: "PC1500BKD", per: 4, pack: 24, typed: /^PC1500/, words: "Procell AA Batteries, 24 Pack, for the Schlage LE Wireless Locks (4 AA a lock)" },
+    { pattern: /^(Schlage\s+)?(LE(B|M|\s|$)|AD-?4\d\d)/i, maker: "Duracell", part: "PC1500BKD", per: 4, pack: 24, typed: /^PC1500/, words: "Procell AA Batteries, 24 Pack, for the Schlage Wireless Locks (4 AA a lock)" },
   ];
   for (const cell of cells) {
     const users = devices.filter((device) => cell.pattern.test(lockOf(device)));
     if (!users.length || [...typedItems].some((item) => cell.typed.test(item))) continue;
     parts.set(`${cell.maker.toLowerCase()}\u0000${cell.part.toLowerCase()}`, { maker: cell.maker, part: cell.part, description: cell.words, qty: Math.ceil((users.length * cell.per) / cell.pack), codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
+  schlageLockExtras(host, devices, lockOf, typedItems, parts);
   // A Nyquist head end (V17) stands its controller, preamp, I/O controller and ATA on two 1U shelves in its cabinet, as
   // its elevation draws them. EDC sells them as LENSSHELF1, "Standard EDC Rack Mount Shelf. Supports 4 devices max": two
   // a school on Amity's paging quote (2025-05-27), and EDC's answer lists "Shelf, Quantity 2 - LENSSHELF1" (blind test
   // 04, PAGING Bethany p3; paging-design.md 4a). A typed LENSSHELF line stands instead.
   const shelved = devices.filter((device) => isWork(device) && (() => { const typical = typicalOf(host, device); return !!typical && libraryCodeOf(typical) === "V17"; })());
+  // A head end in the owner's existing rack stands on one shelf, and each amplifier closet takes one too: Eastern
+  // Regional HS's calculator buys five LENSSHELF1 for five closets (blind test set 2, job 05; paging-owner-gear.ts).
+  const ampRooms = shelved.length ? amplifierClosets(host as never) : [];
   if (shelved.length && ![...typedItems].some((item) => /^LENSSHELF/.test(item)) && ![...parts.values()].some((entry) => /^LENSSHELF/i.test(entry.part.trim()))) {
-    parts.set("edc\u0000lensshelf1", { maker: "EDC", part: "LENSSHELF1", description: "Rack Shelf, 1U, holds up to 4 devices (two in each Nyquist head end cabinet)", qty: 2 * shelved.length, codes: new Set(shelved.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(shelved.map((device) => device.id)), systems: new Set<BomSystem>(shelved.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+    const racked = shelved.filter((device) => inOwnersRack(host as never, device)).length;
+    const words = racked || ampRooms.length ? "Rack Shelf, 1U, holds up to 4 devices (two in each Nyquist head end cabinet, one in the owner's rack and in each amplifier closet)" : "Rack Shelf, 1U, holds up to 4 devices (two in each Nyquist head end cabinet)";
+    const ampIds = ampRooms.flatMap((room) => room.amps.map((device) => device.id));
+    parts.set("edc\u0000lensshelf1", { maker: "EDC", part: "LENSSHELF1", description: words, qty: 2 * shelved.length - racked + ampRooms.length, codes: new Set(shelved.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set([...shelved.map((device) => device.id), ...ampIds]), systems: new Set<BomSystem>(shelved.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+  }
+  // An add-on to the owner's Nyquist system has no head end cabinet: each amplifier closet takes a 2U shelf for the gear
+  // that is no rack unit (EDC's Hawthorne proposal p.3 sells 2 x LENSNQ2USHELF, "Midatlantic Shelf 2U", for its two
+  // amplifier closets; blind test set 3 job 04). A typed shelf line stands.
+  if (!shelved.length && nyquistAddOn(host as never) && ![...typedItems].some((item) => /SHELF/.test(item))) {
+    const rooms = amplifierClosets(host as never);
+    if (rooms.length) parts.set("edc\u0000lensnq2ushelf", { maker: "EDC", part: "LENSNQ2USHELF", description: "Rack Mount Shelf, 2U (Middle Atlantic), one in each amplifier closet", qty: rooms.length, codes: new Set(rooms.flatMap((room) => room.amps.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; }))), ids: new Set(rooms.flatMap((room) => room.amps.map((device) => device.id))), systems: new Set<BomSystem>(["Paging"]), byOthers: false, pole: false });
   }
   // Each new LENS head end (LENS IP or LENS-2) takes what EDC's LENS calculator lists with it (Lavallette 131 gap 2, New
   // Hanover 127 gap 7: all by bom add): its 1500a UPS and wall shelf, the non-Mitel phone tie (a lockdown extension),
@@ -945,14 +1200,37 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     (leadUsers.length ? { maker: "Bogen", part: "NQ-SYSCTRL", description: "", qty: 1, codes: new Set(leadControllers.map((use) => use.code)), ids: new Set(leadUsers.map((device) => device.id)), systems: new Set<BomSystem>(leadUsers.map((device) => deviceSystem(host, device))), byOthers: false, pole: false } : undefined);
   const typedBundle = ((host as { readonly bomItems?: readonly { readonly partNumber?: string }[] }).bomItems ?? []).some((item) => /^NQ-C4000-B\d/i.test((item.partNumber ?? "").trim()));
   if (controller && !typedBundle && ![...parts.values()].some((entry) => /^NQ-C4000-B\d/i.test(entry.part))) {
-    for (const [key, entry] of c4000Bundles(host, controller, devices)) parts.set(key, entry);
+    // Each bundle comes with the calculator's PBX integration service and its 3-year software updates, one a controller
+    // (blind test set 2, job 05: Eastern Regional HS's calculator buys NQ-C4000PBXI and NQ-C4SWUP3YRB3). A typed line stands.
+    const typedAlready = (stem: RegExp): boolean => [...typedItems].some((item) => stem.test(item)) || [...parts.values()].some((other) => stem.test(other.part.trim()));
+    const withService = !typedAlready(/^NQ-C4000PBXI\b/i);
+    const withUpdates = !typedAlready(/^NQ-C4SWUP3YR/i);
+    for (const [key, entry] of c4000Bundles(host, controller, devices)) {
+      parts.set(key, entry);
+      const extras = [...(withService ? [systemProduct("nq-c4000pbxi")] : []), ...(withUpdates ? [systemProduct(`nq-c4swup3yr${entry.part.slice(-2).toLowerCase()}`)] : [])];
+      for (const product of extras) {
+        const at = `bogen\u0000${product.model.toLowerCase()}`;
+        const have = parts.get(at);
+        if (have) {
+          have.qty += entry.qty;
+          for (const id of entry.ids) have.ids.add(id);
+        } else parts.set(at, { ...entry, maker: product.maker, part: product.model, description: product.description, codes: new Set(entry.codes), ids: new Set(entry.ids), systems: new Set(entry.systems) });
+      }
+    }
+  }
+  // An add-on to the owner's Nyquist system buys no controller or bundle, and one call license pack instead: EDC's Hawthorne
+  // proposal sells NQ-C4000CCLX, "Add 10 CCLs" (blind test set 3 job 04, p.3; Bogen 750-00031E). A typed line stands.
+  if (!controller && nyquistAddOn(host as never) && ![...typedItems].some((item) => /^(NQ-C4000CCLX|LENSNQ4CCLX)\b/.test(item)) && ![...parts.values()].some((entry) => /^NQ-C4000CCLX$/i.test(entry.part.trim()))) {
+    const pack = systemProduct("nq-c4000cclx");
+    const amps = newNyquistAmps(host as never);
+    parts.set("bogen\u0000nq-c4000cclx", { maker: pack.maker, part: pack.model, description: `${pack.description}, for the owner's existing Nyquist system`, qty: 1, codes: new Set(amps.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(amps.map((device) => device.id)), systems: new Set<BomSystem>(["Paging"]), byOthers: false, pole: false });
   }
   const rows = [...parts.values()]
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
       // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
-      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${entry.ids.size} Block${entry.ids.size === 1 ? "" : "s"}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
+      cells: [[...entry.codes].sort().join(", "), systemsText(entry.systems), entry.byOthers ? `${entry.description} (by others)` : `${entry.description}${packed(entry.maker, entry.part, entry.qty).words}`, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.byOthers ? entry.qty : packed(entry.maker, entry.part, entry.qty).qty), `${blocksText(host, entry.ids)}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
     }));
   return { heading: "Parts", rows: bySystem(rows, 1) };
 }
@@ -1041,7 +1319,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       // A backbone ties closets together: the network's.
       entry.systems.add(line.rs485 ? "Access Control" : "Network");
       // No length typed: the leg Plot measures for the door cables on it, with slack (bughunt 36).
-      const feet = backboneCableFeet(host, line);
+      const feet = backboneCableFeet(host, line, isFiberType(type));
       if (feet !== null) {
         entry.feet += feet * item.count;
         entry.measured += item.count;
@@ -1049,6 +1327,17 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       codes.set(code, entry);
       backbone.set(code, (backbone.get(code) ?? 0) + item.count);
     }
+  }
+  // The CAT 6 to each NQ-P0100 pre-amp `paging music` buys (cable.ts preampCableRuns), as the Cable Schedule lists it.
+  for (const { run, like } of preampCableRuns(host)) {
+    const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0, systems: new Set<BomSystem>() };
+    entry.runs += 1;
+    entry.systems.add("Paging");
+    if (like?.feet !== null && like?.feet !== undefined) {
+      entry.feet += like.feet;
+      entry.measured += 1;
+    }
+    codes.set(run.code, entry);
   }
   const rows = [...codes.entries()]
     .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
@@ -1061,7 +1350,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const part = type ? cablePartText(type) : "";
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       const riding = backbone.get(code) ?? 0;
-      const boxes = boxesText(entry, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
+      const boxes = isFiberType(type) ? fiberOrderText(entry) : boxesText(entry, type ? `${type.application} ${type.description}` : "", Boolean(type && compositeParts(host, type.code)));
       return { deviceIds: [...entry.ids], cells: [code, systemsText(entry.systems), what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry, code)}${boxes}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
   return { heading: "Cables", rows: bySystem(rows, 1) };
@@ -1119,6 +1408,15 @@ export function boxesText(entry: { runs: number; feet: number; measured: number;
   return `; order ${reels(full)} of ${BOX_FT} ft${half ? ` and 1 of ${HALF_FT} ft` : ""}`;
 }
 
+/**
+ * Fiber is cut to length, with EDC's calculator's waste: the run is 85% of the cable bought, in 50 ft steps
+ * (fiber-backbone.ts). "; order 350 ft, cut length" for a 260 ft run, once every run is measured.
+ */
+export function fiberOrderText(entry: { runs: number; feet: number; measured: number; legsOpen?: number }): string {
+  if (entry.measured !== entry.runs || (entry.legsOpen ?? 0) > 0 || entry.feet <= 0) return "";
+  return `; order ${fiberBuyFeet(entry.feet).toLocaleString("en-US")} ft, cut length`;
+}
+
 /** "12 runs, 840 ft": Qty stays in runs; the feet off the drawn routes, and how many they measure when not all. */
 function runsText(entry: { runs: number; feet: number; measured: number; legs?: number; legsOpen?: number; ids?: ReadonlySet<string> }, code = ""): string {
   const legs = entry.legs ?? 0;
@@ -1159,9 +1457,25 @@ const WALL_SYSTEM: Readonly<Record<string, BomSystem>> = { rack: "Network", patc
  * Quantity 2 - LENSUPS1500" with the Nyquist gear (blind test 04, PAGING Bethany p3), so the one more that `gear add
  * UPSE` buys is Paging, not Network (Amity round 5 gap 2 printed it under "Head End, System: Network").
  */
-function wallBoxSystem(box: { readonly kind: string; readonly partNumber: string }): BomSystem | "" {
-  if (box.kind === "ups" && box.partNumber.trim().toUpperCase() === GEAR.UPSE!.partNumber) return "Paging";
+function wallBoxSystem(box: { readonly kind: string; readonly partNumber: string; readonly id?: string }, pagingCloset = true): BomSystem | "" {
+  if (isShelfUps(box)) return pagingCloset ? "Paging" : "Network";
+  // The analog paging backup set (`closet backup`) is Paging, as the DDU250 and UPS beside it print (blind test 2 job 08 bug 3).
+  if (box.id && PAGING_BACKUP_IDS.has(box.id)) return "Paging";
   return WALL_SYSTEM[box.kind] ?? "";
+}
+
+/**
+ * EDC's own stock number typed on a Device whose Typical draws the maker's part EDC is seen selling under it: Eastern
+ * Regional HS sells 31 LENSSPKR8 on its LENS Paging Calculator and lists the same 31 as Bogen BOG-MB8TSLVR on its System
+ * Surveyor BOM (blind test set 2, job 05, round 2 gap 11). With no such Typical, LENSSPKR8 stays EDC's own stock (products.ts).
+ */
+const STOCK_SEEN_AS: Readonly<Record<string, { readonly maker: string; readonly model: string }>> = { LENSSPKR8: { maker: "Bogen", model: "MB8TSLVR" } };
+
+function stockAsDrawn(model: string, part: { readonly maker?: string; readonly partNumber?: string } | undefined): SystemProduct | null {
+  const typed = model.trim().toUpperCase();
+  const seen = STOCK_SEEN_AS[typed];
+  if (!seen || !part || (part.partNumber ?? "").trim().toUpperCase() !== seen.model || !(part.maker ?? "").trim()) return null;
+  return { id: `stock:${typed}`, system: "paging", maker: part.maker!.trim(), model: seen.model, edcPart: typed, description: "" } as SystemProduct;
 }
 
 /** The pole and outdoor enclosures' gear (enclosure-gear.ts). */
@@ -1195,6 +1509,9 @@ function tagsRepeatAcrossSites(host: SetScheduleHost): boolean {
   }
   return false;
 }
+
+/** American Time's EverAlert display, the sign itself (X8 and X15). */
+const SIGN_DISPLAY = /^LENSEADV\d*$/i;
 
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
@@ -1246,14 +1563,17 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const wirelessWords = (product: Product): Product => ((build.wireless.length || build.landings.some((landing) => landing.pimBus !== undefined)) && /^AC12$/i.test(product.model.trim()) ? { ...product, description: `${product.description}, up to 16 Wireless Doors on its Gateway Hubs` } : product);
     for (const board of build.boards) add("Board", mark(wirelessWords(board.product)), tag, id);
     // An AC12 takes Verkada's 60 W high-surge PoE++ injector, as EDC's access calculators buy one per AC12 (Varisco, hub
-    // job 4 gap 12; Bridgewater, job 81 gap 4), unless its closet's switches give 802.3bt themselves (KAL-623).
+    // job 4 gap 12; Bridgewater, job 81 gap 4), unless its closet's switches give 802.3bt themselves (KAL-623). On the
+    // owner's network the owner's switch powers it: Verkada runs the AC12 on 802.3at PoE+ (30 W), PoE++ only for PoE
+    // passthrough (help center, "Power I/O on the AC12", "PoE Passthrough on the AC12"), and EDC's Ringwood (Rev A,
+    // 3-2-2026, pp.1 to 4, SOW 2) says "POE+ will be required" and leaves switches and PoE injectors out. Its 30 W
+    // counts on that switch's PoE budget instead (systems/poe-check.ts).
     if (!byOthers && !existing) {
       const ac12s = build.boards.filter((board) => /^AC12\b/i.test(board.product.model.trim())).length;
       const closet = ac12Closet(build.panel.device.id, build.panel.room);
-      if (ac12s > 0 && !closet?.poePlusPlus) {
-        const owners = closet?.owners ?? false;
+      if (ac12s > 0 && !closet?.poePlusPlus && !closet?.owners) {
         const injector = GEAR.POE60HS!;
-        for (let k = 0; k < ac12s; k += 1) add("Injector", { maker: injector.maker, model: injector.partNumber, description: `${injector.description}, for the AC12${owners ? ", only where the owner's switch gives no 802.3bt PoE++ (field verify)" : ""}` }, tag, id);
+        for (let k = 0; k < ac12s; k += 1) add("Injector", { maker: injector.maker, model: injector.partNumber, description: `${injector.description}, for the AC12` }, tag, id);
       }
     }
     // The Trove1 kit's own supply comes in the kit, bought once as the enclosure.
@@ -1265,7 +1585,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // A kit's own supply comes with the kit; Brivo's supply board is ordered beside the chassis (hub job 128).
     for (const supply of build.supplies) if (!supply.inKit || supply.product.maker === "Brivo") add("Supply", markIn(supply.product, supply.enclosureTag), supply.enclosureTag ?? tag, id);
     const boxes = batteryBoxes(build);
-    build.batteries.forEach((battery, at) => add("Battery", markIn(battery, boxes[at]), boxes[at] ?? tag, id));
+    // A MonitorCast Trove2 kit's 12 Ah pair is ordered as i-PRO's MC-BT1212, as EDC's OWNCS calculator buys it.
+    const ordered = (battery: (typeof build.batteries)[number]) => (build.family === "ipro" && battery === BATTERY_12AH ? IPRO_BT1212 : battery);
+    build.batteries.forEach((battery, at) => add("Battery", markIn(ordered(battery), boxes[at]), boxes[at] ?? tag, id));
     for (const other of build.others) add("Part", mark(other), tag, id);
   }
   // New boards on an existing panel's bus are this job's to buy; the panel itself is not listed (panel-layout/index.ts).
@@ -1276,7 +1598,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   const enclosureClosets = new Set<string>();
   for (const g of enclosureGearOf(host)) {
     enclosureClosets.add(g.closet.key);
-    for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.deviceId, box.deviceId ? "" : "Network");
+    // One that hangs at its camera's pole names the camera: its SP tag prints on no drawing (enclosure-gear.ts atPole).
+    const whereOf = (box: GearItem): string => (box.atPole && box.lands[0] ? `${box.lands[0].tag} in each camera's pole box` : `${box.tag} in ${g.closet.name}`);
+    for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : box.kind === "ups" ? "UPS" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, whereOf(box), box.deviceId, box.deviceId ? "" : "Network");
   }
   // An 802.3bt camera's PoE++ injector on its closet wall (wall-fields/poe-injectors.ts): bought with the camera it feeds.
   for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {
@@ -1317,14 +1641,42 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // 04, PAGING Bethany p3; KAL-694), as Lavallette's 2024 drawing lists the T1000 and no desk mic (hub job 131 note 9).
     const sites = nyquistHeads.length > 1;
     const phoneAt = new Set(host.devices.filter((d) => isWork(d) && isNyquistPhone(host, d)).map((d) => deviceSite(host, d)));
+    // An analog backup path (`closet backup`, a TPU250 on the wall) keeps the DDU250 as its own mic beside a placed phone:
+    // EDC's OWNCS design draws the NQ-T1000's place with a DDU250 on its own 10 ft lead to the backup relays (blind test
+    // set 2, job 08, Nyquist PA p.6 and p.7), as the RFP asks for "an analog microphone or equivalent independent failover path".
+    const backupClosets = new Set(wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => [...g.wall, ...(g.rack?.items ?? [])].some((box) => box.id === "TPU250")).map((g) => g.closet.key));
     for (const head of nyquistHeads) {
-      if (phoneAt.has(deviceSite(host, head))) continue;
+      const phoneHere = phoneAt.has(deviceSite(host, head));
+      const headCloset = homeClosetOf(host as never, head)?.closet.id;
+      const backup = headCloset !== undefined && backupClosets.has(headCloset) || (!sites && backupClosets.size > 0);
+      if (phoneHere && !backup) continue;
       const office = sites && deviceSite(host, head) ? `Office at ${deviceSite(host, head)}` : "Office";
       // The desk mic plugs into the NQ-P0100, which an all-IP job does not buy (Newmark, hub job 142 gap 1).
-      if (!/\bDDU ?250\b/i.test(typedWords) && !allIpPaging(host as never)) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, `${office}, with ${head.name}`, head.id, "Paging");
+      // A head end on the owner's network with the job's IP speakers pages from its admin phones: Eastern Regional HS's
+      // calculator buys no DDU250 (blind test set 2, job 05; paging-owner-gear.ts).
+      if (!/\bDDU ?250\b/i.test(typedWords) && (backup || (!allIpPaging(host as never) && !nyquistOnOwnersNetwork(host as never, head)))) add("Desk Microphone", { maker: desk.maker, model: desk.model, description: desk.description }, backup ? `${office}, the analog backup mic, with ${head.name}` : `${office}, with ${head.name}`, head.id, "Paging");
       // With or without call-in stations: Linwood (hub job 112) and Rumson (job 145 gap 6), both head end swaps on existing
       // wiring with no stations, buy the admin phone too.
-      if (!/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, stations.length > 0 ? `${office}, answers the call-in stations` : `${office}, pages and answers calls`, head.id, "Paging");
+      if (!phoneHere && !/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, stations.length > 0 ? `${office}, answers the call-in stations` : `${office}, pages and answers calls`, head.id, "Paging");
+    }
+    // Each amplifier closet takes its own admin phone and 1500 VA UPS, as the head end's closet does: Eastern Regional HS's
+    // calculator buys five NQ-T1100 and five LENSUPS1500 for five amplifier closets (blind test set 2, job 05). A UPS he
+    // added to that closet (`gear add UPSE`) is one more, bought from its wall layout, as it is in a head end's closet:
+    // it took this one's place, and 14 A rode on one 1500 VA UPS with no warning (round 2, bug B2).
+    const ups = GEAR.UPSE ? { maker: GEAR.UPSE.maker, model: GEAR.UPSE.partNumber, description: GEAR.UPSE.description } : undefined;
+    const wallUps = new Set(wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => [...g.wall, ...(g.rack?.items ?? [])].some((box) => box.key === AMP_CLOSET_UPS)).map((g) => g.closet.key));
+    for (const room of amplifierClosets(host as never)) {
+      const tags = room.amps.map((d) => d.name).join(", ");
+      const phoneHere = host.devices.some((d) => isWork(d) && isNyquistPhone(host, d) && homeClosetOf(host as never, d)?.closet.id === room.closet.id);
+      if (!phoneHere && !/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, `${room.closet.name}, pages and answers calls by ${tags}`, room.amps[0]!.id, "Paging");
+      // Its own UPS is a box on its wall layout now (wall-fields/gear.ts AMP_CLOSET_UPS), bought with the wall's boxes below.
+      if (ups && !wallUps.has(room.closet.id)) add("UPS", ups, `${room.closet.name}, for ${tags}`, room.amps[0]!.id, "Paging");
+    }
+    // A building paged from another building's head end keeps one pre-amp with its amplifiers (paging-owner-gear.ts
+    // campusPreampClosets; EDC's Brigantine middle school, blind test set 4 job 04). One typed for that closet stands.
+    const preamp = PAGING_PRODUCTS.find((p) => p.id === "nq-p0100")!;
+    for (const room of campusPreampClosets(host as never)) {
+      add("Pre-Amp", { maker: preamp.maker, model: preamp.model, description: preamp.description }, `${room.closet.name}, with ${room.amps.map((d) => d.name).join(", ")}`, room.amps[0]!.id, "Paging");
     }
   }
   // Each closet's wall layout and rack are what EDC hangs and buys: the switches, patch panels, cable managers,
@@ -1340,6 +1692,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     if (enclosureClosets.has(g.closet.key)) continue;
     const seen = new Set<string>();
     const boxes = [...g.wall, ...(g.rack ? [g.rack.frame, ...g.rack.items] : [])].filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)));
+    const pagingCloset = isPagingCloset(host, g);
     for (const box of boxes) {
       // A box its Device's Typical names (a booster's UPS, job 169 gap 6) is that Typical's row, never a second one.
       if ((box.panelTag !== undefined && (box.panelTag === null ? box.kind !== "lockPower" : built.has(box.panelTag))) || box.deviceId || box.inTypical || !(WALL_BOUGHT.has(box.kind) || box.added || recorderNamed(box))) continue;
@@ -1359,29 +1712,19 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       const plus = unnamedOwners ? poePlusIproCameras(host as unknown as WallFieldHost, g.closet) : [];
       const check = plus.length ? `. Each ${plus.join(" and ")} needs a PoE+ port (802.3at): field verify, else add an i-PRO WJ-PU201P` : "";
       const description = unnamedOwners ? `Network Switch, the owner's existing PoE switch (by others)${check}` : box.byOthers && !NOT_OURS.test(box.description) ? `${box.description} (by others)` : box.description;
-      add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: box.partNumber, description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, wallBoxSystem(box), WALL_WORDS[box.kind]);
+      add(box.tag || (WALL_WORDS[box.kind] ?? "Equipment"), unnamedOwners ? { maker: "", model: "", description } : { maker: box.maker, model: shelfUpsPart(box, pagingCloset), description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, wallBoxSystem(box, pagingCloset), WALL_WORDS[box.kind] ?? (PAGING_BACKUP_IDS.has(box.id) ? box.label : undefined));
       // A lock supply carries two 12 V batteries in series, as a panel's own Altronix supply does (panel-layout/build.ts).
       // A box typed over as something else (River Edge's ButterflyMX plug-in adapter on PS-1) charges no batteries (Nov 9 audit A-2).
       if (box.kind === "lockPower" && !box.byOthers && chargesBatteries(box.partNumber)) for (let n = 0; n < 2; n += 1) add("Battery", { maker: BATTERY_7AH.maker, model: BATTERY_7AH.model, description: BATTERY_7AH.description }, box.tag ? `${box.tag} in ${g.closet.name}` : g.closet.name, undefined, "Access Control");
     }
   }
   // A new fiber backbone ends in connectors and adapter panels inside the fiber enclosure Plot buys at each end: two
-  // connectors a strand (one at each end) and a 12-fiber adapter panel per 12 strands at each end (Trenton McKnight, job
-  // 172 gap 6: EDC's calc buys 48 LC for two 12-strand backbones; Linde Alpha, job 109 gap 1: enclosures with nothing in
-  // them). LC, the scope's and the enclosure's connector; single mode or multimode as the cable reads.
-  const planOfClosets = closetPlanOf(host as unknown as ClosetSource);
-  const closetName = (id: string): string => { const found = planOfClosets.closets.find((one) => one.id === id); return found ? closetNameIn(found, planOfClosets.closets) : id; };
-  for (const line of planOfClosets.backbones) {
-    if (line.existing) continue;
-    for (const item of line.cables) {
-      const type = host.cableTypes.find((one) => one.id === item.cableTypeId);
-      const words = type ? `${type.application} ${type.description}` : "";
-      const strands = Number(/(\d+)\s*(?:strand|fiber|fibre)/i.exec(type?.description ?? "")?.[1] ?? 0);
-      if (!type || item.count <= 0 || isUnboughtCable(type) || !FIBER.test(words) || strands <= 0) continue;
-      const mode = /single.?mode|\bOS\d/i.test(words) ? "Single Mode" : "Multimode";
-      const where = `${closetName(line.fromClosetId)} to ${closetName(line.toClosetId)} (${type.code})`;
-      for (let n = 0; n < strands * 2 * item.count; n += 1) add("Fiber Connector", { maker: "", model: "", description: `LC Connector, ${mode}` }, where, undefined, "Network");
-      for (let n = 0; n < Math.ceil(strands / 12) * 2 * item.count; n += 1) add("Fiber Adapter Panel", { maker: "", model: "", description: `LC Duplex Adapter Panel, 12 Fiber, ${mode}` }, where, undefined, "Network");
+  // connectors a strand (one at each end) and adapter panels for its strands at each end (Trenton McKnight, job 172 gap 6:
+  // EDC's calc buys 48 LC for two 12-strand backbones; Linde Alpha, job 109 gap 1: enclosures with nothing in them).
+  // Then a duplex patch cord at each end to the switch, and a certification test of every strand (fiber-parts.ts).
+  for (const fiber of newFiberBackbones(host)) {
+    for (const part of fiberEndParts(fiber)) {
+      for (let n = 0; n < part.qty; n += 1) add(part.item, { maker: part.maker, model: part.model, description: part.description }, fiber.where, undefined, "Network");
     }
   }
   const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
@@ -1397,6 +1740,15 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     // The closet says its building on a campus, as every other closet word does (KAL-700, ClickUp job 170 gap 16).
     const found = closetsOf(host).find((item) => item.id === record.closetId);
     const closet = found ? closetNameIn(found, closetsOf(host)) : undefined;
+    // The owner's switch in a closet with no wall layout (nothing of EDC's lands there: Cooper's MDF holds only its
+    // building switch) joins the other owner's switches' one row, in their words, not a row of its own with its tag
+    // for the Item (blind test 2 round 5, job 07 bug 2).
+    if (record.kind === "switch" && record.closetId && othersOf(record) && !record.model?.trim()) {
+      if (ownerSwitchClosets.has(record.closetId)) continue;
+      ownerSwitchClosets.add(record.closetId);
+      add(record.name || "Network Switch", { maker: "", model: "", description: "Network Switch, the owner's existing PoE switch (by others)" }, closet ? `${record.name} in ${closet}` : record.name, undefined, "Network", "Network Switch");
+      continue;
+    }
     add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${othersOf(record) ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name, undefined, record.kind === "amplifier" ? "Paging" : record.kind === "switch" || record.kind === "patchPanel" ? "Network" : "");
   }
   const rows = [...items.values()].map((entry): SetRow => ({
@@ -1460,7 +1812,7 @@ function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGr
 function licenseGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const rows = licenseLines(host, devices).map((line): SetRow => ({
     deviceIds: [...line.ids],
-    cells: [[...line.codes].filter(Boolean).sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), `${line.ids.size} Block${line.ids.size === 1 ? "" : "s"}`],
+    cells: [[...line.codes].filter(Boolean).sort().join(", "), systemsText(line.systems), line.description, line.maker, line.part, String(line.qty), blocksText(host, line.ids)],
   }));
   return { heading: "Licenses", rows: bySystem(rows, 1) };
 }
@@ -1497,8 +1849,36 @@ function leftOutWords(host: SetScheduleHost, riding: ReadonlySet<string>): strin
   const existing = rest.filter((device) => isExisting(device) && !isWork(device)).length;
   const future = rest.filter(isFuture).length;
   const moved = rest.filter((device) => isWork(device) && statusOf(device) === "relocate").length;
-  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : ""].filter(Boolean);
+  const gc = rest.filter((device) => isWork(device) && isGcHandhole(host, device)).length;
+  const parts = [existing ? `${existing} existing` : "", moved ? `${moved} relocated` : "", future ? `${future} future` : "", gc ? `${gc} hand-hole${gc === 1 ? "" : "s"} by the GC` : ""].filter(Boolean);
   return parts.length ? `New work only. The plans and Legend also show ${parts.join(", ")}` : "";
+}
+
+/**
+ * New Verkada panels that are one controller each (an AC12 on the wall, no enclosure, no second board): Head End buys that
+ * controller under the panel's tag, so a Blocks row for the panel would print the same part and count again (blind test
+ * set 5 job 02 round 3: "AC12, 5" under Blocks and under Head End; EDC's calculators list each AC12 once, South River ES
+ * Hardware+ BOM, New Hanover Bill of Materials). A panel of two or more boards, or in an enclosure, keeps its Blocks row
+ * ("one panel, 2 boards"), and so does a kept, moved or owner's panel.
+ */
+function panelsBoughtAsBoards(host: SetScheduleHost): Map<string, string> {
+  const out = new Map<string, string>();
+  let job: ReturnType<typeof panelJob>;
+  try {
+    job = panelJob(host as unknown as PanelHost);
+  } catch {
+    return out;
+  }
+  for (const build of job.builds) {
+    const device = build.panel.device;
+    const board = build.boards.length === 1 ? build.boards[0]! : null;
+    if (build.family !== "verkada" || build.enclosure || !board || build.controller || (build.subpanels ?? []).length) continue;
+    if (!isWork(device) || isOwnerFurnished(device) || statusOf(device) === "relocate") continue;
+    const typed = deviceField(device, "model").trim();
+    if (typed && typed.toUpperCase() !== board.product.model.trim().toUpperCase()) continue;
+    out.set(device.id, board.product.model.trim());
+  }
+  return out;
 }
 
 export function bomSchedule(host: SetScheduleHost): SetTable {
@@ -1507,12 +1887,42 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const moved = devices.filter((device) => statusOf(device) === "relocate");
   const bought = devices.filter((device) => statusOf(device) !== "relocate");
   const own = bought.filter((device) => !riding.has(device.id));
-  const plotGroups = [deviceGroup(host, own), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  // A camera pole buys its pole and base, not a Block row with no Typical (bom-poles.ts).
+  const poles = own.filter((device) => isCameraPole(host, device));
+  const boards = panelsBoughtAsBoards(host);
+  const underHeadEnd = own.filter((device) => boards.has(device.id));
+  const models = [...new Set(underHeadEnd.map((device) => boards.get(device.id)!))];
+  const headEndWords = underHeadEnd.length ? `Head End buys the ${underHeadEnd.length === 1 ? "" : `${underHeadEnd.length} `}${models.length === 1 ? models[0]! : "Verkada"} ${underHeadEnd.length === 1 ? "controller" : "controllers"}.` : "";
+  const totalWords = [leftOutWords(host, riding), headEndWords].filter(Boolean).map((words) => (/[.]$/.test(words) ? words : `${words}.`)).join(" ");
+  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device) && !boards.has(device.id))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",
     columns: COLUMNS,
     groups,
-    ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length), leftOutWords(host, riding)] } : {}),
+    ...(own.length > 0 ? { total: ["Total", "", "Blocks", "", "", String(own.length), headEndWords ? totalWords : leftOutWords(host, riding)] } : {}),
   };
+}
+
+/** A cable home on a lock power supply, as the Cable Schedule reads it (cable.ts). */
+const DOOR_SUPPLY_HOME = /power supply|\blps\b/i;
+const LOCK_ROW_KINDS = new Set(["lock", "strike", "maglock", "exitDevice"]);
+
+/**
+ * A door set to Lock Power at door that needs a new supply there: its Typical wires a lock to a lock power supply, the
+ * door has a lock, its lock rows are not all existing, and the lock power cable is not the old one reused.
+ */
+function needsDoorSupply(host: SetScheduleHost, device: Device): boolean {
+  const typical = typicalOf(host, device);
+  if (!typical || typical.kind !== "door" || doorHasNoLock(device) || readerSwapOnly(device)) return false;
+  const wiring = typicalWiring(typical);
+  if (!wiring) return false;
+  const locks = wiring.parts.filter((part) => LOCK_ROW_KINDS.has(part.kind));
+  if (locks.length === 0 || locks.every((part) => part.existing === true)) return false;
+  const codes = new Set(wiring.cables.filter((cable) => DOOR_SUPPLY_HOME.test(cable.home ?? "")).map((cable) => cable.code.toUpperCase()));
+  if (codes.size === 0) return false;
+  const items = device.cable?.kind === "list" ? device.cable.items : [];
+  const mine = items.map((item) => host.cableTypes.find((type) => type.id === item.cableTypeId)).filter((type): type is NonNullable<typeof type> => !!type);
+  const power = mine.filter((type) => codes.has(type.code.toUpperCase()) || (/X$/i.test(type.code) && codes.has(type.code.slice(0, -1).toUpperCase())));
+  return power.length === 0 || power.some((type) => !isExistingCable(type));
 }

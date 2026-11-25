@@ -12,6 +12,10 @@ import type { Sheet } from "./sheet.ts";
  * Four kinds, in the trade's words: a home run (the cable itself, from the
  * Devices to the IDF), conduit (with a trade size), J-hooks (with a spacing)
  * and cable tray (with a width). A home run's last point is the closet end.
+ *
+ * A fifth, existing conduit, is the owner's as-built conduit the cables reuse (Carteret Chrome Park, blind test 3
+ * job 01: EDC pulls every camera cable through the park's spare lighting conduit and hand-holes, INT p.2). It is no
+ * GC work and no new trench, so `pathway gc` neither counts nor resizes it; it reports how full it runs.
  */
 
 export { LAYER_HOME_RUNS, LAYER_PATHWAYS };
@@ -21,14 +25,15 @@ export function pathwayLayerFor(kind: string): string {
   return kind === "homeRun" ? LAYER_HOME_RUNS : LAYER_PATHWAYS;
 }
 
-export type PathwayKind = "homeRun" | "conduit" | "jHooks" | "tray";
-export const PATHWAY_KINDS: readonly PathwayKind[] = ["homeRun", "conduit", "jHooks", "tray"];
+export type PathwayKind = "homeRun" | "conduit" | "jHooks" | "tray" | "existingConduit";
+export const PATHWAY_KINDS: readonly PathwayKind[] = ["homeRun", "conduit", "jHooks", "tray", "existingConduit"];
 
 export const PATHWAY_WORD: Readonly<Record<PathwayKind, string>> = {
   homeRun: "Home run",
   conduit: "Conduit",
   jHooks: "J-hooks",
   tray: "Cable tray",
+  existingConduit: "Existing conduit",
 };
 
 /**
@@ -70,7 +75,7 @@ export function isPathwayKind(value: unknown): value is PathwayKind {
 
 /** Whether the kind carries a size: conduit and tray do. */
 export function kindHasSize(kind: PathwayKind): boolean {
-  return kind === "conduit" || kind === "tray";
+  return kind === "conduit" || kind === "tray" || kind === "existingConduit";
 }
 
 export function defaultSize(kind: PathwayKind): string | undefined {
@@ -307,11 +312,78 @@ export type DeviceRun = {
   readonly label: string;
 };
 
+/** How close two routes run, in paper inches, to be one trench (conduit-size.ts, site-work.ts). */
+export const SAME_TRENCH_IN = 0.08;
+/** Slices a stretch is read in, in paper inches, and at most how many a segment. */
+export const SLICE_IN = 0.25;
+export const MAX_SLICES = 80;
+
+const pointAt = (a: Point, b: Point, t: number): Point => ({ xIn: a.xIn + (b.xIn - a.xIn) * t, yIn: a.yIn + (b.yIn - a.yIn) * t });
+
+/** True when the stretch a to b lies along the route, within one trench of it end to end. */
+export function runsAlong(route: readonly Point[], a: Point, b: Point): boolean {
+  return route.length > 1 && [0, 0.25, 0.5, 0.75, 1].every((t) => nearestOnPolyline(route, pointAt(a, b, t)).distance <= SAME_TRENCH_IN);
+}
+
+/** The route cut in short slices, so a branch that rides only part of a long segment counts only there. */
+export function routeSlices(points: readonly Point[]): [Point, Point][] {
+  const out: [Point, Point][] = [];
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const length = Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn);
+    if (length <= 0) continue;
+    const slices = Math.min(MAX_SLICES, Math.max(1, Math.ceil(length / SLICE_IN)));
+    for (let k = 0; k < slices; k += 1) out.push([pointAt(a, b, k / slices), pointAt(a, b, (k + 1) / slices)]);
+  }
+  return out;
+}
+
+/** What one existing conduit carries: every Device whose cable runs in it, and the most on any one stretch. */
+export type ExistingCables = { readonly deviceIds: readonly string[]; readonly most: number };
+
+const existingCache = new WeakMap<readonly Pathway[], Map<string, ExistingCables>>();
+
+/**
+ * The one source for what each existing conduit on a Sheet carries: the cables of the home runs drawn along it, one a
+ * Device, plus any Device named on it that has no home run on the Sheet (its cable rides the conduit alone). Its fill
+ * label and `pathway gc` count `most`; the Cable Schedule and `pathway list` name `deviceIds`. Carteret Chrome Park
+ * (blind test 3 job 01, round 3 bug 2): a conduit drawn with no --devices took the Devices near its points, so B01/12
+ * listed none while its label counted 3, and the Cable Schedule left "Existing conduit" off 9 cables that ran in it.
+ */
+export function existingConduitCables(pathways: readonly Pathway[]): Map<string, ExistingCables> {
+  const hit = existingCache.get(pathways);
+  if (hit) return hit;
+  const drawn = pathways.filter((pathway) => pathway.points.length > 1);
+  const homeRuns = drawn.filter((pathway) => pathway.kind === "homeRun");
+  const onHomeRun = new Set(homeRuns.flatMap((route) => route.deviceIds));
+  const out = new Map<string, ExistingCables>();
+  for (const pathway of drawn.filter((one) => one.kind === "existingConduit")) {
+    const alone = pathway.deviceIds.filter((id) => !onHomeRun.has(id));
+    const all = new Set<string>(alone);
+    let most = 0;
+    for (const [a, b] of routeSlices(pathway.points)) {
+      const here = new Set(homeRuns.filter((route) => runsAlong(route.points, a, b)).flatMap((route) => route.deviceIds));
+      here.forEach((id) => all.add(id));
+      most = Math.max(most, here.size);
+    }
+    out.set(pathway.id, { deviceIds: [...all], most: most + alone.length });
+  }
+  existingCache.set(pathways, out);
+  return out;
+}
+
+/** The Devices a Pathway serves: its own, or for existing conduit, the cables that run in it (existingConduitCables). */
+export function pathwayDeviceIds(pathways: readonly Pathway[], pathway: Pathway): readonly string[] {
+  return pathway.kind === "existingConduit" ? (existingConduitCables(pathways).get(pathway.id)?.deviceIds ?? []) : pathway.deviceIds;
+}
+
 /** One Device's run on its Sheet, or null when no Pathway serves it. */
 export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: CableRounding = "up"): DeviceRun | null {
   const at = placedOn(device, sheet.id);
   if (!at) return null;
-  const serving = (sheet.pathways ?? []).filter((pathway) => pathway.deviceIds.includes(device.id));
+  const all = sheet.pathways ?? [];
+  const serving = all.filter((pathway) => pathwayDeviceIds(all, pathway).includes(device.id));
   if (serving.length === 0) return null;
   const route = serving.find((pathway) => pathway.kind === "homeRun") ?? serving[0]!;
   const scale = planScaleOf(sheet);

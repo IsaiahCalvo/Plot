@@ -6,6 +6,7 @@ import { boardByModel, boardChoices, panelAddedKey, panelBatteryKey, panelBoardK
 import { batteryOf, enclosureByModel, enclosureChoices, enclosureWords } from "./hand-enclosure.ts";
 import { portsOf } from "./hand-build.ts";
 import { gatewayModel } from "./wireless.ts";
+import { MERCURY_CONTROLLER } from "./catalog.ts";
 import { existingFamily, panelJob } from "./index.ts";
 
 /**
@@ -29,7 +30,8 @@ export type PanelHandAction =
   | { readonly type: "setPanelBattery"; readonly panelId: string; readonly part?: string | null; readonly count?: number | null; readonly by?: OverrideBy };
 
 export const PANEL_HAND_ACTION_LABELS: Record<PanelHandAction["type"], string> = {
-  setPanelPort: "Move door to a port",
+  // A door or a wireless lock gateway: history.ts nameTheStep names the Device itself ("Move GW-1-03 to a port").
+  setPanelPort: "Move to a port",
   setPanelSupply: "Change supply model",
   setPanelBoard: "Hide or show board",
   addPanelBoard: "Add board",
@@ -82,6 +84,7 @@ function setPort(host: Host, action: Extract<PanelHandAction, { type: "setPanelP
   const { build, landing } = ownControllerDoor(host, action.doorId) ?? doorLanding(host, action.doorId);
   const key = panelPortKey(build.panel.device.id, landing.door.id);
   if (action.board === null) return withOverride(host, key, undefined);
+  if (landing.pimBus !== undefined && !landing.aux && (build.family === "mercury" || build.family === "ipro")) return setBusPort(host, build, landing.door, key, action);
   if (landing.pimBus !== undefined || landing.aux) throw new PanelHandError(`${landing.door.name} has a ${gatewayModel(landing.door)} on the RS-485 chain. Plot places it on the chain, so it takes no port of its own.`);
   const letter = action.board.trim().toUpperCase();
   const board = build.boards.find((one) => one.position === letter);
@@ -91,6 +94,22 @@ function setPort(host: Host, action: Extract<PanelHandAction, { type: "setPanelP
   const port = action.port ?? 0;
   if (reserved && port === 1) throw new PanelHandError(`${board.product.portWord} 1 on board ${letter} carries the wireless lock gateway chain. Pick ${portsOf(board, true)}.`);
   if (!Number.isInteger(port) || port < 1 || port > board.product.doors) throw new PanelHandError(`Board ${letter} is ${/^[AEFHILMNORSX]/.test(board.product.model) ? "an" : "a"} ${board.product.model}. It has ${portsOf(board, reserved)}.`);
+  return withOverride(host, key, { board: letter, port }, action.by);
+}
+
+/**
+ * A gateway on a Mercury controller's RS-485: the reader port he names carries its bus, so one controller runs two buses,
+ * one a reader port (Allegion: up to 8 PIM400-485s on each RS-485 port; East Rockaway HS, blind test 3 job 02 gap 3).
+ */
+function setBusPort(host: Host, build: PanelBuild, door: PanelBuild["landings"][number]["door"], key: string, action: Extract<PanelHandAction, { type: "setPanelPort" }>): Host {
+  const letter = action.board!.trim().toUpperCase();
+  const controllers = build.boards.filter((one) => MERCURY_CONTROLLER.test(one.product.model));
+  const board = controllers.find((one) => one.position === letter);
+  if (!board) throw new PanelHandError(`A gateway bus runs on a controller's reader port. On ${build.panel.tag} that is board ${listed(controllers.map((one) => one.position))}.`);
+  const port = action.port ?? 0;
+  if (!Number.isInteger(port) || port < 1 || port > board.product.doors) throw new PanelHandError(`Board ${letter} is ${/^[AEFHILMNORSX]/.test(board.product.model) ? "an" : "a"} ${board.product.model}. It has ${portsOf(board, false)}.`);
+  const holder = build.landings.find((one) => one.board === board && one.port === port && one.pimBus === undefined && !one.input && one.door.id !== door.id);
+  if (holder) throw new PanelHandError(`${board.product.portWord} ${port} on board ${letter} has ${holder.door.name}. Move it first, or pick another port.`);
   return withOverride(host, key, { board: letter, port }, action.by);
 }
 

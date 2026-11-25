@@ -1,3 +1,4 @@
+import type { CellMerge } from "../tables/custom-merges.ts";
 import type { BomItemField } from "../bom-items.ts";
 import { isWork } from "../device-status.ts";
 import { floorText as floorWords } from "../floor-label.ts";
@@ -7,7 +8,7 @@ import type { LinkLists } from "../links/types.ts";
 import type { CableType } from "../cable-types.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableSpec } from "../device-links.ts";
-import { deviceField, findBlock, findCategory, type Device, type Stencil } from "../device.ts";
+import { deviceField, findBlock, findCategory, poeMasterStation, type Device, type Stencil } from "../device.ts";
 import { typicalSheetOf } from "../detail-sheets.ts";
 import { probe } from "./device-reads.ts";
 import type { Sheet } from "../sheet.ts";
@@ -56,7 +57,9 @@ export type SetCellEdit =
   /** A door's board letter or port on its panel (the Termination Schedule): a panel hand change (slice 11). */
   | { readonly kind: "panelPort"; readonly field: "board" | "port" }
   /** A loose item's own cell on the Bill of Materials (bom-items.ts). */
-  | { readonly kind: "bomItem"; readonly field: BomItemField };
+  | { readonly kind: "bomItem"; readonly field: BomItemField }
+  /** Plot Nightly's Labor table (labor/table.ts): a rate's hours or dollars each, or its crew's dollars an hour, for this job. */
+  | { readonly kind: "labor"; readonly field: "each" | "rate" };
 
 export type SetColumn = {
   readonly key: string;
@@ -68,6 +71,8 @@ export type SetColumn = {
   readonly align?: "center";
   /** A cell of " / "-joined items prints one item per line. */
   readonly stack?: true;
+  /** Keeps every cell on one line, when that prints fewer lines in all and takes no more than a quarter of the page. */
+  readonly oneLine?: true;
 };
 
 export type SetRow = {
@@ -100,6 +105,8 @@ export type SetTable = {
   readonly mergedColumns?: number;
   /** A flat device list (cameras, intercoms): Schneider prints these at 9 pt, so they grow to it when their words fit across. */
   readonly deviceList?: true;
+  /** A custom table's merged cells: rows count across every group's rows, columns by place (tables/custom-merges.ts). */
+  readonly merges?: readonly CellMerge[];
 };
 
 export function rowCount(table: SetTable): number {
@@ -156,7 +163,10 @@ export function bubbleCable(host: SetScheduleHost, device: Device): CableSpec {
     const g1 = host.cableTypes.find((type) => type.code.toUpperCase() === "G1");
     return g1 && !rs485OnRiser(host as never, device, head) ? { kind: "list", items: [{ cableTypeId: g1.id, count: 1 }] } : { kind: "blank" };
   }
-  const network = acp ? host.cableTypes.find((type) => type.code.toUpperCase() === "A1") : undefined;
+  // An intercom master station on PoE (Aiphone IX-MV7-W) runs its own network cable to the closet switch, where
+  // Verkada's Wi-Fi iPad runs none (EDC's OWNCS SEC-K01 p.8; blind test 2 job 09 bug B1).
+  const station = blockOf(host, device)?.categoryId === "desk-stations" && isWork(device) && poeMasterStation(deviceField(device, "model"));
+  const network = acp || station ? host.cableTypes.find((type) => type.code.toUpperCase() === "A1") : undefined;
   return network ? { kind: "list", items: [{ cableTypeId: network.id, count: 1 }] } : { kind: "blank" };
 }
 

@@ -14,7 +14,8 @@ import { arg, ArgsError, bool, flag, flags, need, type Args } from "./args.ts";
 import { licenseLines } from "../document/set-schedules/bom-licenses.ts";
 import { bomDevices } from "../document/set-schedules/bom.ts";
 import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
-import { printColumnsOf, type TableView } from "../document/schedule-placement.ts";
+import { printColumnsOf, sortedByView, type TableView } from "../document/schedule-placement.ts";
+import { isCustomKind } from "../document/tables/custom.ts";
 import { findSheetRef } from "./refs.ts";
 import { isCustomTableKind } from "../document/schedule.ts";
 import { customIdOf, customKind, customTableOf, customTablesOf } from "../document/tables/custom.ts";
@@ -22,6 +23,7 @@ import { AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { SCHEDULE_EXCEL_COMMANDS } from "./commands-schedule-excel.ts";
 import { BOM_COMMANDS } from "./commands-bom.ts";
+import { PAGING_COMMANDS } from "./commands-paging.ts";
 import { PATCHING_PRINT_COLUMNS } from "../document/patching-print.ts";
 import { CABLE_ROUNDING_WORDS, roundingOf, type CableRounding } from "../document/pathways.ts";
 
@@ -109,7 +111,9 @@ export function scheduleShow(document: PlotDocument, name: ScheduleName) {
       schedule: name,
       title: titleOf(name),
       columns: headers,
-      rows: data.rows.map((row) => ({ ...(row.group ? { group: row.group } : {}), devices: row.refs.map((id) => tags.get(id) ?? id), cells: Object.fromEntries(headers.map((header, index) => [header, row.cells[index] ?? ""])) })),
+      // The rows in the sort the printed page and the Excel file use (blind test 2, job 04 bug 6: schedule show listed a
+      // re-added C-1-09 last after schedule columns --sort). A custom table keeps its rows by number, as its Excel does.
+      rows: (isCustomKind(tableIdOf(name)!) ? data.rows : sortedByView(data.rows, data.columns.map((column) => column.key), document.tableViews?.[tableIdOf(name)!])).map((row) => ({ ...(row.group ? { group: row.group } : {}), devices: row.refs.map((id) => tags.get(id) ?? id), cells: Object.fromEntries(headers.map((header, index) => [header, row.cells[index] ?? ""])) })),
     };
   }
   const table = setScheduleOf(document, kind);
@@ -123,7 +127,7 @@ export function scheduleShow(document: PlotDocument, name: ScheduleName) {
     columns: headers,
     groups: table.groups.map((group) => ({
       heading: group.heading,
-      rows: group.rows.map((row) => ({ devices: row.deviceIds.map((id) => tags.get(id) ?? id), cells: Object.fromEntries(headers.map((header, index) => [header, row.cells[index] ?? ""])) })),
+      rows: sortedByView(group.rows, table.columns.map((column) => column.key), document.tableViews?.[kind]).map((row) => ({ devices: row.deviceIds.map((id) => tags.get(id) ?? id), cells: Object.fromEntries(headers.map((header, index) => [header, row.cells[index] ?? ""])) })),
     })),
     ...(table.total ? { total: table.total } : {}),
     rows: rowCount(table),
@@ -355,6 +359,18 @@ export const SCHEDULE_COMMANDS: Command[] = [
     },
   },
   {
+    name: "schedule desk-stations",
+    usage: "plot schedule desk-stations <job> [auto|on|off]",
+    summary: "Whether the Bill of Materials buys an intercom desk station (an iPad, its stand and one desk station license) for each site that has new Verkada intercoms and no desk station (DS) Block placed. auto (Plot's way) buys one on a school job; on buys one on any job; off buys none. Buildings on one campus share one; separate sites each take one. Place a DS Block to choose the spot or the model yourself. With no pick it says the job's. One undo step.",
+    run: (ctx, args) => {
+      const named = args.positional[1];
+      if (named === undefined) return read(ctx, args, (doc) => ({ deskStations: doc.deskStations ?? "auto" }));
+      const mode = named.toLowerCase();
+      if (mode !== "auto" && mode !== "on" && mode !== "off") throw new ArgsError(`Desk stations are auto, on or off, not "${named}".`);
+      return write(ctx, args, () => [{ type: "setDeskStations", mode }]);
+    },
+  },
+  {
     name: "schedule licenses",
     usage: "plot schedule licenses <job> [1|3|5|10|none|on] [--intercom 1|3|5|10|same] [--door 1|3|5|10|same] [--count LIC-CAM-3Y-CAP=38] [--part LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP] [--plot LIC-CAM-3Y-CAP]",
     summary: "The licenses the Bill of Materials buys for the whole job. A number is the Verkada term in years: 5 (EDC's default) buys LIC-CAM-5Y-CAP, 3 buys LIC-CAM-3Y-CAP. --intercom puts the intercom and desk station licenses (LIC-TD, LIC-TX) on their own term, as --intercom 5 for 5-year intercoms on a 3-year job; --door does the same for the door licenses (LIC-AC); same puts that system back on the job's term. none leaves every license line (Verkada's and i-PRO's) off the list, for a job whose estimate carries none; on, or a term, lists them again. --part swaps one line for another part (its words follow), as --part LIC-BX-MA-5Y-CAP=LIC-BX-MB-5Y-CAP for the Basic alarm tier. With no pick it says the job's terms. One undo step.",
@@ -416,6 +432,7 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   ...SCHEDULE_EXCEL_COMMANDS,
   ...BOM_COMMANDS,
+  ...PAGING_COMMANDS,
 ];
 
 /**

@@ -18,6 +18,8 @@ import { isSnapping } from "./draw-ui.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
 import { paintedScale } from "./viewport-camera.ts";
 import { editHost } from "./edit-spec.ts";
+import { frameWhere } from "../document/measure-frame.ts";
+import { clearFramedMeasure, paintFramedMeasure } from "./measure-frame-ui.ts";
 
 /**
  * Dimension and Measure on the paper. `main.ts` calls `bindAnnotate` after each
@@ -50,6 +52,7 @@ export function setLiveAnnotate(next: Live | null): void {
  */
 export function clearAnnotateOverlay(): void {
   live?.overlay?.replaceChildren();
+  clearFramedMeasure();
 }
 
 export type { Live as LiveAnnotate };
@@ -106,7 +109,7 @@ export function repaintAnnotate(): void {
   if (!live) {
     return;
   }
-  if (live.overlay) {
+  if (!paintFramedMeasure(live) && live.overlay) {
     paintAnnotateOverlay(live.overlay, live.sheet, live.tool, screenScale(live.viewport));
   }
   const root = live.root;
@@ -117,7 +120,7 @@ export function repaintAnnotate(): void {
   const readout = root.querySelector<HTMLElement>("[data-command-readout]");
   const read = live.tool === "measure" ? measureReadout(live.sheet) : null;
   if (readout) {
-    readout.textContent = read?.text ?? "";
+    readout.textContent = read ? read.text + frameWhere(annotate.frame) : "";
   }
   const sign = root.querySelector<HTMLElement>("[data-annot-sign-group]");
   if (sign) {
@@ -125,7 +128,8 @@ export function repaintAnnotate(): void {
   }
   const keep = root.querySelector<HTMLButtonElement>("[data-annot-keep]");
   if (keep) {
-    keep.hidden = !(live.tool === "measure" && annotate.done);
+    // Keep as text drops plan words; a run on the bare paper has no plan to drop them on.
+    keep.hidden = !(live.tool === "measure" && annotate.done && annotate.frame.kind !== "paper");
   }
   const fields = root.querySelector<HTMLElement>("[data-annot-fields]");
   const label = annotatePillLabel(live.tool);

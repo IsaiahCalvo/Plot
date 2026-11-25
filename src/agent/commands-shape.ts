@@ -9,7 +9,8 @@ import type { Shape } from "../document/shapes.ts";
 import type { TextLook } from "../document/text-look.ts";
 import { boldWidthIn, regularWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import { arg, ArgsError, flag, num, parsePairArg, words, type Args } from "./args.ts";
-import { canvasPt } from "../document/paper-tokens.ts";
+import { canvasPt, pt11Of } from "../document/paper-tokens.ts";
+import { MIN_TEXT_PT } from "../document/set-check.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
 import { existsSync, readFileSync } from "node:fs";
@@ -17,7 +18,9 @@ import path from "node:path";
 import { decodeUnderlayBytes, encodeUnderlayBytes } from "../document/underlay.ts";
 import { picturePixels, type PicturePixels } from "./picture-pixels.ts";
 import { geomBox, shownBox } from "../document/shapes.ts";
-import { canWipeout, outlineBox, planColorAround, WIPEOUT_PAPER } from "../document/wipeout.ts";
+import { canWipeout, outlineBox, planColorAround, printedPlanColor, WIPEOUT_PAPER } from "../document/wipeout.ts";
+import { svgImport } from "../document/svg-import.ts";
+import { pdfPlanPixels } from "./plan-pixels.ts";
 import { DASH_PRESETS, dashOfKey } from "../document/dash-presets.ts";
 
 const DASH_WORDS = DASH_PRESETS.map((preset) => preset.key).join(", ");
@@ -190,14 +193,15 @@ function wipeoutOutline(args: Args): { a: { xIn: number; yIn: number }; b: { xIn
   return null;
 }
 
-/** The Wipeout's color: a hex code, "paper" (white), or "plan" (the picture's own color round it, from a PNG or JPEG). */
 /** Each Sheet's plan picture, decoded, keyed by Sheet id: a Wipeout's plan color is read from it. */
 type Pictures = ReadonlyMap<string, PicturePixels | null>;
 
-async function planPictures(sheets: readonly Sheet[]): Promise<Pictures> {
+async function planPictures(sheets: readonly Sheet[], pdfSheet?: string): Promise<Pictures> {
   const out = new Map<string, PicturePixels | null>();
   for (const sheet of sheets) {
     const source = sheet.viewport.underlay?.source;
+    // A PDF plan is drawn to pixels only for the Sheet the Wipeout goes on: drawing every page is slow.
+    if (source?.kind === "pdf" && sheet.id === pdfSheet) out.set(sheet.id, await pdfPlanPixels(sheet.viewport.underlay!));
     if (source?.kind !== "image") continue;
     try {
       out.set(sheet.id, await picturePixels(source.mimeType, decodeUnderlayBytes(source.bytesBase64)));
@@ -240,15 +244,31 @@ function tonedBlack(sheet: Sheet): string {
   return `#${mixed.map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, "0")).join("")}`;
 }
 
-function wipeoutColor(sheet: Sheet, word: string | undefined, box: { x0: number; y0: number; x1: number; y1: number }, pictures: Pictures): string {
-  const picture = sheet.viewport.underlay?.source.kind === "image";
-  const want = (word ?? (picture ? "plan" : "paper")).trim().toLowerCase();
+/** Half the side of the spot `--pick` reads round: the ring just outside it is the plan's color at that point. */
+const PICK_HALF_IN = 0.02;
+
+/**
+ * The Wipeout's color. "plan" reads the plan round the box (or at the --pick point), a picture's pixels or a PDF page
+ * drawn to pixels; a PDF page's color comes as it prints under the plan's tone (printedPlanColor), so it matches a
+ * faded plan. A hex code prints as given.
+ */
+function wipeoutColor(sheet: Sheet, word: string | undefined, box: { x0: number; y0: number; x1: number; y1: number }, pictures: Pictures, pick?: { x: number; y: number }): string {
+  const underlay = sheet.viewport.underlay;
+  const picture = underlay?.source.kind === "image";
+  const want = (word ?? (picture || pick ? "plan" : "paper")).trim().toLowerCase();
+  if (pick && want !== "plan") throw new ArgsError("--pick reads the plan's color at a point. Leave out --color, or give --color plan.");
   if (want === "paper" || want === "white") return WIPEOUT_PAPER;
   if (want === "plan") {
-    const color = planColorAround(sheet, box, pictures.get(sheet.id) ?? null);
+    const at = pick ? { x0: pick.x - PICK_HALF_IN, y0: pick.y - PICK_HALF_IN, x1: pick.x + PICK_HALF_IN, y1: pick.y + PICK_HALF_IN } : box;
+    const color = planColorAround(sheet, at, pictures.get(sheet.id) ?? null);
+    // A PDF page's color prints at the plan's tone. A picture plan's stays as the picture has it, as it always has
+    // (test/wipeout.test.ts): toning it too waits on a ruling (rule-evidence-audit.md, fixes 33).
+    if (color && underlay?.source.kind === "pdf") return printedPlanColor(underlayDisplayOf(underlay), "pdf", color);
     if (color) return color;
-    if (word === undefined && !picture) return WIPEOUT_PAPER;
-    throw new ArgsError("Plot can't read this plan picture's colors here (it reads PNG and JPEG). Give --color as a hex code.");
+    if (word === undefined && !picture && !pick) return WIPEOUT_PAPER;
+    if (!underlay) throw new ArgsError("This Sheet has no floor plan to read a color from. Give --color as a hex code, or paper.");
+    if (pick && !color && pictures.get(sheet.id)) throw new ArgsError(`--pick ${pick.x},${pick.y} is off the floor plan. Give a point on it, in Viewport inches.`);
+    throw new ArgsError("Plot can't read this plan's colors here (it reads PNG, JPEG and PDF plans). Give --color as a hex code.");
   }
   if (!/^#?[0-9a-f]{6}$/.test(want)) throw new ArgsError(`--color takes plan, paper or a hex code like 5a5f63, not "${word}".`);
   return want.startsWith("#") ? want : `#${want}`;
@@ -320,18 +340,43 @@ export const SHAPE_COMMANDS: Command[] = [
     },
   },
   {
-    name: "shape wipeout",
-    usage: 'plot shape wipeout <job> <sheet> --box x,y,w,h | --points "x,y x,y x,y" | --line "x,y x,y" --thick 0.08 | --ids a,b [--color plan|wall|paper|5a5f63]',
+    name: "shape svg",
+    usage: "plot shape svg <job> <sheet> --file /full/path/drawing.svg [--at x,y]",
     summary:
-      "Hide part of the plan, as AutoCAD's WIPEOUT: a Rectangle (--box) or closed outline (--points) in Viewport inches, or Shapes already drawn (--ids: Rectangles, closed Polylines, Circles), filled in one color with an outline that never prints. It paints under every other Shape, so Plot's symbols go on top: use it to hide a survey's old symbols, cones and callouts baked into an aerial. --color plan (the default on a picture plan) takes the picture's own color round it, the median of a ring just outside; paper is white (the default on a PDF plan). To mend a gap in a scanned plan's wall, use --line with the gap's two ends and --thick, the wall's thickness on the Sheet: it draws a bar with square ends and no white casing (a Line or a Wall drawn over a Color plan has both), in the wall's own color read just past its ends (--color wall, the default with --line; on a PDF plan, black as the plan's tone prints it, so the bar matches a faded plan's walls). The reply lists the Wipeouts on that Sheet. One undo step.",
+      "Import an SVG drawing onto a Sheet as Annotations you can edit, as Rayon's Import SVG: its lines, outlines, circles and words keep their stroke color and weight and their fill, at 96 drawing pixels to the inch, shrunk to fit when bigger than the Viewport. It lands centered on --at (Viewport inches; the middle of the Viewport when left out), grouped so it moves as one. One undo step.",
+    run: (ctx, args) => {
+      const file = flag(args, "file");
+      if (typeof file !== "string" || !file.trim()) throw new ArgsError("Say which file: --file /full/path/drawing.svg");
+      if (!existsSync(file)) throw new ArgsError(`${file} is not on disk.`);
+      const at = flag(args, "at") === undefined ? undefined : parsePairArg(args, "at", "a spot in the Viewport, like 10,8");
+      const text = readFileSync(file, "utf8");
+      let count = 0;
+      let said = "";
+      const steps = (doc: PlotDocument): PlotAction[] => {
+        const imported = svgImport({ text, fileName: path.basename(file), sheet: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")), ...(at ? { at: { xIn: at.x, yIn: at.y } } : {}) });
+        count = imported.count;
+        said = imported.words;
+        return [imported.action];
+      };
+      return { ...write(ctx, args, steps, "Import SVG"), placed: count, words: said };
+    },
+  },
+  {
+    name: "shape wipeout",
+    usage: 'plot shape wipeout <job> <sheet> --box x,y,w,h | --points "x,y x,y x,y" | --line "x,y x,y" --thick 0.08 | --ids a,b [--color plan|wall|paper|5a5f63] [--pick x,y]',
+    summary:
+      "Hide part of the plan, as AutoCAD's WIPEOUT: a Rectangle (--box) or closed outline (--points) in Viewport inches, or Shapes already drawn (--ids: Rectangles, closed Polylines, Circles), filled in one color with an outline that never prints. It paints under every other Shape, so Plot's symbols go on top: use it to hide a survey's old symbols, cones and callouts baked into an aerial. --color plan (the default on a picture plan) takes the plan's own color round it, the median of a ring just outside, on a picture or a PDF page alike (a PDF page's color comes as the plan prints, faded or not, so the patch matches); --pick x,y takes the plan's color at that point instead (a roof beside the mark); paper is white (the default on a PDF plan); a hex code prints as given, at full strength. To mend a gap in a scanned plan's wall, use --line with the gap's two ends and --thick, the wall's thickness on the Sheet: it draws a bar with square ends and no white casing (a Line or a Wall drawn over a Color plan has both), in the wall's own color read just past its ends (--color wall, the default with --line; on a PDF plan, black as the plan's tone prints it, so the bar matches a faded plan's walls). The reply lists the Wipeouts on that Sheet. One undo step.",
     run: async (ctx, args) => {
       const outline = wipeoutOutline(args);
       const ids = words(args, "ids", "shape ids, comma separated");
       if (!outline && ids === undefined) throw new ArgsError('Say where: --box x,y,w,h, --points "x,y x,y x,y", --line "x,y x,y" --thick 0.08, or --ids of drawn Shapes.');
       if (outline && ids !== undefined) throw new ArgsError("Give --box or --points for a new Wipeout, or --ids for drawn Shapes, not both.");
       const color = words(args, "color", "plan, paper or a hex code");
+      const pick = flag(args, "pick") === undefined ? undefined : parsePairArg(args, "pick", "a point on the plan, like 13.5,7.1");
       const wantsPlan = color === undefined || ["plan", "wall"].includes(color.trim().toLowerCase());
-      const pictures = wantsPlan ? await planPictures(read(ctx, args, (doc) => allSheets(doc))) : new Map();
+      // A PDF plan is drawn to pixels only when its color is asked for: --color plan, or --pick.
+      const pdfWanted = pick !== undefined || color?.trim().toLowerCase() === "plan";
+      const pictures = wantsPlan ? await planPictures(read(ctx, args, (doc) => allSheets(doc)), pdfWanted ? read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id) : undefined) : new Map();
       const steps = (doc: PlotDocument): PlotAction[] => {
         if (outline) {
           const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
@@ -342,14 +387,14 @@ export const SHAPE_COMMANDS: Command[] = [
             const wall = color === undefined || color.trim().toLowerCase() === "wall" ? (wallColorAt(sheet, ends, pictures.get(sheet.id) ?? null) ?? (sheet.viewport.underlay ? tonedBlack(sheet) : "#000000")) : wipeoutColor(sheet, color, outlineBox(pts), pictures);
             return [{ type: "drawWipeout", sheetId: sheet.id, ...shape, color: wall }];
           }
-          return [{ type: "drawWipeout", sheetId: sheet.id, ...outline, color: wipeoutColor(sheet, color, outlineBox(pts), pictures) }];
+          return [{ type: "drawWipeout", sheetId: sheet.id, ...outline, color: wipeoutColor(sheet, color, outlineBox(pts), pictures, pick) }];
         }
         return findShapes(doc, ids!).map(({ sheet, ids: list }) => {
           const colors: Record<string, string> = {};
           for (const id of list) {
             const shape = sheet.shapes.find((s) => s.id === id)!;
             if (!canWipeout(shape)) throw new ArgsError(`${id} is a ${shape.geom.kind}. A Wipeout is a Rectangle, a closed Polyline or a Circle.`);
-            colors[id] = wipeoutColor(sheet, color, shapeOutlineBox(shape), pictures);
+            colors[id] = wipeoutColor(sheet, color, shapeOutlineBox(shape), pictures, pick);
           }
           return { type: "makeWipeout", sheetId: sheet.id, shapeIds: list, colors };
         });
@@ -363,9 +408,9 @@ export const SHAPE_COMMANDS: Command[] = [
   },
   {
     name: "shape text",
-    usage: 'plot shape text <job> <sheet> (--at x,y | --center x,y) --text "ROOM 104" [--size 9.82 | --size 6pt] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana (prints as DejaVu Sans)] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
+    usage: 'plot shape text <job> <sheet> (--at x,y | --center x,y) --text "ROOM 104" [--size 9.82 | --size 6pt] [--color 000000] [--bold | --regular] [--rotate 90] [--font arial|calibri|verdana (prints as DejaVu Sans)] [--italic] [--width 1.5] [--background none|white|border]  |  plot shape text <job> --ids a,b [--size 12 | --size 6pt] [--bold | --regular] [--rotate 0] [--font arial|calibri|verdana|plot] [--italic | --upright] [--color 000000]',
     summary:
-      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width, and a name of several lines is centered line by line; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17, or with pt after it in printed points on 11x17: --size 6pt), or with --ids change Text already there. The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
+      "Type words on a Sheet, as the Text tool does (--at is the box's top left, Viewport inches, or --center puts the words' middle there, turned or not, so a room name centers in its room with no guess at its width, and a name of several lines is centered line by line; --size in the model's canvas points, 9.82 is the Text tool's own 4.5 pt on 11x17, or with pt after it in printed points on 11x17: --size 6pt; a bare size under 9.82, which would print under the set's 4.5 pt, reads as printed points, so --size 7 prints 7 pt), or with --ids change Text already there (--size too). The box fits the words unless --width is given, and has no fill unless --background white or border (none gives the letters a white halo). --color sets the words' color and it prints. --bold or --regular sets the weight (a box drawn with a size is regular unless you say). --rotate turns one line clockwise about its first letter, like AutoCAD's single-line TEXT: a room name leaning 5 degrees, or 270 to read up the Sheet. A turned line, or one with --font or --italic, is one line with no box behind it; a box of wrapped words stays level. One undo step.",
     run: (ctx, args) => {
       const ids = words(args, "ids", "shape ids, comma separated");
       const color = words(args, "color", "a hex code like 000000");
@@ -383,7 +428,10 @@ export const SHAPE_COMMANDS: Command[] = [
       const hasFace = Boolean(look.rotDeg) || look.family !== undefined || look.italic === true;
       const stroke = color === undefined ? undefined : { color: color.startsWith("#") ? color : `#${color}` };
       if (ids !== undefined) {
-        if (!hasLook && !stroke) throw new ArgsError("Say what to change: --bold, --regular, --rotate, --font, --italic, --upright or --color.");
+        // An existing Text's size changes in place (Beaufort, blind test 2 job 01: --size was refused, so the words were typed again).
+        const resizeRead = textSizeRead(args);
+        const resize = resizeRead?.canvas;
+        if (!hasLook && !stroke && resize === undefined) throw new ArgsError("Say what to change: --size, --bold, --regular, --rotate, --font, --italic, --upright or --color.");
         const steps = (doc: PlotDocument): PlotAction[] =>
           findShapes(doc, ids).flatMap(({ sheet, ids: list }) => {
             for (const id of list) {
@@ -391,19 +439,22 @@ export const SHAPE_COMMANDS: Command[] = [
               if (kind !== "text" && kind !== "callout") throw new ArgsError(`${id} is a ${kind}, not Text.`);
             }
             return [
+              ...(resize !== undefined ? [{ type: "setTextSize" as const, sheetId: sheet.id, shapeIds: list, sizePt: resize }] : []),
               ...(hasLook ? [{ type: "setTextLook" as const, sheetId: sheet.id, shapeIds: list, look }] : []),
               ...(stroke ? [{ type: "setShapeStyle" as const, sheetId: sheet.id, shapeIds: list, style: { stroke } }] : []),
             ];
           });
         const result = write(ctx, args, steps, "Change text");
-        return { ...result, ...(flag(args, "dry-run") ? {} : { shapes: read(ctx, args, (doc) => findShapes(doc, ids).flatMap(({ sheet, ids: list }) => sheet.shapes.filter((s) => list.includes(s.id)).map(textRow))) }) };
+        const read11 = resizeRead?.readAsPrinted !== undefined ? { warning: readAsPrintedWords(resizeRead.readAsPrinted) } : {};
+        return { ...result, ...read11, ...(flag(args, "dry-run") ? {} : { shapes: read(ctx, args, (doc) => findShapes(doc, ids).flatMap(({ sheet, ids: list }) => sheet.shapes.filter((s) => list.includes(s.id)).map(textRow))) }) };
       }
       const center = flag(args, "center") !== undefined ? parsePairArg(args, "center", "where the words' middle goes, like 4.5,3.2") : null;
       if (center && flag(args, "at") !== undefined) throw new ArgsError("Give --at (the box's top left) or --center (the words' middle), not both.");
       const at = center ?? parsePairArg(args, "at", "the box's top left, like 4.5,3.2, or --center x,y");
       const text = words(args, "text", "the words");
       if (!text?.trim()) throw new ArgsError('Say the words: --text "ROOM 104".');
-      const size = textSizeArg(args);
+      const sizeRead = textSizeRead(args);
+      const size = sizeRead?.canvas;
       const width = num(args, "width");
       const background = words(args, "background", "none, white or border");
       if (background !== undefined && !["none", "white", "border"].includes(background)) throw new ArgsError(`--background takes none, white or border, not "${background}".`);
@@ -439,8 +490,8 @@ export const SHAPE_COMMANDS: Command[] = [
       };
       const result = write(ctx, args, steps, "Text");
       // --size is canvas points, not paper points: 9 prints 4.1 pt and fails the set's text height check (hub, Rutgers Prep).
-      const paperPt = size !== undefined ? (size * 4.5) / 9.82 : undefined;
-      const small = paperPt !== undefined && paperPt < 4.5 - 0.01 ? { warning: `--size ${size} prints ${paperPt.toFixed(1)} pt on paper, under the 4.5 pt the set check asks for. --size is canvas points: 9.82 prints 4.5 pt, 13.1 prints 6 pt, or say --size 6pt for printed points.` } : {};
+      // So a bare size that small is read as printed points, and the reply says so (textSizeRead).
+      const small = sizeRead?.readAsPrinted !== undefined ? { warning: readAsPrintedWords(sizeRead.readAsPrinted) } : {};
       if (flag(args, "dry-run")) return { ...result, ...small };
       return { ...result, ...small, shapes: read(ctx, args, (doc) => findSheetRef(doc, arg(args, 1, "")).shapes.filter((s) => !before.has(s.id)).map(textRow)) };
     },
@@ -519,10 +570,27 @@ export const SHAPE_COMMANDS: Command[] = [
  * --size in canvas points, or printed points on 11x17 with "pt" after it: --size 9 printed 4.1 pt and failed
  * the set's 4.5 pt check, because a drafter reads "size 9" as paper points (hub, Rutgers Prep gap 6).
  */
+/** The reply when a bare --size was read as printed points. */
+function readAsPrintedWords(size: number): string {
+  return `Plot read --size ${size} as ${size} pt printed on 11x17: as canvas points it prints ${pt11Of(size).toFixed(1)} pt, under the ${MIN_TEXT_PT} pt the set check asks for. Say --size ${size}pt to mean printed points; canvas points start at 9.82 (4.5 pt), and 13.1 prints 6 pt, the same as --size 6pt.`;
+}
+
 export function textSizeArg(args: Args): number | undefined {
+  return textSizeRead(args)?.canvas;
+}
+
+/**
+ * --size as canvas points, and whether a bare number was read as printed points. A bare size that would print under
+ * the set check's 4.5 pt on 11x17 can only fail the set: `--size 7` printed 3.2 pt and `job check` failed every label
+ * (blind test set 2, job 06 bug 4). Such a number is a printed size, so it reads as `7pt`. The set is laid out and
+ * checked on 11x17 (paper-tokens.ts), whatever paper it prints on.
+ */
+function textSizeRead(args: Args): { canvas: number; readAsPrinted?: number } | undefined {
   const value = flag(args, "size");
   if (value === undefined) return undefined;
   const printed = /^\s*(\d+(?:\.\d+)?)\s*pt\s*$/i.exec(String(value));
-  if (printed) return Math.round(canvasPt(Number(printed[1])) * 1000) / 1000;
-  return num(args, "size");
+  if (printed) return { canvas: Math.round(canvasPt(Number(printed[1])) * 1000) / 1000 };
+  const bare = num(args, "size")!;
+  if (bare > 0 && pt11Of(bare) < MIN_TEXT_PT - 0.01) return { canvas: Math.round(canvasPt(bare) * 1000) / 1000, readAsPrinted: bare };
+  return { canvas: bare };
 }

@@ -5,12 +5,13 @@ import { deviceField, type Device } from "../device.ts";
 import { parseHeightIn } from "../systems/clock-heights.ts";
 import type { Point } from "../geom.ts";
 import { closetSpotOn, closetSpotsOf, closetsOf, closetTagPoint, equipmentOf, type Closet } from "../links/types.ts";
-import { beyondFtOf, nearestOnPolyline, planScaleOf, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
+import { beyondFtOf, nearestOnPolyline, planScaleOf, polylineLengthIn, roundCableFeet, roundingOf, routeLengthIn, SLACK_FT, type Pathway } from "../pathways.ts";
 import { viewportBoxInches, type Sheet } from "../sheet.ts";
 import { normalizeAxisDeg, sheetAxisDeg } from "../trace.ts";
 import { sameUnderlaySource, underlayToViewport, viewportToUnderlay } from "../scale.ts";
 import type { SetScheduleHost } from "./table.ts";
 import { closetSpotOnCut } from "../closet-spot-cuts.ts";
+import { FIBER_ENDS_FT } from "./fiber-backbone.ts";
 
 /**
  * A cable's whole length to the closet it lands in (UI audit 16, Left 1 and 2,
@@ -180,6 +181,8 @@ export function backboneFeet(host: Host, from: Closet, to: Closet): number | nul
   // The length he typed on the backbone between them wins: he measured it (bughunt 17).
   const typed = closetPlanOf(host as never).backbones.find((item) => item.lengthFt && ((item.fromClosetId === from.id && item.toClosetId === to.id) || (item.fromClosetId === to.id && item.toClosetId === from.id)));
   if (typed?.lengthFt) return typed.lengthFt;
+  const drawn = backboneRoute(host, from, to);
+  if (drawn) return drawn.feet;
   for (const section of host.sections) {
     for (const sheet of section.sheets) {
       const scale = planScaleOf(sheet);
@@ -190,6 +193,38 @@ export function backboneFeet(host: Host, from: Closet, to: Closet): number | nul
   }
   const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
   if (sameBuilding && from.buildingFloor !== to.buildingFloor) return stackedFeet(host, from, to) + floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT;
+  return null;
+}
+
+/** How close, in real feet, a drawn route's end must come to a closet's spot to start or end there. */
+export const ROUTE_END_REACH_FT = 5;
+
+/**
+ * A route drawn from one closet to the other (J-hooks, conduit, tray: any but a Device's home run), whose two ends sit on
+ * the two closets' spots of one scaled plan. Its feet, the bits from its ends to the spots included, win over Plot's
+ * square estimate: he drew the path (Linde Keasbey, blind test set 5 job 03: 230 ft of J-hooks drawn, the backbone
+ * measured 240 ft square across).
+ */
+export function backboneRoute(host: Host, from: Closet, to: Closet): { feet: number; sheet: Sheet; route: Pathway } | null {
+  for (const section of host.sections) {
+    for (const sheet of section.sheets) {
+      const scale = planScaleOf(sheet);
+      const routes = (sheet.pathways ?? []).filter((item) => item.kind !== "homeRun" && item.points.length > 1);
+      if (!scale || routes.length === 0) continue;
+      const a = closetPointOn(host, from, sheet);
+      const b = a ? closetPointOn(host, to, sheet) : null;
+      if (!a || !b) continue;
+      const reach = Math.max(0.25, ROUTE_END_REACH_FT * 12 * scale);
+      const gap = (p: Point, q: Point): number => Math.hypot(p.xIn - q.xIn, p.yIn - q.yIn);
+      for (const route of routes) {
+        const first = route.points[0]!;
+        const last = route.points.at(-1)!;
+        const ends = gap(first, a) + gap(last, b) <= gap(first, b) + gap(last, a) ? [gap(first, a), gap(last, b)] : [gap(first, b), gap(last, a)];
+        if (ends[0]! > reach || ends[1]! > reach) continue;
+        return { feet: (polylineLengthIn(route.points) + ends[0]! + ends[1]!) / scale / 12, sheet, route };
+      }
+    }
+  }
   return null;
 }
 
@@ -236,19 +271,29 @@ export function riseWords(sheet: Sheet, end: Closet, feet: number): string {
   return `, ${end.buildingFloor > sheet.buildingFloor ? "up" : "down"} ${count}`;
 }
 
-const total = (host: Host, feet: number): number => roundCableFeet(feet + SLACK_FT, roundingOf(host));
+const total = (host: Host, feet: number, ends = SLACK_FT): number => roundCableFeet(feet + ends, roundingOf(host));
 
 /**
  * One cable on a backbone: the length typed on it, else the leg Plot measures between its closets (as a door
  * cable riding it counts that leg) with slack, rounded the job's way. Null when nothing measures it (bughunt 36).
  */
-export function backboneCableFeet(host: Host, line: { readonly fromClosetId: string; readonly toClosetId: string; readonly lengthFt?: number }): number | null {
+export function backboneCableFeet(host: Host, line: { readonly fromClosetId: string; readonly toClosetId: string; readonly lengthFt?: number; readonly existing?: true }, fiber = false): number | null {
   if (line.lengthFt !== undefined) return line.lengthFt;
   const closets = closetsOf(host);
   const from = closets.find((closet) => closet.id === line.fromClosetId);
   const to = closets.find((closet) => closet.id === line.toClosetId);
   const leg = from && to ? backboneFeet(host, from, to) : null;
-  return leg === null ? null : total(host, leg);
+  // A new fiber run takes a drop and a service loop at each end in place of the copper slack (fiber-backbone.ts).
+  return leg === null ? null : total(host, leg, fiber && !line.existing ? FIBER_ENDS_FT : SLACK_FT);
+}
+
+/** The drawn route a backbone takes, when one runs closet to closet (see backboneRoute); none for a typed length. */
+export function backboneRouteOf(host: Host, line: { readonly fromClosetId: string; readonly toClosetId: string; readonly lengthFt?: number }): { sheet: Sheet; route: Pathway } | null {
+  if (line.lengthFt !== undefined) return null;
+  const closets = closetsOf(host);
+  const from = closets.find((closet) => closet.id === line.fromClosetId);
+  const to = closets.find((closet) => closet.id === line.toClosetId);
+  return from && to && from.id !== to.id ? backboneRoute(host, from, to) : null;
 }
 
 /**

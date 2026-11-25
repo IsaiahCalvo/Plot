@@ -22,7 +22,7 @@ import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts
 import { renderStencilHtml } from "../src/sheet/stencil.ts";
 import { readFileSync } from "node:fs";
 import { renderIconSpriteHtml } from "../src/shell/icons.ts";
-import { renderSheetTabsHtml } from "../src/shell/title-bar.ts";
+import { renderSheetTabsHtml, setSaveDetailsOpen } from "../src/shell/title-bar.ts";
 import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
 import { promptHtml } from "../src/shell/command-bar.ts";
 import { searchCommands } from "../src/shell/command-registry.ts";
@@ -113,14 +113,32 @@ describe("the frame's header pieces", () => {
     expect(renderPropsHeaderHtml({ document: jobWithSheet(), busy: false })).not.toContain(">More<");
   });
 
-  it("says the save state in words as well as a dot", () => {
+  it("shows the save state as Survey's sync chip: a dot or a spinner, Survey's words", () => {
     saveState.set("unsaved");
     const html = rightPanel();
     expect(html).toContain('data-save-state="unsaved"');
-    expect(html).toContain("is-unsaved");
-    expect(html).toContain(">Unsaved<");
+    expect(html).toContain("save-spin");
+    expect(html).toContain('data-tip="Saving..."');
+    saveState.set("failed");
+    expect(rightPanel()).toContain('save-dot is-failed');
+    expect(rightPanel()).toContain('data-tip="Not saved"');
     saveState.set("saved");
-    expect(rightPanel()).toContain(">Saved<");
+    const saved = rightPanel();
+    expect(saved).toContain('save-dot is-saved');
+    expect(saved).toContain('data-tip="Up to date"');
+    expect(saved).toContain('aria-label="Up to date. Plot saves every change to the job file as you work."');
+  });
+
+  it("opens the save details card only while the job is not up to date", () => {
+    saveState.set("failed");
+    setSaveDetailsOpen(true);
+    const open = rightPanel();
+    expect(open).toContain('class="save-details"');
+    expect(open).toContain("data-save-retry");
+    expect(open).toContain('aria-expanded="true"');
+    saveState.set("saved");
+    expect(rightPanel()).not.toContain('class="save-details"');
+    setSaveDetailsOpen(false);
   });
 
   it("draws the sheet tabs with a +, and keeps the Sheet menu hidden until he asks", () => {

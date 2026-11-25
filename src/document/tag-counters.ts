@@ -88,3 +88,39 @@ export function parseTagCounters(value: unknown): TagCounters {
   }
   return out;
 }
+
+/**
+ * The counters after a delete that closed its gap (resequence): the Devices after the deleted one moved down a number,
+ * so the top number of the run is empty, and the next new Device takes it, as `device grid`, `device along` and a drop
+ * all read the counter. Simon & Schuster (blind test set 3, job 03 bug 2) deleted HRN-1-28 to 39 of 71, the rest moved
+ * to 28 to 59, and the next grid's copies began at HRN-1-72, so the tags skipped 60 to 71. Deleting the highest tag
+ * still retires its number (critique 8), and so does a number a gap delete retired above the run.
+ */
+export function countersAfterResequence(stencil: Stencil, before: readonly Device[], after: readonly Device[], deleted: Device, counters: TagCounters | undefined): TagCounters | undefined {
+  const series = stencil.series.find((one) => one.id === deleted.seriesId);
+  if (!counters || !series || series.acrossJob) return counters;
+  const building = deviceTagBuilding(deleted);
+  const floor = deleted.buildingFloor;
+  const high = (list: readonly Device[], only: string): number => {
+    let top = 0;
+    for (const device of list) {
+      if (only && deviceTagBuilding(device) !== only && deviceTagBuilding(device) !== "") continue;
+      if (device.seriesId === series.id && device.buildingFloor === floor) top = Math.max(top, device.sequence);
+      const typed = tagInSeries(device.name, series);
+      if (typed && typed.floor === floor) top = Math.max(top, typed.sequence);
+    }
+    return top;
+  };
+  let next: Record<string, number> | null = null;
+  for (const only of building ? ["", building] : [""]) {
+    const key = tagCounterKey(series.id, floor, only);
+    const have = counters[key];
+    if (have === undefined) continue;
+    const was = high(before, only);
+    const now = high(after, only);
+    if (deleted.sequence >= was || have > was || now >= have || now < 1) continue;
+    next ??= { ...counters };
+    next[key] = now;
+  }
+  return next ?? counters;
+}

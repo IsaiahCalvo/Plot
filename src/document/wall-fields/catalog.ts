@@ -18,7 +18,9 @@ export type GearKind =
   // A pole or outdoor enclosure's own gear (enclosure-gear.ts).
   | "outdoorEnclosure" | "surge" | "dcSupply"
   // A cellular booster's amplifier on the plywood (gear-model/booster-heads.ts).
-  | "booster";
+  | "booster"
+  // A door's security relay in the closet (gear-model/relay-boxes.ts).
+  | "relay";
 
 export type Equipment = {
   readonly id: string;
@@ -75,6 +77,15 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // The small pick: Middle Atlantic makes no 6U closed wall rack, so it is the smallest EWR, EWR-8-17SD (21 x 23.4 x 17.3 in).
   // A 6U rack was too small for EDC's closet stack anyway: 7U at Rocket (job 146 gap 2), 8U at Stepping Stone (job 152 gap 1).
   RACK6: { id: "RACK6", kind: "rack", label: "Wall Rack, 8U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 8U, 17 in Deep, Solid Door", partNumber: "EWR-8-17SD", size: { h: 21, w: 23.4, d: 17.3 }, units: 8 },
+  // The small wall rack EDC's camera calculators buy for one switch: "ECHOGEAR 6U, 6U Compact Wall Rack" with "EDC Install
+  // Wall Rack" (Hillsdale Memorial Park, Verkada Calculator 3.7, Parts Calculator rows 46 and 47). Echogear's only 6U wall
+  // rack: EGAV-PRE6U600D, enclosed, lockable front door, 600 mm deep, two 1U shelves, 132 lb, 23.6 x 23.6 x 14.6 in
+  // (echogear.com product page, read 2026-11-24). Plot picks it for a camera closet's one switch (rack-fill.ts).
+  RACK6E: { id: "RACK6E", kind: "rack", label: "Wall Rack, 6U", maker: "Echogear", description: "6U Enclosed Wall Mount Network Rack, 600 mm Deep, Lockable Door", partNumber: "EGAV-PRE6U600D", size: { h: 14.6, w: 23.6, d: 23.6 }, units: 6 },
+  // The 10U EWR EDC's scopes name: MA-EWR-10-17SD (Linde Keasbey 7/31/25, legend "RACK MA-EWR-10-17SD 2"; CPC High Point 23,
+  // Rumson 145). 24.5 H x 23.4 W x 17.3 D in, 10 RU, 15 in usable depth, 150 lb (Middle Atlantic EWR spec sheet, via
+  // CableOrganizer; Markertek EWR-10-17SD listing, read 2026-11-25).
+  RACK10: { id: "RACK10", kind: "rack", label: "Wall Rack, 10U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 10U, 17 in Deep, Solid Door", partNumber: "EWR-10-17SD", size: { h: 24.5, w: 23.4, d: 17.3 }, units: 10 },
   RACK12: { id: "RACK12", kind: "rack", label: "Wall Rack, 12U", maker: "Middle Atlantic", description: "EWR Closed Lockable Wall Rack, 12U, 17 in Deep, Solid Door", partNumber: "EWR-12-17SD", size: { h: 28, w: 23.4, d: 17.3 }, units: 12 },
   // The same 12U EWR at 22 in deep, for a rack whose gear is deeper than the 17 in EWR takes (15 in): an i-PRO rack NVR
   // is 21.5 in. Del Campo (blind test 03) put its i-PRO rack NVR in an EWR-10-22SD. EWR-12-22SD: 28 H x 23.375 W x
@@ -107,8 +118,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   SW8: rackItem("SW8", "networkSwitch", "PoE Switch, 8P", "HPE Aruba", "Instant On 1930 8G Class4 PoE 2SFP 124W Switch", "JL681A", 1, { amps: 1.5 }),
   // HPE Instant On 1960 48G 40p Class4 8p Class6 PoE 2XGT 2SFP+ 600W, JL809A (Ladacin, hub job 74 gap 2: typed by hand,
   // and Plot hung a 90 W injector on every CH63-E). 600 W PoE, 480 W of it on the eight Class 6 (802.3bt) ports, so it
-  // powers PoE++ cameras itself and the closet hangs no injector (gear.ts). 1U; its nameplate amps are not published.
-  SW48BT: rackItem("SW48BT", "networkSwitch", "PoE++ Switch, 48P", "HPE Aruba", "Instant On 1960 48G 40p Class4 8p Class6 PoE 2XGT 2SFP+ 600W Switch", "JL809A", 1),
+  // powers PoE++ cameras itself and the closet hangs no injector (gear.ts). 1U. HPE Networking Instant On Switch 1960
+  // QuickSpecs (a50002593enw, read 2026-11-24): JL809A maximum power rating 790 W at 100-127 V (idle 60 W), input 7.9 A,
+  // 402.75 D x 442.5 W x 43.95 H mm. Amps are its 790 W at 120 VAC, as the other switches' are (blind test 2 job 06 bug 2:
+  // with none, G01's Current table totalled 0.00 A for a rack feeding 10 cameras).
+  SW48BT: rackItem("SW48BT", "networkSwitch", "PoE++ Switch, 48P", "HPE Aruba", "Instant On 1960 48G 40p Class4 8p Class6 PoE 2XGT 2SFP+ 600W Switch", "JL809A", 1, { amps: 6.6 }),
   SW48: rackItem("SW48", "networkSwitch", "PoE Switch, 48P", "HPE Aruba", "CX 6100 48G Class4 PoE 4SFP+ 370W Switch", "JL675A", 1, { amps: 3.5, art: "vendor:hpe-aruba/JL675A:front" }),
   // Cisco Meraki, when he picks Meraki for a closet: the MS130 line, which replaced the MS120 and MS125 (end of sale
   // 2025-03-28). Meraki MS130 datasheet: 48P 1.73 x 17.32 x 13.4 in, 1U, 803 W max (6.7 A), 740 W PoE; 24P
@@ -145,6 +159,27 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // Quantity 2 - LENSUPS1500" (blind test 04, PAGING Bethany p3). The head end's Typical buys the first; `gear add UPSE`
   // buys each one more. Drawn and rated as the head end's own (paging-check.ts: 1500 VA, about 10 A at 80%).
   UPSE: { id: "UPSE", kind: "ups", label: "UPS on Shelf", maker: "EDC", description: "1500 VA UPS on a Wall Shelf", partNumber: "LENSUPS1500", size: { h: 8.62, w: 6.73, d: 17.28 }, outputVa: 1500 },
+  // The independent analog paging backup EDC adds when an RFP asks for "an analog microphone or equivalent independent
+  // failover path" (OWNCS RFP section 5; EDC's OWNCS Nyquist PA, Rev G, p.1 and p.6). `closet backup` hangs the set.
+  // Bogen TPU manual 54-5900-01E p.11: TPU250, 250 W RMS, 25 V and 70 V outputs, 5 A at 120 VAC, 19 W x 10-1/2 H x
+  // 3-7/8 D in, wall or straight into a 19 in rack (p.5). EDC plans 200 W a TPU250 and runs one per line voltage.
+  TPU250: { id: "TPU250", kind: "pagingHead", label: "Backup Amp", maker: "Bogen", description: "250 W Telephone Paging Amplifier, 25 V / 70 V, Analog Backup", partNumber: "TPU250", size: { h: 10.5, w: 19, d: 3.875 }, amps: 5 },
+  // Altronix RB1224 data sheet: relay module, DPDT 5 A at 28 VDC, 12 or 24 VDC coil, 75 mA, 2.75 x 2 x 1 in. EDC switches
+  // both conductors of each zone with one: NC the normal amp, NO the backup amp, COM the field circuit (OWNCS p.6).
+  RB1224: { id: "RB1224", kind: "relay", label: "Transfer Relay", maker: "Altronix", description: "Relay Module, DPDT, 12/24 VDC, Two-Pole Zone Transfer to the Backup Amp", partNumber: "RB1224", size: { h: 2.75, w: 2, d: 1 } },
+  // Altronix RBSNTTL: ultra-sensitive relay module, DPDT 2 A at 28 VDC, isolated 3 to 24 VDC trigger, 45 mA,
+  // 1.9 x 2.75 x 1.1 in (altronix.com). EDC hangs one at the backup mic (in a BC100) and one master at MDF (OWNCS SOW).
+  RBSNTTL: { id: "RBSNTTL", kind: "relay", label: "PTT Relay", maker: "Altronix", description: "Ultra-Sensitive Relay Module, DPDT, Isolated Trigger, Push-to-Talk Control", partNumber: "RBSNTTL", size: { h: 2.75, w: 1.9, d: 1.1 } },
+  // The relays take no 120 VAC row: they run on the AL600's 24 V (the VAR1 on its PRS40C), as relay-boxes.ts draws Verkada's.
+  // Altronix BC100 enclosure, 8.5 H x 7.5 W x 3.5 D in: holds the local push-to-talk relay within the DDU250's 10 ft lead.
+  BC100: { id: "BC100", kind: "relay", label: "Relay Box", maker: "Altronix", description: "Enclosure for the Push-to-Talk Relay at the Backup Mic", partNumber: "BC100", size: { h: 8.5, w: 7.5, d: 3.5 } },
+  // The backed 24 V for the relay coils (OWNCS p.1, "AL600ULACMCB 24V Supply"); CB for Class 2 outputs (altronix.md).
+  AL600CB: { id: "AL600CB", kind: "dcSupply", label: "24 V Supply", maker: "Altronix", description: "24 VDC 6 A Power Supply, 8 Class 2 Fused Outputs, for the Transfer Relays", partNumber: "AL600ULACMCB", size: { h: 15.5, w: 12.23, d: 4.5 }, power: "120 VAC" },
+  // Bogen VAR1 data sheet: voice activated relay, two form C 2 A at 30 VDC, 12 to 24 VDC 100 mA, 5-3/8 W x 3-7/8 H x
+  // 1-3/8 D in. It mutes the gym's AV system before a page (OWNCS p.6, "GYM AV MUTE ... VAR1"), on Bogen's PRS40C supply,
+  // a plug-in adapter whose size Bogen does not print on the pages read: drawn at a wall adapter's size.
+  VAR1: { id: "VAR1", kind: "relay", label: "AV Mute Relay", maker: "Bogen", description: "Voice Activated Relay, Mutes the Gym AV System During a Page", partNumber: "VAR1", size: { h: 3.875, w: 5.375, d: 1.375 } },
+  PRS40C: { id: "PRS40C", kind: "dcSupply", label: "VAR1 Supply", maker: "Bogen", description: "Plug-In Power Supply for the VAR1", partNumber: "PRS40C", size: { h: 3, w: 2, d: 2 }, power: "Plug-in, 120 VAC" },
   UPS3000: rackItem("UPS3000", "ups", "UPS", "APC", "Smart-UPS 3000VA LCD RM 2U 120V", "SMT3000RM2U", 2, { outputVa: 2880 }),
   // The site's gateway/router (Davion gap 12: a UniFi Gateway Lite had to go in as a switch typed over). Ubiquiti's
   // data sheet: 98 x 98 x 30 mm (3.9 x 3.9 x 1.2 in), 3.83 W max on a 5 V 3 A USB-C adapter, so 0.03 A at 120 VAC.
@@ -179,9 +214,27 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   POE90: { id: "POE90", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "Indoor 90 W PoE++ Injector, 802.3bt", partNumber: "ACC-POE-90W-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.75 },
   POE60: { id: "POE60", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, 802.3bt Type 3", partNumber: "ACC-POE-60W", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
   POE60HS: { id: "POE60HS", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, High Surge Protection, 802.3bt", partNumber: "ACC-POE-60WHS-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
+  // TRENDnet's 95 W 4-pair injector, 802.3af/at/bt, wall mount, metal case: 154 x 73 x 36 mm, 0.93 lb, 100 to 240 VAC
+  // (TPE-119GI data sheet v1.0R; no input current given, so amps are its 95 W out at 120 VAC). EDC's Kuhl Corporation
+  // scope buys three, one per multisensor, beside the owner's switch (blind test 4 job 03, SOW 2.1, 2.4). Plot's default
+  // stays Verkada's 60 W (the CH53-E and CH63-E draw 51 W at most, inside 802.3bt Type 3); `gear set --model POE95` swaps.
+  POE95: { id: "POE95", kind: "poeInjector", label: "PoE++ Injector", maker: "TRENDnet", description: "95 W Gigabit 4PPoE Injector, 802.3bt", partNumber: "TPE-119GI", size: { h: 6.06, w: 2.87, d: 1.42 }, amps: 0.8 },
   // i-PRO's own 60 W injector for its 802.3bt cameras (the WV-S66700-Z3 PTZ, Class 6, 37.8 W): 65 x 36 x 163 mm, 100 to
   // 240 VAC, 60 W (WJ-PU201P technical details, read 2026-11-15). EDC's System Surveyor BOMs buy it per i-PRO PTZ (Randolph, hub job 159 gap 4).
   POEIPRO: { id: "POEIPRO", kind: "poeInjector", label: "PoE++ Injector", maker: "i-PRO", description: "60 W PoE++ Camera Power Unit, 802.3bt", partNumber: "WJ-PU201P", size: { h: 6.42, w: 2.56, d: 1.42 }, amps: 0.5 },
+  // An outdoor enclosure's hardened switches and box (enclosure-gear.ts), as EDC buys them. NetWaySP8WP: EDC's outdoor
+  // PoE+ switch (Englewood Parks 13, Hopatcong 63, Senior 64, Modick 66 calculators buy NETWAYSP8WP); DS_NetWaySP8WP:
+  // 8 ports 802.3af/at 30 W (two at 60 W Hi-PoE), 120 W in all, two SFP, its own NEMA 4/4X box 13.31 x 11.31 x 5.59 in,
+  // 2.5 A at 115 VAC. NetWay5BTQ: the 802.3bt board EDC's Carteret calculator buys three of for its CH63-E poles
+  // ("5-Port Managed Hardened 802.3bt 4PPoE Switch Board", ALT-NETWAY5BTQ); DS_NetWay5BTQ: four 802.3af/at/bt ports at
+  // 90 W, 240 W in all, one uplink, 48 to 56 VDC from a POE360, 5.625 x 4 x 0.75 in. WP3: the NEMA box the same
+  // calculator buys ("NEMA 4/IP 66 Rated Power Supply/Battery Outdoor Enclosure, 13.3"H x 11.3"W x 5.6"D", ALT-WP3).
+  NETWAYSP8WP: { id: "NETWAYSP8WP", kind: "networkSwitch", label: "PoE Switch", maker: "Altronix", description: "Outdoor 8-Port Hardened PoE+ Switch, 2 SFP, NEMA 4/4X", partNumber: "NETWAYSP8WP", size: { h: 13.31, w: 11.31, d: 5.59 }, amps: 2.5 },
+  NETWAY5BTQ: { id: "NETWAY5BTQ", kind: "networkSwitch", label: "PoE Switch", maker: "Altronix", description: "5-Port Managed Hardened 802.3bt 4PPoE Switch Board", partNumber: "ALT-NETWAY5BTQ", size: { h: 5.63, w: 4, d: 0.75 } },
+  WP3: { id: "WP3", kind: "outdoorEnclosure", label: "NEMA 4", maker: "Altronix", description: "NEMA 4/IP 66 Rated Power Supply/Battery Outdoor Enclosure, 13.3\"H x 11.3\"W x 5.6\"D", partNumber: "ALT-WP3", size: { h: 13.3, w: 11.3, d: 5.6 } },
+  // Altronix's larger NEMA 4 box (DS_WP5, read 2026-11-25): 19.31 H x 17.32 W x 9.58 D in, the WP3's backplane and board
+  // list, up to four 12 V/12 Ah batteries. Plot picks it when an outdoor enclosure's boards don't fit a WP3 (enclosure-fit.ts).
+  WP5: { id: "WP5", kind: "outdoorEnclosure", label: "NEMA 4", maker: "Altronix", description: "NEMA 4/IP 66 Rated Power Supply/Battery Outdoor Enclosure, 19.31\"H x 17.32\"W x 9.58\"D", partNumber: "ALT-WP5", size: { h: 19.31, w: 17.32, d: 9.58 } },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };
@@ -189,9 +242,15 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
 /** Kinds Plot fills from the job: he can add another of these from the catalog (gear overrides). Panels and controllers come from ACPs on the plan. */
 const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "gateway", "alarmPanel", "lockPower"]);
 
+/**
+ * The analog paging backup set (`closet backup`): its boxes are added by hand too, though Plot fills no box of their
+ * kinds, since the head end's own amps and supplies come from the paging Typical.
+ */
+export const PAGING_BACKUP_IDS: ReadonlySet<string> = new Set(["TPU250", "RB1224", "RBSNTTL", "BC100", "AL600CB", "VAR1", "PRS40C"]);
+
 /** The boxes he can add to a closet, in catalog order. */
 export function addableGear(): Equipment[] {
-  return Object.values(GEAR).filter((eq) => ADDABLE_KINDS.has(eq.kind));
+  return Object.values(GEAR).filter((eq) => ADDABLE_KINDS.has(eq.kind) || PAGING_BACKUP_IDS.has(eq.id));
 }
 
 /**
@@ -200,7 +259,8 @@ export function addableGear(): Equipment[] {
  * the tower on a wall shelf.
  */
 export function swapsFor(box: Pick<Equipment, "kind" | "units">): Equipment[] {
-  return box.kind === "rack" ? [] : Object.values(GEAR).filter((eq) => fitsAs(eq, box));
+  // The backup set's boxes are added by `closet backup`, never swapped in: a TPU250 is no Nyquist head end.
+  return box.kind === "rack" ? [] : Object.values(GEAR).filter((eq) => fitsAs(eq, box) && !PAGING_BACKUP_IDS.has(eq.id));
 }
 
 /** The same kind of box, mounted the same way (rack units or none). */
@@ -266,7 +326,7 @@ export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
  * The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, the existing rack, by others, or none:
  * a small closet whose switch hangs on the wall or sits on a shelf, with no rack, cable manager or PDU (job 63 gap 3).
  */
-export type RackChoice = "auto" | "3" | "4" | "6" | "12" | "18" | "18f" | "25" | "42" | "existing" | "none";
+export type RackChoice = "auto" | "3" | "4" | "6" | "6e" | "10" | "12" | "18" | "18f" | "25" | "42" | "existing" | "none";
 
 /** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
 export type SwitchMaker = "aruba" | "meraki" | "eagleeye";
@@ -291,7 +351,19 @@ export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipm
   return drops <= 18 ? GEAR.SW24M! : GEAR.SW48M!;
 }
 
-export const RACK_BY_CHOICE: Readonly<Record<"3" | "4" | "6" | "12" | "18" | "18f" | "25" | "42", Equipment>> = { "3": GEAR.RACK3!, "4": GEAR.RACK4!, "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
+/**
+ * The rack each sized choice buys. "6" is saved jobs' small pick, the 8U EWR-8-17SD (KAL-627: Middle Atlantic makes no 6U
+ * closed rack); "6e" is a true 6U, Echogear's EGAV-PRE6U600D; "10" the 10U EWR-10-17SD.
+ */
+export const RACK_BY_CHOICE: Readonly<Record<SizedRack, Equipment>> = { "3": GEAR.RACK3!, "4": GEAR.RACK4!, "6": GEAR.RACK6!, "6e": GEAR.RACK6E!, "10": GEAR.RACK10!, "12": GEAR.RACK12!, "18": GEAR.RACK18!, "18f": GEAR.RACK18F!, "25": GEAR.RACK25F!, "42": GEAR.RACK42F! };
+export type SizedRack = Exclude<RackChoice, "auto" | "existing" | "none">;
+
+/** The rack choice a typed part number buys ("EWR-10-17SD", "MA-EWR-10-17SD", "EGAV-PRE6U600D"), or null. */
+export function rackChoiceOfModel(text: string): SizedRack | null {
+  const want = text.trim().toUpperCase().replace(/^Q?MA-(?=EWR|VPM)/, "");
+  const hit = (Object.entries(RACK_BY_CHOICE) as [SizedRack, Equipment][]).find(([, eq]) => eq.partNumber.toUpperCase() === want);
+  return hit ? hit[0] : null;
+}
 
 /** Racks that stand on the floor, not hung on the plywood. */
 export const FLOOR_RACKS: ReadonlySet<string> = new Set(["RACK45", "RACK18F", "RACK25F", "RACK42F"]);

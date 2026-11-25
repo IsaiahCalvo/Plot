@@ -2,6 +2,7 @@ import type { TypicalSpec } from "../types.ts";
 import { CAMERA_N1 } from "./camera-n1.ts";
 import { RC_N2, RC_N3, RC_O1, RC_P1, RC_P3, RC_P4, RC_Q2, RC_R1 } from "./camera-rock-center.ts";
 import { COL_N2, COL_N3, COL_O2 } from "./camera-columbia.ts";
+import { GX_N17 } from "./camera-galaxy.ts";
 import { swapDevices } from "./camera-swap.ts";
 import { EDC_POLE_PTZ_LPR } from "./camera-pole-ptz-lpr.ts";
 import { KEY_STEP, onP3Wall, P3_CORNER } from "./camera-p3-wall.ts";
@@ -85,6 +86,34 @@ export const EDC_Q8 = swapDevices(RC_Q2, "Q8", "i-PRO WV-S1536LA License Plate B
 // OneKey Highland (hub job 133 gap 1): the 4K indoor dome and the 10x LPR bullet.
 export const EDC_N35 = swapDevices(COL_N2, "N35", "i-PRO WV-U22750 4K Dome – Surface Ceiling", { CAM: "WV-U22750-F3L" });
 export const EDC_Q13 = swapDevices(RC_Q2, "Q13", "i-PRO WV-X15302-Z1L License Plate Bullet – Exterior Wall", { CAM: "WV-X15302-Z1L" });
+
+// Drinq Linq (blind test 2, job 04 gap 3): the U line EDC's i-PRO calculator buys. The calculator buys no mount for the
+// domes or the bullet, as N31, N32 and Q2 draw theirs.
+export const EDC_N43 = swapDevices(COL_N2, "N43", "i-PRO WV-U2140LA Indoor Dome – Surface Ceiling", { CAM: "WV-U2140LA" });
+export const EDC_N44 = swapDevices(COL_N3, "N44", "i-PRO WV-U25501-F3L Dome – Exterior Wall", { CAM: "WV-U25501-F3L" });
+export const EDC_Q15 = swapDevices(RC_Q2, "Q15", "i-PRO WV-U15501-V3L Outdoor Bullet – Exterior Wall", { CAM: "WV-U15501-V3L" });
+
+// R27: the U85402-V2L hung from the ceiling on a drop pipe (blind test 2, job 04 gap 4), in Schneider's pendant section
+// with its own mount parts (Galaxy N17: ceiling mount, extension pipe, pendant kit). EDC's i-PRO calculator buys the
+// WV-QCL101-W pendant bracket, the WV-QSR507F1-W shroud and a drop pipe a camera (Drinq Linq, Parts Calculator rows 12,
+// 13, 44); i-PRO lists both brackets for the camera (WV-U85402-V2L data sheet), and the QCL101-W takes a 1-1/2" NPT pipe
+// up to 1.5 m, indoors only (i-PRO, "Installation method for WV-QCL100-W / WV-QCL101-W"). The pipe has no maker part.
+const R27_PIPE = "Drop Pipe, 1-1/2\" NPT, cut to length on site, 1.5 m (59\") max";
+const R27_BASE = swapDevices(GX_N17, "R27", "i-PRO WV-U85402-V2L Two-Sensor – Pendant, Interior", { CAM: "WV-U85402-V2L", MK1: "WV-QCL101-W", MK3: "WV-QSR507F1-W" }, { MK2: R27_PIPE });
+// gx-n17's items 90 and 91 set Galaxy's pipe to a 12'-4" light fixture; R27 says the QCL101-W's limit instead.
+// Galaxy's cable words are Galaxy's (CAT6A by others, 310-Fyy-Czz, the common pathway): R27 takes the EDC library's
+// camera cable, as R1 on rc-n3 does (A1 CAT6, C-yy-zz, CAT6 patch cord, junction box and telecom outlet). gx-n17's
+// items 26 and 27 ("CAT6A Cables (By Others)") become the A1 code, 32 the junction box and 72 the patch cord.
+const R27_CABLE: Record<string, Partial<TypicalSpec["cables"][number]>> = { A1: { code: "A1", label: "C-yy-zz" }, C1: { tickText: "CAT6 Patch Cord" } };
+const R27_LABEL: Record<string, string> = { CP: "Junction Box", S1: "Telecom Outlet" };
+export const EDC_R27: TypicalSpec = {
+  ...R27_BASE,
+  context: R27_BASE.context.kind === "ceiling" ? { ...R27_BASE.context, homeCallout: ["CAT6 Patch Cord", "To Common Pathway", "thru J-hooks or 3/4\" conduit"], views: R27_BASE.context.views?.map((view) => ({ ...view, conduit: ["1.5\" Threaded Pipe", "Cut to length on site,", "1.5 m (59\") max, indoors only"] })) } : R27_BASE.context,
+  cables: R27_BASE.cables.map((cable) => ({ ...cable, ...R27_CABLE[cable.id] }) as TypicalSpec["cables"][number]),
+  parts: R27_BASE.parts.map((part) => (part.id === "MK2" ? { ...part, productId: "", label: "Drop Pipe" } : R27_LABEL[part.id] ? { ...part, label: R27_LABEL[part.id]! } : part)),
+  sceneDrop: [...(R27_BASE.sceneDrop ?? []), 26, 27, 32, 72, 90, 91],
+  sceneCopy: [...(R27_BASE.sceneCopy ?? []), { items: [26, 32, 72, 90, 91], by: [0, 0], text: { 26: "A1", 32: "Junction Box", 72: "CAT6 Patch Cord", 90: "Cut to length on site,", 91: "1.5 m (59\") max, indoors only" } }],
+};
 
 /** Another camera in a library Typical's place: its mounts and scene stay as the base draws them. */
 const recam = (base: TypicalSpec, code: string, title: string, model: string): TypicalSpec => ({ ...swapDevices(base, code, title, { CAM: model }), ...(base.sceneSwap ? { sceneSwap: base.sceneSwap } : {}) });
@@ -234,6 +263,12 @@ export const EDC_Q5 = swapDevices(RC_Q2, "Q5", "Verkada CB62-E Bullet – Exteri
 // The CB62-TE telephoto bullet on the wall, as Q5 (Perth Amboy Marina, hub job 79).
 export const EDC_Q7 = swapDevices(RC_Q2, "Q7", "Verkada CB62-TE Telephoto Bullet – Exterior Wall", { CAM: "CB62-TE" });
 export const EDC_Q6 = swapDevices(RC_Q2, "Q6", "Verkada CB52-E Bullet – Exterior Wall", { CAM: "CB52-E" });
+/**
+ * Q18: the CB63-TE telephoto bullet on the wall, as Q7 hangs the CB62-TE. Verkada names the CB63-TE in the CB62-TE's
+ * place (end-of-sale notice "CB62", final orders August 5, 2026), and EDC's Kuhl Corporation design puts one on the
+ * Main Building, aimed down the drive for plates (blind test 4 job 03, design PDF C-1-01).
+ */
+export const EDC_Q18 = swapDevices(RC_Q2, "Q18", "Verkada CB63-TE Telephoto Bullet – Exterior Wall", { CAM: "CB63-TE" });
 export const EDC_R12 = onP3Wall(swapDevices(RC_P3, "R12", "Verkada CH52-E Multisensor – Exterior Large Arm", { CAM: "CH52-E", MK1: "ACC-MNT-PEND-1", MK2: "ACC-MNT-XLARM-1" }), ["MK2", "MK1", "CAM"], [
   { items: [83, 84], by: [0.044, -0.162] },
   { items: [81, 82], by: [0.1575, -0.2] },
@@ -269,7 +304,14 @@ export const EDC_P7 = recam(EDC_P2, "P7", "i-PRO S4556LA 360 Fisheye with AI –
 // KAL-670, Del Campo Foods (blind test 03): the S4576LA, the S4576L with the AI engine, in P4's place.
 export const EDC_P10 = underSoffit(recam(P4_INSIDE, "P10", "i-PRO S4576LA 12MP Outdoor Fisheye with AI – Surface Soffit, Exterior", "WV-S4576LA"));
 export const EDC_P11 = recam(P4_INSIDE, "P11", "i-PRO S4576LA 12MP Fisheye with AI – Surface Ceiling, Interior", "WV-S4576LA");
+/**
+ * P13, P14: the S4556L and S4556LA hung inside (blind test 2, job 04 bug 1: Drinq Linq's retail floor printed P2,
+ * "Recessed Ceiling, Exterior"). The same WV-QEM500-W recessed bracket P2 buys, in Schneider's interior recessed
+ * ceiling section (SE-011 P1), as P11 and P12 are P10 and P4 inside (camera-indoor-twin.ts).
+ */
+export const EDC_P13 = swapDevices(RC_P1, "P13", "i-PRO 360 Fisheye – Recessed Ceiling, Interior", { CAM: "WV-S4556L", MK1: "WV-QEM500-W" });
+export const EDC_P14 = recam(EDC_P13, "P14", "i-PRO S4556LA 360 Fisheye with AI – Recessed Ceiling, Interior", "WV-S4556LA");
 // KAL-606, Marine Park (hub job 166 gap 4): the CD63-E on the ARM-1 with the ACC-MNT-8 cap, as N24 hangs the CD52-E.
 export const EDC_N39: TypicalSpec = { ...swapDevices(EDC_N24, "N39", "Verkada CD63-E Outdoor Dome – Wall Arm, ACC-MNT-8 Cap", { CAM: "CD63-E" }), sceneSwap: EDC_N24.sceneSwap! };
 
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_P7, EDC_P10, EDC_P11, EDC_P12, EDC_N40, EDC_N41, EDC_N42, EDC_N39, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N33, EDC_N34, EDC_Q11, EDC_Q12, EDC_R20, EDC_N36, EDC_N37, EDC_P7, EDC_P10, EDC_P11, EDC_P12, EDC_N40, EDC_N41, EDC_N42, EDC_N39, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_N31, EDC_N32, EDC_R19, EDC_Q8, EDC_N35, EDC_Q13, EDC_N27, EDC_N28, EDC_N29, EDC_N30, EDC_P6, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6, ...EDC_MOUNT_CAMERAS, EDC_R10, EDC_R11, EDC_R16, EDC_N26, EDC_N17, EDC_P3, EDC_P4, EDC_Q5, EDC_Q7, EDC_R12, EDC_N19, EDC_N20, EDC_N23, EDC_N24, EDC_R15, EDC_P13, EDC_P14, EDC_N43, EDC_N44, EDC_Q15, EDC_R27, EDC_Q18];

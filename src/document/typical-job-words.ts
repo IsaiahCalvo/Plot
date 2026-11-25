@@ -6,6 +6,7 @@ import { deviceTypical } from "./view-cone-resolve.ts";
 import { libraryCodeOf } from "./typical-numbers.ts";
 import { RADIO_NOTE } from "./typical-gen/presets/radio-note.ts";
 import { HEAD_SWITCH_MODEL, headSwitchOf } from "./systems/paging-head-switch.ts";
+import { headSwitchSkipped } from "./systems/paging-owner-gear.ts";
 
 /**
  * Paging Typicals' words as this job prints them (bughunt 28, made by Claude, Isaiah may overrule).
@@ -32,23 +33,25 @@ function libraryOf(host: Host, device: Device): string | undefined {
   return deviceTypical({ typicals: host.typicals ?? [], stencil: host.stencil } as never, device)?.library?.id;
 }
 
-type Facts = { head: boolean; existing: boolean; switchModel: string };
+type Facts = { head: boolean; existing: boolean; switchModel: string; ownersNetwork: boolean };
 
 /** What the job holds: a V17 head end and the switch its row buys, and whether any paging wire is existing. */
 function facts(host: Host): Facts {
   let head = false;
   let existing = false;
   let switchModel = HEAD_SWITCH_MODEL;
+  let ownersNetwork = false;
   for (const device of host.devices) {
     const library = libraryOf(host, device);
     if (!library?.startsWith("lib-av-")) continue;
     if (library === V17 && statusOf(device) !== "remove" && statusOf(device) !== "future" && !head) {
       head = true;
       switchModel = headSwitchOf(deviceTypical({ typicals: host.typicals ?? [], stencil: host.stencil! } as never, device)).model;
+      ownersNetwork = headSwitchSkipped(host as never, device);
     }
     if (statusOf(device) !== "new" && statusOf(device) !== "future" && statusOf(device) !== "owner") existing = true;
   }
-  return { head, existing: existing || head, switchModel };
+  return { head, existing: existing || head, switchModel, ownersNetwork };
 }
 
 const NEW_WIRE_NOTE = "Loop the speaker line in and out on each speaker's terminals.";
@@ -63,6 +66,9 @@ function noteWords(note: string, library: string, job: Facts): string {
       .replace(`to the ${HEAD_SWITCH_MODEL} switch in the head end cabinet`, "to the network switch in the closet");
   }
   // A head end whose row buys the sale's own switch (Amity's ADT1531) names that switch (blind test round 4 gap 2).
+  // A head end on the owner's network buys no switch: the amplifiers patch to the closet's switch, as Land all lands them
+  // (Eastern Regional HS, blind test set 2 job 05).
+  if (job.head && library === V18 && job.ownersNetwork) out = out.replace(`to the ${job.switchModel} switch in the head end cabinet`, "to the network switch in the closet");
   if (job.head && library === V18 && job.switchModel !== HEAD_SWITCH_MODEL) out = out.replace(`to the ${HEAD_SWITCH_MODEL} switch in the head end cabinet`, `to the ${job.switchModel} switch in the head end cabinet`);
   return out;
 }

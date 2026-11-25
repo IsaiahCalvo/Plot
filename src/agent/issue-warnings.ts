@@ -7,6 +7,7 @@ import { modelProblems } from "../document/links/document.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { typicalGaps, typicalGapText } from "../document/typical-numbers.ts";
+import { preampPortClashes } from "../document/systems/preamp-ports.ts";
 
 /**
  * One finding Issue lists. `owed`: the set prints the gap as TBD or field verify on purpose, so it is said, not a
@@ -17,14 +18,14 @@ import { typicalGaps, typicalGapText } from "../document/typical-numbers.ts";
  */
 export type IssueFinding = { readonly text: string; readonly owed?: true };
 
-const OWED_SET_KINDS = new Set<SetWarning["kind"]>(["closetToVerify", "wallNotSurveyed"]);
+const OWED_SET_KINDS = new Set<SetWarning["kind"]>(["closetToVerify", "wallNotSurveyed", "schematicPlan"]);
 
 /**
  * A school-system check's "(note)" is advice, not a fault: the clock checker always notes where the bells come from
  * once a job has a master clock, so a clock job could never pass job check (Dover annex, job 175 gap 2).
  */
 function owedSetWarning(item: SetWarning): boolean {
-  return OWED_SET_KINDS.has(item.kind) || (item.kind === "noLength" && Boolean(item.asked || item.noSpot)) || (item.kind === "system" && item.finding.level === "info");
+  return OWED_SET_KINDS.has(item.kind) || (item.kind === "switchFull" && item.cables <= item.open) || (item.kind === "noLength" && Boolean(item.asked || item.noSpot)) || (item.kind === "system" && (item.finding.level === "info" || item.finding.owed === true));
 }
 
 /**
@@ -52,6 +53,7 @@ export function issueFindings(document: PlotDocument): IssueFinding[] {
   for (const item of tbdTypicals(document)) owed(tbdTypicalText(item));
   for (const item of tbdWarnings(document)) owed(tbdWarningText(item));
   for (const item of modelProblems(document)) fault(item.text);
+  for (const text of preampPortClashes(document as never)) fault(text);
   for (const item of setWarnings(document)) (owedSetWarning(item) ? owed : fault)(setWarningText(item));
   // A finding that belongs to no panel yet (a wireless lock with no gateway) has no name to lead with (Daybright, hub job 143 gap 4).
   for (const item of panelJob(document).findings) fault(item.panel ? `${item.panel}: ${item.text}` : item.text);

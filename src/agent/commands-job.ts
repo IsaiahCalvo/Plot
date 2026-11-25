@@ -1,5 +1,18 @@
 import path from "node:path";
-import { retrofitHint } from "../document/retrofit-hint.ts";
+import { gatewayClosetHint } from "../document/gateway-closet-hint.ts";
+import { enclosureUpsHint } from "../document/enclosure-ups-hint.ts";
+import { wirelessPanelHint } from "../document/wireless-panel-hint.ts";
+import { campusControllerHint } from "../document/systems/campus-controller.ts";
+import { pagingRoomsHint } from "./paging-rooms-hint.ts";
+import { hornCoverageHint } from "./commands-paging-coverage.ts";
+import { exteriorHornHint } from "../document/systems/exterior-horns.ts";
+import { gateHint, retrofitHint } from "../document/retrofit-hint.ts";
+import { doorHardwareHints, readerMountHint, readerMountUnknown } from "../document/door-hardware-words.ts";
+import { isWork } from "../document/device-status.ts";
+import { deviceTypical } from "../document/view-cone-resolve.ts";
+import { siteCableHint } from "../document/site-cable-hint.ts";
+import { multisensorHint } from "../document/multisensor-hint.ts";
+import { atDoorHint } from "../document/at-door-hint.ts";
 import { tieInHint } from "../document/systems/paging-tie-in.ts";
 import { readdirSync, statSync } from "node:fs";
 import { listPlotsInJobFolder } from "../document/files.ts";
@@ -28,7 +41,7 @@ import { journalTimeline } from "./journal.ts";
 import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { kvjobZip } from "../document/kvjob.ts";
-import { acceptActions, fieldSuggestions, readFieldPackage } from "../document/field-changes.ts";
+import { acceptActions, fieldSuggestions, fieldSummaryLine, readFieldPackage } from "../document/field-changes.ts";
 import { planWalkImport, readWalkFile, walkCategoryWords } from "../document/walk-import.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
@@ -173,14 +186,14 @@ export const JOB_COMMANDS: Command[] = [
       // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
       const listed = fieldSuggestions(await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document), pkg);
       const view = (list: typeof listed.suggestions) => list.map((s) => ({ n: s.n, kind: s.kind, words: s.words }));
-      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : "Nothing to change: the job already matches the field." };
+      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
       const wanted = accept.trim().toLowerCase() === "all" ? listed.suggestions : accept.split(",").map((one) => {
         const n = Number(one.trim());
         const hit = listed.suggestions.find((s) => s.n === n);
         if (!hit) throw new ArgsError(`There is no suggestion ${one.trim()}. This file has ${listed.suggestions.length}.`);
         return hit;
       });
-      if (wanted.length === 0) return { changed: false, note: "Nothing to change: the job already matches the field." };
+      if (wanted.length === 0) return { changed: false, note: fieldSummaryLine(0, listed.notes) };
       const flags = new Map(args.flags);
       if (!flags.has("label")) flags.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
       const result = write(ctx, { ...args, flags }, (doc) => acceptActions(doc, wanted));
@@ -241,6 +254,20 @@ export const JOB_COMMANDS: Command[] = [
       const small = bool(args, "all") ? found.smallText : found.smallText.slice(0, 20);
       const retrofit = retrofitHint(settled);
       const tieIn = tieInHint(settled as never);
+      const atDoor = atDoorHint(settled);
+      const gate = gateHint(settled);
+      const doorHardware = settled.devices.filter(isWork).flatMap((device) => doorHardwareHints(device, deviceTypical(settled, device)));
+      // Readers nobody said the mount of buy a backplate a mullion reader does not take (Avon ES, set 5 job 04 round 2).
+      const readerMount = readerMountHint(settled.devices.filter((device) => isWork(device) && readerMountUnknown(device, deviceTypical(settled, device))).map((device) => device.name), jobArg(args));
+      const siteCable = siteCableHint(settled as never);
+      const multisensor = multisensorHint(settled as never);
+      const pagingRooms = await pagingRoomsHint(settled);
+      const hornCoverage = hornCoverageHint(settled);
+      const exteriorHorns = exteriorHornHint(settled as never);
+      const gatewayCloset = gatewayClosetHint(settled as never);
+      const enclosureUps = enclosureUpsHint(settled, jobArg(args));
+      const wirelessPanel = wirelessPanelHint(settled as never);
+      const campusController = campusControllerHint(settled as never);
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
@@ -277,8 +304,34 @@ export const JOB_COMMANDS: Command[] = [
         backbones: { ok: true, ...pickedBackbones(settled) },
         // A retrofit where every access Device is New: a hint, never a fault, since the owner may want all new (KAL-693).
         ...(retrofit ? { existingOrNew: { ok: true, hint: retrofit.text } } : {}),
+        // Verkada doors home to a closet panel on an IP reader retrofit or an old drop: EDC's AC12 at the door, a hint (Ringwood).
+        ...(atDoor ? { controllerAtDoor: { ok: true, hint: atDoor } } : {}),
+        // A gate bought all new while the other doors keep their hardware: a hint (Ringwood p.4, Hewitt's iron gate).
+        ...(gate ? { gateHardware: { ok: true, hint: gate } } : {}),
+        // A door whose hardware words and Typical disagree (a strike by others on an exit device, a kept lock bought new, a REX
+        // the hardware makes needless): a hint each, never a fault (blind test set 5 job 04, Avon ES).
+        ...(doorHardware.length ? { doorHardware: { ok: true, hints: doorHardware } } : {}),
+        ...(readerMount ? { readerMount: { ok: true, hint: readerMount } } : {}),
+        // Outdoor and extended-reach CAT 6 on one site, where one cable buys fewer boxes: a hint (Hillsdale calc, 3 boxes of one cable).
+        ...(siteCable ? { siteCable: { ok: true, hint: siteCable } } : {}),
+        // An outdoor enclosure's UPS stands indoors: which building, nothing said (Red Bank, set 5 job 01 round 3). A hint.
+        ...(enclosureUps.length ? { enclosureUps: { ok: true, hints: enclosureUps } } : {}),
+        // Three or more single cameras on one pole, where one four-sensor camera may do: a hint (Carteret, EDC's CH63-E a pole).
+        ...(multisensor ? { multisensor: { ok: true, hint: multisensor } } : {}),
         // A speaker-only add-on: a hint, never a fault, so a head end left out by mistake still shows (KAL-695).
         ...(tieIn ? { pagingTieIn: { ok: true, hint: tieIn } } : {}),
+        // Stairs, toilets, small offices and closets with no speaker: EDC covers them (OWNCS p.7). A hint, never a fault.
+        ...(pagingRooms ? { pagingRooms: { ok: true, hint: pagingRooms } } : {}),
+        // Horns in one long line, or with a gap, on an open floor: a hint, never a fault (Simon & Schuster gap 5).
+        ...(hornCoverage ? { hornCoverage: { ok: true, hint: hornCoverage } } : {}),
+        // A school building paged inside with no horn outside, or horns on one side only: a hint (Hawthorne, 14 horns outside).
+        ...(exteriorHorns ? { exteriorHorns: { ok: true, hint: exteriorHorns } } : {}),
+        // Wireless lock gateways far from their panel, with a closet nearer them: a hint (one short bus a closet).
+        ...(gatewayCloset ? { gatewayCloset: { ok: true, hint: gatewayCloset } } : {}),
+        // A new AC42 that runs only wireless lock hubs, where EDC puts an AC12: a hint (New Hanover, Hillsdale, Norwood).
+        ...(wirelessPanel ? { wirelessPanel: { ok: true, hint: wirelessPanel } } : {}),
+        // Two Nyquist controllers in two buildings of one site, where one pages the campus: a hint (Brigantine, one controller).
+        ...(campusController ? { campusController: { ok: true, hint: campusController } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,

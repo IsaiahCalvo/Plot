@@ -4,6 +4,10 @@ import {
   type ScheduleClashChoice,
   type ScheduleKind,
 } from "../document/model.ts";
+import { isNightly } from "../document/nightly.ts";
+import { laborSpec } from "../document/labor/table.ts";
+import type { LaborAction } from "../document/labor/job.ts";
+import { bindLaborTools, laborHintHtml, laborToolsHtml } from "./labor-ui.ts";
 import { platformKeys } from "../shell/keymap.ts";
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { TABLE_SPECS, tableData, tableSpec, tableSpecsOf } from "../document/tables/index.ts";
@@ -18,6 +22,7 @@ import { bindScheduleDock, syncScheduleDock } from "./schedule-dock.ts";
 import { bindSchedulePrint, forgetPrintOpen, schedulePrintHtml, type PrintHandlers } from "./schedule-print.ts";
 import { slot } from "../shell/paint-slots.ts";
 import { armed } from "../shell/armed.ts";
+import { areaButtonHtml, bindAreaFilterButton } from "./area-filter-menu.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -80,6 +85,8 @@ function scheduleHeadHtml(input: {
   lead?: { attr: string; label: string; title: string };
   /** A control of the table's own before Print (a custom table's Columns). */
   tools?: string;
+  /** The table's kind, for the Filter by area button (area-filter-menu.ts). */
+  kind?: string;
 }): string {
   const more = [
     { attr: "data-schedule-to-pane", label: "Open in a pane" },
@@ -110,6 +117,7 @@ function scheduleHeadHtml(input: {
         <div class="sc-actions">
           <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find a tag, room or IP">${FIND_SVG}</button>
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Fill the canvas" title="Fill the canvas">${WIDE_SVG}</button>
+          ${input.kind ? areaButtonHtml(input.kind) : ""}
           ${input.tools ?? ""}
           ${input.print}
           ${input.lead ? `<button type="button" class="p-btn is-primary sc-lead" ${input.lead.attr} title="${escapeAttr(input.lead.title)}">${escapeAttr(input.lead.label)}</button>` : ""}
@@ -167,7 +175,9 @@ function emptySub(sub: string): boolean {
 export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {
   const subs = cardSubs(input.document);
   // His own tables come last, marked "Your table" so nobody takes one for a live view (tables.md).
-  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = tableSpecsOf(input.document).map((spec) => ({
+  // Plot Nightly adds the Labor card last (docs/suite/plot-nightly.md); off, it is not there at all.
+  const specs = isNightly() ? [...tableSpecsOf(input.document), laborSpec] : tableSpecsOf(input.document);
+  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = specs.map((spec) => ({
     kind: spec.id,
     title: escapeAttr(spec.short ?? spec.title),
     sub: isCustomTableKind(spec.id) ? `Your table · ${spec.count(input.document)}` : subs[spec.id] ?? spec.count(input.document),
@@ -322,6 +332,7 @@ function renderCameraDoorScheduleHtml(input: {
   return `
     <section class="schedule schedule-card" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({
+        kind: input.kind,
         title,
         count: rows.length,
         extra: [],
@@ -342,6 +353,7 @@ function renderPatchingScheduleHtml(input: {
   return `
     <section class="schedule schedule-card is-patching" data-schedule="patching" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({
+        kind: "patching",
         title: "Patching Schedule",
         count: rows.length,
         sync: syncViewOf(input.document, "patching"),
@@ -369,8 +381,21 @@ function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadO
   const empty = `<p class="empty-note" data-schedule-empty>${escapeAttr(spec.empty)}</p>`;
   return `
     <section class="schedule schedule-card is-read-only" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
-      ${scheduleHeadHtml({ title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, ...(importBy ? { importBy } : {}), print: schedulePrintHtml(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
+      ${scheduleHeadHtml({ kind: input.kind, title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, ...(importBy ? { importBy } : {}), print: schedulePrintHtml(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
       ${gridSlotHtml({ kind: input.kind, empty, rows: count })}
+    </section>`;
+}
+
+/** Plot Nightly's Labor card: the shared card with Calculators and Save for later jobs, and no Print (labor never prints). */
+function renderLaborHtml(document: PlotDocument): string {
+  const count = tableData(document, "labor").rows.length;
+  return `
+    <section class="schedule schedule-card is-read-only is-labor" data-schedule="labor" aria-labelledby="schedule-card-title">
+      ${scheduleHeadHtml({ title: "Labor", count, unit: laborSpec.unit, extra: [], readOnly: true, tools: laborToolsHtml(document), print: "" })}
+      <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap data-scroll-head="thead">
+        ${count === 0 ? `<div class="sc-empty-row"><p class="empty-note" data-schedule-empty>${escapeAttr(laborSpec.empty)}</p></div>` : `<div class="sc-grid-slot" data-schedule-grid-slot="labor"></div>`}
+      </div>
+      ${count === 0 ? "" : platformKeys(laborHintHtml())}
     </section>`;
 }
 
@@ -396,6 +421,7 @@ export function renderScheduleHtml(input: {
     return renderPatchingScheduleHtml(input);
   }
   if (isCustomTableKind(input.kind)) return renderCustomTableHtml(input);
+  if (input.kind === "labor") return renderLaborHtml(input.document);
   if (isReadOnlyScheduleKind(input.kind)) {
     return renderReadOnlyScheduleHtml({ document: input.document, kind: input.kind });
   }
@@ -552,13 +578,18 @@ export function bindScheduleView(input: PrintHandlers & {
   /** A custom table's Columns control: the job now, and the one step to run. */
   customDocument?: () => PlotDocument | null;
   onCustomEdit?: (action: CustomEdit) => void;
+  /** Plot Nightly's Labor card: one labor step, and saving the job's rates to the company table. */
+  onLaborEdit?: (action: LaborAction) => void;
+  onLaborSave?: () => void;
 }): void {
   bindCustomColumns(input.root, input.customDocument?.() ?? null, input.onCustomEdit);
+  bindLaborTools(input.root, input.customDocument?.() ?? null, input.onLaborEdit, input.onLaborSave);
   input.root.querySelector("[data-fill-rooms]")?.addEventListener("click", () => {
     input.onFillRooms?.();
   });
   bindSchedulePrint(input.root, input);
   bindSyncLine(input.root, input.onSyncPick);
+  bindAreaFilterButton(input.root);
   input.root.querySelectorAll<HTMLButtonElement>("[data-open-schedule]").forEach((button) => {
     button.addEventListener("click", () => {
       const kind = button.dataset.openSchedule;

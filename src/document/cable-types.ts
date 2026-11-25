@@ -173,8 +173,51 @@ export function cableTypeIdFor(code: string): string {
   return `cable-${code.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 }
 
+/**
+ * Codes a job takes only when something uses them, so a new job seeds EDC's list as before (a test pins it). A device
+ * or Typical set to one brings it in (withCablesNamed).
+ */
+const ON_DEMAND_CABLES: readonly Seed[] = [
+  // A long outdoor run with no pole switch (Hillsdale Memorial Park, blind test set 2 job 06): EDC's Verkada calculator
+  // 3.7 buys 3 x 1000 ft Paige 258320804, "22-4P OSP SOL BC GAMECHANGER MDPE DIRECT BURIAL FLOODED", and its drawing
+  // runs every pole camera home to one switch on "3000' Gamechanger Direct Burial Cat6". Paige's data sheet: 22 AWG
+  // solid, gel-filled, direct burial; 2.5 Gbps and 100 W PoE to 656 ft (200 m), 10 Mbps to 850 ft (max-run.ts).
+  ["A8", "22AWG – 4P", "Ethernet, Data (CAT 6), Outdoor, Extended Reach", "Paige", "258320804", "Outdoor, Direct Burial"],
+  // A Verkada PIM hub's RS-485 data pair, apart from its 12 VDC pair (E2): EDC's New Hanover design (blind test set 4
+  // job 01, p.1 and p.2 "CABLE STANDARD (PIM <-> AC12)": "DATA: 18/2 shielded RS-485 - linear bus"). EDC's calculators
+  // name no maker ("18/2 Sheilded", New Hanover; "ShPL 18/4", South River ES), so the BOM row read blank (blind test set 5
+  // job 02 round 3). Belden 88760 is that cable as a plenum part: 18 AWG, 1 pair, foil shield with drain, CMP (Belden
+  // 88760 data sheet), beside the 6300FE 18/2 plenum Plot already buys for the 12 VDC pair (E2).
+  ["L7", "18AWG – 1P, Shielded", "Wireless Lock Hub Data (RS-485)", "Belden", "88760"],
+  // A long run inside a building (Kuhl Corporation, blind test 4 job 03): EDC's scope runs eight standard CAT 6 cameras and
+  // "one new GameChanger extended-distance run" free-air to the far wall. Paige 258310333, GameChanger riser (CMR), 22 AWG
+  // solid, 4 pair: 2.5 Gbps and 100 W PoE to 656 ft (200 m), 10 Mbps to 850 ft (Paige data sheet).
+  ["A9", "22AWG – 4P", "Ethernet, Data (CAT 6), Extended Reach", "Paige", "258310333", "Riser, Indoor"],
+];
+
+/** The codes a job takes only when it uses them (A8, A9), as Cable Types. */
+export function onDemandCableTypes(): CableType[] {
+  return seeded(ON_DEMAND_CABLES);
+}
+
+/** The on-demand codes a cable text names ("A8", "2xA8") that the job lacks. */
+export function onDemandMissing(types: readonly CableType[], text: string): CableType[] {
+  const named = new Set(text.split(/[,;+]/).map((piece) => piece.trim().replace(/^(?:\(\d+\)|\d+\s*[xX*]\s*)/, "").trim().toUpperCase()));
+  return onDemandCableTypes().filter((type) => named.has(type.code) && !cableTypeByCode(types, type.code));
+}
+
+/** The job's Cable Types with any on-demand code the text names added. */
+export function withCablesNamed(types: readonly CableType[], text: string): readonly CableType[] {
+  const missing = onDemandMissing(types, text);
+  return missing.length ? [...types, ...missing] : types;
+}
+
 export function defaultCableTypes(): CableType[] {
-  return EDC_CABLES.map(([code, description, application, maker, partNumber, installation]) => ({
+  return seeded(EDC_CABLES);
+}
+
+function seeded(seeds: readonly Seed[]): CableType[] {
+  return seeds.map(([code, description, application, maker, partNumber, installation]) => ({
     id: cableTypeIdFor(code),
     code,
     description,

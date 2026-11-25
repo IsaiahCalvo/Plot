@@ -6,6 +6,7 @@ import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
 import { gatewayPartOf, gatewayProductOf, hasGateway, hubChainsPower, isGatewaySpec } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
+import { HUB_CLOSET_PART, hubClosetSupplyName } from "./gateway-supply.ts";
 import { auxPartsOf, lockSupplyAuxPartsOf } from "./rex-power.ts";
 
 export { ESTIMATE_MA };
@@ -164,7 +165,8 @@ function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {
     // A second board supply (DPS2) feeds only its own boards and their doors (build.ts splitBoardPower).
     const mine = (position: string | undefined): boolean => !supply.feeds || (position !== undefined && supply.feeds.includes(position));
     const boards = build.boards.filter((b) => mine(b.position)).map((b): Load => ({ door: "", what: `${b.product.model} board (Position ${b.position})`, mA: b.product.selfMa ?? 0, estimate: Boolean(b.product.check), kind: "board" }));
-    const field = build.landings.filter((l) => mine(l.board?.position)).flatMap((l) => doorLoads(l).filter((load) => !onLockSupply(load)));
+    // A gateway on a supply of its own draws nothing from the board supply (gateway-supply.ts).
+    const field = build.landings.filter((l) => mine(l.board?.position) && !l.localPower).flatMap((l) => doorLoads(l).filter((load) => !onLockSupply(load)));
     loads = [...boards.filter((b) => b.mA > 0), ...field];
   }
   return { supply: supply.tag, product: `${supply.product.maker} ${supply.product.model}`, loads, totalMa: sum(loads), capacityMa: supply.product.amps * 1000 };
@@ -190,7 +192,37 @@ function auxRows(board: PlacedBoard, landings: readonly Landing[]): BudgetRow[] 
 /** One row per supply: Verkada controllers power their own doors; Mercury and i-PRO split boards and locks. */
 export function powerBudget(build: PanelBuild): BudgetRow[] {
   const own = build.family === "verkada" ? build.boards.flatMap((b) => [boardRow(b, build.landings), ...auxRows(b, build.landings)]) : [];
-  return [...own, ...build.supplies.map((s) => supplyRow(s, build))];
+  return [...own, ...build.supplies.map((s) => supplyRow(s, build)), ...gatewaySupplyRows(build), ...hubSupplyRows(build)];
+}
+
+/**
+ * The Verkada hubs past the first on a bus, on the supplies the BOM buys for them (set-schedules/bom.ts): two or more
+ * on the hub supply in the panel's closet (gateway-supply.ts withHubClosetSupply), a lone one on an AL175ULX where it
+ * hangs. The board's row feeds only the first hub, so without these H01 read "1 hub, 250 mA" for an AC12 with four
+ * (blind test set 5 job 02, gap 5).
+ */
+export function hubSupplyRows(build: PanelBuild): BudgetRow[] {
+  if (build.family !== "verkada") return [];
+  const past = build.landings.filter((l) => (l.pimBus ?? 1) > 1 && !l.localPower && l.board?.product.maker === "Verkada" && l.door.wiring && isGatewaySpec(l.door.wiring) && !hubChainsPower(l.door.wiring) && /ACCX-HUB-/i.test(`${gatewayPartOf(l.door.wiring)?.productId ?? ""} ${gatewayPartOf(l.door.wiring)?.keyText ?? ""}`));
+  const rooms = new Map<string, Landing[]>();
+  for (const landing of past) {
+    const lead = landing.door.lead;
+    const room = landing.closetHubSupply ? "closet" : deviceField(lead, "location").trim().toLowerCase() || (lead.placement.kind === "placed" ? `${lead.placement.sheetId} ${Math.round(lead.placement.xIn)},${Math.round(lead.placement.yIn)}` : lead.id);
+    rooms.set(room, [...(rooms.get(room) ?? []), landing]);
+  }
+  return [...rooms].map(([room, list]) => {
+    const loads = list.flatMap((l) => doorLoads({ ...l, pimBus: 1 }).filter((load) => !onLockSupply(load)));
+    const closet = room === "closet";
+    return { supply: closet ? hubClosetSupplyName(build.panel.room.trim()) : `Supply at ${list[0]!.door.name}`, product: closet ? `Altronix ${HUB_CLOSET_PART}` : "Altronix AL175ULX", loads, totalMa: sum(loads), capacityMa: closet ? 6000 : 1750 };
+  });
+}
+
+/** Each supply beside a wireless lock gateway, with the gateways it powers (gateway-supply.ts). */
+export function gatewaySupplyRows(build: PanelBuild): BudgetRow[] {
+  return (build.gatewaySupplies ?? []).map((supply) => {
+    const loads = build.landings.filter((l) => supply.feeds.includes(l.door)).flatMap((l) => doorLoads(l).filter((load) => !onLockSupply(load)));
+    return { supply: supply.tag, product: `${supply.product.maker} ${supply.product.model}`, loads, totalMa: sum(loads), capacityMa: supply.product.amps * 1000 };
+  });
 }
 
 /** "1,250 mA". */

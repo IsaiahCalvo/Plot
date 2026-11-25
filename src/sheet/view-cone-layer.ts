@@ -1,4 +1,5 @@
-import { isLayerHidden, isLayerLocked, layerColor, LAYER_VIEW_CONES, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
+import { isLayerHidden, isLayerLocked, layerColor, LAYER_DORI, LAYER_VIEW_CONES, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
+import { deskFade, fadeAttr, fadeCss } from "../document/layer-fade.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
@@ -74,7 +75,7 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
       });
     // DORI bands (IEC 62676-4), farthest first so each nearer, stricter band lies on top and reads a step darker.
     [...(cone.bands ?? [])].reverse().forEach((band, index) => {
-      fans.push(`<path class="view-cone-band" data-cone-band="${band.purpose}" style="--cone:${esc(oneColor ? colors[0]! : color)};fill-opacity:${(tones?.bands[index] ?? 0.13).toFixed(3)}" d="${band.polygons.map((ring) => ringPath(ring, px)).join("")}"><title>${esc(band.label)}: to ${Math.round(band.reachM * 3.28084)} ft</title></path>`);
+      fans.push(`<path class="view-cone-band" data-cone-band="${band.purpose}" style="--cone:${esc(oneColor ? colors[0]! : color)};fill-opacity:${(tones?.bands[index] ?? 0.13).toFixed(3)}"${fadeAttr(deskFade(LAYER_DORI))} d="${band.polygons.map((ring) => ringPath(ring, px)).join("")}"><title>${esc(band.label)}: to ${Math.round(band.reachM * 3.28084)} ft</title></path>`);
     });
     const free = !isLayerLocked(sheet.layerStates, LAYER_VIEW_CONES) && !isDeviceLocked(sheet.layerStates, device);
     if (chosen && free) {
@@ -104,7 +105,8 @@ export function renderViewConeLayerHtml(input: { document: PlotDocument; sheet: 
   const fills = flatConeFills(flat)
     .map((fill) => `<path class="view-cone-fill" fill-rule="evenodd" style="--cone:${esc(fill.color)};fill-opacity:${fill.alpha}" d="${fill.rings.map((ring) => ringPath(ring, px)).join("")}" />`)
     .join("");
-  const cones = `<svg class="view-cone-layer" data-view-cone-layer ${box} ${style} aria-hidden="true"><svg ${cut} overflow="hidden">${fills}${fans.join("")}</svg></svg>`;
+  // The View cones Layer's opacity on the cones alone, as print-view-cones.ts prints them; the handle stays solid.
+  const cones = `<svg class="view-cone-layer" data-view-cone-layer ${box} style="--cone:${esc(color)}${fadeCss(deskFade(LAYER_VIEW_CONES))}" aria-hidden="true"><svg ${cut} overflow="hidden">${fills}${fans.join("")}</svg></svg>`;
   const grips = handle ? `<svg class="view-cone-handles" ${box} ${style}>${handle}</svg>` : "";
   return cones + grips;
 }

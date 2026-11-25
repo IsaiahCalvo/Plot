@@ -4,7 +4,7 @@ import { icon, renderIconSpriteHtml } from "../shell/icons.ts";
 import type { PlotShareFacts } from "../document/plot-share.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
-import { appearanceRowHtml } from "../shell/appearance.ts";
+import { nightlyRowHtml } from "../shell/nightly.ts";
 
 /**
  * What is left of version 1's chrome: the File menu, the two file dialogs, the
@@ -112,6 +112,7 @@ export function renderFileMenuHtml(input: {
           <button type="submit" class="p-btn" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
         </form>
         <button type="button" class="menu-item" role="menuitem" data-rail-window="project">${icon("file")}<span>Project settings…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-save-job-template ${input.busy ? "disabled" : ""}>${icon("copy")}<span>Save as job template…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" id="save-plot" ${input.busy ? "disabled" : ""}>${icon("save")}<span>Save now</span><kbd>${keyText("save")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Page</span></button>
@@ -126,7 +127,8 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-open-shortcuts>${icon("keyboard")}<span>Keyboard shortcuts</span><kbd>${keyText("shortcuts")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
         <div class="menu-rule"></div>
-        ${appearanceRowHtml()}
+        <button type="button" class="menu-item" role="menuitem" data-rail-window="settings">${icon("settings")}<span>Settings…</span></button>
+        ${nightlyRowHtml()}
       </div>
     </div>`;
 }
@@ -143,12 +145,15 @@ export function renderCreateProjectDialogHtml(input: {
   jobNumber?: string;
   /** KAL-580: the "Share in" pick, when signed in to Survey. */
   shareHtml?: string;
+  /** Blank or Job templates, and the list (src/shell/job-templates.ts). */
+  startHtml?: string;
 }): string {
   const jobOptions = input.jobFolders.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("");
   return `
     <div class="dialog-backdrop" data-create-dialog>
       <div class="dialog create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-project-title">
         <h2 id="create-project-title">New Project</h2>
+        ${input.startHtml ?? ""}
         <form id="create-form">
           <label>Job folder
             <span class="field-pick"><input id="job-folder" data-kind="file-name" list="job-folders" value="${escapeAttr(input.jobFolder)}" autocomplete="off" placeholder="Like Woodland Park Library" ${input.jobError ? `aria-invalid="true" aria-describedby="job-folder-error"` : ""} /><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
@@ -219,7 +224,7 @@ export function renderViewportEmptyHtml(): string {
       <div class="viewport-empty-card">
         <p>${EMPTY_VIEWPORT_COPY}</p>
         <label class="p-btn is-primary viewport-file-btn">Place floor plan
-          <input type="file" class="sr-file" data-underlay-file accept=".pdf,.dxf,.dwg,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp" />
+          <input type="file" class="sr-file" data-underlay-file accept=".pdf,.dxf,.dwg,image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,.png,.jpg,.jpeg,.gif,.webp,.bmp,.svg,image/svg+xml" />
         </label>
       </div>
     </div>`;

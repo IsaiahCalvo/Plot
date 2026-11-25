@@ -1,3 +1,4 @@
+import { intercomWiresRelay } from "../typical-gen/presets/security-relay.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import { doorScheduledLock } from "../lock-scheduled.ts";
 import { isExisting } from "../device-status.ts";
@@ -210,7 +211,7 @@ function landedBoardText(landing: Landing): string {
       const head = (cable.label ?? "").split("-")[0] || cable.code;
       // A Mercury input's two screws (H02's "IN1 (1st)", "IN1 (2nd)") are one input here: "DC(L3)-Reader 1 IN1".
       const terms = [...new Set(cable.conductors.map((k) => panelTerminal(spec, landing, cable, k)?.replace(/ \((1st|2nd)\)$/, "")).filter((t): t is string => Boolean(t)))];
-      const own = terms.filter((t) => !RETURN.test(t) && t !== port).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
+      const own = terms.filter((t) => !RETURN.test(t) && t !== port && !t.startsWith("Not landed")).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
       const where = READER_CODES.test(cable.code) || own.length === 0 ? port : `${port} ${own.join("/")}`.trim();
       return where ? `${head}(${cable.code})-${where}` : `${head}(${cable.code})`;
     })
@@ -245,17 +246,20 @@ function devicePowerText(landing: Landing | null): string {
   const spec = landing?.door.wiring;
   if (!landing || !spec) return "";
   const port = landing.board ? `${landing.board.product.portWord} ${landing.port}` : "\u0000";
+  // A gateway on its own supply (gateway-supply.ts): beside it, or down the bus from the one it hangs beside.
+  const local = landing.localPower;
+  if (local?.here) return `${(spec.cables.find((cable) => cable.home)?.label ?? "").split("-")[0] || "PIM"}-${local.tag}`;
   return spec.cables
     .filter((cable) => cable.home && !cable.plugTo && !cable.inBox && !isLockCable(spec, cable))
     .flatMap((cable) => {
       const fed = cable.conductors.filter((k) => {
         const term = panelTerminal(spec, landing, cable, k);
-        return term && !term.startsWith(port) && /PS\d/.test(term);
+        return term && !term.startsWith(port) && (/PS\d/.test(term) || (local !== undefined && term.startsWith(local.tag)));
       });
       if (fed.length === 0) return [];
       const head = (cable.label ?? "").split("-")[0] || cable.code;
       const colors = fed.map((k) => k.color.slice(0, 3).toUpperCase()).join("/");
-      const supply = panelTerminal(spec, landing, cable, fed[0]!)!.split(" ")[0];
+      const supply = local ? local.tag : panelTerminal(spec, landing, cable, fed[0]!)!.split(" ")[0];
       return [`${head}(${cable.code}-${colors})-${supply}`];
     })
     .join(" / ");
@@ -447,8 +451,37 @@ function withRelayNote(host: SetScheduleHost, door: AccessDoor, notes: string): 
   const names = new Set([door.door, door.lead.name, deviceField(door.lead, "door")].map((word) => word.trim().toLowerCase()).filter(Boolean));
   const relays = host.devices.filter((device) => device.id !== door.lead.id && names.has(deviceField(device, "door").trim().toLowerCase()) && (typicalOf(host, device)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false) && !(typicalOf(host, door.lead)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false));
   if (!relays.length) return notes;
-  const note = `${relays.map((device) => device.name).join(", ")} relay${relays.length === 1 ? "" : "s"} into this door's REX input: field verify the input.`;
+  // An intercom whose wiring lands nothing on its relay unlocks the door through the controller in Command: no relay
+  // wire to field verify (blind test set 4 job 02 bug 2: I01 named a relay wire A2 does not have).
+  const wired = relays.filter((device) => { const wiring = typicalOf(host, device)?.wiring; return !wiring || intercomWiresRelay(wiring); });
+  const viaCommand = relays.filter((device) => !wired.includes(device));
+  const said = [
+    ...(wired.length ? [`${wired.map((device) => device.name).join(", ")} relay${wired.length === 1 ? "" : "s"} into this door's REX input: field verify the input.`] : []),
+    ...(viaCommand.length ? [`${viaCommand.map((device) => device.name).join(", ")} unlock${viaCommand.length === 1 ? "s" : ""} this door through the controller in Command, with no relay wire.`] : []),
+  ];
+  const note = said.join(" ");
   return notes ? `${notes} ${note}` : note;
+}
+
+/**
+ * How the door's reader mounts, read off its Wall type and Surface fields: "Reader brick mounted, on its backplate." EDC's
+ * Avon ES design (REV A 2-20-2025) notes each door's mount: Door 1 "New Brick mounted AD34 Reader", Doors 3 to 5 "New
+ * mullion mounted AD34 Reader" (blind test set 5 job 04: --wallType Brick changed nothing on the set). An AD34 off a
+ * mullion takes its ACC-AD-BP backplate (bom.ts), so the note names it.
+ */
+export function readerMountNote(host: SetScheduleHost, door: AccessDoor): string {
+  const words = `${deviceField(door.lead, "wallType")} ${deviceField(door.lead, "surface")}`;
+  if (/\bmullion\b/i.test(words)) return "Reader mullion mounted.";
+  const masonry = words.match(/\b(brick|block|cmu|concrete|stone|masonry)\b/i)?.[1];
+  if (!masonry) return "";
+  const word = /^cmu$/i.test(masonry) ? "CMU" : masonry.toLowerCase();
+  const plate = (typicalOf(host, door.lead)?.parts ?? []).some((row) => /^AD34\b/i.test(row.partNumber.trim()) && !row.byOthers && !row.existing);
+  return `Reader ${word} mounted${plate ? ", on its backplate" : ""}.`;
+}
+
+function withMountNote(host: SetScheduleHost, door: AccessDoor, notes: string): string {
+  const note = readerMountNote(host, door);
+  return note ? (notes ? `${notes} ${note}` : note) : notes;
 }
 
 /** The cells of one door's row; the first two name its panel. */
@@ -478,7 +511,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       exitWiring ? "" : lockTypeText(host, door, cables, parts),
       exitWiring ? "" : fireText(host, door, cables, parts),
-      existingPanelNote(withRelayNote(host, door, withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id)))), panel, panel ? newBoardOn(host, panel) : ""),
+      existingPanelNote(withMountNote(host, door, withRelayNote(host, door, withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))))), panel, panel ? newBoardOn(host, panel) : ""),
       door.lead.name,
       sheetOf(door.lead),
     ],

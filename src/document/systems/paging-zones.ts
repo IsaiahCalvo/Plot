@@ -1,9 +1,10 @@
+import { plainZone } from "../zone-words.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { deviceField, type Device } from "../device.ts";
 import { wattsText } from "./tap-text.ts";
 
 export { wattsText };
-import { isWork } from "../device-status.ts";
+import { isOffJob, isWork } from "../device-status.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import { cableTypeByCode } from "../cable-types.ts";
 import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
@@ -175,9 +176,11 @@ export function headEndAmpUnused(host: Pick<SystemHost, "stencil" | "devices"> &
   return host.devices.some((other) => other !== device && isAmplifier(host, other));
 }
 
+export { plainZone };
+
 /** "2 Gym" and "2" are zone 2. A zone named in words is its whole words: "First Floor" and "First Aid" are two zones (bughunt 17). */
 export const zoneKey = (text: string): string => {
-  const words = text.trim().toLowerCase().replace(/\s+/g, " ");
+  const words = plainZone(text).toLowerCase().replace(/\s+/g, " ");
   const first = words.split(" ")[0]!;
   return /^\d+$/.test(first) ? first : words;
 };
@@ -193,7 +196,7 @@ type FeedHost = Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: 
  * the set's site, put its Zone 2 speakers in a zone of their own, apart from the amplifier on the first floor that
  * lists Zone 2, and Issue asked to feed Zone 2 from an amplifier (campus bughunt, Nov 17).
  */
-function zoneSite(host: { readonly sections?: SiteSections }, device: Device): string {
+function zoneSite(host: HeadEndHost, device: Device): string {
   if (device.placement.kind !== "placed" || !host.sections) return "";
   const sheetId = device.placement.sheetId;
   const sheets = host.sections.flatMap((section) => section.sheets);
@@ -201,8 +204,58 @@ function zoneSite(host: { readonly sections?: SiteSections }, device: Device): s
   if (!sheet) return "";
   if (sheet.ownSite) return `@${((sheet.building ?? "").trim() || sheet.titleBlock?.site?.trim() || sheet.id).toLowerCase()}`;
   const building = (sheet.building ?? "").trim().toLowerCase();
-  return building && sheets.some((one) => one.ownSite && (one.building ?? "").trim().toLowerCase() === building) ? `@${building}` : "";
+  if (building && sheets.some((one) => one.ownSite && (one.building ?? "").trim().toLowerCase() === building)) return `@${building}`;
+  // Two buildings that each hold a paging head end or amplifier run zones of their own, even on one campus: Zone 4 in
+  // each building is two zones on two amplifiers. Keyed by number alone, both buildings' exterior horns made one Zone 4
+  // row, and closet amps put all their watts on the first building's closet (Brigantine, blind test set 4 job 04 bug 1).
+  const heads = headEnds(host);
+  if (heads.buildings.size === 0) return "";
+  const own = ((device.building ?? "").trim() || building).toLowerCase();
+  if (heads.listing.has(device.id)) return heads.buildings.has(own) ? `@${own}` : "";
+  // A speaker joins its own building's zone of that number; a zone only one building's amplifiers list feeds the
+  // speakers of every building, as one amplifier across the yard does.
+  const listers = heads.listers.get(zoneKey(deviceField(device, "zone"))) ?? NO_BUILDINGS;
+  if (listers.has(own)) return `@${own}`;
+  if (listers.size === 1) return `@${[...listers][0]!}`;
+  return own && heads.buildings.has(own) ? `@${own}` : "";
 }
+
+type HeadEndHost = { readonly sections?: SiteSections; readonly devices?: readonly Device[]; readonly stencil?: SystemHost["stencil"]; readonly typicals?: SystemHost["typicals"] };
+type HeadEnds = { readonly buildings: ReadonlySet<string>; readonly listing: ReadonlySet<string>; readonly listers: ReadonlyMap<string, ReadonlySet<string>> };
+
+const headEndMemo = new WeakMap<readonly Device[], { sections: SiteSections | undefined; heads: HeadEnds }>();
+const NO_HEAD_ENDS: HeadEnds = { buildings: new Set(), listing: new Set(), listers: new Map() };
+
+/**
+ * The buildings that hold a paging head end or amplifier of their own (a PA or AMP, new or kept), when two or more do,
+ * the head ends that list zones, and the buildings whose head ends list each zone. One building with the head end
+ * feeds the whole campus by zone number, as before: no buildings says so.
+ */
+function headEnds(host: HeadEndHost): HeadEnds {
+  if (!host.devices || !host.stencil || !host.sections) return NO_HEAD_ENDS;
+  const known = headEndMemo.get(host.devices);
+  if (known && known.sections === host.sections) return known.heads;
+  const bySheet = new Map(host.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, (sheet.building ?? "").trim().toLowerCase()] as const)));
+  const found = new Set<string>();
+  const listing = new Set<string>();
+  const listers = new Map<string, Set<string>>();
+  for (const device of host.devices) {
+    if (device.placement.kind !== "placed" || isOffJob(device)) continue;
+    const zones = ampZones(device);
+    const headEnd = /^(PA|AMP)$/i.test(seriesPrefix(host as Pick<SystemHost, "stencil">, device)) ? isWork(device) || zones.length > 0 : isAmplifier(host as Pick<SystemHost, "stencil">, device);
+    if (!headEnd) continue;
+    const building = (device.building ?? "").trim().toLowerCase() || bySheet.get(device.placement.sheetId) || "";
+    if (!building) continue;
+    found.add(building);
+    if (zones.length) listing.add(device.id);
+    for (const zone of zones) listers.set(zoneKey(zone), new Set([...(listers.get(zoneKey(zone)) ?? []), building]));
+  }
+  const heads = found.size >= 2 ? { buildings: found, listing, listers } : NO_HEAD_ENDS;
+  headEndMemo.set(host.devices, { sections: host.sections, heads });
+  return heads;
+}
+
+const NO_BUILDINGS: ReadonlySet<string> = new Set();
 
 /**
  * The amplifier on the plan that feeds each zoned Device: its Zone ("1 Halls")
@@ -332,7 +385,7 @@ function zoneEntriesOf(text: string): ZoneEntry[] {
   return [...text.matchAll(/"([^"]*)"([^,;]*)|\u201c([^\u201d]*)\u201d([^,;]*)|([^,;"\u201c]+)/g)].flatMap((m) => {
     const raw = `${m[1] ?? m[3] ?? m[5] ?? ""}${m[2] ?? m[4] ?? ""}`;
     const volts = ZONE_VOLTS.exec(raw);
-    const name = raw.replace(ZONE_VOLTS, "").trim();
+    const name = plainZone(raw.replace(ZONE_VOLTS, ""));
     return name ? [{ name, volts: volts ? (Number(volts[1]) as 70 | 25) : null }] : [];
   });
 }
@@ -359,7 +412,40 @@ export function drawnChannels(host: Pick<SystemHost, "stencil" | "typicals">, de
 /** The channels of an amplifier Plot has figures for, by its typed Model or its Typical's part; 0 when it knows none. */
 export function modelChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
   const product = ampProduct(device, host);
+  if (product && twoChannelMode(host, device, product)) return 2;
   return product && SYSTEM_PRODUCTS.get(product.id) === product ? product.unbridged ?? product.channels ?? 0 : 0;
+}
+
+/** Bogen's 2-channel NQ-A G2 amplifiers (spec sheet 740-00152D). */
+const TWO_CHANNEL_AMPS = new Set(["nq-a2060", "nq-a2120", "nq-a2300"]);
+
+/**
+ * A 2-channel NQ-A G2 run in 2-channel mode: it lists two zones and both are 25 V. Bogen spec sheet 740-00152D gives
+ * "2-Channel Mode 60W / 120W / 300W @ 25V/4 ohms" beside one bridged channel of 120, 240 or 600 W at 70 V or 25 V, so
+ * two 25 V zones take a channel each at half the bridged watts. EDC buys an NQ-A2120-G2 for the Pavilion's two zones
+ * (Hawthorne Christian proposal Rev 2.0 p3: interior and exterior). A 70 V zone needs the bridged line, so an amplifier
+ * with one stays one line (Kent Place's NQ-A2120-G2 on two 70 V zones, look pass 11).
+ */
+export function twoChannelMode(host: Pick<SystemHost, "stencil" | "typicals">, device: Device, product = ampProduct(device, host)): boolean {
+  if (!product || !TWO_CHANNEL_AMPS.has(product.id) || SYSTEM_PRODUCTS.get(product.id) !== product) return false;
+  if (ampZones(device).length !== 2) return false;
+  // Each zone's voltage from its speakers' own taps or the amplifier's Zone list, never through the zone's feed: the feed
+  // asks this amplifier how many channels it has.
+  const typed = ampZoneVolts(device);
+  const full = host as Partial<SystemHost>;
+  const site = full.devices ? zoneSite(full as SystemHost, device) : "";
+  return ampZones(device).every((name) => {
+    const key = zoneKey(name);
+    const speakers = (full.devices ?? []).filter((one) => zoneKey(deviceField(one, "zone").trim()) === key && isPagingSpeaker(full as SystemHost, one) && zoneSite(full as SystemHost, one) === site);
+    if (speakers.length === 0) return typed.get(key) === 25;
+    return speakers.every((one) => (tapLineV(one) ?? typed.get(key) ?? partLineV(full as SystemHost, one)) === 25);
+  });
+}
+
+/** The line voltage a speaker's Typical part taps at ("1 W @ 25 V"); 70 V when it says none. */
+function partLineV(host: SystemHost, device: Device): 70 | 25 {
+  const m = /@\s*(70|25)\s*V/i.exec(mainPart(host, device)?.tapText ?? "");
+  return m ? (Number(m[1]) as 70 | 25) : 70;
 }
 
 /** One amplifier channel as it runs: its watts and whether it is a bridged pair. */
@@ -373,12 +459,79 @@ export type AmpChannel = { readonly rating: number | undefined; readonly bridged
 export function ampChannelPlan(host: Pick<SystemHost, "stencil" | "typicals">, device: Device, product = ampProduct(device, host)): AmpChannel[] {
   const base = Math.max(1, product?.channels ?? 2);
   const rating = product?.rating;
+  if (product && rating !== undefined && twoChannelMode(host, device, product)) return [{ rating: rating / 2, bridged: false }, { rating: rating / 2, bridged: false }];
   if (!product?.unbridged || SYSTEM_PRODUCTS.get(product.id) !== product) return Array.from({ length: base }, () => ({ rating, bridged: /^NQ-A\d/.test(product?.model ?? "") }));
   const fed = Math.min(ampZones(device).length, ampChannels(host, device) || Infinity, product.unbridged);
   if (fed <= base) return Array.from({ length: base }, () => ({ rating, bridged: true }));
   const pairs = product.unbridged - fed;
   const half = rating === undefined ? undefined : rating / 2;
   return Array.from({ length: fed }, (_, i) => (i < pairs ? { rating, bridged: true } : { rating: half, bridged: false }));
+}
+
+/** One zone's place on an NQ-A G2's outputs A to D (1 to 4): a bridged pair at 70 V, one output at 25 V. */
+export type AmpOutput = AmpChannel & { readonly channel: number; readonly outputs: readonly number[]; readonly zoneAt: number | null };
+
+/** The line voltage of each zone an amplifier lists, in list order: its speakers' taps, else "@ 25 V" in the list; null when neither says. */
+export function ampZoneLineVs(host: Pick<SystemHost, "stencil" | "typicals" | "devices"> & { readonly sections?: SiteSections }, device: Device): (70 | 25 | null)[] {
+  const site = zoneSite(host, device);
+  const typed = ampZoneVolts(device);
+  const found = new Map<string, Set<70 | 25>>();
+  for (const one of host.devices) {
+    const text = deviceField(one, "zone").trim();
+    if (!text || !isPagingSpeaker(host as SystemHost, one)) continue;
+    const v = speakerTap(host as SystemHost, one).lineV;
+    if (v === null) continue;
+    const key = zoneKey(text) + zoneSite(host, one);
+    found.set(key, (found.get(key) ?? new Set()).add(v));
+  }
+  return ampZones(device).map((name) => {
+    const seen = found.get(zoneKey(name) + site);
+    if (seen?.size === 1) return [...seen][0]!;
+    return typed.get(zoneKey(name)) ?? null;
+  });
+}
+
+/**
+ * Bogen's NQ-A G2 install manual (step 4 and 5): the amplifier is two pairs, A+B and C+D, each set bridged for 70 V
+ * (the line across A+ and B−, 2 x 120 W on an NQ-A4060-G2) or as two channels for 25 V (A and B, 60 W each). So a
+ * 70 V zone takes a whole pair and a 25 V zone one output, and the amplifier runs in 2, 3 or 4 channel mode. EDC's
+ * OWNCS riser draws it so: AMP 2 runs the gym on "A+/B− bridged" and two 25 V zones on C and D (Nyquist PA Rev G, p.6).
+ * Each zone in list order gets its outputs: 70 V zones the first free pair, 25 V zones the next free output of a pair
+ * not bridged. Spare outputs follow, one entry each. Null when the amplifier is no four-output NQ-A G2, when it lists
+ * two zones or fewer (two bridged channels, which carry 25 V too), when it runs no 25 V zone (all bridged:
+ * ampChannelPlan's two channels), or when the zones need more than four outputs.
+ */
+export function ampOutputPlan(host: Pick<SystemHost, "stencil" | "typicals" | "devices"> & { readonly sections?: SiteSections }, device: Device, product = ampProduct(device, host)): AmpOutput[] | null {
+  if (!product?.unbridged || product.unbridged !== 4 || SYSTEM_PRODUCTS.get(product.id) !== product) return null;
+  const drawn = ampChannels(host, device);
+  const names = ampZones(device);
+  // Two zones run as two bridged channels, 25 V or 70 V, as the manual allows (Schroth, hub job 99: Ch 1 and Ch 2).
+  if (names.length <= 2 || (drawn && names.length > drawn)) return null;
+  const volts = ampZoneLineVs(host, device).map((v) => v ?? 70);
+  if (!volts.includes(25) || volts.reduce((n, v) => n + (v === 70 ? 2 : 1), 0) > 4) return null;
+  const rating = product.rating;
+  const half = rating === undefined ? undefined : rating / 2;
+  const used = new Set<number>();
+  const bridgedPairs = new Set<number>();
+  const out: AmpOutput[] = [];
+  // 70 V zones first take whole pairs, so a 25 V zone listed before them never splits the pair they need.
+  const place = new Map<number, AmpOutput>();
+  volts.forEach((v, at) => {
+    if (v !== 70) return;
+    const pair = [1, 3].find((first) => !used.has(first) && !used.has(first + 1))!;
+    used.add(pair).add(pair + 1);
+    bridgedPairs.add(pair);
+    place.set(at, { rating, bridged: true, channel: pair, outputs: [pair, pair + 1], zoneAt: at });
+  });
+  volts.forEach((v, at) => {
+    if (v !== 25) return;
+    const one = [1, 2, 3, 4].find((n) => !used.has(n))!;
+    used.add(one);
+    place.set(at, { rating: half, bridged: false, channel: one, outputs: [one], zoneAt: at });
+  });
+  names.forEach((_, at) => out.push(place.get(at)!));
+  for (const n of [1, 2, 3, 4]) if (!used.has(n)) out.push({ rating: half, bridged: false, channel: n, outputs: [n], zoneAt: null });
+  return out;
 }
 
 /**
@@ -487,7 +640,10 @@ function zoneLineNow(zone: { readonly speakers: readonly ZoneSpeaker[]; readonly
   const rest = otherSheets(all.filter((d) => !at(d)), placed, zone.entries);
   if (near.length < 2) return [...near, ...rest];
   const gap = (a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }) => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
-  const origin = start?.kind === "placed" && start.sheetId === sheetId ? start : at(near[0]!)!;
+  // An amplifier not yet placed on this plan: the line comes up where its closet's riser lands here, not at the first
+  // speaker by tag. From there the home run crossed the floor at the zone's full load, and the loss check split a zone
+  // EDC runs whole (blind test 2, job 08: OWNCS third floor teaching, 865 ft from SPK-3-01 against EDC's 641 ft tree).
+  const origin = start?.kind === "placed" && start.sheetId === sheetId ? start : (sheetId && zone.entries?.(sheetId)) || at(near[0]!)!;
   // Add-on speakers on a zone whose existing speakers are drawn go on from the existing speaker nearest them, as a
   // cabler extends the old line, not on a new run from the closet (Elmwood Park, hub job 132 gap 4). The existing
   // line is already there and buys nothing, so its order matters only to the drop check.
@@ -568,7 +724,8 @@ export function loopLegFeet(host: Pick<SystemHost, "sections">, from: Device, to
 
 function withPlan(host: SystemHost, amp: { device: Device; channel: number }): NonNullable<Zone["amp"]> {
   const product = ampProduct(amp.device, host);
-  const one = ampChannelPlan(host, amp.device, product)[amp.channel - 1];
+  const outputs = ampOutputPlan(host, amp.device, product);
+  const one = outputs ? outputs.find((entry) => entry.zoneAt !== null && entry.channel === amp.channel) : ampChannelPlan(host, amp.device, product)[amp.channel - 1];
   return { ...amp, product, ...(one?.rating !== undefined ? { rating: one.rating } : {}), ...(one ? { bridged: one.bridged } : {}) };
 }
 
@@ -652,7 +809,9 @@ function withDevices(plain: readonly PlainZone[], host: SystemHost): Zone[] {
     const zone: Zone = {
       ...rest,
       speakers: speakers.map(({ deviceId, ...one }) => ({ ...one, device: of(deviceId) })),
-      ...(amp ? { amp: { channel: amp.channel, product: amp.product, device: of(amp.deviceId) } } : {}),
+      // The channel's own watts and mode ride along: without them the Zone Schedule read the bridged 120 W for a single
+      // 60 W channel at 25 V (blind test 2, job 08 bug 4).
+      ...(amp ? { amp: { channel: amp.channel, product: amp.product, ...(amp.rating !== undefined ? { rating: amp.rating } : {}), ...(amp.bridged !== undefined ? { bridged: amp.bridged } : {}), device: of(amp.deviceId) } } : {}),
       ...(pastChannelsId ? { pastChannels: of(pastChannelsId) } : {}),
     };
     lines.set(zone.speakers, { amp: zone.amp?.device, line: lineIds.map(of) });
@@ -665,7 +824,7 @@ function pagingZonesNow(host: SystemHost): Zone[] {
   const byKey = new Map<string, { number: string; name: string; speakers: ZoneSpeaker[] }>();
   for (const device of host.devices) {
     if (!isPagingSpeaker(host, device)) continue;
-    const text = deviceField(device, "zone").trim();
+    const text = plainZone(deviceField(device, "zone"));
     if (!text) continue;
     const key = zoneKey(text) + zoneSite(host, device);
     // "2 Gym" is zone 2, Gym. A zone named in words ("First Floor") has no number: its words are its name (bughunt 17).
@@ -697,7 +856,10 @@ function pagingZonesNow(host: SystemHost): Zone[] {
     // amplifier lacks (decisions audit 6). paging-check says so once.
     const channels = ampChannels(host, device) || Infinity;
     const site = zoneSite(host, device);
-    ampZones(device).forEach((z, i) => (i < channels ? amps.set(zoneKey(z) + site, { device, channel: i + 1 }) : past.set(zoneKey(z) + site, device)));
+    // A four-output NQ-A G2 that runs 25 V zones numbers each zone by its first output, A to D as 1 to 4: the gym
+    // bridged on 1 and 2 puts the next zones on Ch 3 and Ch 4, not Ch 2 and Ch 3 (blind test 2, job 08 bug 4).
+    const outputs = ampOutputPlan(host, device);
+    ampZones(device).forEach((z, i) => (i < channels ? amps.set(zoneKey(z) + site, { device, channel: outputs?.[i]?.channel ?? i + 1 }) : past.set(zoneKey(z) + site, device)));
   }
   for (const key of amps.keys()) past.delete(key);
   return [...byKey.entries()].sort((a, b) => a[1].number.localeCompare(b[1].number, undefined, { numeric: true })).map(([key, z]) => {

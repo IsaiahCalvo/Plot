@@ -8,14 +8,16 @@ import { paintedScale } from "./viewport-camera.ts";
  * The keys follow Survey, which Isaiah already uses every day:
  * - Enter is a new line, as in any text box.
  * - Esc leaves and KEEPS what was typed (Survey's Drawboard contract).
- * - Ctrl+Enter or Tab also leave and keep it. Tab never walks out to the page.
+ * - Ctrl+Enter also leaves and keeps it. Tab walks into the text bar beside the
+ *   box (text-edit-bar.ts) when one shows, else leaves and keeps it. Tab never
+ *   walks out to the page.
  * - A press anywhere else leaves and keeps it.
  * One edit session is one write, so it is one undo step. A new box left empty
  * is not placed, and emptying an old box leaves its text as it was.
  */
 
 /** `sizePt`: the words' own size in canvas points (text-size.ts); absent is 9.75. */
-export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly regular?: boolean };
+export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly regular?: boolean; readonly color?: string };
 
 type Session = {
   node: HTMLElement;
@@ -26,9 +28,35 @@ type Session = {
   onCancel: () => void;
   /** He cleared words that were there and left the box. Falls back to onCancel. */
   onEmpty: (() => void) | null;
+  /** Enter leaves and keeps it (a Tag is one line). */
+  singleLine: boolean;
 };
 
 let live: Session | null = null;
+
+/**
+ * Presses here leave the typing open: the bar of text controls beside it
+ * (text-edit-bar.ts) and the color popover that bar opens.
+ */
+const KEEPS_EDIT = "[data-keeps-text-edit], .fs-color-pop";
+
+const watchers = new Set<() => void>();
+
+/** Told when typing starts, stops, or its box is painted anew. */
+export function onTextEditChange(watch: () => void): () => void {
+  watchers.add(watch);
+  return () => watchers.delete(watch);
+}
+
+function changed(): void {
+  watchers.forEach((watch) => watch());
+}
+
+/** The Text box or Callout being typed into on the plan, or null. */
+export function textEditTarget(): { readonly shapeId: string; readonly node: HTMLElement; readonly field: HTMLTextAreaElement } | null {
+  const s = live;
+  return s && s.shapeId && !s.node.classList.contains("is-on-screen") ? { shapeId: s.shapeId, node: s.node, field: s.field } : null;
+}
 
 /** Main hands these in, so the canvas, the menu and Enter/F2 share one path. */
 type Host = {
@@ -108,6 +136,7 @@ function close(keep: boolean): void {
     s.onCancel();
   }
   document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+  changed();
 }
 
 /** Commit whatever is open. Safe to call when nothing is. */
@@ -118,16 +147,62 @@ export function commitTextEditor(): void {
 function onOutside(event: PointerEvent): void {
   const target = event.target;
   if (live && target instanceof Node && live.node.contains(target)) return;
+  if (target instanceof Element && target.closest(KEEPS_EDIT)) return;
   close(true);
 }
 
 function onKey(event: KeyboardEvent): void {
   // Every key belongs to the text: no tool letter, Space-pan or desk Ctrl+Z.
   event.stopPropagation();
-  if (event.key === "Escape" || event.key === "Tab" || (event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
+  // With the text bar beside the box, Tab walks into it, so its controls are reachable by keys.
+  if (event.key === "Tab" && focusTextBar(event.shiftKey)) {
+    event.preventDefault();
+    return;
+  }
+  const leaves = event.key === "Enter" && (event.ctrlKey || event.metaKey || (live?.singleLine === true && !event.shiftKey));
+  if (event.key === "Escape" || event.key === "Tab" || leaves) {
     event.preventDefault();
     close(true);
   }
+}
+
+/** Focus the text bar's first control (last with Shift). False when no bar is showing. */
+function focusTextBar(last: boolean): boolean {
+  const controls = [...document.querySelectorAll<HTMLElement>("[data-text-edit-bar]:not([hidden]) :is(button, select):not(:disabled)")];
+  const to = last ? controls.at(-1) : controls[0];
+  if (!to) return false;
+  to.focus();
+  return true;
+}
+
+/** Back to the words, caret where it was. */
+export function focusTextEditor(): void {
+  live?.field.focus({ preventScroll: true });
+}
+
+/**
+ * Size, weight and color changed from the text bar while typing: the box
+ * takes them from the job at once, so he sees what he is getting.
+ */
+export function restyleTextEditor(): void {
+  const s = live;
+  if (!s || !s.shapeId || !host || s.node.classList.contains("is-on-screen")) return;
+  const found = host.find(s.shapeId);
+  if (!found) return;
+  styleBox(s.node, found.box);
+  fit(s.field);
+  magnify(s.node, s.field);
+  changed();
+}
+
+function styleBox(node: HTMLElement, box: TextBox): void {
+  if (box.regular) node.dataset.weight = "regular";
+  else delete node.dataset.weight;
+  node.style.fontSize = box.sizePt ? `${(box.sizePt / 9.75) * 13}px` : "";
+  node.style.color = box.color ?? "";
+  node.style.left = `${box.xIn * PX_PER_IN}px`;
+  node.style.top = `${box.yIn * PX_PER_IN}px`;
+  node.style.width = `${Math.max(box.widthIn, 0.6) * PX_PER_IN}px`;
 }
 
 /** A label on a page Plot draws (a riser label): its spot on screen, in CSS px. */
@@ -143,6 +218,7 @@ export function openTextEditor(input: {
   onCommit: (text: string) => void;
   onCancel?: () => void;
   onEmpty?: () => void;
+  singleLine?: boolean;
 }): boolean {
   commitTextEditor();
   const screen = input.screen;
@@ -165,7 +241,7 @@ export function openTextEditor(input: {
     const left = Math.min(Math.max(room.left + 4, want), room.right - 4 - width);
     node.style.cssText = `position:fixed;left:${left}px;top:${screen.top}px;width:${width}px;min-height:${screen.height * grow}px;font-size:${font}px;text-align:${screen.align}`;
   } else {
-    node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px${input.box.sizePt ? `;font-size:${(input.box.sizePt / 9.75) * 13}px` : ""}`;
+    node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px${input.box.sizePt ? `;font-size:${(input.box.sizePt / 9.75) * 13}px` : ""}${input.box.color ? `;color:${input.box.color}` : ""}`;
   }
   const field = document.createElement("textarea");
   field.className = "shape-text-edit";
@@ -180,7 +256,7 @@ export function openTextEditor(input: {
   field.addEventListener("input", () => fit(field));
   // Presses inside the editor stay there: the desk must not pick or pan.
   node.addEventListener("pointerdown", (event) => event.stopPropagation());
-  live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}), onEmpty: input.onEmpty ?? null };
+  live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}), onEmpty: input.onEmpty ?? null, singleLine: input.singleLine === true };
   hideOriginal(live.shapeId);
   fit(field);
   if (!screen) magnify(node, field);
@@ -191,6 +267,7 @@ export function openTextEditor(input: {
   window.setTimeout(() => {
     if (live?.node === node) document.addEventListener("pointerdown", onOutside, true);
   }, 0);
+  changed();
   return true;
 }
 
@@ -221,6 +298,7 @@ export function reattachTextEditor(): void {
   if (s.node.classList.contains("is-on-screen")) {
     document.body.append(s.node);
     s.field.focus({ preventScroll: true });
+    changed();
     return;
   }
   const layer = layerNode();
@@ -231,8 +309,16 @@ export function reattachTextEditor(): void {
   const start = s.field.selectionStart;
   const end = s.field.selectionEnd;
   layer.append(s.node);
+  const found = s.shapeId ? host?.find(s.shapeId) : null;
+  if (found) styleBox(s.node, found.box);
+  fit(s.field);
   magnify(s.node, s.field);
   hideOriginal(s.shapeId);
-  s.field.focus({ preventScroll: true });
-  s.field.setSelectionRange(start, end);
+  // Not while a control of the text bar has the keys (a Size list he is choosing from).
+  const elsewhere = document.activeElement instanceof Element && document.activeElement.closest(KEEPS_EDIT);
+  if (!elsewhere) {
+    s.field.focus({ preventScroll: true });
+    s.field.setSelectionRange(start, end);
+  }
+  changed();
 }

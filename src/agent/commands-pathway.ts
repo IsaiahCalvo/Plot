@@ -1,12 +1,17 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { symbolPlacement } from "../document/device.ts";
-import { beyondFtOf, isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, routeLengthIn, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
+import { beyondFtOf, isPathwayKind, pathwayDeviceIds, pathwayFeet, pathwayLabel, planScaleOf, routeLengthIn, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { HANDHOLE_ADD, siteWork, siteWorkRows } from "../document/site-work.ts";
+import { conduitNeeds } from "../document/conduit-size.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
-import { findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
+import { findDeviceOnSheet, findDeviceRef, findPathwayRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { openJob } from "./session.ts";
+import { runOverText, runsOverOn } from "../document/max-run.ts";
+import { closetsOn } from "../document/gateway-plan.ts";
 import { paperTagsFor, sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
 import { tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
 
@@ -63,7 +68,8 @@ export function pathwayList(document: PlotDocument, sheetId?: string) {
         ...(pathway.spacingFt ? { spacingFt: pathway.spacingFt } : {}),
         ...(pathway.beyondFt ? { beyondFt: pathway.beyondFt } : {}),
         points: pathway.points.map((point) => [round(point.xIn), round(point.yIn)]),
-        devices: pathway.deviceIds.map((id) => tags.get(id) ?? id),
+        // Existing conduit names the cables that run in it, the same ones its fill counts (pathways.ts existingConduitCables).
+        devices: pathwayDeviceIds(sheet.pathways ?? [], pathway).map((id) => tags.get(id) ?? id),
         // Real feet along the route at the plan's scale; null with no scaled plan.
         lengthFt: pathwayFeet(pathway.points, planScaleOf(sheet)),
       })),
@@ -85,7 +91,8 @@ function pointsArg(text: string): { xIn: number; yIn: number }[] {
 function kindArg(args: Args): PathwayKind | undefined {
   const kind = flag(args, "kind");
   if (kind === undefined) return undefined;
-  if (!isPathwayKind(kind)) throw new ArgsError(`--kind is one of ${PATHWAY_KINDS.join(", ")}, not "${kind}"`);
+  // The refusal names the kinds you draw new; the owner's existing conduit (existingConduit) is in the agent guide.
+  if (!isPathwayKind(kind)) throw new ArgsError(`--kind is one of ${PATHWAY_KINDS.filter((one) => one !== "existingConduit").join(", ")}, not "${kind}"`);
   return kind;
 }
 
@@ -123,7 +130,30 @@ export function continuedFeet(document: PlotDocument, text: string): { feet: num
   return { feet: Math.round(feet * 10) / 10, toLabel: to ? `${to} (cont. on ${drawingNumber(sheet.id)})` : `cont. on ${drawingNumber(sheet.id)}` };
 }
 
-function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: number; yIn: number }[]): PathwayPatch {
+/**
+ * What a route just drawn makes too long, said when it is drawn, not first at job check: a J-hook route drawn from the
+ * closet outward ran an AC12 beside its switch 394 ft along the whole route, and nothing said so (blind test set 5 job
+ * 02, other bugs). A route that starts at a closet and ends away from it gets the fix: give its points far end first.
+ */
+export function drawnRouteWarnings(doc: PlotDocument, drawn: { id: string; sheetId: string; points: readonly { xIn: number; yIn: number }[] }): string[] {
+  const sheet = allSheets(doc).find((one) => one.id === drawn.sheetId);
+  if (!sheet) return [];
+  const over = runsOverOn(doc as never, sheet).filter((one) => one.pathwayId === drawn.id);
+  if (!over.length) return [];
+  const out = over.map((one) => runOverText(one));
+  const scale = planScaleOf(sheet);
+  const first = drawn.points[0];
+  const last = drawn.points[drawn.points.length - 1];
+  const near = (p: { xIn: number; yIn: number }) => closetsOn(doc, sheet).find((closet) => scale && Math.hypot(closet.x - p.xIn, closet.y - p.yIn) / scale / 12 <= 15);
+  const start = first && last ? near(first) : undefined;
+  if (start && last && !near(last)) {
+    const reversed = [...drawn.points].reverse().map((p) => `${p.xIn},${p.yIn}`).join(" ");
+    out.push(`This route starts at ${start.name}. Plot takes a route's last point as its closet end, so its cables measure to the far end. List the points far end first: plot pathway edit <job> ${findPathwayRef(doc, drawn.id).name} --points "${reversed}".`);
+  }
+  return out;
+}
+
+function patchArgs(document: PlotDocument, args: Args, sheetId: string, drawn?: readonly { xIn: number; yIn: number }[]): PathwayPatch {
   const patch: { -readonly [K in keyof PathwayPatch]: PathwayPatch[K] } = {};
   const kind = kindArg(args);
   if (kind) patch.kind = kind;
@@ -155,7 +185,7 @@ function patchArgs(document: PlotDocument, args: Args, drawn?: readonly { xIn: n
   const square = squareArg(args);
   if (square !== undefined && (patch.points ?? drawn)) patch.points = squaredRoute(patch.points ?? drawn!, square);
   // --devices none: the route carries no Device's cable (the Cable Schedule names no pathway for them).
-  if (flag(args, "devices") !== undefined) patch.deviceIds = flag(args, "devices")!.trim().toLowerCase() === "none" ? [] : flags(args, "devices").map((tag) => findDeviceRef(document, tag).id);
+  if (flag(args, "devices") !== undefined) patch.deviceIds = flag(args, "devices")!.trim().toLowerCase() === "none" ? [] : flags(args, "devices").map((tag) => findDeviceOnSheet(document, tag, sheetId).id);
   return patch;
 }
 
@@ -199,11 +229,51 @@ export const PATHWAY_COMMANDS: Command[] = [
     run: (ctx, args) => read(ctx, args, (doc) => pathwayList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)),
   },
   {
+    name: "pathway gc",
+    usage: "plot pathway gc <job>",
+    summary: "The site work for the GC to price: the hand-holes (count and tags) and the conduit drawn, size by size, with its feet. A stretch of conduit that runs along another (a --joins branch on its trunk) counts once. The Legend prints the same rows under Site Work by GC once the job has a hand-hole.",
+    run: (ctx, args) =>
+      read(ctx, args, (doc) => {
+        const work = siteWork(doc, allSheets(doc));
+        const legend = siteWorkRows(work).map(([item, qty, notes]) => ({ item, qty, notes }));
+        return {
+          handholes: { count: work.handholes.length, tags: work.handholes },
+          conduit: work.conduit,
+          ...(work.unmeasured.length ? { unmeasured: work.unmeasured, unmeasuredHint: "Those plans have no scale, so Plot cannot measure their conduit. Give each plan its scale." } : {}),
+          legend,
+          ...(work.existing?.length ? { existing: work.existing, existingHint: `Existing conduit is the owner's: the GC neither builds nor resizes it.${work.existing.some((one) => one.overFill) ? " Some runs are too full for their cables: check the size in the field, or draw new conduit beside them." : ""}${work.existing.some((one) => one.fillPct === null) ? " Give each one its size with plot pathway edit to see how full it runs." : ""}` } : {}),
+          ...(work.resize?.length ? { resize: work.resize, resizeHint: "These are drawn at another size than their cables need (NEC Chapter 9 fill, at least EDC's 1-1/2\" branch and 2-1/2\" trunk). plot pathway size <job> sets each one." } : {}),
+          ...(work.handholes.length === 0 ? { hint: `No hand-hole yet. ${doc.stencil.blocks.some((block) => block.figure === "handhole") ? "" : `Make its Block with ${HANDHOLE_ADD}. `}Place one at each pole with plot device add <job> --block "Hand-hole (by GC)" --sheet B01 --at x,y, and the Legend lists the site work for the GC.` } : {}),
+        };
+      }),
+  },
+  {
+    name: "pathway size",
+    usage: "plot pathway size <job> [--sheet B01]",
+    summary: "Size each site conduit, and each home run drawn with a size, by what it carries: NEC Chapter 9 fill on 0.300 in direct-burial CAT 6, at least 1-1/2\" for one pole's branch and 2-1/2\" for a trunk of two or more runs. Run it after the branches are drawn: a trunk grows as branches join it.",
+    run: (ctx, args) => {
+      const actions = read(ctx, args, (doc) => {
+        const only = flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined;
+        return allSheets(doc)
+          .filter((sheet) => !only || sheet.id === only)
+          .flatMap((sheet) => {
+            const byId = new Map((sheet.pathways ?? []).map((pathway) => [pathway.id, pathway]));
+            return conduitNeeds(sheet)
+              .filter((need) => (byId.get(need.pathwayId)?.size ?? "").replace(/\s+/g, "") !== need.size)
+              .map((need): PlotAction => ({ type: "editPathway", sheetId: sheet.id, pathwayId: need.pathwayId, patch: { size: need.size } }));
+          });
+      });
+      if (actions.length === 0) return { changed: false, note: "Each site conduit is already the size its cables need." };
+      return write(ctx, args, actions, "Size the site conduit");
+    },
+  },
+  {
     name: "pathway add",
     usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--beyond 150 | --continues B01/2[@x,y]] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
-    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it; with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
-    run: (ctx, args) =>
-      withContinues(ctx, args, write(ctx, args, (doc) => {
+    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it (existing conduit instead carries the cables of the home runs drawn along it); with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
+    run: (ctx, args) => {
+      let drawn: { id: string; sheetId: string; points: readonly { xIn: number; yIn: number }[] } | null = null;
+      const result = withContinues(ctx, args, write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
         // --joins B04/1: the leg ends on that route and rides it to the closet, with the trunk's kind, size and closet label.
         const trunk = flag(args, "joins") !== undefined ? findPathwayRef(doc, flag(args, "joins")!) : null;
@@ -216,7 +286,7 @@ export const PATHWAY_COMMANDS: Command[] = [
           const homeOnly = ["to", "beyond", "continues"].filter((name) => flag(args, name) !== undefined);
           if (homeOnly.length) throw new ArgsError(`Only a home run takes ${homeOnly.map((name) => `--${name}`).join(" or ")}. Draw it with --kind homeRun to name its closet, or leave ${homeOnly.length === 1 ? "it" : "them"} off.`);
         }
-        const patch = patchArgs(doc, args);
+        const patch = patchArgs(doc, args, sheet.id);
         if (!patch.points) throw new ArgsError('Give --points, like "1,1 5,1 5,4"');
         const points = trunk ? joinedRoute(patch.points, trunk.pathway.points) : patch.points;
         const id = crypto.randomUUID();
@@ -225,8 +295,13 @@ export const PATHWAY_COMMANDS: Command[] = [
         // named and no other (DO-2-03, only passed, joined DO-2-04's run).
         // Devices named are the Devices served: C-1-04, only passed, was joined to every route on Hoboken B01 (hub, 2026-11-12).
         const exact = patch.deviceIds !== undefined;
+        drawn = { id, sheetId: sheet.id, points };
         return exact ? [action, { type: "editPathway", sheetId: sheet.id, pathwayId: id, patch: { deviceIds: patch.deviceIds } }] : [action];
-      })),
+      }));
+      if (!drawn || bool(args, "dry-run")) return result;
+      const warnings = drawnRouteWarnings(openJob(ctx.root, arg(args, 0, "the job")).document, drawn);
+      return warnings.length ? { ...result, warnings } : result;
+    },
   },
   {
     name: "pathway edit",
@@ -235,7 +310,7 @@ export const PATHWAY_COMMANDS: Command[] = [
     run: (ctx, args) =>
       withContinues(ctx, args, write(ctx, args, (doc) => {
         const { sheet, pathway } = findPathwayRef(doc, arg(args, 1, "the pathway, like B01/1"));
-        const patch = patchArgs(doc, args, pathway.points);
+        const patch = patchArgs(doc, args, sheet.id, pathway.points);
         if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --kind, --size, --to, --label, --spacing, --beyond, --points, --square or --devices");
         return [{ type: "editPathway", sheetId: sheet.id, pathwayId: pathway.id, patch }];
       })),

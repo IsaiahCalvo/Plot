@@ -58,6 +58,13 @@ export type RackInput = {
    * Watchung Hills' ten IDFs on a paging-only head-end swap). New fiber still ends on EDC's fiber enclosure.
    */
   readonly ownersPanels?: boolean;
+  /** Cameras in the closet that need 802.3bt (PoE++) and would each take an injector on a PoE+ switch (poe-injectors.ts). */
+  readonly poePlusPlus?: number;
+  /**
+   * Every drop in the closet is a camera (the recorder's own drop aside): EDC's camera calculators then buy the switch
+   * and a shelf UPS, no patch panel, cable manager or PDU (cameraHeadEnd below).
+   */
+  readonly camerasOnly?: boolean;
   /** His rack pick for the closet; missing is auto. */
   readonly choice?: RackChoice;
   /** His switch maker for the closet; missing is HPE Aruba. */
@@ -74,7 +81,24 @@ export type RackInput = {
   readonly rackNumber?: number;
 };
 
-export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string };
+/**
+ * The fewest 802.3bt cameras that make a closet's one switch the PoE++ JL809A (600 W, eight Class 6 ports), so no
+ * injectors hang (blind test set 2, job 06 gap 4). EDC buys the JL809A where several PoE++ cameras home: Hillsdale's
+ * Verkada calculator 3.7 (12 CH52-E and a CP52-E, one switch, no injector), Ladacin (hub job 74 gap 2: four CH63-E and a
+ * CP63-E). A closet of four drops or fewer keeps the 8-port JL681A and an injector a camera, as Haven at Davidson's
+ * calculator buys (hub job 119: JL681A x4, ACC-POE-60WHS-NA x3). EDC's own Aruba network only: the owner's switch is theirs.
+ */
+export const POE_PLUS_PLUS_SWITCH_MIN = 4;
+
+function poePlusPlusCloset(input: RackInput, total: number): boolean {
+  return !input.byOthers && (input.switchMaker ?? "aruba") === "aruba" && total > 4 && (input.poePlusPlus ?? 0) >= POE_PLUS_PLUS_SWITCH_MIN;
+}
+
+/** Boxes the rack fill puts on the wall beside the rack: a camera closet's UPS on its wall shelf. */
+export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string; readonly wallBoxes?: readonly GearItem[] };
+
+/** EDC's 1500 VA shelf UPS at 80 % and 120 V carries about 10 A (paging-check.ts reads it the same way). */
+export const SHELF_UPS_AMPS = (1500 * 0.8) / 120;
 
 /** The deepest gear a 17 in deep Middle Atlantic EWR holds: "fits 15in deep equip" (EWR-12-17SD listings). */
 const EWR17_FITS_IN = 15;
@@ -112,6 +136,17 @@ export function rackFor(input: RackInput): RackOut | null {
   const ownersSmall = others && (input.choice ?? "auto") === "auto" && total <= 4 && !input.fiber && !input.nvr && !rackEdited(input.edits);
   const panelsTheirs = cabling || input.ownersPanels === true || ownersSmall;
   const make = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
+  // The owner's switch, PDU and UPS name no model nobody gave: G01's key printed "HPE Aruba CX 6100 JL677A (by others)",
+  // "APC AP9562 (by others)" for gear nobody had seen (blind test 2, job 03 bug 1). The BOM already says "the owner's
+  // existing PoE switch" (Greenwich Twp, hub job 150 gap 1). A model he picks or types still wins (applyEdits below).
+  // A box he set EDC's (gear set --by edc) is Plot's own pick again. Only in the owner's existing rack: a new rack with
+  // the network by others still shows the model Plot sized it to.
+  // An existing closet (wall marked existing) on the owner's network has the owner's rack too, whatever the drop count:
+  // with six drops it printed "EWR Closed Lockable Wall Rack, 12U ... EWR-12-17SD (by others)" and an Aruba switch, a
+  // UPS and a PDU by model, all nobody gave, where the same school's other closet, with four, read "Existing Rack (by
+  // others)" (blind test set 4, job 04 round 3 bug 4). His rack pick (a size, or a box he changed) still wins.
+  const ownersCloset = others && input.closet.setting.wall === "existing" && (input.choice ?? "auto") === "auto" && !rackEdited(input.edits);
+  const owners = (eq: Equipment, key: string): Equipment => (others && (input.choice === "existing" || ownersCloset) && input.edits?.get(key)?.byOthers !== false ? unnamedOwners(eq) : eq);
   // Patch panels, CAT6 first, each landing its drops on ports in tag order (a typed port wins).
   const panels: GearItem[] = [];
   // A panel model he picked on PP-1 that has more ports (Leviton 69586-U48) lands that many drops a panel: the typed
@@ -124,16 +159,21 @@ export function rackFor(input: RackInput): RackOut | null {
       panels.push(make(eq, `pp${n}`, `PP-${n}`, panelsTheirs, lands));
     }
   };
-  cut(six, GEAR.PP6!, "A1");
-  cut(sixA, GEAR.PP6A!, "A4");
   const all = [...six, ...sixA, ...old];
   const perSwitch = portsPerSwitch(input.switchMaker);
   const needed = Math.max(switchCount(total, input.switches.length), Math.ceil(total / perSwitch));
+  const oneSwitch = needed === 1 ? (poePlusPlusCloset(input, total) ? GEAR.SW48BT! : switchFor(input.switchMaker, total)) : undefined;
+  const cameraHead = cameraHeadEnd(input, total, oneSwitch);
+  // A camera closet's runs plug straight into the switch: no patch panel (cameraHeadEnd).
+  if (!cameraHead) {
+    cut(six, GEAR.PP6!, "A1");
+    cut(sixA, GEAR.PP6A!, "A4");
+  }
   const switches: GearItem[] = [];
   for (let s = 0; s < needed; s += 1) {
     const plan = input.switches[s];
     const lands = all.slice(s * perSwitch, (s + 1) * perSwitch).map((d, k) => landing(d, "", d.typedSwitch ?? `Port ${k + 1}`));
-    switches.push(make(switchFor(input.switchMaker, lands.length),`sw${s + 1}`, plan?.name ?? input.switchNames?.[s - input.switches.length] ?? (s === 0 && input.firstSwitchName ? input.firstSwitchName : `SW-${s + 1}`), others, lands, plan?.id));
+    switches.push(make(owners(needed === 1 && poePlusPlusCloset(input, total) ? GEAR.SW48BT! : switchFor(input.switchMaker, lands.length), `sw${s + 1}`), `sw${s + 1}`, plan?.name ?? input.switchNames?.[s - input.switches.length] ?? (s === 0 && input.firstSwitchName ? input.firstSwitchName : `SW-${s + 1}`), others, lands, plan?.id));
   }
   // A small site (four drops or fewer on one 8-port switch, no fiber or recorder) takes the switch and its patch panel
   // on a 4-space wall mount: no cable manager, PDU or UPS (Lebanon Library, hub job 155 gap 1: EDC's calc buys only the
@@ -149,7 +189,7 @@ export function rackFor(input: RackInput): RackOut | null {
   let managers = 0;
   const manager = (key: string): GearItem => make(GEAR.HCM!, key, `HCM-${(managers += 1)}`, panelsTheirs);
   switches.forEach((sw, s) => {
-    if (!small) top.push(manager(`hcm${s}`));
+    if (!small && !cameraHead) top.push(manager(`hcm${s}`));
     if (left.length) top.push(left.shift()!);
     top.push(sw);
     if (left.length) top.push(left.shift()!);
@@ -157,7 +197,7 @@ export function rackFor(input: RackInput): RackOut | null {
   if (left.length) top.push(manager("hcmx"), ...left);
   left = [];
   if (input.nvr) top.push(make(input.eagleEye ? GEAR.NVREE! : GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others && !input.nvrOurs));
-  let bottom = switches.length && !small ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
+  let bottom = switches.length && !small && !cameraHead ? [make(owners(GEAR.PDU!, "pdu"), "pdu", "PDU-1", others), make(owners(GEAR.UPS!, "ups"), "ups", "UPS-1", others)] : [];
   const edits = input.edits;
   if (edits && edits.size > 0) {
     const hidden = input.hidden ?? [];
@@ -172,13 +212,13 @@ export function rackFor(input: RackInput): RackOut | null {
   const used = [...top, ...bottom].reduce((sum, i) => sum + (i.units ?? 0), 0);
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
-  const auto = RACKS.find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
-  let picked = small ? (choice === "3" ? GEAR.RACK3! : GEAR.RACK4!) : choice === "3" || choice === "4" || choice === "6" || choice === "12" || choice === "18" || choice === "18f" || choice === "25" || choice === "42" ? RACK_BY_CHOICE[choice] : auto;
+  const auto = (cameraHead ? [GEAR.RACK6E!, ...RACKS] : RACKS).find((r) => (r.units ?? 0) >= used + spare) ?? RACKS[RACKS.length - 1]!;
+  let picked = small ? (choice === "3" ? GEAR.RACK3! : GEAR.RACK4!) : choice !== "auto" && choice !== "existing" && choice !== "none" ? RACK_BY_CHOICE[choice] : auto;
   // Gear deeper than the 17 in EWR's 15 in (an i-PRO rack NVR, 21.5 in) takes the 22 in deep EWR of the same size.
   const deep = [...top, ...bottom].some((g) => (g.size?.d ?? 0) > EWR17_FITS_IN);
   if (deep && picked.id === GEAR.RACK12!.id) picked = GEAR.RACK12D!;
   // The existing rack is the owner's: drawn at the size the gear needs, by others, with only EDC's gear new.
-  const frameEq = choice === "existing" || ownersSmall ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
+  const frameEq = choice === "existing" || ownersSmall || ownersCloset ? { ...auto, label: "Existing Rack", maker: "", description: "Existing Rack (by others)", partNumber: "" } : picked;
   const units = Math.max(frameEq.units!, used);
   const warning = units > frameEq.units! ? `The gear takes ${used}U and the ${frameEq.units}U rack holds ${frameEq.units}U. Pick a bigger rack.` : undefined;
   const placed: GearItem[] = [];
@@ -187,9 +227,49 @@ export function rackFor(input: RackInput): RackOut | null {
   let low = 1;
   for (const g of bottom.slice().reverse()) { placed.push({ ...g, rackU: { at: low, units: g.units! } }); low += g.units!; }
   const plotFrame = make(frameEq, "rack", `RACK-${floorLabel(input.closet.floor)}-${String(input.rackNumber ?? 1).padStart(2, "0")}`, others || choice === "existing");
-  const onWall = !FLOOR_RACKS.has(frameEq.id);
+  // A wall rack he stands on the floor (a scope that says "floor mounted") draws on the floor, not on the plywood.
+  const onWall = !FLOOR_RACKS.has(frameEq.id) && edits?.get("rack")?.stand !== "floor";
   const frame = editBox(plotFrame, edits?.get("rack"), onWall).item ?? plotFrame;
-  return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}) };
+  // The camera closet's UPS is EDC's 1500 VA one on a wall shelf beside the rack; a change he made to UPS-1 still holds.
+  const shelfUps = cameraHead ? editBox(make(GEAR.UPSE!, "ups", "UPS-1", false), edits?.get("ups"), true) : null;
+  if (shelfUps?.hidden) input.hidden?.push(shelfUps.hidden);
+  const wallBoxes = shelfUps?.item ? [shelfUps.item] : [];
+  return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}), ...(wallBoxes.length ? { wallBoxes } : {}) };
+}
+
+/**
+ * A closet of cameras on EDC's network with one switch takes what EDC's camera calculators buy: the switch in EDC's 6U
+ * wall rack and EDC's 1500 VA UPS on a wall shelf, with no patch panel, cable manager or PDU. Hillsdale Memorial Park
+ * (Verkada Calculator 3.7, Parts Calculator rows 42 to 47): LENSUPS1500a, JL809A, Echogear 6U wall rack, for 12
+ * cameras. Drinq Linq (i-PRO Calculator 3.4, Bill of Materials): JL686B#ABA and LENSUPS1500a for 27 cameras. Paterson
+ * Charter (hub job 164 gap 5): JL809A and a LENS 1500 VA UPS with its shelf for 26 cameras. None buys a patch panel; Cape
+ * May's three camera calculators do (rule-evidence-audit.md, owner's call, fixes 38). The switch must fit on the UPS
+ * (SHELF_UPS_AMPS), else the closet keeps the rack kit and its 2000 VA UPS. Four drops or fewer keep the small 4U fill.
+ */
+function cameraHeadEnd(input: RackInput, total: number, sw: Equipment | undefined): boolean {
+  if (!input.camerasOnly || !sw || input.byOthers || input.cablingByOthers || input.ownersPanels) return false;
+  if ((input.choice ?? "auto") !== "auto" || input.fiber || input.nvr || total <= 4 || input.switches.length > 1) return false;
+  if ((sw.amps ?? 0) > SHELF_UPS_AMPS) return false;
+  // A rack he changed, or a rack box he added, brings back the rack kit. A patch panel he adds goes in the 6U rack.
+  const edits = input.edits;
+  if (!edits || edits.size === 0) return true;
+  if (edits.get("rack")) return false;
+  return !addedBoxes(edits).some(({ eq }) => eq.units !== undefined && eq.kind !== "patchPanel");
+}
+
+/** Words for the owner's own box Plot drew to size the rack: no maker or model, and a reminder to check it on site. */
+const OWNERS_WORDS: Partial<Record<Equipment["kind"], { label: string; description: string }>> = {
+  networkSwitch: { label: "Owner's Switch", description: "Owner's existing PoE switch, field verify" },
+  pdu: { label: "Owner's PDU", description: "Owner's existing rack PDU, field verify" },
+  ups: { label: "Owner's UPS", description: "Owner's existing UPS, field verify" },
+};
+
+/** The owner's switch, PDU or UPS with no maker or model: Plot sized it, nobody named it. Other gear is unchanged. */
+export function unnamedOwners(eq: Equipment): Equipment {
+  const words = OWNERS_WORDS[eq.kind];
+  if (!words) return eq;
+  const { art: _art, outputVa: _va, ...rest } = eq;
+  return { ...rest, ...words, maker: "", partNumber: "" };
 }
 
 /** Whether he changed the rack itself: any edit but a box he added on the wall (one with no rack units). */
