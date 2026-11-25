@@ -24,10 +24,10 @@ import type { ClosetGear, GearItem } from "./gear.ts";
 type Size = { readonly h: number; readonly w: number };
 
 /** Each board Plot puts in a NEMA box, by part number, and its maker's footprint in inches. */
-const BOARDS: Readonly<Record<string, Size>> = {
-  NETWAY5BTQ: { h: 5.625, w: 4 },
-  NETWAY5BT: { h: 5.625, w: 4 },
-  POE360: { h: 7.75, w: 4.5 },
+const BOARDS: Readonly<Record<string, Size & { readonly d: number }>> = {
+  NETWAY5BTQ: { h: 5.625, w: 4, d: 0.75 },
+  NETWAY5BT: { h: 5.625, w: 4, d: 0.75 },
+  POE360: { h: 7.75, w: 4.5, d: 1.375 },
 };
 
 /** The NEMA boxes Plot picks from, smallest first, with the backplane each one's drawing gives. */
@@ -44,6 +44,20 @@ const bare = (part: string): string => part.trim().toUpperCase().replace(/^ALT-/
 /** A board's footprint, or null when Plot has no size for it (an owner's box, a typed part). */
 export function boardSize(partNumber: string): Size | null {
   return BOARDS[bare(partNumber)] ?? null;
+}
+
+/**
+ * The maker's size of a box Plot puts in or as an outdoor enclosure, inches: a board's, else the catalog's (the WP3 and
+ * WP5). These boxes are drawn inside the enclosure detail, so their wall size is 0; gear list prints this one instead
+ * (blind test 5 job 01, Red Bank Marine Park, round 3 bug 2: the WP5 and its boards listed 0 x 0 x 0).
+ */
+export function makerSize(partNumber: string): { readonly h: number; readonly w: number; readonly d: number } | null {
+  const key = bare(partNumber);
+  if (!key) return null;
+  const board = BOARDS[key];
+  if (board) return board;
+  const eq = Object.values(GEAR).find((one) => one && bare(one.partNumber) === key && one.size.h > 0);
+  return eq ? eq.size : null;
 }
 
 /** The NEMA box a part number names, with its backplane, or null. */

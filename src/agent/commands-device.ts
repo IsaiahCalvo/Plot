@@ -676,7 +676,7 @@ export const DEVICE_COMMANDS: Command[] = [
       const doubled = doubleDoorHints(doc, new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.name)));
       // A door whose hardware words and Typical disagree says so, with the change to make (door-hardware-words.ts).
       const doorHardware = doc.devices.filter((device) => !had.has(device.id)).flatMap((device) => doorHardwareHints(device, deviceTypical(doc, device)));
-      const readerMount = readerMountHint(doc.devices.filter((device) => !had.has(device.id) && isWork(device) && readerMountUnknown(device, deviceTypical(doc, device))).map((device) => device.name));
+      const readerMount = readerMountHint(doc.devices.filter((device) => !had.has(device.id) && isWork(device) && readerMountUnknown(device, deviceTypical(doc, device))).map((device) => device.name), arg(args, 0, "the job"));
       const out = { ...result, ...(readerMount ? { readerMount } : {}), ...(doubled.length ? { hints: doubled } : {}), ...(doorHardware.length ? { doorHardware } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).

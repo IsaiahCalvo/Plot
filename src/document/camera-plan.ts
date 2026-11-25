@@ -136,7 +136,7 @@ const MOST_SPOTS = 25;
  * Spots for multisensors over the parts no camera sees, the one that sees the most new floor first, while each still
  * sees more than a dome would. What is left over goes to domes. `perFt`: Viewport inches a foot.
  */
-export function planSpots(missed: readonly ConePoint[], sampleSqFt: number, perFt: number, disc: CameraKind, domeSqFt: number): { spots: PlannedSpot[]; restSqFt: number } {
+export function planSpots(missed: readonly ConePoint[], sampleSqFt: number, perFt: number, disc: CameraKind, domeSqFt: number): { spots: PlannedSpot[]; restSqFt: number; left: ConePoint[] } {
   const r = disc.reachFt * perFt;
   let left = [...missed];
   const spots: PlannedSpot[] = [];
@@ -155,7 +155,7 @@ export function planSpots(missed: readonly ConePoint[], sampleSqFt: number, perF
     spots.push({ at: { xIn: Math.round(at.xIn * 100) / 100, yIn: Math.round(at.yIn * 100) / 100 }, seesSqFt: Math.round(gain * sampleSqFt) });
     left = left.filter((p) => Math.hypot(p.xIn - at.xIn, p.yIn - at.yIn) > r);
   }
-  return { spots, restSqFt: Math.round(left.length * sampleSqFt) };
+  return { spots, restSqFt: Math.round(left.length * sampleSqFt), left };
 }
 
 /** "Detect (see that someone is there)". */

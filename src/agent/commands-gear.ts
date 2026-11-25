@@ -6,6 +6,7 @@ import type { ClosetGear, GearItem } from "../document/wall-fields/gear.ts";
 import { addBoxActions } from "../document/wall-fields/gear-add.ts";
 import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, standActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { sizeText } from "../document/wall-fields/draw-wall.ts";
+import { makerSize } from "../document/wall-fields/enclosure-fit.ts";
 import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
 import { gearKey, MAX_OPEN_PORTS, TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { findClosetRef, parsePair } from "./refs.ts";
@@ -69,7 +70,7 @@ function boxView(row: BoxRow, gear: ClosetGear) {
   const g = row.item;
   return {
     slot: g.key, tag: g.tag, where: row.where, ...(row.hidden ? { hidden: true } : {}), kind: g.kind, maker: g.maker, model: g.partNumber, description: g.description,
-    size: sizeText(g), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
+    size: sizeText(g.size.h > 0 || g.size.w > 0 || g.size.d > 0 ? g : { ...g, size: makerSize(g.partNumber) ?? g.size }), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
     amps: g.amps ?? g.power ?? null, by: g.byOthers ? "others" : "edc", why: whyChosen(g, gear),
     ...(g.offset ? { offset: g.offset } : {}), ...(g.openPorts !== undefined ? { openPorts: g.openPorts } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
     swaps: swapsFor(g).map((eq) => eq.id),

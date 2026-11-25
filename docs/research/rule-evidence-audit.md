@@ -1279,3 +1279,23 @@ one export (`plot labor`), easy to change or drop.
 | AA boxes | 4 AA a lock gives 12 boxes for South River's 70 locks; EDC bought 13. East Rockaway's 8 for 46 matches 4 a lock exactly | 4 a lock, rounded up to whole boxes |
 | A far hub's run to a controller in the closet | It still reads "Estimate: to the controller at the door": test/kal612-fixes-68.test.ts holds that wording for New Hanover's South ES hub (AC12 in the IDF, hub in the corridor). A hub on the closet hub supply reads "Estimate: home run to the hub supply in the closet" on its E2 | Left for the owner: change the wording and that test together |
 | Murrayville's hubs at 150 ft | Planning at 150 ft splits CR-1-07 off Murrayville's corridor group, so `gateway place` gives 5 hubs on B02 where New Hanover drew 4 (that lock sat past 150 ft of the old shared spot). South River's design notes plan "150' Range to AD400 Locks" | 150 ft, the one EDC page that names a planning number; a job that wants the 4 moves CR-1-07 with `device set --hub` |
+
+### Fixes 77 (blind test 5 round 3: Red Bank Marine Park cameras, Avon ES reader doors)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| A camera on a pole: its height | **Changed: a camera within 5 ft of a camera pole Device takes the pole's typed Mount Height, else 20 ft; a pole Typical that names no height of its own (R17, S1, R21, R25, N6, R3: Columbia O2's swaps, which carried the 8 ft wall height) is 20 ft too.** A Typical whose height is its rule (the LPR's 9 ft, Q3 and Q10) and a pole preset with its own height (N12's 14 ft) keep theirs; a typed Mount Height on the camera wins. The Camera Schedule, cones, `camera coverage` and the cable's pole climb read it | Red Bank's bid book (bid item 94, Division 16): NEMA box and GFI outlet 20 ft up each 25 ft pole, Plot's pole Block (SP-SM25XH); Plot's pole detail draws a 20 ft pole top; `camera coverage`'s library multisensor at 20 ft. Red Bank round 3: six CH63-E printed 8 ft, so each run came out 12 ft short ("plus 23 ft at the pole", now 34) |
+| The cable up a pole | Unchanged rule (pole height, 2 ft down and up at the trench, 10 ft loop), now on 20 ft, and also on a camera hung on a camera pole Device whose Typical draws no pole | Hillsdale gap 6 (rows above); EDC's Hillsdale drawing (P1 to P3 elevation) |
+| Box sizes in `gear list` | **Changed: a box drawn inside an outdoor enclosure (WP3, WP5, NetWay5BTQ, POE360) prints its maker's size, not 0 x 0 x 0** | DS_WP5, DS_NetWay5BTQ, DS_POE360 (enclosure-fit.ts) |
+| A spot for each gap in `camera coverage` | **Added: `gapSpots`**: the gaps grouped half a dome's reach wide; each dome on the nearest traced Wall in reach, else a named room or area's edge (a building, a lot), else a new pole in the gap | EDC's Red Bank layout (RB MARINE PARK Layout 7/30/2025, p.1): 9 domes on the bathroom building and round the lots, 4 multisensors on poles in the open |
+| Overlap at Detect | **Added: `overlap`**: what the views add up to over the area, the share two cameras see, and the cameras it takes (the biggest kind, or the dome) to reach 2.4 times the area | Red Bank's layout adds up to about 2.4 times the park and lots at Detect (4 x 97,000 + 9 x 30,600 over 274,000 sq ft) |
+| The enclosure's UPS | **Added: `job check` `enclosureUps` hint**: the UPS stands indoors, which building is not said; it names the nearest closet or named room or area on the plan and the `gear set ... --description` step | Red Bank round 3 gap 3: EDC's answer puts the gear in an IDF in the park's bathroom building (NODE-002) |
+| Several readers with no mount | **Changed: one `device set "<job>" CR-1-02 CR-1-03 ... --wallType Mullion` line sets them all**, with the job's own name | Avon ES round 3: four readers, a command for the first only |
+
+### Owner's calls (fixes 77)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How high a pole camera hangs | Red Bank's bid: 20 ft on a 25 ft pole. EDC's Hillsdale drawing: light-pole cameras at 10 ft (elevation P1 to P3). The N12 preset: a lot pole dome at 14 ft (UI audit 20) | 20 ft on Plot's 25 ft pole and on a pole Typical with no height of its own; type the pole's or the camera's Mount Height for a shorter pole |
+| How much overlap an open site wants | One EDC park layout (Red Bank) at about 2.4 times; no other EDC park measured yet | 2.4 times the area, at Detect only, as a hint |
+| The single-reader `readerMount` line still prints `<job>` | test/kal612-fixes-75.test.ts pins "plot device set <job> CR-1-01 --wallType Mullion" for a job with one reader. Set 1 Lopatcong (six readers) now gets the named line | Left as the test pins it for one reader; the several-reader line names the job. A yes from the owner changes that test |
