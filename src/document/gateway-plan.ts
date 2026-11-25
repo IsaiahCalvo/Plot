@@ -425,7 +425,9 @@ function panelRoom(doc: PlotDocument, planned: readonly PlannedGateway[]): strin
   for (const [site, one] of sites) {
     const { gateways, locks } = one;
     const families = one.families.size > 0 ? one.families : every;
-    if (split && gateways === 0 && locks === 0) continue;
+    // A site with no gateway, kept or planned, needs no count: a --sheet run leaves the other school out, and it read
+    // "0 gateways need at least 1 controller" (blind test set 4 job 01 round 5).
+    if (gateways === 0) continue;
     const where = split && site ? ` at ${site}` : "";
     if (families.has("verkada")) out.push(`Verkada${where}: each AC12 or AC42 takes ${VERKADA_GATEWAYS} gateways and ${VERKADA_WIRELESS_LOCKS} wireless locks (Verkada AD Series setup), so ${count(gateways, "gateway")} ${gateways === 1 ? "needs" : "need"} at least ${count(Math.max(Math.ceil(gateways / VERKADA_GATEWAYS), Math.ceil(locks / VERKADA_WIRELESS_LOCKS)), "controller")}.`);
     if (families.has("mercury") || families.has("ipro")) out.push(`Mercury${where}: each reader port takes ${MERCURY_GATEWAYS} gateways (LP1502 data sheet), so ${count(gateways, "gateway")} ${gateways === 1 ? "needs" : "need"} at least ${count(Math.ceil(gateways / MERCURY_GATEWAYS), "reader port")}.`);

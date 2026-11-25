@@ -89,6 +89,8 @@ class Tally {
   private readonly misses = new Map<string, { system: string; item: string; qty: number; devices: string[]; why: string }>();
   /** Lines priced from the job, not the rate: the dollars for the line. */
   private readonly amounts = new Map<string, number>();
+  /** Units of a line that buy their part with no battery (`addBare`), so the line's words leave the battery out. */
+  private readonly bare = new Map<string, number>();
   readonly notes: string[] = [];
   /** The calculators the job's items called on, on or off. */
   readonly used = new Set<LaborCalculatorId>();
@@ -129,6 +131,26 @@ class Tally {
       const was = this.perDevice.get(tag) ?? { system: rate.system, hours: 0 };
       this.perDevice.set(tag, { system: was.system, hours: was.hours + rate.hours * qty });
     }
+  }
+
+  /**
+   * Count units whose part comes with no battery: the AL175ULX by a wireless lock hub (bom.ts hubSupplyPlan buys it no
+   * battery, as the older tests kal612-fixes-59 and -70 hold). The supply rate's words say "power supply and battery",
+   * true of a closet AL600 or a door's gateway supply, which buy one; blind test set 5 job 02 round 4 bought 11
+   * AL175ULX and no battery under that line.
+   */
+  addBare(id: string, qty: number, tag?: string): void {
+    if (qty <= 0) return;
+    this.add(id, qty, tag);
+    const key = `${this.scope ?? calculatorOfRate(id)}|${id}`;
+    if (this.qty.has(key)) this.bare.set(key, (this.bare.get(key) ?? 0) + qty);
+  }
+
+  /** A line's words: the battery left out when none of its units buys one, and named as "where bought" when some do. */
+  private taskOf(rate: LaborRate, key: string, qty: number): string {
+    const bare = this.bare.get(key) ?? 0;
+    if (bare === 0 || !/ power supply and battery,/.test(rate.task)) return rate.task;
+    return bare >= qty ? rate.task.replace(/^Wireless lock gateway power supply and battery,/, "Wireless lock hub power supply, no battery,") : rate.task.replace(/ power supply and battery,/, " power supply, and its battery where one is bought,");
   }
 
   /** Hours counted so far on a calculator's lines. */
@@ -179,7 +201,7 @@ class Tally {
       const amount = this.amounts.get(`${calculator}|${rate.id}`);
       const dollars = amount ?? (rate.hours !== undefined ? (hours ?? 0) * (perHour ?? 0) : (rate.dollars ?? 0) * counted.qty);
       return [{
-        system: rate.system, task: rate.task, per: rate.per, qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
+        system: rate.system, task: this.taskOf(rate, `${calculator}|${rate.id}`, counted.qty), per: rate.per, qty: round2(counted.qty), hoursEach: rate.hours !== undefined ? round2(rate.hours) : null, hours,
         dollarsPerHour: perHour, dollarsEach: amount ?? rate.dollars ?? null, dollars: round2(dollars), devices: counted.devices, rate: rate.id, source: rate.source,
         calculator, crew: rate.crew ?? null,
       }];
@@ -504,7 +526,7 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   const counted = new Set([...closets.map((row) => row.closetId), ...intercomClosets]);
   const plan = hubSupplyPlan(doc as unknown as SetScheduleHost, doc.devices.filter((device) => lockPowerValue(deviceField(device, "lockPower")) !== "At door"));
   for (const closet of plan.closets) if (!counted.has(closet.key)) t.add("ac.gateway.supply", closet.qty, ctx.tag(closet.hubs[0]!));
-  for (const room of plan.local.rooms) t.add("ac.gateway.supply", room.qty, ctx.tag(room.hubs[0]!));
+  for (const room of plan.local.rooms) t.addBare("ac.gateway.supply", room.qty, ctx.tag(room.hubs[0]!));
   for (const { closetId } of closets) {
     const mine = newBoards.filter((row) => row.closet === closetId).map((row) => row.item);
     const heads = mine.filter((item) => MERCURY_HEAD.test(item.partNumber));

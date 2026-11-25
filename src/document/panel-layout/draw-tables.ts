@@ -158,23 +158,27 @@ export const ESTIMATE_FOOT = "* Includes usual draws for parts whose datasheet g
 /**
  * The Power Budget of a panel's page. A page that stands for other panels too ("Typical for ACP-1-01, ACP-1-02 ...") adds
  * each other panel's supplies out by its hubs: they power its own hubs, so the first panel's rows never stand for them
- * (blind test set 5 job 02 round 3: H01 listed ACP-1-01's three hub supplies of the eleven the BOM buys). The panels'
- * own boards and supplies are the same by Panel Type, so they print once.
+ * (blind test set 5 job 02 round 3: H01 listed ACP-1-01's three hub supplies of the eleven the BOM buys). Each panel's
+ * own boards print a row each too, named by the panel's tag, since each board powers its own doors and first hub (round
+ * 4: one "AC12 (Position A)" row stood for five AC12s).
  */
 export function budgetTable(build: PanelBuild, others: readonly PanelBuild[] = []): Table {
   const watts = new Map(build.boards.map((b) => [`${b.product.model} (Position ${b.position})`, b.product.builtInWatts]));
-  const own = powerBudget(build).map((row) => ({ row, panel: build }));
+  const sharing = others.filter((other) => other !== build);
+  const isBoard = (row: BudgetRow): boolean => /\(Position \w+\)/.test(row.supply);
+  const named = (row: BudgetRow, panel: PanelBuild): BudgetRow => (sharing.length > 0 && isBoard(row) ? { ...row, supply: `${panel.panel.tag} ${row.supply}` } : row);
+  const own = powerBudget(build).map((row) => ({ row: named(row, build), panel: build, raw: row.supply }));
   const names = new Set(own.map(({ row }) => row.supply));
-  const more = others.filter((other) => other !== build).flatMap((other) =>
-    [...gatewaySupplyRows(other), ...hubSupplyRows(other)].map((row) => {
+  const more = sharing.flatMap((other) =>
+    [...powerBudget(other).filter(isBoard).map((row) => named(row, other)), ...gatewaySupplyRows(other), ...hubSupplyRows(other)].map((row) => {
       // Two panels' hub supplies in one closet both read "Hub Supply in MDF": the second names its panel.
       const supply = names.has(row.supply) ? `${row.supply} (${other.panel.tag})` : row.supply;
       names.add(supply);
-      return { row: { ...row, supply }, panel: other };
+      return { row: { ...row, supply }, panel: other, raw: row.supply.replace(/^\S+ (?=\S+ \(Position )/, "") };
     }),
   );
   const all = [...own, ...more];
-  const rows = all.map(({ row }) => budgetCells(row, watts.get(row.supply)));
+  const rows = all.map(({ row, raw }) => budgetCells(row, watts.get(raw)));
   const printed = rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]];
   const cells = { kind: "", keys: [], why: BUDGET_WHY, devices: rows.length > 0 ? all.map(({ panel }) => [panel.panel.device.id]) : [[build.panel.device.id]] };
   return { title: "Power Budget", head: [...BUDGET_HEAD], rows: printed, ...(rows.some((row) => (row[3] ?? "").endsWith("*")) ? { foot: ESTIMATE_FOOT } : {}), cells };

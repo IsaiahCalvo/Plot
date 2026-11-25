@@ -24,7 +24,8 @@ const FAR_CHAIN_FT = 500;
 const NEARER_BY_FT = 100;
 
 export type NearerCloset = { readonly closet: string; readonly sheet: string; readonly panel: string; readonly gateways: readonly { readonly name: string; readonly closetFt: number; readonly panelFt: number }[] };
-export type FarGateway = { readonly name: string; readonly panel: string; readonly chainFt: number };
+/** `offRoute`: the gateways on its bus that no drawn route reaches, so Plot cannot chain them in route order. */
+export type FarGateway = { readonly name: string; readonly panel: string; readonly chainFt: number; readonly sheet: string; readonly offRoute: readonly string[] };
 
 const listed = (items: readonly string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? ""));
 
@@ -52,11 +53,16 @@ export function gatewayClosets(doc: PlotDocument): { nearer: NearerCloset[]; far
     }
     for (const bus of buses.values()) {
       let chain = 0;
+      const offRoute: string[] = [];
       for (const landing of [...bus].sort((a, b) => a.pimBus! - b.pimBus!)) {
         const lead = landing.door.lead;
         const ids = new Set(landing.door.members.map((member) => member.id));
         const homes = new Set((landing.door.wiring?.cables ?? []).filter((cable) => cable.home).map((cable) => cable.code));
-        chain += runs.filter((run) => ids.has(run.deviceId) && homes.has(run.code)).reduce((most, run) => Math.max(most, run.feet ?? 0), 0);
+        const own = runs.filter((run) => ids.has(run.deviceId) && homes.has(run.code));
+        chain += own.reduce((most, run) => Math.max(most, run.feet ?? 0), 0);
+        // Only on a plan with a route drawn: a plan with none keeps the closet line alone (kal612-fixes-56 pins it).
+        const routes = lead.placement.kind === "placed" && (sheets.find((one) => one.id === (lead.placement as { sheetId: string }).sheetId)?.pathways ?? []).some((path) => path.points.length > 1);
+        if (routes && own.some((run) => /^Estimate: no route drawn/.test(run.pathway ?? ""))) offRoute.push(lead.name);
         if (lead.placement.kind !== "placed") continue;
         const at = lead.placement;
         const sheet = sheets.find((one) => one.id === at.sheetId);
@@ -70,7 +76,7 @@ export function gatewayClosets(doc: PlotDocument): { nearer: NearerCloset[]; far
           const entry = nearer.get(key) ?? { closet: bare.closet.name, sheet: drawingNumber(sheet.id), panel: build.panel.tag, gateways: [] };
           entry.gateways.push({ name: lead.name, closetFt: Math.round(bare.d), panelFt: Number.isFinite(panelFt) ? Math.round(panelFt) : Math.round(chain) });
           nearer.set(key, entry);
-        } else if (chain > FAR_CHAIN_FT) far.push({ name: lead.name, panel: build.panel.tag, chainFt: Math.round(chain) });
+        } else if (chain > FAR_CHAIN_FT) far.push({ name: lead.name, panel: build.panel.tag, chainFt: Math.round(chain), sheet: drawingNumber(sheet.id), offRoute });
       }
     }
   }
@@ -78,7 +84,7 @@ export function gatewayClosets(doc: PlotDocument): { nearer: NearerCloset[]; far
 }
 
 /** The job check hint, or null when every gateway runs a short bus from its own closet. */
-export function gatewayClosetHint(doc: PlotDocument): string | null {
+export function gatewayClosetHint(doc: PlotDocument, job?: string): string | null {
   const { nearer, far } = gatewayClosets(doc);
   const lines = nearer.map((one) => {
     const names = one.gateways.map((g) => g.name);
@@ -89,7 +95,16 @@ export function gatewayClosetHint(doc: PlotDocument): string | null {
   // The farthest gateway of each panel: one line a panel, not one a gateway.
   const byPanel = new Map<string, FarGateway>();
   for (const one of far) if ((byPanel.get(one.panel)?.chainFt ?? 0) < one.chainFt) byPanel.set(one.panel, one);
-  for (const one of byPanel.values()) lines.push(`${one.name} is about ${one.chainFt} ft of cable down the gateway chain from ${one.panel}. If a closet is nearer it, add that closet (plot closet add) and put an ACP there, so its gateways run a short bus from there.`);
+  // The reorder comes before a new closet (blind test 5 job 02 round 4: GW-2-01, off the drawn route, ran last on its
+  // chain, and the hint only asked for a closet). Plot chains the hubs along the drawn route, nearest the panel first, so
+  // a hub no route reaches is the one to fix first.
+  for (const one of byPanel.values()) {
+    const off = [...new Set(one.offRoute)];
+    const reorder = off.length
+      ? ` No drawn route reaches ${listed(off)}, so Plot can't chain ${off.length === 1 ? "it" : "them"} in route order. Draw the route from ${one.panel} past ${off.length === 1 ? "it" : "them"} (plot pathway add ${job ? `"${job}"` : "<job>"} --sheet ${one.sheet} ...), and Plot chains the hubs along it, nearest the panel first. If the chain is still long and a closet is nearer, add that closet (plot closet add) and put an ACP there.`
+      : " If a closet is nearer it, add that closet (plot closet add) and put an ACP there, so its gateways run a short bus from there.";
+    lines.push(`${one.name} is about ${one.chainFt} ft of cable down the gateway chain from ${one.panel}.${reorder}`);
+  }
   return lines.length ? lines.join(" ") : null;
 }
 
