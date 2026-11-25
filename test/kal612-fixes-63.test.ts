@@ -112,6 +112,9 @@ describe("controllers counted a site (gap 3)", () => {
       "Verkada at North ES: each AC12 or AC42 takes 4 gateways and 16 wireless locks (Verkada AD Series setup), so 1 gateway needs at least 1 controller.",
       "Verkada at South ES: each AC12 or AC42 takes 4 gateways and 16 wireless locks (Verkada AD Series setup), so 3 gateways need at least 1 controller.",
     ]);
+    // Both schools have an ACP-1-01: the AC12 hint names the one it means with its building.
+    await run("device", "set", "S", "North ES/ACP-1-01", "--model", "AC42");
+    expect((await run("job", "check", "S")).checks.wirelessPanel.hint).toMatch(/^North ES\/ACP-1-01 runs only 1 wireless lock hub .* plot device set <job> "North ES\/ACP-1-01" --model AC12\.$/);
   }, 120_000);
 });
 
