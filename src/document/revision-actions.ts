@@ -123,6 +123,15 @@ export type IssueRecord = {
 export function recordIssueChange<S extends Section>(host: RevisionHost<S>, record: IssueRecord, id: string | undefined, now: Date): { issue: SetIssue; issues: SetIssue[]; sections: S[] } {
   const number = record.number.trim();
   if (!number) throw new RevisionError("Type a revision number for this issue");
+  // A revision added by hand and not issued yet is the one this Issue sends out: it takes its place and its id.
+  const waiting = (host.issues ?? []).find((issue) => issue.pending && issue.number.trim() === number);
+  if (waiting) {
+    const rest = { ...host, issues: (host.issues ?? []).filter((issue) => issue.id !== waiting.id) };
+    const made = recordIssueChange(rest, record, id ?? waiting.id, now);
+    const at = (host.issues ?? []).indexOf(waiting);
+    const issues = [...made.issues.slice(0, at), made.issue, ...made.issues.slice(at, -1)];
+    return { issue: made.issue, issues, sections: made.sections };
+  }
   if ((host.issues ?? []).some((issue) => issue.number === number)) throw new RevisionError(`Revision ${number} is already in the Drawing List. Use ${nextIssueNumber(host)}.`);
   const set = setSheets(host).map((sheet) => sheet.id);
   const sheetIds = record.sheetIds ? set.filter((sheetId) => record.sheetIds!.includes(sheetId)) : set;
@@ -190,8 +199,9 @@ const lastBy = (host: { readonly issues?: readonly SetIssue[] }): string => [...
 
 function newIssue<S extends Section>(host: RevisionHost<S>, now: Date, typed: Partial<Record<RevisionColumn, string>> = {}): RevisionChange<S> {
   const record: IssueRecord = { number: typed.number ?? nextIssueNumber(host), date: typed.date ?? "", description: typed.description ?? "", by: typed.by ?? lastBy(host), basis: host.front?.basisLine ?? "" };
-  const { issues, sections } = recordIssueChange(host, record, undefined, now);
-  return { issues, sections };
+  const { issue, issues, sections } = recordIssueChange(host, record, undefined, now);
+  // Not out of the door yet: the next Issue fills this one in (A#15).
+  return { issues: issues.map((item) => (item.id === issue.id ? { ...item, pending: true as const } : item)), sections };
 }
 
 const COLUMN_WORD: Record<RevisionColumn | "basis", string> = { number: "#", date: "Date", description: "Description", by: "By", basis: "Basis" };

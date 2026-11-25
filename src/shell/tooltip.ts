@@ -143,7 +143,7 @@ export function promoteClipped(target: EventTarget | null): void {
       if (getComputedStyle(node).textOverflow !== "ellipsis") continue;
       el = node;
       text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
-      clipped = node.scrollWidth > node.clientWidth + 1;
+      clipped = node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1;
       break;
     }
   }

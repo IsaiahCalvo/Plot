@@ -88,6 +88,11 @@ export type SetIssue = {
   /** The Sheets that went out in this issue. */
   readonly sheetIds: readonly string[];
   /**
+   * Added with Add revision and not issued yet. The next Issue offers this number and fills it in, instead of
+   * taking the next one: a Rev 0 added by hand made the first set out the door Rev 1 (UI audit KAL-798, A#15).
+   */
+  readonly pending?: true;
+  /**
    * What the pages Plot draws showed when this issue went out, as recipe and key ("schedule|schedule:clock:1"),
    * the short schedules that shared a Sheet among them. A schedule that later moves to a Sheet of its own
    * takes the issue along only when it is listed here (model.ts issuesFollowPages). Missing on older issues
@@ -261,7 +266,7 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
     const typicals = typeof raw.typicalMarks === "object" && raw.typicalMarks !== null && !Array.isArray(raw.typicalMarks)
       ? Object.fromEntries(Object.entries(raw.typicalMarks as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].length <= 32))
       : undefined;
-    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(Array.isArray(raw.pageKeys) ? { pageKeys: strings(raw.pageKeys) } : {}), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}), ...(Array.isArray(raw.deviceIds) ? { deviceIds: strings(raw.deviceIds) } : {}), ...(marks ? { deviceMarks: marks } : {}), ...(plans ? { planMarks: plans } : {}), ...(typicals ? { typicalMarks: typicals } : {}), ...(typeof raw.setMark === "string" && raw.setMark ? { setMark: text(raw.setMark, 32) } : {}) }];
+    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(Array.isArray(raw.pageKeys) ? { pageKeys: strings(raw.pageKeys) } : {}), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}), ...(Array.isArray(raw.deviceIds) ? { deviceIds: strings(raw.deviceIds) } : {}), ...(marks ? { deviceMarks: marks } : {}), ...(plans ? { planMarks: plans } : {}), ...(typicals ? { typicalMarks: typicals } : {}), ...(typeof raw.setMark === "string" && raw.setMark ? { setMark: text(raw.setMark, 32) } : {}), ...(raw.pending === true ? { pending: true as const } : {}) }];
   });
 }
 

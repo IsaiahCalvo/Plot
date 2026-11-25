@@ -92,14 +92,16 @@ function showOriginal(shapeId: string | null): void {
 }
 
 /**
- * Critique 4, finding 10: at Fit the words he typed were 3 px tall. Under
- * 11 px on screen the editor is shown magnified to 12 px, anchored at the box's
- * top-left corner, the way draw.io and Bluebeam show text at a readable size
- * while editing. The whole box scales, so its lines break exactly where the
- * paper's will.
+ * Words are typed at the size they print, as Survey's TextEditOverlay and
+ * Drawboard do: a 6.3 pt note seen at 6 px stays 6 px while you type, so you
+ * can judge how it fits (UI audit KAL-798, D#4: it showed at 12 px, then
+ * halved on Esc). Only words too small to read at all (under 6 px, as at Fit,
+ * critique 4 finding 10) are shown magnified to 9 px, anchored at the box's
+ * top-left corner. The whole box scales, so its lines break exactly where the
+ * paper's will. Claude's call, 2026-11-24.
  */
-const READABLE_PX = 11;
-const EDIT_PX = 12;
+const READABLE_PX = 6;
+const EDIT_PX = 9;
 
 function magnify(node: HTMLElement, field: HTMLTextAreaElement): void {
   node.style.transform = "";
@@ -229,8 +231,8 @@ export function openTextEditor(input: {
   const w = Math.max(input.box.widthIn, 0.6);
   const h = Math.max(input.box.heightIn, 0.25);
   if (screen) {
-    // Readable while typing, as the plan's editor magnifies small text (READABLE_PX).
-    const font = Math.max(screen.fontPx, EDIT_PX);
+    // A label on a page Plot draws floats over the page, not on the paper, so it keeps a readable 12 px.
+    const font = Math.max(screen.fontPx, 12);
     const grow = font / Math.max(screen.fontPx, 1);
     // Inside the desk's own box, so the rails never cover the start of a right-aligned label.
     const room = document.querySelector<HTMLElement>("[data-desk]")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };

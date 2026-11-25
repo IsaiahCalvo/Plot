@@ -233,6 +233,7 @@ import { bindAreaFilter } from "./sheet/area-filter-pick.ts";
 import { mountScheduleGrid, prepareScheduleGrid, refreshScheduleGrid, scheduleGridReady, setScheduleColumnWidths, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
+import { hasPreviewChanges, importPreviewOf, openImportPreview } from "./sheet/import-preview.ts";
 import { installFind } from "./sheet/find-ui.ts";
 import type { FindHit } from "./sheet/find-search.ts";
 import { installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
@@ -246,7 +247,7 @@ import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/device-keys.ts";
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
-import { applyScheduleExcelOn } from "./document/schedule.ts";
+import { applyScheduleExcelOn, scheduleTitle } from "./document/schedule.ts";
 import { applyPatchingExcelOn, withWroteFor } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridEdit, type GridEditAction, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { createWidthSteps } from "./sheet/column-width-steps.ts";
@@ -4968,7 +4969,8 @@ async function importScheduleXlsx(file: File): Promise<void> {
     } else if (state.document?.scheduleView === "patching") {
       await applyPatchingRows(await parsePatchingXlsx(bytes));
     } else {
-      await applyScheduleRows(await parseScheduleXlsx(bytes));
+      const rows = await parseScheduleXlsx(bytes);
+      if (!(await previewScheduleRows(rows, importFrom))) await applyScheduleRows(rows);
     }
   } catch (error) {
     if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
@@ -4978,6 +4980,53 @@ async function importScheduleXlsx(file: File): Promise<void> {
     importFrom = "Excel";
   }
   render();
+}
+
+/**
+ * A Camera or Door Schedule file shows what it changes before it changes anything (UI audit KAL-798, C#16):
+ * import-preview.ts. True when the preview took the rows (shown, or nothing to change). A file whose cells
+ * clash with Plot's goes on to the clash prompt, which is its own review.
+ */
+async function previewScheduleRows(rows: readonly ScheduleExcelRow[], source: string): Promise<boolean> {
+  const kind = currentScheduleKind();
+  if (!state.document || !kind || !isScheduleKind(kind) || blocksEdits()) return false;
+  const document = state.document;
+  const rooms = await planRoomsOf(document);
+  let after: PlotDocument;
+  let report: ImportReport;
+  try {
+    report = applyScheduleExcelOn({ document, kind, rows, rooms: autoRoomsFor(document, rooms) }).report;
+    after = applyAction({ document, action: { type: "applyScheduleExcel", kind, rows, rooms } });
+  } catch {
+    return false;
+  }
+  const preview = importPreviewOf(document, after, kind, rows, report);
+  if (!hasPreviewChanges(preview)) {
+    if (report.skipped.length > 0) return false;
+    setStatus(`Nothing in ${source} changes the ${scheduleTitle(kind)}`);
+    return true;
+  }
+  openImportPreview({
+    preview,
+    source,
+    onApply: (renames) =>
+      void (async () => {
+        if (!state.document) return;
+        for (const rename of renames) {
+          state.document = applyTracked({ document: state.document, action: { type: "editScheduleField", deviceId: rename.deviceId, field: "tag", value: rename.tag } });
+        }
+        importFrom = source;
+        try {
+          await applyScheduleRows(rows, undefined, undefined, kind);
+        } catch {
+          // A clash opened its prompt; any other failure said so on the status line.
+        } finally {
+          importFrom = "Excel";
+        }
+        render();
+      })(),
+  });
+  return true;
 }
 
 /**
