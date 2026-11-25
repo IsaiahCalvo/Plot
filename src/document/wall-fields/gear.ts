@@ -16,6 +16,7 @@ import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
 import { currentRows, injectorsOnUps } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
+import { HUB_SUPPLY_EQUIPMENT } from "../gear-model/access.ts";
 import { relayBoxes } from "../gear-model/relay-boxes.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { pagingPlan, pairedAmpCabinet } from "../gear-model/paging-feeds.ts";
@@ -351,7 +352,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const wall: GearItem[] = [];
   const doorCode = (id: string) => homeRunsOf(host, closet.field.find((d) => d.id === id) ?? host.devices.find((d) => d.id === id)!).find((r) => DOOR.test(r.code))?.code ?? "L";
   for (const box of closetAccess(host, closet, unique(doors), warnings)) {
-    const lands = box.lands.map((l) => ({ ...l, code: box.equipment.kind === "lockPower" ? "L4" : doorCode(l.deviceId) }));
+    // A hub supply's outputs take the 12 VDC pair of each hub's own cable, not a lock's L4.
+    const lands = box.lands.map((l) => ({ ...l, code: box.equipment.kind === "lockPower" && box.equipment.id !== HUB_SUPPLY_EQUIPMENT.id ? "L4" : doorCode(l.deviceId) }));
     wall.push({ ...item(box.equipment, `acp:${box.tag}`, box.tag, false, lands, box.deviceId), panelTag: box.panelTag });
   }
   // A door's security relay and its 12 VDC supply, where the door's G1 and L4 end (A39; gear-model/relay-boxes.ts).

@@ -494,9 +494,10 @@ export function hubSupplyPlan(host: SetScheduleHost, devices: readonly Device[])
       else rooms.set(hubRoom(device), [...(rooms.get(hubRoom(device)) ?? []), device]);
     }
     for (const room of rooms.values()) local.push({ hubs: room, qty: Math.ceil(room.reduce((sum, device) => sum + drawOf(device), 0) / 1000 / 1.75) });
-    if (rooms.size) {
-      users.push(...group.filter((device) => !landed.get(device.id)?.landing.closetHubSupply));
-    }
+    // Only the hubs an AL175ULX feeds: the first hub runs on its panel, so it was a Block too many on the row ("Where:
+    // 2 Blocks" for the one supply H01 gives "1 hub", blind test set 5 job 02 round 6 gap 7).
+    const fedHere = new Set([...rooms.values()].flat());
+    users.push(...group.filter((device) => fedHere.has(device)));
   }
   return {
     // One per 6 A or per 8 hubs, as Altronix rates the AL600ULACMCB (panel-layout/gateway-supply.ts hubClosetSupplies).

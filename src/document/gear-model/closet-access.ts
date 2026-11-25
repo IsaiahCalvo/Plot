@@ -5,7 +5,8 @@ import { panelJob } from "../panel-layout/index.ts";
 import { isWirelessDoor } from "../panel-layout/wireless.ts";
 import { panelOffCloset } from "../panel-at-door.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
-import { accessBoxes, type AccessBox } from "./access.ts";
+import { hubClosetBoxes } from "../panel-layout/gateway-supply.ts";
+import { accessBoxes, HUB_SUPPLY_EQUIPMENT, type AccessBox } from "./access.ts";
 
 /**
  * The access gear on one closet's wall, read from Section H's panel builds:
@@ -31,6 +32,11 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
   for (const build of mine) {
     out.push(...accessBoxes(build, false));
     if (build.landings.length === 0 && build.ownController.length === 0 && build.wireless.length === 0 && build.family !== "lens") warnings.push(`${build.panel.tag} has no doors landing on it.`);
+  }
+  // The hubs' closet supply the BOM buys and H01 places, one hub an output, beside the panels it serves.
+  for (const box of hubClosetBoxes(mine)) {
+    const lands = box.feeds.map((l, i) => ({ deviceId: l.door.lead.id, tag: l.door.name, at: `Output ${i + 1}` }));
+    out.push({ equipment: HUB_SUPPLY_EQUIPMENT, tag: box.name, lands, panelTag: box.panel.panel.tag });
   }
   // An existing panel in this closet hangs as itself: one box, nothing new inside it, so G01 and the wall
   // still show where its doors land (bughunt 15), with no boards or supplies to buy (River Edge gap 2).

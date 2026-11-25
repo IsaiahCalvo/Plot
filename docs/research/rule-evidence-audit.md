@@ -1390,3 +1390,16 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | How much less a no-pole spot may see and still come first | No EDC drawing compares two spots for one camera. EDC's Red Bank layout takes domes on the building over more pole multisensors, a trade across camera kinds | Three quarters of the new pole's view (NO_POLE_SHARE 0.75) |
 | A lot spot: light pole or new pole | The plan's "HMA PARKING LOT" says nothing of light poles; Red Bank's lighting sheet and Carteret's design hang cameras on lot light poles | Counts as no new pole; the words still say "on a light pole there or a new pole" |
+
+### Fixes 82 (blind test 5 round 6: South River ES locks)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Where the closet hub supply shows | **Added: the AL600ULACMCB with its BT126 hangs on its closet's wall beside the AC12s**: wall layout (Equipment to fit, Current (120 VAC) at 3.5 A, Key, Terminations with the hubs on its outputs), G01's Enclosure Schedule ("Hub Power Enclosure") and Power Supply Board Schedule (one row a supply, SW1 ON for 12 VDC, no fire alarm tie-in), and `gear list`. The BOM still buys it once, from the hubs | Round 6 gap 9: G01 and `gear list` listed only the AC12s while the BOM bought and H01 placed the supply. EDC's South River ES design p.1 and p.2 draw the AL600 in each closet box ("AL600PSU (1) Estimated 2.5/6A Total Draw"). Altronix ACM Series guide p. 2: 115 VAC, 3.5 A in; enclosure 15.5 x 12.23 x 4.5 in |
+| The AL175ULX hub supply row's Blocks | **Changed: only the hubs it feeds** ("1 Block" for the one H01 calls "1 hub"); it also named the panel's first hub, which runs on the panel | Round 6 gap 7. New Hanover (blind test set 4 job 01) now reads 3 Blocks for its 3 supplies, the 3 PIMs past the first: EDC's page buys "each additional PIM" its own 12 VDC supply |
+
+### Owner's calls (fixes 82)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The ninth closet hub: a second AL600 or an AL175ULX (round 6 gap 7) | Today the answer turns on the panel split alone: test/kal612-fixes-80.test.ts holds both "past 8 hubs a closet buys a second AL600" (3 + 3 + 3 hubs past the first: 2 AL600) and "a lone hub past the first stays on its AL175ULX when the closet's AL600 is full" (3 + 3 + 2 + 1, the same 9 hubs: 1 AL600 and 1 AL175ULX). EDC never buys an AL175ULX for an ENGAGE hub: South River ES buys one AL600ULACMCB a closet and sizes it by amps ("Estimated 2.5/6A Total Draw", design p.3 closet notes; 4 for 4 closets, the lower closet's on about 10 hubs), East Rockaway asks "an individual 12VDC feed" for each GWE from local AL600s. Altronix's ACM8CB has 8 outputs | **Recommended, not shipped:** count every closet-fed hub in the closet, lone ones too; one AL600ULACMCB per 8 hubs or per 6 A; no AL175ULX in a closet that has a hub supply. A closet with no other hub supply keeps a lone hub's AL175ULX (bughunt-8, hub job 115 gap 4). It changes one expectation: kal612-fixes-80's lone-hub test would read 2 AL600ULACMCB and no AL175ULX. That test is on the live branch, so it waits for the owner |

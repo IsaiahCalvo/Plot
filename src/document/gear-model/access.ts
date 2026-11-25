@@ -1,5 +1,6 @@
 import { portText, type PanelBuild, type PlacedSupply } from "../panel-layout/build.ts";
-import type { Board, Enclosure, Supply } from "../panel-layout/catalog.ts";
+import { ALTRONIX_LOCK_24, type Board, type Enclosure, type Supply } from "../panel-layout/catalog.ts";
+import { HUB_CLOSET_BATTERY, HUB_CLOSET_OUTPUTS, HUB_CLOSET_PART } from "../panel-layout/gateway-supply.ts";
 import { verkadaBoxTag } from "../panel-layout/names.ts";
 import type { GearKind, Equipment } from "../wall-fields/catalog.ts";
 
@@ -81,3 +82,14 @@ export function accessBoxes(build: PanelBuild, virtual: boolean): AccessBox[] {
   }
   return out;
 }
+
+/**
+ * The closet's supply for its wireless lock hubs past the first (panel-layout/gateway-supply.ts hubClosetBoxes): the
+ * Altronix AL600ULACMCB at 12 VDC with its BT126 battery inside, 115 VAC 3.5 A in (ACM Series install guide p. 2), in
+ * its own 15.5 x 12.23 x 4.5 in box. EDC's South River ES design p.1 and p.2 draw one in each closet box, beside the AC12s.
+ */
+export const HUB_SUPPLY_EQUIPMENT: Equipment = {
+  id: "AL600-HUBS", kind: "lockPower", label: "Hub Power", maker: "Altronix",
+  description: `Power Supply for the Wireless Lock Hubs, 12 VDC 6 A, 8 Fused Outputs, ${HUB_CLOSET_BATTERY.maker} ${HUB_CLOSET_BATTERY.model} 12 V ${HUB_CLOSET_BATTERY.ah} Ah Battery Inside`,
+  partNumber: HUB_CLOSET_PART, size: size(ALTRONIX_LOCK_24), amps: ALTRONIX_LOCK_24.inputAmps!, doors: HUB_CLOSET_OUTPUTS,
+};

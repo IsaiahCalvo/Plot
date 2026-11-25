@@ -2,7 +2,7 @@ import { typicalSheetOf } from "../detail-sheets.ts";
 import type { PlotDocument } from "../model.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import { h01Detail } from "../panel-layout/pages.ts";
-import { BOARD_KEYS, DISTRIBUTION_KEYS, SUPPLY_KEYS, boardRows, distributionRows, supplyRows } from "../panel-layout/schedules.ts";
+import { BOARD_KEYS, DISTRIBUTION_KEYS, SUPPLY_KEYS, boardRows, distributionRows, hubSupplyBoardRows, supplyRows } from "../panel-layout/schedules.ts";
 import { plural, rowKeys, type ColumnSpec, type TableRow, type TableSpec } from "./spec.ts";
 
 /**
@@ -54,7 +54,10 @@ function boardTableRows(document: PlotDocument): { group: string; refs: string[]
     { group: "Distribution", keys: DISTRIBUTION, rows: distributionRows },
   ];
   // One build at a time, so each row knows its panel; the order is H01's.
-  return kinds.flatMap((kind) => job.builds.flatMap((build) => kind.rows([build], detail).map((cells) => ({ group: kind.group, refs: [build.panel.device.id], cells: spread(cells, kind.keys) }))));
+  const rowsOf = (kind: (typeof kinds)[number]) => job.builds.flatMap((build) => kind.rows([build], detail).map((cells) => ({ group: kind.group, refs: [build.panel.device.id], cells: spread(cells, kind.keys) })));
+  // The closets' hub supplies close the Power supply group, as H01 prints them (one a closet, not one a panel).
+  const hubs = hubSupplyBoardRows(job.builds, detail).map((one) => ({ group: "Power supply", refs: [one.panel.panel.device.id], cells: spread(one.row, SUPPLY) }));
+  return [...rowsOf(kinds[0]!), ...rowsOf(kinds[1]!), ...hubs, ...rowsOf(kinds[2]!)];
 }
 
 export const boardSpec: TableSpec = {

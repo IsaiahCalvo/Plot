@@ -171,3 +171,38 @@ export function shareHubClosetSupply(builds: readonly PanelBuild[]): PanelBuild[
   }
   return out;
 }
+
+/** One AL600ULACMCB a closet's hubs take, as the BOM buys it and H01's Power Budget prints it. */
+export type HubClosetBox = {
+  /** "Hub Supply in MDF (A208)", or "... (1 of 2)" when the closet needs two. */
+  readonly name: string;
+  /** The first panel of the closet whose hubs it feeds. */
+  readonly panel: PanelBuild;
+  /** The hubs on its outputs, one an output, in the panels' order. */
+  readonly feeds: readonly Landing[];
+};
+
+/**
+ * Each closet's hub supplies, from the panels' hubs past the first that take the closet's supply (Landing.closetHubSupply):
+ * one per 6 A or 8 outputs (hubClosetSupplies), the hubs split evenly as H01 splits them (draw-tables.ts hubClosetSplit).
+ * The wall layout, G01's tables and `gear list` show them, so the supply the BOM buys and H01 places has a spot in its
+ * closet and its 120 VAC outlet (blind test set 5 job 02 round 6: G01 and gear list left out the closet AL600).
+ */
+export function hubClosetBoxes(builds: readonly PanelBuild[]): HubClosetBox[] {
+  const rooms = new Map<string, { builds: PanelBuild[]; feeds: Landing[] }>();
+  for (const build of builds) {
+    const room = build.family === "verkada" ? build.panel.room.trim() : "";
+    const feeds = build.landings.filter((l) => l.closetHubSupply);
+    if (!room || feeds.length === 0) continue;
+    const at = rooms.get(room.toLowerCase()) ?? { builds: [], feeds: [] };
+    at.builds.push(build);
+    at.feeds.push(...feeds);
+    rooms.set(room.toLowerCase(), at);
+  }
+  return [...rooms.values()].flatMap(({ builds: mine, feeds }) => {
+    const count = Math.max(1, hubClosetSupplies(feeds.reduce((sum, l) => sum + hubDrawMa(l), 0), feeds.length));
+    const each = Math.ceil(feeds.length / count);
+    const name = hubClosetSupplyName(mine[0]!.panel.room.trim());
+    return Array.from({ length: count }, (_, i) => ({ name: count === 1 ? name : `${name} (${i + 1} of ${count})`, panel: mine[0]!, feeds: feeds.slice(i * each, (i + 1) * each) }));
+  });
+}

@@ -6,6 +6,8 @@ import type { Table } from "./draw-kit.ts";
 import { rowKeys } from "../tables/spec.ts";
 import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
 import { lockText } from "./draw-tables.ts";
+import { HUB_CLOSET_BATTERY, hubClosetBoxes } from "./gateway-supply.ts";
+import { ALTRONIX_LOCK_24 } from "./catalog.ts";
 
 /**
  * Section H01 as Schneider prints it (SE-011 SEC-H01 and H02, Columbia and
@@ -136,6 +138,20 @@ export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): str
   });
 }
 
+/**
+ * Each closet's hub supply (gateway-supply.ts hubClosetBoxes) as a Power Supply Board Schedule row, with the panel it is
+ * filed under: the AL600ULACMCB the BOM buys and H01's Power Budget places had no row here or on G01 (blind test set 5
+ * job 02 round 6). It feeds hubs, not locks, so it takes no fire alarm tie-in.
+ */
+export function hubSupplyBoardRows(builds: readonly PanelBuild[], detail: DetailOf): { readonly row: string[]; readonly panel: PanelBuild }[] {
+  return hubClosetBoxes(builds).map((box) => {
+    const hubs = box.feeds.length === 1 ? "1 hub" : `${box.feeds.length} hubs`;
+    const note = `Feeds ${hubs}, one on each output. Battery: ${HUB_CLOSET_BATTERY.maker} ${HUB_CLOSET_BATTERY.model}, 12 V ${HUB_CLOSET_BATTERY.ah} Ah`;
+    const board = `${ALTRONIX_LOCK_24.maker} ${ALTRONIX_LOCK_24.board}`;
+    return { row: [where(box.panel), box.name, box.name.replace(/^Hub Supply/, "Hub Power"), board, detail(box.panel, box.feeds), "12", "No", "SW1 ON (12 VDC)", note], panel: box.panel };
+  });
+}
+
 export const DISTRIBUTION_HEAD = ["Location", "Enclosure Name", "Power Distribution Board Name", "Part Number", "Typical Wiring Detail", "Powered By", "Fire Alarm Tie-In", "Dip Switch & Jumper Settings", "Notes"] as const;
 
 export function distributionRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
@@ -166,7 +182,8 @@ export function h01Tables(builds: readonly PanelBuild[], detail: DetailOf): Tabl
   // A job with no distribution board (every Verkada job) leaves its table out
   // rather than printing an empty header row (bughunt 4).
   const distribution = distributionRows(builds, detail);
-  const supply = supplyRows(builds, detail);
+  const hubs = hubSupplyBoardRows(builds, detail);
+  const supply = [...supplyRows(builds, detail), ...hubs.map((one) => one.row)];
   const board = boardRows(builds, detail);
   const fireCol = SUPPLY_HEAD.indexOf("Fire Alarm Tie-In");
   // An ACM8 marked Yes takes the relay too (Sample School: every supply "No (on ACM8)", the ACM8s Yes).
@@ -174,10 +191,10 @@ export function h01Tables(builds: readonly PanelBuild[], detail: DetailOf): Tabl
   const foot = supply.some((row) => row[fireCol] === "Yes") || distribution.some((row) => row[distFire] === "Yes") ? "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes." : undefined;
   // The Board grid's row keys, as tables/board.ts makes them: by board name, the three tables in a row.
   const keys = rowKeys([...board, ...supply, ...distribution].map((row) => ({ first: `board:${row[2] ?? ""}` })));
-  const cells = (from: number, count: number, names: readonly string[], rows: RowsOf) => ({ kind: "board", keys: names, rows: keys.slice(from, from + count), devices: panelsOf(builds, detail, rows) });
+  const cells = (from: number, count: number, names: readonly string[], rows: RowsOf, more: string[][] = []) => ({ kind: "board", keys: names, rows: keys.slice(from, from + count), devices: [...panelsOf(builds, detail, rows), ...more] });
   return [
     { title: "Access Control System Board Schedule", head: [...BOARD_HEAD], rows: board, tableRef: "table:board", cells: cells(0, board.length, BOARD_KEYS, boardRows) },
-    { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supply, ...(foot ? { foot } : {}), tableRef: "table:board", cells: cells(board.length, supply.length, SUPPLY_KEYS, supplyRows) },
+    { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supply, ...(foot ? { foot } : {}), tableRef: "table:board", cells: cells(board.length, supply.length, SUPPLY_KEYS, supplyRows, hubs.map((one) => [one.panel.panel.device.id])) },
     ...(distribution.length > 0 ? [{ title: "Power Distribution Board Schedule", head: [...DISTRIBUTION_HEAD], rows: distribution, tableRef: "table:board", cells: cells(board.length + supply.length, distribution.length, DISTRIBUTION_KEYS, distributionRows) }] : []),
   ];
 }
