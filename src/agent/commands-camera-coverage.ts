@@ -117,16 +117,42 @@ function traceWords(edge: { layered: boolean; runs: readonly { layer: string }[]
   return `${why}. Trace the site's edge: give --area its corners in Viewport inches, like --area "x,y x,y x,y".`;
 }
 
+/**
+ * What a joined-lots outline may leave out, and what to check (blind test 5 job 01, Red Bank Marine Park, round 7 bug 1:
+ * the edge Plot offered left out the great lawn, on a lot with no camera, and the strip along the avenue, and on it the
+ * pole cameras read 100% with overlap enough, so a designer who trusted it dropped two cameras). Null for one closed line.
+ */
+function edgeCheck(found: PlanBoundary, perFt: number | null): string | null {
+  if (!found.lots) return null;
+  const left = found.left ?? [];
+  const sqFt = perFt ? Math.round(left.reduce((sum, lot) => sum + lot.sqIn, 0) / (perFt * perFt)) : null;
+  const lots = left.length
+    ? ` It also leaves out ${left.length === 1 ? "1 lot that touches it and holds" : `${left.length} lots that touch it and hold`} no camera${sqFt !== null ? `, about ${sqFt.toLocaleString("en-US")} sq ft${left.length > 1 ? " in all" : ""}` : ""}, ${left.length > 1 ? "the biggest " : ""}at ${left[0]!.at.xIn},${left[0]!.at.yIn}.`
+    : "";
+  return `This outline follows lot lines, so it leaves out any street, sidewalk or curb parking past them.${lots} Check it against the scope: if the scope covers more, trace the site's edge with --area "x,y x,y x,y".`;
+}
+
 /** The site's edge the plan draws, offered as an area (plan-boundary.ts). */
 function boundaryRow(found: PlanBoundary, job: string, sheet: string, perFt: number | null) {
   const layer = found.layer.split("|").pop() ?? found.layer;
   const sqFt = perFt ? Math.round(found.sqIn / (perFt * perFt)) : null;
+  const site = found.siteLots ?? 0;
+  const camLots = (found.lots ?? 0) - site;
+  // A lot the plan lists as the job's own joins with no camera on it (plan-tax-lots.ts).
+  const how = !found.lots
+    ? `The plan's ${layer} layer draws a closed ${found.kind === "fence" ? "fence" : "line"} round every camera`
+    : site
+      ? `The cameras stand on ${plural(camLots, "lot")} of the plan's ${layer} layer. With ${`${site} more ${site === 1 ? "lot" : "lots"}`} the plan lists as this job's own, they make one closed outline`
+      : `The cameras stand on ${found.lots} lots of the plan's ${layer} layer that touch, and together they make one closed outline`;
+  const check = edgeCheck(found, perFt);
   return {
     layer,
     outline: ringText(found.ring),
     ...(sqFt !== null ? { sqFt } : {}),
     ...(found.lots ? { lots: found.lots } : {}),
-    hint: `${found.lots ? `The cameras stand on ${found.lots} lots of the plan's ${layer} layer that touch, and together they make one closed outline` : `The plan's ${layer} layer draws a closed ${found.kind === "fence" ? "fence" : "line"} round every camera`}${sqFt !== null ? `, about ${sqFt.toLocaleString("en-US")} sq ft` : ""}. Measure that area with plot camera coverage "${job}" ${sheet} --area plan.`,
+    ...(site ? { siteLots: site } : {}),
+    ...(found.left?.length ? { left: found.left.map((lot) => ({ at: `${lot.at.xIn},${lot.at.yIn}`, ...(perFt ? { sqFt: Math.round(lot.sqIn / (perFt * perFt)) } : {}) })) } : {}),
+    hint: `${how}${sqFt !== null ? `, about ${sqFt.toLocaleString("en-US")} sq ft` : ""}.${check ? ` ${check}` : ""} Measure that area with plot camera coverage "${job}" ${sheet} --area plan.`,
   };
 }
 
@@ -142,7 +168,8 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
       const doc = read(ctx, args, (one) => one);
       const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
       // The plan's own words name buildings and lots a dome can hang on (plan-places.ts); read only for an area.
-      const placeWords = flag(args, "area") ? await sheetPlanWords(sheet) : [];
+      // With no --area they also name the job's own lots, for the site's edge (plan-tax-lots.ts).
+      const placeWords = await sheetPlanWords(sheet);
       // The site's edge off the plan's CAD layers: offered with no --area, used with --area plan (plan-boundary.ts).
       const areaFlag = flag(args, "area");
       const wantsPlan = areaFlag !== undefined && areaFlag.trim().toLowerCase() === "plan";
@@ -165,18 +192,20 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
           const spots = cameraSpots(host, sheet, picked ? () => picked : undefined);
           const view = model !== undefined ? modelView(model, height ?? null, picked ?? undefined) : null;
           const apexes = spots.flatMap((one) => (one.device.placement.kind === "placed" ? [{ xIn: one.device.placement.xIn, yIn: one.device.placement.yIn }] : []));
-          const { found, apart } = edge && apexes.length ? planEdge(edge.runs, apexes) : { found: null, apart: null };
+          const { found, apart } = edge && apexes.length ? planEdge(edge.runs, apexes, true, placeWords) : { found: null, apart: null };
           // A site's edge matters on an open outdoor site: every camera an outdoor model, as the area's Detect level reads it.
           const outdoor = spots.length > 0 && defaultLevel(spots.map((one) => one.product)).level === "detect";
           const offer = apexes.length && outdoor ? (found ? { areaFromPlan: boundaryRow(found, job, number, paperInPerFt(sheet)) } : { areaToTrace: traceWords(edge, apart) }) : {};
           return { sheet: number, ...(picked ? { level: purposeOf(picked).label } : {}), cameras: spots.map(row), ...(view ? { model: view } : {}), ...(spots.length ? {} : { note: "No camera here with a lens Plot knows, or the plan has no scale." }), ...offer };
         }
         let picked2: { ring: Ring; name?: string };
+        let areaCheck: string | null = null;
         if (wantsPlan) {
           const at = cameraSpots(host, sheet).flatMap((one) => (one.device.placement.kind === "placed" ? [{ xIn: one.device.placement.xIn, yIn: one.device.placement.yIn }] : []));
-          const { found, apart } = edge && at.length ? planEdge(edge.runs, at) : { found: null, apart: null };
+          const { found, apart } = edge && at.length ? planEdge(edge.runs, at, true, placeWords) : { found: null, apart: null };
           if (!found) throw new ArgsError(at.length ? traceWords(edge, apart) : `--area plan reads the site's edge round the cameras, and ${number} has no camera Plot can measure yet.`);
           picked2 = { ring: found.ring };
+          areaCheck = edgeCheck(found, paperInPerFt(sheet));
         } else picked2 = ringArg(areaText, sheet);
         const { ring, name } = picked2;
         const own = cameraSpots(host, sheet);
@@ -190,9 +219,11 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
         const view = model !== undefined ? modelView(model, height ?? null, level) : null;
         const takes = [...found.takes, ...(view && !found.takes.some((one) => sameCamera(one.product, view.product)) ? [{ product: view.product, sqFtEach: view.sqFt, atLeast: Math.max(1, Math.ceil(found.areaSqFt / view.sqFt)) }] : [])];
         const words = takes.map((one) => `at least ${one.atLeast} ${one.product}${one.atLeast === 1 ? "" : "s"} (each sees about ${one.sqFtEach.toLocaleString("en-US")} sq ft)`);
-        const hint = found.coveredPercent >= 100
+        // On the plan's joined lots the share and the overlap hold only for that outline: say what it may leave out.
+        const caveat = areaCheck ? ` ${areaCheck}` : "";
+        const hint = (found.coveredPercent >= 100
           ? `The cameras see all of this area, about ${found.areaSqFt.toLocaleString("en-US")} sq ft.`
-          : `The cameras see ${found.coveredPercent}% of this area, about ${found.areaSqFt.toLocaleString("en-US")} sq ft.${found.farthestAt ? ` The spot farthest from any view is ${found.farthestFt} ft out, at ${found.farthestAt.xIn},${found.farthestAt.yIn}.` : ""}${words.length ? ` Edge to edge, the area takes ${words.join(", or ")}; overlap and walls take more.` : ""}`;
+          : `The cameras see ${found.coveredPercent}% of this area, about ${found.areaSqFt.toLocaleString("en-US")} sq ft.${found.farthestAt ? ` The spot farthest from any view is ${found.farthestFt} ft out, at ${found.farthestAt.xIn},${found.farthestAt.yIn}.` : ""}${words.length ? ` Edge to edge, the area takes ${words.join(", or ")}; overlap and walls take more.` : ""}`) + caveat;
         const levels = DORI_PURPOSES.map((one) => {
           const at = one.id === level ? found : cameraAreaCoverage(host, sheet, ring, () => one.id);
           return { level: one.label, pxPerM: one.pxPerM, coveredPercent: at?.coveredPercent ?? 0 };
@@ -256,7 +287,7 @@ export const CAMERA_COVERAGE_COMMANDS: Command[] = [
           ...(planned && disc && planned.spots.length ? { spots: planned.spots.map((spot) => ({ camera: disc.product, at: `${spot.at.xIn},${spot.at.yIn}`, on: "a pole", seesSqFt: spot.seesSqFt })) } : {}),
           ...(dome && gaps.length ? { gapSpots: gaps.map((spot) => spotRow(dome, spot)) } : {}),
           plan: `${planWords(level, restSqFt, kinds, disc || dome ? { disc: disc ?? dome!, spots: planned?.spots.length ?? 0, dome, domes, gaps } : null)}${bare ? OUTLINE_WORDS : ""}`,
-          ...(overlap ? { overlap: { timesOver: overlap.timesOver, seenByTwoPercent: found.seenByTwoPercent, ...(moreOf.length ? { more: moreOf.map((one) => ({ camera: one.kind.product, count: one.n, newPoles: one.poles, ...(one.spots.length ? { spots: one.spots.map((spot) => spotRow(one.kind, spot)) } : {}), ...(one.next.length ? { nextSpots: one.next.map((spot) => spotRow(one.kind, spot)) } : {}) })) } : {}), hint: overlapWords(overlap.timesOver, found.seenByTwoPercent, moreOf) } } : {}),
+          ...(overlap ? { overlap: { timesOver: overlap.timesOver, seenByTwoPercent: found.seenByTwoPercent, ...(moreOf.length ? { more: moreOf.map((one) => ({ camera: one.kind.product, count: one.n, newPoles: one.poles, ...(one.spots.length ? { spots: one.spots.map((spot) => spotRow(one.kind, spot)) } : {}), ...(one.next.length ? { nextSpots: one.next.map((spot) => spotRow(one.kind, spot)) } : {}) })) } : {}), hint: `${overlapWords(overlap.timesOver, found.seenByTwoPercent, moreOf)}${areaCheck ? " That holds for the lot outline only, which may leave out ground the scope covers (see hint)." : ""}` } } : {}),
           cameras: found.cameras.map(row),
         };
       })();

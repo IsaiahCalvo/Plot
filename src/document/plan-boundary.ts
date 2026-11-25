@@ -1,5 +1,7 @@
 import { insideRing } from "./camera-area.ts";
-import { joinLots } from "./plan-lots.ts";
+import { joinLots, planLots, type LeftLot } from "./plan-lots.ts";
+import type { PlanWord } from "./plan-places.ts";
+import { jobLotMarks } from "./plan-tax-lots.ts";
 import type { ConePoint } from "./view-cone-geometry.ts";
 
 /**
@@ -19,8 +21,12 @@ import type { ConePoint } from "./view-cone-geometry.ts";
 
 /** A stroked run on the plan, in Viewport inches, and the CAD layer it is drawn on. */
 export type LayerRun = { readonly layer: string; readonly points: readonly ConePoint[] };
-/** `lots`: how many lots that touch were joined into the ring (plan-lots.ts); absent for one closed line. */
-export type PlanBoundary = { readonly layer: string; readonly kind: "line" | "fence"; readonly ring: ConePoint[]; readonly sqIn: number; readonly lots?: number };
+/**
+ * `lots`: how many lots that touch were joined into the ring (plan-lots.ts); absent for one closed line. `siteLots`: how
+ * many of them hold no camera and joined as lots the plan lists as the job's own (plan-tax-lots.ts). `left`: the lots
+ * that touch the ring, hold no camera and were not joined, the biggest first: ground the outline may leave out.
+ */
+export type PlanBoundary = { readonly layer: string; readonly kind: "line" | "fence"; readonly ring: ConePoint[]; readonly sqIn: number; readonly lots?: number; readonly siteLots?: number; readonly left?: readonly LeftLot[] };
 /**
  * Joined lots keep each lot's curves (a cul-de-sac drawn in hundreds of short lines): their outline is cut to points no
  * more than this far (Viewport inches) off the lines, so `--area` takes it in a readable line.
@@ -138,7 +144,7 @@ export function planBoundary(runs: readonly LayerRun[], cameras: readonly ConePo
  * line or parcel layer that hold the cameras joined into one outline (plan-lots.ts), before a fence. When nothing is
  * found, `apart` names the lot line layer whose lots hold the cameras but make no one outline.
  */
-export function planEdge(runs: readonly LayerRun[], cameras: readonly ConePoint[], join = true): { found: PlanBoundary | null; apart: LotsApart | null } {
+export function planEdge(runs: readonly LayerRun[], cameras: readonly ConePoint[], join = true, words: readonly PlanWord[] = []): { found: PlanBoundary | null; apart: LotsApart | null } {
   if (cameras.length === 0) return { found: null, apart: null };
   let apart: LotsApart | null = null;
   for (const kind of ["line", "fence"] as const) {
@@ -156,14 +162,17 @@ export function planEdge(runs: readonly LayerRun[], cameras: readonly ConePoint[
     if (kind !== "line" || !join) continue;
     // No one line holds every camera: join the lots that hold them, layer by layer, the smallest outline first.
     for (const [layer, list] of byLayer) {
-      const joined = joinLots(list, cameras);
+      // The plan's labels of the job's own lots (a lawn's lot with no camera on it) join too (plan-tax-lots.ts).
+      const lots = words.length ? planLots(list) : [];
+      const marks = lots.length ? jobLotMarks(words, (p) => lots.some((lot) => insideRing(p, lot.ring))) : [];
+      const joined = joinLots(list, cameras, marks);
       if (!joined) continue;
       if (joined.ring === null) {
         if (joined.why === "apart" && joined.lots > 1 && !apart) apart = { layer, lots: joined.lots };
         continue;
       }
       const sqIn = ringSqIn(joined.ring);
-      if (!best || sqIn < best.sqIn) best = { layer, kind, ring: simplify(joined.ring, JOINED_TOL, true).map(round2), sqIn: Math.round(sqIn * 100) / 100, lots: joined.lots };
+      if (!best || sqIn < best.sqIn) best = { layer, kind, ring: simplify(joined.ring, JOINED_TOL, true).map(round2), sqIn: Math.round(sqIn * 100) / 100, lots: joined.lots, ...(joined.siteLots ? { siteLots: joined.siteLots } : {}), ...(joined.left ? { left: joined.left } : {}) };
     }
     if (best) return { found: best, apart: null };
   }

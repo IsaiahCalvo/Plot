@@ -35,6 +35,8 @@ import { homeClosetActions, homeClosetHints } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
 import { indoorTwinCode } from "../document/camera-indoor-twin.ts";
 import { poleTwinCode } from "../document/camera-pole-twin.ts";
+import { wallTwinCode } from "../document/camera-wall-twin.ts";
+import { wallTwinHint, wallTwinSiteCable, withPlanBuildingWalls } from "./camera-wall-rows.ts";
 import { hornRoomCode, keepsTypicalTap, newSpeakerTap, speakerRoomCode, zoneVoltageTap } from "../document/paging-speaker-default.ts";
 import { poeStationCable } from "../document/poe-station-cable.ts";
 import { isMasterStation, masterStationCode } from "../document/master-station-cable.ts";
@@ -123,6 +125,22 @@ function withModelHints(ctx: Parameters<Command["run"]>[0], args: Args, result: 
     return [...each, ...doubleDoorHints(doc, names)];
   });
   return hints.length > 0 ? { ...result, hints } : result;
+}
+
+/** `--surface Wall` or an outside Location on a multisensor still on its pendant: the outdoor wall mount to give it (camera-wall-rows.ts). */
+function withWallHints(ctx: Parameters<Command["run"]>[0], args: Args, result: unknown, refs: () => string[]): unknown {
+  if ((flag(args, "surface") === undefined && flag(args, "location") === undefined) || flag(args, "typical") !== undefined || typeof result !== "object" || result === null) return result;
+  const found = read(ctx, args, (doc) => refs().flatMap((ref) => {
+    try {
+      const hint = wallTwinHint(doc, findDeviceRef(doc, ref).id, arg(args, 0, "the job"));
+      return hint ? [hint] : [];
+    } catch {
+      return [];
+    }
+  }));
+  if (found.length === 0) return result;
+  const had = (result as { hints?: unknown }).hints;
+  return { ...result, hints: [...(Array.isArray(had) ? had : []), ...found] };
 }
 
 /** `--closet` in another building: a hint that names the Device's own building's closet (commands-closet.ts homeClosetHints). */
@@ -448,7 +466,7 @@ export function addOneSteps(root: string, given: Args): Step[] {
       // A Verkada reader or intercom on a pair of doors with crash bars takes the strike pair (A44, A45; blind test set 4 job 02).
       // A reader door whose exit device or kept hardware lets people out takes A8, no REX (blind test set 5 job 04, Avon ES).
       const pairWords = { leaves: flag(args, "leaves"), text: ["description", "hardware", "location", "door"].map((key) => flag(args, key) ?? "").join(" ") };
-      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? noRexTwinCode(doc.typicals, named.defaultTypicalId, doorHardwareText({ hardware: flag(args, "hardware"), description: flag(args, "description"), location }), flag(args, "kept") ?? "") ?? room(named) : null;
+      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? wallTwinCode(doc.typicals, named, location, false) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? noRexTwinCode(doc.typicals, named.defaultTypicalId, doorHardwareText({ hardware: flag(args, "hardware"), description: flag(args, "description"), location }), flag(args, "kept") ?? "") ?? room(named) : null;
       if (twin) {
         const flags = new Map(args.flags);
         flags.set("typical", [`library:${twin}`]);
@@ -476,7 +494,8 @@ export function addOneSteps(root: string, given: Args): Step[] {
     // A PoE station on no Typical (a Nyquist gooseneck mic on a hand-made PH Block) runs one CAT 6 home unless he typed a cable.
     (next) => {
       const made = next.devices.find((d) => !before.has(d.id));
-      const code = made && flag(args, "cable") === undefined ? poeStationCable(next, made) : null;
+      // A multisensor on a building's outside that homes to an outdoor enclosure runs the site cable, as a pole camera does.
+      const code = made && flag(args, "cable") === undefined ? poeStationCable(next, made) ?? wallTwinSiteCable(next, made.id, false) : null;
       // A new indoor speaker on a zone takes EDC's 25 V tap (2 W, 4 W in a cafeteria) unless he typed one (OWNCS p.7).
       // Not one typed with a LENS stock number (LENSSPKR2): it keeps its Typical's 70 V tap (Amity, blind test 04).
       const tap = made && flag(args, "tap") === undefined && !keepsTypicalTap(flag(args, "model")) ? newSpeakerTap(next, made, isWork) ?? lineTap(next, made) : null;
@@ -637,7 +656,11 @@ export const DEVICE_COMMANDS: Command[] = [
     summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet). Many at once, as one undo step: give --at more than once (one Device at each spot, same flags), or --from a JSON list or CSV file whose rows hold the same flags (block, sheet, at, location, typical ...).",
     run: async (ctx, args) => {
       const known = new Set([...ADD_USAGE.matchAll(/--([A-Za-z][\w-]*)/g)].map((match) => match[1]!));
-      const { rows, ceiling } = await withPlanCeilings(openJob(ctx.root, arg(args, 0, "the job")).document, deviceAddRows(args, known));
+      const opened = openJob(ctx.root, arg(args, 0, "the job")).document;
+      const planned = await withPlanCeilings(opened, deviceAddRows(args, known));
+      // A multisensor dropped on a building the plan names takes its outdoor wall mount (camera-wall-rows.ts).
+      const { ceiling } = planned;
+      const rows = await withPlanBuildingWalls(opened, planned.rows);
       const from = flag(args, "from");
       // In a list, a refusal names its row: "Row 12 of devices.csv: There is no Block ...".
       const named = (steps: Step[], i: number): Step[] => from === undefined ? steps : steps.map((step): Step => typeof step !== "function" ? step : (doc) => {
@@ -773,7 +796,7 @@ export const DEVICE_COMMANDS: Command[] = [
         return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions, ...(flag(args, "model") !== undefined ? [stationCableStep(() => new Set(ids))] : [])];
       });
       const refs = () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args));
-      return withClosetHints(ctx, args, withStillPrints(ctx, args, withModelHints(ctx, args, result, refs), refs), refs);
+      return withWallHints(ctx, args, withClosetHints(ctx, args, withStillPrints(ctx, args, withModelHints(ctx, args, result, refs), refs), refs), refs);
     },
   },
   {

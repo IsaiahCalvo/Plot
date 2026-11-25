@@ -122,7 +122,7 @@ export const EDC_R9 = onP3Wall(R9_BASE, ["MK2", "MK1", "CAM"], [
  * injectorFor), and the note names that one: it named the 90 W while the closet
  * bought the 60WHS (blind test 2, job 03 bug 4).
  */
-const BT_NOTE = "The camera needs an 802.3bt (PoE++) port: Verkada's ACC-POE-60WHS-NA injector in the closet feeds it.";
+export const BT_NOTE = "The camera needs an 802.3bt (PoE++) port: Verkada's ACC-POE-60WHS-NA injector in the closet feeds it.";
 const cornerArm = (code: string, title: string, camera: string): TypicalSpec =>
   onP3Wall(
     swapDevices(P3_CORNER, code, title, { CAM: camera, MK1: "ACC-MNT-HPEND-1", MK2: "ACC-MNT-XLARM-1", MK3: "ACC-MNT-CORNER-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-HPEND-1" }),

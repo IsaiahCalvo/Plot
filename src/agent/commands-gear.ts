@@ -36,14 +36,28 @@ export function gearOfCloset(document: PlotDocument, ref: string): ClosetGear {
 
 const catalogLine = (eq: Equipment) => ({ id: eq.id, kind: eq.kind, maker: eq.maker, model: eq.partNumber, description: eq.description, size: `${eq.size.h}x${eq.size.w}x${eq.size.d} in (HxWxD)`, ...(eq.units !== undefined ? { units: eq.units } : {}), ...(eq.amps !== undefined ? { amps: eq.amps } : {}) });
 
+/** "1 drop", "6 drops": the count with its word, one or many (Red Bank round 7 bug 5: "1 Devices land on it"). */
+const drops = (n: number): string => `${n} ${n === 1 ? "drop" : "drops"}`;
+
+/**
+ * Who lands on a box: up to three Devices by tag ("C-1-08 lands on it", "C-1-01 and C-1-02 land on it"), else the count
+ * ("7 Devices land on it").
+ */
+export function landsWords(item: Pick<GearItem, "lands">): string {
+  const tags = item.lands.map((one) => one.tag).filter(Boolean);
+  const n = item.lands.length;
+  if (tags.length === n && n > 0 && n <= 3) return `${n > 1 ? `${tags.slice(0, -1).join(", ")} and ${tags[n - 1]}` : tags[0]} ${n === 1 ? "lands" : "land"} on it`;
+  return `${n} ${n === 1 ? "Device lands" : "Devices land"} on it`;
+}
+
 /** Why Plot put the box there, in a few words. */
 function whyChosen(item: GearItem, gear: ClosetGear): string {
-  if (item.added) return item.kind === "networkSwitch" && item.lands.length ? `You added it. Switches ${item.lands.length} drops` : "You added it";
+  if (item.added) return item.kind === "networkSwitch" && item.lands.length ? `You added it. Switches ${drops(item.lands.length)}` : "You added it";
   const lands = item.lands.length;
   switch (item.kind) {
     case "rack": return `Holds ${gear.rack?.items.reduce((s, g) => s + (g.units ?? 0), 0) ?? 0}U of gear`;
-    case "patchPanel": return `Lands ${lands} drops`;
-    case "networkSwitch": return `Switches ${lands} drops`;
+    case "patchPanel": return `Lands ${drops(lands)}`;
+    case "networkSwitch": return `Switches ${drops(lands)}`;
     case "fiberEnclosure": return "Ends the backbone fiber to the other closets";
     case "cableManager": return "Dresses the cords between panels and switches";
     // A closet with no rack (a shelf recorder's) read "Backs up the rack" (Drinq Linq, blind test 2 job 04 bug 2).
@@ -53,9 +67,9 @@ function whyChosen(item: GearItem, gear: ClosetGear): string {
     case "gateway": return "Routes the site's network to the internet";
     // An existing switch that already gives PoE++ needs none: its words say so and the injectors go (Hillside, hub job 130 gap 6).
     // Bought with the enclosure, hung at the camera: its pole detail draws it, G02 does not (enclosure-gear.ts atPole).
-    case "surge": return item.atPole ? `Bought here for ${item.lands[0]?.tag ?? "a pole camera"}. It goes in the camera's pole box, as its Typical draws it, not in this enclosure` : lands ? `${lands} Devices land on it` : "Plot's pick for the closet";
+    case "surge": return item.atPole ? `Bought here for ${item.lands[0]?.tag ?? "a pole camera"}. It goes in the camera's pole box, as its Typical draws it, not in this enclosure` : lands ? landsWords(item) : "Plot's pick for the closet";
     case "poeInjector": return `Feeds ${item.lands[0]?.tag ?? "a camera"} 802.3bt (PoE++) power${item.inTypical ? "" : ". When the closet's switch already gives PoE++, say so with gear set on the switch (--description \"... 802.3bt (PoE++) ports\") and the injectors go"}`;
-    default: return lands ? `${lands} Devices land on it` : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
+    default: return lands ? landsWords(item) : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
   }
 }
 

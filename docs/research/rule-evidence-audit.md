@@ -1420,3 +1420,21 @@ one export (`plot labor`), easy to change or drop.
 | "LP" on a plan | A lighting plan marks light poles "LP" (Red Bank p.8); a grading plan writes "LP" for a low point, but with its grade beside it | Whole words only, no number: "LP 12.35" is not a pole |
 | A multisensor on a light pole | Carteret hangs CH63-E multisensors on park light poles; Red Bank's EDC layout keeps its multisensors on 25 ft poles, and a park light is lower than the 20 ft Plot measures a pole camera at | Domes only |
 | "feeds the Enclosure" in the UPS hint (round 6 bug 1) | writing-rules.md asks for normal case in the app's own sentence; test/kal612-fixes-77, 78 and 81 pin the capital E word for word | Not changed in fixes 83: the pinned tests need the owner's word first |
+
+### Fixes 84 (blind test 5 round 7: Red Bank Marine Park cameras)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| The job's own lots join the site edge | **Added: a touching lot with no camera joins the joined lots when the plan lists it as the job's own**: a run of words naming one block and two lots or more that stands on no lot (the title block), and a label in that lot naming one of them; the other touching lots with no camera are listed as `left`, and every joined-lots hint says the outline follows lot lines and may leave out streets, sidewalks, curb parking and those lots | Red Bank bid plan RB202 sheet 8: title block "BLOCK 9, LOTS, 5, 5.01, 5.02 & 5.04"; the great lawn's lot reads "BLOCK 9 LOT 5.02 RIPARIAN GRANT" and holds no camera. Round 7 bug 1: the edge of 3 lots (about 215,044 sq ft) left out the lawn, and six pole cameras read 2.5 times "overlap enough". Now 4 lots, about 246,000 sq ft, 2.2 times, and 1 more CH63-E or 2 more CD63-Es offered (the hand outline: 274,142 sq ft, 2.0 times) |
+| A multisensor on a building's outside | **Added: a CH63-E dropped on a building the plan's words name, or given an outside wall Location, takes R14 (CH53-E: R9, R13 on a corner), Outdoor, Wall; homed to an outdoor enclosure it runs the outdoor CAT 6 (A7)** as the pole Typical R17 does | Round 7 bug 2: at Plot's own "MASONRY BUILDING" spot the CH63-E took R1 (pendant), Indoor, 7.3 ft, A1. R14 is EDC's corner mount (YMCA Camp Mason, Varisco), R9 the wall arm (First NJ Realty hub job 122) |
+| Indoor CAT 6 out of an outdoor enclosure | **Added to the siteCable hint**, whatever the boxes, with the step to the site cable | Round 7 bug 3: C-1-08's 24 ft of A1 from the camera enclosure was left out; Red Bank bid item 94 runs every pole's data in a buried 2 in. conduit from the cabinet |
+| The corner detail's power note | **Changed on the printed page only: names the enclosure's 802.3bt switch when every camera on it homes to an outdoor or pole enclosure; both words when some do** | Round 7 bug 4: O02 said the closet's ACC-POE-60WHS-NA feeds C-1-08, but the NetWay5BTQ's 802.3bt port did and the BOM bought no injector (poe-injectors.ts: an enclosure hangs none) |
+| gear list count words | **Changed: "C-1-08 lands on it", "1 drop"** | Round 7 bug 5: "1 Devices land on it". Bellmawr (set 1 job 02) `gear list` now reads "Lands 1 drop" on 7 patch panels, the only change there |
+
+### Owner's calls (fixes 84)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A CH63-E on a flat outside wall | The library draws the CH63-E outdoors only on a corner (R14); the large arm alone on a wall exists for the CH53-E (R9) | R14 until the library has a CH63-E wall arm |
+| An outdoor wall camera's height | R14's drawing reads 8 ft; the tester typed 12 ft on Red Bank; no EDC page names a wall height for a park building | The detail's own 8 ft; type Mount Height to change it |
+| Lots a plan does not list | A neighbor's lot (the boat club's 2.02) touches the park; joining every touching lot would cover it | Only listed lots join; the rest are named under `left` to check |

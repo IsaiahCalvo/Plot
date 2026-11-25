@@ -163,22 +163,71 @@ function lotsOf(runs: readonly (readonly P[])[]): { nodes: P[]; lots: Lot[] } {
   return { nodes, lots };
 }
 
+/**
+ * A lot that touches the joined outline, holds no camera and was not joined: the ground the outline may leave out (blind
+ * test 5 job 01, Red Bank Marine Park, round 7 bug 1: the great lawn's lot held no camera, so the joined edge ran round
+ * the amphitheater seats and the six pole cameras read 100%). Its size and a spot inside it, to find it on the plan.
+ */
+export type LeftLot = { readonly sqIn: number; readonly at: P };
+
 /** Joined lots: the outline, how many lots it joins, or why it made none. */
-export type JoinedLots = { readonly ring: P[]; readonly lots: number } | { readonly ring: null; readonly lots: number; readonly why: "noLot" | "apart" };
+export type JoinedLots =
+  | { readonly ring: P[]; readonly lots: number; readonly siteLots?: number; readonly left?: readonly LeftLot[] }
+  | { readonly ring: null; readonly lots: number; readonly why: "noLot" | "apart" };
+
+/** A touching lot smaller than this share of the outline is a sliver between two lines, not ground to check. */
+const SLIVER = 0.01;
+
+/** A spot inside a lot: the point of a fine grid over it nearest its middle that falls inside it. */
+function spotIn(lot: Lot): P {
+  const xs = lot.ring.map((p) => p.xIn);
+  const ys = lot.ring.map((p) => p.yIn);
+  const mid = { xIn: xs.reduce((a, b) => a + b, 0) / xs.length, yIn: ys.reduce((a, b) => a + b, 0) / ys.length };
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  let best: P | null = null;
+  for (let i = 1; i < 40; i += 1) {
+    for (let j = 1; j < 40; j += 1) {
+      const p = { xIn: x0 + ((x1 - x0) * i) / 40, yIn: y0 + ((y1 - y0) * j) / 40 };
+      if (!insideRing(p, lot.ring)) continue;
+      if (!best || Math.hypot(p.xIn - mid.xIn, p.yIn - mid.yIn) < Math.hypot(best.xIn - mid.xIn, best.yIn - mid.yIn)) best = p;
+    }
+  }
+  const at = best ?? lot.ring[0]!;
+  return { xIn: Math.round(at.xIn * 100) / 100, yIn: Math.round(at.yIn * 100) / 100 };
+}
 
 /**
  * The lots that hold the cameras, joined where they share an edge, as one closed outline: the edges only one of them
  * has, chained end to end. Null `ring` when a camera stands in no lot, or the lots make no one outline round every camera.
+ *
+ * `siteMarks` are the spots of the plan's lot labels that name one of the job's own lots (plan-tax-lots.ts): a lot that
+ * holds one and touches the joined lots joins too, with no camera on it (`siteLots` counts them). Red Bank's bid plan
+ * lists "BLOCK 9, LOTS, 5, 5.01, 5.02 & 5.04" in its title block and labels the great lawn's lot "BLOCK 9 LOT 5.02", a
+ * lot with no camera that the scope covers. Every other touching lot with no camera is listed in `left`.
  */
-export function joinLots(runs: readonly (readonly P[])[], cameras: readonly P[]): JoinedLots | null {
+export function joinLots(runs: readonly (readonly P[])[], cameras: readonly P[], siteMarks: readonly P[] = []): JoinedLots | null {
   if (cameras.length === 0) return null;
   const { nodes, lots } = lotsOf(runs);
   if (lots.length === 0) return null;
+  const smallestRound = (p: P) => lots.filter((lot) => insideRing(p, lot.ring)).sort((a, b) => a.sqIn - b.sqIn)[0];
   const picked = new Set<Lot>();
   for (const camera of cameras) {
-    const round = lots.filter((lot) => insideRing(camera, lot.ring)).sort((a, b) => a.sqIn - b.sqIn)[0];
+    const round = smallestRound(camera);
     if (!round) return { ring: null, lots: picked.size, why: "noLot" };
     picked.add(round);
+  }
+  const touches = (lot: Lot) => lot.edges.some((key) => [...picked].some((one) => one.edges.includes(key)));
+  // The job's own lots join while they touch the lots joined so far, one after another.
+  const marked = new Set(siteMarks.flatMap((p) => { const round = smallestRound(p); return round ? [round] : []; }));
+  let siteLots = 0;
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const lot of marked) {
+      if (picked.has(lot) || !touches(lot)) continue;
+      picked.add(lot);
+      siteLots += 1;
+      grew = true;
+    }
   }
   // An edge two picked lots share is inside the joined outline; one only one has is on it.
   const count = new Map<string, number>();
@@ -209,5 +258,12 @@ export function joinLots(runs: readonly (readonly P[])[], cameras: readonly P[])
   // The one outline round every camera; any other is a lot the joined lots wrap (a hole), inside the outline.
   const round = rings.filter((ring) => cameras.every((p) => insideRing(p, ring)));
   if (round.length !== 1) return { ring: null, lots: picked.size, why: "apart" };
-  return { ring: round[0]!, lots: picked.size };
+  // A touching lot every edge of which a joined lot shares is wrapped all round: inside the outline, not left out.
+  const pickedEdges = new Set([...picked].flatMap((lot) => lot.edges));
+  const outlineSqIn = Math.abs(signedSqIn(round[0]!));
+  const left = lots
+    .filter((lot) => !picked.has(lot) && touches(lot) && !lot.edges.every((key) => pickedEdges.has(key)) && lot.sqIn >= SLIVER * outlineSqIn)
+    .sort((a, b) => b.sqIn - a.sqIn)
+    .map((lot) => ({ sqIn: Math.round(lot.sqIn * 100) / 100, at: spotIn(lot) }));
+  return { ring: round[0]!, lots: picked.size, ...(siteLots ? { siteLots } : {}), ...(left.length ? { left } : {}) };
 }
