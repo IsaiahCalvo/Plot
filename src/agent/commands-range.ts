@@ -1,7 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { DeviceRangePatch } from "../document/range.ts";
 import { deviceCoverage, isWirelessLock } from "../document/range-resolve.ts";
-import { coverageGapsOn, coverageGapText } from "../document/range-checks.ts";
+import { coverageGapsOn, coverageGapText, type CoverageGap } from "../document/range-checks.ts";
 import { cleanLayerOpacity, isLayerHidden, isLayerLocked, LAYER_COVERAGE, LAYER_PLAN_MARKS, LAYER_VIEW_CONES } from "../document/layers.ts";
 import { planMarksRows } from "./plan-marks-cli.ts";
 import { DASH_PRESETS, dashKeyOf, dashOfKey } from "../document/dash-presets.ts";
@@ -26,6 +26,7 @@ export function coverageView(document: PlotDocument, ref: string) {
   const device = findDeviceRef(document, ref);
   const coverage = deviceCoverage(document, device);
   const sheet = device.placement.kind === "placed" ? allSheets(document).find((s) => s.id === (device.placement.kind === "placed" ? device.placement.sheetId : "")) : undefined;
+  const sheetGaps = sheet ? coverageGapsOn(document, sheet) : [];
   const aimed = device.range?.linkTo ? document.devices.find((d) => d.id === device.range!.linkTo)?.name ?? null : null;
   return {
     device: device.name,
@@ -34,9 +35,17 @@ export function coverageView(document: PlotDocument, ref: string) {
       ? { role: coverage.role, product: coverage.product || null, kind: coverage.kind, reachFt: coverage.reachFt, angleDeg: coverage.angleDeg, headingDeg: Math.round(coverage.headingDeg * 10) / 10, typed: coverage.typed, source: coverage.base?.source ?? null, aimedAt: aimed }
       : null,
     ...(coverage || isWirelessLock(document, device) ? {} : { hint: "This Device's Typical names no gateway, radio or wireless lock. Give it one (M4 gateway, M8 or M9 radio, C1 or C2 lock), or type --reach to draw a circle anyway." }),
-    gaps: sheet ? coverageGapsOn(document, sheet).map(coverageGapText) : [],
+    // Its own gaps, then the rest of its Sheet's: on a second hub the Sheet's gaps all named the first one (blind test
+    // set 4 job 01 round 2: GW-1-02 listed GW-1-01's five lines as its own).
+    gaps: sheetGaps.filter((gap) => namesDevice(gap, device.name)).map(coverageGapText),
+    sheetGaps: sheetGaps.filter((gap) => !namesDevice(gap, device.name)).map(coverageGapText),
     coverageLayer: sheet ? (isLayerHidden(sheet.layerStates, LAYER_COVERAGE) ? "hidden" : "shown") : null,
   };
+}
+
+/** A gap that names this Device: a lock out of reach or its nearest gateway, or either radio of a pair. */
+function namesDevice(gap: CoverageGap, name: string): boolean {
+  return gap.kind === "lockOut" || gap.kind === "lockOutdoors" ? gap.lock === name || gap.gateway === name : gap.radio === name || gap.other === name;
 }
 
 function rangePatch(args: Args): DeviceRangePatch {
@@ -151,7 +160,7 @@ export const RANGE_COMMANDS: Command[] = [
     name: "device range",
     usage: "plot device range <job> <device> [--reach 200] [--angle 10] [--heading 90] [--kind circle|beam] [--aim <other radio>] [--reset]",
     summary:
-      "A wireless lock gateway's circle, a point-to-point radio's beam or a motion sensor's wedge (Verkada BR11) (feet, degrees; heading 0 is up, 90 right), as the Device card's Coverage does. With no flags it shows the coverage and the lock and radio gaps on its Sheet. --aim turns two radios on one Sheet to face each other. --reset goes back to the product's figures.",
+      "A wireless lock gateway's circle, a point-to-point radio's beam or a motion sensor's wedge (Verkada BR11) (feet, degrees; heading 0 is up, 90 right), as the Device card's Coverage does. With no flags it shows the coverage, its own lock and radio gaps (`gaps`: the locks it is nearest to and does not reach) and the rest of its Sheet's (`sheetGaps`). --aim turns two radios on one Sheet to face each other. --reset goes back to the product's figures.",
     run: (ctx, args) => {
       const ref = arg(args, 1, "the Device, like GW-1-01");
       const patch = rangePatch(args);

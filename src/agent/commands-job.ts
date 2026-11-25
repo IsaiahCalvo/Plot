@@ -1,5 +1,6 @@
 import path from "node:path";
 import { gatewayClosetHint } from "../document/gateway-closet-hint.ts";
+import { wirelessPanelHint } from "../document/wireless-panel-hint.ts";
 import { campusControllerHint } from "../document/systems/campus-controller.ts";
 import { pagingRoomsHint } from "./paging-rooms-hint.ts";
 import { hornCoverageHint } from "./commands-paging-coverage.ts";
@@ -257,6 +258,7 @@ export const JOB_COMMANDS: Command[] = [
       const hornCoverage = hornCoverageHint(settled);
       const exteriorHorns = exteriorHornHint(settled as never);
       const gatewayCloset = gatewayClosetHint(settled as never);
+      const wirelessPanel = wirelessPanelHint(settled as never);
       const campusController = campusControllerHint(settled as never);
       const checks = {
         links: { ok: found.links > 0, count: found.links },
@@ -312,6 +314,8 @@ export const JOB_COMMANDS: Command[] = [
         ...(exteriorHorns ? { exteriorHorns: { ok: true, hint: exteriorHorns } } : {}),
         // Wireless lock gateways far from their panel, with a closet nearer them: a hint (one short bus a closet).
         ...(gatewayCloset ? { gatewayCloset: { ok: true, hint: gatewayCloset } } : {}),
+        // A new AC42 that runs only wireless lock hubs, where EDC puts an AC12: a hint (New Hanover, Hillsdale, Norwood).
+        ...(wirelessPanel ? { wirelessPanel: { ok: true, hint: wirelessPanel } } : {}),
         // Two Nyquist controllers in two buildings of one site, where one pages the campus: a hint (Brigantine, one controller).
         ...(campusController ? { campusController: { ok: true, hint: campusController } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).

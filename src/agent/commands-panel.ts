@@ -1,4 +1,5 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { wirelessOnlyPanelHint } from "../document/wireless-panel-hint.ts";
 import { landingWords, panelJob, panelModelHint, powerBudget, FAMILY_WORDS, type ExistingPanel, type PanelBuild } from "../document/panel-layout/index.ts";
 import { sheetBuildingOf } from "../document/panel-layout/doors.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
@@ -75,9 +76,11 @@ export function findPanelRef(document: PlotDocument, ref: string): PanelBuild {
 }
 
 /** A Model that names no board Plot knows: one line saying which board Plot draws instead. */
-function modelHint(build: PanelBuild): { hint?: string } {
+function modelHint(build: PanelBuild): { hint?: string; smallerModel?: string } {
   const hint = panelModelHint(build);
-  return hint ? { hint } : {};
+  // A new AC42 that runs only wireless lock hubs: EDC uses an AC12 there (wireless-panel-hint.ts).
+  const smaller = wirelessOnlyPanelHint(build);
+  return { ...(hint ? { hint } : {}), ...(smaller ? { smallerModel: smaller } : {}) };
 }
 
 export function panelList(document: PlotDocument) {

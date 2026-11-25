@@ -9,6 +9,8 @@ import { deviceCoverage, isWirelessLock } from "./range-resolve.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { typicalCode } from "./typicals.ts";
 import { inSeparateStructure } from "./outdoor-gap.ts";
+import { sitesSeparate } from "./site-split.ts";
+import { deviceSite } from "./closet-homes.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 
 /**
@@ -67,6 +69,52 @@ function nearDoors(members: readonly Spot[]): Spot {
   return members.reduce((best, m) => (sum(m) < sum(best) ? m : best), members[0]!);
 }
 
+/**
+ * How far out a lock may sit from its gateway's door before Plot looks for a more central spot: three quarters of
+ * the maker's reach. Schlage gives the PIM400-485's 200 ft as a typical figure that walls and steel cut (data sheet
+ * 104447), and EDC moves a hub off a door to the corridor between its locks "for better RF" when the far lock sits near
+ * that edge: Bradley Creek PIM-1, 187 ft from a door spot, went to Corridor C between AC-AD-1/2 and AC-AD-3 (New
+ * Hanover design PDF p.1, SOW Rev B: "new location - better RF for AD-1/2/3"). The fraction is an owner's call
+ * (docs/research/rule-evidence-audit.md).
+ */
+const CENTRAL_PAST = 0.75;
+
+const far = (members: readonly Spot[], at: { x: number; y: number }): number => Math.max(...members.map((m) => Math.hypot(m.x - at.x, m.y - at.y)));
+
+/**
+ * The spot on a straight run between two of the group's doors whose farthest lock is nearest: the corridor the doors
+ * open onto runs between them, so the hub hangs above that corridor's ceiling, central to its locks (blind test set 4
+ * job 01 round 2, gap 1: Plot hung Bradley Creek's hub at the west door, 187 ft from the east one).
+ */
+function centralOnRun(members: readonly Spot[]): { x: number; y: number } {
+  let best = { x: members[0]!.x, y: members[0]!.y };
+  let bestFar = far(members, best);
+  for (let i = 0; i < members.length; i += 1) {
+    for (let j = i + 1; j < members.length; j += 1) {
+      const a = members[i]!;
+      const b = members[j]!;
+      for (let k = 0; k <= 40; k += 1) {
+        const at = { x: a.x + ((b.x - a.x) * k) / 40, y: a.y + ((b.y - a.y) * k) / 40 };
+        const reach = far(members, at);
+        if (reach < bestFar - 1e-6) {
+          best = at;
+          bestFar = reach;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/** One group's gateway spot: the door nearest the others, or a central spot on the corridor when that door leaves a lock near the edge. */
+function spotFor(members: readonly Spot[], seed: { x: number; y: number }, reachIn: number): { x: number; y: number } {
+  const door = nearDoors(members);
+  const atDoor = far(members, door) <= reachIn ? { x: door.x, y: door.y } : { x: seed.x, y: seed.y };
+  if (members.length < 2 || far(members, atDoor) <= reachIn * CENTRAL_PAST) return atDoor;
+  const central = centralOnRun(members);
+  return far(members, central) < far(members, atDoor) ? central : atDoor;
+}
+
 /** Groups of locks, each inside one gateway's reach of a spot by its doors and no bigger than its lock count. */
 function groups(spots: Spot[], reachIn: number, most: number): { center: { x: number; y: number }; members: Spot[] }[] {
   const out: { center: { x: number; y: number }; members: Spot[] }[] = [];
@@ -81,9 +129,7 @@ function groups(spots: Spot[], reachIn: number, most: number): { center: { x: nu
         seed = c;
       }
     }
-    const door = nearDoors(best);
-    const center = best.every((m) => Math.hypot(m.x - door.x, m.y - door.y) <= reachIn) ? { x: door.x, y: door.y } : { x: seed.x, y: seed.y };
-    out.push({ center, members: best });
+    out.push({ center: spotFor(best, seed, reachIn), members: best });
     left = left.filter((s) => !best.includes(s));
   }
   return out;
@@ -148,7 +194,7 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
     }
   }
   notes.push(...closetsWithNoPanel(doc, placed));
-  return { placed, notes, panels: panelRoom(doc, placed.length) };
+  return { placed, notes, panels: panelRoom(doc, placed) };
 }
 
 /** The closet on this plan nearest these locks, when it is inside the gateway's reach of every one of them. */
@@ -197,19 +243,44 @@ function closetsWithNoPanel(doc: PlotDocument, placed: readonly PlannedGateway[]
   });
 }
 
-/** What the panels take: a Verkada controller 4 gateways and 16 locks, a Mercury reader port 8 gateways. */
-function panelRoom(doc: PlotDocument, more: number): string[] {
+/**
+ * What the panels take: a Verkada controller 4 gateways and 16 locks, a Mercury reader port 8 gateways. On a job of
+ * separate sites each site counts its own, since each has its own controller and no bus runs between them (blind
+ * test set 4 job 01 round 2: two schools, one AC each, read "5 gateways need at least 2 controllers").
+ */
+function panelRoom(doc: PlotDocument, planned: readonly PlannedGateway[]): string[] {
   let job: ReturnType<typeof panelJob>;
   try {
     job = panelJob(doc as never);
   } catch {
     return [];
   }
+  const split = sitesSeparate(doc as never);
+  const siteOf = (device: Device): string => (split ? deviceSite(doc as never, device) : "");
+  const sheetSite = (sheetId: string): string => {
+    if (!split) return "";
+    const sheet = allSheets(doc).find((one) => one.id === sheetId);
+    return sheet ? (sheet.building ?? "").trim() || (sheet.ownSite ? sheet.titleBlock.site.trim() : "") : "";
+  };
+  const sites = new Map<string, { gateways: number; locks: number; families: Set<string> }>();
+  const at = (site: string) => sites.get(site) ?? sites.set(site, { gateways: 0, locks: 0, families: new Set() }).get(site)!;
+  for (const build of job.builds) {
+    const one = at(siteOf(build.panel.device));
+    one.gateways += build.landings.filter((l) => l.pimBus !== undefined).length;
+    one.families.add(build.family);
+  }
+  for (const gateway of planned) at(sheetSite(gateway.sheetId)).gateways += 1;
+  for (const device of doc.devices) if (device.placement.kind === "placed" && isWirelessLock(doc as never, device)) at(siteOf(device)).locks += 1;
   const out: string[] = [];
-  const gateways = job.builds.reduce((s, build) => s + build.landings.filter((l) => l.pimBus !== undefined).length, 0) + more;
-  const locks = doc.devices.filter((device) => device.placement.kind === "placed" && isWirelessLock(doc as never, device)).length;
-  const families = new Set(job.builds.map((build) => build.family));
-  if (families.has("verkada")) out.push(`Verkada: each AC12 or AC42 takes ${VERKADA_GATEWAYS} gateways and ${VERKADA_WIRELESS_LOCKS} wireless locks (Verkada AD Series setup), so ${count(gateways, "gateway")} ${gateways === 1 ? "needs" : "need"} at least ${count(Math.max(Math.ceil(gateways / VERKADA_GATEWAYS), Math.ceil(locks / VERKADA_WIRELESS_LOCKS)), "controller")}.`);
-  if (families.has("mercury") || families.has("ipro")) out.push(`Mercury: each reader port takes ${MERCURY_GATEWAYS} gateways (LP1502 data sheet), so ${count(gateways, "gateway")} ${gateways === 1 ? "needs" : "need"} at least ${count(Math.ceil(gateways / MERCURY_GATEWAYS), "reader port")}.`);
+  // A site with no panel yet counts on the job's kind of panel.
+  const every = new Set(job.builds.map((build) => build.family));
+  for (const [site, one] of sites) {
+    const { gateways, locks } = one;
+    const families = one.families.size > 0 ? one.families : every;
+    if (split && gateways === 0 && locks === 0) continue;
+    const where = split && site ? ` at ${site}` : "";
+    if (families.has("verkada")) out.push(`Verkada${where}: each AC12 or AC42 takes ${VERKADA_GATEWAYS} gateways and ${VERKADA_WIRELESS_LOCKS} wireless locks (Verkada AD Series setup), so ${count(gateways, "gateway")} ${gateways === 1 ? "needs" : "need"} at least ${count(Math.max(Math.ceil(gateways / VERKADA_GATEWAYS), Math.ceil(locks / VERKADA_WIRELESS_LOCKS)), "controller")}.`);
+    if (families.has("mercury") || families.has("ipro")) out.push(`Mercury${where}: each reader port takes ${MERCURY_GATEWAYS} gateways (LP1502 data sheet), so ${count(gateways, "gateway")} ${gateways === 1 ? "needs" : "need"} at least ${count(Math.ceil(gateways / MERCURY_GATEWAYS), "reader port")}.`);
+  }
   return out;
 }

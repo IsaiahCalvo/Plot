@@ -1036,3 +1036,21 @@ one export (`plot labor`), easy to change or drop.
 | The CAT 6 run hour for an own-controller intercom | Norwood counts it; Beaufort's intercom-only jobs count none (but have no new controller at all) | Counted only beside a new controller's run |
 | "Entrance" as exterior | Norwood's three entrances are EXTERIOR; an indoor "gym entrance" would read exterior too | Exterior unless the words say inner, interior or inside |
 | The wiring distance band (gaps 3c) | Norwood calls all three openings "Normal <100FT"; Plot measures 112 to 138 ft | Left as fixes 58 kept it: the band follows the measured run |
+
+## Settled 2026-11-25 (KAL-612 fixes 63, blind test set 4 job 01: New Hanover door locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Where `gateway place` hangs a hub | **Changed: at the door nearest the group's other doors, as before, unless that door leaves a lock past three quarters of the reach; then on the straight run between two of the group's doors, at the spot whose farthest lock is nearest** | New Hanover design PDF p.1 and SOW Rev B: Bradley Creek PIM-1 moved to Corridor C/G, between AC-AD-1/2 and AC-AD-3, "better RF for AD-1/2/3"; Plot's door spot left AC-AD-3 187 ft away, the central spot 100 ft. East Rockaway (blind test 3 job 02) still hangs each group by its doors or in its closet; two of its dry-run spots move onto the run between their doors (178 and 151 ft down to 89 ft) |
+| `device range` gaps | **Changed: `gaps` lists the gaps that name the Device; `sheetGaps` the rest of its Sheet's** | Round 2 bug: GW-1-02 listed GW-1-01's five lines as its own |
+| To of a cable on a supply set at the door | **Changed: "Lock Power Supply at IC-1-01", as its Termination Location says** | Round 2 bug: it read "Lock Power Supply, ACP-1-01" |
+| Controllers needed for the gateways | **Changed: counted for each site when the sites are separate** | Round 2: two schools, one AC each, read "5 gateways need at least 2 controllers" |
+| The IDF hub's short link in labor | **Kept: it counts as a shielded run** | Murrayville calculator, Labor Calculator: "How many Shielded Runs for GWE or Sub Boards: 4" for 4 PIMs (8 h), Bradley Creek 1 for 1. The SOW's "no counted cable run" (4.2) is cable bought: the calculator buys 3 runs of 18/2 shielded and 3 of 18/2 unshielded. The tester's 4 runs was the cable count, not the labor count |
+| A new AC42 that runs only wireless lock hubs | **Added: a hint, never a fault, in `panel list`, `panel show` and `job check`** | EDC puts an AC12 on a panel of hubs alone: New Hanover (one AC12 a school, 1 and 4 hubs), Hillsdale (8 AC12s for PIM400s, AC62 and AC43s for wired doors), Norwood (AC12s for hubs, AC42s for wired doors), Woodland Park Library, Somers Point. South River HS runs AH30 hubs on existing AC42s: existing panels get no hint |
+
+### Owner's calls (fixes 63)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How far out a lock may sit before the hub moves off the door | Schlage gives 200 ft as a typical reach that walls cut (104447); EDC moved Bradley Creek's PIM when its far lock sat near that edge; no EDC page gives a number | Three quarters of the maker's reach (150 ft of 200) |
+| Plot's own pick for a blank-model Verkada panel of 2 to 4 hubs | Plot still picks an AC42 (ruling 2026-10-03, made by Claude); EDC's jobs above use an AC12 | Left as it was; the new hint names the AC12 for a typed or picked AC42 |
