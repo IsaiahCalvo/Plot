@@ -597,6 +597,13 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const word = TITLE_FIELD_WORD[action.edit.field];
     return word ? `${label}: ${word}` : label;
   }
+  // A wireless lock gateway takes a port too, and it is no door (blind test 3 job 02 round 3: "Move door to a port"
+  // for GW-1-03): the step names the Device it moves.
+  if (action.type === "setPanelPort") {
+    const device = before.devices.find((item) => item.id === action.doorId);
+    if (!device) return label;
+    return action.board === null ? `Give ${device.name} back to Plot's port` : `Move ${device.name} to a port`;
+  }
   if (action.type === "dropDevice" || action.type === "deleteSelection") {
     const had = new Set(before.devices.map((device) => device.id));
     const kept = new Set(next.devices.map((device) => device.id));

@@ -1,6 +1,7 @@
-import { deviceField, FIGURE_IDS, type Block, type Category, type Device, type FigureId } from "./device.ts";
+import { deviceField, FIGURE_IDS, lockPowerValue, type Block, type Category, type Device, type FigureId } from "./device.ts";
 import { productNamedIn } from "./systems/products.ts";
 import type { Typical } from "./typicals.ts";
+import { isGatewaySpec } from "./panel-layout/wireless.ts";
 import { deviceTypical, typicalCamera } from "./view-cone-resolve.ts";
 import { lensForProduct, modelOfStorageSku } from "./typical-gen/camera-lens.ts";
 import { CAMERAS, type CameraForm } from "./typical-gen/camera-catalog.ts";
@@ -82,7 +83,7 @@ export function parseSymbolKey(key: SymbolKey): SymbolParts {
 /** What each corner letter means, from Schneider's SE-011 legend: the Legend row spells it out. */
 const MARK_WORDS: Readonly<Record<string, string>> = {
   N: "online", F: "offline", W: "wireless", M: "mullion", LR: "long range", K: "keypad",
-  P: "panic", R: "door release", X: "request-to-exit",
+  P: "panic", R: "door release", X: "request-to-exit", PS: "own power supply",
 };
 const LOCK_MARK_WORDS: Readonly<Record<string, string>> = { M: "magnetic", LR: "latch retraction", EM: "electrified mortise", ET: "electrified trim", S: "electric strike" };
 const INTERCOM_MARK_WORDS: Readonly<Record<string, string>> = { A: "audio", V: "video", E: "area of refuge", M: "master station", S: "substation" };
@@ -104,6 +105,11 @@ export function cornerMarks(id: PlanSymbolId, words: string): CornerMarks {
     case "wirelessLock":
       // EDC's own wireless lock needs no "W"; Schneider's online or offline letter still says how it talks.
       return { t1: has(/\bonline\b/i) ? "N" : has(/\boffline\b/i) ? "F" : "", t2: "" };
+    case "pim":
+    case "gateway":
+      // A wireless lock gateway with its own 12 VDC supply beside it (Lock Power "at door"): the plan shows the supply,
+      // which needs a 120 VAC outlet there (blind test 3 job 02 round 3, bug 1: no plan drew it).
+      return { t1: "", t2: has(/\bown power supply\b/i) ? "PS" : "" };
     case "button":
       return { t1: "", t2: has(/door release|remote release/i) ? "R" : "" };
     case "lockdown":
@@ -259,7 +265,8 @@ const marksFor = cornerMarks;
 /** The symbol one Device draws on the plan and in the Legend. */
 export function deviceSymbol(document: Doc, device: Device, block: Block): SymbolKey {
   const typical = deviceTypical(document, device);
-  const said = `${block.name} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`;
+  const ownSupply = lockPowerValue(deviceField(device, "lockPower")) === "At door" && isGatewaySpec(typical?.wiring) ? " own power supply" : "";
+  const said = `${block.name} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}${ownSupply}`;
   // A booster's amplifier and antennas draw their own symbols, never the clock repeater or the Wi-Fi gateway their
   // figure would (job 169 gap 5: "Clock Repeater" for a wall panel, "Gateway" for the BDA).
   const cell = block.figure === "camera" ? null : cellularKind(document, { blockId: block.id, typical: device.typical } as Device);
