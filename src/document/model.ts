@@ -2320,7 +2320,12 @@ function deleteDeviceActionOn(input: {
     }),
   );
   const counters = result.mode === "resequence" && current ? countersAfterResequence(input.document.stencil, input.document.devices, result.devices, current, input.document.tagCounters) : input.document.tagCounters;
-  const done = withDevices(input.document, result.devices, input.now, { deviceDeleteMode: result.mode });
+  // Equipment tied to the Block goes with it, and the cables landed there wait to land again: a paging head end's own
+  // switch stayed with its amplifiers landed on it, and `job check` failed "PA-1-01 is tied to a Block that is gone"
+  // (blind test set 4, job 04, round 2 bug 1). A closet's switch stays: the closet takes it back (land-all.ts, bughunt 6).
+  const tied = equipmentOf(input.document).filter((item) => item.deviceId === input.deviceId && !item.closetId);
+  const cleared = tied.reduce<PlotDocument>((doc, item) => ({ ...doc, ...applyLinkAction(doc, { type: "deleteEquipment", equipmentId: item.id }) }), input.document);
+  const done = withDevices(cleared, result.devices, input.now, { deviceDeleteMode: result.mode });
   return counters === input.document.tagCounters ? done : { ...done, tagCounters: counters };
 }
 

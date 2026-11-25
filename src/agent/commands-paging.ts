@@ -1,8 +1,8 @@
 import type { PlotDocument } from "../document/model.ts";
 import { deviceBuilding } from "../document/closet-homes.ts";
 import { isWork } from "../document/device-status.ts";
-import { cleanPlan, groupNamesZone, pagingPlanOf, setPagingPlanAction, type PagingGroup, type PagingPlan } from "../document/paging-plan.ts";
-import { pagingZones } from "../document/systems/paging-zones.ts";
+import { cleanPlan, groupNamesZone, pagingPlanOf, setPagingPlanAction, zoneNameKey, type PagingGroup, type PagingPlan } from "../document/paging-plan.ts";
+import { ampZones, isAmplifier, pagingZones } from "../document/systems/paging-zones.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { ArgsError, bool, flag, flags, need } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -28,8 +28,16 @@ function groupZones(doc: PlotDocument, typed: readonly string[], building: strin
   if (all) {
     const want = building?.trim().toLowerCase();
     const picked = zones.filter((one) => !want || one.buildings.has(want));
-    if (picked.length === 0) throw new ArgsError(want ? `No speaker zone is in the building "${building}". plot schedule show <job> zones lists the zones.` : "The job has no speaker zones yet. Give speakers a --zone first.");
-    return picked.map(({ zone }) => (zone.number && zone.name !== zone.number ? `${zone.number} ${zone.name}` : zone.name || zone.number));
+    const drawn = picked.map(({ zone }) => (zone.number && zone.name !== zone.number ? `${zone.number} ${zone.name}` : zone.name || zone.number));
+    // A zone an amplifier lists with no speaker drawn (the school's existing wiring) is paged too: "all" kept only the
+    // zone with new horns, "4 Exterior", and left out Zones 1 to 3 (blind test set 4, job 04, round 2 bug 2).
+    const listed = doc.devices.filter((device) => isWork(device) && isAmplifier(doc as never, device) && (!want || deviceBuilding(doc, device).trim().toLowerCase() === want))
+      .flatMap((amp) => ampZones(amp)).filter((words) => !/^\d+\s*\??$/.test(words.trim()) && !picked.some(({ zone }) => groupNamesZone(words, zone)));
+    if (listed.length === 0 && drawn.length) return drawn;
+    const named = [...new Map([...drawn, ...listed].map((words) => [zoneNameKey(words), words.trim()])).values()];
+    if (named.length === 0) throw new ArgsError(want ? `No speaker zone is in the building "${building}". plot schedule show <job> zones lists the zones.` : "The job has no speaker zones yet. Give speakers a --zone first.");
+    const number = (words: string) => Number(/^(\d+)\b/.exec(words)?.[1] ?? Number.POSITIVE_INFINITY);
+    return named.sort((a, b) => number(a) - number(b));
   }
   if (building !== undefined) throw new ArgsError("--building goes with --zones all: it picks every zone in that building.");
   const missing = typed.filter((words) => !zones.some(({ zone }) => groupNamesZone(words, zone)));
@@ -45,7 +53,7 @@ function nextGroupId(plan: PagingPlan): string {
   return `pg${n}`;
 }
 
-const groupLine = (group: PagingGroup) => ({ name: group.name, zones: group.zones });
+const groupLine = (group: PagingGroup) => ({ name: group.name, zones: group.zones, ...(group.building ? { building: group.building } : {}) });
 
 /** The plan with one more group, or a group of the same name replaced; null when the plan ends up empty. */
 function withGroup(plan: PagingPlan, group: PagingGroup | null, name: string): PagingPlan | null {
@@ -76,9 +84,12 @@ export const PAGING_COMMANDS: Command[] = [
         }
         const typed = flags(args, "zones");
         if (typed.length === 0) throw new ArgsError('Give --zones, like --zones 1,2 or --zones all.');
-        const zones = groupZones(doc, typed, flag(args, "building"));
+        const building = flag(args, "building");
+        const zones = groupZones(doc, typed, building);
         const id = (plan.groups ?? []).find((one) => one.name.trim().toLowerCase() === name.trim().toLowerCase())?.id ?? nextGroupId(plan);
-        return [setPagingPlanAction(withGroup(plan, { id, name: name.trim(), zones }, name) ?? {})];
+        // A building's page-all keeps its building, so another building's zones of the same numbers stay out of it.
+        const own = building?.trim() && building !== "true" ? { building: building.trim() } : {};
+        return [setPagingPlanAction(withGroup(plan, { id, name: name.trim(), zones, ...own }, name) ?? {})];
       }, remove ? "Remove zone group" : "Zone group");
       return { ...result, groups: (read(ctx, args, (doc) => planOf(doc).groups) ?? []).map(groupLine) };
     },

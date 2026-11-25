@@ -35,7 +35,8 @@ import { PAGING_PRODUCTS } from "../systems/paging-products.ts";
 import { LENS3_BLOCK_PARTS } from "../systems/lens-products.ts";
 import { stationPorts, stationScheduleDevices } from "./paging.ts";
 import { inExistingRack, PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
-import { amplifierClosets, inOwnersRack, nyquistOnOwnersNetwork, ownerGearSkips } from "../systems/paging-owner-gear.ts";
+import { integratorOnlyIds } from "../systems/lens-sign-typicals.ts";
+import { amplifierClosets, campusPreampClosets, inOwnersRack, nyquistOnOwnersNetwork, ownerGearSkips } from "../systems/paging-owner-gear.ts";
 import { newNyquistAmps, nyquistAddOn } from "../systems/paging-addon.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
@@ -703,6 +704,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const boxSurged = new Set(boxSurge.flatMap((item) => item.lands.map((land) => land.deviceId)));
   const leadControllers: { code: string; users: Device[] }[] = [];
   const exitReaders = exitReaderIdsOf(host);
+  const integratorOnly = integratorOnlyIds(host as never);
   for (const { typical, devices: allUsers } of uses.values()) {
     const poleBoxes = poleBoxKeys(typical);
     // The part the Devices row prints (deviceGroup's lead), even one a typed Model never names (a BR33 panic button).
@@ -739,7 +741,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       // (blind test set 2, job 05; paging-owner-gear.ts).
       const racked = (part.partNumber.trim().toUpperCase() === PAGING_CABINET && inExistingRack(typical) ? [] : mounted).filter((device) => !ownerGearSkips(host as never, typical, part, device));
       // An exit reader buys its reader, never a second lock, contact, REX or box for its door (blind test round 2 bug 1).
-      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? racked.filter((device) => !boxSurged.has(device.id)) : racked).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead) && (!exitReaders.has(device.id) || exitReaderBuys(typical, typed)));
+      // The EverAlert integrator drawn beside LENS buys no display: each sign mark buys its one (lens-sign-typicals.ts).
+      const signed = SIGN_DISPLAY.test(part.partNumber.trim()) ? racked.filter((device) => !integratorOnly.has(device.id)) : racked;
+      const users = (boxSurgeParts.has(part.partNumber.trim().toUpperCase()) && !part.byOthers ? signed.filter((device) => !boxSurged.has(device.id)) : signed).filter((device) => boughtFor(host, typed, device) && !ownersAccessory(device, typed, lead) && (!exitReaders.has(device.id) || exitReaderBuys(typical, typed)));
       // An existing part stays on site: nothing to buy (River Edge 4).
       if (users.length === 0 || part.existing || EXISTING_ROW.test(part.description) || partQty(part) === 0) continue;
       // A part that comes in another's box ("Wall Mount Bracket (included with PWM485W)", "Pendant Cap (included with
@@ -1388,6 +1392,9 @@ function tagsRepeatAcrossSites(host: SetScheduleHost): boolean {
   return false;
 }
 
+/** American Time's EverAlert display, the sign itself (X8 and X15). */
+const SIGN_DISPLAY = /^LENSEADV\d*$/i;
+
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string>; systems: Set<BomSystem> }>();
   const byId = new Map(host.devices.map((device) => [device.id, device]));
@@ -1546,6 +1553,12 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
       if (!phoneHere && !/\bNQ-T1100\b/i.test(typedWords)) add("Admin Phone", { maker: phone.maker, model: phone.model, description: phone.description }, `${room.closet.name}, pages and answers calls by ${tags}`, room.amps[0]!.id, "Paging");
       // Its own UPS is a box on its wall layout now (wall-fields/gear.ts AMP_CLOSET_UPS), bought with the wall's boxes below.
       if (ups && !wallUps.has(room.closet.id)) add("UPS", ups, `${room.closet.name}, for ${tags}`, room.amps[0]!.id, "Paging");
+    }
+    // A building paged from another building's head end keeps one pre-amp with its amplifiers (paging-owner-gear.ts
+    // campusPreampClosets; EDC's Brigantine middle school, blind test set 4 job 04). One typed for that closet stands.
+    const preamp = PAGING_PRODUCTS.find((p) => p.id === "nq-p0100")!;
+    for (const room of campusPreampClosets(host as never)) {
+      add("Pre-Amp", { maker: preamp.maker, model: preamp.model, description: preamp.description }, `${room.closet.name}, with ${room.amps.map((d) => d.name).join(", ")}`, room.amps[0]!.id, "Paging");
     }
   }
   // Each closet's wall layout and rack are what EDC hangs and buys: the switches, patch panels, cable managers,

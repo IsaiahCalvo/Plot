@@ -1,5 +1,6 @@
 import type { BomItem } from "../bom-items.ts";
 import type { CableType } from "../cable-types.ts";
+import { campusPreampClosets } from "./paging-owner-gear.ts";
 
 /**
  * The NQ-P0100 matrix mixer pre-amp `paging music` buys under Other Items is a Nyquist network device: it brings the
@@ -23,5 +24,7 @@ export function preampRuns(host: Host): PreampRun[] {
     if (item.option || !PREAMP_PART.test(item.partNumber.trim())) continue;
     for (let n = 0; n < Math.max(0, item.qty); n += 1) out.push({ tag: `PRE-${String(out.length + 1).padStart(2, "0")}`, code: a1.code, closet: item.note.trim() });
   }
+  // The pre-amp a building paged from another building's head end keeps with its amplifiers takes its CAT 6 too.
+  for (const room of campusPreampClosets(host as never)) out.push({ tag: `PRE-${String(out.length + 1).padStart(2, "0")}`, code: a1.code, closet: room.closet.name });
   return out;
 }

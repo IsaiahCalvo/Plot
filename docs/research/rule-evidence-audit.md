@@ -1015,3 +1015,22 @@ one export (`plot labor`), easy to change or drop.
 | One integrator per building or per site | Brigantine has an existing LENS head in each building, so two systems; a campus on one LENS head would share one integrator | One per building, as LENS systems are counted (lens-roles.ts) |
 | The network repeater's part number | Sapling's spec sheet gives no plain ordering code | The key names "SMA 1000 Network Repeater" with no part number |
 | Where X8's network and alert runs are measured | They still measure to the first sign's spot, not to the integrator beside the LENS cabinet | Left as it was |
+
+## Settled 2026-11-25 (KAL-612 fixes 65, blind test set 4 job 04 round 2: Brigantine paging)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A building paged from another building's head end | **Added: one NQ-P0100 pre-amp with its amplifiers, in its first amplifier closet (Head End group), with a CAT 6 run; the campus controller hint says so** | EDC's Brigantine design: "2 amps and 1 pre-amp" in the middle school, the controller and I/O box in the elementary school (nyquist_Brigantine_MS+ES.pdf p.1). Following the hint took the middle school's pre-amp away with its head end (round 2 row 4) |
+| Equipment tied to a deleted Device | **Changed: it goes with the Device, and the cables landed on it wait to land again** | Brigantine round 2 bug 1: the head end's own switch stayed with two amplifiers landed on it, and job check failed "PA-1-01 is tied to a Block that is gone" |
+| The EverAlert integrator drawn beside LENS | **Changed: an ATS on X8 within 15 ft of its system's LENS head end, with other signs in the system, buys no display and no sign labor** | X8's own note 1 (American Time: the 18/2 to Input 1 at 15 ft or less, so the integrator hangs beside the LENS cabinet); American Time PS03188 sells the integrator and each display apart. Brigantine round 2 bug 3: 15 displays for 13 signs |
+| Rooms an existing speaker covers | **Changed: an existing speaker covers its room in the rooms hint, and a building whose amplifiers keep zones on the existing wiring has its rooms covered unless new indoor speakers are drawn there** | Brigantine round 2: the school keeps its indoor speakers on Zones 1 to 3, drawn nowhere, and the hint asked for speakers in every stair, toilet and office; EDC's answer adds none |
+| A building's page-all | **Changed: `--zones all` takes the zones an amplifier lists with no speaker drawn; `--building` keeps the group to that building's zones and speakers** | Brigantine round 2 bug 2: the group kept only "4 Exterior" and counted both buildings' horns (16) |
+| A library Typical a `device add` batch copied in and no Device kept | **Changed: it goes again, and its Block points at the library entry, as a new job's Blocks start** | Brigantine round 2 bug 4: a network repeater copied in Z6, its Block's default, then took Z10; Z6 stayed unprinted, so the set printed Z1, Z2, Z3 and Z5. On the set 1 Amity replay an unused Z1 (master clocks set to no Typical) goes too; nothing printed changes |
+
+### Owner's calls (fixes 65)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A pre-amp in every amplifier building that has no controller | Brigantine buys one in the middle school (p.1). Hawthorne (set 3 job 04) adds amplifiers to the owner's own Nyquist system in two buildings and buys one NQ-P0100, for the Bluetooth music, not one per building (proposal p.3) | Only on a job that buys a new head end (V17) in another building; an add-on to the owner's system buys none, so Hawthorne does not change |
+| How near is "beside the LENS cabinet" | X8's note 1 gives 15 ft for the 18/2; a corridor sign right outside the LENS room could fall inside 15 ft | 15 ft on the plan's scale, and only when the system has other signs |
+| The rooms hint's words name EDC ("EDC puts one in each stair ...") | The suite rule says app words never name a customer; test/kal612-fixes-41-paging.test.ts pins the words | Left as it was: changing it changes that test's expectation |

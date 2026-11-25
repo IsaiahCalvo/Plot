@@ -1,6 +1,7 @@
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import { isWork } from "../device-status.ts";
 import { homeClosetOf } from "../links/closets.ts";
+import { deviceBuilding } from "../closet-homes.ts";
 import { closetNetworkBy, closetSettingOf } from "../closet-network.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import type { Typical, TypicalPart } from "../typicals.ts";
@@ -108,4 +109,35 @@ export function amplifierClosets(host: Host): { closet: { id: string; name: stri
     out.set(closet.id, entry);
   }
   return [...out.values()];
+}
+
+/**
+ * A building of the job that takes Nyquist amplifiers and no head end, while another building's new head end (V17)
+ * pages it over the network: one NQ-P0100 pre-amp goes with its amplifiers, in its first amplifier closet, so a local
+ * mic or input still feeds them. EDC's Brigantine design buys the middle school "2 amps and 1 pre-amp" and puts the one
+ * controller and I/O box in the elementary school (blind test set 4, job 04, nyquist_Brigantine_MS+ES.pdf p.1). A
+ * building whose own head end stays (the head end's pre-amp is in it), or an add-on to the owner's Nyquist system with
+ * no new head end, buys none here.
+ */
+export function campusPreampClosets(host: Host & { readonly sections?: unknown }): { closet: { id: string; name: string }; amps: Device[]; building: string }[] {
+  if (!host.sections) return [];
+  const buildingOf = (device: Device) => deviceBuilding(host as never, device).trim().toLowerCase();
+  const heads = host.devices.filter((device) => isWork(device) && isCode(typicalOfDevice(host as never, device), "V17"));
+  if (heads.length === 0) return [];
+  const headBuildings = new Set(heads.map(buildingOf));
+  const out = new Map<string, { closet: { id: string; name: string }; amps: Device[]; building: string }>();
+  for (const room of amplifierClosets(host)) {
+    const building = room.amps.map(buildingOf).find(Boolean) ?? "";
+    if (!building || headBuildings.has(building) || out.has(building)) continue;
+    // One he typed for the building stands: an NQ-P0100 Device homed to its closet, or an Other Items line naming it.
+    if (typedPreamp(host, room.closet)) { out.set(building, { ...room, building: "" }); continue; }
+    out.set(building, { ...room, building: deviceBuilding(host as never, room.amps[0]!).trim() });
+  }
+  return [...out.values()].filter((room) => room.building);
+}
+
+function typedPreamp(host: Host, closet: { id: string; name: string }): boolean {
+  const items = (host as { readonly bomItems?: readonly { readonly partNumber?: string; readonly note?: string; readonly option?: boolean }[] }).bomItems ?? [];
+  if (items.some((item) => !item.option && /^NQ-P0100$/i.test((item.partNumber ?? "").trim()) && (item.note ?? "").trim().toLowerCase() === closet.name.trim().toLowerCase())) return true;
+  return host.devices.some((device) => isWork(device) && /^NQ-P0100\b/i.test(deviceField(device, "model").trim()) && closetOf(host, device)?.id === closet.id);
 }

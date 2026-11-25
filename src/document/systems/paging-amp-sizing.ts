@@ -242,3 +242,15 @@ export const AMP_AREA_RULE = "EDC's area layout: Bogen's rule, and each closet's
 /** The rule the suggestion follows, for the reply. */
 export const AMP_SIZING_RULE =
   "Bogen NQ-A G2 manual: an amplifier that feeds one or two zones runs each on a bridged channel (2 x 120, 240 or 600 W, at 70 V or 25 V). With three or four zones, a 70 V zone takes a bridged channel and a 25 V zone one single channel (60, 120 or 300 W). A channel carries 80% of its watts at most.";
+
+/**
+ * The amplifiers that feed a zone on the school's existing wiring (closet amps' 0 W zones): their indoor speakers stay and
+ * are not drawn, so the rooms those zones serve are covered already (blind test set 4, job 04, round 2: the paging
+ * rooms hint asked for speakers in every stair, toilet and office of two schools whose indoor speakers stay).
+ */
+export function ampsOnExistingWiring(host: SystemHost): Device[] {
+  const amps = host.devices.filter((device) => isWork(device) && isAmplifier(host, device));
+  const { ampOf } = existingWiringZones(host, amps);
+  const ids = new Set(ampOf.values());
+  return amps.filter((amp) => ids.has(amp.id));
+}
