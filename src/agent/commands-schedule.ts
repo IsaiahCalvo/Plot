@@ -359,6 +359,18 @@ export const SCHEDULE_COMMANDS: Command[] = [
     },
   },
   {
+    name: "schedule desk-stations",
+    usage: "plot schedule desk-stations <job> [auto|on|off]",
+    summary: "Whether the Bill of Materials buys an intercom desk station (an iPad, its stand and one desk station license) for each site that has new Verkada intercoms and no desk station (DS) Block placed. auto (Plot's way) buys one on a school job; on buys one on any job; off buys none. Buildings on one campus share one; separate sites each take one. Place a DS Block to choose the spot or the model yourself. With no pick it says the job's. One undo step.",
+    run: (ctx, args) => {
+      const named = args.positional[1];
+      if (named === undefined) return read(ctx, args, (doc) => ({ deskStations: doc.deskStations ?? "auto" }));
+      const mode = named.toLowerCase();
+      if (mode !== "auto" && mode !== "on" && mode !== "off") throw new ArgsError(`Desk stations are auto, on or off, not "${named}".`);
+      return write(ctx, args, () => [{ type: "setDeskStations", mode }]);
+    },
+  },
+  {
     name: "schedule licenses",
     usage: "plot schedule licenses <job> [1|3|5|10|none|on] [--intercom 1|3|5|10|same] [--door 1|3|5|10|same] [--count LIC-CAM-3Y-CAP=38] [--part LIC-BX-MA-3Y-CAP=LIC-BX-MB-3Y-CAP] [--plot LIC-CAM-3Y-CAP]",
     summary: "The licenses the Bill of Materials buys for the whole job. A number is the Verkada term in years: 5 (EDC's default) buys LIC-CAM-5Y-CAP, 3 buys LIC-CAM-3Y-CAP. --intercom puts the intercom and desk station licenses (LIC-TD, LIC-TX) on their own term, as --intercom 5 for 5-year intercoms on a 3-year job; --door does the same for the door licenses (LIC-AC); same puts that system back on the job's term. none leaves every license line (Verkada's and i-PRO's) off the list, for a job whose estimate carries none; on, or a term, lists them again. --part swaps one line for another part (its words follow), as --part LIC-BX-MA-5Y-CAP=LIC-BX-MB-5Y-CAP for the Basic alarm tier. With no pick it says the job's terms. One undo step.",

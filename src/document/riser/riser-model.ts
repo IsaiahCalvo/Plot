@@ -454,12 +454,16 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if (bucket.link || bucket.doorLink) {
       return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: bucket.devices.map((device) => device.id), label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
     }
+    // An intercom that is its own door controller runs only its CAT 6 home, to the closet's switch: the riser draws it off
+    // the network side, not off the ACP (blind test set 4 job 01, gap 8: C01 drew the TD53's A1 as a branch of ACP-1-01;
+    // EDC's design p.1: "IDF / PA Headend Rack -> Cable to Network Switch").
+    const onSwitch = bucket.system === "access" && cables.length > 0 && bucket.devices.every((device) => intercomDoorIds.has(device.id)) && cables.every((item) => patched(findCableType(host.cableTypes, item.cableTypeId)?.code ?? ""));
     return {
       key,
       building: bucket.building,
       floor: bucket.floor,
       system: bucket.system,
-      side: bucket.system === "access" ? "right" : "left",
+      side: bucket.system === "access" && !onSwitch ? "right" : "left",
       closetId: bucket.closetId,
       deviceIds: bucket.devices.map((device) => device.id),
       label: `${head} ${tags}`,

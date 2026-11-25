@@ -49,6 +49,7 @@ import { lockModelWords } from "../lock-models.ts";
 import { jobTypeWords } from "../typical-job-words.ts";
 import { doorHasNoLock, readerSwapOnly } from "../door-takeover.ts";
 import { keepsReader, keepsRow } from "../door-kept.ts";
+import { defaultDeskStations } from "../desk-station-default.ts";
 import { isVerkadaDesk } from "../desk-station.ts";
 import { LENS_2_HEAD, LENS_3_HEAD, LENS_EXP, LENS_IP_HEAD } from "../gear-model/lens-head.ts";
 import { lensPlan } from "../systems/lens-power.ts";
@@ -424,6 +425,17 @@ function lensCabinet(block: string): Equipment {
   return /^EXP\b/i.test(block) ? LENS_EXP : /LENS-?3/i.test(block) ? LENS_3_HEAD : /LENS-?2/i.test(block) ? LENS_2_HEAD : LENS_IP_HEAD;
 }
 
+/**
+ * The room a wireless lock hub hangs in, for whether two hubs can share one supply: its Location, else its spot on the
+ * plan, else one shared "nowhere" for hubs with neither (a schedule-only job, as Norwood's).
+ */
+function hubRoom(device: Device): string {
+  const location = deviceField(device, "location").trim().toLowerCase();
+  if (location) return `at ${location}`;
+  const spot = device.placement;
+  return spot.kind === "placed" ? `${spot.sheetId} ${Math.round(spot.xIn)},${Math.round(spot.yIn)}` : "";
+}
+
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
@@ -516,9 +528,12 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const sold = bucket.model && !bucket.lock ? edcSoldAs(bucket.model) ?? stockAsDrawn(bucket.model, first) : null;
       const [maker, part] = bucket.lock ? typedLockParts(bucket.model, first?.maker ?? "") : splitMaker(sold?.maker ?? typedMaker ?? (wordsModel ? "" : first?.maker ?? ""), sold?.model ?? (bucket.model || (first?.partNumber ?? "")), makers);
       if (sold) what = `${what}, EDC ${sold.edcPart}`;
+      // A kept reader is listed, not bought: its row buys none (blind test set 4 job 01, gap 4: 15 kept AD-400 wireless
+      // locks printed "Qty 15" beside "(existing reader, kept)", and a buyer read that as a purchase).
+      const qty = bucket.kept ? "0" : String(packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).qty);
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", String(packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).qty), floorsText(bucket.devices, host)],
+        cells: [typical ? typicalCode(typical) : bucket.block, systemsText(bucket.devices.map((device) => deviceSystem(host, device))), `${what}${bucket.kept ? "" : packed(maker, part, bucket.devices.length * Math.max(1, first?.qty ?? 1)).words}`, typical ? tbd(maker, !!bucket.owner && !maker) : bucket.model ? maker : "", typical ? tbd(part, !!bucket.owner && !part) : bucket.model ? part : "", qty, floorsText(bucket.devices, host)],
       };
     });
   return { heading: "Blocks", rows: bySystem(rows, 1) };
@@ -769,6 +784,16 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     const block = blockOf(host, desks[0]!)?.name ?? "DS";
     parts.set("\u0000desk-stand", { maker: DESK_STAND.maker, part: DESK_STAND.part, description: DESK_STAND.description, qty: desks.length, codes: new Set([block]), ids: new Set(desks.map((device) => device.id)), systems: new Set(desks.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
+  // A site with Verkada intercoms and no desk station drawn takes one: the iPad and its stand (desk-station-default.ts).
+  const deskSites = defaultDeskStations(host, devices);
+  if (deskSites.length) {
+    const users = deskSites.flatMap((site) => site.intercoms);
+    const entry = (part: { maker: string; part: string; description: string }) => ({ maker: part.maker, part: part.part, description: part.description, qty: deskSites.length, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+    parts.set("\u0000desk-default-ipad", entry({ ...DESK_IPAD, description: `${DESK_IPAD.description.replace(/\)$/, "")}, one a site with intercoms)` }));
+    const stand = parts.get("\u0000desk-stand");
+    if (stand) { stand.qty += deskSites.length; users.forEach((device) => stand.ids.add(device.id)); }
+    else parts.set("\u0000desk-stand", entry(DESK_STAND));
+  }
   // A camera on reused coax reaches its closet's coax switch through an NVT EC-Link at the camera: one each, the Plus
   // (PoE+) for a PoE++ camera or one on an EC10 head end, unless its Typical keys one (Collier NYC and Hardyston, hub jobs 135, 129 and 125: all
   // were bom adds). The coax switch itself is the closet's typed switch box.
@@ -933,16 +958,23 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       groups.set(key, [...(groups.get(key) ?? []), device]);
     }
     const drawOf = (device: Device): number => ((typicalOf(host, device) ? typicalWiring(typicalOf(host, device)!) : null)?.parts ?? []).reduce((sum, part) => sum + (part.drawMa ?? 0), 0) || 330;
+    // The hub the panel powers is the first on its bus (the wall layout's order); the rest each take a supply where they
+    // hang. Hubs in one room share one supply, one per 1.75 A (Norwood); hubs in different rooms each take their own, as
+    // power never runs hub to hub (New Hanover, blind test set 4 job 01, design p.2 "WIRING RULES": "Do NOT daisy-chain
+    // power across PIMs ... each additional PIM needs its own external 12VDC PSU"; EDC buys three for four hubs).
+    const busOrder = new Map(panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.landings).flatMap((landing) => (landing.pimBus === undefined ? [] : landing.door.members.map((member) => [member.id, landing.pimBus!] as const))));
     let qty = 0;
     const users: Device[] = [];
     for (const group of groups.values()) {
       if (group.length < 2) continue;
-      const amps = group.slice(1).reduce((sum, device) => sum + drawOf(device), 0) / 1000;
-      qty += Math.ceil(amps / 1.75);
+      const rest = [...group].sort((a, b) => (busOrder.get(a.id) ?? 99) - (busOrder.get(b.id) ?? 99)).slice(1);
+      const rooms = new Map<string, Device[]>();
+      for (const device of rest) rooms.set(hubRoom(device), [...(rooms.get(hubRoom(device)) ?? []), device]);
+      for (const room of rooms.values()) qty += Math.ceil(room.reduce((sum, device) => sum + drawOf(device), 0) / 1000 / 1.75);
       users.push(...group);
     }
     if (qty > 0) {
-      const entry = { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, for the Wireless Lock Hubs past the first on each panel's RS-485 bus", qty, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
+      const entry = { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, beside each Wireless Lock Hub past the first on a panel's RS-485 bus (hubs in one room share one)", qty, codes: new Set(users.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(users.map((device) => device.id)), systems: new Set<BomSystem>(users.map((device) => deviceSystem(host, device))), byOthers: false, pole: false };
       parts.set("altronix\u0000al175ulx-hubs", entry);
     }
   }

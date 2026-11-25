@@ -173,6 +173,8 @@ const ALL = [
   "setLabor",
   // A room traced by its corners on a scanned plan, for the paging rooms hint (KAL-612): plot paging room.
   "outlineZone",
+  // The intercom desk stations Plot buys for a site with none drawn (blind test set 4 job 01): plot schedule desk-stations.
+  "setDeskStations",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

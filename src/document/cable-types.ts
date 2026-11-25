@@ -183,6 +183,9 @@ const ON_DEMAND_CABLES: readonly Seed[] = [
   // runs every pole camera home to one switch on "3000' Gamechanger Direct Burial Cat6". Paige's data sheet: 22 AWG
   // solid, gel-filled, direct burial; 2.5 Gbps and 100 W PoE to 656 ft (200 m), 10 Mbps to 850 ft (max-run.ts).
   ["A8", "22AWG – 4P", "Ethernet, Data (CAT 6), Outdoor, Extended Reach", "Paige", "258320804", "Outdoor, Direct Burial"],
+  // A Verkada PIM hub's RS-485 data pair, apart from its 12 VDC pair (E2): EDC's New Hanover design (blind test set 4
+  // job 01, p.1 and p.2 "CABLE STANDARD (PIM <-> AC12)": "DATA: 18/2 shielded RS-485 - linear bus"). No part named.
+  ["L7", "18AWG – 1P, Shielded", "Wireless Lock Hub Data (RS-485)", "", ""],
 ];
 
 /** The codes a job takes only when it uses them (A8), as Cable Types. */

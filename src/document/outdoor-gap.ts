@@ -18,7 +18,7 @@ const SEPARATE = /\b(modular|modulars|portables?|trailers?|detached|outbuildings
 
 /** The Device's Location (or Description) names a building apart from the main one. */
 export function inSeparateStructure(device: Device): boolean {
-  return SEPARATE.test(deviceField(device, "location")) || SEPARATE.test(deviceField(device, "description"));
+  return SEPARATE.test(deviceField(device, "location")) || SEPARATE.test(device.description ?? "");
 }
 
 /** The radio path from this gateway to this lock crosses outdoors: the lock is out there, the gateway is not. */
