@@ -173,8 +173,11 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const floor = floorWords ? parseFloor(floorWords) : null;
     if (floorWords && floor === null) notes.push(`${label} says floor "${floorWords}", which Plot can't read, so its Sheet is floor 1. Change it with Sheet floor.`);
     const before = new Set(allSheets(work).map((sheet) => sheet.id));
-    // No title: the floor's plan title, "Second Floor Plan", as a new floor plan Sheet takes.
-    step({ type: "createSheet", section: "B", name: title || floorPlanTitle(floor ?? 1), buildingFloor: floor ?? 1 });
+    // No title: the floor's plan title, "Second Floor Plan", or the walk's own floor words when Plot can't parse them (#530).
+    const fallbackTitle = floor !== null
+      ? floorPlanTitle(floor)
+      : (floorWords ? (/\bplan$/i.test(floorWords) ? floorWords : `${floorWords} Plan`) : floorPlanTitle(1));
+    step({ type: "createSheet", section: "B", name: title || fallbackTitle, buildingFloor: floor ?? 1 });
     const made = allSheets(work).find((sheet) => !before.has(sheet.id))!;
     if (clean(page.building)) step({ type: "setSheetBuilding", sheetId: made.id, building: clean(page.building) });
     step({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, label), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height });

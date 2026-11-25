@@ -1,6 +1,6 @@
 import { unzipSync, strFromU8 } from "fflate";
 import { deviceSuiteId, findBlock, type Block, type Device } from "./device.ts";
-import { paperFromFraction } from "./kvjob.ts";
+import { pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
 import { locationOf } from "./set-schedules/table.ts";
@@ -44,8 +44,9 @@ export type FieldSuggestion = { readonly n: number; readonly words: string; read
 
 type Unnumbered = FieldSuggestion extends infer T ? (T extends unknown ? Omit<T, "n"> : never) : never;
 
-/** A spot the field moved a Device less than this far on the printed sheet (Arch D inches) is the same spot. */
-const SAME_SPOT_IN = 0.05;
+/** Matches Survey's MOVE_PT (1 PDF pt on the exported page): anything at or under this is the same spot (#529). */
+const SAME_SPOT_PT = 1;
+const SAME_SPOT_FALLBACK_IN = SAME_SPOT_PT / 72;
 const FIELD_RED = "#d32f2f";
 
 /** Read a `.kvjob` file's package. */
@@ -209,7 +210,15 @@ function moveOf(device: Device, sheet: Sheet | undefined, page: InPage | undefin
   const a = planToPaper(vp, { xIn: at.xIn, yIn: at.yIn });
   const b = planToPaper(vp, to);
   const paperIn = Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn);
-  if (paperIn < SAME_SPOT_IN) return;
+  const widthPt = Number(page.widthPt) || 0;
+  const heightPt = Number(page.heightPt) || 0;
+  if (widthPt > 0 && heightPt > 0) {
+    const from = pageFraction(a, widthPt, heightPt);
+    const movedPt = Math.hypot((item.position.x - from.x) * widthPt, (item.position.y - from.y) * heightPt);
+    if (movedPt <= SAME_SPOT_PT) return;
+  } else if (paperIn <= SAME_SPOT_FALLBACK_IN) {
+    return;
+  }
   push({ kind: "move", deviceId: device.id, sheetId: sheet.id, dxIn: to.xIn - at.xIn, dyIn: to.yIn - at.yIn, tag: device.name, sheet: drawingNumber(sheet.id), words: `Move ${device.name} ${paperIn.toFixed(2)} in on the printed ${drawingNumber(sheet.id)}, where the field put it` });
 }
 

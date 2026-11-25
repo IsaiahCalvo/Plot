@@ -2,6 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId, findBlock, findCategory, type Device } from "./device.ts";
 import { floorAt } from "./floor-areas.ts";
+import { floorLabel } from "./floor-label.ts";
 import type { PlotDocument } from "./model.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
 import { bookmarkTitles } from "./set-check.ts";
@@ -89,7 +90,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   const pages: KvjobPage[] = printed.map((page, index) => {
     const sheet = sheetOfPage.get(index);
     const pageId = sheet ? drawingNumber(sheet.id) : `P${index + 1}`;
-    const floor = sheet?.kind === "plan" || sheet?.viewport.underlay ? String(sheet.buildingFloor) : undefined;
+    const floor = sheet?.kind === "plan" || sheet?.viewport.underlay ? floorLabel(sheet.buildingFloor) : undefined;
     return {
       // One page a file: its index is in its own file (KAL-558), 0.
       pageId, file: `pages/${pageId}.pdf`, pageIndex: 0, widthPt: page.widthPt, heightPt: page.heightPt,
@@ -141,7 +142,7 @@ function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: st
     ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),
     ...(building ? { building } : {}),
     ...(wing ? { wing } : {}),
-    floor: String(where.buildingFloor),
+    floor: floorLabel(where.buildingFloor),
     ...(location ? { location } : {}),
     mediaIds: [],
     source: { app: "plot", nativeId: device.id, version: 1 },

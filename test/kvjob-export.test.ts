@@ -49,4 +49,27 @@ describe("plot job export-kvjob", () => {
     expect(corner.y).toBe(0);
     expect(corner.x).toBeGreaterThan(0);
   });
+
+  it("writes canonical floor labels (R, M1, LL, G, P1) instead of raw numeric codes (Survey #1598)", async () => {
+    const { applyAction } = await import("../src/document/index.ts");
+    const { newProjectDocument } = await import("../src/document/new-project.ts");
+    const { GROUND_FLOOR, LOWER_LEVEL, ROOF_FLOOR } = await import("../src/document/floor-label.ts");
+    const { kvjobPackage } = await import("../src/document/kvjob.ts");
+    const cases: Array<[number, string]> = [
+      [ROOF_FLOOR, "R"],
+      [1.5, "M1"],
+      [LOWER_LEVEL, "LL"],
+      [GROUND_FLOOR, "G"],
+      [-1, "P1"],
+      [2, "2"],
+    ];
+    for (const [buildingFloor, expected] of cases) {
+      let document = newProjectDocument({ name: "Floors" });
+      document = applyAction({ document, action: { type: "setSheetBuildingFloor", sheetId: "B1", buildingFloor } });
+      document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 5, yIn: 5 } });
+      const pkg = kvjobPackage(document, [{ title: "B01 Plan", widthPt: 1224, heightPt: 792 }], "2026-11-25T12:00:00Z");
+      expect(pkg.pages[0]!.floor).toBe(expected);
+      expect(pkg.items[0]!.floor).toBe(expected);
+    }
+  });
 });
