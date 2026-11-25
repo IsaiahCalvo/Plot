@@ -170,15 +170,27 @@ export async function checkNotesSpot(ctx, page, width, sheetId, { full = false }
   ctx.report(`notes-reload-${sheetId}-${width}`, sameBox(kept?.style, placed?.style), { kept: kept?.style });
 }
 
-/** On the phone a tapped Device opens its card: a pasted two-line Description keeps its lines there too. */
+/**
+ * On the phone a tapped Device opens its card: a pasted two-line Description keeps its lines there too.
+ * Devices are picked in Viewport mode only (frame-pick.ts, Isaiah 2026-10-02): in Sheet mode a tap picks the
+ * Viewport's frame. So a double-tap enters Viewport mode first, as the frame's hint says, then a tap picks it.
+ */
 export async function checkPhoneCard(ctx, page) {
   const mark = page.locator("button.device-mark[data-device-id]").nth(1);
   await mark.waitFor({ state: "visible", timeout: 10_000 });
-  const box = await mark.boundingBox();
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  const tap = async () => {
+    const box = await mark.boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  await tap();
+  await page.waitForTimeout(120);
+  await tap();
+  await page.waitForFunction(() => document.querySelector("[data-desk]")?.dataset.focus === "viewport", null, { timeout: 5_000 }).catch(() => {});
+  await page.waitForTimeout(400);
+  await tap();
   await page.waitForTimeout(600);
   const field = page.locator('[data-dc-field="description"]');
-  if (!(await field.isVisible().catch(() => false))) return ctx.report("phone-card-lines-390", false, { why: "no Device card" });
+  if (!(await field.isVisible().catch(() => false))) return ctx.report("phone-card-lines-390", false, { why: "no Device card", focus: await page.evaluate(() => document.querySelector("[data-desk]")?.dataset.focus ?? null) });
   await page.evaluate(() => navigator.clipboard.writeText("Lobby dome\r\nnorth wall\r\n"));
   await field.focus();
   await page.keyboard.press("Control+v");

@@ -34,7 +34,9 @@ export async function checkShiftTabStart(ctx, page, width) {
 }
 
 const rows = (page) => page.evaluate(() => [...document.querySelectorAll("[data-rev-open]")].map((row) => row.textContent.replace(/\s+/g, " ").trim()));
-const lastStep = (page) => page.evaluate(() => [...document.querySelectorAll(".hl-row")].map((row) => row.textContent.replace(/\s+/g, " ").trim()).pop() ?? "");
+// The newest step's name, from the Undo button ("Undo Add revision 2"). The History panel's rows are only in the
+// page while that panel is open, so reading them gave "" here.
+const lastStep = (page) => page.evaluate(() => [...document.querySelectorAll('[data-history="undo"][aria-label]')].map((button) => button.getAttribute("aria-label")).find(Boolean) ?? "");
 const strip = (page) => page.evaluate(() => [0, 1, 2].map((r) => ["number", "description"].map((c) => document.querySelector(`[data-field="revision-${r}-${c}"]`)?.textContent?.trim() ?? "").join(" ").trim()));
 
 export async function enterTitleBlock(page) {
@@ -53,14 +55,21 @@ export async function checkRevisions(ctx, page, width) {
   await page.waitForTimeout(250);
   await page.keyboard.type("Owner comments");
   await page.keyboard.press("Enter");
-  // An empty value: a third row with no description stays, numbered and dated.
+  // An empty value: a third row still gets words. A blank description takes "Revision 2", the words the desk's
+  // Issue box starts with (blankIssueWords, bughunt 10), so no Page prints an empty revision row.
   await page.click("[data-rev-add]");
   await page.waitForTimeout(250);
   await page.keyboard.press("Enter");
   await page.waitForTimeout(250);
   const three = await rows(page);
-  ctx.report(`revisions-add-${width}`, three.length === 3 && /^0 Issued for bid/.test(three[0]) && /^2 No description/.test(three[2]), { three, strip: await strip(page) });
+  const strip3 = await strip(page);
+  ctx.report(`revisions-add-${width}`, three.length === 3 && /^0 Issued for bid/.test(three[0]) && /^1 Owner comments/.test(three[1]) && /^2 Revision 2$/.test(three[2])
+    && JSON.stringify(strip3) === JSON.stringify(three), { three, strip: strip3 });
   await ctx.shot(page, `revisions-1-list-${width}`);
+  // Rows read from the set keep the set's order (revisions in one place, 2026-10-04): they have no grip, and a
+  // drag moves nothing and adds no step. Undo then takes back the newest step, the third revision.
+  const before = await lastStep(page);
+  const grips = await page.locator("[data-rev-item] .sl-grip:not(.rev-no-grip)").count();
   const a = await page.locator('[data-rev-item="2"]').boundingBox();
   const b = await page.locator('[data-rev-item="0"]').boundingBox();
   await page.mouse.move(a.x + 60, a.y + a.height / 2);
@@ -76,11 +85,17 @@ export async function checkRevisions(ctx, page, width) {
   const undone = await rows(page);
   await page.keyboard.press("Control+Shift+z");
   await page.waitForTimeout(300);
-  ctx.report(`revisions-drag-${width}`, /^2/.test(dragged[0]) && /Move revision 2/.test(dragName) && /^0/.test(undone[0]) && /^2/.test((await rows(page))[0]), { dragged, dragName, undone });
+  const redone = await rows(page);
+  ctx.report(`revisions-drag-${width}`, grips === 0 && JSON.stringify(dragged) === JSON.stringify(three) && dragName === before && /^Undo Add revision 2$/.test(dragName)
+    && undone.length === 2 && JSON.stringify(redone) === JSON.stringify(three), { grips, dragged, before, dragName, undone, redone });
+  // The X on a row read from the set takes this Page out of that revision; the other rows stay.
+  const xName = await page.locator('[data-rev-delete="0"]').getAttribute("aria-label");
   await page.locator('[data-rev-delete="0"]').click({ force: true });
   await page.waitForTimeout(300);
   const left = await rows(page);
-  ctx.report(`revisions-delete-${width}`, left.length === 2 && /Delete revision 2/.test(await lastStep(page)), { left, strip: await strip(page) });
+  const deleteName = await lastStep(page);
+  ctx.report(`revisions-delete-${width}`, xName === "Take this Page out of revision 0" && left.length === 2 && /^1 Owner comments/.test(left[0]) && /^2 Revision 2$/.test(left[1])
+    && /^Undo Take revision 0 off B01$/.test(deleteName), { xName, left, deleteName, strip: await strip(page) });
   await reloadApp(page);
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(600);
