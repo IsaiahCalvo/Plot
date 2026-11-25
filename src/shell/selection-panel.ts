@@ -588,19 +588,23 @@ function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale
  */
 function positionRows(box: { xIn: number; yIn: number }, who: string, scale: number | null): string {
   const data = (paperIn: number): string => `${who} data-pp-paper="${paperIn}"${scale ? ` data-pp-scale="${scale}"` : ""}`;
+  // X,Y are the box's top-left corner, not the pin: a corner drag that keeps that corner keeps
+  // them, whatever Pin Pos says (D#8), so the row says which point they are.
+  const xWords = "X of the top-left corner, from the Page's left edge";
+  const yWords = "Y of the top-left corner, from the Page's top edge";
   if (!scale) {
-    return row("X,Y", pair(
-      { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: data(box.xIn) },
-      { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: data(box.yIn) },
+    return row("Top left", pair(
+      { edit: "shape-x", value: num(box.xIn), label: xWords, unit: "in", numeric: true, data: data(box.xIn) },
+      { edit: "shape-y", value: num(box.yIn), label: yWords, unit: "in", numeric: true, data: data(box.yIn) },
     ));
   }
   const x = formatPosition(box.xIn, scale);
   const y = formatPosition(box.yIn, scale);
   return sizeRows(
-    input({ edit: "shape-x", value: x, label: "X, from the Page's left edge", kind: "length", data: data(box.xIn) }),
-    input({ edit: "shape-y", value: y, label: "Y, from the Page's top edge", kind: "length", data: data(box.yIn) }),
+    input({ edit: "shape-x", value: x, label: xWords, kind: "length", data: data(box.xIn) }),
+    input({ edit: "shape-y", value: y, label: yWords, kind: "length", data: data(box.yIn) }),
     [x, y],
-    ["X,Y", "X", "Y"],
+    ["Top left", "Left edge", "Top edge"],
   );
 }
 
