@@ -26,6 +26,10 @@ import { bomSchedule } from "../set-schedules/bom.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
 import { inOwnersRack } from "../systems/paging-owner-gear.ts";
 import { preampRuns } from "../systems/paging-preamp-runs.ts";
+import { lensDevices } from "../systems/lens-roles.ts";
+import { clockDevices, isWireless } from "../systems/clock-roles.ts";
+import { ATS_SIGN_ID } from "../systems/lens-sign-typicals.ts";
+import { typicalOfDevice } from "../systems/host.ts";
 import { PAGING_BACKUP_IDS } from "../wall-fields/catalog.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import type { Typical } from "../typicals.ts";
@@ -679,6 +683,28 @@ function pagingLabor(ctx: Ctx, items: readonly { closet: string; items: GearItem
   if (paging.some((device) => isWork(device) && WAREHOUSE.test(`${deviceField(device, "location")} ${device.description}`))) t.add("nq.logistics", 1);
 }
 
+/**
+ * ATS signboards and their integrator, wireless clocks and clock repeaters: no EDC calculator gives them hours, so each
+ * takes the LENS tool's per-item install for a device on a sheetrock wall, and the integrator its assembly install
+ * (rates.ts lens.sign, lens.integrator, lens.clock; an owner's call). Brigantine listed 122 clocks, 13 signs, 2
+ * integrators and a repeater under No rate (blind test set 4, job 04).
+ */
+function schoolSystemsLabor(ctx: Ctx): void {
+  const { doc, t } = ctx;
+  for (const { device, role } of lensDevices(doc as never)) {
+    if (role !== "ats" || !isWork(device) || ctx.handled.has(device.id)) continue;
+    ctx.handled.add(device.id);
+    t.add("lens.sign", 1, ctx.tag(device));
+    // X15 is a sign on the system's integrator; X8 (or a job's own copy of it) holds the integrator too.
+    if (typicalOfDevice(doc as never, device)?.library?.id !== ATS_SIGN_ID) t.add("lens.integrator", 1, ctx.tag(device));
+  }
+  for (const { device, role } of clockDevices(doc as never)) {
+    if (!(isWireless(role) || role === "rpt") || !isWork(device) || ctx.handled.has(device.id)) continue;
+    ctx.handled.add(device.id);
+    t.add("lens.clock", 1, ctx.tag(device));
+  }
+}
+
 const WAREHOUSE = /\b(warehouse|distribution cent(er|re)|loading dock|high[- ]bay)\b/i;
 const CONFIG_PART = /^NQ-(P0100|E7010|E7030|T1\d00)\b/i;
 
@@ -826,6 +852,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     t.add("radio.setup", 1, ctx.tag(device));
   }
   pagingLabor(ctx, items);
+  schoolSystemsLabor(ctx);
 
   // Everything else EDC installs: no calculator covers it, so it shows as a hole, never a guess.
   const gearDevices = new Set(items.flatMap(({ items: boxes }) => boxes.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));

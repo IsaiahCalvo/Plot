@@ -63,22 +63,28 @@ function tierOfAmp(zones: readonly { readonly watts: number; readonly lineV: 70 
   return tier < 0 ? MODELS.length - 1 : tier;
 }
 
-/** Amplifiers for these zones: largest first, onto the first amplifier with outputs left. */
-export function packZones(zones: readonly { readonly zone: string; readonly watts: number; readonly lineV: 70 | 25 }[]): SizedAmp[] {
-  const amps: { used: number; zones: { zone: string; watts: number; lineV: 70 | 25 }[] }[] = [];
+type PackZone = { readonly zone: string; readonly watts: number; readonly lineV: 70 | 25; readonly existing?: true };
+
+/**
+ * Amplifiers for these zones: largest first, onto the first amplifier with outputs left. Each seed is an amplifier
+ * already holding zones on existing wiring, whose watts nobody knows: they stay on it, and new zones fill its spare outputs.
+ */
+export function packZones(zones: readonly PackZone[], seeds: readonly (readonly PackZone[])[] = []): SizedAmp[] {
+  const need = (zone: PackZone) => (zone.lineV === 70 ? 2 : 1);
+  const amps: { used: number; zones: PackZone[] }[] = seeds.map((seed) => ({ used: seed.reduce((sum, zone) => sum + need(zone), 0), zones: [...seed] }));
   const order = [...zones].sort((a, b) => (b.lineV === 70 ? 2 : 1) - (a.lineV === 70 ? 2 : 1) || b.watts - a.watts);
   for (const zone of order) {
-    const need = zone.lineV === 70 ? 2 : 1;
-    const amp = amps.find((one) => one.used + need <= OUTPUTS) ?? (amps.push({ used: 0, zones: [] }), amps[amps.length - 1]!);
-    amp.used += need;
+    const amp = amps.find((one) => one.used + need(zone) <= OUTPUTS) ?? (amps.push({ used: 0, zones: [] }), amps[amps.length - 1]!);
+    amp.used += need(zone);
     amp.zones.push(zone);
   }
-  return amps.map((amp) => {
+  return amps.filter((amp) => amp.zones.length > 0).map((amp) => {
     const model = MODELS[tierOfAmp(amp.zones)]!;
     const watts = amp.zones.reduce((sum, zone) => sum + zone.watts, 0);
     // One zone fits a 2-channel amp's bridged line; two 25 V zones fit its two channels (Bogen 740-00152D).
     const pair = amp.zones.length === 2 && amp.zones.every((zone) => zone.lineV === 25);
-    const one = amp.zones.length === 1 ? twoChannelFor(amp.zones[0]!.watts) : pair ? twoChannelPairFor(Math.max(...amp.zones.map((zone) => zone.watts))) : undefined;
+    // A zone on existing wiring has no watts to size a 2-channel amplifier by.
+    const one = amp.zones.some((zone) => zone.existing) ? undefined : amp.zones.length === 1 ? twoChannelFor(amp.zones[0]!.watts) : pair ? twoChannelPairFor(Math.max(...amp.zones.map((zone) => zone.watts))) : undefined;
     return { model: model.model, zones: amp.zones.map((zone) => zone.zone), load: `${Math.round(watts)} of ${Math.round(LOAD * model.bridged * 2)} W (80% of ${model.bridged * 2} W)`, ...(one ? { twoChannel: one } : {}) };
   });
 }
@@ -132,14 +138,20 @@ export function closetAmps(host: SystemHost, job: string, only?: string, perArea
   for (const [closet, zones] of [...byCloset].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))) {
     if (only && closet.toLowerCase() !== only.toLowerCase()) continue;
     const wiring = onWiring.get(closet) ?? [];
-    const sized: SizedZone[] = [...zones.map((zone) => {
+    const drawn: SizedZone[] = zones.map((zone) => {
       const lineV: 70 | 25 = zone.lineVs.includes(70) || zone.lineVs.length === 0 ? 70 : 25;
       const split = tierFor(zone.watts, lineV).split;
       return { zone: zoneWords(zone), watts: Math.round(zone.watts * 10) / 10, lineV, feed: zone.amp ? `${zone.amp.device.name} Ch ${zone.amp.channel}` : "", ...(split ? { split: true as const } : {}) };
-    }), ...wiring];
-    const suggested = perArea ? areaLayout(packZones(sized)) : packZones(sized);
-    const here = amps.filter((amp) => closetName(host, amp) === closet);
-    const now = here.map((amp) => ({ amp: amp.name, model: ampProduct(amp, host)?.model ?? "" }));
+    });
+    const sized = [...drawn, ...wiring];
+    // The amplifiers holding zones on existing wiring come first, so each suggestion lines up with the amplifier it keeps.
+    const onAmp = (amp: Device) => wiring.filter((zone) => zone.feed.startsWith(`${amp.name} Ch `));
+    const listed = amps.filter((amp) => closetName(host, amp) === closet);
+    const here = wiring.length ? [...listed.filter((amp) => onAmp(amp).length), ...listed.filter((amp) => !onAmp(amp).length)] : listed;
+    const seeds = wiring.length ? here.map(onAmp) : [];
+    const packed = packZones(drawn, seeds);
+    const suggested = perArea ? areaLayout(packed) : packed;
+    const now = listed.map((amp) => ({ amp: amp.name, model: ampProduct(amp, host)?.model ?? "" }));
     const commands = suggested.map((amp, at) => here[at]
       ? `plot device set ${quote(job)} ${here[at]!.name} --model ${amp.model} --zone ${zoneList(amp.zones)}`
       : `plot device add ${quote(job)} --block ${quote(block)} --model ${amp.model} --zone ${zoneList(amp.zones)} --closet ${quote(closet)}`);

@@ -1,5 +1,6 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { newStrobesOnDefault, strobeTypicalSwaps } from "../document/systems/lens-strobe-typicals.ts";
+import { ATS_SIGN_ID, newSignsPastIntegrator } from "../document/systems/lens-sign-typicals.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { shownLibrary } from "./library.ts";
@@ -25,6 +26,24 @@ export function strobeTypicalActions(root: string, doc: PlotDocument, only?: Rea
 /** The step a batch of new Devices ends with: its new strobes that follow their Block's Typical take the right one. */
 export function newStrobeTypicalStep(root: string, before: () => ReadonlySet<string>): Step {
   return (doc) => strobeTypicalActions(root, doc, newStrobesOnDefault(doc as never, before()));
+}
+
+/**
+ * The step a batch of new Devices ends with: each new ATS in a system whose integrator another ATS already holds takes
+ * the signboard Typical (X15), the job's copy or the library's (blind test set 4, job 04 bug 2).
+ */
+export function newSignTypicalStep(root: string, before: () => ReadonlySet<string>): Step {
+  return (doc) => {
+    const had = before();
+    const signs = newSignsPastIntegrator(doc as never, new Set(doc.devices.filter((d) => !had.has(d.id)).map((d) => d.id)));
+    if (!signs.length) return [];
+    const deviceIds = signs.map((d) => d.id);
+    const own = doc.typicals.find((t) => t.library?.id === ATS_SIGN_ID);
+    if (own) return [{ type: "setDeviceTypical", deviceIds, value: { kind: "ref", typicalId: own.id } }];
+    const library = shownLibrary(root);
+    const source = library.typicals.find((t) => libraryIdOf(t) === ATS_SIGN_ID);
+    return source ? [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes, deviceIds }] : [];
+  };
 }
 
 const USAGE = "plot device strobe-typicals <job>";

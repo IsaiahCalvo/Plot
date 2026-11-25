@@ -16,7 +16,24 @@ export type RenumberOrder = "rows" | "columns" | "click";
  * tag (SPK-001), and numbers the pick in the order given; "floor" sets it back to a run per floor (SPK-1-01).
  * Absent: the Series keeps its setting (KAL-692).
  */
-export type RenumberAction = { readonly type: "renumberDevices"; readonly deviceIds: readonly string[]; readonly across?: "job" | "floor" };
+export type RenumberAction = {
+  readonly type: "renumberDevices";
+  readonly deviceIds: readonly string[];
+  readonly across?: "job" | "floor";
+  /**
+   * The Series the pick takes first: a Device moved to another Block keeps its old tag (setDeviceBlock), and
+   * `device renumber --block` gives it the new Block's tags (Brigantine, blind test set 4 job 04 bug 6: 13 signs moved
+   * to a Signboard Block kept ATS tags, and renumbering refused).
+   */
+  readonly toSeries?: string;
+};
+
+/** The Devices with these ids moved onto this Series, and the ids that changed Series. */
+export function devicesOntoSeries(devices: readonly Device[], deviceIds: readonly string[], seriesId: string): { devices: Device[]; moved: Set<string> } {
+  const ids = new Set(deviceIds);
+  const moved = new Set(devices.filter((device) => ids.has(device.id) && device.seriesId !== seriesId).map((device) => device.id));
+  return { devices: devices.map((device) => (moved.has(device.id) ? { ...device, seriesId } : device)), moved };
+}
 
 /** EDC's job-wide tags carry three digits: SPK-001 to SPK-024 (blind test 05), SPK-001 to SPK-012 (blind test 04). */
 const JOB_WIDTH = 3;
@@ -101,6 +118,7 @@ function planNumbers(input: {
   devices: readonly Device[];
   deviceIds: readonly string[];
   sheetFloors?: SheetFloors;
+  moved?: ReadonlySet<string>;
 }): Map<string, { sequence: number; name: string; buildingFloor: number }> {
   const byId = new Map(input.devices.map((device) => [device.id, device]));
   const groups = new Map<string, Device[]>();
@@ -124,12 +142,14 @@ function planNumbers(input: {
     const building = deviceTagBuilding(first);
     const all = devicesOfSeriesOnFloor(input.devices, first.seriesId, floor, building).filter((device) => !building || deviceTagBuilding(device) === building);
     // A Device coming from another floor holds no number on this one: it takes the next free one.
-    const movers = group.filter((device) => device.buildingFloor !== floor);
-    const stays = group.filter((device) => device.buildingFloor === floor);
+    // A Device that just joined this Series holds no number in it either.
+    const moved = input.moved ?? new Set<string>();
+    const movers = group.filter((device) => device.buildingFloor !== floor || moved.has(device.id));
+    const stays = group.filter((device) => device.buildingFloor === floor && !moved.has(device.id));
     let pool: number[];
-    if (all.length === stays.length) pool = group.map((_, index) => index + 1);
+    if (all.length === stays.length || (moved.size > 0 && all.length === group.length)) pool = group.map((_, index) => index + 1);
     else {
-      const next = nextSequence(input.devices, first.seriesId, floor, series, undefined, building);
+      const next = nextSequence(input.devices.filter((device) => !moved.has(device.id)), first.seriesId, floor, series, undefined, building);
       pool = [...stays.map((device) => device.sequence), ...movers.map((_, index) => next + index)].sort((a, b) => a - b);
     }
     group.forEach((device, index) => {
@@ -157,6 +177,7 @@ export function renumberDevicesOn(input: {
   devices: readonly Device[];
   deviceIds: readonly string[];
   sheetFloors?: SheetFloors;
+  moved?: ReadonlySet<string>;
 }): Device[] {
   if (input.deviceIds.length === 0) throw new Error("Pick the Blocks to renumber");
   const plan = renumberPlan(input);

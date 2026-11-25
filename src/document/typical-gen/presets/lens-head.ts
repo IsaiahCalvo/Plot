@@ -60,6 +60,20 @@ const ADAPTER: PartSpec = {
   terminals: [{ name: "OUT", text: "9 VDC Cord", jack: "cord", role: "source+" }, { name: "Plug", text: "120 VAC Plug", jack: "cord", role: "mains" }],
 };
 
+/**
+ * American Time's EverAlert Dynamic Display, 22 in class (EDC part LENSEADV3): 20-13/16 x 12-9/16 x 1-3/8 in, on Wi-Fi
+ * with a 120 VAC cord (lens-design.md 4 and T8; the stencil lens/EADV3). One EverAlert Integrator drives every display
+ * of a system over the network (American Time PS03188 EverAlert communication system), so each sign past the first is
+ * the display alone (X15). EDC's ATS mark on a plan is the signboard, its integrator in the head end (lens-design.md 9
+ * and 10: "1 ATS signboard + integrator"; LENSBASE3 bundles "ATS signboard and integrator").
+ */
+const SIGNBOARD: PartSpec = {
+  id: "SGN", kind: "other", label: "ATS Signboard", nameLines: ["ATS Signboard", "(American Time EverAlert, 22 in)"],
+  keyText: "American Time, EverAlert Dynamic Display, 22 in, LENSEADV3", productId: "American Time EverAlert 22 in Display",
+  size: { w: 20.8, h: 12.6, d: 1.4 }, mount: { heightIn: 84, ref: "floor" }, slot: "wall", face: "both", keyed: true, dimension: true,
+  terminals: [{ name: "AC", text: "120 VAC Cord", jack: "cord", role: "mains" }],
+};
+
 export const LENS_X8: TypicalSpec = landed({
   code: "X8",
   title: "LENS Type X8 Detail",
@@ -69,7 +83,9 @@ export const LENS_X8: TypicalSpec = landed({
   // The ATS Device is the integrator, not the cabinet it sits beside (job 127 gap 5: the BOM row read "LENS IP").
   leadPart: "ATSI",
   // The cabinet is drawn for where the integrator hangs, not keyed: the LENS IP Device buys it, not each ATS.
-  parts: [LENS_CAB_BESIDE, io1522("IO1", "AC Power and Battery", ["1C", "1NO"]), ATS_INTEGRATOR, ADAPTER],
+  // The ATS mark is the signboard too: its display is bought here, on the Wi-Fi and 120 VAC its note 3 names (X15 is
+  // each sign past the first).
+  parts: [LENS_CAB_BESIDE, io1522("IO1", "AC Power and Battery", ["1C", "1NO"]), ATS_INTEGRATOR, ADAPTER, { ...SIGNBOARD, terminals: [] }],
   cables: [
     cable("ATS", "E2", ["Red", "Black"], { label: "ATS-yy-zz" }),
     { id: "NET", code: "A1", label: "ATS-yy-zz", home: "To Network Switch, Non-PoE Port (By Others)", plugTo: "ATSI", conductors: [] },
@@ -90,6 +106,30 @@ export const LENS_X8: TypicalSpec = landed({
       "1. Keep the 18/2 (E2) from the relay to Input 1 at 15 ft or less: mount the integrator beside the LENS cabinet (American Time).",
       "2. Never land a lockdown station's LED wires on the integrator.",
       "3. Each signboard needs Wi-Fi and a 120 VAC outlet behind it, by others.",
+    ],
+  },
+});
+
+/**
+ * One more ATS signboard in a system whose integrator another ATS already holds (X8): the display alone, on Wi-Fi with
+ * a 120 VAC cord, no home run (blind test set 4, job 04 bug 2: 13 signs on X8 bought 13 integrators and 2,920 ft of 18/2).
+ */
+export const LENS_X15: TypicalSpec = landed({
+  code: "X15",
+  title: "LENS Type X15 Detail",
+  font: "arial",
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Corridor Wall - Elevation", widthIn: 48 }] },
+  parts: [SIGNBOARD],
+  cables: [{ id: "AC", code: "", tickText: "Line Cord", home: "To 120 VAC Receptacle (Electrician)", conductors: [] }],
+  avLines: [{ cable: "AC", drops: [{ part: "SGN", lands: ["AC"] }] }],
+  labelLegend: HEAD_LEGEND,
+  operation: { heading: "Signboard Operation", paragraphs: ["The system's EverAlert Integrator (Type X8, beside the LENS cabinet) sends the lockdown message to this signboard over Wi-Fi. No cable runs to the integrator."] },
+  notes: {
+    heading: "Notes:",
+    paragraphs: [
+      "1. Wi-Fi and a 120 VAC outlet behind the signboard, by others.",
+      "2. One integrator serves every signboard in the system: add none for this sign.",
+      "3. Signboard shall be mounted {SGN} AFF to center, unless otherwise noted.",
     ],
   },
 });

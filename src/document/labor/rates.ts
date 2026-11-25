@@ -8,7 +8,7 @@
 
 export const LABOR_RATES_FILE = "plot-labor-rates.json";
 
-export type LaborSystem = "Access Control" | "Video" | "Paging" | "Radios";
+export type LaborSystem = "Access Control" | "Video" | "Paging" | "Radios" | "Emergency Notification" | "Clocks";
 
 /** Who does the work, and what an hour of it sells for. */
 export type LaborCrew = { readonly id: string; readonly name: string; readonly dollarsPerHour: number; readonly source: string };
@@ -41,6 +41,7 @@ const NQ = "EDC Nyquist Calculator (Eastern Regional, March 2025), C4000";
 const LENS = "EDC LENS Quote Tool PAGING 1.6 (Eastern Regional), LENS Paging Calculator";
 const NQ26 = "EDC Nyquist Calculator, January 2026 update (Simon & Schuster), C4000";
 const AC3 = "EDC Access Control Calculator V2 (East Rockaway HS-MS Wireless Locks, 2026), Labor Calculator";
+const LENS_DB = "EDC LENS Quote Tool PAGING 1.6 (OWNCS Nyquist Calculator, Option A), Database (Parts_Table)";
 
 export const LABOR_CREWS: readonly LaborCrew[] = [
   // V2.1.3, EDC's newest access calculator, and Beaufort's quote tool (06/15/2026) agree on $300, $180 and $250;
@@ -172,6 +173,13 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // 2.667 h a horn, the same hours as the outdoor horns). OWNCS's gym horns (blind test 2 job 08) took the outdoor row.
   r("lens.hornIndoor", "Paging", "Indoor horn install (gym, cafeteria or warehouse)", "speaker", h(8 / 3, "lens-install"), `${LENS}!P96`),
   r("lens.days", "Paging", "Round speaker install up to whole days", "hour", h(1, "lens-install"), `${LENS}!E107 (ROUNDUP of hours / 8)`),
+  // The tool's per-item install for a device hung on a sheetrock wall (LENSINSTALL1, $25 field and $225 cabling): EDC's
+  // nearest line for an ATS signboard, a wireless clock or a clock repeater, which no calculator prices (its own
+  // signboard row, LENSSIGN2, carries no install). The integrator beside the LENS cabinet is the tool's assembly install
+  // within 20 ft (LENSINSTALL4). An owner's call in docs/research/rule-evidence-audit.md (blind test set 4, job 04).
+  r("lens.sign", "Emergency Notification", "ATS signboard, hang on the wall", "signboard", usd(250), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)")`),
+  r("lens.integrator", "Emergency Notification", "ATS EverAlert integrator beside the LENS cabinet", "integrator", usd(100), `${LENS_DB}!K97 (LENSINSTALL4, "Installation as assembly, install within 20'")`),
+  r("lens.clock", "Clocks", "Wireless clock or clock repeater, hang on the wall", "item", usd(250), `${LENS_DB}!J94:K94 (LENSINSTALL1, "Drop Ceiling/Sheet Rock Wall (per item)")`),
 ];
 
 /** What a company's `plot-labor-rates.json` may hold: new hours or dollars by rate id, new dollars an hour by crew id. */

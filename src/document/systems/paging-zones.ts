@@ -208,34 +208,51 @@ function zoneSite(host: HeadEndHost, device: Device): string {
   // Two buildings that each hold a paging head end or amplifier run zones of their own, even on one campus: Zone 4 in
   // each building is two zones on two amplifiers. Keyed by number alone, both buildings' exterior horns made one Zone 4
   // row, and closet amps put all their watts on the first building's closet (Brigantine, blind test set 4 job 04 bug 1).
+  const heads = headEnds(host);
+  if (heads.buildings.size === 0) return "";
   const own = ((device.building ?? "").trim() || building).toLowerCase();
-  return own && headEndBuildings(host).has(own) ? `@${own}` : "";
+  if (heads.listing.has(device.id)) return heads.buildings.has(own) ? `@${own}` : "";
+  // A speaker joins its own building's zone of that number; a zone only one building's amplifiers list feeds the
+  // speakers of every building, as one amplifier across the yard does.
+  const listers = heads.listers.get(zoneKey(deviceField(device, "zone"))) ?? NO_BUILDINGS;
+  if (listers.has(own)) return `@${own}`;
+  if (listers.size === 1) return `@${[...listers][0]!}`;
+  return own && heads.buildings.has(own) ? `@${own}` : "";
 }
 
 type HeadEndHost = { readonly sections?: SiteSections; readonly devices?: readonly Device[]; readonly stencil?: SystemHost["stencil"]; readonly typicals?: SystemHost["typicals"] };
+type HeadEnds = { readonly buildings: ReadonlySet<string>; readonly listing: ReadonlySet<string>; readonly listers: ReadonlyMap<string, ReadonlySet<string>> };
 
-const headEndMemo = new WeakMap<readonly Device[], { sections: SiteSections | undefined; buildings: ReadonlySet<string> }>();
+const headEndMemo = new WeakMap<readonly Device[], { sections: SiteSections | undefined; heads: HeadEnds }>();
+const NO_HEAD_ENDS: HeadEnds = { buildings: new Set(), listing: new Set(), listers: new Map() };
 
 /**
- * The buildings that hold a paging head end or amplifier of their own (a PA or AMP, new or kept), when two or more do.
- * One building with the head end feeds the whole campus by zone number, as before; an empty set says so.
+ * The buildings that hold a paging head end or amplifier of their own (a PA or AMP, new or kept), when two or more do,
+ * the head ends that list zones, and the buildings whose head ends list each zone. One building with the head end
+ * feeds the whole campus by zone number, as before: no buildings says so.
  */
-function headEndBuildings(host: HeadEndHost): ReadonlySet<string> {
-  if (!host.devices || !host.stencil || !host.sections) return NO_BUILDINGS;
+function headEnds(host: HeadEndHost): HeadEnds {
+  if (!host.devices || !host.stencil || !host.sections) return NO_HEAD_ENDS;
   const known = headEndMemo.get(host.devices);
-  if (known && known.sections === host.sections) return known.buildings;
+  if (known && known.sections === host.sections) return known.heads;
   const bySheet = new Map(host.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, (sheet.building ?? "").trim().toLowerCase()] as const)));
   const found = new Set<string>();
+  const listing = new Set<string>();
+  const listers = new Map<string, Set<string>>();
   for (const device of host.devices) {
     if (device.placement.kind !== "placed" || isOffJob(device)) continue;
-    const headEnd = /^(PA|AMP)$/i.test(seriesPrefix(host as Pick<SystemHost, "stencil">, device)) ? isWork(device) || ampZones(device).length > 0 : isAmplifier(host as Pick<SystemHost, "stencil">, device);
+    const zones = ampZones(device);
+    const headEnd = /^(PA|AMP)$/i.test(seriesPrefix(host as Pick<SystemHost, "stencil">, device)) ? isWork(device) || zones.length > 0 : isAmplifier(host as Pick<SystemHost, "stencil">, device);
     if (!headEnd) continue;
     const building = (device.building ?? "").trim().toLowerCase() || bySheet.get(device.placement.sheetId) || "";
-    if (building) found.add(building);
+    if (!building) continue;
+    found.add(building);
+    if (zones.length) listing.add(device.id);
+    for (const zone of zones) listers.set(zoneKey(zone), new Set([...(listers.get(zoneKey(zone)) ?? []), building]));
   }
-  const buildings = found.size >= 2 ? found : NO_BUILDINGS;
-  headEndMemo.set(host.devices, { sections: host.sections, buildings });
-  return buildings;
+  const heads = found.size >= 2 ? { buildings: found, listing, listers } : NO_HEAD_ENDS;
+  headEndMemo.set(host.devices, { sections: host.sections, heads });
+  return heads;
 }
 
 const NO_BUILDINGS: ReadonlySet<string> = new Set();

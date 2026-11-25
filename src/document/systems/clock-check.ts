@@ -20,6 +20,13 @@ const GYM = /\b(gym|gymnasium|locker|field ?house)\b/i;
  * clocks in its multipurpose room and buys no guard, so there a guard is a question for the designer, not a must.
  */
 const MULTIPURPOSE = /\bmulti-?purpose\b/i;
+/**
+ * A room off the gym is not the gym: "Gym Office 343" sees no ball play, and a guard there failed the set (Brigantine,
+ * blind test set 4 job 04 bug 5). The guard is for the room the players use (docs/reference/clock-design.md: gym and
+ * multipurpose room, Sapling SAG-1200); an office, store room or toilet named for the gym is not that room.
+ */
+const OFF_GYM = /\b(office|offices|storage|store ?room|closet|toilet|restroom|bathroom|vestibule|mechanical|janitor)\b/i;
+const inGym = (where: string): boolean => GYM.test(where) && (!OFF_GYM.test(where) || /\blocker\b/i.test(where));
 
 export function clockChecks(host: SystemHost): SystemFinding[] {
   const list = clockDevices(host);
@@ -39,7 +46,7 @@ export function clockChecks(host: SystemHost): SystemFinding[] {
   }
   for (const { device, role } of list) {
     const unguarded = isClockFace(role) && role !== "cwg" && !/G\b|guard/i.test(`${deviceField(device, "model")} ${device.name}`);
-    if (unguarded && GYM.test(room(device))) {
+    if (unguarded && inGym(room(device))) {
       out.push(finding(C, "fail", "guard", `Put a wire guard on ${device.name} in ${room(device)}: every gym clock needs one (Sapling SAG-1200). Use the CWG Block.`, [device]));
     } else if (unguarded && MULTIPURPOSE.test(room(device))) {
       out.push(finding(C, "info", "guard", `${device.name} hangs in ${room(device)}: if the room is used as a gym, put a wire guard on it (Sapling SAG-1200, the CWG Block).`, [device]));

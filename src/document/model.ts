@@ -35,7 +35,7 @@ import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from ".
 import { modelViewSpot } from "./view-spot.ts";
 import { fitIntoFrame, scaleWordsFor11x17, slideSheet } from "./old-frame.ts";
 import { enlargedPlansField } from "./enlarged-plans.ts";
-import { renumberDevicesOn, sheetFloorsOf, stencilAcross, type RenumberAction } from "./renumber.ts";
+import { devicesOntoSeries, renumberDevicesOn, sheetFloorsOf, stencilAcross, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, lowestFreeSheetId, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
@@ -4517,10 +4517,11 @@ function applyActionCore(input: {
     }
     case "renumberDevices": {
       // "Across the job" sets the Series first, so the pick numbers as one run (KAL-692).
-      const stencil = stencilAcross(document.stencil, document.devices, action.deviceIds, action.across);
+      const onto = action.toSeries ? devicesOntoSeries(document.devices, action.deviceIds, action.toSeries) : { devices: document.devices, moved: new Set<string>() };
+      const stencil = stencilAcross(document.stencil, onto.devices, action.deviceIds, action.across);
       return withDevices(
         stencil === document.stencil ? document : { ...document, stencil },
-        wrapDeviceError(() => renumberDevicesOn({ stencil, devices: document.devices, deviceIds: action.deviceIds, sheetFloors: sheetFloorsOf(document.sections) })),
+        wrapDeviceError(() => renumberDevicesOn({ stencil, devices: onto.devices, deviceIds: action.deviceIds, sheetFloors: sheetFloorsOf(document.sections), moved: onto.moved })),
         input.now,
       );
     }
