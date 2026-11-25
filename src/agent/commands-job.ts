@@ -70,6 +70,16 @@ import { backboneRuleWords } from "../document/backbone-rule.ts";
 
 const jobArg = (args: Args) => arg(args, 0, "the job: a job folder or Folder/File.plt");
 
+/** Words for found Devices `--accept all` could not take, because no Block in this job matches them. */
+function fieldSkipNote(skipped: readonly { words: string }[], accepted: number): string {
+  if (accepted === 0) {
+    return skipped.length === 1 ? `${skipped[0]!.words}.` : `${skipped.length} found Devices have no Block in this job, so add them by hand.`;
+  }
+  return skipped.length === 1
+    ? "Skipped 1 found Device with no Block: add it by hand."
+    : `Skipped ${skipped.length} found Devices with no Block: add them by hand.`;
+}
+
 function listJobs(ctx: Ctx) {
   const folders = readdirSync(ctx.root).filter((name) => !name.startsWith(".") && statSync(path.join(ctx.root, name)).isDirectory()).sort();
   return {
@@ -212,13 +222,13 @@ export const JOB_COMMANDS: Command[] = [
       const skipped = takeAll ? picked.filter((s) => !canAccept(s)) : [];
       const wanted = takeAll ? picked.filter(canAccept) : picked;
       if (wanted.length === 0) {
-        if (skipped.length) return { changed: false, skipped: view(skipped), note: skipped.length === 1 ? `${skipped[0]!.words}.` : `${skipped.length} found Devices have no Block in this job, so add them by hand.` };
+        if (skipped.length) return { changed: false, skipped: view(skipped), note: fieldSkipNote(skipped, 0) };
         return { changed: false, note: fieldSummaryLine(0, listed.notes) };
       }
       const flags = new Map(args.flags);
       if (!flags.has("label")) flags.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
       const result = write(ctx, { ...args, flags }, (doc) => acceptActions(doc, wanted));
-      return { ...result, accepted: view(wanted), ...(skipped.length ? { skipped: view(skipped) } : {}) };
+      return { ...result, accepted: view(wanted), ...(skipped.length ? { skipped: view(skipped), note: fieldSkipNote(skipped, wanted.length) } : {}) };
     },
   },
   {
