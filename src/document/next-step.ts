@@ -44,6 +44,8 @@ export type NextStepHost = {
   readonly lensWithNoHead?: number;
   /** The open Sheet, when it is a plan Sheet with no floor plan and no Device on it (a second floor just added). */
   readonly barePlanHere?: string;
+  /** The open Sheet. When it needs a step the job needs too (a scale), the card names it, not the first such Sheet. */
+  readonly openSheetId?: string;
   /** A closet shown on no plan, on a job with no home run drawn: cables have nothing to measure to. Left out, the step is skipped. */
   readonly closetOffPlan?: string;
   /** A plan whose cables print no length: it shows no home run and no tag for their closet. Left out, the step is skipped. */
@@ -71,7 +73,9 @@ export function nextStep(host: NextStepHost): NextStep | null {
   if (host.barePlanHere && plans.some((sheet) => sheet.id === host.barePlanHere && !sheet.viewport.underlay)) {
     return { kind: "plan", label: "Place this floor's plan", why: "A PDF, DXF or picture from the architect.", sheetId: host.barePlanHere };
   }
-  const unscaled = plans.find((sheet) => sheet.viewport.underlay && !sheet.viewport.drawingScale?.trim());
+  // On B04 with B03 and B04 both unscaled, the card said "Set the scale on B03" (Plot #541): the open one goes first.
+  const needsScale = (sheet: Sheet) => Boolean(sheet.viewport.underlay) && !sheet.viewport.drawingScale?.trim();
+  const unscaled = plans.find((sheet) => sheet.id === host.openSheetId && needsScale(sheet)) ?? plans.find(needsScale);
   if (unscaled) {
     return { kind: "scale", label: "Set the scale", why: "Click two points and type the real length between them.", sheetId: unscaled.id };
   }
