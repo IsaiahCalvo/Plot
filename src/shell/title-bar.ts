@@ -23,25 +23,52 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+/** The details card's sentence for each state (Survey's compact sync message). */
 const SAVE_WHY: Record<SaveState, string> = {
-  saved: "Plot saves every change as you work",
-  saving: "Saving the job file now",
-  unsaved: platformKeys("Not saved yet. Press Ctrl+S to save."),
+  saved: "Plot saves every change to the job file as you work.",
+  saving: "Plot is saving your changes to the job file now.",
+  unsaved: platformKeys("Your changes save to the job file in a moment. Press Ctrl+S to save now."),
   failed: "Plot can't save the job file. It keeps your changes on this page and keeps trying.",
   conflict: "The job file changed in another window. Plot saves nothing here until you choose.",
   readonly: "This job is open in another tab. Take over editing to change it here.",
 };
 
+/** Whether the save chip's details card is open. Survey shows it for every state but "Up to date". */
+let saveDetailsOpen = false;
+
+export function saveDetailsShown(): boolean {
+  return saveDetailsOpen && saveState.get() !== "saved";
+}
+
+export function setSaveDetailsOpen(open: boolean): void {
+  saveDetailsOpen = open;
+}
+
+/**
+ * Survey's sync chip (src/components/SyncStatusChip.jsx) in its narrow face,
+ * as in Survey's left rail: the dot alone, or a spinner while it saves, and
+ * the word as its tooltip. The header has no room for the word. Up to date, a
+ * click saves now, as Survey's flushes; otherwise it opens the details card,
+ * with Retry when the save failed.
+ */
 export function renderSaveStateHtml(): string {
   const value = saveState.get();
   const word = SAVE_WORD[value];
-  const shape =
-    value === "saving"
-      ? `<span class="save-spin" aria-hidden="true"></span>`
-      : `<span class="save-dot ${saveDotClass(value)}" aria-hidden="true"></span>`;
-  // A failed save says so in the title area and offers Retry (critique 5, finding 2).
-  const retry = value === "failed" ? ` <button type="button" class="save-retry" data-save-retry>Retry</button>` : "";
-  return slot("save", `<span class="save-state" data-save-state="${value}" role="status" data-tip="${escapeAttr(SAVE_WHY[value])}" data-tip-side="bottom">${shape}<span>${word}</span>${retry}</span>`);
+  const busy = value === "saving" || value === "unsaved";
+  const shape = busy
+    ? `<span class="save-spin" aria-hidden="true"></span>`
+    : `<span class="save-dot ${saveDotClass(value)}" aria-hidden="true"></span>`;
+  const open = saveDetailsShown();
+  const tip = open ? "" : ` data-tip="${escapeAttr(word)}" data-tip-side="bottom"`;
+  const label = `${word.replace(/\.\.\.$/, "")}. ${SAVE_WHY[value]}`;
+  const retry = value === "failed" ? `<button type="button" class="save-retry" data-save-retry>Retry</button>` : "";
+  const details = open
+    ? `<div class="save-details" id="save-details" role="dialog" aria-label="Save status details"><span>${escapeAttr(SAVE_WHY[value])}</span>${retry}</div>`
+    : "";
+  return slot(
+    "save",
+    `<span class="save-state" data-save-state="${value}"><button type="button" class="save-chip" data-save-chip aria-live="polite" aria-label="${escapeAttr(label)}" aria-expanded="${open}" aria-controls="save-details"${tip}>${shape}</button>${details}</span>`,
+  );
 }
 
 /** §2.2 — tabs grouped under their Section letter, never collapsed into a menu. */

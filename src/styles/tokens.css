@@ -301,6 +301,13 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --lh-md: 16px;
   --text-lg: 14px;
   --lh-lg: 20px;
+  /* One row of an action menu or a popover list: Survey's --menu-font,
+     --menu-item-pad-x and --menu-item-gap (owner 2026-11-25, SUITE-RULES
+     "Menu text and save status"). It replaces Rayon's 12px for menu rows
+     only; the rest of the chrome stays 12/16. Use it as `font: var(--menu-font)`. */
+  --menu-font: 400 13px/16px var(--font-ui);
+  --menu-item-pad-x: 10px;
+  --menu-item-gap: 10px;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-strong: 600;

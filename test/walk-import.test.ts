@@ -125,6 +125,25 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(html).toContain(`<option value="b-fa">FA Pull</option>`);
   });
 
+  it("counts only what is left out under Not in this job; picked Categories get their own heading (tester #550)", () => {
+    const base = { pages: [], devices: [], byBlock: [], alreadyHere: { count: 0, tags: [] }, notes: [], actions: [{ type: "clearSelection" as const }] };
+    const choices = [{ blockId: "b-1", name: "Block one" }];
+    const picked = (category: string) => ({ category, count: 0, tags: [], choices, blockId: "b-1", block: "Block one" });
+    const heads = (html: string) => [...html.matchAll(/<h3>([^<]+) <span class="num">(\d+)<\/span><\/h3>/g)].map((m) => `${m[1]} ${m[2]}`);
+    // The tester's walk: Camera, Door and Intercom, all three with a Block picked.
+    const all = renderWalkReviewHtml({ source: "RT Camden QA", plan: { ...base, notInJob: [picked("Camera"), picked("Door"), picked("Intercom")] } });
+    expect(heads(all)).toEqual(["Block for each Category 3"]);
+    expect(all).not.toContain("Not in this job");
+    expect(all.match(/data-wr-pick=/g)).toHaveLength(3);
+    expect(all).toContain("Pick a Block to bring a Category in, or leave it out.");
+    // One left out with 2 devices, one picked: each heading counts what it lists.
+    const mixed = renderWalkReviewHtml({ source: "Walk", plan: { ...base, notInJob: [{ category: "Fire alarm", count: 2, tags: ["FA-1", "FA-2"], choices }, picked("Camera")] } });
+    expect(heads(mixed)).toEqual(["Not in this job 2", "Block for each Category 1"]);
+    expect(mixed.match(/wr-hint/g)).toHaveLength(1);
+    expect(mixed).toContain('id="wr-pick-0"');
+    expect(mixed).toContain('id="wr-pick-1"');
+  });
+
   it("takes a walk as Walkthru sends it: a Category with no Type, a turned page, a picture page and Walkthru's own notes", async () => {
     await ok("job", "new", "T", "--name", "T");
     const made = await PDFDocument.create();

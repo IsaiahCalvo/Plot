@@ -61,13 +61,13 @@ async function createJob(page: Page, baseUrl: string, name: string): Promise<voi
   await page.fill("#project-name", name);
   await page.click("#create");
   await page.waitForSelector("[data-desk='sheet']");
-  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.textContent?.includes("Saved"));
+  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.getAttribute("data-save-state") === "saved");
 }
 
 const readJob = (root: string, name: string) => JSON.parse(readFileSync(path.join(root, name, `${name}.plt`), "utf8"));
 
 async function saved(page: Page): Promise<void> {
-  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.textContent?.includes("Saved"));
+  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.getAttribute("data-save-state") === "saved");
   await page.waitForTimeout(300);
 }
 

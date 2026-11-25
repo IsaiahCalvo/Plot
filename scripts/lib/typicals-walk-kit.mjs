@@ -56,9 +56,9 @@ export async function openSheetTab(page, id) {
   await page.waitForTimeout(600);
 }
 
-/** Wait for the autosave to land ("Saved" in the title bar). */
+/** Wait for the autosave to land (the save chip says Up to date). */
 export async function waitSaved(page) {
-  await page.waitForFunction(() => /Saved/.test(document.querySelector(".save-state, [data-save-state]")?.textContent ?? document.body.innerText), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.getAttribute("data-save-state") === "saved", null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(700);
 }
 

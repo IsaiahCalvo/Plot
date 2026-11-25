@@ -142,7 +142,7 @@
 /* Survey's ButtonGroup (KAL-810): one line round the row on the panel, a
    line between items, square inner corners. Items 26 tall in a bar, 13px
    words at 500 in body ink; hover is the raised fill with heading ink; the
-   chosen item is raised-2 with heading ink at 600. `.seg` sits inline in a
+   chosen item is Plot's one selected fill, --accent-wash, with heading ink at 600. `.seg` sits inline in a
    bar; `.p-seg` fills a panel row and shares its width equally. */
 .seg,
 .p-seg {
@@ -225,13 +225,14 @@
   color: var(--ink);
 }
 
-/* An item not chosen takes the hover and press steps of a control resting on
-   raised (the track): raised-2, then pressed-2 (suite rule, KAL-798). */
+/* An item not chosen rests on the track's panel fill, so it hovers to raised
+   and presses to pressed-2 (suite rule, "The states"). It used to hover to
+   raised-2, the same grey the chosen item wore (Muse UI pass 2, b). */
 @media (hover: hover) {
   #app .seg-item:hover:not([aria-pressed="true"], [aria-selected="true"], :disabled),
   .p-seg-item:hover input:not(:checked, :disabled) + span,
   .p-seg-btn:hover:not([aria-pressed="true"], :disabled) {
-    background: var(--fill-2);
+    background: var(--fill);
   }
 }
 
@@ -245,7 +246,8 @@
 #app .seg-item[aria-selected="true"],
 .p-seg-item input:checked + span,
 .p-seg-btn[aria-pressed="true"] {
-  background: var(--fill-2);
+  /* The app's one selected fill, as a chosen tab or tool (suite rule, "The states"). */
+  background: var(--accent-wash);
   box-shadow: none;
   color: var(--ink);
   font-weight: var(--weight-strong);

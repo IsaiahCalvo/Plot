@@ -64,7 +64,7 @@ async function createJob(page: Page, baseUrl: string, folder: string, name: stri
   await page.fill("#project-name", name);
   await page.click("#create");
   await page.waitForSelector("[data-desk='sheet']");
-  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.textContent?.includes("Saved"));
+  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.getAttribute("data-save-state") === "saved");
 }
 
 const deskFocus = (page: Page): Promise<string | undefined> =>
@@ -152,7 +152,7 @@ describe("the seventh review's fixes, in the browser", () => {
     await desk.locator('.tile[data-block-id="block-c"] >> visible=true').first().click();
     await desk.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.25);
     await expect.poll(() => desk.locator('[data-device-id][aria-label^="C-1-01,"]').count()).toBeGreaterThan(0);
-    await desk.waitForFunction(() => document.querySelector("[data-save-state]")?.textContent?.includes("Saved"));
+    await desk.waitForFunction(() => document.querySelector("[data-save-state]")?.getAttribute("data-save-state") === "saved");
     await desk.close();
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await phone.newPage();
