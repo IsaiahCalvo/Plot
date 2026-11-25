@@ -26,7 +26,7 @@ import { arg, ArgsError, bool, flag, need, num, floorFlag, parsePairArg, readJso
 import { cableTypeList, deviceList } from "./describe.ts";
 import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
 import { cableRunsOf } from "../document/set-schedules/cable.ts";
-import { renumberPick } from "./renumber-order.ts";
+import { renumberPick, renumberSeries } from "./renumber-order.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
@@ -52,7 +52,7 @@ import { readVerkadaCsv, verkadaRows } from "./verkada-csv.ts";
 import { accessDoors } from "../document/set-schedules/access.ts";
 import { applySteps, openJob } from "./session.ts";
 import type { Step } from "./session.ts";
-import { newStrobeTypicalStep } from "./commands-strobe-typicals.ts";
+import { newClockTypicalStep, newSignTypicalStep, newStrobeTypicalStep } from "./commands-strobe-typicals.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
 import { isWork, statusFromWords } from "../document/device-status.ts";
 import { cameraMounting, cameraView } from "../document/set-schedules/camera.ts";
@@ -454,7 +454,7 @@ export function addOneSteps(root: string, given: Args): Step[] {
  */
 function withStrobeTypicals(root: string, steps: Step[]): Step[] {
   let had = new Set<string>();
-  return [(doc) => ((had = new Set(doc.devices.map((d) => d.id))), []), ...steps, newStrobeTypicalStep(root, () => had)];
+  return [(doc) => ((had = new Set(doc.devices.map((d) => d.id))), []), ...steps, newStrobeTypicalStep(root, () => had), newSignTypicalStep(root, () => had), newClockTypicalStep(root, () => had)];
 }
 
 /** A new speaker or horn on a zone already at 25 V takes its Typical's watts at 25 V (Hawthorne, blind test set 3 job 04 bug 5). */
@@ -936,7 +936,8 @@ export const DEVICE_COMMANDS: Command[] = [
       write(ctx, args, (doc) => {
         const across = flag(args, "across");
         if (across !== undefined && across !== "job" && across !== "floor") throw new Error("--across takes job or floor.");
-        return [{ type: "renumberDevices", deviceIds: renumberPick(doc, args), ...(across ? { across } : {}) }];
+        const toSeries = renumberSeries(doc, args);
+        return [{ type: "renumberDevices", deviceIds: renumberPick(doc, args), ...(across ? { across } : {}), ...(toSeries ? { toSeries } : {}) }];
       }),
   },
   { name: "cable list", usage: "plot cable list <job>", summary: "The job's Cable Types (codes printed in the bubbles and the Legend).", run: (ctx, args) => read(ctx, args, cableTypeList) },

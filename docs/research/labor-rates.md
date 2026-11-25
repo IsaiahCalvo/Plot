@@ -171,9 +171,19 @@ LENS paging, LENS Paging Calculator: column P holds each speaker's hours, P92 ce
 outdoor horn 2.667, P97 and P98 angled wall 1.333, P99 to P101 ceiling and 2x2 1. E107 rounds their sum up to whole
 8-hour days, F107 $2,400 a day. LENS strobes and the head end are priced a unit with no hours, so they have no rate.
 
+ATS signboards, their integrator, wireless clocks and clock repeaters (fixes 61, blind test set 4 job 04): no EDC
+calculator gives them hours, and Brigantine listed 122 clocks, 13 signs, 2 integrators and a repeater under No rate. Each takes a row of
+the LENS Quote Tool PAGING 1.6 Database (Parts_Table, OWNCS Nyquist calculator, Option A): `lens.sign` and `lens.clock`
+$250 a unit (row 94, LENSINSTALL1, $25 field and $225 cabling, "Drop Ceiling/Sheet Rock Wall (per item)"), and
+`lens.integrator` $100 for the one beside the LENS cabinet (row 97, LENSINSTALL4, "Installation as assembly, install
+within 20'"). Only an ATS on X8 (or the job's copy) buys the integrator; X15, or a sign on no Typical, is the sign alone.
+The tool's own signboard row, LENSSIGN2, carries no install, and no EDC clock calculator exists, so this is an owner's
+call (rule-evidence-audit.md, fixes 61). The rows count under the LENS calculator. A master clock and a converter box
+take no rate.
+
 ## No rate
 
-Anything else EDC installs (WAPs, clocks, intrusion, data outlets, other makers' cameras, speaker wire
+Anything else EDC installs (WAPs, wired and IP clocks, intrusion, data outlets, other makers' cameras, speaker wire
 runs, a door operator) is listed under `noRate` with its count and Devices, never given hours.
 
 ## Proof: jobs 02 and 04 rebuilt from their plot-result PLT (2026-11-23)

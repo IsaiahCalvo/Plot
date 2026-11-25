@@ -1,4 +1,6 @@
 import { deviceField, type Device } from "../device.ts";
+import { isWork } from "../device-status.ts";
+import { ATS_SIGN_CODE, cliRef, extraIntegrators } from "./lens-sign-typicals.ts";
 import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, type SystemFinding, type SystemHost } from "./host.ts";
 import { headName, isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
 import { baseHoldsStrobes, batteryNeedAh, isVirtual, LENS2_BASE_STROBES, lensPlan, voltageDrop, type LensPlan, type SupplyLoad } from "./lens-power.ts";
@@ -52,9 +54,18 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   // Head ends at two sites on their own Sheets are two systems, not two controllers that trigger each other (job 127 gap 1).
   const bySite = new Map<string, LensDevice[]>();
   for (const h of heads) bySite.set(h.site ?? "", [...(bySite.get(h.site ?? "") ?? []), h]);
-  const linked = [...bySite.values()].filter((group) => group.length > 1).flat();
+  // Head ends the job only keeps (both existing) are the owner's systems as they stand: the job adds no link between
+  // them, so no TDR is owed. Two existing LENS IP heads, one in each building of a campus, failed the set though
+  // nothing ties them (Brigantine, blind test set 4 job 04 bug 4). EDC's TDR is for controllers it links, each
+  // building's contact to the other (multi-building LENS3 flowchart, docs/reference/lens-design.md item 6).
+  const linked = [...bySite.values()].filter((group) => group.length > 1 && group.some((h) => isWork(h.device))).flat();
   const tdr = linked.filter((h) => !/tdr/i.test(deviceField(h.device, "model")));
   if (linked.length > 1 && tdr.length) out.push(finding(L, "fail", "tdr", `Add a TDR (time delay relay) each way between ${tagList(linked.map((h) => h.device))}: two LENS controllers that trigger each other loop without one. Note "TDR" in each head end's Model.`, tdr.map((h) => h.device)));
+  // One EverAlert integrator a system, the other ATS signs on Wi-Fi (blind test set 4, job 04 bug 2).
+  for (const { keep, extra } of extraIntegrators(host)) {
+    const one = extra.length === 1;
+    out.push(finding(L, "warn", "ats-integrator", `Set ${tagList(extra)} to Type ${ATS_SIGN_CODE}: ${keep.name}'s EverAlert integrator serves every signboard in the system over Wi-Fi, so ${one ? "it buys" : "each buys"} a second integrator and an 18/2 it does not need. plot device set <job> ${extra.map((d) => cliRef(host, d)).join(" ")} --typical ${ATS_SIGN_CODE}`, extra));
+  }
   for (const h of heads.filter((x) => x.role === "head2")) out.push(finding(L, "info", "pbx", `${h.device.name}: the phone code trigger needs two analog station ports (Trig1, Trig2) and jumper J3 on ENA.`, [h.device]));
   const wired = list.filter((x) => x.role === "ldbWired" || isStrobe(x.role)).map((x) => x.device);
   if (wired.length) out.push(finding(L, "info", "unsupervised", "Wired lockdown stations and strobe runs are not supervised: LENS is not a listed fire or mass notification panel. The page says so in its notes.", wired));

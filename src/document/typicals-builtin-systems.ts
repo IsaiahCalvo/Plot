@@ -29,6 +29,7 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   X12: "PA Tie-In (Viking DNA-510)",
   X13: "Exterior Strobe on a LENS IP Head-End Relay",
   X14: "Interior Strobe on the LENS Expansion",
+  X15: "ATS Signboard on the System's Integrator (American Time EverAlert)",
   Z1: "Master Clock Head End (Sapling SMA 3000, 900 MHz)",
   Z2: "Classroom Wireless Clock, 16 in",
   Z3: "Gym Clock with Wire Guard",
@@ -37,6 +38,8 @@ const SUBTITLES: Readonly<Record<string, string>> = {
   Z6: "Wireless Repeater",
   Z7: "2-Wire Clock Run (Converter Box)",
   Z8: "Bell Tie-In to a PCM2000 (Master Relay)",
+  Z9: "Wireless Digital Clock (120 VAC)",
+  Z10: "Network Repeater (CAT6, Second Building)",
 };
 
 /** "Weatherproof Junction Box (by others)": the words without it, and whether it was there. */

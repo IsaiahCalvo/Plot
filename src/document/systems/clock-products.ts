@@ -10,6 +10,7 @@ export const CLOCK_PRODUCTS: readonly SystemProduct[] = [
   { id: "sma3000", system: "clock", maker: "Sapling", model: "SMA-3S0-1004-1", description: "Master Clock, Wall Mount, 900 MHz Transmitter, 4 Relays", rating: 8, source: "Sapling SMA 3000 spec V7.7 (120 VAC 0.2 A; relays 115 VAC 8 A)" },
   { id: "sma3000r", system: "clock", maker: "Sapling", model: "SMA-3R0-1004-1", description: "Master Clock, Rack Mount, Remote Antenna on 25 ft Cable", source: "Sapling SMA 2000 / 3000 sheets" },
   { id: "rpt", system: "clock", maker: "Sapling", model: "SMA-1SR-0000-1", description: "Wireless Repeater, 120 VAC", source: "Sapling Wireless Repeater spec V4.2" },
+  { id: "nrpt", system: "clock", maker: "Sapling", model: "SMA 1000 Network Repeater", description: "Network Repeater, LAN Input, 120 VAC", source: "Sapling Network Repeater spec V3.1; SMA 1000 Network Repeater manual V5.1" },
   { id: "sal16", system: "clock", maker: "Sapling", model: "SAL-4BS-16R-0", description: "Wireless Analog Clock, 16 in, Battery (2 D Cells)", source: "Sapling SAL spec V5.2" },
   { id: "sal12", system: "clock", maker: "Sapling", model: "SAL-4BS-12R-0", description: "Wireless Analog Clock, 12 in, Battery", source: "Sapling SAL spec V5.2" },
   { id: "sah12", system: "clock", maker: "Sapling", model: "SAH-1BD-12R-0", description: "Double Mount Housing for Two 12 in Clocks", source: "Sapling SAL spec V5.2" },

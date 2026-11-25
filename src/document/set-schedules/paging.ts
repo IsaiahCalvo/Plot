@@ -158,6 +158,7 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
   // A zone an amp lists by name with no new speaker runs on the school's existing wiring: a row for it, its
   // speakers and taps "Existing" (Linwood, hub job 112 gap 3: the schedule was empty on a head end swap).
   const zones = pagingZones(host);
+  const drawn = rows.length;
   for (const amp of ampScheduleDevices(host).sort(byFloorThenTag)) {
     const outputs = ampOutputPlan(host as never, amp, ampProduct(amp, host as never));
     const plan = outputs ?? ampChannelPlan(host as never, amp, ampProduct(amp, host as never));
@@ -170,9 +171,15 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
       // A zone the amp lists as "3 ?", with no speaker naming it, is a zone the sale has and nobody has named yet
       // (Amity sells "three zones" a school and asks "What are the 3 zones?", PAGING Bethany p3; KAL-694). It prints, with
       // a Pending RFI row to name it (front-data.ts zoneRfis).
-      rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : "", unnamed ? UNNAMED_ZONE_WORDS : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "", "Yes"] });
+      // "1 Classrooms" is Zone 1, Classrooms, as a speaker's Zone reads: the Zone cell printed blank beside the Name
+      // "1 Classrooms" (Brigantine, blind test set 4 job 04 bug 3).
+      const numbered = /^(\d+)\s+(.+)$/.exec(name.trim());
+      rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : numbered ? numbered[1]! : "", unnamed ? UNNAMED_ZONE_WORDS : numbered ? numbered[2]! : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "", "Yes"] });
     });
   }
+  // New and existing zones print in zone order: Zone 4's new horns printed above existing Zones 1 to 3 (Brigantine,
+  // blind test set 4 job 04). A schedule of only new or only existing zones keeps its order.
+  if (drawn > 0 && rows.length > drawn && rows.every((row) => /^\d+$/.test(row.cells[0] ?? ""))) rows.sort((a, b) => Number(a.cells[0]) - Number(b.cells[0]));
   const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + (Number(r.cells[5]) || 0), 0)), fmt(rows.reduce((s, r) => s + (Number(r.cells[6]) || 0), 0)), "", "", "", "", "", "", ""];
   // Zones named by letters carry no number (Hazlet's BS, MR, CR; Kent Place): the Zone column printed empty
   // beside Name (look pass 10). With no number on any zone it is left out, as the AV list leaves out its own.
