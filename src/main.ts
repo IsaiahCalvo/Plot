@@ -4751,8 +4751,10 @@ async function importWalk(): Promise<void> {
   try {
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()));
     const source = walk.pkg.job?.name?.trim() || "Walkthru";
-    // A Block picked for a Category Plot can't match by itself plans the walk again with it.
-    const picks: Record<string, string> = {};
+    // A Block picked for a Category Plot can't match by itself plans the walk again with it. Picks from the last
+    // import come back, so the next file from the same walk doesn't reset Camera to Leave out (Plot #540). A pick
+    // whose Block this job doesn't have is ignored by the plan.
+    const picks: Record<string, string> = readWalkPicks();
     const show = async (): Promise<void> => {
       if (!state.document) return;
       const plan = await planWalkImport(state.document, walk, picks);
@@ -4763,6 +4765,7 @@ async function importWalk(): Promise<void> {
         onPick: (category, blockId) => {
           if (blockId) picks[category] = blockId;
           else delete picks[category];
+          saveWalkPicks(picks);
           void show();
         },
       });
@@ -4770,6 +4773,26 @@ async function importWalk(): Promise<void> {
     await show();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
+  }
+}
+
+const WALK_PICKS_KEY = "plot.walkPicks.v1";
+
+function readWalkPicks(): Record<string, string> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(WALK_PICKS_KEY) ?? "{}") as unknown;
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+    return Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  } catch {
+    return {};
+  }
+}
+
+function saveWalkPicks(picks: Record<string, string>): void {
+  try {
+    localStorage.setItem(WALK_PICKS_KEY, JSON.stringify(picks));
+  } catch {
+    // Storage blocked: the picks last for this import only.
   }
 }
 
