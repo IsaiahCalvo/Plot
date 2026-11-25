@@ -210,7 +210,7 @@ function landedBoardText(landing: Landing): string {
       const head = (cable.label ?? "").split("-")[0] || cable.code;
       // A Mercury input's two screws (H02's "IN1 (1st)", "IN1 (2nd)") are one input here: "DC(L3)-Reader 1 IN1".
       const terms = [...new Set(cable.conductors.map((k) => panelTerminal(spec, landing, cable, k)?.replace(/ \((1st|2nd)\)$/, "")).filter((t): t is string => Boolean(t)))];
-      const own = terms.filter((t) => !RETURN.test(t) && t !== port).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
+      const own = terms.filter((t) => !RETURN.test(t) && t !== port && !t.startsWith("Not landed")).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
       const where = READER_CODES.test(cable.code) || own.length === 0 ? port : `${port} ${own.join("/")}`.trim();
       return where ? `${head}(${cable.code})-${where}` : `${head}(${cable.code})`;
     })
@@ -245,17 +245,20 @@ function devicePowerText(landing: Landing | null): string {
   const spec = landing?.door.wiring;
   if (!landing || !spec) return "";
   const port = landing.board ? `${landing.board.product.portWord} ${landing.port}` : "\u0000";
+  // A gateway on its own supply (gateway-supply.ts): beside it, or down the bus from the one it hangs beside.
+  const local = landing.localPower;
+  if (local?.here) return `${(spec.cables.find((cable) => cable.home)?.label ?? "").split("-")[0] || "PIM"}-${local.tag}`;
   return spec.cables
     .filter((cable) => cable.home && !cable.plugTo && !cable.inBox && !isLockCable(spec, cable))
     .flatMap((cable) => {
       const fed = cable.conductors.filter((k) => {
         const term = panelTerminal(spec, landing, cable, k);
-        return term && !term.startsWith(port) && /PS\d/.test(term);
+        return term && !term.startsWith(port) && (/PS\d/.test(term) || (local !== undefined && term.startsWith(local.tag)));
       });
       if (fed.length === 0) return [];
       const head = (cable.label ?? "").split("-")[0] || cable.code;
       const colors = fed.map((k) => k.color.slice(0, 3).toUpperCase()).join("/");
-      const supply = panelTerminal(spec, landing, cable, fed[0]!)!.split(" ")[0];
+      const supply = local ? local.tag : panelTerminal(spec, landing, cable, fed[0]!)!.split(" ")[0];
       return [`${head}(${cable.code}-${colors})-${supply}`];
     })
     .join(" / ");

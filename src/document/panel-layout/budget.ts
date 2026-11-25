@@ -164,7 +164,8 @@ function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {
     // A second board supply (DPS2) feeds only its own boards and their doors (build.ts splitBoardPower).
     const mine = (position: string | undefined): boolean => !supply.feeds || (position !== undefined && supply.feeds.includes(position));
     const boards = build.boards.filter((b) => mine(b.position)).map((b): Load => ({ door: "", what: `${b.product.model} board (Position ${b.position})`, mA: b.product.selfMa ?? 0, estimate: Boolean(b.product.check), kind: "board" }));
-    const field = build.landings.filter((l) => mine(l.board?.position)).flatMap((l) => doorLoads(l).filter((load) => !onLockSupply(load)));
+    // A gateway on a supply of its own draws nothing from the board supply (gateway-supply.ts).
+    const field = build.landings.filter((l) => mine(l.board?.position) && !l.localPower).flatMap((l) => doorLoads(l).filter((load) => !onLockSupply(load)));
     loads = [...boards.filter((b) => b.mA > 0), ...field];
   }
   return { supply: supply.tag, product: `${supply.product.maker} ${supply.product.model}`, loads, totalMa: sum(loads), capacityMa: supply.product.amps * 1000 };
@@ -190,7 +191,15 @@ function auxRows(board: PlacedBoard, landings: readonly Landing[]): BudgetRow[] 
 /** One row per supply: Verkada controllers power their own doors; Mercury and i-PRO split boards and locks. */
 export function powerBudget(build: PanelBuild): BudgetRow[] {
   const own = build.family === "verkada" ? build.boards.flatMap((b) => [boardRow(b, build.landings), ...auxRows(b, build.landings)]) : [];
-  return [...own, ...build.supplies.map((s) => supplyRow(s, build))];
+  return [...own, ...build.supplies.map((s) => supplyRow(s, build)), ...gatewaySupplyRows(build)];
+}
+
+/** Each supply beside a wireless lock gateway, with the gateways it powers (gateway-supply.ts). */
+export function gatewaySupplyRows(build: PanelBuild): BudgetRow[] {
+  return (build.gatewaySupplies ?? []).map((supply) => {
+    const loads = build.landings.filter((l) => supply.feeds.includes(l.door)).flatMap((l) => doorLoads(l).filter((load) => !onLockSupply(load)));
+    return { supply: supply.tag, product: `${supply.product.maker} ${supply.product.model}`, loads, totalMa: sum(loads), capacityMa: supply.product.amps * 1000 };
+  });
 }
 
 /** "1,250 mA". */

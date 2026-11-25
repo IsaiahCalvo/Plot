@@ -105,6 +105,11 @@ export const LABOR_RATES: readonly LaborRate[] = [
   // 15 GWEs, 37.5 h at $250 and 37.5 h at $180 (B42, B43).
   r("ac.gateway", "Access Control", "Wireless lock gateway (PIM or GWE), install", "gateway", h(2.5, "ac-head"), `${AC3}!C30 (into B37)`),
   r("ac.gateway.wiring", "Access Control", "Wireless lock gateway (PIM or GWE), wiring", "gateway", h(2.5, "ac-wiring"), `${AC3}!C30 (into B38)`),
+  // A wireless lock gateway's own supply (Lock Power "at door"): EDC's calculator has no supply row. East Rockaway's
+  // V2 prices its four AL600 gateway supplies inside the closet row (C25, 1.75 h, one per serving closet, each holding
+  // its supply), so a supply hung beside a gateway outside any closet takes that row's hours (blind test 3 job 02
+  // round 3, bug 2: 0 h). An owner's call in docs/research/rule-evidence-audit.md.
+  r("ac.gateway.supply", "Access Control", "Wireless lock gateway power supply and battery, mount and wire", "supply", h(1.75, "ac-head"), `${AC3}!C25 (the closet row its AL600 gateway supplies are priced in)`),
   r("ac.wireless.door", "Access Control", "Wireless door, head end", "door", h(0.33, "ac-head"), `${AC3}!C32 (into B37)`),
   r("ac.intercom.run", "Access Control", "CAT 6A run to an intercom or master station", "cable run", h(1.5, "ac-wiring"), `${AC2}!C34 (WIRING.CAT6_CTRL)`),
   r("ac.intercom.mount", "Access Control", "Intercom master station, mount", "job", h(2, "ac-head"), `${AC2}!M28 (into B37)`),

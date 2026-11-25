@@ -93,8 +93,10 @@ export interface StandbyRow {
 const LOAD_VOLTS = 12;
 
 export function standbyRows(build: PanelBuild): StandbyRow[] | null {
-  const sets = batterySets(build);
-  if (!sets) return null;
+  const panelSets = batterySets(build);
+  if (!panelSets) return null;
+  // A supply beside a wireless lock gateway backs that gateway and the ones after it on its own battery (gateway-supply.ts).
+  const sets = [...panelSets, ...(build.gatewaySupplies ?? []).map((supply): BatterySet => ({ supplies: [supply.tag], batteries: supply.batteries }))];
   const budget = new Map(powerBudget(build).map((row): [string, BudgetRow] => [row.supply, row]));
   return sets.map((set) => {
     const rows = set.supplies.map((name) => budget.get(name)).filter((row): row is BudgetRow => row !== undefined);

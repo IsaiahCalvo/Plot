@@ -40,6 +40,7 @@ import { newNyquistAmps, nyquistAddOn } from "../systems/paging-addon.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
 import { isGatewaySpec } from "../panel-layout/wireless.ts";
+import { GATEWAY_SUPPLY_BATTERY } from "../panel-layout/gateway-supply.ts";
 import { makerOfModel, surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
@@ -888,6 +889,11 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
   const ownPower = devices.filter((device) => isWork(device) && !isOwnerFurnished(device) && lockPowerValue(deviceField(device, "lockPower")) === "At door" && isGatewaySpec(typicalOf(host, device) ? typicalWiring(typicalOf(host, device)!) ?? undefined : undefined));
   if (ownPower.length && !typedSupply) {
     parts.set("altronix\u0000al175ulx-gateway", { maker: "Altronix", part: "AL175ULX", description: "Power Supply, 12 VDC 1.75 A, beside the Wireless Lock Gateway it powers", qty: ownPower.length, codes: new Set(ownPower.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(ownPower.map((device) => device.id)), systems: new Set<BomSystem>(ownPower.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
+    // Its standby battery: one 12 V battery at 12 VDC ("Connect one (1) 12VDC battery", Altronix AL175ULX installation
+    // guide; the BC300 box holds up to two 12 V 7 Ah), EDC's 12 V 6 Ah (East Rockaway HS-MS calculator, "Standard
+    // Battery, 12V 6AH battery", two for each AL600 gateway supply). Without it a power cut darks the gateways the panel
+    // battery does not carry, and a lockdown cannot reach their locks (blind test 3 job 02 round 3, bug 2).
+    parts.set("\u0000battery-12v6ah-gateway", { maker: "", part: "", description: `${GATEWAY_SUPPLY_BATTERY.description}, for the Wireless Lock Gateway's power supply`, qty: ownPower.length, codes: new Set(ownPower.flatMap((device) => { const typical = typicalOf(host, device); return typical ? [typicalCode(typical)] : []; })), ids: new Set(ownPower.map((device) => device.id)), systems: new Set<BomSystem>(ownPower.map((device) => deviceSystem(host, device))), byOthers: false, pole: false });
   }
   // The AD34's back plate, ACC-AD-BP ("AD34 Single Gang Anodized Aluminum Backplate", $99): sold apart, as the reader's
   // box holds only its plastic single gang and mullion mount plates (Verkada AD34 datasheet, "Included accessories" and

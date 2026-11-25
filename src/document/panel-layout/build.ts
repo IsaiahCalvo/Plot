@@ -10,6 +10,7 @@ import { isIntercomDoor, pickedFamily, type JobDoor, type JobPanel } from "./doo
 import { gatewayModel, gatewayOnFamily, gatewayProductOf, hasGateway, MERCURY_GATEWAYS, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
+import type { GatewaySupply } from "./gateway-supply.ts";
 import { boardByModel, supplyByModel, supplyStem, type BatteryPick, type PanelHand } from "./hand.ts";
 import { batteryOf, enclosureByModel, enclosureChoices, isTrove1Kit } from "./hand-enclosure.ts";
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
@@ -93,6 +94,11 @@ export interface Landing {
   readonly input?: true;
   /** A Verkada monitor point on a door port's spare REX2 input, once the AUX inputs are full (hub job 167 gap 2). */
   readonly rex2?: true;
+  /**
+   * A gateway that runs on a supply of its own and not the board supply (gateway-supply.ts): `here`, the supply hangs
+   * beside this gateway; else it hangs beside a gateway before it on the bus.
+   */
+  readonly localPower?: { readonly tag: string; readonly here: boolean };
 }
 
 /** Where a landing sits on its board: "Door 2", "AUX" for an M4 gateway on an AC41, "AUX IN1" for a monitor point on a Verkada controller. */
@@ -154,6 +160,8 @@ export interface PanelBuild {
   readonly intercomLocks?: readonly { readonly door: JobDoor; readonly supply: PlacedSupply; readonly output: number }[];
   /** His port picks, for the Panel Type: a panel with its own ports gets its own page. */
   readonly pinSig?: string;
+  /** Supplies beside wireless lock gateways set to Lock Power "at door", each with the gateways it powers (gateway-supply.ts). */
+  readonly gatewaySupplies?: readonly GatewaySupply[];
   /**
    * A subpanel enclosure: its boards run on this controller's RS-485 from another closet (Mountain Lakes HS
    * gap 2). It holds MR52s (and MR16INs) only, no controller.

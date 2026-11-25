@@ -131,7 +131,7 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
 }
 
 /** The job's closets shown on a plan, with where. */
-function closetsOn(doc: PlotDocument, sheet: Sheet): { name: string; x: number; y: number }[] {
+export function closetsOn(doc: PlotDocument, sheet: Sheet): { name: string; x: number; y: number }[] {
   return (doc.closets ?? []).flatMap((closet) => {
     const p = closetPointOnSheet(closet as never, sheet);
     return p ? [{ name: closet.name, x: p.xIn, y: p.yIn }] : [];
@@ -139,7 +139,7 @@ function closetsOn(doc: PlotDocument, sheet: Sheet): { name: string; x: number; 
 }
 
 /** The panel (ACP) a closet holds: one whose Location names it, else the one placed nearest its tag. */
-function panelIn(doc: PlotDocument, sheet: Sheet, closet: { name: string; x: number; y: number }): Device | null {
+export function panelIn(doc: PlotDocument, sheet: Sheet, closet: { name: string; x: number; y: number }): Device | null {
   const panels = doc.devices.filter((device) => isPanelDevice(doc.stencil, device));
   const named = panels.find((device) => deviceField(device, "location").trim().toUpperCase() === closet.name.trim().toUpperCase());
   if (named) return named;

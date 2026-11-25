@@ -8,6 +8,7 @@ import { voltageDrop } from "./lens-power.ts";
 import { applyPanelHandAction } from "../panel-layout/hand-actions.ts";
 import { lockPowerValue } from "../device.ts";
 import { finding, type SystemFinding, type SystemHost } from "./host.ts";
+import { nearerClosetFor } from "../gateway-closet-hint.ts";
 
 /**
  * Wireless lock gateways powered down their RS-485 chain from a Mercury panel's reader port (blind test 3 job 02,
@@ -169,7 +170,14 @@ export function gatewayDropChecks(host: SystemHost): SystemFinding[] {
     if (move) fixes.push(`Move ${move.gateway} to Reader ${move.port} (plot panel port <job> ${move.gateway} --board ${move.board} --port "Reader ${move.port}")${move.after === 1 ? ", and the gateway after it goes too" : move.after > 1 ? `, and the ${move.after} gateways after it go too` : ""}. Both buses then pass${move.addsFt >= 50 ? `, with about ${move.addsFt} ft more cable` : ""}.`);
     if (own.length > 0) fixes.push(`Give ${listed(own)} ${own.length === 1 ? "its" : "each its"} own 12 VDC supply beside ${own.length === 1 ? "it" : "them"}, and run only the RS-485 pair on from the panel (Allegion diagram 113237). Set Lock Power to "at door" on ${own.length === 1 ? "it" : "each"} (plot device set <job> ${own.join(" ")} --lockPower "at door"), and Plot buys an Altronix AL175ULX for ${own.length === 1 ? "it" : "each"}.`);
     const or = fixes[1] ? ` Or ${fixes[1][0]!.toLowerCase()}${fixes[1].slice(1)}` : "";
-    const hint = `${worst.name !== first.name ? `The lowest is ${worst.name}, at ${worst.volts.toFixed(2)} V. ` : ""}${fixes[0] ?? "Power the far gateways from a supply near them."}${or}`;
+    // The warning's text names the first low gateway (its words are pinned by test); the hint leads with the lowest and
+    // says how the two figures differ, so they read as one answer (blind test 3 job 02 round 3, bug 4).
+    const lowest = worst.name !== first.name ? `The lowest is ${worst.name}, at ${worst.volts.toFixed(2)} V. ${first.name} is only the first one under ${first.min} V. ` : "";
+    // A panel in a closet nearer the far gateways shortens the chain itself: EDC homes each closet's gateways on a
+    // controller in that closet, one short bus a closet (East Rockaway HS-MS scope: "Gateway and controller cabling
+    // shall originate in the assigned network closet ... no common MDF home-run is assumed"; five AC12s in five closets).
+    const closer = ` Or put a panel in a closet nearer the far gateways, so they run a short bus from there${nearerClosetFor(host as never, low.map((one) => one.name))}.`;
+    const hint = `${lowest}${fixes[0] ?? "Power the far gateways from a supply near them."}${or}${closer}`;
     out.push({ ...finding("access", "warn", "gatewaydrop", text, low.map((one) => chain.find((landing) => landing.door.name === one.name)!.door.lead)), hint });
   }
   return out;
