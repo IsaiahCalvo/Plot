@@ -28,6 +28,8 @@ const PAIR_IC_L3: CableSpec = { ...IC_L3, conductors: [{ color: "Red", to: [{ pa
  */
 const PAIR_IC_L1: CableSpec = {
   id: "L1", code: "L1", label: "RLY-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR,
+  // Typed by what it carries, not as the reader leg it is in the composite (blind test set 4 job 02 round 3, bug 2).
+  carries: "Lock Trigger and REX Power",
   homeTerminals: { White: "IN", Green: "GND", Red: "AUX +", Black: "AUX -" },
   conductors: [
     { color: "White", to: [{ part: "IC", terminal: "Relay 1 NO" }] },

@@ -43,7 +43,7 @@ import { typicalOfDevice } from "../document/systems/host.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { builtinOfCode, jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf, libraryCopyDrifted } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
-import { intercomModelClash, modelClashText } from "../document/door-controller-checks.ts";
+import { doubleControlledDoors, doubleDoorText, intercomModelClash, modelClashText } from "../document/door-controller-checks.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
 import { readSystemSurveyorPages, type SystemSurveyorPage } from "./system-surveyor.ts";
@@ -102,11 +102,13 @@ function floorPlanRef(doc: PlotDocument, ref: string, verb: "Place" | "Move") {
  * switches the Typical on its own (decisions audit 4).
  */
 function withModelHints(ctx: Parameters<Command["run"]>[0], args: Args, result: unknown, refs: () => string[]): unknown {
-  if ((flag(args, "model") === undefined && flag(args, "typical") === undefined) || typeof result !== "object" || result === null) return result;
-  const hints = read(ctx, args, (doc) =>
-    refs().flatMap((ref) => {
+  if ((flag(args, "model") === undefined && flag(args, "typical") === undefined && flag(args, "door") === undefined) || typeof result !== "object" || result === null) return result;
+  const hints = read(ctx, args, (doc) => {
+    const names = new Set<string>();
+    const each = refs().flatMap((ref) => {
       try {
         const device = findDeviceRef(doc, ref);
+        names.add(device.name);
         const hint = verkadaModelHint(doc, device);
         // A Model that names another intercom than the Typical draws (a TD52 on A45; blind test set 4 job 02, bug 2).
         const clash = intercomModelClash(doc, device);
@@ -114,9 +116,19 @@ function withModelHints(ctx: Parameters<Command["run"]>[0], args: Args, result: 
       } catch {
         return [];
       }
-    }),
-  );
+    });
+    return [...each, ...doubleDoorHints(doc, names)];
+  });
   return hints.length > 0 ? { ...result, hints } : result;
+}
+
+/**
+ * A reader and an intercom on one door, each buying its lock, once one of the named Devices is in the pair: job check
+ * stops on it, and `device set --typical` or `device add` that made it said nothing (blind test set 4 job 02 round 3,
+ * bug 3: IC-1-01 set to A45 beside CR-1-02 on A44 at the front entrance).
+ */
+function doubleDoorHints(doc: PlotDocument, names: ReadonlySet<string>): string[] {
+  return doubleControlledDoors(doc).filter((item) => names.has(item.reader) || names.has(item.intercom)).map(doubleDoorText);
 }
 
 /**
@@ -646,7 +658,9 @@ export const DEVICE_COMMANDS: Command[] = [
       const typedNone = rows.some((row) => /^none$/i.test(flag(row, "typical")?.trim() ?? ""));
       const bare = typedNone ? doc.devices.filter((device) => !had.has(device.id) && !deviceTypical(doc, device) && !!doc.stencil.blocks.find((block) => block.id === device.blockId)?.defaultTypicalId).map((device) => device.name) : [];
       const noTypical = bare.length ? `${listWords(bare)} ${bare.length === 1 ? "has" : "have"} no Typical, so Issue stops on ${bare.length === 1 ? "it" : "them"}: the Typical gives the mounting height, back box, voltage and cable label. Pick one with plot device set <job> ${bare[0]} --typical <code>. plot library list shows the codes.` : "";
-      const out = { ...result, ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
+      // A new reader or intercom that shares a door with the other, each buying the lock (blind test set 4 job 02 round 3, bug 3).
+      const doubled = doubleDoorHints(doc, new Set(doc.devices.filter((device) => !had.has(device.id)).map((device) => device.name)));
+      const out = { ...result, ...(doubled.length ? { hints: doubled } : {}), ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(doc);

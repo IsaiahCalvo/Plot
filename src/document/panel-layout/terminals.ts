@@ -119,23 +119,46 @@ function hubSupply(spec: TypicalSpec, landing: Landing): string {
 /** "−" for a printed minus, as the sheets write it. */
 const sign = (s: string): string => s.replace(/-(?=$| \()/, "−");
 
+type LockOutput = NonNullable<Landing["lockOutput"]>;
+
+/** Where a lock cable's conductor lands on its door's lock supply output: "LPS1-1-01 Output 2 NO", or "+" and "−". */
+function lockOutputTerminal(spec: TypicalSpec, door: Landing["door"], { supply, output }: LockOutput, k: Conductor): string {
+  const plus = /red|white/i.test(k.color);
+  if (supply.product.distribution?.model === "ACM8") {
+    // ACM8 (install guide p4): fail-safe on NC and COM, fail-secure on NO and COM. Fail safe or
+    // secure is one rule with I01's Lock Type (typical-gen/lock-fail.ts).
+    // What he typed in the door's Unlock on FA wins, as on I01 (UI audit 13).
+    const typed = door.members.map((m) => deviceField(m, "fireRelease").trim()).find(Boolean) ?? "";
+    const failSafe = doorLockFail(door.typical ? partsWithRowWords(door.typical) : spec.parts, spec.cables, door.typical?.operation.fireAlarm || fireAlarmWords(spec), typed) === "Fail Safe";
+    return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? (failSafe ? "NC" : "NO") : "COM"}`;
+  }
+  return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;
+}
+
+/**
+ * Where an intercom door's cable to the panel's lock supply lands, conductor by conductor (bughunt 16 gives the door its
+ * own output). The lock cable prints its output as a reader door's does; the TD53's relay leg (A45's L1) takes that
+ * output's trigger input, by the Typical's own words ("IN", "GND"), and its sensor power pair the supply's AUX (blind test
+ * set 4 job 02 round 3, bug 1: LU-01-01 read "Red: NO, Black: COM" and RLY-01-01 "White: IN" with no output). Empty when
+ * a conductor has no home words to place.
+ */
+export function intercomSupplyTerminals(spec: TypicalSpec, door: Landing["door"], lock: LockOutput, cable: CableSpec): string {
+  const lockCable = isLockCable(spec, cable);
+  const words = cable.conductors.flatMap((k) => {
+    if (k.spare) return [];
+    if (lockCable) return [`${k.color}: ${lockOutputTerminal(spec, door, lock, k)}`];
+    const named = cable.homeTerminals?.[k.color]?.trim();
+    if (!named) return [];
+    return [`${k.color}: ${sign(/^AUX\b/i.test(named) ? `${lock.supply.tag} ${named}` : `${lock.supply.tag} ${lock.supply.product.outputWord} ${lock.output} ${named}`)}`];
+  });
+  return words.length === cable.conductors.filter((k) => !k.spare).length ? words.join(", ") : "";
+}
+
 export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableSpec, k: Conductor): string | null {
   if (k.spare) return null;
   const board = landing.board;
   const port = portText(landing);
-  if (isLockCable(spec, cable) && landing.lockOutput) {
-    const { supply, output } = landing.lockOutput;
-    const plus = /red|white/i.test(k.color);
-    if (supply.product.distribution?.model === "ACM8") {
-      // ACM8 (install guide p4): fail-safe on NC and COM, fail-secure on NO and COM. Fail safe or
-      // secure is one rule with I01's Lock Type (typical-gen/lock-fail.ts).
-      // What he typed in the door's Unlock on FA wins, as on I01 (UI audit 13).
-      const typed = landing.door.members.map((m) => deviceField(m, "fireRelease").trim()).find(Boolean) ?? "";
-      const failSafe = doorLockFail(landing.door.typical ? partsWithRowWords(landing.door.typical) : spec.parts, spec.cables, landing.door.typical?.operation.fireAlarm || fireAlarmWords(spec), typed) === "Fail Safe";
-      return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? (failSafe ? "NC" : "NO") : "COM"}`;
-    }
-    return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;
-  }
+  if (isLockCable(spec, cable) && landing.lockOutput) return lockOutputTerminal(spec, landing.door, landing.lockOutput, k);
   // A door monitor point (E1) on an MR16IN input: each input is a pair of screws with no polarity, so
   // each wire prints its own screw, as the Mercury board inputs do ("Input 3 (1st)", "Input 3 (2nd)").
   // On a Verkada controller's AUX input: the signal on IN, the return on the GND beside it (hub job 138 gap 1).
