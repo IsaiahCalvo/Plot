@@ -65,7 +65,7 @@ async function createJob(page: Page, baseUrl: string, folder: string, name: stri
   await page.fill("#project-name", name);
   await page.click("#create");
   await page.waitForSelector("[data-desk='sheet']");
-  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.textContent?.includes("Saved"));
+  await page.waitForFunction(() => document.querySelector("[data-save-state]")?.getAttribute("data-save-state") === "saved");
 }
 
 const undoLabel = (page: Page): Promise<string | null> =>
@@ -153,7 +153,7 @@ describe("the sixth review's fixes, in the browser", () => {
     // Both steps are queued the moment the keys land; Saved means the queue
     // has drained, the redo's rename included. (The file still reads New Name
     // before the undo has gone out, so polling the folder passed too soon.)
-    await expect.poll(() => page.evaluate(() => document.querySelector("[data-save-state]")?.textContent?.includes("Saved") ?? false), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.querySelector("[data-save-state]")?.getAttribute("data-save-state") === "saved"), { timeout: 10_000 }).toBe(true);
     expect(existsSync(path.join(folder, "New Name.plt"))).toBe(true);
     expect(existsSync(path.join(folder, "Old Name.plt"))).toBe(false);
     await page.close();

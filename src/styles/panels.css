@@ -1365,12 +1365,12 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   height: var(--h-control);
   min-height: var(--h-control);
   margin: 0;
-  padding: 0 var(--sp-2);
+  padding: 0 var(--menu-item-pad-x);
   border: 0;
   border-radius: var(--r-control);
   background: transparent;
   color: var(--ink);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font: var(--menu-font);
   text-align: left;
   cursor: pointer;
 }
@@ -1772,7 +1772,8 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 .jss_worksheet .jdropdown-default .jdropdown-item,
 .app .jss_worksheet .jdropdown-item {
   height: var(--h-control);
-  padding: 0 32px 0 var(--sp-2);
+  padding: 0 32px 0 var(--menu-item-pad-x);
+  font: var(--menu-font);
   border-radius: var(--r-control);
   color: var(--ink);
   text-transform: none;

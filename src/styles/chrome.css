@@ -524,32 +524,63 @@ button:disabled,
   font-weight: var(--weight-regular);
 }
 
+/* The save state: Survey's sync chip, the row pill (SyncStatusChip.jsx,
+   owner 2026-11-25). 24 tall, 9px sides, a 6px gap, an 8px dot (a 12px
+   spinner while it saves) and 11.5/500 words in body ink in every state:
+   only the dot carries the colour. It rests on raised, a step up from the
+   header's panel, as Survey's rests one step up from its footer, so it
+   hovers to raised-2 and presses to pressed-2 (states.css). */
 .save-state {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+#app .save-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
-  flex: 0 0 auto;
-  color: var(--ink-muted);
+  gap: var(--sp-15);
+  box-sizing: border-box;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-thumb);
+  background: var(--fill);
+  color: var(--ink-body);
+  font: var(--weight-medium) var(--text-tip) / 1 var(--font-ui);
   white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
 }
 
 .save-dot {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: var(--r-thumb);
   background: var(--ok);
 }
 
+.save-chip .save-dot {
+  width: 8px;
+  height: 8px;
+}
+
 .save-dot.is-unsaved {
   background: var(--warn);
 }
 
+/* Survey's one spinner: a faint track with a coloured top arc, 0.8 s a turn. */
 .save-spin {
-  width: 8px;
-  height: 8px;
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
   border-radius: var(--r-thumb);
-  border: 2px solid var(--hairline-strong);
-  border-top-color: var(--accent);
+  border: 2px solid rgb(141 150 166 / 0.25);
+  border-top-color: var(--warn);
   animation: save-spin 800ms linear infinite;
 }
 
@@ -1319,10 +1350,12 @@ button:disabled,
   display: none;
 }
 
+/* A heading over menu rows keeps its 12px but lines up with the rows'
+   words, as Survey's menu headings do (padding 0 var(--menu-item-pad-x)). */
 .popover-head,
 .menu-group {
   margin: 0;
-  padding: var(--sp-15) var(--sp-2);
+  padding: var(--sp-15) var(--menu-item-pad-x);
   color: var(--ink-muted);
   font-weight: var(--weight-regular);
   text-transform: none;
@@ -1341,7 +1374,7 @@ label.dock-btn {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--sp-15);
+  gap: var(--menu-item-gap);
   flex: 0 0 auto;
   width: 100%;
   min-height: var(--h-control);
@@ -1352,10 +1385,10 @@ label.dock-btn {
 
 #app .menu-item,
 .popover .menu-item {
-  padding: 0 var(--sp-25);
+  padding: 0 var(--menu-item-pad-x);
   border: 0;
   border-radius: var(--r-menu-row);
-  font-size: 13px;
+  font: var(--menu-font);
   background: transparent;
   color: var(--ink);
 }

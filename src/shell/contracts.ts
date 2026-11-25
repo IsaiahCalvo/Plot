@@ -109,9 +109,13 @@ export type CameraApi = {
 export const cameraApi: Slot<CameraApi> = createSlot("cameraApi");
 
 // --- save state --------------------------------------------------------------
-// §2.2 — Saved / Saving… / Unsaved lives in the title bar, never in a toast.
+// §2.2 — the save state lives in the properties panel header, never in a toast.
+// Its face and words are Survey's sync chip (SUITE-RULES "Menu text and save
+// status", owner 2026-11-25; Survey src/utils/syncStatusViewModel.js).
 
 /**
+ * `unsaved`: an edit waits a moment for its write (saveSoon), as Survey's
+ * `pending` does, so it reads "Saving..." too.
  * `failed`: the write did not reach the file; changes are kept and retried.
  * `conflict`: the file changed elsewhere; saving stopped until he chooses.
  * `readonly`: another tab holds this job (critique 5, findings 1 and 2).
@@ -120,19 +124,23 @@ export type SaveState = "saved" | "saving" | "unsaved" | "failed" | "conflict" |
 
 export const saveState: Store<SaveState> = createStore<SaveState>("saved");
 
+/** Survey's words where the meaning is the same: every change is in the .plt, so it is up to date. */
 export const SAVE_WORD: Record<SaveState, string> = {
-  saved: "Saved",
-  saving: "Saving…",
-  unsaved: "Unsaved",
+  saved: "Up to date",
+  saving: "Saving...",
+  unsaved: "Saving...",
   failed: "Not saved",
   conflict: "Not saved",
   readonly: "Read-only",
 };
 
-/** The dot beside the word: green saved, amber waiting, red not saved. */
+/**
+ * The dot beside the word, Survey's colours: green up to date, amber saving
+ * (or read-only: nothing lost, take care), red not saved.
+ */
 export function saveDotClass(value: SaveState): string {
-  if (value === "saved" || value === "saving") return "is-saved";
-  return value === "unsaved" || value === "readonly" ? "is-unsaved" : "is-failed";
+  if (value === "saved") return "is-saved";
+  return value === "failed" || value === "conflict" ? "is-failed" : "is-unsaved";
 }
 
 // --- status strip facts ------------------------------------------------------
