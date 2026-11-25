@@ -2,7 +2,7 @@ import type { Device } from "./device.ts";
 import { isWork } from "./device-status.ts";
 import { doorHasNoLock } from "./door-takeover.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
-import { takesSecurityRelay, withSecurityRelay } from "./typical-gen/presets/security-relay.ts";
+import { intercomWiresRelay, takesSecurityRelay, withSecurityRelay } from "./typical-gen/presets/security-relay.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { partQty, type Typical, type TypicalPart } from "./typicals.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
@@ -18,11 +18,14 @@ function boughtIntercom(typical: Typical | null | undefined): string | null {
 /**
  * True when the Bill of Materials buys Verkada's security relay (ACC-IOX-RELAY) for this Device: a Verkada intercom
  * door the job works on, whose Typical keys no IOX row of its own, on a door with a lock (Berje Carteret, hub job 136
- * gap 5; Hardyston 129: EDC buys one a door).
+ * gap 5; Hardyston 129: EDC buys one a door). Not for an intercom whose wiring releases nothing through its relay (an
+ * intercom on PoE alone that unlocks a panel door through Command; blind test set 4 job 02 bug 1).
  */
 export function buysSecurityRelay(host: RelayHost, device: Device): boolean {
   const typical = deviceTypical(host, device);
   if (!isWork(device) || typical?.kind !== "door" || !boughtIntercom(typical)) return false;
+  const wiring = typicalWiring(typical);
+  if (wiring && !intercomWiresRelay(wiring)) return false;
   return !typical.parts.some((row) => /^ACC-IOX/i.test(row.partNumber)) && !doorHasNoLock(device);
 }
 

@@ -44,6 +44,18 @@ function releaseCable(spec: TypicalSpec): CableSpec | undefined {
   return spec.cables.find((cable) => !!cable.home && cable.conductors.length > 0 && cable.conductors.every((k) => k.to.length > 0 && k.to.every((to) => to.part === "IC" && RELAY_TERMINAL.test(to.terminal))));
 }
 
+/**
+ * True when the intercom's own relay releases something: a conductor lands on one of its relay terminals, or a security
+ * relay is drawn in its place. An intercom on PoE alone that unlocks a panel door through Command wires no relay, so it
+ * buys no security relay and runs no relay into that door (blind test set 4 job 02, bugs 1 and 2).
+ */
+export function intercomWiresRelay(spec: Pick<TypicalSpec, "parts" | "cables" | "jumpers">): boolean {
+  if (spec.parts.some((part) => part.id === "SR" || /ACC-IOX-RELAY/i.test(part.productId ?? ""))) return true;
+  const relayTerminals = new Map(spec.parts.filter((part) => part.kind === "intercom").map((part) => [part.id, new Set(part.terminals.filter((t) => /^relay(NO|NC|C)$/.test(t.role ?? "")).map((t) => t.name))]));
+  return spec.cables.some((cable) => cable.conductors.some((k) => k.to.some((to) => relayTerminals.get(to.part)?.has(to.terminal) ?? false)))
+    || (spec.jumpers ?? []).some((j) => [j.a, j.b].some((end) => relayTerminals.get(end.part)?.has(end.terminal) ?? false));
+}
+
 /** The intercom's RS-485 terminals, A then B, or null when it has none. */
 function rs485(spec: TypicalSpec): [string, string] | null {
   const terminals = spec.parts.find((part) => part.id === "IC")?.terminals ?? [];

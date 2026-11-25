@@ -1,3 +1,4 @@
+import { intercomWiresRelay } from "../typical-gen/presets/security-relay.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import { doorScheduledLock } from "../lock-scheduled.ts";
 import { isExisting } from "../device-status.ts";
@@ -450,7 +451,15 @@ function withRelayNote(host: SetScheduleHost, door: AccessDoor, notes: string): 
   const names = new Set([door.door, door.lead.name, deviceField(door.lead, "door")].map((word) => word.trim().toLowerCase()).filter(Boolean));
   const relays = host.devices.filter((device) => device.id !== door.lead.id && names.has(deviceField(device, "door").trim().toLowerCase()) && (typicalOf(host, device)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false) && !(typicalOf(host, door.lead)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false));
   if (!relays.length) return notes;
-  const note = `${relays.map((device) => device.name).join(", ")} relay${relays.length === 1 ? "" : "s"} into this door's REX input: field verify the input.`;
+  // An intercom whose wiring lands nothing on its relay unlocks the door through the controller in Command: no relay
+  // wire to field verify (blind test set 4 job 02 bug 2: I01 named a relay wire A2 does not have).
+  const wired = relays.filter((device) => { const wiring = typicalOf(host, device)?.wiring; return !wiring || intercomWiresRelay(wiring); });
+  const viaCommand = relays.filter((device) => !wired.includes(device));
+  const said = [
+    ...(wired.length ? [`${wired.map((device) => device.name).join(", ")} relay${wired.length === 1 ? "" : "s"} into this door's REX input: field verify the input.`] : []),
+    ...(viaCommand.length ? [`${viaCommand.map((device) => device.name).join(", ")} unlock${viaCommand.length === 1 ? "s" : ""} this door through the controller in Command, with no relay wire.`] : []),
+  ];
+  const note = said.join(" ");
   return notes ? `${notes} ${note}` : note;
 }
 

@@ -4,7 +4,6 @@ import { DOOR_CTX } from "./door-separate.ts";
 import { DOOR_VERKADA_RIM_PAIR, HES_9500 } from "./door-rim-exit.ts";
 import { exitDevice } from "./hardware-locks.ts";
 import { rexMotion } from "./hardware-devices.ts";
-import { DOOR_VERKADA_INTERCOM, IC_A1, IC_E1, VERKADA_TD53 } from "./door-verkada-intercom.ts";
 import { controllerTerminations, SHIELD_NOTE, VERKADA_DOOR_CONTACT, VERKADA_READER, VK_L1, VK_L3, vkRex } from "./door-verkada-parts.ts";
 
 /**
@@ -32,7 +31,7 @@ const strike24 = (id: string, leaf: "active" | "inactive"): PartSpec => ({
   id,
   leaf,
   label: "Electric Strike, Rim",
-  nameLines: ["Electric Strike (HES 9500)", leaf === "active" ? "Active Leaf" : "Inactive Leaf"],
+  nameLines: ["Electric Strike,", leaf === "active" ? "Active Leaf" : "Inactive Leaf"],
   keyText: "HES, Surface Electric Strike for Rim Exit Device, fail-secure, at 24 VDC, 9500-630",
   productId: "HES 9500-630",
   // HES catalog AADSS1058482: 250 mA at 24 VDC.
@@ -75,21 +74,35 @@ const keptBar = (id: string, leaf: "active" | "inactive"): PartSpec => ({
   productId: "Rim exit device, existing",
   byOthers: true,
   existing: true,
+  // Mechanical: no wire reaches it and it draws nothing from the lock supply.
+  drawMa: 0,
+  terminals: [],
+  internals: [],
   ...(leaf === "inactive" ? { keyAs: "EX" } : {}),
 });
 
 const MULLION = DOOR_VERKADA_RIM_PAIR.parts.find((part) => part.id === "MUL")!;
 
-const PAIR_PARTS: PartSpec[] = [
-  { ...leafContact("DC", "active"), elevation: { fromCenterIn: -12, conduit: false, linkTo: "DC2" } },
-  { ...leafContact("DC2", "inactive"), keyAs: "DC", elevation: { fromCenterIn: 12 } },
-  { ...keptBar("EX", "active"), elevation: { fromCenterIn: -18 } },
-  { ...keptBar("EX2", "inactive"), elevation: { fromCenterIn: 18 } },
-  { ...strike24("ES", "active"), elevation: { fromCenterIn: -1 } },
-  { ...strike24("ES2", "inactive"), elevation: { fromCenterIn: 1 } },
-  MULLION,
-  junctionBox(),
-];
+/**
+ * The pair's parts in key order (keys follow the parts' order, typical-gen/parts.ts): contacts, the controller, the
+ * strikes, the REX, the crash bars, the mullion, the box. `controller` is the reader (A44) or the intercom (A45).
+ */
+export const pairParts = (controller: PartSpec, contactsFirst: boolean): PartSpec[] => {
+  const contacts = [
+    { ...leafContact("DC", "active"), elevation: { fromCenterIn: -12, conduit: false, linkTo: "DC2" } },
+    { ...leafContact("DC2", "inactive"), keyAs: "DC", elevation: { fromCenterIn: 12 } },
+  ];
+  return [
+    ...(contactsFirst ? [...contacts, controller] : [controller, ...contacts]),
+    { ...strike24("ES", "active"), elevation: { fromCenterIn: -1 } },
+    { ...strike24("ES2", "inactive"), elevation: { fromCenterIn: 1 } },
+    ADI_0E_RXD,
+    { ...keptBar("EX", "active"), elevation: { fromCenterIn: -18 } },
+    { ...keptBar("EX2", "inactive"), elevation: { fromCenterIn: 18 } },
+    MULLION,
+    junctionBox(),
+  ];
+};
 
 /** L3: the two contacts in series, Red to the active leaf's, Black back from the inactive leaf's. */
 const PAIR_L3: CableSpec = { ...VK_L3, conductors: [{ color: "Red", to: [{ part: "DC", terminal: "C" }] }, { color: "Black", to: [{ part: "DC2", terminal: "NC" }] }] };
@@ -104,7 +117,7 @@ const SUPPLY_L4: CableSpec = {
   ],
 };
 
-const PAIR_JUMPERS: Jumper[] = [
+export const PAIR_JUMPERS: Jumper[] = [
   // The inactive leaf's strike takes its leads from the active leaf's, + to + and − to −, at the mullion's quick disconnect.
   { a: { part: "ES", terminal: "+" }, b: { part: "ES2", terminal: "+" } },
   { a: { part: "ES", terminal: "-" }, b: { part: "ES2", terminal: "-" } },
@@ -112,10 +125,10 @@ const PAIR_JUMPERS: Jumper[] = [
   { a: { part: "DC", terminal: "NC" }, b: { part: "DC2", terminal: "C" }, atSplice: true, dots: [true, false] },
 ];
 
-const REX_DIPS = "Motion Sensor: Mount the 0E-RXD over the door on the inside, 7 to 15 ft above the floor. Set DIP 2 ON (fail safe) and DIP 4, 5 and 6 OFF (0.5 s latch). Its power stays on all the time: nothing breaks it.";
-const STRIKE_NOTE = "Strikes: One HES 9500 on the mullion for each leaf, both set for 24 VDC (250 mA each at 24 VDC, HES catalog). Splice the inactive leaf's leads to L4 at the mullion's quick disconnect above the ceiling, + to + and − to −. Leave slack there so the mullion comes out.";
-const SUPPLY_NOTE = "Lock Power Supply: Altronix AL600ULACMCB in the closet, SW1 OFF for 24 VDC. One output a door, both strikes on it (500 mA). Wire the supply's AC FAIL contact to a controller AUX input so Command reports a supply fault.";
-const CONTACTS_NOTE = "Door Contacts: One on the frame head over each leaf, in series on L3. The door reads closed only while both leaves are shut.";
+export const REX_DIPS = "Motion Sensor: Mount the 0E-RXD over the door on the inside, 7 to 15 ft above the floor. Set DIP 2 ON (fail safe) and DIP 4, 5 and 6 OFF (0.5 s latch). Its power stays on all the time: nothing breaks it.";
+export const STRIKE_NOTE = "Strikes: One HES 9500 on the mullion for each leaf, both set for 24 VDC (250 mA each at 24 VDC, HES catalog). Splice the inactive leaf's leads to L4 at the mullion's quick disconnect above the ceiling, + to + and − to −. Leave slack there so the mullion comes out.";
+export const SUPPLY_NOTE = "Lock Power Supply: Altronix AL600ULACMCB in the closet, SW1 OFF for 24 VDC. One output a door, both strikes on it (500 mA). Wire the supply's AC FAIL contact to a controller AUX input so Command reports a supply fault.";
+export const CONTACTS_NOTE = "Door Contacts: One on the frame head over each leaf, in series on L3. The door reads closed only while both leaves are shut.";
 
 const A44_CABLES: CableSpec[] = [
   VK_L1,
@@ -136,7 +149,7 @@ export const DOOR_VERKADA_STRIKE_PAIR: TypicalSpec = {
   code: "A44",
   title: "Door Type A44 Layout and Wiring",
   context: { ...(DOOR_CTX as DoorContext), opening: "pair", widthIn: 72 },
-  parts: [VERKADA_READER, ADI_0E_RXD, ...PAIR_PARTS],
+  parts: pairParts(VERKADA_READER, true),
   cables: A44_CABLES,
   jumpers: PAIR_JUMPERS,
   boxSplices: undefined,

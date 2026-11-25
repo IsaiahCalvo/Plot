@@ -234,6 +234,16 @@ function exitLeaves(doc: PlotDocument, door: AccessDoor, locks: readonly Pick<Pa
   return Math.max(drawn, ...perLeaf);
 }
 
+/** Strikes a pair buys, one a leaf: the strikes its Typical draws on different leaves, or each leaf's when a per-leaf strike row buys one a leaf. */
+function strikeLeaves(doc: PlotDocument, door: AccessDoor, locks: readonly Pick<PartSpec, "kind" | "label" | "productId" | "leaf" | "byOthers">[]): number {
+  const strikes = locks.filter((part) => part.kind === "strike" && !part.byOthers);
+  const drawn = new Set(strikes.map((part) => part.leaf ?? "active")).size;
+  const perLeaf = door.members.map((device) => ({ device, typical: deviceTypical(doc, device) ?? undefined }))
+    .filter(({ typical }) => typical?.parts.some((row) => row.perLeaf && !row.byOthers && !row.existing && /\bstrike\b/i.test(row.description)))
+    .map(({ device, typical }) => deviceLeaves(device, typical));
+  return Math.max(drawn, ...perLeaf);
+}
+
 function distanceRate(feet: number): string | null {
   if (feet < 25) return null;
   if (feet < 100) return "ac.wire.normal";
@@ -250,6 +260,8 @@ type Ctx = {
   readonly tag: (device: Device) => string;
   /** The Verkada cameras' mount and CAT 6 run dollars so far, for the calculator's cabling minimum (C16). */
   vkCabling: number;
+  /** Second leaves of strike pairs counted as door rows, for the head end's door count (blind test set 4 job 02). */
+  strikeLeaves: number;
 };
 
 /**
@@ -301,6 +313,11 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   const tag = ctx.tag(lead);
   const kept = new Set(door.members.flatMap((device) => [...keptParts(device)]));
   const intercom = door.own === true || door.members.some((device) => categoryOf(doc, device) === "intercoms");
+  // An intercom whose Door field names this reader door is the same opening: one reader, its type INTERCOM (EDC's
+  // Norwood calculator, Door Type 1: Reader Status NEW 1.25 h, Reader Type INTERCOM 2 h). It counted as a second reader.
+  const names = new Set([door.door, lead.name, deviceField(lead, "door")].map((word) => word.trim().toLowerCase()).filter(Boolean));
+  const joined = intercom ? [] : doc.devices.filter((device) => !door.members.includes(device) && !ctx.handled.has(device.id) && isWork(device) && categoryOf(doc, device) === "intercoms" && names.has(deviceField(device, "door").trim().toLowerCase()));
+  joined.forEach((device) => ctx.handled.add(device.id));
   // An intercom door is the intercom tool's: the same rows as the access calculator (labor-rates.md).
   t.scope = intercom ? "intercom" : null;
   // A door whose Typicals all draw no new reader is monitor only, whatever its Block: A40's existing intercom runs the
@@ -335,7 +352,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   if (wireless) t.add("ac.wireless.door", 1, tag);
   if (hasReader) {
     t.add(readerRate, 1, tag);
-    t.add(intercom ? "ac.type.intercom" : "ac.type.reader", 1, tag);
+    t.add(intercom || joined.length > 0 ? "ac.type.intercom" : "ac.type.reader", 1, tag);
   }
   const words = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ") + typicals.map((typical) => ` ${typical.title} ${typical.subtitle}`).join("");
   const outside = EXTERIOR.test(words) || typicals.some((typical) => typicalIsOutdoor(typical));
@@ -343,6 +360,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
   // V2.1.3's MARKED EXIT DOOR (0.75 h): EDC's OWNCS doors with electrified exit devices are all marked exits.
   const marked = doorLocks.some((part) => part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(part.label)) || MARKED_EXIT.test(words);
   t.add(!hasReader && !wireless ? "ac.side.monitor" : marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", 1, tag);
+  let secondLeaves = 0;
   if (!kept.has("lock")) {
     const locks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
     // A lock typed on the door (`--lockModel`) is the one EDC buys and hangs, even where the Typical draws its lock
@@ -360,6 +378,17 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
       // A pair's second leaf: V2.1.3 adds an electrified exit device's hours for each one (J14, M25). A door with
       // `--leaves 2` buys an exit device row marked one per leaf twice, as the BOM does (OWNCS 100, blind test 2 job 09 L1).
       if (rate === "ac.lock.exit") t.add("ac.leaf.pair", Math.max(0, exitLeaves(doc, door, locks) - 1), tag);
+      // A pair with a strike on each leaf: EDC's calculator counts each second leaf as a door row of its own, a new
+      // install, the door's side, a rim strike and new wiring at the door's distance (Norwood, Labor Calculator Door
+      // Type 3: 3 doors x (1 + 0.5 + 2) h door and (2 + 0.5) h wiring; 6 doors in set-up and project management).
+      const extra = (rate === "ac.lock.rim" || rate === "ac.lock.recessed") && !bought ? Math.max(0, strikeLeaves(doc, door, locks) - 1) : 0;
+      if (extra > 0) {
+        if (status === "new" && kept.size === 0 && !allKept) t.add("ac.door.new", extra, tag);
+        t.add(marked ? "ac.side.marked" : outside ? "ac.side.exterior" : "ac.side.interior", extra, tag);
+        t.add(rate!, extra, tag);
+        secondLeaves = extra;
+        ctx.strikeLeaves += extra;
+      }
     }
   }
   if (ownPim) {
@@ -367,12 +396,12 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
     t.add("ac.gateway.wiring", 1, tag);
     t.add("ac.wire.shielded", newRunCount(doorRuns), tag);
   } else if (newRunCount(doorRuns) > 0) {
-    t.add("ac.wire.new", 1, tag);
+    t.add("ac.wire.new", 1 + secondLeaves, tag);
     const feet = doorRuns.filter((run) => !run.existing && !run.byOthers).map((run) => run.feet).filter((value): value is number => value !== null);
     if (feet.length === 0) unmeasured.push(tag);
     else {
       const rate = distanceRate(Math.max(...feet));
-      if (rate) t.add(rate, 1, tag);
+      if (rate) t.add(rate, 1 + secondLeaves, tag);
     }
   }
   // The intercom's own CAT 6A run (V2.1.3 C34), as the master station's is: EDC counts both of OWNCS's Aiphone runs
@@ -754,7 +783,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
   const t = new Tally(table, on);
   const runs = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(doc)) runs.set(run.deviceId, [...(runs.get(run.deviceId) ?? []), run]);
-  const ctx: Ctx = { doc, t, runs, handled: new Set(), tag: tagNamer(doc), vkCabling: 0 };
+  const ctx: Ctx = { doc, t, runs, handled: new Set(), tag: tagNamer(doc), vkCabling: 0, strikeLeaves: 0 };
   const items = closetItems(doc);
 
   // Doors first: a door's reader, intercom, contact and REX are one door to the calculator.
@@ -806,7 +835,7 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     t.add("ac.type.intercom", 1, ctx.tag(device));
     t.scope = null;
   }
-  accessHead(ctx, doors, monitors, doorWords.join(" "), intercomClosets);
+  accessHead(ctx, doors + ctx.strikeLeaves, monitors, doorWords.join(" "), intercomClosets);
   // An intercom's master or desk station: its CAT 6A run (V2.1.3 C34), and once a job the intercom's mount (M28) and
   // set-up and test (M29). OWNCS's IX-MV7-W in Main Office 102 (blind test 2 job 09 listed the desk station as No rate).
   const stations = doc.devices.filter((device) => categoryOf(doc, device) === "desk-stations" && isWork(device) && !ctx.handled.has(device.id));

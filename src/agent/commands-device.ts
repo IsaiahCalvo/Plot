@@ -2,7 +2,8 @@ import { deviceField, findBlock, oldUnitIsAnalog, typedCableFeet, type Device } 
 import { endOfSale, endOfSaleText, PTZ_HINT } from "../document/end-of-sale.ts";
 import { catalogProduct } from "../document/typical-gen/presets/camera-swap.ts";
 import { keptCableKeeps, keptParts, keptProblem, keptValue } from "../document/door-kept.ts";
-import { aimOptics } from "../document/view-cone-resolve.ts";
+import { aimOptics, deviceTypical } from "../document/view-cone-resolve.ts";
+import { pairDoorTwinCode } from "../document/pair-door-twin.ts";
 import { runsOfDevice } from "../document/links/resolve.ts";
 import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
@@ -381,7 +382,9 @@ export function addOneSteps(root: string, given: Args): Step[] {
       const room = (block: NonNullable<typeof named>) => (typedModel(args) ? null : speakerRoomCode(block, doc.typicals, flag(args, "location") ?? "", flag(args, "ceilingType") ?? "") ?? hornRoomCode(block, doc.typicals, flag(args, "location") ?? ""));
       // A Verkada camera whose Location names a pole takes EDC's pole Typical for it (Carteret, round 3: a CB62-TE at "Pole 1" took Q7).
       const location = flag(args, "location") ?? "";
-      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? room(named) : null;
+      // A Verkada reader or intercom on a pair of doors with crash bars takes the strike pair (A44, A45; blind test set 4 job 02).
+      const pairWords = { leaves: flag(args, "leaves"), text: ["description", "hardware", "location", "door"].map((key) => flag(args, key) ?? "").join(" ") };
+      const twin = named && flag(args, "typical") === undefined ? indoorTwinCode(doc.typicals, named, location) ?? poleTwinCode(doc.typicals, named, location) ?? pairDoorTwinCode(doc.typicals, named, pairWords) ?? room(named) : null;
       if (twin) {
         const flags = new Map(args.flags);
         flags.set("typical", [`library:${twin}`]);
@@ -608,7 +611,11 @@ export const DEVICE_COMMANDS: Command[] = [
         const lands = doors.length ? ` ${listWords(doors)}, in its closet's area, ${doors.length === 1 ? "lands" : "land"} on its boards.` : "";
         return `${device.name} holds MR52 boards on ${deviceField(device, "panel").trim()}'s controller, over one shielded RS-485 run between the closets (Mercury: up to 4,000 ft).${lands} To give it a controller of its own: plot panel set <job> ${device.name} --controller none.`;
       });
-      const out = { ...result, ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}) };
+      // A Device typed --typical none whose Block has a Typical says Issue will stop on it (blind test set 4 job 02 bug 4).
+      const typedNone = rows.some((row) => /^none$/i.test(flag(row, "typical")?.trim() ?? ""));
+      const bare = typedNone ? doc.devices.filter((device) => !had.has(device.id) && !deviceTypical(doc, device) && !!doc.stencil.blocks.find((block) => block.id === device.blockId)?.defaultTypicalId).map((device) => device.name) : [];
+      const noTypical = bare.length ? `${listWords(bare)} ${bare.length === 1 ? "has" : "have"} no Typical, so Issue stops on ${bare.length === 1 ? "it" : "them"}: the Typical gives the mounting height, back box, voltage and cable label. Pick one with plot device set <job> ${bare[0]} --typical <code>. plot library list shows the codes.` : "";
+      const out = { ...result, ...(olderModels.length ? { olderModels } : {}), ...(ptz ? { ptz: PTZ_HINT } : {}), ...(subpanels.length ? { subpanels } : {}), ...(ceiling ? { ceiling } : {}), ...(noTypical ? { noTypical } : {}) };
       if (bool(args, "dry-run")) return out;
       // A new ACP takes the doors nearest it: five doors changed panel and the reply said nothing (hub, Manchester Phase 3).
       const after = doorPanels(doc);
