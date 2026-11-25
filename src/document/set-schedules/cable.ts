@@ -8,7 +8,7 @@ import { backboneCableFeet, backboneOffNts, deviceHomeFeet, estimateFeet, namesC
 import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
 import { preampRuns, type PreampRun } from "../systems/paging-preamp-runs.ts";
 import { drawingNumber } from "../sheet.ts";
-import { cableLengthTbd, deviceField, lockPowerAtDoor, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
+import { cableLengthTbd, deviceField, lockPowerAtDoor, lockPowerValue, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceBuilding, deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
 import { FAR_RADIO_TO } from "../radio-words.ts";
 import { REMOTE_INTERFACE_TO, wirelessLinkOf } from "../door-wireless-link.ts";
@@ -303,6 +303,9 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
     return closet ? `Network Switch, ${closet.name}` : words;
   }
   if (!PANEL_HOME.test(words) && !POWER_HOME.test(words)) return words;
+  // A supply set at the door (Lock Power: at door) is that door's own, not the panel's: its rows end there, as their
+  // Termination Location says (blind test set 4 job 01 round 2: the TD53's strike read "Lock Power Supply, ACP-1-01").
+  if (POWER_HOME.test(words) && lockPowerValue(device.fields?.lockPower ?? "") === "At door") return `${words} at ${device.name}`;
   const panel = panelFor(host, device);
   if (!panel) return words;
   // An existing panel: Plot knows none of its boards or supplies, so the cable lands on it, field verified (River Edge gap 2).
