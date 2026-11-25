@@ -170,6 +170,8 @@ export type SetWarning =
   | { readonly kind: "noFarEnd"; readonly tags: readonly string[]; readonly deviceId: string }
   /** A rack his choice made too small for the gear in it: the Rack Elevation draws units past its top (Rocket Sports gap 2). */
   | { readonly kind: "rackFull"; readonly closet: string; readonly used: number; readonly holds: number }
+  /** More cables land on a switch than the open ports the site walk found on it (`gear set --open-ports`); `cables` equal to `open` is a note. */
+  | { readonly kind: "switchFull"; readonly closet: string; readonly tag: string; readonly cables: number; readonly open: number }
   /** EDC's recorder with no model buys nothing (KAL-677): gear list said so, Issue and job check did not (blind test round 2 bug 5). */
   | { readonly kind: "nvrNoModel"; readonly closet: string; readonly tag: string }
   /** The cameras record more than EDC's recorders hold (blind test 2, job 04 bug 2; recorder-storage.ts). */
@@ -347,7 +349,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host), ...backbonesNoLength(host));
-  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
+  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -413,6 +415,21 @@ function racksFull(host: Host): SetWarning[] {
     if (used > holds) out.push({ kind: "rackFull", closet: gear.closet.name, used, holds });
   }
   return out;
+}
+
+/**
+ * Switches whose open ports run out: the walk found "9 open ports" on the owner's switch and nine or more cameras land
+ * there (blind test 4 job 03: Building 8's switch had 9 open ports and the design put 9 cameras on it; EDC's Scope of
+ * Work puts 5 there). Only a switch he gave open ports to is checked.
+ */
+function switchesFull(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  return wallFieldPlan(host as unknown as Parameters<typeof wallFieldPlan>[0]).gear.flatMap((gear) =>
+    [...gear.wall, ...(gear.rack?.items ?? [])].flatMap((item) => {
+      if (item.kind !== "networkSwitch" || item.openPorts === undefined || item.lands.length < item.openPorts || item.lands.length === 0) return [];
+      return [{ kind: "switchFull" as const, closet: gear.closet.name, tag: item.tag || "the switch", cables: item.lands.length, open: item.openPorts }];
+    }),
+  );
 }
 
 /** EDC's recorders with no model yet: the closet's own gear warning, which never reached the Issue box. */
@@ -901,6 +918,13 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.closet}'s wall is marked existing and has no layout: ${warning.number} prints "Existing conditions, field verify" and the equipment to fit. Once the wall is surveyed, set it to new plywood in the Closets pane and Plot draws it.`;
     case "rackFull":
       return `${warning.closet}'s gear takes ${warning.used}U and its ${warning.holds}U rack holds ${warning.holds}U, so the Rack Elevation runs past the top. Pick a bigger rack: plot closet wall <job> "${warning.closet}" --rack auto (or a size), or hide a box it does not need.`;
+    case "switchFull": {
+      const land = `${warning.cables} cable${warning.cables === 1 ? " lands" : "s land"} on ${warning.tag} in ${warning.closet}`;
+      const ports = `${warning.open} open port${warning.open === 1 ? "" : "s"}`;
+      if (warning.cables === warning.open) return `${land} and fill${warning.cables === 1 ? "s" : ""} its ${ports}, so none is left spare. Ask the owner's IT to confirm the ports, or plan for another switch.`;
+      const more = warning.cables - warning.open;
+      return `${land}, but it has only ${ports}. Ask the owner's IT for ${more} more port${more > 1 ? "s" : ""}, send ${more > 1 ? "some cables" : "a cable"} to another closet, or add a PoE switch there: plot gear add <job> "${warning.closet}" SW8.`;
+    }
     case "nvrNoModel":
       return unnamedNvrText(warning.tag, warning.closet);
     case "nvrTooSmall":

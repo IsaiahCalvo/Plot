@@ -115,6 +115,8 @@ export type GearItem = Equipment & {
   readonly plot?: PlotPick;
   /** Inches he moved it on the plywood: right and down. */
   readonly offset?: WallOffset;
+  /** The ports still open on the owner's switch, as he gave them from the walk (gear-overrides.ts). */
+  readonly openPorts?: number;
   /** The part number he typed, when his model is not in the catalog (gear-overrides.ts). */
   readonly typed?: TypedModel;
   /** A box he added from the catalog. */

@@ -1054,3 +1054,13 @@ one export (`plot labor`), easy to change or drop.
 | --- | --- | --- |
 | How far out a lock may sit before the hub moves off the door | Schlage gives 200 ft as a typical reach that walls cut (104447); EDC moved Bradley Creek's PIM when its far lock sat near that edge; no EDC page gives a number | Three quarters of the maker's reach (150 ft of 200) |
 | Plot's own pick for a blank-model Verkada panel of 2 to 4 hubs | Plot still picks an AC42 (ruling 2026-10-03, made by Claude); EDC's jobs above use an AC12 | Left as it was; the new hint names the AC12 for a typed or picked AC42 |
+
+## Settled 2026-11-25 (KAL-612 fixes 64, blind test set 4 job 03 round 2: Kuhl cameras)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Which closet `closet land-all` lands a camera on | **Changed: the same pick as `device list` (the plan area's Building first); `homeClosetOf` passes the whole Device** | Kuhl round 2 bug A: three Plastics Building cameras landed on Building 8's and the Main Building's switches over the backbone. SOW 2.5: "Each camera is hardwired to a switch within the same building" |
+| A cable sent to the owner's switch by `device set --closet`, or landed by an edit | **Changed: no port number, "port by owner IT", as Land all lands there** | Kuhl round 2 bug D; fixes 29 (blind test 2 job 05 bug B1): the owner's IT gives each port |
+| Which Typical `block find`'s hint makes a Block on | **Changed: the wall detail first, then any not on a pole or cellular, else the first listed** | Kuhl round 2 bug E: the CB63-TE hint named Q3 (pole). The CB62-TE Block takes Q7 (wall); EDC's Kuhl page hangs the CB63-TE on the Main Building's wall |
+| A camera count far past the scope | **Not added: Plot holds no scope count.** The task text never reaches the job (the job keeps a name, systems and title fields), so there is nothing to check a count against | Kuhl task-full.md gives 8 to 11 for scoring only; the task the designer saw gives no count |
+| An owner's switch out of open ports | **Added: `gear set <closet> <switch> --open-ports N`; job check fails past N and notes when the cables fill all N** | Kuhl walk note: Building 8's switch has 9 open ports; the round 2 design put 9 cameras there with no word from Plot. EDC's SOW puts 5 there |

@@ -7,7 +7,7 @@ import { addBoxActions } from "../document/wall-fields/gear-add.ts";
 import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { sizeText } from "../document/wall-fields/draw-wall.ts";
 import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
-import { TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
+import { gearKey, MAX_OPEN_PORTS, TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { findClosetRef, parsePair } from "./refs.ts";
 import { AgentError } from "./session.ts";
 import { recorderShortfall, recorderShortfallText } from "../document/recorder-storage.ts";
@@ -71,7 +71,7 @@ function boxView(row: BoxRow, gear: ClosetGear) {
     slot: g.key, tag: g.tag, where: row.where, ...(row.hidden ? { hidden: true } : {}), kind: g.kind, maker: g.maker, model: g.partNumber, description: g.description,
     size: sizeText(g), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
     amps: g.amps ?? g.power ?? null, by: g.byOthers ? "others" : "edc", why: whyChosen(g, gear),
-    ...(g.offset ? { offset: g.offset } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
+    ...(g.offset ? { offset: g.offset } : {}), ...(g.openPorts !== undefined ? { openPorts: g.openPorts } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
     swaps: swapsFor(g).map((eq) => eq.id),
   };
 }
@@ -111,6 +111,20 @@ function byFlag(args: Args): boolean | null | undefined {
   if (by === "edc") return false;
   if (by === "plot") return null;
   throw new ArgsError(`--by is others, edc or plot, not "${by}"`);
+}
+
+/**
+ * --open-ports: the ports the site walk found open on a switch (a walk note such as "one switch with 9 open ports"),
+ * so job check can say when more cables land there; plot clears it. Only a switch has ports to give.
+ */
+function openPortsFlag(args: Args, row: BoxRow): number | null | undefined {
+  const text = flag(args, "open-ports");
+  if (text === undefined) return undefined;
+  if (row.item.kind !== "networkSwitch") throw new ArgsError(`--open-ports is for a switch, and ${row.item.tag || row.item.key} is not one.`);
+  if (/^plot$/i.test(text)) return null;
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 0 || n > MAX_OPEN_PORTS) throw new ArgsError(`--open-ports is a whole number from 0 to ${MAX_OPEN_PORTS}, or plot, not "${text}"`);
+  return n;
 }
 
 /** --maker, --description, --size WxH and --units with a typed --model: a part number Plot does not know. */
@@ -169,8 +183,8 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear set",
-    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot]',
-    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). plot puts Plot's value back.",
+    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|edc|plot] [--offset 6,-2|plot] [--open-ports 9|plot]',
+    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it, or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. plot puts Plot's value back.",
     run: (ctx, args) => {
       let note: string | undefined;
       const result = write(ctx, args, (document) => {
@@ -180,7 +194,8 @@ export const GEAR_COMMANDS: Command[] = [
         const offset = flag(args, "offset");
         const typedNow = row.item.hand?.includes("model") ? row.item.typed : undefined;
         const typed = typedFlags(args, model, typedNow);
-        if (model === undefined && typed === null && by === undefined && offset === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, or a typed part's --maker, --description, --size, --units or --amps");
+        const open = openPortsFlag(args, row);
+        if (model === undefined && typed === null && by === undefined && offset === undefined && open === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, --open-ports, or a typed part's --maker, --description, --size, --units or --amps");
         const shelf = model !== undefined && typed === null ? shelfRecorder(row, model) : null;
         if (shelf) {
           if (by !== undefined || offset !== undefined) throw new ArgsError(`Swap ${row.item.tag} to the ${shelf.id} first, then give --by or --offset on the new box.`);
@@ -194,6 +209,7 @@ export const GEAR_COMMANDS: Command[] = [
           // A switch said by EDC or by others is the closet's network choice too, so the riser's "SW (By ...)"
           // follows it (Harrington Park gap 2: the riser kept "SW (by others)" after --by edc).
           ...(by !== undefined && by !== null && row.item.kind === "networkSwitch" ? [{ type: "setClosetSetting", closetKey: gear.closet.key, by: "cli", network: by ? "others" : "edc" } as PlotAction] : []),
+          ...(open !== undefined && (open !== null || row.item.openPorts !== undefined) && open !== row.item.openPorts ? [{ type: "setOverride", key: gearKey(gear.closet.key, row.item.key, "openPorts"), value: open ?? undefined, by: "cli" } as PlotAction] : []),
           ...(offset !== undefined ? offsetActions(gear, row, /^plot$/i.test(offset) ? null : (({ x, y }) => ({ dxIn: x, dyIn: y }))(parsePair(offset, "--offset")), "cli") : []),
         ]);
         if (actions.length === 0) throw new AgentError(`${row.item.tag || row.item.key} already reads that way. Nothing changed.`);

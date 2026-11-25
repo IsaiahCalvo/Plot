@@ -89,6 +89,7 @@ export function gearFacts(host: Host): (key: string, value: unknown) => GearFact
     if (parts.prop === "model") return { words: `Changed ${name} in ${where} to ${modelWords(value)}`, used: row.item.hand?.includes("model") ?? false, sheetIds };
     if (parts.prop === "byOthers") return { words: `${value === true ? "By others" : "By EDC"}: ${name} in ${where}`, used: true, sheetIds };
     if (parts.prop === "hidden") return { words: `Hid ${name} in ${where}`, used: true, sheetIds };
+    if (parts.prop === "openPorts") return { words: `${name} in ${where} has ${String(value)} open ports`, used: true, sheetIds };
     const off = isWallOffset(value) ? value : { dxIn: 0, dyIn: 0 };
     return { words: `Moved ${name} in ${where} ${moveWords(off.dxIn, off.dyIn)}`, used: row.where === "wall", sheetIds };
   };
