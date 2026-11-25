@@ -1,7 +1,7 @@
 import type { PlotDocument } from "../model.ts";
 import { nyquistAddOn } from "../systems/paging-addon.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
-import { deviceField, findBlock, type Device } from "../device.ts";
+import { deviceField, findBlock, lockPowerValue, type Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { keptParts } from "../door-kept.ts";
 import { deviceLeaves } from "../door-leaves.ts";
@@ -288,6 +288,8 @@ function gatewayLabor(ctx: Ctx, door: AccessDoor): void {
   t.add("ac.gateway", 1, tag);
   t.add("ac.gateway.wiring", 1, tag);
   t.add("ac.wire.shielded", newRunCount(runsOf(ctx, door.members)), tag);
+  // Its own 12 VDC supply beside it (Lock Power "at door"), as the BOM buys it (set-schedules/bom.ts).
+  if (door.members.some((device) => isWork(device) && lockPowerValue(deviceField(device, "lockPower")) === "At door")) t.add("ac.gateway.supply", 1, tag);
 }
 
 /** One door's hours, row by row as the access calculator sums a door type (LaborCalc rows 3 to 10). */

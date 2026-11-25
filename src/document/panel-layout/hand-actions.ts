@@ -30,7 +30,8 @@ export type PanelHandAction =
   | { readonly type: "setPanelBattery"; readonly panelId: string; readonly part?: string | null; readonly count?: number | null; readonly by?: OverrideBy };
 
 export const PANEL_HAND_ACTION_LABELS: Record<PanelHandAction["type"], string> = {
-  setPanelPort: "Move door to a port",
+  // A door or a wireless lock gateway: history.ts nameTheStep names the Device itself ("Move GW-1-03 to a port").
+  setPanelPort: "Move to a port",
   setPanelSupply: "Change supply model",
   setPanelBoard: "Hide or show board",
   addPanelBoard: "Add board",

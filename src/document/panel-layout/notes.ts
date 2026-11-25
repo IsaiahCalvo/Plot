@@ -1,6 +1,7 @@
 import type { PanelBuild } from "./build.ts";
 import { ownLockSupply } from "./budget.ts";
 import { lockText } from "./draw-tables.ts";
+import { batteriesText } from "./standby.ts";
 
 /** A panel whose doors take no fire alarm tie-in (fire-alarm-tie.ts): a takeover keeps the release it has. */
 export const NO_FIRE_TIE = "This job adds no fire alarm tie-in. Any fire alarm release the doors have now stays as it is.";
@@ -77,6 +78,12 @@ export function panelNotes(build: PanelBuild, builds: readonly PanelBuild[] = [b
       const at = bus[0]!.board;
       const port = bus[0]!.port || 1;
       notes.push(`The wireless lock gateways (${bus.map((l) => l.door.name).join(", ")}) share one RS-485 bus on ${at ? `board ${at.position}'s ${at.product.portWord} ${port}` : "the controller's Reader 1"}, chained in that order, each at its own address. Each takes 12 VDC from ${bus[0]!.boardPower ?? build.supplies.find((one) => one.role === "board")?.tag.split("-")[0] ?? "the board supply"}. Land the shield at the panel only.`);
+    }
+    // A gateway on its own supply (Lock Power "at door", gateway-supply.ts) takes no power from the board supply, nor do
+    // the gateways after it (blind test 3 job 02 round 3, bug 1: note 3 fed every gateway from DPS1).
+    for (const supply of (shared ? builds : [build]).flatMap((one) => one.gatewaySupplies ?? [])) {
+      const after = supply.feeds.filter((door) => door !== supply.at).map((door) => door.name);
+      notes.push(`Except: ${supply.at.name} takes 12 VDC from its own supply beside it (${supply.product.maker} ${supply.product.model}, ${batteriesText(supply.batteries)} battery)${after.length ? `, and so ${after.length === 1 ? "does" : "do"} ${after.length > 1 ? `${after.slice(0, -1).join(", ")} and ${after.at(-1)}` : after[0]} after it` : ""}. Run only the RS-485 pair to ${supply.at.name}; land its Red and Black on that supply. Give the supply a 120 VAC outlet.`);
     }
     // Mountain Lakes HS gap 2: one controller, its MR52s in a second enclosure in another closet.
     const where = (one: { readonly tag: string; readonly room: string }) => (one.room ? `${one.tag}, in ${one.room}` : one.tag);

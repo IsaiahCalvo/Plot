@@ -152,6 +152,10 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // A gateway on a Mercury controller's Reader 1 bus: its data pair lands on (or chains onto) the port, and
   // every gateway takes 12 VDC from the board supply, since four GWEs (1.32 A) are past any reader port.
   if (named && landing.pimBus !== undefined && board && board.product.maker !== "Verkada" && board.product.maker !== "AMAG") {
+    // A gateway on a supply of its own (Lock Power "at door", gateway-supply.ts): its pair back toward the panel carries
+    // no power, and the gateways after it take 12 VDC from that supply (East Rockaway, blind test 3 job 02 round 3, bug 1).
+    if ((named === "VO" || named === "GND") && landing.localPower?.here) return `Not landed: ${landing.door.name} runs on its own supply`;
+    if ((named === "VO" || named === "GND") && landing.localPower) return `${landing.localPower.tag} ${named === "VO" ? "+" : "−"} 12 VDC`;
     if (named === "VO" || named === "GND") return `${landing.boardPower ?? "DPS1"} ${named === "VO" ? "+" : "−"} ${landing.gatewayVolts ?? 12} VDC`;
     return landing.pimBus > 1 ? `${port} ${sign(named)} (chained)` : `${port} ${sign(named)}`;
   }

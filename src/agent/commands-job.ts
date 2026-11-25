@@ -1,4 +1,5 @@
 import path from "node:path";
+import { gatewayClosetHint } from "../document/gateway-closet-hint.ts";
 import { pagingRoomsHint } from "./paging-rooms-hint.ts";
 import { hornCoverageHint } from "./commands-paging-coverage.ts";
 import { exteriorHornHint } from "../document/systems/exterior-horns.ts";
@@ -254,6 +255,7 @@ export const JOB_COMMANDS: Command[] = [
       const pagingRooms = await pagingRoomsHint(settled);
       const hornCoverage = hornCoverageHint(settled);
       const exteriorHorns = exteriorHornHint(settled as never);
+      const gatewayCloset = gatewayClosetHint(settled as never);
       const checks = {
         links: { ok: found.links > 0, count: found.links },
         bookmarks: { ok: found.pagesWithoutBookmark.length === 0, ...(found.pagesWithoutBookmark.length ? { pagesWithout: found.pagesWithoutBookmark } : {}) },
@@ -306,6 +308,8 @@ export const JOB_COMMANDS: Command[] = [
         ...(hornCoverage ? { hornCoverage: { ok: true, hint: hornCoverage } } : {}),
         // A school building paged inside with no horn outside, or horns on one side only: a hint (Hawthorne, 14 horns outside).
         ...(exteriorHorns ? { exteriorHorns: { ok: true, hint: exteriorHorns } } : {}),
+        // Wireless lock gateways far from their panel, with a closet nearer them: a hint (one short bus a closet).
+        ...(gatewayCloset ? { gatewayCloset: { ok: true, hint: gatewayCloset } } : {}),
         // A search for a placed Device's tag lands on its plan page and on one other page at least (a schedule).
         tags: {
           ok: found.tags.notOnPlan.length === 0 && found.tags.onNoOtherPage.length === 0,

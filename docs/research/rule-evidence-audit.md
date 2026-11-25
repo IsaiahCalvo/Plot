@@ -857,3 +857,21 @@ one export (`plot labor`), easy to change or drop.
 | Question | Evidence both ways | Plot's default |
 | --- | --- | --- |
 | How many locks `gateway place` loads on a PIM400 | Schlage data sheet 104447: up to 16. EDC loads far fewer: Hillsdale GGW 71 wireless doors on 19 PIM400s (about 4), South Amboy 11 on 4 | Still 16 (a test from fixes 46 pins 16 + 2 for 18 locks), with a note on a PIM at 16 and `--locks 8` to split. Owner: say if the default should be 8 |
+
+## Settled 2026-11-25 (KAL-612 fixes 56, blind test 3 job 02 round 3: East Rockaway wireless locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A gateway on its own supply, past the BOM and the drop check | **Changed: the supply powers that gateway and the ones after it in the Cable Schedule, the Point Schedule, H01's Power Budget, Battery Standby and notes, and M01; the plan marks it PS** | Allegion 113237 (fixes 50); round 3 bug 1: DPS1 fed "1 board, 5 hubs" where 3 were on the panel |
+| The gateway supply's battery | **Added: one 12 V 6 Ah battery a supply** | Altronix AL175ULX installation guide: "Connect one (1) 12VDC battery" at 12 VDC, BC300 box holds up to two 12 V 7 Ah; EDC East Rockaway calc: "Standard Battery, 12V 6AH battery" |
+| Where the PIM's power lands on a Mercury reader port bus | **Kept the Cable Schedule's DPS1; M01 adds a note that lands Red and Black on DPS1, not VO and GND** | Mercury LP1502 data sheet: "Reader Power 12-24 Vdc ± 10 % regulated, 300 mA maximum each reader"; a PIM draws 250 mA (Schlage 24303034 p.9), so a second PIM on a port is past VO. Note 1's "Red VO, Black GND" and note 5's "from the panel's reader port" are pinned by kal612-fixes-46.test.ts, so the new note says where the pair goes |
+| A panel in a nearer closet | **Added: the drop hint ends with it, and `job check`'s `gatewayCloset` hint names a closet with no panel at most half as far from a gateway as its panel and 100 ft nearer** | EDC East Rockaway scope: "Gateway and controller cabling shall originate in the assigned network closet ... no common MDF home-run is assumed"; five AC12s in five of nine closets |
+
+### Owner's calls (fixes 56)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Which supply powers a gateway on its own | EDC East Rockaway buys AL600ULACMCB gateway supplies with two 12 V 6 Ah batteries each, in the serving closets; EDC Norwood buys an AL175UL for hub power | AL175ULX beside the gateway, one 12 V 6 Ah battery (kal612-fixes-50.test.ts pins the AL175ULX row). A supply in a closet is the nearer-panel hint's job |
+| Hours for a gateway supply | EDC's calculators have no supply row; East Rockaway prices its four AL600s inside the closet row (C25, 1.75 h a closet) | 1.75 h a supply at the head-end rate |
+| When a gateway is far down its chain with no nearer closet known | EDC East Rockaway: about 1,500 ft for 15 runs, about 100 ft a run | A hint past 500 ft (five runs), naming the farthest gateway of each panel |
+| The existing `gateway place` note names East Rockaway ("five AC12s in five closets") and Hillsdale | App words must name no customer (round 3 summary, item 2) | Left: kal612-fixes-50.test.ts pins both texts word for word |
