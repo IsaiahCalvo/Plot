@@ -8,7 +8,7 @@ import { backboneCableFeet, backboneOffNts, backboneRouteOf, closetOfLabel, devi
 import { closetPlanOf, sameBuilding, type ClosetSource } from "../closets.ts";
 import { type PreampRun } from "../systems/paging-preamp-runs.ts";
 import { preampLandings } from "../systems/preamp-ports.ts";
-import { drawingNumber } from "../sheet.ts";
+import { drawingNumber, type Sheet } from "../sheet.ts";
 import { cableLengthTbd, deviceField, lockPowerAtDoor, lockPowerValue, NO_HOME_CLOSET, onOwnGateway, typedCableFeet, type Device } from "../device.ts";
 import { deviceBuilding, deviceSystem, farEndRadio, systemHead, type HomeHost } from "../closet-homes.ts";
 import { FAR_RADIO_TO } from "../radio-words.ts";
@@ -55,7 +55,7 @@ import { tieInSpeakers, TIE_IN_CLOSET, TIE_IN_PATHWAY, TIE_IN_TO } from "../syst
 import { stationPorts } from "./paging.ts";
 import { typicalCodeOf, typicalOfDevice } from "../systems/host.ts";
 import { expanderInCloset, intrusionPoints, type IntrusionPoint } from "../systems/intrusion-points.ts";
-import { PATHWAY_WORD, planScaleOf } from "../pathways.ts";
+import { PATHWAY_WORD, planScaleOf, type Pathway } from "../pathways.ts";
 import { isFiberType } from "./fiber-backbone.ts";
 import { loopLinks, loopRunNumbers, type LoopLink } from "./paging-loop.ts";
 import { chainPathway, deviceChains, type ChainLink } from "./device-chain.ts";
@@ -1088,10 +1088,35 @@ function preampRows(host: SetScheduleHost): SetRow[] {
  * Tagged BB-01 on in the riser's own order; the length is the one the Bill of Materials counts. Read-only rows.
  */
 function backboneRows(host: SetScheduleHost): SetRow[] {
+  return backboneLines(host).map((line) => line.row);
+}
+
+/**
+ * The words a closet-to-closet route prints beside it on its plan: each backbone cable it carries, tag, code and
+ * length, as the Cable Schedule lists them ("BB-01 N1, 260 FT"). EDC tags its drawn route "CP-001 3 Pair ..." (Linde
+ * Keasbey layout, blind test set 5 job 03 round 2, gap 3). Keyed by the route's id; none on another Sheet.
+ */
+export function backboneRouteLabels(host: SetScheduleHost, sheetId: string): Map<string, string> {
+  const out = new Map<string, string>();
+  // Only a plan with a route other than a home run can carry a backbone.
+  const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === sheetId);
+  if (!sheet?.pathways?.some((route) => route.kind !== "homeRun")) return out;
+  for (const line of backboneLines(host)) {
+    if (!line.drawn || line.drawn.sheet.id !== sheetId) continue;
+    const [tag, code] = line.row.cells;
+    const length = line.row.cells[9] ?? "";
+    const words = `${tag} ${code}${length ? `, ${length.toUpperCase()}` : ""}`;
+    const had = out.get(line.drawn.route.id);
+    out.set(line.drawn.route.id, had ? `${had}; ${words}` : words);
+  }
+  return out;
+}
+
+function backboneLines(host: SetScheduleHost): { row: SetRow; drawn: { sheet: Sheet; route: Pathway } | null }[] {
   const plan = closetPlanOf(host as unknown as ClosetSource);
   const closets = closetsOf(host);
   const riser = host.sections.flatMap((section) => section.sheets).find((sheet) => sheet.kind === "riser" && sheet.inSet !== false);
-  const rows: SetRow[] = [];
+  const rows: { row: SetRow; drawn: { sheet: Sheet; route: Pathway } | null }[] = [];
   // A controller's RS-485 to its subpanels in another closet is pulled too (Mountain Lakes HS gap 2).
   for (const line of [...plan.backbones, ...rs485Links(host as never, plan)]) {
     const from = plan.closets.find((closet) => closet.id === line.fromClosetId);
@@ -1112,7 +1137,7 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
       const feet = isFiberType(type) ? backboneCableFeet(host as never, line, true) : copperFeet;
       const length = feet === null ? "" : `${backboneOffNts(host, line) ? APPROX_MARK : ""}${Math.round(feet)} ft`;
       const code = item.count > 1 ? `(${item.count}) ${type.code}` : type.code;
-      rows.push({
+      rows.push({ drawn, row: {
         deviceIds: [],
         cells: [
           `BB-${String(rows.length + 1).padStart(2, "0")}`,
@@ -1130,7 +1155,7 @@ function backboneRows(host: SetScheduleHost): SetRow[] {
         ],
         locked: ["tag", "location", "length"],
         building,
-      });
+      } });
     }
   }
   return rows;

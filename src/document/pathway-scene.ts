@@ -211,7 +211,12 @@ function closetLabel(text: string, base: Point, u: Unit, side: Unit, room: numbe
   return best!.label;
 }
 
-function jHookDrawing(pathway: Pathway, scale: number | null): Omit<PathwayDrawing, "id"> {
+/** A route's own words, then the cables it carries closet to closet ("BB-01 N1, 260 FT"), as one label. */
+function withCarried(words: string, carries?: string): string {
+  return carries ? (words ? `${words}; ${carries}` : carries) : words;
+}
+
+function jHookDrawing(pathway: Pathway, scale: number | null, carries?: string): Omit<PathwayDrawing, "id"> {
   const pts = pathway.points;
   // Real spacing at the plan's scale; an unscaled plan shows a hook every half inch.
   const step = Math.max(0.12, scale ? spacingOf(pathway) * 12 * scale : 0.5);
@@ -224,15 +229,18 @@ function jHookDrawing(pathway: Pathway, scale: number | null): Omit<PathwayDrawi
     const out = at(spot.point, n, HOOK_OUT_IN);
     hooks.push({ points: [spot.point, out, at(out, spot.u, HOOK_CURL_IN)], weightIn: TRAY_RAIL_IN * 1.2, dash: [] });
   }
-  return { strokes: [{ points: pts, weightIn: JHOOK_IN, dash: JHOOK_DASH }, ...hooks], fills: [], labels: [] };
+  // The backbone it carries, tag and length, beside it: EDC tags its route "CP-001 3 Pair ..." (Linde Keasbey layout, round 2 gap 3).
+  const labels = carries ? [sideLabel(pts, carries, HOOK_OUT_IN + 0.05)] : [];
+  return { strokes: [{ points: pts, weightIn: JHOOK_IN, dash: JHOOK_DASH }, ...hooks], fills: [], labels };
 }
 
-function trayDrawing(pathway: Pathway, scale: number | null): Omit<PathwayDrawing, "id"> {
+function trayDrawing(pathway: Pathway, scale: number | null, carries?: string): Omit<PathwayDrawing, "id"> {
   const real = sizeInches(pathway.size);
   const width = Math.min(0.3, Math.max(0.06, real && scale ? real * scale : 0.08));
   const rails = [offsetPolyline(pathway.points, width / 2), offsetPolyline(pathway.points, -width / 2)];
   const size = pathway.size?.trim();
-  const labels = size ? [sideLabel(pathway.points, `${size} TRAY`, width / 2 + 0.05)] : [];
+  const words = withCarried(size ? `${size} TRAY` : "", carries);
+  const labels = words ? [sideLabel(pathway.points, words, width / 2 + 0.05)] : [];
   return { strokes: rails.map((points) => ({ points, weightIn: TRAY_RAIL_IN, dash: [] })), fills: [], labels };
 }
 
@@ -247,13 +255,13 @@ export function existingConduitWords(fill: Pick<ExistingFill, "cables" | "fillPc
   return fill.fillPct === null ? cables : `${cables}, ${fill.fillPct}% FILL`;
 }
 
-function conduitDrawing(pathway: Pathway, fill?: ExistingFill): Omit<PathwayDrawing, "id"> {
+function conduitDrawing(pathway: Pathway, fill?: ExistingFill, carries?: string): Omit<PathwayDrawing, "id"> {
   const size = pathway.size?.trim();
   // Existing conduit draws dashed with "(E)", the trade's mark for what is there today, so it never reads as new work.
   const existing = pathway.kind === "existingConduit";
   const base = size ? `${size}C${existing ? " (E)" : ""}` : existing ? "(E) CONDUIT" : "";
   const carried = existing ? existingConduitWords(fill) : "";
-  const words = carried ? `${base}, ${carried}` : base;
+  const words = withCarried(carried ? `${base}, ${carried}` : base, carries);
   const labels = words ? [sideLabel(pathway.points, words, 0.05)] : [];
   return { strokes: [{ points: pathway.points, weightIn: CONDUIT_IN, dash: existing ? [0.12, 0.06] : [] }], fills: [], labels };
 }
@@ -267,15 +275,15 @@ export function closetClearIn(end: Point, glyphs: readonly GlyphBox[]): number {
   return hit ? Math.max(hit.widthIn, hit.heightIn) / 2 + 0.02 : 0;
 }
 
-export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false, words: readonly WordBox[] = [], leave?: RunLeave, fill?: ExistingFill): PathwayDrawing {
+export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false, words: readonly WordBox[] = [], leave?: RunLeave, fill?: ExistingFill, carries?: string): PathwayDrawing {
   const body =
     pathway.kind === "homeRun"
       ? homeRunDrawing(pathway, Math.max(closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs), leave ? RISER_MARK_R_IN : 0), glyphs, words, leave)
       : pathway.kind === "jHooks"
-        ? jHookDrawing(pathway, scale)
+        ? jHookDrawing(pathway, scale, carries)
         : pathway.kind === "tray"
-          ? trayDrawing(pathway, scale)
-          : conduitDrawing(pathway, fill);
+          ? trayDrawing(pathway, scale, carries)
+          : conduitDrawing(pathway, fill, carries);
   return { id: pathway.id, ...body, ...(photo && pathway.kind === "homeRun" ? { haloIn: HOME_RUN_HALO_IN } : {}) };
 }
 
@@ -288,6 +296,8 @@ export function pathwayScene(
   devices: readonly { readonly layerId: string; readonly placement: Device["placement"] }[] = [],
   leaving: ReadonlyMap<string, RunLeave> = new Map(),
   planText: readonly PlanTextBox[] = [],
+  /** A closet-to-closet route's words by its id: the backbone it carries (backboneRouteLabels). */
+  carried: ReadonlyMap<string, string> = new Map(),
 ): PathwayDrawing[] {
   const scale = planScaleOf(sheet);
   const glyphs = devices.flatMap((device) =>
@@ -304,7 +314,7 @@ export function pathwayScene(
   words.push(...planText.filter((box) => !box.own));
   const fills = new Map(existingConduitFill(sheet).map((fill) => [fill.pathwayId, fill]));
   const drawings = shown.map((pathway) => {
-    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image", words, leaving.get(pathway.id), fills.get(pathway.id));
+    const drawing = pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image", words, leaving.get(pathway.id), fills.get(pathway.id), carried.get(pathway.id));
     // A branch drawn onto another run carries on along it to the closet: the trunk says where it goes.
     if (pathway.kind === "homeRun" && drawing.labels.length && !pathway.labelAt && trunkOf(shown, pathway)) return { ...drawing, labels: [] };
     return drawing;
