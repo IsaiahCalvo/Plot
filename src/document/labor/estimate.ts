@@ -2,7 +2,9 @@ import type { PlotDocument } from "../model.ts";
 import { nyquistAddOn } from "../systems/paging-addon.ts";
 import { amplifierClosets } from "../systems/paging-owner-gear.ts";
 import { deviceField, findBlock, lockPowerValue, type Device } from "../device.ts";
-import { isWork, statusOf } from "../device-status.ts";
+import { isReplacement, isWork, statusOf } from "../device-status.ts";
+import { sitesSeparate } from "../site-split.ts";
+import { deviceSite } from "../closet-homes.ts";
 import { keptParts } from "../door-kept.ts";
 import { deviceLeaves } from "../door-leaves.ts";
 import { doorRoleOf } from "../door-schedule.ts";
@@ -299,7 +301,9 @@ function gatewayLabor(ctx: Ctx, door: AccessDoor): void {
   const tag = ctx.tag(door.lead);
   t.add("ac.gateway", 1, tag);
   t.add("ac.gateway.wiring", 1, tag);
-  t.add("ac.wire.shielded", newRunCount(runsOf(ctx, door.members)), tag);
+  // One shielded run a hub, as the calculator counts them (C33): a hub's 12 VDC pair on a cable of its own (M18's E2) is
+  // no second run (New Hanover calculators, blind test set 4 job 01: 4 runs for 4 hubs).
+  t.add("ac.wire.shielded", new Set(runsOf(ctx, door.members).filter((run) => !run.existing && !run.byOthers).map((run) => run.deviceId)).size, tag);
   // Its own 12 VDC supply beside it (Lock Power "at door"), as the BOM buys it (set-schedules/bom.ts).
   if (door.members.some((device) => isWork(device) && lockPowerValue(deviceField(device, "lockPower")) === "At door")) t.add("ac.gateway.supply", 1, tag);
 }
@@ -441,7 +445,14 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
   const anyNew = newBoards.length + atDoor.length > 0;
   if (doors + monitors === 0 && !anyNew) return;
   const head = (rate: string, qty: number) => t.add(rate, qty);
-  head(anyNew ? "ac.system.new" : "ac.system.existing", doors);
+  const boardDevices = [...new Set([...newBoards.flatMap(({ item }) => (item.deviceId && byId.has(item.deviceId) ? [byId.get(item.deviceId)!] : [])), ...atDoor])];
+  // New controllers that replace an old system's (a Replace ACP) take the calculator's "AC System Type: EXISTING", the
+  // takeover of a system already there: both New Hanover calculators (blind test set 4 job 01) put EXISTING on C23 for a
+  // new AC12 replacing LenelS2 (Bradley Creek 4 doors, 1 h; Murrayville 12 doors, 3 h). It is the line that prices the
+  // old system's removal; the calculator has no other.
+  const takeover = anyNew && boardDevices.some((device) => isReplacement(device));
+  head(anyNew && !takeover ? "ac.system.new" : "ac.system.existing", doors);
+  if (takeover) t.notes.push("The new controllers replace an old system, so the head end is priced as a takeover (the calculator's AC System Type: Existing). That line covers taking the old system out.");
   head("ac.closet", closetCount);
   for (const { closetId } of closets) {
     const mine = newBoards.filter((row) => row.closet === closetId).map((row) => row.item);
@@ -479,9 +490,11 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     ctx.handled.add(device.id);
     t.add(`ac.board.ac${/\bAC(12|42|43|62)\b/i.exec(deviceField(device, "model"))![1]}`, 1, ctx.tag(device));
   }
-  const boardDevices = [...new Set([...newBoards.flatMap(({ item }) => (item.deviceId && byId.has(item.deviceId) ? [byId.get(item.deviceId)!] : [])), ...atDoor])];
   for (const device of boardDevices) t.add("ac.board.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
-  if (anyNew) head("ac.training", 1);
+  // One training half day a site ("Training Half Days (Required per Site)", calculator A35): New Hanover's two schools
+  // each buy one (blind test set 4 job 01, both calculators C35). Buildings on one campus share it.
+  const sites = sitesSeparate(doc as never) ? new Set(boardDevices.map((device) => deviceSite(doc as never, device).toUpperCase()).filter(Boolean)).size : 1;
+  if (anyNew) head("ac.training", Math.max(1, sites));
   const verkada = atDoor.length > 0 || newBoards.some(({ item }) => /\bAC\d\d\b/i.test(item.partNumber)) || (newBoards.length === 0 && /verkada/i.test(doorWords));
   const mercury = newBoards.some(({ item }) => MERCURY_HEAD.test(item.partNumber));
   const brand = verkada ? "verkada" : mercury ? "mercury" : null;

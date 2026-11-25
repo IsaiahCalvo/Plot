@@ -30,6 +30,7 @@ import { gatewayProductOf, hasGateway, isGatewaySpec, isWirelessDoor, jobGateway
 import { isIntercomDoor, jobDoors } from "../panel-layout/doors.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
+import { ownSupplyCodes } from "../set-schedules/cable.ts";
 import { rs485Links, rs485OnRiser, subpanelController } from "./riser-rs485.ts";
 import { addCables, cableCountText, groupWord, missingCableText, planFloorNames, singularWord, specItems, tagRange, type FloorNames } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
@@ -427,7 +428,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const lead = loop ? bucket.devices.reduce((best, device) => (loops.get(device.id)!.at < loops.get(best.id)!.at ? device : best)) : undefined;
     const homeRun = (device: Device) => !lead || device.id === lead.id;
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
-    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeRunItems(host, device, specItems(device.cable), exitIds.has(device.id)))), []);
+    // A hub past the first takes its 12 VDC from its own supply where it hangs (M18's E2): no run of it to the closet.
+    const homeItems = (device: Device): CableItem[] => {
+      const local = ownSupplyCodes(host as never, device);
+      const items = homeRunItems(host, device, specItems(device.cable), exitIds.has(device.id));
+      return local.size ? items.filter((item) => !local.has((findCableType(host.cableTypes, item.cableTypeId)?.code ?? "").toUpperCase())) : items;
+    };
+    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeItems(device))), []);
     const kind = bucket.devices[0]!.cable?.kind;
     const notWork = !isWork(bucket.devices[0]!);
     // Analog phone links ride their own branch to the 66 block, named as such (Mt Vernon gap 7).
@@ -454,12 +461,16 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     if (bucket.link || bucket.doorLink) {
       return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: bucket.devices.map((device) => device.id), label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
     }
+    // An intercom that is its own door controller runs only its CAT 6 home, to the closet's switch: the riser draws it off
+    // the network side, not off the ACP (blind test set 4 job 01, gap 8: C01 drew the TD53's A1 as a branch of ACP-1-01;
+    // EDC's design p.1: "IDF / PA Headend Rack -> Cable to Network Switch").
+    const onSwitch = bucket.system === "access" && cables.length > 0 && bucket.devices.every((device) => intercomDoorIds.has(device.id)) && cables.every((item) => patched(findCableType(host.cableTypes, item.cableTypeId)?.code ?? ""));
     return {
       key,
       building: bucket.building,
       floor: bucket.floor,
       system: bucket.system,
-      side: bucket.system === "access" ? "right" : "left",
+      side: bucket.system === "access" && !onSwitch ? "right" : "left",
       closetId: bucket.closetId,
       deviceIds: bucket.devices.map((device) => device.id),
       label: `${head} ${tags}`,

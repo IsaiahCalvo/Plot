@@ -8,6 +8,7 @@ import { planScaleOf } from "./pathways.ts";
 import { deviceCoverage, isWirelessLock } from "./range-resolve.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { typicalCode } from "./typicals.ts";
+import { inSeparateStructure } from "./outdoor-gap.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 
 /**
@@ -30,6 +31,8 @@ export type PlannedGateway = {
   readonly model: string;
   readonly typical: string;
   readonly locks: readonly string[];
+  /** For a gateway out in a separate building (a modular, a detached building): where it hangs, so it reads on that side. */
+  readonly location?: string;
   /** The nearest closet shown on its plan, and the panel there that serves it: blank when the plan shows none. */
   readonly closet?: string;
   readonly panel?: string;
@@ -40,11 +43,17 @@ type Spot = { readonly device: Device; readonly x: number; readonly y: number };
 const round = (n: number): number => Math.round(n * 100) / 100;
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** The job's own Typical for this gateway, the one its gateways use first, else the library's code. */
-function gatewayTypical(doc: PlotDocument, product: GatewayProduct): string {
+/**
+ * The job's own Typical for this gateway, the one its gateways use first, else the library's code, with the product
+ * that Typical draws: a job on M18 places Verkada ACCX-HUB-PIMs, not "Schlage PIM400-485" (blind test set 4 job 01,
+ * gap 6: the dry run named the Schlage part while it placed M18).
+ */
+function gatewayTypical(doc: PlotDocument, product: GatewayProduct): { code: string; product: GatewayProduct } {
   const used = doc.devices.map((device) => deviceTypical(doc as never, device)).find((typical) => typical && isGatewaySpec(typical.wiring) && gatewayProductOf(typical.wiring)?.line === product.line);
   const own = used ?? doc.typicals.find((typical) => isGatewaySpec(typical.wiring) && gatewayProductOf(typical.wiring)?.line === product.line);
-  return own ? typicalCode(own) : `library:${product.type}`;
+  if (!own) return { code: `library:${product.type}`, product };
+  const drawn = gatewayProductOf(own.wiring);
+  return { code: typicalCode(own), product: drawn?.locks && drawn.reachFt ? drawn : product };
 }
 
 /**
@@ -98,9 +107,10 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
     const gateways = here.flatMap((device) => {
       const coverage = deviceCoverage(doc as never, device);
       const line = gatewayProductOf(deviceTypical(doc as never, device)?.wiring)?.line ?? null;
-      return coverage?.role === "gateway" && coverage.reachFt > 0 && device.placement.kind === "placed" ? [{ x: device.placement.xIn, y: device.placement.yIn, reachIn: coverage.reachFt * perFt, line }] : [];
+      return coverage?.role === "gateway" && coverage.reachFt > 0 && device.placement.kind === "placed" ? [{ x: device.placement.xIn, y: device.placement.yIn, reachIn: coverage.reachFt * perFt, line, remote: inSeparateStructure(device) }] : [];
     });
-    const byLine = new Map<GatewayProduct, Spot[]>();
+    // Locks out in separate buildings group apart from the main building's, so their gateway hangs on their side.
+    const byLine = new Map<string, { product: GatewayProduct; spots: Spot[] }>();
     for (const lock of locks) {
       if (lock.placement.kind !== "placed") continue;
       const line = lockLineOf(deviceTypical(doc as never, lock)?.wiring);
@@ -111,16 +121,27 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
       }
       const { xIn: x, yIn: y } = lock.placement;
       // A gateway of another radio does not serve it: an ENGAGE lock never pairs with a PIM.
-      if (gateways.some((g) => (g.line === null || g.line === line) && Math.hypot(g.x - x, g.y - y) <= g.reachIn)) continue;
-      byLine.set(product, [...(byLine.get(product) ?? []), { device: lock, x, y }]);
+      // A lock out in a separate building counts only a gateway out there too (outdoor-gap.ts).
+      const remote = inSeparateStructure(lock);
+      if (gateways.some((g) => (g.line === null || g.line === line) && (!remote || g.remote) && Math.hypot(g.x - x, g.y - y) <= g.reachIn)) continue;
+      const key = `${product.model}|${remote}`;
+      byLine.set(key, { product, spots: [...(byLine.get(key)?.spots ?? []), { device: lock, x, y }] });
     }
-    for (const [product, spots] of byLine) {
-      const typical = gatewayTypical(doc, product);
+    for (const { product: line, spots } of byLine.values()) {
+      const { code: typical, product } = gatewayTypical(doc, line);
       const most = opts.most && opts.most > 0 ? Math.min(opts.most, product.locks!) : product.locks!;
       for (const group of groups(spots, product.reachFt! * perFt, most)) {
+        // A PIM whose closet reaches all its locks hangs in that closet beside the panel, on a short local link with no
+        // cable run: EDC's Murrayville PIM-2 sits "in the IDF next to the AC12" (SOW Rev B 4.2: "short local interconnect
+        // only (no counted cable run)"). A short-reach ENGAGE gateway stays by its doors (East Rockaway scope).
+        const closet = line.line === "ad" && !group.members.some((m) => inSeparateStructure(m.device)) ? closetReaching(doc, sheet, group.members, product.reachFt! * perFt) : null;
+        if (closet) group.center = { x: closet.x, y: closet.y };
         const at = { xIn: round(group.center.x), yIn: round(group.center.y - 0.3) };
         const home = servedFrom(doc, sheet, at);
-        placed.push({ sheet: drawingNumber(sheet.id), sheetId: sheet.id, at, model: product.name, typical, locks: group.members.map((m) => m.device.name), ...home });
+        // A gateway hung at a door out in a separate building says so, so a second run counts it on that side.
+        const door = group.members.find((m) => Math.hypot(m.x - group.center.x, m.y - group.center.y) < 0.01 && inSeparateStructure(m.device));
+        const location = closet ? closet.name : door ? `By ${deviceField(door.device, "location").trim() || door.device.name}` : undefined;
+        placed.push({ sheet: drawingNumber(sheet.id), sheetId: sheet.id, at, model: product.name, typical, locks: group.members.map((m) => m.device.name), ...(location ? { location } : {}), ...home });
         // At the maker's most, a door added later has no room (gap 2: one B02 PIM took 16 locks).
         if (group.members.length >= product.locks! && !opts.most) notes.push(`${drawingNumber(sheet.id)} ${at.xIn},${at.yIn}: this ${product.model} takes ${group.members.length} locks, the most it serves (${product.source}), with no room for a door added later. EDC loads about 4 a PIM (Hillsdale GGW: 71 wireless doors on 19 PIM400s). Run again with --locks 8 to split it.`);
       }
@@ -128,6 +149,13 @@ export function planGateways(doc: PlotDocument, onlySheet?: Sheet, opts: { reado
   }
   notes.push(...closetsWithNoPanel(doc, placed));
   return { placed, notes, panels: panelRoom(doc, placed.length) };
+}
+
+/** The closet on this plan nearest these locks, when it is inside the gateway's reach of every one of them. */
+function closetReaching(doc: PlotDocument, sheet: Sheet, members: readonly Spot[], reachIn: number): { name: string; x: number; y: number } | null {
+  const far = (c: { x: number; y: number }) => Math.max(...members.map((m) => Math.hypot(m.x - c.x, m.y - c.y)));
+  const best = closetsOn(doc, sheet).sort((a, b) => far(a) - far(b))[0];
+  return best && far(best) <= reachIn ? best : null;
 }
 
 /** The job's closets shown on a plan, with where. */

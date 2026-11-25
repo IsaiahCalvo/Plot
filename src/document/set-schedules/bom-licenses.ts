@@ -1,4 +1,5 @@
 import type { Device } from "../device.ts";
+import { defaultDeskStations } from "../desk-station-default.ts";
 import { licenseTermsOf, type LicenseYears } from "./license-years.ts";
 import { partQty, typicalCode } from "../typicals.ts";
 import { typicalSystem, type BomSystem } from "./bom-systems.ts";
@@ -263,6 +264,8 @@ export function licenseLines(host: SetScheduleHost, devices: readonly Device[]):
     // door's controller (A9) takes one only on a panel's count above.
     if (onVerkada.has(device.id) || (typical.kind === "door" && verkada.length > 0 && !found.includes(LIC.intercom) && !exitReaders.has(device.id) && !licensedDoorMembers.has(device.id))) add(at(LIC.door), device, code, system || "Access Control");
   }
+  // A desk station Plot buys for a site's intercoms runs the app too: one license each (desk-station-default.ts).
+  for (const site of defaultDeskStations(host, devices)) add(at(LIC.desk), site.intercoms[0]!, "DS", "Intercom");
   // An existing camera kept on a Verkada Command Connector takes a camera license a channel (Hopatcong PD, hub job 67 gap 3:
   // 27 cameras stay on a CC500). Read off an Existing camera Device whose words say Command Connector or name a CC model.
   for (const device of host.devices) {

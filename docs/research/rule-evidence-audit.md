@@ -951,3 +951,26 @@ one export (`plot labor`), easy to change or drop.
 | The wiring distance band | Norwood calls every opening "Normal <100FT" on a 100 ft cable allowance; Plot's routes on the scaled plan run 128 and 105 ft (138 and 115 ft with slack) | Kept: the band follows the measured run |
 | A security relay on a TD53 strike pair | Berje, Hardyston, OLSS, Union Catholic and Beaufort buy one ACC-IOX-RELAY a Verkada intercom door; Norwood's calculator buys none | Kept: one a door (five jobs against one) |
 | Batteries for the lock supply | Norwood's calculator buys none for its AL600ULACMCB | Kept: Plot's standby batteries, as before |
+
+## Settled 2026-11-25 (KAL-612 fixes 59, blind test set 4 job 01: New Hanover door locks)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| Verkada ACCX-HUB-PIM cable (M18) | **Changed: two cables, L7 (18/2 shielded RS-485, hub to hub) and E2 (18/2 12 VDC, panel to first hub only); each next hub's E2 runs a few feet from its own supply** | EDC New Hanover design p.1 and p.2 "CABLE STANDARD (PIM <-> AC12): DATA: 18/2 shielded RS-485 - linear bus. POWER: 18/2 unshielded 12V"; "WIRING RULES": "Do NOT daisy-chain power across PIMs ... each additional PIM needs its own external 12VDC PSU"; SOW Rev B 5.1. M4 (Schlage PIM on other panels) keeps L6 |
+| Supplies for hubs past the first | **Changed: one AL175ULX a room (hubs in one room still share, one per 1.75 A)** | New Hanover buys 3 supplies for 4 hubs in 4 spots; Norwood (hub job 113 gap 2) bought one for hubs together (rebuild-gaps-113.test.ts pins it) |
+| ACCX-HUB-PIM reach | **Fixed: 200 ft, as the PIM400-485 it is; ACCX-HUB-GWE 30 ft as the GWE** | Schlage data sheet 104447; M18 note 4 |
+| A lock across an outdoor gap | **Added: a lock whose Location or Description names a modular, portable, trailer or detached building counts only a gateway on its side; `gateway place` hangs one out there; a PIM whose closet reaches all its locks hangs in that closet** | Schlage PIM400-485 guide 24303034 p.5: 200 ft "through normal walls", same floor; REPTR400 / ANT400-REM for remote spots. EDC Murrayville added PIM-4 "for radio reach" to the modulars (SOW 5.2 "RF range validation"); PIM-2 "in the IDF next to the AC12" |
+| Pin a lock to a hub | **Added: `device set <lock> --hub GW-1-02`, written to its Panel, wins over the nearest hub; two buildings' same-named hubs take the one nearer the lock** | EDC Murrayville p.2 "PIM -> DOOR MAP"; SOW 4 names each lock's PIM |
+| A kept reader or wireless lock on the BOM | **Changed: its Blocks row prints Qty 0** (words unchanged) | Gap 4: "Qty 15" beside "(existing reader, kept)" read as a purchase |
+| Demolition List with no Description | **Changed: prints the old model (`--oldModel`)** | Gap 8: MicroNode and Aiphone rows printed blank |
+| An intercom that is its own controller on the riser | **Changed: its CAT 6 comes off the switch side, not off the ACP** | EDC New Hanover p.1: "IDF / PA Headend Rack -> Cable to Network Switch" |
+| Access training | **Changed: one half day a site on separate sites** | Both New Hanover calculators, C35 "Training Half Days (Required per Site)": one each |
+| New controllers replacing an old system | **Changed: the head end takes C23 "AC System Type: EXISTING" (0.25 h a door), the takeover row** | Both New Hanover calculators put EXISTING on C23 for a new AC12 replacing LenelS2 (1 h for 4 doors, 3 h for 12). The calculators have no removal row |
+
+### Owner's calls (fixes 59)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| A desk station with Verkada intercoms when none is drawn | Bought: New Hanover (both schools), Hillsdale, St Leo's, OLSS, Hardyston, Lavallette, Davion, Precision Textiles, Church and Mercy Hall. Not bought: Somerset (3 doors + 1 intercom), Kent Place. bom-systems-licenses.test.ts pins a job that names no school, with an A9 and no desk station license | On a school job (the project or title block names a school): one iPad, stand and LIC-TX a site, none when a DS Block is placed. `schedule desk-stations <job> on` for any job, `off` for none |
+| Removing the old access system | EDC's calculators have no removal row; SOW 6.3 lists decommissioning as labor | Priced through the takeover row (C23 EXISTING), with a labor note; no separate line |
+| A PIM hung in its closet versus at a corridor | Murrayville PIM-2 sits in the IDF; Bradley Creek's PIM moved out of the Media Center to Corridor C/G for reach | In the closet only when every lock it serves is within its reach of the closet; else by its locks |

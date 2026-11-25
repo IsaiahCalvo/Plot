@@ -554,6 +554,11 @@ export type PlotDocument = {
    * a cable, as new cable. "device": one row per Device for all its reused cables. "off": none, and one line says so.
    */
   readonly existingCables?: "device" | "off";
+  /**
+   * The intercom desk station the Bill of Materials buys for a site with Verkada intercoms and no desk station Device
+   * (desk-station-default.ts). Missing: on a school job only. "on": on any job. "off": never.
+   */
+  readonly deskStations?: "on" | "off";
   /** The Verkada license term the Bill of Materials buys, in years (bom-licenses.ts). Missing: EDC's default (license-years.ts). */
   readonly licenseYears?: LicenseYears;
   /** The door licenses' own term (LIC-AC), when it differs from the job's (license-years.ts). Missing: the job's term. */
@@ -664,6 +669,7 @@ export type PlotAction =
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
   | { readonly type: "setFireAlarmTieIn"; readonly tie: "yes" | "no" | "" }
   | { readonly type: "setExistingCables"; readonly rows: "each" | "device" | "off" }
+  | { readonly type: "setDeskStations"; readonly mode: "auto" | "on" | "off" }
   | { readonly type: "setLicenseYears"; /** Missing: the job keeps its term (a door or intercom term set on its own). */ readonly years?: LicenseYears; /** true leaves licenses off the Bill of Materials, false lists them again. */ readonly off?: boolean; /** Hand edits by listed part: a count, the part bought in its place; null puts Plot's line back. */ readonly edits?: Readonly<Record<string, { readonly qty?: number; readonly part?: string } | null>>; /** A system on its own term; null puts it back on the job's term; missing leaves it. */ readonly door?: LicenseYears | null; readonly intercom?: LicenseYears | null }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
@@ -3238,6 +3244,12 @@ function applyActionCore(input: {
       const { existingCables: _was, ...rest } = document;
       return { ...rest, ...(action.rows === "each" ? {} : { existingCables: action.rows }), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
+    case "setDeskStations": {
+      if (!["auto", "on", "off"].includes(action.mode)) throw new PlotDocumentError("Desk stations are auto, on or off");
+      if ((document.deskStations ?? "auto") === action.mode) return document;
+      const { deskStations: _was, ...rest } = document;
+      return { ...rest, ...(action.mode === "auto" ? {} : { deskStations: action.mode }), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setFireAlarmTieIn": {
       if (!["yes", "no", ""].includes(action.tie)) throw new PlotDocumentError("The fire alarm tie-in is yes, no or blank (the doors decide)");
       if ((document.fireAlarmTieIn ?? "") === action.tie) return document;
@@ -5077,6 +5089,7 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.fireAlarmTieIn === "yes" || raw.fireAlarmTieIn === "no" ? { fireAlarmTieIn: raw.fireAlarmTieIn } : {}),
     ...(raw.existingCables === "device" || raw.existingCables === "off" ? { existingCables: raw.existingCables } : {}),
+    ...(raw.deskStations === "on" || raw.deskStations === "off" ? { deskStations: raw.deskStations } : {}),
     ...((years) => (years ? { licenseYears: years } : {}))(savedLicenseYears(raw.licenseYears)),
     ...((years) => (years ? { doorLicenseYears: years } : {}))(savedLicenseYears(raw.doorLicenseYears)),
     ...((years) => (years ? { intercomLicenseYears: years } : {}))(savedLicenseYears(raw.intercomLicenseYears)),

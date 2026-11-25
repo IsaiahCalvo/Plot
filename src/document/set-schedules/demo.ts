@@ -89,7 +89,9 @@ export function demoSchedule(host: SetScheduleHost): SetTable {
       floorLabel(device.buildingFloor),
       locationOf(device, host),
       deviceWords(host, device),
-      device.description,
+      // The old unit's model when no Description was typed: "LenelS2 MicroNode controller" printed blank (blind test set
+      // 4 job 01, gap 8), though --oldModel names what comes off.
+      device.description.trim() || (device.fields?.oldModel ?? "").trim(),
       workWords(host, device),
       sheetOf(device),
     ],
