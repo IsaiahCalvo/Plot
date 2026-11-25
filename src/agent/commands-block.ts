@@ -1,3 +1,4 @@
+import { endOfSale, endOfSaleText } from "../document/end-of-sale.ts";
 import { FIGURE_IDS } from "../document/device.ts";
 import { HANDHOLE_ADD } from "../document/site-work.ts";
 import { typicalCode } from "../document/typicals.ts";
@@ -62,7 +63,9 @@ export const BLOCK_COMMANDS: Command[] = [
             .map((b) => b.id),
         );
         const found = blockList(doc).filter((b) => hits.has(b.id));
-        if (found.length) return { found };
+        // A Block for a camera its maker no longer sells says so here too, before it is placed (end-of-sale.ts).
+        const olderModels = [...new Set(found.map((b) => endOfSale(b.block)).filter((row) => row !== null))].map(endOfSaleText);
+        if (found.length) return olderModels.length ? { found, olderModels } : { found };
         // A camera the library has a Typical for but no Block (the i-PRO U2140LA, blind test 2 job 04): name the Typical
         // and the one command that makes its Block, so the model is not swapped for the nearest one.
         const library = libraryMatches(shownLibrary(ctx.root).typicals, words);

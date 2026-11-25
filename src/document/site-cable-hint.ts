@@ -1,5 +1,5 @@
 import { isUnboughtCable } from "./cable-types.ts";
-import { EXTENDED_REACH_MAX_RUN_FT, isEthernet, isExtendedReach, isOutdoorEthernet } from "./max-run.ts";
+import { EXTENDED_REACH_MAX_RUN_FT, isEthernet, isOutdoorEthernet, isOutdoorExtendedReach } from "./max-run.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { cableTypeOf, type SetScheduleHost } from "./set-schedules/table.ts";
 
@@ -24,7 +24,7 @@ export function siteCableMix(host: SetScheduleHost): SiteCableMix | null {
     if (row.existing || row.byOthers || row.feet === null || row.feet <= 0) continue;
     const type = cableTypeOf(host, row.code);
     if (!type || isUnboughtCable(type) || !isEthernet(type)) continue;
-    if (isExtendedReach(type)) farther.set(type.code, (farther.get(type.code) ?? 0) + row.feet);
+    if (isOutdoorExtendedReach(type)) farther.set(type.code, (farther.get(type.code) ?? 0) + row.feet);
     else if (isOutdoorEthernet(type)) {
       const one = outdoor.get(type.code) ?? { feet: 0, tags: new Set<string>(), longest: 0 };
       one.feet += row.feet;

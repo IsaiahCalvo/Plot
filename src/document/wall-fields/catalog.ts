@@ -210,6 +210,11 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   POE90: { id: "POE90", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "Indoor 90 W PoE++ Injector, 802.3bt", partNumber: "ACC-POE-90W-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.75 },
   POE60: { id: "POE60", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, 802.3bt Type 3", partNumber: "ACC-POE-60W", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
   POE60HS: { id: "POE60HS", kind: "poeInjector", label: "PoE++ Injector", maker: "Verkada", description: "60 W PoE++ Injector, High Surge Protection, 802.3bt", partNumber: "ACC-POE-60WHS-NA", size: { h: 6.54, w: 3.15, d: 1.73 }, amps: 0.5 },
+  // TRENDnet's 95 W 4-pair injector, 802.3af/at/bt, wall mount, metal case: 154 x 73 x 36 mm, 0.93 lb, 100 to 240 VAC
+  // (TPE-119GI data sheet v1.0R; no input current given, so amps are its 95 W out at 120 VAC). EDC's Kuhl Corporation
+  // scope buys three, one per multisensor, beside the owner's switch (blind test 4 job 03, SOW 2.1, 2.4). Plot's default
+  // stays Verkada's 60 W (the CH53-E and CH63-E draw 51 W at most, inside 802.3bt Type 3); `gear set --model POE95` swaps.
+  POE95: { id: "POE95", kind: "poeInjector", label: "PoE++ Injector", maker: "TRENDnet", description: "95 W Gigabit 4PPoE Injector, 802.3bt", partNumber: "TPE-119GI", size: { h: 6.06, w: 2.87, d: 1.42 }, amps: 0.8 },
   // i-PRO's own 60 W injector for its 802.3bt cameras (the WV-S66700-Z3 PTZ, Class 6, 37.8 W): 65 x 36 x 163 mm, 100 to
   // 240 VAC, 60 W (WJ-PU201P technical details, read 2026-11-15). EDC's System Surveyor BOMs buy it per i-PRO PTZ (Randolph, hub job 159 gap 4).
   POEIPRO: { id: "POEIPRO", kind: "poeInjector", label: "PoE++ Injector", maker: "i-PRO", description: "60 W PoE++ Camera Power Unit, 802.3bt", partNumber: "WJ-PU201P", size: { h: 6.42, w: 2.56, d: 1.42 }, amps: 0.5 },
