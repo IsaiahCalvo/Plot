@@ -6,7 +6,7 @@ import type { PlotAction, PlotDocument, PickItem } from "../document/model.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { snapOverride, snapPoint, type SnapHit } from "../document/snap.ts";
-import { crossSvg, px, snapGlyphSvg } from "./canvas-feedback.ts";
+import { crossSvg, parseTypedLength, px, snapGlyphSvg } from "./canvas-feedback.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { noteSnap, orthoNow, trackingSvg, trackPoint } from "./tracking-ui.ts";
 import { onAxis, segmentAxis } from "./draw-ui.ts";
@@ -16,12 +16,13 @@ import { repaintEditBar } from "./edit-bar.ts";
 import { planFor, targetPoint } from "./edit-commit.ts";
 import { bandSvg, editOverlay, ghostSvg, guideSvg, paintEditOverlay, shapePath } from "./edit-preview.ts";
 import { gapCut } from "../document/edit-divide.ts";
+import { offsetPreview } from "../document/edit-offset.ts";
 import { paintPathArray } from "./path-array-ui.ts";
 import { lassoSvg } from "./select-options.ts";
 import { translation, twoPointMatch, type Placement } from "../document/edit-transform.ts";
 import { anyLocked, editableItems, offsetPreset } from "./edit-pick.ts";
 import { editHost, isEditTool, PICK_TOOLS, type EditTool } from "./edit-spec.ts";
-import { editSession, endEdit, GRIP_MODES, modeOf, onEditEnd, promptNow, startEdit, type EditSession, type GripMode } from "./edit-state.ts";
+import { editSession, endEdit, GRIP_MODES, modeOf, onEditEnd, promptNow, rawArg, startEdit, type EditSession, type GripMode } from "./edit-state.ts";
 import { deskDocument, deskSheet } from "./object-view.ts";
 
 /**
@@ -107,6 +108,9 @@ setOverrideTeller((text) => say(text));
 
 onEditEnd(() => {
   dropPointModifiers();
+  // The last snap goes with its command: the next command painted it again at the old corner
+  // before the pointer moved (D#14: Move's endpoint mark stayed up into Rotate).
+  editSnap = null;
   const own = desk?.desk.querySelector<SVGSVGElement>("[data-edit-overlay]");
   if (own) own.innerHTML = "";
 });
@@ -125,6 +129,15 @@ export function paintPreview(): void {
     const cut = shape && s.cursor && !s.refirst ? gapCut(shape, s.clicks[0], s.cursor) : null;
     const gone = cut ? `<g class="edit-cut" stroke-width="${px(3, zoom)}" stroke-dasharray="${px(4, zoom)} ${px(3, zoom)}">${shapePath(cut)}</g>` : "";
     paintEditOverlay(overlay, "", gone + (s.refirst ? "" : crossSvg(s.clicks[0], zoom)) + tracking, zoom);
+    return;
+  }
+  if (s.tool === "offset" && s.shapes[0] && s.cursor) {
+    // The copy where the next click puts it: through the pointer, or the typed distance on its side.
+    const shape = desk.sheet.shapes.find((one) => one.id === s.shapes[0]);
+    const typedRaw = rawArg("distance").trim();
+    const typed = typedRaw ? parseTypedLength(typedRaw, scaleOf(desk.sheet)) : null;
+    const copy = shape ? offsetPreview(shape, s.cursor, typed !== null && typed > 0 ? typed : null) : null;
+    paintEditOverlay(overlay, copy ? `<g data-offset-ghost>${shapePath(copy)}</g>` : "", tracking, zoom);
     return;
   }
   if (s.picking && s.lasso) {

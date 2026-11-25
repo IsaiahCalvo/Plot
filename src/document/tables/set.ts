@@ -132,7 +132,9 @@ function countOf(document: PlotDocument, kind: ModelSetKind): string {
   const info = SET_SCHEDULE_INFO[kind];
   // "Card readers" under the title, so beside the Wireless AP Block no one reads it as Wi-Fi.
   if (kind === "access") return `Card readers · ${plural(rowCount(setScheduleOf(document, "access")), "door")}`;
-  if (kind === "bom") return plural(document.devices.length, "Block");
+  // The card says the Block total the table prints on its Total line, not every Device on the plans: existing,
+  // future and door hardware that rides a door are left out of that Total (tester C#7: card 22, Total 20).
+  if (kind === "bom") return plural(Number(setScheduleOf(document, "bom").total?.[5] ?? 0) || 0, "Block");
   if (kind === "clocks") return plural(setScheduleOf(document, "clocks").groups[0]?.rows.length ?? 0, "clock");
   return plural(rowCount(setScheduleOf(document, kind)), info.unit);
 }

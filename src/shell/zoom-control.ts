@@ -192,7 +192,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
   return `
     <span class="strip-anchor strip-scale" data-zoom>
       <button type="button" class="scale-btn" data-zoom-readout data-flyout="zoom" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Zoom and Drawing Scale")}>
-        ${slot("scale", `<span class="scale-word" data-scale-word>${escapeHtml(scale.replace(" = ", "\u2009=\u2009"))}</span>`)}${slot("zoom", `<span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}
+        ${slot("scale", `<span class="scale-word" data-scale-word>${escapeHtml(scale.replace(" = ", "\u2009=\u2009"))}</span>`)}${slot("zoom", `<span class="scale-zoom-in" data-zoom-in ${inViewport() ? "" : "hidden"}>View</span><span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}
       </button>
       <div class="popover flyout strip-menu zoom-menu" role="menu" aria-label="Zoom" ${open ? "" : "hidden"}>
         <p class="menu-group">Zoom</p>
@@ -207,7 +207,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${icon("check", 14)}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
         <div class="menu-rule"></div>
         <p class="menu-group">${slot("scale-menu", `Drawing Scale · ${escapeHtml(scale)}`)}</p>
-        <button type="button" class="menu-item" role="menuitem" data-forward="[data-calibrate-start]" ${input.hasUnderlay ? "" : "disabled"}>${icon("ruler")}<span>Calibrate Drawing Scale…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-forward="[data-calibrate-start]" ${input.hasUnderlay ? "" : "disabled"}><span>Calibrate Drawing Scale…</span></button>
         ${input.plainScale && !input.hasUnderlay ? plainScaleHtml(input.plainScale.current) : ""}
       </div>
     </span>`;
@@ -224,8 +224,21 @@ export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?
     </div>`;
 }
 
+/**
+ * Inside a Viewport the percent is the view's own, 100% at its printed framing
+ * (docs/ui/viewports/DESIGN.md). It read 100% with the whole page at 24% on
+ * screen and nothing said why (KAL-798, tester B#32): it now says "View".
+ */
+function inViewport(): boolean {
+  return typeof document !== "undefined" && document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport";
+}
+
 /** Called after every paint and whenever the camera moves. */
 export function refreshZoomReadout(root: ParentNode = document): void {
+  const inView = inViewport();
+  root.querySelectorAll<HTMLElement>("[data-zoom-in]").forEach((word) => {
+    if (word.hidden === inView) word.hidden = !inView;
+  });
   root.querySelectorAll<HTMLElement>("[data-zoom-value]").forEach((value) => {
     value.textContent = zoomPercent();
   });

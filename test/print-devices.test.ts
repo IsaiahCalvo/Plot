@@ -106,11 +106,11 @@ describe("paper-defined print sizes", () => {
     expect(await content(big)).toContain(`/F2 ${n(12)} Tf`);
   });
 
-  it("floors an arrowhead on a hairline at 1/12 in, the 8 px floor read at 100%", () => {
+  it("floors an arrowhead on a hairline at 0.18 in, AutoCAD's arrow size, read at 100%", () => {
     const head = headPath({ xIn: 0, yIn: 0 }, { xIn: 4, yIn: 0 }, 0.001);
     const pts = [head.start, ...head.segments.map((seg) => seg.to)];
     const base = Math.hypot(pts[0]!.xIn - pts[2]!.xIn, pts[0]!.yIn - pts[2]!.yIn);
-    expect(base).toBeCloseTo(8 / 96, 9);
+    expect(base).toBeCloseTo(0.18, 9);
   });
 });
 

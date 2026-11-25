@@ -139,6 +139,7 @@ import {
 import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintPickOverlay } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
+import { bindTrimHover } from "./trim-hover.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
 import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
 import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "../document/text-size.ts";
@@ -231,6 +232,20 @@ export function bindUnderlay(input: {
       get document() { return input.document!; },
       pointFromEvent: (event) => viewportInchesFromClient(viewport, input.zoom(), event.clientX, event.clientY),
     });
+  }
+
+  // D#13: Trim lights the piece a click would throw away.
+  if (input.tool === "trim" && input.document) {
+    bindTrimHover({
+      desk: input.desk,
+      viewport,
+      sheet: () => input.sheet,
+      devices: () => input.document?.devices ?? [],
+      zoom: input.zoom,
+      pointFromEvent: (event) => viewportInchesFromClient(viewport, input.zoom(), event.clientX, event.clientY),
+    });
+  } else {
+    input.desk.querySelector("[data-trim-cut]")?.remove();
   }
 
   bindUnderlayPlacement({

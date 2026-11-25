@@ -23,7 +23,6 @@ export const EXEMPT: Record<string, string> = {
   "tb-expand": PAPER,
   "te-hit": PAPER,
   "te-stage": PAPER,
-  "underlay-graphic": PAPER,
   "view-cone-handle": PAPER,
   "wpt-box": PAPER,
   "cp-alpha": "a colour slider: the colour is the user's, so nothing is painted over it",

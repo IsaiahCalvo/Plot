@@ -151,8 +151,9 @@ describe("the drag-out gesture", () => {
 });
 
 describe("arrowheads", () => {
-  it("holds an 8 screen-pixel floor on a hairline and grows with the stroke", () => {
-    const floorIn = screenPxToInches(1, 8);
+  it("holds a 0.18 in floor on a hairline and grows with the stroke", () => {
+    const floorIn = screenPxToInches(1, 0.18 * 96);
+    expect(floorIn).toBeCloseTo(0.18, 6);
     expect(headSizeIn({ weightIn: 0.005, zoom: 1, lengthIn: 4 })).toBeCloseTo(floorIn, 6);
     expect(headSizeIn({ weightIn: 0.2, zoom: 1, lengthIn: 4 })).toBeCloseTo(0.6, 6);
   });
