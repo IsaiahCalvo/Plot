@@ -43,7 +43,7 @@ import { typicalWiring } from "../typical-gen-input.ts";
 import { isGatewaySpec } from "../panel-layout/wireless.ts";
 import { GATEWAY_SUPPLY_BATTERY } from "../panel-layout/gateway-supply.ts";
 import { makerOfModel, surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
-import { poleBoxKeys, poleCount } from "./bom-poles.ts";
+import { poleBoxKeys, poleCount, poleLines } from "./bom-poles.ts";
 import { bySystem, deviceSystem, systemsText, typicalSystem, type BomSystem } from "./bom-systems.ts";
 import { licenseLines } from "./bom-licenses.ts";
 import { lockModelWords } from "../lock-models.ts";
@@ -118,6 +118,19 @@ function counted(host: SetScheduleHost): Device[] {
   // Existing and demolished Devices are not EDC's to buy or pull cable to (device-status.ts). Nor is the GC's hand-hole
   // (site-work.ts): EDC's Hillsdale calculator buys none, the GC puts it in (blind test set 2 job 06).
   return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isWork(device) && !isGcHandhole(host, device));
+}
+
+function isCameraPole(host: SetScheduleHost, device: Device): boolean {
+  return blockOf(host, device)?.figure === "cameraPole";
+}
+
+/** Camera poles and their bases (bom-poles.ts poleLines). */
+function poleGroup(devices: readonly Device[]): SetGroup {
+  const rows = poleLines(devices, isOwnerFurnished).map((line): SetRow => ({
+    deviceIds: line.devices.map((device) => device.id),
+    cells: [line.item, "Video", line.description, line.maker || (line.others ? "" : "TBD"), line.part || (line.others ? "" : "TBD"), String(line.qty), line.devices.map((device) => device.name).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(", ")],
+  }));
+  return { heading: "Camera Poles", rows };
 }
 
 function isGcHandhole(host: SetScheduleHost, device: Device): boolean {
@@ -1752,7 +1765,9 @@ export function bomSchedule(host: SetScheduleHost): SetTable {
   const moved = devices.filter((device) => statusOf(device) === "relocate");
   const bought = devices.filter((device) => statusOf(device) !== "relocate");
   const own = bought.filter((device) => !riding.has(device.id));
-  const plotGroups = [deviceGroup(host, own), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
+  // A camera pole buys its pole and base, not a Block row with no Typical (bom-poles.ts).
+  const poles = own.filter((device) => isCameraPole(host, device));
+  const plotGroups = [deviceGroup(host, own.filter((device) => !poles.includes(device))), poleGroup(poles), partGroup(host, [...bought, ...moved]), licenseGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices), ...futureGroups(host, riding)].map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, locked: COUNTED })) }));
   const groups = [...plotGroups, otherGroup(host), otherGroup(host, true)].filter((group) => group.rows.length > 0);
   return {
     title: "Block Count and Bill of Materials",

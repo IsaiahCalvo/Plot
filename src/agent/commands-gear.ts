@@ -128,7 +128,7 @@ function openPortsFlag(args: Args, row: BoxRow): number | null | undefined {
 }
 
 /** --maker, --description, --size WxH and --units with a typed --model: a part number Plot does not know. */
-function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel): TypedModel | null {
+function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel, own?: { readonly partNumber: string; readonly maker: string }): TypedModel | null {
   const maker = flag(args, "maker");
   const description = flag(args, "description");
   const size = flag(args, "size");
@@ -140,6 +140,14 @@ function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel
     const change = typedFlags(args, typedNow.partNumber);
     return change && { ...typedNow, ...change };
   }
+  // A catalog box keeps its own part number: --description or --amps alone retypes its words (blind test 5 job 01,
+  // gap 7). A new maker or size is a new part, so it still takes --model.
+  const wordsOnly = maker === undefined && size === undefined && units === undefined;
+  if (model === undefined && wordsOnly && own?.partNumber.trim()) {
+    const words = typedFlags(args, own.partNumber.trim());
+    return words && { ...(own.maker ? { maker: own.maker } : {}), ...words };
+  }
+  if (model === undefined && wordsOnly) throw new ArgsError('This box has no part number yet, so give --model with its part number too, like --model NETWAY5BTQ --description "Hardened 802.3bt PoE Switch". Run plot gear catalog for the parts Plot knows.');
   if (model === undefined || /^plot$/i.test(model)) throw new ArgsError("--maker, --description, --size, --units and --amps describe a part you type. This box is a catalog part, so give --model with the part number too (its own, to keep it).");
   const wh = size === undefined ? null : /^\s*([\d.]+)\s*x\s*([\d.]+)\s*$/i.exec(size);
   if (size !== undefined && !wh) throw new ArgsError(`--size is width x height in inches, like 12x16, not "${size}"`);
@@ -193,7 +201,7 @@ export const GEAR_COMMANDS: Command[] = [
         const by = byFlag(args);
         const offset = flag(args, "offset");
         const typedNow = row.item.hand?.includes("model") ? row.item.typed : undefined;
-        const typed = typedFlags(args, model, typedNow);
+        const typed = typedFlags(args, model, typedNow, row.item);
         const open = openPortsFlag(args, row);
         if (model === undefined && typed === null && by === undefined && offset === undefined && open === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, --open-ports, or a typed part's --maker, --description, --size, --units or --amps");
         const shelf = model !== undefined && typed === null ? shelfRecorder(row, model) : null;

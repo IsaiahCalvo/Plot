@@ -11,6 +11,7 @@ import { deviceTypical } from "../view-cone-resolve.ts";
 import { GEAR } from "./catalog.ts";
 import { addedBoxes } from "./gear-overrides.ts";
 import { closetSwitchList } from "../outdoor-switches.ts";
+import { defaultHardenedSwitch } from "./hardened-switch.ts";
 import { runsOf, type LinkLists } from "../links/types.ts";
 import { enclosureUps, hardenedSwitchPorts, portWatts, POE360, suppliesFor, upsFor } from "./enclosure-power.ts";
 import { allSheets } from "../sheet.ts";
@@ -25,9 +26,9 @@ import { ONE_POLE_FT } from "../set-schedules/bom-poles.ts";
  * outdoor box with its own power supply, four 802.3bt PoE ports and an SFP
  * uplink; a fifth camera takes a second one. Each camera cable lands on a
  * Ditek DTK-MRJPOE surge protector in the box, then on a PoE port. An
- * outdoor enclosure on a building wall is a NEMA 4X box with a hardened PoE
- * switch and its power supply: no catalog part yet, so they print as typed
- * parts for him to choose. The 120 VAC is the electrician's either way.
+ * outdoor enclosure on a building wall is a NEMA 4 box (Altronix WP3) with a
+ * hardened PoE switch (hardened-switch.ts) and its power supply. The 120 VAC is
+ * the electrician's either way.
  */
 
 export const NETWAY: Equipment = {
@@ -40,13 +41,8 @@ export const DITEK_SURGE: Equipment = {
   id: "DTK-MRJPOE", kind: "surge", label: "Surge", maker: "Ditek", description: "PoE Surge Protector", partNumber: "DTK-MRJPOE", size: { h: 0, w: 0, d: 0 },
 };
 
-const NEMA_BOX: Equipment = {
-  id: "NEMA4X", kind: "outdoorEnclosure", label: "NEMA 4X", maker: "", description: "NEMA 4X Outdoor Enclosure (typed part: choose the maker and size)", partNumber: "", size: { h: 0, w: 0, d: 0 },
-};
-
-const HARDENED_SWITCH: Equipment = {
-  id: "HARDENED", kind: "networkSwitch", label: "PoE Switch", maker: "", description: "Hardened PoE Switch with SFP Uplink (typed part: choose the model)", partNumber: "", size: { h: 0, w: 0, d: 0 },
-};
+/** The NEMA box EDC's Carteret calculator buys for its outdoor head end, Altronix's WP3 (catalog.ts). */
+const NEMA_BOX: Equipment = { ...GEAR.WP3!, size: { h: 0, w: 0, d: 0 } };
 
 
 const COPPER = /^A\d+$/i;
@@ -156,7 +152,9 @@ function outdoorBoxes(host: WallFieldHost, closet: Closet, cables: readonly { de
   const short = closet.name.split(" (")[0];
   const out: GearItem[] = [item(NEMA_BOX, "enclosure", `ENC-${short}`)];
   const typed = switches[0]?.fields?.model?.trim();
-  const plot = typed ? { ...HARDENED_SWITCH, description: "Hardened PoE Switch with SFP Uplink", partNumber: typed } : HARDENED_SWITCH;
+  // Untyped, the switch is Plot's pick for these cameras: the 802.3bt NetWay5BTQ or the PoE+ NetWaySP8WP (hardened-switch.ts).
+  const pick = { ...defaultHardenedSwitch(host, cables.map((cable) => cable.device)), size: { h: 0, w: 0, d: 0 } };
+  const plot = typed ? { ...pick, maker: "", label: "PoE Switch", description: "Hardened PoE Switch with SFP Uplink", partNumber: typed } : pick;
   const first = pickedPart(host, closet.key, "switch", plot);
   const ports = hardenedSwitchPorts(first.partNumber, first.label);
   // Ports of the switches he added himself count first.

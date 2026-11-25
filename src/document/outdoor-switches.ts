@@ -3,6 +3,8 @@ import { closetsOf, equipmentOf, runsOf, type CableRun, type Closet, type Equipm
 import type { OverrideHost } from "./overrides.ts";
 import { GEAR } from "./wall-fields/catalog.ts";
 import { closetEdits } from "./wall-fields/gear-overrides.ts";
+import { defaultHardenedSwitch } from "./wall-fields/hardened-switch.ts";
+import type { WallFieldHost } from "./wall-fields/closets.ts";
 
 /**
  * The switches in an outdoor enclosure, as the link model lands each cable (KAL-612 fixes 45, Carteret Chrome Park).
@@ -36,7 +38,7 @@ export function hardenedSwitchPorts(part: string, label = ""): number | undefine
 
 type PackHost = LinkLists & OverrideHost & { readonly devices: readonly Device[] };
 
-/** The part an outdoor enclosure's first switch is: his `gear set` on it, else its Switch Device's typed model, else none. */
+/** The part an outdoor enclosure's first switch is: his `gear set` on it, else its Switch Device's typed model, else Plot's pick. */
 function firstSwitchPart(host: PackHost, closet: Closet, first: Equipment | undefined): { partNumber: string; label: string } {
   const pick = closetEdits(host, closet.id).get("switch")?.model;
   if (pick) {
@@ -44,7 +46,13 @@ function firstSwitchPart(host: PackHost, closet: Closet, first: Equipment | unde
     return { partNumber: pick.partNumber, label: "" };
   }
   const device = first?.deviceId ? host.devices.find((one) => one.id === first.deviceId) : undefined;
-  return { partNumber: device?.fields?.model?.trim() ?? "", label: "" };
+  const typed = device?.fields?.model?.trim();
+  if (typed) return { partNumber: typed, label: "" };
+  // Plot's pick for the cameras landed here (hardened-switch.ts): the 802.3bt board when one needs it.
+  const switches = new Set(closetSwitchList(host, closet.id).map((item) => item.id));
+  const ids = new Set(runsOf(host).filter((run) => run.a.kind === "device" && run.b.kind === "port" && switches.has(run.b.equipmentId)).map((run) => (run.a as { deviceId: string }).deviceId));
+  const plot = defaultHardenedSwitch(host as unknown as WallFieldHost, host.devices.filter((one) => ids.has(one.id)));
+  return { partNumber: plot.partNumber, label: plot.label };
 }
 
 /** Plot's switches in a closet, the first one first and the rest by name (SW-IDF, SW-IDF-2, SW-IDF-3). */

@@ -218,6 +218,16 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   // i-PRO's own 60 W injector for its 802.3bt cameras (the WV-S66700-Z3 PTZ, Class 6, 37.8 W): 65 x 36 x 163 mm, 100 to
   // 240 VAC, 60 W (WJ-PU201P technical details, read 2026-11-15). EDC's System Surveyor BOMs buy it per i-PRO PTZ (Randolph, hub job 159 gap 4).
   POEIPRO: { id: "POEIPRO", kind: "poeInjector", label: "PoE++ Injector", maker: "i-PRO", description: "60 W PoE++ Camera Power Unit, 802.3bt", partNumber: "WJ-PU201P", size: { h: 6.42, w: 2.56, d: 1.42 }, amps: 0.5 },
+  // An outdoor enclosure's hardened switches and box (enclosure-gear.ts), as EDC buys them. NetWaySP8WP: EDC's outdoor
+  // PoE+ switch (Englewood Parks 13, Hopatcong 63, Senior 64, Modick 66 calculators buy NETWAYSP8WP); DS_NetWaySP8WP:
+  // 8 ports 802.3af/at 30 W (two at 60 W Hi-PoE), 120 W in all, two SFP, its own NEMA 4/4X box 13.31 x 11.31 x 5.59 in,
+  // 2.5 A at 115 VAC. NetWay5BTQ: the 802.3bt board EDC's Carteret calculator buys three of for its CH63-E poles
+  // ("5-Port Managed Hardened 802.3bt 4PPoE Switch Board", ALT-NETWAY5BTQ); DS_NetWay5BTQ: four 802.3af/at/bt ports at
+  // 90 W, 240 W in all, one uplink, 48 to 56 VDC from a POE360, 5.625 x 4 x 0.75 in. WP3: the NEMA box the same
+  // calculator buys ("NEMA 4/IP 66 Rated Power Supply/Battery Outdoor Enclosure, 13.3"H x 11.3"W x 5.6"D", ALT-WP3).
+  NETWAYSP8WP: { id: "NETWAYSP8WP", kind: "networkSwitch", label: "PoE Switch", maker: "Altronix", description: "Outdoor 8-Port Hardened PoE+ Switch, 2 SFP, NEMA 4/4X", partNumber: "NETWAYSP8WP", size: { h: 13.31, w: 11.31, d: 5.59 }, amps: 2.5 },
+  NETWAY5BTQ: { id: "NETWAY5BTQ", kind: "networkSwitch", label: "PoE Switch", maker: "Altronix", description: "5-Port Managed Hardened 802.3bt 4PPoE Switch Board", partNumber: "ALT-NETWAY5BTQ", size: { h: 5.63, w: 4, d: 0.75 } },
+  WP3: { id: "WP3", kind: "outdoorEnclosure", label: "NEMA 4", maker: "Altronix", description: "NEMA 4/IP 66 Rated Power Supply/Battery Outdoor Enclosure, 13.3\"H x 11.3\"W x 5.6\"D", partNumber: "ALT-WP3", size: { h: 13.3, w: 11.3, d: 5.6 } },
   PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
   FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };

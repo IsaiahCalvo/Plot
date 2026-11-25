@@ -34,10 +34,38 @@ const NOT_DRAWN = new Set(["Link", "Popup", "Widget"]);
 const hex = (rgb: ArrayLike<number> | null | undefined): string | null =>
   rgb && rgb.length >= 3 ? Array.from({ length: 3 }, (_, i) => Math.round(Number(rgb[i]) || 0).toString(16).padStart(2, "0")).join("") : null;
 
+/**
+ * AutoCAD's PDF export draws SHX font words as strokes, then stores each word run as a hidden comment titled
+ * "AutoCAD SHX Text" with the words in it, so a viewer can search them (blind test 5 job 01: the Red Bank bid set's
+ * 568 "marks" on its layout page were these, and the page held no text at all). They are the page's own words,
+ * not someone's marks.
+ */
+export function isShxText(a: Pick<Annotation, "titleObj">): boolean {
+  return /^AutoCAD SHX Text$/i.test(a.titleObj?.str?.trim() ?? "");
+}
+
+/** The SHX word runs as lines of words: x, y the box's left end and bottom, cx, cy its middle, size its height. */
+export function shxLinesOf(annotations: readonly Annotation[], vt: readonly number[]): { text: string; x: number; y: number; w: number; size: number; cx: number; cy: number; shx: true }[] {
+  const out: { text: string; x: number; y: number; w: number; size: number; cx: number; cy: number; shx: true }[] = [];
+  for (const a of annotations) {
+    const text = (a.contentsObj?.str ?? "").replace(/\s+/g, " ").trim();
+    const r = a.rect;
+    if (!isShxText(a) || !text || !r || r.length < 4 || !r.every(Number.isFinite)) continue;
+    const pts = [[r[0]!, r[1]!], [r[2]!, r[3]!]].map(([x, y]) => [vt[0]! * x! + vt[2]! * y! + vt[4]!, vt[1]! * x! + vt[3]! * y! + vt[5]!]);
+    const x = Math.min(pts[0]![0]!, pts[1]![0]!);
+    const top = Math.min(pts[0]![1]!, pts[1]![1]!);
+    const w = Math.abs(pts[1]![0]! - pts[0]![0]!);
+    const h = Math.abs(pts[1]![1]! - pts[0]![1]!);
+    out.push({ text, x: round(x), y: round(top + h), w: round(w), size: round(h), cx: round(x + w / 2), cy: round(top + h / 2), shx: true });
+  }
+  return out;
+}
+
 /** pdf.js annotation data as marks, through the page's view transform (its turn and its y flip). */
 export function marksOf(annotations: readonly Annotation[], vt: readonly number[]): PlanMark[] {
   const out: PlanMark[] = [];
   for (const a of annotations) {
+    if (isShxText(a)) continue;
     const kind = a.subtype ?? "";
     const flags = a.annotationFlags ?? 0;
     const words = (a.textContent?.join(" ") || a.contentsObj?.str || "").replace(/\s+/g, " ").trim();

@@ -16,6 +16,7 @@ import { planScaleOf, polylineToBox } from "./pathways.ts";
 import { isInSet, setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { wallFieldPlan } from "./wall-fields/columns.ts";
 import { unnamedNvr, unnamedNvrText } from "./wall-fields/gear.ts";
+import { poeShortsIn, poeShortText, type PoeShort } from "./wall-fields/poe-ratings.ts";
 import { recorderShortfall, recorderShortfallText } from "./recorder-storage.ts";
 import { wallClosetKeysOnSheet, WALL_FIELD_SECTION } from "./wall-fields/sheets.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
@@ -174,6 +175,8 @@ export type SetWarning =
   | { readonly kind: "switchFull"; readonly closet: string; readonly tag: string; readonly cables: number; readonly open: number }
   /** EDC's recorder with no model buys nothing (KAL-677): gear list said so, Issue and job check did not (blind test round 2 bug 5). */
   | { readonly kind: "nvrNoModel"; readonly closet: string; readonly tag: string }
+  /** A switch, surge protector or injector whose port gives less power than its camera needs (poe-ratings.ts). */
+  | { readonly kind: "poeShort"; readonly short: PoeShort }
   /** The cameras record more than EDC's recorders hold (blind test 2, job 04 bug 2; recorder-storage.ts). */
   | { readonly kind: "nvrTooSmall"; readonly text: string }
   | { readonly kind: "copperBackbone"; readonly from: string; readonly to: string; readonly code: string; readonly feet: number; readonly existing?: true }
@@ -349,7 +352,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...closetsToVerify(host as unknown as SetScheduleHost), ...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   out.push(...copperBackbones(host), ...backbonesNoLength(host));
-  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
+  out.push(...wallsNotSurveyed(host), ...racksFull(host), ...switchesFull(host), ...poeShorts(host), ...nvrsNoModel(host), ...nvrsTooSmall(host), ...smallLockSupplies(host));
   const issues = (host as { issues?: readonly SetIssue[] }).issues ?? [];
   if (issues.length > 0) {
     const off = sheets.filter((sheet) => !issues.some((issue) => issue.sheetIds.includes(sheet.id)));
@@ -430,6 +433,13 @@ function switchesFull(host: Host): SetWarning[] {
       return [{ kind: "switchFull" as const, closet: gear.closet.name, tag: item.tag || "the switch", cables: item.lands.length, open: item.openPorts }];
     }),
   );
+}
+
+/** Gear that gives a camera less power than it needs: an 802.3bt multisensor on a PoE+ switch (Red Bank, gap 5). */
+function poeShorts(host: Host): SetWarning[] {
+  if (!host.sections || !host.stencil) return [];
+  const wall = host as unknown as Parameters<typeof wallFieldPlan>[0];
+  return wallFieldPlan(wall).gear.flatMap((gear) => poeShortsIn(wall, gear).map((short) => ({ kind: "poeShort" as const, short })));
 }
 
 /** EDC's recorders with no model yet: the closet's own gear warning, which never reached the Issue box. */
@@ -927,6 +937,8 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "nvrNoModel":
       return unnamedNvrText(warning.tag, warning.closet);
+    case "poeShort":
+      return poeShortText(warning.short);
     case "nvrTooSmall":
       return warning.text;
     case "copperBackbone":

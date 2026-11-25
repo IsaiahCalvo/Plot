@@ -179,6 +179,9 @@ export function lineArt(id: PlanSymbolId, exterior: boolean, model = ""): string
       return `${ring(PEN, 12, 12, 8.4, LINE_OPEN)}${shape({ ink: LINE_INK, w: 1.2 }, SMALL_CROSS, LINE_FILL)}`;
     case "antennaPanel":
       return `${shape(PEN, "M12 5 L18.4 17.2 H5.6 Z", LINE_FILL)}${line({ ink: LINE_INK, w: 2.4 }, "M3.6 19.4 H20.4")}`;
+    case "cameraPole":
+      // The NCS pole in plan: a circle with a solid center.
+      return `${ring(PEN, 12, 12, 7.5, LINE_OPEN)}${dot(12, 12, 3, LINE_INK)}`;
     case "handhole":
       // The GC's ground hand-hole: draw.io's octagon (mxgraph.basic.octagon2, corners cut 30%), as EDC's Hillsdale legend
       // marks it, with HH in it so it reads apart from a stop sign on a black-and-white plan.

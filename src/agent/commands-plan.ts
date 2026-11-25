@@ -8,6 +8,7 @@ import { planPartPng } from "./plan-part.ts";
 import { ownKeyPlanBox } from "../document/plan-furniture.ts";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
+import { graphicScaleOf } from "../document/graphic-scale.ts";
 import { pdfBytesMeasure } from "../document/pdf-measure.ts";
 import { drawingScaleForSheet, formatPhysicalScale, modernScaleLabel, pageScaleOf, physicalScaleOfLabel, sameUnderlaySource, scaleLabelOnPaper, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, decodeUnderlayBytes, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
@@ -28,7 +29,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "../document/mod
 import { planPastViewport, planView } from "./describe.ts";
 import { AgentError, openJob } from "./session.ts";
 import { onSheet, readPdfDrawing, readPdfText, registerOnSheet, type PageText, type Registration } from "./plan-text.ts";
-import { legendOf, readPdfMarks, spotsOf, withLegendFrom, type MarkLegend, type PlanMark } from "./plan-marks.ts";
+import { legendOf, readPdfMarks, shxLinesOf, spotsOf, withLegendFrom, type MarkLegend, type PlanMark } from "./plan-marks.ts";
 import { photoPage } from "./photo-page.ts";
 import { countPdfMarks } from "../document/pdf-marks.ts";
 
@@ -39,7 +40,7 @@ import { countPdfMarks } from "../document/pdf-marks.ts";
  * printed scale through pdf.js's legacy build, an image's size from its header.
  */
 
-type PdfPage = { getViewport(o: { scale: number }): { width: number; height: number }; getTextContent(): Promise<{ items: readonly { str?: string }[] }> };
+type PdfPage = { getViewport(o: { scale: number }): { width: number; height: number; transform?: number[] }; getTextContent(): Promise<{ items: readonly { str?: string }[] }> };
 type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
 type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile> } };
 const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
@@ -79,17 +80,29 @@ async function inspectPdf(file: string, bytes: Uint8Array, page: number, whole =
     const one = await pdf.getPage(page);
     const view = one.getViewport({ scale: 1 });
     const text = (await one.getTextContent()).items.map((item) => item.str ?? "").join(" ");
+    // AutoCAD SHX words live in hidden comments (plan-marks.ts shxLinesOf): read them for the scale note and the bar.
+    const shx = await shxWordsOf(one, view);
     const single = pdf.numPages > 1 && !whole ? await onlyPage(bytes, page) : null;
     return {
       input: single
         ? { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(single), page: 1, pageCount: 1, sourceWidth: view.width, sourceHeight: view.height }
         : { fileName: path.basename(file), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page, pageCount: pdf.numPages, sourceWidth: view.width, sourceHeight: view.height },
       // No scale note in the words (outlined text, or none): the scale the PDF stores for measuring, if any.
-      printed: printedScalesIn(text)[0] ?? (await pdfBytesMeasure(bytes, page - 1))?.paperInPerWorldIn ?? null,
+      printed: printedScalesIn(`${text} ${shx.map((line) => line.text).join(" ")}`)[0] ?? graphicScaleOf(shx) ?? (await pdfBytesMeasure(bytes, page - 1))?.paperInPerWorldIn ?? null,
       ...(single ? { filePage: { page, pages: pdf.numPages } } : {}),
     };
   } finally {
     await pdf.destroy();
+  }
+}
+
+/** A page's AutoCAD SHX word runs, none when pdf.js can't read its comments. */
+async function shxWordsOf(page: unknown, view: { transform?: number[] }): Promise<ReturnType<typeof shxLinesOf>> {
+  try {
+    const one = page as { getAnnotations?(o?: { intent?: string }): Promise<Parameters<typeof shxLinesOf>[0]> };
+    return one.getAnnotations && view.transform ? shxLinesOf(await one.getAnnotations({ intent: "display" }), view.transform) : [];
+  } catch {
+    return [];
   }
 }
 
@@ -767,6 +780,14 @@ async function planText(ctx: Ctx, args: Args) {
     .map((line) => (registration ? { ...line, at: onSheet(registration, line.cx, line.cy) } : line));
   const drawing = bool(args, "strokes") ? await strokesOn(file, page, args, box, registration) : null;
   const marks = await marksOn(file, page, text, box, registration);
+  const shx = text.lines.filter((line) => line.shx).length;
+  const bar = graphicScaleOf(text.lines);
+  const scaleNote = printedScalesIn(text.lines.map((line) => line.text).join(" "))[0] ?? bar;
+  const note = shx > 0
+    ? `Page ${page} draws its words as lines (AutoCAD SHX fonts), not as text. Plot read ${shx} runs of words from the hidden notes AutoCAD keeps with them (each marked shx). A run's spot is its box, and one run can hold several lines.`
+    : text.lines.length === 0
+      ? `Plot found no words on page ${page}. Its words are drawn as lines or are part of a picture, so Plot can't read them. Read them off a picture of the page.`
+      : undefined;
   return {
     file,
     page,
@@ -775,6 +796,8 @@ async function planText(ctx: Ctx, args: Args) {
     units: "points from the page's top left (72 to the inch); x, y: a line's left end and baseline; cx, cy: its middle" + (registration ? `; at: its middle on ${sheetRef!.toUpperCase()}, Viewport inches` : ""),
     ...(registration ? { sheet: { sheet: sheetRef!.toUpperCase(), linedUpBy: registration.by, words: registration.words, worstMissIn: registration.worstIn, inchesPerPoint: Math.round(registration.scale * 1e6) / 1e6, offsetIn: { x: Math.round(registration.dx * 1e4) / 1e4, y: Math.round(registration.dy * 1e4) / 1e4 } } } : {}),
     count: lines.length,
+    ...(scaleNote ? { printed: formatPhysicalScale(scaleNote), ...(bar && scaleNote === bar ? { printedFrom: "the graphic scale bar's numbers" } : {}) } : {}),
+    ...(note ? { note } : {}),
     lines,
     ...(drawing ?? {}),
     ...(marks ? { marks } : {}),

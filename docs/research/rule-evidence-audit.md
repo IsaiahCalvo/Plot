@@ -1083,3 +1083,24 @@ one export (`plot labor`), easy to change or drop.
 | A pre-amp in every amplifier building that has no controller | Brigantine buys one in the middle school (p.1). Hawthorne (set 3 job 04) adds amplifiers to the owner's own Nyquist system in two buildings and buys one NQ-P0100, for the Bluetooth music, not one per building (proposal p.3) | Only on a job that buys a new head end (V17) in another building; an add-on to the owner's system buys none, so Hawthorne does not change |
 | How near is "beside the LENS cabinet" | X8's note 1 gives 15 ft for the 18/2; a corridor sign right outside the LENS room could fall inside 15 ft | 15 ft on the plan's scale, and only when the system has other signs |
 | The rooms hint's words name EDC ("EDC puts one in each stair ...") | The suite rule says app words never name a customer; test/kal612-fixes-41-paging.test.ts pins the words | Left as it was: changing it changes that test's expectation |
+
+## Settled 2026-11-25 (KAL-612 fixes 71, blind test set 5 job 01: Red Bank Marine Park cameras)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Power class at the switch, surge protector and injector | **Changed: `job check` fails when a box in a camera's path gives less than its camera needs, naming the 802.3bt part and the `gear set` command** | CH63-E pole detail (R17): switch and surge protector must carry 802.3bt. Altronix DS_NetWaySP8WP and DS_NetWaySP8X2: 802.3af/at, 30 W a port. DS_NetWay5BTQ: four 90 W 802.3bt ports. DS_NetWaySP8BTWPX: four 90 W, four 30 W |
+| The outdoor enclosure's parts | **Changed: an Altronix WP3 NEMA 4 box, with the NetWaySP8WP (PoE+), or the NetWay5BTQ board when a camera there needs 802.3bt; no TBD part** | EDC's Carteret calculator (set 3 job 01): ALT-WP3, ALT-NETWAY5BTQ x3 for the CH63-E poles, ALT-POE360. EDC buys NETWAYSP8WP on Englewood Parks 13, Hopatcong 63, Senior 64, Modick 66 (clickup-rebuilds) |
+| `gear set` words on a catalog box with no `--model` | **Changed: it keeps the box's part and takes the words; a box with no part asks for `--model` with them** | Red Bank commands.log line 51 failed with no way to name the switch |
+| Camera pole | **Changed: a `cameraPole` symbol, a Legend row, and a Camera Poles BOM group with the pole and its anchor basket; `block find pole` gives the command** | StrongPoles 25 ft SteadyMax spec sheet (SP-SM25XH: 6063-T6, 8 in to 6 in round tapered, rated for three cameras); SteadyMax 20/25/30 Anchor Basket Assembly (four 1 in galvanized bolts) |
+| Camera coverage | **New: `camera coverage` gives each camera's floor at Observe (62 px/m, IEC 62676-4) through its maker's lens, and with `--area` the share seen and the least count of each model; a hint only** | Red Bank gap 2; paging coverage --area for horns |
+| AutoCAD SHX words and the graphic scale bar | **Changed: `plan text` and `sheet plan` read the "AutoCAD SHX Text" notes AutoCAD keeps beside words drawn as lines, and a graphic scale bar's numbers** | Red Bank bid set p.8: 568 SHX notes, "GRAPHIC SCALE" over 0, 20, 40, 80, and "1 inch = ft." with the 40 in its own box |
+
+### Owner's calls (fixes 71)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| Does DITEK's DTK-MRJPOE carry 802.3bt | DITEK's older DTK-MRJPOE sheet names 802.3af/at only. DITEK's listing and the 2024 DTK-MRJPOES and DTK-MRJPOEX sheets name 802.3bt Type 3 and 4, up to 144 W, and EDC's Carteret calculator buys DTK-MRJPOE for each CH63-E | Passes as 802.3bt (144 W). Swap to DTK-MRJPOES if the owner wants the newer sheet's part |
+| The NetWaySP8WP has its own NEMA 4/4X box and 120 W supply | DS_NetWaySP8WP: a complete outdoor unit. Plot still draws it inside the WP3 with POE360 supplies, as the enclosure layout always has | Kept the WP3 and POE360s, so the fixes 45 expectations hold |
+| A camera pole Block in every new job | test/device.test.ts pins the default Block list; the GC hand-hole took the same road | No stock Block: `block find pole` gives the one `block add` command |
+| The anchor basket's part number | StrongPoles' spec sheet names the SteadyMax 20/25/30 Anchor Basket Assembly with no part number | Prints "SP-SM25XH anchor basket" |
+| A pole and its camera on one spot | The sameSpot check fails a pole placed on its camera's own spot | The hint says to place the pole just beside its camera |
