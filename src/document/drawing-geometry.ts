@@ -100,8 +100,13 @@ export function rotatePoint(point: Point, center: Point, deg: number): Point {
 
 // --- arrowheads, spec 4.6 ----------------------------------------------------
 
-/** The floor that keeps a head readable on a hairline at a zoomed-out sheet. */
-export const HEAD_FLOOR_PX = 8;
+/**
+ * The floor that keeps a head readable on a hairline at a zoomed-out sheet. Screen and print draw
+ * heads at zoom 1, so this is 0.18 in on paper: AutoCAD's imperial arrow size (DIMASZ 0.18), the
+ * head a Callout leader already has, and the size an Arrow's heads store (DEFAULT_ARROW_IN).
+ * At 8 px a 0.015 in Arrow's head was 1/12 in and read as a plain line at fit-page zoom (D#16).
+ */
+export const HEAD_FLOOR_PX = 0.18 * 96;
 
 /** Survey's ratio: the head is three times the stroke it sits on. */
 export const HEAD_WEIGHT_RATIO = 3;

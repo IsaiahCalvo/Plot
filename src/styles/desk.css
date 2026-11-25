@@ -557,7 +557,8 @@ body.is-door-dragging * {
   max-width: none;
   pointer-events: auto;
   user-select: none;
-  cursor: grab;
+  /* No grab: a drag on the empty plan draws a selection box, so it keeps the tool's own
+     cursor (an arrow with Select). Move plan wears its own (edit-mode.css). B#35. */
   filter: url(#underlay-tone);
 }
 
