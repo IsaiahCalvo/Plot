@@ -1015,3 +1015,24 @@ one export (`plot labor`), easy to change or drop.
 | One integrator per building or per site | Brigantine has an existing LENS head in each building, so two systems; a campus on one LENS head would share one integrator | One per building, as LENS systems are counted (lens-roles.ts) |
 | The network repeater's part number | Sapling's spec sheet gives no plain ordering code | The key names "SMA 1000 Network Repeater" with no part number |
 | Where X8's network and alert runs are measured | They still measure to the first sign's spot, not to the integrator beside the LENS cabinet | Left as it was |
+
+## Settled 2026-11-25 (KAL-612 fixes 62, blind test set 4 job 02 round 2: Norwood modular building)
+
+| Rule | Call | Why |
+| --- | --- | --- |
+| A security relay on A45 (TD53 as its pair's own controller, relay 1 on the supply's trigger) | **Changed: none bought or drawn** (TypicalSpec `noSecurityRelay`). A9 and the other intercom doors keep one a door | A45's only source is Norwood, whose design (REV A notes 1 and 5) and calculator buy no ACC-IOX-RELAY. The five jobs that buy one (Berje, Hardyston, OLSS, Union Catholic, Beaufort) are single-strike A9/A39 doors, so fixes 58's "five against one" did not apply to A45 |
+| A45's cable | **Changed: A1 plus one composite L home to the lock supply** (L1: relay 1 on IN and GND, REX power from AUX; L4: the strikes), L2 and L3 at the intercom. Was E1, E2 and L4 as three cables | Norwood scope, Assumptions: "100 feet of composite door cable per opening (300 feet total), 100 feet of Cat6 to the intercom"; calculator: 300 ft composite, 125 ft Cat6 |
+| The riser for an intercom that is its own controller, in a closet with an ACP, whose other runs land on the lock supply | **Changed: drawn off the network side (A1 to the patch panel), its supply runs forking to "Lock Power Supply"** as a 24 VDC horn's do. A closet whose supply is its only head end draws the supply box as before | Norwood gaps.md bug 4 (C01 drew A1, E1, E2, L4 leaving ACP-1-01); New Hanover's fix (59) only covered an intercom whose runs are all data |
+| A Model that names another intercom than the Typical draws | **Added: `device set` hint and a job check fault** | Norwood bug 2: TD52 printed over A45's TD53 parts, mounts and notes |
+| A reader and an intercom on one door, each Typical buying the lock | **Added: a job check fault** | Norwood bug 3: four strikes, two REX and two supply outputs for one pair; A45's note says the TD53 is the door's controller |
+| Door side for labor | **Changed: a door whose words say "entrance" is exterior**, unless they also say inner, interior or inside | Norwood calculator B6, D6, F6: EXTERIOR for Front, Left and Right Entrance. Lopatcong MS CR-1-04 ("Main Entrance Vestibule, Inner Door") stays interior |
+| Intercom master station rows (M28, M29) for a desk station with no cable, answering an intercom that is its own controller | **Changed: none** | Norwood and Beaufort (WHS, CMS) calculators buy ACCX-TBL-3 with no M28 or M29; OWNCS's wired IX-MV7-W keeps both (fixes-37 test) |
+| A CAT 6 run hour for a TD53 that is its own controller | **Changed: counted when the job also has a new controller with its CAT 6 run** | Norwood B34 "Cat6 Runs for Controllers: 2" (AC43 and TD53). Beaufort's calculators, with no new controller, leave C34 empty, so both hold |
+
+### Owner's calls (fixes 62)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| The CAT 6 run hour for an own-controller intercom | Norwood counts it; Beaufort's intercom-only jobs count none (but have no new controller at all) | Counted only beside a new controller's run |
+| "Entrance" as exterior | Norwood's three entrances are EXTERIOR; an indoor "gym entrance" would read exterior too | Exterior unless the words say inner, interior or inside |
+| The wiring distance band (gaps 3c) | Norwood calls all three openings "Normal <100FT"; Plot measures 112 to 138 ft | Left as fixes 58 kept it: the band follows the measured run |

@@ -31,6 +31,7 @@ import { STATUS_WORDS, statusOf } from "./device-status.ts";
 import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
 import { drawnPartClashes, drawnPartText, type DrawnPartClash } from "./drawn-part-checks.ts";
+import { doubleControlledDoors, doubleDoorText, intercomModelClashes, modelClashText, type DoubleDoor, type ModelClash } from "./door-controller-checks.ts";
 import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
 import { readersBesideDoors } from "./door-schedule.ts";
 import { deviceField } from "./device.ts";
@@ -143,6 +144,10 @@ export type SetWarning =
   /** Devices on a Layer hidden on their Sheet, or set to Don't print: no plan shows them, yet every schedule lists them (bughunt 25). */
   /** Two doors with one typed door number in one building (bughunt 29): I01 lists the number twice. `deviceId` is the later door's lead. */
   | { readonly kind: "sameDoor"; readonly door: string; readonly tags: readonly string[]; readonly deviceId: string }
+  /** A Model that names another intercom than its Typical draws (a TD52 on A45's TD53): the BOM and the detail disagree. */
+  | { readonly kind: "modelNotTypical"; readonly clash: ModelClash }
+  /** A reader and an intercom on one door, each Typical buying the door's lock: its hardware is bought twice. */
+  | { readonly kind: "twoControllers"; readonly item: DoubleDoor }
   /** Hardware far apart on one Sheet that names one door, as two readers both typed "Room 104": they merge into one door point (Davion gap 8). */
   | { readonly kind: "doorSpread"; readonly door: string; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly feetApart: number | null; readonly deviceId: string }
   /** Readers at a Door Block whose Door field names other doors, so one opening prints as two or three doors (Lopatcong MS, KAL-686). */
@@ -325,6 +330,8 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const clash of fireTypedClashes(host as unknown as SetScheduleHost)) out.push({ kind: "fireTyped", clash });
     out.push(...sameDoors(host as unknown as SetScheduleHost));
+    for (const clash of intercomModelClashes(host as never)) out.push({ kind: "modelNotTypical", clash });
+    for (const item of doubleControlledDoors(host as never)) out.push({ kind: "twoControllers", item });
     out.push(...spreadDoors(host as unknown as SetScheduleHost));
     for (const { door, readers } of readersBesideDoors(host.stencil, host.devices, host.sections.flatMap((section) => section.sheets))) {
       const named = [...new Set(readers.map((reader) => deviceField(reader, "door").trim()))];
@@ -866,6 +873,10 @@ export function setWarningText(warning: SetWarning): string {
         ? `${warning.tags[0]} sits at door ${warning.door}, but its Door field names ${warning.named[0]}, so the set prints two doors there. If it is ${warning.door}'s reader, clear its Door field.`
         : `${warning.tags.join(" and ")} sit at door ${warning.door}, but their Door fields name ${warning.named.join(" and ")}, so the set prints ${count} doors there. If they read in and out of ${warning.door}, clear their Door fields: Plot makes one door, and the second reader reads out.`;
     }
+    case "modelNotTypical":
+      return modelClashText(warning.clash);
+    case "twoControllers":
+      return doubleDoorText(warning.item);
     case "sameDoor": {
       const two = warning.tags.length === 2;
       return `${two ? warning.tags.join(" and ") : listed(warning.tags)} sit on ${two ? "two" : warning.tags.length} doors numbered ${warning.door}, so the schedules can't tell them apart. Give each door its own number.`;

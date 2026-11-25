@@ -43,6 +43,7 @@ import { typicalOfDevice } from "../document/systems/host.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { builtinOfCode, jobCopyOfLibrary, LIBRARY_CODE, libraryCodeOf, libraryCopyDrifted } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
+import { intercomModelClash, modelClashText } from "../document/door-controller-checks.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
 import { readSurveyPages, surveyRows } from "./survey-import.ts";
 import { readSystemSurveyorPages, type SystemSurveyorPage } from "./system-surveyor.ts";
@@ -101,13 +102,15 @@ function floorPlanRef(doc: PlotDocument, ref: string, verb: "Place" | "Move") {
  * switches the Typical on its own (decisions audit 4).
  */
 function withModelHints(ctx: Parameters<Command["run"]>[0], args: Args, result: unknown, refs: () => string[]): unknown {
-  if (flag(args, "model") === undefined || typeof result !== "object" || result === null) return result;
+  if ((flag(args, "model") === undefined && flag(args, "typical") === undefined) || typeof result !== "object" || result === null) return result;
   const hints = read(ctx, args, (doc) =>
     refs().flatMap((ref) => {
       try {
         const device = findDeviceRef(doc, ref);
         const hint = verkadaModelHint(doc, device);
-        return hint ? [`${device.name}: ${hint}`] : [];
+        // A Model that names another intercom than the Typical draws (a TD52 on A45; blind test set 4 job 02, bug 2).
+        const clash = intercomModelClash(doc, device);
+        return [...(hint ? [`${device.name}: ${hint}`] : []), ...(clash ? [modelClashText(clash)] : [])];
       } catch {
         return [];
       }

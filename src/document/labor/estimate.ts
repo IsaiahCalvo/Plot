@@ -211,7 +211,11 @@ function wordsOf(doc: PlotDocument, device: Device, typical: Typical | null): st
   return `${block?.name ?? ""} ${deviceField(device, "model")} ${typical?.title ?? ""} ${typical?.subtitle ?? ""} ${parts}`;
 }
 
+// A building's entrance is an outside door: EDC's Norwood calculator puts its Front, Left and Right Entrance doors on
+// EXTERIOR (Labor Calculator B6, D6, F6), as the BOM's rain hood reads "entrance" as outside (set-schedules/bom.ts).
+// A vestibule's inner door at an entrance stays inside (Lopatcong MS CR-1-04, "Main Entrance Vestibule, Inner Door").
 const EXTERIOR = /\b(exterior|outside|outdoor)\b/i;
+const outsideDoor = (words: string) => EXTERIOR.test(words) || (/\bentrance\b/i.test(words) && !/\b(inner|interior|inside)\b/i.test(words));
 
 /** The calculator's lock row for a lock part on the door's Typical; null for a door operator or turnstile. */
 export function lockRateOf(part: Pick<PartSpec, "kind" | "label" | "productId">): string | null {
@@ -363,7 +367,7 @@ function doorLabor(ctx: Ctx, door: AccessDoor, unmeasured: string[], othersLocks
     t.add(intercom || joined.length > 0 ? "ac.type.intercom" : "ac.type.reader", 1, tag);
   }
   const words = door.members.map((device) => `${deviceField(device, "location")} ${deviceField(device, "door")} ${device.description}`).join(" ") + typicals.map((typical) => ` ${typical.title} ${typical.subtitle}`).join("");
-  const outside = EXTERIOR.test(words) || typicals.some((typical) => typicalIsOutdoor(typical));
+  const outside = outsideDoor(words) || typicals.some((typical) => typicalIsOutdoor(typical));
   const doorLocks = typicals.flatMap((typical) => (typical.wiring ? partsWithRowWords(typical) : [])).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing);
   // V2.1.3's MARKED EXIT DOOR (0.75 h): EDC's OWNCS doors with electrified exit devices are all marked exits.
   const marked = doorLocks.some((part) => part.kind === "exitDevice" || /exit device|panic|crash bar/i.test(part.label)) || MARKED_EXIT.test(words);
@@ -425,6 +429,16 @@ const MERCURY_IO = /\bMR-?16\s*(IN|OUT)/i;
 const MERCURY_SUB = /\bMR-?(5\d|16|62)/i;
 
 /** The access head end: closets, controllers, their CAT 6 runs, training, set-up and project management (LaborCalc rows 22 to 47). */
+/** Intercoms the job works on that are their own door's controller: a door Typical that draws a new intercom and homes no run to a panel. */
+function ownIntercoms(ctx: Ctx): Device[] {
+  return ctx.doc.devices.filter((device) => {
+    if (!isWork(device) || categoryOf(ctx.doc, device) !== "intercoms") return false;
+    const wiring = deviceTypical(ctx.doc, device)?.wiring;
+    if (!wiring || !wiring.parts.some((part) => part.kind === "intercom" && !part.existing && !part.byOthers)) return false;
+    return !wiring.cables.some((cable) => /access control panel|controller|\bacp\b/i.test(cable.home ?? ""));
+  });
+}
+
 function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string, intercomClosets: ReadonlySet<string>): void {
   const { doc, t } = ctx;
   const byId = new Map(doc.devices.map((device) => [device.id, device]));
@@ -494,7 +508,12 @@ function accessHead(ctx: Ctx, doors: number, monitors: number, doorWords: string
     ctx.handled.add(device.id);
     t.add(`ac.board.ac${/\bAC(12|42|43|62)\b/i.exec(deviceField(device, "model"))![1]}`, 1, ctx.tag(device));
   }
+  const boardRuns = boardDevices.reduce((sum, device) => sum + newRunCount(ctx.runs.get(device.id) ?? [], true), 0);
   for (const device of boardDevices) t.add("ac.board.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
+  // An intercom that is its own door controller (A9, A45) is a controller on the job's network too: with a new
+  // controller's CAT 6 run beside it, the calculator counts the intercom's (Norwood, Labor Calculator B34: "Cat6 Runs
+  // for Controllers: 2", the AC43 and the TD53). Beaufort's intercom-only jobs, with no new controller, leave C34 empty.
+  if (boardRuns > 0) for (const device of ownIntercoms(ctx)) t.add("ac.board.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
   // One training half day a site ("Training Half Days (Required per Site)", calculator A35): New Hanover's two schools
   // each buy one (blind test set 4 job 01, both calculators C35). Buildings on one campus share it.
   const sites = sitesSeparate(doc as never) ? new Set(boardDevices.map((device) => deviceSite(doc as never, device).toUpperCase()).filter(Boolean)).size : 1;
@@ -882,7 +901,12 @@ function count(doc: PlotDocument, table: LaborTable, on: ReadonlySet<LaborCalcul
     ctx.handled.add(device.id);
     t.add("ac.intercom.run", newRunCount(ctx.runs.get(device.id) ?? [], true), ctx.tag(device));
   }
-  if (stations.length > 0) {
+  // A tablet on the customer's Wi-Fi (Verkada's iPad desk station, no cable) answering an intercom that is its own door
+  // controller is no master station to mount: EDC's Norwood and Beaufort (WHS, CMS) calculators buy ACCX-TBL-3 with no
+  // M28 or M29 row; its set-up is the Verkada configuration line (blind test set 4 job 02, labor b). A wired master
+  // station (OWNCS's IX-MV7-W) keeps both.
+  const tabletOnly = ownIntercoms(ctx).length > 0 && stations.every((device) => newRunCount(ctx.runs.get(device.id) ?? []) === 0);
+  if (stations.length > 0 && !tabletOnly) {
     t.add("ac.intercom.mount", 1);
     t.add("ac.intercom.setup", 1);
   }
