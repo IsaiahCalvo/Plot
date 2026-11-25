@@ -170,7 +170,10 @@ export function zoneSchedule(host: SetScheduleHost): SetTable {
       // A zone the amp lists as "3 ?", with no speaker naming it, is a zone the sale has and nobody has named yet
       // (Amity sells "three zones" a school and asks "What are the 3 zones?", PAGING Bethany p3; KAL-694). It prints, with
       // a Pending RFI row to name it (front-data.ts zoneRfis).
-      rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : "", unnamed ? UNNAMED_ZONE_WORDS : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "", "Yes"] });
+      // "1 Classrooms" is Zone 1, Classrooms, as a speaker's Zone reads: the Zone cell printed blank beside the Name
+      // "1 Classrooms" (Brigantine, blind test set 4 job 04 bug 3).
+      const numbered = /^(\d+)\s+(.+)$/.exec(name.trim());
+      rows.push({ deviceIds: [amp.id], cells: [unnamed ? unnamedZoneNumber(name) : numbered ? numbered[1]! : "", unnamed ? UNNAMED_ZONE_WORDS : numbered ? numbered[2]! : name, "Paging", `${amp.name}, Ch ${channel}`, "70 V", "Existing", "Existing", rating ? String(rating) : "", "", "Existing", "", "", "", "Yes"] });
     });
   }
   const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + (Number(r.cells[5]) || 0), 0)), fmt(rows.reduce((s, r) => s + (Number(r.cells[6]) || 0), 0)), "", "", "", "", "", "", ""];

@@ -4,7 +4,7 @@ import { homeClosetOf } from "../links/closets.ts";
 import { blockNameOf, type SystemHost } from "./host.ts";
 import { SYSTEM_PRODUCTS } from "./products.ts";
 import { nqAmpUnits } from "./paging-products.ts";
-import { ampProduct, isAmplifier, pagingZones, type Zone } from "./paging-zones.ts";
+import { ampOutputPlan, ampProduct, ampZones, ampZoneVolts, isAmplifier, pagingZones, zoneKey, type Zone } from "./paging-zones.ts";
 
 /**
  * Nyquist amplifiers sized per closet (blind test set 2, job 05 gap 5: Eastern Regional HS ended with two NQ-A4120-G2
@@ -29,7 +29,7 @@ const MODELS = ["nq-a4060", "nq-a4120", "nq-a4300"].map((id) => SYSTEM_PRODUCTS.
 const LOAD = 0.8;
 const OUTPUTS = 4;
 
-export type SizedZone = { readonly zone: string; readonly watts: number; readonly lineV: 70 | 25; readonly feed: string; readonly split?: true };
+export type SizedZone = { readonly zone: string; readonly watts: number; readonly lineV: 70 | 25; readonly feed: string; readonly split?: true; readonly existing?: true };
 export type SizedAmp = { readonly model: string; readonly zones: readonly string[]; readonly load: string; readonly twoChannel?: string };
 export type ClosetAmps = {
   readonly closet: string;
@@ -123,14 +123,20 @@ export function closetAmps(host: SystemHost, job: string, only?: string, perArea
   }
   const amps = host.devices.filter((device) => isWork(device) && isAmplifier(host, device)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const block = amps[0] ? blockNameOf(host, amps[0]) : "AMP";
+  // A zone an amplifier lists by name with no speaker on the plan runs on the school's existing wiring (the Zone
+  // Schedule prints it "Existing"). It still takes a channel, in its amplifier's closet: left out, closet amps moved
+  // the amplifier to another zone and told you to delete the one that feeds it (Brigantine, blind test set 4 job 04 bug 3).
+  const onWiring = existingWiringZones(host, amps);
+  for (const closet of onWiring.keys()) if (!byCloset.has(closet)) byCloset.set(closet, []);
   const out: ClosetAmps[] = [];
   for (const [closet, zones] of [...byCloset].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))) {
     if (only && closet.toLowerCase() !== only.toLowerCase()) continue;
-    const sized: SizedZone[] = zones.map((zone) => {
+    const wiring = onWiring.get(closet) ?? [];
+    const sized: SizedZone[] = [...zones.map((zone) => {
       const lineV: 70 | 25 = zone.lineVs.includes(70) || zone.lineVs.length === 0 ? 70 : 25;
       const split = tierFor(zone.watts, lineV).split;
       return { zone: zoneWords(zone), watts: Math.round(zone.watts * 10) / 10, lineV, feed: zone.amp ? `${zone.amp.device.name} Ch ${zone.amp.channel}` : "", ...(split ? { split: true as const } : {}) };
-    });
+    }), ...wiring];
     const suggested = perArea ? areaLayout(packZones(sized)) : packZones(sized);
     const here = amps.filter((amp) => closetName(host, amp) === closet);
     const now = here.map((amp) => ({ amp: amp.name, model: ampProduct(amp, host)?.model ?? "" }));
@@ -138,6 +144,7 @@ export function closetAmps(host: SystemHost, job: string, only?: string, perArea
       ? `plot device set ${quote(job)} ${here[at]!.name} --model ${amp.model} --zone ${zoneList(amp.zones)}`
       : `plot device add ${quote(job)} --block ${quote(block)} --model ${amp.model} --zone ${zoneList(amp.zones)} --closet ${quote(closet)}`);
     const notes = [
+      ...(wiring.length ? [`${wiring.length === 1 ? `Zone ${wiring[0]!.zone} runs` : `Zones ${andList(wiring.map((zone) => zone.zone))} run`} on the existing wiring, so Plot can't count ${wiring.length === 1 ? "its" : "their"} watts. Each still takes a channel here. Check the existing taps before you pick the amplifier.`] : []),
       ...sized.filter((zone) => zone.split).map((zone) => `Zone ${zone.zone} is ${zone.watts} W, more than one ${MODELS[MODELS.length - 1]!.model} channel carries at 80%. Split it into two zones.`),
       ...here.slice(suggested.length).map((amp) => `${amp.name} feeds no zone here once the suggested amplifiers are set. Delete it or move its zones.`),
       ...suggested.flatMap((amp) => (amp.twoChannel && amp.zones.length === 1 ? [`Zone ${amp.zones[0]} is alone on its amplifier, so a 2-channel ${amp.twoChannel} (${nqAmpUnits(amp.twoChannel)}U) carries it too, as EDC buys for a zone on its own amplifier. To use it, put --model ${amp.twoChannel} in that line.`] : [])),
@@ -147,6 +154,26 @@ export function closetAmps(host: SystemHost, job: string, only?: string, perArea
   }
   return out;
 }
+
+/** The zones each closet's amplifiers list by name with no speaker on the plan: 0 W counted, on the amplifier that lists them. */
+function existingWiringZones(host: SystemHost, amps: readonly Device[]): Map<string, SizedZone[]> {
+  const fed = new Set(pagingZones(host).flatMap((zone) => (zone.amp ? [`${zone.amp.device.id}#${zone.amp.channel}`] : [])));
+  const out = new Map<string, SizedZone[]>();
+  for (const amp of amps) {
+    const volts = ampZoneVolts(amp);
+    const outputs = ampOutputPlan(host, amp);
+    ampZones(amp).forEach((name, at) => {
+      const channel = outputs?.[at]?.channel ?? at + 1;
+      // A bare number ("1, 2") is a zone still to be drawn, and "3 ?" one still to be named: neither is on existing wiring.
+      if (fed.has(`${amp.id}#${channel}`) || /^\d+\s*\??$/.test(name.trim())) return;
+      const closet = closetName(host, amp);
+      out.set(closet, [...(out.get(closet) ?? []), { zone: name, watts: 0, lineV: volts.get(zoneKey(name)) ?? 70, feed: `${amp.name} Ch ${channel}`, existing: true }]);
+    });
+  }
+  return out;
+}
+
+const andList = (items: readonly string[]): string => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 
 /** The note for two 25 V zones that fit a 2-channel amplifier's two channels. */
 function pairNote(zones: readonly string[], model: string): string {

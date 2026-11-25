@@ -4,7 +4,7 @@ import { deviceField, type Device } from "../device.ts";
 import { wattsText } from "./tap-text.ts";
 
 export { wattsText };
-import { isWork } from "../device-status.ts";
+import { isOffJob, isWork } from "../device-status.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import { cableTypeByCode } from "../cable-types.ts";
 import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
@@ -196,7 +196,7 @@ type FeedHost = Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: 
  * the set's site, put its Zone 2 speakers in a zone of their own, apart from the amplifier on the first floor that
  * lists Zone 2, and Issue asked to feed Zone 2 from an amplifier (campus bughunt, Nov 17).
  */
-function zoneSite(host: { readonly sections?: SiteSections }, device: Device): string {
+function zoneSite(host: HeadEndHost, device: Device): string {
   if (device.placement.kind !== "placed" || !host.sections) return "";
   const sheetId = device.placement.sheetId;
   const sheets = host.sections.flatMap((section) => section.sheets);
@@ -204,8 +204,41 @@ function zoneSite(host: { readonly sections?: SiteSections }, device: Device): s
   if (!sheet) return "";
   if (sheet.ownSite) return `@${((sheet.building ?? "").trim() || sheet.titleBlock?.site?.trim() || sheet.id).toLowerCase()}`;
   const building = (sheet.building ?? "").trim().toLowerCase();
-  return building && sheets.some((one) => one.ownSite && (one.building ?? "").trim().toLowerCase() === building) ? `@${building}` : "";
+  if (building && sheets.some((one) => one.ownSite && (one.building ?? "").trim().toLowerCase() === building)) return `@${building}`;
+  // Two buildings that each hold a paging head end or amplifier run zones of their own, even on one campus: Zone 4 in
+  // each building is two zones on two amplifiers. Keyed by number alone, both buildings' exterior horns made one Zone 4
+  // row, and closet amps put all their watts on the first building's closet (Brigantine, blind test set 4 job 04 bug 1).
+  const own = ((device.building ?? "").trim() || building).toLowerCase();
+  return own && headEndBuildings(host).has(own) ? `@${own}` : "";
 }
+
+type HeadEndHost = { readonly sections?: SiteSections; readonly devices?: readonly Device[]; readonly stencil?: SystemHost["stencil"]; readonly typicals?: SystemHost["typicals"] };
+
+const headEndMemo = new WeakMap<readonly Device[], { sections: SiteSections | undefined; buildings: ReadonlySet<string> }>();
+
+/**
+ * The buildings that hold a paging head end or amplifier of their own (a PA or AMP, new or kept), when two or more do.
+ * One building with the head end feeds the whole campus by zone number, as before; an empty set says so.
+ */
+function headEndBuildings(host: HeadEndHost): ReadonlySet<string> {
+  if (!host.devices || !host.stencil || !host.sections) return NO_BUILDINGS;
+  const known = headEndMemo.get(host.devices);
+  if (known && known.sections === host.sections) return known.buildings;
+  const bySheet = new Map(host.sections.flatMap((section) => section.sheets.map((sheet) => [sheet.id, (sheet.building ?? "").trim().toLowerCase()] as const)));
+  const found = new Set<string>();
+  for (const device of host.devices) {
+    if (device.placement.kind !== "placed" || isOffJob(device)) continue;
+    const headEnd = /^(PA|AMP)$/i.test(seriesPrefix(host as Pick<SystemHost, "stencil">, device)) ? isWork(device) || ampZones(device).length > 0 : isAmplifier(host as Pick<SystemHost, "stencil">, device);
+    if (!headEnd) continue;
+    const building = (device.building ?? "").trim().toLowerCase() || bySheet.get(device.placement.sheetId) || "";
+    if (building) found.add(building);
+  }
+  const buildings = found.size >= 2 ? found : NO_BUILDINGS;
+  headEndMemo.set(host.devices, { sections: host.sections, buildings });
+  return buildings;
+}
+
+const NO_BUILDINGS: ReadonlySet<string> = new Set();
 
 /**
  * The amplifier on the plan that feeds each zoned Device: its Zone ("1 Halls")
