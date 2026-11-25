@@ -463,6 +463,27 @@ function withRelayNote(host: SetScheduleHost, door: AccessDoor, notes: string): 
   return notes ? `${notes} ${note}` : note;
 }
 
+/**
+ * How the door's reader mounts, read off its Wall type and Surface fields: "Reader brick mounted, on its backplate." EDC's
+ * Avon ES design (REV A 2-20-2025) notes each door's mount: Door 1 "New Brick mounted AD34 Reader", Doors 3 to 5 "New
+ * mullion mounted AD34 Reader" (blind test set 5 job 04: --wallType Brick changed nothing on the set). An AD34 off a
+ * mullion takes its ACC-AD-BP backplate (bom.ts), so the note names it.
+ */
+export function readerMountNote(host: SetScheduleHost, door: AccessDoor): string {
+  const words = `${deviceField(door.lead, "wallType")} ${deviceField(door.lead, "surface")}`;
+  if (/\bmullion\b/i.test(words)) return "Reader mullion mounted.";
+  const masonry = words.match(/\b(brick|block|cmu|concrete|stone|masonry)\b/i)?.[1];
+  if (!masonry) return "";
+  const word = /^cmu$/i.test(masonry) ? "CMU" : masonry.toLowerCase();
+  const plate = (typicalOf(host, door.lead)?.parts ?? []).some((row) => /^AD34\b/i.test(row.partNumber.trim()) && !row.byOthers && !row.existing);
+  return `Reader ${word} mounted${plate ? ", on its backplate" : ""}.`;
+}
+
+function withMountNote(host: SetScheduleHost, door: AccessDoor, notes: string): string {
+  const note = readerMountNote(host, door);
+  return note ? (notes ? `${notes} ${note}` : note) : notes;
+}
+
 /** The cells of one door's row; the first two name its panel. */
 function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<string, AccessDoor | null>): SetRow {
   // A Verkada intercom door (A2, A9) on the plan's door rows is still its own controller: no ACP (Hillsdale 9).
@@ -490,7 +511,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       exitWiring ? "" : lockTypeText(host, door, cables, parts),
       exitWiring ? "" : fireText(host, door, cables, parts),
-      existingPanelNote(withRelayNote(host, door, withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id)))), panel, panel ? newBoardOn(host, panel) : ""),
+      existingPanelNote(withMountNote(host, door, withRelayNote(host, door, withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))))), panel, panel ? newBoardOn(host, panel) : ""),
       door.lead.name,
       sheetOf(door.lead),
     ],

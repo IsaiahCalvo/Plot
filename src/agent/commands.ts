@@ -168,6 +168,11 @@ async function runOne(root: string, argv: readonly string[]): Promise<CommandRep
   const found = findCommand(words);
   if (!found) {
     const near = commandsFor().filter((c) => c.name.split(" ")[0] === words[0]).map((c) => c.name);
+    // A group word with --help ("plot labor --help") prints the usage of every command in that group, as "plot help labor"
+    // does (blind test set 5 job 04: it failed with "Plot has no command labor --help").
+    if (near.length && words.slice(1).every((word) => word === "--help" || word === "-h") && words.length > 1) {
+      return { ok: true, command: "help", result: helpText(`${words[0]} `) };
+    }
     return { ok: false, error: `Plot has no command "${words.slice(0, 2).join(" ")}".${near.length ? ` Try: ${near.join(", ")}.` : " Run plot help."}` };
   }
   const { command, rest } = found;
