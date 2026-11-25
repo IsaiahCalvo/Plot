@@ -39,8 +39,16 @@ type Doc = {
  * which a typed Mount Height on the pole or the camera gives (owner's call in docs/research/rule-evidence-audit.md).
  */
 export const POLE_CAMERA_IN = 240;
-/** Cameras this close to a camera pole Device hang on it (bom-poles.ts ONE_POLE_FT). */
+/** Cameras this close to a camera pole Device hang on it, whatever the symbols' size (bom-poles.ts ONE_POLE_FT). */
 const ON_POLE_FT = 5;
+/**
+ * A camera also hangs on a camera pole Device whose symbol stands within this many symbol widths of its own (blind test 5
+ * job 01, Red Bank Marine Park, round 4 bug 2: `block find` says to place the pole "a little off the camera's spot", and
+ * half an inch off at the plan's 1 in. = 36.7 ft is 18 ft, so the 5 ft tie missed it and the dome printed 14 ft). The pole
+ * stands under the camera; the gap on the plan only keeps the two symbols apart, so it is measured in symbols, not feet.
+ * `block find` gives the same rule (commands-block.ts POLE_PLACE_WORDS).
+ */
+export const POLE_TIE_SYMBOLS = 2;
 /**
  * Under this, a pole Typical's camera sits at the wall height cameraTypical gives a view that names none (8 ft, about
  * 7 to 8 ft at the camera's center): Columbia O2 and its pole swaps carry it. EDC draws no pole camera that low (its
@@ -48,7 +56,15 @@ const ON_POLE_FT = 5;
  */
 const UNSET_WALL_IN = 108;
 
-/** The camera pole Device this camera hangs on: a cameraPole Block's Device within 5 ft on the same scaled plan. */
+type Placed = Extract<Device["placement"], { kind: "placed" }>;
+const symbolIn = (p: Placed): number => Math.max(p.widthIn, p.heightIn, 0);
+const apart = (a: Placed, b: Placed): number => Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn);
+
+/**
+ * The camera pole Device this camera hangs on, on the same scaled plan: the nearest pole within 5 ft or within two symbol
+ * widths, when this camera is that pole's nearest camera (or stands within 5 ft of it: two cameras on one pole). A wall
+ * camera near another camera's pole stays on its wall.
+ */
 export function cameraPoleOf(document: Doc, device: Device): Device | null {
   const at = device.placement;
   if (at.kind !== "placed" || !document.devices || !document.sections) return null;
@@ -57,14 +73,21 @@ export function cameraPoleOf(document: Doc, device: Device): Device | null {
   const sheet = document.sections.flatMap((section) => section.sheets).find((one) => one.id === at.sheetId) as Sheet | undefined;
   const scale = sheet?.viewport ? sheetPlanScale(sheet) : null;
   if (!scale) return null;
-  const perFt = scale * 12;
+  const onPoleIn = ON_POLE_FT * scale * 12;
+  const cameraBlocks = new Set(document.stencil.blocks.filter((block) => block.categoryId === "cameras").map((block) => block.id));
+  const cameras = document.devices.filter((one) => one.id === device.id || (cameraBlocks.has(one.blockId) && !poles.has(one.blockId) && one.placement.kind === "placed" && one.placement.sheetId === at.sheetId));
   let best: Device | null = null;
-  let bestFt = ON_POLE_FT;
+  let bestIn = Infinity;
   for (const pole of document.devices) {
     const there = pole.placement;
     if (!poles.has(pole.blockId) || there.kind !== "placed" || there.sheetId !== at.sheetId) continue;
-    const ft = Math.hypot(there.xIn - at.xIn, there.yIn - at.yIn) / perFt;
-    if (ft <= bestFt) [best, bestFt] = [pole, ft];
+    const d = apart(there, at);
+    if (d > Math.max(onPoleIn, POLE_TIE_SYMBOLS * Math.max(symbolIn(there), symbolIn(at))) || d >= bestIn) continue;
+    // The pole's own nearest camera holds it; this camera shares it only when it stands within 5 ft of that one.
+    let nearest: Placed = at;
+    for (const one of cameras) if (apart(one.placement as Placed, there) < apart(nearest, there)) nearest = one.placement as Placed;
+    if (nearest !== at && apart(nearest, at) > onPoleIn) continue;
+    [best, bestIn] = [pole, d];
   }
   return best;
 }

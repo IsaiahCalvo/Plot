@@ -1317,3 +1317,20 @@ one export (`plot labor`), easy to change or drop.
 | How high a pole camera hangs | Red Bank's bid: 20 ft on a 25 ft pole. EDC's Hillsdale drawing: light-pole cameras at 10 ft (elevation P1 to P3). The N12 preset: a lot pole dome at 14 ft (UI audit 20) | 20 ft on Plot's 25 ft pole and on a pole Typical with no height of its own; type the pole's or the camera's Mount Height for a shorter pole |
 | How much overlap an open site wants | One EDC park layout (Red Bank) at about 2.4 times; no other EDC park measured yet | 2.4 times the area, at Detect only, as a hint |
 | The single-reader `readerMount` line still prints `<job>` | test/kal612-fixes-75.test.ts pins "plot device set <job> CR-1-01 --wallType Mullion" for a job with one reader. Set 1 Lopatcong (six readers) now gets the named line | Left as the test pins it for one reader; the several-reader line names the job. A yes from the owner changes that test |
+
+### Fixes 78 (blind test 5 round 4: Red Bank Marine Park cameras)
+
+| Rule | Plot now | Evidence |
+| --- | --- | --- |
+| Where a gap's dome on a new pole stands | **Changed: at the gap's edge, aimed across it** (`aimDeg`, as `device aim --deg` takes it): spots round the gap's middle out to most of the dome's reach, inside the area, each aimed at the middle; the one that sees most of what is left wins. What a spot sees comes off the gaps before the next spot is named, so one dome never asks for a second beside it | EDC's Red Bank layout (RB MARINE PARK Layout 7/30/2025, p.1): the overlook plaza dome (mark 14) stands at the event lawn's edge and faces across it. Round 4 replay: taking the new spot brings the park to 100% at Detect, with no new spot |
+| Spots for the cameras the overlap asks for | **Added: `overlap.more[].spots`**, named as gap spots are, over the ground one camera alone sees now, and never within a quarter of the camera's reach of a camera already there | The same layout's 2.4 times overlap (fixes 77): the extra views it asks for belong where one view alone covers the ground now. Round 4: the hint gave a count and no spot, so the designer stopped at 7 cameras |
+| Buildings and lots in the plan's own words | **Added: a run of the plan's words naming a building ("MASONRY BUILDING", "BATH HOUSE") or a parking lot ("HMA PARKING LOT") is a place a gap or overlap dome can hang on**, its words' box standing in for its outline; signs, notes and tax lots ("BLOCK 9 LOT 5") are not. `job check`'s `enclosureUps` hint reads the buildings too | Red Bank bid plan p.8: "MASONRY BUILDING" beside the electrical cabinet, "HMA PARKING LOT" in both lots; EDC's layout hangs 4 domes and its IDF on that building and rings the lots with domes |
+| Which camera hangs on a camera pole Device | **Changed: the nearest pole within 5 ft or within two symbol widths (0.75 in at the default 0.375 in symbol), when the camera is that pole's nearest camera.** `block find`'s advice now says "about one symbol off the camera's spot", inside that tie | Round 4 bug 2: the old advice, "a little off", gave 0.5 in, 18 ft at 1 in. = 36.7 ft, past the 5 ft tie, and the dome printed 14 ft. The pole stands under the camera; the gap on the plan only keeps two symbols apart |
+| The UPS hint's `gear set` line | **Changed: the description it gives never passes the 60 characters `gear set` takes** ("1500 VA UPS in <place>" when the full words run long) | Round 4 gap 3 |
+| What G02's UPS box says | **Changed: once the UPS's key words name a place, the box says "In <place>, feeds the box"**, not "Indoors, feeds the box" | Round 4 gap 3: key row 5 and the box disagreed |
+
+### Owner's calls (fixes 78)
+
+| Question | Evidence both ways | Plot's default |
+| --- | --- | --- |
+| How far beside its camera a pole symbol may stand | No EDC drawing shows a pole symbol apart from its camera's: Red Bank's layout draws the camera on the pole. Plot draws both, so they must stand apart | Two symbol widths; past that the camera stays on its own Typical's height |

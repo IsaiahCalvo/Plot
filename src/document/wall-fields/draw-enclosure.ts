@@ -1,6 +1,8 @@
 import { TEXT, WEIGHT, pt, type Prim } from "../typical-gen/geometry.ts";
 import { keyAt } from "../typical-gen/av-view-parts.ts";
 import type { ClosetGear, GearItem } from "./gear.ts";
+import { ENCLOSURE_UPS_WORDS } from "./enclosure-power.ts";
+import { regularWidthIn } from "../print-text.ts";
 
 /**
  * A pole or outdoor enclosure's elevation on Section G (bughunt 14, left 2),
@@ -165,6 +167,39 @@ function boxHeight(switches: number, extras: number): number {
 /** Kinds the box draws in their own places; the rest stack under the supplies. */
 const DRAWN_KINDS: ReadonlySet<string> = new Set(["outdoorEnclosure", "networkSwitch", "surge", "dcSupply", "ups"]);
 
+/** The UPS box's words fit this wide, inches, beside a 0.1 in margin each side. */
+const UPS_WORDS_IN = 1.7;
+
+/**
+ * What a UPS box says under its tag: where it stands. Plot's own words say indoors; once its key words name a place
+ * ("1500 VA UPS, in MASONRY BUILDING, feeds the Enclosure"), the box says that place too, so the drawing and key row 5
+ * agree (blind test 5 job 01, Red Bank Marine Park, round 4 gap 3: the box kept "Indoors" after the building was set).
+ * Two lines at most.
+ */
+export function upsPlaceLines(description: string, sizePt: number = TEXT.body): string[] {
+  if (!description.trim() || description === ENCLOSURE_UPS_WORDS) return ["Indoors, feeds the box"];
+  const place = /\b(?:in|inside)\s+([^,]+)/i.exec(description)?.[1]?.trim();
+  const fits = (line: string) => regularWidthIn(line, sizePt) <= UPS_WORDS_IN;
+  const wrap = (text: string): string[] => {
+    const lines: string[] = [];
+    for (const word of text.split(/\s+/)) {
+      const last = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+      if (lines.length && fits(last)) lines[lines.length - 1] = last;
+      else lines.push(word);
+    }
+    return lines;
+  };
+  if (!place) return ["Feeds the box"];
+  for (const text of [`In ${place}, feeds the box`, `In ${place}`]) {
+    const lines = wrap(text);
+    if (lines.length <= 2 && lines.every(fits)) return lines;
+  }
+  const [first = "", second = ""] = wrap(`In ${place}`);
+  let cut = second;
+  while (cut && !fits(`${cut}...`)) cut = cut.slice(0, -1).trimEnd();
+  return [first, `${cut}...`];
+}
+
 /**
  * The enclosure's UPS units, beside the box and outside it: a 1500 VA tower stands indoors and feeds the box
  * (enclosure-fit.ts; Red Bank bug 1 drew it inside a WP3 it can't fit).
@@ -174,7 +209,7 @@ function upsBeside(out: Prim[], ups: readonly GearItem[], x: number, y: number, 
     const top = y + n * 0.8;
     out.push({ t: "rect", x, y: top, w: 1.9, h: 0.55, sw: WEIGHT.box, tag: "ups" });
     out.push(words(x + 0.1, top + pt(12), `${g.tag}: UPS`, TEXT.body, { bold: true }));
-    out.push(words(x + 0.1, top + pt(23), "Indoors, feeds the box", TEXT.body));
+    upsPlaceLines(g.description).forEach((line, i) => out.push(words(x + 0.1, top + pt(23 + 11 * i), line, TEXT.body)));
     if (n === 0) key(out, g, keyOf, x - pt(5), top - pt(4));
     out.push({ t: "line", x1: x - 0.6, y1: top + 0.28, x2: x, y2: top + 0.28, w: WEIGHT.box, dash: [4, 2], tag: "power" });
   });

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { gatewayClosetHint } from "../document/gateway-closet-hint.ts";
 import { enclosureUpsHint } from "../document/enclosure-ups-hint.ts";
+import { enclosurePlanBuildings } from "./plan-place-words.ts";
 import { wirelessPanelHint } from "../document/wireless-panel-hint.ts";
 import { campusControllerHint } from "../document/systems/campus-controller.ts";
 import { pagingRoomsHint } from "./paging-rooms-hint.ts";
@@ -265,7 +266,7 @@ export const JOB_COMMANDS: Command[] = [
       const hornCoverage = hornCoverageHint(settled);
       const exteriorHorns = exteriorHornHint(settled as never);
       const gatewayCloset = gatewayClosetHint(settled as never);
-      const enclosureUps = enclosureUpsHint(settled, jobArg(args));
+      const enclosureUps = enclosureUpsHint(settled, jobArg(args), await enclosurePlanBuildings(settled));
       const wirelessPanel = wirelessPanelHint(settled as never);
       const campusController = campusControllerHint(settled as never);
       const checks = {

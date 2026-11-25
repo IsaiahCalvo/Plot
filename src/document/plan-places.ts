@@ -1,0 +1,37 @@
+import type { NamedRing } from "./camera-gaps.ts";
+
+/**
+ * Buildings and parking lots the plan's own words name (blind test 5 job 01, Red Bank Marine Park, round 4: the bid plan
+ * reads "MASONRY BUILDING" beside the electrical cabinet and "HMA PARKING LOT" in both lots, yet `camera coverage` put
+ * domes only on areas outlined by hand, and job check's UPS hint said nothing indoors was near the box). EDC's Red Bank
+ * layout (RB MARINE PARK Layout 7/30/2025, p.1) hangs four domes on that building, which holds its IDF, and rings the
+ * lots with domes. A word's box stands in for the building or lot: Plot knows no outline, so a dome goes on the side of
+ * the box that faces its gap, and the words say to check the spot on the plan.
+ */
+
+/** A run of the plan's words, its box in Viewport inches. */
+export type PlanWord = { readonly text: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+
+const BUILDING = /\b(?:BUILDING|BLDG|COMFORT STATION|REST ?ROOMS?|BATH ?ROOMS?|BATH ?HOUSE|TOILETS?|PAVILION|CONCESSIONS?|BOAT ?HOUSE|FIELD ?HOUSE|GARAGE)\b/i;
+const LOT = /\b(?:PARKING (?:LOT|AREA)|CAR PARK)\b/i;
+/** A sign, a note, a tax lot ("BLOCK 9 LOT 5") or a long note names no place to hang a camera. */
+const NOT_A_PLACE = /^\s*(?:SIGN|NOTE)\b|\bNO PARKING\b|\bBLOCK\s+\d/i;
+const LONGEST = 40;
+
+/** "building" or "lot" when a run of words names one, else null. */
+export function planPlaceKind(text: string): "building" | "lot" | null {
+  const words = text.replace(/\s+/g, " ").trim();
+  if (!words || words.length > LONGEST || NOT_A_PLACE.test(words)) return null;
+  if (BUILDING.test(words)) return "building";
+  return LOT.test(words) ? "lot" : null;
+}
+
+/** The buildings and lots the plan names, each its words' box as a ring. `kinds` keeps only some. */
+export function planPlaces(words: readonly PlanWord[], kinds: readonly ("building" | "lot")[] = ["building", "lot"]): NamedRing[] {
+  return words.flatMap((word) => {
+    const kind = planPlaceKind(word.text);
+    if (!kind || !kinds.includes(kind) || !(word.x1 > word.x0) || !(word.y1 > word.y0)) return [];
+    const ring = [{ xIn: word.x0, yIn: word.y0 }, { xIn: word.x1, yIn: word.y0 }, { xIn: word.x1, yIn: word.y1 }, { xIn: word.x0, yIn: word.y1 }];
+    return [{ name: word.text.replace(/\s+/g, " ").trim(), ring, fromPlan: kind }];
+  });
+}
