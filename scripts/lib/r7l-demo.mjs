@@ -22,7 +22,7 @@ export async function checkDemoLock(ctx, browser, demoUrl) {
   const a = await lockState(first);
   const b = await lockState(second);
   ctx.report("demo-second-tab-readonly", !a.readonly && b.readonly, { a, b });
-  await second.getByRole("button", { name: "Take over editing" }).click();
+  await second.getByRole("button", { name: "Take over editing", exact: true }).click();
   await second.waitForTimeout(2500);
   const s = await lockState(second);
   const f = await lockState(first);
