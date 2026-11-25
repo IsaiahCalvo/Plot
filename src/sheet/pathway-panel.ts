@@ -2,6 +2,7 @@ import type { Device } from "../document/device.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import {
   deviceRunOn,
+  pathwayDeviceIds,
   PATHWAY_KINDS,
   PATHWAY_WORD,
   pathwayFeet,
@@ -45,7 +46,8 @@ function overNotes(overs: readonly RunOver[]): string {
 function deviceRow(sheet: Sheet, pathway: Pathway, device: Device, rounding: CableRounding, over?: RunOver): string {
   const { esc, row, canEdit } = ppKit;
   const length = deviceRunText(sheet, device, rounding);
-  const remove = canEdit()
+  // A cable existing conduit carries because its home run runs along it is not the conduit's to drop (pathwayDeviceIds).
+  const remove = canEdit() && pathway.deviceIds.includes(device.id)
     ? `<button type="button" class="pp-btn pp-btn-inline" data-pathway-unlink="${esc(device.id)}" data-pathway-id="${esc(pathway.id)}" data-pathway-keep="${esc(pathway.deviceIds.filter((id) => id !== device.id).join(","))}" title="This pathway stops serving ${esc(device.name)}">Remove</button>`
     : "";
   return row(device.name, `<div class="pp-pair">${lengthValue(length, over, device.id)}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
@@ -85,13 +87,13 @@ export function pathwayPanelBody(document: PlotDocument, sheet: Sheet, items: re
     ${row("Length", stat(feet === null ? "No scale" : `${feet} ft`, "Along the route, end to end", liveLengthAttr("pathway", pathway.id)))}
     ${row("Points", stat(String(pathway.points.length)))}
     ${feet === null ? note(NO_SCALE) : ""}`;
-  const served = pathway.deviceIds
+  const served = pathwayDeviceIds(sheet.pathways ?? [], pathway)
     .map((id) => document.devices.find((device) => device.id === id))
     .filter((device): device is Device => Boolean(device));
   const overs = runsOverOn(document, sheet).filter((over) => pathway.deviceIds.includes(over.deviceId));
   const deviceRows = served.length
     ? served.map((device) => deviceRow(sheet, pathway, device, roundingOf(document), overs.find((over) => over.deviceId === device.id))).join("") + overNotes(overs)
-    : note("It serves no Blocks. Draw it through a Block, or click one while you draw.");
+    : note(pathway.kind === "existingConduit" ? "No cable runs in it yet. Draw a home run along it." : "It serves no Blocks. Draw it through a Block, or click one while you draw.");
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Pathway</span>`)}
     ${section("pathway-devices", `Blocks (${served.length})`, deviceRows)}

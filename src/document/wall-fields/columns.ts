@@ -291,10 +291,10 @@ function rackColumn(gear: ClosetGear, keys: Map<string, number>): Drawn | null {
 function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Drawn {
   const { rows, total } = currentRows(gear);
   return both(enclosurePrims(gear, (g) => keys.get(g.id)), [
-    keyBlock(gear.wall, keys),
+    keyBlock(inEnclosure(gear.wall), keys),
     // A NetWay publishes no current here: no total of nothing.
     (y, w) => (rows.length ? table("Current (120 VAC, by the electrician)", ["Equipment", "Max. Amps"], rows, rows.some((r) => / A$/.test(r[1])) ? ["Total of published currents", amps(total)] : null, 0, y, w) : null),
-    termBlock(gear.wall),
+    termBlock(inEnclosure(gear.wall)),
   ]);
 }
 
@@ -517,8 +517,11 @@ function columnKeys(e: WallEntry): Map<string, number> {
   const g = e.gear;
   if (e.kind === "wall") return drawingKeys(g.wall);
   if (e.kind === "rack") return drawingKeys(g.rack ? [g.rack.frame, ...g.rack.items] : []);
-  return drawingKeys([...g.wall, ...(g.rack?.items ?? [])]);
+  return drawingKeys([...inEnclosure(g.wall), ...(g.rack?.items ?? [])]);
 }
+
+/** An enclosure's boxes drawn in it: a surge protector that hangs at its camera's pole is on that pole's detail (enclosure-gear.ts). */
+const inEnclosure = (items: readonly GearItem[]): GearItem[] => items.filter((g) => !g.atPole);
 
 const existingMemo = new WeakMap<ClosetGear, WallColumn>();
 

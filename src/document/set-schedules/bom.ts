@@ -12,7 +12,7 @@ import { deviceLeaves } from "../door-leaves.ts";
 import { isExisting, isFuture, isOwnerFurnished, isWork, statusOf } from "../device-status.ts";
 import { isCoaxReuseType } from "../links/slots.ts";
 import { needsPoePlusPlus, poePlusIproCameras } from "../wall-fields/poe-injectors.ts";
-import { AMP_CLOSET_UPS, POE_PLUS_PLUS_SWITCH, ROUTER_BOX } from "../wall-fields/gear.ts";
+import { AMP_CLOSET_UPS, POE_PLUS_PLUS_SWITCH, ROUTER_BOX, type GearItem } from "../wall-fields/gear.ts";
 import { compareTypicals, partQty, typicalCode, type Typical, type TypicalPart } from "../typicals.ts";
 import { libraryCodeOf } from "../typical-numbers.ts";
 import { cableRunsOf, compositeParts, ownZoneLine, preampCableRuns } from "./cable.ts";
@@ -1435,7 +1435,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   const enclosureClosets = new Set<string>();
   for (const g of enclosureGearOf(host)) {
     enclosureClosets.add(g.closet.key);
-    for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : box.kind === "ups" ? "UPS" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.deviceId, box.deviceId ? "" : "Network");
+    // One that hangs at its camera's pole names the camera: its SP tag prints on no drawing (enclosure-gear.ts atPole).
+    const whereOf = (box: GearItem): string => (box.atPole && box.lands[0] ? `${box.lands[0].tag} in each camera's pole box` : `${box.tag} in ${g.closet.name}`);
+    for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : box.kind === "ups" ? "UPS" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, whereOf(box), box.deviceId, box.deviceId ? "" : "Network");
   }
   // An 802.3bt camera's PoE++ injector on its closet wall (wall-fields/poe-injectors.ts): bought with the camera it feeds.
   for (const g of wallFieldPlan(host as unknown as WallFieldHost).gear) {

@@ -76,7 +76,14 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
   // buy none anywhere, so the IDF buys it (Carteret round 2, bug 1: 4 surge protectors bought where EDC buys 18).
   const keepsDitek = (device: Device): boolean => (deviceTypical(host as never, device)?.parts ?? []).some((row) => /^DTK-/i.test(row.partNumber.trim()));
   const atPole = (device: Device): boolean => closet.enclosure === "outdoor" && drawsPoleSurge(host, device) && keepsDitek(device) && standsApart(host, closet.key, device);
-  const surge = cables.filter((cable) => !ownSurge(cable.device) && !atPole(cable.device)).map((cable, n) => item(DITEK_SURGE, `surge:${n + 1}`, `SP-${n + 1}`, [{ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: "IN" }]));
+  // A pole camera whose detail draws its Ditek in its pole box with no row for it (R17, S1) still buys it here, but it
+  // hangs at the pole, where the detail draws it and EDC puts it: Carteret INT p.3 draws no surge protector in the IDF,
+  // and its calculator buys one DTK-MRJPOE for each of 18 pole cameras (round 3, bug 1: G02 drew 14 in the enclosure).
+  const poleBoxOnly = (device: Device): boolean => closet.enclosure === "outdoor" && drawsPoleSurge(host, device) && !keepsDitek(device) && standsApart(host, closet.key, device);
+  const surge = cables.filter((cable) => !ownSurge(cable.device) && !atPole(cable.device)).map((cable, n) => {
+    const one = item(DITEK_SURGE, `surge:${n + 1}`, `SP-${n + 1}`, [{ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: "IN" }]);
+    return poleBoxOnly(cable.device) ? { ...one, atPole: true as const } : one;
+  });
   const wall: GearItem[] = [];
   if (closet.enclosure === "pole") {
     // Each NetWay draws the cameras landed on its PoE ports (pole-switch.ts); a camera not landed yet takes the next free port.

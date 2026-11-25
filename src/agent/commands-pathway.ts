@@ -1,6 +1,6 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { symbolPlacement } from "../document/device.ts";
-import { beyondFtOf, isPathwayKind, pathwayFeet, pathwayLabel, planScaleOf, routeLengthIn, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
+import { beyondFtOf, isPathwayKind, pathwayDeviceIds, pathwayFeet, pathwayLabel, planScaleOf, routeLengthIn, PATHWAY_KINDS, type PathwayKind } from "../document/pathways.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { squaredRoute } from "../document/pathway-square.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
@@ -65,7 +65,8 @@ export function pathwayList(document: PlotDocument, sheetId?: string) {
         ...(pathway.spacingFt ? { spacingFt: pathway.spacingFt } : {}),
         ...(pathway.beyondFt ? { beyondFt: pathway.beyondFt } : {}),
         points: pathway.points.map((point) => [round(point.xIn), round(point.yIn)]),
-        devices: pathway.deviceIds.map((id) => tags.get(id) ?? id),
+        // Existing conduit names the cables that run in it, the same ones its fill counts (pathways.ts existingConduitCables).
+        devices: pathwayDeviceIds(sheet.pathways ?? [], pathway).map((id) => tags.get(id) ?? id),
         // Real feet along the route at the plan's scale; null with no scaled plan.
         lengthFt: pathwayFeet(pathway.points, planScaleOf(sheet)),
       })),
@@ -243,7 +244,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "pathway add",
     usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--square [deg]] [--size 3/4"] [--to IDF-1] [--spacing 4] [--beyond 150 | --continues B01/2[@x,y]] [--devices C-1-01,C-1-02 [--only]] [--joins B01/1]`,
-    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it; with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
+    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. With no --devices, the Devices the route passes join it (existing conduit instead carries the cables of the home runs drawn along it); with --devices the route serves just the Devices named, whatever it passes (--only says the same). --joins B01/1 draws a short leg: give its points from the Device, and it runs straight to the nearest point of that route and on along it to the closet, with that route's kind, size and closet label (no --kind needed) and only the Devices named. --square draws every leg up or across, with an elbow where a leg ran at a slant, so no run cuts a room corner to corner; --square 32 squares it to a building that sits turned 32 degrees on its plan.",
     run: (ctx, args) =>
       withContinues(ctx, args, write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
