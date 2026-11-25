@@ -79,11 +79,15 @@ export function adaProblem(part: PartSpec, aff: number): string | null {
   return null;
 }
 
+/** A removable center mullion: a frame member, floor to head, that other parts mount on. */
+const isMullion = (p: PartSpec): boolean => p.kind === "other" && /\bmullion\b/i.test(p.label);
+
 /** Two parts share a lane when they sit in the same slot on a shared face. */
 export function shareLane(a: PartSpec, b: PartSpec): boolean {
   if (a.slot !== b.slot) return false;
   // A box and what sits in it, or a camera and its mount kit, share space by design.
-  const nests = (p: PartSpec) => p.role === "enclosure" || p.role === "inEnclosure" || p.kind === "mountKit" || p.role === "remote";
+  // So do a removable mullion and the strikes and reader screwed to it (A32, A44: the HES 9500 mounts on the mullion).
+  const nests = (p: PartSpec) => p.role === "enclosure" || p.role === "inEnclosure" || p.kind === "mountKit" || p.role === "remote" || isMullion(p);
   if (nests(a) || nests(b)) return false;
   // The two leaves of a pair are different places.
   if ((a.leaf ?? "active") !== (b.leaf ?? "active")) return false;

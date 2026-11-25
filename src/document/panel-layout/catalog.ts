@@ -252,6 +252,18 @@ export const ALTRONIX_LOCK: Supply = {
   distribution: { model: "ACM8", description: "Access Power Controller, 8 Outputs", fai: true },
 };
 /**
+ * The same supply with Class 2 power-limited outputs (the CB model, altronix.md: "Class 2 jobs need the CB models"), set to
+ * 24 VDC: SW1 OFF (ACM Series install guide p. 2, p. 3). EDC sells AL600ULACMCB on its access calculators (Norwood
+ * modular building: one AL600ULACMCB at 24 V for six HES 9500 strikes; Avon, Adelphi, East Rockaway). Plot picks it for
+ * a panel whose dry locks all run at 24 VDC (a Typical whose lock says "at 24 VDC", library A44 and A45).
+ */
+export const ALTRONIX_LOCK_24: Supply = {
+  ...ALTRONIX_LOCK,
+  description: "Lock Power Supply, 24 VDC, 8 Class 2 Fused Relay Outputs, Fire Alarm Disconnect",
+  model: "AL600ULACMCB",
+  voltageSetting: "SW1 OFF (24 VDC)",
+};
+/**
  * AL175ULX, a small lock supply for one or two maglocks (altronix.com/products/AL175ULX, read 2026-11-12): 12 or
  * 24 VDC selectable, 1.75 A, two PTC outputs rated 2.5 A, supervised fire alarm disconnect, 115 VAC 0.6 A, BC300
  * enclosure 13 x 12.5 x 3.25 in. EDC's Clifton access estimate buys it for the TD33 maglock doors (hub, job 35).

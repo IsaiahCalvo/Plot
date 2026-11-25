@@ -2,7 +2,7 @@ import { lockPowerAtDoor } from "../device.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
   LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
@@ -210,6 +210,16 @@ export function keepsOwnLockPower(door: JobDoor): boolean {
 }
 
 const LOCK_KINDS = new Set(["lock", "strike", "maglock", "exitDevice"]);
+
+/** A lock part set for 24 VDC: its words say "24 VDC" on their own, not "12/24 VDC" (HES 9500 at 24 V in A44 and A45). */
+export const isLock24 = (part: { readonly kind: string; readonly keyText?: string; readonly label: string }): boolean =>
+  LOCK_KINDS.has(part.kind) && /(?<![/\d])24 ?VDC\b/.test(`${part.keyText ?? ""} ${part.label}`);
+
+/** Doors with locks, every one of them at 24 VDC. */
+function locksAt24(doors: readonly JobDoor[]): boolean {
+  const locks = doors.flatMap((door) => (door.wiring?.parts ?? []).filter((part) => LOCK_KINDS.has(part.kind) && !part.existing));
+  return locks.length > 0 && locks.every(isLock24);
+}
 
 /** A door on a dry-relay panel whose Typical homes its lock run to the panel, not to a lock supply. */
 export function lockRunsToPanel(door: JobDoor, family: PanelFamily): boolean {
@@ -638,7 +648,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const sfx = tagSuffix(panel.tag);
   // His "none" takes a supply off (Ringwood Cooper, job 89: the AC12 powers its one reused strike off PoE+, no supply bought).
   const handNone = (s: PlacedSupply): boolean => /^none$/i.test(hand?.supplies.get(supplyStem(s.tag, sfx)) ?? "");
+  // Every lock on its outputs set for 24 VDC (A44, A45): the 24 V Class 2 model, as EDC sells it (catalog ALTRONIX_LOCK_24).
+  const at24 = locksAt24([...dry, ...intercomDry]);
   const power = supplies(family, panel.tag, dry.length + intercomDry.length, amag?.cabinet ?? null, lsp, kit).filter((s) => !handNone(s)).map((s): PlacedSupply => {
+    if (at24 && s.product === ALTRONIX_LOCK) s = { ...s, product: ALTRONIX_LOCK_24 };
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;
     if (model && !product) notes.push({ text: `Supply unknown: you picked ${model} for ${s.tag}, and Plot doesn't know it. Plot draws ${s.product.model}.` });

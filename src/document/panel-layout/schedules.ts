@@ -103,7 +103,9 @@ export function supplyCheckNote(p: { readonly maker: string; readonly check?: bo
  * Verkada AC62 guide: set the switch to None for a dry contact). G01 said 12VDC for every door.
  */
 export function voltageSwitches(landings: readonly Landing[]): string {
-  const dry = landings.filter((l) => /\(dry\)/.test(lockText(l))).map((l) => l.port).sort((a, z) => a - z);
+  // A door whose relay triggers a lock supply output beside the controller is dry too (A44: Verkada's AC42 guide sets
+  // None for a dry contact; EDC's Norwood modular building, "AC43/TD53 dry relays trigger one Altronix lock output").
+  const dry = landings.filter((l) => /\(dry\)/.test(lockText(l)) || (!!l.lockOutput && l.board?.product.maker === "Verkada")).map((l) => l.port).sort((a, z) => a - z);
   if (dry.length === 0) return "Door voltage switches: 12VDC";
   const doors = dry.length === 1 ? `Door ${dry[0]}` : `Doors ${dry.join(", ")}`;
   return `Door voltage switches: 12VDC; ${doors}: None (dry)`;
