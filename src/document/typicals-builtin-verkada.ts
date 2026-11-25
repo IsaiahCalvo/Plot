@@ -576,7 +576,7 @@ export const BUILTIN_A45: Typical = {
   ...verkadaDoor(
     "lib-door-a45", "A", 45, "Verkada TD53 Intercom on a Pair of Doors, Two HES 9500 Strikes at 24 VDC, Lock Power Supply, REX Motion Sensor",
     [part(1, "Video Intercom with Built-in Card Reader", "Verkada", "TD53"), { ...DOOR_CONTACT_ROW, key: 2, qty: 2 }, ...STRIKE_PAIR_ROWS(3)],
-    DOOR_VERKADA_TD53_STRIKE_PAIR, cables("A1", "E1", "L2", "E2", "L4", "L3"),
+    DOOR_VERKADA_TD53_STRIKE_PAIR, cables("A1", "L"),
   ),
   cableLabelRule: "IC-xx-yy",
 };

@@ -1061,4 +1061,10 @@ export interface TypicalSpec {
    * carry one only with a reason written for Isaiah.
    */
   circuitExceptions?: { key: string; why: string }[];
+  /**
+   * True on an intercom door whose relay only triggers the lock supply's input in the closet, where the maker's design
+   * buys no security relay (ACC-IOX-RELAY) for it: the Bill of Materials buys none and the detail draws none. A45, from
+   * EDC's Norwood modular building (design REV A notes 1 and 5, calculator: no ACC-IOX-RELAY).
+   */
+  noSecurityRelay?: boolean;
 }

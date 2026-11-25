@@ -464,7 +464,17 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // An intercom that is its own door controller runs only its CAT 6 home, to the closet's switch: the riser draws it off
     // the network side, not off the ACP (blind test set 4 job 01, gap 8: C01 drew the TD53's A1 as a branch of ACP-1-01;
     // EDC's design p.1: "IDF / PA Headend Rack -> Cable to Network Switch").
-    const onSwitch = bucket.system === "access" && cables.length > 0 && bucket.devices.every((device) => intercomDoorIds.has(device.id)) && cables.every((item) => patched(findCableType(host.cableTypes, item.cableTypeId)?.code ?? ""));
+    // Its lock supply's runs (E1, E2, L4) land on the supply, so in a closet with an ACP it still draws off the network
+    // side, those runs forking to the supply as a 24 VDC horn's do (blind test set 4 job 02, bug 4: C01 drew a TD53's
+    // A1, E1, E2 and L4 leaving ACP-1-01). A closet whose supply is its only head end draws it as a box, as before.
+    const supplyBox = (headEnd.get(bucket.closetId) ?? []).some((head) => head.id.startsWith("lock-supply:"));
+    const codeOf = (item: CableItem) => findCableType(host.cableTypes, item.cableTypeId)?.code ?? "";
+    const offSwitchOk = (device: Device) => {
+      const toSupply = new Set(supplyBound(host, device).map((item) => item.cableTypeId));
+      return homeItems(device).every((item) => patched(codeOf(item)) || toSupply.has(item.cableTypeId));
+    };
+    const onSwitch = bucket.system === "access" && cables.length > 0 && bucket.devices.every((device) => intercomDoorIds.has(device.id))
+      && (cables.every((item) => patched(codeOf(item))) || (!supplyBox && cables.some((item) => patched(codeOf(item))) && bucket.devices.every(offSwitchOk)));
     return {
       key,
       building: bucket.building,
@@ -526,7 +536,11 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const dcDevice = (id: string) => { const d = (host.devices as readonly Device[]).find((x) => x.id === id); return !!d && d.typical?.kind === "ref" && isDcSignalTypical(findTypical(host.typicals, d.typical.typicalId)); };
     const dcGroups = mine.filter((group) => group.deviceIds.length > 0 && group.deviceIds.every(dcDevice));
     const dcCables = dcGroups.reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
-    const left = mine.filter((group) => group.side === "left" && !dcGroups.includes(group)).reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
+    // An intercom that is its own controller drawn off the network side: its lock supply's runs fork to the supply.
+    const supplyIds = (group: RiserGroup) => group.system !== "access" || group.side !== "left" || group.deviceIds.length === 0 || !group.deviceIds.every((id) => intercomDoorIds.has(id)) ? new Set<string>()
+      : new Set(group.deviceIds.flatMap((id) => { const d = (host.devices as readonly Device[]).find((x) => x.id === id); return d ? supplyBound(host, d).map((item) => item.cableTypeId) : []; }));
+    const supplyCables = mine.reduce<CableItem[]>((all, group) => { const ids = supplyIds(group); return addCables(all, group.cables.filter((item) => ids.has(item.cableTypeId))); }, []);
+    const left = mine.filter((group) => group.side === "left" && !dcGroups.includes(group)).reduce<CableItem[]>((all, group) => { const ids = supplyIds(group); return addCables(all, group.cables.filter((item) => !ids.has(item.cableTypeId))); }, []);
     const heads = headEnd.get(closet.id) ?? [];
     // The AMP on the plan that feeds this closet's speakers, when it sits in another closet (bughunt 2, finding 13).
     const fedBy = mine.filter((group) => group.system === "paging").flatMap((group) => group.deviceIds).map((id) => feeds.get(id)).find((amp) => !!amp && headHome.get(amp.id) !== closet.id);
@@ -538,6 +552,8 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const ampHeads = heads.map((head) => (head.system === "pa" && feeders.has(head.id) ? { ...head, system: "amp" as const } : head));
     const dcCodes = dcCables.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code && !patched(x.code));
     const dcRun: DirectRun[] = dcCodes.length ? [{ code: dcCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply (24 VDC)"], here: true }] : [];
+    const supplyCodes = supplyCables.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code);
+    if (supplyCodes.length) dcRun.push({ code: supplyCodes.map((x) => `(${x.count}) ${x.code}`).join(", "), lines: ["Lock Power", "Supply"], here: true });
     // The booster's legs land on the amplifier, not the patch panel (job 169 gap 6).
     const cellRun = boosterRun(host, heads, boosterIds, left);
     const lens = lensHead(host, closet.building);
@@ -657,6 +673,22 @@ export function panelBound(host: RiserHost, device: Device): readonly CableItem[
     const code = findCableType(host.cableTypes, item.cableTypeId)?.code.toUpperCase() ?? "";
     const named = cables.filter((cable) => cable.code.toUpperCase() === code);
     return named.length === 0 || named.some((cable) => /panel|board|controller|lock power|power supply/i.test(cable.home ?? ""));
+  });
+}
+
+/** A door's cables whose Typical homes them on a lock power supply (an intercom door's E1, E2 and L4). */
+export function supplyBound(host: RiserHost, device: Device): readonly CableItem[] {
+  const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
+  const cables = typical?.wiring?.cables ?? [];
+  const toSupply = (code: string) => { const named = cables.filter((cable) => cable.code.toUpperCase() === code); return named.length > 0 && named.every((cable) => /lock power|power supply/i.test(cable.home ?? "")); };
+  const atDoor = (code: string) => { const named = cables.filter((cable) => cable.code.toUpperCase() === code); return named.length > 0 && named.every((cable) => /^\s*(to\s+)?(video\s+)?intercom\b/i.test(cable.home ?? "")); };
+  return specItems(device.cable).filter((item) => {
+    const type = findCableType(host.cableTypes, item.cableTypeId);
+    const code = type?.code.toUpperCase() ?? "";
+    if (toSupply(code)) return true;
+    // A composite (A45's L) whose legs land on the supply or on the intercom at the door: one home run to the supply.
+    const legs = (type?.description ?? "").split(/\s*,\s*/).filter(Boolean).map((leg) => leg.toUpperCase());
+    return legs.length > 1 && legs.every((leg) => /^[A-Z]{1,2}\d{1,2}$/.test(leg)) && legs.every((leg) => toSupply(leg) || atDoor(leg)) && legs.some(toSupply);
   });
 }
 

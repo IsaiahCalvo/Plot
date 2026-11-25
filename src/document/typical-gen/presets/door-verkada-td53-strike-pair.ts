@@ -1,6 +1,5 @@
 import type { CableSpec, TypicalSpec } from "../types.ts";
-import { DOOR_VERKADA_INTERCOM, IC_A1, IC_E1, IC_L2, IC_L3, IC_L4, intercomDoorNotes, VERKADA_TD53 } from "./door-verkada-intercom.ts";
-import { SHIELD_NOTE } from "./door-verkada-parts.ts";
+import { DOOR_VERKADA_INTERCOM, IC_A1, IC_L2, IC_L3, IC_L4, intercomDoorNotes, VERKADA_TD53 } from "./door-verkada-intercom.ts";
 import { CONTACTS_NOTE, PAIR_JUMPERS, pairParts, REX_DIPS, STRIKE_NOTE, SUPPLY_NOTE } from "./door-verkada-strike-pair.ts";
 import { SUPPLY_PAIR } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
@@ -20,17 +19,25 @@ import type { DoorContext } from "../types.ts";
 /** L3 to the intercom's IN 1: the active leaf's contact, on in series through the inactive leaf's. */
 const PAIR_IC_L3: CableSpec = { ...IC_L3, conductors: [{ color: "Red", to: [{ part: "DC", terminal: "C" }] }, { color: "Black", to: [{ part: "DC2", terminal: "NC" }] }] };
 
-/** E2: the motion sensor's power, on all the time, from the lock supply's AUX output (0E-RXD: 12 or 24 VDC). */
-const PAIR_IC_E2: CableSpec = {
-  id: "E2", code: "E2", label: "REX-P-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR,
-  homeTerminals: { Red: "AUX +", Black: "AUX -" },
+/**
+ * L1, the composite's reader leg, to the lock supply: its pair takes relay 1 to the output's trigger IN and GND, and its
+ * 18/2 powers the motion sensor from the supply's AUX output, on all the time (0E-RXD: 12 or 24 VDC). One composite home
+ * run a door, the TD53's as well, as EDC's Norwood scope allows ("100 feet of composite door cable per opening (300 feet
+ * total), 100 feet of Cat6 to the intercom"; calculator: 300 ft composite access cable). It was three cables, E1, E2 and
+ * L4 (blind test set 4 job 02, gap 2).
+ */
+const PAIR_IC_L1: CableSpec = {
+  id: "L1", code: "L1", label: "RLY-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR,
+  homeTerminals: { White: "IN", Green: "GND", Red: "AUX +", Black: "AUX -" },
   conductors: [
+    { color: "White", to: [{ part: "IC", terminal: "Relay 1 NO" }] },
+    { color: "Green", to: [{ part: "IC", terminal: "Relay 1 COM" }] },
     { color: "Red", to: [{ part: "REX", terminal: "Power +" }] },
     { color: "Black", to: [{ part: "REX", terminal: "Power -" }] },
   ],
 };
 
-const A45_CABLES: CableSpec[] = [IC_E1, IC_A1, IC_L2, PAIR_IC_E2, IC_L4, PAIR_IC_L3];
+const A45_CABLES: CableSpec[] = [PAIR_IC_L1, IC_A1, IC_L2, IC_L4, PAIR_IC_L3];
 
 /** Notes as A9 prints them, with the pair's words in place of the one strike's. */
 const pairNotes = (): string[] => intercomDoorNotes("TD53", "p.20").map((line) => line
@@ -38,7 +45,10 @@ const pairNotes = (): string[] => intercomDoorNotes("TD53", "p.20").map((line) =
   .replace("The fail-secure strike stays locked from the entry side. You can still exit freely.", "The fail-secure strikes stay locked from the entry side. You can still exit freely by either crash bar.")
   .replace("Free egress at all times by mechanical hardware.", "Free egress at all times by either crash bar.")
   .replace("L3: Red IN 1 (the door contact must be on IN 1), Black GND.", "L3: Red IN 1 (the door contacts must be on IN 1), Black GND.")
-  .replace("E2: Red and Black bring 12 VDC from", "E2: Red and Black bring power from"));
+  .replace("E1: Red Relay 1 NO, Black Relay 1 COM, to the lock power supply's trigger input IN and GND.", "L1: White Relay 1 NO, Green Relay 1 COM, to the lock power supply's trigger input IN and GND. Red and Black bring power from the supply's AUX output to the motion sensor.")
+  .replace("L4: Red NO, Black COM on the lock power supply's output (fail secure).", "L4: Red NO, Black COM on the lock power supply's output (fail secure). L1 and L4 ride one composite cable (L) home to the closet.")
+  .replace(/^E2: .*$/, ""))
+  .filter(Boolean);
 
 export const DOOR_VERKADA_TD53_STRIKE_PAIR: TypicalSpec = {
   ...DOOR_VERKADA_INTERCOM,
@@ -49,6 +59,8 @@ export const DOOR_VERKADA_TD53_STRIKE_PAIR: TypicalSpec = {
   cables: A45_CABLES,
   jumpers: PAIR_JUMPERS,
   deviceOrder: ["IC", "REX", "ES", "ES2", "EX", "EX2", "MUL", "DC", "DC2"],
+  // Norwood's design and calculator buy no ACC-IOX-RELAY: relay 1 triggers the supply's input in the closet (note 5).
+  noSecurityRelay: true,
   notes: {
     heading: "Door Operation",
     paragraphs: [
@@ -58,7 +70,6 @@ export const DOOR_VERKADA_TD53_STRIKE_PAIR: TypicalSpec = {
       SUPPLY_NOTE,
       REX_DIPS,
       CONTACTS_NOTE,
-      SHIELD_NOTE,
     ],
   },
 };

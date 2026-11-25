@@ -26,6 +26,9 @@ export function buysSecurityRelay(host: RelayHost, device: Device): boolean {
   if (!isWork(device) || typical?.kind !== "door" || !boughtIntercom(typical)) return false;
   const wiring = typicalWiring(typical);
   if (wiring && !intercomWiresRelay(wiring)) return false;
+  // A45: the TD53 is the door's own controller and its relay 1 only triggers the lock supply in the closet, which sits
+  // on the secure side; EDC's Norwood design and calculator buy no security relay for it (blind test set 4 job 02, gap 1).
+  if (wiring?.noSecurityRelay) return false;
   return !typical.parts.some((row) => /^ACC-IOX/i.test(row.partNumber)) && !doorHasNoLock(device);
 }
 
